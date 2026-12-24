@@ -899,7 +899,7 @@ describe('mock contest feed provider event-first verification', () => {
     // Completing the event's slot queues the jobs that settle its contests (18.A); this runs them.
     const settleRunner = backgroundJobs.runWith({
       SYNC_EVENT_FIELD: { fetch: (payload, context) => eventSyncJobs.fetchField(payload, context) },
-      SYNC_EVENT_SCORES: (payload, context) => eventSyncJobs.runScores(payload, context),
+      SYNC_EVENT_SCORES: { fetch: (payload, context) => eventSyncJobs.fetchScores(payload, context) },
       SETTLE_SLOT_CONTESTS: (payload) => eventLifecycleService.settleSlotContests(payload),
       SETTLE_CONTEST: settleContestJobHandler(settlement),
     });

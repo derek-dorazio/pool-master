@@ -1,12 +1,8 @@
-import { deleteTestSportLeagues } from '../support/test-slots';
 import {
   acceptInvitation,
-  addEventParticipants,
-  applyEventRaceResults,
   autoAssignEventSlotPrices,
   autoAssignEventSlotTiers,
   createContest,
-  createParticipant,
   enterContest,
   generateInviteLink,
   getContest,
@@ -15,14 +11,13 @@ import {
   listContestConfigTemplates,
   listEventParticipants,
   openContest,
-  previewEventRaceResults,
   getEvent,
   releaseEvent,
   runContestDraw,
-  updateEventParticipants,
+  updateEvent,
 } from '@poolmaster/contract/sdk';
-import { ContestFormat, ContestStatus, ContestType, Sport } from '@poolmaster/shared/domain';
-import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent, placedTemplate, setEventSlotsStatus } from './builders';
+import { ContestFormat, ContestStatus, ContestType } from '@poolmaster/shared/domain';
+import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, placedTemplate, setEventSlotsStatus } from './builders';
 import {
   cleanupFunctionalData,
   disconnectFunctionalPrisma,
@@ -32,114 +27,62 @@ import {
 import { expectDefined } from '../support/expect-defined';
 import { copyContestSetups } from '../support/contest-setups';
 import { standardPricingFor } from './standard-pricing';
-import { sportRowKeys } from '../support/sport-rows';
-import { insertTestSportLeague } from '../support/test-sport-league';
-import { byParticipantId } from './field-rows';
 import { tierSetSlotPath } from './tier-set-slot';
+import { committedEventLeague, deleteTestDataLeagues, loadedEventId, sendCommittedSet } from '../support/test-data-league';
 
-// Horse racing end to end over HTTP (#622, #623): an admin builds a race and its field, a
-// commissioner runs a Win/Place/Show contest from the sport's template, the draw deals each entry
-// a horse, the admin enters the finishing order (provisional, then official), and the board and
-// the settled contest score each entry by its horse's place.
+// Horse racing end to end over HTTP (#622, #623): the Kentucky Derby loads from the committed US
+// Thoroughbred set (#3290) into a circuit of the test's own, a commissioner runs a Win/Place/Show
+// contest from the sport's template, the draw deals each entry a horse, the official finishing
+// order loads through the scores sync (six horses scratched, which never started), and the board
+// and the settled contest score each entry by its horse's place.
 
 const RUN = `race-${Date.now()}`;
-const HORSES = ['Arrow', 'Bolt', 'Comet', 'Drift'];
-// The template's points table is 5, 3, 1 with 0 for a non-finisher: Bolt and Comet dead-heat for
-// second, so each takes second's 3 points.
-const POINTS_BY_HORSE: Record<string, number> = { Arrow: 5, Bolt: 3, Comet: 3, Drift: 0 };
+// The template's points table is 5, 3, 1, with 0 for a horse that did not finish or never started.
+const POINTS_BY_HORSE: Record<string, number> = { 'Golden Tempo': 5, Renegade: 3, Ocelli: 1 };
+const SCRATCHED = ['Corona de Oro', 'Fulleffort', 'Great White', 'Right to Party', 'Silent Tactic', 'The Puma'];
 
-const created = {
-  sportEventIds: new Set<string>(),
-  sportLeagueIds: new Set<string>(),
-  participantIds: new Set<string>(),
-};
-
-async function cleanup(): Promise<void> {
-  const db = getFunctionalPrisma();
-  const eventIds = [...created.sportEventIds];
-  if (eventIds.length) {
-    // Race results cascade with their field rows; standings, valuations and picks do not.
-    await db.contestEntryPick.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
-    await db.sportEventParticipantStanding.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
-    await db.sportEventSlotParticipantValuation.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
-    // A race is a FIELD match in its event (#2008); its sides hold the field rows.
-    await db.sportEventRoundMatch.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventParticipant.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventRound.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventSlotTier.deleteMany({ where: { slot: { sportEventId: { in: eventIds } } } });
-    await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
-  }
-  const leagueIds = [...created.sportLeagueIds];
-  if (leagueIds.length) {
-    await db.contestConfigTemplate.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
-  }
-  if (created.participantIds.size) {
-    await db.participant.deleteMany({ where: { id: { in: [...created.participantIds] } } });
-  }
-  if (leagueIds.length) {
-    await deleteTestSportLeagues(db, leagueIds);
-  }
-}
+const created = { sportEventIds: new Set<string>(), sportLeagueIds: new Set<string>() };
 
 afterAll(async () => {
   await cleanupFunctionalData();
-  await cleanup();
+  const db = getFunctionalPrisma();
+  await db.contestEntryPick.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: [...created.sportEventIds] } } } });
+  await db.contestConfigTemplate.deleteMany({ where: { sportLeagueId: { in: [...created.sportLeagueIds] } } });
+  await deleteTestDataLeagues(db);
   await disconnectFunctionalPrisma();
 });
 
 describe('SDK Functional: Horse racing Win/Place/Show', () => {
-  it('scores and settles each drawn horse by its official finishing place, after refusing an incomplete official result', async () => {
-    // The migration's reference row, restored in case an earlier suite cleared the sports table.
-    await getFunctionalPrisma().sport.upsert({
-      where: { sport: Sport.HORSE_RACING },
-      create: { sport: Sport.HORSE_RACING, ...sportRowKeys(Sport.HORSE_RACING) },
-      update: {},
-    });
+  it('scores and settles each drawn horse by its place in the loaded official order, a scratched horse scoring nothing', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Race Admin' });
     await promoteToRootAdmin(admin);
     const a = admin.client;
 
-    // --- The race and its field ------------------------------------------------------------
-    const circuit = await insertTestSportLeague(getFunctionalPrisma(), { sport: Sport.HORSE_RACING, name: `Harbour Racing ${RUN}` });
-    const sportLeagueId = circuit.id;
+    // --- The race and its field, loaded from the committed set ---------------------------------
+    const { league: circuit, set } = await committedEventLeague(getFunctionalPrisma(), {
+      setFolder: 'horse-racing-2026/thoroughbred', eventExternalId: 'kentucky-derby', slotKeys: ['KENTUCKY_DERBY'], name: `US Thoroughbred ${RUN}`,
+    });
+    const sportLeagueId = circuit.sportLeagueId;
     created.sportLeagueIds.add(sportLeagueId);
     await copyContestSetups(getFunctionalPrisma(), { fromSportLeagueName: 'US Thoroughbred', toSportLeagueId: sportLeagueId });
-
-    const race = await createTestEvent({
-      client: a,
-      body: { sportLeagueId: sportLeagueId, championshipYear: 2099, name: `Harbour Stakes ${RUN}`, startDate: '2099-05-02T22:00:00.000Z', autoLifecycleEnabled: false },
-    });
-    expect(race.response?.status).toBe(201);
-    const eventId = expectDefined(race.data).event.id;
+    // The race and its field load first, a few days out, since release refuses a started event.
+    await sendCommittedSet(a, set, 'BEFORE_PLAY');
+    const eventId = await loadedEventId(a, circuit, 'kentucky-derby');
     created.sportEventIds.add(eventId);
+    await updateEvent({ client: a, path: { eventId }, body: { autoLifecycleEnabled: false } });
     // A race is one round by the sport's default.
-    expect(expectDefined(race.data).event.roundCount).toBe(1);
+    expect(expectDefined((await getEvent({ client: a, path: { eventId } })).data).event.roundCount).toBe(1);
 
-    const horseIds: string[] = [];
-    for (const horse of HORSES) {
-      const participant = await createParticipant({
-        client: a,
-        body: { sportLeagueId, participantType: 'INDIVIDUAL', name: `${horse} ${RUN}` },
-      });
-      const id = expectDefined(participant.data).participant.id;
-      created.participantIds.add(id);
-      horseIds.push(id);
-    }
-    expect((await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: horseIds } })).data.added).toBe(4);
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
-    const horseByFieldRow = new Map(field.map((row) => [row.id, row.participant.name.replace(` ${RUN}`, '')]));
-    // Release needs every runner tiered and priced and no tier empty: the admin enters each horse's
-    // odds, and tiers and prices follow from them. Four runners can't fill three tiers of three, so
-    // auto-assign spreads them 2/1/1.
-    await updateEventParticipants({
-      client: a,
-      path: { eventId },
-      body: { note: null, participants: field.map((row, index) => ({ sportEventParticipantId: row.id, oddsToWin: 2 + index * 3 })) },
-    });
+    expect(field).toHaveLength(24);
+    const horseByFieldRow = new Map(field.map((row) => [row.id, row.participant.name]));
+    // Release needs every runner tiered and priced and no tier empty: tiers and prices follow from
+    // the rankings the field states.
     expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: {} })).response?.status).toBe(200);
     expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
     await releaseEvent({ client: a, path: { eventId } });
     expect((await getEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
+
 
     // --- A Win/Place/Show contest from the sport's template, entered and drawn ------------------
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Race Commissioner', leagueName: `Paddock ${RUN}` });
@@ -187,42 +130,18 @@ describe('SDK Functional: Horse racing Win/Place/Show', () => {
     const horseOfEntry = new Map(picks.map((pick) => [pick.entryId, expectDefined(horseByFieldRow.get(expectDefined(pick.participantId)))]));
     expect(horseOfEntry.size).toBe(2);
 
-    // The race runs.
+    // --- The race runs, and its official order loads through the scores sync -----------------
     expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
-
-    // --- The finishing order: previewed, provisional, refused incomplete, then official -----
-    const rows = await byParticipantId(a, eventId, [
-      { playerName: `Arrow ${RUN}`, resultStatus: 'FINISHED' as const, finishPosition: 1, startPosition: 3 },
-      { playerName: `Bolt ${RUN}`, resultStatus: 'FINISHED' as const, finishPosition: 2, startPosition: 1 },
-      { playerName: `Comet ${RUN}`, resultStatus: 'FINISHED' as const, finishPosition: 2, startPosition: null },
-      { playerName: `Drift ${RUN}`, resultStatus: 'DID_NOT_FINISH' as const, finishPosition: null, startPosition: null },
-    ]);
-    const preview = expectDefined((await previewEventRaceResults({ client: a, path: { eventId }, body: { isOfficial: true, rows } })).data);
-    expect(preview.rollup).toMatchObject({ total: 4, matched: 4, unresolved: 0, invalid: 0 });
-    expect(preview.orderErrors).toEqual([]);
-
-    // Official needs every active runner: an official result missing one is refused, writing nothing.
-    expectFunctionalError(
-      await applyEventRaceResults({ throwOnError: false, client: a, path: { eventId }, body: { isOfficial: true, rows: rows.slice(0, 3) } }),
-      { status: 422, code: 'RACE_RESULT_FIELD_INCOMPLETE' },
-    );
-
-    const provisional = await applyEventRaceResults({ throwOnError: false, client: a, path: { eventId }, body: { isOfficial: false, rows } });
-    expect(provisional.response?.status).toBe(200);
-    expect(expectDefined(provisional.data).participants.map((row) => row.race?.isOfficial)).toEqual([false, false, false, false]);
-    const provisionalBoard = expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId } })).data);
-    expect(provisionalBoard.entries.map((entry) => entry.totalScore)).toEqual([null, null]);
-
-    const official = await applyEventRaceResults({ throwOnError: false, client: a, path: { eventId }, body: { isOfficial: true, rows } });
-    expect(official.response?.status).toBe(200);
-    const officialField = expectDefined(official.data).participants;
-    expect(Object.fromEntries(officialField.map((row) => [horseByFieldRow.get(row.id), row.standing?.displayPosition ?? null]))).toEqual({
-      Arrow: '1', Bolt: 'T2', Comet: 'T2', Drift: null,
-    });
+    await sendCommittedSet(a, set, 'AFTER_PLAY');
+    const officialField = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
+    const placeOfHorse = Object.fromEntries(officialField.map((row) => [row.participant.name, row.standing?.displayPosition ?? null]));
+    expect([placeOfHorse['Golden Tempo'], placeOfHorse['Renegade'], placeOfHorse['Ocelli']]).toEqual(['1', '2', '3']);
+    expect(SCRATCHED.map((horse) => placeOfHorse[horse])).toEqual(SCRATCHED.map(() => null));
+    expect(officialField.map((row) => row.race?.isOfficial)).toEqual(officialField.map(() => true));
 
     // --- The board, then the settled contest ------------------------------------------------
-    // Each entry scores its drawn horse's points, ranked higher first (two 3s share first as T1).
-    const pointsOf = (entryId: string) => POINTS_BY_HORSE[expectDefined(horseOfEntry.get(entryId))];
+    // Each entry scores its drawn horse's points, ranked higher first (equal points share first as T1).
+    const pointsOf = (entryId: string) => POINTS_BY_HORSE[expectDefined(horseOfEntry.get(entryId))] ?? 0;
     const [commissionerPoints, memberPoints] = [pointsOf(commissionerEntryId), pointsOf(memberEntryId)];
     const placeOf = (own: number, other: number) => (own === other ? 'T1' : own > other ? '1' : '2');
     const expected = {

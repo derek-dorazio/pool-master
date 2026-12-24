@@ -246,8 +246,8 @@ export class EventDerivations {
   }
 
   /**
-   * Runs a writer that is not in a unit of work of its own (a sync's batch, while its job still
-   * commits each write, #3005) and the derivation of every event it changed in one unit: a
+   * Runs a sync's batch writer and the derivation of every event it changed in one unit of work,
+   * its job's (#3005), which this joins: a
    * derivation that fails rolls the batch back, so the next tick writes it again and derives it
    * then. The batch's events derive together, each with every change reported for it; one with none
    * derives nothing.

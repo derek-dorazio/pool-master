@@ -89,7 +89,6 @@ export type {
   FedParticipantsAdd,
   FedParticipantMapping,
   ParticipantRepository,
-  ParticipantSearchFilters,
   SquadDetails,
   SquadMemberDetails,
   LeagueUser,

@@ -51,8 +51,8 @@ const savepointDepth = new AsyncLocalStorage<number>();
 
 /**
  * Set inside `writesCommitOneByOne`: work whose writes each commit alone, as every write did before
- * #3005. Each use names its reason: a batch loop whose every batch is one statement, a claim and a
- * mark around an outside call, or work not yet split (naming the ticket that splits it).
+ * #3005. Each use names its reason: a batch loop whose every batch is one statement, or a claim
+ * and a mark around an outside call. No job runs this way: each fetches, then writes in one unit.
  */
 const oneByOne = new AsyncLocalStorage<string>();
 
@@ -199,9 +199,8 @@ export function afterUnitOfWork(hook: () => void): void {
 
 /**
  * Runs `work` with each write committing on its own, as before #3005: for a batch loop whose every
- * batch is one statement, for claims and marks around a call that leaves the process, and for a
- * job not yet split into fetch, then one unit of work. `reason` says which, and names the ticket
- * that splits it where there is one. A unit of work opened inside still holds its own writes.
+ * batch is one statement, and for claims and marks around a call that leaves the process.
+ * `reason` says which. A unit of work opened inside still holds its own writes.
  */
 export function writesCommitOneByOne<T>(reason: string, work: () => T): T {
   return oneByOne.run(reason, () => scope.exit(work));
@@ -371,8 +370,7 @@ export function unitOfWorkClient(base: PrismaClient, writes: 'refuse' | 'allow')
           if (typeof work === 'function') {
             const run = work as (tx: Prisma.TransactionClient) => Promise<unknown>;
             if (open) return run(open.tx);
-            // The route's limits, whoever calls: a job that still commits each write
-            // (`JOB_COMMITS_EACH_WRITE`) gets them too, until #3005 gives it a unit of its own.
+            // The route's limits, whoever calls: no job reaches here, as each runs in its own unit.
             return unitOfWork(target, () => run((scope.getStore() as UnitOfWorkScope).tx), {
               timeoutMs: options?.timeout ?? ROUTE_UNIT_OF_WORK.timeoutMs,
               maxWaitMs: options?.maxWait ?? ROUTE_UNIT_OF_WORK.maxWaitMs,

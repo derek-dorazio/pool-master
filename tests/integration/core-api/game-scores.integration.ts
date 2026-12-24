@@ -1,4 +1,5 @@
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
+import { fetchThenWrite } from '../../support/fetch-then-write';
 import { whileTableRefuses } from '../refused-writes';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
@@ -7,7 +8,7 @@ import { automaticResettlesDueNow } from '../../support/automatic-resettle';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
 import { resultsVersionsSince } from '../results-version';
-import { AdminOverrideRemoval, BackgroundJobStatus, BackgroundJobType, ContestStatus, SportEventStatus, HomeAway, JobTrigger, MatchStatus, PeriodKind, PeriodUnit, ProviderCode, ProviderGameState, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, SeasonSlotStatus, ContestType, Sport, StartPrecision, SportStat } from '@poolmaster/shared/domain';
+import { AdminOverrideRemoval, BackgroundJobStatus, BackgroundJobType, ContestStatus, SportEventStatus, HomeAway, JobTrigger, MatchStatus, PeriodKind, PeriodUnit, ProviderCode, ProviderGameState, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncRunStatus, SeasonSlotStatus, ContestType, Sport, StartPrecision, SportStat } from '@poolmaster/shared/domain';
 import type { SportDataProvider } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
@@ -24,7 +25,7 @@ import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/
 import { expectDefined } from '../../support/expect-defined';
 import { createFieldRows } from '../../support/field-row-seeds';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
-import { integrationLockTimes, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, getProviderRegistry, holdingBackgroundJobs, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, leagueMembershipCache, integrationEventDerivations, asWriteRoute, providerRowIdOf } from '../helpers';
+import { asJobUnit, integrationJobUnitOfWork, integrationLockTimes, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, getProviderRegistry, holdingBackgroundJobs, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, leagueMembershipCache, integrationEventDerivations, asWriteRoute, providerRowIdOf } from '../helpers';
 import { holdSportEventLock, waitsBehind } from '../contest-lock';
 import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
@@ -264,7 +265,7 @@ function queuedScoresJob(sportEventId: string) {
 async function publishResult(result: LiveScoreResult, scope: { sportEventId: string }, derivations: EventDerivations = integrationEventDerivations(), from: { providerCode: ProviderCode; providerRowId: string } = { providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID }) {
   const { queue } = integrationBackgroundJobs();
   const domainEvents = testDomainEvents({ queue });
-  return viaJobHandler(() => publishLiveScoreUpdate(
+  return viaJobHandler(() => asJobUnit(() => publishLiveScoreUpdate(
     result,
     scope,
     {
@@ -276,7 +277,7 @@ async function publishResult(result: LiveScoreResult, scope: { sportEventId: str
       findings: integrationSyncFindings(),
       derivations,
     },
-  ));
+  )));
 }
 
 /** The event's status as the publish left it: its slots and the event move in the publish's own write (#3111), with no refresh job run. */
@@ -964,8 +965,9 @@ describe('game scores from a provider', () => {
       ['SELECT sport_event_rounds', 1],
       // The rounds' slots (#2006), and the derivation's read of the event's slot definitions.
       ['SELECT sport_event_slots', 2],
-      // The event's lock, taken before the batch reads its standing overrides (#3501), and the event's read.
-      ['SELECT sport_events', 3],
+      // The event's lock, taken first, before the event's status is read (#3005) and again before the batch
+      // reads its standing overrides (#3501), and the event's read.
+      ['SELECT sport_events', 4],
       ['SELECT sport_league_competition_slots', 2],
       // The event's competition, whose field source says whether its games link by kickoff (10h.2d).
       ['SELECT sport_league_competitions', 1],
@@ -1004,7 +1006,7 @@ describe('game scores from a provider', () => {
         onLiveScores: (result, scope) => publishResult(result, scope),
       }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) } });
       const job = await queuedScoresJob(event.id);
-      return eventSyncJobs.runScores({ of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM });
+      return fetchThenWrite(eventSyncJobs.fetchScores({ of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM }), integrationJobUnitOfWork());
     };
     const statuses = async () => (await viewsOf(matches, event.id)).map((view) => view.status);
     const before = await statuses();
@@ -1040,7 +1042,7 @@ describe('game scores from a provider', () => {
         onLiveScores: (result, scope) => publishResult(result, scope),
       }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) }, findings });
       const job = await queuedScoresJob(event.id);
-      return eventSyncJobs.runScores({ of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM });
+      return fetchThenWrite(eventSyncJobs.fetchScores({ of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM }), integrationJobUnitOfWork());
     };
     const quiet = () => prisma.providerSyncFinding.findMany({ where: { kind: ProviderSyncFindingKind.NO_PROVIDER_LIVE_SCORES, sportEventId: event.id }, select: { status: true } });
 
@@ -1082,7 +1084,7 @@ describe('game scores from a provider', () => {
     }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) } });
     const job = await queuedScoresJob(event.id);
 
-    await eventSyncJobs.runScores({ of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM });
+    await fetchThenWrite(eventSyncJobs.fetchScores({ of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM }), integrationJobUnitOfWork());
 
     expect((await viewsOf(matches, event.id))[0].status).toBe(MatchStatus.POSTPONED);
   });
@@ -1156,10 +1158,11 @@ describe('game scores from a provider', () => {
       // Each full read of the event names its slot definitions (#2010), where templates are offered,
       // and each read of the rounds reads their slots (#2006): a fixed cost per read, not per round.
       ['SELECT sport_event_slots', 5],
-      // The event's lock, taken before the batch reads its standing overrides (#3501), and its reads.
+      // The event's lock, taken first, before the event's status is read (#3005) and again before the batch
+      // reads its standing overrides (#3501), and its reads.
       // Each result takes the event's lock again before it reads its match (#3113): the same lock.
       // The tiebreaker step takes none: the batch's writer of results holds it (#3113).
-      ['SELECT sport_events', 7],
+      ['SELECT sport_events', 8],
       ['SELECT sport_league_competition_slots', 5],
       ['SELECT sport_league_competitions', 1],
       // The field read looks for the event's Season seats, whose seeds a seated field reads (10h.2c.5); it has none.
@@ -2449,7 +2452,7 @@ describe('SYNC_EVENT_SCORES job', () => {
       onLiveScores: (result, scope) => publishResult(result, scope),
     }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) }, findings: integrationSyncFindings() });
     const jobId = randomUUID();
-    const run = (attempt: number) => eventSyncJobs.runScores({ of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId, attempt, trigger: JobTrigger.SYSTEM });
+    const run = (attempt: number) => fetchThenWrite(eventSyncJobs.fetchScores({ of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId, attempt, trigger: JobTrigger.SYSTEM }), integrationJobUnitOfWork());
 
     await run(1);
     const [first, second] = await viewsOf(matches, event.id);
@@ -2457,6 +2460,35 @@ describe('SYNC_EVENT_SCORES job', () => {
     expect(second).toMatchObject({ status: MatchStatus.IN_PROGRESS, homeScore: 40, awayScore: 38 });
 
     await expectSecondRunWritesNothing(() => run(2), { addsOnly: SYNC_RUN_PER_TRY });
+  });
+
+  it('keeps no score, status or result when the run cannot be marked COMPLETED, the job\'s last write, and leaves the run FAILED so the next try writes them', async () => {
+    const { event, externalId, teamId, matches } = await linkedBracket(Sport.BASKETBALL, `Scores Undone League ${randomUUID().slice(0, 8)}`);
+    const prisma = getPrisma();
+    const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: event.sportLeagueId }, select: { id: true } });
+    await selectSyncProvider(prisma, event.sportLeagueId, mapping.id);
+    const games: GameScoreUpdate[] = [
+      { providerGameId: 'g1', homeTeamExternalId: teamId('Houston'), awayTeamExternalId: teamId('Duke'), state: ProviderGameState.FINAL, homeScore: 67, awayScore: 70 },
+    ];
+    const provider = fakeSportDataProvider({ providerCode: PROVIDER, getLiveScores: jest.fn(async () => ({ category: 'GAME' as const, externalEventId: externalId, games })) });
+    const eventSyncJobs = integrationEventSyncJobs(registryWith(provider), {
+      onEventDetail: () => Promise.reject(new Error('a scores job loads no event detail')),
+      onLiveScores: (result, scope) => publishResult(result, scope),
+    }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) }, findings: integrationSyncFindings() });
+    const jobId = randomUUID();
+    const run = (attempt: number) => fetchThenWrite(eventSyncJobs.fetchScores({ of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId, attempt, trigger: JobTrigger.SYSTEM }), integrationJobUnitOfWork());
+    const runStatuses = async () => (await prisma.providerSyncRun.findMany({ where: { sportEventId: event.id }, select: { status: true }, orderBy: { startedAt: 'asc' } })).map((each) => each.status);
+    const before = await viewsOf(matches, event.id);
+
+    await expect(whileTableRefuses(prisma, 'provider_sync_runs', 'UPDATE', () => run(1), 'NEW.status = \'COMPLETED\'')).rejects.toThrow('test refuses UPDATE on provider_sync_runs');
+
+    expect(await viewsOf(matches, event.id)).toEqual(before);
+    await expect(runStatuses()).resolves.toEqual([ProviderSyncRunStatus.FAILED]);
+
+    await run(2);
+
+    expect((await viewsOf(matches, event.id)).at(0)).toMatchObject({ status: MatchStatus.COMPLETED, homeScore: 70, awayScore: 67 });
+    await expect(runStatuses()).resolves.toEqual([ProviderSyncRunStatus.FAILED, ProviderSyncRunStatus.COMPLETED]);
   });
 });
 

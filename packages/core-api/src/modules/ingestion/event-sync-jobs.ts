@@ -9,10 +9,9 @@
  * there, or its Season's provider id and its slots' codes (#2338), so a payload or dedupe key never
  * holds a provider's id and no job parses one. The Provider row it reads is the job's own column (#2040).
  *
- * The field job fetches, then writes (#3005): the provider's answer is read with no unit of work
- * open, then the field, its games and the run's record commit in one, or none do. A failed read
- * is the run's outcome and ends the job; a failed write fails the run and the job, to be tried
- * again. The scores job still commits each write (`JOB_COMMITS_EACH_WRITE`).
+ * Each job fetches, then writes (#3005): the provider's answer is read with no unit of work open,
+ * then what it writes and the run's record commit in one, or none do. A failed read is the run's
+ * outcome and ends the job; a failed write fails the run and the job, to be tried again.
  */
 
 import { type ProviderCode,
@@ -22,6 +21,7 @@ import { type ProviderCode,
   ProviderSyncKind,
   ProviderSyncRunStatus,
   type BackgroundJobOutcome,
+  type ProviderEventScope,
   type Sport } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
@@ -29,19 +29,19 @@ import type { ProviderSyncRunRepository, SportEventRepository } from '@poolmaste
 import type { IngestionScheduleConfig } from '@poolmaster/shared/dto/config.dto';
 import { PermanentBackgroundJobError, type BackgroundJobContext, type JobWrite } from '../background-jobs/background-job-runner';
 import { jobDeferredUntilOf } from '../background-jobs/job-error-type';
-import type { EventFeedSync, FetchedEventField, IngestionJobRecord } from './core/event-feed-sync';
+import type { EventFeedSync, FetchedEventFeed } from './core/event-feed-sync';
 import type { ProviderRegistry } from './core/provider-registry';
 import { SyncOrchestrator, type EventSyncKind, type NormalizedSyncRequest } from './core/sync-orchestrator';
 import { syncChangedRows } from './core/sync-write-diagnostics';
 import { EventSyncOf, type EventSyncJobPayload } from './event-sync-job-requests';
-import { SyncRunOutcomeUnrecordedError, type FetchingJobRunMarks, type MarkedFeedRun, type ProviderSyncRunLedger, type SubmissionInput } from './persistence/provider-sync-run-ledger';
+import { type FetchingJobRunMarks, type MarkedFeedRun, type ProviderSyncRunLedger, type SubmissionInput } from './persistence/provider-sync-run-ledger';
 
 export interface EventSyncJobsDependencies {
   sportEvents: Pick<SportEventRepository, 'findById' | 'findFeedScope'>;
-  feeds: Pick<EventFeedSync, 'runEventSync' | 'fetchEventField'>;
+  feeds: Pick<EventFeedSync, 'fetchEventScores' | 'fetchEventField'>;
   syncRuns: Pick<ProviderSyncRunRepository, 'findManyByIds'>;
-  syncRunLedger: Pick<ProviderSyncRunLedger, 'createSubmissions' | 'submittedRunOfJob' | 'executeFeedRun' | 'recordFeedRun' | 'failInterruptedRuns' | 'failInterruptedRunsOfJob'>;
-  /** The field job's run marks (#3005): its run started, and failed, each committed at once apart from the job's writes. */
+  syncRunLedger: Pick<ProviderSyncRunLedger, 'recordFeedRun'>;
+  /** A job's run marks (#3005): its run started, and failed, each committed at once apart from the job's writes. */
   runMarks: Pick<FetchingJobRunMarks, 'startFeed' | 'startFeedOfJob' | 'failInterrupted'>;
   registry: Pick<ProviderRegistry, 'forEvent'>;
   /** The ingestion schedule: a webhook's or the tick's scores job runs only while live scores are on. */
@@ -50,6 +50,11 @@ export interface EventSyncJobsDependencies {
   now: Clock;
   logger?: FastifyBaseLogger;
 }
+
+/** How one kind's feed is read, and for the scores feed whether a job's own run goes ahead now. */
+type EventFeedRead = {
+  read(scope: { sport: Sport; providerCode: ProviderCode; eventId: string }, event: { id: string }, feedScope: ProviderEventScope | null): Promise<FetchedEventFeed>;
+} & ({ runsNow?: undefined } | { runsNow(): Promise<boolean>; skipped: string });
 
 const NOTHING_CHANGED: BackgroundJobOutcome = { changedCount: 0 };
 /** The write of a fetch that found nothing to do, or whose read failed: its run is already marked. */
@@ -66,36 +71,23 @@ export class EventSyncJobs {
   }
 
   /**
-   * The SYNC_EVENT_SCORES job: the event's scores feed, recorded as a sync run. A Sync now's job
-   * runs the run its admin submitted; any other records a run of its own, as the schedule's or the
-   * webhook's, and runs only while its provider runs here and live scores are on. An event gone,
-   * synced by no provider any more, or with neither an id at its provider nor a Season provider id
-   * to read it by, fails the job for good.
+   * The SYNC_EVENT_SCORES job's fetch (#3005): starts its sync run and reads the event's live
+   * scores from its provider, writing none of the job's rows. A Sync now's job starts the run its
+   * admin submitted; any other records a run of its own, as the schedule's or the webhook's, and
+   * runs only while its provider runs here and live scores are on. An event gone, synced by no
+   * provider any more, or with neither an id at its provider nor a Season provider id to read it
+   * by, fails the job for good.
+   *
+   * The write it answers is the job's one unit of work: the scores, what they derive, their
+   * findings and the run's COMPLETED commit with the job's outcome, or none of it stays, and the
+   * run is marked FAILED after the rollback.
    */
-  async runScores(payload: EventSyncJobPayload, context: Pick<BackgroundJobContext, 'jobId' | 'attempt' | 'trigger'>): Promise<BackgroundJobOutcome> {
-    const kind = ProviderSyncKind.SCORES;
-    const { event, feedRef, feedScope, scope } = await this.eventAtItsProvider(kind, payload.sportEventId);
-    const feed = async () => this.deps.feeds.runEventSync({ ...scope, sportEventId: event.id, scope: feedScope });
-
-    if (payload.of === EventSyncOf.SUBMITTED_RUN) {
-      return this.runSubmitted(payload.syncRunId, feed, context, { ...scope, kind, sportEventId: event.id });
-    }
-    if (this.deps.registry.forEvent(feedScope) === null) {
-      this.deps.logger?.info({ ...scope, kind, sportEventId: event.id }, 'Skipped an event sync because its provider is not running here');
-      return NOTHING_CHANGED;
-    }
-    if (!(await this.deps.schedule.getConfig()).SCORES.enabled) {
-      this.deps.logger?.info({ ...scope, kind, sportEventId: event.id }, 'Skipped an event scores sync because live score syncs are off');
-      return NOTHING_CHANGED;
-    }
-    if (context.attempt > 1) await this.deps.syncRunLedger.failInterruptedRunsOfJob(context.jobId);
-
-    // The run a try the provider turned away left SUBMITTED for this one (#2617), or a new one.
-    const deferred = await this.deps.syncRunLedger.submittedRunOfJob(context.jobId, kind);
-    const syncRun = deferred ?? (await this.deps.syncRunLedger.createSubmissions(this.submission(kind, event, feedRef.providerCode, scope.eventId, context))).at(0);
-    if (syncRun === undefined) throw new Error('The sync-run ledger created no run for an event sync');
-    const record = await this.deps.syncRunLedger.executeFeedRun(syncRun, feed, { backgroundJobId: context.jobId });
-    return { changedCount: syncChangedRows(record.writeDiagnostics) };
+  fetchScores(payload: EventSyncJobPayload, context: Pick<BackgroundJobContext, 'jobId' | 'attempt' | 'trigger'>): Promise<JobWrite> {
+    return this.fetchFeed(ProviderSyncKind.SCORES, payload, context, {
+      runsNow: async () => (await this.deps.schedule.getConfig()).SCORES.enabled,
+      skipped: 'Skipped an event scores sync because live score syncs are off',
+      read: (scope, event, feedScope) => this.deps.feeds.fetchEventScores(scope.sport, scope.providerCode, scope.eventId, event.id, feedScope),
+    });
   }
 
   /**
@@ -105,11 +97,22 @@ export class EventSyncJobs {
    *
    * The write it answers is the job's one unit of work: the field, the games its detail lists,
    * their findings and the run's COMPLETED commit with the job's outcome, or none of it stays, and
-   * the run is marked FAILED after the rollback. A read the provider failed marks the run FAILED at
-   * once and writes nothing; the job ends there, as the next scheduled sync reads again.
+   * the run is marked FAILED after the rollback.
    */
-  async fetchField(payload: EventSyncJobPayload, context: Pick<BackgroundJobContext, 'jobId' | 'attempt' | 'trigger'>): Promise<JobWrite> {
-    const kind = ProviderSyncKind.FIELD;
+  fetchField(payload: EventSyncJobPayload, context: Pick<BackgroundJobContext, 'jobId' | 'attempt' | 'trigger'>): Promise<JobWrite> {
+    return this.fetchFeed(ProviderSyncKind.FIELD, payload, context, {
+      read: (scope, event, feedScope) => this.deps.feeds.fetchEventField(scope.sport, scope.providerCode, scope.eventId, event.id, feedScope),
+    });
+  }
+
+  /**
+   * One event feed's fetch, the same for each kind: the run started, the provider read, and the
+   * write answered for the job's unit of work. A read the provider failed marks the run FAILED at
+   * once and writes nothing; the job ends there, as the next scheduled sync reads again. A write
+   * that fails rolls back, fails the run and fails the job: for good on a Sync now, whose run is
+   * not run again, and to be tried again otherwise.
+   */
+  private async fetchFeed(kind: EventSyncKind, payload: EventSyncJobPayload, context: Pick<BackgroundJobContext, 'jobId' | 'attempt' | 'trigger'>, feed: EventFeedRead): Promise<JobWrite> {
     const { event, feedRef, feedScope, scope } = await this.eventAtItsProvider(kind, payload.sportEventId);
     const log = { ...scope, kind, sportEventId: event.id };
 
@@ -132,12 +135,16 @@ export class EventSyncJobs {
         this.deps.logger?.info(log, 'Skipped an event sync because its provider is not running here');
         return NOTHING_TO_WRITE;
       }
+      if (feed.runsNow !== undefined && !(await feed.runsNow())) {
+        this.deps.logger?.info(log, feed.skipped);
+        return NOTHING_TO_WRITE;
+      }
       marked = await this.deps.runMarks.startFeedOfJob(kind, () => this.submission(kind, event, feedRef.providerCode, scope.eventId, context), context);
     }
 
-    let fetched: FetchedEventField;
+    let fetched: FetchedEventFeed;
     try {
-      fetched = await this.deps.feeds.fetchEventField(scope.sport, scope.providerCode, scope.eventId, event.id, feedScope);
+      fetched = await feed.read(scope, event, feedScope);
     } catch (error) {
       // The provider turned the read away for now (league model 1c): the run goes back to SUBMITTED
       // for the job's next try (#2617). Any other failure is on the run, FAILED; a Sync now's job
@@ -149,7 +156,7 @@ export class EventSyncJobs {
     }
     if ('failed' in fetched) {
       await marked.failedReading(fetched.failed);
-      this.deps.logger?.error({ ...log, syncRunId: marked.run.id }, 'An event field read failed; its run is marked FAILED');
+      this.deps.logger?.error({ ...log, syncRunId: marked.run.id }, 'An event feed read failed; its run is marked FAILED');
       return NOTHING_TO_WRITE;
     }
     const { write } = fetched;
@@ -162,7 +169,7 @@ export class EventSyncJobs {
         // Marked once the job's unit of work has rolled back: the run was started before it, and still stands.
         await marked.fail(error);
         // A Sync now's run is not run again once FAILED, so its job ends here; a job's own run is tried again.
-        if (payload.of === EventSyncOf.SUBMITTED_RUN) throw new PermanentBackgroundJobError(`Sync run ${marked.run.id}'s field write failed`, { cause: error });
+        if (payload.of === EventSyncOf.SUBMITTED_RUN) throw new PermanentBackgroundJobError(`Sync run ${marked.run.id}'s ${kind} write failed`, { cause: error });
         throw error;
       }
     };
@@ -191,41 +198,6 @@ export class EventSyncJobs {
       sportEventId: event.id,
       sportLeagueId: event.sportLeagueId,
     };
-  }
-
-  /**
-   * The scores run a root admin's Sync now submitted (#1441). A run no longer SUBMITTED was started by an
-   * earlier try of this job, so a retry skips it: the sync-run ledger makes the job idempotent. On
-   * a retry, a run still IN_PROGRESS was left so by an earlier try that stopped mid-feed, or whose
-   * failure could not be written (#1445): it is marked FAILED as interrupted, and not run again. A
-   * feed that fails is recorded on its run; only a failure the ledger could not record fails the job.
-   */
-  private async runSubmitted(
-    syncRunId: string,
-    feed: () => Promise<IngestionJobRecord[]>,
-    context: Pick<BackgroundJobContext, 'jobId' | 'attempt'>,
-    scope: Record<string, unknown>,
-  ): Promise<BackgroundJobOutcome> {
-    const syncRun = (await this.deps.syncRuns.findManyByIds([syncRunId])).at(0);
-    if (syncRun?.status === ProviderSyncRunStatus.IN_PROGRESS && context.attempt > 1) {
-      await this.deps.syncRunLedger.failInterruptedRuns([syncRun]);
-      return NOTHING_CHANGED;
-    }
-    if (syncRun?.status !== ProviderSyncRunStatus.SUBMITTED) {
-      this.deps.logger?.info({ ...scope, syncRunId, status: syncRun?.status ?? null }, 'Skipped a Sync now run that is no longer submitted');
-      return NOTHING_CHANGED;
-    }
-    try {
-      const record = await this.deps.syncRunLedger.executeFeedRun(syncRun, feed, { backgroundJobId: context.jobId });
-      return { changedCount: syncChangedRows(record.writeDiagnostics) };
-    } catch (error) {
-      // The provider turned the feed away for now (league model 1c): the ledger put the run back to
-      // SUBMITTED, and the job is queued again for when the provider will answer, to run it then (#2617).
-      if (jobDeferredUntilOf(error) !== null) throw error;
-      if (error instanceof SyncRunOutcomeUnrecordedError) throw error;
-      this.deps.logger?.error({ ...scope, syncRunId, error }, 'A Sync now feed failed; its run is marked FAILED');
-      return NOTHING_CHANGED;
-    }
   }
 
   /** The sync request a scheduled or webhook job records: the schedule's or the webhook's, by its trigger. */

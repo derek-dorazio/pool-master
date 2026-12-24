@@ -12,7 +12,7 @@ import { asTestLaidJob, testCurrentJobStart } from '../../support/in-memory-back
 import { eventRows } from '../leaves-others';
 import { enterGolfRound } from '../golf-rounds';
 import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
-import { BackgroundJobType, GameSideStatus, LEAGUE_PLAY_BY_SCORING_FAMILY, type MatchFormat, ParticipantType, ProviderCode, ProviderSyncKind, SeasonSlotStatus, Sport, SportEventStatus, StartPrecision, syncProviderOf } from '@poolmaster/shared/domain';
+import { BackgroundJobType, GameSideStatus, LEAGUE_PLAY_BY_SCORING_FAMILY, type MatchFormat, type ParticipantType, ProviderCode, ProviderSyncKind, SeasonSlotStatus, Sport, SportEventStatus, StartPrecision, syncProviderOf } from '@poolmaster/shared/domain';
 import {
   PrismaParticipantProviderMappingRepository,
   PrismaParticipantRepository,
@@ -34,7 +34,6 @@ import { dateSyncedSlot, oneEventSlotId } from '../../support/test-slots';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { selectSyncProvider, syncLeagueTo } from '../../support/league-sync';
 import { expectDefined } from '../../support/expect-defined';
-import { seasonTeamIdOf } from '../../support/season-team';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
 import { createEventOnSlots, createEventRounds, createSlottedEvent } from '../../support/slotted-events';
@@ -759,7 +758,7 @@ describe('PrismaSportLeagueRepository.setActive', () => {
   });
 });
 
-describe('ParticipantRepository.search', () => {
+describe('ParticipantRepository.ofSportLeague', () => {
   /** A golfer of one name in two sport leagues, and a retired one in the first. */
   async function twoLeaguesOfGolfers() {
     const sport = await golfSport();
@@ -774,18 +773,10 @@ describe('ParticipantRepository.search', () => {
     return { tag, first, here, there, retired };
   }
 
-  it('[every-league] finds a name\'s matches in every sport league when none is named', async () => {
-    const { tag, here, there, retired } = await twoLeaguesOfGolfers();
+  it('lists the named sport league\'s participants by name, a retired one too, and leaves another league\'s out', async () => {
+    const { first, here, retired } = await twoLeaguesOfGolfers();
 
-    const found = await new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).search(`Golfer ${tag}`, {});
-
-    expect(found.map((participant) => participant.id)).toEqual([here.id, retired.id, there.id]);
-  });
-
-  it('[one-league] finds a name\'s matches in the named sport league only, leaving another league\'s out', async () => {
-    const { tag, first, here, retired } = await twoLeaguesOfGolfers();
-
-    const found = await new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).search(`Golfer ${tag}`, { sportLeagueId: first.id });
+    const found = await new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).ofSportLeague(first.id);
 
     expect(found.map((participant) => participant.id)).toEqual([here.id, retired.id]);
   });
@@ -908,8 +899,8 @@ describe('removing a test slot and an unused sport league', () => {
   });
 });
 
-describe('ParticipantRepository — search and matching', () => {
-  it('returns every match of a search unpaged', async () => {
+describe('ParticipantRepository — listing and writes', () => {
+  it('lists a sport league\'s whole catalog unpaged', async () => {
     const sport = await golfSport();
     const league = await participantLeagueId(getPrisma(), sport.id);
     const participants = new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
@@ -917,33 +908,7 @@ describe('ParticipantRepository — search and matching', () => {
       await createParticipant(sport.id, `Search Golfer ${String(index).padStart(2, '0')}`);
     }
 
-    expect(await participants.search('Search Golfer', { sportLeagueId: league })).toHaveLength(60);
-  });
-
-  it('finds a player by their team\'s name or abbreviation on the current Season\'s roster, and not by a team from another Season', async () => {
-    const prisma = getPrisma();
-    const league = await insertTestSportLeague(prisma, { sport: Sport.FOOTBALL, name: `Roster Search ${randomUUID().slice(0, 8)}`, championshipYear: 2026 });
-    const { currentSeasonId } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: league.id }, select: { currentSeasonId: true } });
-    if (currentSeasonId === null) throw new Error('A test sport league starts with a current Season.');
-    const earlierSeasonId = await fixtureSeasonId(prisma, league.id, 2025);
-    const chiefs = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Kansas City Chiefs', abbreviation: 'KC', participantType: ParticipantType.TEAM } });
-    const bills = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Buffalo Bills', abbreviation: 'BUF', participantType: ParticipantType.TEAM } });
-    const qb = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: league.id, code: 'QB', displayOrder: 1, isFieldEligible: true } });
-    const mahomes = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Patrick Mahomes', participantType: ParticipantType.INDIVIDUAL } });
-    const chiefsNow = await seasonTeamIdOf(prisma, { sportLeagueId: league.id, sportLeagueSeasonId: currentSeasonId, participantId: chiefs.id });
-    const billsEarlier = await seasonTeamIdOf(prisma, { sportLeagueId: league.id, sportLeagueSeasonId: earlierSeasonId, participantId: bills.id });
-    await prisma.sportLeagueSeasonParticipantTeam.createMany({
-      data: [
-        { sportLeagueId: league.id, sportLeagueSeasonId: currentSeasonId, participantId: mahomes.id, seasonTeamId: chiefsNow, sportLeaguePositionId: qb.id, lastSeenAt: new Date() },
-        { sportLeagueId: league.id, sportLeagueSeasonId: earlierSeasonId, participantId: mahomes.id, seasonTeamId: billsEarlier, sportLeaguePositionId: qb.id, lastSeenAt: new Date() },
-      ],
-    });
-    const participants = new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
-    const idsFor = async (query: string) => (await participants.search(query, { sportLeagueId: league.id })).map((participant) => participant.id);
-
-    await expect(idsFor('chiefs')).resolves.toEqual([chiefs.id, mahomes.id]);
-    await expect(idsFor('KC')).resolves.toEqual([chiefs.id, mahomes.id]);
-    await expect(idsFor('Bills')).resolves.toEqual([bills.id]);
+    expect((await participants.ofSportLeague(league)).filter((participant) => participant.name.startsWith('Search Golfer '))).toHaveLength(60);
   });
 
   it('creates a participant, reads it by id, and updates only the fields given', async () => {
@@ -974,14 +939,14 @@ describe('ParticipantRepository — search and matching', () => {
     await expect(participants.findById(randomUUID())).resolves.toBeNull();
   });
 
-  it('lists every participant of the sport league by name, inactive ones too, for an empty search', async () => {
+  it('lists every participant of the sport league by name, inactive ones too', async () => {
     const sport = await golfSport();
     const league = await participantLeagueId(getPrisma(), sport.id);
     const participants = new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
     const active = await createParticipant(sport.id, 'Active Golfer');
     const retired = await getPrisma().participant.create({ data: { sportLeagueId: league, name: 'Retired Golfer', participantType: 'INDIVIDUAL', status: 'INACTIVE' } });
 
-    expect((await participants.search('  ', { sportLeagueId: league })).map((participant) => participant.id)).toEqual([active.id, retired.id]);
+    expect((await participants.ofSportLeague(league)).map((participant) => participant.id)).toEqual([active.id, retired.id]);
   });
 
   it('edits the short name and ranking it is given, and writes the facts an override may hold only through writeFacts, reading the participant back as saved', async () => {
