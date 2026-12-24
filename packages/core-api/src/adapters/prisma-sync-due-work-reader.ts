@@ -260,7 +260,7 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
         contestSlots: {
           where: { contest: ACTIVE_CONTEST },
           // Each covering contest's slots in the order they are played, as every contest read orders them.
-          select: { contest: { select: { seasonSlots: { select: { seasonSlot: { select: { id: true, status: true, startsAt: true, ...SLOT_END_SELECT, ...COVERED_SLOT_PLAY_ORDER_SELECT } } }, orderBy: COVERED_SLOT_ORDER } } } },
+          select: { contest: { select: { seasonSlots: { select: { seasonSlot: { select: { status: true, ...SLOT_END_SELECT, ...COVERED_SLOT_PLAY_ORDER_SELECT } } }, orderBy: COVERED_SLOT_ORDER } } } },
           orderBy: { contestId: 'asc' },
         },
       },

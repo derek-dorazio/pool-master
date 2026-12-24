@@ -62,6 +62,7 @@ export * from './admin-overrides';
 export * from './sport-rows';
 export * from './event-match-format';
 export * from './template-coverage';
+export * from './play-order';
 export * from './sports';
 export * from './squares';
 export * from './cup-points';
