@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
 import { conceptsFor, contextFor, modelsUsedBy, parseSchema } from './model-context.mjs';
@@ -80,6 +81,87 @@ describe('model context hook', () => {
     assert.match(text, /\*Seasons, phases and slots\*/);
     assert.doesNotMatch(text, /Words that mean more than one thing/);
     assert.doesNotMatch(text, /A league is a tenant/);
+  });
+
+  it('prefers a section whose heading names the model over a shorter one that names it only in passing (#2859)', () => {
+    const doc = [
+      '### Contest',
+      '',
+      'A league\'s game on one or more events: who may enter, how it is scored and when it settles. Its entries are its squads\' picks, and its status moves through one owner.',
+      '',
+      '### Words that mean more than one thing',
+      '',
+      '- **Field**: a `Contest`\'s pickable rows.',
+    ].join('\n');
+    const text = conceptsFor(doc, 'Contest');
+    assert.match(text, /^\*Contest\*:\nA league's game/);
+    assert.doesNotMatch(text, /Words that mean more than one thing/);
+  });
+
+  it('falls back to the smallest section that names the model in passing when none is about it', () => {
+    const doc = [
+      '### Entries and picks',
+      '',
+      'What a squad picks.',
+      '',
+      '- A pick is in one `Contest`, and this section runs on a little longer than the other one does.',
+      '',
+      '### Squads',
+      '',
+      'A league member\'s team.',
+      '',
+      '- It enters a `Contest`.',
+    ].join('\n');
+    const text = conceptsFor(doc, 'Contest');
+    assert.match(text, /^\*Squads\*:/);
+    assert.doesNotMatch(text, /Entries and picks/);
+  });
+
+  it('cuts a text past the cap at the end of a whole paragraph or bullet, never mid-sentence (#2859)', () => {
+    const paragraph = (n) => `Paragraph ${String(n)} about the \`Contest\` model, written out at length so that several of them run past the cap. ${'More words. '.repeat(12)}`;
+    const doc = ['### Contest', '', ...Array.from({ length: 12 }, (_unused, n) => [paragraph(n + 1), '']).flat()].join('\n');
+    const text = conceptsFor(doc, 'Contest');
+    const [kept, note] = text.split('\n… (cut; read ');
+    assert.ok(note?.startsWith('rules/domain-model-concepts.md *Contest*'));
+    assert.ok(kept.length <= 1800);
+    assert.match(kept, /More words\.$/);
+    assert.doesNotMatch(kept, /Paragraph 12/);
+  });
+
+  it("ends every schema model's concepts text from the real doc on a whole sentence or row, with the named section's heading shown (#2859)", () => {
+    const repoFile = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+    const realConcepts = repoFile('rules/domain-model-concepts.md');
+    const modelNames = [...parseSchema(repoFile('packages/core-api/prisma/schema.prisma')).keys()];
+    const broken = [];
+    for (const modelName of modelNames) {
+      const text = conceptsFor(realConcepts, modelName);
+      const cut = text.match(/\n… \(cut; read \S+ \*(.+)\*\)$/);
+      if (!cut) continue;
+      const kept = text.slice(0, cut.index).trimEnd();
+      if (cut[1] !== 'Vocabulary' && !kept.includes(`*${cut[1]}*:`)) broken.push(`${modelName}: section *${cut[1]}* not shown`);
+      if (!/[.|:)!?]$/.test(kept)) broken.push(`${modelName}: ends mid-sentence "${kept.slice(-30)}"`);
+    }
+    assert.ok(modelNames.length > 100);
+    assert.deepEqual(broken, []);
+  });
+
+  it('cuts rows alone past the cap at the end of a whole row (#2859)', () => {
+    const row = (n) => `| \`Contest\` row ${String(n)} | ${'a long cell that runs on '.repeat(6)}|`;
+    const doc = ['## Vocabulary', '', ...Array.from({ length: 20 }, (_unused, n) => row(n + 1))].join('\n');
+    const [kept] = conceptsFor(doc, 'Contest').split('\n… (cut; read ');
+    assert.ok(kept.length <= 1800);
+    assert.match(kept, /\|$/);
+    assert.doesNotMatch(kept, /row 20 /);
+  });
+
+  it('keeps the chosen section\'s heading and opening when the rows alone would fill the cap (#2859)', () => {
+    const row = (n) => `| \`Contest\` row ${String(n)} | ${'a long cell that runs on '.repeat(6)}|`;
+    const doc = ['## Vocabulary', '', ...Array.from({ length: 20 }, (_unused, n) => row(n + 1)), '', '### Contest', '', `A \`Contest\` is one game a league runs. ${'It has more to say. '.repeat(60)}`].join('\n');
+    const [kept, note] = conceptsFor(doc, 'Contest').split('\n… (cut; read ');
+    assert.ok(note?.startsWith('rules/domain-model-concepts.md *Contest*'));
+    assert.ok(kept.length <= 1800);
+    assert.match(kept, /\*Contest\*:\nA `Contest` is one game a league runs\./);
+    assert.match(kept, /say\.$/);
   });
 
   it("gives a used model's full comments and a linked model's Definitive for line, and quotes the Model-question rule", () => {

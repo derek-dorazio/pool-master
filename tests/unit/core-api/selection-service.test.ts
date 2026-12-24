@@ -1422,6 +1422,23 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
     expect([...recorded.fieldOrder].sort()).toEqual(['sep-a', 'sep-b', 'sep-c']);
   });
 
+  it('deals a seated event\'s draw only from the teams its seats hold, never a field team holding no seat, and refuses one its seated teams cannot deal (#2971)', async () => {
+    // The field holds four teams; the bracket seats two of them (a tournament's knockout, whose field keeps its group-stage teams).
+    const seated = setup({ ...DRAW, entries: [entry(ENTRY_ID, SQUAD_ID)] });
+    (seated.deps.field.findSeatedTeams as jest.Mock).mockResolvedValue(new Set(['p-a', 'p-c']));
+
+    await seated.service.runDraw(runDraw);
+
+    const [[recorded]] = seated.recordDraw.mock.calls;
+    expect([...recorded.fieldOrder].sort()).toEqual(['sep-a', 'sep-c']);
+    expect(recorded.entries.flatMap((drawn) => drawn.sportEventParticipantIds).sort()).toEqual(['sep-a', 'sep-c']);
+
+    const tooFew = setup({ ...DRAW, entries: [...DRAW.entries] });
+    (tooFew.deps.field.findSeatedTeams as jest.Mock).mockResolvedValue(new Set(['p-a', 'p-c']));
+    await expect(tooFew.service.runDraw(runDraw)).rejects.toMatchObject({ code: 'CONTEST_DRAW_FIELD_TOO_SMALL', statusCode: 409 });
+    expect(tooFew.recordDraw).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['CONTEST_NOT_RANDOM_DRAW for a contest of another contest type', { contest: { contestType: ContestType.TIERED }, configuration: {} }],
     ['CONTEST_DRAW_ALREADY_RUN for a contest already drawn', { contest: { ...DRAW.contest, drawnAt: DRAWN_AT } }],

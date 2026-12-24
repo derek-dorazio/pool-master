@@ -538,6 +538,8 @@ export class InMemorySportEvents {
   rosterSetupCounts = new Map<string, number>();
   /** Each event's empty bracket seats (#2182), by event id; an event not listed has no seats. */
   emptySeatCounts = new Map<string, number>();
+  /** Each seated event's seated teams (#2971), by event id: the participants its seats hold. */
+  seatedTeams = new Map<string, Set<string>>();
   /** Each event's competition's seed groups (10h.2f), as a test sets them: what a test bracket names by code. */
   eventSeedGroups = new Map<string, { id: string; code: string; name: string }[]>();
   /** Each Season's championship year (#2003), which an event reads through its Season. */
@@ -1153,6 +1155,7 @@ export class InMemorySportEvents {
       findPlayerFieldForEvent: async () => [],
       findBySportEvents: async (sportEventIds) => [...new Set(sportEventIds)].sort(compareText).flatMap((sportEventId) => bySeed(sportEventId)),
       isSeated: async (sportEventId) => this.emptySeatCounts.has(sportEventId),
+      findSeatedTeams: async (sportEventId) => this.seatedTeams.get(sportEventId) ?? (this.emptySeatCounts.has(sportEventId) ? new Set() : null),
       findFieldForEvent: async ({ sportEventId, sportLeagueId }, seasonSlotId) => bySeed(sportEventId).map((entry) => this.fieldRow(entry, sportLeagueId, seasonSlotId)),
       findFieldsForEvents: async (events) => events.flatMap(({ sportEventId, sportLeagueId }) => bySeed(sportEventId).map((entry) => this.fieldRow(entry, sportLeagueId))),
       findFieldRow: async ({ sportEventId, sportLeagueId }, sportEventParticipantId) => {
