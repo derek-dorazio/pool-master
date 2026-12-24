@@ -101,10 +101,17 @@ const BUILDERS: Readonly<Partial<Record<string, (context: CreateContext) => Prom
     const { squadId, owner } = await newTeamOfA(world);
     return { caller: world.a.commissioner, url: `/api/v1/leagues/${world.a.ids.id}/squads/${squadId}/owners/${owner.user.id}/replace`, payload: { email: `route-create-${fresh()}@integration.test` } };
   },
-  acceptInvitation: async ({ world }) => {
+  acceptInvitation: async () => {
+    // A league of the call's own, not league A: a league's first three joins of a US Eastern day
+    // are told to its commissioners at once and the rest the next day (#3446), so in league A,
+    // which many cases join, whether a join is told depends on the hour the suite runs (#3791).
+    const commissioner = await createTestUser({ displayName: `Route Create ${fresh()}` });
+    const created = await getApp().inject({ method: 'POST', url: '/api/v1/leagues/', headers: commissioner.headers, payload: buildCreateLeaguePayload(`Route accept ${fresh()}`) });
+    if (created.statusCode >= 300) throw new Error(`route table creates: POST /api/v1/leagues/ answered ${String(created.statusCode)} ${created.body}`);
+    const { id: leagueId } = created.json<{ league: { id: string } }>().league;
     const user = await createTestUser();
-    await post(world.a.commissioner, `/api/v1/leagues/${world.a.ids.id}/invitations`, { emails: [user.user.email] });
-    const { inviteCode } = await getPrisma().leagueInvitation.findFirstOrThrow({ where: { leagueId: world.a.ids.id, email: user.user.email }, select: { inviteCode: true } });
+    await post(commissioner, `/api/v1/leagues/${leagueId}/invitations`, { emails: [user.user.email] });
+    const { inviteCode } = await getPrisma().leagueInvitation.findFirstOrThrow({ where: { leagueId, email: user.user.email }, select: { inviteCode: true } });
     return { caller: user, url: '/api/v1/invitations/accept', payload: { inviteCode } };
   },
   acceptTeamOwnerInvitation: async ({ world }) => {
