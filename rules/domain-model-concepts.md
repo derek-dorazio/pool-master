@@ -348,7 +348,10 @@ side n), and a `RESEEDED` round's matches are paired from seeds as the round bef
 - **A feed game belongs to a bracket match only when its two teams are exactly the match's two
   sides and it kicks off after both sides were set** (`teamSetAt`), so an earlier regular-season
   meeting never links. Two games that both fit are not told apart by order: the slot raises
-  `GAMES_UNPLACED` for a root admin to confirm.
+  `GAMES_UNPLACED` for a root admin to confirm. Where the feed places a game in a round, the
+  stated round and its two teams are its identity, and it belongs to that round's match of those
+  teams whatever its kickoff: the "kicks off after both sides were set" test applies only where the
+  feed states no round (#3734).
 - **Where a competition's field comes from** is the competition's `fieldSource`: the feed's teams
   (`FEED`), or the teams a root admin seats (`SEATS`, the CFP), in which case seating a team puts
   it on the field.
