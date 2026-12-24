@@ -6,22 +6,24 @@
  * the World Cup's matchday pick'em straight up on matchday 1: the member backs side 1 in every game,
  * scoring a point for each game side 1 won and nothing for a draw, as a draw pick is not offered
  * (#2016). The knockout releases too: the set states FIFA's ranking before the tournament, which
- * tiers its seated field; its contests are the rest of #2971.
+ * tiers its seated field. Its sweepstake is drawn from the 32 seated teams alone (#2971 slice C):
+ * each entry's team scores 1 point for a Round of 32 win, doubling each round to 16 for the final.
  */
-import { getContest, getEvent, getEventBracket, getPickEmLeaderboard, releaseEvent } from '@poolmaster/contract/sdk';
+import { getContest, getContestLeaderboard, getEvent, getEventBracket, getPickEmLeaderboard, listEventRounds, releaseEvent, runContestDraw } from '@poolmaster/contract/sdk';
 import { ContestStatus } from '@poolmaster/shared/domain';
 import { PrismaClient } from '@prisma/client';
 import { dueMomentsOf, loadCommittedSet, openFindingsLeft, playCommittedSet } from './committed-set';
 import { must, SEASON_DATABASE_URL } from './harness';
 import { contestFromSetup, enter, entrySlotOf, pickSlot, seasonCast } from './journey';
 import { SeasonRun } from './run';
+import { scoreOfText } from '../support/score-text';
 
 const SET = 'soccer-2026-fifa-world-cup/world-cup';
 const MATCHDAY_ONE = 'fifa-world-cup-2026-matchday-1';
 const MATCHDAYS = [MATCHDAY_ONE, 'fifa-world-cup-2026-matchday-2', 'fifa-world-cup-2026-matchday-3'] as const;
 const KNOCKOUT = 'fifa-world-cup-2026';
-/** The round of 32's first kickoff day: every document due before it is the group stage's. */
-const KNOCKOUT_STARTS = '2026-06-28T00:00:00.000Z';
+/** The knockout's scored rounds in play order: a win in the nth scores 2^(n-1) under Escalating; the third-place match scores nothing. */
+const SCORED_ROUNDS = ['ROUND_OF_32', 'ROUND_OF_16', 'QUARTERFINAL', 'SEMIFINAL', 'FINAL'] as const;
 /**
  * Of matchday 1's 24 games, those side 1 won (the away side, the team the source file lists
  * second; the home side won 12) and those drawn, as openfootball's 2026 file states them.
@@ -35,7 +37,7 @@ afterAll(async () => {
   await run?.stop();
 });
 
-test('loads the 2026 World Cup as three group matchday events and a seated knockout event that releases on its stated FIFA ranking, then runs the matchday pick\'em on matchday 1, settling a point for each game side 1 won and nothing for a draw', async () => {
+test('loads the 2026 World Cup as three group matchday events and a seated knockout event that releases on its stated FIFA ranking, runs the matchday pick\'em on matchday 1, settling a point for each game side 1 won and nothing for a draw, and runs the knockout sweepstake drawn from the 32 seated teams, each team scoring 1 for a Round of 32 win, doubling each round', async () => {
   const started = await SeasonRun.start([], () => ({}));
   run = started;
   const a = started.admin;
@@ -59,7 +61,8 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
   // Before a ball is kicked the knockout's 32 seats are filled, each by a different team: the
   // round of 32's sides, and no later round's.
   const bracket = (await must(getEventBracket({ client: a, path: { eventId: knockoutId } }), 'Read the knockout\'s bracket')).matches;
-  expect(new Set(bracket.flatMap((match) => match.sides.map((side) => side.sportEventParticipantId)).filter((id) => id !== null)).size).toBe(32);
+  const seated = new Set(bracket.flatMap((match) => match.sides.map((side) => side.sportEventParticipantId)).filter((id) => id !== null));
+  expect(seated.size).toBe(32);
 
   // The three matchdays are released, and so is the knockout: its field is tiered by the ranking the
   // set states, so it is ready.
@@ -84,8 +87,19 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
   expect(picked.games).toHaveLength(24);
   expect(picked.games.every((game) => game.pick !== null)).toBe(true);
 
-  // --- The group stage is played, then the pick'em settles -----------------------------------------
-  await playCommittedSet(a, committed, new Date(Date.now() - 60_000), dueMomentsOf(committed).filter((due) => due < KNOCKOUT_STARTS));
+  // --- The knockout sweepstake: the draw deals each entry one of the 32 seated teams -----------------
+  const sweepstake = await contestFromSetup(commissioner.client, north.leagueId, sportLeagueId, 'world-cup-random-draw-doubling', [knockoutId], 'Knockout Sweepstake');
+  expect(sweepstake.status).toBe(ContestStatus.OPEN);
+  await enter(commissioner, sweepstake.id);
+  await enter(member, sweepstake.id);
+  const dealt = await must(runContestDraw({ client: commissioner.client, path: { contestId: sweepstake.id } }), 'Run the draw');
+  expect(dealt.entries.map((entry) => entry.status)).toEqual(['SUBMITTED', 'SUBMITTED']);
+
+  // --- The tournament is played, then the pick'em settles -----------------------------------------
+  // The whole played set is sent once, as the QA load sends it: no World Cup round is reseeded, so
+  // nothing waits on a round before it (#3715), and one send of 112 documents stays well inside the
+  // root admin's request limit, where 92 sends of the set through each due moment do not (#3227).
+  await playCommittedSet(a, committed, dueMomentsOf(committed).slice(-1));
   // Nothing is left open.
   expect(await openFindingsLeft(a)).toEqual([]);
   expect((await must(getEvent({ client: a, path: { eventId: matchdayId } }), 'Read matchday 1')).event.status).toBe('COMPLETED');
@@ -97,5 +111,27 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
   expect((await must(getContest({ client: member.client, path: { contestId: pickEm.id } }), 'Read the pick\'em')).contest.status).toBe(ContestStatus.COMPLETED);
   const board = await must(getPickEmLeaderboard({ client: member.client, path: { contestId: pickEm.id } }), 'Read the pick\'em leaderboard');
   expect(board.entries.map((entry) => entry.totalPoints)).toEqual([MATCHDAY_ONE_WON_BY_SIDE_ONE]);
+
+  // --- The knockout was played too, so the sweepstake settles ---------------------------------------
+  expect((await must(getEvent({ client: a, path: { eventId: knockoutId } }), 'Read the knockout')).event.status).toBe('COMPLETED');
+  const slotKindOf = new Map((await must(listEventRounds({ client: a, path: { eventId: knockoutId } }), 'Read the knockout\'s rounds')).rounds.map((round) => [round.roundNumber, round.slot.slotKind]));
+  // A team's points: each win in a scored round, 1 in the Round of 32, doubling each round.
+  const pointsOf = new Map<string, number>();
+  for (const match of (await must(getEventBracket({ client: a, path: { eventId: knockoutId } }), 'Read the played knockout')).matches) {
+    const scoredRound = SCORED_ROUNDS.findIndex((slotKind) => slotKind === slotKindOf.get(match.roundNumber));
+    const winner = match.sides.find((side) => side.outcome === 'WON')?.sportEventParticipantId;
+    if (scoredRound < 0 || winner === undefined || winner === null) continue;
+    pointsOf.set(winner, (pointsOf.get(winner) ?? 0) + 2 ** scoredRound);
+  }
+  expect(Math.max(...pointsOf.values())).toBe(31);
+  expect((await must(getContest({ client: member.client, path: { contestId: sweepstake.id } }), 'Read the sweepstake')).contest.status).toBe(ContestStatus.COMPLETED);
+  const sweepstakeBoard = await must(getContestLeaderboard({ client: member.client, path: { contestId: sweepstake.id } }), 'Read the sweepstake leaderboard');
+  expect(sweepstakeBoard.entries).toHaveLength(2);
+  for (const entry of sweepstakeBoard.entries) {
+    expect(entry.picks).toHaveLength(1);
+    const [pick] = entry.picks;
+    expect(seated.has(pick.sportEventParticipantId)).toBe(true);
+    expect(scoreOfText(entry.totalScoreText)).toBe(pointsOf.get(pick.sportEventParticipantId) ?? 0);
+  }
   expect([started.vendor.unscripted, started.vendor.violations, started.vendor.failures]).toEqual([[], [], []]);
 }, 20 * 60 * 1000);

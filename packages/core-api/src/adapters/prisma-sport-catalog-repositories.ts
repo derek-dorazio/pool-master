@@ -13,7 +13,7 @@ import { SPORT_LEAGUE_ORDER } from './sport-league-order';
 import { PrismaSlotProviderMatchType, type Prisma } from '@prisma/client';
 import { dayOnlySlotsDueInBand, seasonSlotStartingWithinWhere, sportEventSlotDueWhere } from './prisma-season-slot-started';
 import { slotLockedWhere } from './prisma-lock';
-import { readSeatSeeds, seededBySeat } from './seat-seeds';
+import { readSeatedTeams, readSeatSeeds, seededBySeat } from './seat-seeds';
 import { PLAY_IN_LINK_SELECT, toPlayInLink } from './prisma-bracket-seat-repository';
 import { EVENT_LINK_SEASON_SLOT_SELECT, writeEventPlayInLinks } from './prisma-play-in-link-copy';
 import { FIELD_ROWS, forgettingFieldRows } from './field-rows';
@@ -1644,6 +1644,10 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
   async isSeated(sportEventId: string): Promise<boolean> {
     // The field read's own seat read, remembered for the request, answers it.
     return (await readSeatSeeds(this.prisma, [sportEventId])).has(sportEventId);
+  }
+
+  async findSeatedTeams(sportEventId: string): Promise<ReadonlySet<string> | null> {
+    return (await readSeatedTeams(this.prisma, [sportEventId])).get(sportEventId) ?? null;
   }
 
   async findBySportEvents(sportEventIds: readonly string[]): Promise<SportEventParticipant[]> {
