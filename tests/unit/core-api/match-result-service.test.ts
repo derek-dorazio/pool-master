@@ -40,7 +40,7 @@ const RESULT_ENTRIES: TestEntryPoints<MatchResultService> = {
   enterResult: viaAdmin(),
   enterGameStatus: viaAdmin(),
   writeGameStatus: viaAdmin(),
-  writeFedGameStatus: viaJobHandler,
+  writeFedGameStatuses: viaJobHandler,
   saveSideLine: viaAdmin(),
   saveSideFinal: viaAdmin(),
   saveSidePeriodScores: viaAdmin(),
@@ -102,8 +102,16 @@ class HomeAwayResults {
 
   /** The feed's status of the match's Game 1 as the score sync writes it (#3748). */
   async writeFedGameStatus(sportEventId: string, place: MatchPlace, status: MatchStatus) {
-    const { after, ...moved } = await this.service.writeFedGameStatus(sportEventId, await this.gameOneOf(sportEventId, place), status, FED_FACTS);
+    const outcome = expectDefined((await this.service.writeFedGameStatuses(sportEventId, [{ gameId: await this.gameOneOf(sportEventId, place), status }], FED_FACTS)).at(0));
+    if ('refused' in outcome) throw outcome.refused;
+    const { after, ...moved } = outcome.written;
     return { after: after.map(homeAwayOf), ...moved };
+  }
+
+  /** The feed's statuses of several matches' Games 1 in one batch, each answered written or refused. */
+  async writeFedGameStatuses(sportEventId: string, moves: readonly { place: MatchPlace; status: MatchStatus }[]) {
+    const asked = await Promise.all(moves.map(async ({ place, status }) => ({ gameId: await this.gameOneOf(sportEventId, place), status })));
+    return (await this.service.writeFedGameStatuses(sportEventId, asked, FED_FACTS)).map((outcome) => ('refused' in outcome ? outcome.refused.code : outcome.written.wrote.length > 0));
   }
 
   private async gameOneOf(sportEventId: string, place: MatchPlace): Promise<string> {
@@ -921,8 +929,39 @@ describe('MatchResultService.enterGameStatus', () => {
   });
 });
 
+// #3766: a result on a cancelled game changes play its slot may have settled without.
+describe('MatchResultService on a final the feed sends for a cancelled game (#3766)', () => {
+  it('checks the result against its settled slot before it writes, naming its Game, as a correction of a final is checked', async () => {
+    const { store, event } = await week();
+    const checked: unknown[][] = [];
+    const service = new HomeAwayResults({
+      domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF,
+      settledSlots: { ...NO_SETTLED_SLOTS.settledSlots, raiseIfSettled: (...args) => { checked.push(args); return Promise.resolve(); } },
+    });
+    await service.writeFedGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.CANCELLED);
+    const first = expectDefined(store.matchRows.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 })), 'match 1');
+
+    await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
+
+    expect(checked).toEqual([[event.id, [first.slot.seasonSlotId], [{ id: expectDefined(first.games[0]).id, seasonSlotId: first.slot.seasonSlotId }]]]);
+  });
+
+  it('checks no settled slot for a first result on a game still to be played', async () => {
+    const { store, event } = await week();
+    const checked: unknown[][] = [];
+    const service = new HomeAwayResults({
+      domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF,
+      settledSlots: { ...NO_SETTLED_SLOTS.settledSlots, raiseIfSettled: (...args) => { checked.push(args); return Promise.resolve(); } },
+    });
+
+    await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
+
+    expect(checked).toEqual([]);
+  });
+});
+
 // #3748: the feed calling off a single game, as the score sync writes it through the status owner.
-describe('MatchResultService.writeFedGameStatus', () => {
+describe('MatchResultService.writeFedGameStatuses', () => {
   it('cancels a single game the feed calls off, match and Game 1 together, with its squares settling job, and answers what it wrote and that it decided the game', async () => {
     const { store, event } = await week();
     const settlement = gameSettlement();
@@ -957,6 +996,32 @@ describe('MatchResultService.writeFedGameStatus', () => {
     expect([back.wrote, back.decided]).toEqual([[EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, EventWrite.GAMES_CANCELLED], false]);
     await service.writeFedGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.CANCELLED);
     await expect(service.writeGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.IN_PROGRESS)).rejects.toMatchObject({ code: 'GAME_STATUS_INVALID', statusCode: 422 });
+  });
+
+  it('answers each move of a batch on its own, a refused one leaving the others written, and refuses every move of a draft week', async () => {
+    const { service, event } = await week();
+
+    const answered = await service.writeFedGameStatuses(event.id, [
+      { place: { roundNumber: 1, matchNumber: 1 }, status: MatchStatus.CANCELLED },
+      { place: { roundNumber: 1, matchNumber: 2 }, status: MatchStatus.COMPLETED },
+    ]);
+    expect(answered).toEqual([true, 'GAME_STATUS_INVALID']);
+
+    event.status = SportEventStatus.DRAFT;
+    expect(await service.writeFedGameStatuses(event.id, [{ place: { roundNumber: 1, matchNumber: 2 }, status: MatchStatus.CANCELLED }])).toEqual(['SPORT_EVENT_NOT_RELEASED']);
+    expect(await service.writeFedGameStatuses(event.id, [])).toEqual([]);
+  });
+
+  it('lets a failure that is not a refusal fail the batch, reading the event or writing a move', async () => {
+    const { store, event } = await week();
+    const sportEvents = store.sportEventRepo();
+    const matches = store.matchRepo();
+    const service = new HomeAwayResults({ domainEvents: testDomainEvents(), sportEvents, matches, now: () => AS_OF });
+    jest.spyOn(sportEvents, 'findById').mockRejectedValueOnce(new Error('connection lost'));
+    await expect(service.writeFedGameStatuses(event.id, [{ place: { roundNumber: 1, matchNumber: 1 }, status: MatchStatus.CANCELLED }])).rejects.toThrow('connection lost');
+
+    jest.spyOn(matches, 'applyResult').mockRejectedValueOnce(new Error('connection lost'));
+    await expect(service.writeFedGameStatuses(event.id, [{ place: { roundNumber: 1, matchNumber: 1 }, status: MatchStatus.CANCELLED }])).rejects.toThrow('connection lost');
   });
 
   it('refuses (422 MATCH_IN_BRACKET) a bracket game the feed calls off, as it refuses a root admin\'s cancel', async () => {

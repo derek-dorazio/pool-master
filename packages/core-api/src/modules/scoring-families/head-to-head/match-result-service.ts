@@ -178,6 +178,29 @@ function seriesWinsOf(match: SportEventRoundMatch, sideNumber: number): number {
  * corrected without changing the series' Game wins is no correction. That is deliberate while
  * contests score a series on its wins; one that reads a series' per-Game scores must compare them here.
  */
+/**
+ * Whether a result write changes the play a settled slot stood on (18.B), the one rule the result
+ * writer raises a settled slot by: a correction of a final result (`corrects`), or a result on a
+ * cancelled game, which its slot completed and settled without (#3766), whatever the source. A
+ * game put back on the schedule has no result yet, so its move raises none: the slot's status
+ * derivation tells a root admin the completed slot changed.
+ */
+/** A single game's status the feed states, for its status owner to write (#3748). */
+export interface FedGameStatusMove {
+  gameId: string;
+  status: MatchStatus;
+}
+
+/** What the status owner did with one move the feed states, the move as the caller asked it: written, with what it raised, or refused. */
+export type FedGameStatusOutcome<Move extends FedGameStatusMove = FedGameStatusMove> = Move & (
+  | { written: { after: SportEventRoundMatch[]; wrote: EventWrite[]; decided: boolean } }
+  | { refused: SportEventError }
+);
+
+function resultChangesSettledPlay(before: MatchStatus, corrects: boolean): boolean {
+  return corrects || before === MatchStatus.CANCELLED;
+}
+
 export function holdsResult(match: SportEventRoundMatch, result: ResultSides): boolean {
   if (match.status !== MatchStatus.COMPLETED || winnerSideNumberOf(match) !== result.winnerSideNumber) return false;
   const stored = storedResultSides(match, result);
@@ -420,6 +443,8 @@ export class MatchResultService {
     const winnerChanges = match.status !== MatchStatus.COMPLETED || winnerSideNumberOf(match) !== input.winnerSideNumber;
     // A different result on a final Match is a correction (18.B): stored, and raised when its slot has settled.
     const corrects = match.status === MatchStatus.COMPLETED && (!holdsResult(match, input) || match.ending !== ending);
+    // A final on a cancelled game changes play its slot may have settled without (#3766), raised the same way.
+    const changesSettledPlay = resultChangesSettledPlay(match.status, corrects);
     if (winnerChanges) {
       this.assertNextMatchOpen(sportEventId, bracket, match);
     }
@@ -444,7 +469,7 @@ export class MatchResultService {
     const loserTeam = match.sides.find((side) => side.sideNumber !== input.winnerSideNumber)?.sportEventParticipantId ?? null;
     const sideFills = input.winnerSideNumber === null ? [] : [this.advance(bracket, match, winnerTeam), loserAdvance(match, loserTeam)].flatMap((fill) => (fill === null ? [] : [fill]));
     // Raised before the write (SettledSlotCorrections says why).
-    if (corrects) {
+    if (changesSettledPlay) {
       const changedGames = result.gameOne === null ? [] : [{ id: result.gameOne.gameId, seasonSlotId: match.slot.seasonSlotId }];
       await this.deps.settledSlots.raiseIfSettled(sportEvent.id, [match.slot.seasonSlotId], changedGames);
     }
@@ -497,17 +522,36 @@ export class MatchResultService {
   }
 
   /**
-   * `writeGameStatus` as the score sync takes it (#3748): the feed calling off a single game, or
-   * listing one it called off again, scheduled, postponed or under way (`FEED_WRITTEN_GAME_STATUSES`),
-   * on a released event, with the event locked in the sync's unit of work; `facts` the feed's, its
-   * moment the play start of a game it puts back under way. The same refusals as a root admin's entry. It
-   * raises nothing itself: the sync's batch reports what it wrote (`wrote`) and the match it
-   * decided (`decided`), as it does for the results it records (#3113).
+   * `writeGameStatus` as the score sync takes it (#3748): the feed calling off single games, or
+   * listing ones it called off again, scheduled, postponed or under way (`FEED_WRITTEN_GAME_STATUSES`),
+   * on a released event, with the event locked and read once for the batch in the sync's unit of
+   * work; `facts` the feed's, its moment the play start of a game it puts back under way. Each move
+   * meets the same refusals as a root admin's entry, answered per move rather than thrown, so one
+   * refused game leaves the others written. It raises nothing itself: the sync's batch reports what
+   * each wrote (`wrote`) and the match it decided (`decided`), as it does for the results it records (#3113).
    */
-  async writeFedGameStatus(sportEventId: string, gameId: string, status: MatchStatus, facts: EnterableFactsWrite): Promise<{ after: SportEventRoundMatch[]; wrote: EventWrite[]; decided: boolean }> {
+  async writeFedGameStatuses<Move extends FedGameStatusMove>(sportEventId: string, moves: readonly Move[], facts: EnterableFactsWrite): Promise<FedGameStatusOutcome<Move>[]> {
+    if (moves.length === 0) return [];
     await this.lockEvent(sportEventId);
-    const { after, moved } = await this.moveGameStatus(await this.requireReleasedBracketEvent(sportEventId), gameId, status, FEED_WRITTEN_GAME_STATUSES, facts);
-    return { after, wrote: moved === null ? [] : resultWrote(moved.from, status), decided: moved?.cancels ?? false };
+    let event: SportEvent;
+    try {
+      event = await this.requireReleasedBracketEvent(sportEventId);
+    } catch (error) {
+      if (!(error instanceof SportEventError)) throw error;
+      return moves.map((move) => ({ ...move, refused: error }));
+    }
+    const outcomes: FedGameStatusOutcome<Move>[] = [];
+    // One at a time: each move's bracket is the one the next is read against, as the feed's results are.
+    for (const move of moves) {
+      try {
+        const { after, moved } = await this.moveGameStatus(event, move.gameId, move.status, FEED_WRITTEN_GAME_STATUSES, facts);
+        outcomes.push({ ...move, written: { after, wrote: moved === null ? [] : resultWrote(moved.from, move.status), decided: moved?.cancels ?? false } });
+      } catch (error) {
+        if (!(error instanceof SportEventError)) throw error;
+        outcomes.push({ ...move, refused: error });
+      }
+    }
+    return outcomes;
   }
 
   private async writeGameStatusOf(event: SportEvent, gameId: string, status: MatchStatus): Promise<SportEventRoundMatch[]> {

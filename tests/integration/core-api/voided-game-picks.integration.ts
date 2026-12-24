@@ -1,3 +1,4 @@
+import { recordStatements, statementCounts } from '../statement-log';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 /**
  * Picks on a game that will not be played in its week are voided (#2016), end to end against real
@@ -545,6 +546,41 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
     expect(await statusOf()).toBe(MatchStatus.SCHEDULED);
     expect(await lockOf(gameId)).toEqual(before);
     expect(expectDefined((await moved())[0])).toBeGreaterThan(0);
+  });
+
+  it('raises RESULT_CHANGED_AFTER_SETTLEMENT, with its automatic Re-settle due, when the feed sends the final of a game cancelled when its week completed: the week settled without it (#3766)', async () => {
+    const { week, feedSays, statusOf, findingKinds } = await completedWithoutTheCancelledGame();
+
+    await feedSays(ProviderGameState.FINAL, [24, 17]);
+
+    expect(await statusOf()).toBe(MatchStatus.COMPLETED);
+    expect(await findingKinds()).toContain(ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT);
+    const resettles = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { payload: true } });
+    const slots = await getPrisma().sportEventSlot.findMany({ where: { sportEventId: week.event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+    expect(resettles).toEqual(slots.map((slot) => ({ payload: expect.objectContaining({ seasonSlotId: slot.sportLeagueSeasonCompetitionSlotId }) })));
+  });
+
+  it('raises no RESULT_CHANGED_AFTER_SETTLEMENT when the feed puts back on the schedule a game cancelled when its week completed: there is no result to re-settle to (#3766)', async () => {
+    const { feedSays, findingKinds } = await completedWithoutTheCancelledGame();
+
+    await feedSays(ProviderGameState.SCHEDULED);
+
+    expect(await findingKinds()).not.toContain(ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT);
+  });
+
+  it('locks and reads the event once for a sync\'s call-offs, however many games it calls off: one or two games cancelled read the same events (#3748)', async () => {
+    const eventReads = async (calledOff: number) => {
+      const week = await providerWeek(WEEK_1);
+      await syncTheWeek(week.event.id);
+      const games = await Promise.all(week.games.slice(0, calledOff).map(async (each) => {
+        const game = expectDefined(each);
+        return { providerGameId: await week.providerGameId(game), homeTeamExternalId: week.teamId(game, HOME_SIDE), awayTeamExternalId: week.teamId(game, AWAY_SIDE), state: ProviderGameState.CANCELLED, homeScore: null, awayScore: null };
+      }));
+      const { statements } = await recordStatements(() => publish(week.event.id, games));
+      return statementCounts(statements).filter(([statement]) => statement === 'SELECT sport_events');
+    };
+
+    expect(await eventReads(2)).toEqual(await eventReads(1));
   });
 
   it('keeps a game\'s lock that has passed when the feed cancels the game and then lists it scheduled again: picks on it stay closed (#3748)', async () => {

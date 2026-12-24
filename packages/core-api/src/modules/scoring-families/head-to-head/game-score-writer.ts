@@ -110,7 +110,7 @@ export interface GameScoreWriterDeps {
   games: Pick<SportEventRoundMatchGameRepository, 'findBySportEvent' | 'findByProviderExternalIds' | 'applySync'>;
   eventParticipants: Pick<SportEventParticipantRepository, 'findByIds'>;
   mappings: Pick<ParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
-  results: Pick<MatchResultService, 'recordResult' | 'writeFedGameStatus'>;
+  results: Pick<MatchResultService, 'recordResult' | 'writeFedGameStatuses'>;
   /** The standing overrides of the event's period scores and side scores (#3281, #3284): read once, under the event's lock (#3501), each side's values decided by `decideAutoWrite`. */
   overrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
   /** The step every result writer takes before changing a COMPLETED slot's play (18.B): a decided Game's periods changing. */
@@ -1051,30 +1051,31 @@ async function writeFedGameStatuses(
   sportEventId: string,
   placed: readonly PlacedGame[],
 ): Promise<{ matches: ReadonlyMap<string, SportEventRoundMatch>; wrote: EventWrite[]; decidedMatchIds: string[]; rows: SyncWriteDetailRow[] }> {
+  const asked = placed.flatMap(({ feed, gameId, match }) => {
+    if (match.slot.seriesGames !== 1) return [];
+    const status = fedGameStatusOf(feed, match);
+    return status === null ? [] : [{ gameId, status, feed, match }];
+  });
+  const outcomes = await deps.results.writeFedGameStatuses(sportEventId, asked, { source: { kind: 'FEED', providerCode: deps.providerCode }, at: deps.now(), overrideEffects: [] });
   const matches = new Map<string, SportEventRoundMatch>();
   const wrote: EventWrite[] = [];
   const decidedMatchIds: string[] = [];
   const rows: SyncWriteDetailRow[] = [];
-  for (const { feed, gameId, match: placedMatch } of placed) {
-    if (placedMatch.slot.seriesGames !== 1) continue;
-    const match = matches.get(placedMatch.id) ?? placedMatch;
-    const status = fedGameStatusOf(feed, match);
-    if (status === null) continue;
-    const row = { id: match.id, entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH, providerCode: deps.providerCode, externalId: feed.providerGameId, internalId: match.id, name: describeMatchPlace(match, { sentenceStart: true }), before: { status: match.status }, after: { status } };
-    try {
-      const moved = await deps.results.writeFedGameStatus(sportEventId, gameId, status, { source: { kind: 'FEED', providerCode: deps.providerCode }, at: deps.now(), overrideEffects: [] });
-      for (const each of moved.after) matches.set(each.id, each);
-      wrote.push(...moved.wrote);
-      if (moved.decided) decidedMatchIds.push(match.id);
-      rows.push({ ...row, disposition: 'UPDATED' });
-    } catch (error) {
-      if (!(error instanceof SportEventError)) throw error;
+  for (const outcome of outcomes) {
+    const { feed, match } = outcome;
+    const row = { id: match.id, entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH, providerCode: deps.providerCode, externalId: feed.providerGameId, internalId: match.id, name: describeMatchPlace(match, { sentenceStart: true }), before: { status: match.status }, after: { status: outcome.status } };
+    if ('refused' in outcome) {
       deps.logger?.warn(
-        { action: 'liveScore.game.statusRefused', data: { sportEventId, ...matchPlaceOf(match), providerGameId: feed.providerGameId, status, code: error.code } },
+        { action: 'liveScore.game.statusRefused', data: { sportEventId, ...matchPlaceOf(match), providerGameId: feed.providerGameId, status: outcome.status, code: outcome.refused.code } },
         'The match refused the status a provider states for its game',
       );
       rows.push({ ...row, after: { status: match.status }, disposition: 'UNCHANGED' });
+      continue;
     }
+    for (const each of outcome.written.after) matches.set(each.id, each);
+    wrote.push(...outcome.written.wrote);
+    if (outcome.written.decided) decidedMatchIds.push(match.id);
+    rows.push({ ...row, disposition: 'UPDATED' });
   }
   return { matches, wrote, decidedMatchIds, rows };
 }
