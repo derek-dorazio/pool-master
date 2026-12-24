@@ -768,6 +768,9 @@ enum PrismaProviderSyncFindingReason {
   SLOT_GAME_NOT_MATCHED
   ROUNDS_NOT_SCORED
   RESULTS_DIFFER_FROM_STORED
+  RESULT_LOCKED_BY_NEXT_MATCH
+  MATCH_SIDES_NOT_SET
+  MATCH_RESULT_INVALID
 }
 
 /// Where a sync finding stands (#1999).
@@ -906,7 +909,7 @@ enum PrismaProviderSyncFindingKind {
   SLOT_NOT_PLAYED
   EVENT_LISTED_FOR_FINISHED_SLOT
   SERIES_GAMES_DO_NOT_FIT
-  FEED_CORRECTION_PAST_WINDOW
+  FEED_RESULT_NOT_APPLIED
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -7782,8 +7785,8 @@ model ProviderSyncFinding {
   /// How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games found;
   /// ROUNDS_NOT_SCORED: the rounds), for an EVENT_ROUNDS_MISMATCH the round count its feed
   /// states (#3653), and a SERIES_GAMES_DO_NOT_FIT finding's decided Games, with any the feed sends
-  /// past the series' length (#3656), and a FEED_CORRECTION_PAST_WINDOW finding's results that
-  /// differ from the stored ones (#3798); null otherwise.
+  /// past the series' length (#3656), and an event-level FEED_RESULT_NOT_APPLIED finding's results
+  /// that differ from the stored ones (#3798, #3833); null otherwise.
   /// Source: SYSTEM (with `reason`). Write: UPDATED.
   reasonCount              Int?                              @map("reason_count")
   /// The season type of the place the feed put games in, where the finding is about a place no
@@ -7831,8 +7834,10 @@ model ProviderSyncFinding {
   /// Source: FK (SportLeagueSeason). Write: ONCE.
   sportLeagueSeasonId      String?                           @map("sport_league_season_id") @db.Uuid
   /// The series match a SERIES_GAMES_DO_NOT_FIT finding is about (#3656): its Games, as the feed
-  /// states them, do not fit it. Part of the subject; null for every other kind, and never null for
-  /// this one (CHECK provider_sync_findings_series_match_check). A bracket reload that keeps the
+  /// states them, do not fit it; and the match whose fed final the scores write refused, for a
+  /// FEED_RESULT_NOT_APPLIED finding (#3833), null on that kind's event-level row (a whole batch
+  /// refused). Part of the subject; never null for the series kind, and null for every other kind
+  /// (CHECK provider_sync_findings_series_match_check). A bracket reload that keeps the
   /// match keeps the finding; one that removes the match takes it, and the next score sync raises
   /// it again on the new match if the Games still do not fit.
   /// Source: FK (SportEventRoundMatch). Write: ONCE.

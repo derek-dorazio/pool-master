@@ -144,6 +144,12 @@ export interface ProviderSyncFindingRepository {
   resolveOpenOfEventAtProviderExceptValues(question: OfEventAtProvider & { exceptProviderValues: readonly string[] }, resolvedAt: Date): Promise<number>;
   /** An event's findings naming a Provider about one of these provider values (#2476): the subjects a sync found fixed. */
   resolveOpenOfEventValues(question: OfEventAtProvider & { providerValues: readonly string[] }, resolvedAt: Date): Promise<number>;
+  /**
+   * An event's findings about the event alone or about this one match, whatever Provider they name
+   * (#3833): a root admin's entry on the match's Game decides on the feed's result for it, and on a
+   * whole batch the window refused. Another match's stay open.
+   */
+  resolveOpenOfEventAndMatch(question: OfEvent & { sportEventRoundMatchId: string }, resolvedAt: Date): Promise<number>;
   /** An event's findings naming a Provider about one of these matches (#3656): the series a score sync found its Games fit. */
   resolveOpenOfEventMatches(question: OfEventAtProvider & { sportEventRoundMatchIds: readonly string[] }, resolvedAt: Date): Promise<number>;
   /** The findings of one sync's subject (#2092): its league, its event (null for a league's events sync), Provider and sync kind. */

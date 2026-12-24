@@ -229,7 +229,7 @@ describe('ContestManagementService.offeringAtSlot', () => {
       playerSets: { findBuiltSlotIds: async () => new Set<string>() },
       matches: store.matchRepo(),
       rounds: store.roundRepo(),
-      seats: { ...NO_BRACKET_SEATS.seats, findForEvent: async () => null },
+      seats: { ...NO_BRACKET_SEATS.seats, findForEvents: async () => new Map() },
     });
     const deps = {
       contests: fakeContestRepo({ findCurrentWithPresetByLeague: jest.fn(async (_leagueId: string, _now: Date) => leagueContests) }),
