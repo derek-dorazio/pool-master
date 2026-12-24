@@ -86,6 +86,33 @@ describe('check-coverage-floors (#1483)', () => {
     assert.equal(failures.length, 0);
   });
 
+  it('judges only the changed files in local mode, so an unchanged file under its floor does not fail it', () => {
+    const coverage = {
+      ...fileCoverage('packages/core-api/src/adapters/a.ts', { total: 10, hit: 10 }),
+      ...fileCoverage('packages/core-api/src/adapters/b.ts', { total: 10, hit: 0 }),
+    };
+    const only = new Set(['packages/core-api/src/adapters/a.ts']);
+    const { results, failures } = checkCoverageFloors({ coverage, floors: [repositories()], root, only });
+    assert.deepEqual(results.map((r) => r.file), ['packages/core-api/src/adapters/a.ts']);
+    assert.equal(failures.length, 0);
+  });
+
+  it('fails a changed file under its floor in local mode', () => {
+    const coverage = fileCoverage('packages/core-api/src/adapters/a.ts', { total: 10, hit: 5 });
+    const only = new Set(['packages/core-api/src/adapters/a.ts']);
+    const { failures } = checkCoverageFloors({ coverage, floors: [repositories()], root, only });
+    assert.deepEqual(failures.map((f) => f.file), ['packages/core-api/src/adapters/a.ts']);
+  });
+
+  it('skips a floor no changed file falls under in local mode, rather than reporting it matched nothing', () => {
+    const coverage = fileCoverage('packages/core-api/src/adapters/a.ts', { total: 10, hit: 10 });
+    const only = new Set(['packages/core-api/src/modules/b.ts']);
+    const floors = [repositories({ exceptions: { 'packages/core-api/src/adapters/a.ts': { lines: 70, reason: 'x' } } })];
+    const { results, problems } = checkCoverageFloors({ coverage, floors, root, only });
+    assert.equal(results.length, 0);
+    assert.deepEqual(problems, []);
+  });
+
   it('holds a named exception to its own lower floor instead of the default', () => {
     const coverage = fileCoverage('packages/core-api/src/adapters/a.ts', { total: 10, hit: 7 });
     const floors = [

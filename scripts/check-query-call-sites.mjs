@@ -16,14 +16,20 @@
  *
  * There is no baseline: the check fails on any untested call.
  *
+ * `--changed[=<ref>]` is the local mode (rules/workflow-rules.md §3): only the query calls in files the
+ * branch changes against main (scripts/changed-since-main.mjs) are judged, against the records the
+ * integration files the change touches wrote. CI never passes it: CI judges every call.
+ *
  * Usage:
  *   node scripts/check-query-call-sites.mjs <records dir>...      check
  *   node scripts/check-query-call-sites.mjs --untested <dir>...   print untested calls by folder
+ *   node scripts/check-query-call-sites.mjs --changed <dir>...    check the changed files' calls only
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { changedArg, changedSinceMain } from './changed-since-main.mjs';
 import { findQueryCallSites, QUERY_OPERATIONS } from './query-call-sites.mjs';
 
 /** Contract verification checks response shapes; it is not a test of the queries it happens to run. */
@@ -149,7 +155,12 @@ function main(argv) {
     console.error(`No query call-site records in ${dirs.join(', ')}: run the integration suite first.`);
     return 1;
   }
-  const sites = findQueryCallSites();
+  const changed = changedArg(argv);
+  const only = changed ? changedSinceMain(changed) : null;
+  const sites = findQueryCallSites().filter((site) => !only || only.has(site.file));
+  if (only) {
+    console.log(`Local mode: judging the ${sites.length} query call(s) in changed files, from these records only.`);
+  }
   const { tested, unmatched } = matchRecords(sites, records);
   const { tested: ranAtAll, unmatched: unmatchedAtAll } = matchRecords(sites, records, { field: 'locations' });
   const untested = untestedQueryCalls({ sites, tested });
@@ -178,7 +189,10 @@ function main(argv) {
     if (!sourceLines.has(file)) sourceLines.set(file, existsSync(file) ? readFileSync(file, 'utf8').split('\n') : []);
     return sourceLines.get(file)[line - 1];
   };
-  const unplaced = classifyUnmatched([...new Set([...unmatched, ...unmatchedAtAll])].sort(), readLine);
+  const unplaced = classifyUnmatched(
+    [...new Set([...unmatched, ...unmatchedAtAll])].filter((location) => !only || only.has(location.split(':')[0])).sort(),
+    readLine,
+  );
   if (unplaced.raw.length + unplaced.caller.length > 0) {
     console.log(
       `\n${unplaced.raw.length + unplaced.caller.length} recorded locations match no query call and are safe to leave: ` +

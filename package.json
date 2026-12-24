@@ -69,6 +69,7 @@
     "test:coverage:service:unit": "npm run -s api:refresh && jest --config tests/jest.config.js --coverage --coverageDirectory coverage/service-unit --coverageReporters=json-summary --coverageReporters=json --coverageReporters=lcovonly --coverageReporters=clover --coverageReporters=text-summary --forceExit",
     "test:coverage:service:integration": "npm run -s api:refresh && jest --config tests/integration/jest.config.js --coverage --coverageDirectory coverage/service-integration --coverageReporters=json-summary --coverageReporters=json --coverageReporters=lcovonly --coverageReporters=clover --coverageReporters=text-summary --forceExit",
     "coverage:floors:check": "node scripts/check-coverage-floors.mjs coverage/service-integration/coverage-final.json",
+    "gates:changed": "node scripts/check-query-call-sites.mjs --changed coverage/query-call-sites && node scripts/check-coverage-floors.mjs --changed coverage/service-integration/coverage-final.json && node scripts/merge-service-coverage.mjs --out coverage/service-all-merged coverage/service-unit/coverage-final.json coverage/service-integration/coverage-final.json && node scripts/check-coverage-floors.mjs --changed --config scripts/coverage-floors-merged.json coverage/service-all-merged/coverage-final.json",
     "queries:check": "node scripts/check-query-call-sites.mjs coverage/query-call-sites",
     "test:coverage:poolmaster:unit": "npm run -s api:refresh && npm run test:coverage --workspace @poolmaster/poolmaster",
     "test:functional": "npm run test:service:functional-api",
