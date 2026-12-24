@@ -36,12 +36,6 @@ export type ParticipantDto = z.infer<typeof ParticipantDtoSchema>;
 
 // --- Responses ---
 
-/** Filters narrow the list; nothing pages it (§16). */
-export const ParticipantListQuerySchema = z.object({
-  sportLeagueId: z.uuid().describe('The sport league whose participants are listed.'),
-}).describe('Filters for the participant catalog.');
-export type ParticipantListQuery = z.infer<typeof ParticipantListQuerySchema>;
-
 export const ParticipantListResponseSchema = z.object({
   participants: z.array(ParticipantDtoSchema).describe('Every participant matching the filters, ordered by name.'),
 }).describe('Participant-list response.');
@@ -52,22 +46,6 @@ export const ParticipantResponseSchema = z.object({
 }).describe('Single-participant detail response.');
 
 // --- Requests ---
-
-export const CreateParticipantRequestSchema = z.object({
-  sportLeagueId: z.uuid().describe('The sport league the participant competes in.'),
-  ranking: z.number().int().optional().describe('Rank in the sport league; 1 is best. Omitted: unranked.'),
-  name: z.string().min(1).max(500).describe('Primary participant display name.'),
-  participantType: z
-    .enum([ParticipantType.INDIVIDUAL, ParticipantType.TEAM])
-    .describe('Whether the participant is one person or a team.'),
-  firstName: z.string().max(255).optional().describe('First name when the participant is a person.'),
-  lastName: z.string().max(255).optional().describe('Last name when the participant is a person.'),
-  shortName: z.string().max(100).optional().describe('Short-form display name for compact UI surfaces.'),
-  nationality: z.string().max(10).optional().describe('Participant nationality or country code.'),
-  feedId: z.string().min(1).max(255).optional().describe('The sport league\'s sync provider\'s own id for the participant, mapped to it in the same write. A provider-synced sport league requires it (409 PARTICIPANT_FEED_ID_REQUIRED otherwise) unless isTestData is true. 422 SPORT_LEAGUE_NOT_SYNCED in a league with no feed; 409 PARTICIPANT_FEED_ID_TAKEN when another participant of the league has it.'),
-  isTestData: z.boolean().optional().describe('A test participant (QA only), for a test event\'s field: it joins only a test slot\'s event, never takes a feed id (422 TEST_PARTICIPANT_FEED_ID), and no roster or sync lists it. The one participant a provider-synced league takes without a feed id. False when omitted.'),
-}).describe('A new participant of a sport league.');
-export type CreateParticipantRequest = z.infer<typeof CreateParticipantRequestSchema>;
 
 const UpdateParticipantRequestSchema = z.object({
   name: z.string().min(1).max(500).optional().describe('Primary participant display name.'),
@@ -104,26 +82,11 @@ export const SportLeagueProviderMappingListQuerySchema = z.object({
 }).describe('Whose provider identities to list: one provider\'s, in one sport league.');
 export type SportLeagueProviderMappingListQuery = z.infer<typeof SportLeagueProviderMappingListQuerySchema>;
 
-export const BindParticipantProviderMappingRequestSchema = z.object({
-  providerId: z.uuid().describe('The Provider whose identifier this binds.'),
-  externalId: z.string().min(1).describe('The provider\'s identifier for the competitor — from the unmapped-competitor list.'),
-}).describe('Binds a provider identity to this participant. An identity already bound to another participant moves here.');
-export type BindParticipantProviderMappingRequest = z.infer<typeof BindParticipantProviderMappingRequestSchema>;
-
-export const ParticipantProviderMappingResponseSchema = z.object({
-  providerMapping: ParticipantProviderMappingDtoSchema,
-}).describe('A single provider identity of a participant.');
-export type ParticipantProviderMappingResponse = z.infer<typeof ParticipantProviderMappingResponseSchema>;
-
 // --- Published contract (#192) -------------------------------------------------
 registerSchema('ParticipantProviderMappingDto', ParticipantProviderMappingDtoSchema);
 registerSchema('ParticipantProviderMappingListResponse', ParticipantProviderMappingListResponseSchema);
-registerSchema('BindParticipantProviderMappingRequest', BindParticipantProviderMappingRequestSchema);
 registerSchema('SportLeagueProviderMappingListQuery', SportLeagueProviderMappingListQuerySchema);
-registerSchema('ParticipantProviderMappingResponse', ParticipantProviderMappingResponseSchema);
 registerSchema('ParticipantDto', ParticipantDtoSchema);
-registerSchema('ParticipantListQuery', ParticipantListQuerySchema);
 registerSchema('ParticipantListResponse', ParticipantListResponseSchema);
 registerSchema('ParticipantResponse', ParticipantResponseSchema);
-registerSchema('CreateParticipantRequest', CreateParticipantRequestSchema);
 registerSchema('UpdateParticipantRequest', UpdateParticipantRequestSchema);

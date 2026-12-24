@@ -1,9 +1,10 @@
+import { feedLoad } from '../../support/feed-bracket-load';
 import { recordFinal } from '../../support/match-rows';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { testDomainEvents } from '../../support/domain-events';
 import { ADMIN_SOURCE, TEST_DATA_SOURCE, FED_FACTS } from '../../support/fed-facts';
 import { expect, jest } from '@jest/globals';
-import { ProviderCode, StartPrecision, BackgroundJobSubjectKind, BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, isAtPlace, matchCompletedAt, matchPlaceOf, type MatchPlace, MatchEnding, PeriodUnit, type SlotPeriods, MatchSideOutcome, SlotKind, MatchStatus, ParticipantStandingStatus, PeriodKind, Sport, SportEventStatus, type BackgroundJobRequest, type GamePeriodScore, type JobStart } from '@poolmaster/shared/domain';
+import { MatchFormat, ProviderCode, StartPrecision, BackgroundJobSubjectKind, BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, isAtPlace, matchCompletedAt, matchPlaceOf, type MatchPlace, MatchEnding, PeriodUnit, type SlotPeriods, MatchSideOutcome, SlotKind, MatchStatus, ParticipantStandingStatus, PeriodKind, Sport, SportEventStatus, type BackgroundJobRequest, type GamePeriodScore, type JobStart } from '@poolmaster/shared/domain';
 import { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { MatchResultService, type MatchResultServiceDeps, describeScoreProblem, gameStandings, sideFinalChangeOf, sidePeriodScoresChangeOf, winnerOfSides } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { bracketInput, homeAwayOf, homeAwayResult, legacyMatch, MatchSide, placeTeam, type HomeAwayResultRequest } from '../../support/match-sides';
@@ -34,11 +35,10 @@ const AS_OF = new Date('2027-03-19T04:00:00.000Z');
  */
 /**
  * How the app calls the result service (#3414): the feed's game score writer records a result in
- * its sync job; a root admin enters, cancels and scores periods through the admin routes.
+ * its sync job; a root admin cancels and enters a side's line through the admin routes.
  */
 const RESULT_ENTRIES: TestEntryPoints<MatchResultService> = {
   recordResults: viaJobHandler,
-  enterResult: viaAdmin(),
   enterGameStatus: viaAdmin(),
   writeGameStatus: viaAdmin(),
   writeFedGameStatuses: viaJobHandler,
@@ -90,10 +90,6 @@ class HomeAwayResults {
 
   async recordResult(sportEventId: string, place: MatchPlace, result: HomeAwayResultRequest) {
     return (await recordFinal(this.service, sportEventId, place, homeAwayResult(result), FED_FACTS)).map(homeAwayOf);
-  }
-
-  async enterResult(sportEventId: string, place: MatchPlace, result: HomeAwayResultRequest) {
-    return (await this.service.enterResult(sportEventId, place, homeAwayResult(result), TEST_DATA_SOURCE)).map(homeAwayOf);
   }
 
   /** A root admin's status of the match's Game 1 (#3284): cancelled unless another is named. */
@@ -209,12 +205,12 @@ async function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.IN_PR
     },
   });
   if (sport === Sport.BASKETBALL || sport === Sport.FOOTBALL || sport === Sport.SOCCER) {
-    await brackets.loadBracket(event.id, [
+    await brackets.loadBracket(event.id, feedLoad([
       bracketInput({ matchNumber: 1, roundNumber: 1, homeSportEventParticipantId: duke.id, awaySportEventParticipantId: vermont.id, isNeutralSite: true, scheduledDate: null, advancesTo: { roundNumber: 2, matchNumber: 1, side: MatchSide.HOME } }),
       bracketInput({ matchNumber: 2, roundNumber: 1, homeSportEventParticipantId: houston.id, awaySportEventParticipantId: texas.id, isNeutralSite: true, scheduledDate: null, advancesTo: { roundNumber: 2, matchNumber: 1, side: MatchSide.AWAY } }),
       // Each round numbers its matches from 1 (#2161): the final is round 2's match 1.
       bracketInput({ matchNumber: 1, roundNumber: 2, homeSportEventParticipantId: null, awaySportEventParticipantId: null, isNeutralSite: true, scheduledDate: null, advancesTo: null }),
-    ]);
+    ]));
   }
   event.status = status;
   // The bracket's loading carried a live standings job of its own; each test asserts only the jobs its writes carry.
@@ -246,10 +242,10 @@ async function week() {
       sequence += 1;
       return `game-${sequence}`;
     },
-  }).loadBracket(event.id, [
+  }).loadBracket(event.id, feedLoad([
     bracketInput({ matchNumber: 1, roundNumber: 1, homeSportEventParticipantId: bills.id, awaySportEventParticipantId: jets.id, isNeutralSite: false, scheduledDate: null, advancesTo: null }),
     bracketInput({ matchNumber: 2, roundNumber: 1, homeSportEventParticipantId: chiefs.id, awaySportEventParticipantId: raiders.id, isNeutralSite: false, scheduledDate: null, advancesTo: null }),
-  ]);
+  ]));
   event.status = SportEventStatus.SCHEDULED;
   // The games' loading carried a live standings job of its own; each test asserts only the jobs its writes carry.
   store.backgroundJobs.length = 0;
@@ -394,7 +390,7 @@ describe('MatchResultService.recordResult', () => {
     expect(cancelled.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 }))).toMatchObject({ status: MatchStatus.CANCELLED, completedAt: null });
   });
 
-  it('derives the event once in the same unit of work after an admin enters a result or cancels a game, and not after the feed\'s result, which the score publisher derives once per batch (#3111)', async () => {
+  it('derives the event once in the same unit of work after an admin corrects a final or cancels a game, and not after the feed\'s result, which the score publisher derives once per batch (#3111)', async () => {
     const { store, event } = await week();
     const derivations = recordingDerivations();
     const service = new HomeAwayResults({ domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), now: () => AS_OF, derivations });
@@ -402,17 +398,17 @@ describe('MatchResultService.recordResult', () => {
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
     expect(derivations.derived).toEqual([]);
 
-    await service.enterResult(event.id, { roundNumber: 1, matchNumber: 1 }, awayWins);
+    await service.saveSideLine(event.id, { roundNumber: 1, matchNumber: 1 }, MatchSide.AWAY, { final: { score: 90 } });
     await service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 2 });
     expect(derivations.derived).toEqual([event.id, event.id]);
   });
 
-  it('derives nothing for an entered result it refuses (#3111)', async () => {
+  it('derives nothing for a side\'s line it refuses (#3111)', async () => {
     const { store, event } = await week();
     const derivations = recordingDerivations();
     const service = new HomeAwayResults({ domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), now: () => AS_OF, derivations });
 
-    await expect(service.enterResult(event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSide: MatchSide.HOME, homeScore: 70, awayScore: 80 })).rejects.toMatchObject({ code: 'MATCH_RESULT_INVALID' });
+    await expect(service.saveSideLine(event.id, { roundNumber: 1, matchNumber: 1 }, MatchSide.HOME, { final: { score: 3 } })).rejects.toMatchObject({ code: 'GAME_NOT_UNDER_WAY' });
     expect(derivations.derived).toEqual([]);
   });
 
@@ -578,7 +574,7 @@ describe('MatchResultService.recordResult', () => {
     await expect(service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_RELEASED', statusCode: 409 });
   });
 
-  it('writes the feed\'s result on a draft week of games, whose pairings are the feed\'s own games, while an admin\'s entry on it is still refused (409 SPORT_EVENT_NOT_RELEASED) (#3278)', async () => {
+  it('writes the feed\'s result on a draft week of games, whose pairings are the feed\'s own games (#3278)', async () => {
     const { service, event } = await week();
     event.status = SportEventStatus.DRAFT;
     event.slotDefinitions = event.slotDefinitions.map((definition) => ({ ...definition, slotKind: SlotKind.WEEK }));
@@ -586,7 +582,6 @@ describe('MatchResultService.recordResult', () => {
     const bracket = await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
 
     expect(bracket.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 }))).toMatchObject({ status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 80, awayScore: 70 });
-    await expect(service.enterResult(event.id, { roundNumber: 1, matchNumber: 2 }, homeWins)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_RELEASED', statusCode: 409 });
   });
 
   it('refuses (422 SPORT_EVENT_NOT_BRACKET) an event whose sport is not played as a bracket, and 404 EVENT_NOT_FOUND an unknown event', async () => {
@@ -596,12 +591,6 @@ describe('MatchResultService.recordResult', () => {
     await expect(service.recordResult('no-such-event', { roundNumber: 1, matchNumber: 1 }, homeWins)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
   });
 
-  it('refuses a root admin\'s entered result on an event not played as a bracket (422 SPORT_EVENT_NOT_BRACKET) or unknown (404 EVENT_NOT_FOUND), as it refuses the feed\'s', async () => {
-    const { service, event } = await setup({ sport: Sport.GOLF });
-
-    await expect(service.enterResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_BRACKET', statusCode: 422 });
-    await expect(service.enterResult('no-such-event', { roundNumber: 1, matchNumber: 1 }, homeWins)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
-  });
 });
 
 // #772 review: quarter scores belong to the two teams playing, so a game with any is under way.
@@ -1033,6 +1022,29 @@ describe('MatchResultService.recordResults, a batch of the feed\'s finals', () =
     expect(store.matchRows.map((match) => [matchPlaceOf(match), match.status])).toEqual([[SEMI_ONE, MatchStatus.SCHEDULED], [SEMI_TWO, MatchStatus.COMPLETED], [FINAL, MatchStatus.SCHEDULED]]);
   });
 
+  it('refuses a side\'s final that would change a played semifinal\'s winner once the final has its result, and one on a draft, leaving the semifinal as it stood', async () => {
+    const { service, event, store } = await bracket();
+    await service.recordResults(event.id, [final(SEMI_ONE, awayWins), final(SEMI_TWO, homeWins), final(FINAL, homeWins)]);
+    const semi = expectDefined(store.matchRows.find((match) => isAtPlace(match, SEMI_ONE)), 'semifinal');
+    const game = expectDefined(semi.games.at(0), 'game');
+    const loser = expectDefined(semi.sides.find((side) => side.outcome !== MatchSideOutcome.WON), 'loser');
+    const flip = () => service.saveSideFinal(event.id, game.id, loser.sideNumber, { score: 99, shootoutScore: null }, ADMIN_SOURCE);
+
+    await expect(flip()).rejects.toMatchObject({ code: 'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED', statusCode: 409 });
+    event.status = SportEventStatus.DRAFT;
+    await expect(flip()).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_RELEASED', statusCode: 409 });
+    expect(expectDefined(store.matchRows.find((match) => isAtPlace(match, SEMI_ONE))).sides.find((side) => side.sideNumber === loser.sideNumber)?.outcome).toBe(loser.outcome);
+  });
+
+  it('refuses a final for a place the bracket has no match at with 404 BRACKET_MATCH_NOT_FOUND, and writes the others', async () => {
+    const { service, event, store } = await bracket();
+
+    const { recorded } = await service.recordResults(event.id, [final({ roundNumber: 9, matchNumber: 1 }, homeWins), final(SEMI_TWO, homeWins)]);
+
+    expect(recorded.map((each) => (each.outcome === 'REFUSED' ? [each.refusal.code, each.refusal.statusCode] : each.outcome))).toEqual([['BRACKET_MATCH_NOT_FOUND', 404], 'WRITTEN']);
+    expect(store.matchRows.find((match) => isAtPlace(match, SEMI_TWO))?.status).toBe(MatchStatus.COMPLETED);
+  });
+
   it('skips a final whose result its match names none of, writing nothing for it, and writes the others', async () => {
     const { service, event, store } = await bracket();
 
@@ -1071,28 +1083,25 @@ describe('MatchResultService on a result in a slot that has settled (#3766)', ()
     expect(checked).toEqual([[event.id, [first.slot.seasonSlotId], [{ id: expectDefined(first.games[0]).id, seasonSlotId: first.slot.seasonSlotId }]]]);
   });
 
-  it('raises RESULT_CHANGED_AFTER_SETTLEMENT for a first result on a game put back after its slot completed without it, by the feed or a root admin', async () => {
-    for (const enter of [false, true]) {
-      const { store, event } = await week();
-      const first = expectDefined(store.matchRows.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 })), 'match 1');
-      const raised: unknown[] = [];
-      const service = new HomeAwayResults({
-        domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF,
-        settledSlots: new SettledSlotCorrections({
-          contests: { findSquaresOnGames: () => Promise.resolve([]) },
-          slots: { findBySportEvents: () => Promise.resolve([slotIn(event, first.slot.seasonSlotId, SeasonSlotStatus.COMPLETED)]) },
-          findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } },
-        }),
-      });
-      await service.writeFedGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.CANCELLED);
-      await service.writeFedGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.SCHEDULED);
-      expect(raised).toEqual([]);
+  it('raises RESULT_CHANGED_AFTER_SETTLEMENT for a first result on a game put back after its slot completed without it', async () => {
+    const { store, event } = await week();
+    const first = expectDefined(store.matchRows.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 })), 'match 1');
+    const raised: unknown[] = [];
+    const service = new HomeAwayResults({
+      domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF,
+      settledSlots: new SettledSlotCorrections({
+        contests: { findSquaresOnGames: () => Promise.resolve([]) },
+        slots: { findBySportEvents: () => Promise.resolve([slotIn(event, first.slot.seasonSlotId, SeasonSlotStatus.COMPLETED)]) },
+        findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } },
+      }),
+    });
+    await service.writeFedGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.CANCELLED);
+    await service.writeFedGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.SCHEDULED);
+    expect(raised).toEqual([]);
 
-      if (enter) await service.enterResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
-      else await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
+    await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
 
-      expect(raised).toMatchObject([{ kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT, seasonSlotId: first.slot.seasonSlotId }]);
-    }
+    expect(raised).toMatchObject([{ kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT, seasonSlotId: first.slot.seasonSlotId }]);
   });
 
   it('raises nothing for a first result on a game whose slot is still being played', async () => {
@@ -1310,7 +1319,7 @@ describe('MatchResultService.saveSideLine', () => {
     expect(settlement.queued).toHaveBeenCalledTimes(2);
   });
 
-  it('derives the event with what each write changed: a result and a cancellation move a match status and decide a game, the cancellation also cancels a Game, which locks read, periods after the result decide it again, periods before it derive nothing (#3117)', async () => {
+  it('derives the event with what each admin write changed: a cancellation moves a match status, decides a game and cancels a Game, which locks read, periods after a result decide it again, periods before it derive nothing (#3117)', async () => {
     const { store, event } = await week();
     const derivations = recordingDerivations();
     const service = new HomeAwayResults({ sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), domainEvents: testDomainEvents(), now: () => AS_OF, derivations });
@@ -1321,8 +1330,8 @@ describe('MatchResultService.saveSideLine', () => {
     };
 
     expect(await derivedBy(() => service.saveSideLine(event.id, { roundNumber: 1, matchNumber: 1 }, MatchSide.HOME, { periods: [7] }))).toEqual([]);
-    expect(await derivedBy(() => service.enterResult(event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSide: MatchSide.HOME, homeScore: 24, awayScore: 10 })))
-      .toEqual([[EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED]]);
+    // The feed's result, which the score publisher derives once per batch.
+    expect(await derivedBy(() => service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSide: MatchSide.HOME, homeScore: 24, awayScore: 10 }))).toEqual([]);
     expect(await derivedBy(() => service.saveSideLine(event.id, { roundNumber: 1, matchNumber: 1 }, MatchSide.HOME, { periods: [7, 3, 7] }))).toEqual([[EventWrite.GAME_DECIDED]]);
     expect(await derivedBy(() => service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 2 }))).toEqual([[EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, EventWrite.GAMES_CANCELLED]]);
   });
@@ -1404,11 +1413,11 @@ describe('MatchResultService.saveSideLine', () => {
 });
 
 describe('MatchResultService results — a cancelled game', () => {
-  it('refuses (409 MATCH_CANCELLED) an entered result for a cancelled game of a week, leaving it cancelled: a cancelled game has no score', async () => {
+  it('refuses (409 MATCH_CANCELLED) a side\'s line for a cancelled game of a week, leaving it cancelled: a cancelled game has no score', async () => {
     const { service, event } = await week();
     await service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 2 });
 
-    await expect(service.enterResult(event.id, { roundNumber: 1, matchNumber: 2 }, { winnerSide: MatchSide.HOME, homeScore: 24, awayScore: 17 }))
+    await expect(service.saveSideLine(event.id, { roundNumber: 1, matchNumber: 2 }, MatchSide.HOME, { final: { score: 24 } }))
       .rejects.toMatchObject({ code: 'MATCH_CANCELLED', statusCode: 409 });
     const games = await service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 2 });
     expect(games.find((game) => isAtPlace(game, { roundNumber: 1, matchNumber: 2 }))?.status).toBe(MatchStatus.CANCELLED);
@@ -1424,13 +1433,6 @@ describe('MatchResultService results — a cancelled game', () => {
     });
   });
 
-  it('enters a result for a game that is not cancelled, as the feed\'s path does', async () => {
-    const { service, event } = await week();
-
-    const games = await service.enterResult(event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSide: MatchSide.AWAY, homeScore: 10, awayScore: 13 });
-
-    expect(games.find((game) => isAtPlace(game, { roundNumber: 1, matchNumber: 1 }))).toMatchObject({ status: MatchStatus.COMPLETED, homeScore: 10, awayScore: 13 });
-  });
 });
 
 describe('MatchResultService.saveSideLine — refusals and clock', () => {
@@ -1896,6 +1898,14 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
     const game = expectDefined(match.games.at(0));
     return { store, event, homeAway, service, matches, match, game, saveGamePeriodScores, raised, settlement };
   }
+
+  it('refuses (422 SPORT_EVENT_NOT_BRACKET) a side\'s line for an event played as a field, saving nothing', async () => {
+    const { event, service, game, saveGamePeriodScores } = await weekWithSettledSlots();
+    event.slotDefinitions = event.slotDefinitions.map((definition) => ({ ...definition, matchFormat: MatchFormat.FIELD }));
+
+    await expect(service.saveSideLine(event.id, game.id, 1, { periodScores: QUARTER_ONE }, ADMIN_SOURCE)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_BRACKET', statusCode: 422 });
+    expect(saveGamePeriodScores).not.toHaveBeenCalled();
+  });
 
   it('saves the same side\'s periods again with nothing after them: no decided Game and no new results version (#3113)', async () => {
     const { event, service, game, settlement } = await weekWithSettledSlots();

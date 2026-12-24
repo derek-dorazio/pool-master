@@ -1,5 +1,4 @@
-# Load test data (#3290): for every league with a committed set. A file of the old loader that is
-# not a set yet loads through "Load test data (old files, until #3290 D)" (load-old-test-data.yml).
+# Load test data (#3290): for every league with a committed set.
 # Sends committed document sets (packages/test-data-documents/sets) to QA
 # through its API as the E2E root admin, the same load route a root admin's upload uses. Nothing
 # touches the database directly, and no migration, deploy or reset loads test data.
@@ -44,7 +43,7 @@ permissions:
   contents: read
 
 concurrency:
-  # Shared with the old-files workflow, so the two never write to QA at the same time.
+  # One load at a time, so two runs never write to QA at the same time.
   group: load-test-data
   cancel-in-progress: false
 

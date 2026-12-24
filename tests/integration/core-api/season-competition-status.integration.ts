@@ -1,8 +1,8 @@
+import { LEAGUE_PLAY_BY_SCORING_FAMILY } from '../../support/league-play';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import {
   HomeAway,
-  LEAGUE_PLAY_BY_SCORING_FAMILY,
   MatchSideOutcome,
   MatchStatus,
   ProviderSyncFindingKind,

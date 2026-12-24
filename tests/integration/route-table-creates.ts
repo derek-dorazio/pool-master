@@ -19,7 +19,7 @@ import { syncLeagueTo, syncSeasonsTo } from '../support/league-sync';
 import { ensureChampionshipYears } from '../support/championship-years';
 import { seedEventWithField } from './list-route-seeds';
 import { templateForEvent } from '../support/contest-rows';
-import { testSlotDefinitionId, testSlotId, uniqueTestSlotLabel } from '../support/test-slots';
+import { testSlotDefinitionId, uniqueTestSlotLabel } from '../support/test-slots';
 
 /** One call of a create route: who sends it (no one, for a sign-up), where, and what. */
 export interface CreateCall {
@@ -147,11 +147,6 @@ const BUILDERS: Readonly<Partial<Record<string, (context: CreateContext) => Prom
       },
     };
   },
-  createEvent: async ({ world }) => {
-    const sportLeagueId = await newGolfLeague();
-    const slotId = await testSlotId(getPrisma(), sportLeagueId, new Date('2084-06-16T08:00:00.000Z'), new Date('2084-06-19T20:00:00.000Z'));
-    return { caller: world.rootAdmin, url: '/api/v1/events/', payload: { name: `Route Create Open ${fresh()}`, seasonSlotIds: [slotId], autoLifecycleEnabled: false } };
-  },
   createTestSlot: async ({ world }) => {
     const sportLeagueId = await newGolfLeague();
     const { currentSeasonId } = await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId }, select: { currentSeasonId: true } });
@@ -196,7 +191,6 @@ const BUILDERS: Readonly<Partial<Record<string, (context: CreateContext) => Prom
     const code = `TEST_RT_${fresh().toUpperCase()}`;
     return Promise.resolve({ caller: world.rootAdmin, url: '/api/v1/pricing-profiles/', payload: { salaryCap: 50000, unit: 100, topSharePercent: 20, floorSharePercent: 5, steepness: 1, code, name: code, description: 'Route table double submit', sources: ['RANKING'] } });
   },
-  createParticipant: async ({ world }) => ({ caller: world.rootAdmin, url: '/api/v1/participants/', payload: { sportLeagueId: await newGolfLeague(), name: `Route Create Golfer ${fresh()}`, participantType: 'INDIVIDUAL' } }),
 };
 
 /** A new request for a create route that succeeds when sent once. */

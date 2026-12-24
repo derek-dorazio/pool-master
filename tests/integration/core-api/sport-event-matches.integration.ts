@@ -252,7 +252,6 @@ describe('PrismaSportEventRoundMatchRepository', () => {
       update: {},
     });
     await prisma.sportLeagueSeasonCompetitionSeedGroup.deleteMany({ where: { sportLeagueSeasonCompetitionId: seasonSlot.sportLeagueSeasonCompetitionId } });
-    expect(await repos().matches.findEventSeedGroups(event.id)).toContainEqual({ id: region.id, code: 'REGION_1' });
     const [first, second, final] = fourTeamBracket(entryOf);
     await repos().matches.replaceBracket(event.id, [{ ...first, seedGroupId: region.id }, { ...second, seedGroupId: region.id }, final]);
     const groupsOf = async () => (await repos().matches.findBySportEvent(event.id)).map((match) => [match.seedGroupId, match.seedGroupCode, match.seedGroupName]);

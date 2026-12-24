@@ -120,7 +120,6 @@ export {
   DetailEditModal,
   DialogSection,
   FormModal,
-  PickerModal,
   ReadOnlyDetailModal,
   type DetailAction,
 } from "./modal-templates";

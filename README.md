@@ -53,7 +53,7 @@ the one people read.
 | Background jobs: work a request hands off, how it runs, retries and is cleaned up | [`docs/BACKGROUND-JOBS.md`](docs/BACKGROUND-JOBS.md) |
 | Setting up an event by hand and running it through its lifecycle (a golf tournament on a simulated live round, a knockout bracket, cancelling an event) | [`docs/EVENT-SETUP-PROCEDURES.md`](docs/EVENT-SETUP-PROCEDURES.md) |
 | Setting up a race's odds, tiers and contests, and entering its result | [`docs/RACE-SETUP-PROCEDURES.md`](docs/RACE-SETUP-PROCEDURES.md) |
-| Loading schedules, fields and brackets from a data file, and the test seeds for trying contests | [`docs/SPORT-DATA-LOADING.md`](docs/SPORT-DATA-LOADING.md) |
+| Loading the committed test data sets for trying contests | [`docs/PROVIDER-DOCUMENT-LOADING.md`](docs/PROVIDER-DOCUMENT-LOADING.md) *Loading the committed sets* |
 | Where each sport's real schedules and fields come from | [`docs/SPORT-DATA-SOURCES.md`](docs/SPORT-DATA-SOURCES.md) |
 | Which contest templates to offer a new sport or sport league, and why (recommendations, not rules) | [`docs/CONTEST-TEMPLATE-GUIDELINES.md`](docs/CONTEST-TEMPLATE-GUIDELINES.md) |
 | What the market calls each contest type, where it is popular and who offers it (research for marketing) | [`docs/CONTEST-MARKET-NAMES.md`](docs/CONTEST-MARKET-NAMES.md) |

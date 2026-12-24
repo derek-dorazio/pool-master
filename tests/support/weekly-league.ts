@@ -1,3 +1,4 @@
+import { LEAGUE_PLAY_BY_SCORING_FAMILY } from './league-play';
 /**
  * A weekly league fixture (#2142, slice 26.4): a basketball league of the test's own whose REGULAR
  * competition's weeks its provider mapping matches by calendar week, in a current and a previous
@@ -5,7 +6,7 @@
  */
 import { PrismaSlotProviderMatchType, type PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import { EventGrouping, LEAGUE_PLAY_BY_SCORING_FAMILY, Sport } from '@poolmaster/shared/domain';
+import { EventGrouping, Sport } from '@poolmaster/shared/domain';
 import { competitionFor, seasonCompetitionFor } from './competitions';
 import { fixtureSeasonId } from './event-edition';
 import { syncLeagueTo } from './league-sync';

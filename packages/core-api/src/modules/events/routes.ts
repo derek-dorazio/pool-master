@@ -55,8 +55,6 @@ export interface EventsModuleOptions {
 }
 
 const TAGS = ['Events'];
-/** The kept admin result writes refuse a real event (#2074, domain-model-concepts §4 *Not in the model*): results come only from the feed. */
-const TEST_EVENT_ONLY = 'Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA; a test event whose results its loaded documents set takes them from those, 409 SPORT_EVENT_FED_BY_DOCUMENTS (#3290).';
 
 function errors(...statuses: number[]) {
   const envelope = schemaRef('ErrorEnvelope');
@@ -119,7 +117,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       tags: TAGS,
       summary: 'List sport events',
       description:
-        'One list of sport events, never paged: one Season\'s (`sportLeagueSeasonId`), one sport league\'s across its Seasons (`sportLeagueId`), or a sport\'s events a contest can be made on now (`sport`), soonest first. Exactly one is named, so the list never reads every event: 400 SPORT_EVENT_FILTER_REQUIRED otherwise. A root admin may read any of the three. Any other signed-in user, for contest setup, may list one Season\'s events or a sport\'s events a contest can be made on, only of sport leagues switched on; naming a sport league\'s whole list answers 403 ROOT_ADMIN_ACCESS_REQUIRED (#1348). '
+        'One list of sport events, never paged: one sport league\'s across its Seasons (`sportLeagueId`), or a sport\'s events a contest can be made on now (`sport`), soonest first. Exactly one is named, so the list never reads every event: 400 SPORT_EVENT_FILTER_REQUIRED otherwise. A root admin may read either. Any other signed-in user, for contest setup, may list a sport\'s events a contest can be made on, only of sport leagues switched on; naming a sport league\'s whole list answers 403 ROOT_ADMIN_ACCESS_REQUIRED (#1348). '
         + 'Each event carries its loaded field '
         + 'size, contest-setup readiness and tier count; a root admin\'s list also carries each event\'s adminCounts. '
         + 'DRAFT events (not yet released for contests) are listed for a root admin only.',
@@ -141,23 +139,6 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       response: { 200: schemaRef('SportEventResponse'), ...errors(401, 404) },
     },
     handler: handler.getEvent,
-  });
-
-  fastify.post('/', {
-    ...write,
-    schema: {
-      tags: TAGS,
-      summary: 'Create a test event on a test slot',
-      description:
-        'A test event (QA only, #2004), DRAFT, on a free test slot of its league\'s current Season: the sync makes every other event. '
-        + 'Its league, Season and dates are the slot\'s, with its league\'s tiers, and its rounds are the body\'s `rounds` in one slot or one in each of several. '
-        + '404 SEASON_SLOT_NOT_FOUND; 422 SEASON_SLOT_NOT_TEST for a slot the sync keeps, SEASON_SLOT_NOT_CURRENT outside the current Season, EVENT_ROUNDS_FROM_SLOTS for `rounds` with several slots; 409 SEASON_SLOT_TAKEN when it has an event, SEASON_SLOT_LOCK_PASSED when its lock has passed (a freed test slot an earlier event played). '
-        + 'Root admin only.',
-      operationId: 'createEvent',
-      body: schemaRef('CreateSportEventRequest'),
-      response: { 201: schemaRef('SportEventResponse'), ...errors(401, 403, 404, 409, 422) },
-    },
-    handler: handler.createEvent,
   });
 
   fastify.patch('/:eventId', {
@@ -300,33 +281,6 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       response: { 200: schemaRef('SportEventParticipantListResponse'), ...errors(401, 404) },
     },
     handler: handler.listEventParticipants,
-  });
-
-  fastify.get('/:eventId/field-candidates', {
-    access: { roles: [AccessRole.ROOT_ADMIN] },
-    schema: {
-      tags: TAGS,
-      summary: 'List who can be added to a sport event\'s field',
-      description: 'Its sport league\'s active participants not on the field yet, best rank first: for a test event only the league\'s test participants, the only ones its field takes, else the roster. 404 EVENT_NOT_FOUND. Root admin only.',
-      operationId: 'listEventFieldCandidates',
-      params: EVENT_PARAMS,
-      response: { 200: schemaRef('ParticipantListResponse'), ...errors(401, 403, 404) },
-    },
-    handler: handler.listEventFieldCandidates,
-  });
-
-  fastify.post('/:eventId/participants', {
-    ...write,
-    schema: {
-      tags: TAGS,
-      summary: 'Add participants to a sport event\'s field',
-      description: 'Any participants; ones already on the field are skipped. 422 TEST_PARTICIPANT_NOT_ON_TEST_SLOT for a test participant on an event the sync keeps: one joins only a test slot\'s event. 409 FIELD_PARTICIPANT_NOT_PICKABLE for a player the event\'s Season roster holds at a position no field picks (#3715); nothing is added. Root admin only.',
-      operationId: 'addEventParticipants',
-      params: EVENT_PARAMS,
-      body: schemaRef('AddSportEventParticipantsRequest'),
-      response: { 200: schemaRef('AddSportEventParticipantsResponse'), ...errors(401, 403, 404, 409, 422) },
-    },
-    handler: handler.addEventParticipants,
   });
 
   fastify.patch('/:eventId/participants', {
@@ -682,23 +636,6 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     handler: handler.listEventSquaresGames,
   });
 
-  fastify.put('/:eventId/bracket', {
-    ...write,
-    schema: {
-      tags: TAGS,
-      summary: 'Load a sport event\'s bracket',
-      description: `${TEST_EVENT_ONLY} ` + 'Replaces every match of the event with the matches sent, all or none. A side may be left empty while its team is not known; release needs the bracket complete. '
-        + '409 SPORT_EVENT_BRACKET_LOCKED once the event is released. 422 BRACKET_INVALID, naming every problem, when a match number repeats within a round, a round is not the event\'s, a side names a field row the event lacks or one already named, '
-        + 'a winner advances to a match that is missing or in an earlier round or to a side, games of one round feed each other in a circle, a winner advances to a side that names a team or that another match fills, or there is not exactly one final in the last round. '
-        + `422 ${BRACKET_NOT_A_BRACKET} Returns the bracket. Root admin only.`,
-      operationId: 'loadEventBracket',
-      params: EVENT_PARAMS,
-      body: schemaRef('LoadSportEventBracketRequest'),
-      response: { 200: schemaRef('SportEventBracketResponse'), ...errors(400, 401, 403, 404, 409, 422) },
-    },
-    handler: handler.loadEventBracket,
-  });
-
   fastify.get('/:eventId/slots/tiebreakers', {
     ...write,
     schema: {
@@ -819,28 +756,6 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       response: { 200: schemaRef('SeasonSeedGroupListResponse'), ...errors(401, 403, 404) },
     },
     handler: handler.getSeasonSeedGroups,
-  });
-
-  fastify.put('/seasons/:sportLeagueSeasonId/teams', {
-    ...write,
-    schema: {
-      tags: TAGS,
-      summary: 'Set a Season\'s teams',
-      description: 'A root admin sets teams of a Season, each in one of its league\'s conferences and optionally a division of it (10h.2c.5), all or none: '
-        + 'the teams a bracket seat can hold. The team sync writes them for a synced league, and its next run wins over this write there; this is how test data, which no sync fills, gets them before its seats are set. '
-        + 'Teams left out keep their rows; a team listed again moves to the conference and division given. Answers every team of the Season, by name. The change and who made it are logged. '
-        + 'A fixed number of statements however many teams, but one per team moved. 404 SPORT_LEAGUE_SEASON_NOT_FOUND. '
-        + '422 SEASON_TEAM_LISTED_TWICE, SEASON_TEAM_NOT_IN_LEAGUE for a participant that is not one of the league\'s teams, SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE, SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE. Root admin only.',
-      operationId: 'setSeasonTeams',
-      params: {
-        type: 'object',
-        required: ['sportLeagueSeasonId'],
-        properties: { sportLeagueSeasonId: uuid },
-      },
-      body: schemaRef('SetSeasonTeamsRequest'),
-      response: { 200: schemaRef('SeasonTeamListResponse'), ...errors(400, 401, 403, 404, 422) },
-    },
-    handler: handler.setSeasonTeams,
   });
 
   fastify.post('/season-slots/:seasonSlotId/bracket-seats/provider-seeds', {
@@ -1068,27 +983,6 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     handler: handler.resettleEventSlot,
   });
 
-  fastify.patch('/:eventId/bracket/rounds/:roundNumber/matches/:matchNumber', {
-    ...write,
-    schema: {
-      tags: TAGS,
-      summary: 'Edit one match of a sport event\'s bracket',
-      description: `${TEST_EVENT_ONLY} ` + 'Values left out keep what is stored. The time and site can change at any point; the sides only until release (409 SPORT_EVENT_BRACKET_LOCKED). '
-        + 'The spread is set through setMatchSpread. '
-        + '422 BRACKET_INVALID when a side would name a field row the event lacks or one another match names, a side an earlier match\'s winner fills, or both sides one team. '
-        + `404 BRACKET_MATCH_NOT_FOUND for a round and match number the bracket lacks. 422 ${BRACKET_NOT_A_BRACKET} Root admin only.`,
-      operationId: 'updateEventBracketMatch',
-      params: {
-        type: 'object',
-        required: ['eventId', 'roundNumber', 'matchNumber'],
-        properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1 }, matchNumber: { type: 'integer', minimum: 1 } },
-      },
-      body: schemaRef('UpdateSportEventRoundMatchRequest'),
-      response: { 200: schemaRef('SportEventRoundMatchResponse'), ...errors(400, 401, 403, 404, 409, 422) },
-    },
-    handler: handler.updateEventBracketMatch,
-  });
-
   fastify.put('/:eventId/bracket/rounds/:roundNumber/matches/:matchNumber/spread', {
     ...write,
     schema: {
@@ -1109,52 +1003,6 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       response: { 200: schemaRef('SportEventRoundMatchResponse'), ...errors(400, 401, 403, 404, 409, 422) },
     },
     handler: handler.setMatchSpread,
-  });
-
-  const MATCH_PARAMS = {
-    type: 'object',
-    required: ['eventId', 'roundNumber', 'matchNumber'],
-    properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1 }, matchNumber: { type: 'integer', minimum: 1 } },
-  } as const;
-  const MATCH_RESULT_LOCKED = '409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED once the match its winner advanced to has a result or a period score.';
-
-  fastify.put('/:eventId/bracket/rounds/:roundNumber/matches/:matchNumber/result', {
-    ...write,
-    schema: {
-      tags: TAGS,
-      summary: 'Enter a match\'s result',
-      description: `${TEST_EVENT_ONLY} ` + 'Completes the match with its winner and scores, puts the winner on the side of the match it advances to, and rewrites every team\'s event standing from the bracket (the champion 1, a team that lost ELIMINATED). A week of games that forms no bracket ranks no team: a team is COMPLETE once its game is played or cancelled. A game of such a week can end in a tie (#792): a null winnerSideNumber with each side\'s score level. '
-        + 'Re-sending a match\'s result changes it. 409 SPORT_EVENT_NOT_RELEASED for a draft. 404 BRACKET_MATCH_NOT_FOUND. 409 MATCH_CANCELLED for a cancelled game. 422 MATCH_SIDES_NOT_SET while a side waits for an earlier winner. '
-        + 'A bracket match level after extra time, in a sport settled by shoot-out, takes both shoot-out scores and the winner\'s is the higher; they are kept apart from the match score. '
-        + 'A match that ended early says how (ending): after a RETIREMENT or DEFAULT the winner\'s score may be the lower, and a WALKOVER has no scores; its winner wins in full. '
-        + '422 MATCH_RESULT_INVALID for one score without the other, a winner without the higher score in a match played to its end, a tie without level scores, a tie in a bracket match, shoot-out scores on a match that is not a level bracket match of such a sport, a tie or shoot-out that ended early, or a walkover with scores or period scores. '
-        + `${MATCH_RESULT_LOCKED} 422 ${BRACKET_NOT_A_BRACKET} Returns the bracket. Root admin only.`,
-      operationId: 'recordEventMatchResult',
-      params: MATCH_PARAMS,
-      body: schemaRef('RecordSportEventRoundMatchResultRequest'),
-      response: { 200: schemaRef('SportEventBracketResponse'), ...errors(400, 401, 403, 404, 409, 422) },
-    },
-    handler: handler.recordEventMatchResult,
-  });
-
-  fastify.put('/:eventId/bracket/rounds/:roundNumber/matches/:matchNumber/games/:gameNumber', {
-    ...write,
-    schema: {
-      tags: TAGS,
-      summary: 'Write a test series\' Game',
-      description: `${TEST_EVENT_ONLY} ` + 'Creates or corrects one Game of a test event\'s best-of series or two-legged tie (#2031): its time, its status and each side\'s score and home or away, all as sent, through the feed\'s own Game write. A decided Game is decided for the boards and contests that wait on it, as a fed one is. '
-        + 'The series\' result stays the match result route\'s and is never worked out from its Games. 404 BRACKET_MATCH_NOT_FOUND. '
-        + '422 TEST_SERIES_GAME_INVALID for a single-game match (its Game 1 is the result route\'s), a game number past the slot\'s series length, a Game whose one before it is not there yet, a completion time sent with any status but COMPLETED or missing with it, a side that is not the match\'s, or a new time for a Game already made. Root admin only.',
-      operationId: 'writeTestSeriesGame',
-      params: {
-        type: 'object',
-        required: ['eventId', 'roundNumber', 'matchNumber', 'gameNumber'],
-        properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1 }, matchNumber: { type: 'integer', minimum: 1 }, gameNumber: { type: 'integer', minimum: 1 } },
-      },
-      body: schemaRef('TestSeriesGameRequest'),
-      response: { 200: schemaRef('TestSeriesGameResponse'), ...errors(400, 401, 403, 404, 409, 422) },
-    },
-    handler: handler.writeTestSeriesGame,
   });
 
   fastify.put('/:eventId/games/:gameId/sides/:sideNumber/line', {
@@ -1389,22 +1237,6 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       response: { 200: schemaRef('SportEventRoundMatchupsResponse'), ...errors(401, 403, 404, 409, 422) },
     },
     handler: handler.proposeEventRoundMatchups,
-  });
-
-  fastify.put('/:eventId/bracket/rounds/:roundNumber/matchups', {
-    ...write,
-    schema: {
-      tags: TAGS,
-      summary: 'Set a reseeded round\'s matchups',
-      description: `${TEST_EVENT_ONLY} ` + 'Places both sides of every match of the round, all or none; it can be set again until the round starts. '
-        + `${ROUND_REFUSALS} 422 BRACKET_INVALID, naming every problem, when a match is left out or set twice, a team is not one left in the round or plays twice, a team leaves its region, or a bye or linked winner is moved. `
-        + `422 ${BRACKET_NOT_A_BRACKET} Returns the bracket. Root admin only.`,
-      operationId: 'setEventRoundMatchups',
-      params: ROUND_PARAMS,
-      body: schemaRef('SetSportEventRoundMatchupsRequest'),
-      response: { 200: schemaRef('SportEventBracketResponse'), ...errors(400, 401, 403, 404, 409, 422) },
-    },
-    handler: handler.setEventRoundMatchups,
   });
 
 }

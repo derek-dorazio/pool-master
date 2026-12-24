@@ -1,3 +1,4 @@
+import { LEAGUE_PLAY_BY_SCORING_FAMILY } from './league-play';
 /**
  * Synced-slot fixtures (league model slice 8, #2005): the events sync puts a provider's games on the
  * Season slots its league's slot provider mappings name by place (#2442), and makes an event only where a
@@ -5,7 +6,7 @@
  * templates; a league a test made has none, so this adds them. Test code only.
  */
 import type { PrismaClient } from '@prisma/client';
-import { ContestType, EventGrouping, LEAGUE_PLAY_BY_SCORING_FAMILY, SlotProviderMatchType, TemplateCoverageMode, type ContestScoring, type PeriodUnit, type ProviderPlace, type ProviderSeasonType } from '@poolmaster/shared/domain';
+import { ContestType, EventGrouping, SlotProviderMatchType, TemplateCoverageMode, type ContestScoring, type PeriodUnit, type ProviderPlace, type ProviderSeasonType } from '@poolmaster/shared/domain';
 import { competitionFor, seasonCompetitionFor, type TestCompetition } from './competitions';
 import { newScoringConfigurationId } from './scoring-configuration';
 import { newRulesConfigurationId, testRules } from './rules-configuration';

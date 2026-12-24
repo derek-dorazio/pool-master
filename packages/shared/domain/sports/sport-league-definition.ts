@@ -13,13 +13,13 @@ export interface SportLeaguePlay {
 }
 
 /** A sport league's definition: its sport's, with who competes and how it is scored. */
-export type SportLeagueDefinition = SportDefinition & SportLeaguePlay;
+type SportLeagueDefinition = SportDefinition & SportLeaguePlay;
 
 /**
  * A sport league's definition (#934, #2001). Every reader of an event's contest types, scoring
  * definitions, tiers or rounds reads it through here.
  */
-export function sportLeagueDefinitionOf(sport: Sport, play: SportLeaguePlay): SportLeagueDefinition {
+function sportLeagueDefinitionOf(sport: Sport, play: SportLeaguePlay): SportLeagueDefinition {
   return { ...getSportDefinition(sport), participantType: play.participantType, scoringFamily: play.scoringFamily };
 }
 

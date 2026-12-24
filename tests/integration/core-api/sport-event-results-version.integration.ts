@@ -9,7 +9,7 @@
 import { TEST_DATA_SOURCE } from '../../support/fed-facts';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, MatchStatus, PeriodKind, SportEventStatus, matchPlaceOf } from '@poolmaster/shared/domain';
+import { BackgroundJobType, MatchStatus, PeriodKind, SportEventStatus } from '@poolmaster/shared/domain';
 import { PrismaSportEventRepository, PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
 import { createMatchResultService } from '../../../packages/core-api/src/modules/events/wiring';
 import { expectDefined } from '../../support/expect-defined';
@@ -33,18 +33,31 @@ beforeEach(() => cleanupTestData());
 function matchResults() {
   return calledVia(
     createMatchResultService(integrationAdapters(), testDomainEvents({ queue: integrationBackgroundJobs().queue }), integrationSyncFindings(), integrationEventDerivations(), () => new Date()),
-    { enterResult: viaRootAdminWriteRoute, enterGameStatus: viaRootAdminWriteRoute, saveSideLine: viaRootAdminWriteRoute },
+    { enterGameStatus: viaRootAdminWriteRoute, saveSideLine: viaRootAdminWriteRoute },
   );
 }
 
 /** A week of two games under way, as the app reads it: a result in one moves no event status. */
 async function week() {
-  const { event } = await seedFootballWeek({ games: 2, startDate: new Date(Date.now() - 60 * 60 * 1000), status: SportEventStatus.IN_PROGRESS });
+  const { event } = await underWay(await seedFootballWeek({ games: 2, startDate: new Date(Date.now() - 60 * 60 * 1000), status: SportEventStatus.IN_PROGRESS }));
   const [game] = await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(event.id);
   return { event, game: expectDefined(game) };
 }
 
-const homeWins = { winnerSideNumber: HOME_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 17 }, { sideNumber: HOME_SIDE, score: 20 }] };
+/** The week with its games kicked off, as the feed's status sends them: a final is taken only from a Game under way. */
+async function underWay<T extends { event: { id: string } }>(week: T): Promise<T> {
+  await getPrisma().sportEventRoundMatchGame.updateMany({ where: { sportEventId: week.event.id }, data: { status: MatchStatus.IN_PROGRESS } });
+  return week;
+}
+
+/** A root admin's final for each side of the game's Game 1, each saved as the side's line, in the order given. */
+async function enterFinals(sportEventId: string, game: { games: ReadonlyArray<{ id: string }> }, finals: ReadonlyArray<{ sideNumber: number; score: number }>) {
+  const gameId = expectDefined(game.games[0]).id;
+  for (const { sideNumber, score } of finals) await matchResults().saveSideLine(sportEventId, gameId, sideNumber, { final: { score, shootoutScore: null } }, TEST_DATA_SOURCE);
+}
+
+/** The home side's win, 20 to 17. */
+const homeWins = [{ sideNumber: HOME_SIDE, score: 20 }, { sideNumber: AWAY_SIDE, score: 17 }];
 
 /** The event's live standings jobs on the job table. */
 function rebuildJobs(sportEventId: string) {
@@ -77,18 +90,19 @@ describe('PrismaSportEventRepository.markResultsChanged (#3113)', () => {
 });
 
 describe('a match\'s results writers give its event a new results version (#3113)', () => {
-  it('moves the version with a root admin\'s result, again with a corrected score, and not with the same result entered again', async () => {
+  it('moves the version with each side\'s final a root admin saves, again with a corrected score, and not with the same score saved again', async () => {
     const { event, game } = await week();
     const since = await resultsVersionsSince([event.id]);
     const moved = async () => (await since())[0];
 
-    await matchResults().enterResult(event.id, matchPlaceOf(game), homeWins, TEST_DATA_SOURCE);
-    await matchResults().enterResult(event.id, matchPlaceOf(game), { ...homeWins, sides: [{ sideNumber: AWAY_SIDE, score: 17 }, { sideNumber: HOME_SIDE, score: 21 }] }, TEST_DATA_SOURCE);
+    await enterFinals(event.id, game, homeWins);
+    const entered = await moved();
+    await enterFinals(event.id, game, [{ sideNumber: HOME_SIDE, score: 21 }]);
     const corrected = await moved();
-    await matchResults().enterResult(event.id, matchPlaceOf(game), { ...homeWins, sides: [{ sideNumber: AWAY_SIDE, score: 17 }, { sideNumber: HOME_SIDE, score: 21 }] }, TEST_DATA_SOURCE);
+    await enterFinals(event.id, game, [{ sideNumber: HOME_SIDE, score: 21 }]);
 
-    expect(corrected).toBe(2);
-    expect(await moved()).toBe(2);
+    // Each side's final is its own write, so the two finals move it twice and the correction once more.
+    expect([entered, corrected, await moved()]).toEqual([2, 3, 3]);
   });
 
   it('moves the version with a cancelled game, and not when the game is cancelled again', async () => {
@@ -118,14 +132,14 @@ describe('a match\'s results writers give its event a new results version (#3113
     expect(await moved()).toBe(1);
   });
 
-  it('makes a root admin\'s result wait while another writer holds the event, then writes it with a version of its own after that writer\'s', async () => {
+  it('makes a root admin\'s final wait while another writer holds the event, then writes it with a version of its own after that writer\'s', async () => {
     const { event, game } = await week();
     const since = await resultsVersionsSince([event.id]);
     const moved = async () => (await since())[0];
     const other = holdSportEventLock(getPrisma(), event.id);
     const pid = await other.ready;
 
-    const entered = matchResults().enterResult(event.id, matchPlaceOf(game), homeWins, TEST_DATA_SOURCE);
+    const entered = enterFinals(event.id, game, homeWins.slice(0, 1));
     await waitUntilBlockedBy(getPrisma(), pid);
     // The other writer's results, committed while the entry waits.
     await other.release((tx) => tx.sportEvent.update({ where: { id: event.id }, data: { resultsVersion: { increment: 1 } } }));
@@ -148,16 +162,4 @@ describe('an event\'s own writes give it a new results version (#3113)', () => {
     await expect(moved()).resolves.toEqual([1]);
   });
 
-  it('moves the version with the event\'s status move in the same write, beside the result that made it', async () => {
-    const { event } = await seedFootballWeek({ games: 1, startDate: new Date(Date.now() - 60 * 60 * 1000), status: SportEventStatus.IN_PROGRESS });
-    const game = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(event.id))[0]);
-    const moved = await resultsVersionsSince([event.id]);
-
-    await matchResults().enterResult(event.id, matchPlaceOf(game), homeWins, TEST_DATA_SOURCE);
-
-    // The week's only game decided moves the event out of IN_PROGRESS: one version for the status move, one for the result.
-    const { status } = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { status: true } });
-    expect(status).not.toBe(SportEventStatus.IN_PROGRESS);
-    await expect(moved()).resolves.toEqual([2]);
-  });
 });

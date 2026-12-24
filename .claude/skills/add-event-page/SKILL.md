@@ -96,8 +96,8 @@ curl -s -A "facebookexternalhit/1.1" https://qa.ultimateofficepoolmanager.com/pl
 ```
 
 and paste the link into Slack or iMessage. An offer shows only while its page's slot definition has a
-Season slot on QA that is not over: the league's synced Season, or its test seed through *Load test data*
-on the user's say-so (`docs/SPORT-DATA-LOADING.md`), then read the page.
+Season slot on QA that is not over: the league's synced Season, or its test data set through *Load test data*
+on the user's say-so (`docs/PROVIDER-DOCUMENT-LOADING.md` *Loading the committed sets*), then read the page.
 
 ## Traps
 

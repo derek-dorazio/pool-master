@@ -43,7 +43,7 @@ describe('the league competitions migration', () => {
     expect(phase.competitions).toEqual(['ACC_TOURNAMENT', 'BIG_12_TOURNAMENT', 'BIG_EAST_TOURNAMENT', 'BIG_TEN_TOURNAMENT', 'SEC_TOURNAMENT'].map((code, index) => ({ code, orderIndex: index + 1 })));
   });
 
-  it('gives NCAA Men\'s Football\'s postseason the bowls and then the CFP, and its conference postseason the conference championships (#2154)', async () => {
+  it('gives NCAA Men\'s Football\'s postseason the bowls and then the CFP, its conference postseason the conference championships (#2154), and its synced regular season its weeks (#2165)', async () => {
     const phases = await getPrisma().sportLeaguePhase.findMany({
       where: { sportLeagueId: NCAA_FOOTBALL_ID },
       select: { phase: true, isSynced: true, competitions: { select: { code: true, orderIndex: true }, orderBy: { orderIndex: 'asc' } } },
@@ -51,7 +51,7 @@ describe('the league competitions migration', () => {
     });
 
     expect(phases).toEqual([
-      { phase: LeaguePhase.REGULAR, isSynced: false, competitions: [{ code: 'REGULAR', orderIndex: 1 }] },
+      { phase: LeaguePhase.REGULAR, isSynced: true, competitions: [{ code: 'REGULAR', orderIndex: 1 }] },
       { phase: LeaguePhase.POSTSEASON_CONFERENCE, isSynced: true, competitions: [{ code: 'CONFERENCE_CHAMPIONSHIPS', orderIndex: 1 }] },
       { phase: LeaguePhase.POSTSEASON, isSynced: true, competitions: [{ code: 'BOWLS', orderIndex: 1 }, { code: 'CFP', orderIndex: 2 }] },
     ]);

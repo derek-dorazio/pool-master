@@ -1,7 +1,7 @@
 import { autoAssignEventSlotPrices, autoAssignEventSlotTiers, getEvent, previewEventSlotPrices, previewGamePicks, previewRosterPicks, refreshEventParticipants, releaseEvent, replaceEventSlotTiers, updateEvent, type Client } from '@poolmaster/contract/sdk';
-import { ContestType, Sport } from '@poolmaster/shared/domain';
+import { ContestType, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { GamePickPreviewResponseSchema, RosterPickPreviewResponseSchema } from '@poolmaster/shared/dto';
-import { addRunSportLeague, buildLeagueWithCommissioner, buildRegisteredUser, createTestEvent, promoteToRootAdmin, type RegisteredUserContext } from './builders';
+import { addRunSportLeague, buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, type RegisteredUserContext } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
@@ -12,6 +12,8 @@ import { deleteTestDataLeagues, headToHeadSeason, loadedEventId, testDataCalenda
 import { loadedRaces, releaseRace } from './loaded-race';
 import { tierSetSlotPath } from './tier-set-slot';
 import { standardPricingFor } from './standard-pricing';
+import { createSlottedEvent } from '../support/slotted-events';
+import { withCurrentSeason } from '../support/event-edition';
 
 // Routes no API test called (#2687), each called once through the generated SDK with its answer
 // checked against its schema: a commissioner's pick screen previews, a root admin's field refresh
@@ -131,8 +133,9 @@ describe('A root admin\'s event and schedule tools (#2687)', () => {
     const admin = await rootAdmin();
     const sportLeagueId = await addRunSportLeague(Sport.GOLF, `Refresh League ${RUN}`);
     created.sportLeagueIds.add(sportLeagueId);
-    const made = await createTestEvent({ client: admin.client, body: { sportLeagueId, championshipYear: YEAR, name: `Refresh ${RUN}`, startDate: '2099-06-01T12:00:00.000Z' } });
-    const eventId = expectDefined(made.data).event.id;
+    // A test event on a test slot, which no provider's field sync reads.
+    const sportLeagueSeasonId = await withCurrentSeason(getFunctionalPrisma(), sportLeagueId, YEAR);
+    const { id: eventId } = await createSlottedEvent(getFunctionalPrisma(), { sportLeagueId, sportLeagueSeasonId, name: `Refresh ${RUN}`, status: SportEventStatus.DRAFT, slots: [{ startsAt: new Date('2099-06-01T12:00:00.000Z') }], isTestData: true });
     created.sportEventIds.add(eventId);
 
     const refreshed = await refreshEventParticipants({ throwOnError: false, client: admin.client, path: { eventId } });

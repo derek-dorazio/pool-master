@@ -45,9 +45,7 @@ import {
   SPORT_EVENT_PARTICIPANT_STATUS_MOVES,
   SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS,
   type SportEventParticipantStatus,
-  ParticipantStatus,
   SportEventStatus,
-  type Participant,
   tierSetSlotOf,
   type SportEvent,
   type SportEventTierSlot,
@@ -236,61 +234,6 @@ export class SportEventParticipantService implements EventFieldReads {
       );
     }
     return row;
-  }
-
-  /**
-   * Who a root admin can add to an event's field (#3136): its sport league's active participants
-   * not on the field yet, less any player its Season's roster holds at a position no field picks
-   * (#3715), best rank first; for a test event only the league's test participants,
-   * the only ones its field takes (#2096), else the roster. 404 EVENT_NOT_FOUND.
-   */
-  async listFieldCandidates(sportEventId: string): Promise<Participant[]> {
-    const event = await this.requireEvent(sportEventId);
-    const [testEvent, field] = await Promise.all([
-      this.deps.sportEvents.findHandEntryState(sportEventId),
-      this.deps.field.findBySportEvent(sportEventId),
-    ]);
-    const onField = new Set(field.map((entry) => entry.participantId));
-    const league = await this.deps.participants.findFieldCandidates({ sportLeagueId: event.sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId, testData: testEvent?.testEvent === true });
-    return league.filter((participant) => participant.status === ParticipantStatus.ACTIVE && !onField.has(participant.id));
-  }
-
-  /**
-   * Adds any participants to the field; idempotent for ones already on it. A test participant
-   * joins only a test slot's event (#2096): 422 TEST_PARTICIPANT_NOT_ON_TEST_SLOT otherwise. A
-   * player the event's Season roster holds at a position no field picks joins none (#3715): 409
-   * FIELD_PARTICIPANT_NOT_PICKABLE, the rule `listFieldCandidates` leaves him out by.
-   */
-  async addParticipants(sportEventId: string, participantIds: readonly string[]): Promise<AddFieldResult> {
-    // The event's lock before the field the adds are decided on is read (#3113).
-    await this.lockEvent(sportEventId);
-    const event = await this.requireEvent(sportEventId);
-    const onField = new Set((await this.deps.field.findBySportEvent(sportEventId)).map((entry) => entry.participantId));
-    const toAdd = [...new Set(participantIds)].filter((participantId) => !onField.has(participantId));
-    if (toAdd.length > 0) await this.assertTestParticipantsFit(sportEventId, toAdd);
-    if (toAdd.length > 0) await this.assertPickable(event, toAdd);
-    if (toAdd.length > 0) {
-      await this.deps.field.createMany(sportEventId, toAdd.map((participantId) => ({ participantId })), []);
-      await this.resultsChanged(sportEventId);
-      await this.followRoster(event);
-    }
-    this.deps.logger?.info(
-      { sportEventId, added: toAdd.length, skipped: participantIds.length - toAdd.length },
-      'Added participants to the field',
-    );
-    return { added: toAdd.length, skipped: participantIds.length - toAdd.length, total: participantIds.length };
-  }
-
-  /** 409 FIELD_PARTICIPANT_NOT_PICKABLE for any of these the event's Season roster holds at a position no field picks (#3715). */
-  private async assertPickable(event: Pick<SportEvent, 'id' | 'sportLeagueSeasonId'>, participantIds: readonly string[]): Promise<void> {
-    const notPickable = await this.deps.participants.findNotPickable({ sportLeagueSeasonId: event.sportLeagueSeasonId, participantIds });
-    if (notPickable.length === 0) return;
-    this.deps.logger?.warn({ sportEventId: event.id, notPickable }, 'Refused adding players at a position no field picks to a field');
-    throw new SportEventError(
-      `${notPickable.length} of the participants are rostered at a position no field picks, so they join no field.`,
-      'FIELD_PARTICIPANT_NOT_PICKABLE',
-      409,
-    );
   }
 
   /**
@@ -741,18 +684,6 @@ export class SportEventParticipantService implements EventFieldReads {
   /** A field write changed what the event's boards read (#3113): a new results version, with what follows it. */
   private async resultsChanged(sportEventId: string): Promise<void> {
     await this.deps.derivations.afterResults([{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
-  }
-
-  /** A test participant joins only a test slot's event (#2096); the event is read only when one is added. */
-  private async assertTestParticipantsFit(sportEventId: string, participantIds: readonly string[]): Promise<void> {
-    const testParticipants = (await this.deps.participants.findByIds(participantIds)).filter((participant) => participant.isTestData);
-    if (testParticipants.length === 0 || (await this.deps.sportEvents.findHandEntryState(sportEventId))?.testEvent === true) return;
-    this.deps.logger?.warn({ sportEventId, testParticipants: testParticipants.length }, 'Refused a test participant on an event the sync keeps');
-    throw new SportEventError(
-      'A test participant can only join the field of an event on a test slot.',
-      'TEST_PARTICIPANT_NOT_ON_TEST_SLOT',
-      422,
-    );
   }
 
   async requireEvent(sportEventId: string): Promise<SportEvent> {
