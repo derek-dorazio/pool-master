@@ -81,6 +81,7 @@ const member = authUser('member');
 function sportEvent(overrides: Partial<SportEvent> = {}): SportEvent {
   return {
     id: EVENT_ID,
+    holdsUndecidedGame: false,
     providerMappings: [{ providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE', externalId: 'masters-2026' }],
     syncProviderCode: ProviderCode.BALLDONTLIE,
     kindSyncProviders: eventSyncedBy(ProviderCode.BALLDONTLIE),
@@ -276,7 +277,7 @@ function fakes() {
   };
   const handlers = createEventHandlers({
     now: () => new Date(),
-    fieldCache: createEventFieldCache({}),
+    fieldCache: createEventFieldCache(),
     services: typedServices,
     ingestion: stubInstance(IngestionService, ingestion),
     eventOverviews,

@@ -120,6 +120,11 @@ export interface SportEvent extends DomainEntity {
    * provider syncs the league.
    */
   syncCorrectionHours?: number;
+  /**
+   * Whether a Game of it is not decided (`isMatchDecided`, #3786): a completed event that holds
+   * one still takes its feed's scores past its correction window (`eventTakesScores`).
+   */
+  holdsUndecidedGame: boolean;
   /** False stops the lifecycle scheduler moving this event's status. */
   autoLifecycleEnabled: boolean;
   /**

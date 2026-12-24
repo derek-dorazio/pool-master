@@ -15,7 +15,7 @@ import { createMatchResultService } from '../../../packages/core-api/src/modules
 import { expectDefined } from '../../support/expect-defined';
 import { testDomainEvents } from '../../support/domain-events';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, viaRootAdminWriteRoute } from '../helpers';
+import { cleanupTestData, createTestUser, eachCallAsWriteRoute, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, viaRootAdminWriteRoute } from '../helpers';
 import { calledVia, SYSTEM_START } from '../../support/in-memory-background-jobs';
 import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
 import { seedFootballWeek } from '../list-route-seeds';
@@ -54,7 +54,7 @@ function rebuildJobs(sportEventId: string) {
 describe('PrismaSportEventRepository.markResultsChanged (#3113)', () => {
   it('[leaves-others] gives each event named one more results version with the jobs written alongside, leaving another event\'s version as it was', async () => {
     const [mine, also, other] = await Promise.all([week(), week(), week()]);
-    const repository = new PrismaSportEventRepository(getAppPrisma());
+    const repository = eachCallAsWriteRoute(new PrismaSportEventRepository(getAppPrisma()), ['markResultsChanged']);
     const moved = await resultsVersionsSince([mine.event.id, also.event.id, other.event.id]);
 
     await repository.markResultsChanged([mine.event.id, also.event.id], [eventLiveStandingsJob(mine.event.id, SYSTEM_START)]);
@@ -66,7 +66,7 @@ describe('PrismaSportEventRepository.markResultsChanged (#3113)', () => {
 
   it('writes nothing when asked about no event and given no job, and names no event that does not exist', async () => {
     const { event } = await week();
-    const repository = new PrismaSportEventRepository(getAppPrisma());
+    const repository = eachCallAsWriteRoute(new PrismaSportEventRepository(getAppPrisma()), ['markResultsChanged']);
     const moved = await resultsVersionsSince([event.id]);
 
     await repository.markResultsChanged([], []);

@@ -26,7 +26,7 @@ import {
   createTestUser,
   getAppPrisma, getPrisma,
   setupIntegrationTests,
-  teardownIntegrationTests, leagueMembershipCache, asWriteRoute } from '../helpers';
+  teardownIntegrationTests, leagueMembershipCache, asWriteRoute, eachCallAsWriteRoute } from '../helpers';
 import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
@@ -47,7 +47,8 @@ const newUser = (email: string, username: string) => ({
 
 /** A league with a commissioner of its own, made straight through the repositories. */
 async function league() {
-  const leagues = new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+  // A league is made by the create-league write route (#3697).
+  const leagues = eachCallAsWriteRoute(new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['create']);
   const { leagueCode } = buildCreateLeaguePayload('Taken Key League');
   const created = await leagues.create({ leagueCode, name: 'Taken Key League', iconKey: LeagueIconKey.TROPHY, cupName: 'Taken Key Cup' });
   const commissioner = await createTestUser({ displayName: 'Taken Commissioner' });
