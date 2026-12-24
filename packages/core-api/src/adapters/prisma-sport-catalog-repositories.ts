@@ -95,7 +95,7 @@ import type {
   SlotPricing,
   SlotTierSettings, CompetitionFormat, ContestStatus, EventNameShape, ProviderCode, SyncKindOffer, CalculatedFactsWrite
 } from '@poolmaster/shared/domain';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, EventGrouping, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, PositionProviderCodeMeaning, previousSeasonIds, ProviderSyncKind, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, soleItem, itemAt, sportEventEndsBy, StartPrecision, STANDING_ADMIN_OVERRIDE_STATUSES, AdminOverrideFact, isRoundOfMatchesCalledOff, IN_FIELD_STATUS } from '@poolmaster/shared/domain';
+import { ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, EventGrouping, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, PositionProviderCodeMeaning, previousSeasonIds, ProviderSyncKind, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, soleItem, itemAt, sportEventEndsBy, StartPrecision, STANDING_ADMIN_OVERRIDE_STATUSES, AdminOverrideFact, isRoundOfMatchesCalledOff, IN_FIELD_STATUS, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
 import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames } from './slot-placement';
 import { forgettingReads, memoizedRead, memoizedReadGroups, memoizedReadMany, ReadMemoKey, type ReadMemoPrefix } from '../core/request-read-memo';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
@@ -435,9 +435,12 @@ export class PrismaSportEventRepository implements SportEventRepository {
 
   async findLiveScoreTarget(id: string): Promise<LiveScoreTargetRead | null> {
     const row = await this.prisma.sportEvent.findUnique({
+      // Joined, so the undecided Game count is a lateral subquery on the event (`UNDECIDED_GAME_SLOTS_COUNT`).
+      relationLoadStrategy: 'join',
       where: { id },
       select: {
         id: true, status: true, endDate: true, endDatePrecision: true,
+        _count: { select: UNDECIDED_GAME_SLOTS_COUNT },
         slots: { select: { seasonSlot: { select: { definition: { select: { slotKind: true, matchFormat: true, competition: { select: { fieldSource: true } } } } } } } },
         sportLeagueSeason: { select: { sportLeague: { select: { id: true, scoringFamily: true, timeZone: true, sport: { select: { sport: true } }, ...SYNC_PROVIDER_SELECT } } } },
       },
@@ -449,6 +452,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
       status: row.status,
       endsBy: sportEventEndsBy(row, sportLeague.timeZone),
       syncCorrectionHours: syncCorrectionHoursOf(sportLeague),
+      holdsUndecidedGame: row._count.slots > 0,
       sportLeagueId: sportLeague.id,
       sport: sportLeague.sport.sport,
       scoringFamily: sportLeague.scoringFamily,
@@ -464,7 +468,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
     const row = await this.prisma.sportEvent.findUnique({
       relationLoadStrategy: 'join',
       where: { id },
-      select: { status: true, endDate: true, endDatePrecision: true, providerMappings: SPORT_EVENT_INCLUDE.providerMappings, slots: { select: { seasonSlot: { select: { isTestData: true, definition: { select: { slotKind: true, matchFormat: true } } } } } }, sportLeagueSeason: { select: { sportLeague: { select: { timeZone: true, ...SYNC_PROVIDER_SELECT } } } }, _count: NAMED_AT_OUR_KEYS_COUNT },
+      select: { status: true, endDate: true, endDatePrecision: true, providerMappings: SPORT_EVENT_INCLUDE.providerMappings, slots: { select: { seasonSlot: { select: { isTestData: true, definition: { select: { slotKind: true, matchFormat: true } } } } } }, sportLeagueSeason: { select: { sportLeague: { select: { timeZone: true, ...SYNC_PROVIDER_SELECT } } } }, _count: EVENT_SYNC_COUNT },
     });
     return row === null ? null : eventSyncStateOf(row);
   }
@@ -2294,6 +2298,16 @@ function toSportLeague(row: SportLeagueRow): SportLeague {
  * participant type and scoring family; its Season's championship year (#2003); and the provider
  * ids the sync gave it, by provider name (#2004).
  */
+/**
+ * Whether a Game of the event is not decided (#3786), asked inside its read as a filtered count of
+ * its slots that hold one (`DECIDED_MATCH_STATUSES`, the status owner's): a lateral subquery under
+ * `relationLoadStrategy: 'join'`, as `NAMED_AT_OUR_KEYS_COUNT` is, so no rows and no statement.
+ */
+const UNDECIDED_GAME_SLOTS_COUNT = { slots: { where: { games: { some: { status: { notIn: [...DECIDED_MATCH_STATUSES] } } } } } } satisfies Prisma.SportEventCountOutputTypeSelect;
+
+/** The event's counts its sync state reads: a provider naming our keys, and a Game not decided. */
+const EVENT_SYNC_COUNT = { select: { ...NAMED_AT_OUR_KEYS_COUNT.select, ...UNDECIDED_GAME_SLOTS_COUNT } } as const;
+
 const SPORT_EVENT_INCLUDE = {
   sportLeagueSeason: {
     select: {
@@ -2308,9 +2322,10 @@ const SPORT_EVENT_INCLUDE = {
   // The slot definitions it covers (#2010): where contest templates are offered on it; and whether
   // each is a test slot, which makes it a test event (#2074), read by event rather than counted.
   slots: { select: { seasonSlot: { select: { isTestData: true, definition: { select: { id: true, key: true, slotKind: true, weekNumber: true, canEndTied: true, matchFormat: true, periodUnit: true, periodCount: true, ...SLOT_PLACE_SELECT } } } } } },
-  // Whether a provider naming our keys can name it, which a test event's syncs need (#3290): a
-  // filtered relation `_count`, a lateral subquery as every read of this include joins.
-  _count: NAMED_AT_OUR_KEYS_COUNT,
+  // Whether a provider naming our keys can name it, which a test event's syncs need (#3290), and
+  // whether it holds a Game not decided (#3786): filtered relation `_count`s, lateral subqueries as
+  // every read of this include joins.
+  _count: EVENT_SYNC_COUNT,
   // Its round count (#2008): its Round rows' ids, read by event, so the count is theirs. Not a
   // relation `_count`, which under the default strategy groups every row of sport_event_rounds and
   // joins the groups back, reading the whole round table on every event read.
@@ -2349,7 +2364,7 @@ function eventSyncStateOf(row: {
   providerMappings: ReadonlyArray<{ externalId: string; provider: { code: ProviderCode; name: string } }>;
   slots: ReadonlyArray<{ seasonSlot: { isTestData: boolean; definition: SportEventSyncState['slotDefinitions'][number] } }>;
   sportLeagueSeason: { sportLeague: SyncStateLeague };
-  _count: Parameters<typeof nameableAtOurKeys>[0];
+  _count: Parameters<typeof nameableAtOurKeys>[0] & { slots: number };
 }): SportEventSyncState {
   const sportLeague = eventSyncsOf(row);
   const syncProviderCode = syncProviderCodeOf(sportLeague, ProviderSyncKind.EVENTS);
@@ -2361,6 +2376,7 @@ function eventSyncStateOf(row: {
     ...(syncProviderCode !== null && { syncProviderCode }),
     kindSyncProviders: kindSyncProvidersOf(sportLeague),
     ...(syncCorrectionHours !== null && { syncCorrectionHours }),
+    holdsUndecidedGame: row._count.slots > 0,
     slotDefinitions: row.slots.map(({ seasonSlot: { definition } }) => ({ slotKind: definition.slotKind, matchFormat: definition.matchFormat })),
   };
 }
