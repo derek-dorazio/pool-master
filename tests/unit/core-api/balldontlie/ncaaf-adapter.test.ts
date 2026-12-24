@@ -18,7 +18,7 @@ const API_KEY = 'test-api-key';
 /** Mid-November 2026: the 2025 playoff is over and the 2026 one not yet started. */
 const NOW = Date.UTC(2026, 10, 13);
 
-const gameRow = z.looseObject({ id: z.number(), date: z.string(), season: z.number() });
+const gameRow = z.looseObject({ id: z.number(), date: z.string(), season: z.number(), week: z.number().optional() });
 const gamesIn = (file: string) => z.object({ data: z.array(gameRow) }).parse(readBalldontlieFixture('ncaaf', file)).data;
 const games = [...gamesIn('games-2025-season.json'), ...gamesIn('games-2026-season-partial.json')];
 
@@ -149,6 +149,43 @@ describe('BalldontlieAdapter (College Football Playoff)', () => {
 
       await expect(harness.adapter.getEventDetails('2025', seasonScope('2025', 'nfl'))).resolves.toBeNull();
       expect(harness.api.requests).toEqual([]);
+    });
+  });
+
+  describe('a week event, read by its week place (#2165)', () => {
+    const WEEK = 17;
+    const weekPlace: ProviderPlace = { matchType: SlotProviderMatchType.SEASON_PLACE, seasonType: ProviderSeasonType.WHOLE_SEASON, place: WEEK };
+    const weekScope = (): ProviderEventScope => ({ ...seasonScope('2025'), eventGrouping: EventGrouping.EVENT_PER_SLOT, slotPlaces: [{ seasonSlotId: 'week-17', place: weekPlace }] });
+    const weekGames = () => gamesIn('games-2025-season.json').filter((game) => game.week === WEEK);
+
+    it('reads only the week\'s games, each placed at its week, with only their teams as the field', async () => {
+      const harness = setup();
+      restore = harness.restore;
+
+      const detail = await harness.adapter.getEventDetails('2025', weekScope());
+
+      const ids = weekGames().map((game) => String(game.id));
+      expect(ids.length).toBeGreaterThan(1);
+      expect(detail?.games?.map((game) => [game.games[0]?.providerGameId, game.slotPlace])).toEqual(ids.map((id) => [id, weekPlace]));
+      const teams = new Set(detail?.games?.flatMap((game) => (game.teams === null ? [] : [game.teams.homeExternalId, game.teams.awayExternalId])));
+      expect(new Set(detail?.participants.map((team) => team.externalId))).toEqual(teams);
+    });
+
+    it('reads the scores of the week\'s games only, whatever day it is', async () => {
+      const harness = setup();
+      restore = harness.restore;
+
+      const result = await harness.adapter.getLiveScores('2025', weekScope());
+
+      expect(gameIdsOf(result)).toEqual(weekGames().map((game) => String(game.id)));
+    });
+
+    it('answers no detail for a week the vendor lists no game in yet', async () => {
+      const harness = setup();
+      restore = harness.restore;
+      const scope = { ...weekScope(), slotPlaces: [{ seasonSlotId: 'week-3', place: { ...weekPlace, place: 3 } }] };
+
+      await expect(harness.adapter.getEventDetails('2025', scope)).resolves.toBeNull();
     });
   });
 

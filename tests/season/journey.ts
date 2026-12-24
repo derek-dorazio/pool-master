@@ -380,8 +380,8 @@ const SIDE_OF_BACKING: Readonly<Record<Backing, number>> = { AWAY: 1, HOME: 2 };
 
 /**
  * A member's picks for one covered slot, made the way the pick screen allows: one game at a time,
- * backing the same side each time, until the screen takes no more (a refusal) or every game is
- * picked; then the screen's own asks (confidence values, a tiebreaker) are answered, and the entry
+ * backing the same side each time, until the screen takes no more (a refusal) or every game it
+ * offers is picked; then the screen's own asks (confidence values, a tiebreaker) are answered, and the entry
  * is submitted when `submit` is set and the screen lets it. The tiebreaker is answered with
  * `tiebreakerGuess` when given, else with the lowest guess the contest takes.
  */
@@ -389,7 +389,8 @@ export async function pickSlot(member: Member, contestId: string, entryId: strin
   const path = { contestId, entryId, contestSeasonSlotId };
   let state = await must(getGamePicks({ client: member.client, path }), `${member.key} reads their picks`);
   const picks: Array<{ sportEventRoundMatchId: string; sportEventParticipantId: string; confidence?: number }> = [];
-  for (const game of state.games) {
+  // A ranked pick'em's screen offers only the games of its slate (#2165); every other pool's slate is every game.
+  for (const game of state.games.filter((each) => each.inSlate)) {
     const side = (game.sides.find((each) => each.homeAway === backing) ?? game.sides.find((each) => each.homeAway === 'NONE' && each.sideNumber === SIDE_OF_BACKING[backing]))?.team;
     if (!side) continue;
     const next = [...picks, { sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: side.sportEventParticipantId }];

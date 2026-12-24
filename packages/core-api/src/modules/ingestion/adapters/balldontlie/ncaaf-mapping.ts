@@ -13,7 +13,7 @@
  * Team ids are the provider's own (`participantFeedId`, #2040), mapped per sport league.
  */
 
-import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, type Sport, StartPrecision, ProviderCode, itemAt } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, type ProviderPlace, type Sport, StartPrecision, ProviderCode, itemAt } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderGameTeams, ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -54,7 +54,7 @@ export function toNcaafSeasonEvent(sport: Sport, season: number, games: readonly
     providerSlots: games.flatMap((game, index) => {
       const teams = teamFeedIdsOf(game, path);
       return teams === null ? [] : [{
-        place: game.week === undefined ? null : seasonPlace(ProviderSeasonType.WHOLE_SEASON, game.week),
+        place: ncaafWeekPlace(game),
         startsAt: new Date(itemAt(times, index, 'game start')),
         startsAtPrecision: StartPrecision.DATE_TIME,
         endsAt: new Date(itemAt(times, index, 'game start')),
@@ -67,6 +67,26 @@ export function toNcaafSeasonEvent(sport: Sport, season: number, games: readonly
   };
 }
 
+/**
+ * A game's place: the week the vendor numbers it by across the season, with no season type (#2165);
+ * null for a game listed with no week.
+ */
+export function ncaafWeekPlace(game: NcaafGame): ProviderPlace | null {
+  return game.week === undefined ? null : seasonPlace(ProviderSeasonType.WHOLE_SEASON, game.week);
+}
+
+/**
+ * A week event's games (#2165): each a one-game match in the round of the week's slot its week
+ * place maps to, the home team the vendor names its home side.
+ */
+export function toNcaafWeekGames(games: readonly NcaafGame[], path: string): ProviderScheduledGame[] {
+  return games.map((game) => {
+    const place = ncaafWeekPlace(game);
+    const scheduled = scheduledGameOf(game, path);
+    return place === null ? scheduled : { ...scheduled, slotPlace: place };
+  });
+}
+
 const providerGameIdOf = (game: NcaafGame, path: string) => String(required(game.id, path, gameName(game), 'id'));
 
 /**
@@ -76,11 +96,15 @@ const providerGameIdOf = (game: NcaafGame, path: string) => String(required(game
  * already the one confirmed, so a scheduled game carries no place of its own (#2442, #2165). The feed names no venue, so the home team it names is the home side.
  */
 export function toNcaafScheduledGames(games: readonly NcaafGame[], path: string): ProviderScheduledGame[] {
-  return games.map((game) => ({
+  return games.map((game) => scheduledGameOf(game, path));
+}
+
+function scheduledGameOf(game: NcaafGame, path: string): ProviderScheduledGame {
+  return {
     games: [{ providerGameId: providerGameIdOf(game, path), gameNumber: 1 }],
     teams: teamFeedIdsOf(game, path),
     scheduledAt: { at: new Date(required(game.date, path, gameName(game), 'date')), precision: StartPrecision.DATE_TIME },
-  }));
+  };
 }
 
 /** A game's home and visiting teams by their feed ids; null for a game listed before its teams are known (#3252). */

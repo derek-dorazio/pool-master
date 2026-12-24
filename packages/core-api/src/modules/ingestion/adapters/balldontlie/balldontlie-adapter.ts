@@ -291,12 +291,14 @@ function leagueReaders(client: BalldontlieClient, now: () => number): LeagueRead
     // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
     ncaaf: (sport, paths) => {
       const reader = new NcaafReader(client, sport, paths, now);
-      // Every event is a whole Season's slate, read by its scope's season (#2182), never by its id.
+      // Every event is read by its scope (#2182), never by its id.
       return {
         events: (_providerSeasonId, season) => reader.seasonEvents(season),
         participants: () => reader.teams(),
         roster: () => reader.roster(),
         weekPolls: (season, places) => reader.weekPolls(season, places),
+        // A week event is read by its week places (#2165); the CFP, title games and bowls map none, so by the Season.
+        slotReads: (_eventId, season, places) => reader.weekPlaceReads(season, places),
         seasonReads: (_eventId, season) => ({ details: () => reader.eventDetails(season), liveScores: () => reader.liveScores() }),
       };
     },
