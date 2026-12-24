@@ -18,8 +18,9 @@ export class PrismaSportLeagueRosterRepository implements SportLeagueRosterRepos
   async findPlayersOfTeams(input: { sportLeagueId: string; sportLeagueSeasonId: string; teamIds: readonly string[] }): Promise<RosteredPlayer[]> {
     if (input.teamIds.length === 0) return [];
     const rows = await this.prisma.sportLeagueSeasonParticipantTeam.findMany({
-      // The teams' players, through each team's row in the Season (#2337).
-      where: { sportLeagueId: input.sportLeagueId, sportLeagueSeasonId: input.sportLeagueSeasonId, seasonTeam: { participantId: { in: [...input.teamIds] } } },
+      // The teams' players, through each team's row in the Season (#2337), at a position a field
+      // picks: the roster holds the others too (#3715).
+      where: { sportLeagueId: input.sportLeagueId, sportLeagueSeasonId: input.sportLeagueSeasonId, seasonTeam: { participantId: { in: [...input.teamIds] } }, position: { isFieldEligible: true } },
       select: { participantId: true, seasonTeam: { select: { participantId: true } } },
     });
     return rows.map((row) => ({ playerParticipantId: row.participantId, teamId: row.seasonTeam.participantId }));

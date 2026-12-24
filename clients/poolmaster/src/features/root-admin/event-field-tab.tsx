@@ -1,9 +1,10 @@
 import { slotLabel } from '@poolmaster/contract/display-strings';
 import { ProviderSyncKind, TierSetKind } from '@poolmaster/contract';
 import { useMemo, useState } from 'react';
-import { FormField, PageTabs, QueryState, refetchFailed, Select, Tabs, TabsContent } from '@/features/shared/ui';
+import { Button, FormField, PageTabs, QueryState, refetchFailed, Select, Tabs, TabsContent } from '@/features/shared/ui';
 import type { SportEventDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
+import { EventFieldAddParticipantsModal } from './event-field-add-participants-modal';
 import { EventFieldGridCard } from './event-field-grid-card';
 import { EventPlayerFieldCard } from './event-player-field-card';
 import { useEventPage } from './event-page-context';
@@ -18,8 +19,8 @@ type TierSet = SportEventDto['tierSets'][number];
  * The Event page's Field tab (#1890): the event's field sync, then its field grid. Each slot a
  * tiered or budget contest can start at holds a tier set of its own (#2044); with more than one,
  * a slot selector picks the set the grid shows, from the tier-set slot first. Until a set is
- * locked the Field section offers automatic tiers and prices for it. A field is not built here: it
- * comes from its feed, or a test event's from its loaded documents (#3290). An event whose field has
+ * locked the Field section offers automatic tiers and prices for it; the tools that build a field
+ * by hand show only where no sync runs (rules/ux-rules.md §12 item 16). An event whose field has
  * player rows (#2025) splits the section into Teams and Players. Each slot a Clutch Card can start
  * at holds a player set too (#2054): the Players view shows each player's tier in one of them,
  * with a selector of its own when there is more than one. A player set is built from ratings and
@@ -27,6 +28,7 @@ type TierSet = SportEventDto['tierSets'][number];
  */
 export function EventFieldTab() {
   const { event, isSynced, overview, sportLeague } = useEventPage();
+  const [addOpen, setAddOpen] = useState(false);
   const [chosenSlotId, setChosenSlotId] = useState<string | null>(null);
   const [chosenPlayerSlotId, setChosenPlayerSlotId] = useState<string | null>(null);
   // Held here, so a read again for another slot's player tiers keeps the Players view open.
@@ -69,6 +71,11 @@ export function EventFieldTab() {
           />
         </>
       ) : null}
+      {isSynced ? null : (
+        <Button data-testid="root-admin-event-field-add" onClick={() => setAddOpen(true)} size="sm">
+          Add more participants
+        </Button>
+      )}
     </span>
   );
 
@@ -137,6 +144,14 @@ export function EventFieldTab() {
           );
         }}
       </QueryState>
+
+      {addOpen ? (
+        <EventFieldAddParticipantsModal
+          eventId={event.id}
+          onClose={() => setAddOpen(false)}
+          sport={event.sport}
+        />
+      ) : null}
     </div>
   );
 }

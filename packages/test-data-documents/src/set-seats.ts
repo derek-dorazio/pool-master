@@ -9,7 +9,8 @@ const Code = z.string().regex(/^[A-Z][A-Z0-9_]*$/);
 
 /**
  * One team's seat as the set states it: by its seed in a seed group, by the play-in match and side
- * it starts on, or by the main-round slot, match and side of the unseeded place it starts on (#3695).
+ * it starts on, by the main-round slot, match and side of the unseeded place it starts on (#3695),
+ * or by the slot, match and side of a seat whose group the Season sets, with that group (#3693).
  */
 const SeatEntrySchema = z.object({
   /** The provider's id for the team, as the set's documents name it. */
@@ -23,6 +24,12 @@ const SeatEntrySchema = z.object({
   playIn: z.object({ matchNumber: z.number().int().min(1), sideNumber: z.number().int().min(1).max(2) }).nullable(),
   /** An unseeded main-round place (#3695): its slot by the definition's key, and the match and side it starts on. Absent for every other seat. */
   unseeded: z.object({ slotKey: Code, matchNumber: z.number().int().min(1), sideNumber: z.number().int().min(1).max(2) }).nullable().default(null),
+  /**
+   * A seat whose group the Season sets (#3693, a Euro third-placed team's): its slot by the
+   * definition's key, and the match and side it starts on; `seedGroupCode` and `seed` are then the
+   * group and seed it takes this Season. Absent for every other seat.
+   */
+  groupSetSeat: z.object({ slotKey: Code, matchNumber: z.number().int().min(1), sideNumber: z.number().int().min(1).max(2) }).nullable().default(null),
 });
 
 export const EventSeatsSchema = z.object({

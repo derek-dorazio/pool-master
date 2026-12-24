@@ -798,6 +798,7 @@ enum PrismaAdminOverrideFact {
   RACE_RESULT
   FIELD_ROW_PLACE
   GAME_PLAYER_STAT
+  EVENT_LOCATION
 }
 
 /// Whether the admin filled in a value the feed did not state, or corrected one it did (#3281).
@@ -3218,8 +3219,9 @@ model Participant {
 }
 
 /// A player's roster row (#2025, plan §4): one per Season and player, naming their team and their
-/// position in that Season. Written by the roster sync, which keeps only field-eligible
-/// positions and never deletes a player missing from the feed; it updates their team and position
+/// position in that Season. Written by the roster sync for every player whose code names a
+/// position, pickable or not (#3715: `SportLeaguePosition.isFieldEligible` decides only what a
+/// field offers), and which never deletes a player missing from the feed; it updates their team and position
 /// and when the feed last listed them. No trade history is kept. Every key runs through the
 /// sport league, so the player and their position are one league's, and the team through the
 /// Season, so it is one of the row's own Season's teams (#2337).
@@ -4744,8 +4746,9 @@ model SportEvent {
   /// Held by a root admin's override of EVENT_VENUE while one stands (#3285).
   /// Source: FEED (the provider event's venue) | ADMIN (test events, override EVENT_VENUE). Write: SYNCED.
   venue                   String?                        @db.VarChar(500)
-  /// No sync writes it.
-  /// Source: ADMIN (test events, event edit). Write: UPDATED.
+  /// Where the event is played, as its feed states it (a town, a region, a country), one string the
+  /// adapter maps (#3710). Held by a root admin's override of EVENT_LOCATION while one stands.
+  /// Source: FEED (the provider event's location) | ADMIN (test events, override EVENT_LOCATION). Write: SYNCED.
   location                String?                        @db.VarChar(500)
   /// Source: COMPUTED (`eventDatesFromSlots`, from its Season slots' dates). Write: SYNCED.
   startDate               DateTime                       @map("start_date") @db.Timestamptz
@@ -6511,8 +6514,8 @@ model SportLeagueCompetitionSlotBracketSeat {
   /// soccer's 32 unseeded teams), whose team each Season's bracket names and which plays with no
   /// seed, or a play-in link fills (NCAA women's hockey's quarterfinal places for its first-round
   /// winners). With a `seed`, a seat whose group each Season sets with its team (a World Cup round-of-32
-  /// seat for one of the eight best third-placed teams, whose group depends on which thirds
-  /// qualify): the Season seat's group is then a root admin's (10h.3a). A database check holds a
+  /// seat for one of the eight best third-placed teams, or a Euro round-of-16 seat for one of the four
+  /// best, whose group depends on which thirds qualify): the Season seat's group is then a root admin's (10h.3a). A database check holds a
   /// null seed to a null group; the shape rule holds the rest (`bracketFromSeats`: no unseeded seat
   /// where reseeding pairs by seed, none without a match; a check cannot read the slot's kind).
   /// Source: FK (SportLeagueCompetitionSeedGroup). Write: ONCE.

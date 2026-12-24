@@ -63,4 +63,24 @@ describe('Reference data position provider codes', () => {
     const seeded = new Set(mapped.map((row) => row.providerCode));
     expect(sent.filter((code) => !seeded.has(code))).toEqual([]);
   });
+
+  // Read from each league's BALLDONTLIE players endpoint, its first 800 players, on 2026-12-23. The
+  // women's college "PG" (one player, named only by its code) is left out: the feed does not say
+  // what it means.
+  it.each([
+    ['ncaab', ['Center', 'F', 'Forward', 'Forward/Center', 'G', 'Guard', 'Guard/Forward', 'Not Available']],
+    ['ncaaw', ['C', 'F', 'G']],
+    ['ncaaf', ['-', 'CB', 'DB', 'DL', 'FB', 'LB', 'P', 'PK', 'QB', 'RB', 'S', 'TE', 'WR']],
+    ['nba', ['C', 'C-F', 'F', 'F-C', 'F-G', 'G', 'G-F']],
+    ['wnba', ['C', 'F', 'G', 'NA']],
+    ['mlb', ['1B', '2B', '3B', 'C', 'CF', 'Catcher', 'Center Fielder', 'DH', 'First Baseman', 'LF', 'Left Fielder', 'OF', 'Outfielder', 'RF', 'RP', 'Relief Pitcher', 'Right Fielder', 'SP', 'SS', 'Second Baseman', 'Shortstop', 'Starting Pitcher', 'Third Baseman']],
+    ['nhl', ['C', 'D', 'G', 'L', 'R']],
+  ])('has a row for every position code the %s players endpoint sends past its recorded page, so its roster sync opens no unmapped-position warning (#3740)', async (league, sent) => {
+    const mapped = await getPrisma().sportLeaguePositionProviderMapping.findMany({
+      where: { sportLeagueProviderMapping: { providerLeague: { provider: { code: ProviderCode.BALLDONTLIE }, code: league } } },
+      select: { providerCode: true },
+    });
+    const seeded = new Set(mapped.map((row) => row.providerCode));
+    expect(sent.filter((code) => !seeded.has(code))).toEqual([]);
+  });
 });

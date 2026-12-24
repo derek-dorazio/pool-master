@@ -99,8 +99,8 @@ import { mergeSyncWriteDiagnostics, OVERRIDE_DISPOSITIONS, summarizeSyncWriteRow
 import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
 import { ADMIN_OVERRIDE_FACT_POLICIES, sideFinalScoreOf } from '../../admin-overrides/fact-policies';
 import type { LiveScoreTargetEvent } from '../scoring-family-module';
-import type { SettledSlotCorrections } from '../settled-slot-corrections';
-import { holdsResult, storedResultSides, winnerOfSides, type MatchResultService } from './match-result-service';
+import type { SettledSlotCorrections, SettledSlotsAsked } from '../settled-slot-corrections';
+import { holdsResult, resultChangeOf, storedResultSides, winnerOfSides, type MatchResultService } from './match-result-service';
 import { EventWrite } from '../../events/event-derivations';
 import { standingOverridesToWrite } from '../../admin-overrides/scope-locks';
 
@@ -110,11 +110,11 @@ export interface GameScoreWriterDeps {
   games: Pick<SportEventRoundMatchGameRepository, 'findBySportEvent' | 'findByProviderExternalIds' | 'applySync'>;
   eventParticipants: Pick<SportEventParticipantRepository, 'findByIds'>;
   mappings: Pick<ParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
-  results: Pick<MatchResultService, 'recordResult' | 'writeFedGameStatus'>;
+  results: Pick<MatchResultService, 'recordResult' | 'writeFedGameStatuses'>;
   /** The standing overrides of the event's period scores and side scores (#3281, #3284): read once, under the event's lock (#3501), each side's values decided by `decideAutoWrite`. */
   overrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
   /** The step every result writer takes before changing a COMPLETED slot's play (18.B): a decided Game's periods changing. */
-  settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled'>;
+  settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled' | 'askEach'>;
   /** What follows a Game moved out of its event (#2048): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect'>;
   now: Clock;
@@ -316,6 +316,9 @@ async function writeGameScoresOnce(
   // A Game moved out of CANCELLED, which its slot's lock reads: the feed's final on a cancelled game. A live
   // status never moves a cancelled match (`liveStatusOf`, `seriesLiveStatusOf`).
   let cancelMoved = false;
+  // The finals' settled slots, asked once for the batch at its first result to write (#3766): each
+  // result raises by its own answer, so many finals read the event's slots once.
+  let settled: ReadonlyMap<string, SettledSlotsAsked> | null = null;
   for (const final of finals) {
     const { externalId } = final;
     const match = rewritten.get(final.match.id) ?? final.match;
@@ -343,11 +346,13 @@ async function writeGameScoresOnce(
       continue;
     }
     try {
+      settled ??= new Map((await deps.settledSlots.askEach(finals.map((each) => ({ ...resultChangeOf(sportEventId, each.match), matchId: each.match.id }))))
+        .map(({ change, asked }) => [change.matchId, asked]));
       // One at a time: the bracket each result writes is the one the next is read against.
       const bracket = await deps.results.recordResult(sportEventId, matchPlaceOf(match), {
         winnerSideNumber: result.winnerSideNumber,
         sides: result.sides.map(({ sideNumber, score, shootoutScore }) => ({ sideNumber, score, shootoutScore })),
-      }, { source: { kind: 'FEED', providerCode }, at: deps.now(), overrideEffects: decided?.effects ?? [] });
+      }, { source: { kind: 'FEED', providerCode }, at: deps.now(), overrideEffects: decided?.effects ?? [] }, settled.get(match.id));
       for (const each of bracket) rewritten.set(each.id, each);
       resultsRecorded = true;
       matchesDecided.push(match.id);
@@ -1051,30 +1056,31 @@ async function writeFedGameStatuses(
   sportEventId: string,
   placed: readonly PlacedGame[],
 ): Promise<{ matches: ReadonlyMap<string, SportEventRoundMatch>; wrote: EventWrite[]; decidedMatchIds: string[]; rows: SyncWriteDetailRow[] }> {
+  const asked = placed.flatMap(({ feed, gameId, match }) => {
+    if (match.slot.seriesGames !== 1) return [];
+    const status = fedGameStatusOf(feed, match);
+    return status === null ? [] : [{ gameId, status, feed, match }];
+  });
+  const outcomes = await deps.results.writeFedGameStatuses(sportEventId, asked, { source: { kind: 'FEED', providerCode: deps.providerCode }, at: deps.now(), overrideEffects: [] });
   const matches = new Map<string, SportEventRoundMatch>();
   const wrote: EventWrite[] = [];
   const decidedMatchIds: string[] = [];
   const rows: SyncWriteDetailRow[] = [];
-  for (const { feed, gameId, match: placedMatch } of placed) {
-    if (placedMatch.slot.seriesGames !== 1) continue;
-    const match = matches.get(placedMatch.id) ?? placedMatch;
-    const status = fedGameStatusOf(feed, match);
-    if (status === null) continue;
-    const row = { id: match.id, entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH, providerCode: deps.providerCode, externalId: feed.providerGameId, internalId: match.id, name: describeMatchPlace(match, { sentenceStart: true }), before: { status: match.status }, after: { status } };
-    try {
-      const moved = await deps.results.writeFedGameStatus(sportEventId, gameId, status, { source: { kind: 'FEED', providerCode: deps.providerCode }, at: deps.now(), overrideEffects: [] });
-      for (const each of moved.after) matches.set(each.id, each);
-      wrote.push(...moved.wrote);
-      if (moved.decided) decidedMatchIds.push(match.id);
-      rows.push({ ...row, disposition: 'UPDATED' });
-    } catch (error) {
-      if (!(error instanceof SportEventError)) throw error;
+  for (const outcome of outcomes) {
+    const { feed, match } = outcome;
+    const row = { id: match.id, entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH, providerCode: deps.providerCode, externalId: feed.providerGameId, internalId: match.id, name: describeMatchPlace(match, { sentenceStart: true }), before: { status: match.status }, after: { status: outcome.status } };
+    if ('refused' in outcome) {
       deps.logger?.warn(
-        { action: 'liveScore.game.statusRefused', data: { sportEventId, ...matchPlaceOf(match), providerGameId: feed.providerGameId, status, code: error.code } },
+        { action: 'liveScore.game.statusRefused', data: { sportEventId, ...matchPlaceOf(match), providerGameId: feed.providerGameId, status: outcome.status, code: outcome.refused.code } },
         'The match refused the status a provider states for its game',
       );
       rows.push({ ...row, after: { status: match.status }, disposition: 'UNCHANGED' });
+      continue;
     }
+    for (const each of outcome.written.after) matches.set(each.id, each);
+    wrote.push(...outcome.written.wrote);
+    if (outcome.written.decided) decidedMatchIds.push(match.id);
+    rows.push({ ...row, disposition: 'UPDATED' });
   }
   return { matches, wrote, decidedMatchIds, rows };
 }

@@ -129,7 +129,7 @@ export interface FieldRowStatusConsequence extends ConsequenceBase {
   /** The status the row moves to: one its status may move to (`SPORT_EVENT_PARTICIPANT_STATUS_MOVES`). */
   toStatus: SportEventParticipantStatus;
   /** The contests on the event whose next board shows the row's new status: the live and final ones covering it. */
-  rebuildsBoards: ContestReach;
+  boardsShowingIt: ContestReach;
 }
 
 /**

@@ -24,6 +24,7 @@ import { LockTimeService, type LockTimeServiceDeps } from '../modules/events/loc
 import { DrawReceipts, type DrawReceiptsDeps } from '../modules/selections/draw-receipts';
 import { SportLeaguePageService, type SportLeaguePageServiceDeps } from '../modules/sport-catalog/sport-league-page';
 import { SeasonSlotGamesService, type SeasonSlotGamesServiceDeps } from '../modules/events/season-slot-games-service';
+import { UnplacedGamesRead, type UnplacedGamesReadDeps } from '../modules/events/unplaced-games-read';
 import { SeasonSlotWindowService, type SeasonSlotWindowServiceDeps } from '../modules/events/season-slot-window-service';
 import { EventSyncJobs, type EventSyncJobsDependencies } from '../modules/ingestion/event-sync-jobs';
 import { ProviderSyncRunLedger } from '../modules/ingestion/persistence/provider-sync-run-ledger';
@@ -269,6 +270,18 @@ export function buildAdminOverrideOffers(adapters: Adapters, now: Clock): AdminO
 
 export function buildSeasonSlotGamesService(adapters: Adapters, deps: Omit<SeasonSlotGamesServiceDeps, 'seasons' | 'findings'>): SeasonSlotGamesService {
   return new SeasonSlotGamesService({ ...deps, seasons: adapters.sportLeagueSeasons, findings: adapters.providerSyncFindings });
+}
+
+/** A root admin's read of an event's unplaced provider games (#3737). */
+export function buildUnplacedGamesRead(adapters: Adapters, deps: Pick<UnplacedGamesReadDeps, 'registry' | 'providerGames'>): UnplacedGamesRead {
+  return new UnplacedGamesRead({
+    ...deps,
+    sportEvents: adapters.sportEvents,
+    matches: adapters.sportEventRoundMatches,
+    mappings: adapters.participantProviderMappings,
+    field: adapters.sportEventParticipants,
+    participants: adapters.participants,
+  });
 }
 
 export function buildSeasonSlotWindowService(adapters: Adapters, deps: Omit<SeasonSlotWindowServiceDeps, 'seasons'>): SeasonSlotWindowService {

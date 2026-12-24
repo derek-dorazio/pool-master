@@ -244,6 +244,16 @@ describe('SportEventParticipantService — changing the field', () => {
     await expect(service.addParticipants(event.id, [tester.id])).resolves.toEqual({ added: 1, skipped: 0, total: 1 });
   });
 
+  it('refuses a player rostered at a position no field picks with 409 FIELD_PARTICIPANT_NOT_PICKABLE, adding no one of those sent (#3715)', async () => {
+    const { store, service, sport, event } = setup(Sport.FOOTBALL);
+    const quarterback = store.addParticipant(sport.id, 'Quarterback');
+    const kicker = store.addParticipant(sport.id, 'Kicker');
+    store.notPickable.add(kicker.id);
+
+    await expect(service.addParticipants(event.id, [quarterback.id, kicker.id])).rejects.toMatchObject({ code: 'FIELD_PARTICIPANT_NOT_PICKABLE', statusCode: 409 });
+    expect(store.field).toEqual([]);
+  });
+
   it('refuses a test participant on an event the sync keeps with 422 TEST_PARTICIPANT_NOT_ON_TEST_SLOT, adding no one (#2096)', async () => {
     const { store, service, sport, event } = setup(Sport.GOLF, SportEventStatus.DRAFT, { synced: true });
     const real = store.addParticipant(sport.id, 'Real golfer');
@@ -586,7 +596,7 @@ describe('SportEventParticipantService status moves (#3300)', () => {
     expect(noteRequired).toBe(false);
     expect(moves.map((move) => move.toStatus)).toEqual([SportEventParticipantStatus.WITHDRAWN, SportEventParticipantStatus.ELIMINATED, SportEventParticipantStatus.DISQUALIFIED]);
     const offered = moves.find((move) => move.toStatus === SportEventParticipantStatus.WITHDRAWN);
-    expect(offered).toEqual({ toStatus: SportEventParticipantStatus.WITHDRAWN, rebuildsBoards: { contests: 2, leagues: 1 }, undoable: true });
+    expect(offered).toEqual({ toStatus: SportEventParticipantStatus.WITHDRAWN, boardsShowingIt: { contests: 2, leagues: 1 }, undoable: true });
 
     await expect(service.setStatus(event.id, entry.id, SportEventParticipantStatus.WITHDRAWN, ADMIN)).resolves.toEqual(offered);
     expect(entry.status).toBe(SportEventParticipantStatus.WITHDRAWN);

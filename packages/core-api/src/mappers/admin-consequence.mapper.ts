@@ -78,5 +78,5 @@ export function toEventReleaseConsequenceDto(consequence: EventReleaseConsequenc
 
 /** What moving a field row to a status by hand does. */
 export function toFieldRowStatusConsequenceDto(consequence: FieldRowStatusConsequence): FieldRowStatusConsequenceDto {
-  return { toStatus: consequence.toStatus, rebuildsBoards: toContestReachDto(consequence.rebuildsBoards), undoable: consequence.undoable };
+  return { toStatus: consequence.toStatus, boardsShowingIt: toContestReachDto(consequence.boardsShowingIt), undoable: consequence.undoable };
 }

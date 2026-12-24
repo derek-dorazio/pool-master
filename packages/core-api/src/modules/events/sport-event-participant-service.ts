@@ -237,7 +237,8 @@ export class SportEventParticipantService implements EventFieldReads {
 
   /**
    * Who a root admin can add to an event's field (#3136): its sport league's active participants
-   * not on the field yet, best rank first; for a test event only the league's test participants,
+   * not on the field yet, less any player its Season's roster holds at a position no field picks
+   * (#3715), best rank first; for a test event only the league's test participants,
    * the only ones its field takes (#2096), else the roster. 404 EVENT_NOT_FOUND.
    */
   async listFieldCandidates(sportEventId: string): Promise<Participant[]> {
@@ -247,13 +248,15 @@ export class SportEventParticipantService implements EventFieldReads {
       this.deps.field.findBySportEvent(sportEventId),
     ]);
     const onField = new Set(field.map((entry) => entry.participantId));
-    const league = await this.deps.participants.findBySportLeague(event.sportLeagueId, testEvent?.testEvent === true);
+    const league = await this.deps.participants.findFieldCandidates({ sportLeagueId: event.sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId, testData: testEvent?.testEvent === true });
     return league.filter((participant) => participant.status === ParticipantStatus.ACTIVE && !onField.has(participant.id));
   }
 
   /**
    * Adds any participants to the field; idempotent for ones already on it. A test participant
-   * joins only a test slot's event (#2096): 422 TEST_PARTICIPANT_NOT_ON_TEST_SLOT otherwise.
+   * joins only a test slot's event (#2096): 422 TEST_PARTICIPANT_NOT_ON_TEST_SLOT otherwise. A
+   * player the event's Season roster holds at a position no field picks joins none (#3715): 409
+   * FIELD_PARTICIPANT_NOT_PICKABLE, the rule `listFieldCandidates` leaves him out by.
    */
   async addParticipants(sportEventId: string, participantIds: readonly string[]): Promise<AddFieldResult> {
     // The event's lock before the field the adds are decided on is read (#3113).
@@ -262,6 +265,7 @@ export class SportEventParticipantService implements EventFieldReads {
     const onField = new Set((await this.deps.field.findBySportEvent(sportEventId)).map((entry) => entry.participantId));
     const toAdd = [...new Set(participantIds)].filter((participantId) => !onField.has(participantId));
     if (toAdd.length > 0) await this.assertTestParticipantsFit(sportEventId, toAdd);
+    if (toAdd.length > 0) await this.assertPickable(event, toAdd);
     if (toAdd.length > 0) {
       await this.deps.field.createMany(sportEventId, toAdd.map((participantId) => ({ participantId })), []);
       await this.resultsChanged(sportEventId);
@@ -272,6 +276,18 @@ export class SportEventParticipantService implements EventFieldReads {
       'Added participants to the field',
     );
     return { added: toAdd.length, skipped: participantIds.length - toAdd.length, total: participantIds.length };
+  }
+
+  /** 409 FIELD_PARTICIPANT_NOT_PICKABLE for any of these the event's Season roster holds at a position no field picks (#3715). */
+  private async assertPickable(event: Pick<SportEvent, 'id' | 'sportLeagueSeasonId'>, participantIds: readonly string[]): Promise<void> {
+    const notPickable = await this.deps.participants.findNotPickable({ sportLeagueSeasonId: event.sportLeagueSeasonId, participantIds });
+    if (notPickable.length === 0) return;
+    this.deps.logger?.warn({ sportEventId: event.id, notPickable }, 'Refused adding players at a position no field picks to a field');
+    throw new SportEventError(
+      `${notPickable.length} of the participants are rostered at a position no field picks, so they join no field.`,
+      'FIELD_PARTICIPANT_NOT_PICKABLE',
+      409,
+    );
   }
 
   /**
@@ -468,7 +484,7 @@ export class SportEventParticipantService implements EventFieldReads {
 
   /**
    * Moves one field row to a status by hand (#3300), through the field rows' one writer, with the
-   * rebuild of the event's boards; a team withdrawn or back takes its players with it on a draft.
+   * event's results version moved, so its boards show it from their next read; a team withdrawn or back takes its players with it on a draft.
    * Answers what the move did, as `statusMoves` offered it, or null when the row already has the
    * status, which writes nothing. Any status may follow any (`SPORT_EVENT_PARTICIPANT_STATUS_MOVES`).
    * On an event a feed syncs the move is a correction of the fed status (#3286), with the admin's
@@ -515,7 +531,7 @@ export class SportEventParticipantService implements EventFieldReads {
 
   /**
    * Writes one number value of a field row by hand, null clearing it, through the grid save's one
-   * writer, with the rebuild of the event's boards: what an override's actions write a ranking,
+   * writer, moving the event's results version so its boards show it: what an override's actions write a ranking,
    * seed or odds with (#3286; a removed fill clears its value). The override is the caller's.
    */
   async writeNumberValue(sportEventId: string, rowId: string, column: FieldRowNumberColumn, value: number | null, source: Extract<FactSource, { kind: 'ADMIN' }>, at: Date): Promise<void> {
@@ -526,14 +542,14 @@ export class SportEventParticipantService implements EventFieldReads {
 
   /**
    * What moving a row of the event's field to each status does (#3300): the read offering the
-   * moves and the move itself both answer from here. The boards rebuilt are the same for every
-   * move, so they are counted once. Every move can be taken back: the move back to the row's
+   * moves and the move itself both answer from here. The boards showing it are the same for
+   * every move, so they are counted once. Every move can be taken back: the move back to the row's
    * status is in the same table, and rewrites the same columns and boards.
    */
   private async consequencesOf(sportEventId: string, toStatuses: readonly SportEventParticipantStatus[]): Promise<FieldRowStatusConsequence[]> {
     // The boards shown: a live or final contest's (#3114); a draft's or an open one's shows no picks yet.
-    const rebuildsBoards = await this.deps.contests.countOnEvent(sportEventId, BOARDS_SHOWN_IN);
-    return toStatuses.map((toStatus) => ({ toStatus, rebuildsBoards, undoable: true }));
+    const boardsShowingIt = await this.deps.contests.countOnEvent(sportEventId, BOARDS_SHOWN_IN);
+    return toStatuses.map((toStatus) => ({ toStatus, boardsShowingIt, undoable: true }));
   }
 
   /**

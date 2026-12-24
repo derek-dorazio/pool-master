@@ -86,7 +86,9 @@ const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
   // slot's follow-ups. Boards read the event's results version, so no rebuild is written (#3114).
   ['INSERT background_jobs', 3],
   ['INSERT sport_event_participant_standings', 1],
-  // No contest is read: the contests past cutoff go live in the job the result queues (#2914).
+  // The contests past cutoff go live in the job the result queues (#2914). The one read of contests
+  // is the result's settled-slot check (#3766): the COMPLETED squares contests on its Game.
+  ['SELECT contests', 1],
   ['SELECT sport_event_participant_standings', 1],
   // The tiebreaker step's read of the bracket names each side's entrant.
   ['SELECT sport_event_participants', 1],
@@ -100,14 +102,15 @@ const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
   ['SELECT sport_event_round_match_games', 2],
   ['SELECT sport_event_round_match_sides', 4],
   // The result's own read, the tiebreaker step's read, and the derivation's read of the event's
-  // slots with their Matches' statuses.
-  ['SELECT sport_event_round_matches', 3],
-  // The result's own round read and the derivation's tiebreaker and slot reads; the event reads
-  // join their Round rows into their own statement (#2008, #3290).
-  ['SELECT sport_event_rounds', 3],
+  // slots with their Matches' statuses; and the result's settled-slot check reads the event's slots
+  // with their Matches' statuses once before its write (#3766).
+  ['SELECT sport_event_round_matches', 4],
+  // The result's own round read and the derivation's tiebreaker and slot reads, and the settled-slot
+  // check's; the event reads join their Round rows into their own statement (#2008, #3290).
+  ['SELECT sport_event_rounds', 4],
   // The slot the game's round is played in, read with the games (#2006), and the derivation's
-  // tiebreaker and slot reads; the event reads join their slots (#2010, #3290).
-  ['SELECT sport_event_slots', 3],
+  // tiebreaker and slot reads, and the settled-slot check's; the event reads join their slots (#2010, #3290).
+  ['SELECT sport_event_slots', 4],
   // The guard's hand-entry state (#3290: one joined statement reading the whole event, which the
   // result's event read takes from the request's memo), the derivation's (#3117), and the result
   // writer's lock on the event before its first write (#3113), which the tiebreaker step reads its
@@ -119,7 +122,8 @@ const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
   ['SELECT sport_league_competition_slots', 2],
   // The tiebreaker step reads the slots' poll ranks, which pick a slot's game (#2048).
   ['SELECT sport_league_season_competition_slot_poll_ranks', 1],
-  ['SELECT sport_league_season_competition_slots', 3],
+  // One more for the settled-slot check's read of the event's slots (#3766).
+  ['SELECT sport_league_season_competition_slots', 4],
   // The event's sport (#2042): an event keeps no copy, so its read reaches it through the event's
   // Season and league, joined into the event's statement (#3290). The derivation's steps read the
   // Season and league again, with the league's per-kind sync providers (#3288).
