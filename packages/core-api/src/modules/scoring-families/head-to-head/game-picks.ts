@@ -36,6 +36,7 @@ import {
   soleItem,
 } from '@poolmaster/shared/domain';
 import type { BracketScore, ScoredBracketPick } from './bracket-picks';
+import { holderOf, PickHolderKind, type PickTeamColumns } from './pick-holder';
 
 /**
  * One pick'em pick: the team an entry says wins one game, with its confidence value in a
@@ -59,16 +60,16 @@ export type TeamPick<Pick extends { sportEventParticipantId: string | null }> = 
  * service refuses one in a pick'em or survivor pool (PICK_SEAT_NOT_FED), so one here is a broken
  * invariant, thrown, never skipped.
  */
-export function weeklyTeamPicks<Pick extends { sportEventParticipantId: string | null }>(picks: readonly Pick[]): TeamPick<Pick>[] {
+export function weeklyTeamPicks<Pick extends PickTeamColumns>(picks: readonly Pick[]): TeamPick<Pick>[] {
   return picks.map((pick) => {
-    const team = pick.sportEventParticipantId;
-    if (team === null) throw new Error('A pick\'em or survivor pick names no team.');
-    return { ...pick, sportEventParticipantId: team };
+    const holder = holderOf(pick);
+    if (holder.kind !== PickHolderKind.TEAM) throw new Error('A pick\'em or survivor pick names a fed seat, not a team.');
+    return { ...pick, sportEventParticipantId: holder.participantId };
   });
 }
 
 /** A weekly pool's picks across events as team picks, each with the participant its field row stands for. */
-export function weeklySeasonTeamPicks<Pick extends { sportEventParticipantId: string | null; participantId: string | null }>(picks: readonly Pick[]): Array<TeamPick<Pick> & { participantId: string }> {
+export function weeklySeasonTeamPicks<Pick extends PickTeamColumns & { participantId: string | null }>(picks: readonly Pick[]): Array<TeamPick<Pick> & { participantId: string }> {
   return weeklyTeamPicks(picks).map((pick) => {
     const participant = pick.participantId;
     if (participant === null) throw new Error('A pick\'em or survivor pick names no participant.');
@@ -82,7 +83,8 @@ export function weeklySeasonTeamPicks<Pick extends { sportEventParticipantId: st
  */
 function pickCameTrue(game: SportEventRoundMatch, pick: GamePick): boolean {
   const winner = winnerParticipantId(game);
-  return winner !== null && pick.sportEventParticipantId !== null && winner === pick.sportEventParticipantId;
+  // A seat pick's null team never equals a winner, so it never comes true here (a bracket scores it by `pickedTeamOf`).
+  return winner !== null && winner === pick.sportEventParticipantId;
 }
 
 /**

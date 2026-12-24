@@ -528,7 +528,7 @@ export type ContestEntryRoundMatchPrediction = DomainEntity & {
   sportEventRoundMatchId: string;
   /**
    * The field row of the team picked to win; null for a pick of a play-in-fed seat. Exactly one of
-   * this and `fedSeasonSeatId` is set; read a pick's team through `pickedTeamOf`.
+   * this and `fedSeasonSeatId` is set: `holderOf` reads which (#3843), and `pickedTeamOf` the team it means.
    */
   sportEventParticipantId: string | null;
   /**

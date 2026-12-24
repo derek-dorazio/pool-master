@@ -7,12 +7,13 @@ import { weeklySeasonTeamPicks, weeklyTeamPicks } from '../../../packages/core-a
 
 describe('weekly team picks', () => {
   it('keeps every team pick with its team, and its participant across events', () => {
-    expect(weeklyTeamPicks([{ id: 'p1', sportEventParticipantId: 'row-a' }])).toEqual([{ id: 'p1', sportEventParticipantId: 'row-a' }]);
-    expect(weeklySeasonTeamPicks([{ id: 'p1', sportEventParticipantId: 'row-a', participantId: 'team-a' }])).toEqual([{ id: 'p1', sportEventParticipantId: 'row-a', participantId: 'team-a' }]);
+    expect(weeklyTeamPicks([{ id: 'p1', sportEventParticipantId: 'row-a', fedSeasonSeatId: null }])).toEqual([{ id: 'p1', sportEventParticipantId: 'row-a', fedSeasonSeatId: null }]);
+    expect(weeklySeasonTeamPicks([{ id: 'p1', sportEventParticipantId: 'row-a', fedSeasonSeatId: null, participantId: 'team-a' }])).toEqual([{ id: 'p1', sportEventParticipantId: 'row-a', fedSeasonSeatId: null, participantId: 'team-a' }]);
   });
 
-  it('throws on a pick naming no team, and on a season pick naming no participant, rather than drop it', () => {
-    expect(() => weeklyTeamPicks([{ sportEventParticipantId: null }])).toThrow('names no team');
-    expect(() => weeklySeasonTeamPicks([{ sportEventParticipantId: 'row-a', participantId: null }])).toThrow('names no participant');
+  it('throws on a pick naming a fed seat or nothing, and on a season pick naming no participant, rather than drop it', () => {
+    expect(() => weeklyTeamPicks([{ sportEventParticipantId: null, fedSeasonSeatId: 'seat-16' }])).toThrow('names a fed seat, not a team');
+    expect(() => weeklyTeamPicks([{ sportEventParticipantId: null, fedSeasonSeatId: null }])).toThrow('names neither a team nor a fed seat');
+    expect(() => weeklySeasonTeamPicks([{ sportEventParticipantId: 'row-a', fedSeasonSeatId: null, participantId: null }])).toThrow('names no participant');
   });
 });

@@ -157,6 +157,7 @@ A fact the database stores is written by one service; every other caller goes th
 | Season competition and phase status, a competition's champion | `SeasonCompetitionStatusService` (`events/season-competition-status-service.ts`) |
 | A slot's tiebreaker game | `SlotTiebreakerService` (`events/slot-tiebreaker-service.ts`) |
 | Season bracket seats | `BracketSeatService` (`events/bracket-seat-service.ts`) |
+| Which team a game pick means: its field row, or a play-in-fed seat picked as the seat (#3843) | `holderOf` (`scoring-families/head-to-head/pick-holder.ts`), the one reader of the pick's two columns; the team that came through a seat, `pickedTeamOf` (`scoring-families/head-to-head/bracket-picks.ts`) |
 | A seated event's playoff seeds (read from its Season seats; a field row holds none) | `readSeatSeeds` (`packages/core-api/src/adapters/seat-seeds.ts`), which every field read and the League page's event facts call |
 | A seats-fed competition's draft field (`SportLeagueCompetition.fieldSource` SEATS: its seated teams) | `SportEventParticipantService.followSeats` (`events/sport-event-participant-service.ts`), called by `BracketSeatService` on a seat write and before the field sync builds the bracket |
 | When both of a match's teams were set (the later of its sides' `teamSetAt`), which a seats-fed competition's games must kick off after to link | `sidesSetAt` (`match-sides.ts`), read by the game score writer's link and by the advance that carries the time to the next match |
