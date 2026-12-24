@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { addEventParticipants, createContest, createParticipant, deleteContest, getContest, listContestConfigTemplates, listSportLeagues, openContest, updateContestConfigTemplate, type Client, type CreateContestData } from '@poolmaster/contract/sdk';
+import { addEventParticipants, createContest, createParticipant, deleteContest, getContest, listContestConfigTemplates, listEventParticipants, openContest, updateContestConfigTemplate, type Client, type CreateContestData } from '@poolmaster/contract/sdk';
 import { ContestFormat, ContestStatus, ContestType, PeriodUnit, SlotKind, Sport, SportEventStatus, TemplateCoverageMode } from '@poolmaster/shared/domain';
-import { addRunSportLeague, buildLeagueWithCommissioner, buildRegisteredUser, contestTemplateFor, createTestEvent, promoteToRootAdmin } from './builders';
+import { buildLeagueWithCommissioner, buildRegisteredUser, contestTemplateFor, createTestEvent, inCurrentSeason, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
@@ -9,7 +9,9 @@ import { createMatchRow } from '../support/match-rows';
 import { deleteTestSportLeagues } from '../support/test-slots';
 import { insertTestSportLeague } from '../support/test-sport-league';
 import { deleteRunParticipants } from './season-seats';
-import { RACE_DRIVERS, raceDrivers, releasedRace as releasedTestRace } from './released-race';
+import { loadedRaces, RACE_DRIVERS, raceDrivers, releaseRace } from './loaded-race';
+import { raceSeason } from '../support/test-data-races';
+import { deleteTestDataLeagues } from '../support/test-data-league';
 import type { TestRoundSlot } from '../support/event-edition';
 
 // A commissioner's Create contest is refused, each rule with its own code, before anything is
@@ -52,33 +54,19 @@ async function cleanup(): Promise<void> {
 afterAll(async () => {
   await cleanupFunctionalData();
   await cleanup();
+  await deleteTestDataLeagues(getFunctionalPrisma());
   await disconnectFunctionalPrisma();
 });
-
-/** The run's six drivers in `sportLeagueId`, made through the API. */
-async function drivers(client: Client, sportLeagueId: string, suffix: string): Promise<string[]> {
-  const ids = await raceDrivers(client, sportLeagueId, suffix);
-  for (const id of ids) created.participantIds.add(id);
-  return ids;
-}
-
-/** A released race of the drivers (`releasedRace`), in this run's Season unless `year` is given. */
-async function releasedRace(client: Client, race: { sportLeagueId: string; driverIds: readonly string[]; suffix: string; name: string; startDate: string; year?: number; salaryCap?: number }): Promise<string> {
-  const { year, name, ...rest } = race;
-  const eventId = await releasedTestRace(client, { ...rest, name: `${name} ${RUN}`, championshipYear: year ?? YEAR });
-  created.sportEventIds.add(eventId);
-  return eventId;
-}
 
 /**
  * A test event made through the API and then marked released in the database, standing in for an
  * event a root admin released: a refusal decided before its field, tiers or prices are read
  * needs none of them. `driverIds` puts that field on it.
  */
-async function markedReleased(client: Client, event: { sportLeagueId: string; name: string; startDate: string; driverIds?: readonly string[]; roundSlots?: TestRoundSlot[]; rounds?: number }): Promise<string> {
+async function markedReleased(client: Client, event: { sportLeagueId: string; name: string; startDate: string; driverIds?: readonly string[]; roundSlots?: TestRoundSlot[]; rounds?: number; year?: number }): Promise<string> {
   const made = await createTestEvent({
     client,
-    body: { sportLeagueId: event.sportLeagueId, championshipYear: YEAR, name: `${event.name} ${RUN}`, startDate: event.startDate, autoLifecycleEnabled: false, ...(event.roundSlots && { roundSlots: event.roundSlots }), ...(event.rounds !== undefined && { rounds: event.rounds }) },
+    body: { sportLeagueId: event.sportLeagueId, championshipYear: event.year ?? YEAR, name: `${event.name} ${RUN}`, startDate: event.startDate, autoLifecycleEnabled: false, ...(event.roundSlots && { roundSlots: event.roundSlots }), ...(event.rounds !== undefined && { rounds: event.rounds }) },
   });
   const eventId = expectDefined(made.data, `event ${event.name}`).event.id;
   created.sportEventIds.add(eventId);
@@ -94,7 +82,7 @@ type CreateBody = CreateContestData['body'];
 describe('SDK Functional: Create contest refuses a contest its events or rules cannot make', () => {
   let commissioner: Client;
   let leagueId: string;
-  let nascarTemplates: { tiered: string; budget: string; draw: string };
+  let seriesTemplates: { tiered: string; budget: string; draw: string };
   let races: {
     first: string; second: string; lastSeason: string; unloaded: string; playoff: string;
     otherLeague: string; otherLeagueCapped: string;
@@ -105,25 +93,39 @@ describe('SDK Functional: Create contest refuses a contest its events or rules c
     const admin = await buildRegisteredUser({ displayName: 'Setup Steward' });
     await promoteToRootAdmin(admin);
     const a = admin.client;
-    const series = expectDefined((await listSportLeagues({ client: a, query: { sport: Sport.AUTO_RACING } })).data).sportLeagues;
-    const nascar = expectDefined(series.find((league) => league.name === 'NASCAR Cup Series'));
-    const nascarDrivers = await drivers(a, nascar.id, RUN);
-    const otherSeriesId = await addRunSportLeague(Sport.AUTO_RACING, `Refusal Series ${RUN}`);
-    created.sportLeagueIds.add(otherSeriesId);
-    const otherDrivers = await drivers(a, otherSeriesId, `other ${RUN}`);
+    const db = getFunctionalPrisma();
+    // The run's own series, its races loaded as test data a few days ahead and released by hand.
+    const series = await loadedRaces(a, db, { leagueName: `Refusal Cup ${RUN}`, suffix: RUN, races: [{ externalId: 'harbour', name: `Harbour 400 ${RUN}`, day: 0 }, { externalId: 'valley', name: `Valley 500 ${RUN}`, day: 7 }] });
+    const seriesId = series.season.league.sportLeagueId;
+    const [first, second] = series.eventIds.map((id) => expectDefined(id));
+    const { championshipYear } = await db.sportLeagueSeason.findUniqueOrThrow({ where: { id: series.season.league.seasonId }, select: { championshipYear: true } });
+    // The same series' race of the Season before, loaded into that Season while it is the current one.
+    await inCurrentSeason(seriesId, championshipYear - 1);
+    const lastSeasonId = expectDefined((await db.sportLeague.findUniqueOrThrow({ where: { id: seriesId }, select: { currentSeasonId: true } })).currentSeasonId ?? undefined);
+    const before = await raceSeason(db, { ...series.season.league, seasonId: lastSeasonId, providerSeasonId: `${series.season.league.providerSeasonId}-before` }, [
+      { externalId: 'old-mill', name: `Old Mill 300 ${RUN}`, day: 14, field: raceDrivers(RUN) },
+    ]);
+    await before.load(a);
+    const lastSeason = await before.eventIdOf(a, 'old-mill');
+    await inCurrentSeason(seriesId, championshipYear);
+    const other = await loadedRaces(a, db, { leagueName: `Refusal Series ${RUN}`, suffix: `other ${RUN}`, races: [{ externalId: 'elsewhere-250', name: `Elsewhere 250 ${RUN}`, day: 0 }, { externalId: 'elsewhere-260', name: `Elsewhere 260 ${RUN}`, day: 7 }] });
+    const [otherLeague, otherLeagueCapped] = other.eventIds.map((id) => expectDefined(id));
+    for (const eventId of [first, second, lastSeason, otherLeague]) await releaseRace(a, eventId);
+    await releaseRace(a, otherLeagueCapped, 60_000);
+    const seriesDrivers = expectDefined((await listEventParticipants({ client: a, path: { eventId: first } })).data).participants.map((row) => row.participantId);
 
     races = {
-      first: await releasedRace(a, { sportLeagueId: nascar.id, driverIds: nascarDrivers, suffix: RUN, name: 'Harbour 400', startDate: '2099-04-05T19:30:00.000Z' }),
-      second: await releasedRace(a, { sportLeagueId: nascar.id, driverIds: nascarDrivers, suffix: RUN, name: 'Valley 500', startDate: '2099-04-12T19:30:00.000Z' }),
-      lastSeason: await releasedRace(a, { sportLeagueId: nascar.id, driverIds: nascarDrivers, suffix: RUN, name: 'Old Mill 300', startDate: '2098-04-12T19:30:00.000Z', year: YEAR - 1 }),
-      unloaded: await markedReleased(a, { sportLeagueId: nascar.id, name: 'Empty Grid 200', startDate: '2099-04-19T19:30:00.000Z' }),
-      // A race on a slot of its own kind, which no NASCAR contest type lists.
+      first,
+      second,
+      lastSeason,
+      unloaded: await markedReleased(a, { sportLeagueId: seriesId, name: 'Empty Grid 200', startDate: '2099-04-19T19:30:00.000Z', year: championshipYear }),
+      // A race on a slot of its own kind, which no contest type of the series lists.
       playoff: await markedReleased(a, {
-        sportLeagueId: nascar.id, name: 'Playoff 350', startDate: '2099-04-26T19:30:00.000Z', driverIds: nascarDrivers,
+        sportLeagueId: seriesId, name: 'Playoff 350', startDate: '2099-04-26T19:30:00.000Z', driverIds: seriesDrivers, year: championshipYear,
         roundSlots: [{ slotKind: SlotKind.FINAL }],
       }),
-      otherLeague: await releasedRace(a, { sportLeagueId: otherSeriesId, driverIds: otherDrivers, suffix: `other ${RUN}`, name: 'Elsewhere 250', startDate: '2099-04-05T19:30:00.000Z' }),
-      otherLeagueCapped: await releasedRace(a, { sportLeagueId: otherSeriesId, driverIds: otherDrivers, suffix: `other ${RUN}`, name: 'Elsewhere 260', startDate: '2099-04-12T19:30:00.000Z', salaryCap: 60_000 }),
+      otherLeague,
+      otherLeagueCapped,
     };
     // The run's series gets its contest types as a migration would give a new league (copies of a
     // seeded league's): a pick'em, which a race cannot play, and a budget covering both its races.
@@ -135,13 +137,16 @@ describe('SDK Functional: Create contest refuses a contest its events or rules c
     const built = await buildLeagueWithCommissioner({ displayName: 'Setup Chief', leagueName: `Setup Row ${RUN}` });
     commissioner = built.commissioner.client;
     leagueId = built.league.id;
-    const templates = expectDefined((await listContestConfigTemplates({ client: commissioner, query: { sportLeagueId: nascar.id } })).data).templates;
-    const defaultOf = (contestType: ContestType) => expectDefined(templates.find((template) => template.isDefault && template.contestType === contestType), `NASCAR's default ${contestType}`).id;
-    nascarTemplates = { tiered: defaultOf(ContestType.TIERED), budget: defaultOf(ContestType.BUDGET_PICK), draw: defaultOf(ContestType.RANDOM_DRAW) };
+    // The run's own series' contest types, as a migration gives a new league (copies of a seeded league's).
+    seriesTemplates = {
+      tiered: await contestTemplateFor([races.first], ContestType.TIERED),
+      budget: await contestTemplateFor([races.first], ContestType.BUDGET_PICK),
+      draw: await contestTemplateFor([races.first], ContestType.RANDOM_DRAW),
+    };
   });
 
   const tiered = (sportEventIds: string[], extra: Partial<CreateBody> = {}): CreateBody => ({
-    name: `Tiered ${RUN}`, sportEventIds, contestType: ContestType.TIERED, templateId: nascarTemplates.tiered, ...extra,
+    name: `Tiered ${RUN}`, sportEventIds, contestType: ContestType.TIERED, templateId: seriesTemplates.tiered, ...extra,
   });
 
   // Each row: the rule, the request, and the refusal it answers.
@@ -152,7 +157,7 @@ describe('SDK Functional: Create contest refuses a contest its events or rules c
     ['events of two sport leagues', () => tiered([races.first, races.otherLeague]), { status: 422, code: 'CONTEST_EVENTS_LEAGUE_MISMATCH' }],
     ['events of two Seasons of one league', () => tiered([races.first, races.lastSeason]), { status: 422, code: 'CONTEST_EVENTS_SEASON_MISMATCH' }],
     ['a random draw over two races, though it deals one race\'s field', () => ({
-      name: `Draw ${RUN}`, sportEventIds: [races.first, races.second], contestType: ContestType.RANDOM_DRAW, templateId: nascarTemplates.draw,
+      name: `Draw ${RUN}`, sportEventIds: [races.first, races.second], contestType: ContestType.RANDOM_DRAW, templateId: seriesTemplates.draw,
     }), { status: 422, code: 'CONTEST_DRAW_SINGLE_EVENT' }],
     ['an event on none of the slots the contest type lists', () => tiered([races.playoff]), { status: 422, code: 'CONTEST_COVERAGE_NO_LISTED_SLOT' }],
     ['a one-slot contest type over two races with no starting slot chosen', () => tiered([races.first, races.second]), { status: 422, code: 'CONTEST_COVERAGE_SLOT_NOT_CHOSEN' }],
@@ -164,18 +169,18 @@ describe('SDK Functional: Create contest refuses a contest its events or rules c
       configuration: { contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 1, maxEntriesPerSquad: 1 },
     }), { status: 422, code: 'CONTEST_TIER_FIELD_OUT_OF_RANGE' }],
     ['budget counted scores above its roster', () => ({
-      name: `Budget ${RUN}`, sportEventIds: [races.first], contestType: ContestType.BUDGET_PICK, templateId: nascarTemplates.budget,
+      name: `Budget ${RUN}`, sportEventIds: [races.first], contestType: ContestType.BUDGET_PICK, templateId: seriesTemplates.budget,
       configuration: { contestType: ContestType.BUDGET_PICK, rosterSize: 2, countedScores: 3, maxEntriesPerSquad: 1 },
     }), { status: 422, code: 'CONTEST_BUDGET_FIELD_OUT_OF_RANGE' }],
     ['a budget roster larger than the race\'s field, which no entry could fill', () => ({
-      name: `Budget ${RUN}`, sportEventIds: [races.first], contestType: ContestType.BUDGET_PICK, templateId: nascarTemplates.budget,
+      name: `Budget ${RUN}`, sportEventIds: [races.first], contestType: ContestType.BUDGET_PICK, templateId: seriesTemplates.budget,
       configuration: { contestType: ContestType.BUDGET_PICK, rosterSize: RACE_DRIVERS.length + 1, countedScores: 1, maxEntriesPerSquad: 1 },
     }), { status: 409, code: 'CONTEST_BUDGET_UNFILLABLE' }],
     ['a budget over two races priced against different caps', () => ({
       name: `Budget ${RUN}`, sportEventIds: [races.otherLeague, races.otherLeagueCapped], contestType: ContestType.BUDGET_PICK, templateId: runTemplates.budgetAcrossRaces,
     }), { status: 409, code: 'CONTEST_BUDGET_SALARY_CAP_MISMATCH' }],
     ['a random draw counting more scores than it deals', () => ({
-      name: `Draw ${RUN}`, sportEventIds: [races.first], contestType: ContestType.RANDOM_DRAW, templateId: nascarTemplates.draw,
+      name: `Draw ${RUN}`, sportEventIds: [races.first], contestType: ContestType.RANDOM_DRAW, templateId: seriesTemplates.draw,
       configuration: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 2, countedScores: 3, maxEntriesPerSquad: 1 },
     }), { status: 422, code: 'CONTEST_DRAW_FIELD_OUT_OF_RANGE' }],
   ];
