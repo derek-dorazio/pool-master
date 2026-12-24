@@ -5815,6 +5815,8 @@ model ProviderLeague {
   /// scores are still taken (`eventTakesScores`). The window answers whether a finished result may
   /// still change, not whether a game is still to be played: an event that holds a Game not decided
   /// takes its scores past it (#3786), so a game played after its week completed has its final taken.
+  /// It bounds the feed only: a root admin's result correction is taken past it (`eventTakesAdminResults`,
+  /// #3798), up to a closed championship year.
   /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
   statCorrectionHours      Int                           @map("stat_correction_hours")
   /// How long a contest picking players waits after one of its Games is final for that Game's

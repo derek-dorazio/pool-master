@@ -71,6 +71,7 @@ import {
   periodNoun,
   rankSortedScores,
   eventPlaysMatches,
+  eventTakesAdminResults,
   eventTakesScores,
   ADMIN_WRITTEN_GAME_STATUSES,
   FEED_WRITTEN_GAME_STATUSES,
@@ -525,9 +526,9 @@ export class MatchResultService {
    * standing. Any status of a game not under way puts a cancelled game back: the status its entry's
    * removal writes, or the feed's it held out. Writing the status the match holds changes nothing.
    * Only a single game's status is written here: its Game 1 is the match, and a series' Games take
-   * their status from the score sync. A root admin's entry, asking `eventTakesScores`, as the feed's result does. 404
+   * their status from the score sync. A root admin's entry, asking `eventTakesAdminResults` (#3798). 404
    * EVENT_NOT_FOUND; 422 SPORT_EVENT_NOT_BRACKET; 409 SPORT_EVENT_NOT_RELEASED for a draft, whose
-   * games are edited freely; 409 SPORT_EVENT_TAKES_NO_SCORES past the event's correction window; 404
+   * games are edited freely; 409 SPORT_EVENT_TAKES_NO_SCORES for a cancelled event (past its correction window is taken, #3798); 404
    * BRACKET_MATCH_NOT_FOUND for no such Game; 422 GAME_STATUS_INVALID for a Game of a series, or
    * IN_PROGRESS or COMPLETED, which follow from scores; 409 MATCH_ALREADY_PLAYED for a game with a
    * result; 422 MATCH_IN_BRACKET for a game of a bracket (it sends its winner on, takes a team from
@@ -537,7 +538,7 @@ export class MatchResultService {
     await this.lockEvent(sportEventId);
     // A draft's games are edited freely, so only a released event's game is called off.
     const event = await this.requireReleasedBracketEvent(sportEventId);
-    this.requireTakesScores(event);
+    this.requireTakesAdminResults(event);
     return this.writeGameStatusOf(event, gameId, status);
   }
 
@@ -718,8 +719,8 @@ export class MatchResultService {
    * through its result (`writeResult`, every check the feed's result passes), any other Game's
    * through the Game's score write. Nothing is worked out from another value: a final that the
    * periods do not add up to is saved as sent. 404 EVENT_NOT_FOUND; 422 SPORT_EVENT_NOT_BRACKET;
-   * 409 SPORT_EVENT_NOT_RELEASED for a draft that plays a bracket; 409 SPORT_EVENT_TAKES_NO_SCORES past
-   * the event's correction window (`eventTakesScores`); 404 BRACKET_MATCH_NOT_FOUND for no such Game or side; 422
+   * 409 SPORT_EVENT_NOT_RELEASED for a draft that plays a bracket; 409 SPORT_EVENT_TAKES_NO_SCORES for
+   * a cancelled event (`eventTakesAdminResults`: past its correction window is taken, #3798); 404 BRACKET_MATCH_NOT_FOUND for no such Game or side; 422
    * MATCH_SIDES_NOT_SET while a side waits for its team; 409 MATCH_CANCELLED for a cancelled game;
    * 422 MATCH_PERIOD_INVALID for periods on a game whose slot keeps none, a walkover, a shoot-out
    * row, a period of regulation past the slot's count, or a period sent twice; 409
@@ -727,8 +728,8 @@ export class MatchResultService {
    */
   async saveSideLine(sportEventId: string, gameId: string, sideNumber: number, line: SideLineWrite, source: HandFactSource): Promise<SportEventRoundMatch[]> {
     await this.lockEvent(sportEventId);
-    // A root admin's entry takes what the feed would (`eventTakesScores`, #3284): never past the event's correction window.
-    this.requireTakesScores(await this.requireBracketEvent(sportEventId));
+    // A root admin's entry is taken where the feed's would be, and past the event's correction window too (`eventTakesAdminResults`, #3798).
+    this.requireTakesAdminResults(await this.requireBracketEvent(sportEventId));
     const { match, game } = this.requireGame(sportEventId, await this.deps.matches.findBySportEvent(sportEventId), gameId);
     const place = matchPlaceOf(match);
     if (!match.sides.some((side) => side.sideNumber === sideNumber)) {
@@ -1012,6 +1013,19 @@ export class MatchResultService {
    * released event that takes none now (completed past its correction window, or called off)
    * answers 409 SPORT_EVENT_TAKES_NO_SCORES.
    */
+  /**
+   * A root admin's result is entered where `eventTakesAdminResults` says (#3798): any released event
+   * but a cancelled one, past its correction window too, and a draft only as the feed's is (a draft
+   * that plays only rounds of games, #3278; any other draft 409 SPORT_EVENT_NOT_RELEASED). A
+   * cancelled event answers 409 SPORT_EVENT_TAKES_NO_SCORES.
+   */
+  private requireTakesAdminResults(event: SportEvent): void {
+    if (eventTakesAdminResults(event)) return;
+    if (event.status === SportEventStatus.DRAFT) this.refuseUnreleased(event);
+    this.deps.logger?.warn({ sportEventId: event.id, status: event.status }, 'Refused an admin result for a cancelled event');
+    throw new SportEventError(`Sport event ${event.id} was cancelled, so it takes no results.`, 'SPORT_EVENT_TAKES_NO_SCORES', 409);
+  }
+
   private requireTakesScores(event: SportEvent): void {
     if (eventTakesScores(event, this.deps.now())) return;
     if (event.status === SportEventStatus.DRAFT) this.refuseUnreleased(event);
