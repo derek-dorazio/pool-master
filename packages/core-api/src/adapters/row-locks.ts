@@ -13,10 +13,22 @@
  * `FOR NO KEY UPDATE`, where a lock below takes it, leaves rows that reference the locked one free
  * to be written: a new row pointing at it takes only a key-share lock, which this does not block.
  * `FOR UPDATE` conflicts with that key-share lock, for a caller that must see or stop new child rows.
+ *
+ * A unit of work remembers the sport event rows it has locked, and at what strength (#3731): a
+ * second request for one it holds as strongly sends no statement, and a stronger one is taken. The
+ * memory lives with the unit, so a new unit starts with none, and a savepoint rolled back to forgets
+ * what was taken inside it, as Postgres releases those locks (`mayFailOnConstraint`, the one
+ * savepoint a unit opens). No lock order is asserted at run time; the order is the callers', who
+ * still make every call their proof needs (`rules/architecture-rules.md` §5 *What shares a transaction*).
+ * The locks that answer a row's columns (a league's or a team's status) are not remembered: a
+ * skipped one could not answer what the row holds now.
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { UserStatus, type LeaguePlan, type LeagueStatus, type SquadStatus } from '@poolmaster/shared/domain';
-import { inUnitOfWork } from '../core/unit-of-work';
+import { inUnitOfWork, rememberRowLocks, RowLockStrength, rowLocksNotHeld } from '../core/unit-of-work';
+
+/** The sport events' table, as the unit of work remembers its row locks by (#3731). */
+const SPORT_EVENTS = 'sport_events';
 
 export class RowLocks {
   constructor(private readonly client: Pick<PrismaClient, '$queryRaw' | '$executeRaw'>) {}
@@ -236,20 +248,31 @@ export class RowLocks {
    * interleave: the feed reads its standing overrides under it, in the transaction that writes.
    * `NO KEY` leaves new rows under the event (a Game, a field row) free to be inserted meanwhile.
    * False when there is no such event.
+   *
+   * The unit of work remembers it (#3731): an entry takes it before its reads, and the writer it
+   * calls takes it again for its own proof, which costs no second statement. The answer of a lock
+   * the unit holds is true: no other writer can delete a row the unit holds `FOR NO KEY UPDATE`.
    */
   async sportEvent(sportEventId: string): Promise<boolean> {
+    // With no unit open none is held, so the lock below refuses as ever.
+    if (rowLocksNotHeld(SPORT_EVENTS, [sportEventId], RowLockStrength.NO_KEY_UPDATE).length === 0) return true;
     const locked = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "sport_events" WHERE id = ${sportEventId}::uuid FOR NO KEY UPDATE`;
+    if (locked.length > 0) rememberRowLocks(SPORT_EVENTS, [sportEventId], RowLockStrength.NO_KEY_UPDATE);
     return locked.length > 0;
   }
+
 
   /**
    * Several sport events' rows in one statement, in id order, `FOR NO KEY UPDATE` as `sportEvent`
    * takes one (#3555): a unit that writes many events' values at once, such as the slot
-   * tiebreaker refresh, takes them all before it reads, as `contestsAtOnce` takes contests.
+   * tiebreaker refresh, takes them all before it reads, as `contestsAtOnce` takes contests. The
+   * events the unit already holds are skipped, and the rest locked in id order (#3731).
    */
   async sportEventsAtOnce(sportEventIds: readonly string[]): Promise<void> {
-    if (sportEventIds.length === 0) return;
-    await this.held().$queryRaw`SELECT id FROM "sport_events" WHERE id = ANY(${[...sportEventIds]}::uuid[]) ORDER BY id FOR NO KEY UPDATE`;
+    const toLock = rowLocksNotHeld(SPORT_EVENTS, [...new Set(sportEventIds)], RowLockStrength.NO_KEY_UPDATE);
+    if (toLock.length === 0) return;
+    const locked = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "sport_events" WHERE id = ANY(${toLock}::uuid[]) ORDER BY id FOR NO KEY UPDATE`;
+    rememberRowLocks(SPORT_EVENTS, locked.map((row) => row.id), RowLockStrength.NO_KEY_UPDATE);
   }
 
   /**
