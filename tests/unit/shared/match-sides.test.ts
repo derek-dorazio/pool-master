@@ -10,8 +10,9 @@ import {
   MatchStatus,
   sidesSetAt,
   PeriodKind,
+  SeriesFormat,
   SlotKind,
-  gameWinnerSideNumber,
+  seriesGameStateOf,
   matchHomeAwayOf,
   matchScoreOf,
   opposingSideOf,
@@ -93,33 +94,35 @@ describe('where a side is billed for its match', () => {
 
 describe('the side that won a Game', () => {
   it('has no winner while the Game is not completed, whatever its scores', () => {
-    expect(gameWinnerSideNumber(game(1, MatchStatus.IN_PROGRESS, [sideResult(1, 3), sideResult(2, 1)]))).toBeNull();
+    expect(seriesGameStateOf(game(1, MatchStatus.IN_PROGRESS, [sideResult(1, 3), sideResult(2, 1)])).winnerSideNumber).toBeNull();
   });
 
   it('has no winner when the completed Game lacks a side\'s result or a side\'s score', () => {
-    expect(gameWinnerSideNumber(game(1, MatchStatus.COMPLETED, [sideResult(1, 3)]))).toBeNull();
-    expect(gameWinnerSideNumber(game(1, MatchStatus.COMPLETED, [sideResult(1, 3), sideResult(2, null)]))).toBeNull();
+    expect(seriesGameStateOf(game(1, MatchStatus.COMPLETED, [sideResult(1, 3)])).winnerSideNumber).toBeNull();
+    expect(seriesGameStateOf(game(1, MatchStatus.COMPLETED, [sideResult(1, 3), sideResult(2, null)])).winnerSideNumber).toBeNull();
   });
 
   it('gives the higher score the win, side 2 as readily as side 1, whatever order the results are held in', () => {
-    expect(gameWinnerSideNumber(game(1, MatchStatus.COMPLETED, [sideResult(2, 1), sideResult(1, 3)]))).toBe(1);
-    expect(gameWinnerSideNumber(game(1, MatchStatus.COMPLETED, [sideResult(1, 1), sideResult(2, 3)]))).toBe(2);
+    expect(seriesGameStateOf(game(1, MatchStatus.COMPLETED, [sideResult(2, 1), sideResult(1, 3)])).winnerSideNumber).toBe(1);
+    expect(seriesGameStateOf(game(1, MatchStatus.COMPLETED, [sideResult(1, 1), sideResult(2, 3)])).winnerSideNumber).toBe(2);
   });
 
   it('settles a level score by the higher shoot-out, and leaves it undecided with no shoot-out or a level one', () => {
-    expect(gameWinnerSideNumber(game(1, MatchStatus.COMPLETED, [sideResult(1, 1, 4), sideResult(2, 1, 5)]))).toBe(2);
-    expect(gameWinnerSideNumber(game(1, MatchStatus.COMPLETED, [sideResult(1, 1, 5), sideResult(2, 1, 3)]))).toBe(1);
-    expect(gameWinnerSideNumber(game(1, MatchStatus.COMPLETED, [sideResult(1, 2), sideResult(2, 2)]))).toBeNull();
-    expect(gameWinnerSideNumber(game(1, MatchStatus.COMPLETED, [sideResult(1, 2, 4), sideResult(2, 2, 4)]))).toBeNull();
+    expect(seriesGameStateOf(game(1, MatchStatus.COMPLETED, [sideResult(1, 1, 4), sideResult(2, 1, 5)])).winnerSideNumber).toBe(2);
+    expect(seriesGameStateOf(game(1, MatchStatus.COMPLETED, [sideResult(1, 1, 5), sideResult(2, 1, 3)])).winnerSideNumber).toBe(1);
+    expect(seriesGameStateOf(game(1, MatchStatus.COMPLETED, [sideResult(1, 2), sideResult(2, 2)])).winnerSideNumber).toBeNull();
+    expect(seriesGameStateOf(game(1, MatchStatus.COMPLETED, [sideResult(1, 2, 4), sideResult(2, 2, 4)])).winnerSideNumber).toBeNull();
   });
 });
 
 describe('a side\'s score in the match', () => {
   const single = roundSlot(SlotKind.FINAL);
-  const series = { ...roundSlot(SlotKind.FINAL), seriesGames: 7 };
+  const series = { ...roundSlot(SlotKind.FINAL), seriesGames: 7, seriesFormat: SeriesFormat.BEST_OF };
+  const twoLegs = { ...roundSlot(SlotKind.FINAL), seriesGames: 2, seriesFormat: SeriesFormat.AGGREGATE };
+  const sides = [{ sideNumber: 1 }, { sideNumber: 2 }];
 
   it('is its Game 1 score in a single-game match, and null while the match has no Game 1', () => {
-    expect(matchScoreOf({ slot: single, games: [] }, 1)).toBeNull();
+    expect(matchScoreOf({ slot: single, sides, games: [] }, 1)).toBeNull();
   });
 
   it('is the Games won in a series, and null while no Game of it is decided', () => {
@@ -129,8 +132,17 @@ describe('a side\'s score in the match', () => {
       game(3, MatchStatus.COMPLETED, [sideResult(1, 4), sideResult(2, 2)]),
       game(4, MatchStatus.SCHEDULED, [sideResult(1, null), sideResult(2, null)]),
     ];
-    expect([matchScoreOf({ slot: series, games }, 1), matchScoreOf({ slot: series, games }, 2)]).toEqual([2, 1]);
-    expect(matchScoreOf({ slot: series, games: games.slice(3) }, 1)).toBeNull();
+    expect([matchScoreOf({ slot: series, sides, games }, 1), matchScoreOf({ slot: series, sides, games }, 2)]).toEqual([2, 1]);
+    expect(matchScoreOf({ slot: series, sides, games: games.slice(3) }, 1)).toBeNull();
+  });
+
+  it('is the goals over the completed legs of a tie, never adding a shoot-out, and null while no leg is final', () => {
+    const legs = [
+      game(1, MatchStatus.COMPLETED, [sideResult(1, 2), sideResult(2, 5)]),
+      game(2, MatchStatus.COMPLETED, [sideResult(1, 3, 4), sideResult(2, 0, 2)]),
+    ];
+    expect([matchScoreOf({ slot: twoLegs, sides, games: legs }, 1), matchScoreOf({ slot: twoLegs, sides, games: legs }, 2)]).toEqual([5, 5]);
+    expect(matchScoreOf({ slot: twoLegs, sides, games: [game(1, MatchStatus.IN_PROGRESS, [sideResult(1, 1), sideResult(2, 0)])] }, 1)).toBeNull();
   });
 });
 
@@ -146,4 +158,5 @@ describe('when both of a match\'s teams were set', () => {
     expect(sidesSetAt({ sides: [side(1, 'a', earlier), side(2, null, null)] })).toBeNull();
     expect(sidesSetAt({ sides: [side(1, 'a', earlier), side(2, 'b', null)] })).toBeNull();
   });
+
 });

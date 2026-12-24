@@ -753,6 +753,104 @@ describe('game scores from a provider', () => {
     });
   });
 
+  describe('a tie over two legs, decided on goals over both (#3839)', () => {
+    // Each league's sync goes back to none after each test, so later files count no synced league of these.
+    const syncedLeagueIds = new Set<string>();
+    afterEach(async () => {
+      for (const sportLeagueId of syncedLeagueIds) await selectSyncProvider(getPrisma(), sportLeagueId, null);
+      syncedLeagueIds.clear();
+    });
+    /** A synced bracket whose semifinals are ties over two legs, and its first semifinal's match. */
+    const tieBracket = async () => {
+      const linked = await linkedBracket(Sport.SOCCER, `Tie League ${randomUUID().slice(0, 8)}`, [{ slotKind: 'SEMIFINAL', seriesGames: 2, seriesFormat: 'AGGREGATE', canEndTied: true }, { slotKind: 'FINAL' }], true, true);
+      await unmapGames(linked.event.id);
+      const semifinal = expectDefined((await linked.matches.findBySportEvent(linked.event.id)).find((match) => match.matchNumber === 1), 'semifinal');
+      return { ...linked, semifinalId: semifinal.id };
+    };
+    /** A leg of Duke and Houston, the home team first, as the feed states it. */
+    const leg = (teamId: (name: string) => string, gameNumber: number, home: string, away: string, homeScore: number, awayScore: number, shootout: { home: number; away: number } | null = null, state: ProviderGameState = ProviderGameState.FINAL): GameScoreUpdate => ({
+      providerGameId: `leg-${String(gameNumber)}`, gameNumber, homeTeamExternalId: teamId(home), awayTeamExternalId: teamId(away), state, homeScore, awayScore,
+      ...(shootout === null ? {} : { homeShootoutScore: shootout.home, awayShootoutScore: shootout.away }),
+    });
+
+    it('leaves a tie in progress after its first leg however far ahead a side is, and decides a tie whose legs were split for the side with more goals over both, each side scored its goals, sending it on', async () => {
+      const { event, externalId, teamId, matches, entryOf } = await tieBracket();
+
+      await publish(externalId, [leg(teamId, 1, 'Duke', 'Houston', 3, 1)]);
+      const afterFirst = (await viewsOf(matches, event.id))[0];
+      await publish(externalId, [leg(teamId, 2, 'Houston', 'Duke', 3, 0)]);
+      const [semifinal, , final] = await viewsOf(matches, event.id);
+
+      expect(afterFirst).toMatchObject({ status: MatchStatus.IN_PROGRESS, winnerSide: null, homeScore: 3, awayScore: 1 });
+      // Duke 3-1 at home, Houston 3-0 at home: Houston 4-3 on goals, though each side won a leg.
+      expect(semifinal).toMatchObject({ status: MatchStatus.COMPLETED, winnerSide: MatchSide.AWAY, homeScore: 3, awayScore: 4 });
+      expect(final).toMatchObject({ homeSportEventParticipantId: entryOf('Houston').id });
+    });
+
+    it('leaves a tie level on goals after its last leg undecided until the feed states the last leg\'s shoot-out, then decides it for the shoot-out\'s winner, its scores still level', async () => {
+      const { event, externalId, teamId, matches } = await tieBracket();
+      await publish(externalId, [leg(teamId, 1, 'Duke', 'Houston', 1, 0)]);
+
+      await publish(externalId, [leg(teamId, 2, 'Houston', 'Duke', 1, 0)]);
+      const levelNoShootout = (await viewsOf(matches, event.id))[0];
+      await publish(externalId, [leg(teamId, 2, 'Houston', 'Duke', 1, 0, { home: 5, away: 4 })]);
+
+      expect(levelNoShootout).toMatchObject({ status: MatchStatus.IN_PROGRESS, winnerSide: null, homeScore: 1, awayScore: 1 });
+      expect((await viewsOf(matches, event.id))[0]).toMatchObject({ status: MatchStatus.COMPLETED, winnerSide: MatchSide.AWAY, homeScore: 1, awayScore: 1 });
+    });
+
+    /** A decided tie on a synced league, Duke 3-1 then Houston 3-0 (Houston 4-3), and a root admin's corrected final on Duke's side of a leg. */
+    const decidedTie = async () => {
+      const linked = await tieBracket();
+      await publish(linked.externalId, [leg(linked.teamId, 1, 'Duke', 'Houston', 3, 1), leg(linked.teamId, 2, 'Houston', 'Duke', 3, 0)]);
+      const mapping = await getPrisma().sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: linked.event.sportLeagueId }, select: { id: true } });
+      await selectSyncProvider(getPrisma(), linked.event.sportLeagueId, mapping.id);
+      syncedLeagueIds.add(linked.event.sportLeagueId);
+      const admin = await createTestUser({ isRootAdmin: true });
+      const correctDuke = async (gameNumber: number, score: number) => {
+        const game = await getPrisma().sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId: linked.event.id, gameNumber, match: { matchNumber: 1, sportEventRound: { roundNumber: 1 } } }, select: { id: true } });
+        return getApp().inject({
+          method: 'PUT', url: `/api/v1/events/${linked.event.id}/games/${game.id}/sides/${String(HOME_SIDE)}/line`, headers: admin.headers,
+          payload: sideLineBody({ final: { score }, note: 'The league\'s official match report.' }),
+        });
+      };
+      return { ...linked, correctDuke, views: () => viewsOf(linked.matches, linked.event.id) };
+    };
+
+    it('takes a root admin\'s corrected leg that moves the aggregate as the tie\'s new score, its winner kept, and gives the tie to the other side where the correction turns the aggregate', async () => {
+      const { correctDuke, views, entryOf } = await decidedTie();
+
+      const moved = await correctDuke(1, 2);
+      const afterMove = (await views())[0];
+      const turned = await correctDuke(1, 5);
+      const [semifinal, , final] = await views();
+
+      expect([moved.statusCode, turned.statusCode]).toEqual([200, 200]);
+      expect(afterMove).toMatchObject({ status: MatchStatus.COMPLETED, winnerSide: MatchSide.AWAY, homeScore: 2, awayScore: 4 });
+      expect(semifinal).toMatchObject({ status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 5, awayScore: 4 });
+      expect(final).toMatchObject({ homeSportEventParticipantId: entryOf('Duke').id });
+    });
+
+    it('refuses 409 SERIES_RESULT_REOPENS a corrected leg that would leave a decided tie level on goals with no shoot-out, writing nothing', async () => {
+      const { correctDuke, views } = await decidedTie();
+
+      const refused = await correctDuke(1, 4);
+
+      expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([409, 'SERIES_RESULT_REOPENS']);
+      expect((await views())[0]).toMatchObject({ status: MatchStatus.COMPLETED, winnerSide: MatchSide.AWAY, homeScore: 3, awayScore: 4 });
+    });
+
+    it('raises SERIES_GAMES_DO_NOT_FIT on a tie whose second leg the feed cancels, so it can never be decided, counting its one leg played, rather than leaving it in progress with nothing raised', async () => {
+      const { event, externalId, teamId, semifinalId } = await tieBracket();
+      await publish(externalId, [leg(teamId, 1, 'Duke', 'Houston', 2, 0)]);
+
+      await publish(externalId, [leg(teamId, 2, 'Houston', 'Duke', 0, 0, null, ProviderGameState.CANCELLED)]);
+
+      const findings = await getPrisma().providerSyncFinding.findMany({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.SERIES_GAMES_DO_NOT_FIT }, select: { status: true, sportEventRoundMatchId: true, reasonCount: true } });
+      expect(findings).toEqual([{ status: 'OPEN', sportEventRoundMatchId: semifinalId, reasonCount: 1 }]);
+    });
+  });
+
   describe('a root admin\'s corrected final on a series Game counts the series again in the same write (#3284 F5)', () => {
     // Each league's sync goes back to none after each test, so later files count no synced league of these.
     const syncedLeagueIds = new Set<string>();

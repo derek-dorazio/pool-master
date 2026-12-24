@@ -75,7 +75,7 @@ are covered by the `sports/` row, not one row each.
 | A seed group's name to show (a region's name this Season) | `bracket-seats.ts` | `seedGroupNameOf`; the Season's name, else the group's; read, never copied onto a match |
 | A bracket's final rounds | `bracket-final.ts` | `finalRoundNumbers` |
 | Where a match is (round and number) | `match-place.ts` | `matchPlaceOf`, `compareMatchPlaces` |
-| A match's sides, winner, scores, home and away | `match-sides.ts` | `winningSide`, `matchScoreOf`, `homeAwayOf` |
+| A match's sides, winner, scores, home and away | `match-sides.ts` | `winningSide`, `matchScoreOf`, `seriesScoresOf`, `homeAwayOf` |
 | A match's completion time and venue from its Games | `match-games.ts` | `matchCompletedAt` |
 | Unplayed match statuses and voided picks | `match-status.ts` | `isMatchUnplayed`, `gamePickVoidReasonOf` |
 | A called-off round (counts for nobody): a field round's FIELD Match, any round by its Matches | `match-status.ts` | `isRoundCalledOff`, `isRoundOfMatchesCalledOff` (#3679) |
@@ -103,7 +103,7 @@ are covered by the `sports/` row, not one row each.
 | Contest rules in words (app and email alike) | `packages/contract/contest-rules-text.ts` | `formatContestRules`; it words resolved values and holds no default or derivation |
 | Contest scoring settings, score order and ranking | `contest-scoring.ts` | `knockoutRoundPoints`, `isParticipantScoring`, `contestScoringBounds`, `compareScores`, `rankSortedScores` |
 | Which contest formats fit a league and an event | `contest-validity.ts` | `isContestFormatValidForEvent`, `contestFormatForContestType` |
-| A template's coverage and the slots a contest covers | `template-coverage.ts` | `resolveCoveredSeasonSlots`, `templateCoverageProblem`, `firstWeekSlotIds` |
+| A template's coverage and the slots a contest covers | `template-coverage.ts` | `resolveCoveredSeasonSlots`, `templateCoverageProblem`, `firstWeekSlotIds`, `allowsSeasonCoverage`, `playsBeforeKnockoutRounds` |
 | The one play order of a Season's slots (phase, competition, slot, id) | `play-order.ts` | `compareInPlayOrder` |
 | A contest's events and an entry's status per slot | `contest-events.ts` | `contestEntrySlotStatus`, `hasSubmittedAnySlot` |
 | The entry slot a covered slot is picked on: its own for a week of pick'em or survivor, the contest's one otherwise (18.A0) | `contest-events.ts` | `entrySlotOfCoveredSlot`, `entryOnlySlotOf`, `entrySlotScope` |
@@ -157,6 +157,7 @@ A fact the database stores is written by one service; every other caller goes th
 | Season competition and phase status, a competition's champion | `SeasonCompetitionStatusService` (`events/season-competition-status-service.ts`) |
 | A slot's tiebreaker game | `SlotTiebreakerService` (`events/slot-tiebreaker-service.ts`) |
 | Season bracket seats | `BracketSeatService` (`events/bracket-seat-service.ts`) |
+| Which team a game pick means: its field row, or a play-in-fed seat picked as the seat (#3843) | `holderOf` (`scoring-families/head-to-head/pick-holder.ts`), the one reader of the pick's two columns; the team that came through a seat, `pickedTeamOf` (`scoring-families/head-to-head/bracket-picks.ts`) |
 | A seated event's playoff seeds (read from its Season seats; a field row holds none) | `readSeatSeeds` (`packages/core-api/src/adapters/seat-seeds.ts`), which every field read and the League page's event facts call |
 | A seats-fed competition's draft field (`SportLeagueCompetition.fieldSource` SEATS: its seated teams) | `SportEventParticipantService.followSeats` (`events/sport-event-participant-service.ts`), called by `BracketSeatService` on a seat write and before the field sync builds the bracket |
 | When both of a match's teams were set (the later of its sides' `teamSetAt`), which a seats-fed competition's games must kick off after to link | `sidesSetAt` (`match-sides.ts`), read by the game score writer's link and by the advance that carries the time to the next match |

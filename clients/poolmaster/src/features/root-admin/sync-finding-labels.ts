@@ -1,5 +1,5 @@
 import { displayString, eventNameLabel, enumLabel, slotLabel } from '@poolmaster/contract/display-strings';
-import { ProviderSyncFindingSeverity, ProviderSyncFindingStatus } from '@poolmaster/contract';
+import { ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeriesFormat } from '@poolmaster/contract';
 import type { StatusBadgeProps } from '@/features/shared/ui';
 import type { ProviderSyncFindingDto } from '@/lib/api';
 import { providerSeasonPlaceLabel } from './provider-season-place-label';
@@ -42,12 +42,7 @@ export function syncFindingSubject(
     return finding.sportEvent === null ? slot : `${slot} · ${eventNameLabel(finding.sportEvent)}`;
   }
   if (finding.match !== null) {
-    const { roundNumber, matchNumber, seriesGames } = finding.match;
-    const place = seriesGames === 1
-      ? displayString('word.roundMatch', { round: roundNumber, match: matchNumber })
-      : finding.reasonCount === null
-        ? displayString('word.seriesMatch', { round: roundNumber, match: matchNumber, games: seriesGames })
-        : displayString('word.seriesMatchGamesWon', { round: roundNumber, match: matchNumber, games: seriesGames, won: finding.reasonCount });
+    const place = matchLabel(finding.match, finding.reasonCount);
     return finding.sportEvent === null ? place : `${place} · ${eventNameLabel(finding.sportEvent)}`;
   }
   return (finding.sportEvent === null ? null : eventNameLabel(finding.sportEvent)) ?? finding.provider?.name ?? null;
@@ -69,4 +64,17 @@ export function syncFindingTitle(finding: ProviderSyncFindingDto): string {
   const subject = syncFindingSubject(finding);
   const kind = enumLabel('ProviderSyncFindingKind', finding.kind);
   return subject === null ? kind : `${kind} · ${subject}`;
+}
+
+/** A finding's match, worded by how it is won: its place alone for a single game, Games won in a best-of series, legs played in a tie over legs. */
+function matchLabel({ roundNumber: round, matchNumber: match, seriesGames: games, seriesFormat }: NonNullable<ProviderSyncFindingDto['match']>, won: number | null): string {
+  switch (seriesFormat) {
+    // A single game's finding (a refused fed final, #3833) names its place alone.
+    case SeriesFormat.SINGLE_GAME:
+      return displayString('word.roundMatch', { round, match });
+    case SeriesFormat.BEST_OF:
+      return won === null ? displayString('word.seriesMatch', { round, match, games }) : displayString('word.seriesMatchGamesWon', { round, match, games, won });
+    case SeriesFormat.AGGREGATE:
+      return won === null ? displayString('word.seriesTie', { round, match, games }) : displayString('word.seriesTieLegsPlayed', { round, match, games, won });
+  }
 }

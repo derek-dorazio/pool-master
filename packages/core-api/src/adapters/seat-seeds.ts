@@ -31,13 +31,16 @@ export async function readSeatedTeams(db: RepositoryClient, sportEventIds: reado
 }
 
 /** A seated event's seeds by team, and the teams its seats hold. */
-interface EventSeatTeams {
+export interface EventSeatTeams {
   readonly seeds: Map<string, number>;
   readonly seated: Set<string>;
 }
 
-/** Each seated event's seeds and seated teams, remembered per event for the request. */
-async function readEventSeats(db: RepositoryClient, sportEventIds: readonly string[]): Promise<Map<string, EventSeatTeams>> {
+/**
+ * Each seated event's seeds and seated teams from the one read, remembered per event for the
+ * request: what a field read takes both from, so it reads the seats once.
+ */
+export async function readEventSeats(db: RepositoryClient, sportEventIds: readonly string[]): Promise<Map<string, EventSeatTeams>> {
   if (sportEventIds.length === 0) return new Map();
   const seated = await memoizedReadMany(db, ReadMemoKey.sportEventSeatSeeds, [...new Set(sportEventIds)], async (missing) => {
     const loaded = await loadSeatSeeds(db, missing);

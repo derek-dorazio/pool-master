@@ -108,7 +108,7 @@ const adminSummary: SportEventAdminSummary = { ...summary, adminCounts: { untier
 const fieldRow: SportEventParticipantView = {
   entry: { id: 'sep-1', sportEventId: EVENT_ID, participantId: 'p1', status: SportEventParticipantStatus.ACTIVE, createdAt: AT, updatedAt: AT },
   participant: buildParticipant({ id: 'p1', name: 'Scottie', createdAt: AT, updatedAt: AT }),
-  valuation: null, handValues: { tierOverrideId: null, priceOverrideId: null }, standing: null, fieldResults: [], matches: [], affiliatedWithSportLeague: true,
+  valuation: null, handValues: { tierOverrideId: null, priceOverrideId: null }, standing: null, fieldResults: [], matches: [], affiliatedWithSportLeague: true, holdsSeat: null,
 };
 const round: SportEventRoundView = {
   id: 'r1', sportEventId: EVENT_ID, roundNumber: 1, scheduledDate: AT, scheduledEndAt: null, createdAt: AT, updatedAt: AT, slot: weekRoundSlot(),

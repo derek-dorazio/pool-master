@@ -3,7 +3,7 @@
  * severity, its status and what an admin can do about it. A finding always names its sport
  * league; its event, Provider and the provider's own value are there when its kind has them.
  */
-import { type AdminOverrideFact, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SlotProviderMatchType, type CupName, type EventNameFields, type ProviderSyncFindingReason, type ProviderSyncKind, type SlotKind, type Sport } from '@poolmaster/contract';
+import { type AdminOverrideFact, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SlotProviderMatchType, type CupName, type EventNameFields, type ProviderSyncFindingReason, type ProviderSyncKind, type SeriesFormat, type SlotKind, type Sport } from '@poolmaster/contract';
 import type { BackgroundJobStarter } from './background-jobs';
 import type { ProviderPlace, ProviderSeasonPlace } from './slot-matching';
 
@@ -116,12 +116,13 @@ export interface ProviderSyncFinding {
   statusChangedBy: ProviderSyncFindingChanger | null;
 }
 
-/** A finding's match: where it is in its event's bracket, and how many games its series has (1 for a single game). */
+/** A finding's match: where it is in its event's bracket, how many games it has (1 for a single game), and how it is won. */
 export interface ProviderSyncFindingMatch {
   id: string;
   roundNumber: number;
   matchNumber: number;
   seriesGames: number;
+  seriesFormat: SeriesFormat;
 }
 
 /** A finding's competition: its key, and the league's own proper name for it where it has one. */

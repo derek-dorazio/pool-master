@@ -477,6 +477,11 @@ column and widens every reader.
 - **One nullable parent is fine** when null has one meaning of its own, such as a Match side
   whose field row is not known yet (an undecided bracket place). The rule is about choosing
   *between* parents, not about a parent that may be missing.
+- **Nor is one detail named two ways** on a row whose parents are all set: a game pick
+  (`ContestEntryRoundMatchPrediction`) always has its entry, match and side, and names the team
+  it means either as a field row or as a play-in-fed seat, exactly one. That is one answer with
+  two true forms, not a choice of parent, so the pair stays on the row and one function
+  (`holderOf`) is its only reader; a third form, or a fact only one form has, splits it.
 
 ### A foreign key points at one table's own id
 

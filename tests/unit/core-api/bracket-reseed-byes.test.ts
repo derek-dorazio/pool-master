@@ -20,12 +20,11 @@ import {
 import { reseedByesOf } from '../../../packages/core-api/src/modules/events/seeded-bracket';
 import {
   findBracketProblem,
-  PickHolderKind,
   predictedOn,
   resolveBracketPicks,
   type BracketPick,
-  type PickHolder,
 } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/bracket-picks';
+import { PickHolderKind, type PickHolder } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/pick-holder';
 import { legacyMatch, MatchSide, withHomeAway } from '../../support/match-sides';
 import { bracketRoundSlots } from '../../support/round-slots';
 

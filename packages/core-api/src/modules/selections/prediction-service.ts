@@ -101,7 +101,8 @@ import type {
 import type { EventResults } from '../events/event-derivations';
 import { areMatchPicksOpen, areMatchPicksRevealed, contestCutoff, cutoffTiming, matchPickLocksAt, type EventTiming } from '../contests/entry-window';
 import { knockoutSeeds, withdrawnRowIds } from '../scoring-families/head-to-head/score-team';
-import { fedSeatsOf, holderOf, pickedTeamOf, PickHolderKind, predictedOn, predictedSideOf, realSides, type FedSeat, type PredictedSides, type ScoredBracketPick } from '../scoring-families/head-to-head/bracket-picks';
+import { fedSeatsOf, pickedTeamOf, predictedOn, predictedSideOf, realSides, type FedSeat, type PredictedSides, type ScoredBracketPick } from '../scoring-families/head-to-head/bracket-picks';
+import { holderIdOf, holderOf, PickHolderKind, type PickTeamColumns } from '../scoring-families/head-to-head/pick-holder';
 import { reseedByesOf } from '../events/seeded-bracket';
 import type { ReseedBye } from '../events/bracket-reseed';
 import { VOIDING_CONTEST_TYPES, contestConfidenceGames, contestPickedGames, getPredictionEngine } from './prediction-engines/registry';
@@ -191,6 +192,18 @@ export interface GamePickSide extends WeekGameSide {
   spread: number | null;
   /** The side's team's rank in its week's poll (#2165); null when unranked, or for a pool that is not ranked. */
   pollRank: number | null;
+}
+
+/**
+ * The side of a game's predicted sides a pick is on (#3843): a seat pick's the side its fed seat is
+ * predicted on (10h.2f.2), a team pick's the side its team is, never a fed seat's side; undefined
+ * while it is on neither. What a screen or an email shows a pick by.
+ */
+export function pickedSideOf<Side extends Pick<GamePickSide, 'predictedTeam' | 'predictedFedSeat'>>(sides: readonly Side[], pick: PickTeamColumns): Side | undefined {
+  const holder = holderOf(pick);
+  return holder.kind === PickHolderKind.FED_SEAT
+    ? sides.find((side) => side.predictedFedSeat?.seasonSeatId === holder.seasonSeatId)
+    : sides.find((side) => side.predictedFedSeat === null && side.predictedTeam?.sportEventParticipantId === holder.participantId);
 }
 
 export interface GamePickGame {
@@ -508,7 +521,7 @@ interface WeekContext extends WeekSetup {
 function withPickedSide(pick: ContestEntryRoundMatchPredictionWrite, sides: ReadonlyMap<string, PredictedSides>): ContestEntryRoundMatchPredictionSidedWrite {
   const sideNumber = predictedSideOf(sides.get(pick.sportEventRoundMatchId), holderOf(pick));
   // A saved pick whose team or seat its game does not offer is refused before it is written.
-  if (sideNumber === null) throw new Error(`Game ${pick.sportEventRoundMatchId} does not offer pick ${pick.sportEventParticipantId ?? pick.fedSeasonSeatId ?? ''}.`);
+  if (sideNumber === null) throw new Error(`Game ${pick.sportEventRoundMatchId} does not offer pick ${holderIdOf(holderOf(pick))}.`);
   return { ...pick, sideNumber };
 }
 
@@ -625,7 +638,7 @@ export class PredictionService {
         ...input.picks,
       ]);
       const refused = resolved.stranded.find((pick) => saved.has(pick.sportEventRoundMatchId));
-      if (refused) throw selectionErrors.teamNotInGame(refused.sportEventParticipantId ?? refused.fedSeasonSeatId ?? '', refused.sportEventRoundMatchId);
+      if (refused) throw selectionErrors.teamNotInGame(holderIdOf(holderOf(refused)), refused.sportEventRoundMatchId);
       for (const pick of input.picks) this.assertTeamUnused(current, pick, resolved.kept);
       // A pick a new one replaces (survivor's one pick a week) is cleared only while its game is open.
       for (const pick of resolved.stranded) {
@@ -946,12 +959,13 @@ export class PredictionService {
    * the game, on the side picked, is the bracket rule's (`resolveBracketPicks`).
    */
   private assertFedSidePickedBySeat(context: WeekContext, pick: WeekPrediction): void {
-    if (pick.fedSeasonSeatId !== null) {
-      if (!context.fedSeats.some((seat) => seat.seasonSeatId === pick.fedSeasonSeatId)) throw selectionErrors.seatNotFed(pick.fedSeasonSeatId, pick.sportEventRoundMatchId);
+    const holder = holderOf(pick);
+    if (holder.kind === PickHolderKind.FED_SEAT) {
+      if (!context.fedSeats.some((seat) => seat.seasonSeatId === holder.seasonSeatId)) throw selectionErrors.seatNotFed(holder.seasonSeatId, pick.sportEventRoundMatchId);
       return;
     }
-    const team = pick.sportEventParticipantId;
-    if (team !== null && context.fedSeats.some((seat) => pickedTeamOf({ kind: PickHolderKind.FED_SEAT, seasonSeatId: seat.seasonSeatId }, context.games, context.fedSeats) === team)) {
+    const team = holder.participantId;
+    if (context.fedSeats.some((seat) => pickedTeamOf({ kind: PickHolderKind.FED_SEAT, seasonSeatId: seat.seasonSeatId }, context.games, context.fedSeats) === team)) {
       throw selectionErrors.fedSideByTeam(team, pick.sportEventRoundMatchId);
     }
   }

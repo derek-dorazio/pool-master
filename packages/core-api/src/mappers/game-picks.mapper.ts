@@ -14,20 +14,8 @@ import {
   type GamePicksSlateDto,
   type SaveGamePicksRequest,
 } from '@poolmaster/shared/dto';
-import type { GamePickGame, GamePickSide, GamePicksSlate, GamePicksView, GamePreview, GamesPreview } from '../modules/selections/prediction-service';
+import { pickedSideOf, type GamePickGame, type GamePicksSlate, type GamePicksView, type GamePreview, type GamesPreview } from '../modules/selections/prediction-service';
 import { mapRoundSlotToDto } from './sport-event-matches.mapper';
-
-/**
- * The side a pick is on among a game's predicted sides: a seat pick's the side its fed seat is
- * predicted on (10h.2f.2), a team pick's the side its team is; null while it is on neither.
- */
-function pickedSideNumber(sides: readonly GamePickSide[], pick: { sportEventParticipantId: string | null; fedSeasonSeatId: string | null }): number | null {
-  const { sportEventParticipantId, fedSeasonSeatId } = pick;
-  const side = fedSeasonSeatId === null
-    ? sides.find((each) => each.predictedFedSeat === null && each.predictedTeam !== null && each.predictedTeam.sportEventParticipantId === sportEventParticipantId)
-    : sides.find((each) => each.predictedFedSeat?.seasonSeatId === fedSeasonSeatId);
-  return side?.sideNumber ?? null;
-}
 
 /** A ranked pick'em's slate (#2165), its set time as an ISO string. */
 function slateDto(slate: GamePicksSlate | null): GamePicksSlateDto | null {
@@ -58,7 +46,7 @@ function toGamePickGameDto(game: GamePickGame, finalRounds: ReadonlySet<number>)
       : {
         sportEventParticipantId: pick.sportEventParticipantId,
         fedSeasonSeatId: pick.fedSeasonSeatId,
-        sideNumber: pickedSideNumber(game.sides, pick),
+        sideNumber: pickedSideOf(game.sides, pick)?.sideNumber ?? null,
         confidence: pick.confidence,
         pickedAt: pick.pickedAt.toISOString(),
         outcome: pickScore?.outcome ?? null,
@@ -134,7 +122,7 @@ function toGamePickPreviewGameDto(game: GamePreview, finalRounds: ReadonlySet<nu
       : {
         sportEventParticipantId: pick.sportEventParticipantId,
         fedSeasonSeatId: pick.fedSeasonSeatId,
-        sideNumber: pickedSideNumber(game.sides, pick),
+        sideNumber: pickedSideOf(game.sides, pick)?.sideNumber ?? null,
         confidence: pick.confidence,
       },
   };

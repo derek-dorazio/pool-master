@@ -1326,6 +1326,50 @@ describe('ContestService', () => {
         .toEqual([['entry-1', 1, true, 'T1', 'E'], ['entry-2', 1, true, 'T1', 'E']]);
     });
 
+    it('lists a whole-Season entry\'s team the shown event\'s field holds no row for as out once that event is released, apart from the picks that score, the entry\'s total and place the same with it as without', async () => {
+      const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', sportEventIds: ['event-1'], coveredSlots: [coveredSlotOfEvent('event-1', LOCKED_BEFORE_THE_TEST)], status: ContestStatus.ACTIVE });
+      const pickedAt = new Date('2026-05-30T12:00:00.000Z');
+      const eliminated = { id: 'pick-9', entryId: 'entry-2', sportEventId: 'event-1', sportEventParticipantId: null, pickedAt, seasonTeam: { sportLeagueSeasonTeamId: 'season-team-9', participantId: 'team-9', participantName: 'Erie' } };
+      const boardWith = async (picks: unknown[], event = STARTED_EVENT) => {
+        const service = buildService({
+          contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(contest) }),
+          configurations: createMockContestConfigurationRepo({
+            findByContest: jest.fn().mockResolvedValue({ id: 'config-1', contestId: 'contest-1', rules: { countedScores: 2 }, scoring: TEST_SCORING }),
+          }),
+          memberships: createMockMembershipRepo({ findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' })) }),
+          squads: createMockSquadRepo(),
+          squadMemberships: createMockSquadMembershipRepo(),
+          entries: createMockEntryRepo({
+            findByContestWithSquad: jest.fn().mockResolvedValue([
+              { ...DEFAULT_ENTRY_WITH_SQUAD, id: 'entry-1', entryNumber: 1, name: 'First', squadId: 'squad-1', squadName: 'One' },
+              { ...DEFAULT_ENTRY_WITH_SQUAD, id: 'entry-2', entryNumber: 2, name: 'Second', squadId: 'squad-2', squadName: 'Two' },
+            ]),
+          }),
+          picks: fakeContestEntryPickRepo({ findByEntriesAndEvents: jest.fn().mockResolvedValue(picks) }),
+          sportEvents: fakeSportEventRepo({
+            findById: jest.fn().mockResolvedValue(event),
+            findByIds: jest.fn().mockResolvedValue([event]),
+            countParticipants: jest.fn().mockResolvedValue(new Map([[event.id, 1]])),
+          }),
+          eventParticipants: fieldReads(jest.fn().mockResolvedValue([]), jest.fn()),
+        });
+        return (await service.getLeaderboard('contest-1', 'user-1')).board;
+      };
+      const totals = (board: Awaited<ReturnType<typeof boardWith>>) => board.entries.map((entry) => [entry.entryId, entry.totalScoreText, entry.position, entry.displayPosition, entry.picks.length]);
+
+      const without = await boardWith([buildGolfLeaderboardPick('pick-1', 'entry-1', 'sep-1')]);
+      const released = await boardWith([buildGolfLeaderboardPick('pick-1', 'entry-1', 'sep-1'), eliminated]);
+      const draft = await boardWith([buildGolfLeaderboardPick('pick-1', 'entry-1', 'sep-1'), eliminated], { ...STARTED_EVENT, status: SharedDomainEnums.SportEventStatus.DRAFT });
+
+      expect(released.entries.map((entry) => [entry.entryId, entry.picksOutsideField])).toEqual([
+        ['entry-1', []],
+        ['entry-2', [{ pickId: 'pick-9', participantId: 'team-9', participantName: 'Erie', pickedAt: pickedAt.toISOString(), isAlive: false }]],
+      ]);
+      expect(totals(released)).toEqual(totals(without));
+      // While the event's field is not known whole, nobody reads out.
+      expect(draft.entries.flatMap((entry) => entry.picksOutsideField.map((pick) => pick.isAlive))).toEqual([true]);
+    });
+
     it('narrows one kept board to the viewer\'s team for My entries and to matching entries for a search, each under its own tag (#3173, #3114)', async () => {
       const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', sportEventIds: ['event-1'], coveredSlots: [coveredSlotOfEvent('event-1', LOCKED_BEFORE_THE_TEST)], status: ContestStatus.ACTIVE });
       const entries = jest.fn().mockResolvedValue([

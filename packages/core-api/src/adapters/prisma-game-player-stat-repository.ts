@@ -35,13 +35,15 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
         match: {
           select: {
             sportEvent: { select: { sportLeagueId: true, sportLeagueSeasonId: true } },
-            sides: { select: { id: true, sportEventParticipant: { select: { participantId: true } } } },
+            sides: { select: { id: true, sportEventParticipant: { select: { participantId: true } } }, orderBy: { sideNumber: 'asc' } },
           },
         },
         eventSlot: { select: { seasonSlot: { select: { id: true, contestSlots: { where: { contest: SETTLED_PLAYER_PICK_CONTEST }, select: { id: true }, take: 1 } } } } },
       },
     });
-    return games.map((game) => ({
+    // In the asked order (#3841): the writer's change rows follow it, so they come back the same every time.
+    const askedAt = new Map(input.sportEventRoundMatchGameIds.map((id, index) => [id, index]));
+    return games.sort((a, b) => (askedAt.get(a.id) ?? 0) - (askedAt.get(b.id) ?? 0)).map((game) => ({
       sportEventRoundMatchGameId: game.id,
       sportEventRoundMatchId: game.sportEventRoundMatchId,
       sportEventId: game.sportEventId,

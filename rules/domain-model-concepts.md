@@ -113,17 +113,27 @@ Two readings of this chain have both been held at once, so it is worth stating p
   entries as their own (co-owners included).
 - **A roster pick points at a `SportEventParticipant`, not a `Participant`.** It picks a golfer
   *in this event's field* (a golfer, a horse, a team, a player), with that event's rank, tier and
-  status. A game pick points at a match side and names the team on it.
+  status. A game pick points at a match side and names the team on it. The one other roster pick
+  is a whole-Season contest's (#2971): a team dealt before any knockout field exists is no one
+  event's row, so it is a `ContestEntrySeasonTeamPick`, the Season's team itself, and it is read
+  in each covered event as that team's field row there (one resolver, in the pick repository),
+  or, in a covered event whose field holds no row for the team, as the Season team itself: a pick
+  that scores nothing there and that the board lists apart (`picksOutsideField`), out once that
+  event's field is known whole (`isOutWithNoFieldRow`, beside the one rule for who is out of a
+  knockout) and still in until then. An entry holds one kind of pick, never both.
 - **A Contest belongs to one League and covers Season slots** (`ContestSeasonSlot`, in play
   order, #2014), each played by at most one event. Its template lists slot definitions
   (`ContestConfigTemplateSlot`, never a whole phase), and its coverage mode says how a contest
   takes them (`TemplateCoverageMode`: ONE_SLOT, the commissioner picks one; ALL_LISTED, every
   listed slot of one event; FROM_SLOT, a starting slot and every later listed slot of the
-  Season). The covered slots are resolved when the contest is created, and again if its event
+  Season; SEASON, every listed slot of the Season, across its competitions, made on the event
+  holding the first of them, for the contest types that take it: `allowsSeasonCoverage`, today
+  random draw alone). The covered slots are resolved when the contest is created, and again if its event
   or starting slot changes while it is in Set up; once it opens they never change. A tournament
   pool covers one tournament slot, a bracket the rounds it lists of one event, and an NFL pick'em
-  one week slot per week. A field pool never spans events (§4 *Not in the model*), and no contest crosses
-  competitions. Many contests, in many leagues, can run on the same slot; they share its field,
+  one week slot per week. A field pool never spans events (§4 *Not in the model*) and no contest crosses
+  competitions, but for a whole-Season contest (SEASON coverage, #2971), which does both: a
+  full-tournament sweepstake covers a tournament's group matchdays and its knockout. Many contests, in many leagues, can run on the same slot; they share its field,
   scores and tiers.
 - **Draft and submitted are per entry per covered slot** (`ContestEntrySlot`, #2016). Pick'em
   and survivor have a row per covered slot; every other contest type one, for its first covered
@@ -372,6 +382,15 @@ side n), and a `RESEEDED` round's matches are paired from seeds as the round bef
 - **Whether a postseason is over is the model's, never an adapter's.** A Game's status is fed; a
   Match completes from its Games and the slot's series format, a slot from its Matches, and the
   event from its slots.
+- **How a match of more Games is won is its slot's series format** (#3839), decided in one place
+  (`seriesStandingOf`, over the one count `seriesScoresOf`) for the feed's writer and a root
+  admin's correction alike. A best-of series is won by the side that wins more than half its
+  Games; its score is its Games won. A tie over legs (`AGGREGATE`) is decided only once every leg
+  is final: by goals over the legs (each leg's score is after extra time), and a level aggregate by
+  the last leg's shoot-out, which is never added to the score. It is the only tie-break: a
+  competition that breaks a tie some other way (away goals) needs a column on the slot definition
+  first. A tie with a leg cancelled, or more legs than it has, does not fit its slot and is raised
+  (SERIES_GAMES_DO_NOT_FIT), never left in progress.
 - **Before a bracket can be released:** the format's rows exist, the Season's seats are copied and
   every one holds a team (or is fed by a play-in link), every per-Season group name is set, the
   draft event has a field row for every seated team, and the bracket is built with every match
@@ -387,8 +406,8 @@ side n), and a `RESEEDED` round's matches are paired from seeds as the round bef
 
 An **offering** is a contest setup (template) together with the Season slots it would cover
 now, resolved by its coverage mode: one per listed slot not yet finished (`ONE_SLOT`), one per
-event holding listed slots (`ALL_LISTED`), or one per starting slot not yet started
-(`FROM_SLOT`). It is computed by the API, never stored, through the same coverage resolution a
+event holding listed slots (`ALL_LISTED`), one per starting slot not yet started
+(`FROM_SLOT`), or one for the whole Season while its first listed slot has not started (`SEASON`). It is computed by the API, never stored, through the same coverage resolution a
 contest's creation runs, so an offering and the contest made from it cannot differ. Create
 contest, How to Play and the Contest types page all read which formats a league or sport offers
 from it (a sport's offer is the union of its leagues' active setups); nothing in the web app or
@@ -535,6 +554,7 @@ not choices (the small-field even split) stay in code, not in a definition.
 | `ContestEntry` | entry | One lineup a squad submits to one contest. A squad may hold several (`entryNumber`) | The squad itself |
 | `ContestEntrySlot` | entry status (submitted, not submitted), tiebreaker | An entry's draft or submitted status, and its tiebreaker guess, for one covered slot (#2016) | The entry itself |
 | `ContestEntryPick` | pick, lineup | One field row chosen on one entry (a roster pick). An entry picks a participant at most once (#2042) | A `SportEventParticipant`, which it points at |
+| `ContestEntrySeasonTeamPick` | pick | A Season's team dealt to one entry of a whole-Season contest (#2971): no one event's field row, and read in each covered event as that team's row there. Written only by the draw. |
 | `ContestEntryRoundMatchPrediction` | game pick, pick | A prediction entry's pick of one game: the side and team it says wins, or the play-in-fed seat it picks, with a confidence value in a confidence pool. A pick on a game the feed postpones or moves to another slot is voided (`voidedAt`, `voidReason`, #2016): it stays, shown as voided, and counts for nothing | A `ContestEntryPick`, a roster contest's lineup pick |
 | `ContestSquaresGame`, `ContestEntrySquare`, `ContestSquaresDraw`, `ContestSquaresWinner` | squares game, box, numbers, winner | A squares contest's one Game (#711); one claimed box of its grid, held by an entry; its drawn digits (`rowDigits` side 1's, `columnDigits` side 2's, with the seed); and, frozen at settlement, each scoring moment's winning box and entry, or none | A pick: a box picks no team |
 | `ContestEntrySlotStanding` | week's result, event result | An entry's result in one covered slot, frozen when that slot settles (#2016): a pick'em week's winner | `ContestEntryStanding`, the contest total |
@@ -563,7 +583,7 @@ not choices (the small-field even split) stay in code, not in a definition.
   `QUARTERFINAL` and so on, one round each), and one golfer's round (their side result in that
   round's FIELD Game, #2008).
 - **Match, game**: a Match is a meeting of sides; a Game is one game played in it. A best-of
-  series is one Match of up to seven Games. On screen both are often "game".
+  series is one Match of up to seven Games, and a tie over two legs one Match of two. On screen both are often "game".
 - **Selection, pick, draft** (#544): **selection** is the picking process (`SelectionStatus`,
   the `selections` module and `/api/v1/selections` routes); the **selection room** is the screen
   where an entry's picks are made. A **pick** is one participant chosen, the `ContestEntryPick`
@@ -707,7 +727,9 @@ operations and their codes are in `docs/DOMAIN-OPERATIONS.md`.
   event ends `COMPLETED` with no scores.
 - **A league has no join policy.** Every join is through an invitation.
 - **No multi-event field pools.** A tiered, budget or sweepstakes contest covers one event; only
-  pick'em and survivor span events, through a starting slot over a Season's weekly events. The
+  pick'em and survivor span events, through a starting slot over a Season's weekly events. The one
+  exception is a whole-Season sweepstake (SEASON coverage, #2971): its teams are the Season's own,
+  known before the first slot, dealt once and scored in every covered event. The
   sync loads a season's schedule ahead but a tournament's field only days before it starts, so a
   pool over four majors would take every pick from the first major's field. A season across the
   majors is the Majors Cup or the Grand Slam Cup, which sum the per-major contests. If a

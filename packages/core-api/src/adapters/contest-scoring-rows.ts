@@ -18,7 +18,7 @@ export const SCORING_CONFIGURATION_INCLUDE = {
   tiebreaker: { select: { kind: true, min: true, max: true } },
   strokesToPar: { select: { unplayedRoundToPar: true } },
   finishPoints: { select: { didNotFinishPoints: true, places: { select: { place: true, points: true }, orderBy: { place: 'asc' } } } },
-  gamePoints: { select: { pointsPerWin: true, roundMultiplier: true, upsetBonusPerSeed: true, pickBasis: true } },
+  gamePoints: { select: { pointsPerWin: true, roundMultiplier: true, upsetBonusPerSeed: true, nonKnockoutPointsPerWin: true, pickBasis: true } },
 } as const satisfies Prisma.ContestScoringConfigurationInclude;
 
 /** A scoring configuration row read with `SCORING_CONFIGURATION_INCLUDE`. */
@@ -28,7 +28,7 @@ export interface ScoringConfigurationRow {
   tiebreaker: { kind: TiebreakerKind; min: number; max: number } | null;
   strokesToPar: { unplayedRoundToPar: number } | null;
   finishPoints: { didNotFinishPoints: number; places: Array<{ place: number; points: number }> } | null;
-  gamePoints: { pointsPerWin: number; roundMultiplier: number; upsetBonusPerSeed: number; pickBasis: GamePickBasis } | null;
+  gamePoints: { pointsPerWin: number; roundMultiplier: number; upsetBonusPerSeed: number; nonKnockoutPointsPerWin: number | null; pickBasis: GamePickBasis } | null;
 }
 
 /** The configuration's tiebreaker; null when it has none. */
@@ -58,7 +58,7 @@ export function mapScoring(row: ScoringConfigurationRow): ContestScoring {
       const game = row.gamePoints ?? missing();
       return {
         scoringDefinition: row.scoringDefinition,
-        settings: { pointsPerWin: game.pointsPerWin, roundMultiplier: game.roundMultiplier, upsetBonusPerSeed: game.upsetBonusPerSeed },
+        settings: { pointsPerWin: game.pointsPerWin, roundMultiplier: game.roundMultiplier, upsetBonusPerSeed: game.upsetBonusPerSeed, nonKnockoutPointsPerWin: game.nonKnockoutPointsPerWin },
       };
     }
     case ScoringDefinition.COMPOSITE_TOTAL:
@@ -97,7 +97,7 @@ function settingsCreate(scoring: ContestScoring): ScoringSettingsCreate {
       };
     case ScoringDefinition.KNOCKOUT_ROUND_POINTS:
       // A knockout always picks straight up (database check).
-      return { gamePoints: { create: { ...scoring.settings, pickBasis: GamePickBasis.STRAIGHT_UP } } };
+      return { gamePoints: { create: { ...scoring.settings, nonKnockoutPointsPerWin: scoring.settings.nonKnockoutPointsPerWin ?? null, pickBasis: GamePickBasis.STRAIGHT_UP } } };
     case ScoringDefinition.COMPOSITE_TOTAL:
       return {};
     case ScoringDefinition.CORRECT_PICK:

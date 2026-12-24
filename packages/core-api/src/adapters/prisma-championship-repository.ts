@@ -6,6 +6,7 @@ import type { Prisma } from '@prisma/client';
 import type { ChampionshipRepository, FinalContest, FinalContestFilter, TrophyContest } from '@poolmaster/shared/db';
 import { compareCoveredSlots, contestCountsInCup, ContestStatus, previousSeasonIds, type ContestSquadFinish, type SettledContestSquadFinish, ACTIVE_LEAGUE_CONTEST_STATUSES, soleItem } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
+import { TEMPLATE_COVERAGE_MODE_SELECT } from './prisma-contest-repository';
 import { eventNameIn, eventNamesOf } from './event-names';
 import type { RepositoryClient } from '../core/repository-client';
 
@@ -185,7 +186,7 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
         id: true,
         contestType: true,
         endsAt: true,
-        configuration: { select: { template: { select: { id: true, name: true, coverageMode: true } } } },
+        configuration: { select: { template: { select: { id: true, name: true, ...TEMPLATE_COVERAGE_MODE_SELECT } } } },
         sportLeagueSeason: { select: { id: true, name: true, championshipYear: true, sportLeagueId: true, sportLeague: { select: { name: true } } } },
         seasonSlots: {
           select: {

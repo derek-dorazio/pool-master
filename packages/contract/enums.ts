@@ -814,13 +814,15 @@ export const ContestTypeOrder = alphabeticalOrder('ContestType');
  * How a contest made from a template covers the template's slot definitions (#2010; `rules/domain-model-concepts.md` §1 *What the chain means*).
  * ONE_SLOT: the commissioner picks one of them (tiered, budget, sweepstakes, squares, a week's
  * pick'em). ALL_LISTED: every listed slot of one event (a bracket, a whole-playoffs pool).
- * FROM_SLOT: a starting slot and every later listed slot of its Season (survivor). Mirrors
- * `PrismaTemplateCoverageMode`.
+ * FROM_SLOT: a starting slot and every later listed slot of its Season (survivor). SEASON: every
+ * listed slot of the Season, across its competitions (a full-tournament sweepstake, #2971), for
+ * the contest types `allowsSeasonCoverage` names. Mirrors `PrismaTemplateCoverageMode`.
  */
 export const TemplateCoverageMode = {
   ONE_SLOT: 'ONE_SLOT',
   ALL_LISTED: 'ALL_LISTED',
   FROM_SLOT: 'FROM_SLOT',
+  SEASON: 'SEASON',
 } as const;
 export type TemplateCoverageMode = (typeof TemplateCoverageMode)[keyof typeof TemplateCoverageMode];
 /** From the narrowest coverage to the widest. */
@@ -828,6 +830,7 @@ export const TemplateCoverageModeOrder = explicitOrder<TemplateCoverageMode>({
   ONE_SLOT: 0,
   ALL_LISTED: 1,
   FROM_SLOT: 2,
+  SEASON: 3,
 });
 
 /**
@@ -2040,7 +2043,7 @@ export const ProviderSyncFindingKind = {
    * than it can have (more than its length, or a side past the wins it takes), in play or decided,
    * or a decided series they leave with no winner. WARNING, about the feed (domain-model-conventions
    * §17: a mismatch is raised, not bridged): nothing is written to the series, which keeps what it
-   * has. Subject: the league, the event and our series match (seriesMatch, with its length);
+   * has. Subject: the league, the event and our series match (match, with its length and format);
    * reasonCount is its Games the feed gives a winner. Raised by the score sync where it counts the
    * series (`seriesStandingOf`), and resolved only by a run that counts that match's Games and finds
    * them fitting again; a root admin can also correct a Game through the side's line.
