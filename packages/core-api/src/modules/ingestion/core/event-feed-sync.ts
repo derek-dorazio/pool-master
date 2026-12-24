@@ -122,8 +122,8 @@ export interface IngestionCallbacks {
   onLiveScores(result: LiveScoreResult, scope: EventFeedScope & { providerCode: ProviderCode }): Promise<LiveScorePersistenceResult>;
 }
 
-/** What the field feed's read answers: the record of a read the provider failed, or the write of what it read. */
-export type FetchedEventField = { failed: IngestionJobRecord } | { write: () => Promise<IngestionJobRecord> };
+/** What an event feed's read answers: the record of a read the provider failed, or the write of what it read. */
+export type FetchedEventFeed = { failed: IngestionJobRecord } | { write: () => Promise<IngestionJobRecord> };
 
 /**
  * Runs one event's field or scores feed from its league's selected provider; it decides nothing
@@ -138,72 +138,69 @@ export class EventFeedSync {
   ) {}
 
   /**
-   * Runs the event's scores feed. The field feed fetches, then writes (`fetchEventField`, #3005);
-   * the scores feed joins it when SYNC_EVENT_SCORES is split.
+   * The scores feed's read (#3005): the event's live scores from its provider, with no write.
+   * Answers the FAILED record of a read the provider failed, or the write that persists the scores
+   * and answers the COMPLETED record, for the caller's unit of work. A read the provider turned
+   * away for now throws, as does a write that fails: its caller's unit of work rolls back.
    */
-  async runEventSync(request: EventSyncRequest): Promise<IngestionJobRecord[]> {
-    this.logger?.info({ sport: request.sport, eventId: request.eventId }, 'Event scores sync requested');
-    const job = await this.pollLiveScores(request.sport, request.providerCode, request.eventId, request.sportEventId, request.scope);
-    this.logger?.info({ sport: request.sport, eventId: request.eventId, jobs: [toJobLogPayload(job)] }, 'Event scores sync completed');
-    return [job];
-  }
-
-  /** Polls live scores for a specific event from the provider it is linked to. */
-  async pollLiveScores(
+  async fetchEventScores(
     sport: Sport,
     providerCode: ProviderCode,
     eventId: string,
     sportEventId: string,
     scope: ProviderEventScope | null,
-  ): Promise<IngestionJobRecord> {
+  ): Promise<FetchedEventFeed> {
     this.logger?.debug({ sport, providerCode, eventId, sportEventId }, 'Polling live scores for event');
     const provider = this.registry.forEvent(scope);
     if (!provider || scope === null) {
       this.logger?.warn({ sport, providerCode, eventId }, 'No provider registered for live score polling');
-      return createFailedJob('EVENT_LIVE_SCORES_SYNC', providerCode, sport, 'No provider registered', eventId, this.now());
+      return { failed: createFailedJob('EVENT_LIVE_SCORES_SYNC', providerCode, sport, 'No provider registered', eventId, this.now()) };
     }
 
-    return this.runJob('EVENT_LIVE_SCORES_SYNC', provider.providerCode, sport, provider, async () => {
-      const result = await provider.getLiveScores(eventId, scope);
-      const updateCount = countLiveScoreUpdates(result);
-      this.logger?.debug({
-        sport,
-        eventId,
-        providerCode: provider.providerCode,
-        category: result.category,
-        updatesReturned: updateCount,
-      }, 'Provider returned live scores');
-      const persistenceResult = await this.callbacks.onLiveScores(result, { sportEventId, providerRowId: scope.providerLeague.provider.id, providerCode: provider.providerCode });
-      const writeDiagnostics = persistenceResult.writeDiagnostics;
-      const updatesPersisted = persistenceResult.updatesPersisted;
-      const updatesSkipped = persistenceResult.updatesSkipped;
-      this.logger?.info({
-        sport,
-        eventId,
-        providerCode: provider.providerCode,
-        category: result.category,
-        updatesProcessed: updatesPersisted,
-        updatesSkipped,
-      }, 'Completed live score poll');
-      return {
-        recordsProcessed: updateCount,
-        stats: {
-          providerRecordsReturned: updateCount,
-          liveScoreUpdatesReturned: updateCount,
-          liveScoreUpdatesProcessed: updatesPersisted,
-          liveScoreUpdatesSkipped: updatesSkipped,
-          ...syncWriteStats(writeDiagnostics),
-        },
-        writeDiagnostics,
-        warnings: updateCount === 0
-          ? [{
-              code: ProviderSyncFindingKind.NO_PROVIDER_LIVE_SCORES,
-              reasonCode: null,
-              message: 'Provider returned no live-score updates for the requested event.',
-            }]
-          : [],
-      };
+    let scores: LiveScoreResult | undefined;
+    const read = await this.runJob('EVENT_LIVE_SCORES_SYNC', provider.providerCode, sport, provider, async () => {
+      const answered = await provider.getLiveScores(eventId, scope);
+      const updatesReturned = countLiveScoreUpdates(answered);
+      this.logger?.debug({ sport, eventId, providerCode: provider.providerCode, category: answered.category, updatesReturned }, 'Provider returned live scores');
+      scores = answered;
+      return { recordsProcessed: updatesReturned, stats: {}, warnings: [], writeDiagnostics: emptySyncWriteDiagnostics() };
     }, eventId);
+    const fetched = scores;
+    if (read.status === IngestionJobStatus.FAILED || fetched === undefined) return { failed: read };
+
+    return {
+      write: async () => {
+        const updateCount = countLiveScoreUpdates(fetched);
+        const { writeDiagnostics, updatesPersisted, updatesSkipped } = await this.callbacks.onLiveScores(fetched, { sportEventId, providerRowId: scope.providerLeague.provider.id, providerCode: provider.providerCode });
+        this.logger?.info({
+          sport,
+          eventId,
+          providerCode: provider.providerCode,
+          category: fetched.category,
+          updatesProcessed: updatesPersisted,
+          updatesSkipped,
+        }, 'Completed live score poll');
+        return {
+          ...read,
+          completedAt: this.now(),
+          stats: {
+            providerRecordsReturned: updateCount,
+            liveScoreUpdatesReturned: updateCount,
+            liveScoreUpdatesProcessed: updatesPersisted,
+            liveScoreUpdatesSkipped: updatesSkipped,
+            ...syncWriteStats(writeDiagnostics),
+          },
+          writeDiagnostics,
+          warnings: updateCount === 0
+            ? [{
+                code: ProviderSyncFindingKind.NO_PROVIDER_LIVE_SCORES,
+                reasonCode: null,
+                message: 'Provider returned no live-score updates for the requested event.',
+              }]
+            : [],
+        };
+      },
+    };
   }
 
   /**
@@ -218,7 +215,7 @@ export class EventFeedSync {
     eventId: string,
     sportEventId: string,
     scope: ProviderEventScope | null,
-  ): Promise<FetchedEventField> {
+  ): Promise<FetchedEventFeed> {
     this.logger?.debug({ sport, providerCode, eventId, sportEventId }, 'Running participant sync for event');
     const provider = this.registry.forEvent(scope);
     if (!provider || scope === null) {

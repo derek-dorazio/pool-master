@@ -1993,8 +1993,10 @@ export interface TestSeasonSlotCreate {
   sportLeagueSeasonId: string;
   slotDefinitionId: string;
   label: string;
-  startsAt: Date;
-  endsAt: Date | null;
+  /** Its start as stated, stored with its precision (#3707). */
+  start: StartWithPrecision;
+  /** Its end as stated, or null when it is not known. */
+  end: StartWithPrecision | null;
 }
 
 /**

@@ -40,10 +40,8 @@ const ROSTER_CONTEST_TYPES = Object.values(ContestType).filter(isRosterContestTy
 const TEAM_ROSTER_CONTEST_TYPES = ROSTER_CONTEST_TYPES.filter((contestType) => !PLAYER_PICK_CONTEST_TYPES.includes(contestType));
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { ContestConfigTemplateDtoSchema } from '@poolmaster/shared/dto';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { PrismaContestConfigTemplateRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
-import { isTestSlate, parseSportDataFile } from '../../../packages/core-api/scripts/seed-golf/sport-data-file';
+import { COMMITTED_SETS, readCommittedSet, setFoldersAt } from '@poolmaster/test-data-documents';
 import type { SportEventParticipantView } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
 import { scoreKnockoutField } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/score-team';
 import { expectDefined } from '../../support/expect-defined';
@@ -1389,23 +1387,16 @@ describe('Every seeded sport league\'s default templates and their names (#802)'
   });
 });
 
-const SPORT_DATA_DIR = join(__dirname, '../../../packages/core-api/scripts/seed-golf');
-
 // Every sport league can be tried by hand end to end (rules/architecture-rules.md §6 *Manual-testing
-// seed data goes through the admin API*): the migrations seed it, so a test data file of its last
-// season as played has to load it. Test cleanup keeps only the leagues a template names, so in
-// practice this checks every league with a template, as the suite above does. A slate fills one
-// event's field and does not count.
+// seed data goes through the admin API*): the migrations seed it, so a committed test data set of
+// its last season as played has to load it (#3290). Test cleanup keeps only the leagues a template
+// names, so in practice this checks every league with a template, as the suite above does.
 describe('Every seeded sport league\'s test data', () => {
-  it('has a test data file of its last season as played for every sport league the migrations seed, so no league reaches QA with nothing to try', async () => {
-    const covered = new Set(readdirSync(SPORT_DATA_DIR)
-      .filter((name) => name.endsWith('.json'))
-      .map((name) => parseSportDataFile(JSON.parse(readFileSync(join(SPORT_DATA_DIR, name), 'utf8')) as unknown))
-      .filter((file) => !isTestSlate(file))
-      .flatMap((file) => file.scope.sportLeagues.map((league) => `${file.scope.sport} ${league}`)));
-    const leagues = await getPrisma().sportLeague.findMany({ include: { sport: true }, orderBy: { name: 'asc' } });
+  it('has a committed test data set of its last season as played for every sport league the migrations seed, so no league reaches QA with nothing to try', async () => {
+    const covered = new Set(setFoldersAt(COMMITTED_SETS, '.').map((folder) => readCommittedSet(folder).manifest.sportLeagueUrlSegment));
+    const leagues = await getPrisma().sportLeague.findMany({ select: { urlSegment: true }, orderBy: { urlSegment: 'asc' } });
 
-    expect(leagues.map((league) => `${league.sport.sport} ${league.name}`).filter((key) => !covered.has(key))).toEqual([]);
+    expect(leagues.map((league) => league.urlSegment).filter((segment) => !covered.has(segment))).toEqual([]);
   });
 });
 

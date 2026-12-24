@@ -101,6 +101,26 @@ describe('playedThrough restates a game\'s start as just past', () => {
     expect(sessionStartsOf(played, next)).toEqual(sessionStartsOf(f1, next));
   });
 
+  it('moves a round\'s end with its start once the round has ended by the moment, in the EVENTS and FIELD documents, so the round ends where its restated games do', () => {
+    // The Wild Card round ends with its last game's kickoff, 2026-01-13T01:15Z: once that has passed,
+    // every game of the round starts at the restated instant, and the round's own span is that instant.
+    const wildCardOf = (set: DocumentSetRead) => set.documents.flatMap(({ document }) => {
+      const slots = document.kind === 'EVENTS' ? document.events.flatMap((event) => event.providerSlots) : document.kind === 'FIELD' ? document.event.providerSlots : [];
+      return slots.filter((slot) => slot.place?.matchType === 'PROVIDER_CODE' && slot.place.code === 'ROUND_OF_16').map((slot) => ({ startsAt: slot.startsAt, endsAt: slot.endsAt, endsAtPrecision: slot.endsAtPrecision }));
+    });
+    const played = playedThrough(nflPlayoffs(), { through: '2026-01-13T01:15:00.000Z', offset, startedAt });
+    const restated = new Date(startedAt.getTime() - offset.weeks * WEEK_MS).toISOString();
+    expect(wildCardOf(played).length).toBeGreaterThan(1);
+    expect(new Set(wildCardOf(played).map((slot) => JSON.stringify(slot)))).toEqual(new Set([JSON.stringify({ startsAt: restated, endsAt: restated, endsAtPrecision: 'DATE_TIME' })]));
+  });
+
+  it('keeps a round\'s end where the feed stated it while the round is still being played at the moment', () => {
+    const endsOf = (set: DocumentSetRead) => set.documents.flatMap(({ document }) => (document.kind === 'EVENTS' ? document.events.flatMap((event) => event.providerSlots) : [])
+      .filter((slot) => slot.place?.matchType === 'PROVIDER_CODE' && slot.place.code === 'ROUND_OF_16').map((slot) => slot.endsAt));
+    const played = playedThrough(nflPlayoffs(), { through: '2026-01-11T21:30:00.000Z', offset, startedAt });
+    expect(endsOf(played)).toEqual(endsOf(nflPlayoffs()));
+  });
+
   it('refuses a moment that is not an instant', () => {
     expect(() => playedThrough(nflPlayoffs(), { through: 'kickoff', offset, startedAt })).toThrow('"kickoff" is not an instant');
   });

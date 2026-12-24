@@ -353,6 +353,12 @@ side n), and a `RESEEDED` round's matches are paired from seeds as the round bef
   every one holds a team (or is fed by a play-in link), every per-Season group name is set, the
   draft event has a field row for every seated team, and the bracket is built with every match
   linked to where its winner goes.
+- **A fed draw is not a seated bracket** (#3693, #3722). A competition whose pairings a draw makes
+  each year (a Slam singles draw) has no seats: its games arrive in the round the feed states, no
+  link joins them, and its seeds are the feed's, on the field row. Knockout round points need only
+  stated rounds (a win scores the value of its Game's round, the final is the event's last round,
+  out in round N is the lost Game's round), so a roster or tiered contest takes a fed draw; a
+  bracket contest, whose entry picks every game ahead, needs every match linked.
 
 ### What a league offers
 

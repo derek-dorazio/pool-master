@@ -1,3 +1,4 @@
+import { StartPrecision } from '@poolmaster/shared/domain';
 import {
   createPlatformPricingProfile,
   createPlatformTierProfile,
@@ -181,7 +182,7 @@ describe('Root admin platform refusals (#2687)', () => {
       throwOnError: false,
       client: admin.client,
       path: { sportLeagueId },
-      body: { slotDefinitionId: randomUUID(), label: 'No Season', startsAt: '2099-03-01T12:00:00.000Z' },
+      body: { slotDefinitionId: randomUUID(), label: 'No Season', start: { at: '2099-03-01T12:00:00.000Z', precision: StartPrecision.DATE_TIME } },
     });
 
     expectFunctionalError(slot, { status: 422, code: 'SPORT_LEAGUE_HAS_NO_SEASON' });

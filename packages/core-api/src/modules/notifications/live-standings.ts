@@ -425,7 +425,7 @@ export class LiveStandings {
     const matches = await this.deps.matches.findBySportEvent(sportEvent.id);
     const finished = lastFinishedMatchRound(matches);
     // A finished final ends the bracket, so it sends no round email.
-    const playedFinal = finished !== null && finalRoundsOfMatches(matches).has(finished.roundNumber);
+    const playedFinal = finished !== null && finalRoundsOfMatches(matches, sportEvent.roundCount).has(finished.roundNumber);
     if (!finished || playedFinal || !isDue(finished.finishedAt)) return [];
     const roundNumber = finished.roundNumber;
     const sportEventRoundId = await this.roundIdOf(sportEvent.id, roundNumber);

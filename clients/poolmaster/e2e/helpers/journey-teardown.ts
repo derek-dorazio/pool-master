@@ -83,7 +83,10 @@ export async function removeJourneyRun(
   await attempt(log, `test slots on tour ${run.tourUrlSegment}`, () => removeRunTestSlots(api, headers, run, log));
   // A test participant goes with the last test slot whose field held it; any left (made before a
   // slot was) go here.
-  await attempt(log, `players "${run.playerNamePrefix} *"`, () => removePlayers(api, headers, run.playerNamePrefix, log));
+  await attempt(log, `players "${run.playerNamePrefix} *"`, async () => {
+    const { id: sportLeagueId } = await findSeededSportLeagueThroughApi(api, headers, run.sport, run.tourUrlSegment);
+    await removePlayers(api, headers, sportLeagueId, run.playerNamePrefix, log);
+  });
   await attempt(log, `user ${run.commissioner.username}`, () => removeUser(api, headers, run.commissioner, log));
   await attempt(log, `user ${run.member.username}`, () => removeUser(api, headers, run.member, log));
 }
@@ -150,13 +153,14 @@ export async function removeTestSlot(api: APIRequestContext, headers: AuthHeader
 }
 
 /**
- * Every player named "<prefix> *", active or not: an earlier teardown made them inactive. Each is
- * refused while an event field still holds them, which is why the tournaments go first.
+ * Every player of the sport league named "<prefix> *", active or not: an earlier teardown made
+ * them inactive. Each is refused while an event field still holds them, which is why the
+ * tournaments go first. The catalog is listed one sport league at a time.
  */
-export async function removePlayers(api: APIRequestContext, headers: AuthHeaders, playerNamePrefix: string, log: Log) {
+export async function removePlayers(api: APIRequestContext, headers: AuthHeaders, sportLeagueId: string, playerNamePrefix: string, log: Log) {
   const list = await expectOk(
-    api.get('/api/v1/participants', { headers, params: { q: playerNamePrefix } }),
-    'search players',
+    api.get('/api/v1/participants', { headers, params: { sportLeagueId } }),
+    'list the sport league\'s players',
   );
   const { participants } = (await list.json()) as { participants: { id: string; name: string }[] };
   const players = participants.filter((candidate) => candidate.name.startsWith(`${playerNamePrefix} `));

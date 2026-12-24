@@ -984,7 +984,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   // Every job type's handler (#3004): the caller builds the runner that runs them.
   const jobHandlers: BackgroundJobHandlers = {
     SYNC_EVENT_FIELD: { fetch: (payload, context) => eventSyncJobs.fetchField(payload, context) },
-    SYNC_EVENT_SCORES: (payload, context) => eventSyncJobs.runScores(payload, context),
+    SYNC_EVENT_SCORES: { fetch: (payload, context) => eventSyncJobs.fetchScores(payload, context) },
     CONTEST_STARTED_EMAILS: (payload) => contestEmailJobs.contestStarted(payload),
     CONTEST_SETTLED_EMAILS: (payload) => contestEmailJobs.contestSettled(payload),
     CONTEST_EVENT_CHANGED_EMAILS: (payload, context) => contestEmailJobs.contestEventChanged(payload, context),

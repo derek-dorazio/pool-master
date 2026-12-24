@@ -253,12 +253,12 @@ describe('A root admin\'s race result on a synced Formula 1 race (#3284)', () =>
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.IN_PROGRESS } });
     const providerRowId = await providerRowIdOf(SYNCED_PROVIDER_CODE);
     /** One score sync sending the race official, with each driver's place. */
-    const tick = (norrisPlace: number, leclercPlace: number) => viaJobHandler(async () => publishLiveScoreUpdate(
+    const tick = (norrisPlace: number, leclercPlace: number) => viaJobHandler(() => integrationJobUnitOfWork().run(() => publishLiveScoreUpdate(
       { category: 'RACE', externalEventId: 'f1-1108', sessions: [{ providerSessionId: '5503', sessionType: 'Race', startsAt: RACE_START.toISOString(), isOfficial: true, runners: [runner('31', norrisPlace), runner('32', leclercPlace)] }] },
       // The event the scores job names, as the score sync resolves the feed's id for it.
       { sportEventId: event.id },
       { now: () => new Date(), ports: integrationAdapters(prisma), providerCode: SYNCED_PROVIDER_CODE, providerRowId, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() },
-    ));
+    )));
     const admin = await createTestUser({ isRootAdmin: true });
     const enter = (sportEventParticipantId: string, payload: Record<string, unknown>, roundNumber = 1) => getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/rounds/${String(roundNumber)}/race-results/${sportEventParticipantId}`, headers: admin.headers, payload });
     const act = (overrideId: string, action: 'removal' | 'keep') => getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${overrideId}/${action}`, headers: { authorization: `Bearer ${admin.accessToken}` } });

@@ -1,3 +1,4 @@
+import { StartPrecision } from '@poolmaster/shared/domain';
 /**
  * The Prisma adapter for a sport league's Seasons (#2003) against real Postgres: what the events
  * sync reads of them, the daily current-Season recompute's reads and writes, and the League page's
@@ -177,11 +178,11 @@ describe('PrismaSportLeagueSeasonRepository test slots (#2004)', () => {
     const prisma = getPrisma();
     const slotDefinitionId = await testSlotDefinitionId(prisma, league.id, s2026);
     const repository = new PrismaSportLeagueSeasonRepository(prisma);
-    const input = { sportLeagueId: league.id, sportLeagueSeasonId: s2026, slotDefinitionId, label: 'QA 1', startsAt: STARTS, endsAt: null };
+    const input = { sportLeagueId: league.id, sportLeagueSeasonId: s2026, slotDefinitionId, label: 'QA 1', start: { at: STARTS, precision: StartPrecision.DATE_TIME }, end: null };
 
     const created = await repository.createTestSlot(input);
     if (created.outcome !== 'CREATED') throw new Error(`Expected CREATED, got ${created.outcome}`);
-    expect(created.slot).toMatchObject({ slotDefinitionId, isTestData: true, label: 'QA 1', startsAt: STARTS, endsAt: null, seriesFormat: 'SINGLE_GAME', seriesGames: 1 });
+    expect(created.slot).toMatchObject({ slotDefinitionId, isTestData: true, label: 'QA 1', startsAt: STARTS, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: null, seriesFormat: 'SINGLE_GAME', seriesGames: 1 });
     await expect(repository.createTestSlot(input)).resolves.toEqual({ outcome: 'LABEL_TAKEN' });
     await expect(repository.createTestSlot({ ...input, label: 'QA 2' })).resolves.toMatchObject({ outcome: 'CREATED' });
   });
@@ -194,7 +195,7 @@ describe('PrismaSportLeagueSeasonRepository test slots (#2004)', () => {
     const otherDefinitionId = await testSlotDefinitionId(prisma, other.league.id, other.s2026);
     await prisma.sportLeagueSeasonCompetition.deleteMany({ where: { sportLeagueSeasonId: s2027 } });
     const repository = new PrismaSportLeagueSeasonRepository(prisma);
-    const input = { sportLeagueId: league.id, sportLeagueSeasonId: s2026, label: 'QA', startsAt: STARTS, endsAt: null };
+    const input = { sportLeagueId: league.id, sportLeagueSeasonId: s2026, label: 'QA', start: { at: STARTS, precision: StartPrecision.DATE_TIME }, end: null };
 
     await expect(repository.createTestSlot({ ...input, slotDefinitionId: otherDefinitionId })).resolves.toEqual({ outcome: 'DEFINITION_NOT_FOUND' });
     await expect(repository.createTestSlot({ ...input, sportLeagueSeasonId: s2027, slotDefinitionId })).resolves.toEqual({ outcome: 'COMPETITION_NOT_IN_SEASON' });
