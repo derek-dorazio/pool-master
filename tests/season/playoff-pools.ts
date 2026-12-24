@@ -38,7 +38,7 @@ import {
   submitGamePicks,
   type Client,
 } from '@poolmaster/contract/sdk';
-import { ContestEntryStatus, ContestStatus, ContestType } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType, SlotKind } from '@poolmaster/shared/domain';
 import {
   BracketLeaderboardResponseSchema,
   GamePicksResponseSchema,
@@ -289,11 +289,16 @@ export function describePlayoffPools(label: string, sets: readonly PlayoffSet[])
         const rival = { client: northRival.client, entryId: await enter(northRival, bracket.id) };
         const bracketPath = (entryId: string) => ({ contestId: bracket.id, entryId, contestSeasonSlotId: expectDefined(bracket.coveredSlots.at(0)).entrySlotId });
         const view = async (entrant: typeof perfect) => expectMatchesSchema(GamePicksResponseSchema, await must(getGamePicks({ client: entrant.client, path: bracketPath(entrant.entryId) }), 'Read the picks'));
-        const roundValues = Array.from({ length: rounds }, (_, index) => 2 ** index);
         // A bracket covers its knockout rounds; a play-in round is no round of it (#2014), and a side a
         // play-in feeds is picked as its seat, whose candidates are the play-in game's teams (10h.2f.2).
         const coveredRounds = [...new Set((await view(perfect)).games.map((game) => game.roundNumber))].sort((left, right) => left - right);
-        const valueOf = (roundNumber: number) => roundValues[coveredRounds.indexOf(roundNumber)];
+        // A third-place game is picked like any game and is no round (#3862): the rounds double
+        // without it, and its pick is worth what the round before it, whose losers play it, is worth.
+        const thirdPlaceRounds = new Set((await bracketOf(a, eventId)).filter((match) => match.slot.slotKind === SlotKind.THIRD_PLACE).map((match) => match.roundNumber));
+        const knockoutRounds = coveredRounds.filter((roundNumber) => !thirdPlaceRounds.has(roundNumber));
+        const valueOf = (roundNumber: number) => 2 ** (thirdPlaceRounds.has(roundNumber)
+          ? knockoutRounds.filter((knockoutRound) => knockoutRound < roundNumber).length - 1
+          : knockoutRounds.indexOf(roundNumber));
         /** What a side offers a pick: its team, or the play-in-fed seat with the teams that may come through it. */
         const optionOf = (side: GamePicksResponse['games'][number]['sides'][number]) => {
           if (side.predictedFedSeat !== null) {
