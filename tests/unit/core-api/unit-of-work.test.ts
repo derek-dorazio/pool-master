@@ -9,7 +9,7 @@ import {
   namingUnitsOfWork, namingUnitsOfWorkPart, outsideUnitOfWork, unitOfWork, unitOfWorkClient, writesCommitOneByOne,
   type UnitOfWorkFailureLog,
 } from '../../../packages/core-api/src/core/unit-of-work';
-import { asAppClient, asPrismaClient } from '../../support/prisma-double';
+import { asAppClient } from '../../support/prisma-double';
 import { leavingTheProcess } from '../../../packages/core-api/src/core/outbound';
 
 /** A client whose transaction runs its work on `tx` and records each statement and model call, by where it ran. */
@@ -38,7 +38,7 @@ function standInClient() {
       }
     },
   };
-  return { client: asAppClient(base), plain: asPrismaClient(base), calls };
+  return { client: asAppClient(base), calls };
 }
 
 const run = <T>(client: AppDatabase, work: () => Promise<T>) => unitOfWork(client, work, JOB_UNIT_OF_WORK);
@@ -133,7 +133,7 @@ describe('a write kept whatever the outcome', () => {
 describe('the app\'s client', () => {
   it('refuses a model write and a raw write with no unit of work open, and lets a read through to the base client', async () => {
     const { client, calls } = standInClient();
-    const app = unitOfWorkClient(client, 'refuse');
+    const app = unitOfWorkClient(client);
 
     expect(() => app.league.deleteMany()).toThrow('A write ran outside a unit of work');
     expect(() => app.$executeRaw`DELETE FROM leagues`).toThrow('A write ran outside a unit of work');
@@ -144,7 +144,7 @@ describe('the app\'s client', () => {
 
   it('sends every model call and raw statement to the open unit\'s transaction', async () => {
     const { client, calls } = standInClient();
-    const app = unitOfWorkClient(client, 'refuse');
+    const app = unitOfWorkClient(client);
 
     await run(client, async () => {
       await app.league.deleteMany();
@@ -156,20 +156,19 @@ describe('the app\'s client', () => {
     expect(calls.slice(2, -1)).toEqual(['tx write', 'tx read', 'tx DELETE FROM leagues', 'tx SELECT 1 FROM']);
   });
 
-  it('lets a write through with no unit open where writes commit one by one, and on a client that allows it', async () => {
-    const { client, plain, calls } = standInClient();
-    const app = unitOfWorkClient(client, 'refuse');
+  it('lets a write through with no unit open where writes commit one by one', async () => {
+    const { client, calls } = standInClient();
+    const app = unitOfWorkClient(client);
 
     await writesCommitOneByOne('a batch loop', () => app.league.deleteMany());
     await writesCommitOneByOne('a batch loop', () => app.$executeRaw`DELETE FROM leagues`);
-    await unitOfWorkClient(plain, 'allow').league.deleteMany();
 
-    expect(calls).toEqual(['base write', 'base DELETE FROM leagues', 'base write']);
+    expect(calls).toEqual(['base write', 'base DELETE FROM leagues']);
   });
 
   it('opens a unit of work for a $transaction callback, joins the open one, and runs a batch on the open transaction in order', async () => {
     const { client, calls } = standInClient();
-    const app = unitOfWorkClient(client, 'refuse');
+    const app = unitOfWorkClient(client);
 
     await app.$transaction(async () => { await app.league.deleteMany(); });
     await run(client, async () => {
@@ -182,7 +181,7 @@ describe('the app\'s client', () => {
 
   it('runs detached work with no unit open, where its write is refused, and refuses a call that leaves the process inside a unit', async () => {
     const { client } = standInClient();
-    const app = unitOfWorkClient(client, 'refuse');
+    const app = unitOfWorkClient(client);
 
     await run(client, async () => {
       expect(outsideUnitOfWork(() => inUnitOfWork())).toBe(false);

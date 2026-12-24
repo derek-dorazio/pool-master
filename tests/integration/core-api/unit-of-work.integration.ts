@@ -52,7 +52,7 @@ const DOMAIN = '@unit-of-work.integration.test';
 let refusing: AppDatabase;
 
 beforeAll(() => {
-  refusing = unitOfWorkClient(getPrisma(), 'refuse');
+  refusing = unitOfWorkClient(getPrisma());
 });
 
 afterEach(async () => {
