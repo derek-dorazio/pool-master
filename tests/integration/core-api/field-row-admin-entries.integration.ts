@@ -316,7 +316,7 @@ describe('PrismaSportEventRepository.findSyncState (#3502)', () => {
     const { sportEvents } = integrationAdapters();
     const syncStateOf = async (id: string) => {
       const whole = expectDefined(await sportEvents.findById(id), 'the event');
-      return { status: whole.status, endDate: whole.endDate, endDatePrecision: whole.endDatePrecision, endsBy: whole.endsBy, syncProviderCode: whole.syncProviderCode, syncCorrectionHours: whole.syncCorrectionHours, providerMappings: whole.providerMappings, kindSyncProviders: whole.kindSyncProviders, slotDefinitions: whole.slotDefinitions.map(({ slotKind, matchFormat }) => ({ slotKind, matchFormat })) };
+      return { status: whole.status, endDate: whole.endDate, endDatePrecision: whole.endDatePrecision, endsBy: whole.endsBy, syncProviderCode: whole.syncProviderCode, syncCorrectionHours: whole.syncCorrectionHours, providerMappings: whole.providerMappings, kindSyncProviders: whole.kindSyncProviders, slotDefinitions: whole.slotDefinitions.map(({ slotKind, matchFormat }) => ({ slotKind, matchFormat })), holdsUndecidedGame: whole.holdsUndecidedGame };
     };
 
     const { result, statements } = await recordStatements(() => sportEvents.findSyncState(synced));

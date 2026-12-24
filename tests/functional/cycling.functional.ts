@@ -28,6 +28,7 @@ import { expectDefined } from '../support/expect-defined';
 import { standardPricingFor } from './standard-pricing';
 import { tierSetSlotPath } from './tier-set-slot';
 import { committedEventLeague, deleteTestDataLeagues, loadedEventId, sendCommittedSet } from '../support/test-data-league';
+import { scoreOfText } from '../support/score-text';
 
 // Cycling end to end over HTTP (#626): Milano-Sanremo loads from the committed UCI WorldTour set
 // (#3290) into a tour of the test's own, its field ranked as the documents state. A commissioner
@@ -148,8 +149,8 @@ describe('SDK Functional: Cycling UCI WorldTour Top 10 points', () => {
       [commissionerEntryId]: { totalScore: 31, displayPosition: '1' },
       [memberEntryId]: { totalScore: 24, displayPosition: '2' },
     };
-    const standingsOf = (entries: Array<{ entryId: string; displayPosition: string | null; totalScore?: number | null }>) =>
-      Object.fromEntries(entries.map((entry) => [entry.entryId, { totalScore: entry.totalScore, displayPosition: entry.displayPosition }]));
+    const standingsOf = (entries: Array<{ entryId: string; displayPosition: string | null; totalScoreText: string | null }>) =>
+      Object.fromEntries(entries.map((entry) => [entry.entryId, { totalScore: scoreOfText(entry.totalScoreText), displayPosition: entry.displayPosition }]));
     const board = expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId } })).data);
     expect(board.scoringDefinitionId).toBe('FINISH_POSITION_POINTS');
     expect(standingsOf(board.entries)).toEqual(expected);

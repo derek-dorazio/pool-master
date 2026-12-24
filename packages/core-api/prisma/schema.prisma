@@ -3191,6 +3191,17 @@ model Participant {
   /// slot's field, never gets a provider mapping, and no roster or sync reads it.
   /// Source: ADMIN (test participant). Write: ONCE.
   isTestData   Boolean                 @default(false) @map("is_test_data")
+  /// Definitive for nothing but change detection (#3688, epic #3089): one more each time a write
+  /// changes one of the participant's own facts (name, first and last name, nationality, status,
+  /// abbreviation, short name, ranking), by the feed or a root admin, override opened or closed
+  /// included. The participant's, not any event's: the field cache of every event they are in
+  /// keys on the sum of its participants' versions, so a rename shows in each without a write
+  /// per event. A write that changes nothing leaves it (the bulk syncs write only the rows that
+  /// changed). A counter that never decreases; never shown and never compared for order.
+  /// Written only by the participant repository's writes, each through its one data helper
+  /// (`participantFactsData`), which adds the increment to every update of the row.
+  /// Source: COMPUTED. Write: UPDATED.
+  version      Int                     @default(0)
 
   sportLeague            SportLeague                                @relation(fields: [sportLeagueId], references: [id])
   providerMappings       ParticipantProviderMapping[]
@@ -4819,6 +4830,21 @@ model SportEvent {
   /// event derivations for a moved event start (`EVENT_START_MOVED`).
   /// Source: COMPUTED. Write: UPDATED.
   scheduleVersion         Int                            @default(0) @map("schedule_version")
+  /// Definitive for nothing but change detection (#3688, epic #3089): one more each time a write
+  /// changes what the event's field shows of its valuation (a row's tier, price or rating) or its
+  /// hand values (a root admin's standing tier or price override, opened or closed). The field cache
+  /// (`EventFieldReader.listCachedEventParticipants`) keys on it with `resultsVersion` and the
+  /// field's participants' `Participant.version`, so a write on any API task is seen on every
+  /// task's next poll. A write that changes nothing leaves it. A counter that never decreases, not a
+  /// time; never shown and never compared for order. Kept apart from `resultsVersion` so a price or
+  /// tier edit never makes the event's boards recompute. A row joining or leaving the field moves
+  /// `resultsVersion` (every field writer records a results change), which the same key reads, so
+  /// the participant versions' sum changes meaning only alongside a key part that moves.
+  /// Written only by the field step `EventFieldVersions` (modules/events/event-derivations.ts),
+  /// held by the tier service, through which every valuation write and every opening or closing of
+  /// a tier or price override goes, and by the field grid's save of a hand price or tier.
+  /// Source: COMPUTED. Write: UPDATED.
+  fieldVersion            Int                            @default(0) @map("field_version")
   createdAt               DateTime                       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt               DateTime                       @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -5785,6 +5811,10 @@ model ProviderLeague {
   typicalGameMinutes       Int                           @map("typical_game_minutes")
   /// How long after a contest picking players settles its Games' box scores are still read, in
   /// hours, so a stat the provider corrects late is seen (STATS_CHANGED_AFTER_SETTLEMENT, #2026).
+  /// Also each completed event's correction window (#2357, #2640): how long after its end its feed's
+  /// scores are still taken (`eventTakesScores`). The window answers whether a finished result may
+  /// still change, not whether a game is still to be played: an event that holds a Game not decided
+  /// takes its scores past it (#3786), so a game played after its week completed has its final taken.
   /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
   statCorrectionHours      Int                           @map("stat_correction_hours")
   /// How long a contest picking players waits after one of its Games is final for that Game's

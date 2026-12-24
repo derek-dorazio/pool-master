@@ -1055,6 +1055,32 @@ describe('IngestionPersistence', () => {
       await expect(flagged(override.id)).resolves.toBe(1);
     });
 
+    it('moves a participant\'s version only on the sync that changes their facts: the same feed sent again moves no participant\'s version (#3688)', async () => {
+      const { persistence, detail, names, participantIds } = await correctedGolfer('integration-version-twice');
+      const versions = async () => (await getPrisma().participant.findMany({ where: { id: { in: participantIds } }, select: { id: true, version: true }, orderBy: { id: 'asc' } })).map((row) => row.version);
+      const renamed = { ...detail, participants: detail.participants.map((each, index) => (index === 0 ? { ...rankedGolfer(names[0]), name: 'Renamed Golfer' } : each)) };
+      await persistLinked(persistence, detail);
+      const first = await versions();
+
+      await persistLinked(persistence, renamed);
+      const afterRename = await versions();
+      await persistLinked(persistence, renamed);
+
+      expect(afterRename.reduce((total, each) => total + each, 0)).toBe(first.reduce((total, each) => total + each, 0) + 1);
+      expect(await versions()).toEqual(afterRename);
+    });
+
+    it('moves the event\'s results version when the feed adds a row to its field, so the field\'s key moves however its participants\' versions sum (#3688)', async () => {
+      const { persistence, detail, names } = await correctedGolfer('integration-version-joins');
+      const sportEventId = await eventIdOf('integration-version-joins');
+      const before = expectDefined(await integrationAdapters().sportEvents.findFieldKey(sportEventId));
+
+      await persistLinked(persistence, { ...detail, participants: [...detail.participants, rankedGolfer(`${names[0]}-joins`)] });
+      const after = expectDefined(await integrationAdapters().sportEvents.findFieldKey(sportEventId));
+
+      expect(after.resultsVersion).toBeGreaterThan(before.resultsVersion);
+    });
+
     it('[by-sync] closes a name correction as agreed once the feed states the same name, first and last names included, flagging nothing', async () => {
       const { persistence, detail, names, correct, nameOf, overrideOf, flagged } = await correctedGolfer('integration-name-agrees');
       const override = await correct();
@@ -1174,7 +1200,7 @@ describe('IngestionPersistence', () => {
           prisma.participantProviderMapping.findMany({ where: { participantId }, orderBy: { id: 'asc' } }),
         ]);
         const before = await stored(rowB.participantId);
-        const [, mappingsOfA] = await stored(rowA.participantId);
+        const [participantABefore, mappingsOfA] = await stored(rowA.participantId);
         const seenAt = new Date('2026-04-16T00:00:00.000Z');
 
         await asWriteRoute(() => integrationAdapters().participants.refreshFedParticipants({
@@ -1186,6 +1212,7 @@ describe('IngestionPersistence', () => {
 
         const [participantA, seenMappings] = await stored(rowA.participantId);
         expect(participantA.name).toBe('Golfer renamed');
+        expect(participantA.version).toBe(participantABefore.version + 1);
         expect(seenMappings.map((mapping) => mapping.lastSeenAt)).toEqual(mappingsOfA.map(() => seenAt));
         await expect(stored(rowB.participantId)).resolves.toEqual(before);
       });

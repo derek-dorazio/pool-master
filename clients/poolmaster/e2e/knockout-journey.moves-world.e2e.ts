@@ -559,14 +559,15 @@ async function readKnockoutLeaderboard(page: Page, contestId: string, entryId: s
   expect(response.ok(), `GET the leaderboard answered ${response.status()}`).toBe(true);
   const body = (await response.json()) as {
     scoringDefinitionId: string;
-    entries: Array<{ entryId: string; position: number | null; totalScore: number | null; picks: KnockoutPickRead[] }>;
+    entries: Array<{ entryId: string; position: number | null; totalScoreText: string | null; picks: KnockoutPickRead[] }>;
   };
   expect(body.scoringDefinitionId).toBe('KNOCKOUT_ROUND_POINTS');
   const entry = body.entries.find((candidate) => candidate.entryId === entryId);
   if (!entry) {
     throw new Error(`entry ${entryId} is not on the leaderboard`);
   }
-  return { total: entry.totalScore, position: entry.position, picks: entry.picks };
+  // A points total is shown as its number ("25"), so it reads back as one.
+  return { total: entry.totalScoreText === null ? null : Number(entry.totalScoreText), position: entry.position, picks: entry.picks };
 }
 
 function pickOf(read: KnockoutLeaderboardRead, row: FieldRow): KnockoutPickRead {

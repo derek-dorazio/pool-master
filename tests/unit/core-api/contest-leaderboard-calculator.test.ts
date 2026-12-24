@@ -199,11 +199,11 @@ describe('settled contest standings', () => {
       { contestEntryId: 'entry-c', position: null, displayPosition: null, scoredPickCount: 0, score: null },
     ]);
 
-    expect(settled.map((row) => [row.entryId, row.position, row.displayPosition, row.score, row.countingPickLimit, row.scoredPickCount]))
+    expect(settled.map((row) => [row.entryId, row.position, row.displayPosition, row.score, row.scoredPickCount]))
       .toEqual([
-        ['entry-a', 1, '1', -9, 2, 6],
-        ['entry-b', 2, '2', -7, 2, 5],
-        ['entry-c', null, null, null, 2, 0],
+        ['entry-a', 1, '1', -9, 6],
+        ['entry-b', 2, '2', -7, 5],
+        ['entry-c', null, null, null, 0],
       ]);
   });
 
@@ -399,7 +399,7 @@ describe('an entry\'s standing from its picks', () => {
       'LOWER_IS_BETTER',
     );
 
-    expect(standing).toMatchObject({ score: null, scoredPickCount: 0, picks: [], countingPickLimit: 4 });
+    expect(standing).toMatchObject({ score: null, scoredPickCount: 0, picks: [] });
   });
 });
 

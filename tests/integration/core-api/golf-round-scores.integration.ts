@@ -1058,12 +1058,12 @@ describe('Golf round scores — a round changed after its slot completed (18.B)'
   });
 });
 
-/** The statements the live-score publish's read of its event takes: one per relation Prisma reads. */
-const LIVE_SCORE_TARGET_STATEMENTS = 9;
+/** The statements the live-score publish's read of its event takes: one, its relations joined (#3786). */
+const LIVE_SCORE_TARGET_STATEMENTS = 1;
 
 describe('SportEventRepository', () => {
   describe('findLiveScoreTarget', () => {
-    it('reads the event\'s status, end, league, sport and scoring family, its slots\' kinds and match formats (#3278), its fed field, then SEATS once its competition is seats-fed, and null for an unknown event, in the same statements as before', async () => {
+    it('reads the event\'s status, end, league, sport and scoring family, its slots\' kinds and match formats (#3278), its fed field, then SEATS once its competition is seats-fed, whether it holds a Game not decided (#3786), and null for an unknown event, in one statement', async () => {
       const prisma = getPrisma();
       const { event } = await createField('Live Score Target');
       const sportEvents = integrationAdapters().sportEvents;
@@ -1080,8 +1080,9 @@ describe('SportEventRepository', () => {
         scoringFamily: ScoringFamily.STROKE_PLAY,
         fieldSource: CompetitionFieldSource.FEED,
         slotDefinitions: [{ slotKind: SlotKind.TOURNAMENT, matchFormat: MatchFormat.FIELD }],
+        holdsUndecidedGame: false,
       });
-      // The slots' kinds ride the read of their competitions' field source: no statement is added.
+      // The relations are joined (#3786): the slots' kinds and the undecided Games' count add no statement.
       expect(statements.length).toBe(LIVE_SCORE_TARGET_STATEMENTS);
 
       const { slots: [slot] } = await prisma.sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { slots: { select: { seasonSlot: { select: { definition: { select: { competition: { select: { id: true, fieldSource: true } } } } } } } } } });

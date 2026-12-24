@@ -58,7 +58,7 @@ import {
   PrismaSportLeagueRepository,
 } from '../../../packages/core-api/src/adapters';
 import { expectDefined } from '../../support/expect-defined';
-import { forgetKeptLeaderboard, passReadCacheTtl, restoreReadCacheClock } from '../../support/read-cache-clock';
+import { forgetKeptFields, forgetKeptLeaderboard } from '../../support/kept-reads';
 import { golfRoundsOf } from '../../support/live-score-rounds';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
@@ -70,6 +70,7 @@ import { selectSyncProvider } from '../../support/league-sync';
 import { providerRowsReading } from '../../support/provider-rows-reading';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
+import { scoreOfText } from '../../support/score-text';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -472,7 +473,7 @@ async function createGolfLivePick(entryId: string, sportEventParticipantId: stri
 
 /** The board as a viewer's next poll reads it, after scores the test wrote without a write that tells (#1435). */
 async function readGolfLeaderboard(contestId: string, headers: Record<string, string>) {
-  passReadCacheTtl();
+  forgetKeptFields();
   await forgetKeptLeaderboard(getPrisma(), contestId);
   const response = await getApp().inject({
     method: 'GET',
@@ -502,7 +503,6 @@ beforeAll(async () => {
 });
 
 afterEach(async () => {
-  restoreReadCacheClock();
   await cleanupTestData();
   await cleanupMockProviderImportData();
 });
@@ -950,8 +950,10 @@ describe('mock contest feed provider event-first verification', () => {
       });
 
     const beforeLive = await readGolfLeaderboard(directContest.id, rootAdmin.headers);
-    expect(beforeLive.entries.every((entry) => entry.totalScore === null)).toBe(true);
-    expect(beforeLive.entries.every((entry) => entry.scoredPickCount === 0)).toBe(true);
+    // Nobody has a score, so the live board stands level and every entry reads the level score (#2632).
+    expect(beforeLive.standsLevel).toBe(true);
+    expect(beforeLive.entries.every((entry) => entry.totalScoreText === 'E')).toBe(true);
+    expect(beforeLive.entries.every((entry) => entry.picks.every((pick) => pick.golf?.scoreToParText === null))).toBe(true);
 
     // Live scores are accepted only while the event is in progress, and the provider never
     // moves its status (#435): the admin starts it.
@@ -967,10 +969,10 @@ describe('mock contest feed provider event-first verification', () => {
 
     const leaderboardAfterR2 = await readGolfLeaderboard(directContest.id, rootAdmin.headers);
     const leaderAfterR2 = leaderboardAfterR2.entries.find((entry) => entry.entryId === directEntries.leader.id);
-    expect(leaderAfterR2?.totalScore).not.toBeNull();
-    expect(leaderAfterR2?.scoredPickCount).toBe(3);
-    expect(leaderAfterR2?.countingPickLimit).toBe(2);
-    expect(leaderAfterR2?.picks.filter((pick) => pick.isCounting)).toHaveLength(2);
+    expect(scoreOfText(leaderAfterR2?.totalScoreText)).not.toBeNull();
+    expect(leaderAfterR2?.picks.filter((pick) => pick.golf?.scoreToParText !== null)).toHaveLength(3);
+    expect(leaderboardAfterR2.countingRule.count).toBe(2);
+    expect(leaderAfterR2?.picks.filter((pick) => !pick.isDropped)).toHaveLength(2);
     expect(leaderAfterR2?.picks.filter((pick) => pick.isDropped)).toHaveLength(1);
     const golfer01AfterR2 = fieldScore(leaderboardAfterR2, golfer01SportEventParticipantId);
     expect(golfer01AfterR2).not.toBeNull();
@@ -992,7 +994,7 @@ describe('mock contest feed provider event-first verification', () => {
     const leaderAfterCorrection = leaderboardAfterCorrection.entries.find((entry) => entry.entryId === directEntries.leader.id);
     const golfer01AfterCorrection = fieldScore(leaderboardAfterCorrection, golfer01SportEventParticipantId);
     expect(golfer01AfterCorrection).toBe((golfer01AfterR2 ?? 0) - 2);
-    expect(leaderAfterCorrection?.picks.filter((pick) => pick.isCounting)).toHaveLength(2);
+    expect(leaderAfterCorrection?.picks.filter((pick) => !pick.isDropped)).toHaveLength(2);
     expect(leaderAfterCorrection?.picks.filter((pick) => pick.isDropped)).toHaveLength(1);
 
     provider.pinEventState(eventExternalId, 'golf-completed');

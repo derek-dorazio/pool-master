@@ -1,14 +1,13 @@
 import { expect, jest } from '@jest/globals';
 import { Sport } from '@poolmaster/shared/domain';
 import type { SportEventParticipantView } from '@poolmaster/shared/db';
-import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
+import { VersionedReadCache } from '../../../packages/core-api/src/core/read-cache';
 import { EventFieldReader } from '../../../packages/core-api/src/modules/events/event-field-reader';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 
 // An event's field as the contest and email readers read it (#1163, #1315), against an in-memory
 // store: now, from the container's cache, or batched for a fan-out.
 
-const T0 = new Date('2026-10-28T20:00:00.000Z');
 
 function setup() {
   const store = new InMemorySportEvents();
@@ -21,7 +20,7 @@ function setup() {
   store.addToField(open.id, store.addParticipant(sport.id, 'Cy').id, { seedNumber: 1 });
   const sportEvents = store.sportEventRepo();
   const field = store.fieldRepo();
-  const reader = new EventFieldReader({ sportEvents, field, fieldCache: new ReadCache<SportEventParticipantView[]>(), now: () => T0 });
+  const reader = new EventFieldReader({ sportEvents, field, fieldCache: new VersionedReadCache<SportEventParticipantView[]>(100) });
   return { store, masters, open, ana, sportEvents, field, reader };
 }
 
@@ -61,7 +60,7 @@ describe('EventFieldReader', () => {
 
   it('serves a field from the cache it is handed without reading it again, while a fan-out reads it now', async () => {
     const { masters, ana, sportEvents, field } = setup();
-    const reader = new EventFieldReader({ now: () => new Date(), sportEvents, field, fieldCache: new ReadCache<SportEventParticipantView[]>() });
+    const reader = new EventFieldReader({ sportEvents, field, fieldCache: new VersionedReadCache<SportEventParticipantView[]>(100) });
 
     await reader.listCachedEventParticipants(masters.id);
     ana.seedNumber = 0;
@@ -70,16 +69,40 @@ describe('EventFieldReader', () => {
     expect(names(await reader.batchedFieldReads().listCachedEventParticipants(masters.id))).toEqual(['Ana', 'Ben']);
   });
 
-  it('reads the field afresh once the event\'s results version moves, as a results write on any task moves it, without waiting out the TTL', async () => {
+  it.each([
+    ['its results version', (sportEvents: ReturnType<typeof setup>['sportEvents'], eventId: string) => sportEvents.markResultsChanged([eventId], [])],
+    ['its field version', (sportEvents: ReturnType<typeof setup>['sportEvents'], eventId: string) => sportEvents.markFieldChanged([eventId])],
+  ])('reads the field afresh once %s moves, as a write on any task moves it, with no clock to wait out (#3688)', async (_moved, move) => {
     const { masters, ana, sportEvents, reader } = setup();
 
     await reader.listCachedEventParticipants(masters.id);
     ana.seedNumber = 0;
     expect(names(await reader.listCachedEventParticipants(masters.id))).toEqual(['Ben', 'Ana']);
 
-    await sportEvents.markResultsChanged([masters.id], []);
+    await move(sportEvents, masters.id);
 
     expect(names(await reader.listCachedEventParticipants(masters.id))).toEqual(['Ana', 'Ben']);
+  });
+
+  it('reads the field afresh once one of its participants\' own versions moves, as a rename on any task moves it (#3688)', async () => {
+    const { store, masters, ana, reader } = setup();
+
+    await reader.listCachedEventParticipants(masters.id);
+    ana.seedNumber = 0;
+    store.participantVersions.set(ana.participantId, 1);
+
+    expect(names(await reader.listCachedEventParticipants(masters.id))).toEqual(['Ana', 'Ben']);
+  });
+
+  it('keeps the field read before while no version of it moves, though another event\'s does', async () => {
+    const { masters, open, ana, sportEvents, reader } = setup();
+
+    await reader.listCachedEventParticipants(masters.id);
+    ana.seedNumber = 0;
+    await sportEvents.markFieldChanged([open.id]);
+    await sportEvents.markResultsChanged([open.id], []);
+
+    expect(names(await reader.listCachedEventParticipants(masters.id))).toEqual(['Ben', 'Ana']);
   });
 
   it('refuses a cached read of an unknown event with 404 EVENT_NOT_FOUND and keeps nothing for it', async () => {
