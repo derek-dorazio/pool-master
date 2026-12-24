@@ -1563,16 +1563,18 @@ export class InMemorySportEvents {
           sideResults: game.sideResults.map((result) => ({ ...result, homeAway: gameOneHomeAway.find((each) => each.sideNumber === result.sideNumber)?.homeAway ?? result.homeAway })),
         }));
       },
-      applyResult: async ({ result, sideFills, standings, jobs }) => {
+      applyResults: async ({ results, sideFills, standings, jobs }) => {
         this.backgroundJobs.push(...(jobs ?? []));
-        const { id, outcomes, gameOne, completedAt, ...values } = result;
-        const row = requireRow(id);
-        Object.assign(row, values);
-        row.sides = row.sides.map((side) => ({ ...side, outcome: outcomes.find((each) => each.sideNumber === side.sideNumber)?.outcome ?? side.outcome }));
-        if (gameOne !== null) {
-          const game = row.games.find((each) => each.id === gameOne.gameId);
-          if (!game) throw new Error('unknown game');
-          this.putGame(row, withSideScores(row, { ...game, status: values.status, completedAt }, gameOne.scores));
+        // In order, so a match named twice takes its last result (`MatchResultApply`).
+        for (const { id, outcomes, gameOne, completedAt, ...values } of results) {
+          const row = requireRow(id);
+          Object.assign(row, values);
+          row.sides = row.sides.map((side) => ({ ...side, outcome: outcomes.find((each) => each.sideNumber === side.sideNumber)?.outcome ?? side.outcome }));
+          if (gameOne !== null) {
+            const game = row.games.find((each) => each.id === gameOne.gameId);
+            if (!game) throw new Error('unknown game');
+            this.putGame(row, withSideScores(row, { ...game, status: values.status, completedAt }, gameOne.scores));
+          }
         }
         for (const fill of sideFills) setTeams(requireRow(fill.id), [fill]);
         for (const { sportEventParticipantId, ...standing } of standings) {

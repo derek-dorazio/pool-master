@@ -1107,7 +1107,7 @@ describe('game scores from a provider', () => {
     expect(await since()).toEqual([batch]);
   });
 
-  it('reads the event\'s matches, sides and team mappings once for a batch of finals, pays only the result path for each, takes the event\'s lock once, and derives the event once for the batch', async () => {
+  it('reads the event\'s matches, sides and team mappings once for a batch of finals, writes their results together, takes the event\'s lock once, and derives the event once for the batch', async () => {
     // A league of its own, so its test slot keeps no periods: a seeded slot that takes squares would hold a final with none (#2476).
     const { event, externalId, teamId } = await linkedBracket(Sport.BASKETBALL, `Batch League ${randomUUID().slice(0, 8)}`);
 
@@ -1116,16 +1116,16 @@ describe('game scores from a provider', () => {
       { providerGameId: 'g2', homeTeamExternalId: teamId('Auburn'), awayTeamExternalId: teamId('Florida'), state: ProviderGameState.FINAL, homeScore: 80, awayScore: 70 },
     ], { sportEventId: event.id }));
 
-    // Pinned: a new statement here is a new cost on every sync of a live bracket. Each final writes
-    // its game's settling job in one insert with its result; the batch then derives the event once
+    // Pinned: a new statement here is a new cost on every sync of a live bracket. The finals are
+    // written as one batch (#3800), their games' settling jobs in one insert with their results, and
+    // the standings once, as new rows, so none is taken off first; the batch then derives the event once
     // (#3111), not once per final, and records the finals' results once for the batch with the
     // event's new results version and its boards' rebuild (#3113): its slots' tiebreaker
     // games worked out again in the same unit (#3117), reading the event's bracket once, then its
     // statuses. A final moves no lock (only a Game cancelled does), so no lock is read. Ceilings (§9B).
     expectCountsWithin(statementCounts(statements), [
-      ['DELETE sport_event_participant_standings', 1],
-      // Each final's Game 1 shoot-out taken off (#2046): one statement per result.
-      ['DELETE sport_event_round_match_game_side_result_period_scores', 2],
+      // The finals' Game 1 shoot-outs taken off (#2046), in one statement for the batch.
+      ['DELETE sport_event_round_match_game_side_result_period_scores', 1],
       // Each final's settling job, and the results step's jobs, which carry the tiebreaker games'
       // changes with the finals', once (#3113).
       ['INSERT background_jobs', 3],
