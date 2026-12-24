@@ -63,6 +63,9 @@ async function cleanup(): Promise<void> {
     .map((row) => row.participantId);
   if (eventIds.length) {
     await unlinkContestsFromSportEvents(db, eventIds);
+    // A synced game's call-off is a root admin's override on it, which its Game's delete refuses
+    // to lose silently (RESTRICT): the overrides go first, their findings with them.
+    await db.adminOverride.deleteMany({ where: { OR: [{ sportEventId: { in: eventIds } }, { game: { sportEventId: { in: eventIds } } }] } });
     await db.sportEventRoundMatch.deleteMany({ where: { sportEventId: { in: eventIds } } });
     await db.sportEventParticipantStanding.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
     await db.sportEventSlotParticipantValuation.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
