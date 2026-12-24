@@ -735,7 +735,7 @@ const CORRECTED_ROUND = 2;
 const CORRECTION_STROKES = 5;
 
 // Act 5 is OUTSIDE the tagged describe for the same reason act 4 is: it writes round scores and
-// drives event state, and a tagged act writes to QA on every push to main.
+// drives event state, and a tagged act runs in the QA smoke.
 test('act 5: each round of scores moves the leaderboard, and only a counted pick\'s change moves an entry total', async ({ page }) => {
   test.setTimeout(240_000);
   const state = requireJourney();

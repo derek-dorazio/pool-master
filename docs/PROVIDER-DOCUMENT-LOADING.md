@@ -385,7 +385,12 @@ has not loaded, the smoke fails at once and says which. So a rebuild that keeps 
 running does two more things, once the league is chosen: it loads and releases that league's set
 (*Load test data* with `send` and `release`, or locally `npm run test-data:send -- --release --set
 <set folder>`), and it sets the variable (*Settings → Secrets and variables → Actions →
-Variables*). The tournament must not have started: the smoke creates contests on it. The local
+Variables*). The tournament must not have started: the smoke creates contests on it. The sender
+dates a set a few days ahead of the moment it is loaded, and a loaded tournament then moves on with
+real time, so the smoke keeps passing only until its tournament starts. Choose the set's event that
+starts latest within the smoke's reach (its `startDate` in the set's EVENTS document, as loaded),
+and once that tournament has started, set the variable to the next unstarted event, or reload the
+set after a QA reset. The local
 browser stack sets the same variable in `ci.yml` to the PGA set its load step sends.
 
 ## Checking a league end to end on QA
