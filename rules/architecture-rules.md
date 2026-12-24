@@ -97,7 +97,7 @@ Required implications:
 - **Everything that reads the output runs the step first.** `build` and `typecheck` depend on
   it in `turbo.json`; the root lint, test, `rules:check` and `api:validate` scripts start with
   `npm run api:refresh`; `npm install` ends with it (the root `prepare`). A new root script
-  that compiles, lints or tests does the same. CI builds it once, in `all-contract-gates`, and
+  that compiles, lints or tests does the same. CI builds it once, in the `contract-output` job, and
   every other job restores it (`.github/actions/contract-output`); an image build runs the
   step in its build stage.
 - **What a reviewer reads** is the route schema and DTO diff, which is the contract's source
