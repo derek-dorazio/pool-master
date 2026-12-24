@@ -42,17 +42,20 @@ function consequencesOf(status: SeasonSlotStatus, { yearClosed = false, queued =
 const ROUND_CHANGE = { sportEventId: EVENT_ID, seasonSlotIds: [SLOT_ID], changedGames: [] };
 
 describe('AdminEntryConsequences', () => {
-  it('resolves the event\'s fed result not applied once a root admin has entered a result on it, the event\'s own and the entry\'s match\'s where it names one, and nothing for an event gone (#3798, #3833)', async () => {
+  it('resolves the event\'s fed result not applied once a root admin has entered a result on it, the event\'s own and the entry\'s match\'s where it names one, nothing for a round on an event still being played, and nothing for an event gone (#3798, #3833)', async () => {
     const onRound = consequencesOf(SeasonSlotStatus.COMPLETED, { event: buildSportEvent({ id: EVENT_ID, sportLeagueId: 'league-1', status: SportEventStatus.COMPLETED }) });
     const onMatch = consequencesOf(SeasonSlotStatus.IN_PROGRESS, { event: buildSportEvent({ id: EVENT_ID, sportLeagueId: 'league-1', status: SportEventStatus.IN_PROGRESS }) });
+    // A round entered on an event still being played: its one row is raised only past the window, so nothing is written.
+    const roundInPlay = consequencesOf(SeasonSlotStatus.IN_PROGRESS, { event: buildSportEvent({ id: EVENT_ID, sportLeagueId: 'league-1', status: SportEventStatus.IN_PROGRESS }) });
     const gone = consequencesOf(SeasonSlotStatus.IN_PROGRESS);
 
     await onRound.consequences.resolveFeedCorrection(EVENT_ID, null);
     await onMatch.consequences.resolveFeedCorrection(EVENT_ID, 'match-1');
+    await roundInPlay.consequences.resolveFeedCorrection(EVENT_ID, null);
     await gone.consequences.resolveFeedCorrection(EVENT_ID, 'match-1');
 
     const at = { kind: ProviderSyncFindingKind.FEED_RESULT_NOT_APPLIED, sportLeagueId: 'league-1', sportEventId: EVENT_ID };
-    expect([onRound.resolved, onMatch.resolved, gone.resolved]).toEqual([[{ resolveOfEvent: at }], [{ resolveOfEventAndMatch: { ...at, sportEventRoundMatchId: 'match-1' } }], []]);
+    expect([onRound.resolved, onMatch.resolved, roundInPlay.resolved, gone.resolved]).toEqual([[{ resolveOfEvent: at }], [{ resolveOfEventAndMatch: { ...at, sportEventRoundMatchId: 'match-1' } }], [], []]);
   });
 
   it('names the automatic Re-settle of a COMPLETED slot the change is in, with the settled slots it read for the writer, then the Re-settle the write left queued', async () => {

@@ -9,7 +9,7 @@
  * entry asks it under its lock, before it writes, and reads the queued Re-settle after.
  */
 import type { SlotStatusState, SportEventRepository } from '@poolmaster/shared/db';
-import { AdminEntryReach, ProviderSyncFindingKind, type AutomaticResettle, type ContestReach, type QueuedResettle } from '@poolmaster/shared/domain';
+import { AdminEntryReach, ProviderSyncFindingKind, SportEventStatus, type AutomaticResettle, type ContestReach, type QueuedResettle } from '@poolmaster/shared/domain';
 import type { SlotResettleService } from '../events/slot-resettle-service';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { settledSlotsOf, type ResultChange, type SettledSlotCorrectionsDeps, type SettledSlotsAsked } from '../scoring-families/settled-slot-corrections';
@@ -126,16 +126,18 @@ export class AdminEntryConsequences {
    * #3833). The finding asks the admin to decide on a fed result the write did not take; the entry
    * is that decision, so no later batch of the feed is waited for. An entry on a match's Game
    * (`sportEventRoundMatchId`) resolves the event's whole-batch one and that match's, and leaves
-   * another match's open; one with no match (a round, a place) resolves the event's. A later refused
-   * batch that still differs raises it again. Reads the event the entry already read (one request's
-   * memo), and writes one statement, in the entry's unit.
+   * another match's open; one with no match (a round, a place) resolves the event's, which is raised
+   * only past the window, so only on a completed event. A later refused batch that still differs
+   * raises it again. Reads the event the entry already read (one request's memo), and writes at most
+   * one statement, in the entry's unit.
    */
   async resolveFeedCorrection(sportEventId: string, sportEventRoundMatchId: string | null): Promise<void> {
     const event = await this.deps.events.findById(sportEventId);
     if (event === null) return;
     const at = { kind: ProviderSyncFindingKind.FEED_RESULT_NOT_APPLIED, sportLeagueId: event.sportLeagueId, sportEventId };
-    if (sportEventRoundMatchId === null) await this.deps.findings.resolveOfEvent(at);
-    else await this.deps.findings.resolveOfEventAndMatch({ ...at, sportEventRoundMatchId });
+    if (sportEventRoundMatchId !== null) await this.deps.findings.resolveOfEventAndMatch({ ...at, sportEventRoundMatchId });
+    // An event with no match holds only the whole-batch row, raised past the window (#3798).
+    else if (event.status === SportEventStatus.COMPLETED) await this.deps.findings.resolveOfEvent(at);
   }
 
   /** After the entry wrote: what it did, with the Re-settle its write left queued. */
