@@ -381,7 +381,7 @@ describe('PUT /api/v1/contest-config-templates/:id coverage mode (#2971)', () =>
   };
 
   it('refuses SEASON coverage on a template whose contest type does not take it with 422 CONTEST_CONFIG_TEMPLATE_SEASON_NOT_ALLOWED, storing nothing', async () => {
-    const template = await getPrisma().contestConfigTemplate.findFirstOrThrow({ where: { contestType: 'TIERED', coverageMode: { not: 'SEASON' } }, orderBy: { id: 'asc' }, select: { id: true, coverageMode: true } });
+    const template = await getPrisma().contestConfigTemplate.findFirstOrThrow({ where: { contestType: 'SQUARES', coverageMode: { not: 'SEASON' } }, orderBy: { id: 'asc' }, select: { id: true, coverageMode: true } });
 
     const response = await put(template.id, { coverageMode: TemplateCoverageMode.SEASON });
 

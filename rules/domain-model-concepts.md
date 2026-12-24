@@ -128,7 +128,8 @@ Two readings of this chain have both been held at once, so it is worth stating p
   listed slot of one event; FROM_SLOT, a starting slot and every later listed slot of the
   Season; SEASON, every listed slot of the Season, across its competitions, made on the event
   holding the first of them, for the contest types that take it: `allowsSeasonCoverage`, today
-  random draw alone). The covered slots are resolved when the contest is created, and again if its event
+  random draw, survivor and pick'em, which take each covered slot as a week whichever competition
+  holds it). The covered slots are resolved when the contest is created, and again if its event
   or starting slot changes while it is in Set up; once it opens they never change. A tournament
   pool covers one tournament slot, a bracket the rounds it lists of one event, and an NFL pick'em
   one week slot per week. A field pool never spans events (§4 *Not in the model*) and no contest crosses
