@@ -59,6 +59,7 @@ describe('the pick\'em scoring settings migration', () => {
     expect(againstTheSpread).toEqual([
       'bowls-pick-em-against-the-spread',
       'conference-championships-pick-em-against-the-spread',
+      'ncaamf-pick-em-against-the-spread',
       'nfl-pick-em-against-the-spread',
     ]);
     expect(pickEm.filter((template) => template.scoringConfiguration.gamePoints?.pickBasis === GamePickBasis.STRAIGHT_UP).length)

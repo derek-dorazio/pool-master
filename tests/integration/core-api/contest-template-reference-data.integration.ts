@@ -1811,6 +1811,7 @@ describe('Against-the-spread pick\'em waits for a spread feed (#2360)', () => {
     expect(spreadSetups).toEqual([
       { templateKey: 'bowls-pick-em-against-the-spread', active: false },
       { templateKey: 'conference-championships-pick-em-against-the-spread', active: false },
+      { templateKey: 'ncaamf-pick-em-against-the-spread', active: false },
       { templateKey: 'nfl-pick-em-against-the-spread', active: false },
     ]);
   });
