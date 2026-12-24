@@ -14,6 +14,9 @@ export class RequestQueryUsage {
   private count = 0;
   private waitedMs = 0;
 
+  /** `within`: the usage open around this one, which each query here counts into as well. */
+  constructor(private readonly within?: RequestQueryUsage) {}
+
   get queryCount(): number {
     return this.count;
   }
@@ -30,6 +33,7 @@ export class RequestQueryUsage {
   record(elapsedMs: number): void {
     this.count += 1;
     this.waitedMs += elapsedMs;
+    this.within?.record(elapsedMs);
   }
 }
 
@@ -38,6 +42,17 @@ const scope = new AsyncLocalStorage<RequestQueryUsage>();
 /** Runs `work` counting its Prisma queries into `usage`: the request hook opens one per request. */
 export function runWithQueryUsage<T>(usage: RequestQueryUsage, work: () => T): T {
   return scope.run(usage, work);
+}
+
+/**
+ * Runs `work` counting its Prisma queries into a usage of its own, handed to `work`, for a part
+ * of a request that reports its own count (a leaderboard computation's log line, #3089). Its
+ * queries still count into the request's usage when one is open, so the request's budget sees
+ * them; with none open (work run outside the request) only its own usage counts them.
+ */
+export function countingQueriesOf<T>(work: (usage: RequestQueryUsage) => T): T {
+  const usage = new RequestQueryUsage(scope.getStore());
+  return scope.run(usage, () => work(usage));
 }
 
 /**

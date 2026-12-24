@@ -13,7 +13,7 @@ import { ContestLeaderboardResponseSchema, type ErrorEnvelope } from '@poolmaste
 import { PARTICIPANT_SCORING_DEFINITIONS, Sport } from '@poolmaster/shared/domain';
 import { freshEventEdition } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
-import { forgetStoredLeaderboards, passReadCacheTtl, restoreReadCacheClock } from '../../support/read-cache-clock';
+import { forgetKeptLeaderboard, passReadCacheTtl, restoreReadCacheClock } from '../../support/read-cache-clock';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate, standingSlotOfEventRow } from '../../support/contest-rows';
@@ -228,7 +228,7 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
     await writeSettledSlotStandings(prisma, contest.id, await standingSlotOfEventRow(prisma, contest.id, event.id), places);
     // The next viewer poll, after standings the test froze without a write that tells (#1435).
     passReadCacheTtl();
-    await forgetStoredLeaderboards(prisma);
+    await forgetKeptLeaderboard(prisma, contest.id);
     const settledResponse = await getApp().inject({
       method: 'GET',
       url: `/api/v1/contests/${contest.id}/leaderboard`,
@@ -247,7 +247,7 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
     // #246 — no fallback: a configuration scoring no participant is refused with its own code.
     await scoreContestByCorrectPick(prisma, contest.id);
     passReadCacheTtl();
-    await forgetStoredLeaderboards(prisma);
+    await forgetKeptLeaderboard(prisma, contest.id);
     const noRuleResponse = await getApp().inject({
       method: 'GET',
       url: `/api/v1/contests/${contest.id}/leaderboard`,

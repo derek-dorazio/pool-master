@@ -89,7 +89,7 @@ flowchart LR
   E & S --> L
   S -- scores --> P[publishLiveScoreUpdate] --> W[GOLF / GAME writer]
   S -- field --> IP[EventDetailWrite<br/>field, then games, one unit of work] --> GT[VALUE_SYNCED_FIELD job<br/>tiers and prices]
-  W & IP --> J[REBUILD_LEADERBOARDS job]
+  W & IP --> RV[event's results version<br/>boards read it, #3114]
 ```
 
 ## 1. Configuration
@@ -1418,7 +1418,7 @@ sequenceDiagram
   S->>P: onLiveScores(result, { sportEventId, providerId })
   P->>P: Zod-validate; read the job's event by our id; skip unless SCHEDULED or IN_PROGRESS
   P->>F: the event's scoring family's writer, if it accepts the category
-  F-->>P: rows + REBUILD_LEADERBOARDS job, one transaction
+  F-->>P: rows + the event's new results version, one transaction
 ```
 
 The scores job fetches, then writes (`docs/BACKGROUND-JOBS.md` *Running*): the scores, what they
@@ -1692,7 +1692,7 @@ a test event's are a plain write with no note and no override. Removing a correc
 feed's value it held at once, where it holds one; otherwise it queues the league's events sync
 of the event's Season (the usual job and dedupe key), offered while the league's events provider
 has an id for that Season. Deleting an event deletes its overrides first. A name or venue change
-is not a result, so it rebuilds no leaderboard.
+is not a result, so it keeps the event's results version.
 
 **GAME mapping.** A game id no Game holds is mapped to Game *n* of the one open match between its
 two teams, *n* being the game's number in its series (1 for a single game); a series Game the

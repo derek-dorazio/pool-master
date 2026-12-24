@@ -120,8 +120,8 @@ describe('GamePlayerScoreService.scoreGames and the league\'s ratings', () => {
     expect(await jobsWritten(false)).toEqual([]);
   });
 
-  it('writes its event\'s leaderboard rebuild with the scores of a Game a running contest scores, so a Clutch Card\'s live board moves with each box score', async () => {
-    expect(await jobsWritten(false, true)).toEqual([expect.objectContaining({ type: BackgroundJobType.REBUILD_LEADERBOARDS, payload: { subject: 'EVENT', id: 'event-1' } })]);
+  it('writes no leaderboard job with the scores of a Game a running contest scores: the event\'s new results version moves a Clutch Card\'s live board on its next read (#3114)', async () => {
+    expect(await jobsWritten(false, true)).toEqual([]);
   });
 });
 

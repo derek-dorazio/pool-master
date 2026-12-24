@@ -451,15 +451,15 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     expect(await prisma.contestEntryPick.count({ where: { entry: { contestId: fixture.contestId } } })).toBe(0);
   });
 
-  it('writes one leaderboard rebuild for the contest when a draw submits every entry, not one per entry (#1969)', async () => {
+  it('writes no job when a draw submits every entry: the contest\'s next board read computes it (#1969, #3114)', async () => {
     const fixture = await seedOwnedDraw();
     const { selections } = wiring();
+    const drawnFrom = new Date();
 
     await asWriteRoute(() => viaCommissioner(fixture.userId)(() => selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId })));
 
     expect(fixture.ownerIds.length).toBeGreaterThan(1);
-    await expect(getPrisma().backgroundJob.findMany({ where: { dedupeKey: contestRebuildJob(fixture.contestId, TEST_JOB_START).dedupeKey }, select: { type: true, status: true } }))
-      .resolves.toEqual([{ type: 'REBUILD_LEADERBOARDS', status: 'QUEUED' }]);
+    await expect(getPrisma().backgroundJob.count({ where: { createdAt: { gte: drawnFrom } } })).resolves.toBe(0);
   });
 
   it('answers the draw without queuing any receipt, then the sweep\'s job queues each entry owner one receipt, and a second sweep queues none', async () => {

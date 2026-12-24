@@ -39,7 +39,6 @@ import {
   SurvivorLeaderboardResponseSchema,
 } from '@poolmaster/shared/dto';
 import { PrismaContestEntryRoundMatchPredictionRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
-import { LEADERBOARD_BOARD_FORMAT } from '../../../packages/core-api/src/modules/contests/leaderboard-snapshots';
 import { expectDefined } from '../../support/expect-defined';
 import { writePicks } from '../../support/prediction-writes';
 import {
@@ -64,7 +63,6 @@ import { newScoringConfigurationId, newScoringConfigurationIds, templateScoringC
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { rowLocksOver } from '../../support/lock-code';
-import { boardsStoredByAnEarlierDeploy } from '../../support/unreachable-states';
 import { type SettledPlace, writeSettledSlotStandings } from '../../support/settled-standings';
 
 // No mocks.
@@ -211,9 +209,9 @@ async function seedMyEntries({ contests, events, contestType = ContestType.TIERE
 /**
  * The time a case seeded by `seedMyLiveEntries` may take. Its seed is most of it: 22 live contests
  * over 44 events of their own, each with tiers, entries, picks and frozen standings, and 22 boards
- * built through the leaderboard route for 'stored' and 'stale'. Measured: about 7 s a case locally
+ * built through the leaderboard route for 'kept'. Measured: about 7 s a case locally
  * (the measured requests well under 1 s of it), the whole file 90 to 125 s on a CI shard, where
- * one 'stale' run passed Jest's 30 s default (#3399). The seed keeps every contest on events of its
+ * one such run passed Jest's 30 s default (#3399). The seed keeps every contest on events of its
  * own, so a read per event still shows as growth. 90 s is about 12 times the local time, three
  * times what the shard that timed out needed.
  */
@@ -223,11 +221,12 @@ const LIVE_ENTRIES_CASE_TIMEOUT_MS = 90_000;
  * A league whose commissioner's team has a submitted entry in each of `contests` ACTIVE golf
  * contests, each over a major of its own that is played, its standings frozen, and one under way,
  * with a rival team's entry beside it, so every contest's leaderboard ranks the viewer's entry.
- * With `boards` 'stored', each contest's leaderboard has been read once, so its board is stored;
- * with 'stale', that stored board is then stale, as every one is after a deploy that bumps the
- * board format (#1788); with 'computed', none is stored.
+ * With `boards` 'kept', each contest's leaderboard has been read once, so this task keeps its board
+ * (#3114); with 'computed', none is kept. A late board answers as a kept one does and is computed
+ * behind the read as a cold one is, so the two cases cover it; measuring it here would count
+ * whatever part of the background computation lands inside the window.
  */
-async function seedMyLiveEntries({ contests, boards }: { contests: number; boards: 'computed' | 'stored' | 'stale' }) {
+async function seedMyLiveEntries({ contests, boards }: { contests: number; boards: 'computed' | 'kept' }) {
   const prisma = getPrisma();
   const seeded = await seedMyEntries({ contests: 0, events: 0 });
   const mySquad = await prisma.squad.findFirstOrThrow({ where: { leagueId: seeded.league.id } });
@@ -282,9 +281,6 @@ async function seedMyLiveEntries({ contests, boards }: { contests: number; board
   }
   if (boards !== 'computed') {
     for (const contestId of contestIds) await get(`/api/v1/contests/${contestId}/leaderboard`, seeded.viewer);
-  }
-  if (boards === 'stale') {
-    await boardsStoredByAnEarlierDeploy(prisma, contestIds, { boardFormat: LEADERBOARD_BOARD_FORMAT - 1 });
   }
   return seeded;
 }
@@ -695,19 +691,10 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     });
   }, LIVE_ENTRIES_CASE_TIMEOUT_MS);
 
-  it("GET my entries in a league's current contests: the same statements for my places in 2 live contests as in 20, their boards stored (#1565)", async () => {
+  it("GET my entries in a league's current contests: the same statements for my places in 2 live contests as in 20, their boards kept (#1565, #3114)", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/leagues/{id}/contests/my-entries',
-      seed: (contests) => seedMyLiveEntries({ contests, boards: 'stored' }),
-      call: ({ league, viewer }) => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer),
-      rowsShown: (response) => okBody(response, MyContestEntriesResponseSchema).contests.flatMap((contest) => contest.entries.filter(({ place }) => place !== null)).length,
-    });
-  }, LIVE_ENTRIES_CASE_TIMEOUT_MS);
-
-  it("GET my entries in a league's current contests: the same statements for my places in 2 live contests as in 20, their stored boards stale, asking for every rebuild in one write (#1788)", async () => {
-    await expectConstantQueries({
-      route: 'GET /api/v1/leagues/{id}/contests/my-entries',
-      seed: (contests) => seedMyLiveEntries({ contests, boards: 'stale' }),
+      seed: (contests) => seedMyLiveEntries({ contests, boards: 'kept' }),
       call: ({ league, viewer }) => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer),
       rowsShown: (response) => okBody(response, MyContestEntriesResponseSchema).contests.flatMap((contest) => contest.entries.filter(({ place }) => place !== null)).length,
     });
@@ -990,12 +977,12 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
   });
 });
 
-describe('A poll of a stored prediction leaderboard (#1435)', () => {
+describe('A poll of a kept prediction leaderboard (#1435, #3114)', () => {
   it.each([
     ['bracket', 'bracket-leaderboard', () => seedBracketContest(3)],
     ['survivor', 'survivor-leaderboard', () => seedPredictionContest(ContestType.SURVIVOR, { entries: 3, weeks: 2 })],
     ['pick\'em', 'pick-em-leaderboard', () => seedPredictionContest(ContestType.PICK_EM, { entries: 3, weeks: 2 })],
-  ])('answers a %s board from the stored snapshot in a pinned count, reading no entries, picks or games', async (_kind, path, seed) => {
+  ])('answers a %s board from the board the task keeps in a pinned count, reading no entries, picks or games', async (_kind, path, seed) => {
     const { contest, commissioner } = await seed();
     const url = `/api/v1/contests/${contest.id}/${path}`;
     expect((await get(url, commissioner)).statusCode).toBe(200);
@@ -1006,9 +993,8 @@ describe('A poll of a stored prediction leaderboard (#1435)', () => {
     for (const table of ['contest_entries', 'contest_entry_round_match_predictions', 'sport_event_round_matches', 'contest_configurations']) {
       expect(statementsOn(statements, StatementVerb.SELECT, table)).toEqual([]);
     }
-    expect(statementsOn(statements, StatementVerb.SELECT, 'contest_leaderboard_snapshots')).toHaveLength(1);
-    // The contest's own row (1: read once for the league check and the board's currency, #2089;
-    // the task keeps the league membership, #1438) and the snapshot (1): the same 2 for every
+    // The contest's own row (1: read once for the league check, #2089; the task keeps the league
+    // membership, #1438) and the board's key (1, one statement, #3114): the same 2 for every
     // prediction board, as for a lineup board.
     expect(statements).toHaveLength(2);
   });
@@ -1017,7 +1003,7 @@ describe('A poll of a stored prediction leaderboard (#1435)', () => {
     ['bracket', 'bracket-leaderboard', () => seedBracketContest(3)],
     ['survivor', 'survivor-leaderboard', () => seedPredictionContest(ContestType.SURVIVOR, { entries: 3, weeks: 2 })],
     ['pick\'em', 'pick-em-leaderboard', () => seedPredictionContest(ContestType.PICK_EM, { entries: 3, weeks: 2 })],
-  ])('answers a %s poll that holds the stored board\'s tag with 304 and no body (#1436)', async (_kind, path, seed) => {
+  ])('answers a %s poll that holds the kept board\'s tag with 304 and no body (#1436)', async (_kind, path, seed) => {
     const { contest, commissioner } = await seed();
     const url = `/api/v1/contests/${contest.id}/${path}`;
     const first = await get(url, commissioner);
@@ -1025,7 +1011,7 @@ describe('A poll of a stored prediction leaderboard (#1435)', () => {
 
     const unchanged = await getApp().inject({ method: 'GET', url, headers: { ...commissioner.headers, 'if-none-match': etag } });
 
-    expect(etag).toMatch(/^"lb-\d+-\d+"$/);
+    expect(etag).toMatch(/^"lb-[\w-]+"$/);
     expect([unchanged.statusCode, unchanged.body, unchanged.headers.etag]).toEqual([304, '', etag]);
   });
 });
@@ -1052,4 +1038,39 @@ describe('A league\'s offerings list its favorites first (#2722)', () => {
     expect(favored.events.map((event) => event.sportEventId).sort()).toEqual([...plainIds].sort());
     expect(favored.sports).toEqual([Sport.GOLF, ...displayOrder.filter((sport) => sport !== Sport.GOLF)]);
   });
+});
+
+/**
+ * A cold board is the one read that waits on its computation (#3114): the first read on a task, or
+ * the first after a structural change. Its statements are pinned above; here its time is, on the
+ * largest shapes a board has, with a bound well under the request's budget: each took about 1
+ * second on a developer container (12-23), and the bound leaves room for a slow CI runner.
+ */
+describe('a cold board of the largest shapes is computed well within a request (#3114)', () => {
+  /** The milliseconds of one read of `url` by `viewer` on a task that keeps no board yet, and its answer. */
+  async function timedColdRead(url: string, viewer: Parameters<typeof get>[1]) {
+    const started = performance.now();
+    const response = await get(url, viewer);
+    const ms = performance.now() - started;
+    return { response, ms };
+  }
+
+  it('computes a cold roster board on a full golf field of 144 with 100 entries, each holding every golfer, in under 5 seconds', async () => {
+    const { contest, commissioner } = await seedRosterContest({ entries: 100, events: 1, golfers: 144, tiers: 6 });
+
+    const { response, ms } = await timedColdRead(`/api/v1/contests/${contest.id}/leaderboard`, commissioner);
+
+    expect(okBody(response, ContestLeaderboardResponseSchema).entries).toHaveLength(100);
+    expect(ms).toBeLessThan(5_000);
+  }, 180_000);
+
+  it('computes a cold pick\'em board over an 18-week season of 16 games a week with 20 entries picking every game, in under 5 seconds', async () => {
+    const { contest, commissioner } = await seedPredictionContest(ContestType.PICK_EM, { entries: 20, weeks: 18, games: 16 });
+
+    const { response, ms } = await timedColdRead(`/api/v1/contests/${contest.id}/pick-em-leaderboard`, commissioner);
+
+    const board = okBody(response, PickEmLeaderboardResponseSchema);
+    expect([board.weeks.length, board.entries.length]).toEqual([18, 20]);
+    expect(ms).toBeLessThan(5_000);
+  }, 180_000);
 });

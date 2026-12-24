@@ -122,7 +122,7 @@ describe('the sync findings table', () => {
   it('writes the follow-up jobs it is given in the raise\'s own transaction: both land, or, when the job fails after the finding is written, neither (#3060)', async () => {
     const league = await golfLeague();
     const provider = await balldontlie();
-    const job = (key: string) => asTestLaidJob(() => testJobQueue().request(BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'CONTEST', id: randomUUID() }, { dedupeKey: `raise-test:${key}` }));
+    const job = (key: string) => asTestLaidJob(() => testJobQueue().request(BackgroundJobType.REBUILD_LEADERBOARDS, {}, { dedupeKey: `raise-test:${key}` }));
     const jobsOf = (key: string) => getPrisma().backgroundJob.count({ where: { dedupeKey: `raise-test:${key}` } });
 
     await repository().raise([unmapped(league.id, provider.id, 'g-1')], NOW, [job('kept')]);

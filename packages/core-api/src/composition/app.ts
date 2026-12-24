@@ -331,7 +331,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   // A contest going live or completing queues its league's email as a job (#1387).
   const contestEmailJobs = createContestEmailJobs(adapters, { notices: contestNotices, logger: app.log, readEmailConfig: () => appSettings.get(EMAIL_SETTINGS) });
   // The one contest service (#3004): the contest routes, entry receipts, cups and the leaderboard rebuild job.
-  const contestService = createContestService(adapters, app.log, { planEntitlements, tiers, email, appBaseUrl, fieldCache: eventFieldCache, leaderboardRebuildJobs: backgroundJobs });
+  const contestService = createContestService(adapters, app.log, { planEntitlements, tiers, email, appBaseUrl, fieldCache: eventFieldCache });
   // What follows each change (#1946): built once, with every dependency its handlers need.
   const domainEvents = new DomainEvents({
     queue: backgroundJobs,
@@ -442,6 +442,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     slotStatuses,
     competitions: seasonCompetitionStatuses,
     results: eventResults,
+    schedule: adapters.sportEvents,
     scopeLocks: adapters.scopeLocks,
     unitOfWork: jobUnitOfWork,
   });
@@ -996,7 +997,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     CLOSE_RESETTLED_SLOT_FINDINGS: (payload) => slotResettles.closeResettledSlotFindings(payload),
     SETTLE_GAME_CONTESTS: (payload) => eventLifecycleService.settleFinishedGameContests(payload),
     SETTLE_GAME_CONTEST: (payload) => eventLifecycleService.settleGameContest(payload),
-    REBUILD_LEADERBOARDS: rebuildLeaderboardsJobHandler({ snapshots: adapters.contestLeaderboardSnapshots, jobs: backgroundJobs, rebuilder: contestService }),
+    REBUILD_LEADERBOARDS: rebuildLeaderboardsJobHandler(),
     SYNC_LEAGUE_EVENTS: { parts: (payload, context) => leagueEventsSync.parts(payload, context) },
     RELEASE_SPORT_EVENT: releaseSportEventJobHandler(sportEventServices.sportEvents),
     VALUE_SYNCED_FIELD: (payload) => syncedFieldValuation.run(payload),

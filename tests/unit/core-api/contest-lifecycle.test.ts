@@ -44,11 +44,11 @@ describe('ContestLifecycle.transition, one contest', () => {
     expect(written).toHaveLength(1);
     expect(written[0]?.ids).toEqual(['contest-1']);
     expect(written[0]?.transition).toMatchObject({ from: [ContestStatus.OPEN, ContestStatus.ACTIVE], to: ContestStatus.COMPLETED, endsAt });
-    expect(written[0]?.jobTypes).toEqual([BackgroundJobType.CONTEST_SETTLED_EMAILS, BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.CROWN_DUE_CUPS]);
+    expect(written[0]?.jobTypes).toEqual([BackgroundJobType.CONTEST_SETTLED_EMAILS, BackgroundJobType.CROWN_DUE_CUPS]);
     expect(queue.queued).toHaveBeenCalledTimes(1);
   });
 
-  it('opens a draft with its reminder time and only its boards\' rebuild, no email, waking the runner once', async () => {
+  it('opens a draft with its reminder time and no job at all: no email, and no board to rebuild, since a read computes its board (#3114)', async () => {
     const { contests, written } = guardedContests({ 'contest-1': ContestStatus.DRAFT });
     const { queue, contestLifecycle } = lifecycle(contests);
     const openedAt = new Date('2026-04-01T12:00:00.000Z');
@@ -57,8 +57,8 @@ describe('ContestLifecycle.transition, one contest', () => {
 
     expect(written).toHaveLength(1);
     expect(written[0]?.transition).toMatchObject({ from: [ContestStatus.DRAFT], to: ContestStatus.OPEN, openedAt, nextReminderAt: openedAt });
-    expect(written[0]?.jobTypes).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS]);
-    expect(queue.queued).toHaveBeenCalledTimes(1);
+    expect(written[0]?.jobTypes).toEqual([]);
+    expect(queue.queued).not.toHaveBeenCalled();
   });
 
   it('answers false and wakes nothing when another caller moved the contest first, so the race\'s loser queues no email', async () => {
@@ -86,7 +86,7 @@ describe('ContestLifecycle.transition, one contest', () => {
     await contestLifecycle.transition('contest-1', { from: [ContestStatus.OPEN], to: ContestStatus.ACTIVE, sportEventId: 'sport-event-1' });
 
     expect(written[0]?.transition).not.toHaveProperty('sportEventId');
-    expect(written[0]?.jobTypes).toEqual([BackgroundJobType.CONTEST_STARTED_EMAILS, BackgroundJobType.REBUILD_LEADERBOARDS]);
+    expect(written[0]?.jobTypes).toEqual([BackgroundJobType.CONTEST_STARTED_EMAILS]);
   });
 });
 
@@ -99,18 +99,18 @@ describe('ContestLifecycle.transitionAll, a guarded batch', () => {
 
     expect(moved).toEqual(['a', 'c']);
     expect(written).toHaveLength(1);
-    expect(written[0]?.jobTypes).toEqual([BackgroundJobType.CONTEST_STARTED_EMAILS, BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.CONTEST_STARTED_EMAILS, BackgroundJobType.REBUILD_LEADERBOARDS]);
+    expect(written[0]?.jobTypes).toEqual([BackgroundJobType.CONTEST_STARTED_EMAILS, BackgroundJobType.CONTEST_STARTED_EMAILS]);
     expect(queue.queued).toHaveBeenCalledTimes(1);
   });
 
-  it('writes each opened draft of a batch its own boards\' rebuild and no email', async () => {
+  it('writes no job for the opened drafts of a batch: no email and no board rebuild (#3114)', async () => {
     const { contests, written } = guardedContests({ a: ContestStatus.DRAFT, b: ContestStatus.DRAFT });
     const { queue, contestLifecycle } = lifecycle(contests);
 
     await expect(contestLifecycle.transitionAll(['a', 'b'], { from: [ContestStatus.DRAFT], to: ContestStatus.OPEN })).resolves.toEqual(['a', 'b']);
 
-    expect(written[0]?.jobTypes).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.REBUILD_LEADERBOARDS]);
-    expect(queue.queued).toHaveBeenCalledTimes(1);
+    expect(written[0]?.jobTypes).toEqual([]);
+    expect(queue.queued).not.toHaveBeenCalled();
   });
 
   it('wakes nothing when another caller already moved every contest', async () => {

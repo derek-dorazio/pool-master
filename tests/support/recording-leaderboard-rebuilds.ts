@@ -1,5 +1,4 @@
 import { BackgroundJobSubjectKind, BackgroundJobType, type BackgroundJobRequest, type JobStart } from '@poolmaster/shared/domain';
-import type { LeaderboardRebuilds } from '../../packages/core-api/src/modules/contests/leaderboard-snapshots';
 
 /** The rebuild job a write of an event's results carries: what the real handler names, for one event. */
 export function eventRebuildJob(sportEventId: string, start: JobStart): BackgroundJobRequest {
@@ -19,19 +18,6 @@ function rebuildJob(subject: 'EVENT' | 'CONTEST', id: string, start: JobStart): 
     start,
     subject: { kind: subject === 'EVENT' ? BackgroundJobSubjectKind.SPORT_EVENT : BackgroundJobSubjectKind.CONTEST, id },
   };
-}
-
-/**
- * Records what each write told the leaderboard rebuilds (#1435), in place of rebuilding anything.
- * Writes now carry their rebuild jobs through the domain event map (#1946), so this records only
- * the direct calls.
- */
-export class RecordingLeaderboardRebuilds implements LeaderboardRebuilds {
-  readonly contestIds: string[] = [];
-
-  async contestsChanged(contestIds: readonly string[]): Promise<void> {
-    this.contestIds.push(...contestIds);
-  }
 }
 
 /** The live standings job a write of an event's results, or a decided game, carries (#2849), for one event. */
