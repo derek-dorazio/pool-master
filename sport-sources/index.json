@@ -1,0 +1,19 @@
+{
+  "fetchedAt": "2026-12-24T22:43:46.014Z",
+  "results": [
+    {
+      "url": "https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?dates=2025&seasontype=2&week=6&groups=80&limit=300",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "01-site.api.espn.com.txt"
+    },
+    {
+      "url": "https://site.api.espn.com/apis/site/v2/sports/football/college-football/rankings?season=2025&seasontype=2&week=6",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "02-site.api.espn.com.txt"
+    }
+  ]
+}
