@@ -245,7 +245,7 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('SportEventRoundMatchRepository.applyResult', () => {
+    describe('SportEventRoundMatchRepository.applyResults', () => {
       it('writes the result, its Game 1\'s scores, the winner into the next match and every standing', async () => {
         const w = world();
         const league = await w.sportLeague({ sport: Sport.FOOTBALL });

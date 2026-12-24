@@ -15,7 +15,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { eventRoundSlots, fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 import { AWAY_SIDE, HOME_SIDE, MatchSide, sideNumberOfMatchSide } from '../../support/match-sides';
-import { rowSideTeam, testMatchResults } from '../../support/match-rows';
+import { rowSideTeam, testMatchResults, recordFinal } from '../../support/match-rows';
 import { ProviderSyncFindingCountsResponseSchema, SeasonSlotBracketSeatsResponseSchema, type AdminOverrideActionResponse, type AdminOverrideResponse, type ProviderSyncFindingListResponse } from '@poolmaster/shared/dto';
 import { get, okBody } from '../list-route-seeds';
 // The response as the OpenAPI document states it (contract verification, testing-rules §4).
@@ -363,7 +363,7 @@ async function reseededPlayoff() {
   await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
   for (const [matchNumber, winnerSide] of [[1, 'HOME'], [2, 'AWAY'], [3, 'HOME']] as const) {
     const winner = sideNumberOfMatchSide(winnerSide);
-    await testMatchResults(prisma).recordResult(event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: winner, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === winner ? 1 : 0 })) }, FED_FACTS);
+    await recordFinal(testMatchResults(prisma), event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: winner, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === winner ? 1 : 0 })) }, FED_FACTS);
   }
   const divisionalKickoff = new Date(KICKOFF.getTime() + 7 * 24 * HOUR);
   return { event, externalId, game, wildCard, seedRow, providerGames, divisionalKickoff };
@@ -1001,7 +1001,7 @@ describe('Provider game slate (#1728)', () => {
     const play = (matchNumber: number, winnerSide: MatchSide) => {
       const winner = sideNumberOfMatchSide(winnerSide);
       // As the score sync writes it, its follow-up jobs queued with it.
-      return matchResults.recordResult(event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: winner, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === winner ? 1 : 0 })) }, FED_FACTS);
+      return recordFinal(matchResults, event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: winner, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === winner ? 1 : 0 })) }, FED_FACTS);
     };
     return { prisma, event, externalId, team, rowOf, providerGames, game, play };
   }
@@ -1145,7 +1145,7 @@ describe('Provider game slate (#1728)', () => {
     // Released, and both semifinals played: seeds 1 and 3 win and meet in the final.
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
     for (const [matchNumber, winner] of [[1, 1], [2, 1]] as const) {
-      await testMatchResults(prisma).recordResult(event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: winner, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === winner ? 1 : 0 })) }, FED_FACTS);
+      await recordFinal(testMatchResults(prisma), event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: winner, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === winner ? 1 : 0 })) }, FED_FACTS);
     }
 
     await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [...semifinals, series('f1', 1, 3)] });
@@ -1181,7 +1181,7 @@ describe('Provider game slate (#1728)', () => {
     // Both semifinals' finals in one scores job: seeds 1 and 3 win and meet in the final.
     await viaScoreSyncUnit(async () => {
       for (const matchNumber of [1, 2]) {
-        await matchResults.recordResult(event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: 1, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === 1 ? 1 : 0 })) }, FED_FACTS);
+        await recordFinal(matchResults, event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: 1, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === 1 ? 1 : 0 })) }, FED_FACTS);
       }
     });
     expect(await fieldSyncs()).toBe(1);
@@ -1211,7 +1211,7 @@ describe('Provider game slate (#1728)', () => {
       where: { sportEventId: event.id, match: { sportEventRound: { roundNumber: 2 } } },
       select: { locksAt: true, match: { select: { scheduledDate: true } }, providerMappings: { select: { externalId: true } } },
     });
-    const play = (matchNumber: number, winner: number) => viaScoreSyncUnit(() => matchResults.recordResult(event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: winner, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === winner ? 1 : 0 })) }, FED_FACTS));
+    const play = (matchNumber: number, winner: number) => viaScoreSyncUnit(() => recordFinal(matchResults, event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: winner, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === winner ? 1 : 0 })) }, FED_FACTS));
     await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: semifinals });
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
     // Seeds 1 and 3 win, and the provider's final between them links to the final's Game.
@@ -1241,7 +1241,7 @@ describe('Provider game slate (#1728)', () => {
     const fieldSyncs = () => prisma.backgroundJob.count({ where: { type: BackgroundJobType.SYNC_EVENT_FIELD, status: BackgroundJobStatus.QUEUED, payload: { path: ['sportEventId'], equals: event.id } } });
     await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [series('s1', 2, 1), series('s2', 4, 3)] });
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
-    const play = (matchNumber: number, winner: number) => matchResults.recordResult(event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: winner, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === winner ? 1 : 0 })) }, FED_FACTS);
+    const play = (matchNumber: number, winner: number) => recordFinal(matchResults, event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: winner, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === winner ? 1 : 0 })) }, FED_FACTS);
 
     // The first semifinal fills one side of the final: the provider cannot be matched to it yet.
     await play(1, 1);
@@ -1516,7 +1516,7 @@ describe('Provider game slate (#1728)', () => {
       // The event is released and its semifinals played: seeds 1 and 3 take the final's sides, and the feed names them, an hour later.
       await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.IN_PROGRESS } });
       for (const matchNumber of [1, 2]) {
-        await testMatchResults(getPrisma()).recordResult(event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: 1, sides: [{ sideNumber: 1, score: 1 }, { sideNumber: 2, score: 0 }] }, FED_FACTS);
+        await recordFinal(testMatchResults(getPrisma()), event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: 1, sides: [{ sideNumber: 1, score: 1 }, { sideNumber: 2, score: 0 }] }, FED_FACTS);
       }
       expect((await finalOf(event.id)).sides.map((side) => side.sportEventParticipantId)).toEqual([row.get(1), row.get(3)]);
       const moved = new Date(FINAL_KICKOFF.getTime() + HOUR);

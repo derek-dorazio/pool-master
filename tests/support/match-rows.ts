@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { FEED_SOURCE, FED_FACTS } from './fed-facts';
 import type { PrismaClient } from '@prisma/client';
-import type { MatchResultService } from '../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
+import type { MatchResultInput, MatchResultService } from '../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { NO_JOBS_FOR_WRITE } from '../../packages/core-api/src/modules/background-jobs';
 import { createMatchResultService } from '../../packages/core-api/src/modules/events/wiring';
 import { adaptersOver, appClientOver, seedUnit } from './adapters-over';
@@ -10,7 +10,7 @@ import { HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, gameN
 import { mapGameAtProvider } from './game-provider-mappings';
 import { refreshEventLockRows } from './lock-rows';
 import { timedPrecisionOf } from './timed-starts';
-import type { SportEventRoundMatch } from '@poolmaster/shared/domain';
+import type { FedFactsWrite, MatchPlace, SportEventRoundMatch } from '@poolmaster/shared/domain';
 import { recordingDerivations } from './event-derivations';
 import { calledVia } from './in-memory-background-jobs';
 import { JOB_UNIT_OF_WORK, unitOfWork } from '../../packages/core-api/src/core/unit-of-work';
@@ -131,7 +131,7 @@ export async function createMatchRow(prisma: PrismaClient, input: MatchRowCreate
     }
   }
   if (result) {
-    await testMatchResults(prisma, result.completedAt).recordResult(sportEventId, { roundNumber, matchNumber }, {
+    await recordFinal(testMatchResults(prisma, result.completedAt), sportEventId, { roundNumber, matchNumber }, {
       winnerSideNumber: result.winnerSideNumber,
       sides: result.scores.map((score, index) => ({ sideNumber: index + 1, score })),
     }, FED_FACTS);
@@ -151,11 +151,21 @@ export async function readMatchRow(prisma: PrismaClient, id: string) {
  * here (no follow-up job is written with it and no derived fact, #3111; a test of those wires its
  * own), and a result on a settled slot raises no finding. `now` is when a result is recorded.
  */
+/**
+ * One feed final written through the batch (`recordResults` of one, #3800), its refusal thrown as
+ * the admin's single entry throws it: the bracket as the write left it.
+ */
+export async function recordFinal(results: Pick<MatchResultService, 'recordResults'>, sportEventId: string, place: MatchPlace, input: MatchResultInput, facts: FedFactsWrite): Promise<SportEventRoundMatch[]> {
+  const { bracket, recorded: [only] } = await results.recordResults(sportEventId, [{ place, resultOn: () => ({ input, facts }) }]);
+  if (only.outcome === 'REFUSED') throw only.refusal;
+  return bracket;
+}
+
 export function testMatchResults(prisma: PrismaClient, now?: Date): MatchResultService {
   const ignored = { collect: async () => NO_JOBS_FOR_WRITE, collectAll: async () => NO_JOBS_FOR_WRITE, collectResults: async () => NO_JOBS_FOR_WRITE };
   // Each write in a unit of work of its own, as its route or job runs it: it takes the event's lock first (#3113).
   return calledVia(createMatchResultService(adaptersOver(prisma), ignored, { raise: async () => undefined }, recordingDerivations(), () => now ?? new Date()), {
-    recordResult: inUnit, enterResult: inUnit, enterGameStatus: inUnit, writeGameStatus: inUnit, saveSideLine: inUnit, saveSideFinal: inUnit, saveSidePeriodScores: inUnit,
+    recordResults: inUnit, enterResult: inUnit, enterGameStatus: inUnit, writeGameStatus: inUnit, saveSideLine: inUnit, saveSideFinal: inUnit, saveSidePeriodScores: inUnit,
   });
   function inUnit<T>(work: () => Promise<T>): Promise<T> {
     return unitOfWork(appClientOver(prisma), work, JOB_UNIT_OF_WORK);
@@ -171,14 +181,14 @@ async function matchPlaceOf(prisma: PrismaClient, id: string) {
 /** Decides the match of `id` through the result writer, `winnerSideNumber` winning 1-0. */
 export async function decideMatch(prisma: PrismaClient, id: string, winnerSideNumber: 1 | 2): Promise<void> {
   const { sportEventId, place } = await matchPlaceOf(prisma, id);
-  await testMatchResults(prisma).recordResult(sportEventId, place, { winnerSideNumber, sides: [{ sideNumber: winnerSideNumber, score: 1 }, { sideNumber: winnerSideNumber === 1 ? 2 : 1, score: 0 }] }, FED_FACTS);
+  await recordFinal(testMatchResults(prisma), sportEventId, place, { winnerSideNumber, sides: [{ sideNumber: winnerSideNumber, score: 1 }, { sideNumber: winnerSideNumber === 1 ? 2 : 1, score: 0 }] }, FED_FACTS);
 }
 
 /** Decides each match of `ids` through the result writer, side 1 winning 1-0. */
 export async function decideMatches(prisma: PrismaClient, ids: readonly string[]): Promise<void> {
   for (const id of ids) {
     const { sportEventId, place } = await matchPlaceOf(prisma, id);
-    await testMatchResults(prisma).recordResult(sportEventId, place, { winnerSideNumber: 1, sides: [{ sideNumber: 1, score: 1 }, { sideNumber: 2, score: 0 }] }, FED_FACTS);
+    await recordFinal(testMatchResults(prisma), sportEventId, place, { winnerSideNumber: 1, sides: [{ sideNumber: 1, score: 1 }, { sideNumber: 2, score: 0 }] }, FED_FACTS);
   }
 }
 

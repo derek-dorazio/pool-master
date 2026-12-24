@@ -133,7 +133,7 @@ export interface SideLineWrite {
 }
 
 /** One result of a batch and what its write does to its sides' overrides. */
-export interface MatchResultOf<Facts extends EnterableFactsWrite = FedFactsWrite> {
+interface MatchResultOf<Facts extends EnterableFactsWrite = FedFactsWrite> {
   input: MatchResultInput;
   facts: Facts;
 }
@@ -143,7 +143,7 @@ export interface MatchResultOf<Facts extends EnterableFactsWrite = FedFactsWrite
  * the finals before it in the batch left it (a final's teams can be the ones its semifinals in the
  * same batch sent on); null writes nothing for it.
  */
-export interface MatchResultRecord<Facts extends EnterableFactsWrite = FedFactsWrite> {
+interface MatchResultRecord<Facts extends EnterableFactsWrite = FedFactsWrite> {
   place: MatchPlace;
   resultOn: (match: SportEventRoundMatch) => MatchResultOf<Facts> | null;
 }
@@ -152,7 +152,7 @@ export interface MatchResultRecord<Facts extends EnterableFactsWrite = FedFactsW
 export type MatchResultRecorded = { outcome: 'WRITTEN' } | { outcome: 'SKIPPED' } | { outcome: 'REFUSED'; refusal: SportEventError };
 
 /** A batch of finals written: the bracket as it stands after them, and each final's answer in order. */
-export interface RecordedResults {
+interface RecordedResults {
   bracket: SportEventRoundMatch[];
   recorded: MatchResultRecorded[];
 }
@@ -216,7 +216,7 @@ export type FedGameStatusOutcome<Move extends FedGameStatusMove = FedGameStatusM
  * The slot and Game a result on this match changes, as the settled-slot rule is asked of it (18.B):
  * its slot, and a single game's Game 1, which a squares contest is played on.
  */
-export function resultChangeOf(sportEventId: string, match: SportEventRoundMatch): ResultChange {
+function resultChangeOf(sportEventId: string, match: SportEventRoundMatch): ResultChange {
   const gameOne = match.slot.seriesGames === 1 ? gameNumbered(match, 1) : null;
   return { sportEventId, seasonSlotIds: [match.slot.seasonSlotId], changedGames: gameOne === null ? [] : [{ id: gameOne.id, seasonSlotId: match.slot.seasonSlotId }] };
 }
@@ -417,17 +417,6 @@ export class MatchResultService {
   }
 
   /**
-   * One feed final (`recordResults` of one), answering 404 BRACKET_MATCH_NOT_FOUND, 422
-   * MATCH_SIDES_NOT_SET, 422 MATCH_RESULT_INVALID, 409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED, 409
-   * SPORT_EVENT_NOT_RELEASED or 409 SPORT_EVENT_TAKES_NO_SCORES as `recordResults` refuses it.
-   */
-  async recordResult(sportEventId: string, place: MatchPlace, input: MatchResultInput, facts: FedFactsWrite): Promise<SportEventRoundMatch[]> {
-    const { bracket, recorded: [only] } = await this.recordResults(sportEventId, [{ place, resultOn: () => ({ input, facts }) }]);
-    if (only?.outcome === 'REFUSED') throw only.refusal;
-    return bracket;
-  }
-
-  /**
    * Enters or changes the results of the feed's finals for one event (#3800), in order: each a
    * winner, or a tie (#792) in a game of a week, which forms no bracket (a knockout always has a
    * winner). Each final is checked against the bracket as the finals before it in the batch left
@@ -452,12 +441,8 @@ export class MatchResultService {
   async recordResults(sportEventId: string, finals: readonly MatchResultRecord[]): Promise<RecordedResults> {
     // The feed's batch holds the event's lock already (#3501); taken again here, it is the same lock.
     await this.lockEvent(sportEventId);
-    const event = await this.deps.sportEvents.findById(sportEventId);
-    const refusal = this.eventRefusal(event, sportEventId);
-    if (refusal !== null || event === null) {
-      const refused = refusal ?? eventNotFound(sportEventId);
-      return { bracket: [], recorded: finals.map(() => ({ outcome: 'REFUSED' as const, refusal: refused })) };
-    }
+    const event = this.playsMatches(await this.deps.sportEvents.findById(sportEventId), sportEventId);
+    if (event instanceof SportEventError) return { bracket: [], recorded: finals.map(() => ({ outcome: 'REFUSED' as const, refusal: event })) };
     // An event that takes no scores now refuses each final its match would take, by the same fold,
     // so each final is still read off its match (a final the match already holds is no refusal).
     const takesNone = this.takesScoresRefusal(event);
@@ -473,12 +458,11 @@ export class MatchResultService {
 
   /** The event, when it plays matches and `accepts` takes it; else the refusal thrown, as the admin's entry answers it. */
   private requireAccepted(event: SportEvent | null, sportEventId: string, accepts: (event: SportEvent) => SportEventError | null): SportEvent {
-    const refusal = this.eventRefusal(event, sportEventId);
-    if (refusal !== null) throw refusal;
-    if (event === null) throw eventNotFound(sportEventId);
-    const refused = accepts(event);
+    const played = this.playsMatches(event, sportEventId);
+    if (played instanceof SportEventError) throw played;
+    const refused = accepts(played);
     if (refused !== null) throw refused;
-    return event;
+    return played;
   }
 
   /**
@@ -492,7 +476,7 @@ export class MatchResultService {
     sportEvent: SportEvent,
     bracket: readonly SportEventRoundMatch[],
     finals: readonly MatchResultRecord<EnterableFactsWrite>[],
-    refuse: (match: SportEventRoundMatch) => SportEventError | null = () => null,
+    refuse: (match: SportEventRoundMatch) => SportEventError | null,
   ): Promise<{ after: SportEventRoundMatch[]; recorded: MatchResultRecorded[]; decided: EventResultChange[]; wrote: EventWrite[] }> {
     const sportEventId = sportEvent.id;
     const now = this.deps.now();
@@ -715,19 +699,21 @@ export class MatchResultService {
     }
     const open = round.filter((match) => match.status !== MatchStatus.CANCELLED);
     const now = this.deps.now();
-    let after: SportEventRoundMatch[] = bracket;
     const gameIds: string[] = [];
-    for (const match of open) {
+    const results = open.map((match): MatchResultWrite => {
       const gameOne = gameNumbered(match, 1);
-      const result: MatchResultWrite = {
+      if (gameOne !== null) gameIds.push(gameOne.id);
+      return {
         id: match.id, status: MatchStatus.CANCELLED, ending: MatchEnding.PLAYED, completedAt: null, outcomes: pendingOutcomes(match),
         gameOne: gameOne === null ? null : { gameId: gameOne.id, scores: [], enterableFacts: null },
       };
-      // A squares contest on a cancelled game ends Final with no scores (#711), as one game's call-off ends it.
-      const jobs = await this.gamesDecided(sportEventId, gameOne === null ? [] : [gameOne.id], now);
-      after = await this.write(event, after, result, [], jobs.jobs);
+    });
+    // A squares contest on a cancelled game ends Final with no scores (#711), as one game's call-off ends it.
+    // The round's matches are written as one batch (#3800).
+    if (results.length > 0) {
+      const jobs = await this.gamesDecided(sportEventId, gameIds, now);
+      await this.write(event, bracket, results, jobs.jobs);
       jobs.queued();
-      if (gameOne !== null) gameIds.push(gameOne.id);
     }
     if (open.length > 0) {
       // Every match written moved from a status that is not CANCELLED to CANCELLED.
@@ -798,7 +784,7 @@ export class MatchResultService {
     // new version of the event's results (`resultWrote`, #3113).
     const now = this.deps.now();
     const jobs = cancels ? await this.gamesDecided(sportEventId, gameOne === null ? [] : [gameOne.id], now) : null;
-    const after = await this.write(event, bracket, result, jobs?.jobs ?? []);
+    const after = await this.write(event, bracket, [result], jobs?.jobs ?? []);
     jobs?.queued();
     this.deps.logger?.info({ sportEventId, ...place, from: match.status, to: status }, cancels ? 'Cancelled a game' : 'Put a cancelled game back');
     return { after, moved: { from: match.status, cancels, matchId: match.id, now } };
@@ -1002,18 +988,18 @@ export class MatchResultService {
     return null;
   }
 
-  /** One result written alone (a game's status by hand), as `writeResults` writes a batch's. */
+  /** Results that fill no later side (a game's status by hand, a round called off), written at once as `writeResults` writes a batch's. */
   private async write(
     sportEvent: Pick<SportEvent, 'id' | 'roundCount'>,
     bracket: readonly SportEventRoundMatch[],
-    result: MatchResultWrite,
+    results: readonly MatchResultWrite[],
     jobs: readonly BackgroundJobRequest[],
   ): Promise<SportEventRoundMatch[]> {
-    const after = withResultAndFills(bracket, result, []);
+    const after = results.reduce<SportEventRoundMatch[]>((current, result) => withResultAndFills(current, result, []), [...bracket]);
     const asOf = this.deps.now();
     const standings = formsNoBracket(after, linksOn) ? gameStandings(after, asOf) : bracketStandings(after, asOf, sportEvent.roundCount);
-    await this.deps.matches.applyResults({ results: [result], sideFills: [], standings, jobs });
-    this.deps.logger?.debug({ sportEventId: sportEvent.id, matchId: result.id }, 'Rewrote the event standings');
+    await this.deps.matches.applyResults({ results, sideFills: [], standings, jobs });
+    this.deps.logger?.debug({ sportEventId: sportEvent.id, results: results.length }, 'Rewrote the event standings');
     return after;
   }
 
@@ -1071,9 +1057,9 @@ export class MatchResultService {
     return this.requireAccepted(await this.deps.sportEvents.findById(sportEventId), sportEventId, () => null);
   }
 
-  /** 404 EVENT_NOT_FOUND for no event, 422 SPORT_EVENT_NOT_BRACKET for one that plays no matches; null for an event that plays them. */
-  private eventRefusal(event: SportEvent | null, sportEventId: string): SportEventError | null {
-    if (!event) return eventNotFound(sportEventId);
+  /** The event, when it plays matches; else 404 EVENT_NOT_FOUND for no event, 422 SPORT_EVENT_NOT_BRACKET for one that plays none. */
+  private playsMatches(event: SportEvent | null, sportEventId: string): SportEvent | SportEventError {
+    if (!event) return new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
     if (!eventPlaysMatches(event)) {
       this.deps.logger?.warn({ sportEventId, sport: event.sport }, 'Refused a match result for an event that plays no bracket');
       return new SportEventError(
@@ -1082,7 +1068,7 @@ export class MatchResultService {
         422,
       );
     }
-    return null;
+    return event;
   }
 
   /** 409 SPORT_EVENT_NOT_RELEASED for a draft: its bracket can still change. */
@@ -1118,11 +1104,6 @@ export class MatchResultService {
       409,
     );
   }
-}
-
-/** 404 EVENT_NOT_FOUND. */
-function eventNotFound(sportEventId: string): SportEventError {
-  return new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
 }
 
 /** 404 BRACKET_MATCH_NOT_FOUND. */

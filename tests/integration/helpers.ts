@@ -711,7 +711,7 @@ function fedAsTheSyncJobs(prisma: AppDatabase, services: SportEventServices): Sp
   return {
     ...services,
     sportEvents: calledVia(services.sportEvents, { importProviderSeason: viaJobHandler, keepProviderEventsCurrent: viaJobHandler, tellSettledStart: viaJobHandler, autoReleaseEvent: viaJobHandler }),
-    matchResults: calledVia(services.matchResults, { recordResult: inFieldSyncUnit }),
+    matchResults: calledVia(services.matchResults, { recordResults: inFieldSyncUnit }),
     strokePlayResults: calledVia(services.strokePlayResults, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit }),
     raceResults: calledVia(services.raceResults, { persistSessionUpdatesForSportEvent: viaScoreSyncUnit }),
     providerGames: calledVia(services.providerGames, inFieldSyncUnit),

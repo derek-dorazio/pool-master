@@ -573,7 +573,7 @@ describe('A feed\'s bracket write (#3265)', () => {
   });
 });
 
-describe('PrismaSportEventRoundMatchRepository.applyResult', () => {
+describe('PrismaSportEventRoundMatchRepository.applyResults', () => {
   it('sets the side a result fills at the time it is handed, and keeps it when the same team fills the side again', async () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, fourTeamBracket(entryOf));

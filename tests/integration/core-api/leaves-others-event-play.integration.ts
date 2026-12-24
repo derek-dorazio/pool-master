@@ -100,7 +100,7 @@ describe('PrismaSportEventRoundMatchRepository.placeSides', () => {
   });
 });
 
-describe('PrismaSportEventRoundMatchRepository.applyResult', () => {
+describe('PrismaSportEventRoundMatchRepository.applyResults', () => {
   it('[leaves-others] writes its own match\'s result, scores (writeSideScores), next side and standings (rewriteStandings), leaving the other event\'s rows', async () => {
     const { w, mine, other, before } = await twoBrackets();
     const game = await mine.gameOf(mine.semiOne);

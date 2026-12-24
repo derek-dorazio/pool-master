@@ -201,7 +201,7 @@ export async function seasonPlayed(completedAt = new Date()) {
 /** The app's Match result writer, as the sync's game scores and a root admin's test results reach it. */
 export function matchResults() {
   // A result as the feed's sync job records it; the rest as a root admin's routes call them (#3414).
-  return calledVia(createMatchResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations(), () => new Date()), viaRootAdminWriteRoute, { recordResult: viaJobUnit });
+  return calledVia(createMatchResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations(), () => new Date()), viaRootAdminWriteRoute, { recordResults: viaJobUnit });
 }
 
 /**

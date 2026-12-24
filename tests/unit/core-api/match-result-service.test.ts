@@ -1,3 +1,4 @@
+import { recordFinal } from '../../support/match-rows';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { testDomainEvents } from '../../support/domain-events';
 import { ADMIN_SOURCE, TEST_DATA_SOURCE, FED_FACTS } from '../../support/fed-facts';
@@ -36,7 +37,6 @@ const AS_OF = new Date('2027-03-19T04:00:00.000Z');
  * its sync job; a root admin enters, cancels and scores periods through the admin routes.
  */
 const RESULT_ENTRIES: TestEntryPoints<MatchResultService> = {
-  recordResult: viaJobHandler,
   recordResults: viaJobHandler,
   enterResult: viaAdmin(),
   enterGameStatus: viaAdmin(),
@@ -89,7 +89,7 @@ class HomeAwayResults {
   }
 
   async recordResult(sportEventId: string, place: MatchPlace, result: HomeAwayResultRequest) {
-    return (await this.service.recordResult(sportEventId, place, homeAwayResult(result), FED_FACTS)).map(homeAwayOf);
+    return (await recordFinal(this.service, sportEventId, place, homeAwayResult(result), FED_FACTS)).map(homeAwayOf);
   }
 
   async enterResult(sportEventId: string, place: MatchPlace, result: HomeAwayResultRequest) {
@@ -583,6 +583,13 @@ describe('MatchResultService.recordResult', () => {
     await expect(service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_BRACKET', statusCode: 422 });
     await expect(service.recordResult('no-such-event', { roundNumber: 1, matchNumber: 1 }, homeWins)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
   });
+
+  it('refuses a root admin\'s entered result on an event not played as a bracket (422 SPORT_EVENT_NOT_BRACKET) or unknown (404 EVENT_NOT_FOUND), as it refuses the feed\'s', async () => {
+    const { service, event } = await setup({ sport: Sport.GOLF });
+
+    await expect(service.enterResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_BRACKET', statusCode: 422 });
+    await expect(service.enterResult('no-such-event', { roundNumber: 1, matchNumber: 1 }, homeWins)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+  });
 });
 
 // #772 review: quarter scores belong to the two teams playing, so a game with any is under way.
@@ -1002,6 +1009,15 @@ describe('MatchResultService.recordResults, a batch of the feed\'s finals', () =
     const { recorded } = await service.recordResults(event.id, [final(SEMI_ONE, invalid), final(SEMI_TWO, homeWins), final(FINAL, homeWins)]);
 
     expect(recorded.map((each) => (each.outcome === 'REFUSED' ? each.refusal.code : each.outcome))).toEqual(['MATCH_RESULT_INVALID', 'WRITTEN', 'MATCH_SIDES_NOT_SET']);
+    expect(store.matchRows.map((match) => [matchPlaceOf(match), match.status])).toEqual([[SEMI_ONE, MatchStatus.SCHEDULED], [SEMI_TWO, MatchStatus.COMPLETED], [FINAL, MatchStatus.SCHEDULED]]);
+  });
+
+  it('skips a final whose result its match names none of, writing nothing for it, and writes the others', async () => {
+    const { service, event, store } = await bracket();
+
+    const { recorded } = await service.recordResults(event.id, [{ place: SEMI_ONE, resultOn: () => null }, final(SEMI_TWO, homeWins)]);
+
+    expect(recorded).toEqual([{ outcome: 'SKIPPED' }, { outcome: 'WRITTEN' }]);
     expect(store.matchRows.map((match) => [matchPlaceOf(match), match.status])).toEqual([[SEMI_ONE, MatchStatus.SCHEDULED], [SEMI_TWO, MatchStatus.COMPLETED], [FINAL, MatchStatus.SCHEDULED]]);
   });
 
@@ -1783,7 +1799,7 @@ describe('MatchResultService on matches missing a Game or a side (#2046)', () =>
   it('completes a match with no Game 1 with its winner, writing no Game\'s scores', async () => {
     const { event, bySide } = await weekWithoutGameOne();
 
-    const after = await bySide.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSideNumber: 2, sides: [{ sideNumber: 1, score: 7 }, { sideNumber: 2, score: 14 }] }, FED_FACTS);
+    const after = await recordFinal(bySide, event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSideNumber: 2, sides: [{ sideNumber: 1, score: 7 }, { sideNumber: 2, score: 14 }] }, FED_FACTS);
 
     const first = expectDefined(after.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 })));
     expect([first.status, first.sides.map((side) => side.outcome), first.games]).toEqual([MatchStatus.COMPLETED, [MatchSideOutcome.LOST, MatchSideOutcome.WON], []]);
@@ -1793,7 +1809,7 @@ describe('MatchResultService on matches missing a Game or a side (#2046)', () =>
     const { store, event } = await week();
     const bySide = resultService({ ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), now: () => AS_OF });
 
-    const after = await bySide.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSideNumber: 2, sides: [], ending: MatchEnding.WALKOVER }, FED_FACTS);
+    const after = await recordFinal(bySide, event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSideNumber: 2, sides: [], ending: MatchEnding.WALKOVER }, FED_FACTS);
 
     const first = expectDefined(after.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 })));
     expect([first.ending, first.games[0]?.sideResults.map((result) => result.score)]).toEqual([MatchEnding.WALKOVER, [null, null]]);
