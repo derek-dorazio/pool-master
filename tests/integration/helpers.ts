@@ -258,6 +258,21 @@ export function eachCallAsWriteRoute<Repo extends object>(repo: Repo, methods: r
 }
 
 /**
+ * `repo` with every method run as a write route runs it, each call in a unit of work of its own:
+ * for a contract world, whose cases call any of a repository's methods directly, where the app
+ * always calls them from a route's or a job's unit (#3697). A read in a unit reads the same rows.
+ */
+export function everyCallAsWriteRoute<Repo extends object>(repo: Repo): Repo {
+  return new Proxy(repo, {
+    get(target, property, receiver) {
+      const value: unknown = Reflect.get(target, property, receiver);
+      if (typeof value !== 'function') return value;
+      return (...args: unknown[]) => asWriteRoute(async () => (value as (...a: unknown[]) => Promise<unknown>).apply(target, args));
+    },
+  });
+}
+
+/**
  * Runs `work` as the job runner runs a handler, in one unit of work (#3005): its writes land
  * together and its row locks hold until the end.
  */

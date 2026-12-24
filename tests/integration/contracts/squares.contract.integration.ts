@@ -11,7 +11,7 @@ import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { InMemoryGamePicks } from '../../support/in-memory-game-picks';
 import { InMemorySquares } from '../../support/in-memory-squares';
 import { squaresGameOf } from '../../support/match-sides';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { everyCallAsWriteRoute, cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 import { seedSquaresContest, SQUARES_KICKOFF } from '../squares-fixture';
 import { gameLocksAt, refreshEventLocks } from '../event-locks';
@@ -57,8 +57,8 @@ async function postgresWorld(): Promise<SquaresWorld> {
   const prisma = getPrisma();
   const games = new Map<string, string>();
   return {
-    squares: new PrismaSquaresRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-    contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    squares: everyCallAsWriteRoute(new PrismaSquaresRepository(getAppPrisma(), rowLocksOver(getAppPrisma()))),
+    contests: everyCallAsWriteRoute(new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma()))),
     board: async () => {
       const fixture = await seedSquaresContest();
       games.set(fixture.contestId, fixture.gameId);

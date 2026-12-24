@@ -16,7 +16,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { deleteTestSportLeagues } from '../../support/test-slots';
-import { cleanupTestData, ensureSeasonCupDefinition, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { everyCallAsWriteRoute, cleanupTestData, ensureSeasonCupDefinition, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 import { seedLeague } from './postgres-rows';
 import { writeSquadFinishes } from '../../support/settled-standings';
@@ -65,7 +65,7 @@ async function postgresWorld(): Promise<CupsWorld> {
   const { leagueId, commissionerId } = await seedLeague('Cup Contract');
   const { leagueId: otherLeagueId } = await seedLeague('Cup Contract Other');
   return {
-    cups: new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    cups: everyCallAsWriteRoute(new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma()))),
     sportLeagueId: sportLeague.id,
     leagueId,
     otherLeagueId,

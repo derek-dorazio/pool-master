@@ -14,7 +14,7 @@ import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { CLOSED_ON_DEFAULTS } from '../../support/points-profiles';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { ensureChampionshipYears } from '../../support/championship-years';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { everyCallAsWriteRoute, cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 import { seedLeague } from './postgres-rows';
 
@@ -58,8 +58,8 @@ async function postgresWorld(): Promise<ChampionshipWorld> {
   const { leagueId, commissionerId } = await seedLeague('Championship Contract');
   const { leagueId: otherLeagueId } = await seedLeague('Championship Contract Other');
   return {
-    championship: new PrismaChampionshipRepository(getAppPrisma()),
-    closedYears: new PrismaLeagueChampionshipYearRepository(getAppPrisma()),
+    championship: everyCallAsWriteRoute(new PrismaChampionshipRepository(getAppPrisma())),
+    closedYears: everyCallAsWriteRoute(new PrismaLeagueChampionshipYearRepository(getAppPrisma())),
     leagueId,
     otherLeagueId,
     closeYear: async (championshipYear, standings, inOtherLeague = false) => {
