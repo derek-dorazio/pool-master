@@ -248,6 +248,8 @@ export class InMemorySportEvents {
   platformTierProfiles: PlatformTierProfile[] = [stamp({ id: IN_MEMORY_PLATFORM_TIER_PROFILE_ID, code: 'TIERS_6_OF_10', name: '6 tiers of 10', description: 'A profile for this test.', sources: [...ODDS_FIRST], type: TierProfileType.EQUAL_GROUPS, tierCount: 6, tierSize: 10, lastTier: 'ALL_REMAINING' as const, lastTierMax: null })];
   platformPricingProfiles: PlatformPricingProfile[] = [stamp({ id: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, code: 'STANDARD', name: 'Standard', description: 'A profile for this test.', sources: [...ODDS_FIRST], salaryCap: 50_000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 })];
   participants: Participant[] = [];
+  /** Participants a Season roster holds at a position no field picks (#3715): this world keeps no roster rows, so a test names them. */
+  notPickable = new Set<string>();
   mappings: ParticipantProviderMapping[] = [];
   events: SportEvent[] = [];
   /** Each event's latest automatic release check (#1847); absent when none is stored. */
@@ -805,6 +807,7 @@ export class InMemorySportEvents {
       findFieldCandidates: async ({ sportLeagueId, testData }) => this.participants
         .filter((row) => row.sportLeagueId === sportLeagueId && row.isTestData === testData)
         .sort((left, right) => (left.ranking ?? Number.POSITIVE_INFINITY) - (right.ranking ?? Number.POSITIVE_INFINITY) || compareText(left.name, right.name)),
+      findNotPickable: async ({ participantIds }) => participantIds.filter((id) => this.notPickable.has(id)),
       updateRankings: async () => undefined,
       countBySportLeagues: unexercised('ParticipantRepository.countBySportLeagues'),
       create: async () => { throw new Error('not used'); },

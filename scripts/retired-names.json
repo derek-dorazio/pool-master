@@ -1,5 +1,5 @@
 {
-  "$comment": "Retired names and how many uses production source still has (scripts/check-retired-names.mjs; rules/review-triggers.md §10). Counts only go down: run the check with --update after a cleanup. When a plan or code pass retires a name, add it under $owners as \"epic #E: #T: <its model home>\" (E the epic that retires it, T the ticket that removes it; a ticket with no epic is its own epic) and declare the new entry in scripts/baseline-raises.json (reason \"retired by #N\"). When the epic closes, its entries go: node scripts/check-retired-names.mjs --close-epic E, which refuses while any of them still has a use (rules/workflow-rules.md §1 *When an epic closes*).",
+  "$comment": "Retired names and how many uses production source still has (scripts/check-retired-names.mjs; rules/review-triggers.md \u00a710). Counts only go down: run the check with --update after a cleanup. When a plan or code pass retires a name, add it under $owners as \"epic #E: #T: <its model home>\" (E the epic that retires it, T the ticket that removes it; a ticket with no epic is its own epic) and declare the new entry in scripts/baseline-raises.json (reason \"retired by #N\"). When the epic closes, its entries go: node scripts/check-retired-names.mjs --close-epic E, which refuses while any of them still has a use (rules/workflow-rules.md \u00a71 *When an epic closes*).",
   "$owners": {
     "ROUND_NAMES_FROM_FINAL": "epic #1917: #2006 (9): slot definition name, or the display string for its kind",
     "roundLabel": "epic #1917: #2006 (9): slot name or slot kind word; SportDefinition.roundLabel deleted",
@@ -157,7 +157,7 @@
     "getScoringFamilyAdminUi": "epic #1917: #2008 (10b part 4b): no per-family results page in Manage; results come from the feed or the test-data loader",
     "ScoreSyncNotice": "epic #1917: #2008 (10b part 4b): no per-family results page in Manage; results come from the feed or the test-data loader",
     "useRowCorrections": "epic #1917: #2008 (10b part 4b): no per-family results page in Manage; results come from the feed or the test-data loader",
-    "scoreMissedLineup": "epic #1917: #2014 (15): no multi-event field pools (domain-model-concepts §4 *Not in the model*) removed cross-event tiered scoring",
+    "scoreMissedLineup": "epic #1917: #2014 (15): no multi-event field pools (domain-model-concepts \u00a74 *Not in the model*) removed cross-event tiered scoring",
     "receiptsPendingSportEventId": "epic #1917: #2014 (15): a pending draw points at a covered ContestSeasonSlot",
     "ContestSportEventRepository": "epic #1917: #2014 (15): ContestSeasonSlot, a contest covers Season slots",
     "ContestSportEvent": "epic #1917: #2014 (15): ContestSeasonSlot; the web reads a contest's events as ContestEvent",
@@ -552,7 +552,8 @@
     "toContestLeaderboardSnapshotResponse": "epic #3089: #3115: toContestLeaderboardReadResponse",
     "toBracketLeaderboardSnapshotResponse": "epic #3089: #3115: toBracketLeaderboardReadResponse",
     "toPickEmLeaderboardSnapshotResponse": "epic #3089: #3115: toPickEmLeaderboardReadResponse",
-    "toSurvivorLeaderboardSnapshotResponse": "epic #3089: #3115: toSurvivorLeaderboardReadResponse"
+    "toSurvivorLeaderboardSnapshotResponse": "epic #3089: #3115: toSurvivorLeaderboardReadResponse",
+    "notEligible": "epic #3715: #3715: RosterSyncCounts.notPlaced"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1105,5 +1106,6 @@
   "toContestLeaderboardSnapshotResponse": 0,
   "toBracketLeaderboardSnapshotResponse": 0,
   "toPickEmLeaderboardSnapshotResponse": 0,
-  "toSurvivorLeaderboardSnapshotResponse": 0
+  "toSurvivorLeaderboardSnapshotResponse": 0,
+  "notEligible": 0
 }
