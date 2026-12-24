@@ -178,7 +178,7 @@ export interface SportLeague extends DomainEntity {
   displayOrder: number | null;
   /**
    * Who competes and how its events are scored (#2001): the league is the one home of both.
-   * Read through `sportLeagueDefinitionOf`. Reference data, set where the league is seeded.
+   * Read through `eventSportDefinition`. Reference data, set where the league is seeded.
    */
   participantType: ParticipantType;
   scoringFamily: ScoringFamily;

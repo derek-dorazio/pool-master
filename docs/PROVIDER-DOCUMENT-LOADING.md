@@ -365,11 +365,6 @@ route refuses, and the run stops on that answer before it writes anything. A run
 of one sport league (two NFL sets, say): a league holds one set's events at a time, so choose one.
 For the same reason `.` (every set) is refused while two sets name one league, as the two NFL sets do.
 
-A file of the old loader that is not a set yet (the tennis draws, the Champions League, the NHL and
-PWHL playoffs), and test players with contests and entries, still load through *Load test data
-(old files, until #3290 D)* ([SPORT-DATA-LOADING.md](SPORT-DATA-LOADING.md)); it goes with the old
-loader.
-
 **Rebuilding QA after a reset.** Reset QA (only on the owner's word), deploy, turn on each fed
 league's syncs, then run *Load test data* with `send` for the leagues that take test data. The run
 makes the same calls the set-up table above lists, so a reset league is meant to need nothing done

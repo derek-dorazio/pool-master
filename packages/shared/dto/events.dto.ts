@@ -185,12 +185,11 @@ export const SportEventDtoSchema = z.object({
 }).describe('A real-world event a contest can be run on — a golf tournament, a race, a match.');
 export type SportEventDto = z.infer<typeof SportEventDtoSchema>;
 
-/** Which events to list, never paged (§16): exactly one list, a Season, a sport league, or a sport (#1180, #2983, #3142). */
+/** Which events to list, never paged (§16): exactly one list, a sport league or a sport (#1180, #2983, #3142). */
 export const SportEventListQuerySchema = z.object({
   sport: z.enum(Sport).optional().describe('A sport\'s events a contest can be made on now, soonest first: what contest setup chooses from. The API decides which events qualify (not finished or called off; for anyone but a root admin, also released and only of sport leagues switched on).'),
   sportLeagueId: z.uuid().optional().describe('One sport league\'s events, every Season (root admin only).'),
-  sportLeagueSeasonId: z.uuid().optional().describe('One Season\'s events (SportLeagueSeasonDto).'),
-}).describe('Which events to list: exactly one of a Season, a sport league, or a sport; 400 SPORT_EVENT_FILTER_REQUIRED otherwise.');
+}).describe('Which events to list: exactly one of a sport league or a sport; 400 SPORT_EVENT_FILTER_REQUIRED otherwise.');
 export type SportEventListQuery = z.infer<typeof SportEventListQuerySchema>;
 
 const UpcomingSportEventDtoSchema = z.object({
@@ -213,20 +212,6 @@ export const SportEventResponseSchema = z.object({
   event: SportEventDtoSchema,
 }).describe('One sport event.');
 export type SportEventResponse = z.infer<typeof SportEventResponseSchema>;
-
-/** The most rounds a test event on one slot may play in it: a bound on the rows a create writes. */
-const TEST_EVENT_ROUNDS_MAX = 8;
-
-export const CreateSportEventRequestSchema = z.object({
-  seasonSlotIds: z.array(z.uuid()).min(1).describe('The test slots the event is played on (SportLeagueSeasonSlotDto), all of one sport league\'s current Season: they decide the event\'s league, Season and dates. One slot plays `rounds` rounds in it; several play one round in each, in play order (a test bracket\'s rounds, its FINAL slot last, #2006). 404 SEASON_SLOT_NOT_FOUND; 422 SEASON_SLOT_NOT_TEST for a slot the sync keeps, SEASON_SLOT_NOT_CURRENT for one outside its league\'s current Season, SEASON_SLOTS_NOT_ONE_SEASON for slots of two Seasons; 409 SEASON_SLOT_TAKEN when one already has an event.'),
-  name: z.string().min(1),
-  venue: z.string().optional(),
-  location: z.string().optional(),
-  rounds: z.number().int().min(1).max(TEST_EVENT_ROUNDS_MAX).optional()
-    .describe(`How many rounds a test event on one slot plays in it (a golf tournament's four), at most ${TEST_EVENT_ROUNDS_MAX}. Defaults to 1. 422 EVENT_ROUNDS_FROM_SLOTS with several slots, whose rounds are one in each.`),
-  autoLifecycleEnabled: z.boolean().optional(),
-}).describe('A test event, made by hand on test slots (QA only). Created DRAFT with its rounds in its slots, its league\'s tiers, and its slots\' dates; commissioners see it once it is released.');
-export type CreateSportEventRequest = z.infer<typeof CreateSportEventRequestSchema>;
 
 export const UpdateSportEventRequestSchema = z.object({
   name: z.string().min(1).optional().describe('On an event its league\'s sync keeps, a correction of the feed\'s name (#3285), offered only where nameSetBy is FEED: 409 EVENT_NAME_SET_BY_COMPETITION or EVENT_NAME_SET_BY_SLOT_DEFINITION where the competition or the slot names the event.'),
@@ -439,18 +424,6 @@ export const SportEventParticipantListResponseSchema = z.object({
 }).describe('An event\'s field.');
 export type SportEventParticipantListResponse = z.infer<typeof SportEventParticipantListResponseSchema>;
 
-export const AddSportEventParticipantsRequestSchema = z.object({
-  participantIds: z.array(z.uuid()).min(1).describe('Any participants; ones already on the field are skipped.'),
-}).describe('Adds participants to the field.');
-export type AddSportEventParticipantsRequest = z.infer<typeof AddSportEventParticipantsRequestSchema>;
-
-export const AddSportEventParticipantsResponseSchema = z.object({
-  added: z.number().int(),
-  skipped: z.number().int().describe('Already on the field.'),
-  total: z.number().int(),
-}).describe('What adding participants did.');
-export type AddSportEventParticipantsResponse = z.infer<typeof AddSportEventParticipantsResponseSchema>;
-
 /** The largest value the 32-bit integer columns behind ranking and seed number can hold (#437). */
 const MAX_INT32 = 2147483647;
 
@@ -529,7 +502,6 @@ registerSchema('SportEventListQuery', SportEventListQuerySchema);
 registerSchema('UpcomingSportEventDto', UpcomingSportEventDtoSchema);
 registerSchema('SportEventListResponse', SportEventListResponseSchema);
 registerSchema('SportEventResponse', SportEventResponseSchema);
-registerSchema('CreateSportEventRequest', CreateSportEventRequestSchema);
 registerSchema('UpdateSportEventRequest', UpdateSportEventRequestSchema);
 registerSchema('SportEventRoundDto', SportEventRoundDtoSchema);
 registerSchema('SportEventRoundListResponse', SportEventRoundListResponseSchema);
@@ -553,8 +525,6 @@ registerSchema('SportEventParticipantStandingDto', SportEventParticipantStanding
 registerSchema('SportEventParticipantRoundDto', SportEventParticipantRoundDtoSchema);
 registerSchema('SportEventParticipantDto', SportEventParticipantDtoSchema);
 registerSchema('SportEventParticipantListResponse', SportEventParticipantListResponseSchema);
-registerSchema('AddSportEventParticipantsRequest', AddSportEventParticipantsRequestSchema);
-registerSchema('AddSportEventParticipantsResponse', AddSportEventParticipantsResponseSchema);
 registerSchema('UpdateSportEventParticipantsRequest', UpdateSportEventParticipantsRequestSchema);
 registerSchema('SetFieldRowStatusRequest', SetFieldRowStatusRequestSchema);
 registerSchema('SportEventParticipantResponse', SportEventParticipantResponseSchema);

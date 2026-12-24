@@ -210,8 +210,16 @@ export function matchResults() {
  * results only while an event takes scores, and a test event's completed slots have no correction
  * window); the correction goes through the same result writer and raises the same re-settle.
  */
-export async function correctResult(sportEventId: string, place: MatchPlace, result: Parameters<ReturnType<typeof matchResults>['enterResult']>[2]) {
-  return matchResults().enterResult(sportEventId, place, result, TEST_DATA_SOURCE);
+export async function correctResult(sportEventId: string, place: MatchPlace, result: { winnerSideNumber: number; sides: ReadonlyArray<{ sideNumber: number; score: number }> }) {
+  const { id: gameId } = await getPrisma().sportEventRoundMatchGame.findFirstOrThrow({
+    where: { sportEventId, gameNumber: 1, match: { matchNumber: place.matchNumber, sportEventRound: { roundNumber: place.roundNumber } } },
+    select: { id: true },
+  });
+  // Each side's final as the root admin saves its line, the winner's first.
+  const inOrder = [...result.sides].sort((a, b) => Number(b.sideNumber === result.winnerSideNumber) - Number(a.sideNumber === result.winnerSideNumber));
+  let matches: Awaited<ReturnType<ReturnType<typeof matchResults>['saveSideLine']>> = [];
+  for (const side of inOrder) matches = await matchResults().saveSideLine(sportEventId, gameId, side.sideNumber, { final: { score: side.score, shootoutScore: null } }, TEST_DATA_SOURCE);
+  return matches;
 }
 
 /** Both weeks of the season completed through the root admin's slot status, and every job that followed run. */

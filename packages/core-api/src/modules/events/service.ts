@@ -14,7 +14,6 @@
  * the event is ready first.
  */
 
-import { testDataSourceOf } from './test-data-source';
 import { randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
@@ -43,8 +42,6 @@ import {
   eventDatesFromSlots,
   type StartPrecision,
   type StartWithPrecision,
-  testEventSlotRefusal,
-  type TestEventSlotRefusal,
   eventPlaysMatches,
   eventSportDefinition,
   isProviderSyncedEvent,
@@ -106,9 +103,7 @@ import {
   areEventSeedsLocked,
   sportEventStatusStepsOfSlots,
   type EventReleaseConsequence,
-  type TestDataFactSource,
   onlyOne,
-  type ProviderSyncKind,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 import type { EventFactAdmin, EventFactEntries } from './event-fact-entries';
@@ -201,11 +196,10 @@ export interface SportEventReleaseResult {
 /** An event summary with the root admin's counts filled in. */
 export type SportEventAdminSummary = SportEventSummary & { adminCounts: SportEventAdminCounts };
 
-/** What an event list names (#2983): one Season, one sport league, or a sport's events a contest can be made on now (#3142). */
+/** What an event list names (#2983): one sport league, or a sport's events a contest can be made on now (#3142). */
 export interface SportEventListRequest {
   sport?: Sport;
   sportLeagueId?: string;
-  sportLeagueSeasonId?: string;
 }
 
 /** A test event (#2004): made by hand on a free test slot of its league's current Season. */
@@ -451,19 +445,6 @@ function eventFactColumnOf(fact: EventOwnFact): EventFactColumn {
   }
 }
 
-/** A Prisma unique violation's target, or null. Duck-typed so the service does not depend on the Prisma client. */
-function uniqueViolationTarget(error: unknown): string | null {
-  if (typeof error !== 'object' || error === null) return null;
-  const { code, meta } = error as { code?: unknown; meta?: { target?: unknown } };
-  return code === 'P2002' ? JSON.stringify(meta?.target ?? '') : null;
-}
-
-/** The database refusing a second event on one Season slot (#2004): the slot's unique key. */
-function isSlotConflict(error: unknown): boolean {
-  const target = uniqueViolationTarget(error);
-  return target !== null && (target.includes('sport_league_season_competition_slot_id') || target.includes('sportLeagueSeasonCompetitionSlotId') || target.includes('sport_event_slots_season_slot_key'));
-}
-
 export interface SportEventServiceDeps {
   sportEvents: SportEventRepository;
   /**
@@ -512,15 +493,6 @@ export interface SportEventServiceDeps {
   now: Clock;
 }
 
-/** The error each test-slot refusal answers with (#2004). */
-const TEST_EVENT_SLOT_REFUSALS: Readonly<Record<TestEventSlotRefusal, (seasonSlotId: string, sportLeagueName: string) => SportEventError>> = {
-  SEASON_SLOT_NOT_TEST: () => new SportEventError('Only a test slot takes an event made by hand; the sync makes every other.', 'SEASON_SLOT_NOT_TEST', 422),
-  SEASON_SLOT_NOT_CURRENT: (seasonSlotId, sportLeagueName) =>
-    new SportEventError(`Season slot ${seasonSlotId} is not in ${sportLeagueName}'s current Season.`, 'SEASON_SLOT_NOT_CURRENT', 422),
-  SEASON_SLOT_TAKEN: (seasonSlotId) => new SportEventError(`Season slot ${seasonSlotId} already has an event.`, 'SEASON_SLOT_TAKEN', 409),
-  SEASON_SLOT_LOCK_PASSED: (seasonSlotId) => new SportEventError(`Season slot ${seasonSlotId} already locked, so an event made on it could never open.`, 'SEASON_SLOT_LOCK_PASSED', 409),
-};
-
 /** What a root admin may change on an event: never its dates, which are its slots' (#2004). */
 export type SportEventAdminUpdate = Omit<SportEventEdit, 'startDate' | 'end'>;
 
@@ -532,9 +504,9 @@ export class SportEventService {
   constructor(private readonly deps: SportEventServiceDeps) {}
 
   /**
-   * One event list (#2983), never paged (§16): one Season's, one sport league's (every Season), or a
-   * sport's events a contest can be made on now, soonest first (#3142: the API decides which, not
-   * the caller). Exactly one of the three is named, so the list never reads every event ever with
+   * One event list (#2983), never paged (§16): one sport league's (every Season), or a sport's
+   * events a contest can be made on now, soonest first (#3142: the API decides which, not the
+   * caller). Exactly one of the two is named, so the list never reads every event ever with
    * its counts (#1180): 400
    * SPORT_EVENT_FILTER_REQUIRED otherwise. This is a member's list: released events only (#431),
    * a sport's only those of sport leagues switched on (#1812). A member lists no sport league
@@ -543,20 +515,16 @@ export class SportEventService {
   async listReleasedEvents(query: SportEventListRequest): Promise<SportEventSummary[]> {
     const list = this.whichList(query);
     if (list.of === 'league') this.refuseList(query);
-    const events = list.of === 'season'
-      ? await this.deps.sportEvents.findReleasedBySeason(list.sportLeagueSeasonId)
-      : await this.deps.sportEvents.findReleasedOfferableBySport(list.sport);
+    const events = await this.deps.sportEvents.findReleasedOfferableBySport(list.sport);
     return this.listed(query, events, await this.summarize(events));
   }
 
   /** A root admin's list (#431, #1198): DRAFT events and switched-off sport leagues too, with the admin's counts. */
   async listEventsForAdmin(query: SportEventListRequest): Promise<SportEventSummary[]> {
     const list = this.whichList(query);
-    const events = list.of === 'season'
-      ? await this.deps.sportEvents.findBySeason(list.sportLeagueSeasonId)
-      : list.of === 'league'
-        ? await this.deps.sportEvents.findBySportLeague(list.sportLeagueId)
-        : await this.deps.sportEvents.findOfferableBySport(list.sport);
+    const events = list.of === 'league'
+      ? await this.deps.sportEvents.findBySportLeague(list.sportLeagueId)
+      : await this.deps.sportEvents.findOfferableBySport(list.sport);
     return this.listed(query, events, await this.summarizeForAdmin(events));
   }
 
@@ -565,20 +533,16 @@ export class SportEventService {
     return summaries;
   }
 
-  /** The one list a query names: a Season, a sport league, or a sport's offerable events; 400 otherwise. */
+  /** The one list a query names: a sport league, or a sport's offerable events; 400 otherwise. */
   private whichList(query: SportEventListRequest):
-    | { of: 'season'; sportLeagueSeasonId: string }
     | { of: 'league'; sportLeagueId: string }
     | { of: 'sport'; sport: Sport } {
     this.deps.logger?.debug({ action: 'events.list.start', data: { ...query } }, 'Listing sport events');
-    const { sport, sportLeagueId, sportLeagueSeasonId } = query;
-    if (sportLeagueSeasonId !== undefined && sport === undefined && sportLeagueId === undefined) {
-      return { of: 'season', sportLeagueSeasonId };
-    }
-    if (sportLeagueId !== undefined && sport === undefined && sportLeagueSeasonId === undefined) {
+    const { sport, sportLeagueId } = query;
+    if (sportLeagueId !== undefined && sport === undefined) {
       return { of: 'league', sportLeagueId };
     }
-    if (sport !== undefined && sportLeagueId === undefined && sportLeagueSeasonId === undefined) {
+    if (sport !== undefined && sportLeagueId === undefined) {
       return { of: 'sport', sport };
     }
     return this.refuseList(query);
@@ -586,74 +550,7 @@ export class SportEventService {
 
   private refuseList(query: SportEventListRequest): never {
     this.deps.logger?.warn({ action: 'events.list.filterRequired', data: { ...query } }, 'Rejected a sport event list naming no one list');
-    throw new SportEventError('Choose one Season, one sport league, or a sport.', 'SPORT_EVENT_FILTER_REQUIRED', 400);
-  }
-
-  /**
-   * A test event on test slots (#2004, plan §2, #2006): only a test slot takes an event made by
-   * hand, since the sync makes every other. Each slot must be free and in its league's current
-   * Season, all of one Season; the event's dates are the slots'. One slot plays the league's
-   * default round count in it; several play a round each, in play order (a test bracket, its
-   * FINAL slot last). 404 SEASON_SLOT_NOT_FOUND; 422 SEASON_SLOT_NOT_TEST,
-   * SEASON_SLOT_NOT_CURRENT, SEASON_SLOTS_NOT_ONE_SEASON; 409 SEASON_SLOT_TAKEN.
-   */
-  async createEvent(input: CreateSportEventInput): Promise<SportEventAdminSummary> {
-    if (input.seasonSlotIds.length === 0) throw new SportEventError('A test event is made on at least one test slot.', 'SEASON_SLOT_NOT_FOUND', 404);
-    const seasonSlotIds = [...new Set(input.seasonSlotIds)];
-    const byId = new Map((await this.deps.seasons.findSlotsByIds(seasonSlotIds)).map((found) => [found.slot.id, found]));
-    const founds = seasonSlotIds.map((seasonSlotId) => {
-      const found = byId.get(seasonSlotId);
-      if (found === undefined) throw new SportEventError(`Season slot ${seasonSlotId} was not found.`, 'SEASON_SLOT_NOT_FOUND', 404);
-      return found;
-    });
-    const seasonIds = new Set(founds.map((found) => found.sportLeagueSeasonId));
-    const [first] = founds;
-    if (first === undefined || seasonIds.size !== 1) {
-      throw new SportEventError('A test event\'s slots are all of one Season.', 'SEASON_SLOTS_NOT_ONE_SEASON', 422);
-    }
-    const { sportLeague } = await this.resolveSportLeague(first.sportLeagueId);
-    for (const found of founds) {
-      const refusal = testEventSlotRefusal(
-        { isTestData: found.slot.isTestData, sportEventId: found.sportEventId, locksAt: found.slot.locksAt },
-        found.sportLeagueSeasonId === sportLeague.currentSeasonId,
-        this.deps.now(),
-      );
-      if (refusal !== null) throw TEST_EVENT_SLOT_REFUSALS[refusal](found.slot.id, sportLeague.name);
-    }
-    const slots = founds.map((found) => found.slot);
-    // A test slot is always made with a start (createTestSlot), so its dates are never null.
-    const dates = eventDatesFromSlots(slots);
-    if (dates === null) throw new Error(`Season slots ${input.seasonSlotIds.join(', ')} have no start.`);
-    // A round in each of several slots, or the rounds asked for in one (#2008): the event's round
-    // count is then its Round rows.
-    if (slots.length > 1 && input.rounds !== undefined) {
-      throw new SportEventError('A test event on several slots plays a round in each, so its rounds come from them.', 'EVENT_ROUNDS_FROM_SLOTS', 422);
-    }
-    const rounds = slots.length > 1 ? slots.length : input.rounds ?? 1;
-    const found = first;
-
-    const summary = onlyOne(await this.createEditions(sportLeague, [{
-      event: {
-        name: input.name,
-        venue: input.venue,
-        location: input.location,
-        startDate: dates.startDate,
-        ...(dates.end !== null && { end: dates.end }),
-        sportLeagueId: sportLeague.id,
-        sportLeagueSeasonId: found.sportLeagueSeasonId,
-        autoLifecycleEnabled: input.autoLifecycleEnabled ?? true,
-        seasonSlotIds: slots.map((slot) => slot.id),
-      },
-      rounds: dailyRoundSchedule(rounds, dates.startDate),
-    }], slots), 'created event');
-    const derived = await this.deps.derivations.afterWrite([summary.event.id], [EventWrite.EVENT_CREATED]);
-
-    this.deps.logger?.info(
-      { sportEventId: summary.event.id, sportLeagueId: sportLeague.id, sportLeagueSeasonId: found.sportLeagueSeasonId, seasonSlotIds: slots.map((slot) => slot.id), rounds },
-      'Created test sport event',
-    );
-    // Its slots' locks, worked out by the derivation, as a read now gives them.
-    return derived.locks === 0 ? summary : onlyOne(await this.withSlotsNow([summary]), 'created event');
+    throw new SportEventError('Choose one sport league, or a sport.', 'SPORT_EVENT_FILTER_REQUIRED', 400);
   }
 
   /**
@@ -1692,32 +1589,6 @@ export class SportEventService {
   }
 
   /**
-   * The event, when it is a test event no provider feeds by `kinds` (#2074, #3290,
-   * domain-model-concepts §4 *Not in the model*): one that covers a test slot and whose league's
-   * syncs of those kinds read no provider. Results, pairings and scores come only from the feed, so
-   * the admin result routes write them only on such a test event, which the test-data loader and
-   * the journeys score through them; a test event loaded as documents takes its facts from them,
-   * and a root admin's edit of one is an override. One read: 404 EVENT_NOT_FOUND for no event, 409
-   * SPORT_EVENT_FED_BY_DOCUMENTS on a test event whose `kinds` its documents load, 409
-   * SPORT_EVENT_NOT_TEST_DATA on any other event.
-   */
-  async requireTestEvent(sportEventId: string, kinds: readonly ProviderSyncKind[]): Promise<void> {
-    await this.requireTestDataSource(sportEventId, kinds, '');
-  }
-
-  /**
-   * `requireTestEvent`, with its refusals, answering who writes the test event's kickoffs and
-   * period scores (#3281): root admin `userId`, through a test-event route.
-   */
-  async requireTestDataSource(sportEventId: string, kinds: readonly ProviderSyncKind[], userId: string): Promise<TestDataFactSource> {
-    const state = await this.deps.sportEvents.findHandEntryState(sportEventId);
-    if (state === null) throw eventNotFound(sportEventId);
-    const source = testDataSourceOf(state, kinds, userId);
-    if (source !== null) return source;
-    throw state.testEvent ? fedByDocuments(sportEventId) : notTestEvent(sportEventId);
-  }
-
-  /**
    * Creates new editions in a fixed number of queries, however many (#1253): the events in one
    * insert, then every event's rounds and default tiers in one insert each. A new event has no
    * field, no contests and every tier empty, so its summary is built from what was written
@@ -1730,15 +1601,9 @@ export class SportEventService {
     slots: readonly SportLeagueSeasonSlot[] = [],
   ): Promise<SportEventAdminSummary[]> {
     if (editions.length === 0) return [];
-    let events: SportEvent[];
     // Each new event's slots and Games lock once its creator derives it (`EventWrite.EVENT_CREATED`, #3078, #3111).
     const ids = editions.map(() => randomUUID());
-    try {
-      events = await this.deps.sportEvents.createMany(editions.map((edition) => edition.event), { ids });
-    } catch (error) {
-      if (isSlotConflict(error)) throw new SportEventError('That slot already has an event.', 'SEASON_SLOT_TAKEN', 409);
-      throw error;
-    }
+    const events = await this.deps.sportEvents.createMany(editions.map((edition) => edition.event), { ids });
     // Each event's rounds are played in its slots, read back in play order (#2006): one read for them all.
     const slotsByEvent = await this.deps.sportEvents.findSlots(events.map((event) => event.id));
     const schedules = events.map((event, index) => ({
@@ -2089,15 +1954,6 @@ function providerEventStarted(providerEvent: Pick<ProviderEventDetail, 'startDat
 /** Whether two sets of failed check keys are the same, whatever their order. */
 function sameCheckKeys(left: readonly ReleaseCheckKey[], right: readonly ReleaseCheckKey[]): boolean {
   return left.length === right.length && left.every((key) => right.includes(key));
-}
-
-function notTestEvent(sportEventId: string): SportEventError {
-  return new SportEventError(`Sport event ${sportEventId} is no test event its own results are entered on: its results come only from its feed or its loaded documents.`, 'SPORT_EVENT_NOT_TEST_DATA', 409);
-}
-
-/** A test event whose facts its loaded documents set: the documents, or one value's own entry, correct them (#3290). */
-function fedByDocuments(sportEventId: string): SportEventError {
-  return new SportEventError(`Sport event ${sportEventId} is a test event whose results its loaded documents set: load a corrected document, or correct one value through its own entry.`, 'SPORT_EVENT_FED_BY_DOCUMENTS', 409);
 }
 
 function eventNotFound(sportEventId: string): SportEventError {

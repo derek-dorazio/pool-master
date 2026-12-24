@@ -30,7 +30,6 @@ import {
   type SportLeagueSync,
   type SportLeagueSyncs,
   slotNeedsDates,
-  testEventSlotRefusal,
   type UpcomingSportEvent,
 } from '@poolmaster/shared/domain';
 import type { SportEventPlayerFieldRow, UnfinishedPlayerPickContests } from '@poolmaster/shared/db';
@@ -393,10 +392,9 @@ export function mapSportLeagueStructureToDto(structure: SportLeagueStructure): S
 
 /**
  * One Season with its provider ids, phases, competitions and slots (#2003, #2153), in the order the
- * domain gave them; whether a slot takes a test event as of `now`; each slot's covering event and
- * findings count from the Season list's `counts` (#3409).
+ * domain gave them; each slot's covering event and findings count from the Season list's `counts` (#3409).
  */
-export function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, now: Date, counts: Pick<SportLeagueSeasonList, 'events' | 'openFindingsBySlot'>): SportLeagueSeasonDto {
+export function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, counts: Pick<SportLeagueSeasonList, 'events' | 'openFindingsBySlot'>): SportLeagueSeasonDto {
   const phases = season.phases.map((phase) => {
     const competitions = phase.competitions.map((competition) => {
       const slots = competition.slots.map((read) => {
@@ -406,7 +404,6 @@ export function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, now: 
         return {
         ...mapSportLeagueSeasonSlotToDto(slot),
         sportEventId: slot.sportEventId,
-        takesTestEvent: testEventSlotRefusal(slot, season.isCurrent, now) === null,
         placedByWindow: slot.placedByWindow,
         placedByConfirmedGames: slot.placedByConfirmedGames,
         // The one rule (#1924), for the Seasons the sync reads.

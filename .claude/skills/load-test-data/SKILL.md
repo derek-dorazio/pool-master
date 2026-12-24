@@ -48,4 +48,3 @@ owner's word: QA is shared.
 - `--first-start-in-days` matters only at a set's first load: later runs keep that move. To start
   a set over, its league's loaded events must go first, which is a reset, not a flag.
 - Two sets of one league in turn replace each other's events. Choose one per league per site.
-- The old file loader (`npm run seed:golf`) is a different, retiring path; this skill never uses it.

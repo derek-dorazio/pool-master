@@ -590,8 +590,13 @@ export function checkRouteParameters(routes, { sent, writtenUrls }) {
   return findings;
 }
 
+/**
+ * Where production callers live: the web app, the API's own scripts and source, the repo's
+ * scripts, and the test data sender, which the load-test-data workflow runs against QA through the
+ * SDK (it took over the old loader's reads, #3290).
+ */
 function productionClientFiles() {
-  const roots = ['clients/poolmaster/src', 'packages/core-api/scripts', 'packages/core-api/src', 'scripts'];
+  const roots = ['clients/poolmaster/src', 'packages/core-api/scripts', 'packages/core-api/src', 'packages/test-data-documents/src', 'scripts'];
   return walkFiles(roots)
     .map((path) => relative(repoRoot, resolve(repoRoot, path)))
     .filter((path) => /\.(ts|tsx|mjs)$/.test(path) && isProductionFile(path));
