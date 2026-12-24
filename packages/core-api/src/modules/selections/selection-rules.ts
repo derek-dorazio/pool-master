@@ -106,14 +106,6 @@ export function buildValuationLookup(
 }
 
 /**
- * The event's field as the selection room's selection lists show it: each row with its
- * participant's identity and its effective tier and price, in tier order then by name.
- *
- * A row is selectable exactly while its field entry is active. The unavailable ones stay in
- * the list with their status rather than being filtered out, because a selection room has to be
- * able to show why a participant it used to offer can no longer be picked.
- */
-/**
  * The field a random draw deals from (#2971): on a seated event, only the rows of the teams its
  * seats hold (`findSeatedTeams`), so a draw on a bracket whose field is wider than its seats (a
  * tournament's knockout, whose field keeps every group-stage team) deals no team already out;
@@ -123,6 +115,14 @@ export function randomDrawField<T extends Pick<SportEventParticipant, 'participa
   return seatedTeams === null ? field : field.filter((row) => seatedTeams.has(row.participantId));
 }
 
+/**
+ * The event's field as the selection room's selection lists show it: each row with its
+ * participant's identity and its effective tier and price, in tier order then by name.
+ *
+ * A row is selectable exactly while its field entry is active. The unavailable ones stay in
+ * the list with their status rather than being filtered out, because a selection room has to be
+ * able to show why a participant it used to offer can no longer be picked.
+ */
 export function buildSelectionParticipants(input: {
   field: readonly SportEventParticipant[];
   participantsById: ReadonlyMap<string, Participant>;
