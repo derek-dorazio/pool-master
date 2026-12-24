@@ -1,13 +1,14 @@
 /**
- * A root admin's entry of an event's own name and venue (#3285; rules/domain-model-conventions-rules.md
+ * A root admin's entry of an event's own name, venue and location (#3285, #3710; rules/domain-model-conventions-rules.md
  * §17 *A fed value and an admin's override*): on an event its league's events sync keeps, each a
  * correction of what the feed writes (a fill where the feed states none), recorded as an
  * `AdminOverride` on the event with the admin's note, the feed's differing value held out until it
  * agrees or the admin removes the override. The name is entered only where the feed sets it
  * (`eventNameSourceOf`): a name its competition or slot definition gives is refused, since an
- * override of it would make a second owner. A test event's name and venue are its admin's alone,
- * written as sent. The event edit's one path for these two facts, and the one writer the override
- * actions write through.
+ * override of it would make a second owner. Where no feed states the event's facts
+ * (`takesHandTestData`, a hand-made test event), its name, venue and location are its admin's
+ * alone, written as sent. The event edit's one path for these facts, and the one writer the
+ * override actions write through.
  */
 import type { AdminOverrideRepository, SportEventFactValues, SportEventRepository } from '@poolmaster/shared/db';
 import { AdminOverrideFact, EventNameSetBy, eventNameSourceOf, unheldFactsWriteOf, type EventNameSource, type FactSource, type SportEvent } from '@poolmaster/shared/domain';
@@ -20,6 +21,8 @@ import { SportEventError } from './errors';
 export interface EventFactEntry {
   name?: string;
   venue?: string | null;
+  /** Null clears a test event's location. */
+  location?: string | null;
 }
 
 /** The root admin entering, and why: the note is needed only when a fed event's name or venue changes. */
@@ -35,7 +38,7 @@ export interface EventFactEntriesDeps {
   now: Clock;
 }
 
-type EventFact = typeof AdminOverrideFact.EVENT_NAME | typeof AdminOverrideFact.EVENT_VENUE;
+type EventFact = typeof AdminOverrideFact.EVENT_NAME | typeof AdminOverrideFact.EVENT_VENUE | typeof AdminOverrideFact.EVENT_LOCATION;
 
 /** One fact an edit changes, with what the event held. */
 interface Entered {
@@ -57,20 +60,20 @@ export class EventFactEntries {
   }
 
   /**
-   * Enters the name and venue the admin sent, in the caller's unit of work. The event's row is
+   * Enters the name, venue and location the admin sent, in the caller's unit of work. The event's row is
    * locked first, before what it holds or which override stands on it is read: the events sync's
    * write of the event waits for the entry, or the entry for it. A fact sent as it stands is not
    * entered, and needs no note. 404 EVENT_NOT_FOUND; on an event the sync keeps, 409
    * ADMIN_OVERRIDE_SAME_AS_FEED when every fact sent is the one the event holds and the edit sends
    * nothing else (`editChangesNothing`, as a participant's entry refuses it), 409
    * EVENT_NAME_SET_BY_COMPETITION or EVENT_NAME_SET_BY_SLOT_DEFINITION for a changed name the
-   * feed does not set, 409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR for a cleared venue, and 422
+   * feed does not set, 409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR for a cleared venue or location, and 422
    * ADMIN_OVERRIDE_NOTE_REQUIRED for a change without a note.
    */
   async enter(sportEventId: string, entry: EventFactEntry, admin: EventFactAdmin, beside: AdminEditBeside): Promise<void> {
     // An edit of neither fact takes no lock and enters nothing.
-    if (entry.name === undefined && entry.venue === undefined) return;
-    const lock = await this.deps.entries.lockFor([AdminOverrideFact.EVENT_NAME, AdminOverrideFact.EVENT_VENUE], { sportEventId });
+    if (entry.name === undefined && entry.venue === undefined && entry.location === undefined) return;
+    const lock = await this.deps.entries.lockFor([AdminOverrideFact.EVENT_NAME, AdminOverrideFact.EVENT_VENUE, AdminOverrideFact.EVENT_LOCATION], { sportEventId });
     const event = await this.deps.sportEvents.findById(sportEventId);
     if (event === null) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
     const nameSource = await this.nameSourceOf(sportEventId);
@@ -84,9 +87,9 @@ export class EventFactEntries {
       return;
     }
     const sent = enteredOf(sportEventId, event, entry, nameSource);
-    if (editChangesNothing(sent.length, beside)) throw new SportEventError(`Sport event ${sportEventId} already holds every name and venue sent.`, 'ADMIN_OVERRIDE_SAME_AS_FEED', 409);
+    if (editChangesNothing(sent.length, beside)) throw new SportEventError(`Sport event ${sportEventId} already holds every name, venue and location sent.`, 'ADMIN_OVERRIDE_SAME_AS_FEED', 409);
     if (sent.length === 0) return;
-    if (admin.note === null) throw new SportEventError('A correction of an event\'s name or venue needs a note saying why.', 'ADMIN_OVERRIDE_NOTE_REQUIRED', 422);
+    if (admin.note === null) throw new SportEventError('A correction of an event\'s name, venue or location needs a note saying why.', 'ADMIN_OVERRIDE_NOTE_REQUIRED', 422);
     const source = { kind: 'ADMIN', userId: admin.userId, note: admin.note } as const;
     const standing = await this.deps.overrides.standingOverridesOf(sent.map(({ fact }) => ({ fact, subjectId: sportEventId })));
     const decided = sent.map((each) => {
@@ -100,7 +103,7 @@ export class EventFactEntries {
   }
 
   /**
-   * Writes an event's own name and venue in a root admin's name, or as the feed's held value
+   * Writes an event's own name, venue and location in a root admin's name, or as the feed's held value
    * written back, through the one event write of them: what an entry writes and what the override
    * actions write through (`createAdminOverrideFactAccesses`).
    */
@@ -116,14 +119,15 @@ function changedValuesOf(event: SportEvent, entry: EventFactEntry): SportEventFa
   return {
     // Each fact's one equality (its policy's), never a comparison of its own.
     ...(entry.name !== undefined && !(event.name !== null && ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.EVENT_NAME].equal(entry.name, event.name)) && { name: entry.name }),
-    ...(entry.venue !== undefined && !sameVenue(entry.venue, event.venue ?? null) && { venue: entry.venue }),
+    ...(entry.venue !== undefined && !sameText(AdminOverrideFact.EVENT_VENUE, entry.venue, event.venue ?? null) && { venue: entry.venue }),
+    ...(entry.location !== undefined && !sameText(AdminOverrideFact.EVENT_LOCATION, entry.location, event.location ?? null) && { location: entry.location }),
   };
 }
 
-/** Whether a venue sent is the one the event holds: both none, or equal by the venue's one equality. */
-function sameVenue(sent: string | null, stored: string | null): boolean {
+/** Whether a venue or location sent is the one the event holds: both none, or equal by the fact's one equality. */
+function sameText(fact: typeof AdminOverrideFact.EVENT_VENUE | typeof AdminOverrideFact.EVENT_LOCATION, sent: string | null, stored: string | null): boolean {
   if (sent === null || stored === null) return sent === stored;
-  return ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.EVENT_VENUE].equal(sent, stored);
+  return ADMIN_OVERRIDE_FACT_POLICIES[fact].equal(sent, stored);
 }
 
 /** The facts an edit of an event the sync keeps changes, each with what the event holds; a change the feed's event refuses throws. */
@@ -131,9 +135,11 @@ function enteredOf(sportEventId: string, event: SportEvent, entry: EventFactEntr
   const changed = changedValuesOf(event, entry);
   if (changed.name !== undefined) refuseUnfedName(sportEventId, nameSource);
   if (changed.venue === null) throw new SportEventError(`Sport event ${sportEventId}'s venue is the feed's or an entered value: remove its override to clear it.`, 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR', 409);
+  if (changed.location === null) throw new SportEventError(`Sport event ${sportEventId}'s location is the feed's or an entered value: remove its override to clear it.`, 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR', 409);
   return [
     ...(changed.name !== undefined ? [{ fact: AdminOverrideFact.EVENT_NAME, entered: changed.name, stored: event.name }] : []),
     ...(changed.venue !== undefined ? [{ fact: AdminOverrideFact.EVENT_VENUE, entered: changed.venue, stored: event.venue ?? null }] : []),
+    ...(changed.location !== undefined ? [{ fact: AdminOverrideFact.EVENT_LOCATION, entered: changed.location, stored: event.location ?? null }] : []),
   ];
 }
 
@@ -155,5 +161,6 @@ function columnOf(fact: EventFact): keyof SportEventFactValues {
   switch (fact) {
     case AdminOverrideFact.EVENT_NAME: return 'name';
     case AdminOverrideFact.EVENT_VENUE: return 'venue';
+    case AdminOverrideFact.EVENT_LOCATION: return 'location';
   }
 }

@@ -186,6 +186,15 @@ describe('AdminOverrideConfirm', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
+  it('says a removed correction of an event\'s location writes the location the feed last sent, naming it', async () => {
+    const event = { subject: 'EVENT' as const, sportLeagueId: 'league-1', sportEventId: 'event-1' };
+    const remove = { action: 'REMOVE_OVERRIDE' as const, removal: 'WRITES_HELD_FEED_VALUE' as const, feedValue: { fact: 'EVENT_LOCATION' as const, location: 'Portrush, Northern Ireland' }, feedValueAt: '2026-11-22T18:30:00.000Z', automaticResettle: null };
+    mocks.getAdminOverride.mockResolvedValue({ data: override({ fact: 'EVENT_LOCATION', kind: 'CORRECTION', where: event, value: { fact: 'EVENT_LOCATION', location: 'Troon, Scotland' }, actions: [remove] }) });
+    openConfirm('REMOVE_OVERRIDE', vi.fn(), Sport.GOLF);
+
+    expect(await screen.findByTestId(`${TEST_ID}-consequence`)).toHaveTextContent('the value the feed last sent (Portrush, Northern Ireland, sent');
+  });
+
   it('says a removed correction of an event\'s name asks the feed now, naming the name it last sent', async () => {
     const event = { subject: 'EVENT' as const, sportLeagueId: 'league-1', sportEventId: 'event-1' };
     mocks.getAdminOverride.mockResolvedValue({

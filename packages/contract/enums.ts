@@ -4493,6 +4493,8 @@ export const AdminOverrideFact = {
   EVENT_NAME: 'EVENT_NAME',
   /** A sport event's venue (#3285), as its feed names it. The subject is the event. */
   EVENT_VENUE: 'EVENT_VENUE',
+  /** A sport event's location (#3710), as its feed states it. The subject is the event. */
+  EVENT_LOCATION: 'EVENT_LOCATION',
   /** A Game's status, as far as an admin may enter one: today only that it will not be played (#3284). The subject is the Game. */
   GAME_STATUS: 'GAME_STATUS',
   /** One stat of a player's box score in one Game (#3284): its value. The subject is the player's stat row in the Game. */
@@ -4522,6 +4524,7 @@ export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
   [AdminOverrideFact.EVENT_VENUE]: 15,
   [AdminOverrideFact.GAME_STATUS]: 17,
   [AdminOverrideFact.GAME_PLAYER_STAT]: 21,
+  [AdminOverrideFact.EVENT_LOCATION]: 22,
 });
 
 /**

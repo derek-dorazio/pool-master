@@ -165,6 +165,7 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
     [AdminOverrideFact.SLOT_VALUATION_PRICE]: access<number, typeof AdminOverrideFact.SLOT_VALUATION_PRICE>('price', null, 'RECALCULATES'),
     [AdminOverrideFact.EVENT_NAME]: access<string, typeof AdminOverrideFact.EVENT_NAME>('event name', null, byLeagueEventsSync()),
     [AdminOverrideFact.EVENT_VENUE]: access<string, typeof AdminOverrideFact.EVENT_VENUE>('venue', 'Royal Troon', byLeagueEventsSync()),
+    [AdminOverrideFact.EVENT_LOCATION]: access<string, typeof AdminOverrideFact.EVENT_LOCATION>('location', null, byLeagueEventsSync()),
     // A game's status: the score sync never moves a cancelled game back, so a removal writes the unstated status first.
     [AdminOverrideFact.GAME_STATUS]: access<MatchStatus, typeof AdminOverrideFact.GAME_STATUS>('game status', state.gameStatus ?? null, bySync([ProviderSyncKind.SCORES]), MatchStatus.SCHEDULED, true),
   });
@@ -556,6 +557,7 @@ describe('AdminOverrideActions', () => {
       [AdminOverrideFact.SLOT_VALUATION_PRICE]: { fact: AdminOverrideFact.SLOT_VALUATION_PRICE, where: VALUATION_ONE },
       [AdminOverrideFact.EVENT_NAME]: { fact: AdminOverrideFact.EVENT_NAME, where: EVENT_ONE },
       [AdminOverrideFact.EVENT_VENUE]: { fact: AdminOverrideFact.EVENT_VENUE, where: EVENT_ONE },
+      [AdminOverrideFact.EVENT_LOCATION]: { fact: AdminOverrideFact.EVENT_LOCATION, where: EVENT_ONE },
       [AdminOverrideFact.GAME_STATUS]: { fact: AdminOverrideFact.GAME_STATUS, where: GAME_ONE },
       [AdminOverrideFact.GAME_PLAYER_STAT]: { fact: AdminOverrideFact.GAME_PLAYER_STAT, where: STAT_ONE },
     };

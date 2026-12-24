@@ -232,6 +232,8 @@ export interface ProviderEventDetail {
    */
   name: string | null;
   venue: string | null;
+  /** Where it is played, as its adapter maps the feed's (#3710); null where the feed states none. */
+  location: string | null;
   startDate: Date;
   /** Its end with its precision (#3570); null where the provider states none. */
   end: StartWithPrecision | null;
@@ -368,7 +370,7 @@ export interface ProviderEventDetailsChange {
   externalId: string;
   /** The event's name before the write; null for an event the model names (#2314). */
   name: string | null;
-  changed: ReadonlyArray<keyof Pick<SportEventEdit, 'name' | 'venue' | 'startDate' | 'end' | 'format'>>;
+  changed: ReadonlyArray<keyof Pick<SportEventEdit, 'name' | 'venue' | 'location' | 'startDate' | 'end' | 'format'>>;
   /** The changed details as they were, and as written (#3283): the sync's change row. */
   before: Record<string, unknown>;
   after: Record<string, unknown>;
@@ -397,32 +399,33 @@ function isToldOtherStart(toldStart: Date | undefined, event: Pick<SportEvent, '
 
 /**
  * Which of a synced event's details its provider may still change, by status (#1727): every one
- * before play, only the name, venue and end while it is under way (a rain delay moves the end, never
+ * before play, only the name, venue, location and end while it is under way (a rain delay moves the end, never
  * the start that already happened), and none once it is over.
  */
 const PROVIDER_DETAILS_BY_STATUS: Readonly<Record<SportEventStatus, ReadonlyArray<ProviderEventDetailsChange['changed'][number]>>> = {
-  [SportEventStatus.DRAFT]: ['name', 'venue', 'startDate', 'end', 'format'],
-  [SportEventStatus.SCHEDULED]: ['name', 'venue', 'startDate', 'end', 'format'],
-  [SportEventStatus.IN_PROGRESS]: ['name', 'venue', 'end', 'format'],
+  [SportEventStatus.DRAFT]: ['name', 'venue', 'location', 'startDate', 'end', 'format'],
+  [SportEventStatus.SCHEDULED]: ['name', 'venue', 'location', 'startDate', 'end', 'format'],
+  [SportEventStatus.IN_PROGRESS]: ['name', 'venue', 'location', 'end', 'format'],
   [SportEventStatus.COMPLETED]: [],
   [SportEventStatus.CANCELLED]: [],
 };
 
 /** Every detail the events sync keeps current, in the order its change rows list them. */
-const PROVIDER_DETAIL_FIELDS = ['name', 'venue', 'startDate', 'end', 'format'] as const satisfies ReadonlyArray<ProviderEventDetailsChange['changed'][number]>;
+const PROVIDER_DETAIL_FIELDS = ['name', 'venue', 'location', 'startDate', 'end', 'format'] as const satisfies ReadonlyArray<ProviderEventDetailsChange['changed'][number]>;
 
-/** An event's own facts a root admin may correct (#3285): its name and venue. */
-const EVENT_OWN_FACTS = [AdminOverrideFact.EVENT_NAME, AdminOverrideFact.EVENT_VENUE] as const;
+/** An event's own facts a root admin may correct (#3285, #3710): its name, venue and location. */
+const EVENT_OWN_FACTS = [AdminOverrideFact.EVENT_NAME, AdminOverrideFact.EVENT_VENUE, AdminOverrideFact.EVENT_LOCATION] as const;
 type EventOwnFact = (typeof EVENT_OWN_FACTS)[number];
 
 /**
- * The feed's own name and venue for a linked event (#3285): its name undefined where the model
+ * The feed's own name, venue and location for a linked event (#3285, #3710): its name undefined where the model
  * names the event (`eventNameSourceOf`), so no override of it is ever decided; null where the feed
  * sends none this run.
  */
 interface FedEventFacts {
   name: string | null | undefined;
   venue: string | null;
+  location: string | null;
 }
 
 /**
@@ -430,18 +433,21 @@ interface FedEventFacts {
  * (`decideAutoWrite`): the value to write, or null where none is written. A feed that sends no value
  * leaves the stored one as it is.
  */
-function decideEventFact(fact: EventOwnFact, standing: readonly StandingAdminOverride[], stored: string | null, incoming: string | null): { column: 'name' | 'venue'; override: StandingAdminOverride | null; outcome: AutoWriteOutcome; writes: string | null } {
+function decideEventFact(fact: EventOwnFact, standing: readonly StandingAdminOverride[], stored: string | null, incoming: string | null): { column: EventFactColumn; override: StandingAdminOverride | null; outcome: AutoWriteOutcome; writes: string | null } {
   const override = standing.find((each) => each.fact === fact) ?? null;
   const outcome = decideAutoWrite(ADMIN_OVERRIDE_FACT_POLICIES[fact], override, stored, incoming);
   const writes = outcome.decision === AutoWriteDecision.CLOSE_ENTRY_AND_WRITE || (outcome.decision === AutoWriteDecision.WRITE && incoming !== stored) ? incoming : null;
   return { column: eventFactColumnOf(fact), override, outcome, writes };
 }
 
+type EventFactColumn = 'name' | 'venue' | 'location';
+
 /** The event's column one of its own facts is. */
-function eventFactColumnOf(fact: EventOwnFact): 'name' | 'venue' {
+function eventFactColumnOf(fact: EventOwnFact): EventFactColumn {
   switch (fact) {
     case AdminOverrideFact.EVENT_NAME: return 'name';
     case AdminOverrideFact.EVENT_VENUE: return 'venue';
+    case AdminOverrideFact.EVENT_LOCATION: return 'location';
   }
 }
 
@@ -1157,10 +1163,10 @@ export class SportEventService {
       const changed = PROVIDER_DETAILS_BY_STATUS[event.status].filter((field) => updates[field] !== undefined);
       // The details as they were, read before the write (#3283).
       const before = Object.fromEntries(changed.map((field) => [field, eventDetailOf(event, field)]));
-      // The feed's own name and venue, which a root admin may correct (#3285): the name only where
+      // The feed's own name, venue and location, which a root admin may correct (#3285, #3710): the name only where
       // the feed sets it (`eventNameSourceOf`, through the model's name the import gives), each
       // decided under the event's lock in its unit below.
-      const fed: FedEventFacts = { name: modelName === undefined ? providerEvent.name ?? null : undefined, venue: providerEvent.venue };
+      const fed: FedEventFacts = { name: modelName === undefined ? providerEvent.name ?? null : undefined, venue: providerEvent.venue, location: providerEvent.location };
       return [{ event, externalId, providerEvent, changed, before, name: event.name, fed, update: Object.fromEntries(changed.map((field) => [field, updates[field]])) }];
     });
     // A round count the feed states for a listed event (#3653), its sessions' where it lists them
@@ -1189,7 +1195,7 @@ export class SportEventService {
     });
     const toAdd = roundCounts.filter(({ decided }) => decided.kind === 'ADD');
     const gone = new Set<string>();
-    // The listed events a root admin's name or venue stands on, read once: each is decided under its
+    // The listed events a root admin's name, venue or location stands on, read once: each is decided under its
     // lock even where the feed changed nothing, so a feed that now agrees closes the override.
     const overridden = new Set((await this.deps.overrides.standingOverridesOf(listed.flatMap(({ event }) => EVENT_OWN_FACTS.map((fact) => ({ fact, subjectId: event.id })))))
       .map(({ subjectId }) => subjectId));
@@ -1274,8 +1280,8 @@ export class SportEventService {
 
   /**
    * One linked event's update from its provider, in its own unit of work (#3069). The event's lock
-   * is taken first (#3285), by the lock-then-read of the standing overrides of its own name and
-   * venue, and the event is read again under it: the feed's name (where it sets it) and venue are
+   * is taken first (#3285), by the lock-then-read of the standing overrides of its own name,
+   * venue and location, and the event is read again under it: the feed's name (where it sets it), venue and location are
    * decided against those overrides (`decideAutoWrite`) and written with what they did to them, in
    * one write, and the overrides they flag or close reach the findings. The other details (the
    * model's name, a format, the dates) go through the admin's path. Answers the details written.
@@ -1293,6 +1299,7 @@ export class SportEventService {
     const decided = [
       ...(fed.name !== undefined && allowed.includes('name') ? [decideEventFact(AdminOverrideFact.EVENT_NAME, standing, event.name, fed.name)] : []),
       ...(allowed.includes('venue') ? [decideEventFact(AdminOverrideFact.EVENT_VENUE, standing, event.venue ?? null, fed.venue)] : []),
+      ...(allowed.includes('location') ? [decideEventFact(AdminOverrideFact.EVENT_LOCATION, standing, event.location ?? null, fed.location)] : []),
     ];
     const values: SportEventFactValues = Object.fromEntries(decided.flatMap(({ column, writes }) => (writes === null ? [] : [[column, writes] as const])));
     const effects = decided.flatMap(({ outcome }) => (outcome.effect === null ? [] : [outcome.effect]));
@@ -1304,7 +1311,7 @@ export class SportEventService {
     const closed = effects.flatMap((effect) => (effect.effect === 'CLOSE' ? [effect.overrideId] : []));
     if (closed.length > 0) await this.deps.findings.resolveOfClosedOverrides(closed);
     // The other details: the name the model gives, a format and the dates, as the admin's edit writes them.
-    const rest: SportEventEdit = Object.fromEntries(Object.entries(update).filter(([field]) => field !== 'venue' && (field !== 'name' || fed.name === undefined)));
+    const rest: SportEventEdit = Object.fromEntries(Object.entries(update).filter(([field]) => field !== 'venue' && field !== 'location' && (field !== 'name' || fed.name === undefined)));
     if (Object.keys(rest).length > 0) await this.applyEventUpdate(event.id, rest, options);
     return { ...rest, ...values };
   }
@@ -1338,10 +1345,10 @@ export class SportEventService {
    * only the sync writes (#2625).
    */
   async updateEvent(sportEventId: string, updates: SportEventAdminUpdate, admin: EventFactAdmin): Promise<SportEventAdminSummary> {
-    // The event's own name and venue go through their one entry (#3285): on an event its league's
-    // sync keeps, a correction held over the feed, with the admin's note.
-    const { name, venue, ...rest } = updates;
-    await this.deps.eventFacts.enter(sportEventId, { ...(name !== undefined && name !== null && { name }), ...(venue !== undefined && { venue }) }, admin, { sendsOtherFields: Object.keys(rest).length > 0 });
+    // The event's own name, venue and location go through their one entry (#3285, #3710): on an
+    // event its league's sync keeps, a correction held over the feed, with the admin's note.
+    const { name, venue, location, ...rest } = updates;
+    await this.deps.eventFacts.enter(sportEventId, { ...(name !== undefined && name !== null && { name }), ...(venue !== undefined && { venue }), ...(location !== undefined && { location }) }, admin, { sendsOtherFields: Object.keys(rest).length > 0 });
     if (Object.keys(rest).length === 0) return this.requireAdminSummary(sportEventId);
     return this.applyEventUpdate(sportEventId, rest, { membersToldRecently: false });
   }
@@ -1947,6 +1954,7 @@ function providerEdition(
       ...(input.idKind === ProviderEventIdKind.EVENT && { providerRef: { providerCode: input.providerCode, externalId: input.externalId } }),
       name: input.name,
       venue: input.venue ?? undefined,
+      ...(input.location !== null && { location: input.location }),
       ...(input.format !== undefined && { format: input.format }),
       startDate: dates.startDate,
       ...(dates.end !== null && { end: dates.end }),
@@ -2038,12 +2046,12 @@ function unplayableReason(
   return null;
 }
 
-/** The provider's details that differ from the event's; a venue or end it does not send is no change. */
+/** The provider's details that differ from the event's; a venue, location or end it does not send is no change. */
 function providerDetailUpdates(
   event: SportEvent,
   providerEvent: ProviderEventDetail,
   modelName: ModelEventName | undefined,
-): Pick<SportEventEdit, 'name' | 'venue' | 'startDate' | 'end' | 'format'> {
+): Pick<SportEventEdit, 'name' | 'venue' | 'location' | 'startDate' | 'end' | 'format'> {
   // The model's name where it gives one, none for a week event (#2314); else the feed's, which a
   // feed that sends none leaves as it is.
   const name = modelName === undefined ? providerEvent.name ?? event.name : modelName.name;
@@ -2052,6 +2060,7 @@ function providerDetailUpdates(
     ...(providerEvent.format !== undefined && providerEvent.format !== event.format && { format: providerEvent.format }),
     ...(name !== event.name && { name }),
     ...(providerEvent.venue !== null && providerEvent.venue !== (event.venue ?? null) && { venue: providerEvent.venue }),
+    ...(providerEvent.location !== null && providerEvent.location !== (event.location ?? null) && { location: providerEvent.location }),
     ...(providerEvent.startDate.getTime() !== event.startDate.getTime() && { startDate: providerEvent.startDate }),
     ...(providerEvent.end !== null && !sameEnd(providerEvent.end, event) && { end: providerEvent.end }),
   };
