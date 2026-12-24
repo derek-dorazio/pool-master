@@ -13,7 +13,8 @@ export function changedSinceMain(base = DEFAULT_BASE) {
   const lines = (text) => text.split('\n').filter((line) => line !== '');
   return new Set([
     ...lines(git(['diff', '--name-only', '--diff-filter=d', mergeBase])),
-    ...lines(git(['ls-files', '--others', '--exclude-standard'])),
+    // --full-name: repository-relative like `git diff --name-only`, from whatever directory this runs in.
+    ...lines(git(['ls-files', '--others', '--exclude-standard', '--full-name'])),
   ]);
 }
 
