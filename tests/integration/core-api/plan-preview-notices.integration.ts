@@ -10,7 +10,7 @@ import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/b
 import { createEmailOutbox, EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { createPlanPreviewNotices } from '../../../packages/core-api/src/modules/notifications';
 import { fakeLogger } from '../../support/fake-logger';
-import { cleanupTestData, deliverQueuedIntegrationEmail, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationEmailOutboxDeps, integrationDueSweeps } from '../helpers';
+import { asJobUnit, cleanupTestData, deliverQueuedIntegrationEmail, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs, integrationDueSweeps, integrationEmailOutboxDeps, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { recordStatements, statementCounts, statementsOn, StatementVerb } from '../statement-log';
@@ -57,9 +57,9 @@ describe('Premium preview ending reminders (#2852)', () => {
   it('queues one reminder job per league due one, in the same statements whether one league is due or three', async () => {
     const { sweep } = planPreviewNotices();
     const first = await endingLeague();
-    const { statements: oneDue } = await recordStatements(() => sweep.queueDue(NOW));
+    const { statements: oneDue } = await recordStatements(() => asJobUnit(() => sweep.queueDue(NOW)));
     const more = [await endingLeague(), await endingLeague()];
-    const { statements: threeDue } = await recordStatements(() => sweep.queueDue(NOW));
+    const { statements: threeDue } = await recordStatements(() => asJobUnit(() => sweep.queueDue(NOW)));
 
     // One read of the ending leagues, one of who was told, and one insert of their jobs, whether one is due or three.
     expect(statementCounts(threeDue)).toEqual(statementCounts(oneDue));
@@ -89,8 +89,8 @@ describe('Premium preview ending reminders (#2852)', () => {
     await getPrisma().league.update({ where: { id: league.id }, data: { plan: LeaguePlan.PREMIUM, planRenewsAt: new Date(NOW.getTime() - DAY) } });
     await getPrisma().backgroundJob.deleteMany({ where: { type: 'MOVE_ENDED_PLANS_TO_FREE' } });
 
-    await sweep.queueDue(NOW);
-    await sweep.queueDue(NOW);
+    await asJobUnit(() => sweep.queueDue(NOW));
+    await asJobUnit(() => sweep.queueDue(NOW));
 
     await expect(getPrisma().backgroundJob.count({ where: { type: 'MOVE_ENDED_PLANS_TO_FREE', status: 'QUEUED' } })).resolves.toBe(1);
     await expect(getPrisma().league.findUniqueOrThrow({ where: { id: league.id } })).resolves.toMatchObject({ plan: LeaguePlan.PREMIUM });

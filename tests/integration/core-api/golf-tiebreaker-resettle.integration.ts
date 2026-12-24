@@ -31,6 +31,7 @@ import {
   integrationAdminSlotStatuses,
   setupIntegrationTests,
   teardownIntegrationTests,
+  eachCallAsWriteRoute,
 } from '../helpers';
 import { seedEventWithField, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
 import { rowLocksOver } from '../../support/lock-code';
@@ -227,7 +228,7 @@ describe('a root admin re-settles a golf contest whose result changed (#2682, 18
     await golf.scoreField([-10, -4, -2, 1]);
     await golf.moveSlot(SeasonSlotStatus.COMPLETED);
     const { sportLeagueId } = await prisma.sportLeagueSeason.findUniqueOrThrow({ where: { id: golf.contest.sportLeagueSeasonId }, select: { sportLeagueId: true } });
-    const cup = await new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).ensure({
+    const cup = await eachCallAsWriteRoute(new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['ensure']).ensure({
       leagueId: golf.contest.leagueId, championshipYear: golf.contest.championshipYear, sportLeagueId, cupDefinitionId: await ensureSeasonCupDefinition(sportLeagueId, prisma),
     });
     /** Each team's place in the contest and points in the open cup, from the squad points route, in entry order. */
@@ -263,7 +264,7 @@ describe('a root admin re-settles a golf contest whose result changed (#2682, 18
     // The league's Season Cup counted the contest and was crowned on its first settlement.
     const prisma = getPrisma();
     const { sportLeagueId } = await prisma.sportLeagueSeason.findUniqueOrThrow({ where: { id: golf.contest.sportLeagueSeasonId }, select: { sportLeagueId: true } });
-    const cups = new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const cups = eachCallAsWriteRoute(new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['ensure']);
     const cup = await cups.ensure({ leagueId: golf.contest.leagueId, championshipYear: golf.contest.championshipYear, sportLeagueId, cupDefinitionId: await ensureSeasonCupDefinition(sportLeagueId, prisma) });
     const winner = expectDefined(golf.entries[0]).squad.id;
     await cups.crown(cup.id, {

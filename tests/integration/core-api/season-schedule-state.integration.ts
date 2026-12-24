@@ -73,7 +73,7 @@ async function seasonWithCup() {
   const cupDefinitionId = await ensureSeasonCupDefinition(sportLeague.id, prisma);
   const suffix = randomUUID().slice(0, 6).toUpperCase();
   const league = await prisma.league.create({ data: { cupName: 'Schedule Cup', leagueCode: `SC${suffix}`, name: `Schedule League ${suffix}` } });
-  const cup = await new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).ensure({ leagueId: league.id, championshipYear: YEAR, sportLeagueId: sportLeague.id, cupDefinitionId });
+  const cup = await asWriteRoute(() => new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).ensure({ leagueId: league.id, championshipYear: YEAR, sportLeagueId: sportLeague.id, cupDefinitionId }));
   const url = `/api/v1/sport-leagues/${sportLeague.id}/seasons/${currentSeasonId}/schedule-state`;
   return { sportLeagueId: sportLeague.id, sportLeagueSeasonId: currentSeasonId, cupDefinitionId, cupId: cup.id, leagueId: league.id, admin, url };
 }
@@ -341,12 +341,12 @@ describe('PrismaCupRepository open all-slots cups of a Season (#2644)', () => {
     const other = await seasonWithCup();
     const suffix = randomUUID().slice(0, 6).toUpperCase();
     const secondLeague = await prisma.league.create({ data: { cupName: 'Other Cup', leagueCode: `SO${suffix}`, name: `Other League ${suffix}` } });
-    const theirs = await cups.ensure({ leagueId: secondLeague.id, championshipYear: YEAR, sportLeagueId: mine.sportLeagueId, cupDefinitionId: mine.cupDefinitionId });
+    const theirs = await asWriteRoute(() => cups.ensure({ leagueId: secondLeague.id, championshipYear: YEAR, sportLeagueId: mine.sportLeagueId, cupDefinitionId: mine.cupDefinitionId }));
     const crownedLeague = await prisma.league.create({ data: { cupName: 'Crowned Cup', leagueCode: `SK${suffix}`, name: `Crowned League ${suffix}` } });
-    const crowned = await cups.ensure({ leagueId: crownedLeague.id, championshipYear: YEAR, sportLeagueId: mine.sportLeagueId, cupDefinitionId: mine.cupDefinitionId });
+    const crowned = await asWriteRoute(() => cups.ensure({ leagueId: crownedLeague.id, championshipYear: YEAR, sportLeagueId: mine.sportLeagueId, cupDefinitionId: mine.cupDefinitionId }));
     await cups.crown(crowned.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, standings: [] });
     const listed = await prisma.sportLeagueCupDefinition.create({ data: { sportLeagueId: mine.sportLeagueId, key: 'LISTED', coverage: 'LISTED_SLOTS', nameKind: 'MAJORS', description: 'The listed events only.' } });
-    await cups.ensure({ leagueId: mine.leagueId, championshipYear: YEAR, sportLeagueId: mine.sportLeagueId, cupDefinitionId: listed.id });
+    await asWriteRoute(() => cups.ensure({ leagueId: mine.leagueId, championshipYear: YEAR, sportLeagueId: mine.sportLeagueId, cupDefinitionId: listed.id }));
 
     const found = await cups.findOpenAllSlotsCupsOfSeason(mine.sportLeagueSeasonId);
 

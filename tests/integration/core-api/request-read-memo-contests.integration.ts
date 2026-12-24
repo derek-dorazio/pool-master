@@ -126,9 +126,9 @@ describe('request read memo over contests, teams and events (#1200)', () => {
       const before = expectDefined(await sportEvents.findById(event.id));
       await contests.findById(contest.id);
       await sportLeagues.findById(before.sportLeagueId);
-      await contests.moveStatus([contest.id], { from: [ContestStatus.DRAFT], to: ContestStatus.OPEN, openedAt: new Date() });
-      await sportEvents.edit(event.id, { name: renamed });
-      await sportLeagues.setActive(before.sportLeagueId, false);
+      await asWriteRoute(() => contests.moveStatus([contest.id], { from: [ContestStatus.DRAFT], to: ContestStatus.OPEN, openedAt: new Date() }));
+      await asWriteRoute(() => sportEvents.edit(event.id, { name: renamed }));
+      await asWriteRoute(() => sportLeagues.setActive(before.sportLeagueId, false));
       return {
         contest: await contests.findById(contest.id),
         event: await sportEvents.findById(event.id),
@@ -160,7 +160,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
   it('reads no contest and no configuration after the request deletes the contest', async () => {
     const { contest } = await seed();
     const { contests, configurations } = repos();
-    await writeFixtureConfiguration(getAppPrisma(), { contestId: contest.id, templateId: await contestTemplateId(getPrisma(), contest.id), rules: testRules('TIERED'), scoring: TEST_SCORING }, null);
+    await asWriteRoute(async () => writeFixtureConfiguration(getAppPrisma(), { contestId: contest.id, templateId: await contestTemplateId(getPrisma(), contest.id), rules: testRules('TIERED'), scoring: TEST_SCORING }, null));
 
     const after = await runWithReadMemo(async () => {
       await contests.findById(contest.id);

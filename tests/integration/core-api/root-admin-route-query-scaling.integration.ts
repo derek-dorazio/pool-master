@@ -73,6 +73,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
   integrationAdapters,
+  asWriteRoute,
 } from '../helpers';
 import { DAY, get, okBody } from '../list-route-seeds';
 import { zFindingsListResponse } from '@poolmaster/contract/sdk/schemas';
@@ -337,9 +338,9 @@ async function seedQueuedResettleFindings(findings: number) {
       },
     });
     const runAt = new Date(Date.now() + 30 * 60_000);
-    await integrationAdapters(getAppPrisma()).backgroundJobs.enqueueReturning(
+    await asWriteRoute(() => integrationAdapters(getAppPrisma()).backgroundJobs.enqueueReturning(
       resettleSlotContestsJob(systemJobRequests(getAppPrisma()), { of: ResettleOf.CORRECTION, seasonSlotId, sportEventId: event.id, requestedAt: runAt }, runAt),
-    );
+    ));
   }
   return createTestUser({ isRootAdmin: true });
 }
@@ -447,7 +448,7 @@ async function seedSportLeagueOverviews(leagues: number) {
     });
     // Held by the auto-release check, which records why.
     const held = await event('held', 2027, 'DRAFT');
-    await new PrismaSportEventRepository(getAppPrisma()).recordAutoReleaseCheck(held.id, { checkedAt: new Date(), outcome: 'HELD', failedChecks: ['TIERS_ASSIGNED'] });
+    await asWriteRoute(() => new PrismaSportEventRepository(getAppPrisma()).recordAutoReleaseCheck(held.id, { checkedAt: new Date(), outcome: 'HELD', failedChecks: ['TIERS_ASSIGNED'] }));
     const failed = await prisma.providerSyncRun.create({
       data: { kind: 'EVENTS', trigger: 'SCHEDULE', providerId: BALLDONTLIE_TEST_PROVIDER_ID, sportLeagueId: sportLeague.id, status: ProviderSyncRunStatus.FAILED, outcomeCode: 'INTERRUPTED', errorCount: 1 },
     });
@@ -513,10 +514,10 @@ async function seedLeagueEventOverviews(events: number) {
     const inPlay = index % 2 === 0;
     const startDate = new Date(Date.now() + (inPlay ? -3 : 3) * DAY);
     const event = await createSlottedEvent(prisma, { sportLeagueId: sportLeague.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2026), name: `League Page Open ${suffix} ${String(index)}`, status: inPlay ? 'IN_PROGRESS' : 'DRAFT', slots: [{ startsAt: startDate }] });
-    if (!inPlay) await new PrismaSportEventRepository(getAppPrisma()).recordAutoReleaseCheck(event.id, { checkedAt: new Date(), outcome: 'HELD', failedChecks: ['TIERS_ASSIGNED'] });
+    if (!inPlay) await asWriteRoute(() => new PrismaSportEventRepository(getAppPrisma()).recordAutoReleaseCheck(event.id, { checkedAt: new Date(), outcome: 'HELD', failedChecks: ['TIERS_ASSIGNED'] }));
     const [round] = await createEventRounds(prisma, event.id, 1);
     // The round's FIELD match, as the field sync adds it.
-    await createMatches(getAppPrisma(), [{ sportEventId: event.id, sportEventRoundId: round.id, matchNumber: 1, scheduledDate: startDate, scheduledDatePrecision: StartPrecision.DATE_TIME, status: MATCH_INITIAL_STATUS }]);
+    await asWriteRoute(() => createMatches(getAppPrisma(), [{ sportEventId: event.id, sportEventRoundId: round.id, matchNumber: 1, scheduledDate: startDate, scheduledDatePrecision: StartPrecision.DATE_TIME, status: MATCH_INITIAL_STATUS }]));
     const golfer = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `League Page Golfer ${suffix} ${String(index)}`, participantType: 'INDIVIDUAL' } });
     await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: golfer.id } });
     await prisma.providerSyncRun.create({

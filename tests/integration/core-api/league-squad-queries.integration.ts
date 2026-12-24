@@ -32,6 +32,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests, leagueMembershipCache,
   integrationAdapters,
+  eachCallAsWriteRoute,
 } from '../helpers';
 import { emailServiceInto } from '../../support/email-service';
 import { anySeasonId } from '../../support/contest-rows';
@@ -66,7 +67,7 @@ function leagueService() {
   return new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache,
     leagues: new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     memberships: new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())),
-    squads: new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    squads: eachCallAsWriteRoute(new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['editDetails']), squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     pointsProfiles: new PrismaPointsProfileRepository(getAppPrisma()),
     championshipProfiles: new PrismaChampionshipProfileRepository(getAppPrisma()),
@@ -76,9 +77,9 @@ function leagueService() {
 
 function ownerInvitationService() {
   return new SquadOwnerInvitationService({ now: () => new Date(),
-    squadOwnerInvitations: new PrismaSquadOwnerInvitationRepository(getAppPrisma()),
+    squadOwnerInvitations: eachCallAsWriteRoute(new PrismaSquadOwnerInvitationRepository(getAppPrisma()), ['revokePendingBySquad']),
     leagueMemberships: new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())),
-    squads: new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    squads: eachCallAsWriteRoute(new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['editDetails']),
     squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     leagues: new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
@@ -156,7 +157,7 @@ describe('Team-owner invitations', () => {
 
   it('reads an invitation by id, and null for an unknown id', async () => {
     const { invitation, squad } = await createInvitation();
-    const repo = new PrismaSquadOwnerInvitationRepository(getAppPrisma());
+    const repo = eachCallAsWriteRoute(new PrismaSquadOwnerInvitationRepository(getAppPrisma()), ['revokePendingBySquad']);
 
     await expect(repo.findById(invitation.id)).resolves.toEqual(expect.objectContaining({
       id: invitation.id,
@@ -186,7 +187,7 @@ describe('Team-owner invitations', () => {
     const accepted = await invite(squad.id, SquadOwnerInvitationStatus.ACCEPTED);
     const otherTeams = await invite(otherSquad.id, SquadOwnerInvitationStatus.PENDING);
 
-    await expect(new PrismaSquadOwnerInvitationRepository(getAppPrisma()).revokePendingBySquad(squad.id)).resolves.toBe(2);
+    await expect(eachCallAsWriteRoute(new PrismaSquadOwnerInvitationRepository(getAppPrisma()), ['revokePendingBySquad']).revokePendingBySquad(squad.id)).resolves.toBe(2);
 
     const statuses = new Map((await prisma.squadOwnerInvitation.findMany({ where: { leagueId: league.id } }))
       .map((row) => [row.id, row.status]));
@@ -221,7 +222,7 @@ describe('PrismaSquadRepository squad details', () => {
   async function createSquad(leagueId: string, name: string, createdBy: string, status: SquadStatus = SquadStatus.ACTIVE) {
     const squad = await getPrisma().squad.create({ data: { leagueId, name, createdBy } });
     if (status === SquadStatus.INACTIVE) {
-      await asWriteRoute(() => new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).inactivateIfOwnerless(squad.id));
+      await asWriteRoute(() => eachCallAsWriteRoute(new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['editDetails']).inactivateIfOwnerless(squad.id));
     }
     return getPrisma().squad.findUniqueOrThrow({ where: { id: squad.id } });
   }
@@ -247,7 +248,7 @@ describe('PrismaSquadRepository squad details', () => {
     await addOwner(first.id, league.id, commissioner.id, new Date('2026-04-01T00:00:00Z'));
     await addOwner(second.id, league.id, leftOwner.user.id, new Date('2026-04-03T00:00:00Z'), SquadMembershipStatus.INACTIVE);
 
-    const details = await new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findDetailsByLeague(league.id);
+    const details = await eachCallAsWriteRoute(new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['editDetails']).findDetailsByLeague(league.id);
 
     expect(details.map((squad) => [squad.name, squad.status])).toEqual([['First Team', SquadStatus.ACTIVE], ['Retired Team', SquadStatus.INACTIVE]]);
     expect(details[0]?.members.map(({ membership, user }) => [membership.userId, user.id])).toEqual([
@@ -269,7 +270,7 @@ describe('PrismaSquadRepository squad details', () => {
     // The home commissioner also owns a team in the away league, as a plain member there.
     await addOwner(awayTeam.id, away.league.id, home.commissioner.id, new Date('2026-04-02T00:00:00Z'));
     await addOwner(awayTeam.id, away.league.id, away.commissioner.id, new Date('2026-04-01T00:00:00Z'));
-    const repo = new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repo = eachCallAsWriteRoute(new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['editDetails']);
 
     const [homeDetails] = await repo.findDetailsByLeague(home.league.id);
     const awayDetails = await repo.findDetailsById(awayTeam.id);
@@ -287,7 +288,7 @@ describe('PrismaSquadRepository squad details', () => {
     const { league, commissioner } = await createLeague('One');
     const squad = await createSquad(league.id, 'Only Team', commissioner.id);
     await addOwner(squad.id, league.id, commissioner.id, new Date('2026-04-01T00:00:00Z'));
-    const repo = new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repo = eachCallAsWriteRoute(new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['editDetails']);
 
     const details = await repo.findDetailsById(squad.id);
 
@@ -314,7 +315,7 @@ describe('PrismaSquadRepository squad details', () => {
     const { league, commissioner } = await createLeague('Lists');
     const active = await createSquad(league.id, 'Active Team', commissioner.id);
     const retired = await createSquad(league.id, 'Retired Team', commissioner.id, SquadStatus.INACTIVE);
-    const repo = new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repo = eachCallAsWriteRoute(new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['editDetails']);
 
     await expect(repo.findById(active.id)).resolves.toMatchObject({ id: active.id, name: 'Active Team' });
     await expect(repo.findById(randomUUID())).resolves.toBeNull();
@@ -325,7 +326,7 @@ describe('PrismaSquadRepository squad details', () => {
   it('changes only the details an edit names, keeping the icon when only the name changes', async () => {
     const { league, commissioner } = await createLeague('Edits');
     const squad = await createSquad(league.id, 'Before', commissioner.id);
-    const repo = new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repo = eachCallAsWriteRoute(new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['editDetails']);
 
     const withIcon = await repo.editDetails(squad.id, { iconKey: TeamIconKey.CAPTAIN_SMILE_OCEAN });
     const renamed = await repo.editDetails(squad.id, { name: 'After' });
@@ -342,6 +343,6 @@ describe('PrismaSquadRepository squad details', () => {
     await createSquad(league.id, 'Inactive', commissioner.id, SquadStatus.INACTIVE);
     await createSquad(other.league.id, 'Other League', other.commissioner.id);
 
-    expect(await new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).countActiveByLeague(league.id)).toBe(2);
+    expect(await eachCallAsWriteRoute(new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['editDetails']).countActiveByLeague(league.id)).toBe(2);
   });
 });

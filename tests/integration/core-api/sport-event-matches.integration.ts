@@ -23,6 +23,8 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
   withBackgroundJobsFailing,
+  eachCallAsWriteRoute,
+  asWriteRoute,
 } from '../helpers';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
@@ -46,10 +48,10 @@ beforeEach(() => cleanupTestData());
 
 function repos() {
   return {
-    events: new PrismaSportEventRepository(getAppPrisma()),
+    events: eachCallAsWriteRoute(new PrismaSportEventRepository(getAppPrisma()), ['delete']),
     rounds: new PrismaSportEventRoundRepository(getAppPrisma()),
-    field: new PrismaSportEventParticipantRepository(getAppPrisma()),
-    matches: new PrismaSportEventRoundMatchRepository(getAppPrisma()),
+    field: eachCallAsWriteRoute(new PrismaSportEventParticipantRepository(getAppPrisma()), ['createMany', 'delete']),
+    matches: eachCallAsWriteRoute(new PrismaSportEventRoundMatchRepository(getAppPrisma()), ['replaceBracket', 'edit', 'addMatches']),
     games: new PrismaSportEventRoundMatchGameRepository(getAppPrisma()),
   };
 }
@@ -85,14 +87,14 @@ async function createBracketEvent() {
     select: { id: true },
   });
   await putEventInSlot(prisma, event.id, final.id);
-  await createRoundRows(getPrisma(), rounds, event, [
+  await asWriteRoute(() => createRoundRows(getPrisma(), rounds, event, [
     { roundNumber: 1, scheduledDate: new Date('2027-03-18T16:00:00.000Z') },
     { roundNumber: 2, scheduledDate: new Date('2027-03-20T16:00:00.000Z') },
-  ]);
+  ]));
   const teams = await Promise.all(['Duke', 'Vermont', 'Houston', 'Texas'].map((name) => prisma.participant.create({
     data: { sportLeagueId: sportLeague.id, name, participantType: 'TEAM' },
   })));
-  await createFieldRows(field, event.id, teams.map((team, index) => ({ participantId: team.id, seedNumber: index + 1 })));
+  await asWriteRoute(() => createFieldRows(field, event.id, teams.map((team, index) => ({ participantId: team.id, seedNumber: index + 1 }))));
   const entries = await field.findBySportEvent(event.id);
   const entryOf = (name: string) => expectDefined(entries.find((entry) => entry.participantId === teams.find((team) => team.name === name)?.id), name);
   return { event, sport, sportLeague, entries, entryOf };
