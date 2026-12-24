@@ -124,6 +124,12 @@ export interface SyncSeasonSlot {
   /** Its competition's own proper name, which names the event the sync makes for it; null for none (#2154). */
   competitionName: string | null;
   /**
+   * Its competition's own grouping (#3747), which decides who names the event the sync makes for it
+   * (`eventNameSourceOf`). The same as `eventGrouping` for a synced slot; a test slot groups as a slot
+   * of its own, yet its event is named as its competition's events are.
+   */
+  competitionGrouping: EventGrouping;
+  /**
    * Whether the league's selected provider mapping places the slot by its Season window
    * (DATE_WINDOW, `slot-placement.ts`'s rule). A REST_OF_PHASE slot is placed by confirmed games,
    * never by window (#2771).
