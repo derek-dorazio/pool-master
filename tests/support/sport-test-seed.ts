@@ -53,7 +53,7 @@ export function tagBoxScores(league: SportDataLeague, tagged: (key: string) => s
  * syncs from the test data provider for the rest of the run, and serve its Clutch Card to every
  * other suite. A suite loading a seed file into a league other suites read drops it.
  */
-export function withoutTestDataRoster(league: SportDataLeague): void {
+function withoutTestDataRoster(league: SportDataLeague): void {
   delete league.testDataRoster;
 }
 
