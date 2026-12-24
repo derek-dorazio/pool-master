@@ -52,6 +52,7 @@ import { SettledSlotCorrections } from '../scoring-families/settled-slot-correct
 import { BracketSeatService } from './bracket-seat-service';
 import type { SportEventTierService } from './sport-event-tier-service';
 import { PlayerTierSetService } from './player-tier-set-service';
+import type { CdnInvalidator } from '../../core/cdn-invalidator';
 import type {
   BackgroundJobRepository,
   BracketSeatRepository,
@@ -433,6 +434,8 @@ export function createSportEventServices(
   routeUnitOfWork: UnitOfWork,
   /** The app's one lock-time service: what a sport league's new lock profile moves (#3080). */
   lockTimes: Pick<LockTimeService, 'lockProfileChange'>,
+  /** The app's one CDN invalidator: a new edition clears the public event pages . */
+  cdn: CdnInvalidator,
 ): SportEventServices {
   const sports = ports.sports;
   const sportLeagues = ports.sportLeagues;
@@ -475,6 +478,7 @@ export function createSportEventServices(
     lifecycle,
     contests: ports.contests,
     rescheduleNotices: new RescheduleNoticeGap({ messages: ports.emailMessages, readConfig: readEmailConfig, now: systemClock }),
+    cdn,
     domainEvents,
     logger,
   });

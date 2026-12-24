@@ -66,6 +66,8 @@ import { post, reg, vendor } from '../../support/provider-places';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import type { ProviderPlace, StartWithPrecision } from '@poolmaster/shared/domain';
+import { RecordingCdnInvalidator } from '../../support/recording-cdn-invalidator';
+import { PublicReadPath } from '../../../packages/core-api/src/core/public-cache';
 
 /** Before every event's start in this file, so the release cutoff never depends on today. */
 const NOW = new Date('2026-01-15T12:00:00.000Z');
@@ -104,7 +106,9 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
   // The edits' result changes reach the results step (#3113), which writes their jobs to the store.
   const results = testEventResults(domainEvents ?? testDomainEvents({ sportEventChanged }), sportEvents);
   const derivations = recordingDerivations(undefined, { results });
+  const cdn = new RecordingCdnInvalidator();
   const service = calledVia(new SportEventService({ ...eventOwnFacts(sportEvents),
+    cdn,
     derivations,
     ...UNCONTENDED_SCOPE_LOCKS,
     unitOfWork: passThroughUnitOfWork,
@@ -132,7 +136,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     logger,
     now: () => NOW,
   }), viaAdmin(), { importProviderSeason: viaJobHandler, keepProviderEventsCurrent: viaJobHandler, tellSettledStart: viaJobHandler, autoReleaseEvent: viaJobHandler });
-  return { store, service, sportLeague, lifecycle, sportEvents, reminderRechecks, toldRecently, lastToldStarts, derivations };
+  return { store, service, sportLeague, lifecycle, sportEvents, reminderRechecks, toldRecently, lastToldStarts, derivations, cdn };
 }
 
 const MANUAL_INPUT = {
@@ -234,6 +238,18 @@ describe('SportEventService.createEvent', () => {
     await expect(service.createEvent({ seasonSlotIds: [seasonSlotId], name: 'Another Open' }))
       .rejects.toMatchObject({ code: 'SEASON_SLOT_TAKEN', statusCode: 409 });
     expect(store.events).toHaveLength(1);
+  });
+
+  it('clears the public event pages at the CDN once when it creates a test event, and not when a create is refused', async () => {
+    const { store, service, sportLeague, cdn } = setup();
+    const seasonSlotId = store.addTestSlot(sportLeague, MANUAL_INPUT.startDate);
+
+    await service.createEvent({ seasonSlotIds: [seasonSlotId], name: MANUAL_INPUT.name });
+    expect(cdn.calls).toEqual([[PublicReadPath.EVENT_PAGES]]);
+
+    cdn.reset();
+    await expect(service.createEvent({ seasonSlotIds: [seasonSlotId], name: 'Another Open' })).rejects.toMatchObject({ code: 'SEASON_SLOT_TAKEN' });
+    expect(cdn.calls).toEqual([]);
   });
 
   it('refuses the second of two creates racing for one slot with 409 SEASON_SLOT_TAKEN when the database\'s slot key raises', async () => {

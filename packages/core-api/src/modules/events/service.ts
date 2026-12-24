@@ -18,6 +18,8 @@ import { testDataSourceOf } from './test-data-source';
 import { randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
+import type { CdnInvalidator } from '../../core/cdn-invalidator';
+import { PublicReadPath } from '../../core/public-cache';
 import type {
   AdminOverrideRepository,
   ContestConfigTemplateRepository,
@@ -506,6 +508,8 @@ export interface SportEventServiceDeps {
   contests: Pick<ContestRepository, 'recheckReminders'>;
   /** Whether members were told of a synced event's move recently, so the feed's next one waits (#1735). */
   rescheduleNotices: Pick<RescheduleNoticeGap, 'toldRecently' | 'lastToldStarts'>;
+  /** The app's one CDN invalidator: a new edition can be what an event page offers, so its write clears the public event pages. */
+  cdn: CdnInvalidator;
   /** What follows each results, field or game change it writes (#1946): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect'>;
   logger?: FastifyBaseLogger;
@@ -1739,6 +1743,9 @@ export class SportEventService {
       if (isSlotConflict(error)) throw new SportEventError('That slot already has an event.', 'SEASON_SLOT_TAKEN', 409);
       throw error;
     }
+    // A new edition can be the one an event page offers, whichever write made it (a sync, a document
+    // load, a test event): the public event pages are cleared once its unit of work commits (#1181, #3874).
+    this.deps.cdn.invalidate([PublicReadPath.EVENT_PAGES]);
     // Each event's rounds are played in its slots, read back in play order (#2006): one read for them all.
     const slotsByEvent = await this.deps.sportEvents.findSlots(events.map((event) => event.id));
     const schedules = events.map((event, index) => ({
