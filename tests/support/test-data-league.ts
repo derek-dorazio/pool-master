@@ -368,20 +368,29 @@ export function strokePlaySeason(league: TestDataLeague, calendar: TestDataCalen
     if (startedThrough !== null && start <= startedThrough) return;
     startedThrough = start;
     startedAt = new Date(Date.now() - 60_000);
+    startedAfter = loadedAt;
   };
-  const stated = () => (startedThrough === null ? set() : playedThrough(set(), { through: startedThrough, offset: calendar.offset, startedAt }));
+  /** When the helper's last load ended, and the last load before the latest start: no restated start is earlier. */
+  let loadedAt = new Date(0);
+  let startedAfter = new Date(0);
+  const sent = async (rows: Promise<SendRow[]>) => {
+    const answer = await rows;
+    loadedAt = new Date();
+    return answer;
+  };
+  const stated = () => (startedThrough === null ? set() : playedThrough(set(), { through: startedThrough, offset: calendar.offset, startedAt, loadedAt: startedAfter }));
   return {
-    load: (client) => sendTestData(client, set(), calendar),
+    load: (client) => sent(sendTestData(client, set(), calendar)),
     start: (client, eventExternalId) => {
       startNow(eventExternalId);
-      return sendTestData(client, stated(), calendar);
+      return sent(sendTestData(client, stated(), calendar));
     },
     playThrough: (client, eventExternalId, round) => {
       const event = eventOf(eventExternalId);
       if (round < 1 || round > event.rounds) throw new Error(`"${eventExternalId}" plays rounds 1 to ${String(event.rounds)}`);
       startNow(eventExternalId);
       const roundDayEnds = new Date(Date.parse(`${event.startDay}T00:00:00.000Z`) + round * DAY_MS).toISOString();
-      return sendTestData(client, stated(), calendar, roundDayEnds);
+      return sent(sendTestData(client, stated(), calendar, roundDayEnds));
     },
   };
 }
