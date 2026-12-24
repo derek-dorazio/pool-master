@@ -68,9 +68,10 @@ function seriesDecisionOf(match: SeriesMatch, games: readonly SeriesGameState[])
     case SeriesFormat.AGGREGATE: {
       const played = games.filter((game) => game.status === MatchStatus.COMPLETED);
       if (played.length > length || games.some((game) => game.status === MatchStatus.CANCELLED)) return UNFIT;
-      // The last leg, final with both sides scored: until it is, nothing is decided, however far ahead a side is.
-      const lastLeg = played.find((game) => game.gameNumber === length && game.sides.length > 0 && game.sides.every((side) => side.score !== null));
-      if (lastLeg === undefined || played.length < length) return UNDECIDED;
+      // Every leg final with both sides scored, the last among them: until then, nothing is decided, however far ahead a side is.
+      const scored = (game: SeriesGameState) => game.sides.length > 0 && game.sides.every((side) => side.score !== null);
+      const lastLeg = played.find((game) => game.gameNumber === length);
+      if (lastLeg === undefined || played.length < length || !played.every(scored)) return UNDECIDED;
       const goals = [...seriesScoresOf(match, games)];
       const most = Math.max(...goals.map(([, scored]) => scored));
       const ahead = soleItem(goals.filter(([, scored]) => scored === most));
