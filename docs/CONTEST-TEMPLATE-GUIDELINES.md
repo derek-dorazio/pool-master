@@ -32,8 +32,14 @@ They come from the owner's league-by-league template review of November 2026.
   group stage, a competition of their own (#2971), so a matchday pick'em covers them while
   brackets stay on the knockout. A SEASON template covers every slot it lists across the Season's
   competitions; only the contest types that can take their picks before the first slot allow it
-  (`allowsSeasonCoverage`: random draw today), and its coverage mode cannot change once a contest
-  was made from it.
+  (`allowsSeasonCoverage`: random draw, tiered and budget), and its coverage mode cannot change
+  once a contest was made from it. A whole-Season tiered or budget template (#3075) is picked once,
+  from the tier set or prices of the first slot it covers, so it lists the first group matchday,
+  and it is offered only once every team of the Season holds a tier or a price there. Its
+  description says how it counts: the best N in each event, then summed. Where a tournament with
+  a group stage takes a tiered and budget pair, the full-tournament pair is the default and the
+  knockout pair stays offered, each saying its scope in its name ("Tiered: full tournament, ...",
+  "Tiered: knockout, ...") (the owner, 2026-12-24).
 - **Introduce a new contest type in one sport first** and see how it is taken up before adding
   it everywhere.
 

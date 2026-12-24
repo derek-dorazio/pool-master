@@ -142,4 +142,31 @@ describe('Soccer tournaments\' group matchday Season slots (#2241)', () => {
     expect(pickEms.map((template) => [template.templateKey, template.coverageMode, template.slots.every((slot) => slot.definition.slotKind === SlotKind.WEEK)]))
       .toEqual(pickEms.map((template) => [template.templateKey, TemplateCoverageMode.ONE_SLOT, true]));
   });
+
+  it.each(TOURNAMENTS)('gives %s a full-tournament tiered and budget pair over every group matchday and knockout round, the default ahead of the knockout pair, which stays offered, exactly where its knockout takes a tiered and budget pair (#3075)', async (urlSegment) => {
+    const rosters = await getPrisma().contestConfigTemplate.findMany({
+      where: { sportLeague: { urlSegment }, contestType: { in: [ContestType.TIERED, ContestType.BUDGET_PICK] } },
+      orderBy: { sortOrder: 'asc' },
+      select: { templateKey: true, name: true, coverageMode: true, isDefault: true, slots: { select: { sportLeagueCompetitionSlotId: true } } },
+    });
+    const everySlot = (await getPrisma().sportLeagueCompetitionSlot.findMany({
+      where: { sportLeague: { urlSegment }, competition: { code: { in: ['REGULAR', 'POSTSEASON'] } } },
+      select: { id: true },
+    })).map((slot) => slot.id).sort();
+
+    const knockoutPair = rosters.filter((template) => template.coverageMode !== TemplateCoverageMode.SEASON);
+    const fullTournament = rosters.filter((template) => template.coverageMode === TemplateCoverageMode.SEASON);
+    expect(fullTournament.map((template) => [template.templateKey, template.isDefault, template.slots.map((slot) => slot.sportLeagueCompetitionSlotId).sort()])).toEqual(knockoutPair.length === 0 ? [] : [
+      [`${urlSegment}-full-tournament-tiered-pick-4`, true, everySlot],
+      [`${urlSegment}-full-tournament-budget-pick-4`, true, everySlot],
+    ]);
+    // The knockout pair stays offered, after the full-tournament pair, and says its scope in its name.
+    expect(knockoutPair.map((template) => [template.templateKey, template.isDefault, template.name])).toEqual(knockoutPair.length === 0 ? [] : [
+      [`${urlSegment}-tiered-pick-4`, false, 'Tiered: knockout, 1 team per tier, doubling points'],
+      [`${urlSegment}-budget-pick-4`, false, 'Budget: knockout, 4 under the cap, doubling points'],
+    ]);
+    expect(rosters.map((template) => template.coverageMode)).toEqual(knockoutPair.length === 0 ? rosters.map(() => TemplateCoverageMode.ALL_LISTED) : [
+      TemplateCoverageMode.SEASON, TemplateCoverageMode.SEASON, TemplateCoverageMode.ALL_LISTED, TemplateCoverageMode.ALL_LISTED,
+    ]);
+  });
 });
