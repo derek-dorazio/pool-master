@@ -7,7 +7,6 @@ import {
   MatchStatus,
   SlotKind,
   TemplateCoverageMode,
-  SUPPORTED_SPORTS,
   ContestType,
   ScoringFamily,
   Sport,
@@ -71,7 +70,7 @@ async function knockoutDefinitions(sportLeagueName: string): Promise<Array<[stri
 // included, against the rules contest creation holds them to. No mocks.
 
 // Every sport can host a contest, so every sport is owed presets.
-const SCORED_SPORTS = SUPPORTED_SPORTS;
+const SCORED_SPORTS = Object.values(Sport);
 
 /** Each template's scoring (#2018), read once the suite starts: the seeded templates do not change. */
 let templateScorings = new Map<string, ContestScoring>();
@@ -652,7 +651,7 @@ describe('Seeded soccer competitions and their knockout templates', () => {
     ]);
   });
 
-  it.each(SOCCER_COMPETITIONS)('gives %s its knockout templates (#2164): a tiered and budget pair on a playoff of more than eight teams, Straight up, Escalating and, with seeds, Full random draws and brackets, Full the default where seeded, and no squares, and where it plays a group stage a pair of whole-Season random draws ahead of them, doubling the default (#2971)', async (name, prefix, roundValues, rosterPicks, seeded, oneEach, groupStage) => {
+  it.each(SOCCER_COMPETITIONS)('gives %s its knockout templates (#2164): a tiered and budget pair on a playoff of more than eight teams, Straight up, Escalating and, with seeds, Full random draws and brackets, Full the default where seeded, and no squares, and where it plays a group stage a pair of whole-Season random draws ahead of them, doubling the default, and a whole-Season survivor and pick\'em straight up after them, neither a default (#2971)', async (name, prefix, roundValues, rosterPicks, seeded, oneEach, groupStage) => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
       where: { sportLeague: { sport: { sport: Sport.SOCCER }, name }, contestType: { notIn: [...PLAYER_PICK_CONTEST_TYPES] }, slots: { some: { definition: { slotKind: { not: SlotKind.WEEK } } } } },
       orderBy: [{ sortOrder: 'asc' }],
@@ -680,11 +679,25 @@ describe('Seeded soccer competitions and their knockout templates', () => {
         [`${prefix}-bracket-doubling`, ContestType.BRACKET, ALL_LISTED, !seeded],
         ...(seeded ? [[`${prefix}-bracket-doubling-upset-bonus`, ContestType.BRACKET, ALL_LISTED, true]] : []),
         [`${prefix}-knockout-survivor`, ContestType.SURVIVOR, FROM_SLOT, true],
+        ...(groupStage ? [
+          [`${prefix}-full-tournament-survivor`, ContestType.SURVIVOR, SEASON, false],
+          [`${prefix}-full-tournament-pick-em-straight-up`, ContestType.PICK_EM, SEASON, false],
+        ] : []),
       ];
     expect(templates.map((template) => [template.templateKey, template.contestType, template.coverageMode, template.isDefault])).toEqual(expected);
     for (const template of templates) {
       const rules = seededRulesOf(template.id);
-      if (rules.contestType === ContestType.SURVIVOR) continue;
+      if (rules.contestType === ContestType.SURVIVOR) {
+        // The whole-Season survivor plays by the knockout survivor's rules, over every slot.
+        if (template.coverageMode === SEASON) expect(rules).toEqual(seededRulesOf(expectDefined(templates.find((each) => each.templateKey === `${prefix}-knockout-survivor`)).id));
+        continue;
+      }
+      if (rules.contestType === ContestType.PICK_EM) {
+        // The whole-Season pick'em plays by the matchday pick'em straight up's rules and scoring.
+        const matchday = await getPrisma().contestConfigTemplate.findFirstOrThrow({ where: { templateKey: `${prefix}-matchday-pick-em-straight-up` }, select: { id: true } });
+        expect([rules, scoringOf(template.id)]).toEqual([seededRulesOf(matchday.id), scoringOf(matchday.id)]);
+        continue;
+      }
       if (template.coverageMode === SEASON) {
         // A group win scores 1; the knockout rounds then score 2, 4, 8... on the doubling template and 1 each on straight up.
         const doubling = !template.templateKey.endsWith('-straight-up');
@@ -1462,6 +1475,24 @@ describe('Seeded template coverage (#2010)', () => {
       'nfl-budget-pick-3': [TemplateCoverageMode.ALL_LISTED, [LeaguePhase.POSTSEASON]],
       'nfl-squares': [TemplateCoverageMode.ONE_SLOT, [LeaguePhase.POSTSEASON]],
     });
+  });
+
+  it.each([
+    ['NFL', 'POSTSEASON', 'nfl-playoff-pick-em', 'nfl-pick-em-straight-up', 'nfl-pick-em-confidence'],
+    ['NCAA Men\'s Football', 'CFP', 'cfp-pick-em', 'bowls-pick-em-straight-up', 'nfl-pick-em-confidence'],
+  ])('gives %s a playoff pick\'em straight up and with confidence over every round of its %s competition, from a starting round on, neither a default, each playing by a weekly pick\'em\'s rules and scoring (#2971 slice E)', async (name, competitionCode, prefix, straightUpSource, confidenceSource) => {
+    const prisma = getPrisma();
+    const rounds = (await prisma.sportLeagueCompetitionSlot.findMany({ where: { sportLeague: { name }, competition: { code: competitionCode } }, select: { id: true } })).map((slot) => slot.id).sort();
+    const keyed = async (templateKey: string) => prisma.contestConfigTemplate.findFirstOrThrow({ where: { templateKey }, select: { id: true, contestType: true, coverageMode: true, isDefault: true, sportLeague: { select: { name: true } }, slots: { select: { sportLeagueCompetitionSlotId: true } } } });
+
+    for (const [kind, source] of [['straight-up', straightUpSource], ['confidence', confidenceSource]] as const) {
+      const template = await keyed(`${prefix}-${kind}`);
+      expect([template.sportLeague.name, template.contestType, template.coverageMode, template.isDefault, template.slots.map((slot) => slot.sportLeagueCompetitionSlotId).sort()])
+        .toEqual([name, ContestType.PICK_EM, TemplateCoverageMode.FROM_SLOT, false, rounds]);
+      const from = await keyed(source);
+      expect([seededRulesOf(template.id), scoringOf(template.id)]).toEqual([seededRulesOf(from.id), scoringOf(from.id)]);
+    }
+    expect(rounds).toHaveLength(4);
   });
 
   it('keeps one tournament per golf and tennis contest: every PGA TOUR and ATP template covers its tournaments one at a time, survivor from one on', async () => {

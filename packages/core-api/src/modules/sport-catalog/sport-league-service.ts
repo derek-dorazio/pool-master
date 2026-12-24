@@ -817,12 +817,6 @@ export class SportLeagueService {
     return this.deps.participants.findBySportLeague(sportLeagueId);
   }
 
-  /** The league's test participants, the only ones a test event's field takes (#2096). */
-  async listTestParticipants(sportLeagueId: string): Promise<Participant[]> {
-    await this.requireSportLeague(sportLeagueId);
-    return this.deps.participants.findBySportLeague(sportLeagueId, true);
-  }
-
   async updateRankings(
     sportLeagueId: string,
     rankings: readonly ParticipantRanking[],

@@ -10,7 +10,8 @@ import {
   roundPlacementBlocker,
   type RoundMatchup,
 } from '../../../packages/core-api/src/modules/events/bracket-reseed';
-import { findBracketProblems, type BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
+import type { BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
+import { findBracketProblems } from '../../../packages/core-api/src/modules/events/bracket-problems';
 import { bracketRoundSlots, reseedingBracketRoundSlots } from '../../support/round-slots';
 import { expectDefined } from '../../support/expect-defined';
 

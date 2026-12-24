@@ -367,30 +367,6 @@ describeRepositoryContract<ContestsWorld>(
       });
     });
 
-    describe('SportEventRepository.findBySeason', () => {
-      it('answers the Season\'s events by start, its draft included', async () => {
-        const w = world();
-        const later = await w.event({ startDate: at(72), championshipYear: 2031 });
-        const sooner = await w.event({ startDate: at(24), championshipYear: 2031 });
-        const draft = await w.event({ startDate: at(48), championshipYear: 2031, status: SportEventStatus.DRAFT });
-        const otherYear = await w.event({ startDate: at(36), championshipYear: 2032 });
-        const mine = [later.id, sooner.id, draft.id, otherYear.id];
-        expect(among(ids(await w.events.findBySeason(later.sportLeagueSeasonId)), mine)).toEqual([sooner.id, draft.id, later.id]);
-      });
-    });
-
-    describe('SportEventRepository.findReleasedBySeason', () => {
-      it('answers the Season\'s events past draft, by start', async () => {
-        const w = world();
-        const later = await w.event({ startDate: at(72), championshipYear: 2031 });
-        const sooner = await w.event({ startDate: at(24), championshipYear: 2031 });
-        const draft = await w.event({ startDate: at(48), championshipYear: 2031, status: SportEventStatus.DRAFT });
-        const otherYear = await w.event({ startDate: at(36), championshipYear: 2032 });
-        const mine = [later.id, sooner.id, draft.id, otherYear.id];
-        expect(among(ids(await w.events.findReleasedBySeason(later.sportLeagueSeasonId)), mine)).toEqual([sooner.id, later.id]);
-      });
-    });
-
     describe('SportEventRepository.findReleasedOfferableBySport', () => {
       it('answers the sport\'s released events a contest can be made on, by start, leaving out a draft', async () => {
         const w = world();

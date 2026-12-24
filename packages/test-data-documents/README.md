@@ -59,8 +59,7 @@ A run is safe to repeat and to resume after a run that stopped half way: what wa
 sent again. The events sync makes no event that has already started, so a set's EVENTS and FIELD
 documents load ahead of the first event, and its scores on later runs.
 
-## Converting a test data file
+## Where the sets came from
 
-`packages/core-api/scripts/seed-golf/to-documents.ts` converts a file of the old loader into sets,
-one per sport league; its usage is at its top. It is used once per file and is deleted with the old
-loader, after which the committed sets are the source.
+Each set was converted once from a file of the old test data loader, now deleted (#3290); its
+manifest's `provenance` says which. The committed sets are the source: a change is made to the set.

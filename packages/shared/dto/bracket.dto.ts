@@ -9,9 +9,6 @@ import { GameCancelledEntryConsequenceDtoSchema, SettledResultEntryConsequenceDt
 import { DateTimeSchema } from './common.dto';
 import { registerSchema } from './schema-registry';
 
-/** The most matches one bracket holds: a 128-place draw has 127. */
-export const BRACKET_MATCHES_MAX = 127;
-
 export const MatchStatusDtoSchema = z.enum(MatchStatus).describe('Where a match stands. COMPLETED once its result is in; CANCELLED when it was never played; POSTPONED when it was put off before it began and is still to be played, at its scheduledDate once a new time is set.');
 export const MatchEndingDtoSchema = z.enum(MatchEnding).describe('How a match with a result ended: PLAYED to its end; RETIREMENT, the loser stopped part way; WALKOVER, the loser never started; DEFAULT, the loser was disqualified. The winner wins in full every way.');
 const MatchSideOutcomeDtoSchema = z.enum(MatchSideOutcome).describe('How a side came out of its match: PENDING until the match is decided, then WON or LOST, or TIED for both sides of a game of a week that ended level (#792).');
@@ -119,61 +116,15 @@ export const SportEventRoundMatchResponseSchema = z.object({
 }).describe('One match of an event\'s bracket.');
 export type SportEventRoundMatchResponse = z.infer<typeof SportEventRoundMatchResponseSchema>;
 
-const MatchSideTeamDtoSchema = z.object({
-  sideNumber: sideNumber.describe('The side: 1 or 2.'),
-  sportEventParticipantId: z.uuid().nullable().describe('A field row of the event, or null when an earlier match\'s winner fills the side (or its team is not known yet).'),
-}).describe('The team on one side of a match.');
-
 /** Both sides of a match, once each: checked here rather than as a fixed-length array, so clients read a plain list. */
 const bothSides = <T extends z.ZodType<{ sideNumber: number }>>(side: T) => z.array(side)
   .refine((sides) => sides.length === 2 && new Set(sides.map((each) => each.sideNumber)).size === 2, { error: 'Name side 1 and side 2 once each.' });
-
-export const LoadSportEventBracketMatchSchema = z.object({
-  roundNumber: z.number().int().min(1).describe('A round the event has.'),
-  matchNumber: z.number().int().min(1).describe('Unique within its round (#2161): the match\'s place in the round and its display order.'),
-  sides: bothSides(MatchSideTeamDtoSchema.extend({
-    homeAway: HomeAwayDtoSchema.describe('Where the side plays game 1: NONE for both sides at a neutral site, else one HOME and one AWAY.'),
-  })).describe('Side 1 and side 2, once each. A synced game has its away team on side 1 and its home team on side 2.'),
-  isNeutralSite: z.boolean(),
-  scheduledDate: z.iso.datetime().nullable(),
-  advancesTo: z.object({
-    roundNumber: z.number().int().min(1).describe('A later round of this bracket.'),
-    matchNumber: z.number().int().min(1).describe('A match of that round.'),
-    sideNumber: sideNumber.describe('The side of that match the winner fills, which must not name a team.'),
-  }).nullable().describe('Where the winner moves on to; null for the final. In a league that reseeds, also null for each match of a round whose winners are placed by seed.'),
-  seedGroupCode: z.string().min(1).max(40).nullable().optional().describe('The code of the seed group of the event\'s competition the match is played inside (AFC, REGION_1, TOP_QUARTER); omitted or null for none. 422 BRACKET_SEED_GROUP_UNKNOWN for a code the competition does not have.'),
-}).describe('One match of a bracket being loaded. A team placed straight into a later round (a bye) is named on that match\'s side.');
-
-export const LoadSportEventBracketRequestSchema = z.object({
-  matches: z.array(LoadSportEventBracketMatchSchema).min(1).max(BRACKET_MATCHES_MAX),
-}).describe('The whole bracket: it replaces every match the event has. Each team appears at most once, there is exactly one final in the last round named, and two matches never advance to the same side.');
-export type LoadSportEventBracketRequest = z.infer<typeof LoadSportEventBracketRequestSchema>;
-
-export const UpdateSportEventRoundMatchRequestSchema = z.object({
-  sides: bothSides(MatchSideTeamDtoSchema).optional().describe('Both sides\' teams; omitted keeps them, and a null team empties its side. Only until the event is released.'),
-  isNeutralSite: z.boolean().optional(),
-  scheduledDate: z.iso.datetime().nullable().optional().describe('Omitted keeps it; null clears it.'),
-}).describe('One match edit. Its time and site can change at any point; its sides only until the event is released. Its spread has its own route (setMatchSpread).');
-export type UpdateSportEventRoundMatchRequest = z.infer<typeof UpdateSportEventRoundMatchRequestSchema>;
 
 const SetMatchSpreadRequestSchema = z.object({
   spread: z.number().min(-99.5).max(99.5).multipleOf(0.5).nullable()
     .describe('The points spread on side 1, in half points (-3.5: side 1 favoured by 3.5), or null to clear it. Once the event is released it can change only while nobody has picked the game, and never be cleared.'),
 }).describe('A game\'s spread (#720, #3673), the same on every event and in every league. No feed of ours sends one, so it is a plain entry: no override and no note.');
 export type SetMatchSpreadRequest = z.infer<typeof SetMatchSpreadRequestSchema>;
-
-const MatchSideResultRequestSchema = z.object({
-  sideNumber: sideNumber.describe('The side: 1 or 2.'),
-  score: z.number().int().min(0).nullable().describe('The side\'s score (games won, for a series), or null with the other side\'s null too.'),
-  shootoutScore: z.number().int().min(0).nullable().optional().describe('The side\'s kicks scored in a shoot-out, for a bracket match level after extra time in a sport settled that way; omitted or null with the other side\'s for none.'),
-}).describe('One side\'s result in a match.');
-
-export const RecordSportEventRoundMatchResultRequestSchema = z.object({
-  winnerSideNumber: sideNumber.nullable().describe('The side that won; null for a tie (#792), which needs both scores, level. Only a game of a week, which forms no bracket, can end in a tie.'),
-  sides: bothSides(MatchSideResultRequestSchema).describe('Side 1 and side 2, once each: both scores or neither.'),
-  ending: MatchEndingDtoSchema.optional().describe('How the match ended; omitted is PLAYED. A RETIREMENT or DEFAULT takes both scores or neither, and the winner\'s may be the lower (where it stopped); a WALKOVER takes no scores. Neither a tie nor a shoot-out ends early.'),
-}).describe('A match\'s result: who won, or a tie, and both scores or neither. A match that ended early says how (ending). The winner\'s score must be the higher, except in a bracket match of a sport settled by shoot-out, where a level score takes both shoot-out scores and the winner\'s shoot-out score is the higher. Shoot-out scores are refused anywhere else. A tie, only in a game of a week, has level scores.');
-export type RecordSportEventRoundMatchResultRequest = z.infer<typeof RecordSportEventRoundMatchResultRequestSchema>;
 
 export const SaveGameSideLineRequestSchema = z.object({
   periodScores: z.array(z.object({
@@ -225,11 +176,6 @@ export const SportEventRoundMatchupsResponseSchema = z.object({
 }).describe('The pairing the server proposes for a reseeded round: in each region the best seed left hosts the worst, the second best the second worst, and a team already holding its place keeps it.');
 export type SportEventRoundMatchupsResponse = z.infer<typeof SportEventRoundMatchupsResponseSchema>;
 
-export const SetSportEventRoundMatchupsRequestSchema = z.object({
-  matches: z.array(RoundMatchupDtoSchema).min(1).max(BRACKET_MATCHES_MAX).describe('Every match of the round, once each.'),
-}).describe('A reseeded round\'s teams, all at once. Every team left in the round plays once, in its own region, and a team holding its place (a bye, a linked winner) keeps it.');
-export type SetSportEventRoundMatchupsRequest = z.infer<typeof SetSportEventRoundMatchupsRequestSchema>;
-
 // --- Published contract (#192) -------------------------------------------------
 registerSchema('MatchStatusDto', MatchStatusDtoSchema);
 registerSchema('MatchEndingDto', MatchEndingDtoSchema);
@@ -240,8 +186,6 @@ registerSchema('GamePeriodScoreDto', GamePeriodScoreDtoSchema);
 registerSchema('GameSideResultDto', GameSideResultDtoSchema);
 registerSchema('SportEventRoundMatchGameDto', SportEventRoundMatchGameDtoSchema);
 registerSchema('MatchAdvancementDto', MatchAdvancementDtoSchema);
-registerSchema('MatchSideTeamDto', MatchSideTeamDtoSchema);
-registerSchema('MatchSideResultRequest', MatchSideResultRequestSchema);
 registerSchema('SlotPeriodsDto', SlotPeriodsDtoSchema);
 registerSchema('SportEventRoundSlotDto', SportEventRoundSlotDtoSchema);
 registerSchema('SportEventRoundMatchDto', SportEventRoundMatchDtoSchema);
@@ -250,9 +194,6 @@ registerSchema('SaveGameSideLineResponse', SaveGameSideLineResponseSchema);
 registerSchema('SportEventRoundMatchResponse', SportEventRoundMatchResponseSchema);
 registerSchema('SquaresGameChoiceDto', SquaresGameChoiceDtoSchema);
 registerSchema('SquaresGameChoicesResponse', SquaresGameChoicesResponseSchema);
-registerSchema('LoadSportEventBracketRequest', LoadSportEventBracketRequestSchema);
-registerSchema('UpdateSportEventRoundMatchRequest', UpdateSportEventRoundMatchRequestSchema);
-registerSchema('RecordSportEventRoundMatchResultRequest', RecordSportEventRoundMatchResultRequestSchema);
 registerSchema('SaveGameSideLineRequest', SaveGameSideLineRequestSchema);
 registerSchema('SetMatchSpreadRequest', SetMatchSpreadRequestSchema);
 registerSchema('EnterGameKickoffRequest', EnterGameKickoffRequestSchema);
@@ -260,4 +201,3 @@ registerSchema('EnterGameStatusRequest', EnterGameStatusRequestSchema);
 registerSchema('EnterGameStatusResponse', EnterGameStatusResponseSchema);
 registerSchema('RoundMatchupDto', RoundMatchupDtoSchema);
 registerSchema('SportEventRoundMatchupsResponse', SportEventRoundMatchupsResponseSchema);
-registerSchema('SetSportEventRoundMatchupsRequest', SetSportEventRoundMatchupsRequestSchema);

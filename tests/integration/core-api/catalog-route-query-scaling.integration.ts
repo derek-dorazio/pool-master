@@ -117,16 +117,6 @@ async function seedSportLeagueEvents(events: number) {
   return { sportLeague, rootAdmin: await createTestUser({ isRootAdmin: true }) };
 }
 
-/** A root admin, and an event of its own league with 2 golfers on its field and `candidates` more who are not. */
-async function seedFieldCandidates(candidates: number) {
-  const prisma = getPrisma();
-  const { event } = await seedEventWithField(2, { ownSportLeague: true });
-  for (let index = 0; index < candidates; index += 1) {
-    await prisma.participant.create({ data: { sportLeagueId: event.sportLeagueId, name: `Candidate ${randomUUID().slice(0, 8)}`, participantType: 'INDIVIDUAL', status: 'ACTIVE', ranking: index + 1 } });
-  }
-  return { event, rootAdmin: await createTestUser({ isRootAdmin: true }) };
-}
-
 /** A root admin, and a golf event with `rounds` scheduled rounds a day apart. */
 async function seedEventRounds(rounds: number) {
   const prisma = getPrisma();
@@ -210,32 +200,6 @@ describe('sport catalog reads cost the same statements for 2 rows as for 20', ()
       seed: async (participants) => ({ sportLeague: await seedSportLeague(participants), rootAdmin: await createTestUser({ isRootAdmin: true }) }),
       call: ({ sportLeague, rootAdmin }) => get(`/api/v1/sport-leagues/${sportLeague.id}/participants`, rootAdmin),
       rowsShown: (response) => okBody(response, ParticipantListResponseSchema).participants.length,
-    });
-  });
-
-  it("GET a sport league's test participants: the same statements for 2 as for 20 (#2096)", async () => {
-    await expectConstantQueries({
-      route: 'GET /api/v1/sport-leagues/{sportLeagueId}/test-participants',
-      seed: async (participants) => {
-        const sportLeague = await seedSportLeague(participants);
-        await getPrisma().participant.updateMany({ where: { sportLeagueId: sportLeague.id }, data: { isTestData: true } });
-        return { sportLeague, rootAdmin: await createTestUser({ isRootAdmin: true }) };
-      },
-      call: ({ sportLeague, rootAdmin }) => get(`/api/v1/sport-leagues/${sportLeague.id}/test-participants`, rootAdmin),
-      rowsShown: (response) => okBody(response, ParticipantListResponseSchema).participants.length,
-    });
-  });
-
-  it("GET who can join an event's field: the same statements for 2 candidates as for 20, and none already on the field (#3136)", async () => {
-    await expectConstantQueries({
-      route: 'GET /api/v1/events/{eventId}/field-candidates',
-      seed: seedFieldCandidates,
-      call: ({ event, rootAdmin }) => get(`/api/v1/events/${event.id}/field-candidates`, rootAdmin),
-      rowsShown: (response) => {
-        const { participants } = okBody(response, ParticipantListResponseSchema);
-        for (const participant of participants) expect(participant.name).toMatch(/^Candidate /);
-        return participants.length;
-      },
     });
   });
 

@@ -784,9 +784,9 @@ roster or field sync creating the participant) resolves it too: each mapping wri
 The mapping's sport league and participant type keep a team and a player with the same raw id
 apart.
 
-**Load sport data is test data only.** It never creates a production participant the sync would
-match differently: test rows carry the feed id ([`SPORT-DATA-LOADING.md`](SPORT-DATA-LOADING.md)
-*Feed ids*).
+**Test data is loaded only as documents.** A test data set's teams and players carry the feed's
+ids where the provider serves them, so the sync matches them as its own
+([`PROVIDER-DOCUMENT-LOADING.md`](PROVIDER-DOCUMENT-LOADING.md) *Test data as documents*).
 
 ### Tiers and prices
 

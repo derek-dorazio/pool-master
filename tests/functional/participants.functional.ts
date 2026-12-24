@@ -1,6 +1,8 @@
 import { deleteTestSportLeagues, testSlotId } from '../support/test-slots';
 import { randomUUID } from 'node:crypto';
-import { createParticipant, deleteTestSlot, listEventParticipants, updateParticipant, type Client, type UpdateParticipantResponses } from '@poolmaster/contract/sdk';
+import { ParticipantResponseSchema } from '@poolmaster/shared/dto';
+import { expectMatchesSchema } from '../support/expect-matches-schema';
+import { deleteTestSlot, listEventParticipants, updateParticipant, type Client, type UpdateParticipantResponses } from '@poolmaster/contract/sdk';
 import { expectDefined } from '../support/expect-defined';
 import { deleteTestDataLeagues } from '../support/test-data-league';
 import { loadedRaces } from './loaded-race';
@@ -64,20 +66,13 @@ afterAll(async () => {
 });
 
 describe('SDK Functional: Participants', () => {
-  it('refuses participant create and update to a user without the root-admin claim', async () => {
+  it('refuses a participant update to a user without the root-admin claim, leaving its name', async () => {
     const sportLeagueId = await golfTourId();
     const existing = await getFunctionalPrisma().participant.create({
       data: { sportLeagueId, name: `FAPI Existing ${randomUUID()}`, participantType: 'INDIVIDUAL' },
     });
     createdParticipantIds.push(existing.id);
     const user = await buildRegisteredUser({ displayName: 'Participant Write Denial User' });
-
-    const created = await createParticipant({
-      throwOnError: false,
-      client: user.client,
-      body: { sportLeagueId, name: 'Should Not Exist', participantType: 'INDIVIDUAL' },
-    });
-    expectFunctionalError(created, { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
 
     const updated = await updateParticipant({
       throwOnError: false,
@@ -89,7 +84,6 @@ describe('SDK Functional: Participants', () => {
 
     const unchanged = await getFunctionalPrisma().participant.findUniqueOrThrow({ where: { id: existing.id } });
     expect(unchanged.name).toBe(existing.name);
-    await expect(getFunctionalPrisma().participant.count({ where: { name: 'Should Not Exist' } })).resolves.toBe(0);
   });
 
   it('lets a root admin correct a fed participant\'s name with a note, opening a standing correction in the admin\'s name (#3285)', async () => {
@@ -104,7 +98,7 @@ describe('SDK Functional: Participants', () => {
       body: { name: `${name} (renamed)`, note: 'The tour spells it so.' },
     });
     expect(updated.response?.status).toBe(200);
-    expect(updated.data?.participant.name).toBe(`${name} (renamed)`);
+    expect(expectMatchesSchema(ParticipantResponseSchema, updated.data).participant.name).toBe(`${name} (renamed)`);
     await expect(getFunctionalPrisma().adminOverride.findMany({ where: { participantId }, select: { fact: true, kind: true, status: true, enteredByUserId: true, note: true } })).resolves.toEqual([
       { fact: 'PARTICIPANT_NAME', kind: 'CORRECTION', status: 'OPEN', enteredByUserId: admin.userId, note: 'The tour spells it so.' },
     ]);
@@ -125,30 +119,21 @@ describe('SDK Functional: Participants', () => {
     await expect(getFunctionalPrisma().adminOverride.count({ where: { participantId } })).resolves.toBe(0);
   });
 
-  it('in a provider-synced league, creates a participant with the feed id or as test data, refuses one with neither with 409, and removes a test slot with 204, keeping a test participant on no field', async () => {
+  it('in a provider-synced league, removes a test slot with 204, keeping a test participant on no field', async () => {
     const { id: sportLeagueId } = await insertTestSportLeague(getFunctionalPrisma(), { sport: Sport.GOLF, name: `FAPI Synced Tour ${randomUUID()}` });
     createdSportLeagueIds.push(sportLeagueId);
     await syncLeagueTo(getFunctionalPrisma(), sportLeagueId, 'pga');
     const admin = await buildRegisteredUser({ displayName: 'Synced Participant Root Admin' });
     await promoteToRootAdmin(admin);
-    const create = (body: { name: string; feedId?: string; isTestData?: boolean }) => createParticipant({
-      throwOnError: false,
-      client: admin.client, body: { sportLeagueId, participantType: 'INDIVIDUAL', ...body },
-    });
-
-    const mapped = await create({ name: `FAPI Mapped ${randomUUID()}`, feedId: `fapi-${randomUUID()}` });
-    const test = await create({ name: `FAPI Test ${randomUUID()}`, isTestData: true });
-    const unmapped = await create({ name: `FAPI Unmapped ${randomUUID()}` });
+    // A test participant on no field.
+    const test = await getFunctionalPrisma().participant.create({ data: { sportLeagueId, name: `FAPI Test ${randomUUID()}`, participantType: 'INDIVIDUAL', isTestData: true } });
     const slotId = await testSlotId(getFunctionalPrisma(), sportLeagueId, new Date('2087-04-10T12:00:00.000Z'));
     const removed = await deleteTestSlot({ throwOnError: false, client: admin.client, path: { sportLeagueId, seasonSlotId: slotId } });
 
-    expect(mapped.response?.status).toBe(201);
-    expect(test.response?.status).toBe(201);
-    expectFunctionalError(unmapped, { status: 409, code: 'PARTICIPANT_FEED_ID_REQUIRED' });
     expect(removed.response?.status).toBe(204);
     await expect(getFunctionalPrisma().sportLeagueSeasonCompetitionSlot.count({ where: { id: slotId } })).resolves.toBe(0);
     // The removal takes only test participants from the slot's own field; this one was on no field, so it stays.
-    await expect(getFunctionalPrisma().participant.count({ where: { id: test.data?.participant.id } })).resolves.toBe(1);
+    await expect(getFunctionalPrisma().participant.count({ where: { id: test.id } })).resolves.toBe(1);
   });
 
   it('ignores an injury status a client still sends on a participant update, saving the rest and answering no injury status', async () => {

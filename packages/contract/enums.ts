@@ -815,8 +815,8 @@ export const ContestTypeOrder = alphabeticalOrder('ContestType');
  * ONE_SLOT: the commissioner picks one of them (tiered, budget, sweepstakes, squares, a week's
  * pick'em). ALL_LISTED: every listed slot of one event (a bracket, a whole-playoffs pool).
  * FROM_SLOT: a starting slot and every later listed slot of its Season (survivor). SEASON: every
- * listed slot of the Season, across its competitions (a full-tournament sweepstake, #2971), for
- * the contest types `allowsSeasonCoverage` names. Mirrors `PrismaTemplateCoverageMode`.
+ * listed slot of the Season, across its competitions (a full-tournament sweepstake, survivor or
+ * pick'em, #2971), for the contest types `allowsSeasonCoverage` names. Mirrors `PrismaTemplateCoverageMode`.
  */
 export const TemplateCoverageMode = {
   ONE_SLOT: 'ONE_SLOT',

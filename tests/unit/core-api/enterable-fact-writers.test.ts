@@ -60,10 +60,7 @@ describe('the writers of a Game\'s kickoff and period scores', () => {
     const finalWrite = (results: Pick<MatchResultService, 'saveSideFinal'>) =>
       // @ts-expect-error A side's final score with no source.
       results.saveSideFinal('event', 'game', 1, null);
-    const enteredResult = (results: Pick<MatchResultService, 'enterResult'>) =>
-      // @ts-expect-error A result entered by hand with no source.
-      results.enterResult('event', { roundNumber: 1, matchNumber: 1 }, { winnerSideNumber: 1, sides: [] });
-    expect([repositoryWrite, serviceEntry, sideWrite, finalWrite, enteredResult].map((each) => each.length)).toEqual([1, 1, 1, 1, 1]);
+    expect([repositoryWrite, serviceEntry, sideWrite, finalWrite].map((each) => each.length)).toEqual([1, 1, 1, 1]);
   });
 
   it('refuse at compile time a field save that writes a row\'s ranking, seed, odds or status and names no source, and a field sync\'s write that names none (#3286)', () => {
