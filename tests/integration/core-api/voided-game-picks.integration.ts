@@ -628,7 +628,7 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
     const needsAction = async (admin: Awaited<ReturnType<typeof createTestUser>>) => zProviderSyncFindingCountsResponse.parse((await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/sync-findings/counts', headers: admin.headers })).json()).needsAction;
     const scoresOf = async (game: Game) => (await getPrisma().sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: game.id, gameNumber: 1 }, select: { sideResults: { select: { sportEventRoundMatchSideId: true, score: true }, orderBy: { sportEventRoundMatchSideId: 'asc' } } } })).sideResults;
 
-    it('raises one FEED_CORRECTION_PAST_WINDOW warning on the event for a final that differs from the stored one, counting the side that differs, writing nothing, and moves the needs-action count', async () => {
+    it('raises one FEED_CORRECTION_PAST_WINDOW warning on the event for a final that differs from the stored one, counting the sides that differ in the latest batch, writing nothing, and moves the needs-action count', async () => {
       const { week, admin, played, feedSays } = await completedWithoutTheCancelledGame(new Date(Date.now() - 3 * HOUR_MS), { otherPlayed: true });
       await syncTheWeek(week.event.id);
       const stored = await scoresOf(played);
@@ -636,10 +636,11 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
 
       await withCorrectionWindowClosed(admin, async () => {
         expect(await feedSays(ProviderGameState.FINAL, [31, 3], played)).toMatchObject({ updatesPersisted: 0 });
-        expect(await feedSays(ProviderGameState.FINAL, [31, 3], played)).toMatchObject({ updatesPersisted: 0 });
+        expect(await lateCorrections(week.event.id)).toEqual([expect.objectContaining({ reasonCount: 1, seenCount: 1 })]);
+        expect(await feedSays(ProviderGameState.FINAL, [31, 4], played)).toMatchObject({ updatesPersisted: 0 });
       });
 
-      expect(await lateCorrections(week.event.id)).toEqual([{ status: ProviderSyncFindingStatus.OPEN, severity: ProviderSyncFindingSeverity.WARNING, reasonCount: 1, seenCount: 2 }]);
+      expect(await lateCorrections(week.event.id)).toEqual([{ status: ProviderSyncFindingStatus.OPEN, severity: ProviderSyncFindingSeverity.WARNING, reasonCount: 2, seenCount: 2 }]);
       expect(await scoresOf(played)).toEqual(stored);
       expect(await needsAction(admin)).toBe(before + 1);
     });
@@ -655,7 +656,29 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
       expect(await lateCorrections(week.event.id)).toEqual([]);
     });
 
-    it('resolves once a root admin corrects the stored final to the feed\'s, taken past the window, and the feed sends it again', async () => {
+    it('resolves once a root admin enters the feed\'s final, taken past the window, with no further batch of the feed, so it leaves the needs-action count, where the change of the settled final raises its own Re-settle finding', async () => {
+      const { week, admin, played, feedSays } = await completedWithoutTheCancelledGame(new Date(Date.now() - 3 * HOUR_MS), { otherPlayed: true });
+      await syncTheWeek(week.event.id);
+      const { id: playedGameId } = await getPrisma().sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: played.id, gameNumber: 1 }, select: { id: true } });
+      let raised = 0;
+
+      await withCorrectionWindowClosed(admin, async () => {
+        await feedSays(ProviderGameState.FINAL, [31, 3], played);
+        raised = await needsAction(admin);
+        const corrected = await getApp().inject({
+          method: 'PUT', url: `/api/v1/events/${week.event.id}/games/${playedGameId}/sides/${String(HOME_SIDE)}/line`, headers: admin.headers, payload: sideLineBody({ final: { score: 31 }, note: NOTE }),
+        });
+        expect(corrected.statusCode).toBe(200);
+      });
+
+      expect(await lateCorrections(week.event.id)).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.RESOLVED })]);
+      expect(await scoresOf(played)).toEqual(expect.arrayContaining([expect.objectContaining({ score: 31 })]));
+      // The late correction leaves the count; the admin's change of the settled final raises its own Re-settle finding in its place.
+      expect(await getPrisma().providerSyncFinding.count({ where: { sportEventId: week.event.id, kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT, status: ProviderSyncFindingStatus.OPEN } })).toBe(1);
+      expect(await needsAction(admin)).toBe(raised - 1 + 1);
+    });
+
+    it('resolves on a later refused batch of the feed that agrees with the stored final, a root admin having corrected it past the window', async () => {
       const { week, admin, played, feedSays } = await completedWithoutTheCancelledGame(new Date(Date.now() - 3 * HOUR_MS), { otherPlayed: true });
       await syncTheWeek(week.event.id);
       const { id: playedGameId } = await getPrisma().sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: played.id, gameNumber: 1 }, select: { id: true } });

@@ -765,6 +765,7 @@ enum PrismaProviderSyncFindingReason {
   GAME_AMBIGUOUS_ON_DAY
   SLOT_GAME_NOT_MATCHED
   ROUNDS_NOT_SCORED
+  RESULTS_DIFFER_FROM_STORED
 }
 
 /// Where a sync finding stands (#1999).

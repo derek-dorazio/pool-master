@@ -28,7 +28,7 @@ import {
 } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
 import { expect } from '@jest/globals';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
-import { CompetitionFieldSource, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity } from '@poolmaster/shared/domain';
+import { CompetitionFieldSource, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity } from '@poolmaster/shared/domain';
 import { scoringFamilyForEvent, type ScoringFamilyModule } from '../../../packages/core-api/src/modules/scoring-families';
 import { strokePlayScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/stroke-play';
 import { fakeLogger } from '../../support/fake-logger';
@@ -334,14 +334,14 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
         return { findings, persist, differsFromStored, persisted };
       };
 
-      it('raises FEED_CORRECTION_PAST_WINDOW on the event with how many results differ, by its family\'s own count, and writes nothing', async () => {
+      it('raises FEED_CORRECTION_PAST_WINDOW on the event with how many results differ as its reason (written again on each raise), by its family\'s own count, and writes nothing', async () => {
         const { findings, persist, differsFromStored, persisted } = await publishPastWindow(2);
 
         expect(persist).not.toHaveBeenCalled();
         expect(persisted).toMatchObject({ updatesPersisted: 0 });
         expect(differsFromStored).toHaveBeenCalledWith(expect.anything(), { id: 'evt-1', fieldSource: CompetitionFieldSource.FEED }, correction);
         expect(findings.raisedOfProvider).toEqual([[{ id: PROVIDER_ROW_ID, code: ProviderCode.BALLDONTLIE }, [expect.objectContaining({
-          kind: ProviderSyncFindingKind.FEED_CORRECTION_PAST_WINDOW, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: 'league-1', sportEventId: 'evt-1', reasonCount: 2,
+          kind: ProviderSyncFindingKind.FEED_CORRECTION_PAST_WINDOW, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: 'league-1', sportEventId: 'evt-1', reason: ProviderSyncFindingReason.RESULTS_DIFFER_FROM_STORED, reasonCount: 2,
         })]]]);
         expect(findings.resolvedOfEvent).toEqual([]);
       });

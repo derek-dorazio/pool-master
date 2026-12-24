@@ -441,6 +441,7 @@ export const enUS = {
       GAME_AMBIGUOUS_ON_DAY: 'More than one game of its two teams on its day',
       SLOT_GAME_NOT_MATCHED: 'The confirmed game\'s Game is not matched',
       ROUNDS_NOT_SCORED: 'Rounds the feed neither scored nor called off',
+      RESULTS_DIFFER_FROM_STORED: 'Results that differ from the stored ones',
     },
     ProviderSyncFindingStatus: {
       OPEN: 'Open',

@@ -20,6 +20,7 @@ import { GameStatusEntry } from '../../../packages/core-api/src/modules/events/g
 import { eightTeamBracket } from '../../support/bracket-fixtures';
 import { expectDefined } from '../../support/expect-defined';
 import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
+import { recordingEntryConsequences } from '../../support/admin-entry-consequences';
 import { standingOverrideOn } from '../../support/standing-overrides';
 
 // A root admin calls a single game off (#3284): written through the status owner's move, with an
@@ -55,6 +56,7 @@ function entry({ isTest = false, status = MatchStatus.SCHEDULED }: { isTest?: bo
     openMany: async () => { throw new Error('A Game entry opens one override at a time.'); },
     closeManyByAdmin: async () => { throw new Error('A Game entry closes one override at a time.'); },
   };
+  const recording = recordingEntryConsequences();
   const statusEntry = calledVia(new GameStatusEntry({
     sportEvents: { findHandEntryState: async () => (isTest === null ? null : { testEvent: isTest, fedKinds: isTest ? [] : [ProviderSyncKind.SCORES] }) },
     results: { enterGameStatus },
@@ -63,9 +65,10 @@ function entry({ isTest = false, status = MatchStatus.SCHEDULED }: { isTest?: bo
     contests: { findSquaresOnGames },
     overrides,
     entries: new AdminOverrideEntries({ overrides, scopeLocks: overrides }),
+    consequences: recording.consequences,
     now: () => NOW,
   }), viaAdmin());
-  return { statusEntry, bracket, match, gameOneId, enterGameStatus, countStandingOnMatch, findSquaresOnGames, opened, closed, locked };
+  return { statusEntry, bracket, match, gameOneId, enterGameStatus, countStandingOnMatch, findSquaresOnGames, opened, closed, locked, feedCorrectionsResolved: recording.feedCorrectionsResolved };
 }
 
 const CANCELLED_REACH = { reach: AdminEntryReach.GAME_CANCELLED, pickContestCount: 2, pickCount: 7, squaresContestCount: 1 };
@@ -79,8 +82,8 @@ describe('GameStatusEntry', () => {
     expect(locked).toEqual([{ scope: { kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: EVENT_ID }, readsBefore: 0 }]);
   });
 
-  it('cancels a synced game through the status owner, opens a CORRECTION on the Game with the note, and answers the picks and contests the cancellation reaches', async () => {
-    const { statusEntry, bracket, match, gameOneId, enterGameStatus, countStandingOnMatch, findSquaresOnGames, opened } = entry();
+  it('cancels a synced game through the status owner, opens a CORRECTION on the Game with the note, resolves the event\'s feed correction past the window (#3798), and answers the picks and contests the cancellation reaches', async () => {
+    const { statusEntry, bracket, match, gameOneId, enterGameStatus, countStandingOnMatch, findSquaresOnGames, opened, feedCorrectionsResolved } = entry();
 
     const answer = await statusEntry.enter(EVENT_ID, gameOneId, MatchStatus.CANCELLED, ADMIN);
 
@@ -90,6 +93,7 @@ describe('GameStatusEntry', () => {
     // Only squares contests not yet ended are reached.
     expect(findSquaresOnGames).toHaveBeenCalledWith([gameOneId], [ContestStatus.DRAFT, ContestStatus.OPEN, ContestStatus.ACTIVE]);
     expect(opened).toEqual([{ subject: { fact: AdminOverrideFact.GAME_STATUS, subjectId: gameOneId }, kind: AdminOverrideKind.CORRECTION, note: ADMIN.note }]);
+    expect(feedCorrectionsResolved).toEqual([EVENT_ID]);
   });
 
   it('refuses every status but cancelled with 422 GAME_STATUS_INVALID before it reads or writes: in progress and completed follow from scores', async () => {
@@ -126,7 +130,7 @@ describe('GameStatusEntry', () => {
     const second = await again.statusEntry.enter(EVENT_ID, again.gameOneId, MatchStatus.CANCELLED, { userId: 'admin-1', note: null });
 
     expect([first.entry, second.entry]).toEqual([CANCELLED_REACH, null]);
-    expect([fresh.opened, again.opened, fresh.locked, again.locked]).toEqual([[], [], [], []]);
+    expect([fresh.opened, again.opened, fresh.locked, again.locked, fresh.feedCorrectionsResolved]).toEqual([[], [], [], [], []]);
     expect(again.enterGameStatus).toHaveBeenCalledWith(EVENT_ID, again.gameOneId, MatchStatus.CANCELLED);
   });
 

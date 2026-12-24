@@ -1,6 +1,7 @@
 import { AdminEntryReach } from '@poolmaster/shared/domain';
 import type { SlotStatusState } from '@poolmaster/shared/db';
-import { MatchStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
+import { MatchStatus, ProviderSyncFindingKind, SeasonSlotStatus, SportEventStatus, type SportEvent } from '@poolmaster/shared/domain';
+import { buildSportEvent } from '../../factories';
 import { AdminEntryConsequences } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry-consequence';
 
 // The one step every root admin entry of a result takes for a settled slot (#3284, in #3346's
@@ -18,8 +19,10 @@ function slot(status: SeasonSlotStatus): SlotStatusState {
 const AUTOMATIC = { seasonSlotId: SLOT_ID, resettles: { contests: 2, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } };
 
 /** The step over an event whose one slot has `status`, and a Re-settle whose year is closed or not. */
-function consequencesOf(status: SeasonSlotStatus, { yearClosed = false, queued = true }: { yearClosed?: boolean; queued?: boolean } = {}) {
+function consequencesOf(status: SeasonSlotStatus, { yearClosed = false, queued = true, event = null }: { yearClosed?: boolean; queued?: boolean; event?: SportEvent | null } = {}) {
   const asked: string[] = [];
+  /** Each feed correction past the window the step resolved (#3798). */
+  const resolved: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId: string }[] = [];
   const consequences = new AdminEntryConsequences({
     slots: { findBySportEvents: async () => { asked.push('slots'); return [slot(status)]; } },
     contests: { findSquaresOnGames: async () => { asked.push('squares'); return []; } },
@@ -27,13 +30,26 @@ function consequencesOf(status: SeasonSlotStatus, { yearClosed = false, queued =
       automaticResettleOf: async () => { asked.push('automatic'); return { automaticResettle: AUTOMATIC, yearClosed }; },
       queuedResettleOf: async (seasonSlotId) => { asked.push('queued'); return queued ? { seasonSlotId, dueAt: DUE } : null; },
     },
+    events: { findById: async () => event },
+    findings: { resolveOfEvent: async (input) => { resolved.push(input); return 1; } },
   });
-  return { consequences, asked };
+  return { consequences, asked, resolved };
 }
 
 const ROUND_CHANGE = { sportEventId: EVENT_ID, seasonSlotIds: [SLOT_ID], changedGames: [] };
 
 describe('AdminEntryConsequences', () => {
+  it('resolves a completed event\'s feed correction past its window once a root admin has entered a result on it, and nothing for an event still being played or one gone (#3798)', async () => {
+    const completed = consequencesOf(SeasonSlotStatus.COMPLETED, { event: buildSportEvent({ id: EVENT_ID, sportLeagueId: 'league-1', status: SportEventStatus.COMPLETED }) });
+    const live = consequencesOf(SeasonSlotStatus.IN_PROGRESS, { event: buildSportEvent({ id: EVENT_ID, status: SportEventStatus.IN_PROGRESS }) });
+    const gone = consequencesOf(SeasonSlotStatus.IN_PROGRESS);
+
+    await Promise.all([completed, live, gone].map(({ consequences }) => consequences.resolveFeedCorrection(EVENT_ID)));
+
+    expect(completed.resolved).toEqual([{ kind: ProviderSyncFindingKind.FEED_CORRECTION_PAST_WINDOW, sportLeagueId: 'league-1', sportEventId: EVENT_ID }]);
+    expect([live.resolved, gone.resolved]).toEqual([[], []]);
+  });
+
   it('names the automatic Re-settle of a COMPLETED slot the change is in, with the settled slots it read for the writer, then the Re-settle the write left queued', async () => {
     const { consequences } = consequencesOf(SeasonSlotStatus.COMPLETED);
 

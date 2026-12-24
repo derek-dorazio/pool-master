@@ -24,7 +24,7 @@ import {
   LiveScoreResultSchema,
   type LiveScoreResult,
 } from '@poolmaster/shared/dto';
-import { AdminOverrideLockScope, providerRowOf, type ProviderCode, JobErrorType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, eventTakesScores, SportEventStatus } from '@poolmaster/shared/domain';
+import { AdminOverrideLockScope, providerRowOf, type ProviderCode, JobErrorType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingReason, eventTakesScores, SportEventStatus } from '@poolmaster/shared/domain';
 import type { LiveScoreTargetRead } from '@poolmaster/shared/db';
 import type { SyncWriteDiagnostics } from './sync-write-diagnostics';
 import { emptySyncWriteDiagnostics } from './sync-write-diagnostics';
@@ -332,7 +332,7 @@ async function raiseLateCorrection(deps: LiveScorePublisherDeps, sportEvent: Liv
     { action: 'liveScore.publish.lateCorrection', data: { providerCode: deps.providerCode, sportEventId: sportEvent.id, differing: count } },
     'Raised a feed correction past the event\'s correction window: its results differ from the stored ones, and none is written',
   );
-  await deps.findings.raiseOfProvider(providerRowOf(deps), [{ ...at, severity: ProviderSyncFindingSeverity.WARNING, providerValue: null, providerValueName: null, reasonCount: count }]);
+  await deps.findings.raiseOfProvider(providerRowOf(deps), [{ ...at, severity: ProviderSyncFindingSeverity.WARNING, providerValue: null, providerValueName: null, reason: ProviderSyncFindingReason.RESULTS_DIFFER_FROM_STORED, reasonCount: count }]);
 }
 
 /** The family's count of a refused batch's results that differ, for a batch of the category it accepts; null for any other. */

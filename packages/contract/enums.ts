@@ -1480,6 +1480,8 @@ export const ProviderSyncFindingReason = {
   SLOT_GAME_NOT_MATCHED: 'SLOT_GAME_NOT_MATCHED',
   /** Rounds of a completed event the feed neither scored nor called off; the finding's `reasonCount` says how many (#3523). */
   ROUNDS_NOT_SCORED: 'ROUNDS_NOT_SCORED',
+  /** Results the feed sent past a completed event's correction window that differ from the stored ones; the finding's `reasonCount` says how many (#3798). */
+  RESULTS_DIFFER_FROM_STORED: 'RESULTS_DIFFER_FROM_STORED',
 } as const;
 export type ProviderSyncFindingReason = (typeof ProviderSyncFindingReason)[keyof typeof ProviderSyncFindingReason];
 /** The order the reasons are listed in. */
@@ -1502,6 +1504,7 @@ export const ProviderSyncFindingReasonOrder = explicitOrder<ProviderSyncFindingR
   [ProviderSyncFindingReason.GAME_AMBIGUOUS_ON_DAY]: 15,
   [ProviderSyncFindingReason.SLOT_GAME_NOT_MATCHED]: 16,
   [ProviderSyncFindingReason.ROUNDS_NOT_SCORED]: 17,
+  [ProviderSyncFindingReason.RESULTS_DIFFER_FROM_STORED]: 18,
 });
 
 /**
