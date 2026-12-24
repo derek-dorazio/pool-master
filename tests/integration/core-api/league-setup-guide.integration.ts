@@ -10,7 +10,7 @@ import {
   cleanupTestData,
   createTestUser,
   getApp,
-  getPrisma,
+  getAppPrisma, getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
   type TestUserResult,
@@ -119,7 +119,7 @@ describe('League setup guide routes (#2705)', () => {
 
 describe('PrismaLeagueSetupGuideRepository (#2705)', () => {
   it('answers no facts for a league id that has no league row, so the service can refuse it as not found', async () => {
-    const repository = new PrismaLeagueSetupGuideRepository(getPrisma());
+    const repository = new PrismaLeagueSetupGuideRepository(getAppPrisma());
 
     await expect(repository.readFacts(randomUUID())).resolves.toBeNull();
   });

@@ -23,7 +23,7 @@ const createdSportLeagueIds: string[] = [];
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
   const leagues = { sportLeagueId: { in: createdSportLeagueIds } };
-  const events = new PrismaSportEventRepository(getPrisma());
+  const events = new PrismaSportEventRepository(getAppPrisma());
   for (const { id } of await getPrisma().sportEvent.findMany({ where: leagues, select: { id: true } })) await events.delete(id);
   // A participant's overrides go first, as its own delete takes them (#3285).
   await getPrisma().adminOverride.deleteMany({ where: { participant: leagues } });

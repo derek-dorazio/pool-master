@@ -92,7 +92,7 @@ async function unitOfWorkPlugin(fastify: FastifyInstance, opts: UnitOfWorkRoutes
       let returned: unknown;
       try {
         // Its units of work are named by the route, for the report of a slow one (#3739).
-        returned = await namingUnitsOfWork({ entry: 'route', name: `${request.method} ${request.routeOptions.url ?? request.url}` }, () => opts.unitOfWork.run(async () => {
+        returned = await namingUnitsOfWork({ entry: 'route', name: `${request.method} ${request.routeOptions.url ?? 'unmatched'}` }, () => opts.unitOfWork.run(async () => {
           // The unit's first lock, where a signed-in actor sends the write: the actor's own row,
           // key share, so the actor's delete waits for this unit and a write behind a delete finds
           // the account gone instead of failing an insert that names it (#3580).

@@ -8,7 +8,7 @@ import { SportEventStatus } from '@poolmaster/shared/domain';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { expectDefined } from '../../support/expect-defined';
 import { createMatchRow, rowSideTeam } from '../../support/match-rows';
-import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, seedFootballWeek } from '../list-route-seeds';
 
 beforeAll(() => setupIntegrationTests());
@@ -41,13 +41,13 @@ describe('PrismaSportLeagueSeasonRepository.findEventSlotTeams', () => {
     const seated = await Promise.all([first, first, second, second].map((game, index) => nameOf(rowSideTeam(expectDefined(game), (index % 2) + 1))));
     const noGames = randomUUID();
 
-    const teams = await new PrismaSportLeagueSeasonRepository(prisma).findEventSlotTeams([event.id, noGames]);
+    const teams = await new PrismaSportLeagueSeasonRepository(getAppPrisma()).findEventSlotTeams([event.id, noGames]);
 
     expect(teams.get(eventSlot.sportLeagueSeasonCompetitionSlotId)).toEqual(seated.map((team) => ({ participantId: team.id, name: team.name })));
     expect([...teams.keys()]).toEqual([eventSlot.sportLeagueSeasonCompetitionSlotId]);
   });
 
   it('reads nothing for no events', async () => {
-    expect(await new PrismaSportLeagueSeasonRepository(getPrisma()).findEventSlotTeams([])).toEqual(new Map());
+    expect(await new PrismaSportLeagueSeasonRepository(getAppPrisma()).findEventSlotTeams([])).toEqual(new Map());
   });
 });

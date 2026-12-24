@@ -10,7 +10,7 @@ import { bracketFromSeats, PlayInLinkTargetKind, PlayInOutcome, SlotKind, StartP
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { createEventOnSlots } from '../../support/slotted-events';
-import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -134,7 +134,7 @@ describe('a new NBA Season slot copies the play-in links (10h.2h)', () => {
     // The provider mapping the NBA's slot codes are read for.
     const { sportLeagueProviderMappingId } = await prisma.sportLeagueCompetitionSlotProviderMapping.findFirstOrThrow({ where: { sportLeagueId: NBA, matchType: 'SEASON_PLACE', providerSeasonType: 'PLAY_IN' }, select: { sportLeagueProviderMappingId: true } });
     const definitions = await prisma.sportLeagueCompetitionSlot.findMany({ where: { sportLeagueId: NBA }, select: { id: true, key: true } });
-    const repository = new PrismaSportLeagueSeasonRepository(prisma);
+    const repository = new PrismaSportLeagueSeasonRepository(getAppPrisma());
     for (const keys of batches) {
       await repository.linkNameMatchedSlots({
         sportLeagueId: NBA,
@@ -190,7 +190,7 @@ describe('a test event\'s play-in slot links its own main-round seats (#3693)', 
       const definitions = await prisma.sportLeagueCompetitionSlot.findMany({ where: { sportLeagueId: NBA, key: { in: ['PLAY_IN', 'ROUND_OF_16'] } }, select: { id: true, key: true } });
       const definitionOf = (key: string) => definitions.find((definition) => definition.key === key)?.id ?? '';
       const { sportLeagueProviderMappingId } = await prisma.sportLeagueCompetitionSlotProviderMapping.findFirstOrThrow({ where: { sportLeagueId: NBA, matchType: 'SEASON_PLACE', providerSeasonType: 'PLAY_IN' }, select: { sportLeagueProviderMappingId: true } });
-      const repository = new PrismaSportLeagueSeasonRepository(prisma);
+      const repository = new PrismaSportLeagueSeasonRepository(getAppPrisma());
       await repository.linkNameMatchedSlots({
         sportLeagueId: NBA,
         sportLeagueSeasonId,

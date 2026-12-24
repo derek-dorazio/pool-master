@@ -32,8 +32,9 @@ import { CompetitionFieldSource, ProviderCode, ProviderSyncFindingKind, Provider
 import { scoringFamilyForEvent, type ScoringFamilyModule } from '../../../packages/core-api/src/modules/scoring-families';
 import { strokePlayScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/stroke-play';
 import { fakeLogger } from '../../support/fake-logger';
-import { asPrismaClient } from '../../support/prisma-double';
-import { insideUnitOfWork, withUnitOfWork } from '../../support/unit-of-work';
+import { asAppClient, asPrismaClient } from '../../support/prisma-double';
+import { withUnitOfWork } from '../../support/unit-of-work';
+import { JOB_UNIT_OF_WORK, unitOfWork, type AppDatabase } from '../../../packages/core-api/src/core/unit-of-work';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import type { SportEventParticipantView } from '@poolmaster/shared/db';
 import { eventSlotRowStub } from '../../support/round-slots';
@@ -93,8 +94,18 @@ function buildSportEventStub(internalId = 'evt-1') {
  * batch derives (#3111).
  */
 /** The publisher as the scores job's write runs it: in the job's unit of work, where it takes the event's lock (#3005). */
-const publish = (...args: Parameters<typeof publishLiveScoreUpdate>) => insideUnitOfWork(() => publishLiveScoreUpdate(...args));
-const clientDeps = (prisma: ReturnType<typeof asPrismaClient>) => ({ ports: buildAdapters(asPrismaClient(withUnitOfWork(prisma)), { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) }), derivations: recordingDerivations() });
+const clientOfPorts = new WeakMap<object, AppDatabase>();
+const publish = (...args: Parameters<typeof publishLiveScoreUpdate>) => {
+  const client = clientOfPorts.get(args[2].ports);
+  if (!client) throw new Error('publish needs the ports clientDeps built');
+  return unitOfWork(client, () => publishLiveScoreUpdate(...args), JOB_UNIT_OF_WORK);
+};
+const clientDeps = (prisma: ReturnType<typeof asPrismaClient>) => {
+  const client = asAppClient(withUnitOfWork(prisma));
+  const ports = buildAdapters(client, { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) });
+  clientOfPorts.set(ports, client);
+  return { ports, derivations: recordingDerivations() };
+};
 
 describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', () => {
   describe('Zod validation', () => {
@@ -180,7 +191,8 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
     it('takes the event\'s lock before it reads the event\'s status, so whether the event takes scores is decided on a status no other writer is changing', async () => {
       const order: string[] = [];
       const prisma = {
-        $queryRaw: jest.fn(async () => { order.push('lock'); return [{ id: SCOPE.sportEventId }]; }),
+        // The unit sets its lock limit with a raw statement of its own first; the row lock is the one that names the table.
+        $queryRaw: jest.fn(async (strings: TemplateStringsArray) => { if (strings.join('').includes('sport_events')) order.push('lock'); return [{ id: SCOPE.sportEventId }]; }),
         sportEvent: { findUnique: jest.fn(async () => { order.push('status'); return storedEvent(null); }) },
       };
       const result: LiveScoreResult = { category: 'GOLF', externalEventId: 'evt-ext', rounds: [{ participantExternalId: 'rory', round: 1, strokes: 70, scoreToPar: -2, status: 'FINISHED' }] };

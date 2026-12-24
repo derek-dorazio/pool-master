@@ -9,7 +9,8 @@
  * The composition root passes the app's full client where this type is asked for; no cast is
  * needed, since leaving methods out keeps the full client assignable.
  */
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
+import type { AppDatabase, Guarded } from './unit-of-work';
 
 /** The raw-statement methods an adapter's client does not have. */
 type RawStatementMethod = '$queryRaw' | '$executeRaw' | '$queryRawUnsafe' | '$executeRawUnsafe';
@@ -18,11 +19,12 @@ type RawStatementMethod = '$queryRaw' | '$executeRaw' | '$queryRawUnsafe' | '$ex
 export type RepositoryTransactionClient = Omit<Prisma.TransactionClient, RawStatementMethod>;
 
 /**
- * The app's client as an adapter holds it: no raw statements, on the client or on the
+ * The app's client (`AppDatabase`, which refuses a write outside a unit of work) as an adapter
+ * holds it: no raw statements, on the client or on the
  * transaction client `$transaction` hands its callback, and no `$extends`, whose extended client
  * would have them again.
  */
-export type RepositoryClient = Omit<PrismaClient, RawStatementMethod | '$transaction' | '$extends'> & {
+export type RepositoryClient = Guarded & Omit<AppDatabase, RawStatementMethod | '$transaction' | '$extends'> & {
   $transaction<R>(work: (tx: RepositoryTransactionClient) => Promise<R>, options?: { maxWait?: number; timeout?: number }): Promise<R>;
   $transaction<const Operations extends readonly Prisma.PrismaPromise<unknown>[]>(operations: Operations): Promise<{ -readonly [Index in keyof Operations]: Awaited<Operations[Index]> }>;
 };

@@ -1123,7 +1123,7 @@ describe('ContestConfigurationRepository', () => {
         data: { scoringConfigurationId: await templateScoringConfigurationId(getPrisma(), await contestTemplateId(getPrisma(), contest.id)), contestId: contest.id, templateId: await contestTemplateId(getPrisma(), contest.id), rulesConfigurationId: await newRulesConfigurationId(getPrisma(), rules) },
       });
     }
-    const repository = new PrismaContestConfigurationRepository(getPrisma());
+    const repository = new PrismaContestConfigurationRepository(getAppPrisma());
 
     const found = await repository.findByContests([tiered.id, pickEm.id, noRules.id]);
 

@@ -6,6 +6,7 @@
  * real lock on a second connection.
  */
 import { randomUUID } from 'node:crypto';
+import type { AppDatabase } from '../../../packages/core-api/src/core/unit-of-work';
 import type { FastifyInstance } from 'fastify';
 import { PrismaClient } from '@prisma/client';
 import { BackgroundJobStatus, EmailSuppressionReason } from '@poolmaster/shared/domain';
@@ -41,7 +42,7 @@ const DOMAIN = '@lock-limits.integration.test';
 /** A short lock wait, passed through the limits as the app passes its own. */
 const SHORT_LOCK_MS = 300;
 const SHORT_ROUTE: UnitOfWorkLimits = { ...ROUTE_UNIT_OF_WORK, lockTimeoutMs: SHORT_LOCK_MS };
-let refusing: PrismaClient;
+let refusing: AppDatabase;
 
 beforeAll(() => {
   refusing = unitOfWorkClient(getPrisma(), 'refuse');

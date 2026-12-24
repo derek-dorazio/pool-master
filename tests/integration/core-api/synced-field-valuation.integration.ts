@@ -72,12 +72,12 @@ async function withFindings() {
   const followUps = valuationService(new ProviderSyncFindingService({
     jobs: testJobQueue(),
     domainEvents: testDomainEvents(),
-    repository: new PrismaProviderSyncFindingRepository(getPrisma()),
-    offers: integrationOverrideOffers(getPrisma()),
-    queuedJobs: integrationAdapters(getPrisma()).backgroundJobs,
+    repository: new PrismaProviderSyncFindingRepository(getAppPrisma()),
+    offers: integrationOverrideOffers(getAppPrisma()),
+    queuedJobs: integrationAdapters(getAppPrisma()).backgroundJobs,
     providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
-    participants: integrationParticipantService(getPrisma(), testDomainEvents()),
-    slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
+    participants: integrationParticipantService(getAppPrisma(), testDomainEvents()),
+    slotNamePatterns: new PrismaSlotNamePatternRepository(getAppPrisma()),
     now: () => new Date(),
   }));
   return { provider, followUps };

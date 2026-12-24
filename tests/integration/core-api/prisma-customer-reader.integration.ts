@@ -7,7 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import { ContestStatus, LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
 import { PrismaCustomerReader } from '../../../packages/core-api/src/adapters/prisma-customer-reader';
-import { cleanupTestData, createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { anySeasonId } from '../../support/contest-rows';
 
 beforeAll(() => setupIntegrationTests());
@@ -49,7 +49,7 @@ describe('PrismaCustomerReader.readLeagueFacts', () => {
     const later = await seedLeague('Zulu Customers');
     const earlier = await seedLeague('Alpha Customers');
 
-    const facts = await new PrismaCustomerReader(getPrisma()).readLeagueFacts();
+    const facts = await new PrismaCustomerReader(getAppPrisma()).readLeagueFacts();
 
     const ids = [earlier.league.id, later.league.id];
     expect(facts.leagues.filter((league) => ids.includes(league.id)).map((league) => league.id)).toEqual(ids);
@@ -73,7 +73,7 @@ describe('PrismaCustomerReader.readUsers', () => {
       data: { leagueId: alpha.league.id, userId: zulu.commissioner.user.id, role: LeagueRole.MEMBER, status: LeagueMembershipStatus.ACTIVE },
     });
 
-    const users = await new PrismaCustomerReader(getPrisma()).readUsers();
+    const users = await new PrismaCustomerReader(getAppPrisma()).readUsers();
 
     const both = users.find((user) => user.id === zulu.commissioner.user.id);
     expect(both).toMatchObject({ email: zulu.commissioner.user.email, firstName: 'Ana', isRootAdmin: false });

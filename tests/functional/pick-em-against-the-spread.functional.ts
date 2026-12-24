@@ -51,7 +51,7 @@ import { unmappedSlotFor } from '../support/sync-slots';
 import { deleteTestDataLeagues, headToHeadSeason, loadedEventId, testDataCalendar, testDataLeague, weekGameKey, weekOfGames } from '../support/test-data-league';
 import { dtoSideTeam, homeSpreadRequest, readHomeAway } from '../support/match-requests';
 import { tierSetSlotPath } from './tier-set-slot';
-import { adaptersOver } from '../support/adapters-over';
+import { adaptersOver, seedUnit } from '../support/adapters-over';
 import { systemJobRequests } from '../support/failed-jobs';
 import { settleContestJob } from '../../packages/core-api/src/modules/contests/settle-slot-job-requests';
 
@@ -232,7 +232,7 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
 
     // A settle job of the contest already waiting when the last write lands, as a retry leaves one,
     // is joined by that write rather than queued again: the write still answers only once it has run.
-    await adaptersOver(db).backgroundJobs.enqueueReturning({ ...settleContestJob(systemJobRequests(db), contestId, new Date()), runAt: new Date(Date.now() + 3_000) });
+    await seedUnit(db, async () => adaptersOver(db).backgroundJobs.enqueueReturning({ ...settleContestJob(systemJobRequests(db), contestId, new Date()), runAt: new Date(Date.now() + 3_000) }));
     expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     expect(expectDefined((await getContest({ client: bob.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
     const board = expectMatchesSchema(PickEmLeaderboardResponseSchema, (await getPickEmLeaderboard({ client: bob.client, path: { contestId } })).data);

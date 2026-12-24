@@ -1,5 +1,5 @@
 import { calledVia } from '../../support/in-memory-background-jobs';
-import { viaJobUnitOfWork, withUnitOfWork } from '../../support/unit-of-work';
+import { viaJobUnitOfWorkOver, withUnitOfWork } from '../../support/unit-of-work';
 import type { Prisma } from '@prisma/client';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { testDomainEvents } from '../../support/domain-events';
@@ -14,7 +14,7 @@ import type {
   SportEventDetail,
 } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { fakeLogger } from '../../support/fake-logger';
-import { asPrismaClient } from '../../support/prisma-double';
+import { asAppClient } from '../../support/prisma-double';
 import { buildAdapters } from '../../../packages/core-api/src/composition/adapters';
 import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
@@ -30,7 +30,12 @@ import { timed } from '../../support/timed-starts';
 const PROVIDER_ROW_ID = '0b3c1f9e-6d1a-4c55-9a5e-2f1d8e7c6b40';
 
 /** The ports the persistence writes through, built over a Prisma double as the composition root builds them (#3004). */
-const portsOver = (prisma: object) => buildAdapters(asPrismaClient(withUnitOfWork(prisma)), { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) });
+/** The persistence over a Prisma double as the app's client, called as a job calls it: in the job's unit of work, open over that client. */
+const persistenceOver = (prisma: object, ...rest: ConstructorParameters<typeof IngestionPersistence> extends [unknown, ...infer Rest] ? Rest : never) => {
+  const client = asAppClient(withUnitOfWork(prisma));
+  const ports = buildAdapters(client, { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) });
+  return calledVia(new IngestionPersistence(ports, ...rest), viaJobUnitOfWorkOver(client));
+};
 
 function buildInProgressEvent(): SportEvent {
   return {
@@ -95,9 +100,8 @@ const JOB_SCOPE = { sportEventId: 'sport-event-1', providerRowId: PROVIDER_ROW_I
 
 /**
  * A Prisma double for one event's field sync: the event's two reads, one provider participant
- * already mapped to `participant-1`, and that participant's stored field row, or none. Batched
- * writes run as Prisma runs a `$transaction` of them: all, in order; a callback transaction runs
- * on the double itself.
+ * already mapped to `participant-1`, and that participant's stored field row, or none. The
+ * job's unit of work runs on the double itself (`persistenceOver`).
  */
 function fieldSyncPrisma(options: {
   externalId: string;
@@ -143,10 +147,7 @@ function fieldSyncPrisma(options: {
     contestConfigTemplate: { findMany: jest.fn().mockResolvedValue([]) },
     backgroundJob: { createMany: jest.fn((_args: { data: Array<{ type: string; payload: unknown }> }) => Promise.resolve({ count: 1 })) },
   };
-  const $transaction = jest.fn((work: ((tx: typeof double) => Promise<unknown>) | ReadonlyArray<Promise<unknown>>): Promise<unknown> => (typeof work === 'function'
-    ? work(double)
-    : Promise.all(work)));
-  return { ...double, $transaction };
+  return double;
 }
 
 describe('IngestionPersistence', () => {
@@ -195,7 +196,7 @@ describe('IngestionPersistence', () => {
         seedNumber: 3,
       },
     });
-    const persistence = calledVia(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger()), viaJobUnitOfWork);
+    const persistence = persistenceOver(prisma, testDomainEvents(), () => new Date(), fakeLogger());
 
     const result = await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
@@ -264,7 +265,7 @@ describe('IngestionPersistence', () => {
         seedNumber: 3,
       },
     });
-    const persistence = calledVia(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger()), viaJobUnitOfWork);
+    const persistence = persistenceOver(prisma, testDomainEvents(), () => new Date(), fakeLogger());
 
     await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
@@ -304,7 +305,7 @@ describe('IngestionPersistence', () => {
         seedNumber: 3,
       },
     });
-    const persistence = calledVia(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger()), viaJobUnitOfWork);
+    const persistence = persistenceOver(prisma, testDomainEvents(), () => new Date(), fakeLogger());
 
     await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
@@ -346,7 +347,7 @@ describe('IngestionPersistence', () => {
       const fieldCache = await cacheHoldingTheField();
       const prisma = syncedEvent(jest.fn().mockResolvedValue([{ id: 'sport-event-participant-1', participantId: 'participant-1' }]));
 
-      await calledVia(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger(), fieldCache), viaJobUnitOfWork).persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
+      await persistenceOver(prisma, testDomainEvents(), () => new Date(), fakeLogger(), fieldCache).persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
       expect(await readsAfresh(fieldCache)).toBe(true);
     });
@@ -355,7 +356,7 @@ describe('IngestionPersistence', () => {
       const cdn = new RecordingCdnInvalidator();
       const prisma = syncedEvent(jest.fn().mockResolvedValue([{ id: 'sport-event-participant-1', participantId: 'participant-1' }]));
 
-      await calledVia(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger(), undefined, cdn), viaJobUnitOfWork).persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
+      await persistenceOver(prisma, testDomainEvents(), () => new Date(), fakeLogger(), undefined, cdn).persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
       expect(cdn.calls).toEqual([[PublicReadPath.EVENT_PAGES]]);
     });
@@ -375,7 +376,7 @@ describe('IngestionPersistence', () => {
         createField,
       });
 
-      const written = await calledVia(new IngestionPersistence(portsOver(prisma), domainEvents, () => new Date(), fakeLogger()), viaJobUnitOfWork).persistEventDetailWithDiagnostics({ ...detail, games }, JOB_SCOPE);
+      const written = await persistenceOver(prisma, domainEvents, () => new Date(), fakeLogger()).persistEventDetailWithDiagnostics({ ...detail, games }, JOB_SCOPE);
 
       expect(createField).toHaveBeenCalled();
       expect(written.games).toEqual(games);
@@ -394,7 +395,7 @@ describe('IngestionPersistence', () => {
         createField,
       });
 
-      const written = await calledVia(new IngestionPersistence(portsOver(prisma), domainEvents, () => new Date(), fakeLogger()), viaJobUnitOfWork).persistEventDetailWithDiagnostics({ ...detail, games }, JOB_SCOPE);
+      const written = await persistenceOver(prisma, domainEvents, () => new Date(), fakeLogger()).persistEventDetailWithDiagnostics({ ...detail, games }, JOB_SCOPE);
 
       expect(createField).not.toHaveBeenCalled();
       expect(written.games).toEqual(games);
@@ -404,7 +405,7 @@ describe('IngestionPersistence', () => {
       const fieldCache = await cacheHoldingTheField();
       const prisma = syncedEvent(jest.fn().mockRejectedValue(new Error('connection reset')));
 
-      await expect(calledVia(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger(), fieldCache), viaJobUnitOfWork).persistEventDetailWithDiagnostics(detail, JOB_SCOPE))
+      await expect(persistenceOver(prisma, testDomainEvents(), () => new Date(), fakeLogger(), fieldCache).persistEventDetailWithDiagnostics(detail, JOB_SCOPE))
         .rejects.toThrow('connection reset');
 
       expect(await readsAfresh(fieldCache)).toBe(true);
@@ -457,7 +458,7 @@ describe('IngestionPersistence', () => {
       },
     });
     const domainEvents = new RecordingDomainEvents();
-    const persistence = calledVia(new IngestionPersistence(portsOver(prisma), domainEvents, () => new Date(), fakeLogger()), viaJobUnitOfWork);
+    const persistence = persistenceOver(prisma, domainEvents, () => new Date(), fakeLogger());
 
     await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
@@ -487,7 +488,7 @@ describe('IngestionPersistence', () => {
       },
     });
     const domainEvents = new RecordingDomainEvents();
-    const persistence = calledVia(new IngestionPersistence(portsOver(prisma), domainEvents, () => new Date(), fakeLogger()), viaJobUnitOfWork);
+    const persistence = persistenceOver(prisma, domainEvents, () => new Date(), fakeLogger());
 
     const result = await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
@@ -517,7 +518,7 @@ describe('IngestionPersistence', () => {
       },
     });
     const domainEvents = new RecordingDomainEvents();
-    const persistence = calledVia(new IngestionPersistence(portsOver(prisma), domainEvents, () => new Date(), fakeLogger()), viaJobUnitOfWork);
+    const persistence = persistenceOver(prisma, domainEvents, () => new Date(), fakeLogger());
 
     const result = await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
@@ -574,16 +575,12 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
       // No root admin's override stands on the field; the write reads them first, under the event's lock (#3501).
       adminOverride: { findMany: jest.fn().mockResolvedValue([]) },
     };
-    // A callback transaction runs on the double itself; a batch runs all, in order.
-    const $transaction = jest.fn((work: ((tx: typeof double) => Promise<unknown>) | ReadonlyArray<Promise<unknown>>): Promise<unknown> => (typeof work === 'function'
-      ? work(double)
-      : Promise.all(work)));
-    return { ...double, $transaction };
+    return double;
   }
 
   async function sync(prisma: ReturnType<typeof unmappedPrisma>, participants: ProviderParticipant[]) {
     const logger = fakeLogger();
-    await calledVia(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), logger), viaJobUnitOfWork).persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), participants }, JOB_SCOPE);
+    await persistenceOver(prisma, testDomainEvents(), () => new Date(), logger).persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), participants }, JOB_SCOPE);
     const [{ data: mappings }] = expectDefined(prisma.participantProviderMapping.createMany.mock.calls[0]);
     return { mappings, logger };
   }
@@ -648,7 +645,7 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
   it('creates no participant for a feed event no event is linked to, there being no sport league for them to belong to', async () => {
     const prisma = unmappedPrisma([], false);
 
-    const result = await calledVia(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger()), viaJobUnitOfWork)
+    const result = await persistenceOver(prisma, testDomainEvents(), () => new Date(), fakeLogger())
       .persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), participants: [golfer('bdl-1', 'Scottie Scheffler')] }, JOB_SCOPE);
 
     expect(result.value.participantsPersisted).toBe(0);
@@ -676,7 +673,7 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
   it('creates no participant for a feed whose provider has no Provider row, since its mappings could be keyed to none', async () => {
     const prisma = unmappedPrisma();
 
-    await expect(calledVia(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger()), viaJobUnitOfWork)
+    await expect(persistenceOver(prisma, testDomainEvents(), () => new Date(), fakeLogger())
       .persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), participants: [golfer('mock-1', 'Rory McIlroy', ProviderCode.TEST_DATA)] }, JOB_SCOPE))
       .rejects.toThrow('TEST_DATA has no Provider row');
     expect(prisma.participant.createMany).not.toHaveBeenCalled();
@@ -708,14 +705,11 @@ describe('IngestionPersistence: a Season\'s team list from the league\'s teams',
       ]) },
       sportLeagueSeasonTeam: { findMany: jest.fn().mockResolvedValue([]), createMany: jest.fn(({ data }: { data: unknown[] }) => Promise.resolve({ count: data.length })) },
     };
-    const $transaction = jest.fn((work: ((tx: typeof double) => Promise<unknown>) | ReadonlyArray<Promise<unknown>>): Promise<unknown> => (typeof work === 'function'
-      ? work(double)
-      : Promise.all(work)));
-    return { ...double, $transaction };
+    return double;
   }
 
   const persistence = (prisma: ReturnType<typeof seasonPrisma>, findings = { checkEventParticipantsOfProvider: jest.fn(), raiseOfProvider: jest.fn(async (_provider: ProviderRowRef, _rows: readonly unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (_provider: ProviderRowRef, _input: unknown) => 0), raiseOverrideFlags: jest.fn(async (..._input: unknown[]) => undefined), resolveOfClosedOverrides: jest.fn(async (..._input: unknown[]) => 0) }) =>
-    calledVia(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaJobUnitOfWork);
+    persistenceOver(prisma, testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings);
 
   it('writes each team as the league\'s participant and gives it its Season row in its conference, with a CREATED change row for that row, raises a code the league has no row for, and settles the unmapped finding of a code it placed', async () => {
     const prisma = seasonPrisma('TEAM');

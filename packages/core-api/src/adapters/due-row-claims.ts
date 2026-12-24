@@ -5,12 +5,13 @@
  * full client, takes no transaction argument and runs on the unit of work that is open; with none
  * open the rows would be unlocked before the caller marked them, so claiming throws.
  */
+import type { Guarded } from '../core/unit-of-work';
 import type { PrismaClient } from '@prisma/client';
 import type { EmailTemplateKey } from '@poolmaster/shared/domain';
 import { inUnitOfWork } from '../core/unit-of-work';
 
 export class DueRowClaims {
-  constructor(private readonly client: Pick<PrismaClient, '$queryRaw'>) {}
+  constructor(private readonly client: Pick<PrismaClient, '$queryRaw'> & Guarded) {}
 
   private held(): Pick<PrismaClient, '$queryRaw'> {
     if (!inUnitOfWork()) throw new Error('Due rows were claimed outside a unit of work, where their locks are released at once. Claim them inside the transaction that marks them.');
