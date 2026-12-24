@@ -8,7 +8,7 @@ import { PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../
 import { expectMatchesSchema } from '../../support/expect-matches-schema';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { BALLDONTLIE_WEBHOOK_PAYLOADS as PAYLOADS, signedBalldontlieDelivery } from '../../support/balldontlie-webhooks';
-import { cleanupTestData, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, asWriteRoute } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
 import { mapEventToProvider, fixtureSeasonId } from '../../support/event-edition';
@@ -58,24 +58,24 @@ async function linkedEvent(input: {
     update: {},
   });
   const sportLeague = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `League ${randomUUID()}` } });
-  const event = await createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
+  const event = await asWriteRoute(async () => createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
     sportLeagueId: sportLeague.id,
     sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2026),
     name: input.externalId,
     startDate: input.startDate ?? new Date('2026-11-12T18:00:00.000Z'),
     status: input.status ?? SportEventStatus.IN_PROGRESS,
     autoLifecycleEnabled: input.autoLifecycleEnabled ?? false,
-  });
+  }));
   await mapEventToProvider(prisma, event.id, { providerCode: PROVIDER, externalId: input.externalId }, input.providerLeagueCode);
   if (input.synced === true) {
     const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: sportLeague.id }, select: { id: true } });
     await selectSyncProvider(prisma, sportLeague.id, mapping.id);
   }
   if (input.gameId !== undefined) {
-    await createRoundRows(getPrisma(), new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: event.startDate }]);
+    await asWriteRoute(() => createRoundRows(getPrisma(), new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: event.startDate }]));
     const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id } });
     // The round's FIELD match, the game the webhook names, as the field sync adds it.
-    const game = await createFeedGame(getAppPrisma(), { sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1 });
+    const game = await asWriteRoute(() => createFeedGame(getAppPrisma(), { sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1 }));
     // Under the league's mapping of the provider league the event is linked through (#2678).
     await mapGameAtProvider(prisma, game, input.gameId);
   }
@@ -147,18 +147,18 @@ describe('BALLDONTLIE webhook receiver', () => {
   it('records a golf tournament\'s notification on its current round\'s Game, the one in play, found through the event\'s provider mapping, and not on a round already played', async () => {
     const prisma = getPrisma();
     const tournament = await linkedEvent({ sport: Sport.GOLF, providerLeagueCode: 'pga', externalId: '1133' });
-    await createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), tournament, [
+    await asWriteRoute(() => createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), tournament, [
       { roundNumber: 1, scheduledDate: new Date(tournament.startDate.getTime() - 86_400_000) },
       { roundNumber: 2, scheduledDate: tournament.startDate },
-    ]);
+    ]));
     const rounds = await prisma.sportEventRound.findMany({ where: { sportEventId: tournament.id }, orderBy: { roundNumber: 'asc' } });
     const [played, current] = await Promise.all(rounds.map(async (round) => {
       // Each round's FIELD match, the games the read names, as the field sync adds them and the scores sync moves them.
-      return createFeedGame(getAppPrisma(), {
+      return asWriteRoute(() => createFeedGame(getAppPrisma(), {
         sportEventId: tournament.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1,
         kickoff: { scheduledDate: round.scheduledDate, scheduledDatePrecision: StartPrecision.DATE_TIME },
         status: round.roundNumber === 1 ? MatchStatus.COMPLETED : MatchStatus.IN_PROGRESS,
-      });
+      }));
     }));
 
     const before = Date.now();

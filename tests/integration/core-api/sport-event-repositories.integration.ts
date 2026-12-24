@@ -32,6 +32,9 @@ import {
   viaRootAdminWriteRoute,
   integrationSyncFindings,
   integrationEventDerivations,
+  asWriteRoute,
+  eachCallAsWriteRoute,
+  integrationJobUnitOfWork,
 } from '../helpers';
 import { findUnindexedScans } from '../index-check';
 import { expectAtMostStatements, recordStatements, statementShape } from '../statement-log';
@@ -59,7 +62,6 @@ import { newScoringConfigurationId, newScoringConfigurationIds } from '../../sup
 import { moveEventStatus } from '../../support/sport-event-status';
 import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
 import { runnableSweep } from '../../support/runnable-sweep';
-import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 import { roundInAnotherEventsSlot } from '../../support/unreachable-states';
 
@@ -86,10 +88,10 @@ function slotOf(event: { id: string }) {
 
 function repos() {
   return {
-    events: new PrismaSportEventRepository(getAppPrisma()),
-    rounds: new PrismaSportEventRoundRepository(getAppPrisma()),
-    field: new PrismaSportEventParticipantRepository(getAppPrisma()),
-    tiers: new PrismaSportEventSlotTierRepository(getAppPrisma()),
+    events: eachCallAsWriteRoute(new PrismaSportEventRepository(getAppPrisma()), ['delete', 'edit', 'moveStatus', 'writeFacts']),
+    rounds: eachCallAsWriteRoute(new PrismaSportEventRoundRepository(getAppPrisma()), ['createMany', 'reschedule']),
+    field: eachCallAsWriteRoute(new PrismaSportEventParticipantRepository(getAppPrisma()), ['createMany', 'delete']),
+    tiers: eachCallAsWriteRoute(new PrismaSportEventSlotTierRepository(getAppPrisma()), ['createMany']),
     valuations: new PrismaSportEventSlotParticipantValuationRepository(getAppPrisma()),
     fieldGames: new PrismaFieldGameRepository(getAppPrisma()),
     participants: new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
@@ -1088,7 +1090,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     return {
       jobs,
       scheduler: runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ sweeps,
-        unitOfWork: passThroughUnitOfWork,
+        unitOfWork: integrationJobUnitOfWork(),
         sportEvents: repos().events,
         jobs: new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart }),
         jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
@@ -1397,7 +1399,7 @@ describe('PrismaSportEventRepository.createMany: an event\'s id at a provider na
     const poolmaster = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.POOLMASTER }, select: { id: true } });
     if (!scoresFromDocuments) return { league, poolmasterId: poolmaster.id };
     const code = `split-${randomUUID().slice(0, 8)}`;
-    const documents = await new PrismaProviderSettingsRepository(getAppPrisma()).createLeague(poolmaster.id, { code, name: `Split ${code}`, sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 });
+    const documents = await asWriteRoute(() => new PrismaProviderSettingsRepository(getAppPrisma()).createLeague(poolmaster.id, { code, name: `Split ${code}`, sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 }));
     if (documents === 'CODE_TAKEN') throw new Error('The test provider league was not made');
     providerLeagueIds.push(documents.id);
     const mapping = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId: league.id, providerLeagueId: documents.id }, select: { id: true } });
@@ -1432,7 +1434,7 @@ describe('PrismaSportEventRepository.createMany: an event\'s id at a provider na
     const prisma = getPrisma();
     const { league, poolmasterId } = await splitLeague(false);
     const code = `docs-${randomUUID().slice(0, 8)}`;
-    const documents = await new PrismaProviderSettingsRepository(getAppPrisma()).createLeague(poolmasterId, { code, name: `Docs ${code}`, sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 });
+    const documents = await asWriteRoute(() => new PrismaProviderSettingsRepository(getAppPrisma()).createLeague(poolmasterId, { code, name: `Docs ${code}`, sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 }));
     if (documents === 'CODE_TAKEN') throw new Error('The test provider league was not made');
     providerLeagueIds.push(documents.id);
     await syncLeagueTo(prisma, league.id, code, ProviderCode.POOLMASTER);

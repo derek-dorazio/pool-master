@@ -23,6 +23,16 @@ describe('the committed test data document sets', () => {
     }
   });
 
+  it.each(setFolders)('%s sends a moment\'s SCORES before a FIELD due at the same moment, as a feed names a round\'s winners only once their games are final (#3715)', (folder) => {
+    const set = readDocumentSet(folder);
+    const fieldedAt = new Set<string>();
+    for (const { document, dueAt } of set.documents) {
+      if (dueAt === null) continue;
+      if (document.kind === 'FIELD') fieldedAt.add(dueAt);
+      else expect([document.kind, dueAt, fieldedAt.has(dueAt)]).toEqual([document.kind, dueAt, false]);
+    }
+  });
+
   it.each(setFolders)('%s seats only events its EVENTS document makes, and only teams among its league\'s teams', (folder) => {
     const set = readDocumentSet(folder);
     const events = set.documents.at(0)?.document;

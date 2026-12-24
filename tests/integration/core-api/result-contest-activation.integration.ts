@@ -15,7 +15,7 @@ import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { squaresGameCreate } from '../../support/squares-game-row';
-import { cleanupTestData, createTestUser, drainBackgroundJobs, integrationAdminSlotStatuses, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationEventDerivations, viaRootAdminWriteRoute , viaJobUnit } from '../helpers';
+import { cleanupTestData, createTestUser, drainBackgroundJobs, integrationAdminSlotStatuses, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationEventDerivations, viaRootAdminWriteRoute , viaJobUnit, asWriteRoute } from '../helpers';
 import { calledVia } from '../../support/in-memory-background-jobs';
 import { HOUR, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { enqueueOne } from '../../support/enqueue-one';
@@ -153,7 +153,7 @@ describe('a saved result or quarter score takes no contest live; its lock does (
     const { event, game, contest } = await seedSquaresPastKickoff(new Date(Date.now() + 24 * HOUR));
     const gameId = expectDefined(game.games[0]).id;
     await getPrisma().sportEventRoundMatchGame.update({ where: { id: gameId }, data: { status: MatchStatus.CANCELLED } });
-    await enqueueOne(integrationBackgroundJobs().queue, BackgroundJobType.SETTLE_GAME_CONTESTS, { sportEventId: event.id, sportEventRoundMatchGameId: gameId, completedAt: new Date().toISOString() });
+    await asWriteRoute(() => enqueueOne(integrationBackgroundJobs().queue, BackgroundJobType.SETTLE_GAME_CONTESTS, { sportEventId: event.id, sportEventRoundMatchGameId: gameId, completedAt: new Date().toISOString() }));
 
     await drainBackgroundJobs();
 

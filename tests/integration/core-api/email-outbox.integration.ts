@@ -17,7 +17,7 @@ import {
 } from '../../../packages/core-api/src/adapters';
 import { LOCK_LIMIT, recordStatements, statementShape } from '../statement-log';
 import { expectDefined } from '../../support/expect-defined';
-import {
+import { asWriteRoute,
   buildCreateLeaguePayload,
   cleanupTestData,
   createTestUser,
@@ -188,7 +188,7 @@ describe('email outbox: who may be emailed, for many at once (#1173)', () => {
   it('names the suppressed addresses among those asked about, lower-cased, in one read', async () => {
     const suppressions = new PrismaEmailSuppressionRepository(getAppPrisma());
     const gone = `gone-${RUN}@integration.test`;
-    await suppressions.suppress({ email: gone.toUpperCase(), suppressionReason: 'BOUNCE' });
+    await asWriteRoute(() => suppressions.suppress({ email: gone.toUpperCase(), suppressionReason: 'BOUNCE' }));
 
     const { result, statements } = await recordStatements(() =>
       suppressions.findSuppressedEmails([gone.toUpperCase(), `fine-${RUN}@integration.test`]));
@@ -203,9 +203,9 @@ describe('email outbox: who may be emailed, for many at once (#1173)', () => {
     const optOuts = new PrismaEmailOptOutRepository(getAppPrisma());
     const [quiet, other, notAsked, keen] = (await Promise.all(['quiet', 'other', 'not-asked', 'keen'].map((name) =>
       createTestUser({ displayName: `Opt out ${name} ${RUN}` })))).map(({ user }) => user);
-    await optOuts.setOptedOut(quiet.id, 'RECEIPTS', true);
-    await optOuts.setOptedOut(other.id, 'RESULTS', true);
-    await optOuts.setOptedOut(notAsked.id, 'RECEIPTS', true);
+    await asWriteRoute(() => optOuts.setOptedOut(quiet.id, 'RECEIPTS', true));
+    await asWriteRoute(() => optOuts.setOptedOut(other.id, 'RESULTS', true));
+    await asWriteRoute(() => optOuts.setOptedOut(notAsked.id, 'RECEIPTS', true));
 
     const { result, statements } = await recordStatements(() =>
       optOuts.findOptedOutUsers([quiet.id, other.id, keen.id], 'RECEIPTS'));
@@ -220,7 +220,7 @@ describe('email outbox: reading one email', () => {
   it('finds a recorded email by its id as it stands, and nothing for an id never recorded', async () => {
     const { message } = await repository().record(queued());
     await repository().claimDue({ now: DUE, limit: 10, claimUntil: new Date(DUE.getTime() + 5 * MINUTE), firstTemplateKeys: [] });
-    await repository().markSent(firstClaimOf(message.id), { providerMessageId: `ses-find-${RUN}`, sentAt: DUE, clearContent: false });
+    await asWriteRoute(() => repository().markSent(firstClaimOf(message.id), { providerMessageId: `ses-find-${RUN}`, sentAt: DUE, clearContent: false }));
 
     expect(await repository().findById(message.id)).toMatchObject({ id: message.id, status: 'SENT', providerMessageId: `ses-find-${RUN}` });
     expect(await repository().findById(randomUUID())).toBeUndefined();
@@ -264,7 +264,7 @@ describe('email outbox: claiming', () => {
     await repository().record({ ...queued(), status: 'SKIPPED', skipReason: 'EMAIL_DISABLED' });
     const { message: sent } = await repository().record(queued());
     await repository().claimDue({ now: DUE, limit: 10, claimUntil: new Date(DUE.getTime() + 5 * MINUTE), firstTemplateKeys: [] });
-    await repository().markSent(firstClaimOf(sent.id), { providerMessageId: 'ses-1', sentAt: DUE, clearContent: false });
+    await asWriteRoute(() => repository().markSent(firstClaimOf(sent.id), { providerMessageId: 'ses-1', sentAt: DUE, clearContent: false }));
     await repository().record(queued({ dueAt: new Date(DUE.getTime() + MINUTE) }));
 
     expect(await repository().claimDue({ now: DUE, limit: 10, claimUntil: new Date(DUE.getTime() + 5 * MINUTE), firstTemplateKeys: [] })).toEqual([]);
@@ -304,9 +304,9 @@ describe('email outbox: a sender whose claim lapsed', () => {
     const [first] = await repository().claimDue({ now: DUE, limit: 10, claimUntil: lapsesAt, firstTemplateKeys: [] });
     const [second] = await repository().claimDue({ now: lapsesAt, limit: 10, claimUntil: new Date(lapsesAt.getTime() + 5 * MINUTE), firstTemplateKeys: [] });
     expect([first.attempts, second.attempts]).toEqual([1, 2]);
-    await repository().markSent(second, { providerMessageId: 'ses-second', sentAt: lapsesAt, clearContent: false });
+    await asWriteRoute(() => repository().markSent(second, { providerMessageId: 'ses-second', sentAt: lapsesAt, clearContent: false }));
 
-    const retried = await repository().markRetry(first, { nextAttemptAt: new Date(lapsesAt.getTime() + MINUTE), error: 'Connection reset' });
+    const retried = await asWriteRoute(() => repository().markRetry(first, { nextAttemptAt: new Date(lapsesAt.getTime() + MINUTE), error: 'Connection reset' }));
 
     await expect(getPrisma().emailMessage.findUniqueOrThrow({ where: { id: message.id } }))
       .resolves.toMatchObject({ status: 'SENT', providerMessageId: 'ses-second', nextAttemptAt: null });
@@ -325,7 +325,7 @@ describe('email outbox: a sender whose claim lapsed', () => {
     const [first] = await repository().claimDue({ now: DUE, limit: 10, claimUntil: lapsesAt, firstTemplateKeys: [] });
     await repository().claimDue({ now: lapsesAt, limit: 10, claimUntil: new Date(lapsesAt.getTime() + 5 * MINUTE), firstTemplateKeys: [] });
 
-    await expect(mark(first)).resolves.toBe(false);
+    await asWriteRoute(() => expect(mark(first)).resolves.toBe(false));
 
     await expect(getPrisma().emailMessage.findUniqueOrThrow({ where: { id: message.id } }))
       .resolves.toMatchObject({ status: 'SENDING', attempts: 2, lastError: null, skipReason: null });
@@ -337,7 +337,7 @@ describe('email outbox: a sender whose claim lapsed', () => {
     const claims = await repository().claimDue({ now: DUE, limit: 10, claimUntil: new Date(DUE.getTime() + 5 * MINUTE), firstTemplateKeys: [] });
     const claim = claims.find((each) => each.id === mine.id);
 
-    await expect(repository().markSent(expectDefined(claim), { sentAt: DUE, clearContent: false })).resolves.toBe(true);
+    await asWriteRoute(() => expect(repository().markSent(expectDefined(claim), { sentAt: DUE, clearContent: false })).resolves.toBe(true));
 
     await expect(getPrisma().emailMessage.findUniqueOrThrow({ where: { id: mine.id } })).resolves.toMatchObject({ status: 'SENT' });
     await expect(getPrisma().emailMessage.findUniqueOrThrow({ where: { id: other.id } })).resolves.toMatchObject({ status: 'SENDING', attempts: 1, sentAt: null });
@@ -349,7 +349,7 @@ describe('email outbox: outcomes', () => {
     const { message } = await repository().record(queued());
     await repository().claimDue({ now: DUE, limit: 10, claimUntil: new Date(DUE.getTime() + 5 * MINUTE), firstTemplateKeys: [] });
 
-    await repository().markSent(firstClaimOf(message.id), { providerMessageId: 'ses-message-1', sentAt: new Date(DUE.getTime() + 1000), clearContent: false });
+    await asWriteRoute(() => repository().markSent(firstClaimOf(message.id), { providerMessageId: 'ses-message-1', sentAt: new Date(DUE.getTime() + 1000), clearContent: false }));
 
     const row = await getPrisma().emailMessage.findUniqueOrThrow({ where: { id: message.id } });
     expect(row).toMatchObject({ status: 'SENT', providerMessageId: 'ses-message-1', nextAttemptAt: null, attempts: 1 });
@@ -362,9 +362,9 @@ describe('email outbox: outcomes', () => {
     const kept = await repository().record(queued());
     await repository().claimDue({ now: DUE, limit: 10, claimUntil: new Date(DUE.getTime() + 5 * MINUTE), firstTemplateKeys: [] });
 
-    await repository().markSent(firstClaimOf(sent.message.id), { sentAt: DUE, clearContent: true });
-    await repository().markFailed(firstClaimOf(failed.message.id), { error: 'Message rejected', clearContent: true });
-    await repository().markSent(firstClaimOf(kept.message.id), { sentAt: DUE, clearContent: false });
+    await asWriteRoute(() => repository().markSent(firstClaimOf(sent.message.id), { sentAt: DUE, clearContent: true }));
+    await asWriteRoute(() => repository().markFailed(firstClaimOf(failed.message.id), { error: 'Message rejected', clearContent: true }));
+    await asWriteRoute(() => repository().markSent(firstClaimOf(kept.message.id), { sentAt: DUE, clearContent: false }));
 
     const rows = await getPrisma().emailMessage.findMany({
       where: { id: { in: [sent.message.id, failed.message.id, kept.message.id] } },
@@ -384,8 +384,8 @@ describe('email outbox: outcomes', () => {
     await repository().claimDue({ now: DUE, limit: 10, claimUntil: new Date(DUE.getTime() + 5 * MINUTE), firstTemplateKeys: [] });
     const retryAt = new Date(DUE.getTime() + MINUTE);
 
-    await repository().markRetry(firstClaimOf(failed.message.id), { nextAttemptAt: retryAt, error: 'Connection reset' });
-    await repository().markThrottled(firstClaimOf(throttled.message.id), retryAt);
+    await asWriteRoute(() => repository().markRetry(firstClaimOf(failed.message.id), { nextAttemptAt: retryAt, error: 'Connection reset' }));
+    await asWriteRoute(() => repository().markThrottled(firstClaimOf(throttled.message.id), retryAt));
 
     const rows = await getPrisma().emailMessage.findMany({
       where: { id: { in: [failed.message.id, throttled.message.id] } },
@@ -401,7 +401,7 @@ describe('email outbox: outcomes', () => {
     const { message } = await repository().record(queued());
     await repository().claimDue({ now: DUE, limit: 10, claimUntil: new Date(DUE.getTime() + 5 * MINUTE), firstTemplateKeys: [] });
 
-    await repository().markFailed(firstClaimOf(message.id), { error: 'Message rejected', clearContent: false });
+    await asWriteRoute(() => repository().markFailed(firstClaimOf(message.id), { error: 'Message rejected', clearContent: false }));
 
     expect(await getPrisma().emailMessage.findUniqueOrThrow({ where: { id: message.id } })).toMatchObject({
       status: 'FAILED',
@@ -414,7 +414,7 @@ describe('email outbox: outcomes', () => {
     const { message } = await repository().record(queued());
     await repository().claimDue({ now: DUE, limit: 10, claimUntil: new Date(DUE.getTime() + 5 * MINUTE), firstTemplateKeys: [] });
 
-    await repository().markSkipped(firstClaimOf(message.id), 'EMAIL_DISABLED');
+    await asWriteRoute(() => repository().markSkipped(firstClaimOf(message.id), 'EMAIL_DISABLED'));
 
     expect(await getPrisma().emailMessage.findUniqueOrThrow({ where: { id: message.id } })).toMatchObject({
       status: 'SKIPPED',
@@ -433,10 +433,10 @@ describe('email outbox: outcomes', () => {
     await getPrisma().emailMessage.update({ where: { id: before.message.id }, data: { createdAt: new Date('1999-12-01T00:00:00.000Z') } });
     await getPrisma().emailMessage.update({ where: { id: inside.message.id }, data: { createdAt: DUE } });
 
-    const cleared = await repository().clearContentCreatedBetween(
+    const cleared = await asWriteRoute(() => repository().clearContentCreatedBetween(
       new Date('1999-12-25T00:00:00.000Z'),
       new Date('2000-06-01T00:00:00.000Z'),
-    );
+    ));
 
     expect(cleared).toBe(1);
     const rows = await getPrisma().emailMessage.findMany({ where: { id: { in: [before.message.id, inside.message.id, recent.message.id] } } });
@@ -454,11 +454,11 @@ describe('email outbox: outcomes', () => {
     const cutoff = new Date('1991-01-01T00:00:00.000Z');
     const ids = [oldest.message.id, older.message.id, recent.message.id];
 
-    expect(await repository().deleteBatchCreatedBefore(cutoff, 1)).toBe(1);
+    expect(await asWriteRoute(() => repository().deleteBatchCreatedBefore(cutoff, 1))).toBe(1);
     expect((await getPrisma().emailMessage.findMany({ where: { id: { in: ids } } })).map((row) => row.id).sort())
       .toEqual([older.message.id, recent.message.id].sort());
 
-    expect(await repository().deleteBatchCreatedBefore(cutoff, 10)).toBe(1);
+    expect(await asWriteRoute(() => repository().deleteBatchCreatedBefore(cutoff, 10))).toBe(1);
     expect(await repository().deleteBatchCreatedBefore(cutoff, 10)).toBe(0);
     expect((await getPrisma().emailMessage.findMany({ where: { id: { in: ids } } })).map((row) => row.id)).toEqual([recent.message.id]);
   });
@@ -482,7 +482,7 @@ describe('email outbox: an invitation\'s email', () => {
       queued({ invitationId, leagueId: invitedLeagueId, templateKey: 'LEAGUE_MEMBER_INVITE', about: { kind: EmailSubjectKind.LEAGUE_INVITATION_CODE, leagueInvitationId: invitationId, inviteCode } });
     const first = await repository().record(invite(resent.id, 'FIRST'));
     await repository().claimDue({ now: DUE, limit: 10, claimUntil: new Date(DUE.getTime() + 5 * MINUTE), firstTemplateKeys: [] });
-    await repository().markFailed(firstClaimOf(first.message.id), { error: 'Message rejected', clearContent: false });
+    await asWriteRoute(() => repository().markFailed(firstClaimOf(first.message.id), { error: 'Message rejected', clearContent: false }));
     await getPrisma().emailMessage.update({ where: { id: first.message.id }, data: { createdAt: DUE } });
     await repository().record(invite(resent.id, 'SECOND'));
     await repository().record({ ...invite(sentOnce.id, 'ONCE'), status: 'SKIPPED', skipReason: 'EMAIL_DISABLED' });
@@ -539,10 +539,10 @@ describe('email opt-outs', () => {
   it('turns one category back on by deleting its opt-out, leaving the user\'s other opt-out in place', async () => {
     const { user } = await createTestUser();
     const optOuts = new PrismaEmailOptOutRepository(getAppPrisma());
-    await optOuts.setOptedOut(user.id, OptionalEmailCategory.CONTEST_UPDATES, true);
-    await optOuts.setOptedOut(user.id, OptionalEmailCategory.RESULTS, true);
+    await asWriteRoute(() => optOuts.setOptedOut(user.id, OptionalEmailCategory.CONTEST_UPDATES, true));
+    await asWriteRoute(() => optOuts.setOptedOut(user.id, OptionalEmailCategory.RESULTS, true));
 
-    await optOuts.setOptedOut(user.id, OptionalEmailCategory.CONTEST_UPDATES, false);
+    await asWriteRoute(() => optOuts.setOptedOut(user.id, OptionalEmailCategory.CONTEST_UPDATES, false));
 
     await expect(getPrisma().emailOptOut.findMany({ where: { userId: user.id }, select: { category: true } })).resolves.toEqual([{ category: OptionalEmailCategory.RESULTS }]);
   });

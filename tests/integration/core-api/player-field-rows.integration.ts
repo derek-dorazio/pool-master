@@ -5,7 +5,7 @@
  * field reads and counts that leave player rows out, and the root admin's player field read. Only
  * the provider is stood in for.
  */
-import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
+import { calledVia } from '../../support/in-memory-background-jobs';
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestType, ParticipantType, Sport, SportEventParticipantStatus, SportEventStatus, ProviderEventIdKind, ProviderCode } from '@poolmaster/shared/domain';
@@ -19,7 +19,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { feedScopeOf, freshEventEdition, linkedProviderEvent } from '../../support/event-edition';
 import { COVERING_TEMPLATE_KEY } from '../../support/sync-slots';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { cleanupTestData, createTestUser, getApp, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, getAppPrisma, asWriteRoute, integrationBackgroundJobs, withBackgroundJobsFailing, viaFieldSyncUnit } from '../helpers';
+import { asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, viaFieldSyncUnit, viaJobUnit, withBackgroundJobsFailing } from '../helpers';
 import { get, okBody } from '../list-route-seeds';
 import { expectConstantQueries, expectSameStatementCount } from '../query-scaling';
 import { seasonTeamIdOf } from '../../support/season-team';
@@ -83,7 +83,7 @@ async function eventWithRosters(sportLeagueId: string, positions: { qb: string; 
 }
 
 /** The field sync job's player rows write (#3414). */
-const write = (event: { id: string; sportLeagueId: string; sportLeagueSeasonId: string }) => viaJobHandler(() =>
+const write = (event: { id: string; sportLeagueId: string; sportLeagueSeasonId: string }) => viaJobUnit(() =>
   writePlayerFieldRows(integrationAdapters(), { sportEventId: event.id, sportLeagueId: event.sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId }, testDomainEvents()));
 
 const playerRowsOf = (sportEventId: string) => getPrisma().sportEventParticipant.findMany({

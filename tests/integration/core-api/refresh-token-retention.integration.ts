@@ -10,6 +10,7 @@ import {
   getPrisma,
   createTestUser,
 } from '../helpers';
+import { NightlyCleanupScheduler } from '../../../packages/core-api/src/core/nightly-cleanup';
 import { RefreshTokenRetention } from '../../../packages/core-api/src/modules/auth/refresh-token-retention';
 import { hashRefreshToken } from '../../../packages/core-api/src/modules/auth/refresh-token-hash';
 
@@ -42,9 +43,13 @@ describe('refresh-token retention (#1175)', () => {
       ids.set(name, row.id);
     }
 
-    const deleted = await new RefreshTokenRetention(integrationAdapters().refreshTokens).purge(NOW);
+    // The nightly cleanup runs the step, each batch committing alone, as it does every night.
+    await new NightlyCleanupScheduler({
+      steps: [new RefreshTokenRetention(integrationAdapters().refreshTokens)],
+      jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
+      now: () => NOW,
+    }).run(NOW);
 
-    expect(deleted).toBeGreaterThanOrEqual(2);
     const remaining = await getPrisma().refreshToken.findMany({ where: { userId: user.id }, select: { id: true } });
     expect(remaining).toHaveLength(3);
     expect(remaining.map((row) => row.id)).toEqual(expect.arrayContaining(

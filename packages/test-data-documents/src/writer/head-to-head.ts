@@ -142,9 +142,13 @@ export function headToHeadDocuments(season: HeadToHeadSeason): Written[] {
     ...(season.roster === undefined || season.roster.length === 0 ? [] : [{ document: rosterDocument(season), dueAt: null }]),
   ];
   const perEvent = events.flatMap((event) => [...fieldDocuments(season, event), ...playedDocuments(season, event)]);
-  // Stable: at one moment, an event's field comes before its scores, as it is listed above.
+  // At one moment, the scores (and box scores) come before a field: a feed names a round's winners
+  // only once the games deciding them are final (#3715). Otherwise stable, as listed above.
   const order = (written: Written) => (written.dueAt === null ? 0 : Date.parse(written.dueAt));
-  return [...seasonWide, ...perEvent.map((written, index) => ({ written, index })).sort((a, b) => order(a.written) - order(b.written) || a.index - b.index).map(({ written }) => written)];
+  const fieldLast = (written: Written) => (written.document.kind === 'FIELD' ? 1 : 0);
+  return [...seasonWide, ...perEvent.map((written, index) => ({ written, index }))
+    .sort((a, b) => order(a.written) - order(b.written) || fieldLast(a.written) - fieldLast(b.written) || a.index - b.index)
+    .map(({ written }) => written)];
 }
 
 const gamesOf = (event: HeadToHeadEvent) => event.matches.flatMap((match) => match.games);

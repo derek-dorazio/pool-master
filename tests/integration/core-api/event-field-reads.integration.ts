@@ -16,7 +16,7 @@ import { runWithReadMemo } from '../../../packages/core-api/src/core/request-rea
 import { createRoundRows } from '../../support/sport-event-rows';
 import { enterGolfRound } from '../golf-rounds';
 import { createSportEventParticipantService } from '../../../packages/core-api/src/modules/events/wiring';
-import {
+import { asWriteRoute,
   cleanupTestData,
   createTestUser,
   getApp,
@@ -379,7 +379,7 @@ describe('An event\'s field, for every scoring family', () => {
       result: { winnerSideNumber: 1, scores: [75, 70] },
     });
     const matchRepo = new PrismaSportEventRoundMatchRepository(getAppPrisma());
-    await matchRepo.edit(match1.id, { spread: 3.5 }, new Date());
+    await asWriteRoute(() => matchRepo.edit(match1.id, { spread: 3.5 }, new Date()));
     const gameOne = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match1.id, gameNumber: 1 } });
     await matchRepo.saveGamePeriodScores({ source: FEED_SOURCE,
       sportEventRoundMatchId: match1.id,
@@ -409,7 +409,7 @@ describe('An event\'s field, for every scoring family', () => {
   it('gives a runner its race result on the race\'s FIELD Game once one is entered, and none to a runner without one, as the event\'s race read gives them', async () => {
     const prisma = getPrisma();
     const { event, field: [winner, scratched, unplaced] } = await eventWithField(Sport.HORSE_RACING, ['Secretariat', 'Sham', 'Twice A Prince']);
-    await createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: event.startDate }]);
+    await asWriteRoute(() => createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: event.startDate }]));
     const fieldGames = new PrismaFieldGameRepository(getAppPrisma());
     const raced = { score: null, scoreToPar: null, periodsCompleted: null };
     await fieldGames.applyResults(event.id, { standingsBefore: await fieldGames.findStandings(event.id),

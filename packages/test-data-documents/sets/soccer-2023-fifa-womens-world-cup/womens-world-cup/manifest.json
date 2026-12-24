@@ -193,19 +193,19 @@
       "dueAt": "2023-08-05T10:00:00.000Z"
     },
     {
-      "file": "48-field.json",
+      "file": "48-scores.json",
       "dueAt": "2023-08-06T04:00:00.000Z"
     },
     {
-      "file": "49-scores.json",
+      "file": "49-field.json",
       "dueAt": "2023-08-06T04:00:00.000Z"
     },
     {
-      "file": "50-field.json",
+      "file": "50-scores.json",
       "dueAt": "2023-08-06T11:00:00.000Z"
     },
     {
-      "file": "51-scores.json",
+      "file": "51-field.json",
       "dueAt": "2023-08-06T11:00:00.000Z"
     },
     {
@@ -217,19 +217,19 @@
       "dueAt": "2023-08-07T12:30:00.000Z"
     },
     {
-      "file": "54-field.json",
+      "file": "54-scores.json",
       "dueAt": "2023-08-08T10:00:00.000Z"
     },
     {
-      "file": "55-scores.json",
+      "file": "55-field.json",
       "dueAt": "2023-08-08T10:00:00.000Z"
     },
     {
-      "file": "56-field.json",
+      "file": "56-scores.json",
       "dueAt": "2023-08-08T13:00:00.000Z"
     },
     {
-      "file": "57-scores.json",
+      "file": "57-field.json",
       "dueAt": "2023-08-08T13:00:00.000Z"
     },
     {
@@ -237,11 +237,11 @@
       "dueAt": "2023-08-11T03:00:00.000Z"
     },
     {
-      "file": "59-field.json",
+      "file": "59-scores.json",
       "dueAt": "2023-08-11T09:30:00.000Z"
     },
     {
-      "file": "60-scores.json",
+      "file": "60-field.json",
       "dueAt": "2023-08-11T09:30:00.000Z"
     },
     {
@@ -249,11 +249,11 @@
       "dueAt": "2023-08-12T09:00:00.000Z"
     },
     {
-      "file": "62-field.json",
+      "file": "62-scores.json",
       "dueAt": "2023-08-12T12:30:00.000Z"
     },
     {
-      "file": "63-scores.json",
+      "file": "63-field.json",
       "dueAt": "2023-08-12T12:30:00.000Z"
     },
     {
@@ -261,11 +261,11 @@
       "dueAt": "2023-08-15T10:00:00.000Z"
     },
     {
-      "file": "65-field.json",
+      "file": "65-scores.json",
       "dueAt": "2023-08-16T12:00:00.000Z"
     },
     {
-      "file": "66-scores.json",
+      "file": "66-field.json",
       "dueAt": "2023-08-16T12:00:00.000Z"
     },
     {

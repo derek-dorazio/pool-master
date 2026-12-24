@@ -21,17 +21,24 @@
 // exception or a lowered floor unless scripts/baseline-raises.json declares it. `--suggest` prints
 // the exceptions block a report implies, for a floor being introduced.
 //
-// CLI: node scripts/check-coverage-floors.mjs [--config <floors.json>] [--root <dir>] [--suggest] <coverage-final.json>  (USAGE)
+// `--changed[=<ref>]` is the local mode (rules/workflow-rules.md §3): only the files the branch
+// changes against main (scripts/changed-since-main.mjs) are judged, so a report from the unit suite
+// and the integration files the change touches can be checked before a push. A floor that matches
+// no changed file is skipped rather than reported. CI never passes it.
+//
+// CLI: node scripts/check-coverage-floors.mjs [--config <floors.json>] [--root <dir>] [--suggest] [--changed[=<ref>]] <coverage-final.json>  (USAGE)
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import istanbulCoverage from 'istanbul-lib-coverage';
 
+import { changedArg, changedSinceMain } from './changed-since-main.mjs';
+
 const { createCoverageMap } = istanbulCoverage;
 
 export const DEFAULT_CONFIG = 'scripts/coverage-floors.json';
 export const USAGE =
-  'node scripts/check-coverage-floors.mjs [--config <floors.json>] [--root <dir>] [--suggest] <coverage-final.json>';
+  'node scripts/check-coverage-floors.mjs [--config <floors.json>] [--root <dir>] [--suggest] [--changed[=<ref>]] <coverage-final.json>';
 
 function toPosix(p) {
   return p.split(path.sep).join('/');
@@ -39,8 +46,9 @@ function toPosix(p) {
 
 // Returns { results, failures, problems }. `results` holds one row per checked file, `failures`
 // the rows under their floor, and `problems` config errors (a glob matching nothing, an exception
-// with no reason or naming a file the glob does not cover).
-export function checkCoverageFloors({ coverage, floors, root }) {
+// with no reason or naming a file the glob does not cover). `only`, a set of root-relative paths,
+// judges those files alone (the local `--changed` mode); a floor matching none of them is skipped.
+export function checkCoverageFloors({ coverage, floors, root, only = null }) {
   const coverageMap = createCoverageMap(coverage);
   const files = coverageMap.files().map((absolute) => ({
     absolute,
@@ -53,7 +61,9 @@ export function checkCoverageFloors({ coverage, floors, root }) {
   for (const floor of floors) {
     const exceptions = floor.exceptions ?? {};
     const excluded = (file) => (floor.exclude ?? []).some((glob) => path.matchesGlob(file.relative, glob));
-    const matched = files.filter((file) => path.matchesGlob(file.relative, floor.include) && !excluded(file));
+    const covered = files.filter((file) => path.matchesGlob(file.relative, floor.include) && !excluded(file));
+    const matched = only ? covered.filter((file) => only.has(file.relative)) : covered;
+    if (only && matched.length === 0) continue;
 
     if (matched.length === 0) {
       problems.push(
@@ -62,6 +72,7 @@ export function checkCoverageFloors({ coverage, floors, root }) {
     }
 
     for (const [file, exception] of Object.entries(exceptions)) {
+      if (only && !only.has(file)) continue;
       if (!exception.reason || exception.reason.trim() === '') {
         problems.push(`Exception for ${file} in floor "${floor.name}" has no reason.`);
       }
@@ -154,6 +165,7 @@ function parseArgs(argv) {
   let config = DEFAULT_CONFIG;
   let root = process.cwd();
   let suggest = false;
+  const changed = changedArg(argv);
   const inputs = [];
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--config' || argv[i] === '--root') {
@@ -164,12 +176,14 @@ function parseArgs(argv) {
       i += 1;
     } else if (argv[i] === '--suggest') {
       suggest = true;
+    } else if (argv[i] === '--changed' || argv[i].startsWith('--changed=')) {
+      // read by changedArg above
     } else {
       inputs.push(argv[i]);
     }
   }
   if (inputs.length !== 1) return null;
-  return { config, root, suggest, input: inputs[0] };
+  return { config, root, suggest, changed, input: inputs[0] };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -184,12 +198,26 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   const coverage = JSON.parse(fs.readFileSync(args.input, 'utf8'));
   const { floors } = JSON.parse(fs.readFileSync(args.config, 'utf8'));
-  const outcome = checkCoverageFloors({ coverage, floors, root: args.root });
+  const only = args.changed ? changedSinceMain(args.changed) : null;
+  if (only) {
+    const rootRelative = toPosix(path.relative(process.cwd(), args.root));
+    const prefix = rootRelative === '' ? '' : `${rootRelative}/`;
+    const underRoot = [...only].filter((file) => file.startsWith(prefix)).map((file) => file.slice(prefix.length));
+    only.clear();
+    for (const file of underRoot) only.add(file);
+  }
+  const outcome = checkCoverageFloors({ coverage, floors, root: args.root, only });
   if (args.suggest) {
     console.log(JSON.stringify(suggestExceptions(outcome, floors, 'Below the floor when it was introduced (#2103); raise as tests land.'), null, 2));
     process.exit(0);
   }
   const markdown = formatMarkdown(outcome);
+  if (only) {
+    console.log(
+      `Local mode: judging the ${outcome.results.length} changed file(s) under a floor, from this report only. ` +
+        'A file other test files cover reads low here; CI judges the whole suite.\n',
+    );
+  }
 
   console.log(markdown);
   if (process.env.GITHUB_STEP_SUMMARY) {

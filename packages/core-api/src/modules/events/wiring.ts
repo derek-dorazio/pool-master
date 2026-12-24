@@ -105,7 +105,7 @@ export interface EventPorts {
   readonly contestConfigurations: ContestConfigurationRepository;
   readonly contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository;
   readonly contests: ContestRepository;
-  /** The contests on an event that have a board, which a field row's status move rebuilds (#3300). */
+  /** The contests on an event that have a board, whose boards show a field row's status move (#3300). */
   readonly emailMessages: EmailMessageRepository;
   readonly fieldGames: FieldGameRepository;
   readonly gamePlayerStats: GamePlayerStatRepository;

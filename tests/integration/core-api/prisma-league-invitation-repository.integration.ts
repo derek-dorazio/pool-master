@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { InvitationStatus, InviteType } from '@poolmaster/shared/domain';
 import { PrismaLeagueInvitationRepository } from '../../../packages/core-api/src/adapters';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, eachCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { createLeague } from '../league-fixture';
 
 beforeAll(() => setupIntegrationTests());
@@ -32,7 +32,7 @@ describe('PrismaLeagueInvitationRepository', () => {
 
   it('creates an invitation with the fields given and reads it back by code', async () => {
     const { league, commissioner } = await createLeague('League Invites');
-    const repo = new PrismaLeagueInvitationRepository(getAppPrisma());
+    const repo = eachCallAsWriteRoute(new PrismaLeagueInvitationRepository(getAppPrisma()), ['create', 'createMany', 'recordUse', 'revokePending', 'renewPending']);
 
     const created = await repo.create({ ...linkInvitation(league.id, commissioner.id, 5), email: 'invited@integration.test' });
 
@@ -42,7 +42,7 @@ describe('PrismaLeagueInvitationRepository', () => {
 
   it('revokes a pending invitation and leaves another alone, and answers null for one already accepted or revoked without changing it', async () => {
     const { league, commissioner } = await createLeague('Invite Revokes');
-    const repo = new PrismaLeagueInvitationRepository(getAppPrisma());
+    const repo = eachCallAsWriteRoute(new PrismaLeagueInvitationRepository(getAppPrisma()), ['create', 'createMany', 'recordUse', 'revokePending', 'renewPending']);
     const edited = await repo.create(linkInvitation(league.id, commissioner.id, 5));
     const untouched = await repo.create(linkInvitation(league.id, commissioner.id, 5));
     const used = await repo.create(linkInvitation(league.id, commissioner.id, 1));
@@ -59,7 +59,7 @@ describe('PrismaLeagueInvitationRepository', () => {
 
   it('[leaves-others] renews a pending invitation\'s code and expiry only (PrismaLeagueInvitationRepository.renewPending), answers null for one no longer pending without changing it, and leaves another pending one alone', async () => {
     const { league, commissioner } = await createLeague('Invite Renews');
-    const repo = new PrismaLeagueInvitationRepository(getAppPrisma());
+    const repo = eachCallAsWriteRoute(new PrismaLeagueInvitationRepository(getAppPrisma()), ['create', 'createMany', 'recordUse', 'revokePending', 'renewPending']);
     const pending = await repo.create(linkInvitation(league.id, commissioner.id, 5));
     const revoked = await repo.create(linkInvitation(league.id, commissioner.id, 5));
     await repo.revokePending(revoked.id);
@@ -74,7 +74,7 @@ describe('PrismaLeagueInvitationRepository', () => {
 
   it('counts a use given a stale copy of the invitation by reading the row again, and refuses one once the reread shows it used up', async () => {
     const { league, commissioner } = await createLeague('Invite Uses');
-    const repo = new PrismaLeagueInvitationRepository(getAppPrisma());
+    const repo = eachCallAsWriteRoute(new PrismaLeagueInvitationRepository(getAppPrisma()), ['create', 'createMany', 'recordUse', 'revokePending', 'renewPending']);
     const open = await repo.create(linkInvitation(league.id, commissioner.id, 3));
     const nearlyUsed = await repo.create(linkInvitation(league.id, commissioner.id, 1));
     // Another taker's use, committed after these copies were read.

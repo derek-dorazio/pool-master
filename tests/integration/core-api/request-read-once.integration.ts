@@ -631,7 +631,7 @@ describe('Settling a squares contest with its game (#1355, #1460)', () => {
     expect(finalPlaceReads(jobStatements, contestId)).toBe(2);
     await expect(contestEmails(contestId)).resolves.toEqual([{ templateKey: 'CONTEST_RESULTS', recipientUserId: commissionerId }]);
     // A retry of the email job queues nothing twice: each email is recorded once for its contest and recipient.
-    await enqueueOne(integrationBackgroundJobs().queue, BackgroundJobType.CONTEST_SETTLED_EMAILS, { contestId });
+    await asWriteRoute(() => enqueueOne(integrationBackgroundJobs().queue, BackgroundJobType.CONTEST_SETTLED_EMAILS, { contestId }));
     await drainBackgroundJobs();
     await expect(contestEmails(contestId)).resolves.toEqual([{ templateKey: 'CONTEST_RESULTS', recipientUserId: commissionerId }]);
   });

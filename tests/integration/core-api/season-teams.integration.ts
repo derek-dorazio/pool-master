@@ -22,7 +22,7 @@ const persistLinked = async (persistence: Pick<IngestionPersistence, 'persistEve
 import { syncLeagueTo } from '../../support/league-sync';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { SportLeagueConferenceListResponseSchema } from '@poolmaster/shared/dto';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, providerRowIdOf, viaFieldSyncUnit } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, providerRowIdOf, viaFieldSyncUnit, asJobUnit } from '../helpers';
 import { expectSameStatementCount } from '../query-scaling';
 import { BALLDONTLIE_PATHS } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 import { teamsNamedBy } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/participant-feed-id';
@@ -218,7 +218,7 @@ const EVERY_TEAM_PLAYING: ReadonlySet<string> = new Set(Array.from({ length: 40 
 
 describe('the Season\'s team write', () => {
   const write = (sportLeagueId: string, sportLeagueSeasonId: string, teams: Array<{ participantId: string; participant: ProviderParticipant }>) =>
-    writeSeasonTeams(integrationAdapters().bracketSeats, { sportLeagueId, sportLeagueSeasonId, providerCode: ProviderCode.BALLDONTLIE, teams, playing: EVERY_TEAM_PLAYING });
+    asJobUnit(() => writeSeasonTeams(integrationAdapters().bracketSeats, { sportLeagueId, sportLeagueSeasonId, providerCode: ProviderCode.BALLDONTLIE, teams, playing: EVERY_TEAM_PLAYING }));
 
   it('writes each team\'s conference and its division within that conference, reading the NFC\'s EAST apart from the AFC\'s', async () => {
     const { sportLeagueId, seasonId, afc, nfc, participantIds: [first, second] } = await conferenceLeague(2);
@@ -238,7 +238,7 @@ describe('the Season\'s team write', () => {
   it('writes no row, and raises nothing, for a listed team no game of the Season names, whatever conference the feed gives it', async () => {
     const { sportLeagueId, seasonId, afc, participantIds: [first, second, third] } = await conferenceLeague(3);
 
-    const written = await writeSeasonTeams(integrationAdapters().bracketSeats, {
+    const written = await asJobUnit(() => writeSeasonTeams(integrationAdapters().bracketSeats, {
       sportLeagueId,
       sportLeagueSeasonId: seasonId,
       providerCode: ProviderCode.BALLDONTLIE,
@@ -248,7 +248,7 @@ describe('the Season\'s team write', () => {
         { participantId: third, participant: feedTeam('3', 'XFL') },
       ],
       playing: new Set(['1']),
-    });
+    }));
 
     expect(written).toEqual({ rows: createdRows(1), findings: [], placedCodes: { conference: ['AFC'], division: ['EAST'] } });
     await expect(rowsOf(seasonId)).resolves.toEqual([{ participantId: first, conferenceId: afc.id, divisionId: afc.divisions['EAST'] }]);
