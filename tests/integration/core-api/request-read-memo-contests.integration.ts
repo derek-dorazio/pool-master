@@ -5,6 +5,8 @@ import {
   LeagueMembershipStatus,
   LeagueRole,
   ContestType,
+  LockSource,
+  SeasonSlotStatus,
 } from '@poolmaster/shared/domain';
 import {
   PrismaContestConfigurationRepository,
@@ -13,6 +15,8 @@ import {
   PrismaSportLeagueRepository,
   PrismaSquadMembershipRepository,
 } from '../../../packages/core-api/src/adapters';
+import { PrismaSlotStatusRepository } from '../../../packages/core-api/src/adapters/prisma-slot-status-repository';
+import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
 import {
   cleanupTestData,
@@ -20,7 +24,7 @@ import {
   getAppPrisma,
   getPrisma,
   setupIntegrationTests,
-  teardownIntegrationTests, asWriteRoute } from '../helpers';
+  teardownIntegrationTests, asJobUnit, asWriteRoute } from '../helpers';
 import { contestTemplateId, createContestRow, writeFixtureConfiguration } from '../../support/contest-rows';
 import { freshEventEdition } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
@@ -170,5 +174,43 @@ describe('request read memo over contests, teams and events (#1200)', () => {
     });
 
     expect(after).toEqual({ contest: null, configuration: null });
+  });
+
+  it("sees a covered slot's new status after the request moves it (#3834)", async () => {
+    const { contest } = await seed();
+    const { contests } = repos();
+
+    const after = await runWithReadMemo(async () => {
+      const before = expectDefined(await contests.findById(contest.id));
+      const slot = expectDefined(before.coveredSlots[0]);
+      expect(slot.status).toBe(SeasonSlotStatus.SCHEDULED);
+      await asWriteRoute(() => new PrismaSlotStatusRepository(getAppPrisma()).moveStatus(
+        slot.seasonSlotId, { from: [SeasonSlotStatus.SCHEDULED], to: SeasonSlotStatus.IN_PROGRESS, movedAt: new Date() }, [],
+      ));
+      return expectDefined(await contests.findById(contest.id));
+    });
+
+    expect(after.coveredSlots.map((slot) => slot.status)).toEqual([SeasonSlotStatus.IN_PROGRESS]);
+  });
+
+  it("sees a covered slot's new lock after the request writes it, in a batch read (#3834)", async () => {
+    const { contest } = await seed();
+    const { contests } = repos();
+    const locksAt = new Date('2026-06-04T11:30:00.000Z');
+
+    const after = await runWithReadMemo(async () => {
+      const [before] = await contests.findByIds([contest.id]);
+      const slot = expectDefined(expectDefined(before).coveredSlots[0]);
+      expect(slot.locksAt).not.toEqual(locksAt);
+      await asJobUnit(() => new PrismaSportLeagueSeasonRepository(getAppPrisma()).writeLocks({
+        slots: [{ seasonSlotId: slot.seasonSlotId, locksAt, lockSource: LockSource.START_TIME }],
+        games: [],
+        now: new Date('2026-06-01T00:00:00.000Z'),
+        jobs: [],
+      }));
+      return contests.findByIds([contest.id]);
+    });
+
+    expect(after.flatMap((read) => read.coveredSlots.map((slot) => slot.locksAt))).toEqual([locksAt]);
   });
 });
