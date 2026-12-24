@@ -548,6 +548,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         seasonCompetitionId: row.sportLeagueSeasonCompetitionId,
         competitionName: row.seasonCompetition.competition.name,
         eventGrouping: row.seasonCompetition.competition.eventGrouping,
+        competitionGrouping: row.seasonCompetition.competition.eventGrouping,
         // The synced slots only (`isTestData: false` above).
         testSlot: false,
         conferenceTeams: conferenceTeamsOf(row.seasonCompetition.competition.conference),
@@ -582,7 +583,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         id: true,
         sportLeagueCompetitionSlotId: true,
         sportLeagueSeasonCompetitionId: true,
-        seasonCompetition: { select: { competition: { select: { name: true } } } },
+        seasonCompetition: { select: { competition: { select: { name: true, eventGrouping: true } } } },
         startsAt: true,
         startsAtPrecision: true,
         endsAt: true,
@@ -609,6 +610,8 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       // A test slot holds an event of its own, never one of its competition's synced events: its
       // event's slots are the ones its document names (`providerEventGroupOf`).
       eventGrouping: EventGrouping.EVENT_PER_SLOT,
+      // Its event is named as its competition's are (#3747): a postseason's by the competition.
+      competitionGrouping: row.seasonCompetition.competition.eventGrouping,
       testSlot: true,
       // The document names the slot outright, so no conference narrows what it holds.
       conferenceTeams: null,

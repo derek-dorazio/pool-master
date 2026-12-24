@@ -1,0 +1,666 @@
+[
+  {
+    "eventExternalId": "ncaaw-soccer-tournament-2025",
+    "seats": [
+      {
+        "teamExternalId": "ncaaw-stanford",
+        "seedGroupCode": "REGION_1",
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-cal-poly",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 1,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-alabama",
+        "seedGroupCode": "REGION_1",
+        "conferenceCode": null,
+        "seed": 8,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-northwestern",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 2,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-ucla",
+        "seedGroupCode": "REGION_1",
+        "conferenceCode": null,
+        "seed": 4,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-pepperdine",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 3,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-byu",
+        "seedGroupCode": "REGION_1",
+        "conferenceCode": null,
+        "seed": 5,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-utah-state",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 4,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-michigan-state",
+        "seedGroupCode": "REGION_1",
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-milwaukee",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 7,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-wake-forest",
+        "seedGroupCode": "REGION_1",
+        "conferenceCode": null,
+        "seed": 7,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-south-carolina",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 8,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-colorado",
+        "seedGroupCode": "REGION_1",
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-utah-valley",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 5,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-xavier",
+        "seedGroupCode": "REGION_1",
+        "conferenceCode": null,
+        "seed": 6,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-dayton",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 6,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-duke",
+        "seedGroupCode": "REGION_2",
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-elon",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 15,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-ucf",
+        "seedGroupCode": "REGION_2",
+        "conferenceCode": null,
+        "seed": 7,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-maine",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 16,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-kansas",
+        "seedGroupCode": "REGION_2",
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-california-baptist",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 13,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-louisville",
+        "seedGroupCode": "REGION_2",
+        "conferenceCode": null,
+        "seed": 6,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-kentucky",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 14,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-virginia",
+        "seedGroupCode": "REGION_2",
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-high-point",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 9,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-penn-state",
+        "seedGroupCode": "REGION_2",
+        "conferenceCode": null,
+        "seed": 8,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-army",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 10,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-washington",
+        "seedGroupCode": "REGION_2",
+        "conferenceCode": null,
+        "seed": 4,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-montana",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 11,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-arkansas",
+        "seedGroupCode": "REGION_2",
+        "conferenceCode": null,
+        "seed": 5,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-dartmouth",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 12,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-vanderbilt",
+        "seedGroupCode": "REGION_3",
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennessee-tech",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 17,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-clemson",
+        "seedGroupCode": "REGION_3",
+        "conferenceCode": null,
+        "seed": 8,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-liberty",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 18,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-lsu",
+        "seedGroupCode": "REGION_3",
+        "conferenceCode": null,
+        "seed": 4,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-houston-christian",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 19,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-iowa",
+        "seedGroupCode": "REGION_3",
+        "conferenceCode": null,
+        "seed": 5,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-south-dakota-state",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 20,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-tcu",
+        "seedGroupCode": "REGION_3",
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-grambling",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 23,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-memphis",
+        "seedGroupCode": "REGION_3",
+        "conferenceCode": null,
+        "seed": 7,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-illinois",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 24,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-texas-tech",
+        "seedGroupCode": "REGION_3",
+        "conferenceCode": null,
+        "seed": 6,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-utsa",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 22,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-tennessee",
+        "seedGroupCode": "REGION_3",
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-north-carolina",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 21,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-georgetown",
+        "seedGroupCode": "REGION_4",
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-sacred-heart",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 31,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-west-virginia",
+        "seedGroupCode": "REGION_4",
+        "conferenceCode": null,
+        "seed": 7,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-wagner",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 32,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-florida-state",
+        "seedGroupCode": "REGION_4",
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-samford",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 29,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-mississippi-state",
+        "seedGroupCode": "REGION_4",
+        "conferenceCode": null,
+        "seed": 6,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-lipscomb",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 30,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-wisconsin",
+        "seedGroupCode": "REGION_4",
+        "conferenceCode": null,
+        "seed": 4,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-western-michigan",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 27,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-baylor",
+        "seedGroupCode": "REGION_4",
+        "conferenceCode": null,
+        "seed": 5,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-texas-state",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 28,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-notre-dame",
+        "seedGroupCode": "REGION_4",
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-uic",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 25,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaaw-georgia",
+        "seedGroupCode": "REGION_4",
+        "conferenceCode": null,
+        "seed": 8,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaaw-ohio-state",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 26,
+          "sideNumber": 2
+        }
+      }
+    ],
+    "seedGroupNames": [
+      {
+        "seedGroupCode": "REGION_1",
+        "name": "Stanford bracket"
+      },
+      {
+        "seedGroupCode": "REGION_2",
+        "name": "Virginia bracket"
+      },
+      {
+        "seedGroupCode": "REGION_3",
+        "name": "Vanderbilt bracket"
+      },
+      {
+        "seedGroupCode": "REGION_4",
+        "name": "Notre Dame bracket"
+      }
+    ],
+    "playInLinks": []
+  }
+]

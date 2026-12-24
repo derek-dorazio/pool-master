@@ -1,6 +1,6 @@
 import { AdminEntryReach } from '@poolmaster/shared/domain';
 import type { AdminEntryConsequences, SettledResultEntryConsequence } from '../../packages/core-api/src/modules/admin-overrides/admin-entry-consequence';
-import type { ResultChange } from '../../packages/core-api/src/modules/scoring-families/settled-slot-corrections';
+import type { ResultChange, SettledSlotsAsked } from '../../packages/core-api/src/modules/scoring-families/settled-slot-corrections';
 
 /** No settled slot behind any entry: what an entry answers when its change reaches no settled contest. */
 export const NOTHING_SETTLED: SettledResultEntryConsequence = { reach: AdminEntryReach.SETTLED_RESULT, automaticResettle: null, resettleQueued: null };
@@ -13,8 +13,18 @@ export function recordingEntryConsequences(answer: SettledResultEntryConsequence
   const asked: ResultChange[][] = [];
   let wrote = 0;
   const consequences: Pick<AdminEntryConsequences, 'beforeWrite' | 'afterWrite'> = {
-    beforeWrite: async (changes) => { asked.push([...changes]); return { automaticResettle: answer.automaticResettle }; },
+    beforeWrite: async (changes) => { asked.push([...changes]); return { automaticResettle: answer.automaticResettle, settled: settledAskedOf(changes) }; },
     afterWrite: async () => { wrote += 1; return answer; },
   };
   return { consequences, asked, answered: () => wrote };
+}
+
+/**
+ * The settled slots the recording step hands an entry's writer for its one change (#3731): the
+ * change's slots and Games, none of them settled; null for several changes, as the step answers.
+ */
+export function settledAskedOf(changes: readonly ResultChange[]): SettledSlotsAsked | null {
+  const [only] = changes;
+  if (changes.length !== 1) return null;
+  return { sportEventId: only.sportEventId, seasonSlotIds: [...only.seasonSlotIds], gameIds: only.changedGames.map((game) => game.id), settled: [] };
 }
