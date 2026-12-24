@@ -51,7 +51,8 @@ import {
   type EntryReceipt,
   type GamePickLine,
 } from '../email';
-import type { GamePickGame, GamePickSide, GamePickTeam, GamePicksView } from '../selections/prediction-service';
+import { pickedSideOf, type GamePickGame, type GamePickSide, type GamePickTeam, type GamePicksView } from '../selections/prediction-service';
+import { holderOf, PickHolderKind } from '../scoring-families/head-to-head/pick-holder';
 import type { SquaresBoard } from '../selections/squares-service';
 import { errorMessage } from '../../core/error-message';
 
@@ -304,12 +305,18 @@ function bracketRounds(picked: GamePickGame[]): Array<{ name: string; picks: str
   }));
 }
 
-/** The team a game's pick names: the teams the entry's own picks put there in a bracket, else the game's. */
+/**
+ * The team a game's pick names: the team on the side the entry's own picks put it on in a bracket
+ * (a seat pick's, the team that came through its play-in, #3843), else the game's own team picked;
+ * null while a seat's play-in is unplayed.
+ */
 function pickedTeam(game: GamePickGame): GamePickTeam | null {
-  const id = game.pick?.sportEventParticipantId;
-  if (id === undefined) return null;
-  return [...game.sides.map((side) => side.predictedTeam), ...game.sides.map((side) => side.team)]
-    .find((team) => team?.sportEventParticipantId === id) ?? null;
+  if (game.pick === null) return null;
+  const onPickedSide = pickedSideOf(game.sides, game.pick)?.predictedTeam ?? null;
+  if (onPickedSide !== null) return onPickedSide;
+  const holder = holderOf(game.pick);
+  if (holder.kind !== PickHolderKind.TEAM) return null;
+  return game.sides.map((side) => side.team).find((team) => team?.sportEventParticipantId === holder.participantId) ?? null;
 }
 
 /** "Bears", or "Bears -3.5" against the spread; null when the game no longer shows the team picked. */

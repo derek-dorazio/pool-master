@@ -4421,6 +4421,12 @@ model ContestEntrySlot {
 /// open are the prediction service's checks. A pick on a game the feed postpones, or moves to
 /// another slot, is voided (#2016): it stays, with when and why, and counts for nothing. A new pick
 /// on the game replaces it. Database check: `voidedAt` and `voidReason` are set together.
+/// The team is named one of two ways, a field row (`sportEventParticipantId`) or a play-in-fed seat
+/// (`fedSeasonSeatId`), with exactly one set. That pair is not an either/or parent (#3843): the
+/// pick's parents, its entry, match and side, are always set, and the pair answers only which team
+/// the member meant, a named team or whoever comes through the seat. Every reader asks `holderOf`
+/// (pick-holder.ts), never which column is null. A third way of naming the team, or a second fact
+/// only seat picks have, is the trigger to split the seat arm into a child table of the pick.
 /// Definitive for: an entry's pick of one game, and its voiding.
 model ContestEntryRoundMatchPrediction {
   id                         String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
