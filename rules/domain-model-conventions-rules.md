@@ -1074,7 +1074,9 @@ ticket never asks it again for one field: it reads the fact's policy, or propose
    - **Correct.** An admin may also replace a value the feed has stated.
    Results, box scores, names and statuses on real events are *correct* facts. Corrections are
    exceptions and are expected to be rare. The three policies, and identity as feed only, are
-   on the decisions log (#3260, 2026-12-14).
+   on the decisions log (#3260, 2026-12-14). The feed's correction window (how long a completed
+   event's late values are taken from the feed) does not limit an admin's correction; a closed
+   championship year does (`eventTakesAdminResults` beside `eventTakesScores`, #3798).
 3. **An admin's entry is an `AdminOverride` row**, a fill or a correction, keyed to our own row
    (never a provider id, so it survives a provider switch), with who, when and why. Only an
    admin's entry makes a row; a feed's changes are the sync run's change rows. A closed row is

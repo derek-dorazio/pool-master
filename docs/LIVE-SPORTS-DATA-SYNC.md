@@ -1176,6 +1176,20 @@ posted start, so the same check watches the starts themselves, under the same ru
   the window yet: a root admin's round entry (`updateGolfRoundScore`) is test-event only until the
   override of field round results lands (epic #3280). So past the window the finding is cleared
   only by a root admin's waive or resolve. No action yet.
+- `FEED_CORRECTION_PAST_WINDOW` (#3798, WARNING, one per event): the feed sent a result for a
+  COMPLETED event past its correction window, every Game of it decided (`eventTakesScores` refused
+  the batch), and the result differs from the stored one. The score publisher raises it on the
+  refused path only, counting through the event's scoring family (`LiveScoreWriter.differsFromStored`,
+  the same per-result comparison its writer skips an unchanged result by: a Game's side score and
+  period scores, a golfer's round, a runner's finish; box-score stats are not counted, since a
+  pushed box score is taken past the window and raises `STATS_CHANGED_AFTER_SETTLEMENT`). Its
+  `reason` is RESULTS_DIFFER_FROM_STORED, with `reasonCount` the number of results that differ,
+  written again on each raise. Nothing is written: the root admin decides, and may enter the feed's
+  result, which the window does not bound (`eventTakesAdminResults`). That entry (a side's line, a
+  Game's status, a golfer's round or a runner's place, through `AdminEntryConsequences.resolveFeedCorrection`)
+  resolves it in the entry's unit, since past the window the feed may never send the batch again.
+  A later refused batch that agrees with the stored result also resolves it, and one that still
+  differs raises it again; a root admin may waive it. No action.
 - `SEASON_SCHEDULE_NOT_COMPLETE` (#2644, WARNING, one per Season, keyed by
   `provider_sync_findings.sport_league_season_id`, which a CHECK holds to this kind alone): a Season
   not stated complete (`scheduleState` null or INCOMPLETE) whose real slots an event plays have none

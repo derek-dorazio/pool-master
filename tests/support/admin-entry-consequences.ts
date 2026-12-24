@@ -7,16 +7,19 @@ export const NOTHING_SETTLED: SettledResultEntryConsequence = { reach: AdminEntr
 
 /**
  * An entry's settled-slot step that answers `answer` and records the changes each entry asked
- * about, in order: for a unit test of an entry route (#3284).
+ * about, in order, with each event it resolved a feed correction on: for a unit test of an entry route (#3284).
  */
 export function recordingEntryConsequences(answer: SettledResultEntryConsequence = NOTHING_SETTLED) {
   const asked: ResultChange[][] = [];
+  /** Each event an entry resolved its feed correction past the window on (#3798), in order. */
+  const feedCorrectionsResolved: string[] = [];
   let wrote = 0;
-  const consequences: Pick<AdminEntryConsequences, 'beforeWrite' | 'afterWrite'> = {
+  const consequences: Pick<AdminEntryConsequences, 'beforeWrite' | 'afterWrite' | 'resolveFeedCorrection'> = {
     beforeWrite: async (changes) => { asked.push([...changes]); return { automaticResettle: answer.automaticResettle, settled: settledAskedOf(changes) }; },
     afterWrite: async () => { wrote += 1; return answer; },
+    resolveFeedCorrection: async (sportEventId) => { feedCorrectionsResolved.push(sportEventId); },
   };
-  return { consequences, asked, answered: () => wrote };
+  return { consequences, asked, answered: () => wrote, feedCorrectionsResolved };
 }
 
 /**

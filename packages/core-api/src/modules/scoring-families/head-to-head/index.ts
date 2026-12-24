@@ -9,7 +9,7 @@
 import { BoardLayout, ScoringDefinition, ScoringFamily, itemAt } from '@poolmaster/shared/domain';
 import type { ScoringFamilyModule } from '../scoring-family-module';
 import { createGameScoreWriterDeps } from '../../events/wiring';
-import { writeGameScores } from './game-score-writer';
+import { countGameResultsDiffering, writeGameScores } from './game-score-writer';
 import { scoreKnockoutField } from './score-team';
 
 export const headToHeadScoringFamily: ScoringFamilyModule = {
@@ -37,6 +37,13 @@ export const headToHeadScoringFamily: ScoringFamilyModule = {
     category: 'GAME',
     persist(deps, event, result) {
       return writeGameScores(
+        createGameScoreWriterDeps(deps.ports, deps.providerCode, deps.domainEvents, deps.findings, deps.derivations, deps.logger),
+        event,
+        result.games,
+      );
+    },
+    differsFromStored(deps, event, result) {
+      return countGameResultsDiffering(
         createGameScoreWriterDeps(deps.ports, deps.providerCode, deps.domainEvents, deps.findings, deps.derivations, deps.logger),
         event,
         result.games,

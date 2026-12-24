@@ -78,7 +78,7 @@ function entry({ isTest = false, before = { firstPeriod: null, score: null }, st
   };
   const findSideResultIds = jest.fn(async () => [{ sideNumber: 1, id: 'side-result-1' }, { sideNumber: 2, id: 'side-result-2' }]);
   const recording = recordingEntryConsequences(consequence);
-  const settled: { consequences: Pick<AdminEntryConsequences, 'beforeWrite' | 'afterWrite'> } = refusal === undefined
+  const settled: { consequences: Pick<AdminEntryConsequences, 'beforeWrite' | 'afterWrite' | 'resolveFeedCorrection'> } = refusal === undefined
     ? recording
     : { consequences: { ...recording.consequences, beforeWrite: async () => { throw refusal; } } };
   const bracketBefore = completed ? completeMatchOne(bracketWith(before)) : bracketWith(before);
