@@ -37,7 +37,7 @@ export class ContestEntryPickContestMissingError extends Error {
  * A field-row pick for an entry that holds Season-team picks (#2971): its contest covers a whole
  * Season, where a pick is of a Season team, so an entry never holds both kinds. Nothing was written.
  */
-export class ContestEntryPickKindMixedError extends Error {
+class ContestEntryPickKindMixedError extends Error {
   constructor(entryId: string) {
     super(`ContestEntry ${entryId} holds Season-team picks; it takes no pick of a field row.`);
     this.name = 'ContestEntryPickKindMixedError';

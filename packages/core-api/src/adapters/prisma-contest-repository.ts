@@ -39,8 +39,8 @@ import type { RowLocks } from './row-locks';
 
 /**
  * The order a contest's covered slots are read in: by their event's start, then the slot's own
- * start, so a contest's events come in the order they are played. An event's own slots are put in
- * play order after the read by `inPlayOrder`, since a slot not scheduled yet has no start (#2287).
+ * start, then id, so the read is the same every time. Their play order is `inPlayOrder`'s, applied
+ * after the read: a slot not scheduled yet has no start (#2287), and two events may share one.
  */
 export const COVERED_SLOT_ORDER: Prisma.ContestSeasonSlotOrderByWithRelationInput[] = [
   { seasonSlot: { eventSlot: { sportEvent: { startDate: 'asc' } } } },
@@ -78,21 +78,24 @@ type PlayOrderRow = {
 };
 
 /**
- * Covered slots read in `COVERED_SLOT_ORDER`, put in the order they are played (#2016, #2287): the
- * events in that order, and an event's own slots in the one play order (`compareInPlayOrder`:
- * phase, competition, then the slot within it), which holds before the sync has scheduled a slot
- * or built its rounds. A slot no event plays stays where it was read.
+ * Covered slots put in the order they are played (#2016, #2287, #2971), whatever order they were
+ * read in: an event's slots together, in the one play order (`compareInPlayOrder`: phase,
+ * competition, then the slot within it), and the events, with each slot no event plays yet, in
+ * the play order of their first slots. So a contest crossing from one competition to the next
+ * reads its group stage before its knockout though both events are given one start, and its first
+ * covered slot, where its entries' rows sit, never moves with a date.
  */
 export function inPlayOrder<T extends PlayOrderRow>(rows: readonly T[]): T[] {
-  const eventRank = new Map<string, number>();
-  const keyed = rows.map((row, index) => {
+  const keyed = rows.map((row) => {
     const { id, startsAt, isTestData, definition, eventSlot } = row.seasonSlot;
-    if (eventSlot !== null && !eventRank.has(eventSlot.sportEventId)) eventRank.set(eventSlot.sportEventId, index);
-    const group = eventSlot === null ? index : (eventRank.get(eventSlot.sportEventId) ?? index);
-    return { row, index, group, place: { id, startsAt, isTestData, ...definition, ...slotPlaceOf(definition) } };
-  });
+    return { row, group: eventSlot?.sportEventId ?? id, place: { id, startsAt, isTestData, ...definition, ...slotPlaceOf(definition) } };
+  }).sort((a, b) => compareInPlayOrder(a.place, b.place));
+  // Sorted, so each group's first row is its first slot in play order, and the groups keep that order.
+  const rank = new Map<string, number>();
+  for (const { group } of keyed) if (!rank.has(group)) rank.set(group, rank.size);
+  // A stable sort: within a group the play order stands.
   return keyed
-    .sort((a, b) => a.group - b.group || compareInPlayOrder(a.place, b.place))
+    .sort((a, b) => (rank.get(a.group) ?? 0) - (rank.get(b.group) ?? 0))
     .map(({ row }) => row);
 }
 

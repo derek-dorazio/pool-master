@@ -89,6 +89,7 @@ import {
   isRosterContestType,
   resolveCoveredSeasonSlots,
   keepingUnsentSettings,
+  nonKnockoutWinPoints,
   ContestStatus,
   ContestType,
   canFillBudgetRoster,
@@ -1373,7 +1374,9 @@ export class ContestManagementService {
     // Knockout round points score how far a team went (#715): a regular-season week plays no
     // knockout round, so there is no round to reach. A bracket makes the same check below, in its
     // own words, since its entry picks every game. Every event is asked about at once (#3745).
-    if (scoring.scoringDefinition === ScoringDefinition.KNOCKOUT_ROUND_POINTS && rules.contestType !== ContestType.BRACKET) {
+    // Where the contest also scores a win before the knockout rounds (#2971), a week of games or
+    // a group matchday has wins to score, so it is asked nothing.
+    if (scoring.scoringDefinition === ScoringDefinition.KNOCKOUT_ROUND_POINTS && rules.contestType !== ContestType.BRACKET && nonKnockoutWinPoints(scoring.settings) === null) {
       this.assertEventsAreKnockouts(sportEvents, await this.sportEventReader.findKnockoutProblems(sportEvents.map((each) => each.id)));
     }
     switch (rules.contestType) {

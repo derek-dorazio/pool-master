@@ -13,7 +13,6 @@ import {
   ContestDrawEntriesChangedError,
   ContestEntryPickContestMissingError,
   ContestEntryPickEntryMissingError,
-  ContestEntryPickKindMixedError,
   ContestEntryPickService,
 } from '../../../packages/core-api/src/modules/contest-entry-picks/service';
 import { fakeLogger } from '../../support/fake-logger';
@@ -72,7 +71,7 @@ describe('ContestEntryPickService.changeEntryPick', () => {
       settle: () => ContestEntryStatus.SUBMITTED,
     });
 
-    await expect(failure).rejects.toBeInstanceOf(ContestEntryPickKindMixedError);
+    await expect(failure).rejects.toMatchObject({ name: 'ContestEntryPickKindMixedError' });
     expect(calls).toEqual(['lockEntry', 'findEntryEvent']);
   });
 
