@@ -286,6 +286,7 @@
     "tests/season/cross-sport.season.ts": 139.5,
     "tests/season/document-sets.season.ts": 91.0,
     "tests/season/every-set.season.ts": 145.5,
+    "tests/season/fed-draw-pools.season.ts": 115.8,
     "tests/season/golf.season.ts": 74.5,
     "tests/season/loaded-documents.season.ts": 71.0,
     "tests/season/mlb-playoffs.season.ts": 316.0,

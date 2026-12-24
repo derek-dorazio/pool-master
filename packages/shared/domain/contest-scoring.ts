@@ -189,7 +189,9 @@ export const KnockoutRoundPointsSettingsSchema = z.object({
     .describe('What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.'),
   upsetBonusPerSeed: bounded(CONTEST_SCORING_BOUNDS.upsetBonusPerSeed)
     .describe('What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field\'s worst seed.'),
-}).describe('Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.');
+  nonKnockoutPointsPerWin: bounded(CONTEST_SCORING_BOUNDS.pointsPerWin).nullable().optional()
+    .describe('What a win scores in a covered slot played before any knockout round: a week of a regular season, a tournament\'s group matchday (#2971). A third-place play-off scores nothing. The knockout rounds score as they always do, from pointsPerWin in the first covered knockout round. Null, such a slot scores nothing. A request that leaves it out keeps what the contest or its setup has.'),
+}).describe('Knockout round-points settings: what a win scores, how it grows each round, the upset bonus, and what a win before the knockout rounds scores.');
 export type KnockoutRoundPointsSettings = z.infer<typeof KnockoutRoundPointsSettingsSchema>;
 
 /**
@@ -321,6 +323,22 @@ export function isParticipantScoring(scoring: ContestScoring): scoring is Contes
 /** What a knockout win in the contest's round `n` (1 its first covered round) scores, before any upset bonus. */
 export function knockoutRoundPoints(settings: KnockoutRoundPointsSettings, roundNumber: number): number {
   return settings.pointsPerWin * settings.roundMultiplier ** (roundNumber - 1);
+}
+
+/**
+ * A sent scoring with the one setting a request may leave out taken from the stored scoring
+ * (#2971): `nonKnockoutPointsPerWin` is the setup's choice, which a commissioner's form does not
+ * send, so a request without it keeps it; one that sends it, null included, sets it.
+ */
+export function keepingUnsentSettings(sent: ContestScoringSettings, stored: ContestScoring): ContestScoringSettings {
+  if (sent.scoringDefinition !== ScoringDefinition.KNOCKOUT_ROUND_POINTS || stored.scoringDefinition !== ScoringDefinition.KNOCKOUT_ROUND_POINTS) return sent;
+  if (sent.settings.nonKnockoutPointsPerWin !== undefined) return sent;
+  return { ...sent, settings: { ...sent.settings, nonKnockoutPointsPerWin: nonKnockoutWinPoints(stored.settings) } };
+}
+
+/** What a win scores in a covered slot played before any knockout round (`playsBeforeKnockoutRounds`, #2971); null when such a slot scores nothing. */
+export function nonKnockoutWinPoints(settings: KnockoutRoundPointsSettings): number | null {
+  return settings.nonKnockoutPointsPerWin ?? null;
 }
 
 /**

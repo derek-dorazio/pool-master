@@ -814,13 +814,15 @@ export const ContestTypeOrder = alphabeticalOrder('ContestType');
  * How a contest made from a template covers the template's slot definitions (#2010; `rules/domain-model-concepts.md` §1 *What the chain means*).
  * ONE_SLOT: the commissioner picks one of them (tiered, budget, sweepstakes, squares, a week's
  * pick'em). ALL_LISTED: every listed slot of one event (a bracket, a whole-playoffs pool).
- * FROM_SLOT: a starting slot and every later listed slot of its Season (survivor). Mirrors
- * `PrismaTemplateCoverageMode`.
+ * FROM_SLOT: a starting slot and every later listed slot of its Season (survivor). SEASON: every
+ * listed slot of the Season, across its competitions (a full-tournament sweepstake, #2971), for
+ * the contest types `allowsSeasonCoverage` names. Mirrors `PrismaTemplateCoverageMode`.
  */
 export const TemplateCoverageMode = {
   ONE_SLOT: 'ONE_SLOT',
   ALL_LISTED: 'ALL_LISTED',
   FROM_SLOT: 'FROM_SLOT',
+  SEASON: 'SEASON',
 } as const;
 export type TemplateCoverageMode = (typeof TemplateCoverageMode)[keyof typeof TemplateCoverageMode];
 /** From the narrowest coverage to the widest. */
@@ -828,6 +830,7 @@ export const TemplateCoverageModeOrder = explicitOrder<TemplateCoverageMode>({
   ONE_SLOT: 0,
   ALL_LISTED: 1,
   FROM_SLOT: 2,
+  SEASON: 3,
 });
 
 /**

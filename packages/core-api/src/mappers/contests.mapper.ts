@@ -143,6 +143,11 @@ export interface ContestEntryEventResultRow {
  */
 export interface ContestLeaderboardEntryRow extends ContestEntryStandingRow {
   events: ContestEntryEventResultRow[];
+  /**
+   * The Season teams the entry holds that have no row in the shown event's field (#2971): they
+   * score nothing there, and are out once that field is known to be whole (`isOutWithNoFieldRow`).
+   */
+  picksOutsideField: Array<{ pickId: string; participantId: string; participantName: string; pickedAt: Date; isAlive: boolean }>;
 }
 
 export interface ContestLeaderboardModel {
@@ -566,6 +571,7 @@ export function toContestLeaderboardResponse(
         isDropped: pick.isDropped,
         ...pickDetail(pick, leaderboard.scoringDefinitionId),
       })),
+      picksOutsideField: entry.picksOutsideField.map((pick) => ({ ...pick, pickedAt: pick.pickedAt.toISOString() })),
     })),
     asOf: leaderboard.asOf?.toISOString() ?? null,
   };

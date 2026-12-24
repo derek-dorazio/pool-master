@@ -488,6 +488,7 @@ describe('ContestEntryPickWriter', () => {
 
       expect(read).toEqual({
         contestId: fixture.contestId,
+        holdsSeasonTeamPicks: false,
         slot: { status: ContestEntryStatus.SUBMITTED, submittedAt: expect.any(Date) as unknown },
         picks: [
           { id: firstId, sportEventParticipantId: fixture.fieldIds[1], participantId: participantBySportEventParticipant.get(fixture.fieldIds[1]), lineupSlot: 2 },

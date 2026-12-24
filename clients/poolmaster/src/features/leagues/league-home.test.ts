@@ -44,6 +44,7 @@ function entryFixture(index: number, overrides: Partial<LeaderboardEntry> = {}):
     totalScoreText: index === 6 ? 'E' : index > 6 ? `+${index - 6}` : String(index - 6),
     events: [],
     picks: [],
+    picksOutsideField: [],
     ...overrides,
   };
 }

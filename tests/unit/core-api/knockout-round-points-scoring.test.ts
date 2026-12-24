@@ -16,7 +16,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { participantScoreDetailFor } from '../../../packages/core-api/src/modules/contests/contest-leaderboard-calculator';
 import { getScoringFamilyModule } from '../../../packages/core-api/src/modules/scoring-families';
-import { upsetBonusFor } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/score-team';
+import { isOutWithNoFieldRow, upsetBonusFor } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/score-team';
 import type { FieldScoringEvent } from '../../../packages/core-api/src/modules/scoring-families/scoring-family-module';
 import type { SportEventParticipantView } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
@@ -103,7 +103,7 @@ function bracketField(teams: TeamInput[], matchInputs: MatchInput[]): SportEvent
     rounds: [],
     fieldResults: [],
     matches: matches.filter((match) => homeAwayOf(match).homeSportEventParticipantId === entry.id || homeAwayOf(match).awaySportEventParticipantId === entry.id),
-    affiliatedWithSportLeague: true,
+    affiliatedWithSportLeague: true, holdsSeat: null,
   }));
 }
 
@@ -534,7 +534,7 @@ describe('knockout round points — a tournament with a group stage (#2241)', ()
     expect(scores(groupStageField(), knockout())).toEqual({ Argentina: 3, Brazil: 0, Chile: 1, Denmark: 0, Erie: 0 });
   });
 
-  it('keeps a team that lost a group matchday in the running until it loses a knockout match, and puts out a team left out of the knockout', () => {
+  it('keeps a team that lost a group matchday in the running until it loses a knockout match, and a team no knockout match names too where the event has no seats', () => {
     const field = groupStageField().map((row) => ({ ...row, matches: row.matches.filter((match) => match.roundNumber <= 3) }));
     const records = Object.fromEntries(family.scoreField(field, TOURNAMENT, knockout(), everyRound(field)).map((row) => [row.name, row.detail]));
 
@@ -543,7 +543,8 @@ describe('knockout round points — a tournament with a group stage (#2241)', ()
       Brazil: { wins: 0, isAlive: false },
       Chile: { wins: 1, isAlive: true },
       Denmark: { wins: 0, isAlive: false },
-      Erie: { wins: 0, isAlive: false },
+      // Only a seat says who did not go through (#2971): this event has none.
+      Erie: { wins: 0, isAlive: true },
     });
   });
 
@@ -604,5 +605,99 @@ describe('knockout round points — a tournament with a group stage (#2241)', ()
     const field = groupStageField().map((row) => ({ ...row, matches: row.matches.filter((match) => match.roundNumber <= 2) }));
 
     expect(scores(field, knockout())).toEqual({ Argentina: null, Brazil: null, Chile: null, Denmark: null, Erie: null });
+  });
+
+  /** `knockout()` with what a win before the knockout rounds scores (#2971). */
+  function withGroupWins(nonKnockoutPointsPerWin: number, pointsPerWin = 2): ContestScoringSettings {
+    return { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin, roundMultiplier: 2, upsetBonusPerSeed: 0, nonKnockoutPointsPerWin } };
+  }
+
+  it('scores each group matchday win the contest\'s points for a win before the knockout rounds, on top of the knockout rounds\' own values', () => {
+    // Brazil, Chile and Denmark each won one matchday; Argentina won a semifinal (2) and the final (4), Chile a semifinal.
+    expect(scores(groupStageField(), withGroupWins(1))).toEqual({ Argentina: 6, Brazil: 1, Chile: 3, Denmark: 1, Erie: 0 });
+    expect(scores(groupStageField(), withGroupWins(3, 1))).toEqual({ Argentina: 3, Brazil: 3, Chile: 4, Denmark: 3, Erie: 0 });
+  });
+
+  it('counts a group matchday win among a team\'s wins only where the contest scores it', () => {
+    const winsOf = (scoring: ContestScoringSettings) => Object.fromEntries(family.scoreField(groupStageField(), TOURNAMENT, scoring, everyRound(groupStageField())).map((row) => [row.name, participantScoreDetailFor(ScoringFamily.HEAD_TO_HEAD, row.detail).wins]));
+
+    expect(winsOf(withGroupWins(1))).toMatchObject({ Argentina: 2, Brazil: 1, Chile: 2, Erie: 0 });
+    expect(winsOf(knockout())).toMatchObject({ Argentina: 2, Brazil: 0, Chile: 1, Erie: 0 });
+  });
+
+  it('scores the field from its first group result where group wins score: a win its points, a loss and a level match 0, a team yet to play 0', () => {
+    const levelMatchdayOnly = groupStageField().map((row) => ({
+      ...row,
+      matches: row.matches.filter((match) => match.matchNumber === 4).map((match) => ({ ...match, status: MatchStatus.COMPLETED })),
+    }));
+    const matchdayOne = groupStageField().map((row) => ({ ...row, matches: row.matches.filter((match) => match.roundNumber === 1) }));
+
+    expect(scores(matchdayOne, withGroupWins(1))).toEqual({ Argentina: 0, Brazil: 1, Chile: 1, Denmark: 0, Erie: 0 });
+    expect(scores(levelMatchdayOnly, withGroupWins(1), { slotDefinitionIds: [weekRoundSlot(2).slotDefinitionId] })).toEqual({ Argentina: 0, Brazil: 0, Chile: 0, Denmark: 0, Erie: 0 });
+  });
+
+  it('scores no group matchday win in a round the contest does not cover', () => {
+    const field = groupStageField();
+    const knockoutOnly = { slotDefinitionIds: [SEMIFINAL.slotDefinitionId, FINAL.slotDefinitionId] };
+
+    expect(scores(field, withGroupWins(1), knockoutOnly)).toEqual({ Argentina: 6, Brazil: 0, Chile: 2, Denmark: 0, Erie: 0 });
+  });
+});
+
+// A tournament whose group stage is another event's (#2971): its knockout event keeps every team
+// in its field and plays no group match, so only its Season seats say who went out in the groups.
+describe('knockout round points — a seated knockout whose field holds teams with no seat (#2971)', () => {
+  const TEAMS = [{ name: 'Argentina' }, { name: 'Brazil' }, { name: 'Chile' }, { name: 'Denmark' }, { name: 'Erie' }];
+  /** A semifinal round and a final; every team but Erie holds a seat when the event has seats. */
+  function knockoutField(seated: boolean | null, semifinalAway: string | null = 'Chile'): SportEventParticipantView[] {
+    return bracketField(TEAMS, [
+      { matchNumber: 1, round: 1, home: 'Argentina', away: 'Denmark', winner: MatchSide.HOME, advancesTo: 3 },
+      { matchNumber: 2, round: 1, home: 'Brazil', away: semifinalAway },
+      { matchNumber: 3, round: 2, home: 'Argentina', away: null },
+    ]).map((row) => ({ ...row, holdsSeat: seated === null ? null : seated && row.participant.name !== 'Erie' }));
+  }
+  const aliveOf = (field: SportEventParticipantView[]) => Object.fromEntries(family.scoreField(field, TOURNAMENT, knockout(), everyRound(field)).map((row) => [row.name, participantScoreDetailFor(ScoringFamily.HEAD_TO_HEAD, row.detail).isAlive]));
+
+  it('puts out a team holding no seat once the first knockout round is fully drawn, and keeps every seated team in until it loses', () => {
+    expect(aliveOf(knockoutField(true))).toEqual({ Argentina: true, Brazil: true, Chile: true, Denmark: false, Erie: false });
+  });
+
+  it('keeps a team holding no seat in while the first knockout round still has a side to draw', () => {
+    const undrawn = knockoutField(true, null).map((row) => (row.participant.name === 'Chile' ? { ...row, holdsSeat: false } : row));
+
+    expect(aliveOf(undrawn)).toMatchObject({ Chile: true, Erie: true });
+  });
+
+  it('puts nobody out for being named by no match on an event with no seats', () => {
+    expect(aliveOf(knockoutField(null))).toMatchObject({ Erie: true });
+  });
+
+  // A fed draw states a round's places only once the feed sends its games (#3837): a team that enters a later round is in until it loses.
+  it('keeps a later round\'s entrant on a fed draw in while no match names it, and puts it out in the round of the game it loses', () => {
+    const outOf = (field: SportEventParticipantView[]) => Object.fromEntries(family.scoreField(field, TOURNAMENT, knockout(), everyRound(field)).map((row) => {
+      const detail = participantScoreDetailFor(ScoringFamily.HEAD_TO_HEAD, row.detail);
+      return [row.name, [detail.isAlive, detail.outInRoundNumber]];
+    }));
+    const openingRound: MatchInput[] = [
+      { matchNumber: 1, round: 1, home: 'Argentina', away: 'Denmark', winner: MatchSide.HOME, advancesTo: 3 },
+      { matchNumber: 2, round: 1, home: 'Brazil', away: 'Chile', winner: MatchSide.HOME },
+    ];
+    const beforeItsGame = bracketField(TEAMS, openingRound);
+    const afterItsGame = bracketField(TEAMS, [...openingRound, { matchNumber: 3, round: 2, home: 'Argentina', away: 'Erie', winner: MatchSide.HOME }]);
+
+    expect(outOf(beforeItsGame)).toMatchObject({ Erie: [true, null], Denmark: [false, 1] });
+    expect(outOf(afterItsGame)).toMatchObject({ Erie: [false, 2], Argentina: [true, null] });
+  });
+
+  // A whole-Season contest's team the event's field holds no row for: out only once the field is known to be whole.
+  it('says a team with no row in a seated event\'s field is out once the first knockout round is fully drawn, and not before', () => {
+    expect(isOutWithNoFieldRow(knockoutField(true), { status: SportEventStatus.SCHEDULED })).toBe(true);
+    expect(isOutWithNoFieldRow(knockoutField(true, null), { status: SportEventStatus.SCHEDULED })).toBe(false);
+  });
+
+  it('says a team with no row in the field of an event with no seats is out once the event is released, and not while it is a draft', () => {
+    expect(isOutWithNoFieldRow(knockoutField(null), { status: SportEventStatus.SCHEDULED })).toBe(true);
+    expect(isOutWithNoFieldRow(knockoutField(null), { status: SportEventStatus.DRAFT })).toBe(false);
+    expect(isOutWithNoFieldRow([], { status: SportEventStatus.DRAFT })).toBe(false);
   });
 });

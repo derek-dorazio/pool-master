@@ -74,6 +74,19 @@ describe('templateCoverageProblem', () => {
     expect(templateCoverageProblem(oneSlot, [regular({ slotKind: SlotKind.WEEK }), slot()])).toBeNull();
   });
 
+  it('accepts SEASON over two competitions for a random draw, as a whole-Season contest crosses from one to the next', () => {
+    const season = { coverageMode: TemplateCoverageMode.SEASON, contestType: ContestType.RANDOM_DRAW };
+
+    expect(templateCoverageProblem(season, [regular({ slotKind: SlotKind.WEEK, weekNumber: 1 }), slot(), slot({ slotKind: SlotKind.FINAL, key: 'FINAL' })])).toBeNull();
+  });
+
+  it.each([ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.PICK_EM, ContestType.BRACKET, ContestType.SURVIVOR, ContestType.SQUARES, ContestType.CLUTCH_CARD])(
+    'refuses SEASON for a %s template with SEASON_NOT_ALLOWED, even over one competition',
+    (contestType) => {
+      expect(templateCoverageProblem({ coverageMode: TemplateCoverageMode.SEASON, contestType }, [slot()])).toBe(TemplateCoverageProblem.SEASON_NOT_ALLOWED);
+    },
+  );
+
   it('refuses ALL_LISTED over two tournaments, as one contest covers one event', () => {
     const tournament = regular({ slotKind: SlotKind.TOURNAMENT });
     expect(templateCoverageProblem(allListed, [tournament, { ...tournament, key: 'OPEN' }])).toBe(TemplateCoverageProblem.ALL_LISTED_SPANS_EVENTS);
@@ -276,6 +289,43 @@ describe('resolveCoveredSeasonSlots: the Season slots a new contest covers (#201
       { coverageMode: TemplateCoverageMode.FROM_SLOT, slotDefinitionIds: listing(week(1), week(2)) },
       { sportEventIds: ['week-event-1'], seasonSlots: [week(1), week(2), testWeek] },
     )).toEqual({ seasonSlotIds: ['week-1', 'week-2'] });
+  });
+
+  describe('under SEASON', () => {
+    const wholeSeason = { coverageMode: TemplateCoverageMode.SEASON, slotDefinitionIds: listing(week(1), week(2), quarters, semis, final) };
+    const knockoutNotMadeYet = [semis, final, quarters].map((each) => ({ ...each, sportEventId: null }));
+
+    it('covers every listed slot of the Season across its competitions, in play order, whether or not an event holds it yet', () => {
+      expect(resolveCoveredSeasonSlots(wholeSeason, { sportEventIds: ['week-event-1'], seasonSlots: [...knockoutNotMadeYet, week(2), week(1), playIn] }))
+        .toEqual({ seasonSlotIds: ['week-1', 'week-2', 'quarters', 'semis', 'final'] });
+    });
+
+    it('refuses an event that does not hold the Season\'s first listed slot with SLOT_NOT_COVERABLE, so no entry is dealt a team whose earlier games would not count', () => {
+      const seasonSlots = [week(1), week(2), ...playoffs];
+
+      expect(resolveCoveredSeasonSlots(wholeSeason, { sportEventIds: ['week-event-2'], seasonSlots })).toEqual({ problem: ContestCoverageProblem.SLOT_NOT_COVERABLE });
+      expect(resolveCoveredSeasonSlots(wholeSeason, { sportEventIds: ['playoffs'], seasonSlots })).toEqual({ problem: ContestCoverageProblem.SLOT_NOT_COVERABLE });
+    });
+
+    it('accepts the Season\'s first listed slot as the chosen start and refuses any other with SLOT_NOT_COVERABLE', () => {
+      const twoWeekEvent = [week(1), week(2, { sportEventId: 'week-event-1' }), ...playoffs];
+
+      expect(resolveCoveredSeasonSlots(wholeSeason, { sportEventIds: ['week-event-1'], seasonSlots: twoWeekEvent, startingSlotId: 'week-1' }))
+        .toEqual({ seasonSlotIds: ['week-1', 'week-2', 'quarters', 'semis', 'final'] });
+      expect(resolveCoveredSeasonSlots(wholeSeason, { sportEventIds: ['week-event-1'], seasonSlots: twoWeekEvent, startingSlotId: 'week-2' }))
+        .toEqual({ problem: ContestCoverageProblem.SLOT_NOT_COVERABLE });
+    });
+
+    it('covers the Season\'s test slots from a test event and its synced slots from a synced one, never both', () => {
+      const day = (n: number) => new Date(Date.UTC(2026, 5, n));
+      const testWeek = week(1, { id: 'test-week-1', sportEventId: 'test-week-event', isTestData: true, startsAt: day(11) });
+      const testFinal = { ...final, id: 'test-final', sportEventId: 'test-knockout', isTestData: true, startsAt: day(28) };
+      const seasonSlots = [testFinal, week(1), final, testWeek];
+      const weekAndFinal = { coverageMode: TemplateCoverageMode.SEASON, slotDefinitionIds: listing(week(1), final) };
+
+      expect(resolveCoveredSeasonSlots(weekAndFinal, { sportEventIds: ['test-week-event'], seasonSlots })).toEqual({ seasonSlotIds: ['test-week-1', 'test-final'] });
+      expect(resolveCoveredSeasonSlots(weekAndFinal, { sportEventIds: ['week-event-1'], seasonSlots })).toEqual({ seasonSlotIds: ['week-1', 'final'] });
+    });
   });
 
   /** A test slot of the week-2 definition, on a test event of its own, starting `day` days into January. */

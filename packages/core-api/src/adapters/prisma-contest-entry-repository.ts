@@ -229,6 +229,7 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
       // A roster pick holds its entry without a cascade, so a withdrawn entry's picks go first, in
       // the same change (#2673); its slots, predictions and boxes cascade with it.
       await tx.contestEntryPick.deleteMany({ where: { entryId: id } });
+      await tx.contestEntrySeasonTeamPick.deleteMany({ where: { entryId: id } });
       await tx.contestEntry.delete({ where: { id } });
       return { status: 'deleted' };
     });

@@ -12,6 +12,8 @@ import {
   contestPickBasis,
   CorrectPickSettingsSchema,
   knockoutRoundPoints,
+  keepingUnsentSettings,
+  nonKnockoutWinPoints,
   rankSortedScores,
   rankSortedStandings,
   rankTallies,
@@ -201,6 +203,42 @@ describe('knockout round points', () => {
     expect(isParticipantScoring({ scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 1, pickBasis: 'STRAIGHT_UP' } })).toBe(false);
     expect(isParticipantScoring({ scoringDefinition: 'SQUARES_PERIOD_WIN' })).toBe(false);
     expect(isParticipantScoring({ scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 1, upsetBonusPerSeed: 0 } })).toBe(true);
+  });
+});
+
+describe('points for a win before the knockout rounds (#2971)', () => {
+  const knockoutPoints = (nonKnockoutPointsPerWin?: number | null) => ({
+    scoringDefinition: 'KNOCKOUT_ROUND_POINTS' as const,
+    settings: { pointsPerWin: 2, roundMultiplier: 2, upsetBonusPerSeed: 0, ...(nonKnockoutPointsPerWin === undefined ? {} : { nonKnockoutPointsPerWin }) },
+  });
+
+  it('reads the setting as null where it is left out or null, and as its number where set', () => {
+    expect([nonKnockoutWinPoints(knockoutPoints().settings), nonKnockoutWinPoints(knockoutPoints(null).settings), nonKnockoutWinPoints(knockoutPoints(1).settings)]).toEqual([null, null, 1]);
+  });
+
+  it('leaves the knockout rounds\' own values as they are: the first covered knockout round scores the points per win', () => {
+    expect([1, 2, 3].map((round) => knockoutRoundPoints(knockoutPoints(1).settings, round))).toEqual([2, 4, 8]);
+  });
+
+  it('accepts whole points from 1 up and null, and refuses 0, a negative and a fraction', () => {
+    const parses = (value: unknown) => KnockoutRoundPointsSettingsSchema.safeParse({ pointsPerWin: 1, roundMultiplier: 1, upsetBonusPerSeed: 0, nonKnockoutPointsPerWin: value }).success;
+
+    expect([parses(1), parses(5), parses(null)]).toEqual([true, true, true]);
+    expect([parses(0), parses(-1), parses(1.5)]).toEqual([false, false, false]);
+  });
+
+  it('keeps the stored setting where a request leaves it out, and takes the sent one, null included, where it does not', () => {
+    expect(keepingUnsentSettings(knockoutPoints(), knockoutPoints(1))).toEqual(knockoutPoints(1));
+    expect(keepingUnsentSettings(knockoutPoints(), knockoutPoints())).toEqual(knockoutPoints(null));
+    expect(keepingUnsentSettings(knockoutPoints(null), knockoutPoints(1))).toEqual(knockoutPoints(null));
+    expect(keepingUnsentSettings(knockoutPoints(3), knockoutPoints(1))).toEqual(knockoutPoints(3));
+  });
+
+  it('returns a sent scoring of another definition, or one replacing another definition, as sent', () => {
+    const finish = { scoringDefinition: 'FINISH_POSITION_POINTS' as const, settings: { places: [{ place: 1, points: 10 }], didNotFinishPoints: 0 } };
+
+    expect(keepingUnsentSettings(finish, knockoutPoints(1))).toBe(finish);
+    expect(keepingUnsentSettings(knockoutPoints(), finish)).toEqual(knockoutPoints());
   });
 });
 

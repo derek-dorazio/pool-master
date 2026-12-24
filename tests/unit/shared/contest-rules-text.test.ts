@@ -116,6 +116,20 @@ describe('describeKnockoutRoundPoints', () => {
       .toBe('A win scores 10 points in the first round, multiplied by 3 each round after.');
   });
 
+  it('reads what a win before the knockout rounds scores first, and then words the round values as knockout wins', () => {
+    expect(describeKnockoutRoundPoints({ pointsPerWin: 2, roundMultiplier: 2, upsetBonusPerSeed: 0, nonKnockoutPointsPerWin: 1 }, false))
+      .toBe('A win before the knockout rounds scores 1 point. A knockout win scores 2 points in the first knockout round, doubled each round after.');
+    expect(describeKnockoutRoundPoints({ pointsPerWin: 1, roundMultiplier: 1, upsetBonusPerSeed: 0, nonKnockoutPointsPerWin: 1 }, false))
+      .toBe('A win before the knockout rounds scores 1 point. A knockout win scores 1 point in every round.');
+    expect(describeKnockoutRoundPoints({ pointsPerWin: 4, roundMultiplier: 3, upsetBonusPerSeed: 0, nonKnockoutPointsPerWin: 2 }, false))
+      .toBe('A win before the knockout rounds scores 2 points. A knockout win scores 4 points in the first knockout round, multiplied by 3 each round after.');
+  });
+
+  it('words a contest whose wins before the knockout rounds score nothing as before, whether the setting is null or left out', () => {
+    expect(describeKnockoutRoundPoints({ pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0, nonKnockoutPointsPerWin: null }, false))
+      .toBe('A win scores 1 point in the first round, doubled each round after.');
+  });
+
   it('tells members a bye counts as a win where the API says so, and reads the upset bonus as the seed difference, times the bonus when it is more than 1', () => {
     expect(describeKnockoutRoundPoints({ pointsPerWin: 1, roundMultiplier: 1, upsetBonusPerSeed: 1 }, true))
       .toBe('A win scores 1 point in the first round, the same in every round. A bye counts as a win. A win over a better seed adds the seed difference.');
