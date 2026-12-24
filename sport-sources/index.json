@@ -1,0 +1,12 @@
+{
+  "fetchedAt": "2026-12-24T22:50:17.666Z",
+  "results": [
+    {
+      "url": "https://sports.core.api.espn.com/v2/sports/football/leagues/college-football/seasons/2025/types/2/weeks/6/rankings/1",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "01-sports.core.api.espn.com.txt"
+    }
+  ]
+}
