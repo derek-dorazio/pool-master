@@ -695,6 +695,37 @@ describe('game scores from a provider', () => {
       expect((await notApplied(event.id)).map(({ status, reason }) => [status, reason])).toEqual([[ProviderSyncFindingStatus.RESOLVED, ProviderSyncFindingReason.RESULT_LOCKED_BY_NEXT_MATCH]]);
     });
 
+    it('raises one finding per refused match, each counted in the needs-action count, when the feed later gives both semifinals to the other teams', async () => {
+      const { event, externalId, teamId } = await playedThrough();
+      const admin = await createTestUser({ isRootAdmin: true });
+      const needsAction = async () => zProviderSyncFindingCountsResponse.parse((await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/sync-findings/counts', headers: admin.headers })).json()).needsAction;
+      const before = await needsAction();
+
+      await publish(externalId, [
+        { providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), state: ProviderGameState.FINAL, homeScore: 68, awayScore: 72 },
+        { providerGameId: 'g2', homeTeamExternalId: teamId('Auburn'), awayTeamExternalId: teamId('Florida'), state: ProviderGameState.FINAL, homeScore: 50, awayScore: 60 },
+      ]);
+
+      expect((await notApplied(event.id)).map(({ status, reason }) => [status, reason])).toEqual([
+        [ProviderSyncFindingStatus.OPEN, ProviderSyncFindingReason.RESULT_LOCKED_BY_NEXT_MATCH],
+        [ProviderSyncFindingStatus.OPEN, ProviderSyncFindingReason.RESULT_LOCKED_BY_NEXT_MATCH],
+      ]);
+      expect(await needsAction()).toBe(before + 2);
+    });
+
+    it('resolves a refused final\'s finding when a later batch writes that match\'s final: a tied final is refused as invalid, then the feed\'s corrected score is written', async () => {
+      const { event, externalId, teamId, matches } = await linkedBracket(Sport.BASKETBALL, `Tied Final League ${randomUUID().slice(0, 8)}`);
+      const semifinal = (homeScore: number): GameScoreUpdate => ({ providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), state: ProviderGameState.FINAL, homeScore, awayScore: 70 });
+
+      await publish(externalId, [semifinal(70)]);
+      const refused = await notApplied(event.id);
+      await publish(externalId, [semifinal(72)]);
+
+      expect(refused.map(({ status, reason }) => [status, reason])).toEqual([[ProviderSyncFindingStatus.OPEN, ProviderSyncFindingReason.MATCH_RESULT_INVALID]]);
+      expect((await notApplied(event.id)).map(({ status }) => status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
+      expect((await matches.findBySportEvent(event.id)).find((match) => match.matchNumber === 1)?.status).toBe(MatchStatus.COMPLETED);
+    });
+
     it('[leaves-others] PrismaProviderSyncFindingRepository.resolveOpenOfEventAndMatch resolves the event\'s open findings of the kind about the event alone or the match given, leaving another match\'s and another event\'s', async () => {
       const one = await playedThrough();
       // A league of its own, so its provider game ids are not the first bracket's.
