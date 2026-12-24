@@ -62,7 +62,7 @@ import { createSlottedEvent, createEventOnSlots } from '../../support/slotted-ev
 import { rowLocksOver } from '../../support/lock-code';
 import { fakeLogger } from '../../support/fake-logger';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
-import { JOB_UNIT_OF_WORK, outsideUnitOfWork, unitOfWorkClient } from '../../../packages/core-api/src/core/unit-of-work';
+import { JOB_UNIT_OF_WORK, outsideUnitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
 import { syncedBy } from '../../support/selected-mapping';
 import { providerRowsReading } from '../../support/provider-rows-reading';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
@@ -702,9 +702,9 @@ describe('the rate-limit finding', () => {
     const league = await golfLeague();
     await syncLeagueTo(getPrisma(), league.id, 'pga');
     const provider = await balldontlie();
-    // A client that refuses a write outside a unit of work, as the server's does (#3683). The
-    // tests' app client allows one, for seeding, so a watch built over it never met the guard.
-    const app = unitOfWorkClient(getPrisma());
+    // The tests' app client refuses a write outside a unit of work, as the server's does, so a
+    // watch that wrote with none open fails here (#3683).
+    const app = getAppPrisma();
     const providers = new PrismaProviderSettingsRepository(app);
     const logger = fakeLogger();
     const pgaQuietMinutes = (await providers.findByCode(ProviderCode.BALLDONTLIE))?.leagues.find((each) => each.code === 'pga')?.quietAfterMinutes ?? 0;

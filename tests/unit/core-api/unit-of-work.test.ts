@@ -9,7 +9,7 @@ import {
   namingUnitsOfWork, namingUnitsOfWorkPart, outsideUnitOfWork, unitOfWork, unitOfWorkClient, writesCommitOneByOne,
   type UnitOfWorkFailureLog,
 } from '../../../packages/core-api/src/core/unit-of-work';
-import { asAppClient, asPrismaClient } from '../../support/prisma-double';
+import { asAppClient } from '../../support/prisma-double';
 import { leavingTheProcess } from '../../../packages/core-api/src/core/outbound';
 
 /** A client whose transaction runs its work on `tx` and records each statement and model call, by where it ran. */
@@ -38,7 +38,7 @@ function standInClient() {
       }
     },
   };
-  return { client: asAppClient(base), plain: asPrismaClient(base), calls };
+  return { client: asAppClient(base), calls };
 }
 
 const run = <T>(client: AppDatabase, work: () => Promise<T>) => unitOfWork(client, work, JOB_UNIT_OF_WORK);
