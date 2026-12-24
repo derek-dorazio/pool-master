@@ -1,6 +1,0 @@
-Source: https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/25/roster?season=2025
-Final URL: https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/25/roster?season=2025
-HTTP 200
-Fetched: 2026-12-24T03:40:55.979Z
-
-{"timestamp":"2026-12-24T03:40:55Z","status":"success","season":{"year":2025,"displayName":"2025","type":2,"name":"Regular Season"},"athletes":[{"position":"offense","items":[]},{"position":"defense","items":[]},{"position":"specialTeam","items":[]},{"position":"injuredReserveOrOut","items":[]},{"position":"suspended","items":[]},{"position":"practiceSquad","items":[]}],"coach":[{"id":"17533","firstName":"Kyle","lastName":"Shanahan","experience":9}],"team":{"id":"25","abbreviation":"SF","location":"San Francisco","name":"49ers","displayName":"San Francisco 49ers","clubhouse":"https://www.espn.com/nfl/team/_/name/sf/san-francisco-49ers","color":"aa0000","logo":"https://a.espncdn.com/i/teamlogos/nfl/500/sf.png","logoDark":"https://a.espncdn.com/i/teamlogos/nfl/500-dark/sf.png","recordSummary":"12-5","seasonSummary":"2025","standingSummary":"2nd in NFC West"}}
