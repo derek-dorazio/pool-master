@@ -1,52 +1,42 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { adminApiHeaders, expectOk, type AuthHeaders } from './helpers/admin-api';
-import { standardPricingRequest } from './helpers/standard-pricing';
+import type { SportEventBracketResponse } from '@poolmaster/contract/sdk';
+import { adminApiHeaders, expectOk } from './helpers/admin-api';
 import { logOut, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
 import { submitAndRead } from './helpers/browser-writes';
 import { entrySlotRoute } from './helpers/entry-slots';
 import { removeJourneyRun, type JourneyRun } from './helpers/journey-teardown';
-import { createTestEventThroughApi, findSeededSportLeagueThroughApi } from './helpers/test-event';
+import { loadedEvent, loadedFieldOf, type LoadedEventName } from './helpers/loaded-world';
 import { registerFreshUser } from './helpers/user-session';
 import { newRunId, e2eName, e2eEmail, e2eUsername, e2eLeagueCode } from './helpers/test-marker';
-import { bracketLoadMatch } from './helpers/match-sides';
-import { tierSetSlotUrl } from './helpers/tier-set-slot';
 
 /**
- * #718 — the pick'em pool journey: the root admin sets up two released American football weeks
- * through the API, each one game between two teams (act 1: it is the setting, not the thing under
- * test); a new commissioner creates a Pick'em contest on the first week, which its one-week setup
- * covers alone (#2014), and opens it (act 2); and a new member joins by link,
- * picks week 1's game, saves the tiebreaker on it, submits the week, and finds the entry on the
- * season leaderboard (act 3).
+ * #718 — the pick'em pool journey: the root admin finds two loaded Premier League matchweeks
+ * released for contests (act 1: it is the setting, not the thing under test); a new commissioner
+ * creates a Pick'em contest on the first week, which its one-week setup covers alone (#2014), and
+ * opens it (act 2); and a new member joins by link, picks every game of week 1, saves the tiebreaker
+ * on it, submits the week, and finds the entry on the contest page (act 3).
  *
  * The golden journey's shape and safety rules, for the same reasons (its header has them in full):
  * a serial file sharing module state between acts, run-unique names, assertions only about what
- * this run created, and teardown of every attempt in `afterAll`. The weeks start on fixed
- * far-future dates, so nothing depends on the day the suite runs. Not tagged `@smoke`.
+ * this run created, and teardown of every attempt in `afterAll`. The weeks are the loaded world's
+ * (#3291, `helpers/loaded-world.ts`): this spec only adds its own league and contest to them, so it
+ * runs in the first phase. Not tagged `@smoke`.
  */
 
-/** Each week's one game, away team first: the week's field is its two teams. */
-const WEEKS: ReadonlyArray<{ start: string; away: string; home: string }> = [
-  { start: '2099-09-13T17:00:00.000Z', away: 'Bills', home: 'Chiefs' },
-  { start: '2099-09-20T17:00:00.000Z', away: 'Cowboys', home: 'Eagles' },
+/** The set's first two matchweeks, as the committed set loads them: the contest is on the first. */
+const WEEKS: readonly LoadedEventName[] = [
+  { set: 'soccer-2026-premier-league-weeks/epl', eventExternalId: 'premier-league-2025-26-matchweek-20' },
+  { set: 'soccer-2026-premier-league-weeks/epl', eventExternalId: 'premier-league-2025-26-matchweek-21' },
 ];
-
-/**
- * Two tiers of one team each: the NFL tiers by seed ranges (#2160), so the 1 seed is tier 1 and the
- * 2 seed, in the range of seeds 2 to 4, tier 2. An NFL event starts on more tiers than two teams fill.
- */
-const TWO_TIERS = [
-  { tierKey: 'tier-1', label: 'Tier 1', tierNumber: 1 },
-  { tierKey: 'tier-2', label: 'Tier 2', tierNumber: 2 },
-];
-const TIEBREAKER = 44;
-
+const TIEBREAKER = 3;
 
 type PickEmJourneyState = {
   run: JourneyRun;
   eventIds?: string[];
-  /** Week 1's field-row ids by team name. */
-  week1FieldRowIds?: Record<string, string>;
+  /** Week 1's number in its league, which the create page names it by. */
+  week1Number?: number;
+  /** Week 1's games in match order, each by its round, match and its side 1's field row: the team the member picks. */
+  week1Picks?: Array<{ roundNumber: number; matchNumber: number; sportEventParticipantId: string }>;
   leagueId?: string;
   contestId?: string;
   joinUrl?: string;
@@ -88,21 +78,7 @@ function requireJourney(): Required<PickEmJourneyState> {
   return journey as Required<PickEmJourneyState>;
 }
 
-function teamName(run: JourneyRun, name: string): string {
-  return `${run.playerNamePrefix} ${name}`;
-}
-
-async function postJson<T>(api: APIRequestContext, headers: AuthHeaders, path: string, data: unknown, method: 'post' | 'put' | 'patch' = 'post'): Promise<T> {
-  const options = data === undefined ? { headers } : { headers, data };
-  const response = await expectOk(api[method](path, options), `${method.toUpperCase()} ${path}`);
-  return (await response.json()) as T;
-}
-
-function weekName(run: JourneyRun, index: number): string {
-  return index === 0 ? run.tournamentName : e2eName(`Pickem Week ${index + 1}`, run.runId);
-}
-
-test('act 1: the root admin releases two American football weeks, each one game between two teams', async ({ playwright }, testInfo) => {
+test('act 1: the root admin finds two loaded Premier League matchweeks released for contests', async ({ playwright }, testInfo) => {
   test.setTimeout(120_000);
   const credentials = readAdminCredentials();
   admin = credentials;
@@ -110,11 +86,6 @@ test('act 1: the root admin releases two American football weeks, each one game 
   const runId = newRunId();
   const run: JourneyRun = {
     runId,
-    sport: 'FOOTBALL',
-    tourUrlSegment: 'nfl',
-    playerNamePrefix: e2eName('Club', runId),
-    tournamentName: e2eName('Pickem Week 1', runId),
-    moreTournamentNames: [e2eName('Pickem Week 2', runId)],
     commissioner: {
       username: e2eUsername('pc', runId),
       email: e2eEmail('pc', runId),
@@ -134,7 +105,7 @@ test('act 1: the root admin releases two American football weeks, each one game 
   };
   runs.push(run);
   journey = { run };
-  console.log(`[pick'em journey ${runId}] weeks="${run.tournamentName}" league=${run.leagueCode}`);
+  console.log(`[pick'em journey ${runId}] league=${run.leagueCode}`);
 
   const api = await playwright.request.newContext({ baseURL: testInfo.project.use.baseURL });
   try {
@@ -143,71 +114,25 @@ test('act 1: the root admin releases two American football weeks, each one game 
       throw new Error('the root admin could not sign in to the API');
     }
 
-    // A league is added by migration, so a journey plays in a seeded one, on its own test slots (#2004).
-    const sportLeague = await findSeededSportLeagueThroughApi(api, headers, 'FOOTBALL', run.tourUrlSegment);
     const eventIds: string[] = [];
-    for (const [index, week] of WEEKS.entries()) {
-      const event = await createTestEventThroughApi(api, headers, {
-        sportLeagueId: sportLeague.id,
-        slotKind: 'WEEK',
-        slotLabel: weekName(run, index),
-        name: weekName(run, index),
-        startsAt: week.start,
-        autoLifecycleEnabled: false,
-      });
+    for (const week of WEEKS) {
+      const event = await loadedEvent(api, headers, week);
+      // Released as it loaded: a released week that has not started is scheduled.
+      expect(event.status).toBe('SCHEDULED');
       eventIds.push(event.id);
-      const teams = [week.home, week.away];
-      const participantIds: string[] = [];
-      for (const name of teams) {
-        const { participant } = await postJson<{ participant: { id: string } }>(api, headers, '/api/v1/participants/', {
-          isTestData: true,
-          sportLeagueId: sportLeague.id,
-          participantType: 'TEAM',
-          name: teamName(run, name),
-        });
-        participantIds.push(participant.id);
-      }
-      await postJson(api, headers, `/api/v1/events/${event.id}/participants`, { participantIds });
-      // Release asks every event for its roster setup too: seeds, tiers and prices.
-      // Each seed goes in through the grid save, by field row id (the field upload is gone, #2008).
-      const added = await (await expectOk(api.get(`/api/v1/events/${event.id}/participants`, { headers }), 'read the added field')).json() as {
-        participants: Array<{ id: string; participantId: string }>;
-      };
-      await postJson(api, headers, `/api/v1/events/${event.id}/participants`, {
-        note: null,
-        participants: teams.map((_, seed) => ({
-          sportEventParticipantId: added.participants.find((row) => row.participantId === participantIds[seed])?.id,
-          seedNumber: seed + 1,
-        })),
-      }, 'patch');
-      const slotUrl = await tierSetSlotUrl(api, event.id, headers);
-      await postJson(api, headers, `${slotUrl}/tiers`, { tiers: TWO_TIERS }, 'put');
-      await postJson(api, headers, `${slotUrl}/tiers/auto-assign`, {});
-      await postJson(api, headers, `${slotUrl}/prices/auto-assign`, await standardPricingRequest(api, headers));
-
-      const { participants } = await (await expectOk(api.get(`/api/v1/events/${event.id}/participants`, { headers }), 'read the field')).json() as {
-        participants: Array<{ id: string; participant: { name: string } }>;
-      };
-      const rowOf = (name: string) => {
-        const row = participants.find((candidate) => candidate.participant.name === teamName(run, name));
-        if (!row) {
-          throw new Error(`${name} is not in the field`);
-        }
-        return row.id;
-      };
-      if (index === 0) {
-        journey.week1FieldRowIds = Object.fromEntries(teams.map((name) => [name, rowOf(name)]));
-      }
-      // The week's one game, which is also its last and so its tiebreaker game.
-      await postJson(api, headers, `/api/v1/events/${event.id}/bracket`, {
-        matches: [
-          bracketLoadMatch({ matchNumber: 1, roundNumber: 1, home: rowOf(week.home), away: rowOf(week.away), isNeutralSite: false, scheduledDate: week.start, advancesTo: null }),
-        ],
-      }, 'put');
-      const released = await postJson<{ consequence: { eventBecomes: string } }>(api, headers, `/api/v1/events/${event.id}/release`, undefined);
-      expect(released.consequence.eventBecomes).toBe('SCHEDULED');
     }
     journey.eventIds = eventIds;
+    const week1 = await loadedEvent(api, headers, WEEKS[0]);
+    if (week1.weekNumber === null) throw new Error('the first matchweek has no week number');
+    journey.week1Number = week1.weekNumber;
+    const { matches } = await (await expectOk(api.get(`/api/v1/events/${week1.id}/bracket`, { headers }), 'read week 1\'s games')).json() as SportEventBracketResponse;
+    // Every game the set's field states for the week is one to pick.
+    expect(matches).toHaveLength((loadedFieldOf(WEEKS[0]).games ?? []).length);
+    journey.week1Picks = matches.map((match) => {
+      const sportEventParticipantId = match.sides.find((side) => side.sideNumber === 1)?.sportEventParticipantId;
+      if (sportEventParticipantId === undefined || sportEventParticipantId === null) throw new Error(`week 1's match ${match.matchNumber} has no team on side 1`);
+      return { roundNumber: match.roundNumber, matchNumber: match.matchNumber, sportEventParticipantId };
+    }).sort((left, right) => left.matchNumber - right.matchNumber);
   } finally {
     await api.dispose();
   }
@@ -232,12 +157,12 @@ test('act 2: a new commissioner creates a Pick\'em contest on week 1, opens it, 
     await expect(page.getByTestId('league-home')).toBeVisible();
   });
 
-  await test.step('choose American football, week 1 and the Pick\'em format, straight up', async () => {
+  await test.step('choose soccer, week 1 and the Pick\'em format, straight up', async () => {
     await page.goto(`/league/${run.leagueCode}/admin/contests/new`);
     await expect(page.getByTestId('create-contest-page')).toBeVisible();
-    await page.getByTestId('contest-sport-FOOTBALL').click();
+    await page.getByTestId('contest-sport-SOCCER').click();
     const week1 = page.getByTestId(`contest-event-${week1Id}`);
-    await expect(week1).toContainText(run.tournamentName);
+    await expect(week1).toContainText(`Week ${state.week1Number}`);
     await week1.click();
     await expect(week1).toBeChecked();
     await page.getByTestId('contest-format-PICK_EM').click();
@@ -288,10 +213,10 @@ test('act 2: a new commissioner creates a Pick\'em contest on week 1, opens it, 
   });
 });
 
-test('act 3: a new member joins, picks week 1\'s game, saves the tiebreaker on it, submits the week and finds the entry on the season leaderboard', async ({ page }) => {
+test('act 3: a new member joins, picks every game of week 1, saves the tiebreaker on it, submits the week and finds the entry on the contest page', async ({ page }) => {
   test.setTimeout(120_000);
   const state = requireJourney();
-  const { run, week1FieldRowIds } = state;
+  const { run, week1Picks } = state;
   const [week1Id] = state.eventIds;
   const gamePicksPath = async () => `${await entrySlotRoute(page.request, state.contestId, state.entryId, week1Id)}/game-picks`;
 
@@ -316,15 +241,17 @@ test('act 3: a new member joins, picks week 1\'s game, saves the tiebreaker on i
     );
     state.entryId = created.entry.id;
     await expect(page.getByTestId('pick-em-entry-page')).toBeVisible();
-    await expect(page.getByTestId('pick-em-picked-count')).toHaveText('0 of 1');
+    await expect(page.getByTestId('pick-em-picked-count')).toHaveText(`0 of ${week1Picks.length}`);
     await expect(page.getByTestId('contest-entry-status-line')).toContainText('Not submitted · submit by');
   });
 
-  await test.step('pick the Bills', async () => {
-    const billsTestId = `pick-em-game-1-1-team-${week1FieldRowIds['Bills']}`;
-    await submitAndRead(page, billsTestId, 'PUT', await gamePicksPath());
-    await expect(page.getByTestId(billsTestId)).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByTestId('pick-em-picked-count')).toHaveText('1 of 1');
+  await test.step('pick a team in every game of the week', async () => {
+    for (const [index, pick] of week1Picks.entries()) {
+      const teamTestId = `pick-em-game-${pick.roundNumber}-${pick.matchNumber}-team-${pick.sportEventParticipantId}`;
+      await submitAndRead(page, teamTestId, 'PUT', await gamePicksPath());
+      await expect(page.getByTestId(teamTestId)).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('pick-em-picked-count')).toHaveText(`${index + 1} of ${week1Picks.length}`);
+    }
   });
 
   await test.step(`type a tiebreaker of ${TIEBREAKER} total points and submit the week, which saves the tiebreaker first`, async () => {

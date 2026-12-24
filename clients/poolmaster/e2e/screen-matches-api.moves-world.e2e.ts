@@ -19,6 +19,7 @@ import {
 import { removeLeague, removeUser } from './helpers/journey-teardown';
 import { allowedActions, offeredActions, openHealthyScreen, type Surface, type ViewerReads } from './helpers/screen-actions';
 import { e2eEmail, e2eLeagueCode, e2eName, e2eUsername, newRunId } from './helpers/test-marker';
+import { loadedEvent, type LoadedEventName } from './helpers/loaded-world';
 import { generatePassword } from './helpers/user-session';
 
 /**
@@ -49,6 +50,17 @@ import { generatePassword } from './helpers/user-session';
  */
 
 const CONTEST_TYPES = Object.values(ContestType);
+
+/**
+ * The loaded events the rows' contests are made on and the spec plays, by the ids their sets give
+ * them: the NFL playoffs, which offer every contest type but pick'em (Clutch Card included: their
+ * teams are rostered), and a Premier League matchweek, which offers pick'em. No other spec plays
+ * either; specs that only add rows may have contests of their own on them.
+ */
+const WORLD_EVENTS: readonly LoadedEventName[] = [
+  { set: 'american-football-2026-nfl-playoffs/nfl', eventExternalId: 'nfl-playoffs-2025-season' },
+  { set: 'soccer-2026-premier-league-weeks/epl', eventExternalId: 'premier-league-2025-26-matchweek-20' },
+];
 /** The statuses in the order a contest reaches them: Set up, Open, Live, Final. */
 const STATUSES = [ContestStatus.DRAFT, ContestStatus.OPEN, ContestStatus.ACTIVE, ContestStatus.COMPLETED] as const;
 
@@ -75,7 +87,8 @@ type World = {
   rows: Row[];
   skipped: Map<string, string>;
   events: WorldEvent[];
-  admin: Call;
+  admin: AdminCredentials;
+  baseURL: string;
   viewers: Viewer[];
 };
 
@@ -131,6 +144,7 @@ async function signedInPage(browser: Browser, baseURL: string | undefined, viewe
  * league with its commissioner and one member, on the loaded event its offerings name.
  */
 async function buildWorld(api: APIRequestContext, browser: Browser, baseURL: string | undefined): Promise<World> {
+  if (baseURL === undefined) throw new Error('the browser project names no base URL');
   admin = readAdminCredentials();
   const runId = newRunId();
   created.runId = runId;
@@ -159,11 +173,12 @@ async function buildWorld(api: APIRequestContext, browser: Browser, baseURL: str
   // Every row's league reads the same offerings: the first league's read chooses each row's.
   const leagues = await Promise.all(servedTypes.map((contestType, index) => leagueOf(index, contestType)));
   const { offerings } = await commissioner.call<ContestOfferingListResponse>('get', `/api/v1/leagues/${leagues.at(0)?.leagueId ?? ''}/contest-management/offerings`);
-  const offering = offeringsByType(servedTypes, offerings.filter((candidate) => templates.has(candidate.templateId)));
   const events = new Map<string, WorldEvent>();
-  for (const chosen of offering.values()) {
-    if (!events.has(chosen.sportEventId)) events.set(chosen.sportEventId, await unplayedEvent(adminCall, chosen.sportEventId));
+  for (const name of WORLD_EVENTS) {
+    const loaded = await loadedEvent(api, adminHeaders, name);
+    events.set(loaded.id, await unplayedEvent(adminCall, name, loaded.id));
   }
+  const offering = offeringsByType(servedTypes, offerings.filter((candidate) => templates.has(candidate.templateId) && events.has(candidate.sportEventId)));
   const rows: Row[] = [];
   for (const [index, contestType] of servedTypes.entries()) {
     const chosen = offering.get(contestType);
@@ -181,7 +196,8 @@ async function buildWorld(api: APIRequestContext, browser: Browser, baseURL: str
     rows,
     skipped,
     events: [...events.values()],
-    admin: adminCall,
+    admin,
+    baseURL,
     viewers: [
       { ...commissioner, page: await signedInPage(browser, baseURL, commissioner) },
       { ...member, page: await signedInPage(browser, baseURL, member) },
@@ -271,7 +287,8 @@ async function waitForStatus(state: World, status: string) {
   for (const row of state.rows) {
     await expect.poll(async () => (await commissioner.call<ContestResponse>('get', `/api/v1/contests/${row.contestId}`)).contest.status, {
       message: `${row.contestType} reaches ${status}`,
-      timeout: 60_000,
+      // Settling waits on the event's own completion, which a job takes a moment to reach.
+      timeout: 180_000,
     }).toBe(status);
   }
 }
@@ -286,10 +303,10 @@ const MOVE_TO: Record<(typeof STATUSES)[number], (state: World) => Promise<void>
     }
   },
   ACTIVE: async (state) => {
-    for (const event of state.events) await startEvent(state.admin, event);
+    for (const event of state.events) await startEvent(state.baseURL, state.admin, event);
   },
   COMPLETED: async (state) => {
-    for (const event of state.events) await playEvent(state.admin, event);
+    for (const event of state.events) await playEvent(state.baseURL, state.admin, event);
   },
 };
 
