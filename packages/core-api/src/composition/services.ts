@@ -105,7 +105,7 @@ export function buildSquaresService(adapters: Adapters, deps: Omit<SquaresServic
   });
 }
 
-export function buildSelectionService(adapters: Adapters, deps: Omit<SelectionServiceDeps, 'contests' | 'configurations' | 'entries' | 'memberships' | 'squadMemberships' | 'field' | 'participants' | 'picks' | 'sportEvents' | 'matches'>): SelectionService {
+export function buildSelectionService(adapters: Adapters, deps: Omit<SelectionServiceDeps, 'contests' | 'configurations' | 'entries' | 'memberships' | 'squadMemberships' | 'field' | 'participants' | 'picks' | 'sportEvents' | 'matches' | 'seasonTeams'>): SelectionService {
   return new SelectionService({
     ...deps,
     contests: adapters.contests,
@@ -118,6 +118,7 @@ export function buildSelectionService(adapters: Adapters, deps: Omit<SelectionSe
     picks: adapters.contestEntryPicks,
     sportEvents: adapters.sportEvents,
     matches: adapters.sportEventRoundMatches,
+    seasonTeams: adapters.bracketSeats,
   });
 }
 

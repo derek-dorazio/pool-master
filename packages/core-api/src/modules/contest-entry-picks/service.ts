@@ -33,6 +33,17 @@ export class ContestEntryPickContestMissingError extends Error {
   }
 }
 
+/**
+ * A field-row pick for an entry that holds Season-team picks (#2971): its contest covers a whole
+ * Season, where a pick is of a Season team, so an entry never holds both kinds. Nothing was written.
+ */
+class ContestEntryPickKindMixedError extends Error {
+  constructor(entryId: string) {
+    super(`ContestEntry ${entryId} holds Season-team picks; it takes no pick of a field row.`);
+    this.name = 'ContestEntryPickKindMixedError';
+  }
+}
+
 /** A second draw of a contest already drawn: the contest's one draw row already exists (#601). */
 export class ContestDrawAlreadyRunError extends Error {
   constructor(contestId: string) {
@@ -70,6 +81,9 @@ export class ContestEntryPickService {
     const write = decide(locked.picks);
     // The lineup the write leaves, built from the locked read rather than read again.
     let picks = locked.picks;
+    // An entry's picks are of one kind (#2971): one holding Season teams takes no field row.
+    // Refused before the first write.
+    if (write?.add && locked.holdsSeasonTeamPicks) throw new ContestEntryPickKindMixedError(entryId);
     if (write?.removePickId) {
       await this.writer.removePick(write.removePickId);
       picks = picks.filter((pick) => pick.id !== write.removePickId);
@@ -156,10 +170,11 @@ export class ContestEntryPickService {
         drawnByUserId: input.drawnByUserId,
         // The dealt event's first covered slot, in play order, is the one the receipts are owed on (#2014).
         receiptsPendingContestSeasonSlotId: await this.writer.findDealtSlot(contestId, input.sportEventId),
+        pool: input.pool,
         picks: input.entries.flatMap((entry, entryIndex) =>
-          entry.sportEventParticipantIds.map((sportEventParticipantId, round) => ({
+          entry.dealtIds.map((dealtId, round) => ({
             entryId: entry.entryId,
-            sportEventParticipantId,
+            dealtId,
             lineupSlot: round + 1,
             pickSequence: round * entryCount + entryIndex + 1,
           }))),
@@ -224,6 +239,7 @@ interface LockedEntry extends LockedEntryEvent {
   contestSeasonSlotId: string;
   contestId: string;
   submittedAt: Date | null;
+  holdsSeasonTeamPicks: boolean;
 }
 
 /** An entry with no row for the slot stands in the initial status, a draft. */
@@ -235,5 +251,6 @@ function lockedEntryOf(entryId: string, contestSeasonSlotId: string, entry: Entr
     status: entry.slot?.status ?? ContestEntryStatus.DRAFT,
     submittedAt: entry.slot?.submittedAt ?? null,
     picks: entry.picks,
+    holdsSeasonTeamPicks: entry.holdsSeasonTeamPicks,
   };
 }

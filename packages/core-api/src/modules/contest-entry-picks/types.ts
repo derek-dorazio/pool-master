@@ -2,7 +2,7 @@
 
 import type { BackgroundJobRequest, ContestEntryStatus } from '@poolmaster/shared/domain';
 
-import type { LockedEntryPick } from '@poolmaster/shared/db';
+import type { DrawPool, LockedEntryPick } from '@poolmaster/shared/db';
 
 /** What one pick change writes: a pick to remove, a pick to add, or both, as a swap does. */
 export interface EntryPickWrite {
@@ -82,9 +82,14 @@ export interface ContestDrawRecordInput {
   fieldOrder: readonly string[];
   entryOrder: readonly string[];
   drawnByUserId: string | null;
-  /** The one event the draw deals (#713), whose receipts the next receipts sweep sends (#1171). */
+  /** What the draw dealt (#2971): `fieldOrder` and every dealt id are this pool's ids. */
+  pool: DrawPool;
+  /**
+   * The event the draw is made on (#713), whose receipts the next receipts sweep sends (#1171): the
+   * one event a field draw deals, or the first event of a contest covering a whole Season.
+   */
   sportEventId: string;
-  entries: ReadonlyArray<{ entryId: string; sportEventParticipantIds: readonly string[] }>;
+  entries: ReadonlyArray<{ entryId: string; dealtIds: readonly string[] }>;
   /** The follow-ups of every entry submitted by the draw (#1969), written in the draw's transaction. */
   jobs?: readonly BackgroundJobRequest[];
 }

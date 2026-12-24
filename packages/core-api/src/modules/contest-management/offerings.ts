@@ -95,12 +95,14 @@ export interface OfferingEvent {
 }
 
 /**
- * Whether an offering can start at the slot: not finished, and for FROM_SLOT not locked either, by
- * the one rule (`isLocked`, #3078): its lock has not passed, whatever its start says.
+ * Whether an offering can start at the slot: not finished, and for FROM_SLOT and SEASON, whose
+ * contests run on from their start, not locked either, by the one rule (`isLocked`, #3078): its
+ * lock has not passed, whatever its start says.
  */
 function canStartAt(coverageMode: TemplateCoverageMode, slot: SportLeagueSeasonSlot, now: Date): boolean {
   if (!NOT_OVER_SEASON_SLOT_STATUSES.includes(slot.status)) return false;
-  return coverageMode !== TemplateCoverageMode.FROM_SLOT || !isLocked(slot, now);
+  const runsOnFromStart = coverageMode === TemplateCoverageMode.FROM_SLOT || coverageMode === TemplateCoverageMode.SEASON;
+  return !runsOnFromStart || !isLocked(slot, now);
 }
 
 /** What the covered slots are called together: one slot's name, a run of weeks, or first to last. */
@@ -153,7 +155,8 @@ function coverableSlots(template: ContestConfigTemplate, seasonSlots: readonly O
 /**
  * Every offering of the templates on the slots, leaving out any that can no longer open: under
  * ONE_SLOT one per listed slot not finished, under ALL_LISTED one per event holding a listed slot
- * not finished, under FROM_SLOT one per listed slot not locked. Ordered by start, then by the
+ * not finished, under FROM_SLOT one per listed slot not locked, under SEASON one per Season while
+ * its first listed slot has not locked (#2971; coverage refuses any other start). Ordered by start, then by the
  * templates' own order (the order they are given in), then by the starting slots' play order.
  */
 export function offeringsOf(
@@ -179,9 +182,11 @@ export function offeringsOf(
       const sportEventId = start.sportEventId;
       const event = sportEventId === null ? undefined : events.get(sportEventId);
       if (sportEventId === null || event === undefined) return [];
+      // Coverage is resolved within the start's own Season, as contest creation reads it.
+      const sportLeagueSeasonId = slotsById.get(start.id)?.sportLeagueSeasonId;
       const resolved = resolveCoveredSeasonSlots(
         { coverageMode: template.coverageMode, slotDefinitionIds: template.slots.map((slot) => slot.id) },
-        { sportEventIds: [sportEventId], seasonSlots: coverable, startingSlotId: start.id },
+        { sportEventIds: [sportEventId], seasonSlots: coverable.filter((slot) => slotsById.get(slot.id)?.sportLeagueSeasonId === sportLeagueSeasonId), startingSlotId: start.id },
       );
       if ('problem' in resolved) return [];
       const covered = resolved.seasonSlotIds.flatMap((id) => {

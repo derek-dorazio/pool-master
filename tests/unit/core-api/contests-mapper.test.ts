@@ -235,6 +235,7 @@ describe('toContestLeaderboardResponse', () => {
         scoredPickCount: 2,
         tiebreakerValue: null,
         events: [{ sportEventId: 'event-1', score: 8, position: 1, displayPosition: '1' }],
+        picksOutsideField: [],
         picks: [{
           pickId: 'pick-1',
           sportEventParticipantId: 'sep-1',
@@ -294,6 +295,7 @@ describe('toContestLeaderboardResponse per-sport pick detail', () => {
       scoredPickCount: 1,
       tiebreakerValue: null,
       events: [],
+      picksOutsideField: [],
       picks: [{
         pickId: 'pick-1',
         sportEventParticipantId: 'sep-1',

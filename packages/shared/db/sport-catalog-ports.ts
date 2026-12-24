@@ -835,6 +835,12 @@ export interface SportEventParticipantView {
   matches: SportEventRoundMatch[];
   /** Whether the participant is affiliated with the event's sport league — false flags an invite from elsewhere. */
   affiliatedWithSportLeague: boolean;
+  /**
+   * Whether the row's team holds one of the event's Season seats (`findSeatedTeams`, #2971); null
+   * on an event none of whose slots has a seat, and for a player row. On a seated event whose
+   * bracket is drawn, a team holding no seat is out of it. From the field read's own seat read.
+   */
+  holdsSeat: boolean | null;
 }
 
 /**

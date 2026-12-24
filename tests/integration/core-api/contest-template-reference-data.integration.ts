@@ -95,6 +95,7 @@ function knockoutPresetScoring(templateKey: string): ContestScoring {
   return {
     scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS,
     settings: {
+      nonKnockoutPointsPerWin: null,
       pointsPerWin: 1,
       roundMultiplier: templateKey.endsWith('-straight-up') ? 1 : 2,
       upsetBonusPerSeed: templateKey.endsWith('-upset-bonus') ? 1 : 0,
@@ -601,18 +602,21 @@ describe('Seeded NCAA basketball leagues and their knockout templates', () => {
 // quarterfinals, and each NCAA tournament at its first round, all naming their own rounds.
 // Each row: name, key prefix, round values, the tiered and budget pick count (null: none, a
 // playoff of eight teams or fewer), whether the field has seeds, and whether the league keeps one
-// template per format (NCAA soccer, low interest: Derek, 2026-11-26). A tournament's random draws
-// cover only its knockout rounds, drawn from the teams seated in them (#2971).
+// template per format (NCAA soccer, low interest: Derek, 2026-11-26), and whether it plays a group
+// stage before its knockout. Such a tournament has two pairs of random draws (#2971): one over
+// the whole Season, group matchdays and knockout rounds, dealt from the Season's teams, its
+// doubling template the league's default; and one over its knockout rounds only, drawn from the
+// teams seated in them.
 const SOCCER_COMPETITIONS = [
-  ['FIFA World Cup', 'world-cup', [1, 2, 4, 8, 16], 4, false, false],
-  ['FIFA Women\'s World Cup', 'womens-world-cup', [1, 2, 4, 8], 4, false, false],
-  ['UEFA European Championship', 'euro', [1, 2, 4, 8], 4, false, false],
-  ['Copa América', 'copa-america', [1, 2, 4], null, false, false],
-  ['UEFA Champions League', 'champions-league', [1, 2, 4, 8, 16], 4, false, false],
-  ['MLS', 'mls', [1, 2, 4, 8, 16], 3, true, false],
-  ['NWSL', 'nwsl', [1, 2, 4], null, true, false],
-  ['NCAA Men\'s Soccer', 'ncaa-men-soccer', [1, 2, 4, 8, 16, 32], null, true, true],
-  ['NCAA Women\'s Soccer', 'ncaa-women-soccer', [1, 2, 4, 8, 16, 32], null, true, true],
+  ['FIFA World Cup', 'world-cup', [1, 2, 4, 8, 16], 4, false, false, true],
+  ['FIFA Women\'s World Cup', 'womens-world-cup', [1, 2, 4, 8], 4, false, false, true],
+  ['UEFA European Championship', 'euro', [1, 2, 4, 8], 4, false, false, true],
+  ['Copa América', 'copa-america', [1, 2, 4], null, false, false, true],
+  ['UEFA Champions League', 'champions-league', [1, 2, 4, 8, 16], 4, false, false, false],
+  ['MLS', 'mls', [1, 2, 4, 8, 16], 3, true, false, false],
+  ['NWSL', 'nwsl', [1, 2, 4], null, true, false, false],
+  ['NCAA Men\'s Soccer', 'ncaa-men-soccer', [1, 2, 4, 8, 16, 32], null, true, true, false],
+  ['NCAA Women\'s Soccer', 'ncaa-women-soccer', [1, 2, 4, 8, 16, 32], null, true, true, false],
 ] as const;
 
 describe('Seeded soccer competitions and their knockout templates', () => {
@@ -648,13 +652,13 @@ describe('Seeded soccer competitions and their knockout templates', () => {
     ]);
   });
 
-  it.each(SOCCER_COMPETITIONS)('gives %s its knockout templates (#2164): a tiered and budget pair on a playoff of more than eight teams, Straight up, Escalating and, with seeds, Full random draws and brackets, Full the default where seeded, and no squares', async (name, prefix, roundValues, rosterPicks, seeded, oneEach) => {
+  it.each(SOCCER_COMPETITIONS)('gives %s its knockout templates (#2164): a tiered and budget pair on a playoff of more than eight teams, Straight up, Escalating and, with seeds, Full random draws and brackets, Full the default where seeded, and no squares, and where it plays a group stage a pair of whole-Season random draws ahead of them, doubling the default (#2971)', async (name, prefix, roundValues, rosterPicks, seeded, oneEach, groupStage) => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
       where: { sportLeague: { sport: { sport: Sport.SOCCER }, name }, contestType: { notIn: [...PLAYER_PICK_CONTEST_TYPES] }, slots: { some: { definition: { slotKind: { not: SlotKind.WEEK } } } } },
       orderBy: [{ sortOrder: 'asc' }],
     });
 
-    const { ALL_LISTED, FROM_SLOT } = TemplateCoverageMode;
+    const { ALL_LISTED, FROM_SLOT, SEASON } = TemplateCoverageMode;
     const expected = oneEach
       ? [
         [`${prefix}-random-draw-doubling-upset-bonus`, ContestType.RANDOM_DRAW, ALL_LISTED, true],
@@ -665,8 +669,12 @@ describe('Seeded soccer competitions and their knockout templates', () => {
           [`${prefix}-tiered-pick-${rosterPicks}`, ContestType.TIERED, ALL_LISTED, true],
           [`${prefix}-budget-pick-${rosterPicks}`, ContestType.BUDGET_PICK, ALL_LISTED, true],
         ]),
+        ...(groupStage ? [
+          [`${prefix}-full-tournament-random-draw-straight-up`, ContestType.RANDOM_DRAW, SEASON, false],
+          [`${prefix}-full-tournament-random-draw-doubling`, ContestType.RANDOM_DRAW, SEASON, true],
+        ] : []),
         [`${prefix}-random-draw-straight-up`, ContestType.RANDOM_DRAW, ALL_LISTED, false],
-        [`${prefix}-random-draw-doubling`, ContestType.RANDOM_DRAW, ALL_LISTED, !seeded],
+        [`${prefix}-random-draw-doubling`, ContestType.RANDOM_DRAW, ALL_LISTED, !seeded && !groupStage],
         ...(seeded ? [[`${prefix}-random-draw-doubling-upset-bonus`, ContestType.RANDOM_DRAW, ALL_LISTED, true]] : []),
         [`${prefix}-bracket-straight-up`, ContestType.BRACKET, ALL_LISTED, false],
         [`${prefix}-bracket-doubling`, ContestType.BRACKET, ALL_LISTED, !seeded],
@@ -677,6 +685,16 @@ describe('Seeded soccer competitions and their knockout templates', () => {
     for (const template of templates) {
       const rules = seededRulesOf(template.id);
       if (rules.contestType === ContestType.SURVIVOR) continue;
+      if (template.coverageMode === SEASON) {
+        // A group win scores 1; the knockout rounds then score 2, 4, 8... on the doubling template and 1 each on straight up.
+        const doubling = !template.templateKey.endsWith('-straight-up');
+        expect(scoringOf(template.id)).toEqual({
+          scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS,
+          settings: { nonKnockoutPointsPerWin: 1, pointsPerWin: doubling ? 2 : 1, roundMultiplier: doubling ? 2 : 1, upsetBonusPerSeed: 0 },
+        });
+        expect(rules).toMatchObject({ contestType: ContestType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1 });
+        continue;
+      }
       expect(scoringOf(template.id)).toEqual(knockoutPresetScoring(template.templateKey));
       if (!template.templateKey.endsWith('-straight-up')) expect(roundPointsOf(scoringOf(template.id), roundValues.length)).toEqual(roundValues);
       if (rules.contestType === ContestType.BUDGET_PICK) expect([rules.rosterSize, rules.countedScores]).toEqual([rosterPicks, rosterPicks]);
@@ -1533,6 +1551,8 @@ describe('Seeded knockout templates follow the template review (#2164)', () => {
     const templates = await knockoutTemplates();
     // Each competition's knockout templates (#2153), or each set a template picks one slot from (a tennis tour's Slams).
     const groups = new Map<string, typeof templates>();
+    const formatOf = (template: (typeof templates)[number]['template']) => `${template.sportLeague.urlSegment} ${template.contestType}`;
+    const wholeSeasonFormats = new Set(templates.filter((entry) => entry.template.coverageMode === TemplateCoverageMode.SEASON).map((entry) => formatOf(entry.template)));
     for (const entry of templates) {
       const competitions = [...new Set(entry.template.slots.map((slot) => slot.definition.sportLeagueCompetitionId))].sort((a, b) => a.localeCompare(b)).join('+');
       const key = `${entry.template.sportLeague.urlSegment} ${competitions} ${entry.template.contestType}`;
@@ -1553,7 +1573,10 @@ describe('Seeded knockout templates follow the template review (#2164)', () => {
         : seeded ? ['STRAIGHT_UP', 'ESCALATING', 'FULL'] : ['STRAIGHT_UP', 'ESCALATING'];
       // A league holds one default per contest type: a conference tournament (#2155) leaves it on the league's postseason.
       const conferencePostseason = template.slots.every((slot) => slot.definition.competition.leaguePhase === LeaguePhase.POSTSEASON_CONFERENCE);
-      const expectedDefaults: KnockoutVariant[] = slate || conferencePostseason ? [] : [oneEach ? expected[0] : seeded ? 'FULL' : 'ESCALATING'];
+      // ...and where a league has whole-Season templates of the type (#2971), on those: its knockout-only set has none.
+      const wholeSeason = template.coverageMode === TemplateCoverageMode.SEASON;
+      const defaultElsewhere = slate || conferencePostseason || (!wholeSeason && wholeSeasonFormats.has(formatOf(template)));
+      const expectedDefaults: KnockoutVariant[] = defaultElsewhere ? [] : [oneEach ? expected[0] : seeded ? 'FULL' : 'ESCALATING'];
       const variants = group.map((entry) => entry.variant);
       const defaults = group.filter((entry) => entry.template.isDefault).map((entry) => entry.variant);
       return [
@@ -1703,7 +1726,7 @@ function championRun(slotKinds: readonly SlotKind[]): SportEventParticipantView[
     rounds: [],
     fieldResults: [],
     matches: matches.filter((match) => match.sides.some((side) => side.sportEventParticipantId === entry.id)),
-    affiliatedWithSportLeague: true,
+    affiliatedWithSportLeague: true, holdsSeat: null,
   }));
 }
 
