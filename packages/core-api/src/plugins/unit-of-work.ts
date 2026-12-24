@@ -2,7 +2,7 @@ import fp from 'fastify-plugin';
 import type { FastifyInstance, RouteHandlerMethod } from 'fastify';
 import type { UnitOfWork, UserRepository } from '@poolmaster/shared/db';
 import type { ApiErrorCode } from '@poolmaster/contract';
-import { ServerBusyError } from '../core/unit-of-work';
+import { namingUnitsOfWork, ServerBusyError } from '../core/unit-of-work';
 
 /** Methods that only read: their handlers run with no unit of work, so a write in one throws. */
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -91,7 +91,8 @@ async function unitOfWorkPlugin(fastify: FastifyInstance, opts: UnitOfWorkRoutes
       reply.then = (fulfilled) => { fulfilled(); };
       let returned: unknown;
       try {
-        returned = await opts.unitOfWork.run(async () => {
+        // Its units of work are named by the route, for the report of a slow one (#3739).
+        returned = await namingUnitsOfWork({ entry: 'route', name: `${request.method} ${request.routeOptions.url ?? request.url}` }, () => opts.unitOfWork.run(async () => {
           // The unit's first lock, where a signed-in actor sends the write: the actor's own row,
           // key share, so the actor's delete waits for this unit and a write behind a delete finds
           // the account gone instead of failing an insert that names it (#3580).
@@ -103,7 +104,7 @@ async function unitOfWorkPlugin(fastify: FastifyInstance, opts: UnitOfWorkRoutes
           const answered = await answer();
           if (reply.statusCode >= 400) throw new AnsweredRefusal(answered);
           return answered;
-        });
+        }));
       } catch (error) {
         // A unit that could not get its lock or connection in time: the client tries again shortly (#3071).
         if (error instanceof ServerBusyError) void reply.header('Retry-After', String(error.retryAfterSeconds));
