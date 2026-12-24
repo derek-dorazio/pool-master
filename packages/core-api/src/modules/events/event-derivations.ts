@@ -216,8 +216,13 @@ export class EventResults {
  * the field cache on every API task reads the field afresh. A valuation moves no date, lock,
  * tiebreaker, status or result, so no other step follows it. Held by the tier service, the
  * valuations' one writer, which is built before the derivations' status steps (they read tiers),
- * as settlement holds `EventResults`. A field row joining or leaving the field, and a field save,
- * are results changes and move `resultsVersion` instead, which the same key reads.
+ * as settlement holds `EventResults`, and by the field rows' service for a grid save that writes a
+ * price or tier by hand. It is the only caller of `markFieldChanged`, and every write that changes a
+ * valuation or a hand value reaches it: the valuation overrides' actions write and recalculate
+ * through the tier service (`writeValuationByHand`, `recalculateValuation`), never the counter
+ * themselves. A field row joining or leaving the field is a results change and moves
+ * `resultsVersion` instead, which the same key reads; the field cache's collision test holds that
+ * for the admin's and the feed's field writes both.
  */
 export class EventFieldVersions {
   constructor(private readonly deps: { sportEvents: Pick<SportEventRepository, 'markFieldChanged'> }) {}

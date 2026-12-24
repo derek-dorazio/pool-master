@@ -1069,6 +1069,17 @@ describe('IngestionPersistence', () => {
       expect(await versions()).toEqual(afterRename);
     });
 
+    it('moves the event\'s results version when the feed adds a row to its field, so the field\'s key moves however its participants\' versions sum (#3688)', async () => {
+      const { persistence, detail, names } = await correctedGolfer('integration-version-joins');
+      const sportEventId = await eventIdOf('integration-version-joins');
+      const before = expectDefined(await integrationAdapters().sportEvents.findFieldKey(sportEventId));
+
+      await persistLinked(persistence, { ...detail, participants: [...detail.participants, rankedGolfer(`${names[0]}-joins`)] });
+      const after = expectDefined(await integrationAdapters().sportEvents.findFieldKey(sportEventId));
+
+      expect(after.resultsVersion).toBeGreaterThan(before.resultsVersion);
+    });
+
     it('[by-sync] closes a name correction as agreed once the feed states the same name, first and last names included, flagging nothing', async () => {
       const { persistence, detail, names, correct, nameOf, overrideOf, flagged } = await correctedGolfer('integration-name-agrees');
       const override = await correct();

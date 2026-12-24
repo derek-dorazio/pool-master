@@ -61,7 +61,7 @@ import {
   ContestStatus,
   isInField,
 } from '@poolmaster/shared/domain';
-import type { EventDerivations } from './event-derivations';
+import { EventFieldVersions, type EventDerivations } from './event-derivations';
 import { DomainEventType } from '../domain-events';
 import { notInFieldError, SportEventError } from './errors';
 import type { EventFieldCache } from './event-field-cache';
@@ -197,9 +197,12 @@ function missingValuation(rowId: string): never {
 export class SportEventParticipantService implements EventFieldReads {
   /** The field's reads (#1163, #1315), which the contest and email readers are built with alone. */
   private readonly fieldReader: EventFieldReader;
+  /** The field step (#3688): a save that writes a price or tier by hand moves the event's field version. */
+  private readonly fieldVersions: EventFieldVersions;
 
   constructor(private readonly deps: SportEventParticipantServiceDeps) {
     this.fieldReader = new EventFieldReader(deps);
+    this.fieldVersions = new EventFieldVersions({ sportEvents: deps.sportEvents });
   }
 
   listEventParticipants(sportEventId: string, seasonSlotId?: string): Promise<SportEventParticipantView[]> {
@@ -365,6 +368,8 @@ export class SportEventParticipantService implements EventFieldReads {
     }
     // A save that changes no value and writes no price or tier changes no board (#3113).
     if (changed.length > 0 || valued !== null) await this.resultsChanged(sportEventId);
+    // A price or tier written by hand (its override opened with it) is a new version of the field's valuation (#3688).
+    if (valued !== null) await this.fieldVersions.record([sportEventId]);
     if (source?.kind === 'ADMIN') {
       for (const { entry, decision } of entered) await this.deps.entries.record(lock, { fact: FIELD_ROW_NUMBER_FACTS[entry.column], subjectId: entry.rowId }, decision, source, at);
       if (valued !== null && enteredValuations.length > 0) {

@@ -214,6 +214,22 @@ describe('An event\'s field', () => {
     expect(await versions()).toEqual({ resultsVersion: before.resultsVersion, fieldVersion: before.fieldVersion + 1 });
   });
 
+  it('is read afresh on another task once a root admin there saves a row\'s price in the field grid, which moves the event\'s field version (#3688)', async () => {
+    const { event, ana } = await golfEvent();
+    const admin = await createTestUser({ isRootAdmin: true });
+    const otherTask = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), createEventFieldCache(), integrationSyncFindings());
+    const anaPrice = async () => (await otherTask.listCachedEventParticipants(event.id)).find((row) => row.entry.id === ana.id)?.valuation?.price;
+    const fieldVersion = async () => (await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { fieldVersion: true } })).fieldVersion;
+
+    expect(await anaPrice()).toBe(12);
+    const before = await fieldVersion();
+    const saved = await getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}/participants`, headers: admin.headers, payload: { note: 'The book moved her.', participants: [{ sportEventParticipantId: ana.id, price: 15 }] } });
+
+    expect(saved.statusCode).toBe(200);
+    expect(await anaPrice()).toBe(15);
+    expect(await fieldVersion()).toBe(before + 1);
+  });
+
   it('is read afresh on another task once a participant on it is renamed there, which moves the participant\'s version and no event\'s (#3688)', async () => {
     const { event, ana } = await golfEvent();
     const prisma = getPrisma();
