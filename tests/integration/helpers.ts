@@ -11,6 +11,7 @@
  *   const res = await app.inject({ method: 'GET', url: '/api/v1/leagues', headers });
  */
 
+import { seasonCupDefinition } from '../support/season-cup-definition';
 import { COVERING_TEMPLATE_KEY } from '../support/sync-slots';
 import { unexercised } from '../support/unexercised';
 import { SYNCED_SLOT_KEY_PREFIX } from '../support/test-slots';
@@ -711,7 +712,7 @@ function fedAsTheSyncJobs(prisma: AppDatabase, services: SportEventServices): Sp
   return {
     ...services,
     sportEvents: calledVia(services.sportEvents, { importProviderSeason: viaJobHandler, keepProviderEventsCurrent: viaJobHandler, tellSettledStart: viaJobHandler, autoReleaseEvent: viaJobHandler }),
-    matchResults: calledVia(services.matchResults, { recordResult: inFieldSyncUnit }),
+    matchResults: calledVia(services.matchResults, { recordResults: inFieldSyncUnit }),
     strokePlayResults: calledVia(services.strokePlayResults, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit }),
     raceResults: calledVia(services.raceResults, { persistSessionUpdatesForSportEvent: viaScoreSyncUnit }),
     providerGames: calledVia(services.providerGames, inFieldSyncUnit),
@@ -955,14 +956,14 @@ export async function setupIntegrationTests(): Promise<void> {
   appClient.$on('query', (event) => indexCheck.receive(event));
   // Each relation loads with its own statement unless a read asks to join, as the API's client does (#2544).
   prisma = separateRelationLoads(testClient);
-  // Repositories the tests build themselves may write with no unit of work open, to seed and to
-  // test one write; the app's routes refuse a write outside one, as the API does (#3005).
+  // The client the tests' own repositories and the app's routes stand on refuses a write with no
+  // unit of work open, as the API's does (#3005, #3697): a test writes as its real caller does.
   const appBase = separateRelationLoads(appClient);
-  appPrisma = unitOfWorkClient(appBase, 'allow');
+  appPrisma = unitOfWorkClient(appBase);
   await Promise.all([prisma.$connect(), appBase.$connect()]);
   await cleanupTestData();
   await startIntegrationMailSink();
-  app = await buildTestApp(unitOfWorkClient(appBase, 'refuse'));
+  app = await buildTestApp(appPrisma);
 }
 
 /** Signs SNS messages the app's SES events route believes, as SNS would (#844 slice 4). */
@@ -1590,24 +1591,9 @@ async function settleMigrationSeasonStatuses(prisma: PrismaClient): Promise<void
   await prisma.backgroundJob.deleteMany();
 }
 
-/**
- * The sport league's Season Cup definition (#2036), made when it has none: every slot, tiered and
- * budget contests. A test sport league has no definitions until a test asks for one.
- */
-export async function ensureSeasonCupDefinition(sportLeagueId: string, prisma: PrismaClient = getPrisma()): Promise<string> {
-  const definition = await prisma.sportLeagueCupDefinition.upsert({
-    where: { sportLeagueId_key: { sportLeagueId, key: 'SEASON' } },
-    update: {},
-    create: {
-      sportLeagueId,
-      key: 'SEASON',
-      coverage: 'ALL_SLOTS',
-      nameKind: 'SEASON',
-      description: 'Every tiered and budget contest of the season.',
-      contestTypes: { create: [{ contestType: 'TIERED' }, { contestType: 'BUDGET_PICK' }] },
-    },
-  });
-  return definition.id;
+/** The sport league's Season Cup definition (#2036), on the test database unless given. */
+export function ensureSeasonCupDefinition(sportLeagueId: string, prisma: PrismaClient = getPrisma()): Promise<string> {
+  return seasonCupDefinition(prisma, sportLeagueId);
 }
 
 /**

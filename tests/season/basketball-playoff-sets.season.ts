@@ -43,7 +43,7 @@ async function loadedPlayoffs(folder: string): Promise<{ committed: DocumentSet;
 
 /** Plays the set to its last document; each Game then holds exactly the box score lines its documents state (#2031). */
 async function playedToTheEnd(committed: DocumentSet, sportLeagueId: string): Promise<void> {
-  await playCommittedSet(started().admin, committed, new Date(Date.now() - 60_000));
+  await playCommittedSet(started().admin, committed);
   expect(await openFindingsLeft(started().admin)).toEqual([]);
   expect(await loadedBoxScoreLines(sportLeagueId)).toEqual(statedBoxScoreLines(committed));
 }

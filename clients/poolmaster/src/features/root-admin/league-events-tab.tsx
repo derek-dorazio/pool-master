@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
-import { DataGrid, LinkButton, QueryState, SectionCard } from '@/features/shared/ui';
+import { DataGrid, QueryState, SectionCard } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { plural } from '@/lib/plural';
 import { defaultSeasonId, leagueEventColumns } from './league-event-columns';
 import { useSportLeagueSeasonsQuery } from '@/features/contests/use-sport-league-seasons';
 import { useLeaguePage } from './league-page-context';
 import { LeagueSyncsCard } from './league-syncs-card';
-import { buildSportEventPath, buildTestEventCreatePath } from './manage-navigation';
+import { buildSportEventPath } from './manage-navigation';
 import { SyncRunByIdDialog } from './sync-run-by-id-dialog';
 import { useSportLeagueEventOverviewsQuery } from './use-sport-league-page';
 
@@ -42,14 +42,6 @@ export function LeagueEventsTab() {
         trailing={(
           <div className="flex items-center gap-3">
             {events ? <span data-testid="root-admin-league-events-count">{plural(events.length, 'event')}</span> : null}
-            <LinkButton
-              data-testid="root-admin-league-events-new-test-event"
-              size="sm"
-              to={buildTestEventCreatePath(sportLeague.sportUrlSegment, sportLeague.id)}
-              variant="secondary"
-            >
-              New test event
-            </LinkButton>
           </div>
         )}
       >

@@ -292,17 +292,18 @@ describe('sport catalog reads cost the same statements for 2 rows as for 20', ()
     });
   });
 
-  it("GET a sport league's events: one event with its slot costs a fixed set of statements, its slot definitions in two reads and its Season slots in three", async () => {
+  it("GET a sport league's events: one event with its slot costs a fixed set of statements, its slot definitions in one read and its Season slots in three", async () => {
     // The league's own event only.
     const { sportLeague, rootAdmin } = await seedSportLeagueEvents(0);
     const { result, statements } = await recordStatements(() => get(`/api/v1/events/?sportLeagueId=${sportLeague.id}`, rootAdmin));
     expect(okBody(result, SportEventListResponseSchema).events.map((each) => each.slots.length)).toEqual([1]);
-    // The listed slots are read once (#2004); the event read joins the slot definitions it covers
-    // (#2010) into its own statement (#3290); the second is the events' tier slots, in play order
-    // with their status, for tiers and prices (#2044); a third Season-slot read is the contest
-    // count, through the Season slots contests cover (#2014).
+    // The listed slots are read once (#2004), joined to their definitions and places so they come
+    // in the one play order (#2971); the event read joins the slot definitions it covers (#2010)
+    // into its own statement (#3290); the second Season-slot read is the events' tier slots, in
+    // play order with their status, for tiers and prices (#2044); a third is the contest count,
+    // through the Season slots contests cover (#2014).
     expect(statementCounts(statements).filter(([statement]) => statement.includes('sport_league_season_competition_slots') || statement.includes('sport_league_competition_slots'))).toEqual([
-      ['SELECT sport_league_competition_slots', 2],
+      ['SELECT sport_league_competition_slots', 1],
       ['SELECT sport_league_season_competition_slots', 3],
     ]);
   });

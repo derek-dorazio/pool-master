@@ -40,7 +40,7 @@ async function loadedPlayoffs(folder: string): Promise<{ committed: DocumentSet;
 
 /** Plays the set to its last document; each Game then holds exactly the box score lines its documents state (#2031). */
 async function playedToTheEnd(committed: DocumentSet, sportLeagueId: string): Promise<void> {
-  await playCommittedSet(started().admin, committed, new Date(Date.now() - 60_000));
+  await playCommittedSet(started().admin, committed);
   // The final's document states its halves or quarters, which its squares slot needs (#3758), so a played set leaves no finding.
   expect((await openFindings(started().admin)).filter((finding) => finding.sportLeague.id === sportLeagueId).map((finding) => finding.kind)).toEqual([]);
   expect(await loadedBoxScoreLines(sportLeagueId)).toEqual(statedBoxScoreLines(committed));

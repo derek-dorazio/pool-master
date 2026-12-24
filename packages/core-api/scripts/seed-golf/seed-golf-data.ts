@@ -1,11 +1,10 @@
 /**
  * The pure rules for turning a sport data file into API calls: how far a test seed's dates
- * move, which of a test seed's events a run loads, and what each stored round looks like. No I/O, so it is unit tested alone.
+ * move, which of a test seed's events a run loads, and which results are due. No I/O, so it is unit tested alone.
  */
 
-import { compareMatchPlaces, describeMatchPlace, GameSideStatus, isAtPlace, isMatchDecided, type MatchPlace, MatchPlaceMap, matchPlaceOf, MatchStatus, SeasonSlotStatus, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
-import type { GameBoxScoreRequest } from '@poolmaster/shared/dto';
-import { isTestEventName, TEST_EVENT_NAME_PREFIX, type SportDataEvent, type SportDataFieldEntry, type SportDataFile, type SportDataLeague, type SportDataRosterPlayer } from './sport-data-file';
+import { compareMatchPlaces, type MatchPlace, MatchPlaceMap, matchPlaceOf, MatchStatus, SeasonSlotStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import { isTestEventName, TEST_EVENT_NAME_PREFIX, type SportDataEvent, type SportDataFile, type SportDataLeague } from './sport-data-file';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MIN_LEAD_DAYS = 7;
@@ -96,28 +95,6 @@ export function shiftedMatchTimes(file: SportDataFile, offsetDays: number): Spor
  */
 export function fileEventOnSite(event: SportDataEvent, siteStart: Date): SportDataEvent {
   return shiftedEventMatches(event, siteStart.getTime() - Date.parse(shiftedEventDates(event, 0).startDate));
-}
-
-/**
- * One golfer's round as the score upload takes it, or null when they did not play it: its side
- * status (a withdrawal DID_NOT_FINISH), and on a cut golfer's last round `missedCut`.
- */
-export function golferRoundScore(golfer: Pick<SportDataFieldEntry, 'rounds' | 'finish' | 'withdrawnThru'>, roundNumber: number, roundsPar: number): {
-  strokes: number;
-  scoreToPar: number;
-  thru: number;
-  status: typeof GameSideStatus.FINISHED | typeof GameSideStatus.DID_NOT_FINISH;
-  missedCut?: true;
-} | null {
-  const strokes = golfer.rounds?.at(roundNumber - 1);
-  if (strokes === undefined) return null;
-  const isLast = roundNumber === golfer.rounds?.length;
-  if (isLast && golfer.finish === 'WD') {
-    const thru = golfer.withdrawnThru ?? 9;
-    return { strokes, scoreToPar: strokes - Math.round((roundsPar * thru) / 18), thru, status: GameSideStatus.DID_NOT_FINISH };
-  }
-  const round = { strokes, scoreToPar: strokes - roundsPar, thru: 18, status: GameSideStatus.FINISHED };
-  return isLast && golfer.finish === 'MC' ? { ...round, missedCut: true } : round;
 }
 
 /** A test event already on the site: its name and where it stands. */
@@ -346,90 +323,4 @@ export function testSlotsToSet<Slot extends { status: SeasonSlotStatus; allowedS
   const movable = slots.filter((slot) => slot.allowedStatusMoves.includes(toStatus));
   if (toStatus === SportEventStatus.COMPLETED) return movable;
   return slots.some((slot) => slot.status !== SeasonSlotStatus.SCHEDULED) ? [] : movable.slice(0, 1);
-}
-
-/** A Game on the site, as a test box score finds it: its match place and number, and who plays each side. */
-export interface SiteBoxScoreGame extends MatchPlace {
-  gameNumber: number;
-  sportEventRoundMatchGameId: string;
-  /** Whether its result is in: only a decided Game takes its box score. */
-  isFinal: boolean;
-  /** The participant on each side, side 1 first; null for a side still to be filled. */
-  sideParticipantIds: ReadonlyArray<string | null>;
-}
-
-export interface BoxScoreWrite {
-  place: MatchPlace & { gameNumber: number };
-  sportEventRoundMatchGameId: string;
-  body: GameBoxScoreRequest;
-}
-
-/**
- * The box score writes for an event's decided Games (#2031), or every problem that stops them, so
- * a file with one bad line writes no box score at all: a Game the site does not have, a player or
- * team with no participant on the site, or a line whose player's team plays neither side of the
- * Game as the site has it. A Game still undecided is left for a later run, and so is a Game the
- * site has not made yet because its match is still to be decided: the site makes a series' Games
- * as they are played, so a playoff file's later Games wait for the run after their results go in.
- */
-export function boxScoreWrites(
-  event: Pick<SportDataEvent, 'boxScores'>,
-  rosterPlayers: readonly SportDataRosterPlayer[],
-  participantIds: ReadonlyMap<string, string | null>,
-  games: readonly SiteBoxScoreGame[],
-  siteMatches: ReadonlyArray<MatchPlace & { status: MatchStatus }>,
-): { writes: BoxScoreWrite[]; problems: string[] } {
-  const undecided = new MatchPlaceMap(siteMatches.filter((match) => !isMatchDecided(match.status)).map((match) => [match, true] as const));
-  const teamOf = new Map(rosterPlayers.map((player) => [player.key, player.team]));
-  const writes: BoxScoreWrite[] = [];
-  const problems: string[] = [];
-  for (const box of event.boxScores ?? []) {
-    const where = `the box score of ${describeMatchPlace(box)}, game ${String(box.gameNumber)}`;
-    const game = games.find((candidate) => isAtPlace(candidate, box) && candidate.gameNumber === box.gameNumber);
-    if (game === undefined) {
-      if (undecided.has(box)) continue;
-      problems.push(`${where}: the site has no such Game`);
-      continue;
-    }
-    if (!game.isFinal) continue;
-    const lines: GameBoxScoreRequest['lines'] = [];
-    for (const line of box.lines) {
-      const team = teamOf.get(line.player);
-      const participantId = participantIds.get(line.player) ?? null;
-      const teamId = team === undefined ? null : participantIds.get(team) ?? null;
-      if (participantId === null || teamId === null) {
-        problems.push(`${where}: ${line.player} or their team has no participant on the site`);
-        continue;
-      }
-      if (!game.sideParticipantIds.includes(teamId)) {
-        problems.push(`${where}: ${line.player}'s team ${String(team)} plays neither side of the Game`);
-        continue;
-      }
-      lines.push({ participantId, teamId, stats: Object.entries(line.stats).map(([stat, value]) => ({ stat: stat as keyof typeof line.stats, value })) });
-    }
-    writes.push({ place: { roundNumber: box.roundNumber, matchNumber: box.matchNumber, gameNumber: box.gameNumber }, sportEventRoundMatchGameId: game.sportEventRoundMatchGameId, body: { lines } });
-  }
-  return problems.length > 0 ? { writes: [], problems } : { writes, problems };
-}
-
-/**
- * The roster players with no active player row on their file team's field row, and why: no row
- * at all (no roster row in the event's Season), or a row on another team (the roster has moved
- * them).
- */
-export function unpickableRosterPlayers(
-  rosterPlayers: readonly SportDataRosterPlayer[],
-  participantIds: ReadonlyMap<string, string | null>,
-  fieldRowOfParticipant: ReadonlyMap<string, string>,
-  playerRows: ReadonlyArray<{ participantId: string; status: string; teamSportEventParticipantId: string; teamName: string }>,
-): Array<{ key: string; name: string; reason: string }> {
-  const rowOf = new Map(playerRows.filter((row) => row.status === SportEventParticipantStatus.ACTIVE).map((row) => [row.participantId, row]));
-  return rosterPlayers.flatMap((player) => {
-    const participantId = participantIds.get(player.key) ?? null;
-    const row = participantId === null ? undefined : rowOf.get(participantId);
-    if (row === undefined) return [{ key: player.key, name: player.name, reason: 'no roster row in the event\'s Season' }];
-    const teamId = participantIds.get(player.team) ?? null;
-    const teamRow = teamId === null ? undefined : fieldRowOfParticipant.get(teamId);
-    return row.teamSportEventParticipantId === teamRow ? [] : [{ key: player.key, name: player.name, reason: `the roster has them on ${row.teamName}` }];
-  });
 }

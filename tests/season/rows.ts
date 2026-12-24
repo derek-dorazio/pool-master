@@ -29,6 +29,8 @@ export const COVERED: readonly CoveredSetup[] = [
   { league: 'pga', contestType: 'BUDGET_PICK', row: 'golf.season.ts' },
   { league: 'pga', contestType: 'RANDOM_DRAW', row: 'golf.season.ts' },
   { league: 'epl', contestType: 'PICK_EM', row: 'soccer.season.ts' },
+  { league: 'world-cup', contestType: 'PICK_EM', row: 'world-cup-set.season.ts' },
+  { league: 'world-cup', contestType: 'RANDOM_DRAW', row: 'world-cup-set.season.ts' },
   { league: 'epl', contestType: 'SURVIVOR', row: 'soccer.season.ts' },
   { league: 'ncaamf', contestType: 'PICK_EM', row: 'college-football.season.ts' },
   { league: 'ncaamf', contestType: 'BRACKET', row: 'cfp-playoff.season.ts' },
@@ -91,6 +93,7 @@ export interface PendingSetup {
  * offered, so the list only shrinks.
  */
 export const PENDING: readonly PendingSetup[] = [
-  // The World Cup's one event can't release before its group stage, so none of its contests opens.
-  ...(['PICK_EM', 'SURVIVOR', 'BRACKET', 'TIERED', 'BUDGET_PICK', 'RANDOM_DRAW', 'CLUTCH_CARD'] as const).map((contestType) => ({ league: 'world-cup', contestType, ticket: 2971 })),
+  // The World Cup's knockout contests, on its seated knockout event, come with the rest of its
+  // group stage split (#2971); its matchday pick'em and knockout sweepstake are played.
+  ...(['SURVIVOR', 'BRACKET', 'TIERED', 'BUDGET_PICK', 'CLUTCH_CARD'] as const).map((contestType) => ({ league: 'world-cup', contestType, ticket: 2971 })),
 ];

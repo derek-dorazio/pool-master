@@ -2,7 +2,6 @@ import { StartPrecision } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
 import {
   addEventParticipants,
-  applyEventGolfRoundScores,
   autoAssignEventSlotPrices,
   autoAssignEventSlotTiers,
   createEvent,
@@ -12,7 +11,6 @@ import {
   listEventParticipants,
   listEventRounds,
   listEventSlotTiers,
-  previewEventGolfRoundScores,
   previewEventSlotResettle,
   resettleEventSlot,
   releaseEvent,
@@ -36,7 +34,7 @@ import { standardSlotPricing } from '../support/budget-pricing';
 import { sportRowKeys } from '../support/sport-rows';
 import { Sport } from '@poolmaster/shared/domain';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
-import { GolfRoundScorePreviewResponseSchema, SportEventParticipantResponseSchema } from '@poolmaster/shared/dto';
+import { SportEventParticipantResponseSchema } from '@poolmaster/shared/dto';
 import { tierSetSlotPath } from './tier-set-slot';
 import { unmappedSlotFor } from '../support/sync-slots';
 import { deleteTestDataLeagues, loadedEventId, strokePlaySeason, testDataCalendar, testDataLeague } from '../support/test-data-league';
@@ -271,12 +269,6 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     expect(scored.rounds[0].golf).toMatchObject({ strokes: 70, scoreToPar: -1 });
     expect(scored.standing?.golf).toMatchObject({ eventScoreToPar: -1 });
 
-    // The upload preview answers for a fed round, though its apply refuses one (#3781): here it only
-    // keeps the preview's response under contract, until #3781 moves that check to a test event.
-    const preview = await previewEventGolfRoundScores({ throwOnError: false, client: c, path: { eventId, roundNumber: 1 }, body: { rows: [{ participantId: scored.participantId, strokes: 65, scoreToPar: -1, thru: 18, status: 'FINISHED' }] } });
-    expect(preview.response?.status).toBe(200);
-    expect(expectMatchesSchema(GolfRoundScorePreviewResponseSchema, preview.data).rollup.unresolved).toBe(0);
-
     // The round is fed, so the correction is the admin's override of it, with a note.
     const correction = await updateEventParticipantGolfRoundScore({
       throwOnError: false,
@@ -325,7 +317,6 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     expectFunctionalError(await autoAssignEventSlotTiers({ throwOnError: false, client: c, path: { eventId: 'x', seasonSlotId: 'x' }, body: {} }), deny);
     expectFunctionalError(await autoAssignEventSlotPrices({ throwOnError: false, client: c, path: { eventId: 'x', seasonSlotId: 'x' }, body: standardSlotPricing(randomUUID()) }), deny);
     expectFunctionalError(await replaceEventSlotTierAssignments({ throwOnError: false, client: c, path: { eventId: 'x', seasonSlotId: 'x' }, body: { note: null, assignments: [] } }), deny);
-    expectFunctionalError(await applyEventGolfRoundScores({ throwOnError: false, client: c, path: { eventId: 'x', roundNumber: 1 }, body: { rows: [] } }), deny);
     expectFunctionalError(await updateEventParticipantGolfRoundScore({ throwOnError: false, client: c, path: { eventId: 'x', roundNumber: 1, sportEventParticipantId: 'x' }, body: { strokes: 70, note: null } }), deny);
     expectFunctionalError(await createEvent({
       throwOnError: false,

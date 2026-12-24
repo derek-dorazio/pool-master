@@ -11,7 +11,7 @@ const guarded = new WeakMap<PrismaClient, AppDatabase>();
  * over the same client shares the open unit of work.
  */
 export function appClientOver(prisma: PrismaClient): AppDatabase {
-  const made = guarded.get(prisma) ?? unitOfWorkClient(prisma, 'refuse');
+  const made = guarded.get(prisma) ?? unitOfWorkClient(prisma);
   guarded.set(prisma, made);
   return made;
 }

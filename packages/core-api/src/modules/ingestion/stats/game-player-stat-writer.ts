@@ -66,12 +66,12 @@ const GAME_PLAYER_STAT = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_PLA
 /**
  * Who writes the lines, as the overrides they meet are decided by: the feed's write of one event
  * decides each held row (`decideAutoWrite`); a root admin's entry (#3284) writes over the rows it
- * names, as the entry records its own override; a test event's lines (#2031) meet none.
+ * names, as the entry records its own override; a read of no Games writes nothing and meets none.
  */
 type StatLinesWriter =
   | { kind: 'FEED'; providerCode: ProviderCode; sportEventId: string; at: Date }
   | { kind: 'DIRECT'; source: FactSource; at: Date }
-  | { kind: 'TEST_EVENT' };
+  | { kind: 'NO_GAMES' };
 
 /** What one write read and left out; what it wrote is its rows (`GamePlayerStatWrite`). */
 export interface GamePlayerStatWriteCounts {
@@ -98,7 +98,7 @@ export type GamePlayerStatWrite = GamePlayerStatWriteCounts & { writeDiagnostics
 
 /**
  * A line whose player is known as one of our participants: the feed's line once its feed id is
- * mapped, or a root admin's line on a test Game (#2031). `teamId` is the team the line
+ * mapped. `teamId` is the team the line
  * names, when it names one the league has; `source` is what the caller reports a refusal by.
  */
 export interface ResolvedStatLine<Source> {
@@ -210,7 +210,7 @@ export class GamePlayerStatWriter {
     const [sportEventId, ...others] = sportEventIds;
     if (others.length > 0) throw new Error(`A box score write names Games of more than one event (${sportEventIds.join(', ')}).`);
     const written = sportEventId === undefined
-      ? await this.writeResolved(input.sportLeagueId, input.games, resolved, finalReadGameIds, { kind: 'TEST_EVENT' })
+      ? await this.writeResolved(input.sportLeagueId, input.games, resolved, finalReadGameIds, { kind: 'NO_GAMES' })
       : await this.writeResolved(input.sportLeagueId, input.games, resolved, finalReadGameIds, { kind: 'FEED', providerCode: input.providerCode, sportEventId, at: input.readStartedAt });
 
     const notInGame = new Map<string, Omit<ProviderSyncFindingRaise, 'providerId'>>();
@@ -276,20 +276,6 @@ export class GamePlayerStatWriter {
       playersUnmapped: unmapped.size,
       gamesChangedAfterSettlement: changedAfterSettlement.length,
     };
-  }
-
-  /**
-   * Writes a root admin's lines onto one Game of a test event (#2031): the same placement, the
-   * same rewrite and the same follow-ups as the feed's lines. A change to a Game a settled contest
-   * picking players covers raises the same STATS_CHANGED_AFTER_SETTLEMENT warning, naming no
-   * provider. The caller checks first that every line's team is a side of the Game.
-   */
-  async writeTestGame<Source>(input: { sportLeagueId: string; game: StatGame; lines: ReadonlyArray<ResolvedStatLine<Source>> }): Promise<ResolvedStatWrite<Source>> {
-    const written = await this.writeResolved(input.sportLeagueId, [input.game], input.lines, [], { kind: 'TEST_EVENT' });
-    if (written.changedAfterSettlement.length > 0) {
-      await this.options.findings.raise(written.changedAfterSettlement.map((game) => ({ ...statsChangedAfterSettlementFinding(input.sportLeagueId, game), providerId: null })));
-    }
-    return written;
   }
 
   /**
@@ -481,7 +467,7 @@ function decideHeldStats(
   return met;
 }
 
-/** What the write tells the stat rows' adapter of the overrides it met: the feed's effects, or none for an entry; nothing for a test event. */
+/** What the write tells the stat rows' adapter of the overrides it met: the feed's effects, or none for an entry; nothing for a read of no Games. */
 function enterableFactsOf(writer: StatLinesWriter, effects: readonly AdminOverrideSyncEffect[]): EnterableFactsWrite | undefined {
   if (writer.kind === 'FEED') return { source: { kind: 'FEED', providerCode: writer.providerCode }, at: writer.at, overrideEffects: effects };
   if (writer.kind === 'DIRECT') return unheldFactsWriteOf(writer.source, writer.at);

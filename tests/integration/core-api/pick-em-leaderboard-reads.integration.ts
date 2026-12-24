@@ -136,7 +136,7 @@ async function createWeek(label: string, startDate: Date, status: SportEventStat
 async function playWeek(games: readonly SportEventRoundMatch[]) {
   const matches = eachCallAsWriteRoute(new PrismaSportEventRoundMatchRepository(getAppPrisma()), ['replaceBracket']);
   for (const game of games) {
-    await matches.applyResult({ result: singleGameResult(game, { winnerSideNumber: HOME_SIDE, scores: [17, 20] }), sideFills: [], standings: [] });
+    await matches.applyResults({ results: [singleGameResult(game, { winnerSideNumber: HOME_SIDE, scores: [17, 20] })], sideFills: [], standings: [] });
   }
 }
 
@@ -286,8 +286,8 @@ describe('Pick\'em leaderboard week cells and the current week\'s picks (#1751)'
     const season = await midSeason();
     const [firstGame] = season.liveWeek.games;
     // The live week's first game goes to the away team instead, busting the entry's home pick.
-    await eachCallAsWriteRoute(new PrismaSportEventRoundMatchRepository(getAppPrisma()), ['replaceBracket']).applyResult({
-      result: singleGameResult(expectDefined(firstGame), { winnerSideNumber: AWAY_SIDE, scores: [24, 10] }),
+    await eachCallAsWriteRoute(new PrismaSportEventRoundMatchRepository(getAppPrisma()), ['replaceBracket']).applyResults({
+      results: [singleGameResult(expectDefined(firstGame), { winnerSideNumber: AWAY_SIDE, scores: [24, 10] })],
       sideFills: [],
       standings: [],
     });

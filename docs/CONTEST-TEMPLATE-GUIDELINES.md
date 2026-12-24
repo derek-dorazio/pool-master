@@ -27,9 +27,10 @@ They come from the owner's league-by-league template review of November 2026.
 - **No template for a field that does not exist yet.** For example, no upset-bonus template where
   the field has no seeds. Add it when the feed starts giving seeds.
 - **A contest stays inside one competition.** This one is a rule, not a recommendation: the
-  template coverage check refuses a template that spans competitions. A tournament's group
-  matchdays can be its own slots, so that a matchday pick'em covers them while brackets stay on
-  the knockout.
+  template coverage check refuses a template that spans competitions. A soccer tournament's group
+  matchdays are its group stage, a competition of their own (#2971), so a matchday pick'em covers
+  them while brackets stay on the knockout. A sweepstake over the whole tournament waits for
+  whole-Season coverage (#2971 slice D).
 - **Introduce a new contest type in one sport first** and see how it is taken up before adding
   it everywhere.
 
@@ -62,7 +63,8 @@ They come from the owner's league-by-league template review of November 2026.
   difference).
   - Where the field has seeds, Full is the default.
   - Where it has none (World Cup, Euro, Copa América), offer only Straight up and Escalating,
-    with Escalating as the default.
+    with Escalating as the default. A soccer tournament's draws cover its knockout alone and are
+    drawn from the teams seated in its first knockout round (#2971 slice C).
 - **A slate of one-off postseason games** (bowl games) *(checked)*: Straight up alone, one point
   per win, each game its own final. Never the league's default: its playoff keeps that. A
   regular-season week gets none: weeks are for pick'em and survivor.

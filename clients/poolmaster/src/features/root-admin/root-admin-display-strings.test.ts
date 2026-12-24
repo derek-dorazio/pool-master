@@ -1,5 +1,5 @@
 import { enumLabel } from '@poolmaster/contract/display-strings';
-import { FieldValueSetBy, GolfRoundScoreChange, MatchEnding, ProviderSyncKind, RaceResultChange, RaceResultRowError, ReleaseCheckKey, SportEventReleaseMode, TemplateCoverageMode } from '@poolmaster/contract';
+import { FieldValueSetBy, MatchEnding, ProviderSyncKind, ReleaseCheckKey, SportEventReleaseMode, TemplateCoverageMode } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import { syncFailedText } from './sport-league-overview-text';
 
@@ -25,25 +25,6 @@ describe('root admin words come from the display strings', () => {
     expect(enumLabel('MatchEnding', MatchEnding.RETIREMENT, { form: 'short' })).toBe('ret.');
     expect(enumLabel('MatchEnding', MatchEnding.WALKOVER, { form: 'short' })).toBe('w/o');
     expect(enumLabel('MatchEnding', MatchEnding.DEFAULT, { form: 'short' })).toBe('def.');
-  });
-
-  it('a race result preview row says what is wrong with it in the admin’s words', () => {
-    expect(enumLabel('RaceResultRowError', RaceResultRowError.DUPLICATE_PARTICIPANT)).toBe('Named on another row too');
-    expect(enumLabel('RaceResultRowError', RaceResultRowError.POSITION_WITHOUT_FINISH)).toBe('A place, but it did not finish');
-    expect(enumLabel('RaceResultRowError', RaceResultRowError.FINISH_WITHOUT_POSITION)).toBe('Finished, but has no place');
-  });
-
-  it('a race result preview row says whether it is new, changed or unchanged', () => {
-    expect(enumLabel('RaceResultChange', RaceResultChange.CREATE)).toBe('New');
-    expect(enumLabel('RaceResultChange', RaceResultChange.UPDATE)).toBe('Changed');
-    expect(enumLabel('RaceResultChange', RaceResultChange.UNCHANGED)).toBe('Unchanged');
-  });
-
-  it('a golf round-score preview row reads New, Changed, Unchanged or Not stored, never its raw code', () => {
-    expect(enumLabel('GolfRoundScoreChange', GolfRoundScoreChange.CREATE)).toBe('New');
-    expect(enumLabel('GolfRoundScoreChange', GolfRoundScoreChange.UPDATE)).toBe('Changed');
-    expect(enumLabel('GolfRoundScoreChange', GolfRoundScoreChange.UNCHANGED)).toBe('Unchanged');
-    expect(enumLabel('GolfRoundScoreChange', GolfRoundScoreChange.SKIPPED)).toBe('Not stored (no strokes)');
   });
 
   it('a held release names each failed ready check in the admin’s words', () => {

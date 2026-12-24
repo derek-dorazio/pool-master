@@ -866,6 +866,12 @@ export interface SportEventParticipantRepository {
   findPlayersBySportEvents(sportEventIds: readonly string[]): Promise<SportEventParticipant[]>;
   /** Whether one of the event's slots has Season seats, so its seeds are its seats' and no field row holds one (10h.2c.5). */
   isSeated(sportEventId: string): Promise<boolean>;
+  /**
+   * The participants of the teams the event's Season seats hold (#2971), seeded, unseeded or on a
+   * play-in seat; null where none of its slots has a seat. A random draw on a seated event deals
+   * only these. The field read's own seat read answers it.
+   */
+  findSeatedTeams(sportEventId: string): Promise<ReadonlySet<string> | null>;
   /** Several events' fields in one read (#1201), each event's ordered by seed, unseeded last. */
   findBySportEvents(sportEventIds: readonly string[]): Promise<SportEventParticipant[]>;
   /**

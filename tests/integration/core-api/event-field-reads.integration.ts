@@ -152,6 +152,10 @@ describe('An event\'s field', () => {
       // query. The event's read joins its provider ids, slots and their places in play, Season,
       // league, its sync providers and sport into its own statement (#3290, #2042).
       ['SELECT sport_league_competition_slots', 1],
+      // The tier-set rule puts the event's slots in the one play order (#2971): each definition's
+      // competition and its phase, one read each for the whole field.
+      ['SELECT sport_league_competitions', 1],
+      ['SELECT sport_league_phases', 1],
       // The field read looks for the event's Season seats, whose seeds a seated field reads (10h.2c.5); it has none.
       ['SELECT sport_league_season_competition_slot_bracket_seats', 1],
       ['SELECT sport_league_season_competition_slots', 1],

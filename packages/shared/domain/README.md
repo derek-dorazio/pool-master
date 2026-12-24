@@ -119,7 +119,7 @@ are covered by the `sports/` row, not one row each.
 | A league's championship years | `championship-calendar.ts` | `championshipCalendar`; never the clock |
 | When a championship year settles | `championship-year-settle.ts` | `championshipYearSettlesAt`; latest real slot end + its provider league's `statCorrectionHours`, never stored |
 | League plan limits, each plan feature's group, and the features a league switch takes away | `league-plans.ts` | `findFallingPlanLimit`, `PLAN_FEATURE_GROUP`, `CHAMPIONSHIP_SWITCH_FEATURES`, `CUPS_SWITCH_FEATURES` |
-| Providers, their adapters and synced events | `providers.ts` | `isProviderSyncedEvent`, `eventSyncKindsOf`, `eventTakesScores` (the one rule for whether a feed's scores are written: publisher, `recordResult`, Sync now) |
+| Providers, their adapters and synced events | `providers.ts` | `isProviderSyncedEvent`, `eventSyncKindsOf`, `eventTakesScores` (the one rule for whether a feed's scores are written: publisher, `recordResults`, Sync now) |
 | Which provider a sport league's sync of each kind reads (#3288): no row for a kind means that kind is not synced | `sport-catalog-types.ts` | `syncProviderOf(league, kind)`, the only way a reader asks (inside a sync, its job's own kind; outside, the kind that writes the fact); `syncMappingsOf` only for "which providers serve the league at all" (rate limits, webhook secrets, provider counts); which kinds a provider league can serve: `syncKindsOffered`; an event's feed id for a kind: `eventFeedRef(event, kind)` |
 | Provider settings ranges | `provider-settings.ts` | |
 | Sync findings and their actions | `provider-sync-findings.ts` | `providerSyncFindingActions` |

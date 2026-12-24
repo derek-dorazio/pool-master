@@ -4,8 +4,8 @@
  */
 import type { SettledSlotCorrections } from '../../packages/core-api/src/modules/scoring-families/settled-slot-corrections';
 
-export const NO_SETTLED_SLOTS: { settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled' | 'settledOf' | 'askEach'> } = {
-  settledSlots: { raiseIfSettled: () => Promise.resolve(), settledOf: () => Promise.resolve([]), askEach: (changes) => Promise.resolve(changes.map((change) => ({ change, asked: { sportEventId: change.sportEventId, seasonSlotIds: change.seasonSlotIds, gameIds: change.changedGames.map((game) => game.id), settled: [] } }))) },
+export const NO_SETTLED_SLOTS: { settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled' | 'settledOf' | 'raiseEachIfSettled'> } = {
+  settledSlots: { raiseIfSettled: () => Promise.resolve(), settledOf: () => Promise.resolve([]), raiseEachIfSettled: () => Promise.resolve() },
 };
 
 /** A findings service that raises nothing, for writers handed one they never use. */

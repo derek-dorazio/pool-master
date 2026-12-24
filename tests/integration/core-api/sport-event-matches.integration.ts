@@ -410,7 +410,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, fourTeamBracket(entryOf));
     const [first] = await repos().matches.findBySportEvent(event.id);
-    await repos().matches.applyResult({ result: resultOf(first, { outcomes: SIDE_TWO_WINS, scores: [1, 1], shootout: [3, 4] }), sideFills: [], standings: [] });
+    await repos().matches.applyResults({ results: [resultOf(first, { outcomes: SIDE_TWO_WINS, scores: [1, 1], shootout: [3, 4] })], sideFills: [], standings: [] });
 
     await repos().matches.saveGamePeriodScores({ source: FEED_SOURCE, sportEventRoundMatchId: first.id, gameId: gameOneOf(first).id, sides: regularPeriods([[1, 1, 0], [2, 0, 1]]) });
 
@@ -575,15 +575,15 @@ describe('A feed\'s bracket write (#3265)', () => {
   });
 });
 
-describe('PrismaSportEventRoundMatchRepository.applyResult', () => {
+describe('PrismaSportEventRoundMatchRepository.applyResults', () => {
   it('sets the side a result fills at the time it is handed, and keeps it when the same team fills the side again', async () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, fourTeamBracket(entryOf));
     const [first, , final] = await repos().matches.findBySportEvent(event.id);
     const [announced, later] = [new Date('2027-03-16T00:00:00.000Z'), new Date('2027-03-20T00:00:00.000Z')];
 
-    await repos().matches.applyResult({ result: resultOf(first, { outcomes: SIDE_ONE_WINS, scores: [80, 70] }), sideFills: [{ id: final.id, sideNumber: 2, sportEventParticipantId: entryOf('Vermont').id, teamSetAt: announced }], standings: [] });
-    await repos().matches.applyResult({ result: resultOf(first, { outcomes: SIDE_ONE_WINS, scores: [81, 70] }), sideFills: [{ id: final.id, sideNumber: 2, sportEventParticipantId: entryOf('Vermont').id, teamSetAt: later }], standings: [] });
+    await repos().matches.applyResults({ results: [resultOf(first, { outcomes: SIDE_ONE_WINS, scores: [80, 70] })], sideFills: [{ id: final.id, sideNumber: 2, sportEventParticipantId: entryOf('Vermont').id, teamSetAt: announced }], standings: [] });
+    await repos().matches.applyResults({ results: [resultOf(first, { outcomes: SIDE_ONE_WINS, scores: [81, 70] })], sideFills: [{ id: final.id, sideNumber: 2, sportEventParticipantId: entryOf('Vermont').id, teamSetAt: later }], standings: [] });
 
     const [, , filled] = await repos().matches.findBySportEvent(event.id);
     expect(filled.sides.map((side) => side.teamSetAt)).toEqual([null, announced]);
@@ -595,16 +595,16 @@ describe('PrismaSportEventRoundMatchRepository.applyResult', () => {
     const [first, , final] = await repos().matches.findBySportEvent(event.id);
     const asOf = new Date('2027-03-19T04:00:00.000Z');
 
-    await repos().matches.applyResult({
-      result: resultOf(first, { outcomes: SIDE_ONE_WINS, scores: [80, 70] }),
+    await repos().matches.applyResults({
+      results: [resultOf(first, { outcomes: SIDE_ONE_WINS, scores: [80, 70] })],
       sideFills: [{ id: final.id, sideNumber: 2, sportEventParticipantId: entryOf('Vermont').id, teamSetAt: null }],
       standings: [
         { sportEventParticipantId: entryOf('Vermont').id, position: 1, displayPosition: '1', status: 'ACTIVE', asOf },
         { sportEventParticipantId: entryOf('Duke').id, position: 4, displayPosition: '4', status: 'ELIMINATED', asOf },
       ],
     });
-    await repos().matches.applyResult({
-      result: resultOf(first, { outcomes: SIDE_ONE_WINS, scores: [81, 70] }),
+    await repos().matches.applyResults({
+      results: [resultOf(first, { outcomes: SIDE_ONE_WINS, scores: [81, 70] })],
       sideFills: [],
       standings: [{ sportEventParticipantId: entryOf('Duke').id, position: 3, displayPosition: 'T3', status: 'ELIMINATED', asOf }],
     });
@@ -627,8 +627,8 @@ describe('PrismaSportEventRoundMatchRepository.applyResult', () => {
     await repos().matches.replaceBracket(event.id, fourTeamBracket(entryOf));
     const [, second, final] = await repos().matches.findBySportEvent(event.id);
 
-    await repos().matches.applyResult({
-      result: resultOf(second, { outcomes: SIDE_TWO_WINS, scores: [70, 75] }),
+    await repos().matches.applyResults({
+      results: [resultOf(second, { outcomes: SIDE_TWO_WINS, scores: [70, 75] })],
       sideFills: [{ id: final.id, sideNumber: 1, sportEventParticipantId: entryOf('Houston').id, teamSetAt: null }],
       standings: [],
     });
@@ -652,8 +652,8 @@ describe('PrismaSportEventRoundMatchRepository.applyResult', () => {
       [1, thirdPlaceId, 1], [2, thirdPlaceId, 2], [3, null, null], [4, null, null],
     ]);
 
-    await repos().matches.applyResult({
-      result: resultOf(expectDefined(loaded[0]), { outcomes: SIDE_ONE_WINS, scores: [80, 70] }),
+    await repos().matches.applyResults({
+      results: [resultOf(expectDefined(loaded[0]), { outcomes: SIDE_ONE_WINS, scores: [80, 70] })],
       sideFills: [
         { id: final.id, sideNumber: 2, sportEventParticipantId: entryOf('Vermont').id, teamSetAt: null },
         { id: thirdPlaceId, sideNumber: 1, sportEventParticipantId: entryOf('Duke').id, teamSetAt: null },
@@ -671,9 +671,9 @@ describe('PrismaSportEventRoundMatchRepository.applyResult', () => {
     await repos().matches.replaceBracket(event.id, fourTeamBracket(entryOf));
     const [first] = await repos().matches.findBySportEvent(event.id);
 
-    await repos().matches.applyResult({ result: resultOf(first, { outcomes: SIDE_TWO_WINS, scores: [1, 1], shootout: [3, 4] }), sideFills: [], standings: [] });
+    await repos().matches.applyResults({ results: [resultOf(first, { outcomes: SIDE_TWO_WINS, scores: [1, 1], shootout: [3, 4] })], sideFills: [], standings: [] });
     const settled = gameOneOf(expectDefined(await matchById(first.id)));
-    await repos().matches.applyResult({ result: clearedResultOf(first), sideFills: [], standings: [] });
+    await repos().matches.applyResults({ results: [clearedResultOf(first)], sideFills: [], standings: [] });
     const cleared = expectDefined(await matchById(first.id));
 
     expect([gameScoreOf(settled, 1), gameScoreOf(settled, 2), shootoutScoreOf(settled, 1), shootoutScoreOf(settled, 2)]).toEqual([1, 1, 3, 4]);
@@ -687,9 +687,9 @@ describe('PrismaSportEventRoundMatchRepository.applyResult', () => {
     await repos().matches.replaceBracket(event.id, fourTeamBracket(entryOf));
     const [first] = await repos().matches.findBySportEvent(event.id);
 
-    await repos().matches.applyResult({ result: resultOf(first, { outcomes: SIDE_TWO_WINS, scores: [null, null], ending: MatchEnding.WALKOVER }), sideFills: [], standings: [] });
+    await repos().matches.applyResults({ results: [resultOf(first, { outcomes: SIDE_TWO_WINS, scores: [null, null], ending: MatchEnding.WALKOVER })], sideFills: [], standings: [] });
     const walkover = expectDefined(await matchById(first.id));
-    await repos().matches.applyResult({ result: clearedResultOf(first), sideFills: [], standings: [] });
+    await repos().matches.applyResults({ results: [clearedResultOf(first)], sideFills: [], standings: [] });
     const cleared = expectDefined(await matchById(first.id));
 
     expect(walkover).toMatchObject({ status: MatchStatus.COMPLETED, ending: MatchEnding.WALKOVER });
@@ -704,7 +704,7 @@ describe('PrismaSportEventRoundMatchRepository.applyResult', () => {
     await repos().matches.replaceBracket(event.id, fourTeamBracket(entryOf));
     const [first] = await repos().matches.findBySportEvent(event.id);
 
-    await repos().matches.applyResult({ result: resultOf(first, { outcomes: SIDE_ONE_WINS, scores: null }), sideFills: [], standings: [] });
+    await repos().matches.applyResults({ results: [resultOf(first, { outcomes: SIDE_ONE_WINS, scores: null })], sideFills: [], standings: [] });
 
     const decided = expectDefined(await matchById(first.id));
     expect(decided.status).toBe(MatchStatus.COMPLETED);
@@ -715,7 +715,7 @@ describe('PrismaSportEventRoundMatchRepository.applyResult', () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, fourTeamBracket(entryOf));
     const [first, second] = await repos().matches.findBySportEvent(event.id);
-    await repos().matches.applyResult({ result: resultOf(second, { outcomes: SIDE_TWO_WINS, scores: [70, 75] }), sideFills: [], standings: [] });
+    await repos().matches.applyResults({ results: [resultOf(second, { outcomes: SIDE_TWO_WINS, scores: [70, 75] })], sideFills: [], standings: [] });
 
     await repos().matches.applyStatuses([
       { id: first.id, status: MatchStatus.IN_PROGRESS },
@@ -758,8 +758,8 @@ describe('PrismaSportEventRoundMatchRepository.applyResult', () => {
     await repos().matches.replaceBracket(event.id, fourTeamBracket(entryOf));
     const [first] = await repos().matches.findBySportEvent(event.id);
 
-    await expect(repos().matches.applyResult({
-      result: resultOf(first, { outcomes: SIDE_TWO_WINS, scores: [70, 80] }),
+    await expect(repos().matches.applyResults({
+      results: [resultOf(first, { outcomes: SIDE_TWO_WINS, scores: [70, 80] })],
       sideFills: [{ id: first.id, sideNumber: 1, sportEventParticipantId: entryOf('Duke').id, teamSetAt: null }],
       standings: [],
     })).rejects.toThrow();

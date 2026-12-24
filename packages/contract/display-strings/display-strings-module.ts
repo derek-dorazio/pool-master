@@ -59,10 +59,6 @@ export type SharedEnums = {
   PeriodKind: Enums.PeriodKind;
   SportLeagueNoun: Enums.SportLeagueNoun;
   GameSideStatus: Enums.GameSideStatus;
-  RaceResultRowError: Enums.RaceResultRowError;
-  RaceResultOrderError: Enums.RaceResultOrderError;
-  RaceResultChange: Enums.RaceResultChange;
-  GolfRoundScoreChange: Enums.GolfRoundScoreChange;
   ContestType: Enums.ContestType;
   TiebreakerKind: Enums.TiebreakerKind;
   ScoringDefinition: Enums.ScoringDefinition;

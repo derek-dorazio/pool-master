@@ -1,11 +1,12 @@
 /**
  * A Clutch Card end to end over HTTP against real Postgres (#2030, #2681): a commissioner makes a
  * Clutch Card from their sport league's setup on a released playoff, opens it once the semifinal's
- * player tier set is built, a member enters and picks one player from each tier, the root admin
- * enters the semifinals' box scores, the leaderboard adds each picked player's composite score,
- * and the contest settles when the semifinal completes. Only the event's fixture rows (what the
- * sync and the roster sync would write) are inserted; everything else goes through the routes and
- * the app's own jobs. No mocks of the database.
+ * player tier set is built, a member enters and picks one player from each tier, the feed's box
+ * score sync writes the semifinals' box scores, the leaderboard adds each picked player's composite
+ * score, and the contest settles when the semifinal completes. Only the event's fixture rows (what
+ * the sync and the roster sync would write) are inserted, and only the provider's box score answer
+ * is stood in for; everything else goes through the routes, the sync and the app's own jobs. No
+ * mocks of the database.
  */
 import { expect } from '@jest/globals';
 import { automaticResettlesDueNow } from '../../support/automatic-resettle';
@@ -16,6 +17,16 @@ import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import { type ContestResponse, type ContestEntryResponse, type LeagueContextResponse, type ContestLeaderboardResponse } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
+import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
+import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
+import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
+import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
+import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
+import { GameBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
+import { readingThenWriting } from '../../support/fetch-then-write';
+import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
+import { eventsReadBy } from '../../support/event-read-id';
+import { rowLocksOver } from '../../support/lock-code';
 import { createPlayerTierSetService } from '../../../packages/core-api/src/modules/events/wiring';
 import { createEventOnRoundSlots, freshEventEdition } from '../../support/event-edition';
 import { passSlotKickoffs } from '../../support/clock-passes';
@@ -40,7 +51,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
   type TestUserResult,
-  withoutJsonBodyHeaders, integrationAdapters } from '../helpers';
+  withoutJsonBodyHeaders, integrationAdapters, integrationBoxScoreScoring, integrationSyncFindings } from '../helpers';
 import { createSlottedEvent } from '../../support/slotted-events';
 
 const YEAR = 2026;
@@ -115,6 +126,14 @@ async function clutchPlayoff({ offered = true, coverageMode = TemplateCoverageMo
   });
   const teamRows = await prisma.sportEventParticipant.createManyAndReturn({ data: teams.map((team) => ({ sportEventId: event.id, participantId: team.id })), select: { id: true, participantId: true } });
   const teamRowOf = (index: number) => expectDefined(teamRows.find((row) => row.participantId === teams[index]?.id)).id;
+  // Each team's, player's and Game's feed id, which a box score line names them by (#2340).
+  const feedTag = randomUUID().slice(0, 8);
+  const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
+  const teamFeedIdOf = (index: number) => `${feedTag}-team-${String(index)}`;
+  const playerFeedIdOf = (team: number, index: number) => `${feedTag}-player-${String(team)}-${String(index)}`;
+  await prisma.participantProviderMapping.createMany({
+    data: teams.map((team, index) => ({ participantId: team.id, sportLeagueId: league.id, participantType: ParticipantType.TEAM, providerId: provider.id, externalId: teamFeedIdOf(index) })),
+  });
   const players = await prisma.participant.createManyAndReturn({
     data: teams.flatMap((_team, teamIndex) => Array.from({ length: PLAYERS_PER_TEAM }, (_, index) => ({
       sportLeagueId: league.id, name: `Player ${String(teamIndex)}-${String(index)}`, participantType: ParticipantType.INDIVIDUAL,
@@ -122,6 +141,12 @@ async function clutchPlayoff({ offered = true, coverageMode = TemplateCoverageMo
     select: { id: true, name: true },
   });
   const teamIndexOf = (playerIndex: number) => Math.floor(playerIndex / PLAYERS_PER_TEAM);
+  await prisma.participantProviderMapping.createMany({
+    data: players.map((player, index) => ({
+      participantId: player.id, sportLeagueId: league.id, participantType: ParticipantType.INDIVIDUAL, providerId: provider.id,
+      externalId: playerFeedIdOf(teamIndexOf(index), index % PLAYERS_PER_TEAM),
+    })),
+  });
   const playerRows = await prisma.sportEventParticipant.createManyAndReturn({
     data: players.map((player, index) => ({ sportEventId: event.id, participantId: player.id, teamSportEventParticipantId: teamRowOf(teamIndexOf(index)) })),
     select: { id: true, participantId: true },
@@ -141,25 +166,51 @@ async function clutchPlayoff({ offered = true, coverageMode = TemplateCoverageMo
 
   // The semifinals, as the feed will settle them: team 0 beats team 1, team 2 beats team 3.
   const semifinalRound = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } } });
-  const games: { gameId: string; teams: [string, string] }[] = [];
+  const games: StatGame[] = [];
   for (let pair = 0; pair < TEAMS / 2; pair += 1) {
+    const providerGameId = `${feedTag}-semifinal-${String(pair + 1)}`;
     const match = await createMatchRow(prisma, {
       sportEventId: event.id, sportEventRoundId: semifinalRound.id, sportEventSlotId: semifinalSlotId, matchNumber: pair + 1,
       teams: [teamRowOf(pair * 2), teamRowOf(pair * 2 + 1)], isNeutralSite: false, scheduledDate: kickoff, result: { scores: [24, 17], winnerSideNumber: 1 },
+      providerMapping: { providerCode: ProviderCode.BALLDONTLIE, externalId: providerGameId },
     });
     const game = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id }, select: { id: true } });
-    games.push({ gameId: game.id, teams: [expectDefined(teams[pair * 2]).id, expectDefined(teams[pair * 2 + 1]).id] });
+    games.push({ gameId: game.id, providerGameId });
   }
-  /** Player `index` of team `team`: their participant, team and event row. */
+  /** Player `index` of team `team`: their participant, event row and the feed ids a box score line names them by. */
   const player = (team: number, index: number) => {
     const participant = expectDefined(players[team * PLAYERS_PER_TEAM + index]);
-    return { participantId: participant.id, name: participant.name, teamId: expectDefined(teams[team]).id, rowId: expectDefined(playerRows.find((row) => row.participantId === participant.id)).id };
+    return {
+      participantId: participant.id, name: participant.name, rowId: expectDefined(playerRows.find((row) => row.participantId === participant.id)).id,
+      playerExternalId: playerFeedIdOf(team, index), teamExternalId: teamFeedIdOf(team),
+    };
   };
   return {
-    league, event, edition, templateId: template.id, games, player, teamRowOf, position, seasonTeams, kickoff,
+    league, event, edition, templateId: template.id, games, player, teamRowOf, position, seasonTeams, kickoff, feedTag,
     semifinalSlotId, finalSlotId,
     semifinalSeasonSlotId: seasonSlotOf(semifinalSlotId), finalSeasonSlotId: seasonSlotOf(finalSlotId),
   };
+}
+
+/**
+ * The box score sync's read and write of the playoff's Games (#2026), with only the provider's
+ * answer stood in for: each Game's lines as given, a player's line rewriting only their own rows.
+ */
+async function feedBoxScores(playoff: Playoff, boxScores: readonly [StatGame, StatLine[]][]) {
+  const appPrisma = getAppPrisma();
+  const lines: ProviderPlayerGameStats[] = boxScores.flatMap(([game, gameLines]) => gameLines.map((line) => ({ ...line, providerGameId: game.providerGameId })));
+  const sync = calledVia(readingThenWriting(new GameBoxScoreSync({
+    now: () => new Date(),
+    sportLeagues: new PrismaSportLeagueRepository(appPrisma, rowLocksOver(appPrisma)),
+    sportEvents: eventsReadBy(playoff.feedTag),
+    boxScoreSource: { listBoxScores: async () => lines },
+    stats: new PrismaGamePlayerStatRepository(appPrisma, rowLocksOver(appPrisma)),
+    overrides: integrationAdapters(appPrisma).adminOverrides,
+    findings: integrationSyncFindings(appPrisma),
+    ...integrationBoxScoreScoring(appPrisma),
+  }), new PrismaUnitOfWork(appPrisma, JOB_UNIT_OF_WORK)), viaJobHandler);
+  const result = await sync.syncGames(playoff.league.id, playoff.event.id, boxScores.map(([game]) => game.gameId));
+  expect(result.planHasStats).toBe(true);
 }
 
 async function commissionerLeague() {
@@ -175,6 +226,11 @@ function createContest(viewer: TestUserResult, leagueId: string, body: Record<st
 
 const errorCode = (response: { json: () => unknown }) => zErrorEnvelope.parse(response.json()).error.code;
 
+/** A Game of the playoff and the id its provider names it by. */
+interface StatGame { gameId: string; providerGameId: string }
+/** A box score line as the provider sends it, but for the Game it is read with. */
+type StatLine = Omit<ProviderPlayerGameStats, 'providerGameId'>;
+
 type Playoff = Awaited<ReturnType<typeof clutchPlayoff>>;
 type PlayerRef = ReturnType<Playoff['player']>;
 
@@ -186,16 +242,17 @@ type PlayerRef = ReturnType<Playoff['player']>;
 const lineupOf = (playoff: Playoff): PlayerRef[] => [playoff.player(0, 0), playoff.player(1, 1), playoff.player(1, 6), playoff.player(2, 3), playoff.player(3, 0), playoff.player(3, 7)];
 
 /** A box score line of receptions and receiving yards, which REDZONE scores as a point a catch and a point per ten yards. */
-const catches = (who: PlayerRef, receptions: number, yards: number) => ({
-  participantId: who.participantId, teamId: who.teamId, stats: [{ stat: SportStat.RECEPTIONS, value: receptions }, { stat: SportStat.RECEIVING_YARDS, value: yards }],
+const catches = (who: PlayerRef, receptions: number, yards: number): StatLine => ({
+  playerExternalId: who.playerExternalId, playerName: who.name, teamExternalId: who.teamExternalId,
+  stats: [{ stat: SportStat.RECEPTIONS, value: receptions }, { stat: SportStat.RECEIVING_YARDS, value: yards }],
 });
 
 /** The semifinals' box scores: 6+8 = 14, 2+1 = 3, 5+5 = 10, 1+0 = 1, 4+3 = 7, 3+2 = 5 for the lineup in order. */
-const semifinalBoxScores = (playoff: Playoff): [string, ReturnType<typeof catches>[]][] => {
+const semifinalBoxScores = (playoff: Playoff): [StatGame, StatLine[]][] => {
   const [gameOne, gameTwo] = playoff.games;
   return [
-    [expectDefined(gameOne).gameId, [catches(playoff.player(0, 0), 6, 80), catches(playoff.player(1, 1), 2, 10), catches(playoff.player(1, 6), 5, 50)]],
-    [expectDefined(gameTwo).gameId, [catches(playoff.player(2, 3), 1, 0), catches(playoff.player(3, 0), 4, 30), catches(playoff.player(3, 7), 3, 20)]],
+    [expectDefined(gameOne), [catches(playoff.player(0, 0), 6, 80), catches(playoff.player(1, 1), 2, 10), catches(playoff.player(1, 6), 5, 50)]],
+    [expectDefined(gameTwo), [catches(playoff.player(2, 3), 1, 0), catches(playoff.player(3, 0), 4, 30), catches(playoff.player(3, 7), 3, 20)]],
   ];
 };
 
@@ -235,12 +292,9 @@ async function openedCard(playoff: Playoff, startingSlotId = playoff.semifinalSe
       const submitted = await app.inject({ method: 'POST', url: `/api/v1/selections/${contestId}/entries/${entryId}/slots/${entrySlotId}/submit`, headers: withoutJsonBodyHeaders(commissioner.headers) });
       expect([submitted.statusCode, submitted.body]).toEqual([200, expect.any(String)]);
     },
-    /** The root admin enters each Game's box score, then the app's jobs run. */
-    async enterBoxScores(boxScores: readonly [string, ReturnType<typeof catches>[]][]) {
-      for (const [gameId, lines] of boxScores) {
-        const written = await app.inject({ method: 'PUT', url: `/api/v1/events/${playoff.event.id}/games/${gameId}/box-score`, headers: rootAdmin.headers, payload: { lines } });
-        expect([written.statusCode, written.statusCode === 200 ? '' : written.body]).toEqual([200, '']);
-      }
+    /** The feed's box score sync reads each Game's lines, as its provider answers them, and writes them; then the app's jobs run. */
+    async enterBoxScores(boxScores: readonly [StatGame, StatLine[]][]) {
+      await feedBoxScores(playoff, boxScores);
       await drainBackgroundJobs();
     },
     /** Moves a Season slot of the playoff on, as the feed's slot status would, then the app's jobs run. */
@@ -343,7 +397,7 @@ describe('a Clutch Card through the API (#2030)', () => {
     await expect(prisma.contestEntryPick.count({ where: { entryId: card.entryId } })).resolves.toBe(0);
   });
 
-  it('adds nothing more for a player whose team is out: a whole-playoff card scores the final\'s Games for the winners\' players only, and refuses a final box score line for a beaten team\'s player', async () => {
+  it('adds nothing more for a player whose team is out: a whole-playoff card scores the final\'s Games for the winners\' players only, and a final box score line for a beaten team\'s player writes nothing and raises BOX_SCORE_PLAYER_NOT_IN_GAME', async () => {
     const playoff = await clutchPlayoff({ coverageMode: TemplateCoverageMode.FROM_SLOT });
     const card = await openedCard(playoff);
     await card.pickAndSubmit(lineupOf(playoff));
@@ -356,17 +410,24 @@ describe('a Clutch Card through the API (#2030)', () => {
     // The final: team 0 against team 2. Teams 1 and 3 are out.
     const prisma = getPrisma();
     const finalRound = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: playoff.event.id, roundNumber: 2 } } });
+    const providerGameId = `${playoff.feedTag}-final`;
     const finalMatch = await createMatchRow(prisma, {
       sportEventId: playoff.event.id, sportEventRoundId: finalRound.id, sportEventSlotId: playoff.finalSlotId, matchNumber: 1,
       teams: [playoff.teamRowOf(0), playoff.teamRowOf(2)], isNeutralSite: true, scheduledDate: finalRound.scheduledDate, result: { scores: [27, 20], winnerSideNumber: 1 },
+      providerMapping: { providerCode: ProviderCode.BALLDONTLIE, externalId: providerGameId },
     });
-    const finalGame = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: finalMatch.id }, select: { id: true } });
+    const finalGame: StatGame = { gameId: (await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: finalMatch.id }, select: { id: true } })).id, providerGameId };
 
-    const beaten = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${playoff.event.id}/games/${finalGame.id}/box-score`, headers: card.rootAdmin.headers, payload: { lines: [catches(playoff.player(1, 6), 9, 90)] } });
-    expect([beaten.statusCode, errorCode(beaten)]).toEqual([422, 'BOX_SCORE_TEAM_NOT_IN_GAME']);
+    const beatenPlayer = playoff.player(1, 6);
+    await card.enterBoxScores([[finalGame, [catches(beatenPlayer, 9, 90)]]]);
+    await expect(prisma.sportEventRoundMatchGamePlayerStat.count({ where: { sportEventRoundMatchGameId: finalGame.gameId } })).resolves.toBe(0);
+    await expect(prisma.providerSyncFinding.findMany({
+      where: { kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME, sportEventId: playoff.event.id },
+      select: { providerValue: true, status: true },
+    })).resolves.toEqual([{ providerValue: beatenPlayer.playerExternalId, status: ProviderSyncFindingStatus.OPEN }]);
 
     // Team 0's player adds 2+2 = 4 (18 in all), team 2's 9+9 = 18 (19 in all). Best 4: 19 + 18 + 10 + 7 = 54.
-    await card.enterBoxScores([[finalGame.id, [catches(playoff.player(0, 0), 2, 20), catches(playoff.player(2, 3), 9, 90)]]]);
+    await card.enterBoxScores([[finalGame, [catches(playoff.player(0, 0), 2, 20), catches(playoff.player(2, 3), 9, 90)]]]);
     await card.moveSlot(playoff.finalSeasonSlotId, SeasonSlotStatus.IN_PROGRESS);
     expect(await card.liveTotal()).toBe(54);
     await card.moveSlot(playoff.finalSeasonSlotId, SeasonSlotStatus.COMPLETED);
@@ -453,22 +514,6 @@ describe('a Clutch Card through the API (#2030)', () => {
     await new PrismaSportEventRoundMatchRepository(getAppPrisma()).placeSides([{ id: finalGame.id, sides: [{ sideNumber: 2, sportEventParticipantId: playoff.teamRowOf(2) }] }], new Date());
     const waiting = await open();
     expect([waiting.statusCode, errorCode(waiting)]).toEqual([409, 'CONTEST_PICKS_NOT_TIERED']);
-  });
-
-  it('refuses a box score line naming one stat twice with 400 BAD_REQUEST, and writes none of the Game\'s lines', async () => {
-    const playoff = await clutchPlayoff();
-    const rootAdmin = await createTestUser({ isRootAdmin: true });
-    const [gameOne] = playoff.games;
-    const star = playoff.player(0, 0);
-    const twice = { participantId: star.participantId, teamId: star.teamId, stats: [{ stat: SportStat.RECEPTIONS, value: 6 }, { stat: SportStat.RECEPTIONS, value: 7 }] };
-
-    const refused = await getApp().inject({
-      method: 'PUT', url: `/api/v1/events/${playoff.event.id}/games/${expectDefined(gameOne).gameId}/box-score`, headers: rootAdmin.headers,
-      payload: { lines: [catches(playoff.player(1, 1), 2, 10), twice] },
-    });
-
-    expect([refused.statusCode, errorCode(refused)]).toEqual([400, 'BAD_REQUEST']);
-    expect(await getPrisma().sportEventRoundMatchGamePlayerStat.count({ where: { sportEventRoundMatchGameId: expectDefined(gameOne).gameId } })).toBe(0);
   });
 
   it('is refused with 422 CONTEST_CLUTCH_CARD_NOT_OFFERED on a league that names no player tier profile', async () => {

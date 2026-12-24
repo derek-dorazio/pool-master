@@ -58,7 +58,6 @@ import type {
   FieldStanding,
   FieldStandingWrite,
   ParticipantProviderMappingRepository,
-  ParticipantRepository,
   SportEventParticipantRepository,
   SportEventRepository,
   SportEventRoundRepository,
@@ -66,7 +65,6 @@ import type {
 } from '@poolmaster/shared/db';
 import type { SyncWriteDetailRow, SyncWriteDiagnostics } from '../../ingestion/core/sync-write-diagnostics';
 import { emptySyncWriteDiagnostics, mergeSyncWriteDiagnostics, OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows } from '../../ingestion/core/sync-write-diagnostics';
-import { feedIdsOfCandidates, matchAmong, resolveParticipantRow, type ParticipantRowResolution } from '../../sport-catalog/participant-row-resolver';
 import type { ScoringFamilyEvent } from '../scoring-family-module';
 import type { SettledSlotCorrections, SettledSlotsAsked } from '../settled-slot-corrections';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type FieldRowPlace, type StrokePlayRound } from '../../admin-overrides/fact-policies';
@@ -104,36 +102,11 @@ export interface GolfRoundPersistenceResult {
 
 export type GolfRoundStatus = GolfRoundUpdate['status'];
 
-export interface GolfScoreRowInput {
-  participantId?: string;
-  externalId?: string;
-  strokes: number | null;
-  scoreToPar: number;
-  thru?: number;
-  status: GolfRoundStatus;
-  /** True on the round the cut ended the golfer's event in: the standing turns ELIMINATED. */
-  missedCut?: boolean;
-  completedAt?: string;
-}
-
-export type GolfScoreResolution = ParticipantRowResolution;
-export type GolfScoreChange = 'CREATE' | 'UPDATE' | 'UNCHANGED' | 'SKIPPED';
-
 export interface GolfRoundValues {
   strokes: number | null;
   scoreToPar: number;
   thru: number | null;
   status: GolfRoundStatus;
-}
-
-export interface GolfScorePreviewRow {
-  row: GolfScoreRowInput;
-  resolution: GolfScoreResolution;
-  sportEventParticipantId: string | null;
-  participantName: string | null;
-  change: GolfScoreChange;
-  before: GolfRoundValues | null;
-  after: GolfRoundValues;
 }
 
 /**
@@ -159,7 +132,6 @@ export interface StrokePlayResultServiceDeps {
   events: Pick<SportEventRepository, 'findById'>;
   rounds: SportEventRoundRepository;
   field: SportEventParticipantRepository;
-  participants: ParticipantRepository;
   mappings: ParticipantProviderMappingRepository;
   fieldGames: FieldGameRepository;
   /** The standing overrides of the rounds a feed write meets (#3284): read once per write. */
@@ -387,17 +359,18 @@ export class StrokePlayResultService {
        * round counts for nobody. Sent with no golfer's round: the write is the round's Game alone.
        */
       roundStatus?: { roundNumber: number; status: MatchStatus };
-      /** The feed's write: each round a root admin's override stands on is decided against it (#3284). Absent for an admin's own write. */
-      feed?: { providerCode: ProviderCode };
+      /** The change's settled slots, read by the root admin's entry under the event's lock before it asked the write (#3731). */
+      settled?: SettledSlotsAsked | null;
+    } & (
+      /** The feed's write: each round a root admin's override stands on is decided against it (#3284). */
+      | { feed: { providerCode: ProviderCode }; direct?: undefined }
       /**
        * A write outside the feed's sync, which no override is decided against: a root admin's entry or
        * an override's action (#3284), or the feed's round a removed correction held out, written back
        * as the feed's (#3502). Who writes it, and when.
        */
-      direct?: { source: FactSource; at: Date };
-      /** The change's settled slots, read by the root admin's entry under the event's lock before it asked the write (#3731). */
-      settled?: SettledSlotsAsked | null;
-    } = {},
+      | { feed?: undefined; direct: { source: FactSource; at: Date } }
+    ),
   ): Promise<{ diagnostics: SyncWriteDiagnostics; wrote: EventWrite[]; results: ResultChange[]; overrideFlags: AdminOverrideFlagRaise[]; closedOverrideIds: string[]; sideResults: readonly FieldSideResultWritten[] }> {
     // A tick that sends no round and no call on the tournament has nothing to write or to read.
     if (sent.length === 0 && !final && !cancelled && roundStatus === undefined) return { diagnostics: emptySyncWriteDiagnostics(), wrote: [], results: [], overrideFlags: [], closedOverrideIds: [], sideResults: [] };
@@ -415,10 +388,9 @@ export class StrokePlayResultService {
     // Where the event's place is fed (`eventPlaceIsFed`), the places root admins' overrides stand on
     // are read in the same read: no write moves them but the feed's own stated place, decided
     // against each (#3284). Who writes says which event it is, with no read: the feed and a write
-    // back of the feed's value are on a synced event, a root admin's entry (ADMIN) on a real one; a
-    // test event's write is TEST_DATA, and an upload with neither (`applyRoundScores`) is the test
-    // event upload, which its route takes only for a test event.
-    const placeFed = eventPlaceIsFed(STROKE_PLAY_EVENT, { isTestEvent: feed === undefined && (direct === undefined || direct.source.kind === 'TEST_DATA') });
+    // back of the feed's value are on a synced event, a root admin's entry (ADMIN) on a real one, and
+    // a test event's write is TEST_DATA.
+    const placeFed = eventPlaceIsFed(STROKE_PLAY_EVENT, { isTestEvent: direct?.source.kind === 'TEST_DATA' });
     const factsHeld = [...(feed === undefined ? [] : [AdminOverrideFact.STROKE_PLAY_ROUND, AdminOverrideFact.GAME_STATUS]), ...(placeFed ? [AdminOverrideFact.FIELD_ROW_PLACE] : [])];
     const standingOverrides = factsHeld.length === 0 ? [] : await standingOverridesToWrite(this.deps.overrides, factsHeld, { sportEventId });
     const standingRounds = standingOverrides.filter((override) => override.fact === AdminOverrideFact.STROKE_PLAY_ROUND);
@@ -496,9 +468,9 @@ export class StrokePlayResultService {
     // A round the feed called off that it now scores leaves CANCELLED, which its slot's lock reads.
     const writtenRounds = new Set(games.map((game) => game.roundNumber));
     const uncancelled = stored.some((result) => result.gameStatus === MatchStatus.CANCELLED && writtenRounds.has(result.roundNumber));
-    const enterableFacts: EnterableFactsWrite | undefined = feed !== undefined
+    const enterableFacts: EnterableFactsWrite = feed !== undefined
       ? { source: { kind: 'FEED', providerCode: feed.providerCode }, at: asOf, overrideEffects: decided.effects }
-      : direct === undefined ? undefined : unheldFactsWriteOf(direct.source, direct.at);
+      : unheldFactsWriteOf(direct.source, direct.at);
     // The write's results changed; an override's effect alone changes none (#3113).
     const resultsChanged = games.length > 0 || changedStandings.length > 0 || feedFinal || cancelUnfinished;
     let sideResults: readonly FieldSideResultWritten[] = [];
@@ -513,7 +485,7 @@ export class StrokePlayResultService {
         writtenAt: asOf,
         ...(feedFinal && { feedFinalAt: asOf }),
         ...(cancelUnfinished && { cancelUnfinished }),
-        ...(enterableFacts !== undefined && { enterableFacts }),
+        enterableFacts,
       }));
     }
 
@@ -616,72 +588,6 @@ export class StrokePlayResultService {
     // the place as it stands, written again, changes no result and the event keeps its version.
     const moved = standing.position !== (place?.position ?? null) || standing.displayPosition !== (place?.displayPosition ?? null);
     await this.deps.derivations.afterWrite([sportEventId], [], [], moved ? [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }] : []);
-  }
-
-  // ===========================================================================
-  // Admin score-correction surface, test events only (#2074).
-  // ===========================================================================
-
-  /** Dry run — resolves every row against the event's field and reports the change it would make. Writes nothing. */
-  async previewRoundScores(sportEventId: string, roundNumber: number, rows: GolfScoreRowInput[]): Promise<GolfScorePreviewRow[]> {
-    return (await this.previewOnRound(sportEventId, roundNumber, rows)).preview;
-  }
-
-  /** The preview, with the round it is for: apply writes onto that round without reading it again. */
-  private async previewOnRound(sportEventId: string, roundNumber: number, rows: GolfScoreRowInput[]): Promise<{ round: SportEventRound; preview: GolfScorePreviewRow[] }> {
-    await this.requireGolfScoredEvent(sportEventId);
-    const round = await this.requireRound(sportEventId, roundNumber);
-    const [field, stored] = await Promise.all([
-      this.deps.field.findBySportEvent(sportEventId),
-      this.deps.fieldGames.findResults(sportEventId),
-    ]);
-    const participants = await this.deps.participants.findByIds(field.map((entry) => entry.participantId));
-    const feedIds = await feedIdsOfCandidates(rows, participants, this.deps.mappings);
-    const entryIdByParticipantId = new Map(field.map((entry) => [entry.participantId, entry.id]));
-    const existingByEntry = new Map(stored.filter((result) => result.roundNumber === roundNumber).map((result) => [result.sportEventParticipantId, result]));
-
-    const preview = await Promise.all(rows.map(async (row): Promise<GolfScorePreviewRow> => {
-      const resolved = await resolveParticipantRow(row, matchAmong(participants, feedIds));
-      const after: GolfRoundValues = { strokes: row.strokes, scoreToPar: row.scoreToPar, thru: row.thru ?? null, status: row.status };
-      const sportEventParticipantId = resolved.participant ? entryIdByParticipantId.get(resolved.participant.id) ?? null : null;
-      if (resolved.resolution !== 'MATCHED' || !sportEventParticipantId) {
-        return { row, resolution: resolved.resolution, sportEventParticipantId: null, participantName: null, change: 'CREATE' as const, before: null, after };
-      }
-      const existing = existingByEntry.get(sportEventParticipantId);
-      const before = existing ? roundValuesOf(existing) : null;
-      // Apply stores nothing for a row with no strokes, as the sync path skips it.
-      const change: GolfScoreChange = row.strokes === null
-        ? 'SKIPPED'
-        : !before ? 'CREATE' : golfRoundValuesEqual(before, after) ? 'UNCHANGED' : 'UPDATE';
-      return { row, resolution: 'MATCHED' as const, sportEventParticipantId, participantName: resolved.participant?.name ?? null, change, before, after };
-    }));
-    return { round, preview };
-  }
-
-  /** Applies a previewed upload — all or none, 422 when any row is unresolved — with the standings, as the sync path does. */
-  async applyRoundScores(sportEventId: string, roundNumber: number, rows: GolfScoreRowInput[]): Promise<void> {
-    const { round, preview } = await this.previewOnRound(sportEventId, roundNumber, rows);
-    const unresolved = preview.filter((row) => row.resolution !== 'MATCHED' || !row.sportEventParticipantId);
-    if (unresolved.length > 0) {
-      throw new StrokePlayResultError(
-        `${unresolved.length} round score row(s) could not be resolved to a golfer.`,
-        'ROUND_SCORE_ROWS_UNRESOLVED',
-        422,
-      );
-    }
-    for (const row of preview) requireThruWithinRound(round, row.row.thru ?? null);
-    const writes = preview.flatMap((row): RoundWrite[] => (row.row.strokes === null || row.sportEventParticipantId === null ? [] : [{
-      sportEventParticipantId: row.sportEventParticipantId,
-      round,
-      strokes: row.row.strokes,
-      scoreToPar: row.row.scoreToPar,
-      thru: row.row.thru ?? null,
-      status: row.row.status,
-      missedCut: row.row.missedCut ?? false,
-      completedAt: row.row.completedAt ? new Date(row.row.completedAt) : null,
-    }]));
-    const { wrote, results } = await this.writeRounds(sportEventId, writes);
-    await this.deps.derivations.afterWrite([sportEventId], wrote, [], results);
   }
 
   /**
@@ -874,7 +780,7 @@ function sideWriteOf(write: RoundWrite): FieldSideWrite {
   };
 }
 
-/** A stored round as the admin preview shows it. */
+/** A stored round's strokes, to par, holes thru and status: what a correction keeps where it patches nothing. */
 function roundValuesOf(result: FieldSideResult): GolfRoundValues {
   return { strokes: result.score, scoreToPar: result.scoreToPar ?? 0, thru: result.periodsCompleted, status: result.status };
 }
@@ -1031,13 +937,6 @@ function requireThruWithinRound(round: SportEventRound, thru: number | null): vo
   if (thru !== null && holes !== undefined && thru > holes) {
     throw new StrokePlayResultError(`Round ${round.roundNumber} has ${holes} holes, so ${thru} holes cannot be completed.`, 'ROUND_THRU_BEYOND_HOLES', 422);
   }
-}
-
-function golfRoundValuesEqual(before: GolfRoundValues, after: GolfRoundValues): boolean {
-  return before.strokes === after.strokes
-    && before.scoreToPar === after.scoreToPar
-    && before.thru === after.thru
-    && before.status === after.status;
 }
 
 const STROKE_PLAY_ROUND = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.STROKE_PLAY_ROUND];

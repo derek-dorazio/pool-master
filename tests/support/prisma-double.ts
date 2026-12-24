@@ -37,5 +37,5 @@ export function asPrismaClient(double: { [K in keyof PrismaClient]?: unknown }):
  * `viaJobUnitOfWork`).
  */
 export function asAppClient(double: { [K in keyof PrismaClient]?: unknown }): AppDatabase {
-  return unitOfWorkClient(asPrismaClient(double), 'refuse');
+  return unitOfWorkClient(asPrismaClient(double));
 }

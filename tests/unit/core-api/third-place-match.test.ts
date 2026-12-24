@@ -4,6 +4,7 @@
  * a champion nor carries anyone further. The Prisma adapter and the database checks are covered in
  * sport-event-matches.integration.
  */
+import { recordFinal } from '../../support/match-rows';
 import { calledVia, viaAdmin, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
 import { expect } from '@jest/globals';
@@ -69,8 +70,8 @@ async function setup() {
   }), viaAdmin());
   const { matches: loaded } = await brackets.loadBracket(event.id, knockout({ a, b, c, d }));
   event.status = SportEventStatus.IN_PROGRESS;
-  const results = calledVia(new MatchResultService({ ...UNCONTENDED_SCOPE_LOCKS, ...NO_SETTLED_SLOTS, derivations: recordingDerivations(), domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), now: () => AS_OF }), viaAdmin(), { recordResult: viaJobHandler });
-  const win = (roundNumber: number, matchNumber: number, winnerSideNumber: number) => results.recordResult(event.id, { roundNumber, matchNumber }, {
+  const results = calledVia(new MatchResultService({ ...UNCONTENDED_SCOPE_LOCKS, ...NO_SETTLED_SLOTS, derivations: recordingDerivations(), domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), now: () => AS_OF }), viaAdmin(), { recordResults: viaJobHandler });
+  const win = (roundNumber: number, matchNumber: number, winnerSideNumber: number) => recordFinal(results, event.id, { roundNumber, matchNumber }, {
     winnerSideNumber,
     sides: [{ sideNumber: 1, score: winnerSideNumber === 1 ? 2 : 1 }, { sideNumber: 2, score: winnerSideNumber === 2 ? 2 : 1 }],
   }, FED_FACTS);

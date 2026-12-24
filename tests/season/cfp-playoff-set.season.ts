@@ -93,7 +93,7 @@ test('loads the played 2025-26 playoff on three tiers by seed, 1-4, 5-8 and 9-12
   expect((await submitContestEntry({ throwOnError: false, client: member.client, path: { contestId, entryId, contestSeasonSlotId: await entrySlotOf(member.client, contestId) } })).response?.status).toBe(200);
 
   // --- The playoff plays to the National Championship ---------------------------------------------
-  await playCommittedSet(a, committed, new Date(Date.now() - 60_000));
+  await playCommittedSet(a, committed);
   // Every game's scores document states its quarters as ESPN's scoreboard does (#3790), so no finding is left open.
   expect(await openFindingsLeft(a)).toEqual([]);
   expect((await must(getEvent({ client: a, path: { eventId } }), 'Read the playoff')).event.status).toBe('COMPLETED');

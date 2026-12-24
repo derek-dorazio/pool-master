@@ -601,7 +601,8 @@ describe('Seeded NCAA basketball leagues and their knockout templates', () => {
 // quarterfinals, and each NCAA tournament at its first round, all naming their own rounds.
 // Each row: name, key prefix, round values, the tiered and budget pick count (null: none, a
 // playoff of eight teams or fewer), whether the field has seeds, and whether the league keeps one
-// template per format (NCAA soccer, low interest: Derek, 2026-11-26).
+// template per format (NCAA soccer, low interest: Derek, 2026-11-26). A tournament's random draws
+// cover only its knockout rounds, drawn from the teams seated in them (#2971).
 const SOCCER_COMPETITIONS = [
   ['FIFA World Cup', 'world-cup', [1, 2, 4, 8, 16], 4, false, false],
   ['FIFA Women\'s World Cup', 'womens-world-cup', [1, 2, 4, 8], 4, false, false],
@@ -718,20 +719,20 @@ describe('Seeded soccer week templates', () => {
       });
 
       // Each covers the league's WEEK slots, its matchdays (#2010, #2167): the Champions League's
-      // eight league-phase weeks, and a tournament's three group matchdays, which sit in the one
-      // competition with its knockout rounds.
+      // eight league-phase weeks, and a tournament's three group matchdays, which make its group
+      // stage, a competition of their own (#2971).
       const matchdays = await getPrisma().sportLeagueCompetitionSlot.findMany({
         where: { sportLeague: { sport: { sport: Sport.SOCCER }, name }, slotKind: SlotKind.WEEK },
-        select: { id: true, competition: { select: { slots: { select: { slotKind: true } } } } },
+        select: { id: true, competition: { select: { phase: { select: { phase: true } }, slots: { select: { slotKind: true } } } } },
       });
       expect(templates.map((template) => [template.templateKey, template.contestType, template.isDefault, template.slots.map((slot) => slot.sportLeagueCompetitionSlotId).sort()])).toEqual([
         [`${prefix}-matchday-pick-em-straight-up`, ContestType.PICK_EM, true, matchdays.map((matchday) => matchday.id).sort()],
         [`${prefix}-matchday-pick-em-confidence`, ContestType.PICK_EM, false, matchdays.map((matchday) => matchday.id).sort()],
       ]);
       expect(matchdays.length).toBe(name === 'UEFA Champions League' ? 8 : 3);
-      // A tournament's matchdays share its competition with its knockout rounds; the Champions
-      // League's league phase is a phase of its own.
-      expect(matchdays.every((matchday) => matchday.competition.slots.some((slot) => slot.slotKind === SlotKind.FINAL))).toBe(name !== 'UEFA Champions League');
+      // Matchdays are a regular phase of their own, apart from the knockout rounds: a tournament's
+      // group stage (#2971), as the Champions League's league phase is.
+      expect(matchdays.map((matchday) => [matchday.competition.phase.phase, matchday.competition.slots.every((slot) => slot.slotKind === SlotKind.WEEK)])).toEqual(matchdays.map(() => [LeaguePhase.REGULAR, true]));
     },
   );
 });
@@ -1179,7 +1180,7 @@ describe('Every seeded contest template, whatever its sport', () => {
   // Roster presets only: a pick'em contest (#716) is set up without a template, so its selection
   // type, a PREDICTION one, has no ROSTER preset to find. A league played only in weeks (the
   // Premier League, #787) hosts no roster contest, as roster formats are played on a knockout.
-  it('gives each seeded sport league a roster default and a sweepstakes preset, every league keeping its random draw (#2164)', async () => {
+  it('gives each seeded sport league a roster default and a sweepstakes preset, every league keeping its random draw (#2164, #2971)', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
       where: { active: true, contestType: { in: ROSTER_CONTEST_TYPES } },
     });
@@ -1590,7 +1591,7 @@ describe('Seeded knockout templates follow the template review (#2164)', () => {
       return JSON.stringify(kinds) === JSON.stringify(expected) ? [] : [`${competition.sportLeague.urlSegment}: ${kinds.join(', ') || 'none'}, not ${expected.join(', ') || 'none'}`];
     });
 
-    expect(competitions.map((competition) => competition.sportLeague.urlSegment)).toEqual(expect.arrayContaining(['nfl', 'pwhl', 'wnba', 'copa-america', 'mls']));
+    expect(competitions.map((competition) => competition.sportLeague.urlSegment)).toEqual(expect.arrayContaining(['nfl', 'pwhl', 'wnba', 'nwsl', 'mls']));
     expect(problems).toEqual([]);
   });
 
@@ -1720,11 +1721,10 @@ describe('Seeded knockout round points cover every round a template lists', () =
       const { scoring } = template;
       if (template.coverageMode !== TemplateCoverageMode.ALL_LISTED || scoring.scoringDefinition !== ScoringDefinition.KNOCKOUT_ROUND_POINTS) return [];
       if (template.slots.some((slot) => slot.slotKind === SlotKind.TOURNAMENT)) return [];
-      const rounds = template.slots.filter((slot) => slot.slotKind !== SlotKind.THIRD_PLACE && slot.slotKind !== SlotKind.WEEK).map((slot) => slot.slotKind);
-      const groupMatchdays = template.slots.filter((slot) => slot.slotKind === SlotKind.WEEK).length;
+      const rounds = template.slots.filter((slot) => slot.slotKind !== SlotKind.THIRD_PLACE).map((slot) => slot.slotKind);
       // Round n of the bracket scores pointsPerWin × roundMultiplier^(n−1) (#2018).
       const roundValues = rounds.map((_, index) => knockoutRoundPoints(scoring.settings, index + 1));
-      return [{ template, settings: scoring.settings, roundValues, rounds, groupMatchdays }];
+      return [{ template, settings: scoring.settings, roundValues, rounds }];
     });
   }
 
@@ -1748,33 +1748,10 @@ describe('Seeded knockout round points cover every round a template lists', () =
     expect(problems).toEqual([]);
   });
 
-  it('scores a soccer tournament\'s sweepstake champion its round values\' sum though the draw covers the group matchdays too, a group win scoring nothing (#2241)', async () => {
-    const templates = (await bracketTemplates()).filter(({ groupMatchdays }) => groupMatchdays > 0);
-    const problems = templates.flatMap(({ template, settings, roundValues, rounds, groupMatchdays }) => {
-      const slotKinds = [...Array.from({ length: groupMatchdays }, () => SlotKind.WEEK), ...rounds];
-      const [champion] = scoreKnockoutField(championRun(slotKinds), settings, everyRound(slotKinds));
-      const expected = roundValues.reduce((total, value) => total + value, 0);
-      return champion.score === expected ? [] : [`${template.templateKey}: the champion scores ${String(champion.score)}, not ${String(expected)}`];
-    });
+  it('lists no group matchday in any knockout template, a soccer tournament\'s group stage being a competition of its own (#2971)', async () => {
+    const withMatchdays = (await bracketTemplates()).filter(({ template }) => template.slots.some((slot) => slot.slotKind === SlotKind.WEEK));
 
-    expect(templates.map(({ template }) => template.templateKey).sort()).toEqual(['copa-america', 'euro', 'womens-world-cup', 'world-cup']
-      .flatMap((prefix) => [`${prefix}-random-draw-doubling`, `${prefix}-random-draw-straight-up`]).sort());
-    expect(problems).toEqual([]);
-  });
-
-  it('covers every slot of a soccer tournament\'s competition, group matchdays and knockout, with its sweepstakes, so the draw is from the whole field (#2241)', async () => {
-    const draws = await getPrisma().contestConfigTemplate.findMany({
-      where: { contestType: ContestType.RANDOM_DRAW, sportLeague: { urlSegment: { in: ['world-cup', 'womens-world-cup', 'euro', 'copa-america'] } } },
-      select: { templateKey: true, slots: { select: { sportLeagueCompetitionSlotId: true, definition: { select: { competition: { select: { slots: { select: { id: true } } } } } } } } },
-    });
-    const problems = draws.flatMap((draw) => {
-      const listed = draw.slots.map((slot) => slot.sportLeagueCompetitionSlotId).sort();
-      const competition = [...new Set(draw.slots.flatMap((slot) => slot.definition.competition.slots.map((each) => each.id)))].sort();
-      return JSON.stringify(listed) === JSON.stringify(competition) ? [] : [draw.templateKey];
-    });
-
-    expect(draws).toHaveLength(8);
-    expect(problems).toEqual([]);
+    expect(withMatchdays.map(({ template }) => template.templateKey)).toEqual([]);
   });
 
   it('scores a FIFA World Cup champion 1 point in the Round of 32, doubling each round to 16 in the final, under Escalating', async () => {

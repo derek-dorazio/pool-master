@@ -37,7 +37,7 @@ const usageByUrl = new Map<string, RequestQueryUsage | undefined>();
 let backgroundDone: Promise<void>;
 // The app's email sender over the counted client: a request that queues an email wakes it.
 const emailSender = new EmailSender({ now: () => new Date(),
-  messages: new PrismaEmailMessageRepository(unitOfWorkClient(prisma, 'refuse'), dueRowClaimsOver(unitOfWorkClient(prisma, 'refuse'))),
+  messages: new PrismaEmailMessageRepository(unitOfWorkClient(prisma), dueRowClaimsOver(unitOfWorkClient(prisma))),
   transport: { providerName: 'smtp', send: () => Promise.resolve({ provider: 'smtp' }) },
   readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
 });
@@ -79,7 +79,7 @@ beforeAll(async () => {
     return { ok: true };
   });
   app.get('/unit-of-work', async () => {
-    const inUnit = unitOfWorkClient(prisma, 'refuse');
+    const inUnit = unitOfWorkClient(prisma);
     await unitOfWork(inUnit, async () => {
       await inUnit.user.count();
       await inUnit.league.count();
