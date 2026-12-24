@@ -60,58 +60,61 @@ export async function seatEvent(client: Client, options: {
   const conferenceIdOf = new Map(conferences.map((conference) => [conference.code, conference.id]));
   // A seat a play-in link fills takes that match's winner, never a team of its own (the NBA's and MLS's 8 place).
   const linkFilled = new Set(slots.flatMap((slot) => slot.playInLinks.flatMap((link) => (link.toSeatId === null ? [] : [link.toSeatId]))));
-  // Each seat's team, and the group it takes with it on a seat whose group the Season sets.
-  const wanted = new Map<string, { participantId: string; seedGroupId?: string }>();
+  const wanted = new Map<string, string>();
+  // The group each seat whose group the Season sets takes with its team (#3693, a Euro third-placed team's).
+  const wantedGroup = new Map<string, string>();
   for (const entry of options.seats.seats) {
     const participantId = participantOf.get(entry.teamExternalId);
     if (participantId === undefined) throw new Error(`${name}: ${entry.teamExternalId} is not one of the Season's teams by the test data provider's ids`);
     const { playIn } = entry;
     if (playIn !== null) {
       const fits = slots.filter((slot) => playInSlots.has(slot.seasonSlotId)).flatMap((slot) => slot.seats.filter((seat) => seat.seed === null && seat.matchNumber === playIn.matchNumber && seat.startingSideNumber === playIn.sideNumber));
-      wanted.set(onlyOne(fits, `${name}: ${entry.teamExternalId}'s play-in match ${String(playIn.matchNumber)} side ${String(playIn.sideNumber)}`).id, { participantId });
+      wanted.set(onlyOne(fits, `${name}: ${entry.teamExternalId}'s play-in match ${String(playIn.matchNumber)} side ${String(playIn.sideNumber)}`).id, participantId);
       continue;
     }
     const { unseeded } = entry;
     if (unseeded !== null) {
       const fits = slots.filter((slot) => keyOf.get(slot.seasonSlotId) === unseeded.slotKey).flatMap((slot) => slot.seats.filter((seat) => seat.seed === null && seat.seedGroupId === null && seat.matchNumber === unseeded.matchNumber && seat.startingSideNumber === unseeded.sideNumber));
-      wanted.set(onlyOne(fits, `${name}: ${entry.teamExternalId}'s unseeded place, ${unseeded.slotKey} match ${String(unseeded.matchNumber)} side ${String(unseeded.sideNumber)}`).id, { participantId });
-      continue;
-    }
-    const { groupSetPlace } = entry;
-    if (groupSetPlace !== null) {
-      const where = `${name}: ${entry.teamExternalId}'s place, ${groupSetPlace.slotKey} match ${String(groupSetPlace.matchNumber)} side ${String(groupSetPlace.sideNumber)}`;
-      const inSlot = slots.filter((slot) => keyOf.get(slot.seasonSlotId) === groupSetPlace.slotKey);
-      const seat = onlyOne(inSlot.flatMap((slot) => slot.seats.filter((each) => each.groupSetPerSeason && each.seed === entry.seed && each.matchNumber === groupSetPlace.matchNumber && each.startingSideNumber === groupSetPlace.sideNumber)), where);
-      const group = onlyOne(inSlot.flatMap((slot) => slot.groups.filter((each) => each.code === entry.seedGroupCode)), `${where}: its group ${String(entry.seedGroupCode)}`);
-      wanted.set(seat.id, { participantId, seedGroupId: group.id });
+      wanted.set(onlyOne(fits, `${name}: ${entry.teamExternalId}'s unseeded place, ${unseeded.slotKey} match ${String(unseeded.matchNumber)} side ${String(unseeded.sideNumber)}`).id, participantId);
       continue;
     }
     if (entry.seed === null) continue;
+    const { groupSetSeat, seed } = entry;
+    if (groupSetSeat !== null) {
+      const onSlot = slots.filter((slot) => keyOf.get(slot.seasonSlotId) === groupSetSeat.slotKey);
+      const fits = onSlot.flatMap((slot) => slot.seats.filter((seat) => seat.groupSetPerSeason && seat.seed === seed && seat.matchNumber === groupSetSeat.matchNumber && seat.startingSideNumber === groupSetSeat.sideNumber));
+      const seatId = onlyOne(fits, `${name}: ${entry.teamExternalId}'s seat whose group the Season sets, ${groupSetSeat.slotKey} match ${String(groupSetSeat.matchNumber)} side ${String(groupSetSeat.sideNumber)}`).id;
+      // Every slot of a competition offers the competition's groups.
+      const group = onSlot[0]?.groups.find((each) => each.code === entry.seedGroupCode);
+      if (group === undefined) throw new Error(`${name}: ${entry.teamExternalId}'s seed group ${entry.seedGroupCode ?? '(none)'} is not one of the competition's`);
+      wanted.set(seatId, participantId);
+      wantedGroup.set(seatId, group.id);
+      continue;
+    }
     const conferenceId = entry.conferenceCode === null ? null : conferenceIdOf.get(entry.conferenceCode) ?? null;
     const fits = slots.flatMap((slot) => slot.seats.filter((seat) => {
       const group = slot.groups.find((each) => each.id === seat.seedGroupId);
       const inGroup = entry.seedGroupCode === null ? [null, conferenceId].includes(group?.conferenceId ?? null) : group?.code === entry.seedGroupCode;
-      return seat.seed === entry.seed && inGroup && !linkFilled.has(seat.id);
+      return seat.seed === entry.seed && !seat.groupSetPerSeason && inGroup && !linkFilled.has(seat.id);
     }));
-    wanted.set(onlyOne(fits, `${name}: ${entry.teamExternalId}'s seed ${String(entry.seed)}`).id, { participantId });
+    wanted.set(onlyOne(fits, `${name}: ${entry.teamExternalId}'s seed ${String(entry.seed)}`).id, participantId);
   }
-  // A team holds one seat of a competition, so every seat whose team changes is emptied first, then filled.
-  // A seat whose group the Season sets takes its group with its team, and gives it up with it.
-  const writes = (pick: (seat: SeatsOfSlot['seats'][number]) => SeatWrite | undefined) => slots.flatMap((slot) => {
-    const seats = slot.seats.flatMap((seat) => {
-      const write = pick(seat);
-      return write === undefined ? [] : [write];
+  // A team holds one seat of a competition, so every seat whose team changes is emptied first, then
+  // filled. A seat whose group the Season sets takes its group with its team, and gives it up when emptied.
+  type Seat = SeatsOfSlot['seats'][number];
+  const isRight = (seat: Seat) => wanted.get(seat.id) === seat.participantId && (wantedGroup.get(seat.id) ?? seat.seedGroupId) === seat.seedGroupId;
+  const writes = (pick: (seat: Seat) => string | null | undefined) => slots.flatMap((slot) => {
+    const seats: SeatWrite[] = slot.seats.flatMap((seat) => {
+      const participantId = pick(seat);
+      if (participantId === undefined) return [];
+      return [{ seatId: seat.id, participantId, ...(seat.groupSetPerSeason && { seedGroupId: participantId === null ? null : wantedGroup.get(seat.id) ?? null }) }];
     });
     return seats.length === 0 ? [] : [{ seasonSlotId: slot.seasonSlotId, seats }];
   });
-  const changes = (seat: SeatsOfSlot['seats'][number]) => {
-    const want = wanted.get(seat.id);
-    return want !== undefined && (want.participantId !== seat.participantId || (want.seedGroupId !== undefined && want.seedGroupId !== seat.seedGroupId));
-  };
-  const emptied = writes((seat) => (seat.participantId !== null && changes(seat) ? { seatId: seat.id, participantId: null, ...(seat.groupSetPerSeason && { seedGroupId: null }) } : undefined));
+  const emptied = writes((seat) => (seat.participantId !== null && wanted.has(seat.id) && !isRight(seat) ? null : undefined));
   const seated = writes((seat) => {
-    const want = wanted.get(seat.id);
-    return want !== undefined && changes(seat) ? { seatId: seat.id, participantId: want.participantId, ...(want.seedGroupId !== undefined && { seedGroupId: want.seedGroupId }) } : undefined;
+    const participantId = wanted.get(seat.id);
+    return participantId !== undefined && !isRight(seat) ? participantId : undefined;
   });
   for (const { seasonSlotId, seats } of [...emptied, ...seated]) {
     await must(setSeasonSlotBracketSeats({ client, path: { seasonSlotId }, body: { seats } }), `Seat ${name}`);

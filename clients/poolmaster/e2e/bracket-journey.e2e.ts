@@ -1,52 +1,51 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { adminApiHeaders, expectOk, type AuthHeaders } from './helpers/admin-api';
-import { standardPricingRequest } from './helpers/standard-pricing';
+import type { SportEventBracketResponse } from '@poolmaster/contract/sdk';
+import { adminApiHeaders, expectOk } from './helpers/admin-api';
 import { logOut, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
 import { submitAndRead } from './helpers/browser-writes';
 import { entrySlotRoute } from './helpers/entry-slots';
 import { removeJourneyRun, type JourneyRun } from './helpers/journey-teardown';
-import { createTestEventThroughApi, findSeededSportLeagueThroughApi } from './helpers/test-event';
+import { loadedEvent, type LoadedEventName } from './helpers/loaded-world';
 import { registerFreshUser } from './helpers/user-session';
 import { newRunId, e2eName, e2eEmail, e2eUsername, e2eLeagueCode } from './helpers/test-marker';
-import { AWAY_SIDE, HOME_SIDE, bracketLoadMatch } from './helpers/match-sides';
-import { tierSetSlotUrl } from './helpers/tier-set-slot';
 
 /**
- * #721 — the bracket pool journey: the root admin sets up a released four-team basketball
- * tournament of two rounds through the API (act 1: it is the setting, not the thing under test);
- * a new commissioner creates a Bracket contest on it with its round points and opens it (act 2);
- * and a new member joins by link, fills in the whole bracket, changes a first-round pick so the
- * final's pick that depended on it is cleared, picks the final again, saves a tiebreaker and
- * submits (act 3).
+ * #721 — the bracket pool journey: the root admin finds the loaded WNBA playoffs released for
+ * contests, their first round's teams known and every later round waiting on it (act 1: it is the
+ * setting, not the thing under test); a new commissioner creates a Bracket contest on it with its
+ * round points and opens it (act 2); and a new member joins by link, fills in the whole bracket,
+ * changes a first-round pick so the later picks that depended on it are cleared, picks them again,
+ * saves a tiebreaker and submits (act 3).
  *
  * The golden journey's shape and safety rules, for the same reasons (its header has them in full):
  * a serial file sharing module state between acts, run-unique names, assertions only about what
- * this run created, and teardown of every attempt in `afterAll`. The tournament starts on a fixed
- * far-future date, so nothing depends on the day the suite runs. Not tagged `@smoke`.
+ * this run created, and teardown of every attempt in `afterAll`. The event is the loaded world's
+ * (#3291, `helpers/loaded-world.ts`): this spec only adds its own league and contest to it, so it
+ * runs in the first phase. Not tagged `@smoke`.
  */
 
-/**
- * The field by seed, best first, one team on each of the league's four seed lines (1-4, 5-8, 9-12,
- * 13 and up), so every tier has a team: Duke plays Texas and Houston plays Vermont; the winners
- * meet in the final.
- */
-const FIELD: ReadonlyArray<{ name: string; seed: number }> = [
-  { name: 'Duke', seed: 1 },
-  { name: 'Houston', seed: 8 },
-  { name: 'Vermont', seed: 9 },
-  { name: 'Texas', seed: 16 },
-];
-const TOURNAMENT_START = '2099-03-19T16:00:00.000Z';
-/** A correct pick scores 1 in the first round, doubling each round after: 1, then 2. */
+/** The WNBA playoffs as the committed set loads them. */
+const WNBA_PLAYOFFS: LoadedEventName = { set: 'basketball-2026-wnba-playoffs/wnba', eventExternalId: 'wnba-playoffs-2026' };
+/** A correct pick scores 1 in the first round, doubling each round after: 1, then 2, then 4. */
 const SCORING = { pointsPerWin: '1', roundMultiplier: '2' };
 const TIEBREAKER = 141;
 
+/** A match of the loaded bracket: where it stands, the teams it starts with, and where its winner goes. */
+type BracketMatch = {
+  id: string;
+  roundNumber: number;
+  matchNumber: number;
+  advancesTo: { matchId: string; sideNumber: number } | null;
+  /** Its teams' field rows by side number; none for a match waiting on earlier rounds. */
+  teams: Partial<Record<number, string>>;
+};
 
 type BracketJourneyState = {
   run: JourneyRun;
   eventId?: string;
-  /** Field-row ids by team name. */
-  fieldRowIds?: Record<string, string>;
+  eventName?: string;
+  /** The bracket's matches, first round first. */
+  matches?: BracketMatch[];
   leagueId?: string;
   contestId?: string;
   joinUrl?: string;
@@ -88,17 +87,7 @@ function requireJourney(): Required<BracketJourneyState> {
   return journey as Required<BracketJourneyState>;
 }
 
-function teamName(run: JourneyRun, name: string): string {
-  return `${run.playerNamePrefix} ${name}`;
-}
-
-async function postJson<T>(api: APIRequestContext, headers: AuthHeaders, path: string, data: unknown, method: 'post' | 'put' = 'post'): Promise<T> {
-  const options = data === undefined ? { headers } : { headers, data };
-  const response = await expectOk(api[method](path, options), `${method.toUpperCase()} ${path}`);
-  return (await response.json()) as T;
-}
-
-test('act 1: the root admin releases a four-team basketball tournament of two rounds with its bracket loaded', async ({ playwright }, testInfo) => {
+test('act 1: the root admin finds the loaded WNBA playoffs released for contests, their first round\'s teams known', async ({ playwright }, testInfo) => {
   test.setTimeout(120_000);
   const credentials = readAdminCredentials();
   admin = credentials;
@@ -106,10 +95,6 @@ test('act 1: the root admin releases a four-team basketball tournament of two ro
   const runId = newRunId();
   const run: JourneyRun = {
     runId,
-    sport: 'BASKETBALL',
-    tourUrlSegment: 'ncaawb',
-    playerNamePrefix: e2eName('Team', runId),
-    tournamentName: e2eName('Bracket Classic', runId),
     commissioner: {
       username: e2eUsername('bc', runId),
       email: e2eEmail('bc', runId),
@@ -129,7 +114,7 @@ test('act 1: the root admin releases a four-team basketball tournament of two ro
   };
   runs.push(run);
   journey = { run };
-  console.log(`[bracket journey ${runId}] tournament="${run.tournamentName}" league=${run.leagueCode}`);
+  console.log(`[bracket journey ${runId}] league=${run.leagueCode}`);
 
   const api = await playwright.request.newContext({ baseURL: testInfo.project.use.baseURL });
   try {
@@ -138,71 +123,26 @@ test('act 1: the root admin releases a four-team basketball tournament of two ro
       throw new Error('the root admin could not sign in to the API');
     }
 
-    // A league is added by migration, so a journey plays in a seeded one, on its own test slots (#2004).
-    const sportLeague = await findSeededSportLeagueThroughApi(api, headers, 'BASKETBALL', run.tourUrlSegment);
-    // Four teams start at the semifinals.
-    const event = await createTestEventThroughApi(api, headers, {
-      sportLeagueId: sportLeague.id,
-      slotKind: 'SEMIFINAL',
-      slotLabel: run.tournamentName,
-      name: run.tournamentName,
-      startsAt: TOURNAMENT_START,
-      laterSlotKinds: ['FINAL'],
-      autoLifecycleEnabled: false,
-    });
-    const eventId = event.id;
-    journey.eventId = eventId;
-
-    const participantIds: string[] = [];
-    for (const { name } of FIELD) {
-      const { participant } = await postJson<{ participant: { id: string } }>(api, headers, '/api/v1/participants/', {
-          isTestData: true,
-        sportLeagueId: sportLeague.id,
-        participantType: 'TEAM',
-        name: teamName(run, name),
-      });
-      participantIds.push(participant.id);
-    }
-    await postJson(api, headers, `/api/v1/events/${eventId}/participants`, { participantIds });
-    // Each team's seed goes in through the grid save, by field row id (the field upload is gone, #2008).
-    const added = await (await expectOk(api.get(`/api/v1/events/${eventId}/participants`, { headers }), 'read the added field')).json() as {
-      participants: Array<{ id: string; participantId: string }>;
-    };
-    await expectOk(api.patch(`/api/v1/events/${eventId}/participants`, {
-      headers,
-      data: {
-        note: null,
-        participants: FIELD.map((team, index) => ({
-          sportEventParticipantId: added.participants.find((row) => row.participantId === participantIds[index])?.id,
-          seedNumber: team.seed,
-        })),
-      },
-    }), 'seed the field');
-    const slotUrl = await tierSetSlotUrl(api, eventId, headers);
-    await postJson(api, headers, `${slotUrl}/tiers/auto-assign`, {});
-    await postJson(api, headers, `${slotUrl}/prices/auto-assign`, await standardPricingRequest(api, headers));
-
-    const { participants } = await (await expectOk(api.get(`/api/v1/events/${eventId}/participants`, { headers }), 'read the field')).json() as {
-      participants: Array<{ id: string; participant: { name: string } }>;
-    };
-    const fieldRowIds = Object.fromEntries(FIELD.map(({ name }) => {
-      const row = participants.find((candidate) => candidate.participant.name === teamName(run, name));
-      if (!row) {
-        throw new Error(`${name} is not in the field`);
-      }
-      return [name, row.id];
-    }));
-    journey.fieldRowIds = fieldRowIds;
-
-    await postJson(api, headers, `/api/v1/events/${eventId}/bracket`, {
-      matches: [
-        bracketLoadMatch({ matchNumber: 1, roundNumber: 1, home: fieldRowIds['Duke'], away: fieldRowIds['Texas'], isNeutralSite: true, scheduledDate: null, advancesTo: { roundNumber: 2, matchNumber: 1, sideNumber: HOME_SIDE } }),
-        bracketLoadMatch({ matchNumber: 2, roundNumber: 1, home: fieldRowIds['Houston'], away: fieldRowIds['Vermont'], isNeutralSite: true, scheduledDate: null, advancesTo: { roundNumber: 2, matchNumber: 1, sideNumber: AWAY_SIDE } }),
-        bracketLoadMatch({ matchNumber: 1, roundNumber: 2, home: null, away: null, isNeutralSite: true, scheduledDate: null, advancesTo: null }),
-      ],
-    }, 'put');
-    const released = await postJson<{ consequence: { eventBecomes: string } }>(api, headers, `/api/v1/events/${eventId}/release`, undefined);
-    expect(released.consequence.eventBecomes).toBe('SCHEDULED');
+    const event = await loadedEvent(api, headers, WNBA_PLAYOFFS);
+    // Released as it loaded: a released event that has not started is scheduled.
+    expect(event.status).toBe('SCHEDULED');
+    if (event.name === null) throw new Error('the loaded WNBA playoffs have no name');
+    journey.eventId = event.id;
+    journey.eventName = event.name;
+    const { matches } = await (await expectOk(api.get(`/api/v1/events/${event.id}/bracket`, { headers }), 'read the bracket')).json() as SportEventBracketResponse;
+    journey.matches = matches
+      .map((match) => ({
+        id: match.id,
+        roundNumber: match.roundNumber,
+        matchNumber: match.matchNumber,
+        advancesTo: match.advancesTo,
+        teams: Object.fromEntries(match.sides.flatMap((side) => (side.sportEventParticipantId === null ? [] : [[side.sideNumber, side.sportEventParticipantId]]))),
+      }))
+      .sort((left, right) => left.roundNumber - right.roundNumber || left.matchNumber - right.matchNumber);
+    // The first round's teams are known; every later round waits on it.
+    const firstRound = journey.matches[0].roundNumber;
+    expect(journey.matches.filter((match) => match.roundNumber === firstRound).every((match) => Object.keys(match.teams).length === 2)).toBe(true);
+    expect(journey.matches.filter((match) => match.roundNumber !== firstRound).every((match) => Object.keys(match.teams).length === 0)).toBe(true);
   } finally {
     await api.dispose();
   }
@@ -231,7 +171,7 @@ test('act 2: a new commissioner creates a Bracket contest on the tournament with
     await expect(page.getByTestId('create-contest-page')).toBeVisible();
     await page.getByTestId('contest-sport-BASKETBALL').click();
     const tournament = page.getByTestId(`contest-event-${state.eventId}`);
-    await expect(tournament).toContainText(run.tournamentName);
+    await expect(tournament).toContainText(state.eventName);
     await tournament.click();
     await expect(tournament).toBeChecked();
     // The league's default setup fills the form once its setups arrive; the commissioner waits for
@@ -290,17 +230,38 @@ test('act 2: a new commissioner creates a Bracket contest on the tournament with
   });
 });
 
-test('act 3: a new member joins, fills in the bracket, sees a changed pick clear the final\'s pick, saves a tiebreaker and submits', async ({ page }) => {
+test('act 3: a new member joins, fills in the bracket, sees a changed pick clear the later picks that followed it, saves a tiebreaker and submits', async ({ page }) => {
   test.setTimeout(120_000);
   const state = requireJourney();
-  const { run, fieldRowIds } = state;
-  const teamButton = (roundNumber: number, matchNumber: number, name: string) => page.getByTestId(`bracket-game-${roundNumber}-${matchNumber}-team-${fieldRowIds[name]}`);
+  const { run, matches } = state;
+  const teamButton = (match: BracketMatch, rowId: string) => page.getByTestId(`bracket-game-${match.roundNumber}-${match.matchNumber}-team-${rowId}`);
+  const matchById = (matchId: string) => {
+    const match = matches.find((candidate) => candidate.id === matchId);
+    if (!match) throw new Error(`the bracket has no match ${matchId}`);
+    return match;
+  };
+  /** Each match's pick, filled first round first: side 1's team, whoever reaches it from the match before. */
+  const picks = new Map<string, string>();
+  const teamOnSide = (match: BracketMatch, sideNumber: number) =>
+    match.teams[sideNumber] ?? [...picks].find(([matchId]) => {
+      const feeder = matchById(matchId);
+      return feeder.advancesTo?.matchId === match.id && feeder.advancesTo.sideNumber === sideNumber;
+    })?.[1];
+  const [opener] = matches;
+  const firstOpen = matches.find((match) => Object.keys(match.teams).length === 0);
+  if (!firstOpen) throw new Error('the bracket has no match waiting on an earlier round');
   const gamePicksPath = async () => `${await entrySlotRoute(page.request, state.contestId, state.entryId, state.eventId)}/game-picks`;
 
   /** Picks one team and waits for the saved bracket, which replaces the page's. */
-  async function pick(roundNumber: number, matchNumber: number, name: string) {
-    await submitAndRead(page, `bracket-game-${roundNumber}-${matchNumber}-team-${fieldRowIds[name]}`, 'PUT', await gamePicksPath());
-    await expect(teamButton(roundNumber, matchNumber, name)).toHaveAttribute('aria-pressed', 'true');
+  async function pick(match: BracketMatch, rowId: string) {
+    await submitAndRead(page, `bracket-game-${match.roundNumber}-${match.matchNumber}-team-${rowId}`, 'PUT', await gamePicksPath());
+    await expect(teamButton(match, rowId)).toHaveAttribute('aria-pressed', 'true');
+    picks.set(match.id, rowId);
+  }
+  /** The matches the opener's winner goes on to, in order, while the pick there is that winner. */
+  function pickedOnFrom(match: BracketMatch, rowId: string): BracketMatch[] {
+    const next = match.advancesTo === null ? undefined : matchById(match.advancesTo.matchId);
+    return next !== undefined && picks.get(next.id) === rowId ? [next, ...pickedOnFrom(next, rowId)] : [];
   }
 
   await test.step('register through the join link and accept', async () => {
@@ -324,25 +285,33 @@ test('act 3: a new member joins, fills in the bracket, sees a changed pick clear
     );
     state.entryId = created.entry.id;
     await expect(page.getByTestId('bracket-board')).toBeVisible();
-    await expect(page.getByTestId('bracket-picked-count')).toHaveText('0 of 3');
-    await expect(page.getByTestId('bracket-game-2-1-open-home')).toBeVisible();
+    await expect(page.getByTestId('bracket-picked-count')).toHaveText(`0 of ${matches.length}`);
+    await expect(page.getByTestId(`bracket-game-${firstOpen.roundNumber}-${firstOpen.matchNumber}-open-home`)).toBeVisible();
   });
 
-  await test.step('pick Duke and Houston in the first round, then Duke in the final the two picks fill', async () => {
-    await pick(1, 1, 'Duke');
-    await pick(1, 2, 'Houston');
-    await expect(teamButton(2, 1, 'Duke')).toBeVisible();
-    await expect(teamButton(2, 1, 'Houston')).toBeVisible();
-    await pick(2, 1, 'Duke');
-    await expect(page.getByTestId('bracket-picked-count')).toHaveText('3 of 3');
+  await test.step('pick side 1 in every first-round match, then, round by round, the team that reaches side 1 of each later match', async () => {
+    for (const match of matches) {
+      const [side1, side2] = [teamOnSide(match, 1), teamOnSide(match, 2)];
+      if (side1 === undefined || side2 === undefined) throw new Error(`match ${match.roundNumber}-${match.matchNumber} has no two teams to pick from`);
+      // A later match offers both teams its picked feeders send it.
+      await expect(teamButton(match, side2)).toBeVisible();
+      await pick(match, side1);
+    }
+    await expect(page.getByTestId('bracket-picked-count')).toHaveText(`${matches.length} of ${matches.length}`);
   });
 
-  await test.step('switch the first game to Texas: the final now offers Texas, and its Duke pick is cleared', async () => {
-    await pick(1, 1, 'Texas');
-    await expect(teamButton(2, 1, 'Duke')).toHaveCount(0);
-    await expect(teamButton(2, 1, 'Texas')).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.getByTestId('bracket-picked-count')).toHaveText('2 of 3');
-    await pick(2, 1, 'Texas');
+  await test.step('switch the first match to its other team: the match it feeds offers that team, and each later pick of the first team is cleared', async () => {
+    const [was, now] = [opener.teams[1], opener.teams[2]];
+    if (was === undefined || now === undefined) throw new Error('the first match has no two teams');
+    const cleared = pickedOnFrom(opener, was);
+    expect(cleared.length).toBeGreaterThan(0);
+    await pick(opener, now);
+    const [next] = cleared;
+    await expect(teamButton(next, was)).toHaveCount(0);
+    await expect(teamButton(next, now)).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByTestId('bracket-picked-count')).toHaveText(`${matches.length - cleared.length} of ${matches.length}`);
+    for (const match of cleared) await pick(match, now);
+    await expect(page.getByTestId('bracket-picked-count')).toHaveText(`${matches.length} of ${matches.length}`);
   });
 
   await test.step(`type a tiebreaker of ${TIEBREAKER} total points and submit the bracket, which saves the tiebreaker first`, async () => {

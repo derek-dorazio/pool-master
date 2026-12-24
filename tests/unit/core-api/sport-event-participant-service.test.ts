@@ -9,7 +9,7 @@ import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOv
 import { SportEventParticipantService } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { expectDefined } from '../../support/expect-defined';
-import { eventLiveStandingsJob } from '../../support/recording-leaderboard-rebuilds';
+import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
@@ -550,7 +550,7 @@ describe('SportEventParticipantService — the field comes from the feed (#2008)
 });
 
 describe('SportEventParticipantService — leaderboard rebuild (#1466)', () => {
-  it('writes the event\'s rebuild job with each field write (add, grid save, removal) and wakes the runner after each', async () => {
+  it('writes the event\'s live standings job with each field write (add, grid save, removal) and wakes the runner after each', async () => {
     const { store, service, sport, event, domainEvents } = setup();
     const guest = store.addParticipant(sport.id, 'Guest', { sportLeagueId: store.addSportLeague(sport.id, 'LIV Golf').id });
 
@@ -586,7 +586,7 @@ describe('SportEventParticipantService status moves (#3300)', () => {
     expect(noteRequired).toBe(false);
     expect(moves.map((move) => move.toStatus)).toEqual([SportEventParticipantStatus.WITHDRAWN, SportEventParticipantStatus.ELIMINATED, SportEventParticipantStatus.DISQUALIFIED]);
     const offered = moves.find((move) => move.toStatus === SportEventParticipantStatus.WITHDRAWN);
-    expect(offered).toEqual({ toStatus: SportEventParticipantStatus.WITHDRAWN, rebuildsBoards: { contests: 2, leagues: 1 }, undoable: true });
+    expect(offered).toEqual({ toStatus: SportEventParticipantStatus.WITHDRAWN, boardsShowingIt: { contests: 2, leagues: 1 }, undoable: true });
 
     await expect(service.setStatus(event.id, entry.id, SportEventParticipantStatus.WITHDRAWN, ADMIN)).resolves.toEqual(offered);
     expect(entry.status).toBe(SportEventParticipantStatus.WITHDRAWN);

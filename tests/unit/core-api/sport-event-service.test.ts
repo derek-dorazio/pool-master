@@ -58,7 +58,7 @@ import { mockFn } from '../../support/mock-fn';
 import { eventChangedJob, recordingSportEventChangedNotice } from '../../support/sport-event-changed-notice';
 import { fakeLogger } from '../../support/fake-logger';
 import { expectDefined } from '../../support/expect-defined';
-import { eventLiveStandingsJob } from '../../support/recording-leaderboard-rebuilds';
+import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 import { moveEventStatus } from '../../support/sport-event-status';
@@ -351,7 +351,7 @@ function playOf(place: ProviderPlace | string, startDate: Date, endDate: Date | 
 
 /** A provider event whose games are all in one place, coded by its own id, and whose feed lists its four rounds. */
 function providerEvent(externalId: string, name: string, venue: string | null, startDate: Date, endDate: Date | null, idKind: ProviderEventIdKind = ProviderEventIdKind.EVENT) {
-  return { externalId, idKind, name, venue, startDate, end: timedEnd(endDate), rounds: 4, providerSlots: [playOf(externalId, startDate, endDate)] };
+  return { externalId, idKind, name, venue, location: null, startDate, end: timedEnd(endDate), rounds: 4, providerSlots: [playOf(externalId, startDate, endDate)] };
 }
 
 /** A provider event's end as a stored instant; null for none. */
@@ -1878,14 +1878,16 @@ describe('SportEventService — read, update, delete', () => {
     expect(updated.event).toMatchObject({ name: 'Renamed', venue: undefined });
   });
 
-  it('refuses a synced event\'s changed name or venue without a note, and a cleared venue with one (#3285)', async () => {
+  it('refuses a synced event\'s changed name, venue or location without a note, and a cleared venue with one (#3285, #3710)', async () => {
     const { store, service } = setup();
     const event = store.addEvent({ venue: 'Old Course' });
 
     await expect(service.updateEvent(event.id, { venue: 'New Course' }, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
     await expect(service.updateEvent(event.id, { venue: null }, ADMIN_EDIT)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR', statusCode: 409 });
+    // A location the feed states is corrected as its venue is, with a note (#3710).
+    await expect(service.updateEvent(event.id, { location: 'Fife' }, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
     // A name or venue sent as it stands is no change, and needs no note.
-    await expect(service.updateEvent(event.id, { venue: 'Old Course', location: 'Fife' }, { userId: 'admin-1', note: null })).resolves.toMatchObject({ event: { venue: 'Old Course', location: 'Fife' } });
+    await expect(service.updateEvent(event.id, { venue: 'Old Course', autoLifecycleEnabled: false }, { userId: 'admin-1', note: null })).resolves.toMatchObject({ event: { venue: 'Old Course', autoLifecycleEnabled: false } });
   });
 
   it('derives an event\'s statuses with the edit that switches its automatic lifecycle back on, so it catches up with its slots, and not while it stays on or goes off', async () => {
@@ -2003,20 +2005,20 @@ describe('SportEventService — a start the feed moves keeps the round schedule 
     expect(roundsOf(built.store, built.eventId)).toEqual(before);
   });
 
-  it('writes the event\'s rebuild job with an admin edit, and with a moved start alongside the leagues\' notice, waking the runner after each (#1466)', async () => {
+  it('writes the event\'s live standings job with an admin edit, and with a moved start alongside the leagues\' notice, waking the runner after each (#1466)', async () => {
     const domainEvents = new RecordingDomainEvents();
     const notice = recordingSportEventChangedNotice();
     const built = await feedEvent(SportEventStatus.SCHEDULED, notice, domainEvents);
     built.store.backgroundJobs.length = 0;
     domainEvents.changedSportEventIds.length = 0;
 
-    await built.service.updateEvent(built.eventId, { location: 'Pebble Beach' }, ADMIN_EDIT);
+    await built.service.updateEvent(built.eventId, { autoLifecycleEnabled: false }, ADMIN_EDIT);
     await feedMovesStart(built, 1);
 
     expect(built.store.backgroundJobs).toEqual([ eventLiveStandingsJob(built.eventId, adminStart()), eventChangedJob(built.eventId, 'RESCHEDULED'), eventLiveStandingsJob(built.eventId, SYSTEM_START)]);
     expect(domainEvents.changedSportEventIds).toEqual([built.eventId, built.eventId]);
   });
-  it('writes no rebuild job and moves no results version for an admin edit that sends every value as it was (#3113)', async () => {
+  it('writes no live standings job and moves no results version for an admin edit that sends every value as it was (#3113)', async () => {
     const built = await feedEvent(SportEventStatus.SCHEDULED, recordingSportEventChangedNotice(), new RecordingDomainEvents());
     await built.service.updateEvent(built.eventId, { name: 'Renamed Open', venue: 'Augusta National', location: 'Augusta, GA' }, ADMIN_EDIT);
     built.store.backgroundJobs.length = 0;
@@ -2074,6 +2076,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
       slotStatuses: stubInstance(AdminSlotStatusService, {}),
       slotResettles: stubInstance(SlotResettleService, {}),
       slotGames: stubInstance(SeasonSlotGamesService, {}),
+      unplacedGames: { unplacedGames: () => Promise.reject(new Error('Not called here')) },
       slotWindows: stubInstance(SeasonSlotWindowService, {}),
       lockTimes: stubInstance(LockTimeService, {}),
       jobs: { enqueueAll: async () => 0 },

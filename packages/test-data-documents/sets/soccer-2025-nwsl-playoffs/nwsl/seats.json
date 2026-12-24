@@ -1,0 +1,81 @@
+[
+  {
+    "eventExternalId": "nwsl-playoffs-2025",
+    "seats": [
+      {
+        "teamExternalId": "nwsl-kansas-city-current",
+        "seedGroupCode": "LEAGUE",
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": null
+      },
+      {
+        "teamExternalId": "nwsl-washington-spirit",
+        "seedGroupCode": "LEAGUE",
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": null
+      },
+      {
+        "teamExternalId": "nwsl-portland-thorns-fc",
+        "seedGroupCode": "LEAGUE",
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": null
+      },
+      {
+        "teamExternalId": "nwsl-orlando-pride",
+        "seedGroupCode": "LEAGUE",
+        "conferenceCode": null,
+        "seed": 4,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": null
+      },
+      {
+        "teamExternalId": "nwsl-seattle-reign-fc",
+        "seedGroupCode": "LEAGUE",
+        "conferenceCode": null,
+        "seed": 5,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": null
+      },
+      {
+        "teamExternalId": "nwsl-san-diego-wave-fc",
+        "seedGroupCode": "LEAGUE",
+        "conferenceCode": null,
+        "seed": 6,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": null
+      },
+      {
+        "teamExternalId": "nwsl-racing-louisville-fc",
+        "seedGroupCode": "LEAGUE",
+        "conferenceCode": null,
+        "seed": 7,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": null
+      },
+      {
+        "teamExternalId": "nwsl-gotham-fc",
+        "seedGroupCode": "LEAGUE",
+        "conferenceCode": null,
+        "seed": 8,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": null
+      }
+    ],
+    "seedGroupNames": [],
+    "playInLinks": []
+  }
+]

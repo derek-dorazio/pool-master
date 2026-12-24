@@ -15,6 +15,8 @@
  *   due by then loads: the fields at first, then each game's scores as the suite plays it.
  * - `headToHeadSeason` keeps a head-to-head Season's description and loads it again as the suite
  *   adds finals to it, the way a game feed restates a Season.
+ * - `strokePlaySeason` is its twin for a stroke-play Season: a tournament starts, then its rounds
+ *   are played one day at a time.
  * - `deleteTestDataLeagues` removes the leagues and everything loaded into them.
  *
  * Scaffolding only: no assertions and no test-specific data here.
@@ -30,6 +32,7 @@ import {
   readCommittedSet,
   setForLeague,
   sendDocumentSet,
+  strokePlayDocuments,
   type DocumentSet,
   type DocumentSource,
   type EventSeats,
@@ -38,6 +41,7 @@ import {
   type HeadToHeadGame,
   type HeadToHeadSeason,
   type SendRow,
+  type StrokePlayEvent,
   type TestDataDocument,
   type WeekOffset,
 } from '@poolmaster/test-data-documents';
@@ -276,7 +280,16 @@ export function headToHeadSeason(
    * just past, by the package's one function for it (`playedThrough`): a later game has kicked off
    * only once every earlier one has.
    */
-  const stated = () => (startedThrough === null ? set() : playedThrough(set(), { through: startedThrough, offset: calendar.offset, startedAt }));
+  /** When the helper's last load ended. */
+  let loadedAt = new Date(0);
+  /** The last load before the latest kickoff: no restated start is earlier, as that load can have set a game's teams. */
+  let startedAfter = new Date(0);
+  const sent = async (rows: Promise<SendRow[]>) => {
+    const answer = await rows;
+    loadedAt = new Date();
+    return answer;
+  };
+  const stated = () => (startedThrough === null ? set() : playedThrough(set(), { through: startedThrough, offset: calendar.offset, startedAt, loadedAt: startedAfter }));
   /** Rewrites the games named, each through `change`; refuses a game the Season does not describe. */
   const restate = (named: readonly DescribedGame[], change: (game: HeadToHeadGame, at: number) => HeadToHeadGame) => {
     const keys = named.map(keyOf);
@@ -304,12 +317,13 @@ export function headToHeadSeason(
     if (through === startedThrough) return;
     startedThrough = through;
     startedAt = new Date(Date.now() - 60_000);
+    startedAfter = loadedAt;
   };
   return {
-    load: (client) => sendTestData(client, set(), calendar),
+    load: (client) => sent(sendTestData(client, set(), calendar)),
     kickOff: (client, games) => {
       startNow(games);
-      return sendTestData(client, stated(), calendar);
+      return sent(sendTestData(client, stated(), calendar));
     },
     play: (client, results) => {
       startNow(results.filter((result) => 'final' in result));
@@ -320,11 +334,66 @@ export function headToHeadSeason(
       });
       // Every game stated so far stands once the last of them is over.
       const lastEnd = Math.max(...events.flatMap((event) => event.matches.flatMap((match) => match.games)).filter(settled).map(endOf));
-      return sendTestData(client, stated(), calendar, new Date(lastEnd).toISOString());
+      return sent(sendTestData(client, stated(), calendar, new Date(lastEnd).toISOString()));
     },
   };
 }
 
+/**
+ * A stroke-play Season a suite describes and plays, the twin of `headToHeadSeason`: `load` sends
+ * its events and fields ahead of play; `start` states that an event has begun (its start restated
+ * as just past, through the package's `playedThrough`); `playThrough` sends the event's scores
+ * once `round` rounds are played, with the sender's clock at the end of that round's day, so the
+ * SCORES document due then loads through the scores sync. The last round's states the event final.
+ */
+export type TestStrokePlaySeason = {
+  load(client: Client): Promise<SendRow[]>;
+  start(client: Client, eventExternalId: string): Promise<SendRow[]>;
+  playThrough(client: Client, eventExternalId: string, round: number): Promise<SendRow[]>;
+};
+
+export function strokePlaySeason(league: TestDataLeague, calendar: TestDataCalendar, description: { events: readonly StrokePlayEvent[] }): TestStrokePlaySeason {
+  const set = () => testDataSetOf(league, strokePlayDocuments({ source: league.source, providerSeasonId: league.providerSeasonId, events: description.events }));
+  /** The latest start, in last season's dates, of an event stated as begun; null before any has. */
+  let startedThrough: string | null = null;
+  let startedAt = new Date();
+  const eventOf = (externalId: string) => {
+    const event = description.events.find((each) => each.externalId === externalId);
+    if (event === undefined) throw new Error(`The Season describes no event "${externalId}"`);
+    return event;
+  };
+  /** The event has begun, and with it every event that starts no later. */
+  const startNow = (externalId: string) => {
+    const start = `${eventOf(externalId).startDay}T00:00:00.000Z`;
+    if (startedThrough !== null && start <= startedThrough) return;
+    startedThrough = start;
+    startedAt = new Date(Date.now() - 60_000);
+    startedAfter = loadedAt;
+  };
+  /** When the helper's last load ended, and the last load before the latest start: no restated start is earlier. */
+  let loadedAt = new Date(0);
+  let startedAfter = new Date(0);
+  const sent = async (rows: Promise<SendRow[]>) => {
+    const answer = await rows;
+    loadedAt = new Date();
+    return answer;
+  };
+  const stated = () => (startedThrough === null ? set() : playedThrough(set(), { through: startedThrough, offset: calendar.offset, startedAt, loadedAt: startedAfter }));
+  return {
+    load: (client) => sent(sendTestData(client, set(), calendar)),
+    start: (client, eventExternalId) => {
+      startNow(eventExternalId);
+      return sent(sendTestData(client, stated(), calendar));
+    },
+    playThrough: (client, eventExternalId, round) => {
+      const event = eventOf(eventExternalId);
+      if (round < 1 || round > event.rounds) throw new Error(`"${eventExternalId}" plays rounds 1 to ${String(event.rounds)}`);
+      startNow(eventExternalId);
+      const roundDayEnds = new Date(Date.parse(`${event.startDay}T00:00:00.000Z`) + round * DAY_MS).toISOString();
+      return sent(sendTestData(client, stated(), calendar, roundDayEnds));
+    },
+  };
+}
 /**
  * One event of a committed set, addressed to a league of the test's own that copies the
  * definitions the event is placed by from the set's real league: each of `slotKeys` is a

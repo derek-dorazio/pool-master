@@ -114,7 +114,7 @@ import {
   LeaderboardKind,
   leaderboardKindOf,
   nextKickoffAfter,
-} from './leaderboard-snapshots';
+} from './leaderboard-kinds';
 import { LeaderboardCache, narrowedEtag, type BoardSubject, type LeaderboardStore } from './leaderboard-cache';
 import { leaderboardKeysOf } from './leaderboard-keys';
 import { boardWeekGames, gamePickTeamOf, teamByFieldRow, weekGameFieldRowIds, weekGameSidesOf } from '../selections/week-games';
@@ -285,7 +285,7 @@ export interface ComputedLeaderboard {
   validUntil: Date | null;
 }
 
-/** A stored board, tagged with the leaderboard it is (#1435): a contest has one kind of board. */
+/** A computed board, tagged with the leaderboard it is (#1435): a contest has one kind of board. */
 interface StoredBoards {
   [LeaderboardKind.ROSTER]: ContestLeaderboardResponse;
   [LeaderboardKind.BRACKET]: BracketLeaderboardResponse;
@@ -882,7 +882,7 @@ export class ContestService {
 
   /**
    * A board read narrowed to My entries and a search (#3173), the one step every leaderboard read
-   * takes after its board is found or computed: the stored board stays whole for every reader, and
+   * takes after its board is found or computed: the kept board stays whole for every reader, and
    * the viewer's team is read only when My entries is asked.
    */
   private async narrowedRead<Board extends { entries: Array<{ squadId: string; entryName: string; squadName: string }> }>(
@@ -898,11 +898,11 @@ export class ContestService {
 
   /** The roster board of the shown event: `sportEventId`, else the default board of the latest revealed one. */
   private async rosterBoardOf(head: ContestHead, requestedSportEventId: string | undefined): Promise<LeaderboardRead<ContestLeaderboardResponse>> {
-    if (requestedSportEventId === undefined) return this.leaderboardSnapshotOf(head, LeaderboardKind.ROSTER, DEFAULT_BOARD);
+    if (requestedSportEventId === undefined) return this.cachedLeaderboardOf(head, LeaderboardKind.ROSTER, DEFAULT_BOARD);
     // An event's board is kept on its first covered slot (#2016), until slots are shown by id (#2016 part C).
     const shownSlot = firstCoveredSlotOfEvent(await this.contestOfHead(head), requestedSportEventId);
     if (shownSlot === null) throw eventNotInContest();
-    return this.leaderboardSnapshotOf(head, LeaderboardKind.ROSTER, shownSlot);
+    return this.cachedLeaderboardOf(head, LeaderboardKind.ROSTER, shownSlot);
   }
 
   /**
@@ -910,7 +910,7 @@ export class ContestService {
    * inputs' key is unchanged and no start has revealed picks since, else computed now. A contest
    * whose board is not of `kind` computes, which refuses it as that leaderboard's read does.
    */
-  private async leaderboardSnapshotOf<Kind extends LeaderboardKind>(head: ContestHead, kind: Kind, shownSlot: string | null): Promise<LeaderboardRead<StoredBoardOf<Kind>>> {
+  private async cachedLeaderboardOf<Kind extends LeaderboardKind>(head: ContestHead, kind: Kind, shownSlot: string | null): Promise<LeaderboardRead<StoredBoardOf<Kind>>> {
     const read = await this.leaderboards.get({ contestId: head.id, kind, shownSlot });
     return { etag: read.etag, board: boardOfKind(head.id, read.board.stored, kind) };
   }
@@ -1168,7 +1168,7 @@ export class ContestService {
    */
   async getBracketLeaderboard(contestId: string, requesterUserId: string, narrowing: { mine?: boolean } = {}): Promise<LeaderboardRead<BracketLeaderboardResponse>> {
     const head = await this.leaderboardContest(contestId, requesterUserId);
-    return this.narrowedRead(head, requesterUserId, await this.leaderboardSnapshotOf(head, LeaderboardKind.BRACKET, DEFAULT_BOARD), narrowing);
+    return this.narrowedRead(head, requesterUserId, await this.cachedLeaderboardOf(head, LeaderboardKind.BRACKET, DEFAULT_BOARD), narrowing);
   }
 
   /**
@@ -1262,7 +1262,7 @@ export class ContestService {
    */
   async getPickEmLeaderboard(contestId: string, requesterUserId: string, narrowing: { mine?: boolean } = {}): Promise<LeaderboardRead<PickEmLeaderboardResponse>> {
     const head = await this.leaderboardContest(contestId, requesterUserId);
-    return this.narrowedRead(head, requesterUserId, await this.leaderboardSnapshotOf(head, LeaderboardKind.PICK_EM, DEFAULT_BOARD), narrowing);
+    return this.narrowedRead(head, requesterUserId, await this.cachedLeaderboardOf(head, LeaderboardKind.PICK_EM, DEFAULT_BOARD), narrowing);
   }
 
   /** The same pick'em leaderboard for a contest already in hand, with no reader to check: what the week results emails read (#877). */
@@ -1507,7 +1507,7 @@ export class ContestService {
    */
   async getSurvivorLeaderboard(contestId: string, requesterUserId: string, narrowing: { mine?: boolean } = {}): Promise<LeaderboardRead<SurvivorLeaderboardResponse>> {
     const head = await this.leaderboardContest(contestId, requesterUserId);
-    return this.narrowedRead(head, requesterUserId, await this.leaderboardSnapshotOf(head, LeaderboardKind.SURVIVOR, DEFAULT_BOARD), narrowing);
+    return this.narrowedRead(head, requesterUserId, await this.cachedLeaderboardOf(head, LeaderboardKind.SURVIVOR, DEFAULT_BOARD), narrowing);
   }
 
   /** The same survivor leaderboard for a contest already in hand, with no reader to check: what the week results emails read (#877). */
@@ -2003,7 +2003,7 @@ export class ContestService {
 
   /**
    * A leaderboard's contest as a poll needs it (#2089): its own row alone, which says whether a
-   * stored board is current. The route's gate has checked the reader is a member of its league.
+   * kept board is current. The route's gate has checked the reader is a member of its league.
    */
   private async leaderboardContest(contestId: string, requesterUserId: string): Promise<ContestHead> {
     const head = await this.deps.contests.findHeadById(contestId);

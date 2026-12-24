@@ -494,13 +494,13 @@ function scoreText(definitionId: ParticipantScoringDefinitionId, score: number |
 }
 
 /**
- * A stored leaderboard (#1435) as the API answers it: the board it holds, which was mapped by
+ * A leaderboard read (#3114) as the API answers it: the board it holds, which was mapped by
  * `toContestLeaderboardResponse` when it was computed.
  */
-export function toContestLeaderboardSnapshotResponse(
-  snapshot: { board: ContestLeaderboardResponse },
+export function toContestLeaderboardReadResponse(
+  read: { board: ContestLeaderboardResponse },
 ): ContestLeaderboardResponse {
-  return snapshot.board;
+  return read.board;
 }
 
 /**

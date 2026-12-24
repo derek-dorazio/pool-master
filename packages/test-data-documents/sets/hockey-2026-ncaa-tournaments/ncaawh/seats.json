@@ -1,0 +1,126 @@
+[
+  {
+    "eventExternalId": "ncaawh-tournament-2026",
+    "seats": [
+      {
+        "teamExternalId": "ncaawh-ohio-state-buckeyes",
+        "seedGroupCode": "NATIONAL",
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": null
+      },
+      {
+        "teamExternalId": "ncaawh-wisconsin-badgers",
+        "seedGroupCode": "NATIONAL",
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": null
+      },
+      {
+        "teamExternalId": "ncaawh-penn-state-nittany-lions",
+        "seedGroupCode": "NATIONAL",
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": null
+      },
+      {
+        "teamExternalId": "ncaawh-minnesota-golden-gophers",
+        "seedGroupCode": "NATIONAL",
+        "conferenceCode": null,
+        "seed": 4,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": null
+      },
+      {
+        "teamExternalId": "ncaawh-northeastern-huskies",
+        "seedGroupCode": "NATIONAL",
+        "conferenceCode": null,
+        "seed": 5,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": null
+      },
+      {
+        "teamExternalId": "ncaawh-minnesota-duluth-bulldogs",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": {
+          "matchNumber": 1,
+          "sideNumber": 1
+        },
+        "unseeded": null,
+        "groupSetSeat": null
+      },
+      {
+        "teamExternalId": "ncaawh-yale-bulldogs",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": {
+          "matchNumber": 1,
+          "sideNumber": 2
+        },
+        "unseeded": null,
+        "groupSetSeat": null
+      },
+      {
+        "teamExternalId": "ncaawh-princeton-tigers",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": {
+          "matchNumber": 2,
+          "sideNumber": 1
+        },
+        "unseeded": null,
+        "groupSetSeat": null
+      },
+      {
+        "teamExternalId": "ncaawh-uconn-huskies",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": {
+          "matchNumber": 2,
+          "sideNumber": 2
+        },
+        "unseeded": null,
+        "groupSetSeat": null
+      },
+      {
+        "teamExternalId": "ncaawh-franklin-pierce-ravens",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": {
+          "matchNumber": 3,
+          "sideNumber": 1
+        },
+        "unseeded": null,
+        "groupSetSeat": null
+      },
+      {
+        "teamExternalId": "ncaawh-quinnipiac-bobcats",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": {
+          "matchNumber": 3,
+          "sideNumber": 2
+        },
+        "unseeded": null,
+        "groupSetSeat": null
+      }
+    ],
+    "seedGroupNames": [],
+    "playInLinks": []
+  }
+]

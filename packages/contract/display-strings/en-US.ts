@@ -120,6 +120,11 @@ export const enUS = {
       COMPLETED: 'Completed',
       CANCELLED: 'Cancelled',
     },
+    UnplacedProviderGameReason: {
+      ROUND_NOT_STATED: 'Names no round of its slot',
+      RESEED_PAIRED_DIFFERENTLY: 'Paired differently from the reseed',
+      FITS_NO_MATCH: 'Fits no match of its round',
+    },
     SeasonScheduleState: {
       INCOMPLETE: 'More to be announced',
       COMPLETE: 'Complete',
@@ -463,6 +468,7 @@ export const enUS = {
       SLOT_VALUATION_PRICE: 'Price',
       EVENT_NAME: 'Event name',
       EVENT_VENUE: 'Venue',
+      EVENT_LOCATION: 'Location',
       GAME_STATUS: 'Game status',
     },
     AdminOverrideSubject: {
@@ -1141,7 +1147,6 @@ export const enUS = {
       CONTEST_RESULTS_CORRECTED_EMAILS: 'Results corrected',
       SETTLE_GAME_CONTESTS: 'Settle game contests',
       SETTLE_GAME_CONTEST: 'Settle a game contest',
-      REBUILD_LEADERBOARDS: 'Rebuild leaderboards',
       SYNC_LEAGUE_EVENTS: 'Event list',
       RELEASE_SPORT_EVENT: 'Release check',
       VALUE_SYNCED_FIELD: 'Tiers and prices',
@@ -1189,7 +1194,6 @@ export const enUS = {
       EMAIL: 'Email',
       SETTLEMENT: 'Settlement',
       RELEASE: 'Release',
-      LEADERBOARD: 'Leaderboard',
       STATUS: 'Status and dates',
       CHAMPIONSHIP: 'Championship',
       PLAYERS: 'Players',

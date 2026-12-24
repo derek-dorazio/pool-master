@@ -168,7 +168,8 @@ const FieldEntrySchema = z.object({
   /**
    * A play-in seat with no seed line of its own (the NCAA's First Four): the play-in slot's match
    * the entry starts in and its side, in place of `seed` and `seedGroup`. The team takes the seed
-   * of the seat its match's winner is linked to (the event's `playInLinks`).
+   * of the seat its match's winner is linked to (the event's `playInLinks`, or the league's own
+   * links where the format fixes them), and none where that seat is unseeded (#3695).
    */
   playIn: z.object({ matchNumber: z.number().int().min(1), sideNumber: z.number().int().min(1).max(2) }).strict().optional(),
   /**
@@ -177,6 +178,13 @@ const FieldEntrySchema = z.object({
    * pairs), in place of `seed` and `seedGroup`. The team has no seed.
    */
   unseeded: z.object({ slotKey: z.string().regex(/^[A-Z][A-Z0-9_]*$/), matchNumber: z.number().int().min(1), sideNumber: z.number().int().min(1).max(2) }).strict().optional(),
+  /**
+   * A seat whose group the Season sets (#3693): a seat the format fixes for a seed whose group
+   * depends on the year (a Euro round-of-16 seat for one of the four best third-placed teams), by
+   * its slot, match and side. The entry's `seed` and `seedGroup` are its seed and its group this
+   * Season, which the seat takes with the team.
+   */
+  groupSetSeat: z.object({ slotKey: z.string().regex(/^[A-Z][A-Z0-9_]*$/), matchNumber: z.number().int().min(1), sideNumber: z.number().int().min(1).max(2) }).strict().optional(),
   /**
    * Test data only (RESULTS): made-up odds to win, stored on the field row. A non-golf field
    * states them for every entry or for none (a set gathered from a feed, which sends no odds,
@@ -314,6 +322,9 @@ const EventSchema = z.object({
    * Where each play-in match's winner goes this Season (10h.2f.2): the main-round seat of a seed in
    * a seed group, which holds no team of its own. The loader sets them through the Season play-in
    * links route, as a root admin keys them in. One per play-in match its field entries start in.
+   * Left out where the league's format fixes where each winner goes (the NCAA women's hockey first
+   * round, #3695): the play-in slot's definition links them, every Season copies the links, and the
+   * loader refuses a play-in match its Season links nowhere.
    */
   playInLinks: z.array(z.object({
     matchNumber: z.number().int().min(1),
@@ -496,8 +507,9 @@ function bracketProblems(event: SportDataEvent, matches: readonly SportDataMatch
 
 /**
  * The play-in seats' problems: an entry on a play-in seat has no seed line; each play-in match
- * seats two teams, on sides 1 and 2, and links its winner to one main-round seat that no field
- * entry holds; and each link is for a play-in match the field seats.
+ * seats two teams, on sides 1 and 2, and, where the event states its links, links its winner to
+ * one main-round seat that no field entry holds; and each link is for a play-in match the field
+ * seats. An event that states no links leaves them to the league's definition (#3695).
  */
 function playInProblems(event: Pick<SportDataEvent, 'field' | 'playInLinks'>): string[] {
   const problems: string[] = [];
@@ -509,7 +521,7 @@ function playInProblems(event: Pick<SportDataEvent, 'field' | 'playInLinks'>): s
     const sides = seated.filter((entry) => entry.matchNumber === matchNumber).map((entry) => entry.sideNumber).sort((left, right) => left - right);
     if (!(sides.length === 2 && sides.includes(1) && sides.includes(2))) problems.push(`play-in match ${String(matchNumber)} seats ${String(sides.length)} teams on sides ${sides.join(', ') || 'none'}, not one on each of sides 1 and 2`);
     const targets = links.filter((link) => link.matchNumber === matchNumber);
-    if (targets.length !== 1) problems.push(`play-in match ${String(matchNumber)} has ${String(targets.length)} winner links, not one`);
+    if (event.playInLinks !== undefined && targets.length !== 1) problems.push(`play-in match ${String(matchNumber)} has ${String(targets.length)} winner links, not one`);
   }
   for (const link of links) {
     if (!matchNumbers.includes(link.matchNumber)) problems.push(`a play-in link is for match ${String(link.matchNumber)}, which no field entry starts in`);
@@ -600,6 +612,9 @@ function checkLeague(league: SportDataLeague, file: ParsedSportDataFile, hasPar:
     for (const problem of playInProblems(event)) problems.push(`${where}: ${problem}.`);
     for (const entry of event.field.filter((each) => each.unseeded !== undefined && (each.seed != null || each.seedGroup !== undefined || each.playIn !== undefined))) {
       problems.push(`${where}: ${entry.player} holds an unseeded place, so it has no seed, seedGroup or playIn of its own.`);
+    }
+    for (const entry of event.field.filter((each) => each.groupSetSeat !== undefined && (each.seed == null || each.seedGroup === undefined || each.playIn !== undefined || each.unseeded !== undefined))) {
+      problems.push(`${where}: ${entry.player} holds a seat whose group the Season sets, so it states its seed and seedGroup, and no playIn or unseeded place.`);
     }
     for (const entry of event.field) {
       if (!playerKeys.has(entry.player)) problems.push(`${where}: ${entry.player} is not in ${league.name}'s players.`);

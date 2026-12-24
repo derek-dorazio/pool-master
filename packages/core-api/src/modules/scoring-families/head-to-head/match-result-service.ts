@@ -92,10 +92,10 @@ import {
 import { SportEventError } from '../../events/errors';
 import { seriesStandingOf } from './series-standing';
 import type { JobsForWrite } from '../../background-jobs/background-job-queue';
-import { DomainEventType, type DomainEvents, type ReseededRoundReady, type WriterDomainEvent, type ResultChange as EventResultChange } from '../../domain-events';
-import { reseededRounds } from '../../events/bracket-reseed';
+import { DomainEventType, type DomainEvents, type MatchesPlaceable, type WriterDomainEvent, type ResultChange as EventResultChange } from '../../domain-events';
+import { matchesPlaceableAfter } from '../../events/bracket-reseed';
 import { formsNoBracket } from '../../events/sport-event-bracket-service';
-import type { ChangedGame, ResultChange, SettledSlotCorrections } from '../settled-slot-corrections';
+import type { ChangedGame, ResultChange, SettledSlotCorrections, SettledSlotsAsked } from '../settled-slot-corrections';
 
 /** One side's part of a result: its score (games won, for a series) and its shoot-out kicks scored. */
 interface SideResultInput {
@@ -133,7 +133,8 @@ export interface MatchResultServiceDeps {
   sportEvents: Pick<SportEventRepository, 'findById'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'applyResult' | 'saveGamePeriodScores'>;
   /** A side's final score in a Game that is not a decided single game's result, written as the feed's Game scores are (#3284). */
-  games: Pick<SportEventRoundMatchGameRepository, 'applySync'>;
+  /** And the Games' ids at the field's provider, which say whether a match a result completes is linked to a feed game yet (#3734). */
+  games: Pick<SportEventRoundMatchGameRepository, 'applySync' | 'findBySportEvent'>;
   /** What follows each result and score it writes (#1946): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>;
   /**
@@ -169,6 +170,27 @@ export function storedResultSides(match: SportEventRoundMatch, result: ResultSid
 /** A series side's Games won, as stored. */
 function seriesWinsOf(match: SportEventRoundMatch, sideNumber: number): number {
   return match.games.filter((game) => gameWinnerSideNumber(game) === sideNumber).length;
+}
+
+/** A single game's status the feed states, for its status owner to write (#3748). */
+export interface FedGameStatusMove {
+  gameId: string;
+  status: MatchStatus;
+}
+
+/** What the status owner did with one move the feed states, the move as the caller asked it: written, with what it raised, or refused. */
+export type FedGameStatusOutcome<Move extends FedGameStatusMove = FedGameStatusMove> = Move & (
+  | { written: { after: SportEventRoundMatch[]; wrote: EventWrite[]; decided: boolean } }
+  | { refused: SportEventError }
+);
+
+/**
+ * The slot and Game a result on this match changes, as the settled-slot rule is asked of it (18.B):
+ * its slot, and a single game's Game 1, which a squares contest is played on.
+ */
+export function resultChangeOf(sportEventId: string, match: SportEventRoundMatch): ResultChange {
+  const gameOne = match.slot.seriesGames === 1 ? gameNumbered(match, 1) : null;
+  return { sportEventId, seasonSlotIds: [match.slot.seasonSlotId], changedGames: gameOne === null ? [] : [{ id: gameOne.id, seasonSlotId: match.slot.seasonSlotId }] };
 }
 
 /**
@@ -362,14 +384,16 @@ export class MatchResultService {
    * It asks the publisher's own rule again at the write (`eventTakesScores`): a draft that plays only
    * rounds of games takes the result (#3278), any other draft answers 409 SPORT_EVENT_NOT_RELEASED, as
    * the admin's entry does, and an event past its correction window 409 SPORT_EVENT_TAKES_NO_SCORES.
+   * `settled` is the match's settled slots as the feed's batch asked them once for all its finals
+   * (`SettledSlotCorrections.askEach`, #3766); without it the write asks them itself.
    */
-  async recordResult(sportEventId: string, place: MatchPlace, input: MatchResultInput, facts: FedFactsWrite): Promise<SportEventRoundMatch[]> {
+  async recordResult(sportEventId: string, place: MatchPlace, input: MatchResultInput, facts: FedFactsWrite, settled?: SettledSlotsAsked): Promise<SportEventRoundMatch[]> {
     // The feed's batch holds the event's lock already (#3501); taken again here, it is the same lock.
     await this.lockEvent(sportEventId);
     const { sportEvent, bracket, match } = await this.loadResultMatch(sportEventId, place, (event) => this.requireTakesScores(event));
     // The match decided is the batch's to raise (#3113): the publisher's derivation records it, with
     // the event's new results version, once for the batch (`writeGameScores` reports it).
-    return (await this.writeResult(sportEvent, bracket, match, place, input, facts)).after;
+    return (await this.writeResult(sportEvent, bracket, match, place, input, facts, settled)).after;
   }
 
   /** The event's lock, before any read a write is decided on (#3113). */
@@ -395,6 +419,7 @@ export class MatchResultService {
     place: MatchPlace,
     input: MatchResultInput,
     facts: EnterableFactsWrite,
+    settled?: SettledSlotsAsked,
   ): Promise<{ after: SportEventRoundMatch[]; decided: EventResultChange[] }> {
     const sportEventId = sportEvent.id;
     if (match.sides.some((side) => side.sportEventParticipantId === null)) {
@@ -444,17 +469,20 @@ export class MatchResultService {
     const loserTeam = match.sides.find((side) => side.sideNumber !== input.winnerSideNumber)?.sportEventParticipantId ?? null;
     const sideFills = input.winnerSideNumber === null ? [] : [this.advance(bracket, match, winnerTeam), loserAdvance(match, loserTeam)].flatMap((fill) => (fill === null ? [] : [fill]));
     // Raised before the write (SettledSlotCorrections says why).
-    if (corrects) {
-      const changedGames = result.gameOne === null ? [] : [{ id: result.gameOne.gameId, seasonSlotId: match.slot.seasonSlotId }];
-      await this.deps.settledSlots.raiseIfSettled(sportEvent.id, [match.slot.seasonSlotId], changedGames);
+    // Any result that changes play is asked of the slot it is in, whatever the match's status was:
+    // a first result on a game its slot completed and settled without (cancelled, or put back
+    // since, #3766) raises as a correction of a final does. A slot still being played raises none.
+    if (winnerChanges || corrects) {
+      const { seasonSlotIds, changedGames } = resultChangeOf(sportEvent.id, match);
+      await this.deps.settledSlots.raiseIfSettled(sportEvent.id, seasonSlotIds, changedGames, settled);
     }
     // The game is decided: what follows (its squares contests' settling) is written with its
     // result, and the match's being decided (its contests past their cutoff going live, #2914) by
     // the caller's results step (#3113).
-    // A result that finishes the round before an open reseeded round has the event's field read
-    // again, which places the round (#3724), with its write.
-    const ready = winnerChanges ? reseededRoundReady(sportEvent, bracket, match) : null;
-    const jobs = await this.gamesDecided(sportEventId, result.gameOne === null ? [] : [result.gameOne.gameId], now, ready === null ? [] : [ready]);
+    // A result that leaves a match the field sync can now place has the event's field read again
+    // (#3724, #3734), with its write.
+    const placeable = winnerChanges ? await this.placeableAfter(sportEvent, bracket, match, sideFills) : null;
+    const jobs = await this.gamesDecided(sportEventId, result.gameOne === null ? [] : [result.gameOne.gameId], now, placeable === null ? [] : [placeable]);
     const after = await this.write(sportEvent, bracket, result, sideFills, jobs.jobs);
     jobs.queued();
     this.deps.logger?.info({ sportEventId, ...place, winnerSideNumber: input.winnerSideNumber, ending, winnerChanges, corrects }, 'Saved a match result');
@@ -497,17 +525,36 @@ export class MatchResultService {
   }
 
   /**
-   * `writeGameStatus` as the score sync takes it (#3748): the feed calling off a single game, or
-   * listing one it called off again, scheduled, postponed or under way (`FEED_WRITTEN_GAME_STATUSES`),
-   * on a released event, with the event locked in the sync's unit of work; `facts` the feed's, its
-   * moment the play start of a game it puts back under way. The same refusals as a root admin's entry. It
-   * raises nothing itself: the sync's batch reports what it wrote (`wrote`) and the match it
-   * decided (`decided`), as it does for the results it records (#3113).
+   * `writeGameStatus` as the score sync takes it (#3748): the feed calling off single games, or
+   * listing ones it called off again, scheduled, postponed or under way (`FEED_WRITTEN_GAME_STATUSES`),
+   * on a released event, with the event locked and read once for the batch in the sync's unit of
+   * work; `facts` the feed's, its moment the play start of a game it puts back under way. Each move
+   * meets the same refusals as a root admin's entry, answered per move rather than thrown, so one
+   * refused game leaves the others written. It raises nothing itself: the sync's batch reports what
+   * each wrote (`wrote`) and the match it decided (`decided`), as it does for the results it records (#3113).
    */
-  async writeFedGameStatus(sportEventId: string, gameId: string, status: MatchStatus, facts: EnterableFactsWrite): Promise<{ after: SportEventRoundMatch[]; wrote: EventWrite[]; decided: boolean }> {
+  async writeFedGameStatuses<Move extends FedGameStatusMove>(sportEventId: string, moves: readonly Move[], facts: EnterableFactsWrite): Promise<FedGameStatusOutcome<Move>[]> {
+    if (moves.length === 0) return [];
     await this.lockEvent(sportEventId);
-    const { after, moved } = await this.moveGameStatus(await this.requireReleasedBracketEvent(sportEventId), gameId, status, FEED_WRITTEN_GAME_STATUSES, facts);
-    return { after, wrote: moved === null ? [] : resultWrote(moved.from, status), decided: moved?.cancels ?? false };
+    let event: SportEvent;
+    try {
+      event = await this.requireReleasedBracketEvent(sportEventId);
+    } catch (error) {
+      if (!(error instanceof SportEventError)) throw error;
+      return moves.map((move) => ({ ...move, refused: error }));
+    }
+    const outcomes: FedGameStatusOutcome<Move>[] = [];
+    // One at a time: each move's bracket is the one the next is read against, as the feed's results are.
+    for (const move of moves) {
+      try {
+        const { after, moved } = await this.moveGameStatus(event, move.gameId, move.status, FEED_WRITTEN_GAME_STATUSES, facts);
+        outcomes.push({ ...move, written: { after, wrote: moved === null ? [] : resultWrote(moved.from, move.status), decided: moved?.cancels ?? false } });
+      } catch (error) {
+        if (!(error instanceof SportEventError)) throw error;
+        outcomes.push({ ...move, refused: error });
+      }
+    }
+    return outcomes;
   }
 
   private async writeGameStatusOf(event: SportEvent, gameId: string, status: MatchStatus): Promise<SportEventRoundMatch[]> {
@@ -746,6 +793,21 @@ export class MatchResultService {
     }
     const placed = placementOf(bracket, match);
     return placed ? sideFillOf({ id: placed.match.id, sideNumber: placed.sideNumber }, match, rowId) : null;
+  }
+
+  /**
+   * The event's field read again, when a result leaves a match its field sync can now place
+   * (`matchesPlaceableAfter`), on an event whose FIELD a provider syncs; null otherwise. A root admin
+   * places the matches of an event no feed fields.
+   */
+  private async placeableAfter(event: SportEvent, bracket: readonly SportEventRoundMatch[], match: SportEventRoundMatch, sideFills: readonly MatchSideFill[]): Promise<MatchesPlaceable | null> {
+    const field = event.kindSyncProviders.find((each) => each.syncKind === ProviderSyncKind.FIELD);
+    if (field === undefined) return null;
+    const placeable = await matchesPlaceableAfter(bracket, match, sideFills, async (matchIds) => {
+      const linked = new Set((await this.deps.games.findBySportEvent(event.id, field.providerCode)).flatMap(({ game, externalId }) => (externalId === null ? [] : [game.sportEventRoundMatchId])));
+      return new Set(matchIds.filter((id) => !linked.has(id)));
+    });
+    return placeable ? { type: DomainEventType.MATCHES_PLACEABLE, sportEventId: event.id } : null;
   }
 
   private async write(
@@ -1051,18 +1113,3 @@ export function gameStatusChangeOf(match: SportEventRoundMatch, gameId: string):
   return { sportEventId: match.sportEventId, seasonSlotIds: [match.slot.seasonSlotId], changedGames: periodsChangedOn(match, gameId) };
 }
 
-/**
- * The reseeded round a result that changes a match's winner readies (#3724), its first result or a
- * correction, or null: the round after the match's
- * is reseeded and still has an open side, every other match of the match's round is already final,
- * and a provider syncs the event's field, whose sync places the round (`placeReseededRounds`). A
- * root admin places a round of an event no feed fields.
- */
-function reseededRoundReady(event: SportEvent, bracket: readonly SportEventRoundMatch[], match: SportEventRoundMatch): ReseededRoundReady | null {
-  if (!event.kindSyncProviders.some((each) => each.syncKind === ProviderSyncKind.FIELD)) return null;
-  const roundNumber = match.roundNumber + 1;
-  if (!reseededRounds(bracket).has(roundNumber)) return null;
-  if (!bracket.some((each) => each.roundNumber === roundNumber && each.sides.some((side) => side.sportEventParticipantId === null))) return null;
-  if (bracket.some((each) => each.roundNumber === match.roundNumber && each.id !== match.id && each.status !== MatchStatus.COMPLETED)) return null;
-  return { type: DomainEventType.RESEEDED_ROUND_READY, sportEventId: event.id, roundNumber };
-}

@@ -20,7 +20,7 @@
   "testData": true,
   "provenance": {
     "gatheredAt": "2026-10-20",
-    "gatheredBy": "load-sport-data, the 2026 NCAA Division I men's and women's ice hockey tournaments as played: regions, seeds, pairings, every game's score and the title games' period scores from Wikipedia's tournament pages, cross-checked against the ESPN college hockey scoreboards, which agree on every game they carry (the men's regional finals are Wikipedia's alone). Puck drops (scheduledAt) are ESPN's where it has the game, else Wikipedia's Eastern times. Men's ranking is the overall seed and its seed the regional one; every men's game and both Frozen Fours are at neutral sites. The women's tournament seeds five teams: the six others play a first round for three quarterfinal places: each first-round winner is in the field in its quarterfinal place, seeded 6-8 by the seed it meets, and the first round itself is left out (#2184). Women's quarterfinals are at the better seed's rink. Odds to win are made up by ranking.",
+    "gatheredBy": "load-sport-data, the 2026 NCAA Division I men's and women's ice hockey tournaments as played: regions, seeds, pairings, every game's score and the title games' period scores from Wikipedia's tournament pages, cross-checked against the ESPN college hockey scoreboards, which agree on every game they carry (the men's regional finals are Wikipedia's alone). Puck drops (scheduledAt) are ESPN's where it has the game, else Wikipedia's Eastern times. Men's ranking is the overall seed and its seed the regional one, in its regional's seed group (REGION_1 to REGION_4 in bracket order, REGION_1's winner meeting REGION_2's in the Frozen Four, each named for its host), whose seats the format fixes at 1 v 4 and 2 v 3 (#3693); each game is in that seat order, the better seed on side 1; every men's game and both Frozen Fours are at neutral sites. The women's tournament seeds five teams, in one national seed group; the six others are unseeded and play a first round of three games at the rinks of seeds 1 to 3, whose winners meet seeds 1, 3 and 2 in the quarterfinals, and seed 5 meets seed 4 (#3695). The first-round games are at a neutral site, with the home team ESPN names on side 2; the quarterfinals are at the seed's rink, the seed on side 1, as the league's seats place it. Women's first-round times are ESPN's (20260312), which Wikipedia's Eastern times match. Odds to win are made up by ranking.",
     "sources": [
       {
         "name": "2026 NCAA Division I men's ice hockey tournament (Wikipedia)",
@@ -181,100 +181,116 @@
               "player": "ncaamh-michigan-wolverines",
               "ranking": 1,
               "seed": 1,
+              "seedGroup": "REGION_1",
               "oddsToWin": 4.0
             },
             {
               "player": "ncaamh-north-dakota-fighting-hawks",
               "ranking": 2,
               "seed": 1,
+              "seedGroup": "REGION_3",
               "oddsToWin": 6.0
             },
             {
               "player": "ncaamh-michigan-state-spartans",
               "ranking": 3,
               "seed": 1,
+              "seedGroup": "REGION_4",
               "oddsToWin": 8.0
             },
             {
               "player": "ncaamh-western-michigan-broncos",
               "ranking": 4,
               "seed": 1,
+              "seedGroup": "REGION_2",
               "oddsToWin": 10.0
             },
             {
               "player": "ncaamh-denver-pioneers",
               "ranking": 5,
               "seed": 2,
+              "seedGroup": "REGION_2",
               "oddsToWin": 12.0
             },
             {
               "player": "ncaamh-dartmouth-big-green",
               "ranking": 6,
               "seed": 2,
+              "seedGroup": "REGION_4",
               "oddsToWin": 14.0
             },
             {
               "player": "ncaamh-providence-friars",
               "ranking": 7,
               "seed": 2,
+              "seedGroup": "REGION_3",
               "oddsToWin": 16.0
             },
             {
               "player": "ncaamh-minnesota-duluth-bulldogs",
               "ranking": 8,
               "seed": 2,
+              "seedGroup": "REGION_1",
               "oddsToWin": 18.0
             },
             {
               "player": "ncaamh-penn-state-nittany-lions",
               "ranking": 9,
               "seed": 3,
+              "seedGroup": "REGION_1",
               "oddsToWin": 20.0
             },
             {
               "player": "ncaamh-quinnipiac-bobcats",
               "ranking": 10,
               "seed": 3,
+              "seedGroup": "REGION_3",
               "oddsToWin": 22.0
             },
             {
               "player": "ncaamh-cornell-big-red",
               "ranking": 11,
               "seed": 3,
+              "seedGroup": "REGION_2",
               "oddsToWin": 24.0
             },
             {
               "player": "ncaamh-wisconsin-badgers",
               "ranking": 12,
               "seed": 3,
+              "seedGroup": "REGION_4",
               "oddsToWin": 26.0
             },
             {
               "player": "ncaamh-minnesota-state-mavericks",
               "ranking": 13,
               "seed": 4,
+              "seedGroup": "REGION_2",
               "oddsToWin": 28.0
             },
             {
               "player": "ncaamh-uconn-huskies",
               "ranking": 14,
               "seed": 4,
+              "seedGroup": "REGION_4",
               "oddsToWin": 30.0
             },
             {
               "player": "ncaamh-merrimack-warriors",
               "ranking": 15,
               "seed": 4,
+              "seedGroup": "REGION_3",
               "oddsToWin": 32.0
             },
             {
               "player": "ncaamh-bentley-falcons",
               "ranking": 16,
               "seed": 4,
+              "seedGroup": "REGION_1",
               "oddsToWin": 34.0
             }
           ],
-          "seedGroupNames": { "REGION_1": "Loveland", "REGION_2": "Albany", "REGION_3": "Worcester", "REGION_4": "Sioux Falls" },
+          "seedGroupNames": { "REGION_1": "Albany", "REGION_2": "Loveland", "REGION_3": "Sioux Falls", "REGION_4": "Worcester" },
           "matches": [
             {
               "matchNumber": 1,
@@ -282,12 +298,12 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "ncaamh-bentley-falcons",
+                  "player": "ncaamh-michigan-wolverines",
                   "homeAway": "NONE"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "ncaamh-michigan-wolverines",
+                  "player": "ncaamh-bentley-falcons",
                   "homeAway": "NONE"
                 }
               ],
@@ -296,19 +312,19 @@
               "advancesTo": {
                 "roundNumber": 2,
                 "matchNumber": 1,
-                "sideNumber": 2
+                "sideNumber": 1
               },
-              "seedGroup": "REGION_2",
+              "seedGroup": "REGION_1",
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 1
+                    "score": 5
                   },
                   {
                     "sideNumber": 2,
-                    "score": 5
+                    "score": 1
                   }
                 ]
               }
@@ -319,12 +335,12 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "ncaamh-penn-state-nittany-lions",
+                  "player": "ncaamh-minnesota-duluth-bulldogs",
                   "homeAway": "NONE"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "ncaamh-minnesota-duluth-bulldogs",
+                  "player": "ncaamh-penn-state-nittany-lions",
                   "homeAway": "NONE"
                 }
               ],
@@ -333,19 +349,19 @@
               "advancesTo": {
                 "roundNumber": 2,
                 "matchNumber": 1,
-                "sideNumber": 1
+                "sideNumber": 2
               },
-              "seedGroup": "REGION_2",
+              "seedGroup": "REGION_1",
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 1
+                    "score": 3
                   },
                   {
                     "sideNumber": 2,
-                    "score": 3
+                    "score": 1
                   }
                 ]
               }
@@ -356,12 +372,12 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "ncaamh-minnesota-state-mavericks",
+                  "player": "ncaamh-western-michigan-broncos",
                   "homeAway": "NONE"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "ncaamh-western-michigan-broncos",
+                  "player": "ncaamh-minnesota-state-mavericks",
                   "homeAway": "NONE"
                 }
               ],
@@ -370,19 +386,19 @@
               "advancesTo": {
                 "roundNumber": 2,
                 "matchNumber": 2,
-                "sideNumber": 2
+                "sideNumber": 1
               },
-              "seedGroup": "REGION_1",
+              "seedGroup": "REGION_2",
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 1
+                    "score": 3
                   },
                   {
                     "sideNumber": 2,
-                    "score": 3
+                    "score": 1
                   }
                 ]
               }
@@ -393,12 +409,12 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "ncaamh-cornell-big-red",
+                  "player": "ncaamh-denver-pioneers",
                   "homeAway": "NONE"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "ncaamh-denver-pioneers",
+                  "player": "ncaamh-cornell-big-red",
                   "homeAway": "NONE"
                 }
               ],
@@ -407,19 +423,19 @@
               "advancesTo": {
                 "roundNumber": 2,
                 "matchNumber": 2,
-                "sideNumber": 1
+                "sideNumber": 2
               },
-              "seedGroup": "REGION_1",
+              "seedGroup": "REGION_2",
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 0
+                    "score": 5
                   },
                   {
                     "sideNumber": 2,
-                    "score": 5
+                    "score": 0
                   }
                 ]
               }
@@ -430,12 +446,12 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "ncaamh-merrimack-warriors",
+                  "player": "ncaamh-north-dakota-fighting-hawks",
                   "homeAway": "NONE"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "ncaamh-north-dakota-fighting-hawks",
+                  "player": "ncaamh-merrimack-warriors",
                   "homeAway": "NONE"
                 }
               ],
@@ -444,19 +460,19 @@
               "advancesTo": {
                 "roundNumber": 2,
                 "matchNumber": 3,
-                "sideNumber": 2
+                "sideNumber": 1
               },
-              "seedGroup": "REGION_4",
+              "seedGroup": "REGION_3",
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 0
+                    "score": 3
                   },
                   {
                     "sideNumber": 2,
-                    "score": 3
+                    "score": 0
                   }
                 ]
               }
@@ -467,12 +483,12 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "ncaamh-quinnipiac-bobcats",
+                  "player": "ncaamh-providence-friars",
                   "homeAway": "NONE"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "ncaamh-providence-friars",
+                  "player": "ncaamh-quinnipiac-bobcats",
                   "homeAway": "NONE"
                 }
               ],
@@ -481,19 +497,19 @@
               "advancesTo": {
                 "roundNumber": 2,
                 "matchNumber": 3,
-                "sideNumber": 1
+                "sideNumber": 2
               },
-              "seedGroup": "REGION_4",
+              "seedGroup": "REGION_3",
               "result": {
-                "winnerSideNumber": 1,
+                "winnerSideNumber": 2,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 5
+                    "score": 2
                   },
                   {
                     "sideNumber": 2,
-                    "score": 2
+                    "score": 5
                   }
                 ]
               }
@@ -504,12 +520,12 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "ncaamh-uconn-huskies",
+                  "player": "ncaamh-michigan-state-spartans",
                   "homeAway": "NONE"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "ncaamh-michigan-state-spartans",
+                  "player": "ncaamh-uconn-huskies",
                   "homeAway": "NONE"
                 }
               ],
@@ -518,19 +534,19 @@
               "advancesTo": {
                 "roundNumber": 2,
                 "matchNumber": 4,
-                "sideNumber": 2
+                "sideNumber": 1
               },
-              "seedGroup": "REGION_3",
+              "seedGroup": "REGION_4",
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 1
+                    "score": 2
                   },
                   {
                     "sideNumber": 2,
-                    "score": 2
+                    "score": 1
                   }
                 ]
               }
@@ -541,12 +557,12 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "ncaamh-wisconsin-badgers",
+                  "player": "ncaamh-dartmouth-big-green",
                   "homeAway": "NONE"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "ncaamh-dartmouth-big-green",
+                  "player": "ncaamh-wisconsin-badgers",
                   "homeAway": "NONE"
                 }
               ],
@@ -555,19 +571,19 @@
               "advancesTo": {
                 "roundNumber": 2,
                 "matchNumber": 4,
-                "sideNumber": 1
+                "sideNumber": 2
               },
-              "seedGroup": "REGION_3",
+              "seedGroup": "REGION_4",
               "result": {
-                "winnerSideNumber": 1,
+                "winnerSideNumber": 2,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 5
+                    "score": 1
                   },
                   {
                     "sideNumber": 2,
-                    "score": 1
+                    "score": 5
                   }
                 ]
               }
@@ -592,19 +608,19 @@
               "advancesTo": {
                 "roundNumber": 3,
                 "matchNumber": 1,
-                "sideNumber": 2
+                "sideNumber": 1
               },
-              "seedGroup": "REGION_2",
+              "seedGroup": "REGION_1",
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 3
+                    "score": 4
                   },
                   {
                     "sideNumber": 2,
-                    "score": 4
+                    "score": 3
                   }
                 ]
               }
@@ -629,19 +645,19 @@
               "advancesTo": {
                 "roundNumber": 3,
                 "matchNumber": 1,
-                "sideNumber": 1
+                "sideNumber": 2
               },
-              "seedGroup": "REGION_1",
+              "seedGroup": "REGION_2",
               "result": {
-                "winnerSideNumber": 1,
+                "winnerSideNumber": 2,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 6
+                    "score": 2
                   },
                   {
                     "sideNumber": 2,
-                    "score": 2
+                    "score": 6
                   }
                 ]
               }
@@ -666,19 +682,19 @@
               "advancesTo": {
                 "roundNumber": 3,
                 "matchNumber": 2,
-                "sideNumber": 2
+                "sideNumber": 1
               },
-              "seedGroup": "REGION_4",
+              "seedGroup": "REGION_3",
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 0
+                    "score": 5
                   },
                   {
                     "sideNumber": 2,
-                    "score": 5
+                    "score": 0
                   }
                 ]
               }
@@ -703,19 +719,19 @@
               "advancesTo": {
                 "roundNumber": 3,
                 "matchNumber": 2,
-                "sideNumber": 1
+                "sideNumber": 2
               },
-              "seedGroup": "REGION_3",
+              "seedGroup": "REGION_4",
               "result": {
-                "winnerSideNumber": 1,
+                "winnerSideNumber": 2,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 4
+                    "score": 3
                   },
                   {
                     "sideNumber": 2,
-                    "score": 3
+                    "score": 4
                   }
                 ]
               }
@@ -740,18 +756,18 @@
               "advancesTo": {
                 "roundNumber": 4,
                 "matchNumber": 1,
-                "sideNumber": 2
+                "sideNumber": 1
               },
               "result": {
-                "winnerSideNumber": 1,
+                "winnerSideNumber": 2,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 4
+                    "score": 3
                   },
                   {
                     "sideNumber": 2,
-                    "score": 3
+                    "score": 4
                   }
                 ]
               }
@@ -776,18 +792,18 @@
               "advancesTo": {
                 "roundNumber": 4,
                 "matchNumber": 1,
-                "sideNumber": 1
+                "sideNumber": 2
               },
               "result": {
-                "winnerSideNumber": 1,
+                "winnerSideNumber": 2,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 2
+                    "score": 1
                   },
                   {
                     "sideNumber": 2,
-                    "score": 1
+                    "score": 2
                   }
                 ]
               }
@@ -811,15 +827,15 @@
               "scheduledAt": "2026-04-11T21:30:00Z",
               "advancesTo": null,
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 1
+                    "score": 2
                   },
                   {
                     "sideNumber": 2,
-                    "score": 2
+                    "score": 1
                   }
                 ]
               },
@@ -829,11 +845,11 @@
                   "sides": [
                     {
                       "sideNumber": 1,
-                      "score": 1
+                      "score": 0
                     },
                     {
                       "sideNumber": 2,
-                      "score": 0
+                      "score": 1
                     }
                   ]
                 },
@@ -842,11 +858,11 @@
                   "sides": [
                     {
                       "sideNumber": 1,
-                      "score": 1
+                      "score": 0
                     },
                     {
                       "sideNumber": 2,
-                      "score": 0
+                      "score": 1
                     }
                   ]
                 }
@@ -929,62 +945,103 @@
       "events": [
         {
           "key": "ncaawh-tournament-2026",
-          "roundSlotKeys": ["QUARTERFINAL", "SEMIFINAL", "FINAL"],
+          "roundSlotKeys": ["PLAY_IN", "QUARTERFINAL", "SEMIFINAL", "FINAL"],
           "name": "NCAA Women's Ice Hockey Tournament",
           "startDate": "2026-03-12",
           "endDate": "2026-03-22",
           "venue": null,
           "location": "United States",
-          "rounds": 3,
+          "rounds": 4,
           "roundsPar": null,
           "field": [
             {
               "player": "ncaawh-ohio-state-buckeyes",
               "ranking": 1,
               "seed": 1,
+              "seedGroup": "NATIONAL",
               "oddsToWin": 4.0
             },
             {
               "player": "ncaawh-wisconsin-badgers",
               "ranking": 2,
               "seed": 2,
+              "seedGroup": "NATIONAL",
               "oddsToWin": 6.0
             },
             {
               "player": "ncaawh-penn-state-nittany-lions",
               "ranking": 3,
               "seed": 3,
+              "seedGroup": "NATIONAL",
               "oddsToWin": 8.0
             },
             {
               "player": "ncaawh-minnesota-golden-gophers",
               "ranking": 4,
               "seed": 4,
+              "seedGroup": "NATIONAL",
               "oddsToWin": 10.0
             },
             {
               "player": "ncaawh-northeastern-huskies",
               "ranking": 5,
               "seed": 5,
+              "seedGroup": "NATIONAL",
               "oddsToWin": 12.0
             },
             {
-              "player": "ncaawh-uconn-huskies",
-              "ranking": 6,
-              "seed": 6,
-              "oddsToWin": 14.0
-            },
-            {
-              "player": "ncaawh-quinnipiac-bobcats",
-              "ranking": 7,
-              "seed": 7,
-              "oddsToWin": 16.0
+              "player": "ncaawh-minnesota-duluth-bulldogs",
+              "ranking": 12,
+              "oddsToWin": 20.0,
+              "playIn": {
+                "matchNumber": 1,
+                "sideNumber": 1
+              }
             },
             {
               "player": "ncaawh-yale-bulldogs",
-              "ranking": 8,
-              "seed": 8,
-              "oddsToWin": 18.0
+              "ranking": 9,
+              "oddsToWin": 18.0,
+              "playIn": {
+                "matchNumber": 1,
+                "sideNumber": 2
+              }
+            },
+            {
+              "player": "ncaawh-princeton-tigers",
+              "ranking": 13,
+              "oddsToWin": 22.0,
+              "playIn": {
+                "matchNumber": 2,
+                "sideNumber": 1
+              }
+            },
+            {
+              "player": "ncaawh-uconn-huskies",
+              "ranking": 10,
+              "oddsToWin": 14.0,
+              "playIn": {
+                "matchNumber": 2,
+                "sideNumber": 2
+              }
+            },
+            {
+              "player": "ncaawh-franklin-pierce-ravens",
+              "ranking": 14,
+              "oddsToWin": 24.0,
+              "playIn": {
+                "matchNumber": 3,
+                "sideNumber": 1
+              }
+            },
+            {
+              "player": "ncaawh-quinnipiac-bobcats",
+              "ranking": 11,
+              "oddsToWin": 16.0,
+              "playIn": {
+                "matchNumber": 3,
+                "sideNumber": 2
+              }
             }
           ],
           "matches": [
@@ -994,20 +1051,56 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "ncaawh-yale-bulldogs",
-                  "homeAway": "AWAY"
+                  "player": "ncaawh-minnesota-duluth-bulldogs",
+                  "homeAway": "NONE"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "ncaawh-ohio-state-buckeyes",
-                  "homeAway": "HOME"
+                  "player": "ncaawh-yale-bulldogs",
+                  "homeAway": "NONE"
                 }
               ],
-              "isNeutralSite": false,
-              "scheduledAt": "2026-03-14T22:00:00Z",
+              "isNeutralSite": true,
+              "scheduledAt": "2026-03-12T22:00:00Z",
               "advancesTo": {
                 "roundNumber": 2,
                 "matchNumber": 1,
+                "sideNumber": 2
+              },
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              }
+            },
+            {
+              "matchNumber": 2,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaawh-princeton-tigers",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaawh-uconn-huskies",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2026-03-12T23:00:00Z",
+              "advancesTo": {
+                "roundNumber": 2,
+                "matchNumber": 3,
                 "sideNumber": 2
               },
               "result": {
@@ -1019,43 +1112,7 @@
                   },
                   {
                     "sideNumber": 2,
-                    "score": 6
-                  }
-                ]
-              }
-            },
-            {
-              "matchNumber": 2,
-              "roundNumber": 1,
-              "sides": [
-                {
-                  "sideNumber": 1,
-                  "player": "ncaawh-northeastern-huskies",
-                  "homeAway": "AWAY"
-                },
-                {
-                  "sideNumber": 2,
-                  "player": "ncaawh-minnesota-golden-gophers",
-                  "homeAway": "HOME"
-                }
-              ],
-              "isNeutralSite": false,
-              "scheduledAt": "2026-03-14T19:00:00Z",
-              "advancesTo": {
-                "roundNumber": 2,
-                "matchNumber": 1,
-                "sideNumber": 1
-              },
-              "result": {
-                "winnerSideNumber": 1,
-                "sides": [
-                  {
-                    "sideNumber": 1,
                     "score": 4
-                  },
-                  {
-                    "sideNumber": 2,
-                    "score": 2
                   }
                 ]
               }
@@ -1066,20 +1123,20 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "ncaawh-uconn-huskies",
-                  "homeAway": "AWAY"
+                  "player": "ncaawh-franklin-pierce-ravens",
+                  "homeAway": "NONE"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "ncaawh-penn-state-nittany-lions",
-                  "homeAway": "HOME"
+                  "player": "ncaawh-quinnipiac-bobcats",
+                  "homeAway": "NONE"
                 }
               ],
-              "isNeutralSite": false,
-              "scheduledAt": "2026-03-14T18:00:00Z",
+              "isNeutralSite": true,
+              "scheduledAt": "2026-03-13T00:00:00Z",
               "advancesTo": {
                 "roundNumber": 2,
-                "matchNumber": 2,
+                "matchNumber": 4,
                 "sideNumber": 2
               },
               "result": {
@@ -1091,43 +1148,7 @@
                   },
                   {
                     "sideNumber": 2,
-                    "score": 3
-                  }
-                ]
-              }
-            },
-            {
-              "matchNumber": 4,
-              "roundNumber": 1,
-              "sides": [
-                {
-                  "sideNumber": 1,
-                  "player": "ncaawh-quinnipiac-bobcats",
-                  "homeAway": "AWAY"
-                },
-                {
-                  "sideNumber": 2,
-                  "player": "ncaawh-wisconsin-badgers",
-                  "homeAway": "HOME"
-                }
-              ],
-              "isNeutralSite": false,
-              "scheduledAt": "2026-03-14T18:00:00Z",
-              "advancesTo": {
-                "roundNumber": 2,
-                "matchNumber": 2,
-                "sideNumber": 1
-              },
-              "result": {
-                "winnerSideNumber": 2,
-                "sides": [
-                  {
-                    "sideNumber": 1,
-                    "score": 0
-                  },
-                  {
-                    "sideNumber": 2,
-                    "score": 6
+                    "score": 4
                   }
                 ]
               }
@@ -1138,53 +1159,17 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": null,
-                  "homeAway": "NONE"
+                  "player": "ncaawh-ohio-state-buckeyes",
+                  "homeAway": "HOME"
                 },
                 {
                   "sideNumber": 2,
                   "player": null,
-                  "homeAway": "NONE"
+                  "homeAway": "AWAY"
                 }
               ],
-              "isNeutralSite": true,
-              "scheduledAt": "2026-03-20T20:00:00Z",
-              "advancesTo": {
-                "roundNumber": 3,
-                "matchNumber": 1,
-                "sideNumber": 2
-              },
-              "result": {
-                "winnerSideNumber": 2,
-                "sides": [
-                  {
-                    "sideNumber": 1,
-                    "score": 0
-                  },
-                  {
-                    "sideNumber": 2,
-                    "score": 5
-                  }
-                ]
-              }
-            },
-            {
-              "matchNumber": 2,
-              "roundNumber": 2,
-              "sides": [
-                {
-                  "sideNumber": 1,
-                  "player": null,
-                  "homeAway": "NONE"
-                },
-                {
-                  "sideNumber": 2,
-                  "player": null,
-                  "homeAway": "NONE"
-                }
-              ],
-              "isNeutralSite": true,
-              "scheduledAt": "2026-03-20T23:30:00Z",
+              "isNeutralSite": false,
+              "scheduledAt": "2026-03-14T22:00:00Z",
               "advancesTo": {
                 "roundNumber": 3,
                 "matchNumber": 1,
@@ -1195,11 +1180,119 @@
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 4
+                    "score": 6
                   },
                   {
                     "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              }
+            },
+            {
+              "matchNumber": 2,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaawh-minnesota-golden-gophers",
+                  "homeAway": "HOME"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaawh-northeastern-huskies",
+                  "homeAway": "AWAY"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-03-14T19:00:00Z",
+              "advancesTo": {
+                "roundNumber": 3,
+                "matchNumber": 1,
+                "sideNumber": 2
+              },
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 4
+                  }
+                ]
+              }
+            },
+            {
+              "matchNumber": 3,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaawh-penn-state-nittany-lions",
+                  "homeAway": "HOME"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": null,
+                  "homeAway": "AWAY"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-03-14T18:00:00Z",
+              "advancesTo": {
+                "roundNumber": 3,
+                "matchNumber": 2,
+                "sideNumber": 1
+              },
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
                     "score": 3
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              }
+            },
+            {
+              "matchNumber": 4,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaawh-wisconsin-badgers",
+                  "homeAway": "HOME"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": null,
+                  "homeAway": "AWAY"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-03-14T18:00:00Z",
+              "advancesTo": {
+                "roundNumber": 3,
+                "matchNumber": 2,
+                "sideNumber": 2
+              },
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 6
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
                   }
                 ]
               }
@@ -1220,10 +1313,50 @@
                 }
               ],
               "isNeutralSite": true,
-              "scheduledAt": "2026-03-22T20:00:00Z",
-              "advancesTo": null,
+              "scheduledAt": "2026-03-20T20:00:00Z",
+              "advancesTo": {
+                "roundNumber": 4,
+                "matchNumber": 1,
+                "sideNumber": 1
+              },
               "result": {
                 "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 5
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              }
+            },
+            {
+              "matchNumber": 2,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": null,
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": null,
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2026-03-20T23:30:00Z",
+              "advancesTo": {
+                "roundNumber": 4,
+                "matchNumber": 1,
+                "sideNumber": 2
+              },
+              "result": {
+                "winnerSideNumber": 2,
                 "sides": [
                   {
                     "sideNumber": 1,
@@ -1231,7 +1364,39 @@
                   },
                   {
                     "sideNumber": 2,
+                    "score": 4
+                  }
+                ]
+              }
+            },
+            {
+              "matchNumber": 1,
+              "roundNumber": 4,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": null,
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": null,
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2026-03-22T20:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
                     "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 3
                   }
                 ]
               },
@@ -1241,11 +1406,11 @@
                   "sides": [
                     {
                       "sideNumber": 1,
-                      "score": 2
+                      "score": 0
                     },
                     {
                       "sideNumber": 2,
-                      "score": 0
+                      "score": 2
                     }
                   ]
                 },
@@ -1254,11 +1419,11 @@
                   "sides": [
                     {
                       "sideNumber": 1,
-                      "score": 2
+                      "score": 0
                     },
                     {
                       "sideNumber": 2,
-                      "score": 0
+                      "score": 2
                     }
                   ]
                 }

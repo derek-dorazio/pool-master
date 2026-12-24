@@ -144,7 +144,7 @@ function statusMoves(sportEventParticipantId: string, toStatuses: readonly strin
   return {
     data: {
       sportEventParticipantId,
-      moves: toStatuses.map((toStatus) => ({ toStatus, rebuildsBoards: { contests, leagues: contests === 0 ? 0 : 2 }, undoable: true })),
+      moves: toStatuses.map((toStatus) => ({ toStatus, boardsShowingIt: { contests, leagues: contests === 0 ? 0 : 2 }, undoable: true })),
     },
   };
 }
@@ -284,7 +284,7 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     expect(screen.queryByTestId('root-admin-event-participant-dialog-status-WITHDRAWN')).not.toBeInTheDocument();
   });
 
-  it('withdraws a participant behind a confirmation that says first which contests\' leaderboards are rebuilt, sending the status to its own route', async () => {
+  it('withdraws a participant behind a confirmation that says first which contests\' leaderboards show the new status, sending the status to its own route', async () => {
     seed();
     setEventParticipantStatusMock.mockResolvedValue({ data: { sportEventParticipantId: 'sep-rory', consequence: null } });
     renderPage();
@@ -294,7 +294,7 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     await userEvent.click(await screen.findByTestId('root-admin-event-participant-dialog-status-WITHDRAWN'));
     expect(setEventParticipantStatusMock).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.getByTestId('root-admin-event-participant-dialog-status-consequence')).toHaveTextContent(
-      'It is marked withdrawn and leaves the field. The leaderboards of 3 contests in 2 leagues are rebuilt. This can be undone.',
+      'It is marked withdrawn and leaves the field. The leaderboards of 3 contests in 2 leagues show the new status. This can be undone.',
     ));
     await waitFor(() => expect(screen.getByTestId('root-admin-event-participant-dialog-status-confirm')).toBeEnabled());
     await userEvent.click(screen.getByTestId('root-admin-event-participant-dialog-status-confirm'));
@@ -337,7 +337,7 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     listEventParticipantStatusMovesMock.mockResolvedValue(statusMoves('sep-rory', ['WITHDRAWN'], 0));
     await userEvent.click(screen.getByTestId('root-admin-event-participant-dialog-status-WITHDRAWN'));
 
-    await waitFor(() => expect(screen.getByTestId('root-admin-event-participant-dialog-status-consequence')).toHaveTextContent('No contest has a leaderboard to rebuild.'));
+    await waitFor(() => expect(screen.getByTestId('root-admin-event-participant-dialog-status-consequence')).toHaveTextContent('No contest has a leaderboard that shows it.'));
     expect(listEventParticipantStatusMovesMock.mock.calls.length).toBe(readsBefore + 1);
   });
 

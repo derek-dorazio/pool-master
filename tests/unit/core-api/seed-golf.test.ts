@@ -508,7 +508,7 @@ describe('hockey-2026-ncaa-tournaments-test.json', () => {
   const file = readDataFile('hockey-2026-ncaa-tournaments-test.json');
   const [men, women] = file.sportLeagues.map((league) => league.events[0]);
 
-  it('is a test seed of the men\'s 16-team tournament in four regions seeded 1 to 4, every game at a neutral site', () => {
+  it('is a test seed of the men\'s 16-team tournament in four regions seeded 1 to 4, every game at a neutral site, each first-round game on its seats: 1 v 4, then 2 v 3 (#3693)', () => {
     expect([file.scope.sport, file.scope.season, file.scope.sportLeagues]).toEqual([Sport.HOCKEY, 2026, ['NCAA Men\'s Hockey', 'NCAA Women\'s Hockey']]);
     const matches = (men.matches ?? []).map(homeAwayFileMatch);
     expect(men.rounds).toBe(4);
@@ -516,24 +516,47 @@ describe('hockey-2026-ncaa-tournaments-test.json', () => {
     expect(matches.map((match) => match.roundNumber)).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 4]);
     expect(matches.every((match) => match.isNeutralSite && match.result !== undefined)).toBe(true);
     expect(new Set(matches.map((match) => match.seedGroup))).toEqual(new Set(['REGION_1', 'REGION_2', 'REGION_3', 'REGION_4', undefined]));
+    const seatOf = new Map(men.field.map((entry) => [entry.player, [entry.seedGroup, entry.seed]]));
+    const firstRound = (men.matches ?? []).filter((match) => match.roundNumber === 1);
+    expect(firstRound.map((match) => match.sides.map((side) => seatOf.get(side.player ?? '')))).toEqual([1, 2, 3, 4].flatMap((region) => [
+      [[`REGION_${String(region)}`, 1], [`REGION_${String(region)}`, 4]], [[`REGION_${String(region)}`, 2], [`REGION_${String(region)}`, 3]],
+    ]));
+    expect(Object.keys(men.seedGroupNames ?? {})).toEqual(['REGION_1', 'REGION_2', 'REGION_3', 'REGION_4']);
   });
 
-  it('seeds the women\'s three first-round winners 6 to 8 straight into the quarterfinals, each team in the field once', () => {
-    expect(women.rounds).toBe(3);
-    expect(women.field.map((entry) => [entry.player, entry.seed]).slice(5)).toEqual([
-      ['ncaawh-uconn-huskies', 6], ['ncaawh-quinnipiac-bobcats', 7], ['ncaawh-yale-bulldogs', 8],
+  it('seeds the women\'s five byes 1 to 5 in one national group and starts the six unseeded teams in three first-round play-in games, each team in the field once (#3695)', () => {
+    expect(women.rounds).toBe(4);
+    expect(women.roundSlotKeys).toEqual(['PLAY_IN', 'QUARTERFINAL', 'SEMIFINAL', 'FINAL']);
+    expect(women.field.slice(0, 5).map((entry) => [entry.seed, entry.seedGroup, entry.playIn])).toEqual([1, 2, 3, 4, 5].map((seed) => [seed, 'NATIONAL', undefined]));
+    expect(women.field.slice(5).map((entry) => [entry.player, entry.seed, entry.playIn])).toEqual([
+      ['ncaawh-minnesota-duluth-bulldogs', undefined, { matchNumber: 1, sideNumber: 1 }], ['ncaawh-yale-bulldogs', undefined, { matchNumber: 1, sideNumber: 2 }],
+      ['ncaawh-princeton-tigers', undefined, { matchNumber: 2, sideNumber: 1 }], ['ncaawh-uconn-huskies', undefined, { matchNumber: 2, sideNumber: 2 }],
+      ['ncaawh-franklin-pierce-ravens', undefined, { matchNumber: 3, sideNumber: 1 }], ['ncaawh-quinnipiac-bobcats', undefined, { matchNumber: 3, sideNumber: 2 }],
     ]);
+    expect(women.playInLinks).toBeUndefined();
     expect(new Set(women.field.map((entry) => entry.player)).size).toBe(women.field.length);
   });
 
+  it('sends the women\'s first-round winners to the quarterfinals against seeds 1, 3 and 2, and plays seed 4 against seed 5', () => {
+    const matches = women.matches ?? [];
+    expect(matches.filter((match) => match.roundNumber === 1).map((match) => [match.result?.winnerSideNumber, match.advancesTo])).toEqual([
+      [2, { roundNumber: 2, matchNumber: 1, sideNumber: 2 }], [2, { roundNumber: 2, matchNumber: 3, sideNumber: 2 }], [2, { roundNumber: 2, matchNumber: 4, sideNumber: 2 }],
+    ]);
+    expect(matches.filter((match) => match.roundNumber === 2).map((match) => match.sides.map((side) => side.player))).toEqual([
+      ['ncaawh-ohio-state-buckeyes', null], ['ncaawh-minnesota-golden-gophers', 'ncaawh-northeastern-huskies'],
+      ['ncaawh-penn-state-nittany-lions', null], ['ncaawh-wisconsin-badgers', null],
+    ]);
+  });
+
   it('ends with Denver beating Wisconsin 2-1 for the men\'s title and Wisconsin beating Ohio State 3-2 for the women\'s, each with its first two periods\' scores', () => {
+    // Denver comes from the first semifinal, so it is on side 1, which the file reads as away.
     expect(homeAwayFileMatch(expectDefined(men.matches?.[14]))).toMatchObject({
-      roundNumber: 4, advancesTo: null, result: { winner: 'HOME', homeScore: 2, awayScore: 1 },
-      periodScores: [{ periodNumber: 1, homeScore: 0, awayScore: 1 }, { periodNumber: 2, homeScore: 0, awayScore: 1 }],
+      roundNumber: 4, advancesTo: null, result: { winner: 'AWAY', homeScore: 1, awayScore: 2 },
+      periodScores: [{ periodNumber: 1, homeScore: 1, awayScore: 0 }, { periodNumber: 2, homeScore: 1, awayScore: 0 }],
     });
-    expect(homeAwayFileMatch(expectDefined(women.matches?.[6]))).toMatchObject({
-      roundNumber: 3, advancesTo: null, result: { winner: 'AWAY', homeScore: 2, awayScore: 3 },
-      periodScores: [{ periodNumber: 1, homeScore: 0, awayScore: 2 }, { periodNumber: 2, homeScore: 0, awayScore: 2 }],
+    expect(homeAwayFileMatch(expectDefined(women.matches?.[9]))).toMatchObject({
+      roundNumber: 4, advancesTo: null, result: { winner: 'HOME', homeScore: 3, awayScore: 2 },
+      periodScores: [{ periodNumber: 1, homeScore: 2, awayScore: 0 }, { periodNumber: 2, homeScore: 2, awayScore: 0 }],
     });
   });
 });
@@ -589,15 +612,19 @@ describe('baseball-2026-mlb-postseason-test.json', () => {
 // shoot-out, kept apart from the score.
 describe('soccer international knockout test seeds', () => {
   it.each([
-    ['soccer-2024-uefa-euro-test.json', 2024, 'UEFA European Championship', 16, { winner: 'HOME', homeScore: 2, awayScore: 1 }],
-    ['soccer-2024-copa-america-test.json', 2024, 'Copa América', 8, { winner: 'HOME', homeScore: 1, awayScore: 0 }],
-  ] as const)('%s is a test seed of a fixed bracket of neutral-site matches seeded by FIFA ranking, ending with its real final', (fileName, season, league, teams, final) => {
+    // Each final's winner comes from the first semifinal, on side 1, which the file reads as away.
+    ['soccer-2024-uefa-euro-test.json', 2024, 'UEFA European Championship', 16, { winner: 'AWAY', homeScore: 1, awayScore: 2 }],
+    ['soccer-2024-copa-america-test.json', 2024, 'Copa América', 8, { winner: 'AWAY', homeScore: 0, awayScore: 1 }],
+  ] as const)('%s is a test seed of a fixed bracket of neutral-site matches seated by each team\'s group and place, ending with its real final (#3693)', (fileName, season, league, teams, final) => {
     const file = readDataFile(fileName);
     const [tournament] = file.sportLeagues[0].events;
     const matches = (tournament.matches ?? []).map(homeAwayFileMatch);
 
     expect([file.scope.sport, file.scope.season, file.scope.sportLeagues, file.scope.contents]).toEqual([Sport.SOCCER, season, [league], [SportDataContent.SCHEDULE, SportDataContent.PLAYERS, SportDataContent.FIELDS, SportDataContent.BRACKET, SportDataContent.RESULTS]]);
-    expect(tournament.field.map((entry) => entry.seed)).toEqual(Array.from({ length: teams }, (_, index) => index + 1));
+    expect(tournament.field.every((entry) => /^GROUP_[A-F]$/.test(entry.seedGroup ?? '') && [1, 2, 3].includes(entry.seed ?? 0))).toBe(true);
+    // Only a third-placed team's seat takes its group each Season, so only it names its seat.
+    expect(tournament.field.every((entry) => (entry.seed === 3) === (entry.groupSetSeat !== undefined))).toBe(true);
+    expect(new Set(tournament.field.map((entry) => `${entry.seedGroup ?? ''} ${String(entry.seed)}`)).size).toBe(teams);
     expect(matches).toHaveLength(teams - 1);
     expect(matches.every((match) => match.isNeutralSite && match.result !== undefined && match.periodScores?.length === 1)).toBe(true);
     expect(matches.filter((match) => match.roundNumber > 1).every((match) => match.home === null && match.away === null)).toBe(true);

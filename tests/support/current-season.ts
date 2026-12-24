@@ -18,8 +18,8 @@ export async function makeSeasonCurrent(prisma: PrismaClient, sportLeagueId: str
   const repository = adaptersOver(prisma).sportLeagueSeasons;
   // The recompute over this league only: other suites' leagues keep theirs.
   const recompute = new CurrentSeasonRecompute({
-    findCurrentSeasonFacts: async () => {
-      const facts = await repository.findCurrentSeasonFactsOfLeague(sportLeagueId);
+    findCurrentSeasonFacts: async (now) => {
+      const facts = await repository.findCurrentSeasonFactsOfLeague(sportLeagueId, now);
       return facts === null ? [] : [facts];
     },
     setCurrentSeasons: (changes) => repository.setCurrentSeasons(changes),

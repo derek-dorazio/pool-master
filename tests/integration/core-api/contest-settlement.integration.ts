@@ -335,10 +335,9 @@ describe('golf contest settlement — which contests settle', () => {
     const prisma = getPrisma();
     const jobs = integrationBackgroundJobs();
     const service = calledVia(createContestSettlementService(integrationAdapters(), fakeLogger(), { domainEvents: testDomainEvents({ queue: jobs.queue }), ...integrationSettlementWiring() }), viaJobHandler);
-    // The settled event's board rebuild is written with the standings (#1973) and runs beside the email.
+    // The settled event's live standings job is written with the standings and runs beside the email.
     const runner = jobs.runWith({
       CONTEST_SETTLED_EMAILS: () => Promise.reject(new Error('outbox unavailable')),
-      REBUILD_LEADERBOARDS: async () => ({ changedCount: 0 }),
       SPORT_EVENT_LIVE_STANDINGS: async () => ({ changedCount: 0 }),
     });
     const { league, event, suffix } = await seedCompletedEvent();

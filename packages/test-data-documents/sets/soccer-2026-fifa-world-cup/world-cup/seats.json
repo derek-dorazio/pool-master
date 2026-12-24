@@ -33,7 +33,7 @@
         "seed": 3,
         "playIn": null,
         "unseeded": null,
-        "groupSetPlace": {
+        "groupSetSeat": {
           "slotKey": "ROUND_OF_32",
           "matchNumber": 1,
           "sideNumber": 2
@@ -86,7 +86,7 @@
         "seed": 3,
         "playIn": null,
         "unseeded": null,
-        "groupSetPlace": {
+        "groupSetSeat": {
           "slotKey": "ROUND_OF_32",
           "matchNumber": 2,
           "sideNumber": 2
@@ -123,7 +123,7 @@
         "seed": 3,
         "playIn": null,
         "unseeded": null,
-        "groupSetPlace": {
+        "groupSetSeat": {
           "slotKey": "ROUND_OF_32",
           "matchNumber": 11,
           "sideNumber": 2
@@ -144,7 +144,7 @@
         "seed": 3,
         "playIn": null,
         "unseeded": null,
-        "groupSetPlace": {
+        "groupSetSeat": {
           "slotKey": "ROUND_OF_32",
           "matchNumber": 12,
           "sideNumber": 2
@@ -165,7 +165,7 @@
         "seed": 3,
         "playIn": null,
         "unseeded": null,
-        "groupSetPlace": {
+        "groupSetSeat": {
           "slotKey": "ROUND_OF_32",
           "matchNumber": 7,
           "sideNumber": 2
@@ -186,7 +186,7 @@
         "seed": 3,
         "playIn": null,
         "unseeded": null,
-        "groupSetPlace": {
+        "groupSetSeat": {
           "slotKey": "ROUND_OF_32",
           "matchNumber": 8,
           "sideNumber": 2
@@ -239,7 +239,7 @@
         "seed": 3,
         "playIn": null,
         "unseeded": null,
-        "groupSetPlace": {
+        "groupSetSeat": {
           "slotKey": "ROUND_OF_32",
           "matchNumber": 15,
           "sideNumber": 2
@@ -276,7 +276,7 @@
         "seed": 3,
         "playIn": null,
         "unseeded": null,
-        "groupSetPlace": {
+        "groupSetSeat": {
           "slotKey": "ROUND_OF_32",
           "matchNumber": 16,
           "sideNumber": 2

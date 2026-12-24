@@ -128,10 +128,11 @@ test('scores and settles an entry on the played NFL playoffs from the NFL\'s def
   // each document goes in the order its moment came, and a result that finishes the round before a
   // reseeded round has the field read again, so a FIELD loaded before that result still places it.
   const offset = await loadedOffsetOf(a, committed);
+  const loadedAt = new Date();
   const startedAt = new Date(Date.now() - 60_000);
   const since = new Date();
   const lastDue = [...new Set(committed.documents.flatMap(({ dueAt }) => (dueAt === null ? [] : [dueAt])))].sort().at(-1) ?? '';
-  const rows = await sendDocumentSet(playedThrough(committed, { through: lastDue, offset, startedAt }), { client: a, now: () => new Date(Date.parse(lastDue) + offset.weeks * WEEK_MS), firstStartAfterMs: 0 });
+  const rows = await sendDocumentSet(playedThrough(committed, { through: lastDue, offset, startedAt, loadedAt }), { client: a, now: () => new Date(Date.parse(lastDue) + offset.weeks * WEEK_MS), firstStartAfterMs: 0 });
   expect(rows.filter((row) => !TAKEN.has(row.outcome)).map((row) => `${row.file} ${row.kind} ${row.outcome} ${row.detail}`)).toEqual([]);
   await awaitJobsIdle(a, since);
   expect((await must(getEvent({ client: a, path: { eventId } }), 'Read the playoffs')).event.status).toBe('COMPLETED');

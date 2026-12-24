@@ -10,6 +10,9 @@ function slot(id: string, sportEventId: string | null, slotKind: SlotKind, place
   return {
     id,
     seasonSlot: {
+      id,
+      startsAt: null,
+      isTestData: false,
       definition: {
         key: id,
         slotKind,

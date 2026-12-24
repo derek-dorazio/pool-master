@@ -31,8 +31,8 @@ export function actsAs(request: FastifyRequest, trigger: PersonJobTrigger): void
  * Opens each request's job start (#1861): a job the request queues records the role its route
  * requires (`actsAs`) and the signed-in person, read when the job is queued, after the gates and
  * the auth guard have run. A member's own request queues no job of its own
- * (`rules/architecture-rules.md` §4 *Service Topology*); the upkeep it asks for, such as rebuilding a contest's stale board
- * once per contest, records SYSTEM. A provider's signed delivery (`WEBHOOK_SIGNED`) records
+ * (`rules/architecture-rules.md` §4 *Service Topology*); the upkeep it starts, queued
+ * once per subject, records SYSTEM. A provider's signed delivery (`WEBHOOK_SIGNED`) records
  * WEBHOOK. A request on an invite holder's route (registering against an invitation) records SYSTEM,
  * as a member's own does. Any other request with no one signed in says nothing, so a job it queued
  * would throw.

@@ -49,7 +49,8 @@ export function headToHeadSeatsOf(league: SportDataLeague, inWindow: (day: strin
       conferenceCode: conferenceOf.get(entry.player) ?? null,
       seed: seatSeedOf(event, entry),
       playIn: entry.playIn ?? null,
-      unseeded: null,
+      unseeded: entry.unseeded ?? null,
+      groupSetSeat: entry.groupSetSeat ?? null,
     })),
     seedGroupNames: Object.entries(event.seedGroupNames ?? {}).map(([seedGroupCode, name]) => ({ seedGroupCode, name })),
     playInLinks: (event.playInLinks ?? []).map((link) => ({ matchNumber: link.matchNumber, toSeedGroupCode: link.toSeedGroup, toSeed: link.toSeed })),
@@ -57,11 +58,11 @@ export function headToHeadSeatsOf(league: SportDataLeague, inWindow: (day: strin
 }
 
 /**
- * A team's seat seed, only as the file states it: null for a play-in seat, or where the file says
+ * A team's seat seed, only as the file states it: null for a play-in seat or an unseeded place (#3695), or where the file says
  * the seat has no seed line. A seated team the file gives neither is refused, never numbered.
  */
 function seatSeedOf(event: SportDataEvent, entry: SportDataEvent['field'][number]): number | null {
-  if (entry.playIn !== undefined) return null;
+  if (entry.playIn !== undefined || entry.unseeded !== undefined) return null;
   if (entry.seed === undefined) throw new Error(`${event.name}: ${entry.player} has a bracket seat and the file gives it neither a seed nor a play-in`);
   return entry.seed;
 }

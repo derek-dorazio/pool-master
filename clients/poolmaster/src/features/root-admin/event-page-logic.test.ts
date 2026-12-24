@@ -69,8 +69,8 @@ describe('settingsRequestBody', () => {
       .toEqual({ venue: 'Royal Troon', location: 'Wirral', note: 'Moved' });
   });
 
-  it('sends a synced event\'s location alone with no note', () => {
-    expect(settingsRequestBody({ ...current, location: 'Wirral' }, current, fedName)).toEqual({ location: 'Wirral' });
+  it('sends a synced event\'s changed location alone as a correction with the note, as its feed states one', () => {
+    expect(settingsRequestBody({ ...current, location: 'Wirral', note: 'Feed has the old town' }, current, fedName)).toEqual({ location: 'Wirral', note: 'Feed has the old town' });
   });
 });
 

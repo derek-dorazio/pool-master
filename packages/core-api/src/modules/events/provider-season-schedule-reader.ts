@@ -24,13 +24,15 @@ export class ProviderSeasonScheduleError extends Error {
   }
 }
 
-/** A provider event's own name, venue and dates, and the places its games are in, as a Season's slate lists it. */
+/** A provider event's own name, venue, location and dates, and the places its games are in, as a Season's slate lists it. */
 export interface ProviderEventDetailSummary {
   /** What its id names (#2338): one of our events, or a Season's slate whose events are found by their slots. */
   idKind: ProviderEventIdKind;
   /** The feed's own name for one of our events; null for a Season's slate, which names none (#2442). */
   name: string | null;
   venue: string | null;
+  /** Where it is played, as its adapter maps the feed's (#3710); null where the feed states none. */
+  location: string | null;
   startDate: Date;
   /** Its end with its precision (#3570); null where the provider states none. */
   end: StartWithPrecision | null;
@@ -80,6 +82,7 @@ export class ProviderSeasonScheduleReader {
         idKind: event.idKind,
         name: event.name ?? null,
         venue: event.venue ?? null,
+        location: event.location ?? null,
         startDate: event.startDate,
         end: event.end ?? null,
         providerSlots: event.providerSlots,
@@ -230,8 +233,8 @@ function asReaderError<T>(resolve: () => T): T {
   }
 }
 
-/** A provider's refusal of a league as this reader's error; anything else as it came. */
-function asScheduleError(error: unknown): never {
+/** A provider's refusal of a league as this reader's error, and a root admin's read's (#3737); anything else as it came. */
+export function asScheduleError(error: unknown): never {
   // #1797 — the provider's plan leaves this league out: say so, not "something went wrong".
   if (error instanceof ProviderLeagueRefusedError) {
     throw new ProviderSeasonScheduleError(error.message, 'PROVIDER_LEAGUE_REFUSED', 422);

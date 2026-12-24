@@ -52,6 +52,7 @@ import { buildAdminOverrideOffers,
   buildProviderSyncRunLedger,
   buildSeasonCompetitionStatusService,
   buildSeasonSlotGamesService,
+  buildUnplacedGamesRead,
   buildSeasonSlotWindowService,
   buildSelectionService,
   buildSlotResettleService,
@@ -426,12 +427,14 @@ export function integrationEventsModuleServices(
   wiring: { providerRegistry: ProviderRegistry; webhooks: Pick<ProviderWebhookSwitch, 'isOn'>; domainEvents: DomainEvents; sportEventServices?: SportEventServices },
 ) {
   const adapters = integrationAdapters(prisma);
+  const sportEventServices = wiring.sportEventServices ?? integrationSportEventServices(prisma);
   return {
-    sportEventServices: wiring.sportEventServices ?? integrationSportEventServices(prisma),
+    sportEventServices,
     sportLeaguePageService: buildSportLeaguePageService(adapters, { now: () => new Date(), webhooks: wiring.webhooks, findings: integrationSyncFindings(prisma), logger: fakeLogger() }),
     seasonSlotGamesService: buildSeasonSlotGamesService(adapters, { seasonSchedule: new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues, wiring.providerRegistry), findingViews: integrationSyncFindings(prisma), unitOfWork: new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK) }),
     seasonSlotWindowService: buildSeasonSlotWindowService(adapters, { derivations: integrationEventDerivations(prisma, { domainEvents: wiring.domainEvents }) }),
     lockTimes: integrationAdminLockTimes(prisma, wiring.domainEvents),
+    unplacedGames: buildUnplacedGamesRead(adapters, { registry: wiring.providerRegistry, providerGames: sportEventServices.providerGames }),
   };
 }
 
@@ -843,7 +846,6 @@ const TEST_APP_JOB_TYPES = [
   'RELEASE_SPORT_EVENT',
   'SETTLE_GAME_CONTESTS',
   'SETTLE_GAME_CONTEST',
-  'REBUILD_LEADERBOARDS',
   'RESOLVE_MAPPED_PARTICIPANT_FINDINGS',
   'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR',
   'CHECK_CHAMPIONSHIP_YEAR',

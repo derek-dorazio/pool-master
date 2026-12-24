@@ -416,6 +416,15 @@ describe('sport data bracket', () => {
     ]);
   });
 
+  it('reads a play-in game whose event states no winner links at all, leaving them to the league\'s definition, which the loader then checks (#3695)', () => {
+    const file = playInFile();
+    const [event] = file.sportLeagues[0].events;
+    delete event.playInLinks;
+
+    const [read] = parseSportDataFile(file).sportLeagues[0].events;
+    expect([read.playInLinks, read.field.filter((entry) => entry.playIn !== undefined).map((entry) => entry.player)]).toEqual([undefined, ['ncaa-texas', 'ncaa-xavier']]);
+  });
+
   it('reads an unseeded place by slot, match and side with no seed line, and refuses one that also carries a seed, a seed group or a play-in game (#3695)', () => {
     const file = bracketFile();
     const [event] = file.sportLeagues[0].events;
@@ -427,6 +436,22 @@ describe('sport data bracket', () => {
 
     Object.assign(expectDefined(event.field[1]), { seed: 16 });
     expect(problemsOf(file)).toContain(`NCAA Men, Tournament: ${expectDefined(event.field[1]).player} holds an unseeded place, so it has no seed, seedGroup or playIn of its own.`);
+  });
+
+  it('reads a seat whose group the Season sets by slot, match and side with its seed and group, and refuses one that states no group or also starts a play-in game (#3693)', () => {
+    const file = bracketFile();
+    const [event] = file.sportLeagues[0].events;
+    const groupSetSeat = { slotKey: 'ROUND_OF_64', matchNumber: 1, sideNumber: 2 };
+    Object.assign(expectDefined(event.field[1]), { seed: 3, seedGroup: 'REGION_2', groupSetSeat });
+    expect(parseSportDataFile(file).sportLeagues[0].events[0].field.filter((entry) => entry.groupSetSeat !== undefined).map((entry) => [entry.player, entry.groupSetSeat, entry.seed, entry.seedGroup])).toEqual([
+      [expectDefined(event.field[1]).player, groupSetSeat, 3, 'REGION_2'],
+    ]);
+
+    const refusal = `NCAA Men, Tournament: ${expectDefined(event.field[1]).player} holds a seat whose group the Season sets, so it states its seed and seedGroup, and no playIn or unseeded place.`;
+    Object.assign(expectDefined(event.field[1]), { seedGroup: undefined });
+    expect(problemsOf(file)).toContain(refusal);
+    Object.assign(expectDefined(event.field[1]), { seedGroup: 'REGION_2', playIn: { matchNumber: 1, sideNumber: 1 } });
+    expect(problemsOf(file)).toContain(refusal);
   });
 
   it('refuses a bracket the scope\'s contents leave out, and BRACKET without FIELDS', () => {

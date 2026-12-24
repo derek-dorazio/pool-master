@@ -34,6 +34,10 @@ on:
         description: On a set's first load, how many days ahead its first event starts
         type: string
         default: '3'
+      release:
+        description: Release each event for contests once its field is in; leave off to release by hand
+        type: boolean
+        default: false
 
 # It only reads the checkout; QA is written through the API with the admin secrets.
 permissions:
@@ -57,6 +61,7 @@ jobs:
       LOAD_SETS: ${{ inputs.sets }}
       LOAD_MODE: ${{ inputs.mode }}
       LOAD_FIRST_START_IN_DAYS: ${{ inputs.first_start_in_days }}
+      LOAD_RELEASE: ${{ inputs.release }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -76,6 +81,7 @@ jobs:
           read -r -a sets <<< "$LOAD_SETS"
           for set in "${sets[@]}"; do args+=(--set "$set"); done
           if [ "$LOAD_MODE" = "check" ]; then args+=(--check); fi
+          if [ "$LOAD_RELEASE" = "true" ]; then args+=(--release); fi
           npm run test-data:send -- "${args[@]}" 2>&1 | tee load.log
       - name: Summary
         if: always()

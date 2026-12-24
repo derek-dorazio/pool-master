@@ -47,7 +47,7 @@ import { REQUEST_QUERY_BUDGET, countingQueriesOf } from '../../core/request-quer
 import { outsideReadMemo } from '../../core/request-read-memo';
 import { outsideRequest } from '../../core/request-scope';
 import { inUnitOfWork } from '../../core/unit-of-work';
-import type { LeaderboardKind } from './leaderboard-snapshots';
+import type { LeaderboardKind } from './leaderboard-kinds';
 
 /** How long ago a kept board may last have been current and still be sent while its successor computes. */
 const LEADERBOARD_CACHE_MAX_STALE_MS = 60_000;

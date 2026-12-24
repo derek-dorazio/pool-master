@@ -1,6 +1,6 @@
 /**
  * The one rule for narrowing a leaderboard's answer to the viewer's entries ("My entries") and to
- * a search (#3173). The stored board is the same for every reader, so the narrowing is applied to
+ * a search (#3173). The kept board is the same for every reader, so the narrowing is applied to
  * a read after the board is found or computed: each entry keeps the place it has on the whole
  * board, and the entries stay in board order.
  */

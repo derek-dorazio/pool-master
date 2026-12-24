@@ -57,12 +57,6 @@ const env = {
   // version-info.json, which the functional global setup writes (#180).
   POOLMASTER_ENVIRONMENT: process.env.POOLMASTER_ENVIRONMENT ?? 'test',
   LOG_LEVEL: process.env.LOG_LEVEL ?? 'warn',
-  // #1181 — the public reads (event pages, sport leagues, templates, sports) are not kept: the
-  // tests read an event page right after the event write that changes it.
-  PUBLIC_READ_CACHE_TTL_MS: process.env.PUBLIC_READ_CACHE_TTL_MS ?? '0',
-  // #3114 — a board whose results moved is computed before it answers: the tests read a board
-  // right after the write that changes it, so no earlier board is served while it computes.
-  LEADERBOARD_CACHE_MAX_STALE_MS: process.env.LEADERBOARD_CACHE_MAX_STALE_MS ?? '0',
 };
 
 const buildResult = run('npm', ['run', 'build', '--workspace', '@poolmaster/shared'], env);

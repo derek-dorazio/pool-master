@@ -884,7 +884,6 @@ describe('Golf round scores — the results version boards read (#1466, #3114)',
 
     await expect(resultsVersion(event.id)).resolves.toBe(before + 1);
     expect(await roundCount(rory.sep.id)).toBe(1);
-    await expect(getPrisma().backgroundJob.count({ where: { type: 'REBUILD_LEADERBOARDS', sportEventId: event.id } })).resolves.toBe(0);
   });
 
   it('gives the event a new results version with a live tick\'s rounds', async () => {

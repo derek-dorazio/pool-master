@@ -387,6 +387,26 @@ export const SeasonSlotStatusOrder = explicitOrder<SeasonSlotStatus>({
 });
 
 /**
+ * Why a provider's game is in no match of its event (#3737): the event's GAMES_UNPLACED finding
+ * lists each such game with one of these, from the field sync's own reading of the games. The same
+ * for every sport and bracket.
+ */
+export const UnplacedProviderGameReason = {
+  /** The game's slot plays several rounds and the game names none of them (#3653). */
+  ROUND_NOT_STATED: 'ROUND_NOT_STATED',
+  /** The round is placed by reseeding, the round before is final, and the provider pairs the teams differently from the reseed. */
+  RESEED_PAIRED_DIFFERENTLY: 'RESEED_PAIRED_DIFFERENTLY',
+  /** The game's round has its teams, and no match of the round pairs the game's two teams. */
+  FITS_NO_MATCH: 'FITS_NO_MATCH',
+} as const;
+export type UnplacedProviderGameReason = (typeof UnplacedProviderGameReason)[keyof typeof UnplacedProviderGameReason];
+export const UnplacedProviderGameReasonOrder = explicitOrder<UnplacedProviderGameReason>({
+  [UnplacedProviderGameReason.ROUND_NOT_STATED]: 0,
+  [UnplacedProviderGameReason.RESEED_PAIRED_DIFFERENTLY]: 1,
+  [UnplacedProviderGameReason.FITS_NO_MATCH]: 2,
+});
+
+/**
  * Whether a Season's schedule is complete (#2644): every slot the Season will play has its Season
  * slot. Stated by a feed that says it (the push provider's EVENTS document) or entered by a root
  * admin; never worked out from slot definitions, counts or dates. Null on the Season while no source
@@ -2611,8 +2631,8 @@ export const JobTrigger = {
   COMMISSIONER: 'COMMISSIONER',
   /**
    * Another job, such as settling once a sync finds final scores, or emails after a release; and
-   * the upkeep a member's request asks for, such as rebuilding a contest's stale board, which is
-   * queued once per contest, never per member action.
+   * the upkeep a member's request starts, which is queued once per subject, never per member
+   * action.
    */
   SYSTEM: 'SYSTEM',
 } as const;
@@ -3596,8 +3616,6 @@ export const BackgroundJobType = {
   SETTLE_GAME_CONTESTS: 'SETTLE_GAME_CONTESTS',
   /** Settles one squares contest played on a decided Game: one per contest, queued by SETTLE_GAME_CONTESTS (#2691). */
   SETTLE_GAME_CONTEST: 'SETTLE_GAME_CONTEST',
-  /** Rebuilds the stored live leaderboards of one event's contests, or of one contest (#1463). */
-  REBUILD_LEADERBOARDS: 'REBUILD_LEADERBOARDS',
   /** Syncs one sport league's events from the provider that creates them, for one or more years (#1819). */
   SYNC_LEAGUE_EVENTS: 'SYNC_LEAGUE_EVENTS',
   /** Tries one synced DRAFT event's automatic release: every ready check passing releases it, any failing holds it (#1823). */
@@ -3698,8 +3716,6 @@ export const BackgroundJobKind = {
   SETTLEMENT: 'SETTLEMENT',
   /** An event released for contests, and what its release sets off. */
   RELEASE: 'RELEASE',
-  /** A contest's leaderboard rebuilt after its inputs changed. */
-  LEADERBOARD: 'LEADERBOARD',
   /** Statuses, locks, dates and tiebreakers worked out again after a change: slots, events, phases, contests going live. */
   STATUS: 'STATUS',
   /** Championship years checked and closed, and cups crowned or flagged. */
@@ -3718,12 +3734,11 @@ export const BackgroundJobKindOrder = explicitOrder<BackgroundJobKind>({
   [BackgroundJobKind.EMAIL]: 1,
   [BackgroundJobKind.SETTLEMENT]: 2,
   [BackgroundJobKind.RELEASE]: 3,
-  [BackgroundJobKind.LEADERBOARD]: 4,
-  [BackgroundJobKind.STATUS]: 5,
-  [BackgroundJobKind.CHAMPIONSHIP]: 6,
-  [BackgroundJobKind.PLAYERS]: 7,
-  [BackgroundJobKind.DRAW]: 8,
-  [BackgroundJobKind.PICKS]: 9,
+  [BackgroundJobKind.STATUS]: 4,
+  [BackgroundJobKind.CHAMPIONSHIP]: 5,
+  [BackgroundJobKind.PLAYERS]: 6,
+  [BackgroundJobKind.DRAW]: 7,
+  [BackgroundJobKind.PICKS]: 8,
 });
 
 /**
@@ -4478,6 +4493,8 @@ export const AdminOverrideFact = {
   EVENT_NAME: 'EVENT_NAME',
   /** A sport event's venue (#3285), as its feed names it. The subject is the event. */
   EVENT_VENUE: 'EVENT_VENUE',
+  /** A sport event's location (#3710), as its feed states it. The subject is the event. */
+  EVENT_LOCATION: 'EVENT_LOCATION',
   /** A Game's status, as far as an admin may enter one: today only that it will not be played (#3284). The subject is the Game. */
   GAME_STATUS: 'GAME_STATUS',
   /** One stat of a player's box score in one Game (#3284): its value. The subject is the player's stat row in the Game. */
@@ -4507,6 +4524,7 @@ export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
   [AdminOverrideFact.EVENT_VENUE]: 15,
   [AdminOverrideFact.GAME_STATUS]: 17,
   [AdminOverrideFact.GAME_PLAYER_STAT]: 21,
+  [AdminOverrideFact.EVENT_LOCATION]: 22,
 });
 
 /**
