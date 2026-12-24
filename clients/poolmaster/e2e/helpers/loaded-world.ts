@@ -2,7 +2,7 @@ import type { APIRequestContext } from '@playwright/test';
 import { createClient, createConfig, loginUser, type Client } from '@poolmaster/contract/sdk';
 import type { DocumentSet } from '@poolmaster/test-data-documents';
 // By module: the browser suite loads the package as ES modules, which see no re-exported names.
-import { playedThrough } from '@poolmaster/test-data-documents/play';
+import { playedThrough, type PlayStep } from '@poolmaster/test-data-documents/play';
 import { readCommittedSet } from '@poolmaster/test-data-documents/read-set';
 import { loadedOffsetOf, sendDocumentSet, type SendRow } from '@poolmaster/test-data-documents/sender';
 import { WEEK_MS } from '@poolmaster/test-data-documents/shift';
@@ -62,24 +62,33 @@ async function senderClient(baseURL: string, credentials: AdminCredentials): Pro
 }
 
 /**
- * When this run began to play the world: after the load step's first load of every set ended, since
- * the world-moving phase starts only once the world is loaded. Every play floors its restated starts
- * here (`playedThrough`'s `loadedAt`), one instant for the whole run, so a game a later play restates
- * never kicks off before the load that set its teams (#3734).
+ * The steps this run has played each set through, by set (`playedThrough`'s steps, #3755): a play
+ * adds a step taken after the load before it, so a game never kicks off before the load that set
+ * its teams (#3734), and a game an earlier play started keeps its start. The specs play a set from
+ * several helpers and test steps, so the run keeps the steps here rather than threading them through
+ * each caller, as `playCommittedSet` answers them; a play that adds nothing new adds no step. The
+ * map lives in the worker: the moves-world project runs one worker with no retries, so one process
+ * holds it for the whole phase. Giving that project retries or more workers would restart a set's
+ * steps and restate games that had already started.
  */
-const worldPlayBegan = new Date();
+const playedSteps = new Map<string, PlayStep[]>();
 
 /**
  * Plays the loaded set through `through`, one of the set's own instants (a document's `dueAt`, say):
- * every game that starts by then is restated to have kicked off a moment ago (`playedThrough`), and
- * the set is sent again with the sender's due checks at the instant `through` was loaded at, so
- * every document due by then loads, as the feed would have sent it. Answers the sender's rows.
+ * every game that starts by then and that no earlier play started is restated to have kicked off a
+ * moment ago (`playedThrough`), and the set is sent again with the sender's due checks at the
+ * instant `through` was loaded at, so every document due by then loads, as the feed would have sent
+ * it. Answers the sender's rows.
  */
 export async function playLoadedSet(baseURL: string, credentials: AdminCredentials, name: Pick<LoadedEventName, 'set'>, through: string): Promise<SendRow[]> {
   const client = await senderClient(baseURL, credentials);
   const committed = setOf(name);
   const offset = await loadedOffsetOf(client, committed);
-  const set = playedThrough(committed, { through, offset, startedAt: new Date(Date.now() - 60_000), loadedAt: worldPlayBegan });
+  const steps = playedSteps.get(name.set) ?? [];
+  const last = steps.at(-1);
+  if (last === undefined || Date.parse(through) > Date.parse(last.through)) steps.push({ through, startedAt: new Date() });
+  playedSteps.set(name.set, steps);
+  const set = playedThrough(committed, { offset, steps });
   const dueBy = new Date(Date.parse(through) + offset.weeks * WEEK_MS);
   return sendDocumentSet(set, { client, now: () => dueBy, firstStartAfterMs: 0, release: true });
 }

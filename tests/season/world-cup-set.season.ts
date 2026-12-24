@@ -114,7 +114,7 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
   // The whole played set is sent once, as the QA load sends it: no World Cup round is reseeded, so
   // nothing waits on a round before it (#3715), and one send of 112 documents stays well inside the
   // root admin's request limit, where 92 sends of the set through each due moment do not (#3227).
-  await playCommittedSet(a, committed, new Date(Date.now() - 60_000), dueMomentsOf(committed).slice(-1));
+  await playCommittedSet(a, committed, dueMomentsOf(committed).slice(-1));
   // Nothing is left open.
   expect(await openFindingsLeft(a)).toEqual([]);
   expect((await must(getEvent({ client: a, path: { eventId: matchdayId } }), 'Read matchday 1')).event.status).toBe('COMPLETED');
