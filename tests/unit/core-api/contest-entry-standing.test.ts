@@ -40,7 +40,6 @@ describe('contest entry standing — best N of the entry\'s picks', () => {
 
     expect(standing.score).toBe(-5);
     expect(standing.scoredPickCount).toBe(4);
-    expect(standing.countingPickLimit).toBe(2);
     expect(standing.picks.map((row) => [row.pickId, row.isCounting, row.isDropped])).toEqual([
       ['p2', true, false],
       ['p4', true, false],

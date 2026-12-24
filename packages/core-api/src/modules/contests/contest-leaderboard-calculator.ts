@@ -291,7 +291,6 @@ export function buildContestEntryStanding(
     tiebreakerValue: entry.tiebreakerValue,
     position: null,
     displayPosition: null,
-    countingPickLimit: countingRule.count,
     scoredPickCount: scoredPicks.length,
     picks,
   };

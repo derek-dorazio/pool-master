@@ -8,7 +8,9 @@ import { calledVia } from '../../support/in-memory-background-jobs';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { SyncedFieldValuationService } from '../../../packages/core-api/src/modules/events/synced-field-valuation';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationTiers, providerRowIdOf, integrationAdapters, integrationOverrideOffers, viaFieldSyncUnit, asWriteRoute, integrationSportEventServices, asRootAdminRequest, createTestUser, integrationParticipantService } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationTiers, providerRowIdOf, integrationAdapters, integrationOverrideOffers, viaFieldSyncUnit, asWriteRoute, integrationSportEventServices, asRootAdminRequest, createTestUser, integrationParticipantService, integrationEventDerivations, integrationPlayerFieldRows } from '../helpers';
+import { createSportEventParticipantService } from '../../../packages/core-api/src/modules/events/wiring';
+import { createEventFieldCache } from '../../../packages/core-api/src/modules/events/event-field-cache';
 import { seedEventWithField } from '../list-route-seeds';
 import { mapEventToProvider } from '../../support/event-edition';
 import { expectSameStatementCount } from '../query-scaling';
@@ -138,6 +140,23 @@ describe('Synced field valuation (#1822)', () => {
       .resolves.toEqual({ status: 'CLOSED', closeReason: 'FEED_AGREED' });
     const tierOfRow = (rows: readonly { sportEventParticipantId: string; sportEventSlotTierId: string | null }[]) => new Map(rows.map((row) => [row.sportEventParticipantId, row.sportEventSlotTierId]));
     expect(tierOfRow(await valuationsOf(event.id))).toEqual(tierOfRow(made));
+  });
+
+  it('shows another task the hand placement gone once a re-sync agrees with it and closes it, since the close moves the event\'s field version (#3688)', async () => {
+    const { event, ref } = await syncedEvent(4);
+    const service = valuationService();
+    await service.value(ref.sportEventId);
+    const row = expectDefined((await valuationsOf(event.id))[0]);
+    // A tier held by hand where the calculation places it anyway.
+    const held = await getPrisma().adminOverride.create({ data: { ...HAND_ENTRY, fact: AdminOverrideFact.SLOT_VALUATION_TIER, sportEventSlotParticipantValuationId: row.id }, select: { id: true } });
+    const otherTask = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), createEventFieldCache(), integrationSyncFindings());
+    const handTier = async () => (await otherTask.listCachedEventParticipants(event.id)).find((each) => each.entry.id === row.sportEventParticipantId)?.handValues.tierOverrideId;
+
+    expect(await handTier()).toBe(held.id);
+    await service.value(ref.sportEventId);
+
+    await expect(getPrisma().adminOverride.findUniqueOrThrow({ where: { id: held.id }, select: { closeReason: true } })).resolves.toEqual({ closeReason: 'FEED_AGREED' });
+    expect(await handTier()).toBeNull();
   });
 
   it('writes no tier or price on a field with no odds, seeds or ranks, since a name orders nothing', async () => {

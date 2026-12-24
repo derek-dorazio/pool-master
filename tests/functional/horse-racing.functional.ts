@@ -29,6 +29,7 @@ import { copyContestSetups } from '../support/contest-setups';
 import { standardPricingFor } from './standard-pricing';
 import { tierSetSlotPath } from './tier-set-slot';
 import { committedEventLeague, deleteTestDataLeagues, loadedEventId, sendCommittedSet } from '../support/test-data-league';
+import { scoreOfText } from '../support/score-text';
 
 // Horse racing end to end over HTTP (#622, #623): the Kentucky Derby loads from the committed US
 // Thoroughbred set (#3290) into a circuit of the test's own, a commissioner runs a Win/Place/Show
@@ -148,8 +149,8 @@ describe('SDK Functional: Horse racing Win/Place/Show', () => {
       [commissionerEntryId]: { totalScore: commissionerPoints, displayPosition: placeOf(commissionerPoints, memberPoints) },
       [memberEntryId]: { totalScore: memberPoints, displayPosition: placeOf(memberPoints, commissionerPoints) },
     };
-    const standingsOf = (entries: Array<{ entryId: string; displayPosition: string | null; totalScore?: number | null }>) =>
-      Object.fromEntries(entries.map((entry) => [entry.entryId, { totalScore: entry.totalScore, displayPosition: entry.displayPosition }]));
+    const standingsOf = (entries: Array<{ entryId: string; displayPosition: string | null; totalScoreText: string | null }>) =>
+      Object.fromEntries(entries.map((entry) => [entry.entryId, { totalScore: scoreOfText(entry.totalScoreText), displayPosition: entry.displayPosition }]));
     const board = expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId } })).data);
     expect(board.scoringDefinitionId).toBe('FINISH_POSITION_POINTS');
     expect(standingsOf(board.entries)).toEqual(expected);

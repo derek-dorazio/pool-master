@@ -37,6 +37,7 @@ import { createSlottedEvent } from '../../support/slotted-events';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { recordingDerivations } from '../../support/event-derivations';
 import { resultsVersionsSince } from '../results-version';
+import { scoreOfText } from '../../support/score-text';
 
 // The finish-position extension (#622) against real Postgres: what the admin's finishing order
 // leaves in the tables, that it is all or none, the constraints the table holds on its own, and a
@@ -353,7 +354,7 @@ describe('horse racing contest — read and settled from the finishing order', (
     expect(response.statusCode).toBe(200);
     const board = ContestLeaderboardResponseSchema.parse(response.json());
     expect(board.scoringDefinitionId).toBe('FINISH_POSITION_POINTS');
-    expect(board.entries.map((entry) => [entry.entryId, entry.displayPosition, entry.totalScore])).toEqual([
+    expect(board.entries.map((entry) => [entry.entryId, entry.displayPosition, scoreOfText(entry.totalScoreText)])).toEqual([
       [winners.id, '1', 6],
       [scratch.id, '2', 3],
     ]);
@@ -372,7 +373,7 @@ describe('horse racing contest — read and settled from the finishing order', (
     await expect(moved()).resolves.toEqual([1]);
   });
 
-  it('shows no points on the board while the result is provisional', async () => {
+  it('scores nobody while the result is provisional, so every entry stands level at 0', async () => {
     const seeded = await seedContest();
     const { event, owner, contest } = seeded;
     await calledVia(createRaceResultService(integrationAdapters(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminWriteRoute, { persistSessionUpdatesForSportEvent: viaJobUnit }).applyResults(event.id, { ...officialOrder(seeded), isOfficial: false });
@@ -380,7 +381,9 @@ describe('horse racing contest — read and settled from the finishing order', (
     const response = await getApp().inject({ method: 'GET', url: `/api/v1/contests/${contest.id}/leaderboard`, headers: owner.headers });
 
     const board = ContestLeaderboardResponseSchema.parse(response.json());
-    expect(board.entries.map((entry) => entry.totalScore)).toEqual([null, null]);
+    // No points yet, so the live board stands level: each entry reads the level score (#2632).
+    expect(board.standsLevel).toBe(true);
+    expect(board.entries.map((entry) => entry.totalScoreText)).toEqual(['0', '0']);
   });
 
   it('settles the contest, freezing each entry\'s points as its standing total, and the completed board reads them back', async () => {
@@ -404,7 +407,7 @@ describe('horse racing contest — read and settled from the finishing order', (
 
     const response = await getApp().inject({ method: 'GET', url: `/api/v1/contests/${contest.id}/leaderboard`, headers: owner.headers });
     const board = ContestLeaderboardResponseSchema.parse(response.json());
-    expect(board.entries.map((entry) => [entry.entryId, entry.displayPosition, entry.totalScore])).toEqual([
+    expect(board.entries.map((entry) => [entry.entryId, entry.displayPosition, scoreOfText(entry.totalScoreText)])).toEqual([
       [winners.id, '1', 6],
       [scratch.id, '2', 3],
     ]);

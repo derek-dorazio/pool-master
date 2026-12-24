@@ -19,6 +19,7 @@ import { sideLineBody } from '../support/match-requests';
 import { awaitJobsIdle, must, SEASON_DATABASE_URL, sleep } from './harness';
 import { awaitPickRoom, contestFromSetup, enter, entrySlotOf, openFindings, pickRoster, SCHEDULE_AHEAD_MS, seasonCast } from './journey';
 import { SeasonRun } from './run';
+import { scoreOfText } from '../support/score-text';
 
 const SET = 'american-football-2026-nfl-playoffs/nfl';
 const PLAYOFFS = 'nfl-playoffs-2025-season';
@@ -223,7 +224,7 @@ test('scores and settles an entry on the played NFL playoffs from the NFL\'s def
     'New England Patriots': 7,
     'Los Angeles Rams': 3,
   });
-  expect(board.entries.map((entry) => [entry.totalScore, entry.displayPosition])).toEqual([[25, '1']]);
+  expect(board.entries.map((entry) => [scoreOfText(entry.totalScoreText), entry.displayPosition])).toEqual([[25, '1']]);
   expect((await must(getContest({ client: member.client, path: { contestId } }), 'Read the contest')).contest.status).toBe(ContestStatus.COMPLETED);
   // The Clutch Card settled once every Game's final box score loaded, its one entry first on points from its players' lines.
   // Its settle waits on each Game's final box score, looking again every two minutes, so it can come a few minutes after the rest.
@@ -232,6 +233,6 @@ test('scores and settles an entry on the played NFL playoffs from the NFL\'s def
   while (await cardStatus() !== ContestStatus.COMPLETED && Date.now() < settleBy) await sleep(5_000);
   expect(await cardStatus()).toBe(ContestStatus.COMPLETED);
   const cardBoard = await must(getContestLeaderboard({ client: member.client, path: { contestId: card.id } }), 'Read the Clutch Card\'s leaderboard');
-  expect(cardBoard.entries.map((entry) => [entry.displayPosition, (entry.totalScore ?? 0) > 0])).toEqual([['1', true]]);
+  expect(cardBoard.entries.map((entry) => [entry.displayPosition, (scoreOfText(entry.totalScoreText) ?? 0) > 0])).toEqual([['1', true]]);
   expect([started.vendor.unscripted, started.vendor.violations, started.vendor.failures]).toEqual([[], [], []]);
 }, 20 * 60 * 1000);

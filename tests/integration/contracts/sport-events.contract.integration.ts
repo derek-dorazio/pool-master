@@ -245,22 +245,34 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('SportEventRepository.findResultsVersions', () => {
-      it('answers each named event\'s results version as it stands, one row per event, leaving out an event not named and an unknown id', async () => {
+    describe('SportEventRepository.findFieldKey', () => {
+      it('answers the event\'s results and field versions as they stand, with no participant versions for an event with no field, and null for an unknown id', async () => {
         const w = world();
         const league = await w.sportLeague();
-        const moved = await w.event(league, { startsAt: at(5) });
-        const still = await w.event(league, { startsAt: at(12) });
-        await w.event(league, { startsAt: at(19) });
-        await w.events.markResultsChanged([moved], []);
+        const event = await w.event(league, { startsAt: at(5) });
+        await w.events.markResultsChanged([event], []);
+        await w.events.markFieldChanged([event]);
 
-        const answered = await w.events.findResultsVersions([moved, still, moved, randomUUID()]);
+        expect(await w.events.findFieldKey(event)).toEqual({ resultsVersion: await w.resultsVersionOf(event), fieldVersion: await w.fieldVersionOf(event), participantVersions: 0 });
+        expect(await w.events.findFieldKey(randomUUID())).toBeNull();
+      });
+    });
 
-        expect([...answered].sort((left, right) => byText(left.sportEventId, right.sportEventId))).toEqual([
-          { sportEventId: moved, resultsVersion: await w.resultsVersionOf(moved) },
-          { sportEventId: still, resultsVersion: await w.resultsVersionOf(still) },
-        ].sort((left, right) => byText(left.sportEventId, right.sportEventId)));
-        expect(await w.events.findResultsVersions([])).toEqual([]);
+    describe('SportEventRepository.markFieldChanged', () => {
+      it('[leaves-others] moves each named event\'s field version up by one, once for an id named twice, leaving its results version, an event not named and an unknown id alone', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const first = await w.event(league, { startsAt: at(5) });
+        const second = await w.event(league, { startsAt: at(12) });
+        const untouched = await w.event(league, { startsAt: at(19) });
+        const before = await Promise.all([first, second, untouched].map((id) => w.fieldVersionOf(id)));
+        const results = await w.resultsVersionOf(first);
+
+        await w.events.markFieldChanged([first, second, first, randomUUID()]);
+        await w.events.markFieldChanged([]);
+
+        expect(await Promise.all([first, second, untouched].map((id) => w.fieldVersionOf(id)))).toEqual([before[0] + 1, before[1] + 1, before[2]]);
+        expect(await w.resultsVersionOf(first)).toBe(results);
       });
     });
 

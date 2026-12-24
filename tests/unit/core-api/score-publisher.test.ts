@@ -75,8 +75,8 @@ const NO_FINDINGS = recordingFindings();
 
 /** The event the scores job is about, as the publisher reads it, or none once it is gone. */
 function storedEvent<T extends object>(row: T | null) {
-  // A fed competition's event: no slot of a seats-fed one (10h.2d).
-  return row === null ? null : { slots: [], endDate: null, ...row };
+  // A fed competition's event: no slot of a seats-fed one (10h.2d), and no slot holding a Game not decided (#3786).
+  return row === null ? null : { slots: [], endDate: null, _count: { slots: 0 }, ...row };
 }
 
 /** The scores job's scope: the event it is about. */
@@ -272,7 +272,8 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
   describe('a completed event within its correction window (#2640)', () => {
     const PROVIDER_LEAGUE = { provider: { id: 'provider-bdl', code: 'BALLDONTLIE', name: 'BALLDONTLIE', isEnabled: true, syncStart: 'SCHEDULED' }, league: { id: 'pl-pga', code: 'PGA', name: 'PGA TOUR', statCorrectionHours: 72 } } as const;
     const NOW = new Date('2026-12-07T09:00:00.000Z');
-    const completedEnded = (hoursAgo: number) => storedEvent({
+    const completedEnded = (hoursAgo: number, undecidedGameSlots = 0) => storedEvent({
+      _count: { slots: undecidedGameSlots },
       id: 'evt-1', status: 'COMPLETED', endDate: new Date(NOW.getTime() - hoursAgo * 3_600_000),
       sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'STROKE_PLAY', sport: { sport: 'GOLF' }, syncProviders: syncProviderRowsOf(selectedMappingRow(PROVIDER_LEAGUE))} },
     });
@@ -306,6 +307,18 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
 
       expect(persist).not.toHaveBeenCalled();
       expect(persisted).toMatchObject({ updatesPersisted: 0, updatesSkipped: 1 });
+    });
+
+    it('hands a batch to its scoring family past the window while the event holds a Game not decided, whose final is still to come (#3786)', async () => {
+      const persist = jest.fn().mockResolvedValue({ updatesPersisted: 1, updatesSkipped: 0, writeDiagnostics: emptySyncWriteDiagnostics(), changed: [] });
+      const prisma = { sportEvent: { findUnique: jest.fn().mockResolvedValue(completedEnded(24 * 30, 1)) } };
+
+      await publish(correction, SCOPE, { findings: NO_FINDINGS, ...clientDeps(asPrismaClient(prisma)), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, logger: fakeLogger(),
+        scoringFamilyForEvent: () => ({ ...strokePlayScoringFamily, liveScores: { category: 'GOLF', persist } }),
+        domainEvents: testDomainEvents(), now: () => NOW,
+      });
+
+      expect(persist).toHaveBeenCalledTimes(1);
     });
   });
 

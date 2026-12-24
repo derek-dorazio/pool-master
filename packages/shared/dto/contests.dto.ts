@@ -204,9 +204,8 @@ export type ContestEntryDto = z.infer<typeof ContestEntryDtoSchema>;
  * them as the texts the API gives with each score.
  */
 export const ScoredContestEntryPickGolfDtoSchema = z.object({
-  scoreToPar: z.number().int().nullable().optional().describe('Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The golfer\'s score in this contest against par: their event total, with every round they did not play scored as the leaderboard\'s unplayedRoundToPar. Differs from the event standing\'s eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.'),
-  scoreToParText: z.string().nullable().describe('scoreToPar as golf\'s to-par scoring shows it ("E", "+3", "-2"), so a client shows it as given. Null while unscored.'),
-  unplayedRoundNumbers: z.array(z.number().int().min(1)).describe('Rounds scored as the leaderboard\'s unplayedRoundToPar because the golfer did not play them: cut, withdrawn, removed from the field, or no score once the field moved past the round. Empty when none.'),
+  scoreToParText: z.string().nullable().describe('The golfer\'s score in this contest against par, as golf\'s to-par scoring shows it ("E", "+3", "-2"), so a client shows it as given: their event total, with every round they did not play scored as the leaderboard\'s unplayedRoundToParText. Differs from the event standing\'s only when unplayedRoundNumbers is non-empty. Null while unscored.'),
+  unplayedRoundNumbers: z.array(z.number().int().min(1)).describe('Rounds scored as the leaderboard\'s unplayedRoundToParText because the golfer did not play them: cut, withdrawn, removed from the field, or no score once the field moved past the round. Empty when none.'),
 }).describe('Golf extension of a scored pick: the golfer\'s contest score and the rounds in it scored as 80 strokes.');
 export type ScoredContestEntryPickGolfDto = z.infer<typeof ScoredContestEntryPickGolfDtoSchema>;
 
@@ -259,7 +258,6 @@ export const ScoredContestEntryPickDtoSchema = z.object({
   sportEventParticipantId: z.string().describe('The picked field row. Its scores are the matching entry of `participants`; a pick is a pointer, not a copy.'),
   pickedAt: z.iso.datetime().describe('When this participant was picked.'),
   slot: z.number().int().nullable().describe('Deprecated, always null: picks have no slot column (#632, #2042). Kept because a stored leaderboard is served by tasks on older code during a rolling deploy, and a board format may only add fields (rules/service-rules.md, Response Rules).'),
-  isCounting: z.boolean().optional().describe('Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). Whether this pick currently counts toward the entry\'s total under the counting rule.'),
   isDropped: z.boolean().describe('Whether this scored pick is currently dropped because better picks fill the counting places.'),
   golf: ScoredContestEntryPickGolfDtoSchema.nullable().describe('Present for a golf contest; null otherwise.'),
   race: ScoredContestEntryPickRaceDtoSchema.nullable().describe('Present for a finish-position contest (a horse race); null otherwise.'),
@@ -270,8 +268,7 @@ export type ScoredContestEntryPickDto = z.infer<typeof ScoredContestEntryPickDto
 
 export const ContestEntryEventResultDtoSchema = z.object({
   sportEventId: z.string().describe('The event.'),
-  totalScore: z.number().int().nullable().optional().describe('Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The entry\'s score in the event: the sum of its counting picks\' contest scores there, or, for an event it missed, a missed lineup\'s score (golf: 80 strokes a round for each counted pick). Null until a pick is scored.'),
-  totalScoreText: z.string().nullable().describe('totalScore as the leaderboard\'s scoring definition shows it ("+3" to par, "25" points). Null until a pick is scored.'),
+  totalScoreText: z.string().nullable().describe('The entry\'s score in the event as the leaderboard\'s scoring definition shows it ("+3" to par, "25" points): the sum of its counting picks\' contest scores there, or, for an event it missed, a missed lineup\'s score (golf: 80 strokes a round for each counted pick). Null until a pick is scored.'),
   position: z.number().int().nullable().describe('The entry\'s rank in the event, 1 best; null while unscored. Once the event is settled, an entry that missed it ranks too, scored as a missed lineup (#714).'),
   displayPosition: z.string().nullable().describe('Position as shown, "T" prefixed for a tie.'),
 }).describe('An entry\'s result in one event of its contest (#713): one week\'s score, one major\'s.');
@@ -280,16 +277,12 @@ export type ContestEntryEventResultDto = z.infer<typeof ContestEntryEventResultD
 export const ContestEntryStandingDtoSchema = z.object({
   entryId: z.string().describe('Contest entry identifier.'),
   entryName: z.string().describe('Entry display name.'),
-  entryNumber: z.number().int().min(1).optional().describe('Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). Entry number, for squads allowed several entries.'),
   squadId: z.string().describe('Squad identifier.'),
   squadName: z.string().describe('Squad display name.'),
   position: z.number().int().nullable().describe('The entry\'s rank in the contest by its total, direction-free: 1 is best in every sport. Null while unscored.'),
   tied: z.boolean().describe('Whether another entry shares this place; false while unscored.'),
   displayPosition: z.string().nullable().describe('Position as shown, "T" prefixed for a tie.'),
-  countingPickLimit: z.number().int().min(0).optional().describe('Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). How many picks count toward the shown event\'s score under the counting rule: its N.'),
-  scoredPickCount: z.number().int().min(0).optional().describe('Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). How many of the entry\'s picks in the shown event currently have an event standing.'),
-  totalScore: z.number().int().nullable().optional().describe('Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The entry\'s contest total, in the unit of the response\'s scoring definition (a golf to-par total, a race\'s points): the sum of its scores in the events it submitted (#713). In a one-event contest, that event\'s score. Null until a pick is scored.'),
-  totalScoreText: z.string().nullable().describe('totalScore as the leaderboard\'s scoring definition shows it ("+3" to par, "25" points). Null until a pick is scored.'),
+  totalScoreText: z.string().nullable().describe('The entry\'s contest total as the leaderboard\'s scoring definition shows it ("+3" to par, "25" points): the sum of its scores in the events it submitted (#713); in a one-event contest, that event\'s score. Null until a pick is scored.'),
   events: z.array(ContestEntryEventResultDtoSchema).describe('The entry\'s score and place in each event it submitted whose picks are revealed, in the contest\'s event order.'),
   picks: z.array(ScoredContestEntryPickDtoSchema).describe('The entry\'s picks in the shown event, counting picks first; empty when it did not submit that event.'),
 }).describe('One entry\'s standing in a contest leaderboard: its contest total, its result in each event, and its picks in the shown event. Each pick\'s score lives in its sport\'s block.');
@@ -314,12 +307,10 @@ export const ContestLeaderboardResponseSchema = z.object({
   scoringDefinitionId: ParticipantScoringDefinitionIdSchema.describe(
     'The participant scoring definition this leaderboard was ranked by. Positions are already ranked and direction-free, and every score comes with its text as this definition shows it.',
   ),
-  levelScoreText: z.string().optional().describe('Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). A score of 0 as the scoring definition shows it ("E" to par, "0" points): what a live board shows for every entry while none has a score yet.'),
-  standsLevel: z.boolean().describe('Whether the board stands level (#1768, #2632): the contest is live and no entry has a score yet, so every entry holds 1st together ("T1"; "1" alone) and its total reads `levelScoreText`. False otherwise, a final board with nothing scored included, whose entries stay unplaced.'),
+  standsLevel: z.boolean().describe('Whether the board stands level (#1768, #2632): the contest is live and no entry has a score yet, so every entry holds 1st together ("T1"; "1" alone) and each entry\'s totalScoreText reads a score of 0 as the scoring definition shows it ("E" to par, "0" points). False otherwise, a final board with nothing scored included, whose entries stay unplaced.'),
   countingRule: ContestCountingRuleDtoSchema,
   upsetBonus: z.boolean().describe('Whether the contest scores an upset bonus (#1748): a knockout contest whose bonus rule is on, so a client shows each pick\'s bonus in its own column even before any team has earned one. False for every other contest.'),
-  unplayedRoundToPar: z.number().int().nullable().optional().describe('Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). What each round a golfer did not play adds to their contest score, in strokes over par: the contest\'s setting, so a client states it in its footnote and shows an unplayed round as this to-par. Null for a contest not scored by golf\'s to-par total.'),
-  unplayedRoundToParText: z.string().nullable().describe('unplayedRoundToPar as golf\'s to-par scoring shows it ("+8"). Null when unplayedRoundToPar is.'),
+  unplayedRoundToParText: z.string().nullable().describe('What each round a golfer did not play adds to their contest score, as golf\'s to-par scoring shows it ("+8"): the contest\'s setting, so a client states it in its footnote and shows an unplayed round as it. Null for a contest not scored by golf\'s to-par total.'),
   currentRound: z.object({
     roundNumber: z.number().int().min(1).describe('The round the shown event\'s field is on: the highest round any participant is still playing, else the highest any has finished.'),
     isComplete: z.boolean().describe('Whether that round has finished: no participant is still playing it.'),

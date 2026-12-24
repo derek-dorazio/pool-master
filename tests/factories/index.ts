@@ -320,6 +320,7 @@ export function buildSportEvent(overrides: Partial<SportEvent> = {}): SportEvent
   const sport = overrides.sport ?? Sport.GOLF;
   return {
     kindSyncProviders: eventSyncedBy(overrides.syncProviderCode),
+    holdsUndecidedGame: false,
     id: nextId(),
     providerMappings: [],
     sport,
@@ -389,11 +390,9 @@ export function buildContestLeaderboard(overrides: Partial<ContestLeaderboardRes
     ...sportPlay(Sport.GOLF),
     boardLayout: BoardLayout.FIELD,
     scoringDefinitionId: 'STROKES_TO_PAR_TOTAL',
-    levelScoreText: 'E',
     standsLevel: false,
     countingRule: { type: 'BEST_N', count: 4, pickCount: 6 },
     upsetBonus: false,
-    unplayedRoundToPar: null,
     unplayedRoundToParText: null,
     currentRound: null,
     roundNumbers: [],

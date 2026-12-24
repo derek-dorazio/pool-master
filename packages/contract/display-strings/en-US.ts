@@ -513,6 +513,7 @@ export const enUS = {
       SETTLED_RESULT: 'A result',
       SEASON_SCHEDULE: 'A Season\'s schedule',
       GAME_CANCELLED: 'A cancelled game',
+      ROUND_CALLED_OFF: 'A called-off round',
     },
     ProviderSyncFindingKind: {
       PROVIDER_RATE_LIMITED: 'Provider rate limiting',
@@ -1769,6 +1770,8 @@ export const enUS = {
     RATE_LIMITED: 'Too many requests. Wait a minute and try again.',
     ROOT_ADMIN_ACCESS_REQUIRED: 'Root-admin access is required.',
     ROUND_BEYOND_SCHEDULE: 'That round is beyond the event\'s schedule.',
+    ROUND_CALL_OFF_NOT_SUPPORTED: 'Rounds of this kind of event cannot be called off.',
+    ROUND_HOLDS_NO_GAMES: 'That round holds no games, so there is nothing of it to call off.',
     ROUND_NOT_FOUND: 'Round not found.',
     ROUND_SCORE_ROWS_UNRESOLVED: 'Some score rows do not name one participant on the field.',
     ROUND_THRU_BEYOND_HOLES: 'Holes completed cannot be more than the round has. Playoff holes are not part of a round.',

@@ -9,7 +9,6 @@ import { registerSchema } from './schema-registry';
 
 export const DateTimeSchema = z.iso.datetime().describe('ISO 8601 datetime string.');
 export const JsonObjectSchema = z.record(z.string(), z.unknown()).describe('Arbitrary JSON object payload.');
-export const StringRecordSchema = z.record(z.string(), z.string()).describe('String-keyed record of string values.');
 /**
  * An email address a person typed. Stray spaces are trimmed and the address lowercased before it
  * is checked, so " Derek@X.com " is accepted as "derek@x.com" and can't make a near-duplicate

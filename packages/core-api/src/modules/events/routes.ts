@@ -1406,6 +1406,45 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     handler: handler.enterGameStatus,
   });
 
+  const ROUND_CALL_OFF_ERRORS = '404 EVENT_NOT_FOUND. 404 ROUND_NOT_FOUND for a round the event does not have. 422 ROUND_CALL_OFF_NOT_SUPPORTED when the event\'s kind of scoring has no called-off round. '
+    + 'A head-to-head event: 422 SPORT_EVENT_NOT_BRACKET; 409 SPORT_EVENT_NOT_RELEASED for a draft; 409 SPORT_EVENT_TAKES_NO_SCORES past the event\'s correction window. ';
+
+  fastify.get('/:eventId/rounds/:roundNumber/call-off', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Get whether a round can be called off',
+      description: 'Whether a root admin can call off the event\'s round (#3700), and what it would reach, with nothing written: '
+        + '`refusal`, the code callOffEventRound would refuse with (null when it can be made, and only then is it offered); `noteRequired`; and the Games it cancels and the contests on the event that then score without it. '
+        + ROUND_CALL_OFF_ERRORS + 'Root admin only.',
+      operationId: 'getEventRoundCallOff',
+      params: ROUND_PARAMS,
+      response: { 200: schemaRef('RoundCallOffResponse'), ...errors(401, 403, 404, 409, 422) },
+    },
+    handler: handler.getEventRoundCallOff,
+  });
+
+  fastify.post('/:eventId/rounds/:roundNumber/call-off', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Call off a round',
+      description: 'A root admin calls off one round of the event (#3700): the round the feed states no more of, which a count of rounds cannot name. Each Game of the round not yet cancelled is cancelled, through the write the feed\'s own call-off of a round takes, '
+        + 'so contest scoring and the event\'s standing leave the round out, and the next events sync counts it called off (EVENT_ROUNDS_MISMATCH resolves). A head-to-head round\'s Games are cancelled together in one write. '
+        + 'On a test event no provider feeds it is the admin\'s own path, and `note` is null. On a synced event it is a correction over the feed, which needs a `note` saying why, with one override on each Game cancelled, opened together in the same unit of work: '
+        + 'the scores sync leaves the Games cancelled, raising FEED_DISAGREES_WITH_OVERRIDE while the feed differs, until the feed also calls them off (closing each override) or the admin removes an override, which puts that Game back as the feed holds it. '
+        + ROUND_CALL_OFF_ERRORS
+        + '422 ROUND_HOLDS_NO_GAMES for a head-to-head round with no Games, which has nothing to call off. 422 MATCH_IN_BRACKET when a match of the round sends its winner on: a knockout cannot lose a round. 422 ROUND_CALL_OFF_NOT_SUPPORTED for a round of series, whose call-off is not supported yet. 409 MATCH_ALREADY_PLAYED while a game of it is played or under way. '
+        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED on a synced event with no note. 409 ADMIN_OVERRIDE_SAME_AS_FEED for a round already called off. 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE when a Game\'s standing correction is the one its removal calls off. '
+        + 'Returns what the call-off reached, counted before it was written, as getEventRoundCallOff offered it. Root admin only.',
+      operationId: 'callOffEventRound',
+      params: ROUND_PARAMS,
+      body: schemaRef('CallOffEventRoundRequest'),
+      response: { 200: schemaRef('CallOffEventRoundResponse'), ...errors(400, 401, 403, 404, 409, 422) },
+    },
+    handler: handler.callOffEventRound,
+  });
+
   const ROUND_REFUSALS = '422 BRACKET_NOT_RESEEDED when the event\'s league does not reseed or the round is not one placed by seed. 409 SPORT_EVENT_NOT_RELEASED for a draft. '
     + '409 BRACKET_ROUND_NOT_FINISHED while a match of the round before has no result; 409 BRACKET_ROUND_ALREADY_PLAYED once a match of the round has started or has a period score.';
 

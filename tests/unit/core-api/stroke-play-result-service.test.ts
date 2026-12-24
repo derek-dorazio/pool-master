@@ -1,6 +1,6 @@
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { NO_STANDING_OVERRIDES, factAt, standingOverrideOn } from '../../support/standing-overrides';
-import { TEST_DATA_SOURCE } from '../../support/fed-facts';
+import { ADMIN_SOURCE as ROOT_ADMIN, TEST_DATA_SOURCE } from '../../support/fed-facts';
 import { calledVia, viaAdmin, viaJobHandler, adminStart } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { sportPlay } from '../../support/sport-play';
@@ -686,6 +686,89 @@ describe('StrokePlayResultService — provider sync', () => {
   const roundStatuses = (store: InMemorySportEvents, sportEventId: string) => store.roundRows
     .filter((round) => round.sportEventId === sportEventId)
     .map((round) => [round.roundNumber, store.fieldMatchStatusByRound.get(round.id) ?? null]);
+
+  describe('a root admin\'s call-off of one round (#3700)', () => {
+    const AT = new Date('2026-06-06T12:00:00.000Z');
+    /** A tournament with round 1 played, and a root admin's correction of a round's Game status standing once a test adds it. */
+    async function callOffSetup() {
+      const standing: StandingAdminOverride[] = [];
+      const sync = await syncSetup({ standingOverridesToWrite: (_scope, facts) => Promise.resolve(standing.filter((each) => facts.includes(each.fact))) });
+      await sync.store.addRounds(sync.event.id, fourRounds);
+      await sync.service.persistRoundUpdatesForSportEvent(sync.event.id, [update('ext-ana', 1, -1), update('ext-ben', 1, 2)], ProviderCode.BALLDONTLIE);
+      const gameOf = async (roundNumber: number) => expectDefined((await sync.fieldGames.findRoundGames([sync.event.id])).find((each) => each.roundNumber === roundNumber));
+      /** The admin's correction holding the round's Game CANCELLED, as the call-off's entry records it. */
+      const correct = async (roundNumber: number) => {
+        const { gameId } = await gameOf(roundNumber);
+        standing.push(standingOverrideOn(gameId, { id: `override-round-${String(roundNumber)}`, kind: AdminOverrideKind.CORRECTION, ...factAt(AdminOverrideFact.GAME_STATUS, { sportEventId: sync.event.id, gameId }) }));
+      };
+      return { ...sync, gameOf, correct, standing };
+    }
+
+    it('reads a round never played as a Game to create at its first status, creates it CANCELLED with the call-off, and answers the Game, which then reads as called off', async () => {
+      const { service, event, store } = await callOffSetup();
+
+      const plan = await service.roundToCallOff(event.id, 4);
+      const called = await service.callOffRound(event.id, 4, ROOT_ADMIN, AT);
+
+      expect(plan).toEqual({ refusal: null, games: [{ gameId: null, status: MatchStatus.SCHEDULED }] });
+      expect(roundStatuses(store, event.id)).toEqual([[1, MatchStatus.COMPLETED], [2, null], [3, null], [4, MatchStatus.CANCELLED]]);
+      expect(await service.roundToCallOff(event.id, 4)).toEqual({ refusal: null, games: [{ gameId: expectDefined(called.gameIds[0]), status: MatchStatus.CANCELLED }] });
+    });
+
+    it('fails the call-off, rather than answering no Game, when its write leaves the round with none', async () => {
+      const { service, event, fieldGames } = await callOffSetup();
+      const read = fieldGames.findRoundGames.bind(fieldGames);
+      // Read before the write as the store holds it; after it, as a store that lost the round's Game.
+      jest.spyOn(fieldGames, 'findRoundGames').mockImplementationOnce(read).mockResolvedValueOnce([]);
+
+      await expect(service.callOffRound(event.id, 4, ROOT_ADMIN, AT)).rejects.toThrow(/has no FIELD Game after its call-off wrote one/);
+    });
+
+    it('refuses a round under way or played with 409 MATCH_ALREADY_PLAYED, read before the write and thrown by it, and a round the event does not have with 422 ROUND_BEYOND_SCHEDULE', async () => {
+      const { service, event } = await callOffSetup();
+
+      expect((await service.roundToCallOff(event.id, 1)).refusal).toMatchObject({ code: 'MATCH_ALREADY_PLAYED', status: 409 });
+      await expect(service.callOffRound(event.id, 1, ROOT_ADMIN, AT)).rejects.toMatchObject({ code: 'MATCH_ALREADY_PLAYED', statusCode: 409 });
+      await expect(service.roundToCallOff(event.id, 5)).rejects.toMatchObject({ code: 'ROUND_BEYOND_SCHEDULE', statusCode: 422 });
+    });
+
+    it('writes a round\'s Game status back as a removed correction does, putting a called-off round back on the schedule, and refuses a Game that is no round\'s of the event with 404', async () => {
+      const { service, event, store, gameOf } = await callOffSetup();
+      await service.callOffRound(event.id, 4, ROOT_ADMIN, AT);
+
+      await service.writeGameStatus(event.id, (await gameOf(4)).gameId, MatchStatus.SCHEDULED, ROOT_ADMIN, AT);
+
+      expect(roundStatuses(store, event.id)).toEqual([[1, MatchStatus.COMPLETED], [2, null], [3, null], [4, MatchStatus.SCHEDULED]]);
+      await expect(service.writeGameStatus(event.id, 'no-such-game', MatchStatus.SCHEDULED, ROOT_ADMIN, AT)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
+    });
+
+    it('holds a called-off round the feed then scores, writing none of its strokes and flagging the correction, while the round the feed sends beside it is written', async () => {
+      const { service, event, store, anaEntry, correct } = await callOffSetup();
+      await service.callOffRound(event.id, 4, ROOT_ADMIN, AT);
+      await correct(4);
+
+      const result = await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 2, 0), update('ext-ana', 4, 1)], ProviderCode.BALLDONTLIE);
+
+      expect(roundStatuses(store, event.id)).toEqual([[1, MatchStatus.COMPLETED], [2, MatchStatus.COMPLETED], [3, null], [4, MatchStatus.CANCELLED]]);
+      expect(roundsOf(store, anaEntry.id).map(({ roundNumber }) => roundNumber)).toEqual([1, 2]);
+      expect(result.overrideFlags).toEqual([{ overrideId: 'override-round-4', flag: AutoWriteFlag.FEED_DISAGREES }]);
+      expect(result.closedOverrideIds).toEqual([]);
+    });
+
+    it('closes the correction once the feed calls the tournament off, and passes over a correction whose Game the event no longer holds and a round the feed says nothing of', async () => {
+      const { service, event, standing, correct } = await callOffSetup();
+      await service.callOffRound(event.id, 4, ROOT_ADMIN, AT);
+      await correct(4);
+      await correct(1);
+      standing.push(standingOverrideOn('gone-game', { id: 'override-gone', kind: AdminOverrideKind.CORRECTION, ...factAt(AdminOverrideFact.GAME_STATUS, { sportEventId: event.id, gameId: 'gone-game' }) }));
+
+      const quiet = await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 2, 0)], ProviderCode.BALLDONTLIE);
+      const result = await service.persistRoundUpdatesForSportEvent(event.id, [], ProviderCode.BALLDONTLIE, { cancelled: true });
+
+      expect([quiet.overrideFlags, quiet.closedOverrideIds]).toEqual([[], []]);
+      expect(result.closedOverrideIds).toEqual(['override-round-4']);
+    });
+  });
 
   it('cancels every round not yet decided when the feed calls the tournament off, a round never played included, keeps a round played, and reports its match statuses moved and its rounds cancelled, so the event\'s statuses and its locks are worked out again (18.A)', async () => {
     const { store, service, event } = await syncSetup();

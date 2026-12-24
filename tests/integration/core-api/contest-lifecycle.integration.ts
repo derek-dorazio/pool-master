@@ -18,11 +18,19 @@ import {
   integrationBackgroundJobs,
   setupIntegrationTests,
   teardownIntegrationTests,
-  integrationSyncFindings, integrationAdapters } from '../helpers';
+  integrationSyncFindings, integrationAdapters,
+  integrationEmailConfig, integrationEmailOutboxDeps, integrationTiers } from '../helpers';
+import { createEmailOutbox } from '../../../packages/core-api/src/modules/email';
+import { createContestEmailJobs } from '../../../packages/core-api/src/modules/notifications';
+import { createContestNotices } from '../../../packages/core-api/src/modules/notifications/wiring';
+import { integrationPlanEntitlements } from '../plan-entitlements';
+import { fakeLogger } from '../../support/fake-logger';
 import { seedEventWithField, seedLeagueWithTeams } from '../list-route-seeds';
 import { expectSameStatementCount } from '../query-scaling';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
-import { contestOnEvents } from '../../support/contest-rows';
+import { contestOnEvents, contestTemplateId, writeFixtureConfiguration } from '../../support/contest-rows';
+import { TEST_SCORING } from '../../support/scoring-fixtures';
+import { testRules } from '../../support/rules-configuration';
 
 // No mocks.
 
@@ -98,3 +106,39 @@ describe('ContestLifecycle through the event lifecycle', () => {
   });
 });
 
+/**
+ * The contest emails' jobs as app.ts wires them: the app's own contest notices over the outbox.
+ * Its email waits in the outbox, as on an API-only task, so the sender's delivery stays out of the count.
+ */
+function contestEmailJobs() {
+  const logger = fakeLogger();
+  const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(), readConfig: integrationEmailConfig, planEntitlements: integrationPlanEntitlements(), env: process.env, logger, wakesSender: false });
+  const notices = createContestNotices(integrationAdapters(), { tiers: integrationTiers(), email, jobs: integrationBackgroundJobs().queue, appBaseUrl: 'https://app.example.test', logger });
+  return createContestEmailJobs(integrationAdapters(), { notices, logger, readEmailConfig: () => ({ rescheduleNoticeGapHours: 24 }) });
+}
+
+/** A live contest on an event under way, in a league of `members` members and its commissioner. */
+async function seedLiveContestOfMembers(members: number) {
+  const prisma = getPrisma();
+  const seeded = await seedEventWithField(0, { startsInDays: -1, status: SportEventStatus.IN_PROGRESS });
+  const { league, suffix } = await seedLeagueWithTeams(members);
+  const contest = await prisma.contest.create({
+    data: { leagueId: league.id, ...(await contestOnEvents(prisma, [seeded.event.id])), name: `Started ${suffix}`, status: ContestStatus.ACTIVE, contestType: ContestType.TIERED },
+  });
+  // The rules the email states, as the contest's create writes them.
+  await writeFixtureConfiguration(prisma, { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), rules: testRules(ContestType.TIERED), scoring: TEST_SCORING });
+  return { contestId: contest.id, sportEventId: seeded.event.id };
+}
+
+describe('the contest is live email', () => {
+  it('CONTEST_STARTED_EMAILS tells every member of a league of 2 and of 20 in the same statements: the members, their settings and the emails are read and written together', async () => {
+    await expectSameStatementCount({
+      seed: seedLiveContestOfMembers,
+      call: async ({ contestId, sportEventId }) => {
+        await contestEmailJobs().contestStarted({ contestId, sportEventId });
+        return getPrisma().emailMessage.count({ where: { contestId } });
+      },
+      rowsShown: (told) => told,
+    });
+  });
+});
