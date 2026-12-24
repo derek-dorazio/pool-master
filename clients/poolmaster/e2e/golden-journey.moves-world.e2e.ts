@@ -5,16 +5,14 @@ import {
   readAdminCredentials,
   type AdminCredentials,
 } from './helpers/admin-session';
-import { closeFieldParticipant, correctFieldParticipant, openFieldParticipant } from './helpers/event-field';
-import { setEventSlotsInSlotsTab } from './helpers/event-slots';
+import { expectOk } from './helpers/admin-api';
+import { closeFieldParticipant, openFieldParticipant } from './helpers/event-field';
 import { readCsrfToken, submitAndRead } from './helpers/browser-writes';
 import { entrySlotRoute } from './helpers/entry-slots';
-import { addTestParticipants } from './helpers/test-participants';
 import { removeJourneyRun, type JourneyRun } from './helpers/journey-teardown';
-import { createTestEvent, findSeededSportLeague } from './helpers/test-event';
+import { goldenEventName, loadedEvent, playLoadedSet, refusedRows, scoresDueOf, setOf } from './helpers/loaded-world';
 import { generatePassword, registerFreshUser } from './helpers/user-session';
 import { newRunId, e2eName, e2eEmail, e2eUsername, e2eLeagueCode } from './helpers/test-marker';
-import { tierSetSlotUrl } from './helpers/tier-set-slot';
 
 /**
  * #84, #280 — the golden journey (plans/130 §"Phase 2 — the journey suite", deleted:
@@ -50,19 +48,23 @@ import { tierSetSlotUrl } from './helpers/tier-set-slot';
  * in its body, and QA's SES has no inbox the suite can read.
  */
 
-/** The server's default tier count with one pick each: six golfers fill a six-pick roster. */
-const PLAYER_COUNT = 6;
+/** The loaded tournament the journey plays, named by its one setting (`helpers/loaded-world.ts`). */
+const GOLDEN_EVENT = goldenEventName();
 
 /** What each act hands the next. Filled in as the acts run; a later act asserts what it reads. */
 type JourneyState = {
   run: JourneyRun;
   tourId?: string;
-  playerIds?: string[];
   eventId?: string;
+  eventName?: string;
+  /** Whole dollars: the cap of every budget contest on the tournament, which its pricing states. */
+  salaryCap?: number;
+  /** #93 — the budget roster act 3 builds over the cap, and the one swap that brings it under. */
+  budgetPlan?: BudgetPlan;
   /** The tournament's year: its contest's season, so the year of the tour's cup (#841). */
   /** The championship year of the Season the tournament went in: the year its cup is in. */
   championshipYear?: number;
-  /** Field-entry ids in tier order: entry `i` sits alone in `tier-${i + 1}`. */
+  /** One golfer of each tier, in tier order: the tiered entry's picks. */
   fieldEntryIds?: string[];
   commissionerId?: string;
   leagueId?: string;
@@ -76,20 +78,26 @@ type JourneyState = {
 };
 
 /**
- * #93 — the budget contest's prices. Auto-pricing spreads the field along the curve by the seeds
- * act 1 sets, top seed first: the
- * dearest two come to $20,500 ($12,000 + $8,500), which with $30,000 is over the $50,000 cap.
- * Act 1 sets by hand the four golfers act 3 picks: three of them cost more than the cap
- * ($30,000 + $20,000 + $6,000), and swapping the $20,000 golfer for the other $6,000 golfer fits
- * under it ($42,000). Field entry index → price.
+ * #93 — a budget roster over the cap and a swap that brings it under, read from the field's prices:
+ * the dearest golfer and as few of the cheapest as it takes to pass the cap, then the dearest
+ * swapped for the next cheapest. Throws when the field's prices allow no such pair.
  */
-const BUDGET_PRICES: ReadonlyArray<{ index: number; price: number }> = [
-  { index: 0, price: 30_000 },
-  { index: 1, price: 20_000 },
-  { index: 2, price: 6_000 },
-  { index: 3, price: 6_000 },
-];
-const BUDGET_ROSTER_SIZE = 3;
+type BudgetPlan = { rosterSize: number; over: string[]; swapOut: string; swapIn: string };
+
+function budgetPlanOf(field: ReadonlyArray<{ id: string; price: number }>, salaryCap: number): BudgetPlan {
+  const byPrice = [...field].sort((left, right) => right.price - left.price);
+  const [dearest, ...rest] = byPrice;
+  const cheapest = [...rest].reverse();
+  for (let size = 2; size < cheapest.length; size += 1) {
+    const over = [dearest, ...cheapest.slice(0, size - 1)];
+    const swapIn = cheapest[size - 1];
+    const total = over.reduce((sum, golfer) => sum + golfer.price, 0);
+    if (total > salaryCap && total - dearest.price + swapIn.price <= salaryCap) {
+      return { rosterSize: size, over: over.map((golfer) => golfer.id), swapOut: dearest.id, swapIn: swapIn.id };
+    }
+  }
+  throw new Error(`no budget roster of this field goes over the ${dollars(salaryCap)} cap with one swap under it`);
+}
 
 // Serial: one worker runs the acts in order and shares this module's state between them. A retry
 // re-runs the whole file in a fresh worker, which re-imports the module and so starts clean.
@@ -138,7 +146,7 @@ function requireJourney(): Required<JourneyState> {
 }
 
 test.describe('the member journey, acts 1-3', { tag: '@smoke' }, () => {
-  test('act 1: the root admin builds a golf catalog — tour, six players, a tournament, its field, tiers and prices — and releases it', async ({ page }) => {
+  test('act 1: the root admin finds the loaded golf tournament released for contests, its field tiered and priced, and its tiers locked', async ({ page }) => {
     test.setTimeout(180_000);
     const credentials = readAdminCredentials();
     admin = credentials;
@@ -148,10 +156,6 @@ test.describe('the member journey, acts 1-3', { tag: '@smoke' }, () => {
     const runId = newRunId();
     const run: JourneyRun = {
       runId,
-      sport: 'GOLF',
-      tourUrlSegment: 'pga',
-      playerNamePrefix: e2eName('Golfer', runId),
-      tournamentName: e2eName('Open', runId),
       // RFC 2606 reserves .invalid, so nothing sent to these can reach a real mailbox.
       commissioner: {
         username: e2eUsername('c', runId),
@@ -174,7 +178,7 @@ test.describe('the member journey, acts 1-3', { tag: '@smoke' }, () => {
     runs.push(run);
     journey = { run };
     console.log(
-      `[journey ${runId}] tournament="${run.tournamentName}" league=${run.leagueCode} `
+      `[journey ${runId}] league=${run.leagueCode} `
       + `users=${run.commissioner.username},${run.member.username}`,
     );
 
@@ -201,145 +205,48 @@ test.describe('the member journey, acts 1-3', { tag: '@smoke' }, () => {
       await expectListPageLoaded(page, '/manage/plans', 'root-admin-plans-page', 'root-admin-plans-caps');
     });
 
-    const tourId = await test.step('find the seeded golf tour on the Sports page', async () => {
-      // A league is added by migration, so a journey plays in a seeded one (#2004).
-      const { id } = await findSeededSportLeague(page, 'GOLF', run.tourUrlSegment);
+    const tournament = await test.step('find the loaded tournament, and its tour on the Sports page', async () => {
+      const event = await loadedEvent(page.request, {}, GOLDEN_EVENT);
+      // Released as it loaded: a released tournament that has not started is scheduled.
+      expect(event.status).toBe('SCHEDULED');
       await page.goto('/manage/sports');
-      await expect(page.getByTestId(`root-admin-sports-row-${id}`)).toBeVisible();
-      return id;
+      await expect(page.getByTestId(`root-admin-sports-row-${event.sportLeagueId}`)).toBeVisible();
+      return event;
     });
-    journey.tourId = tourId;
+    if (tournament.name === null) throw new Error('the loaded tournament has no name');
+    journey.tourId = tournament.sportLeagueId;
+    journey.eventId = tournament.id;
+    journey.eventName = tournament.name;
+    const eventId = tournament.id;
 
-    const playerIds = await test.step(`create ${PLAYER_COUNT} test players`, async () => {
-      const names = Array.from({ length: PLAYER_COUNT }, (_, index) => `${run.playerNamePrefix} ${index + 1}`);
-      // Test participants (#2096): the tour's real golfers come only from its feed.
-      return addTestParticipants(page.request, { 'x-csrf-token': await readCsrfToken(page) }, tourId, 'INDIVIDUAL', names);
-    });
-    journey.playerIds = playerIds;
-
-    // #2003 — a tournament is one Season's edition on a tour, made in its current Season.
-    const { eventId, championshipYear } = await test.step('create a tournament on the tour, in its current Season', async () => {
-      const now = new Date();
-      const start = addDays(now, 7);
-      start.setHours(8, 0, 0, 0);
-      const created = await createTestEvent(page, {
-        sportUrlSegment: 'golf',
-        sportLeagueId: tourId,
-        slotKind: 'TOURNAMENT',
-        slotLabel: run.tournamentName,
-        startsAt: start,
-        name: run.tournamentName,
-        // A tournament of four rounds, all in its one slot (#2008).
-        rounds: 4,
-        // The journey moves the event's slots by hand, so its results do not move them first (#2013).
-        autoLifecycleEnabled: false,
-      });
-      return { eventId: created.id, championshipYear: created.championshipYear };
-    });
-    journey.eventId = eventId;
-    journey.championshipYear = championshipYear;
-
-    await test.step(`load the ${PLAYER_COUNT} players into the field in one submit`, async () => {
-      await page.goto(`/manage/sports/golf/events/${eventId}/field`);
-      await page.getByTestId('root-admin-event-field-add').click();
-      await expect(page.getByTestId('root-admin-event-field-add-modal')).toBeVisible();
-      // The free-text search spans every participant, so the players need no tour roster.
-      await page.getByTestId('root-admin-event-field-add-search').fill(runId);
-      for (const id of playerIds) {
-        const candidate = page.getByTestId(`root-admin-event-field-add-candidate-${id}`);
-        await candidate.click();
-        await expect(candidate).toHaveAttribute('aria-pressed', 'true');
-      }
-      await submitAndRead(
-        page,
-        'root-admin-event-field-add-modal-apply',
-        'POST',
-        `/api/v1/events/${eventId}/participants`,
-      );
-      await expect(page.getByTestId('root-admin-event-field-add-modal')).toBeHidden();
-    });
-
-    journey.fieldEntryIds = await test.step('place one player in each default tier, with a seed to price by, one participant dialog at a time', async () => {
-      await page.goto(`/manage/sports/golf/events/${eventId}/field`);
-      // The grid's rows are keyed by field entry, not player, so the act needs that mapping.
-      // It reads it straight from the API rather than by sniffing the page's own response.
-      //
-      // A `waitForResponse` registered before this navigation could match the FIELD page's
-      // refetch of the very same path -- both pages read it through `useSportEventFieldQuery`, and
-      // adding the field invalidates that query. Once `goto` replaced that document Chromium
-      // discarded its response bodies, so `.json()` failed with "Protocol error
-      // (Network.getResponseBody): No resource with given identifier found". Which response
-      // matched came down to latency, so it passed every local run and one QA run before
-      // failing the next. `page.request` shares the browser context's cookies, and a GET needs
-      // no CSRF header.
-      const fieldResponse = await page.request.get(`/api/v1/events/${eventId}/participants`);
-      expect(
-        fieldResponse.ok(),
-        `GET the field answered ${fieldResponse.status()}`,
-      ).toBe(true);
-      const field = (await fieldResponse.json()) as {
-        participants: { id: string; participantId: string }[];
+    const read = await test.step('read the field: one golfer from each tier, best ranked first, and the prices a budget roster is built from', async () => {
+      const { event } = (await (await expectOk(page.request.get(`/api/v1/events/${eventId}`), 'read the tournament')).json()) as {
+        event: { championshipYear: number; pricing: { salaryCap: number } | null };
       };
-      const entryIds = playerIds.map((playerId) => {
-        const entry = field.participants.find((candidate) => candidate.participantId === playerId);
-        if (!entry) {
-          throw new Error(`player ${playerId} is not in the field the Field tab loaded`);
-        }
-        return entry.id;
-      });
-
-      for (const [index, entryId] of entryIds.entries()) {
-        // A freshly added golfer starts untiered; its dialog's Edit moves it into a tier.
-        await expect(page.getByTestId(`root-admin-event-field-row-${entryId}`)).toBeVisible();
-        // Seeds give the field an order to price by: a field with no odds, seed or rank is refused.
-        await correctFieldParticipant(page, eventId, entryId, { tierKey: `tier-${index + 1}`, seedNumber: index + 1 });
-        await expect(page.getByTestId(`root-admin-event-field-row-${entryId}`)).toContainText(`Tier ${index + 1}`);
-      }
-      return entryIds;
+      if (event.pricing === null) throw new Error('the loaded tournament is not priced');
+      const { participants } = (await (await expectOk(page.request.get(`/api/v1/events/${eventId}/participants`), 'read the field')).json()) as {
+        participants: Array<{ id: string; status: string; valuation: { sportEventTierId: string | null; tierOrderIndex: number | null; price: number | null } | null }>;
+      };
+      const valued = participants.flatMap((row) => (
+        row.status === 'ACTIVE' && row.valuation?.sportEventTierId && row.valuation.tierOrderIndex !== null && row.valuation.price !== null
+          ? [{ id: row.id, tierId: row.valuation.sportEventTierId, order: row.valuation.tierOrderIndex, price: row.valuation.price }]
+          : []
+      )).sort((left, right) => left.order - right.order);
+      // Tiers in the field's order, each by its best-ranked golfer: the builder opens them in this order.
+      const tierHeads = [...new Map(valued.map((row) => [row.tierId, row] as const)).values()].sort((left, right) => left.order - right.order);
+      return {
+        championshipYear: event.championshipYear,
+        salaryCap: event.pricing.salaryCap,
+        fieldEntryIds: tierHeads.map((row) => row.id),
+        budgetPlan: budgetPlanOf(valued, event.pricing.salaryCap),
+      };
     });
+    Object.assign(journey, read);
 
-    await test.step('price the field with the tour\'s pricing profile', async () => {
-      // Release needs every active golfer priced (#93); the dialog starts on the default profile.
-      await page.getByTestId('root-admin-tier-auto-prices').click();
-      await expect(page.getByTestId('root-admin-tier-auto-prices-modal')).toBeVisible();
-      await expect(page.getByTestId('root-admin-tier-auto-prices-preview')).toBeVisible();
-      await submitAndRead(
-        page,
-        'root-admin-tier-auto-prices-confirm',
-        'POST',
-        `${await tierSetSlotUrl(page.request, eventId)}/prices/auto-assign`,
-      );
-      await page.getByTestId('root-admin-event-settings').click();
-      await expect(page.getByTestId('root-admin-event-settings-dialog-priced-with')).not.toHaveText(/Not priced yet/);
-      await page.getByTestId('root-admin-event-settings-dialog').getByRole('button', { name: 'Close', exact: true }).click();
-      await expect(page.getByTestId('root-admin-event-settings-dialog')).toBeHidden();
-    });
-
-    await test.step('set four golfers\' prices in their Field dialogs, so a budget roster can go over the cap and a swap brings it under', async () => {
-      const fieldEntryIds = journey?.fieldEntryIds ?? [];
-      for (const { index, price } of BUDGET_PRICES) {
-        await correctFieldParticipant(page, eventId, fieldEntryIds[index], { price });
-      }
-    });
-
-    // #431 — a new tournament is a draft commissioners can't see. Act 2 can only create a
-    // contest on one that is released, has a field, and has not started (`contestEligible`).
-    const firstFieldEntryId = journey.fieldEntryIds[0];
-    await test.step('release the tournament for contests, which locks its tiers', async () => {
+    const [firstFieldEntryId] = read.fieldEntryIds;
+    await test.step('the tournament is released for contests, and its automatic tiers are locked', async () => {
       await page.goto(`/manage/sports/golf/events/${eventId}`);
-      await page.getByTestId('root-admin-event-release-chip').click();
-      await expect(page.getByTestId('root-admin-sport-event-release')).toBeEnabled();
-      await page.getByTestId('root-admin-sport-event-release').click();
-      await expect(page.getByTestId('root-admin-sport-event-release-modal')).toBeVisible();
-      const released = await submitAndRead<{ consequence: { eventBecomes: string } }>(
-        page,
-        'root-admin-sport-event-release-confirm',
-        'POST',
-        `/api/v1/events/${eventId}/release`,
-      );
-      expect(released.consequence.eventBecomes).toBe('SCHEDULED');
       await expect(page.getByTestId('root-admin-event-release-chip')).toHaveCount(0);
-
       // Released, automatic tiers leave the Field section and a golfer's tier is no longer editable.
       await page.goto(`/manage/sports/golf/events/${eventId}/field`);
       await expect(page.getByTestId(`root-admin-event-field-row-${firstFieldEntryId}`)).toBeVisible();
@@ -389,7 +296,7 @@ test.describe('the member journey, acts 1-3', { tag: '@smoke' }, () => {
       await expect(page.getByTestId('league-home-identity-name')).toHaveText(run.leagueName);
     });
 
-    await test.step('create a contest on act 1\'s tournament: one pick per tier on six tiers, counted 4, one entry per member', async () => {
+    await test.step('create a contest on act 1\'s tournament: one pick per tier, counted 4, one entry per member', async () => {
       // Contest setup lives in Commissioner tools, reached from the league menu.
       await page.getByTestId('league-menu-commissioner-tools').click();
       await page.getByTestId('commissioner-tools-menu-contests').click();
@@ -401,7 +308,7 @@ test.describe('the member journey, acts 1-3', { tag: '@smoke' }, () => {
       // The event list holds every contest-eligible golf event on the platform, QA's whole
       // catalog included, so the run's own tournament is chosen by its id and checked by its name.
       const eventChoice = page.getByTestId(`contest-event-${state.eventId}`);
-      await expect(eventChoice).toContainText(run.tournamentName);
+      await expect(eventChoice).toContainText(state.eventName);
       await eventChoice.click();
       await expect(eventChoice).toBeChecked();
       // The page names the contest for the event once it is chosen; the run's name replaces that.
@@ -471,7 +378,7 @@ test.describe('the member journey, acts 1-3', { tag: '@smoke' }, () => {
       ).toContainText(run.contestName);
     });
 
-    await test.step('create a budget contest on the same tournament, three golfers under its $50,000 cap, and open it', async () => {
+    await test.step('create a budget contest on the same tournament, its roster under the tournament\'s salary cap, and open it', async () => {
       await page.goto(`/league/${run.leagueCode}/admin/contests/new`);
       await expect(page.getByTestId('create-contest-page')).toBeVisible();
       await page.getByTestId('contest-sport-GOLF').click();
@@ -479,10 +386,10 @@ test.describe('the member journey, acts 1-3', { tag: '@smoke' }, () => {
       await eventChoice.click();
       await expect(eventChoice).toBeChecked();
       await page.getByTestId('contest-format-BUDGET_PICK').click();
-      await expect(page.getByTestId('contest-budget-salary-cap')).toContainText('$50,000 salary cap');
+      await expect(page.getByTestId('contest-budget-salary-cap')).toContainText(`${dollars(state.salaryCap)} salary cap`);
       await page.getByTestId('contest-name').fill(e2eName('Budget', run.runId));
-      await page.getByTestId('contest-budget-roster-size').fill(String(BUDGET_ROSTER_SIZE));
-      await page.getByTestId('contest-budget-counted-scores').fill(String(BUDGET_ROSTER_SIZE));
+      await page.getByTestId('contest-budget-roster-size').fill(String(state.budgetPlan.rosterSize));
+      await page.getByTestId('contest-budget-counted-scores').fill(String(state.budgetPlan.rosterSize));
       const created = await submitAndRead<{ contest: { id: string; contestType: string } }>(
         page,
         'create-contest-submit',
@@ -493,7 +400,7 @@ test.describe('the member journey, acts 1-3', { tag: '@smoke' }, () => {
       state.budgetContestId = created.contest.id;
 
       await expect(page.getByTestId('manage-contest-page')).toBeVisible();
-      await expect(page.getByTestId('manage-contest-rules')).toContainText('$50,000 salary cap');
+      await expect(page.getByTestId('manage-contest-rules')).toContainText(`${dollars(state.salaryCap)} salary cap`);
       await page.getByTestId('contest-open-to-league').click();
       const opened = await submitAndRead<{ contest: { status: string } }>(
         page,
@@ -560,7 +467,7 @@ test.describe('the member journey, acts 1-3', { tag: '@smoke' }, () => {
     });
   });
 
-  test('act 3: a new member joins by the link, submits a six-tier entry, and a budget entry once a swap brings it under the cap', async ({ page }) => {
+  test('act 3: a new member joins by the link, submits an entry of one golfer per tier, and a budget entry once a swap brings it under the cap', async ({ page }) => {
     test.setTimeout(120_000);
     const state = requireJourney();
     const { run } = state;
@@ -604,7 +511,7 @@ test.describe('the member journey, acts 1-3', { tag: '@smoke' }, () => {
       await expect(page.getByTestId('contest-entry-builder-heading')).toBeVisible();
     });
 
-    await test.step('pick one golfer from each of the six tiers, set the tiebreaker, submit', async () => {
+    await test.step('pick one golfer from each tier, set the tiebreaker, submit', async () => {
       for (const fieldEntryId of state.fieldEntryIds) {
         // The builder opens the first incomplete tier and advances to the next one after each
         // saved pick, so each golfer appears on its own. Toggling a tier by hand would race that
@@ -637,7 +544,7 @@ test.describe('the member journey, acts 1-3', { tag: '@smoke' }, () => {
       await expect(page.getByTestId(`contest-board-entry-status-${state.entryId}`)).toHaveText('Submitted');
     });
 
-    await test.step('the entry page shows its six picks', async () => {
+    await test.step('the entry page shows its picks', async () => {
       await page.getByTestId(`contest-board-edit-entry-${state.entryId}`).click();
       await expect(page.getByTestId('contest-entry-builder-heading')).toBeVisible();
       for (const fieldEntryId of state.fieldEntryIds) {
@@ -662,7 +569,7 @@ test.describe('the member journey, acts 1-3', { tag: '@smoke' }, () => {
 
     await test.step('enter the budget contest: three golfers over the cap cannot be submitted, a swap under it can', async () => {
       const budgetContestId = state.budgetContestId;
-      const [dearest, dear, floorA, floorB] = state.fieldEntryIds;
+      const { over, swapOut, swapIn } = state.budgetPlan;
       await page.goto(`/league/${run.leagueCode}/contests/${budgetContestId}`);
       const created = await submitAndRead<{ entry: { id: string } }>(
         page,
@@ -674,19 +581,19 @@ test.describe('the member journey, acts 1-3', { tag: '@smoke' }, () => {
       const budgetEntryId = created.entry.id;
       await expect(page.getByTestId('contest-entry-budget-builder')).toBeVisible();
 
-      for (const fieldEntryId of [dearest, dear, floorA]) {
+      for (const fieldEntryId of over) {
         await submitAndRead(page, `contest-entry-participant-${fieldEntryId}`, 'PUT', `/api/v1/selections/${budgetContestId}/entries/${budgetEntryId}/picks/${fieldEntryId}`);
         await expect(page.getByTestId(`contest-entry-selected-${fieldEntryId}`)).toBeVisible();
       }
       // Over the cap the page says so and Submit stays disabled, whatever the tiebreaker.
       await expect(page.getByTestId('contest-entry-over-budget')).toBeVisible();
       await page.getByTestId('contest-entry-tiebreaker-select').selectOption({ index: 1 });
-      await expect(page.getByTestId('contest-entry-finish-status')).toContainText('over the $50,000 salary cap');
+      await expect(page.getByTestId('contest-entry-finish-status')).toContainText(`over the ${dollars(state.salaryCap)} salary cap`);
       await expect(page.getByTestId('contest-entry-submit')).toBeDisabled();
 
-      // The swap: tap the $20,000 golfer off, then add the other $6,000 one.
-      await submitAndRead(page, `contest-entry-selected-${dear}`, 'DELETE', `/api/v1/selections/${budgetContestId}/entries/${budgetEntryId}/picks/${dear}`);
-      await submitAndRead(page, `contest-entry-participant-${floorB}`, 'PUT', `/api/v1/selections/${budgetContestId}/entries/${budgetEntryId}/picks/${floorB}`);
+      // The swap: tap the dearest golfer off, then add the next cheapest.
+      await submitAndRead(page, `contest-entry-selected-${swapOut}`, 'DELETE', `/api/v1/selections/${budgetContestId}/entries/${budgetEntryId}/picks/${swapOut}`);
+      await submitAndRead(page, `contest-entry-participant-${swapIn}`, 'PUT', `/api/v1/selections/${budgetContestId}/entries/${budgetEntryId}/picks/${swapIn}`);
       await expect(page.getByTestId('contest-entry-over-budget')).toHaveCount(0);
       await page.getByTestId('contest-entry-tiebreaker-select').selectOption({ index: 1 });
       await submitAndRead(
@@ -724,7 +631,7 @@ test.describe('the member journey, acts 1-3', { tag: '@smoke' }, () => {
 // writes round scores and moves the event to IN_PROGRESS — the least reversible step in the
 // journey, and one that activates the contest and mails its members. Whether it should also run
 // post-deploy is the owner's call (#280), not this file's.
-test('act 4: the root admin scores round 1, starts the event, and reads every role\'s writes back', async ({ page }) => {
+test('act 4: the feed reports round 1, which starts the tournament, and the root admin reads every role\'s writes back', async ({ page }) => {
   // The leaderboard page left open across the start waits out one of its own polls.
   test.setTimeout(240_000);
   const state = requireJourney();
@@ -733,20 +640,6 @@ test('act 4: the root admin scores round 1, starts the event, and reads every ro
 
   await test.step('root admin signs in', async () => {
     await adminSignIn(page, credentials);
-  });
-
-  await test.step('enter round-1 scores for the six players', async () => {
-    await uploadRoundScores(
-      page,
-      state.eventId,
-      1,
-      Array.from({ length: PLAYER_COUNT }, (_, index) => ({
-        playerName: `${run.playerNamePrefix} ${index + 1}`,
-        strokes: 70 + index,
-        scoreToPar: index - 2,
-      })),
-    );
-    await expectRoundStrokes(page, state.eventId, 1, state.fieldEntryIds.map((fieldEntryId, index) => [fieldEntryId, 70 + index]));
   });
 
   // #362 — opened before play, as a member watching for the start would have it. The contest is
@@ -759,8 +652,9 @@ test('act 4: the root admin scores round 1, starts the event, and reads every ro
     return tab;
   });
 
-  await test.step('start the tournament\'s slot, which takes the tournament in progress', async () => {
-    await setEventSlotsInSlotsTab(page, 'golf', state.eventId, 'IN_PROGRESS');
+  await test.step('the feed reports round 1: its scores load, and the tournament is in progress', async () => {
+    await playRound(1);
+    await expect.poll(async () => eventStatusOf(page, state.eventId), { message: 'the tournament goes in progress once round 1 is reported', timeout: LIVE_PAGE_TIMEOUT_MS }).toBe('IN_PROGRESS');
   });
 
   await test.step('the contest page opened before the start turns into the leaderboard without a reload', async () => {
@@ -823,26 +717,14 @@ test('act 4: the root admin scores round 1, starts the event, and reads every ro
   });
 });
 
+/** The rounds act 5 has the feed report, one at a time: the tournament's second and third. */
+const ACT_5_ROUNDS = [2, 3] as const;
+
 /**
- * Act 5's round plans: each golfer's score to par for one round, in the order act 1 created the
- * players (index 0 is `${playerNamePrefix} 1`). Act 4's round 1 runs -2 to +3, so round 2 here
- * reverses the field outright and round 3 moves it again without re-reversing it, and each one
- * changes which four of the entry's six picks count.
- *
- * The act asserts nothing against these numbers — every assertion compares a leaderboard read
- * against the read before it — but a plan that left the field's order or the counting set alone
- * would make those comparisons vacuous, so they are chosen rather than arbitrary.
+ * The round act 5 corrects one golfer at a time in: the last one before the cut, which every
+ * golfer in the field played, so a dropped pick that missed the cut still has it to correct.
  */
-const ACT_5_ROUND_PLANS: ReadonlyArray<{ round: number; scoresToPar: readonly number[] }> = [
-  { round: 2, scoresToPar: [5, 2, -1, -4, -7, -10] },
-  { round: 3, scoresToPar: [-6, -3, 0, -1, -1, -1] },
-];
-
-/** The round act 5 corrects one golfer at a time in: the last one it loaded. */
-const CORRECTED_ROUND = 3;
-
-/** Par for one round, so an uploaded row's strokes and its score to par agree. */
-const PAR_PER_ROUND = 72;
+const CORRECTED_ROUND = 2;
 
 /**
  * How far a one-golfer correction moves that golfer's round, in strokes. Applied as a penalty to
@@ -853,7 +735,7 @@ const PAR_PER_ROUND = 72;
 const CORRECTION_STROKES = 5;
 
 // Act 5 is OUTSIDE the tagged describe for the same reason act 4 is: it writes round scores and
-// drives event state, and a tagged act writes to QA on every push to main.
+// drives event state, and a tagged act runs in the QA smoke.
 test('act 5: each round of scores moves the leaderboard, and only a counted pick\'s change moves an entry total', async ({ page }) => {
   test.setTimeout(240_000);
   const state = requireJourney();
@@ -875,38 +757,27 @@ test('act 5: each round of scores moves the leaderboard, and only a counted pick
   const afterRound1 = await test.step('the round-1 leaderboard act 4 left behind is the baseline', async () => {
     const read = await readContestLeaderboard(page, state.contestId, state.entryId);
     // Best-N-of-M has to be live for the asymmetry this act ends on to mean anything: a contest
-    // that counted every pick could not drop one. Act 2 created it one pick per tier on six tiers, counted 4.
-    expect(read.countingRuleCount).toBeLessThan(PLAYER_COUNT);
-    expect(read.entry.scoredPickCount).toBe(PLAYER_COUNT);
+    // that counted every pick could not drop one. Act 2 created it one pick per tier, counted 4.
+    expect(read.countingRuleCount).toBeLessThan(state.fieldEntryIds.length);
+    expect(read.entry.scoredPickCount).toBe(state.fieldEntryIds.length);
     expectCountingPicksExplainTheTotal(read);
     return read;
   });
 
   let previous = afterRound1;
-  for (const plan of ACT_5_ROUND_PLANS) {
+  for (const round of ACT_5_ROUNDS) {
     const before = previous;
-    previous = await test.step(`round ${plan.round} lands, and the leaderboard is no longer the one before it`, async () => {
-      await uploadRoundScores(
-        page,
-        state.eventId,
-        plan.round,
-        state.fieldEntryIds.map((_, index) => ({
-          playerName: `${run.playerNamePrefix} ${index + 1}`,
-          strokes: PAR_PER_ROUND + plan.scoresToPar[index],
-          scoreToPar: plan.scoresToPar[index],
-        })),
-      );
-      // The event's field, read back: each golfer's strokes in this round are the write.
-      await expectRoundStrokes(page, state.eventId, plan.round, state.fieldEntryIds.map((fieldEntryId, index) => [fieldEntryId, PAR_PER_ROUND + plan.scoresToPar[index]]));
-
+    previous = await test.step(`the feed reports round ${round}, and the leaderboard is no longer the one before it`, async () => {
+      await playRound(round);
       const read = await readContestLeaderboardOnceRebuilt(page, state.contestId, state.entryId, (rebuilt) => {
         expectCountingPicksExplainTheTotal(rebuilt);
         // What a leaderboard that tracks scoring has to change when a round lands, none of it a
-        // number this file chose: the entry's total, the order the field is placed in, and which
-        // of the entry's picks count.
+        // number this file chose: the entry's total and the order the field is placed in. The
+        // field has the round for as many golfers as the set reports it for: after the cut, only
+        // those who made it.
         expect(rebuilt.entry.total).not.toBe(before.entry.total);
         expect(rebuilt.placedOrder).not.toEqual(before.placedOrder);
-        expect([...rebuilt.entry.countingIds].sort()).not.toEqual([...before.entry.countingIds].sort());
+        expect(golfersScoredIn(rebuilt, round)).toBe(golfersReportedFor(round));
       });
       // The entry's own rank has nowhere to move: it is the contest's only entry, so it is
       // first before and after. The ranks that do move are the field's, asserted through
@@ -915,7 +786,9 @@ test('act 5: each round of scores moves the leaderboard, and only a counted pick
 
       // The page that was open before this round landed shows it without a reload. Presence
       // only: the arithmetic is asserted on the read above.
-      await expectLeaderboardPageShowsRound(leaderboardTab, state.entryId, read.entry.pickIds, plan.round);
+      // A pick that missed the cut has no later round to show.
+      const played = read.entry.picks.filter((pick) => golferOn(read, pick.fieldEntryId).rounds.has(round));
+      await expectLeaderboardPageShowsRound(leaderboardTab, state.entryId, played.map((pick) => pick.pickId), round);
       return read;
     });
   }
@@ -968,14 +841,6 @@ test('act 5: each round of scores moves the leaderboard, and only a counted pick
  */
 const ACT_6_FINAL_ROUND = 4;
 
-/**
- * Round 4's scores to par, in act 1's player order. Chosen so the final round changes which four
- * of the six picks count once more: the last live reading settlement freezes is then one this
- * act moved, not the one act 5 happened to leave behind, so "the frozen standing is the live
- * one" cannot pass by coincidence. No assertion is made against these numbers.
- */
-const ACT_6_FINAL_ROUND_SCORES_TO_PAR = [2, -7, -8, 1, 0, 0];
-
 // Act 6 is OUTSIDE the tagged describe for the reason acts 4 and 5 are, and further: it drives
 // the event to a terminal status, which settles the contest and freezes its result for good.
 test('act 6: completing the event settles the contest and freezes its standing at the last live reading', async ({ page }) => {
@@ -1004,35 +869,21 @@ test('act 6: completing the event settles the contest and freezes its standing a
     // "complete" a card that is still short.
     const scheduled = await readScheduledRoundNumbers(page, state.eventId);
     const read = await readContestLeaderboard(page, state.contestId, state.entryId);
-    const unscored = scheduled.filter((roundNumber) => state.fieldEntryIds.some(
-      (fieldEntryId) => !golferOn(read, fieldEntryId).rounds.has(roundNumber),
-    ));
+    // A round is short while fewer golfers have it than the set reports: after the cut, only
+    // those who made it play on.
+    const unscored = scheduled.filter((roundNumber) => golfersScoredIn(read, roundNumber) < golfersReportedFor(roundNumber));
     expect(unscored).toEqual([ACT_6_FINAL_ROUND]);
   });
 
-  await test.step(`load round ${ACT_6_FINAL_ROUND}, and every golfer has a score in every scheduled round`, async () => {
-    await uploadRoundScores(
-      page,
-      state.eventId,
-      ACT_6_FINAL_ROUND,
-      state.fieldEntryIds.map((_, index) => ({
-        playerName: `${run.playerNamePrefix} ${index + 1}`,
-        strokes: PAR_PER_ROUND + ACT_6_FINAL_ROUND_SCORES_TO_PAR[index],
-        scoreToPar: ACT_6_FINAL_ROUND_SCORES_TO_PAR[index],
-      })),
-    );
-    await expectRoundStrokes(page, state.eventId, ACT_6_FINAL_ROUND, state.fieldEntryIds.map((fieldEntryId, index) => [fieldEntryId, PAR_PER_ROUND + ACT_6_FINAL_ROUND_SCORES_TO_PAR[index]]));
+  await test.step(`the feed reports round ${ACT_6_FINAL_ROUND}, and every scheduled round has a score for every golfer the feed reports it for`, async () => {
+    await playRound(ACT_6_FINAL_ROUND);
 
     // A complete card, stated as the event states it: every scheduled round scored for every
-    // golfer in the field.
+    // golfer the set reports it for.
     const scheduled = await readScheduledRoundNumbers(page, state.eventId);
     await readContestLeaderboardOnceRebuilt(page, state.contestId, state.entryId, (read) => {
-      for (const fieldEntryId of state.fieldEntryIds) {
-        const golfer = golferOn(read, fieldEntryId);
-        expect(
-          [...golfer.rounds.keys()].sort((left, right) => left - right),
-          `${golfer.name} has no score in every scheduled round`,
-        ).toEqual(scheduled);
+      for (const roundNumber of scheduled) {
+        expect(golfersScoredIn(read, roundNumber), `round ${String(roundNumber)} is short`).toBe(golfersReportedFor(roundNumber));
       }
     });
   });
@@ -1043,11 +894,10 @@ test('act 6: completing the event settles the contest and freezes its standing a
     return read;
   });
 
-  await test.step('complete the tournament\'s slot, which completes the tournament and settles its contests', async () => {
+  await test.step('the last round complete, the tournament completes and settles its contests', async () => {
     // There is no settle operation to call: settlement is a consequence of the event reaching
-    // COMPLETED (EventLifecycleService), and a test golf slot has no feed to call it final, so the
-    // admin's completing it is the whole trigger (#2013).
-    await setEventSlotsInSlotsTab(page, 'golf', state.eventId, 'COMPLETED');
+    // COMPLETED (EventLifecycleService), which the feed's final round takes it to.
+    await expect.poll(async () => eventStatusOf(page, state.eventId), { message: 'the tournament completes once its last round is reported', timeout: LIVE_PAGE_TIMEOUT_MS }).toBe('COMPLETED');
   });
 
   await test.step('the leaderboard page left open shows the final result without a reload', async () => {
@@ -1108,7 +958,8 @@ test('act 6: completing the event settles the contest and freezes its standing a
     const delta = await correctOneGolfersRound(
       page,
       state.eventId,
-      ACT_6_FINAL_ROUND,
+      // A round every golfer played: the best counting pick may still have missed the cut.
+      CORRECTED_ROUND,
       settled,
       counting,
       -CORRECTION_STROKES,
@@ -1165,8 +1016,11 @@ async function expectLeaderboardPageShowsRound(tab: Page, entryId: string, pickI
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
     await toggle.click();
   }
+  // The round's column can be there before the round is (the API publishes the event's rounds),
+  // so the cells are what show the page has polled since the round landed.
   for (const pickId of pickIds) {
-    await expect(tab.getByTestId(`contest-leaderboard-pick-round-${entryId}-${pickId}-${round}`)).not.toHaveText('—');
+    await expect(tab.getByTestId(`contest-leaderboard-pick-round-${entryId}-${pickId}-${round}`))
+      .not.toHaveText('—', { timeout: LIVE_PAGE_TIMEOUT_MS });
   }
 }
 
@@ -1186,10 +1040,9 @@ async function expectListPageLoaded(page: Page, path: string, landmark: string, 
   await expect(page.getByRole('alert')).toHaveCount(0);
 }
 
-function addDays(date: Date, days: number): Date {
-  const next = new Date(date);
-  next.setDate(next.getDate() + days);
-  return next;
+/** Whole dollars as the screens write them, such as $50,000. */
+function dollars(amount: number): string {
+  return `$${amount.toLocaleString('en-US')}`;
 }
 
 
@@ -1226,8 +1079,11 @@ type LeaderboardRead = {
     countingIds: string[];
     /** Field-row ids of the picks that are scored but dropped, best first. */
     droppedIds: string[];
-    /** Every pick's own id, which the leaderboard page keys its rows by. */
-    pickIds: string[];
+    /**
+     * Every pick: its own id, which the leaderboard page keys its rows by, its field row, and its
+     * contest score, which counts a cut golfer's unplayed rounds as the contest says (#478).
+     */
+    picks: Array<{ pickId: string; fieldEntryId: string; score: number | null }>;
   };
   /** Every field row the leaderboard published, by field-row id. */
   golfers: Map<string, {
@@ -1307,7 +1163,7 @@ async function readContestLeaderboard(page: Page, contestId: string, entryId: st
       // come back in merit order without this file re-deriving one.
       countingIds: standing.picks.filter((pick) => !pick.isDropped).map((pick) => pick.sportEventParticipantId),
       droppedIds: standing.picks.filter((pick) => pick.isDropped).map((pick) => pick.sportEventParticipantId),
-      pickIds: standing.picks.map((pick) => pick.pickId),
+      picks: standing.picks.map((pick) => ({ pickId: pick.pickId, fieldEntryId: pick.sportEventParticipantId, score: toParOfText(pick.golf?.scoreToParText ?? null) })),
     },
     golfers,
     placedOrder: body.participants
@@ -1333,8 +1189,8 @@ function toParOfText(text: string | null): number | null {
  * in those terms, so this is the assertion that keeps that reading honest rather than assumed.
  */
 function expectCountingPicksExplainTheTotal(read: LeaderboardRead): void {
-  const counting = read.entry.countingIds.map((fieldEntryId) => scoreOn(read, fieldEntryId));
-  const dropped = read.entry.droppedIds.map((fieldEntryId) => scoreOn(read, fieldEntryId));
+  const counting = read.entry.countingIds.map((fieldEntryId) => contestScoreOn(read, fieldEntryId));
+  const dropped = read.entry.droppedIds.map((fieldEntryId) => contestScoreOn(read, fieldEntryId));
   expect(counting).toHaveLength(read.countingRuleCount);
   expect(dropped.length).toBeGreaterThan(0);
   expect(counting.reduce((sum, score) => sum + score, 0)).toBe(read.entry.total);
@@ -1358,6 +1214,16 @@ function golferOn(read: LeaderboardRead, fieldEntryId: string) {
   return golfer;
 }
 
+/**
+ * A pick's contest score. It is the golfer's event total until the golfer misses the cut, and
+ * then also counts the unplayed rounds as the contest's setting says.
+ */
+function contestScoreOn(read: LeaderboardRead, fieldEntryId: string): number {
+  const pick = read.entry.picks.find((each) => each.fieldEntryId === fieldEntryId);
+  if (pick?.score == null) throw new Error(`the entry has no scored pick on field row ${fieldEntryId}`);
+  return pick.score;
+}
+
 function scoreOn(read: LeaderboardRead, fieldEntryId: string): number {
   const golfer = golferOn(read, fieldEntryId);
   if (golfer.score === null) {
@@ -1377,78 +1243,55 @@ function roundOn(read: LeaderboardRead, fieldEntryId: string, roundNumber: numbe
 
 /** Of these field rows, the one scoring worst — the highest total, per the direction above. */
 function worstOf(read: LeaderboardRead, fieldEntryIds: readonly string[]): string {
-  return [...fieldEntryIds].sort((left, right) => scoreOn(read, right) - scoreOn(read, left))[0];
+  return [...fieldEntryIds].sort((left, right) => contestScoreOn(read, right) - contestScoreOn(read, left))[0];
+}
+
+/** How many golfers on this read have a score in `round`. */
+function golfersScoredIn(read: LeaderboardRead, round: number): number {
+  return [...read.golfers.values()].filter((golfer) => golfer.rounds.has(round)).length;
+}
+
+/** How many golfers the set's report of `round` gives strokes for in that round. */
+function golfersReportedFor(round: number): number {
+  const report = setOf(GOLDEN_EVENT).documents.flatMap(({ document }) => (
+    document.kind === 'SCORES' && document.scores.category === 'GOLF' && document.eventReadId === GOLDEN_EVENT.eventExternalId ? [document.scores.rounds] : []
+  )).at(round - 1);
+  if (report === undefined) throw new Error(`the set has no report of round ${String(round)}`);
+  return report.filter((each) => each.round === round && each.strokes !== null).length;
 }
 
 /** Of these field rows, the one scoring best — the lowest total, per the direction above. */
 function bestOf(read: LeaderboardRead, fieldEntryIds: readonly string[]): string {
-  return [...fieldEntryIds].sort((left, right) => scoreOn(read, left) - scoreOn(read, right))[0];
+  return [...fieldEntryIds].sort((left, right) => contestScoreOn(read, left) - contestScoreOn(read, right))[0];
 }
 
 /**
- * Loads one round of scores as the feed would send them: by participant id, through the test
- * event's golf score route (the CSV paste is gone, #2008). The golfers were created in the webapp,
- * so each is found on the field by its run-unique name here, in the test, and sent by id. Then the
- * results page is opened on that round, so the caller reads the write back in the UI.
- *
- * The round control is a radio group with no test id of its own, so the round is chosen by its
- * accessible name.
+ * Has the feed report the tournament through `round`: the set's SCORES document for that round,
+ * sent as the feed sent it, with its golfers' tee times restated as just past (`playLoadedSet`).
+ * The set's SCORES documents are one per round, in order.
  */
-async function uploadRoundScores(
-  page: Page,
-  eventId: string,
-  round: number,
-  rows: ReadonlyArray<{ playerName: string; strokes: number; scoreToPar: number }>,
-): Promise<void> {
-  const field = await page.request.get(`/api/v1/events/${eventId}/participants`);
-  expect(field.ok(), `GET the field answered ${field.status()}`).toBe(true);
-  const { participants } = (await field.json()) as { participants: Array<{ participantId: string; participant: { name: string } }> };
-  const participantIdOf = (name: string) => {
-    const row = participants.find((candidate) => candidate.participant.name === name);
-    if (!row) throw new Error(`${name} is not on the field of event ${eventId}`);
-    return row.participantId;
-  };
-  const response = await page.request.post(`/api/v1/events/${eventId}/rounds/${round}/golf-scores`, {
-    headers: { 'x-csrf-token': await readCsrfToken(page) },
-    data: {
-      rows: rows.map((row) => ({
-        participantId: participantIdOf(row.playerName),
-        strokes: row.strokes,
-        scoreToPar: row.scoreToPar,
-        thru: 18,
-        status: 'FINISHED',
-      })),
-    },
-  });
-  expect(response.ok(), `POST round ${round}'s golf scores answered ${response.status()}`).toBe(true);
+async function playRound(round: number): Promise<void> {
+  const due = scoresDueOf(GOLDEN_EVENT);
+  const through = due.at(round - 1);
+  if (through === undefined) throw new Error(`the set has no SCORES document for round ${round} of the tournament`);
+  const { baseURL } = test.info().project.use;
+  if (baseURL === undefined) throw new Error('the suite has no base URL');
+  const rows = await playLoadedSet(baseURL, readAdminCredentials(), GOLDEN_EVENT, through);
+  const refused = refusedRows(rows);
+  expect(refused, `round ${round}'s documents load`).toEqual([]);
+}
+
+/** The tournament's status, as the API reads it. */
+async function eventStatusOf(page: Page, eventId: string): Promise<string> {
+  const { event } = (await (await expectOk(page.request.get(`/api/v1/events/${eventId}`), 'read the tournament')).json()) as { event: { status: string } };
+  return event.status;
 }
 
 /**
- * Reads the event's field back and checks each named golfer's strokes in `round`: the score
- * write, as the API now holds it (the admin results panels are gone, #2008).
- */
-async function expectRoundStrokes(
-  page: Page,
-  eventId: string,
-  round: number,
-  expected: ReadonlyArray<readonly [fieldEntryId: string, strokes: number]>,
-): Promise<void> {
-  const field = await page.request.get(`/api/v1/events/${eventId}/participants`);
-  expect(field.ok(), `GET the field answered ${field.status()}`).toBe(true);
-  const { participants } = (await field.json()) as {
-    participants: Array<{ id: string; rounds: Array<{ roundNumber: number; golf: { strokes: number } | null }> }>;
-  };
-  const strokesOf = (fieldEntryId: string) => participants
-    .find((row) => row.id === fieldEntryId)?.rounds
-    .find((candidate) => candidate.roundNumber === round)?.golf?.strokes ?? null;
-  expect(expected.map(([fieldEntryId]) => [fieldEntryId, strokesOf(fieldEntryId)])).toEqual(expected.map(([fieldEntryId, strokes]) => [fieldEntryId, strokes]));
-}
-
-/**
- * Moves one golfer's `roundNumber` by `strokes` — through the same score route, as a one-row
- * correction — and returns what that did to their score to par for the round. Both the row it
- * uploads and the change it reports are derived from the leaderboard read passed in, so the
- * caller compares the entry's total against a delta the API supplied.
+ * Moves one golfer's `roundNumber` by `strokes` — through the round's own correction route — and
+ * returns what that did to their score to par for the round. Both the values it sends and the
+ * change it reports are derived from the leaderboard read passed in, so the caller compares the
+ * entry's total against a delta the API supplied.
  */
 async function correctOneGolfersRound(
   page: Page,
@@ -1458,12 +1301,14 @@ async function correctOneGolfersRound(
   fieldEntryId: string,
   strokes: number,
 ): Promise<number> {
-  const golfer = golferOn(read, fieldEntryId);
   const before = roundOn(read, fieldEntryId, roundNumber);
   const after = { strokes: before.strokes + strokes, scoreToPar: before.scoreToPar + strokes };
-  await uploadRoundScores(page, eventId, roundNumber, [{ playerName: golfer.name, ...after }]);
-  // The event's field, re-read after the apply: the correction is the golfer's round.
-  await expectRoundStrokes(page, eventId, roundNumber, [[fieldEntryId, after.strokes]]);
+  // The round is fed, so the correction is an override over the feed, with the note it needs (#3284).
+  const path = `/api/v1/events/${eventId}/rounds/${roundNumber}/golf-scores/${fieldEntryId}`;
+  await expectOk(page.request.patch(path, {
+    headers: { 'x-csrf-token': await readCsrfToken(page) },
+    data: { ...after, note: 'E2E golden journey: a one-golfer correction' },
+  }), `PATCH ${path}`);
   return after.scoreToPar - before.scoreToPar;
 }
 
