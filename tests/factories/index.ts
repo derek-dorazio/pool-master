@@ -320,6 +320,7 @@ export function buildSportEvent(overrides: Partial<SportEvent> = {}): SportEvent
   const sport = overrides.sport ?? Sport.GOLF;
   return {
     kindSyncProviders: eventSyncedBy(overrides.syncProviderCode),
+    holdsUndecidedGame: false,
     id: nextId(),
     providerMappings: [],
     sport,

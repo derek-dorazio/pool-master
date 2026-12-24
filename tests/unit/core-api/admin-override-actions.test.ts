@@ -109,6 +109,7 @@ function eventOf(state: EventSyncState) {
     endDate: end,
     syncProviderCode: ProviderCode.BALLDONTLIE,
     syncCorrectionHours: 1,
+    holdsUndecidedGame: false,
     providerMappings: [],
     kindSyncProviders: [ProviderSyncKind.SCORES, ProviderSyncKind.FIELD].map((syncKind) => ({ syncKind, providerCode: ProviderCode.BALLDONTLIE, syncStart: ProviderSyncStart.SCHEDULED })),
     slotDefinitions: [],
