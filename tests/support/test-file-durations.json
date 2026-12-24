@@ -14,7 +14,6 @@
     "tests/functional/auto-racing.functional.ts": 7,
     "tests/functional/basketball-bracket.functional.ts": 2.4,
     "tests/functional/basketball-knockout-scoring.functional.ts": 5.1,
-    "tests/functional/box-score-test-data.functional.ts": 51.4,
     "tests/functional/bracket-pool.functional.ts": 54.4,
     "tests/functional/bracket-seats.functional.ts": 31.1,
     "tests/functional/championship-calendar.functional.ts": 2.2,
