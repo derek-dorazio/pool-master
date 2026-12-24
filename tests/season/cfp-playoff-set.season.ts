@@ -94,8 +94,8 @@ test('loads the played 2025-26 playoff on three tiers by seed, 1-4, 5-8 and 9-12
 
   // --- The playoff plays to the National Championship ---------------------------------------------
   await playCommittedSet(a, committed, new Date(Date.now() - 60_000));
-  // No game's document states quarter scores (#3790): one finding for each of the 11 games, and nothing else, is left open.
-  expect(await openFindingsLeft(a)).toEqual(Array.from({ length: 11 }, () => "PERIOD_SCORES_DISAGREE NCAA Men's Football"));
+  // Every game's scores document states its quarters as ESPN's scoreboard does (#3790), so no finding is left open.
+  expect(await openFindingsLeft(a)).toEqual([]);
   expect((await must(getEvent({ client: a, path: { eventId } }), 'Read the playoff')).event.status).toBe('COMPLETED');
   const final = (await bracketOf()).find((match) => match.roundNumber === 4);
   expect(final?.sides.map((side) => [nameOf(side.sportEventParticipantId), side.outcome, side.score]).sort()).toEqual([['Indiana Hoosiers', 'WON', 27], ['Miami Hurricanes', 'LOST', 21]]);
