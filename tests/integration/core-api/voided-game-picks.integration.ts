@@ -73,6 +73,7 @@ let PROVIDER_ROW_ID: string;
 
 /** Two weeks of one season far ahead, so no pick has locked. */
 const WEEK_1 = new Date('2099-10-04T17:00:00.000Z');
+const HOUR_MS = 60 * 60_000;
 const WEEK_2 = new Date('2099-10-11T17:00:00.000Z');
 
 beforeAll(async () => { await setupIntegrationTests(); PROVIDER_ROW_ID = await providerRowIdOf(ProviderCode.BALLDONTLIE); });
@@ -458,8 +459,8 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
       method: 'PUT', url: `/api/v1/events/${week.event.id}/games/${gameId}/status`, headers: admin.headers, payload: { status, note },
     });
     /** The provider's game of the cancelled match, in the state given. */
-    const feedSays = async (state: ProviderGameState, [homeScore, awayScore]: readonly [number | null, number | null] = [null, null]) => publish(week.event.id, [{
-      providerGameId: await week.providerGameId(expectDefined(cancelled)), homeTeamExternalId: week.teamId(expectDefined(cancelled), HOME_SIDE), awayTeamExternalId: week.teamId(expectDefined(cancelled), AWAY_SIDE),
+    const feedSays = async (state: ProviderGameState, [homeScore, awayScore]: readonly [number | null, number | null] = [null, null], game: Game = expectDefined(cancelled)) => publish(week.event.id, [{
+      providerGameId: await week.providerGameId(game), homeTeamExternalId: week.teamId(game, HOME_SIDE), awayTeamExternalId: week.teamId(game, AWAY_SIDE),
       state, homeScore, awayScore,
     }]);
     const statusOf = async () => (await getPrisma().sportEventRoundMatch.findUniqueOrThrow({ where: { id: expectDefined(cancelled).id }, select: { status: true } })).status;
@@ -574,11 +575,64 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
     await expectResettlesQueuedFor(week.event.id);
   });
 
+  async function eventStatusOf(sportEventId: string) {
+    return (await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { status: true } })).status;
+  }
+
   /** That an automatic Re-settle is queued for each slot of the event, and no other. */
   async function expectResettlesQueuedFor(sportEventId: string) {
     const resettles = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { payload: true } });
     const slots = await getPrisma().sportEventSlot.findMany({ where: { sportEventId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
     expect(resettles).toEqual(slots.map((slot) => ({ payload: expect.objectContaining({ seasonSlotId: slot.sportLeagueSeasonCompetitionSlotId }) })));
+  }
+
+  it('takes the feed\'s final of a game cancelled when its week completed, put back, and played once the event is past its correction window, raising RESULT_CHANGED_AFTER_SETTLEMENT and its automatic Re-settle (#3786)', async () => {
+    const { week, admin, feedSays, statusOf, findingKinds } = await completedWithoutTheCancelledGame(new Date(Date.now() - 3 * HOUR_MS), { otherPlayed: true });
+    await syncTheWeek(week.event.id);
+    // Put back inside the window, so the game is the event's one Game not decided.
+    await feedSays(ProviderGameState.SCHEDULED);
+    expect(await statusOf()).toBe(MatchStatus.SCHEDULED);
+
+    await withCorrectionWindowClosed(admin, async () => {
+      expect(await feedSays(ProviderGameState.FINAL, [24, 17])).toMatchObject({ updatesSkipped: 0 });
+    });
+
+    expect(await statusOf()).toBe(MatchStatus.COMPLETED);
+    expect(await findingKinds()).toContain(ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT);
+    await expectResettlesQueuedFor(week.event.id);
+    // Neither the event nor its slot is reopened: the result is let in, nothing more.
+    expect(await eventStatusOf(week.event.id)).toBe(SportEventStatus.COMPLETED);
+  });
+
+  it('takes no scores on a completed event past its correction window once every Game of it is decided (#3786)', async () => {
+    const { week, admin, played, feedSays, statusOf } = await completedWithoutTheCancelledGame(new Date(Date.now() - 3 * HOUR_MS), { otherPlayed: true });
+    await syncTheWeek(week.event.id);
+
+    await withCorrectionWindowClosed(admin, async () => {
+      // A correction of the played game's final, and the cancelled game's final: neither is taken.
+      expect(await feedSays(ProviderGameState.FINAL, [31, 3], played)).toMatchObject({ updatesPersisted: 0, updatesSkipped: 1 });
+      expect(await feedSays(ProviderGameState.FINAL, [24, 17])).toMatchObject({ updatesPersisted: 0, updatesSkipped: 1 });
+    });
+
+    expect(await statusOf()).toBe(MatchStatus.CANCELLED);
+  });
+
+  /**
+   * Runs `act` with the synced week's provider league correcting its events for one hour only, as a
+   * root admin sets it, so an event that ended three hours ago is past its window; then puts it back.
+   */
+  async function withCorrectionWindowClosed(admin: Awaited<ReturnType<typeof createTestUser>>, act: () => Promise<void>) {
+    const league = await getPrisma().providerLeague.findFirstOrThrow({ where: { code: 'nfl', provider: { code: PROVIDER } }, select: { id: true, providerId: true, statCorrectionHours: true } });
+    const set = async (statCorrectionHours: number) => {
+      const response = await getApp().inject({ method: 'PATCH', url: `/api/v1/ingestion/provider-settings/${league.providerId}/leagues/${league.id}`, headers: admin.headers, payload: { statCorrectionHours } });
+      expect(response.statusCode).toBe(200);
+    };
+    await set(1);
+    try {
+      await act();
+    } finally {
+      await set(league.statCorrectionHours);
+    }
   }
 
   it('raises no RESULT_CHANGED_AFTER_SETTLEMENT when the feed puts back on the schedule a game cancelled when its week completed: there is no result to re-settle to (#3766)', async () => {
@@ -643,14 +697,17 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
   });
 
   /** The week with the feed's cancel of its first game, and its slot completed without it. */
-  async function completedWithoutTheCancelledGame(startDate: Date = WEEK_1) {
+  async function completedWithoutTheCancelledGame(startDate: Date = WEEK_1, { otherPlayed = false }: { otherPlayed?: boolean } = {}) {
     const cancellable = await cancellableWeek(startDate);
     const prisma = getPrisma();
     await cancellable.feedSays(ProviderGameState.CANCELLED);
+    // The week's other game played to its final, so the cancelled game is the only one left undecided once put back.
+    if (otherPlayed) await cancellable.feedSays(ProviderGameState.FINAL, [30, 3], cancellable.played);
     const slots = await prisma.sportEventSlot.findMany({ where: { sportEventId: cancellable.week.event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
     await setSlotStatusByHand(prisma, slots.map((slot) => slot.sportLeagueSeasonCompetitionSlotId), SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
     const findingKinds = async () => (await prisma.providerSyncFinding.findMany({ where: { sportEventId: cancellable.week.event.id, status: ProviderSyncFindingStatus.OPEN }, select: { kind: true } })).map(({ kind }) => kind);
-    expect(await findingKinds()).toEqual([]);
+    // A final the feed sends with no periods disagrees with the periods it lacks: the played game's own finding.
+    expect(await findingKinds()).toEqual(otherPlayed ? [ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE] : []);
     return { ...cancellable, findingKinds };
   }
 

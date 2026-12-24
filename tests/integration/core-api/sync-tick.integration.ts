@@ -547,6 +547,18 @@ describe('the synced events whose Games are due or in play', () => {
     expect(events[0]?.games).toHaveLength(2);
   });
 
+  it('reads no event whose only Games not decided have no start or are postponed, however long ago it ended: a completed event that takes scores for an undecided Game is due only by its Games (#3786)', async () => {
+    const league = await syncedLeague();
+    const ended = await linkedEventStarting(league, at(-30 * 24 * HOUR));
+    await gameOf(ended, { status: MatchStatus.COMPLETED, scheduledDate: at(-30 * 24 * HOUR) });
+    await gameOf(ended, { status: MatchStatus.SCHEDULED, scheduledDate: null });
+    await gameOf(ended, { status: MatchStatus.POSTPONED, scheduledDate: null });
+
+    const events = await new PrismaSyncDueWorkReader(getAppPrisma()).findLiveEvents({ leagues: [league], now: NOW });
+
+    expect(events.map((event) => event.sportEventId)).not.toContain(ended.id);
+  });
+
   it('reads a scheduled Game starting exactly at the overdue edge or exactly now, and not one starting a millisecond before the edge', async () => {
     const league = await syncedLeague();
     const atEdge = await linkedEventStarting(league, scoresDueSince(NOW));

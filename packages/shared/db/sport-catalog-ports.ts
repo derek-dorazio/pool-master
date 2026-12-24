@@ -257,7 +257,7 @@ export interface ParticipantRanking {
  * mapping, which must be that provider's. A test event has none. It names no status: an event is
  * created in `SPORT_EVENT_INITIAL_STATUS` (#3160).
  */
-export type SportEventCreate = Omit<SportEvent, 'id' | 'sport' | 'sportUrlSegment' | 'status' | 'createdAt' | 'updatedAt' | 'slotDefinitions' | 'championshipYear' | 'participantType' | 'scoringFamily' | 'providerMappings' | 'roundCount' | 'weekName' | 'kindSyncProviders' | 'endDate' | 'endDatePrecision' | 'endsBy'> & {
+export type SportEventCreate = Omit<SportEvent, 'id' | 'sport' | 'sportUrlSegment' | 'status' | 'createdAt' | 'updatedAt' | 'slotDefinitions' | 'championshipYear' | 'participantType' | 'scoringFamily' | 'providerMappings' | 'roundCount' | 'weekName' | 'kindSyncProviders' | 'endDate' | 'endDatePrecision' | 'endsBy' | 'holdsUndecidedGame'> & {
   providerRef?: ProviderEventRef;
   /** Its end with its precision (#3570), where it has one. */
   end?: StartWithPrecision;
@@ -387,7 +387,7 @@ export interface FieldSyncTarget {
 /** `SportEventRepository.findHandEntryState`'s answer: whether the event is a test event, and the kinds a provider feeds it by. */
 export type SportEventHandEntryState = HandEntryState;
 
-export type SportEventSyncState = Pick<SportEvent, 'status' | 'endDate' | 'endDatePrecision' | 'endsBy' | 'syncProviderCode' | 'syncCorrectionHours' | 'providerMappings' | 'kindSyncProviders'> & {
+export type SportEventSyncState = Pick<SportEvent, 'status' | 'endDate' | 'endDatePrecision' | 'endsBy' | 'syncProviderCode' | 'syncCorrectionHours' | 'holdsUndecidedGame' | 'providerMappings' | 'kindSyncProviders'> & {
   /** Each slot's kind and match format: whether a draft takes the feed's scores (#3278). */
   readonly slotDefinitions: ReadonlyArray<Pick<SportEvent['slotDefinitions'][number], 'slotKind' | 'matchFormat'>>;
 };
@@ -400,6 +400,8 @@ export interface LiveScoreTargetRead {
   endsBy: Date | null;
   /** How long after it completes its provider still corrects it (#2357); null when its league is not synced. */
   syncCorrectionHours: number | null;
+  /** Whether a Game of it is not decided: a completed event still takes its scores past its window (`eventTakesScores`, #3786). */
+  holdsUndecidedGame: boolean;
   sportLeagueId: string;
   sport: Sport;
   scoringFamily: ScoringFamily;
