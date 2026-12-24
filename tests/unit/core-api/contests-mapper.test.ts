@@ -11,7 +11,7 @@ import {
   toContestEntryResponse,
   toContestFinishedYearsResponse,
   toContestLeaderboardResponse,
-  toContestLeaderboardSnapshotResponse,
+  toContestLeaderboardReadResponse,
   toContestListResponse,
   toContestResponse,
   toMyContestEntriesResponse,
@@ -427,7 +427,7 @@ describe('toContestLeaderboardResponse per-sport pick detail', () => {
       sportEventParticipantId: 'sep-1', name: 'Scottie', score: null, detail: { scoringFamily: ScoringFamily.STROKE_PLAY, unplayedRoundNumbers: [] }, asOf: null,
     }, null);
 
-    expect(toContestLeaderboardSnapshotResponse({ board: stored })).toBe(stored);
+    expect(toContestLeaderboardReadResponse({ board: stored })).toBe(stored);
   });
 });
 

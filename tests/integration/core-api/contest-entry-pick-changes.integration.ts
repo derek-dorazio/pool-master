@@ -27,7 +27,7 @@ import { holdEntryLock, waitUntilBlockedBy } from '../contest-lock';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { contestOnEvents, entrySlotIdsOfRow } from '../../support/contest-rows';
-import { contestRebuildJob } from '../../support/recording-leaderboard-rebuilds';
+import { contestLiveStandingsJob } from '../../support/live-standings-jobs';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { pickChangeOnAnotherConnection } from '../../support/unreachable-states';
 
@@ -392,7 +392,7 @@ describe('ContestEntryPickService writing a status move\'s follow-ups with it (#
     where: { contestEntryId_contestSeasonSlotId: { contestEntryId: fixture.entryId, contestSeasonSlotId: fixture.contestSeasonSlotId } },
   });
   const rebuildJobs = (contestId: string) => getPrisma().backgroundJob.findMany({
-    where: { dedupeKey: contestRebuildJob(contestId, TEST_JOB_START).dedupeKey },
+    where: { dedupeKey: contestLiveStandingsJob(contestId, TEST_JOB_START).dedupeKey },
     select: { type: true, status: true },
   });
   const asDraft = (fixture: FormatFixture) => getPrisma().contestEntrySlot.update({
@@ -404,7 +404,7 @@ describe('ContestEntryPickService writing a status move\'s follow-ups with it (#
     sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId,
     at: new Date('2026-06-02T08:00:00.000Z'),
     settle: ({ status }) => (status === ContestEntryStatus.SUBMITTED ? null : ContestEntryStatus.SUBMITTED),
-    jobs: [contestRebuildJob(fixture.contestId, TEST_JOB_START)],
+    jobs: [contestLiveStandingsJob(fixture.contestId, TEST_JOB_START)],
   });
 
   it('writes the contest\'s leaderboard rebuild with a submit, and none for a submit that changes nothing', async () => {
@@ -413,19 +413,19 @@ describe('ContestEntryPickService writing a status move\'s follow-ups with it (#
     await asDraft(fixture);
 
     await submitWith(service, fixture);
-    await expect(rebuildJobs(fixture.contestId)).resolves.toEqual([{ type: 'REBUILD_LEADERBOARDS', status: 'QUEUED' }]);
+    await expect(rebuildJobs(fixture.contestId)).resolves.toEqual([{ type: 'CONTEST_LIVE_STANDINGS', status: 'QUEUED' }]);
 
-    await getPrisma().backgroundJob.deleteMany({ where: { dedupeKey: contestRebuildJob(fixture.contestId, TEST_JOB_START).dedupeKey } });
+    await getPrisma().backgroundJob.deleteMany({ where: { dedupeKey: contestLiveStandingsJob(fixture.contestId, TEST_JOB_START).dedupeKey } });
     await expect(submitWith(service, fixture)).resolves.toMatchObject({ statusChanged: false });
     await expect(rebuildJobs(fixture.contestId)).resolves.toEqual([]);
   });
 
-  it('leaves the entry a draft when the submit\'s rebuild job cannot be written, so a submit never lands without its rebuild', async () => {
+  it('leaves the entry a draft when the submit\'s standings job cannot be written, so a submit never lands without the jobs it carries', async () => {
     const service = integrationPickWrites();
     const fixture = await seedFixture();
     await asDraft(fixture);
 
-    await expect(withBackgroundJobsFailing('REBUILD_LEADERBOARDS', () => submitWith(service, fixture))).rejects.toThrow();
+    await expect(withBackgroundJobsFailing('CONTEST_LIVE_STANDINGS', () => submitWith(service, fixture))).rejects.toThrow();
 
     expect(await eventRow(fixture)).toMatchObject({ status: ContestEntryStatus.DRAFT, submittedAt: null });
   });
@@ -439,14 +439,14 @@ describe('ContestEntryPickService writing a status move\'s follow-ups with it (#
       at: new Date('2026-06-01T12:00:00.000Z'),
       decide: () => add(fieldId),
       settle,
-      jobs: [contestRebuildJob(fixture.contestId, TEST_JOB_START)],
+      jobs: [contestLiveStandingsJob(fixture.contestId, TEST_JOB_START)],
     });
 
     await change(fixture.fieldIds[0], () => null);
     await expect(rebuildJobs(fixture.contestId)).resolves.toEqual([]);
 
     await change(fixture.fieldIds[1], () => ContestEntryStatus.DRAFT);
-    await expect(rebuildJobs(fixture.contestId)).resolves.toEqual([{ type: 'REBUILD_LEADERBOARDS', status: 'QUEUED' }]);
+    await expect(rebuildJobs(fixture.contestId)).resolves.toEqual([{ type: 'CONTEST_LIVE_STANDINGS', status: 'QUEUED' }]);
     expect(await eventRow(fixture)).toMatchObject({ status: ContestEntryStatus.DRAFT });
   });
 });
@@ -457,7 +457,7 @@ describe('ContestEntryPickWriter', () => {
     where: { contestEntryId_contestSeasonSlotId: { contestEntryId: fixture.entryId, contestSeasonSlotId: fixture.contestSeasonSlotId } },
     select: { status: true, submittedAt: true },
   });
-  const rebuildJobsOf = (contestId: string) => getPrisma().backgroundJob.count({ where: { dedupeKey: contestRebuildJob(contestId, TEST_JOB_START).dedupeKey } });
+  const rebuildJobsOf = (contestId: string) => getPrisma().backgroundJob.count({ where: { dedupeKey: contestLiveStandingsJob(contestId, TEST_JOB_START).dedupeKey } });
 
   describe('lockEntry', () => {
     it('waits while another transaction holds the entry\'s row lock, and goes on once it commits', async () => {
@@ -520,13 +520,13 @@ describe('ContestEntryPickWriter', () => {
     it('moves the entry\'s row for the slot with its jobs, and answers null writing no job when the row is not in a status the move starts from', async () => {
       const fixture = await seedFixture();
       const slot = { contestEntryId: fixture.entryId, contestId: fixture.contestId, contestSeasonSlotId: fixture.contestSeasonSlotId };
-      const jobs = [contestRebuildJob(fixture.contestId, TEST_JOB_START)];
+      const jobs = [contestLiveStandingsJob(fixture.contestId, TEST_JOB_START)];
 
       await expect(asWriteRoute(() => writer().moveEntryStatus(slot, contestEntryStatusMoveTo(ContestEntryStatus.DRAFT), new Date(), jobs)))
         .resolves.toEqual({ status: ContestEntryStatus.DRAFT, submittedAt: null });
       expect(await slotRow(fixture)).toEqual({ status: ContestEntryStatus.DRAFT, submittedAt: null });
       await expect(rebuildJobsOf(fixture.contestId)).resolves.toBe(1);
-      await getPrisma().backgroundJob.deleteMany({ where: { dedupeKey: contestRebuildJob(fixture.contestId, TEST_JOB_START).dedupeKey } });
+      await getPrisma().backgroundJob.deleteMany({ where: { dedupeKey: contestLiveStandingsJob(fixture.contestId, TEST_JOB_START).dedupeKey } });
 
       await expect(asWriteRoute(() => writer().moveEntryStatus(slot, contestEntryStatusMoveTo(ContestEntryStatus.DRAFT), new Date(), jobs))).resolves.toBeNull();
       await expect(rebuildJobsOf(fixture.contestId)).resolves.toBe(0);

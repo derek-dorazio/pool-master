@@ -139,7 +139,6 @@ export const BACKGROUND_JOB_KINDS = {
   [BackgroundJobType.SETTLE_GAME_CONTESTS]: BackgroundJobKind.SETTLEMENT,
   [BackgroundJobType.SETTLE_GAME_CONTEST]: BackgroundJobKind.SETTLEMENT,
   [BackgroundJobType.RELEASE_SPORT_EVENT]: BackgroundJobKind.RELEASE,
-  [BackgroundJobType.REBUILD_LEADERBOARDS]: BackgroundJobKind.LEADERBOARD,
   [BackgroundJobType.VALUE_SYNCED_FIELD]: BackgroundJobKind.SYNC,
   [BackgroundJobType.ACTIVATE_EVENT_CONTESTS]: BackgroundJobKind.STATUS,
   [BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS]: BackgroundJobKind.SYNC,
@@ -203,7 +202,6 @@ export const BACKGROUND_JOB_RECORDS_SYNC_RUNS = {
   [BackgroundJobType.SETTLE_GAME_CONTESTS]: false,
   [BackgroundJobType.SETTLE_GAME_CONTEST]: false,
   [BackgroundJobType.RELEASE_SPORT_EVENT]: false,
-  [BackgroundJobType.REBUILD_LEADERBOARDS]: false,
   [BackgroundJobType.VALUE_SYNCED_FIELD]: false,
   [BackgroundJobType.ACTIVATE_EVENT_CONTESTS]: false,
   [BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS]: false,
@@ -272,7 +270,6 @@ export const BACKGROUND_JOB_FINAL_FAILURE = {
   [BackgroundJobType.SETTLE_GAME_CONTEST]: BackgroundJobFinalFailure.NEEDS_ADMIN,
   // Follow-up work queued once by the write that needs it.
   [BackgroundJobType.RELEASE_SPORT_EVENT]: BackgroundJobFinalFailure.NEEDS_ADMIN,
-  [BackgroundJobType.REBUILD_LEADERBOARDS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
   [BackgroundJobType.VALUE_SYNCED_FIELD]: BackgroundJobFinalFailure.NEEDS_ADMIN,
   [BackgroundJobType.ACTIVATE_EVENT_CONTESTS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
   // No other run resolves an unmapped-participant finding once its participant is mapped: only this job does.

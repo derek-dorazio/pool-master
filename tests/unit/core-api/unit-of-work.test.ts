@@ -6,7 +6,8 @@
 import type { PrismaClient } from '@prisma/client';
 import {
   afterCommit, afterUnitOfWork, inUnitOfWork, JOB_UNIT_OF_WORK, keepWhateverTheOutcome, logUnitOfWorkFailuresTo, mayFailOnConstraint,
-  outsideUnitOfWork, unitOfWork, unitOfWorkClient, writesCommitOneByOne,
+  namingUnitsOfWork, namingUnitsOfWorkPart, outsideUnitOfWork, unitOfWork, unitOfWorkClient, writesCommitOneByOne,
+  type UnitOfWorkFailureLog,
 } from '../../../packages/core-api/src/core/unit-of-work';
 import { asPrismaClient } from '../../support/prisma-double';
 import { leavingTheProcess } from '../../../packages/core-api/src/core/outbound';
@@ -73,7 +74,7 @@ describe('a unit of work\'s hooks', () => {
   it('reports a hook that throws and still runs the hooks after it, answering the work\'s result', async () => {
     const { client, calls } = standInClient();
     const error = jest.fn();
-    logUnitOfWorkFailuresTo({ error });
+    logUnitOfWorkFailuresTo({ error, warn: jest.fn() });
 
     await expect(run(client, async () => {
       afterCommit(() => { throw new Error('the purge fails'); });
@@ -118,7 +119,7 @@ describe('a write kept whatever the outcome', () => {
   it('reports a kept write that fails and still answers the work\'s result', async () => {
     const { client } = standInClient();
     const error = jest.fn();
-    logUnitOfWorkFailuresTo({ error });
+    logUnitOfWorkFailuresTo({ error, warn: jest.fn() });
 
     await expect(run(client, async () => {
       await keepWhateverTheOutcome(() => Promise.reject(new Error('the record fails')));
@@ -224,5 +225,67 @@ describe('a write that may fail on a constraint', () => {
       release();
       await first;
     });
+  });
+});
+
+/** The threshold the unit of work warns at, as the rule states it: 3 seconds, below a write route's 5 second lock wait. */
+const SLOW_AFTER_MS = 3_000;
+
+describe('a unit of work that holds its transaction a long time (#3739)', () => {
+  afterEach(() => { jest.restoreAllMocks(); });
+
+  /** Runs a unit whose work takes `tookMs` by the process clock, and answers what was warned of. */
+  async function warningsOfUnitTaking(tookMs: number, work: () => Promise<unknown> = () => Promise.resolve()) {
+    const { client } = standInClient();
+    const warn = jest.fn<undefined, Parameters<UnitOfWorkFailureLog['warn']>>();
+    logUnitOfWorkFailuresTo({ error: jest.fn(), warn });
+    let now = 1_000;
+    jest.spyOn(performance, 'now').mockImplementation(() => now);
+    const outcome = await run(client, async () => {
+      now += tookMs;
+      return work();
+    }).then(() => 'committed', () => 'rolled back');
+    return { warn, outcome };
+  }
+
+  it('warns of a unit that ran as long as the threshold, by the route that opened it, with how long it ran', async () => {
+    const { warn, outcome } = await namingUnitsOfWork({ entry: 'route', name: 'PATCH /api/v1/games/:gameId/scores' }, () => warningsOfUnitTaking(SLOW_AFTER_MS));
+
+    expect(outcome).toBe('committed');
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith({
+      action: 'unitOfWork.slow',
+      data: { entry: 'route', name: 'PATCH /api/v1/games/:gameId/scores', durationMs: SLOW_AFTER_MS, slowAfterMs: SLOW_AFTER_MS },
+    }, expect.any(String));
+  });
+
+  it('says nothing of a unit that ended a millisecond inside the threshold', async () => {
+    const { warn } = await namingUnitsOfWork({ entry: 'route', name: 'POST /api/v1/leagues' }, () => warningsOfUnitTaking(SLOW_AFTER_MS - 1));
+
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('names a slow unit of a job in parts by the job, its part and the ids the job carries', async () => {
+    const job = { entry: 'job' as const, name: 'SYNC_EVENT_SCORES', ids: { jobId: 'job-1', sportEventId: 'event-1', sportLeagueId: undefined } };
+
+    const { warn } = await namingUnitsOfWork(job, () => namingUnitsOfWorkPart('game:7', () => warningsOfUnitTaking(4_200)));
+
+    expect(warn).toHaveBeenCalledWith({
+      action: 'unitOfWork.slow',
+      data: { entry: 'job', name: 'SYNC_EVENT_SCORES', part: 'game:7', jobId: 'job-1', sportEventId: 'event-1', sportLeagueId: undefined, durationMs: 4_200, slowAfterMs: SLOW_AFTER_MS },
+    }, expect.any(String));
+  });
+
+  it('warns of a slow unit that rolled back too, since it held its locks as long', async () => {
+    const { warn, outcome } = await namingUnitsOfWork({ entry: 'sweep', name: 'event lifecycle sweep' }, () => warningsOfUnitTaking(5_000, () => Promise.reject(new Error('the work fails'))));
+
+    expect(outcome).toBe('rolled back');
+    expect(warn.mock.calls.map(([said]) => said.data)).toEqual([{ entry: 'sweep', name: 'event lifecycle sweep', durationMs: 5_000, slowAfterMs: SLOW_AFTER_MS }]);
+  });
+
+  it('still warns of a slow unit nothing named, as unnamed', async () => {
+    const { warn } = await warningsOfUnitTaking(3_500);
+
+    expect(warn.mock.calls.map(([said]) => said.data)).toEqual([{ entry: 'unnamed', name: 'unnamed', durationMs: 3_500, slowAfterMs: SLOW_AFTER_MS }]);
   });
 });

@@ -152,7 +152,7 @@ test('the PGA TOUR\'s and the LPGA Tour\'s committed test data sets load through
     // by hand, so each contest goes live by its own lock.
     const offset = await loadedOffsetOf(started.admin, set);
     const through = new Date(Math.min(...committed[0].providerSlots.map((slot) => Date.parse(slot.startsAt)))).toISOString();
-    const playing = playedThrough(set, { through, offset, startedAt: new Date(Date.now() - 60_000) });
+    const playing = playedThrough(set, { through, offset, startedAt: new Date(Date.now() - 60_000), loadedAt: new Date() });
     await sendDocumentSet(playing, { client: started.admin, now: () => new Date(), firstStartAfterMs: SCHEDULE_AHEAD_MS });
     expect(await contestStatusesOnceMoved(plays, 'OPEN')).toEqual(plays.map(() => 'ACTIVE'));
 

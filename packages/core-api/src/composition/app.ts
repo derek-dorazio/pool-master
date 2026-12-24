@@ -187,7 +187,6 @@ import { SeasonAdminService } from '../modules/sport-catalog/season-admin-servic
 import { NewestProviderDocumentReader } from '../modules/ingestion/newest-provider-document';
 import { SampleProviderDocumentReader } from '../modules/ingestion/sample-provider-document';
 import { ProviderIdentityMappingService } from '../modules/ingestion/provider-identity-mapping-service';
-import { rebuildLeaderboardsJobHandler } from '../modules/contests/leaderboard-rebuild-job-requests';
 import { settleContestJobHandler } from '../modules/contests/settle-slot-job-requests';
 import { buildPlayerTierSetsJobHandler } from '../modules/events/player-tier-sets-job';
 import { planPreviewEndingJobHandler } from '../modules/notifications/plan-preview-ending-job-handler';
@@ -331,7 +330,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   const contestNotices = createContestNotices(adapters, { email, jobs: backgroundJobs, appBaseUrl, logger: app.log, tiers });
   // A contest going live or completing queues its league's email as a job (#1387).
   const contestEmailJobs = createContestEmailJobs(adapters, { notices: contestNotices, logger: app.log, readEmailConfig: () => appSettings.get(EMAIL_SETTINGS) });
-  // The one contest service (#3004): the contest routes, entry receipts, cups and the leaderboard rebuild job.
+  // The one contest service (#3004): the contest routes, entry receipts, cups and the leaderboards.
   const contestService = createContestService(adapters, app.log, { planEntitlements, tiers, email, appBaseUrl, fieldCache: eventFieldCache });
   // What follows each change (#1946): built once, with every dependency its handlers need.
   const domainEvents = new DomainEvents({
@@ -998,7 +997,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     CLOSE_RESETTLED_SLOT_FINDINGS: (payload) => slotResettles.closeResettledSlotFindings(payload),
     SETTLE_GAME_CONTESTS: (payload) => eventLifecycleService.settleFinishedGameContests(payload),
     SETTLE_GAME_CONTEST: (payload) => eventLifecycleService.settleGameContest(payload),
-    REBUILD_LEADERBOARDS: rebuildLeaderboardsJobHandler(),
     SYNC_LEAGUE_EVENTS: { parts: (payload, context) => leagueEventsSync.parts(payload, context) },
     RELEASE_SPORT_EVENT: releaseSportEventJobHandler(sportEventServices.sportEvents),
     VALUE_SYNCED_FIELD: (payload) => syncedFieldValuation.run(payload),

@@ -478,7 +478,6 @@ describe('Pick\'em leaderboards kept by the cache (#1435, #3114)', () => {
     // The third home pick now scores too.
     const after = await readUntil(service, season.contest.id, season.viewerId, (read) => totalOf(read.board, season.entry.id) === 3);
     expect(after.etag).not.toBe(before.etag);
-    expect(await getPrisma().backgroundJob.count({ where: { type: 'REBUILD_LEADERBOARDS' } })).toBe(0);
   });
 
   it('refuses the lineup leaderboard of a pick\'em contest whose pick\'em board is kept, as before it was kept', async () => {

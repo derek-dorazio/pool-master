@@ -6,7 +6,7 @@ import {
   type BoardSubject,
   type LeaderboardKey,
 } from '../../../packages/core-api/src/modules/contests/leaderboard-cache';
-import { LeaderboardKind } from '../../../packages/core-api/src/modules/contests/leaderboard-snapshots';
+import { LeaderboardKind } from '../../../packages/core-api/src/modules/contests/leaderboard-kinds';
 import { REQUEST_QUERY_BUDGET, RequestQueryUsage, countingQueriesOf, runWithQueryUsage } from '../../../packages/core-api/src/core/request-query-usage';
 import { memoizedRead, runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
 import type { RepositoryClient } from '../../../packages/core-api/src/core/repository-client';

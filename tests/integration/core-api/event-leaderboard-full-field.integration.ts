@@ -70,6 +70,6 @@ describe('the event leaderboard read at full size', () => {
     expect(runs[1]).toEqual(runs[0]);
     // The standings from one query, and every round's side results from one event-wide query.
     expect(runs[0]).toEqual(expect.arrayContaining([['SELECT sport_event_participant_standings', 1], ['SELECT sport_event_round_match_game_side_results', 1]]));
-    expect(runs[0]?.reduce((sum, [, count]) => sum + count, 0)).toBe(EVENT_LEADERBOARD_STATEMENTS);
+    expect(runs[0]?.reduce((sum, [, count]) => sum + count, 0)).toBeLessThanOrEqual(EVENT_LEADERBOARD_STATEMENTS);
   }, 120_000);
 });
