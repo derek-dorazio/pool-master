@@ -1,5 +1,5 @@
 import { deleteTestSportLeagues } from '../support/test-slots';
-import { addEventParticipants, createParticipant, deleteEvent, deleteParticipant, deleteSportLeague, getLeagueFavoriteSportLeagues, getParticipant, getSportLeague, updateLeagueEventEmailSettings, type Client } from '@poolmaster/contract/sdk';
+import { createParticipant, deleteEvent, deleteParticipant, deleteSportLeague, getLeagueFavoriteSportLeagues, getParticipant, getSportLeague, updateLeagueEventEmailSettings, type Client } from '@poolmaster/contract/sdk';
 import { ProviderCode } from '@poolmaster/shared/domain';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, type RegisteredUserContext, createTestEvent } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
@@ -7,6 +7,8 @@ import { expectDefined } from '../support/expect-defined';
 import { sportRowKeys } from '../support/sport-rows';
 import { Sport } from '@poolmaster/shared/domain';
 import { insertTestSportLeague } from '../support/test-sport-league';
+import { deleteTestDataLeagues } from '../support/test-data-league';
+import { loadedRaces } from './loaded-race';
 
 // #1400 — a root admin deletes a sport league (a tour) or a participant (a player) that nothing
 // uses any more, and is refused while something still does. The e2e teardown could only make
@@ -35,6 +37,7 @@ afterAll(async () => {
   await db.participantProviderMapping.deleteMany({ where: { participantId: { in: participantIds } } });
   await db.participant.deleteMany({ where: { id: { in: participantIds } } });
   await deleteTestSportLeagues(db, sportLeagueIds);
+  await deleteTestDataLeagues(db);
   await db.refreshToken.deleteMany({ where: { userId: { in: [...created.userIds] } } });
   await db.user.deleteMany({ where: { id: { in: [...created.userIds] } } });
   await cleanupFunctionalData();
@@ -184,10 +187,9 @@ describe('SDK Functional: a root admin deletes a sport league or a participant n
 
   it('refuses to delete a participant on an event\'s field with 409 PARTICIPANT_IN_USE, and keeps them', async () => {
     const { client } = await rootAdmin();
-    const sportLeagueId = await newTour('Field Tour');
-    const participantId = await newPlayer(client, sportLeagueId, 'Entered Golfer');
-    const eventId = await newTournament(client, sportLeagueId, 'Field Tour Open');
-    expect((await addEventParticipants({ throwOnError: false, client, path: { eventId }, body: { participantIds: [participantId] } })).response?.status).toBe(200);
+    // A race loaded as test data documents puts its drivers on its field (#3290).
+    const { eventIds: [eventId] } = await loadedRaces(client, getFunctionalPrisma(), { leagueName: `Field Tour ${RUN}`, suffix: RUN, races: [{ externalId: 'field-tour-open', name: `Field Tour Open ${RUN}`, day: 0 }] });
+    const { participantId } = await getFunctionalPrisma().sportEventParticipant.findFirstOrThrow({ where: { sportEventId: eventId }, select: { participantId: true } });
 
     expectFunctionalError(await deleteParticipant({ throwOnError: false, client, path: { id: participantId } }), { status: 409, code: 'PARTICIPANT_IN_USE' });
 

@@ -29,7 +29,7 @@ export interface RaceResultEntryDeps {
   sportEvents: Pick<SportEventRepository, 'findHandEntryState'>;
   results: Pick<RaceResultService, 'correctResult' | 'requireRaceScoredEvent'>;
   /** The runner's result as it stands before the entry: its side of the session's FIELD Game. */
-  fieldGames: Pick<FieldGameRepository, 'findResults' | 'findResultsOfGames'>;
+  fieldGames: Pick<FieldGameRepository, 'findResults'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverride'>;
   entries: Pick<AdminOverrideEntries, 'record' | 'lockFor'>;
   /** What the entry's change does to a settled slot: refused in a closed year, else the Re-settle it is followed by. */
@@ -82,10 +82,9 @@ export class RaceResultEntry {
     }
     const prepared = await this.deps.consequences.beforeWrite([{ sportEventId, seasonSlotIds: [side.seasonSlotId], changedGames: [] }]);
     const at = this.deps.now();
-    await this.deps.results.correctResult(sportEventId, side, entered, source, at);
-    // The override goes on the side result as written: a side no override holds is written anew, with a new id. Only its own Game's sides are read again.
-    const written = (await this.deps.fieldGames.findResultsOfGames([side.gameId])).find((each) => each.sportEventParticipantId === sportEventParticipantId);
-    if (written === undefined) throw new Error(`Runner ${sportEventParticipantId}'s result in Game ${side.gameId} was not found after it was written.`);
+    // The settled slots read above under the event's lock go down to the write, which reads them no second time (#3731).
+    // The override goes on the side result as the write answers it: a side no override holds is written anew, with a new id.
+    const written = await this.deps.results.correctResult(sportEventId, side, entered, source, at, prepared.settled);
     await this.deps.entries.record(lock, adminOverrideKeyOf({ fact: AdminOverrideFact.RACE_RESULT, subjectId: written.sideResultId }), decision, source, at);
     this.deps.logger?.info({ sportEventId, roundNumber, sportEventParticipantId }, 'A root admin entered a runner\'s race result on a synced event; the feed leaves it to the admin');
     return this.deps.consequences.afterWrite(prepared);

@@ -13,6 +13,7 @@ import { seedEventWithField } from '../list-route-seeds';
 import { mapEventToProvider } from '../../support/event-edition';
 import { expectSameStatementCount } from '../query-scaling';
 import { recordStatements } from '../statement-log';
+import { whileTableRefuses } from '../refused-writes';
 import { expectDefined } from '../../support/expect-defined';
 import { tierSetSlot } from '../../support/event-tier-sets';
 import { standardPricingIn } from '../../support/budget-pricing';
@@ -105,6 +106,18 @@ describe('Synced field valuation (#1822)', () => {
     expect(await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id } })).toMatchObject({
       platformPricingProfileId: standard.platformPricingProfileId, salaryCap: 50_000, pricingUnit: 100,
     });
+  });
+
+  it('keeps no tier when the prices, the valuation\'s second write, are refused, so a failed valuation never leaves a field tiered and unpriced (#3005)', async () => {
+    const { event, ref } = await syncedEvent(4);
+    const slotBefore = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id } });
+
+    // The valuation writes the slot's tiers, then its prices: the database refuses the pricing values.
+    await expect(whileTableRefuses(getPrisma(), 'sport_event_slots', 'UPDATE', () => valuationService().value(ref.sportEventId), 'NEW.salary_cap IS DISTINCT FROM OLD.salary_cap'))
+      .rejects.toThrow(/test refuses UPDATE on sport_event_slots/);
+
+    expect(await valuationsOf(event.id)).toEqual([]);
+    expect(await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id } })).toEqual(slotBefore);
   });
 
   it('writes nothing when a re-sync finds the same field, and closes a hand placement the calculation agrees with', async () => {

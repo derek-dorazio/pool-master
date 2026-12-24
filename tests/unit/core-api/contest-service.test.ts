@@ -10,7 +10,7 @@ import {
   ContestNotFoundError,
 
   type ContestServiceDeps,
-  type StoredLeaderboard,
+  type ComputedLeaderboard,
   type EntrySubmittedReceiptInput,
 } from '../../../packages/core-api/src/modules/contests/service';
 import type { ParticipantValuationView } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
@@ -60,7 +60,8 @@ import {
 import { mockFn } from '../../support/mock-fn';
 import { CORRECT_PICK_SCORING, TEST_SCORING } from '../../support/scoring-fixtures';
 import { fakeLogger } from '../../support/fake-logger';
-import { InMemoryLeaderboardSnapshots } from '../../support/in-memory-leaderboard-snapshots';
+import { InMemoryLeaderboardStore } from '../../../packages/core-api/src/modules/contests/leaderboard-cache';
+import { DEFAULT_BOARD, LeaderboardKind } from '../../../packages/core-api/src/modules/contests/leaderboard-snapshots';
 import type { MailDeliveryProvider } from '../../../packages/core-api/src/modules/email/mail-delivery';
 import { expectDefined } from '../../support/expect-defined';
 import { takenKeyError } from '../../support/unique-key-taken';
@@ -255,8 +256,9 @@ function buildService(deps: Partial<ContestServiceDeps> = {}): ContestService {
     sportLeagues: { findById: jest.fn().mockResolvedValue({ id: 'pga-tour', name: 'PGA Tour' }) },
     eventParticipants: fieldReads(jest.fn().mockResolvedValue([]), jest.fn().mockResolvedValue([])),
     tiers: { tierSetSlots: jest.fn().mockResolvedValue(new Map()), pickValuesForSportEvents: jest.fn().mockResolvedValue(new Map()) },
-    leaderboardSnapshots: new InMemoryLeaderboardSnapshots<StoredLeaderboard>(),
-    leaderboardRebuilds: { contestsChanged: jest.fn(async () => undefined) },
+    // A fake key read reports newer results each time (repo-fakes), so with no late board sent every read computes.
+    leaderboardStore: new InMemoryLeaderboardStore<ComputedLeaderboard>(100),
+    leaderboardCacheMaxStaleMs: 0,
     ...deps,
   });
 }
@@ -1321,6 +1323,37 @@ describe('ContestService', () => {
       expect(board.standsLevel).toBe(true);
       expect(board.entries.map((entry) => [entry.entryId, entry.totalScore, entry.position, entry.tied, entry.displayPosition, entry.totalScoreText]))
         .toEqual([['entry-1', null, 1, true, 'T1', 'E'], ['entry-2', null, 1, true, 'T1', 'E']]);
+    });
+
+    it('narrows one kept board to the viewer\'s team for My entries and to matching entries for a search, each under its own tag (#3173, #3114)', async () => {
+      const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', sportEventIds: ['event-1'], coveredSlots: [coveredSlotOfEvent('event-1', LOCKED_BEFORE_THE_TEST)], status: ContestStatus.ACTIVE });
+      const entries = jest.fn().mockResolvedValue([
+        { ...DEFAULT_ENTRY_WITH_SQUAD, id: 'entry-1', entryNumber: 1, name: 'First', squadId: 'squad-1', squadName: 'One' },
+        { ...DEFAULT_ENTRY_WITH_SQUAD, id: 'entry-2', entryNumber: 2, name: 'Second', squadId: 'squad-2', squadName: 'Two' },
+      ]);
+      const service = buildService({
+        contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(contest) }),
+        configurations: createMockContestConfigurationRepo({
+          findByContest: jest.fn().mockResolvedValue({ id: 'config-1', contestId: 'contest-1', rules: { countedScores: 2 }, scoring: TEST_SCORING }),
+        }),
+        memberships: createMockMembershipRepo({ findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' })) }),
+        squads: createMockSquadRepo(),
+        squadMemberships: createMockSquadMembershipRepo({
+          findByLeagueAndUser: jest.fn().mockResolvedValue({ squadId: 'squad-2', status: SquadMembershipStatus.ACTIVE }),
+        }),
+        entries: createMockEntryRepo({ findByContestWithSquad: entries }),
+        picks: fakeContestEntryPickRepo({
+          findByEntriesAndEvents: jest.fn().mockResolvedValue([buildGolfLeaderboardPick('pick-1', 'entry-1', 'sep-1'), buildGolfLeaderboardPick('pick-2', 'entry-2', 'sep-2')]),
+        }),
+        eventParticipants: fieldReads(jest.fn().mockResolvedValue([]), jest.fn()),
+      });
+
+      const whole = await service.getLeaderboard('contest-1', 'user-1');
+      const mine = await service.getLeaderboard('contest-1', 'user-1', undefined, { mine: true });
+      const searched = await service.getLeaderboard('contest-1', 'user-1', undefined, { search: ' first ' });
+
+      expect([whole, mine, searched].map(({ board }) => board.entries.map((entry) => entry.entryId))).toEqual([['entry-1', 'entry-2'], ['entry-2'], ['entry-1']]);
+      expect(new Set([whole.etag, mine.etag, searched.etag]).size).toBe(3);
     });
 
     it('pool-master-eux.4: computes the Golf leaderboard from event standings instead of ContestEntry totals', async () => {
@@ -2423,7 +2456,7 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       entries: ReturnType<typeof entry>[];
       slotStandings: ReturnType<typeof settledRow>[];
       status?: ContestStatus;
-      snapshots?: InMemoryLeaderboardSnapshots<StoredLeaderboard>;
+      boards?: InMemoryLeaderboardStore<ComputedLeaderboard>;
     }) {
       return buildService({
         // Each event's covered slot locks at its start (#3706).
@@ -2450,17 +2483,17 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
           // A golfer with no standing time yet leaves the board's time to the others.
           golfer('sep-2', -2, undefined),
         ])),
-        leaderboardSnapshots: options.snapshots ?? new InMemoryLeaderboardSnapshots<StoredLeaderboard>(),
+        ...(options.boards && { leaderboardStore: options.boards }),
       });
     }
 
     it('shows the latest live event: a settled event from its frozen standings, nothing from a cancelled one, and an entry with no picks in the live event unscored there, until the next event locks', async () => {
-      const snapshots = new InMemoryLeaderboardSnapshots<StoredLeaderboard>();
+      const boards = new InMemoryLeaderboardStore<ComputedLeaderboard>(10);
       const service = multiEventService({
         events: [SETTLED, CANCELLED, LIVE, NEXT, LATER],
         entries: [entry('entry-1', 1, ['event-1', 'event-3']), entry('entry-2', 2, ['event-1'])],
         slotStandings: [settledRow('entry-1', 'event-1', 1, -5), settledRow('entry-2', 'event-1', 2, -3)],
-        snapshots,
+        boards,
       });
 
       const { board } = await service.getLeaderboard('contest-1', 'user-1');
@@ -2474,7 +2507,8 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       // A roster entry's one row enters it for every event (#2016): with no picks in the live event it scores nothing there.
       expect(skipped.events.map((result) => result.sportEventId)).toEqual(['event-1', 'event-3']);
       expect(skipped.totalScore).toBe(-3);
-      expect([...snapshots.rows.values()].map((row) => row.validUntil)).toEqual([NEXT.startDate]);
+      // The board is kept only until the next event starts and reveals its picks (#3114).
+      expect((await boards.find({ contestId: 'contest-1', kind: LeaderboardKind.ROSTER, shownSlot: DEFAULT_BOARD }))?.validUntil).toEqual(NEXT.startDate);
     });
 
     it('shows a settled event asked for by its frozen standings, and the live event still counts toward the totals', async () => {
@@ -2741,7 +2775,7 @@ describe('ContestService boards read for emails and my entries', () => {
     it('gives no place in a live contest whose picks are not revealed yet', async () => {
       const notStarted = { ...STARTED_EVENT, status: SportEventStatus.SCHEDULED, startDate: new Date('2099-06-01T12:00:00.000Z') } as SportEvent;
       const service = myEntriesService({
-        contests: createMockContestRepo({ findByLeague: jest.fn().mockResolvedValue([activeContest()]) }),
+        contests: createMockContestRepo({ findByLeague: jest.fn().mockResolvedValue([activeContest()]), findById: jest.fn().mockResolvedValue(activeContest()) }),
         sportEvents: fakeSportEventRepo({ findByIds: jest.fn().mockResolvedValue([notStarted]) }),
       });
 
@@ -2756,8 +2790,9 @@ describe('ContestService boards read for emails and my entries', () => {
 
     it('gives no place, and logs a warning naming the contest and its refusal, in a live contest whose revealed board cannot be ranked (#3706)', async () => {
       const logger = fakeLogger();
+      const live = activeContest({ coveredSlots: [coveredSlotOfEvent('event-1', LOCKED_BEFORE_THE_TEST)] });
       const service = myEntriesService({
-        contests: createMockContestRepo({ findByLeague: jest.fn().mockResolvedValue([activeContest({ coveredSlots: [coveredSlotOfEvent('event-1', LOCKED_BEFORE_THE_TEST)] })]) }),
+        contests: createMockContestRepo({ findByLeague: jest.fn().mockResolvedValue([live]), findById: jest.fn().mockResolvedValue(live) }),
         sportEvents: fakeSportEventRepo({ findByIds: jest.fn().mockResolvedValue([STARTED_EVENT]) }),
         configurations: createMockContestConfigurationRepo({
           findByContest: jest.fn().mockResolvedValue(UNRANKABLE_CONFIGURATION),
@@ -2775,7 +2810,7 @@ describe('ContestService boards read for emails and my entries', () => {
 
     it('fails the read when a live contest\'s board fails for a reason that is not the contest\'s', async () => {
       const service = myEntriesService({
-        contests: createMockContestRepo({ findByLeague: jest.fn().mockResolvedValue([activeContest()]) }),
+        contests: createMockContestRepo({ findByLeague: jest.fn().mockResolvedValue([activeContest()]), findById: jest.fn().mockResolvedValue(activeContest()) }),
         sportEvents: fakeSportEventRepo({ findByIds: jest.fn().mockRejectedValue(new Error('connection reset')) }),
       });
 

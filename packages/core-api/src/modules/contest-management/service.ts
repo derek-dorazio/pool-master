@@ -154,6 +154,22 @@ export interface ContestCreateSportEventState {
   scoringFamily: ScoringFamily;
 }
 
+/** What contest setup asks of an event's games (#716, #719, #720, #785), cancelled games left out. */
+export interface EventGameCounts {
+  /** The games in the covered rounds. */
+  games: number;
+  /** Those with a team still to be decided. */
+  undecided: number;
+  /**
+   * The games of the event's opening round, whatever the contest covers, with a team still to be
+   * decided: a playoff survivor pool needs only its first round's teams known, the later rounds'
+   * come from the results (#785).
+   */
+  undecidedOpeningRound: number;
+  /** The covered games with no spread yet (#720). */
+  withoutSpread: number;
+}
+
 export interface ContestCreateSportEventReader {
   findById(
     sportEventId: string,
@@ -165,24 +181,18 @@ export interface ContestCreateSportEventReader {
    * matters: `slotToStartNext` breaks a tie in start time by it.
    */
   findSlots(sportEventIds: readonly string[]): Promise<Map<string, SportLeagueSeasonSlot[]>>;
-  /** The prices of the event's active golfers, in whole dollars; unpriced golfers are left out. */
-  findActiveFieldPrices(sportEventId: string): Promise<number[]>;
   /**
-   * How many games the event has to pick in the rounds the contest covers, cancelled games left out
-   * (#716, #2241): a tournament's matchday pick'em picks that matchday's games alone. A null
-   * coverage counts every round's.
+   * The prices of each event's active golfers, in whole dollars, unpriced golfers left out: read
+   * together whatever the number of events (#3738). An event with none maps to an empty list.
    */
-  countGames(sportEventId: string, coverage: ContestRoundCoverage | null): Promise<number>;
-  /** How many of those games still have a team to be decided, in every covered round. */
-  countUndecidedGames(sportEventId: string, coverage: ContestRoundCoverage | null): Promise<number>;
+  findActiveFieldPrices(sportEventIds: readonly string[]): Promise<Map<string, number[]>>;
   /**
-   * How many games of the event's opening round, whatever a contest covers, still have a team to
-   * be decided, cancelled games left out: a playoff survivor pool needs only its first round's
-   * teams known, the later rounds' come from the results (#785).
+   * Each event's game counts (`EventGameCounts`), read together whatever the number of events
+   * (#3738), cancelled games left out. `coverage` is the rounds the contest covers (#716, #2241):
+   * a tournament's matchday pick'em picks that matchday's games alone; null covers every round's.
+   * Every event asked about has an entry, all zeros for one with no games.
    */
-  countUndecidedOpeningRoundGames(sportEventId: string): Promise<number>;
-  /** How many of those games have no spread yet (#720). */
-  countGamesWithoutSpread(sportEventId: string, coverage: ContestRoundCoverage | null): Promise<number>;
+  countEventGames(sportEventIds: readonly string[], coverage: ContestRoundCoverage | null): Promise<Map<string, EventGameCounts>>;
   /** Why the event's games cannot be filled in as a bracket, or null when they can (#721). */
   findBracketProblem(sportEventId: string): Promise<string | null>;
   /**
@@ -192,12 +202,27 @@ export interface ContestCreateSportEventReader {
   isSlotFieldDecided(sportEventId: string, seasonSlotId: string): Promise<boolean>;
   /** Whether the event's slot played in the Season slot holds its player tier set yet (#2030): a contest picking players opens once it does. */
   isPlayerSetBuilt(sportEventId: string, seasonSlotId: string): Promise<boolean>;
-  /** Why knockout round points cannot score the event (no knockout round, or knockout games forming no bracket nor a slate of one-off games), or null when they can (#2225, #2241). */
-  findKnockoutProblem(sportEventId: string): Promise<string | null>;
+  /**
+   * Why knockout round points cannot score each event (it plays no knockout round), or null when
+   * they can (#2225, #2241, #3722): read together whatever the number of events (#3745). Every
+   * event asked about has an entry.
+   */
+  findKnockoutProblems(sportEventIds: readonly string[]): Promise<Map<string, string | null>>;
   /** The Games a squares contest can be played on at `now` (`squaresGameChoices`, #2050), default first. */
   findSquaresGameChoices(sportEventId: string, now: Date): Promise<SquaresGameChoice[]>;
-  /** When a contest with this cutoff closes on the event (#721): at its start, or at its squares game's kickoff. */
-  findCutoffTiming(sportEvent: ContestCreateSportEventState, cutoff: ContestCutoff): Promise<EventTiming>;
+  /**
+   * When a contest with this cutoff closes on each event, in the order given (#721): at its start,
+   * or at its squares game's kickoff. One read of the events' games however many (#3738), and none
+   * for a cutoff no game decides.
+   */
+  findCutoffTimings(sportEvents: readonly ContestCreateSportEventState[], cutoff: ContestCutoff): Promise<EventTiming[]>;
+}
+
+/** The event's entry in `countEventGames`'s answer, which holds one for every event asked about. */
+function gameCountsOf(counts: ReadonlyMap<string, EventGameCounts>, sportEventId: string): EventGameCounts {
+  const found = counts.get(sportEventId);
+  if (found === undefined) throw new Error(`countEventGames answered nothing for event ${sportEventId}.`);
+  return found;
 }
 
 function createNoopLogger(): LifecycleLogger {
@@ -1004,7 +1029,7 @@ export class ContestManagementService {
     cutoff: ContestCutoff,
   ): Promise<ContestOpenRefusal | null> {
     const now = this.now();
-    const timings = await Promise.all(sportEvents.map((sportEvent) => this.sportEventReader.findCutoffTiming(sportEvent, cutoff)));
+    const timings = await this.sportEventReader.findCutoffTimings(sportEvents, cutoff);
     if (timings.some((timing) => hasSportEventStarted(timing, now))) return ContestOpeningReason.EVENT_STARTED;
     // Each event's own wait (#2672), by the rule contest setup reads (`eventOpening`): its
     // release, then its field. The contest's own cutoff, read above, stands for the event's start.
@@ -1189,9 +1214,11 @@ export class ContestManagementService {
    * (`assertBeforeCutoff`, #2639), since that window is theirs, not the event's.
    */
   private async findSportEventsToBuildOn(sportEventIds: readonly string[], contestType: ContestType): Promise<ContestCreateSportEventState[]> {
-    const found: ContestCreateSportEventState[] = [];
-    for (const sportEventId of new Set(sportEventIds)) {
-      const sportEvent = await this.sportEventReader.findById(sportEventId);
+    const requested = [...new Set(sportEventIds)];
+    // Every chosen event in one read, however many (#3738), then each checked in the order chosen.
+    const byId = new Map((await this.sportEventReader.findByIds(requested)).map((sportEvent) => [sportEvent.id, sportEvent]));
+    return requested.map((sportEventId) => {
+      const sportEvent = byId.get(sportEventId);
       if (!sportEvent) {
         this.logger.warn({ sportEventId }, 'contest management create contest missing sport event');
         throw new ContestManagementError(
@@ -1205,9 +1232,8 @@ export class ContestManagementService {
         this.logger.warn({ sportEventId, status: sportEvent.status, participantCount: sportEvent.participantCount, contestType, reason }, 'contest management create contest rejected: the event does not open to it yet');
         throw new ContestManagementError(NOT_OPEN_REFUSALS[reason].message, NOT_OPEN_REFUSALS[reason].code);
       }
-      found.push(sportEvent);
-    }
-    return found;
+      return sportEvent;
+    });
   }
 
   /**
@@ -1222,7 +1248,7 @@ export class ContestManagementService {
     cutoff: ContestCutoff,
   ): Promise<void> {
     const now = this.now();
-    const timings = await Promise.all(sportEvents.map((sportEvent) => this.sportEventReader.findCutoffTiming(sportEvent, cutoff)));
+    const timings = await this.sportEventReader.findCutoffTimings(sportEvents, cutoff);
     sportEvents.forEach((sportEvent, index) => {
       const timing = itemAt(timings, index, 'event timing');
       const { reason } = eventOpening(sportEvent, contestType, now, timing);
@@ -1286,12 +1312,15 @@ export class ContestManagementService {
         );
       }
       // A pick'em entry picks the winner of each game, so every event must have games (#716).
+      // Every event's games are counted in one read, however many events (#3738).
+      const counts = await this.sportEventReader.countEventGames(sportEvents.map((each) => each.id), coverage);
       for (const each of sportEvents) {
-        await this.assertEventHasGames(each.id, coverage);
-        await this.assertEventGamesDecided(each.id, coverage);
+        const games = gameCountsOf(counts, each.id);
+        this.assertEventHasGames(each.id, games);
+        this.refuseUndecidedGames(each.id, games.undecided);
         // Picks against the spread need every game's spread before the week joins the contest (#720).
         if (againstTheSpread) {
-          await this.assertEventGamesSpread(each.id, coverage);
+          this.assertEventGamesSpread(each.id, games);
         }
       }
       // A ranked pick'em (#2165) only where the league's feed sends a weekly poll, at most its size.
@@ -1315,11 +1344,15 @@ export class ContestManagementService {
       // with both teams known. A playoff's rounds are each a week (#785), so only its first round's
       // teams must be known: the later rounds' come from the results. No pick earns points: the
       // leaderboard and settlement count weeks survived: its setup scores by CORRECT_PICK.
+      // The event's opening round, whatever the contest covers: a playoff whose first covered
+      // round waits on its play-in (the NCAA tournament's First Four) is still picked round by round.
+      // Every event's games are counted in one read, however many events (#3738).
+      const counts = await this.sportEventReader.countEventGames(sportEvents.map((each) => each.id), null);
       for (const each of sportEvents) {
-        // The event's opening round, whatever the contest covers: a playoff whose first covered
-        // round waits on its play-in (the NCAA tournament's First Four) is still picked round by round.
-        await this.assertEventHasGames(each.id, null);
-        await this.assertOpeningRoundGamesDecided(each.id);
+        const games = gameCountsOf(counts, each.id);
+        this.assertEventHasGames(each.id, games);
+        // A survivor playoff's opening round is picked first, so both teams of each of its games must be known (#785).
+        this.refuseUndecidedGames(each.id, games.undecidedOpeningRound);
       }
       return {
         rules: storedContestRules(rules),
@@ -1335,13 +1368,11 @@ export class ContestManagementService {
       };
     }
     const scoring = this.resolveContestScoring(sportEvent, scoringInput);
-    for (const each of sportEvents) {
-      // Knockout round points score how far a team went (#715): a regular-season week plays no
-      // knockout round, so there is no round to reach. A bracket makes the same check below, in its
-      // own words, since its entry picks every game.
-      if (scoring.scoringDefinition === ScoringDefinition.KNOCKOUT_ROUND_POINTS && rules.contestType !== ContestType.BRACKET) {
-        await this.assertEventIsKnockout(each.id);
-      }
+    // Knockout round points score how far a team went (#715): a regular-season week plays no
+    // knockout round, so there is no round to reach. A bracket makes the same check below, in its
+    // own words, since its entry picks every game. Every event is asked about at once (#3745).
+    if (scoring.scoringDefinition === ScoringDefinition.KNOCKOUT_ROUND_POINTS && rules.contestType !== ContestType.BRACKET) {
+      this.assertEventsAreKnockouts(sportEvents, await this.sportEventReader.findKnockoutProblems(sportEvents.map((each) => each.id)));
     }
     switch (rules.contestType) {
       case ContestType.TIERED:
@@ -1407,20 +1438,22 @@ export class ContestManagementService {
     );
   }
 
-  private async assertEventIsKnockout(sportEventId: string): Promise<void> {
-    const problem = await this.sportEventReader.findKnockoutProblem(sportEventId);
-    if (problem === null) {
-      return;
+  /** Refuses knockout round points on the first event, in the contest's order, that plays no knockout. */
+  private assertEventsAreKnockouts(sportEvents: readonly ContestCreateSportEventState[], problems: ReadonlyMap<string, string | null>): void {
+    for (const { id: sportEventId } of sportEvents) {
+      const problem = problems.get(sportEventId);
+      if (problem === undefined) throw new Error(`findKnockoutProblems answered nothing for event ${sportEventId}.`);
+      if (problem === null) continue;
+      this.logger.warn({ sportEventId, problem }, 'contest management scoring refused knockout round points on an event whose games form no bracket');
+      throw new ContestManagementError(
+        `Knockout round points score a knockout, but this event's games do not form one: ${problem}.`,
+        CONTEST_EVENT_NOT_A_BRACKET,
+      );
     }
-    this.logger.warn({ sportEventId, problem }, 'contest management scoring refused knockout round points on an event whose games form no bracket');
-    throw new ContestManagementError(
-      `Knockout round points score a knockout, but this event's games do not form one: ${problem}.`,
-      CONTEST_EVENT_NOT_A_BRACKET,
-    );
   }
 
-  private async assertEventHasGames(sportEventId: string, coverage: ContestRoundCoverage | null): Promise<void> {
-    if (await this.sportEventReader.countGames(sportEventId, coverage) > 0) {
+  private assertEventHasGames(sportEventId: string, counts: EventGameCounts): void {
+    if (counts.games > 0) {
       return;
     }
     this.logger.warn({ sportEventId }, 'contest management rules refused a pick\'em event with no games');
@@ -1431,15 +1464,6 @@ export class ContestManagementService {
   }
 
   /** A pick names one of a game's two teams, so a week with a team still to be decided could never be submitted. */
-  private async assertEventGamesDecided(sportEventId: string, coverage: ContestRoundCoverage | null): Promise<void> {
-    this.refuseUndecidedGames(sportEventId, await this.sportEventReader.countUndecidedGames(sportEventId, coverage));
-  }
-
-  /** A survivor playoff's opening round is picked first, so both teams of each of its games must be known (#785). */
-  private async assertOpeningRoundGamesDecided(sportEventId: string): Promise<void> {
-    this.refuseUndecidedGames(sportEventId, await this.sportEventReader.countUndecidedOpeningRoundGames(sportEventId));
-  }
-
   private refuseUndecidedGames(sportEventId: string, undecided: number): void {
     if (undecided === 0) {
       return;
@@ -1451,8 +1475,8 @@ export class ContestManagementService {
     );
   }
 
-  private async assertEventGamesSpread(sportEventId: string, coverage: ContestRoundCoverage): Promise<void> {
-    const unspread = await this.sportEventReader.countGamesWithoutSpread(sportEventId, coverage);
+  private assertEventGamesSpread(sportEventId: string, counts: EventGameCounts): void {
+    const unspread = counts.withoutSpread;
     if (unspread === 0) {
       return;
     }
@@ -1542,10 +1566,9 @@ export class ContestManagementService {
     coverage: ContestRoundCoverage,
   ): Promise<BudgetContestRules> {
     const caps = await this.sportEventTierService.salaryCaps(sportEvents.map(({ id }) => id), { coveredSlotDefinitionIds: coverage.slotDefinitionIds, setKind: TierSetKind.FIELD });
-    const salaryCaps: number[] = [];
-    for (const sportEvent of sportEvents) {
-      salaryCaps.push(await this.assertBudgetRulesFit(sportEvent, rules, caps.get(sportEvent.id) ?? null));
-    }
+    // Every event's prices in one read, however many events (#3738).
+    const prices = await this.sportEventReader.findActiveFieldPrices(sportEvents.map(({ id }) => id));
+    const salaryCaps = sportEvents.map((sportEvent) => this.assertBudgetRulesFit(sportEvent, rules, caps.get(sportEvent.id) ?? null, prices.get(sportEvent.id) ?? []));
     if (salaryCaps.some((salaryCap) => salaryCap !== salaryCaps[0])) {
       this.logger.warn({ salaryCaps }, 'contest management budget rules refused for events priced against different caps');
       throw new ContestManagementError(
@@ -1586,11 +1609,12 @@ export class ContestManagementService {
    * and the cheapest roster of `rosterSize` active golfers must fit under it: a contest nobody could
    * submit an entry to is refused here, not discovered by its members. Returns the cap.
    */
-  private async assertBudgetRulesFit(
+  private assertBudgetRulesFit(
     sportEvent: ContestCreateSportEventState,
     rules: BudgetContestRules,
     salaryCap: number | null,
-  ): Promise<number> {
+    prices: readonly number[],
+  ): number {
     const sportEventId = sportEvent.id;
     if (salaryCap === null) {
       this.logger.warn({ sportEventId }, 'contest management budget rules refused for an unpriced event');
@@ -1600,7 +1624,6 @@ export class ContestManagementService {
         409,
       );
     }
-    const prices = await this.sportEventReader.findActiveFieldPrices(sportEventId);
     if (!canFillBudgetRoster(prices, rules.rosterSize, salaryCap)) {
       this.logger.warn({
         sportEventId,

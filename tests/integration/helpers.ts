@@ -325,7 +325,6 @@ export function integrationContestService(prisma: PrismaClient = getAppPrisma(),
     fieldCache: integrationEventFieldCache,
     planEntitlements: wiring.planEntitlements ?? integrationPlanEntitlements(prisma),
     tiers: integrationTiers(prisma),
-    leaderboardRebuildJobs: integrationBackgroundJobs(prisma).queue,
     ...(wiring.email && { email: wiring.email }),
     ...(wiring.appBaseUrl !== undefined && { appBaseUrl: wiring.appBaseUrl }),
   });
@@ -616,6 +615,7 @@ export function integrationEventDerivations(
     slotStatuses: integrationSlotStatuses(prisma, { ...wiring, domainEvents }),
     competitions: integrationSeasonCompetitionStatuses(prisma),
     results: integrationEventResults(prisma, domainEvents),
+    schedule: integrationAdapters(prisma).sportEvents,
     scopeLocks: integrationAdapters(prisma).scopeLocks,
     unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
   }), { afterWrite: viaJobHandler, afterResults: viaJobHandler });
@@ -980,6 +980,15 @@ export function getConfirmedSnsSubscriptions(): readonly string[] {
  */
 export async function deliverQueuedIntegrationEmail(): Promise<void> {
   await drainBackgroundJobs();
+  await emailSender?.drain();
+}
+
+/**
+ * Waits until every email the app has queued so far has been handed to the SMTP sink, running no
+ * background job: for a measured request whose own email would otherwise go out in its count or
+ * after it, as the sender happens to wake.
+ */
+export async function deliverQueuedEmailAlone(): Promise<void> {
   await emailSender?.drain();
 }
 

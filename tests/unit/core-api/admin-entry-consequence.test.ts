@@ -34,12 +34,12 @@ function consequencesOf(status: SeasonSlotStatus, { yearClosed = false, queued =
 const ROUND_CHANGE = { sportEventId: EVENT_ID, seasonSlotIds: [SLOT_ID], changedGames: [] };
 
 describe('AdminEntryConsequences', () => {
-  it('names the automatic Re-settle of a COMPLETED slot the change is in, then the Re-settle the write left queued', async () => {
+  it('names the automatic Re-settle of a COMPLETED slot the change is in, with the settled slots it read for the writer, then the Re-settle the write left queued', async () => {
     const { consequences } = consequencesOf(SeasonSlotStatus.COMPLETED);
 
     const prepared = await consequences.beforeWrite([ROUND_CHANGE]);
 
-    expect(prepared).toEqual({ automaticResettle: AUTOMATIC });
+    expect(prepared).toEqual({ automaticResettle: AUTOMATIC, settled: { sportEventId: EVENT_ID, seasonSlotIds: [SLOT_ID], gameIds: [], settled: [slot(SeasonSlotStatus.COMPLETED)] } });
     await expect(consequences.afterWrite(prepared)).resolves.toEqual({ reach: AdminEntryReach.SETTLED_RESULT, automaticResettle: AUTOMATIC, resettleQueued: { seasonSlotId: SLOT_ID, dueAt: DUE } });
   });
 
@@ -56,12 +56,14 @@ describe('AdminEntryConsequences', () => {
 
     await expect(consequences.afterWrite(prepared)).resolves.toEqual({ reach: AdminEntryReach.SETTLED_RESULT, automaticResettle: null, resettleQueued: null });
     expect(asked).toEqual(['slots']);
+    // None of the change's slots is settled: the writer is handed that answer, and reads no slot again.
+    expect(prepared.settled).toEqual({ sportEventId: EVENT_ID, seasonSlotIds: [SLOT_ID], gameIds: [], settled: [] });
   });
 
   it('reads nothing for an entry whose change names no slot and no Game, as a write to an undecided Game makes', async () => {
     const { consequences, asked } = consequencesOf(SeasonSlotStatus.COMPLETED);
 
-    await expect(consequences.beforeWrite([])).resolves.toEqual({ automaticResettle: null });
+    await expect(consequences.beforeWrite([])).resolves.toEqual({ automaticResettle: null, settled: null });
     expect(asked).toEqual([]);
   });
 

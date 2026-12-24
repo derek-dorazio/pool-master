@@ -29,7 +29,7 @@ import { asJobUnit, integrationJobUnitOfWork, integrationLockTimes, cleanupTestD
 import { holdSportEventLock, waitsBehind } from '../contest-lock';
 import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
-import { recordStatements, statementCounts } from '../statement-log';
+import { expectCountsWithin, recordStatements, statementCounts } from '../statement-log';
 import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
 import { buildProviderAdapters } from '../../../packages/core-api/src/modules/ingestion/core/provider-wiring';
 import type { EventDerivations } from '../../../packages/core-api/src/modules/events/event-derivations';
@@ -938,8 +938,8 @@ describe('game scores from a provider', () => {
     // which read the event once more and stop there: this event's automatic lifecycle is off, so its
     // slot and its status hold. A match going live moves no lock (only a Game cancelled does, #3117),
     // so no lock is read. The live scores are results a board reads: the event's new results
-    // version and its rebuild, one write each for the batch (#3113).
-    expect(statementCounts(statements)).toEqual([
+    // version and its rebuild, one write each for the batch (#3113). Ceilings (§9B).
+    expectCountsWithin(statementCounts(statements), [
       // The batch's shoot-outs taken off its side results (#2046), in one statement.
       ['DELETE sport_event_round_match_game_side_result_period_scores', 1],
       ['INSERT background_jobs', 1],
@@ -965,9 +965,10 @@ describe('game scores from a provider', () => {
       ['SELECT sport_event_rounds', 1],
       // The rounds' slots (#2006), and the derivation's read of the event's slot definitions.
       ['SELECT sport_event_slots', 2],
-      // The event's lock, taken first, before the event's status is read (#3005) and again before the batch
-      // reads its standing overrides (#3501), and the event's read.
-      ['SELECT sport_events', 4],
+      // The event's lock, taken first, before the event's status is read (#3005), and the event's read;
+      // the batch's read of its standing overrides (#3501) asks for the lock again, which the unit
+      // already holds, so that sends nothing (#3731).
+      ['SELECT sport_events', 3],
       ['SELECT sport_league_competition_slots', 2],
       // The event's competition, whose field source says whether its games link by kickoff (10h.2d).
       ['SELECT sport_league_competitions', 1],
@@ -1089,7 +1090,7 @@ describe('game scores from a provider', () => {
     expect((await viewsOf(matches, event.id))[0].status).toBe(MatchStatus.POSTPONED);
   });
 
-  it('gives the event a new results version with a batch of finals, with its board rebuild, and none with the same finals sent again on the next tick [run-twice] (#3113)', async () => {
+  it('gives the event a new results version with a batch of finals and queues no leaderboard job, and moves none with the same finals sent again on the next tick [run-twice] (#3113, #3114)', async () => {
     const { event, externalId, teamId } = await linkedBracket(Sport.BASKETBALL, `Version League ${randomUUID().slice(0, 8)}`);
     const finals = [
       { providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), state: ProviderGameState.FINAL, homeScore: 70, awayScore: 67 },
@@ -1104,11 +1105,11 @@ describe('game scores from a provider', () => {
 
     // Its results once for the batch, and once more with the event status the finals moved.
     expect(batch).toBeGreaterThan(0);
-    expect(rebuilds).toBe(1);
+    expect(rebuilds).toBe(0);
     expect(await since()).toEqual([batch]);
   });
 
-  it('reads the event\'s matches, sides and team mappings once for a batch of finals, pays only the result path for each, and derives the event once for the batch', async () => {
+  it('reads the event\'s matches, sides and team mappings once for a batch of finals, pays only the result path for each, takes the event\'s lock once, and derives the event once for the batch', async () => {
     // A league of its own, so its test slot keeps no periods: a seeded slot that takes squares would hold a final with none (#2476).
     const { event, externalId, teamId } = await linkedBracket(Sport.BASKETBALL, `Batch League ${randomUUID().slice(0, 8)}`);
 
@@ -1122,8 +1123,8 @@ describe('game scores from a provider', () => {
     // (#3111), not once per final, and records the finals' results once for the batch with the
     // event's new results version and its boards' rebuild (#3113): its slots' tiebreaker
     // games worked out again in the same unit (#3117), reading the event's bracket once, then its
-    // statuses. A final moves no lock (only a Game cancelled does), so no lock is read.
-    expect(statementCounts(statements)).toEqual([
+    // statuses. A final moves no lock (only a Game cancelled does), so no lock is read. Ceilings (§9B).
+    expectCountsWithin(statementCounts(statements), [
       ['DELETE sport_event_participant_standings', 1],
       // Each final's Game 1 shoot-out taken off (#2046): one statement per result.
       ['DELETE sport_event_round_match_game_side_result_period_scores', 2],
@@ -1158,11 +1159,11 @@ describe('game scores from a provider', () => {
       // Each full read of the event names its slot definitions (#2010), where templates are offered,
       // and each read of the rounds reads their slots (#2006): a fixed cost per read, not per round.
       ['SELECT sport_event_slots', 5],
-      // The event's lock, taken first, before the event's status is read (#3005) and again before the batch
-      // reads its standing overrides (#3501), and its reads.
-      // Each result takes the event's lock again before it reads its match (#3113): the same lock.
-      // The tiebreaker step takes none: the batch's writer of results holds it (#3113).
-      ['SELECT sport_events', 8],
+      // The event's lock, taken first, before the event's status is read (#3005), and its reads. The
+      // batch's read of its standing overrides (#3501) and each result (#3113) ask for the lock again:
+      // the unit already holds it, so that sends nothing (#3731). The tiebreaker step takes none:
+      // the batch's writer of results holds it (#3113).
+      ['SELECT sport_events', 5],
       ['SELECT sport_league_competition_slots', 5],
       ['SELECT sport_league_competitions', 1],
       // The field read looks for the event's Season seats, whose seeds a seated field reads (10h.2c.5); it has none.

@@ -894,6 +894,25 @@ export interface ContestSquadYetToEnter {
   hasUnsubmittedEntry: boolean;
 }
 
+/** What one contest's leaderboard is computed from, as versions (`ContestRepository.findLeaderboardInputVersions`). */
+export interface ContestLeaderboardInputVersions {
+  contestId: string;
+  contestUpdatedAt: Date;
+  /** How many entries it holds: a removed entry changes the board though no row's time moves. */
+  entryCount: number;
+  /** The latest `updatedAt` of the contest's entries; null while it has none. */
+  latestEntryUpdatedAt: Date | null;
+  /** The latest `updatedAt` of its entries' slot rows (a week submitted or sent back to draft); null while none. */
+  latestEntrySlotUpdatedAt: Date | null;
+  /** The latest `updatedAt` of the standings settlement froze, by slot or for the contest; null while none. */
+  latestStandingUpdatedAt: Date | null;
+  /**
+   * The events its covered slots are played in, each with its results version and its schedule
+   * version (#3114: a kickoff, start or lock that moved, which can move when picks are revealed).
+   */
+  events: { sportEventId: string; resultsVersion: number; scheduleVersion: number }[];
+}
+
 export interface ContestRepository {
   findById(id: string): Promise<Contest | null>;
   /**
@@ -906,6 +925,13 @@ export interface ContestRepository {
   findHeadById(id: string): Promise<ContestHead | null>;
   /** The contests under `ids`, in one read, missing ones left out (#1315). */
   findByIds(ids: readonly string[]): Promise<Contest[]>;
+  /**
+   * What each contest's leaderboard is computed from, as versions (#3114): the contest's own
+   * `updatedAt`, its latest entry's, and each covered event with its results version
+   * (`SportEvent.resultsVersion`). One statement however many contests; a contest that is gone is
+   * left out. The leaderboard cache's key read, and nothing else.
+   */
+  findLeaderboardInputVersions(contestIds: readonly string[]): Promise<ContestLeaderboardInputVersions[]>;
   /** The league's contests in one of `statuses`, newest first. */
   findByLeague(leagueId: string, statuses: readonly Contest['status'][]): Promise<Contest[]>;
   /** The contests of any of these leagues in any of these statuses, in one read, oldest first (#3169). */
@@ -968,6 +994,12 @@ export interface ContestRepository {
    * cover it.
    */
   countCoveringSeasonSlot(slot: SeasonSlotOfSeason, statuses: readonly Contest['status'][]): Promise<ContestReach>;
+  /**
+   * How many contests in one of `statuses` cover a slot the event is played in, and how many
+   * leagues they are in: the boards a field row's change moves (#3300, #3114). Counts only, two
+   * reads.
+   */
+  countOnEvent(sportEventId: string, statuses: readonly Contest['status'][]): Promise<ContestReach>;
   /**
    * What finishing the slot reaches (#3300): `settles`, the contests `findIdsCoveringSeasonSlot`
    * lists for it and the leagues they are in, and `finishes`, those of them whose every other
