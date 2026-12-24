@@ -241,6 +241,8 @@ describe('Creating one event (#1253)', () => {
       ['SELECT platform_tier_profile_sources', 1], ['SELECT platform_tier_profiles', 1], ['SELECT provider_leagues', 1], ['SELECT providers', 1],
       ['SELECT sport_event_round_match_games', 1], ['SELECT sport_event_round_matches', 1], ['SELECT sport_event_rounds', 1],
       ['SELECT sport_event_slots', 5], ['SELECT sport_events', 5], ['SELECT sport_league_competition_slots', 4],
+      // The tier slot's place in the one play order (#2971): its competition and phase.
+      ['SELECT sport_league_competitions', 1], ['SELECT sport_league_phases', 1],
       ['SELECT sport_league_provider_mappings', 1], ['SELECT sport_league_season_competition_slots', 6],
       ['SELECT sport_league_sync_providers', 1], ['SELECT sport_leagues', 2], ['SELECT sports', 1],
       ['UPDATE sport_league_season_competition_slots', 1],

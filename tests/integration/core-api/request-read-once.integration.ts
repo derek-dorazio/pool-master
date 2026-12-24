@@ -469,10 +469,12 @@ describe('Opening a contest (#1355)', () => {
       ['SELECT sport_events', 2], // one more: the tier slots' read takes their event's status, which keeps a released event's built set (#2248)
       // The covered slots' definitions and their competitions, read with each contest read
       // (#2014 part B), two reads more each.
+      // The tier slots' read takes each definition's competition and phase, so the slots come in the
+      // one play order (#2971), one read more of each.
       ['SELECT sport_league_competition_slots', 3],
-      ['SELECT sport_league_competitions', 2],
+      ['SELECT sport_league_competitions', 3],
       // Each contest read's covered slots' phases, their place in play (#2287), in place of their rounds.
-      ['SELECT sport_league_phases', 2],
+      ['SELECT sport_league_phases', 3],
       // Each event's Season seats, which give a seated field its seeds (10h.2c.5), remembered per
       // event for the request: one read, for the event whose tiers the reply reads, however often
       // its field is read.
