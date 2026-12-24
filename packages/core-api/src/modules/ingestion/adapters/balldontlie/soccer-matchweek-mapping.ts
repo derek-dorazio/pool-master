@@ -6,7 +6,8 @@
  * Such a league's events are matchweeks, the pick'em event. The vendor's season is one provider
  * event under its own season id (the year it starts, as the vendor numbers it), each match placed
  * by its `round_number`'s slot, so the import makes one event per matchweek slot (#2182). A match
- * with no round number belongs to no matchweek and is left out.
+ * with no round number belongs to no matchweek: with both its teams it is kept as a play with no
+ * place, which the sync raises as GAMES_UNPLACED (#3857), and without them it is left out.
  *
  * A match names its teams by id alone, so their names come from the season's teams list. Team
  * ids are the provider's own (`participantFeedId`, #2040), mapped per sport league.
