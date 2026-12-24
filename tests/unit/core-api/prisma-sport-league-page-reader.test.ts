@@ -22,7 +22,7 @@ import {
   SportEventStatus,
   ProviderSeasonType } from '@poolmaster/shared/domain';
 import { PrismaSportLeaguePageReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-page-reader';
-import { asPrismaClient } from '../../support/prisma-double';
+import { asAppClient } from '../../support/prisma-double';
 import { selectedMappingRow, syncedBy, syncProviderRowsOf } from '../../support/selected-mapping';
 
 const NOW = new Date('2027-04-15T12:00:00.000Z');
@@ -68,14 +68,14 @@ describe('PrismaSportLeaguePageReader.readSyncFacts', () => {
   it('answers null for a league that does not exist', async () => {
     const prisma = prismaDouble({ league: null });
 
-    await expect(new PrismaSportLeaguePageReader(asPrismaClient(prisma)).readSyncFacts('missing')).resolves.toBeNull();
+    await expect(new PrismaSportLeaguePageReader(asAppClient(prisma)).readSyncFacts('missing')).resolves.toBeNull();
   });
 
   it('reads no runs when no run names the league, and keeps the league with its sport', async () => {
     const prisma = prismaDouble();
     prisma.providerSyncRun.groupBy.mockResolvedValue([{ kind: ProviderSyncKind.FIELD, _max: { createdAt: null } }]);
 
-    const facts = await new PrismaSportLeaguePageReader(asPrismaClient(prisma)).readSyncFacts('tour');
+    const facts = await new PrismaSportLeaguePageReader(asAppClient(prisma)).readSyncFacts('tour');
 
     const mapping = {
       id: 'mapping-provider-league-pga', providerLeagueId: 'provider-league-pga', providerLeagueCode: 'pga', providerLeagueName: 'PGA TOUR',
@@ -100,7 +100,7 @@ describe('PrismaSportLeaguePageReader.readSyncFacts', () => {
       runRow(ProviderSyncKind.FIELD, { status: ProviderSyncRunStatus.FAILED, changedCount: 2 }),
     ]);
 
-    const facts = await new PrismaSportLeaguePageReader(asPrismaClient(prisma)).readSyncFacts('tour');
+    const facts = await new PrismaSportLeaguePageReader(asAppClient(prisma)).readSyncFacts('tour');
 
     expect(prisma.providerSyncRun.groupBy).toHaveBeenCalledWith(expect.objectContaining({ where: { sportLeagueId: 'tour' } }));
     expect(facts?.latestRuns).toEqual([
@@ -114,7 +114,7 @@ describe('PrismaSportLeaguePageReader.readSyncFacts', () => {
     prisma.providerSyncRun.groupBy.mockResolvedValue([{ kind: ProviderSyncKind.EVENTS, _max: { createdAt: NOW } }]);
     prisma.providerSyncRun.findMany.mockResolvedValue([runRow(ProviderSyncKind.EVENTS, { status: ProviderSyncRunStatus.FAILED, outcomeCode: ProviderSyncRunOutcomeCode.INTERRUPTED })]);
 
-    const facts = await new PrismaSportLeaguePageReader(asPrismaClient(prisma)).readSyncFacts('tour');
+    const facts = await new PrismaSportLeaguePageReader(asAppClient(prisma)).readSyncFacts('tour');
 
     expect(facts?.latestRuns).toEqual([expect.objectContaining({ outcomeCode: ProviderSyncRunOutcomeCode.INTERRUPTED, errorMessage: null })]);
   });
@@ -124,13 +124,13 @@ describe('PrismaSportLeaguePageReader.readEventFacts', () => {
   it('answers null for a league that does not exist', async () => {
     const prisma = prismaDouble({ league: null });
 
-    await expect(new PrismaSportLeaguePageReader(asPrismaClient(prisma)).readEventFacts('missing')).resolves.toBeNull();
+    await expect(new PrismaSportLeaguePageReader(asAppClient(prisma)).readEventFacts('missing')).resolves.toBeNull();
   });
 
   it('reads no field or runs for a league with no events', async () => {
     const prisma = prismaDouble();
 
-    const facts = await new PrismaSportLeaguePageReader(asPrismaClient(prisma)).readEventFacts('tour');
+    const facts = await new PrismaSportLeaguePageReader(asAppClient(prisma)).readEventFacts('tour');
 
     expect(facts).toMatchObject({ events: [] });
     expect(prisma.sportEventParticipant.groupBy).not.toHaveBeenCalled();
@@ -159,7 +159,7 @@ describe('PrismaSportLeaguePageReader.readEventFacts', () => {
       { ...runRow(ProviderSyncKind.SCORES), sportEventId: null },
     ]);
 
-    const facts = await new PrismaSportLeaguePageReader(asPrismaClient(prisma)).readEventFacts('tour');
+    const facts = await new PrismaSportLeaguePageReader(asAppClient(prisma)).readEventFacts('tour');
 
     expect(facts?.events.map((row) => row.lastReleaseCheck)).toEqual([
       { checkedAt: NOW, outcome: AutoReleaseCheckOutcome.HELD, failedChecks: [ReleaseCheckKey.TIERS_ASSIGNED] },
@@ -175,7 +175,7 @@ describe('PrismaSportLeaguePageReader.readParticipants', () => {
   it('answers null for a league that does not exist', async () => {
     const prisma = prismaDouble({ league: null });
 
-    await expect(new PrismaSportLeaguePageReader(asPrismaClient(prisma)).readParticipants('missing')).resolves.toBeNull();
+    await expect(new PrismaSportLeaguePageReader(asAppClient(prisma)).readParticipants('missing')).resolves.toBeNull();
   });
 
   it('names a player\'s team, position and rating on the current Season\'s roster with the slot it is as of, and none for one not on it', async () => {
@@ -189,7 +189,7 @@ describe('PrismaSportLeaguePageReader.readParticipants', () => {
       { participantId: 'p3', lastSeenAt: NOW, rating: null, seasonTeam: { participantId: 't1', team: { name: 'Kansas City Chiefs' } }, position: { code: 'TE' }, ratingAsOf: null },
     ]);
 
-    const rows = await new PrismaSportLeaguePageReader(asPrismaClient(prisma)).readParticipants('tour');
+    const rows = await new PrismaSportLeaguePageReader(asAppClient(prisma)).readParticipants('tour');
 
     expect(rows?.map((row) => [row.participant.id, row.roster])).toEqual([
       ['p1', {
@@ -209,7 +209,7 @@ describe('PrismaSportLeaguePageReader.readParticipants', () => {
       { participantId: 'p1', externalId: 'older', lastSeenAt: null, mappedAt: at('2027-01-01T00:00:00.000Z') },
     ]);
 
-    const rows = await new PrismaSportLeaguePageReader(asPrismaClient(prisma)).readParticipants('tour');
+    const rows = await new PrismaSportLeaguePageReader(asAppClient(prisma)).readParticipants('tour');
 
     expect(rows?.map((row) => [row.participant.id, row.mapping])).toEqual([
       ['p1', { externalId: 'newer', lastSeenAt: NOW }],
@@ -222,7 +222,7 @@ describe('PrismaSportLeaguePageReader.readStructure', () => {
   it('answers null for a league that does not exist', async () => {
     const prisma = prismaDouble({ league: null });
 
-    await expect(new PrismaSportLeaguePageReader(asPrismaClient(prisma)).readStructure('missing')).resolves.toBeNull();
+    await expect(new PrismaSportLeaguePageReader(asAppClient(prisma)).readStructure('missing')).resolves.toBeNull();
   });
 
   it('puts each slot under its own competition and each competition under its phase, with its provider mappings named by provider and provider league, and a competition with no slots none', async () => {
@@ -246,7 +246,7 @@ describe('PrismaSportLeaguePageReader.readStructure', () => {
     };
     prisma.sportLeagueCompetitionSlot.findMany.mockResolvedValue([slot]);
 
-    const phases = await new PrismaSportLeaguePageReader(asPrismaClient(prisma)).readStructure('tour');
+    const phases = await new PrismaSportLeaguePageReader(asAppClient(prisma)).readStructure('tour');
 
     expect(phases).toEqual([
       {

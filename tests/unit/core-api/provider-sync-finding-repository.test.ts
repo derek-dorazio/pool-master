@@ -1,6 +1,7 @@
 import { ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SlotKind, Sport } from '@poolmaster/shared/domain';
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
-import { asPrismaClient } from '../../support/prisma-double';
+import { asAppClient } from '../../support/prisma-double';
+import { inUnitOfWorkOver, withUnitOfWork } from '../../support/unit-of-work';
 import type { Prisma } from '@prisma/client';
 
 // The finding repository's own-row subjects (#2347) as rows become findings and filters become
@@ -38,7 +39,7 @@ function row(overrides: Record<string, unknown>) {
 function fakePrisma(rows: unknown[]) {
   const findMany = jest.fn(() => Promise.resolve(rows));
   const updateMany = jest.fn((_args: Prisma.ProviderSyncFindingUpdateManyArgs) => Promise.resolve({ count: 2 }));
-  const prisma = asPrismaClient({ providerSyncFinding: { findMany, updateMany } });
+  const prisma = asAppClient(withUnitOfWork({ providerSyncFinding: { findMany, updateMany } }));
   return { prisma, updateMany };
 }
 
@@ -62,8 +63,8 @@ describe('PrismaProviderSyncFindingRepository — own-row subjects', () => {
     const { prisma, updateMany } = fakePrisma([]);
     const repository = new PrismaProviderSyncFindingRepository(prisma);
 
-    await repository.resolveOpenOfLeagueExceptParticipants({ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, sportLeagueId: 'league-1', exceptParticipantIds: ['team-1'] }, AT);
-    await repository.resolveOpenOfLeagueAtProvider({ kind: ProviderSyncFindingKind.SEASON_MISSING, sportLeagueId: 'league-1', provider: { id: 'provider-1', code: ProviderCode.BALLDONTLIE } }, AT);
+    await inUnitOfWorkOver(prisma, () => repository.resolveOpenOfLeagueExceptParticipants({ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, sportLeagueId: 'league-1', exceptParticipantIds: ['team-1'] }, AT));
+    await inUnitOfWorkOver(prisma, () => repository.resolveOpenOfLeagueAtProvider({ kind: ProviderSyncFindingKind.SEASON_MISSING, sportLeagueId: 'league-1', provider: { id: 'provider-1', code: ProviderCode.BALLDONTLIE } }, AT));
 
     const wheres = updateMany.mock.calls.map(([args]) => args.where);
     expect(wheres[0]).toEqual({ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, status: ProviderSyncFindingStatus.OPEN, sportLeagueId: 'league-1', participantId: { not: null, notIn: ['team-1'] } });

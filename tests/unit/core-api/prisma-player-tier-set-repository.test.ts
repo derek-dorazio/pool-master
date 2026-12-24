@@ -8,18 +8,18 @@ import { expect } from '@jest/globals';
 import { Prisma } from '@prisma/client';
 import { SeasonSlotStatus } from '@poolmaster/shared/domain';
 import { PrismaPlayerTierSetRepository } from '../../../packages/core-api/src/adapters/prisma-player-tier-set-repository';
-import { asPrismaClient } from '../../support/prisma-double';
+import { asAppClient } from '../../support/prisma-double';
 
 const SLOT = { id: 'slot-1', sportEventId: 'event-1', seasonSlotId: 'season-slot-1', slotDefinitionId: 'definition-1', seasonSlotStatus: SeasonSlotStatus.SCHEDULED, holdsTierSet: false, isTierSetSlot: false, holdsPlayerSet: true, tierLayout: null, pricing: null };
 
 function failingWrite(error: Error) {
-  return new PrismaPlayerTierSetRepository(asPrismaClient({ $transaction: jest.fn().mockRejectedValue(error) }));
+  return new PrismaPlayerTierSetRepository(asAppClient({ $transaction: jest.fn().mockRejectedValue(error) }));
 }
 
 describe('PrismaPlayerTierSetRepository', () => {
   it('asks the database nothing for no slots', async () => {
     const findMany = jest.fn();
-    const repository = new PrismaPlayerTierSetRepository(asPrismaClient({ sportEventSlotTier: { findMany } }));
+    const repository = new PrismaPlayerTierSetRepository(asAppClient({ sportEventSlotTier: { findMany } }));
 
     expect(await repository.findBuiltSlotIds([])).toEqual(new Set());
     expect(findMany).not.toHaveBeenCalled();
@@ -30,7 +30,7 @@ describe('PrismaPlayerTierSetRepository', () => {
       { id: 'row-a', participantId: 'a', teamSportEventParticipantId: 'team-1' },
       { id: 'row-b', participantId: 'b', teamSportEventParticipantId: null },
     ]);
-    const repository = new PrismaPlayerTierSetRepository(asPrismaClient({ sportEventParticipant: { findMany } }));
+    const repository = new PrismaPlayerTierSetRepository(asAppClient({ sportEventParticipant: { findMany } }));
 
     expect(await repository.findActivePlayerRows('event-1')).toEqual([{ sportEventParticipantId: 'row-a', participantId: 'a', teamSportEventParticipantId: 'team-1' }]);
   });
@@ -38,10 +38,12 @@ describe('PrismaPlayerTierSetRepository', () => {
   it('writes the slot\'s player tiers, then each player\'s valuation in its tier by number, a player in none left out of every tier', async () => {
     const valuations = jest.fn();
     const tx = {
+      // The unit of work the write opens sets its lock limit on the transaction first.
+      $queryRaw: jest.fn().mockResolvedValue([]),
       sportEventSlotTier: { createMany: jest.fn(), findMany: jest.fn().mockResolvedValue([{ id: 'tier-id-1', tierNumber: 1 }]) },
       sportEventSlotParticipantValuation: { createMany: valuations },
     };
-    const repository = new PrismaPlayerTierSetRepository(asPrismaClient({ $transaction: jest.fn(async (write: (client: typeof tx) => Promise<unknown>) => write(tx)) }));
+    const repository = new PrismaPlayerTierSetRepository(asAppClient({ $transaction: jest.fn(async (write: (client: typeof tx) => Promise<unknown>) => write(tx)) }));
 
     expect(await repository.writeSet({
       slot: SLOT,

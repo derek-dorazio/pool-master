@@ -9,7 +9,7 @@ import { AdminOverrideCloseReason, ProviderCode, SportStat } from '@poolmaster/s
 import type { GamePlayerStatRow } from '@poolmaster/shared/db';
 import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
 import { JOB_UNIT_OF_WORK, unitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
-import { asPrismaClient } from '../../support/prisma-double';
+import { asAppClient } from '../../support/prisma-double';
 import { rowLocksOver } from '../../support/lock-code';
 import { withUnitOfWork } from '../../support/unit-of-work';
 
@@ -32,7 +32,7 @@ function repository(held: Array<{ id: string; participantId: string; stat: Sport
   };
   const adminOverride = { deleteMany: jest.fn(async (_args: unknown) => ({ count: 0 })), updateMany: jest.fn(async (_args: unknown) => ({ count: 1 })) };
   const executeRaw = jest.fn(async () => 0);
-  const prisma = asPrismaClient(withUnitOfWork({ sportEventRoundMatchGamePlayerStat: stat, adminOverride, $executeRaw: executeRaw }));
+  const prisma = asAppClient(withUnitOfWork({ sportEventRoundMatchGamePlayerStat: stat, adminOverride, $executeRaw: executeRaw }));
   const repo = new PrismaGamePlayerStatRepository(prisma, rowLocksOver(prisma));
   /** Runs the write in a unit of work, as the writer's job or route does. */
   const inUnit = <Result>(work: () => Promise<Result>) => unitOfWork(prisma, work, JOB_UNIT_OF_WORK);
@@ -150,7 +150,7 @@ describe('PrismaGamePlayerStatRepository.findStatGames', () => {
 
   it('answers each Game with its provider id, its sides\' participants, its slot and whether a settled player pick contest covers it and its final box score was read', async () => {
     const findMany = jest.fn(async (_args: unknown) => [game({ providerMappings: [{ externalId: '7001' }], settled: true, finalBoxScoreAt: AT })]);
-    const repo = new PrismaGamePlayerStatRepository(asPrismaClient({ sportEventRoundMatchGame: { findMany } }), rowLocksOver(asPrismaClient({})));
+    const repo = new PrismaGamePlayerStatRepository(asAppClient({ sportEventRoundMatchGame: { findMany } }), rowLocksOver(asAppClient({})));
 
     await expect(repo.findStatGames({ sportLeagueId: 'league-1', providerCode: ProviderCode.BALLDONTLIE, sportEventRoundMatchGameIds: [GAME_ID] })).resolves.toEqual([{
       sportEventRoundMatchGameId: GAME_ID, sportEventRoundMatchId: 'match-1', sportEventId: 'event-1', sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1',
@@ -161,7 +161,7 @@ describe('PrismaGamePlayerStatRepository.findStatGames', () => {
 
   it('answers a test Game, written by no provider, with no provider id, a side with no participant yet as null, and asks nothing for no Games', async () => {
     const findMany = jest.fn(async (_args: unknown) => [game({ sideParticipantId: null })]);
-    const repo = new PrismaGamePlayerStatRepository(asPrismaClient({ sportEventRoundMatchGame: { findMany } }), rowLocksOver(asPrismaClient({})));
+    const repo = new PrismaGamePlayerStatRepository(asAppClient({ sportEventRoundMatchGame: { findMany } }), rowLocksOver(asAppClient({})));
 
     const [found] = await repo.findStatGames({ sportLeagueId: 'league-1', providerCode: null, sportEventRoundMatchGameIds: [GAME_ID] });
 
@@ -171,7 +171,7 @@ describe('PrismaGamePlayerStatRepository.findStatGames', () => {
   });
 
   it('asks nothing for no players, teams or slots', async () => {
-    const repo = new PrismaGamePlayerStatRepository(asPrismaClient({}), rowLocksOver(asPrismaClient({})));
+    const repo = new PrismaGamePlayerStatRepository(asAppClient({}), rowLocksOver(asAppClient({})));
 
     await expect(repo.findLeagueParticipantIds({ sportLeagueId: 'league-1', participantIds: [] })).resolves.toEqual(new Set());
     await expect(repo.findStatPlayers({ sportLeagueId: 'league-1', providerCode: ProviderCode.BALLDONTLIE, playerExternalIds: [] })).resolves.toEqual(new Map());

@@ -3,13 +3,13 @@
  * after a rollback, what a client hands out with no unit open, and what a savepoint undoes. That
  * the rows themselves commit together is the integration suite's (`unit-of-work.integration.ts`).
  */
-import type { PrismaClient } from '@prisma/client';
 import {
+  type AppDatabase,
   afterCommit, afterUnitOfWork, inUnitOfWork, JOB_UNIT_OF_WORK, keepWhateverTheOutcome, logUnitOfWorkFailuresTo, mayFailOnConstraint,
   namingUnitsOfWork, namingUnitsOfWorkPart, outsideUnitOfWork, unitOfWork, unitOfWorkClient, writesCommitOneByOne,
   type UnitOfWorkFailureLog,
 } from '../../../packages/core-api/src/core/unit-of-work';
-import { asPrismaClient } from '../../support/prisma-double';
+import { asAppClient, asPrismaClient } from '../../support/prisma-double';
 import { leavingTheProcess } from '../../../packages/core-api/src/core/outbound';
 
 /** A client whose transaction runs its work on `tx` and records each statement and model call, by where it ran. */
@@ -38,10 +38,10 @@ function standInClient() {
       }
     },
   };
-  return { client: asPrismaClient(base), calls };
+  return { client: asAppClient(base), plain: asPrismaClient(base), calls };
 }
 
-const run = <T>(client: PrismaClient, work: () => Promise<T>) => unitOfWork(client, work, JOB_UNIT_OF_WORK);
+const run = <T>(client: AppDatabase, work: () => Promise<T>) => unitOfWork(client, work, JOB_UNIT_OF_WORK);
 
 describe('a unit of work\'s hooks', () => {
   it('runs an afterCommit hook once the unit commits, after an afterUnitOfWork hook, and at once when no unit is open', async () => {
@@ -157,12 +157,12 @@ describe('the app\'s client', () => {
   });
 
   it('lets a write through with no unit open where writes commit one by one, and on a client that allows it', async () => {
-    const { client, calls } = standInClient();
+    const { client, plain, calls } = standInClient();
     const app = unitOfWorkClient(client, 'refuse');
 
     await writesCommitOneByOne('a batch loop', () => app.league.deleteMany());
     await writesCommitOneByOne('a batch loop', () => app.$executeRaw`DELETE FROM leagues`);
-    await unitOfWorkClient(client, 'allow').league.deleteMany();
+    await unitOfWorkClient(plain, 'allow').league.deleteMany();
 
     expect(calls).toEqual(['base write', 'base DELETE FROM leagues', 'base write']);
   });
