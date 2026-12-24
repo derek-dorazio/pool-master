@@ -1622,6 +1622,7 @@ export class InMemorySportEvents {
           throw new Error('unknown field row');
         }
         const now = new Date();
+        const sideResults: Array<{ roundNumber: number; sportEventParticipantId: string; sideResultId: string }> = [];
         for (const game of games) {
           const round = this.roundRows.find((row) => row.sportEventId === sportEventId && row.roundNumber === game.roundNumber);
           if (!round) throw new Error(`no round ${game.roundNumber}`);
@@ -1634,6 +1635,7 @@ export class InMemorySportEvents {
             const row = { ...side, sideResultId, gameId: `field-game-${round.id}`, sideNumber, sportEventId, sportEventRoundId: round.id, roundNumber: game.roundNumber, seasonSlotId: round.slot.seasonSlotId, gameStatus: game.status, gameCompletedAt: game.completedAt, updatedAt: now };
             if (index === -1) this.fieldSideRows.push(row);
             else this.fieldSideRows[index] = row;
+            sideResults.push({ roundNumber: game.roundNumber, sportEventParticipantId: side.sportEventParticipantId, sideResultId });
           }
           for (const row of this.fieldSideRows) {
             if (row.sportEventId === sportEventId && row.roundNumber === game.roundNumber) Object.assign(row, { gameStatus: game.status, gameCompletedAt: game.completedAt });
@@ -1656,6 +1658,7 @@ export class InMemorySportEvents {
         }
         if (feedFinalAt && !this.feedFinalAtByEvent.has(sportEventId)) this.feedFinalAtByEvent.set(sportEventId, feedFinalAt);
         this.backgroundJobs.push(...(jobs ?? []));
+        return { sideResults };
       },
     };
   }
