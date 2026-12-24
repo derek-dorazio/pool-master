@@ -19,35 +19,35 @@
       "file": "03-field.json"
     },
     {
-      "file": "04-field.json",
+      "file": "04-scores.json",
       "dueAt": "2025-12-20T04:30:00.000Z"
     },
     {
-      "file": "05-scores.json",
+      "file": "05-field.json",
       "dueAt": "2025-12-20T04:30:00.000Z"
     },
     {
-      "file": "06-field.json",
+      "file": "06-scores.json",
       "dueAt": "2025-12-20T20:30:00.000Z"
     },
     {
-      "file": "07-scores.json",
+      "file": "07-field.json",
       "dueAt": "2025-12-20T20:30:00.000Z"
     },
     {
-      "file": "08-field.json",
+      "file": "08-scores.json",
       "dueAt": "2025-12-21T00:00:00.000Z"
     },
     {
-      "file": "09-scores.json",
+      "file": "09-field.json",
       "dueAt": "2025-12-21T00:00:00.000Z"
     },
     {
-      "file": "10-field.json",
+      "file": "10-scores.json",
       "dueAt": "2025-12-21T04:00:00.000Z"
     },
     {
-      "file": "11-scores.json",
+      "file": "11-field.json",
       "dueAt": "2025-12-21T04:00:00.000Z"
     },
     {
@@ -59,19 +59,19 @@
       "dueAt": "2026-01-01T20:30:00.000Z"
     },
     {
-      "file": "14-field.json",
+      "file": "14-scores.json",
       "dueAt": "2026-01-02T00:30:00.000Z"
     },
     {
-      "file": "15-scores.json",
+      "file": "15-field.json",
       "dueAt": "2026-01-02T00:30:00.000Z"
     },
     {
-      "file": "16-field.json",
+      "file": "16-scores.json",
       "dueAt": "2026-01-02T04:30:00.000Z"
     },
     {
-      "file": "17-scores.json",
+      "file": "17-field.json",
       "dueAt": "2026-01-02T04:30:00.000Z"
     },
     {
@@ -83,15 +83,15 @@
       "dueAt": "2026-01-09T04:00:00.000Z"
     },
     {
-      "file": "20-field.json",
+      "file": "20-scores.json",
       "dueAt": "2026-01-10T04:00:00.000Z"
     },
     {
-      "file": "21-scores.json",
+      "file": "21-box-scores.json",
       "dueAt": "2026-01-10T04:00:00.000Z"
     },
     {
-      "file": "22-box-scores.json",
+      "file": "22-field.json",
       "dueAt": "2026-01-10T04:00:00.000Z"
     },
     {

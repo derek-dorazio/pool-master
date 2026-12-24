@@ -13,14 +13,10 @@
       "file": "01-events.json"
     },
     {
-      "file": "01-roster.json"
+      "file": "02-roster.json"
     },
     {
-      "file": "02-field.json"
-    },
-    {
-      "file": "03-field.json",
-      "dueAt": "2025-10-23T02:30:00.000Z"
+      "file": "03-field.json"
     },
     {
       "file": "04-scores.json",
@@ -28,95 +24,95 @@
     },
     {
       "file": "05-field.json",
-      "dueAt": "2025-10-23T04:30:00.000Z"
+      "dueAt": "2025-10-23T02:30:00.000Z"
     },
     {
       "file": "06-scores.json",
       "dueAt": "2025-10-23T04:30:00.000Z"
     },
     {
-      "file": "07-scores.json",
-      "dueAt": "2025-10-25T02:00:00.000Z"
+      "file": "07-field.json",
+      "dueAt": "2025-10-23T04:30:00.000Z"
     },
     {
       "file": "08-scores.json",
-      "dueAt": "2025-10-26T23:30:00.000Z"
+      "dueAt": "2025-10-25T02:00:00.000Z"
     },
     {
       "file": "09-scores.json",
-      "dueAt": "2025-10-27T01:30:00.000Z"
+      "dueAt": "2025-10-26T23:30:00.000Z"
     },
     {
       "file": "10-scores.json",
-      "dueAt": "2025-10-27T03:30:00.000Z"
+      "dueAt": "2025-10-27T01:30:00.000Z"
     },
     {
       "file": "11-scores.json",
-      "dueAt": "2025-10-28T00:45:00.000Z"
+      "dueAt": "2025-10-27T03:30:00.000Z"
     },
     {
       "file": "12-scores.json",
-      "dueAt": "2025-10-28T03:00:00.000Z"
+      "dueAt": "2025-10-28T00:45:00.000Z"
     },
     {
       "file": "13-scores.json",
-      "dueAt": "2025-10-29T00:45:00.000Z"
+      "dueAt": "2025-10-28T03:00:00.000Z"
     },
     {
       "file": "14-scores.json",
-      "dueAt": "2025-10-30T04:30:00.000Z"
+      "dueAt": "2025-10-29T00:45:00.000Z"
     },
     {
       "file": "15-scores.json",
-      "dueAt": "2025-11-01T21:30:00.000Z"
+      "dueAt": "2025-10-30T04:30:00.000Z"
     },
     {
       "file": "16-scores.json",
-      "dueAt": "2025-11-01T23:30:00.000Z"
+      "dueAt": "2025-11-01T21:30:00.000Z"
     },
     {
       "file": "17-scores.json",
-      "dueAt": "2025-11-02T01:30:00.000Z"
+      "dueAt": "2025-11-01T23:30:00.000Z"
     },
     {
       "file": "18-scores.json",
-      "dueAt": "2025-11-02T03:30:00.000Z"
+      "dueAt": "2025-11-02T01:30:00.000Z"
     },
     {
       "file": "19-scores.json",
-      "dueAt": "2025-11-03T01:30:00.000Z"
+      "dueAt": "2025-11-02T03:30:00.000Z"
     },
     {
-      "file": "20-field.json",
-      "dueAt": "2025-11-03T03:45:00.000Z"
+      "file": "20-scores.json",
+      "dueAt": "2025-11-03T01:30:00.000Z"
     },
     {
       "file": "21-scores.json",
       "dueAt": "2025-11-03T03:45:00.000Z"
     },
     {
-      "file": "22-scores.json",
-      "dueAt": "2025-11-04T05:45:00.000Z"
+      "file": "22-field.json",
+      "dueAt": "2025-11-03T03:45:00.000Z"
     },
     {
-      "file": "23-field.json",
-      "dueAt": "2025-11-08T02:00:00.000Z"
+      "file": "23-scores.json",
+      "dueAt": "2025-11-04T05:45:00.000Z"
     },
     {
       "file": "24-scores.json",
       "dueAt": "2025-11-08T02:00:00.000Z"
     },
     {
-      "file": "25-scores.json",
-      "dueAt": "2025-11-08T23:00:00.000Z"
+      "file": "25-field.json",
+      "dueAt": "2025-11-08T02:00:00.000Z"
     },
     {
       "file": "26-scores.json",
-      "dueAt": "2025-11-09T01:00:00.000Z"
+      "dueAt": "2025-11-08T23:00:00.000Z"
     },
     {
-      "file": "27-field.json",
-      "dueAt": "2025-11-09T03:00:00.000Z"
+      "file": "27-scores.json",
+      "dueAt": "2025-11-09T01:00:00.000Z"
     },
     {
       "file": "28-scores.json",
@@ -124,23 +120,23 @@
     },
     {
       "file": "29-field.json",
-      "dueAt": "2025-11-10T04:00:00.000Z"
+      "dueAt": "2025-11-09T03:00:00.000Z"
     },
     {
       "file": "30-scores.json",
       "dueAt": "2025-11-10T04:00:00.000Z"
     },
     {
-      "file": "31-scores.json",
-      "dueAt": "2025-11-23T04:30:00.000Z"
+      "file": "31-field.json",
+      "dueAt": "2025-11-10T04:00:00.000Z"
     },
     {
       "file": "32-scores.json",
-      "dueAt": "2025-11-24T00:00:00.000Z"
+      "dueAt": "2025-11-23T04:30:00.000Z"
     },
     {
-      "file": "33-field.json",
-      "dueAt": "2025-11-24T02:30:00.000Z"
+      "file": "33-scores.json",
+      "dueAt": "2025-11-24T00:00:00.000Z"
     },
     {
       "file": "34-scores.json",
@@ -148,26 +144,30 @@
     },
     {
       "file": "35-field.json",
-      "dueAt": "2025-11-25T05:00:00.000Z"
+      "dueAt": "2025-11-24T02:30:00.000Z"
     },
     {
       "file": "36-scores.json",
       "dueAt": "2025-11-25T05:00:00.000Z"
     },
     {
-      "file": "37-scores.json",
-      "dueAt": "2025-11-30T01:00:00.000Z"
+      "file": "37-field.json",
+      "dueAt": "2025-11-25T05:00:00.000Z"
     },
     {
-      "file": "38-field.json",
-      "dueAt": "2025-11-30T04:00:00.000Z"
+      "file": "38-scores.json",
+      "dueAt": "2025-11-30T01:00:00.000Z"
     },
     {
       "file": "39-scores.json",
       "dueAt": "2025-11-30T04:00:00.000Z"
     },
     {
-      "file": "40-scores.json",
+      "file": "40-field.json",
+      "dueAt": "2025-11-30T04:00:00.000Z"
+    },
+    {
+      "file": "41-scores.json",
       "dueAt": "2025-12-06T21:30:00.000Z"
     }
   ]

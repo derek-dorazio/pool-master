@@ -24,19 +24,19 @@
       "dueAt": "2025-11-08T19:00:00.000Z"
     },
     {
-      "file": "05-field.json",
+      "file": "05-scores.json",
       "dueAt": "2025-11-09T19:30:00.000Z"
     },
     {
-      "file": "06-scores.json",
+      "file": "06-field.json",
       "dueAt": "2025-11-09T19:30:00.000Z"
     },
     {
-      "file": "07-field.json",
+      "file": "07-scores.json",
       "dueAt": "2025-11-09T22:00:00.000Z"
     },
     {
-      "file": "08-scores.json",
+      "file": "08-field.json",
       "dueAt": "2025-11-09T22:00:00.000Z"
     },
     {
@@ -44,11 +44,11 @@
       "dueAt": "2025-11-15T19:00:00.000Z"
     },
     {
-      "file": "10-field.json",
+      "file": "10-scores.json",
       "dueAt": "2025-11-16T22:00:00.000Z"
     },
     {
-      "file": "11-scores.json",
+      "file": "11-field.json",
       "dueAt": "2025-11-16T22:00:00.000Z"
     },
     {
