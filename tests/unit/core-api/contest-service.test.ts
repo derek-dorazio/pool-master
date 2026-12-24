@@ -61,7 +61,7 @@ import { mockFn } from '../../support/mock-fn';
 import { CORRECT_PICK_SCORING, TEST_SCORING } from '../../support/scoring-fixtures';
 import { fakeLogger } from '../../support/fake-logger';
 import { InMemoryLeaderboardStore } from '../../../packages/core-api/src/modules/contests/leaderboard-cache';
-import { DEFAULT_BOARD, LeaderboardKind } from '../../../packages/core-api/src/modules/contests/leaderboard-snapshots';
+import { DEFAULT_BOARD, LeaderboardKind } from '../../../packages/core-api/src/modules/contests/leaderboard-kinds';
 import type { MailDeliveryProvider } from '../../../packages/core-api/src/modules/email/mail-delivery';
 import { expectDefined } from '../../support/expect-defined';
 import { takenKeyError } from '../../support/unique-key-taken';

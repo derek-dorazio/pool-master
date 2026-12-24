@@ -18,8 +18,8 @@
   },
   "testData": true,
   "provenance": {
-    "gatheredAt": "2026-10-21",
-    "gatheredBy": "load-sport-data, the 2025 MLS Cup playoffs as played, from Wikipedia's playoffs page: a fixed bracket of nine seeds a conference, the 8 and 9 seeds meeting in the wild card round for the 1 seed's place. Round one is a best-of-three series, one match here: its score is games won (a drawn game went straight to penalties, and its shoot-out winner took the game), scheduled at game 1, and its home side is team 1, the higher seed, who hosted games 1 and 3. Every other round is one game hosted by the higher seed, MLS Cup included, its score after extra time with its shoot-out, and its half-time score from the goal minutes; a series has none. Kickoffs are the page's local times. Seeds are the conference seeds; rankings are the overall table (Real Salt Lake 19th). ESPN's scoreboards agree on the conference semifinals, conference finals and MLS Cup, and on Vancouver's shoot-out over LAFC; ESPN lists Philadelphia v New York City at 00:45Z, and the file keeps the page's 7:30 pm EST. Odds to win are made up by ranking.",
+    "gatheredAt": "2026-12-23",
+    "gatheredBy": "load-sport-data, the 2025 MLS Cup playoffs as played, from Wikipedia's playoffs page: a fixed bracket of nine seeds a conference, the 8 and 9 seeds meeting in the wild card round for the 1 seed's place. Round one is a best-of-three series: its score is games won, scheduled at game 1, and its home side is team 1, the higher seed, who hosted games 1 and 3. Each of its 21 games played is stated as a game (#3703), with its kickoff, home side, score and, for a drawn game, which went straight to penalties, its shoot-out; a series won in two games has no game 3 (ESPN lists those as cancelled). Round one's games are ESPN's scoreboards (kickoffs in UTC), cross-checked game by game against the playoffs page's results and shoot-outs, which agree on all 21. Every other round is one game hosted by the higher seed, MLS Cup included, its score after extra time with its shoot-out, and its half-time score from the goal minutes; a series has none. Kickoffs are the page's local times. Seeds are the conference seeds; rankings are the overall table (Real Salt Lake 19th). ESPN's scoreboards agree on the conference semifinals, conference finals and MLS Cup, and on Vancouver's shoot-out over LAFC; ESPN lists Philadelphia v New York City at 00:45Z, and the file keeps the page's 7:30 pm EST. Odds to win are made up by ranking.",
     "sources": [
       {
         "name": "2025 MLS Cup playoffs (Wikipedia)",
@@ -44,6 +44,10 @@
       {
         "name": "ESPN MLS scoreboard, 20251206",
         "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20251206"
+      },
+      {
+        "name": "ESPN MLS scoreboards, Round One (2025-10-24 to 2025-11-09)",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20251024"
       }
     ]
   },
@@ -181,7 +185,13 @@
       "events": [
         {
           "key": "mls-cup-playoffs-2025",
-          "roundSlotKeys": ["PLAY_IN", "ROUND_OF_16", "QUARTERFINAL", "SEMIFINAL", "FINAL"],
+          "roundSlotKeys": [
+            "PLAY_IN",
+            "ROUND_OF_16",
+            "QUARTERFINAL",
+            "SEMIFINAL",
+            "FINAL"
+          ],
           "name": "MLS Cup Playoffs",
           "startDate": "2025-10-23",
           "endDate": "2025-12-06",
@@ -439,7 +449,43 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2025-10-26T21:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2,
+                      "homeAway": "HOME",
+                      "shootoutScore": 4
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2,
+                      "homeAway": "AWAY",
+                      "shootoutScore": 2
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2025-11-01T21:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 2,
@@ -476,7 +522,59 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2025-10-28T22:45:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2025-11-01T19:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0,
+                      "homeAway": "AWAY",
+                      "shootoutScore": 7
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0,
+                      "homeAway": "HOME",
+                      "shootoutScore": 6
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2025-11-08T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 3,
@@ -513,7 +611,57 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2025-10-25T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2025-11-01T23:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2025-11-09T01:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 4,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 4,
@@ -550,7 +698,57 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2025-10-27T22:45:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2025-11-02T23:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 4,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2025-11-08T23:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 5,
@@ -587,7 +785,59 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2025-10-27T01:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2025-11-02T01:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2,
+                      "homeAway": "AWAY",
+                      "shootoutScore": 2
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2,
+                      "homeAway": "HOME",
+                      "shootoutScore": 3
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2025-11-10T02:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 4,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 6,
@@ -624,7 +874,61 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2025-10-28T01:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0,
+                      "homeAway": "HOME",
+                      "shootoutScore": 3
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0,
+                      "homeAway": "AWAY",
+                      "shootoutScore": 2
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2025-11-04T03:45:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 4,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2025-11-08T21:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3,
+                      "homeAway": "HOME",
+                      "shootoutScore": 7
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3,
+                      "homeAway": "AWAY",
+                      "shootoutScore": 6
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 7,
@@ -661,7 +965,41 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2025-10-30T02:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2025-11-03T01:45:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 4,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 8,
@@ -698,7 +1036,43 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2025-10-26T23:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2025-11-02T01:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1,
+                      "homeAway": "AWAY",
+                      "shootoutScore": 4
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1,
+                      "homeAway": "HOME",
+                      "shootoutScore": 2
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 1,

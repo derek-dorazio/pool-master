@@ -213,7 +213,7 @@ describe('toFindingsRowDto (#3309)', () => {
     const jobRow = toFindingsRowDto({
       source: FindingsRowSource.FAILED_JOB, severity: ProviderSyncFindingSeverity.ERROR, needsAction: true, at: AT,
       failedJob: {
-        job: { id: JOB_ID, type: BackgroundJobType.REBUILD_LEADERBOARDS, payload: {}, status: BackgroundJobStatus.FAILED, runAt: AT, attempts: 4, trigger: JobTrigger.SYSTEM, createdAt: AT, completedAt: AT, lastError: 'connection lost' },
+        job: { id: JOB_ID, type: BackgroundJobType.RECHECK_ALL_REMINDERS, payload: {}, status: BackgroundJobStatus.FAILED, runAt: AT, attempts: 4, trigger: JobTrigger.SYSTEM, createdAt: AT, completedAt: AT, lastError: 'connection lost' },
         syncRunIds: [], sportLeague: null, sportEvent: null, canRetry: true, canClose: true,
       },
     });
