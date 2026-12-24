@@ -31,9 +31,17 @@ They come from the owner's league-by-league template review of November 2026.
   competitions under every coverage but SEASON. A soccer tournament's group matchdays are its
   group stage, a competition of their own (#2971), so a matchday pick'em covers them while
   brackets stay on the knockout. A SEASON template covers every slot it lists across the Season's
-  competitions; only the contest types that can take their picks before the first slot allow it
-  (`allowsSeasonCoverage`: random draw today), and its coverage mode cannot change once a contest
-  was made from it.
+  competitions; only the contest types that allow it take it (`allowsSeasonCoverage`: random
+  draw, survivor and pick'em today; tiered and budget wait on Season tiers and prices, #3075), and
+  its coverage mode cannot change once a contest was made from it. A soccer tournament with a group
+  stage offers a full-tournament survivor and pick'em straight up beside its matchday and knockout
+  ones, neither a default (the owner, 2026-12-24): the survivor leaves out the third-place play-off,
+  which only the two beaten semifinalists play, and the pick'em lists it. No NFL survivor runs from
+  week 1 to the Super Bowl: the weekly survivor and the playoff survivor are enough.
+- **A playoff pick'em picks every game of each round, a round a week.** The NFL and the College
+  Football Playoff each offer one straight up and one with confidence points, from a starting
+  round on, neither a default (the owner, 2026-12-24). Only the opening round's teams must be known
+  to make one: the later rounds' come from the results.
 - **Introduce a new contest type in one sport first** and see how it is taken up before adding
   it everywhere.
 

@@ -812,6 +812,8 @@ describe('ContestManagementService', () => {
       coveredSlots?: Array<Pick<ContestCoveredSlot, 'seasonSlotId' | 'slotDefinitionId' | 'sportEventId' | 'status' | 'startsAt' | 'isTestData'>>;
       seasonPollRankCount?: number;
       leagueIsActive?: boolean;
+      /** The contest's stored rules and scoring; a tiered contest's by default. */
+      configuration?: { rules: ContestRules; scoring: ContestScoring };
     }) {
       const contestCoreRepo = createContestRepo();
       const draft = {
@@ -836,7 +838,7 @@ describe('ContestManagementService', () => {
         return [draft.id];
       });
       const tiers = createSportEventTierServiceStub(options?.tierCount ?? 0);
-      const configurations = createContestConfigurationRepo();
+      const configurations = options?.configuration === undefined ? createContestConfigurationRepo() : createContestConfigurationRepo(options.configuration.scoring, options.configuration.rules);
       const polls = pollRankCounts({}, options?.seasonPollRankCount ?? null);
       const service = calledVia(new ContestManagementService({
         domainEvents: testDomainEvents(),
@@ -859,6 +861,41 @@ describe('ContestManagementService', () => {
 
     /** The playoffs' slots in play order: the wild-card round's games decide the divisional round's teams. */
     const PLAYOFF_SLOT_DEFINITIONS = ['wild-card', 'divisional', 'conference'];
+
+    describe('a whole-Season pool picked week by week (#2971 slice E)', () => {
+      const GROUP_STAGE = '11111111-1111-1111-1111-111111111111';
+      const KNOCKOUT = '22222222-2222-2222-2222-222222222222';
+      const covered = [
+        { seasonSlotId: 'matchday-1', slotDefinitionId: 'week-1', sportEventId: GROUP_STAGE, status: SeasonSlotStatus.SCHEDULED, startsAt: new Date('2027-06-11T18:00:00.000Z'), isTestData: false },
+        { seasonSlotId: 'round-of-32', slotDefinitionId: 'round-of-32', sportEventId: KNOCKOUT, status: SeasonSlotStatus.SCHEDULED, startsAt: new Date('2027-06-28T18:00:00.000Z'), isTestData: false },
+      ];
+      /** The group stage's games decided; the knockout's, as before the group stage is played: none placed, every seat waiting on the groups. */
+      const groupStageReader = (groupStage: { games: number; undecidedOpeningRound: number }) => {
+        const reader = createSportEventReader({ playsMatches: true });
+        const counts = new Map([[GROUP_STAGE, groupStage], [KNOCKOUT, { games: 0, undecidedOpeningRound: 16 }]]);
+        reader.countEventGames.mockImplementation(async (ids: readonly string[]) => new Map(ids.map((id) => [id, { ...(counts.get(id) ?? { games: 0, undecidedOpeningRound: 0 }), withoutSpread: 0 }])));
+        return reader;
+      };
+      const pools: Array<[ContestType, { rules: ContestRules; scoring: ContestScoring }]> = [
+        [ContestType.SURVIVOR, { rules: { contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: false }, scoring: CORRECT_PICK_SCORING }],
+        [ContestType.PICK_EM, { rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }, scoring: PICK_EM_SCORING }],
+      ];
+
+      it.each(pools)('opens a whole-Season %s while its knockout has no game placed and every seat waits on the group stage: only the event it starts on needs its games and their teams', async (contestType, configuration) => {
+        const { service, contestCoreRepo } = buildService({ reader: groupStageReader({ games: 24, undecidedOpeningRound: 0 }), contestType, sportEventIds: [GROUP_STAGE, KNOCKOUT], coveredSlots: covered, configuration });
+
+        await service.openContest('league-1', 'contest-1');
+
+        expect(contestCoreRepo.moveStatus).toHaveBeenCalledTimes(1);
+      });
+
+      it.each(pools)('refuses to open a whole-Season %s whose first week has a game with a team still to be decided, with 422 CONTEST_EVENT_GAME_UNDECIDED, opening nothing', async (contestType, configuration) => {
+        const { service, contestCoreRepo } = buildService({ reader: groupStageReader({ games: 24, undecidedOpeningRound: 1 }), contestType, sportEventIds: [GROUP_STAGE, KNOCKOUT], coveredSlots: covered, configuration });
+
+        await expect(service.openContest('league-1', 'contest-1')).rejects.toMatchObject({ code: 'CONTEST_EVENT_GAME_UNDECIDED', statusCode: 422 });
+        expect(contestCoreRepo.moveStatus).not.toHaveBeenCalled();
+      });
+    });
 
     it('refuses to open a contest in an inactive league, which is read-only, opening nothing', async () => {
       const { service, contestCoreRepo } = buildService({ leagueIsActive: false });
