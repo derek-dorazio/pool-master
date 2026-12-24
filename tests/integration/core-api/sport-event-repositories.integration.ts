@@ -505,6 +505,16 @@ describe('SportEventParticipantRepository — the field', () => {
     expect(await field.countDistinctParticipants([])).toBe(0);
   });
 
+  it('counts a team once over a group stage and a knockout whose field is some of the same teams, so a whole-Season survivor\'s team count is the Season\'s teams (#2971 slice E)', async () => {
+    const { field } = repos();
+    const [groupStage, knockout] = [await createEvent('Group stage'), await createEvent('Knockout')];
+    const teams = await createParticipants(['Ana', 'Ben', 'Cal', 'Dee']);
+    await field.createMany(groupStage.id, teams.map((team) => ({ participantId: team.id })));
+    await field.createMany(knockout.id, teams.slice(0, 2).map((team) => ({ participantId: team.id })));
+
+    expect(await field.countDistinctParticipants([groupStage.id, knockout.id])).toBe(4);
+  });
+
   it('reads several events\' fields as the provider\'s ids for their players in the same statements for 2 events as for 20, each event keyed to its own ids', async () => {
     await expectSameStatementCount({
       seed: async (rows) => {
