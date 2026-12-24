@@ -113,6 +113,16 @@ export function buildValuationLookup(
  * the list with their status rather than being filtered out, because a selection room has to be
  * able to show why a participant it used to offer can no longer be picked.
  */
+/**
+ * The field a random draw deals from (#2971): on a seated event, only the rows of the teams its
+ * seats hold (`findSeatedTeams`), so a draw on a bracket whose field is wider than its seats (a
+ * tournament's knockout, whose field keeps every group-stage team) deals no team already out;
+ * on an unseated event (`seatedTeams` null), its whole field.
+ */
+export function randomDrawField<T extends Pick<SportEventParticipant, 'participantId'>>(field: readonly T[], seatedTeams: ReadonlySet<string> | null): readonly T[] {
+  return seatedTeams === null ? field : field.filter((row) => seatedTeams.has(row.participantId));
+}
+
 export function buildSelectionParticipants(input: {
   field: readonly SportEventParticipant[];
   participantsById: ReadonlyMap<string, Participant>;
