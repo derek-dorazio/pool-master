@@ -32,9 +32,9 @@ export interface BracketLeaderboardModel {
   entries: BracketLeaderboardEntryRow[];
 }
 
-/** A stored leaderboard (#1435) as the API answers it: the board it holds, mapped by `toBracketLeaderboardResponse` when computed. */
-export function toBracketLeaderboardSnapshotResponse(snapshot: { board: BracketLeaderboardResponse }): BracketLeaderboardResponse {
-  return snapshot.board;
+/** A leaderboard read (#3114) as the API answers it: the board it holds, mapped by `toBracketLeaderboardResponse` when it was computed. */
+export function toBracketLeaderboardReadResponse(read: { board: BracketLeaderboardResponse }): BracketLeaderboardResponse {
+  return read.board;
 }
 
 export function toBracketLeaderboardResponse(model: BracketLeaderboardModel): BracketLeaderboardResponse {

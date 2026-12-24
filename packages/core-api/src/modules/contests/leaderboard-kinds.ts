@@ -5,7 +5,7 @@
  */
 import { ContestType, type Contest, type SportEvent, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 
-/** Which leaderboard a stored board is: each contest has one, by how its entries pick. */
+/** Which leaderboard a board is: each contest has one, by how its entries pick. */
 export const LeaderboardKind = {
   /** A lineup of participants, scored by their results: golf, racing, knockout. */
   ROSTER: 'ROSTER',

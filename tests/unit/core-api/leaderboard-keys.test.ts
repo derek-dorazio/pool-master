@@ -1,6 +1,6 @@
 import type { ContestLeaderboardInputVersions } from '@poolmaster/shared/db';
 import { keyOf, leaderboardKeysOf } from '../../../packages/core-api/src/modules/contests/leaderboard-keys';
-import { LeaderboardKind } from '../../../packages/core-api/src/modules/contests/leaderboard-snapshots';
+import { LeaderboardKind } from '../../../packages/core-api/src/modules/contests/leaderboard-kinds';
 
 // The leaderboard cache's key (#3114, epic #3089 §2): a change that makes a prior board wrong moves
 // the structural part, a results change moves only the results part, and nothing else moves either.
