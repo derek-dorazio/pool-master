@@ -2631,8 +2631,8 @@ export const JobTrigger = {
   COMMISSIONER: 'COMMISSIONER',
   /**
    * Another job, such as settling once a sync finds final scores, or emails after a release; and
-   * the upkeep a member's request asks for, such as rebuilding a contest's stale board, which is
-   * queued once per contest, never per member action.
+   * the upkeep a member's request starts, which is queued once per subject, never per member
+   * action.
    */
   SYSTEM: 'SYSTEM',
 } as const;

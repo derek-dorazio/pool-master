@@ -468,7 +468,7 @@ export class SportEventParticipantService implements EventFieldReads {
 
   /**
    * Moves one field row to a status by hand (#3300), through the field rows' one writer, with the
-   * rebuild of the event's boards; a team withdrawn or back takes its players with it on a draft.
+   * event's results version moved, so its boards show it from their next read; a team withdrawn or back takes its players with it on a draft.
    * Answers what the move did, as `statusMoves` offered it, or null when the row already has the
    * status, which writes nothing. Any status may follow any (`SPORT_EVENT_PARTICIPANT_STATUS_MOVES`).
    * On an event a feed syncs the move is a correction of the fed status (#3286), with the admin's
@@ -515,7 +515,7 @@ export class SportEventParticipantService implements EventFieldReads {
 
   /**
    * Writes one number value of a field row by hand, null clearing it, through the grid save's one
-   * writer, with the rebuild of the event's boards: what an override's actions write a ranking,
+   * writer, moving the event's results version so its boards show it: what an override's actions write a ranking,
    * seed or odds with (#3286; a removed fill clears its value). The override is the caller's.
    */
   async writeNumberValue(sportEventId: string, rowId: string, column: FieldRowNumberColumn, value: number | null, source: Extract<FactSource, { kind: 'ADMIN' }>, at: Date): Promise<void> {
@@ -526,14 +526,14 @@ export class SportEventParticipantService implements EventFieldReads {
 
   /**
    * What moving a row of the event's field to each status does (#3300): the read offering the
-   * moves and the move itself both answer from here. The boards rebuilt are the same for every
-   * move, so they are counted once. Every move can be taken back: the move back to the row's
+   * moves and the move itself both answer from here. The boards showing it are the same for
+   * every move, so they are counted once. Every move can be taken back: the move back to the row's
    * status is in the same table, and rewrites the same columns and boards.
    */
   private async consequencesOf(sportEventId: string, toStatuses: readonly SportEventParticipantStatus[]): Promise<FieldRowStatusConsequence[]> {
     // The boards shown: a live or final contest's (#3114); a draft's or an open one's shows no picks yet.
-    const rebuildsBoards = await this.deps.contests.countOnEvent(sportEventId, BOARDS_SHOWN_IN);
-    return toStatuses.map((toStatus) => ({ toStatus, rebuildsBoards, undoable: true }));
+    const boardsShowingIt = await this.deps.contests.countOnEvent(sportEventId, BOARDS_SHOWN_IN);
+    return toStatuses.map((toStatus) => ({ toStatus, boardsShowingIt, undoable: true }));
   }
 
   /**
