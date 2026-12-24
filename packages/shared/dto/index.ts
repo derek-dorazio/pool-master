@@ -28,6 +28,7 @@ export * from './race-results.dto';
 export * from './game-box-score.dto';
 export * from './test-series-game.dto';
 export * from './bracket.dto';
+export * from './round-call-off.dto';
 export * from './slot-tiebreaker.dto';
 export * from './admin-consequence.dto';
 export * from './bracket-seats.dto';

@@ -139,6 +139,14 @@ export const GameCancelledEntryConsequenceDtoSchema = z.object({
 }).describe('What a root admin\'s cancellation of a game reached, counted before it was written.');
 export type GameCancelledEntryConsequenceDto = z.infer<typeof GameCancelledEntryConsequenceDtoSchema>;
 
+/** A round called off (#3700): what the call-off reaches, counted before the write. */
+export const RoundCalledOffEntryConsequenceDtoSchema = z.object({
+  reach: z.literal(AdminEntryReach.ROUND_CALLED_OFF).describe('A called-off round: its Games cancelled, and the contests on the event that then score without it.'),
+  gameCount: z.number().int().min(0).describe('How many Games of the round the call-off cancels, any it creates included: each is cancelled as when the feed calls the round off.'),
+  contests: ConsequenceContestReachDtoSchema.describe('The contests on the event not yet ended, and their leagues: each scores without the round, as the event\'s standing does. Remove puts the round back as the feed holds it.'),
+}).describe('What a root admin\'s call-off of a round reached, counted before it was written.');
+export type RoundCalledOffEntryConsequenceDto = z.infer<typeof RoundCalledOffEntryConsequenceDtoSchema>;
+
 /**
  * What a root admin's entry did (#3284 F4): the one answer of every entry route, a union on what
  * the entry reaches, so a route answers only what its fact can do; each route's response names its
@@ -147,9 +155,10 @@ export type GameCancelledEntryConsequenceDto = z.infer<typeof GameCancelledEntry
  */
 const AdminEntryConsequenceDtoSchema = z.discriminatedUnion('reach', [
   GameCancelledEntryConsequenceDtoSchema,
+  RoundCalledOffEntryConsequenceDtoSchema,
   SettledResultEntryConsequenceDtoSchema,
   SeasonScheduleEntryConsequenceDtoSchema,
-]).describe('What a root admin\'s entry did, by what it reaches: a result\'s automatic Re-settle, the cups a Season\'s stated schedule lets go, or the picks and squares contests a cancelled game reaches.');
+]).describe('What a root admin\'s entry did, by what it reaches: a result\'s automatic Re-settle, the cups a Season\'s stated schedule lets go, the picks and squares contests a cancelled game reaches, or the Games and contests a called-off round reaches.');
 
 /** What a root admin's release of a draft event does (releaseEvent). Carried on the event's root admin read. */
 export const EventReleaseConsequenceDtoSchema = z.object({

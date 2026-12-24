@@ -349,15 +349,18 @@ describe('the events sync\'s rating-window events', () => {
     expect(unfilled.find((slot) => slot.seasonSlotId === seasonSlotId)?.event).toEqual({ sportEventId, hasGames: true });
   });
 
-  it('refuses at the write, with SPORT_EVENT_TAKES_NO_SCORES, a final the publisher let through just before the completed event\'s correction window closed, and writes no result (#3278)', async () => {
+  it('refuses at the write, with SPORT_EVENT_TAKES_NO_SCORES, a correction the publisher let through just before the completed event\'s correction window closed, every Game of it decided, and keeps the result it had (#3278, #3786)', async () => {
     const week = calendarWeek(OPENER_2027, TIME_ZONE, 2);
     const [first, second] = busyWeekOf(week);
     const { sportEventId } = await busyWeekEvent([first, second]);
     const { providerGames } = integrationSportEventServices(getAppPrisma());
     await providerGames.syncGames({ sportEventId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, externalId: '2026', games: slateOfGames([first, second]) });
+    await publishFinals(sportEventId, [{ game: first, scores: [70, 60] }, { game: second, scores: [80, 90] }], fakeLogger());
+    const decided = (await gamesByProviderId(sportEventId)).get('802');
     // The event ended an hour before the publisher's clock: inside its provider's correction window
     // by that clock. The result writer judges the window again at the write by the system clock,
-    // weeks later, so the window has closed between the publisher's check and the write.
+    // weeks later, so the window has closed between the publisher's check and the write. Every Game
+    // of it is decided, so no Game still to be played keeps its scores taken (#3786).
     await getPrisma().sportEvent.update({ where: { id: sportEventId }, data: { status: SportEventStatus.COMPLETED, endDate: new Date(NOW.getTime() - 60 * 60 * 1000), endDatePrecision: StartPrecision.DATE_TIME } });
     const logger = fakeLogger();
 
@@ -367,7 +370,8 @@ describe('the events sync\'s rating-window events', () => {
       expect.objectContaining({ action: 'liveScore.game.refused', data: expect.objectContaining({ sportEventId, code: 'SPORT_EVENT_TAKES_NO_SCORES' }) }),
       expect.any(String),
     );
-    expect((await gamesByProviderId(sportEventId)).get('802')).toEqual({ status: 'SCHEDULED', scores: { 11: null, 13: null } });
+    expect(decided?.status).toBe('COMPLETED');
+    expect((await gamesByProviderId(sportEventId)).get('802')).toEqual(decided);
   });
 
   it('queues the week\'s scores read with the load that places its Games days after they were played, so they are read at once (#3278)', async () => {

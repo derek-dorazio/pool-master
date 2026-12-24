@@ -14,6 +14,7 @@ import { loadCommittedSet, openFindingsLeft, playCommittedSet } from './committe
 import { must, SEASON_DATABASE_URL } from './harness';
 import { contestFromSetup, enter, entrySlotOf, pickSlot, seasonCast } from './journey';
 import { SeasonRun } from './run';
+import { scoreOfText } from '../support/score-text';
 
 const SET = 'american-football-2025-ncaa-bowls/ncaamf';
 const BOWLS = 'ncaaf-bowl-games-2025-26';
@@ -98,7 +99,7 @@ test('releases the bowls event though its unseeded field fills none of the leagu
   expect(sweepstakesBoard.entries).toHaveLength(2);
   for (const entry of sweepstakesBoard.entries) {
     expect(entry.picks).toHaveLength(1);
-    expect(entry.totalScore).toBe(entry.picks.every((pick) => winners.has(pick.sportEventParticipantId)) ? 1 : 0);
+    expect(scoreOfText(entry.totalScoreText)).toBe(entry.picks.every((pick) => winners.has(pick.sportEventParticipantId)) ? 1 : 0);
   }
   expect([started.vendor.unscripted, started.vendor.violations, started.vendor.failures]).toEqual([[], [], []]);
 }, 20 * 60 * 1000);

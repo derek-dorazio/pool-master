@@ -68,7 +68,6 @@ type Points = z.infer<typeof PointsSchema>;
 const BoardSchema = z.looseObject({
   scoringDefinitionId: z.string().optional(),
   unplayedRoundToPar: z.number().nullable().optional(),
-  levelScoreText: z.string().optional(),
   unplayedRoundToParText: z.string().nullable().optional(),
   participants: z.array(z.looseObject({
     rounds: z.array(z.looseObject({ status: z.string().nullable().optional(), golf: GolfSchema.nullable().optional() })).optional(),
@@ -90,8 +89,9 @@ const BoardSchema = z.looseObject({
 const toParText = (score: number): string => (score === 0 ? 'E' : score > 0 ? `+${score}` : String(score));
 
 /**
- * A leaderboard read as the API serves it (#2122): every score with its text, so the fixtures here
- * name the numbers and the texts follow. A text a test sets itself is kept.
+ * A leaderboard read as the API serves it (#2122, #3212): every score as its text only, so the
+ * fixtures here name the numbers, the texts follow, and the numbers are taken off. A text a test
+ * sets itself is kept.
  */
 function withScoreTexts(read: ApiMockResult | undefined): ApiMockResult | undefined {
   const data = BoardSchema.safeParse(read?.data).data;
@@ -100,24 +100,24 @@ function withScoreTexts(read: ApiMockResult | undefined): ApiMockResult | undefi
   const text = (score: number | null | undefined) => (typeof score === 'number' ? format(score) : null);
   const toPar = (score: number | null | undefined) => (typeof score === 'number' ? toParText(score) : null);
   const withPoints = (detail: Points): Points => ({ ...detail, pointsText: detail.pointsText === undefined ? text(detail.points) : detail.pointsText });
-  const withGolf = (golf: Golf): Golf => ({ ...golf, scoreToParText: golf.scoreToParText === undefined ? toPar(golf.scoreToPar) : golf.scoreToParText });
+  const withGolf = ({ scoreToPar, ...golf }: Golf): Golf => ({ ...golf, scoreToParText: golf.scoreToParText === undefined ? toPar(scoreToPar) : golf.scoreToParText });
+  const { unplayedRoundToPar, ...board } = data;
   return {
     ...read,
     data: {
-      ...data,
-      levelScoreText: data.levelScoreText ?? format(0),
+      ...board,
       standsLevel: false,
-      unplayedRoundToParText: data.unplayedRoundToParText === undefined ? toPar(data.unplayedRoundToPar) : data.unplayedRoundToParText,
-      participants: (data.participants ?? []).map((participant) => ({
+      unplayedRoundToParText: board.unplayedRoundToParText === undefined ? toPar(unplayedRoundToPar) : board.unplayedRoundToParText,
+      participants: (board.participants ?? []).map((participant) => ({
         ...participant,
         rounds: (participant.rounds ?? []).map((round) => (round.golf
           ? { ...round, golf: { ...round.golf, scoreText: round.golf.scoreText ?? (round.status === 'FINISHED' ? String(round.golf.strokes) : toParText(round.golf.scoreToPar ?? 0)) } }
           : round)),
       })),
-      entries: (data.entries ?? []).map((entry) => ({
+      entries: (data.entries ?? []).map(({ totalScore, ...entry }) => ({
         ...entry,
-        totalScoreText: entry.totalScoreText === undefined ? text(entry.totalScore) : entry.totalScoreText,
-        events: (entry.events ?? []).map((event) => ({ ...event, totalScoreText: event.totalScoreText === undefined ? text(event.totalScore) : event.totalScoreText })),
+        totalScoreText: entry.totalScoreText === undefined ? text(totalScore) : entry.totalScoreText,
+        events: (entry.events ?? []).map(({ totalScore: eventScore, ...event }) => ({ ...event, totalScoreText: event.totalScoreText === undefined ? text(eventScore) : event.totalScoreText })),
         picks: (entry.picks ?? []).map((pick) => ({
           ...pick,
           ...(pick.golf ? { golf: withGolf(pick.golf) } : {}),
@@ -209,7 +209,6 @@ function participant(overrides: {
       name: overrides.name,
       participantType: 'INDIVIDUAL' as const,
       status: 'ACTIVE' as const,
-      externalIds: {},
       createdAt: '2026-04-01T00:00:00.000Z',
       updatedAt: '2026-04-01T00:00:00.000Z',
     },
@@ -317,13 +316,10 @@ function leaderboardResponse(entryTotalScore = -5) {
       entries: [{
         entryId: 'entry-1',
         entryName: 'Birdie Hunters Entry 1',
-        entryNumber: 1,
         squadId: 'squad-1',
         squadName: 'Birdie Hunters',
         position: 1,
         displayPosition: 'T1',
-        countingPickLimit: 1,
-        scoredPickCount: 2,
         totalScore: entryTotalScore,
         events: [{ sportEventId: 'event-1', totalScore: entryTotalScore, position: 1, displayPosition: 'T1' }],
         picks: [
@@ -332,7 +328,6 @@ function leaderboardResponse(entryTotalScore = -5) {
             sportEventParticipantId: 'sep-1',
             pickedAt: '2026-04-01T00:00:00.000Z',
             slot: 1,
-            isCounting: true,
             isDropped: false,
             golf: { scoreToPar: -5, unplayedRoundNumbers: [] as number[] },
           },
@@ -341,7 +336,6 @@ function leaderboardResponse(entryTotalScore = -5) {
             sportEventParticipantId: 'sep-2',
             pickedAt: '2026-04-01T00:00:00.000Z',
             slot: 2,
-            isCounting: false,
             isDropped: true,
             golf: { scoreToPar: 1, unplayedRoundNumbers: [] as number[] },
           },
@@ -362,14 +356,11 @@ function leaderboardWithGolfers(golfers: GolferFixture[]) {
     participants: golfers.map((golfer) => participant(golfer)),
     entries: [{
       ...base.entries[0],
-      countingPickLimit: golfers.length,
-      scoredPickCount: golfers.length,
       picks: golfers.map((golfer, index) => ({
         pickId: `pick-${index + 1}`,
         sportEventParticipantId: golfer.id,
         pickedAt: '2026-04-01T00:00:00.000Z',
         slot: index + 1,
-        isCounting: true,
         isDropped: false,
         golf: { scoreToPar: golfer.eventScoreToPar ?? null, unplayedRoundNumbers: [] as number[] },
       })),
@@ -388,7 +379,6 @@ function leaderboardWithTwoEntries() {
         ...base.entries[0],
         entryId: 'entry-2',
         entryName: 'Chalk Talk',
-        entryNumber: 1,
         squadId: 'squad-2',
         squadName: 'Eagle Eyes',
         picks: [{ ...base.entries[0].picks[0], pickId: 'pick-3' }],
@@ -621,7 +611,7 @@ describe('ContestLeaderboardPage', () => {
 
   it('strikes through a non-counting pick\'s stat line along with its name', async () => {
     const board = teamPicksBoard();
-    primeMocks({ leaderboard: { ...board, entries: board.entries.map((entry) => ({ ...entry, picks: entry.picks.map((pick) => ({ ...pick, isCounting: false, isDropped: true })) })) } });
+    primeMocks({ leaderboard: { ...board, entries: board.entries.map((entry) => ({ ...entry, picks: entry.picks.map((pick) => ({ ...pick, isDropped: true })) })) } });
     primeTeamPicksGames();
 
     renderLeaderboard();
@@ -924,8 +914,7 @@ describe('ContestLeaderboardPage', () => {
         upsetBonus: false,
         entries: board.entries.map((entry) => ({
           ...entry,
-          countingPickLimit: 4,
-          picks: entry.picks.map((pick, index) => ({ ...pick, isCounting: index < 4, isDropped: index >= 4 })),
+          picks: entry.picks.map((pick, index) => ({ ...pick, isDropped: index >= 4 })),
         })),
       },
     });
@@ -950,7 +939,7 @@ describe('ContestLeaderboardPage', () => {
       ...board,
       countingRule: { type: 'BEST_N' as const, count: 1, pickCount: 2 },
       upsetBonus: false,
-      entries: board.entries.map((entry) => ({ ...entry, countingPickLimit: 1, picks: entry.picks.map((pick, index) => ({ ...pick, isCounting: index < 1 || !isDropped, isDropped: isDropped && index >= 1 })) })),
+      entries: board.entries.map((entry) => ({ ...entry, picks: entry.picks.map((pick, index) => ({ ...pick, isDropped: isDropped && index >= 1 })) })),
     });
     primeMocks({ leaderboard: dropped(true) });
     const { unmount } = renderLeaderboard();
@@ -1543,7 +1532,7 @@ describe('ContestLeaderboardPage', () => {
 
   it('shows an entry with no golfer rows as having no picks to show, instead of an empty block', async () => {
     const base = leaderboardResponse().data;
-    primeMocks({ leaderboard: { ...base, entries: [{ ...base.entries[0], picks: [], scoredPickCount: 0 }] } });
+    primeMocks({ leaderboard: { ...base, entries: [{ ...base.entries[0], picks: [] }] } });
 
     renderLeaderboard();
 

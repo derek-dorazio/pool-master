@@ -1,7 +1,7 @@
 /** Root admin override mapper (#3281): an override, its values and its actions' consequences to their DTOs, each value read by its fact's codec. */
 import { AdminOverrideFact, AdminOverrideRemoval, AdminOverrideSubject, formatPersonName, ProviderSyncFindingAction, type AdminOverrideConsequence, type AdminOverrideLocation, type AdminOverrideNamedLocation, type AdminOverrideRemovalConsequence, type AdminOverrideStoredValue, type AutomaticResettle, type QueuedResettle } from '@poolmaster/shared/domain';
-import type { AdminOverrideActionResponse, AdminOverrideConsequenceDto, AdminOverrideNamedWhereDto, AdminOverrideResponse, AdminOverrideSubjectRowResponse, AdminOverrideTogetherResponse, AdminOverrideValueDto, AdminOverrideWhereDto, GameCancelledEntryConsequenceDto, SeasonScheduleEntryConsequenceDto, SettledResultEntryConsequenceDto, AutomaticResettleDto, StandingAdminOverridesResponse } from '@poolmaster/shared/dto';
-import type { GameCancelledEntryConsequence, SeasonScheduleEntryConsequence, SettledResultEntryConsequence } from '../modules/admin-overrides/admin-entry-consequence';
+import type { AdminOverrideActionResponse, AdminOverrideConsequenceDto, AdminOverrideNamedWhereDto, AdminOverrideResponse, AdminOverrideSubjectRowResponse, AdminOverrideTogetherResponse, AdminOverrideValueDto, AdminOverrideWhereDto, GameCancelledEntryConsequenceDto, RoundCalledOffEntryConsequenceDto, SeasonScheduleEntryConsequenceDto, SettledResultEntryConsequenceDto, AutomaticResettleDto, StandingAdminOverridesResponse } from '@poolmaster/shared/dto';
+import type { GameCancelledEntryConsequence, RoundCalledOffEntryConsequence, SeasonScheduleEntryConsequence, SettledResultEntryConsequence } from '../modules/admin-overrides/admin-entry-consequence';
 import type { AdminOverrideActionResult, AdminOverrideSubjectRowView, AdminOverrideTogetherResult, AdminOverrideView, StandingAdminOverrideRowView } from '../modules/admin-overrides/admin-override-actions';
 import { toContestReachDto } from './admin-consequence.mapper';
 import { ADMIN_OVERRIDE_FACT_POLICIES, periodsThatDiffer } from '../modules/admin-overrides/fact-policies';
@@ -92,6 +92,11 @@ export function toSeasonScheduleEntryDto(entry: SeasonScheduleEntryConsequence):
 /** What a root admin's cancellation of a game reached (#3284): the cancelled game's member of every entry's one answer. */
 export function toGameCancelledEntryDto(entry: GameCancelledEntryConsequence): GameCancelledEntryConsequenceDto {
   return { reach: entry.reach, pickContestCount: entry.pickContestCount, pickCount: entry.pickCount, squaresContestCount: entry.squaresContestCount };
+}
+
+/** What a root admin's call-off of a round reached (#3700): the called-off round's member of every entry's one answer. */
+export function toRoundCalledOffEntryDto(entry: RoundCalledOffEntryConsequence): RoundCalledOffEntryConsequenceDto {
+  return { reach: entry.reach, gameCount: entry.gameCount, contests: { contests: entry.contests.contests, leagues: entry.contests.leagues } };
 }
 
 /** What a removal does, member by member: each carries only what its removal has (#3502). */

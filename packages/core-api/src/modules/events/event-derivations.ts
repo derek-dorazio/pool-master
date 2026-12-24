@@ -210,6 +210,34 @@ export class EventResults {
   }
 }
 
+/**
+ * The field step (#3688): the one writer of `SportEvent.fieldVersion`. It gives each event whose
+ * valuation or hand values a write changed a new field version, in the writer's unit of work, so
+ * the field cache on every API task reads the field afresh. A valuation moves no date, lock,
+ * tiebreaker, status or result, so no other step follows it. Held by the tier service, the
+ * valuations' one writer, which is built before the derivations' status steps (they read tiers),
+ * as settlement holds `EventResults`, and by the field rows' service for a grid save that writes a
+ * price or tier by hand. It is the only caller of `markFieldChanged`, and every write that changes a
+ * valuation or a hand value reaches it: the valuation overrides' actions write and recalculate
+ * through the tier service (`writeValuationByHand`, `recalculateValuation`), never the counter
+ * themselves, and `recalculateValuation` records whether or not the calculation places the row,
+ * since the removal closed a hand value either way; a feed sync's close of an override it agrees
+ * with rides on the valuation write that carries the close, which records. A route records once:
+ * the tier list save records for its replace and placing together. A field row joining or leaving the field is a results change and moves
+ * `resultsVersion` instead, which the same key reads; the field cache's collision test holds that
+ * for the admin's and the feed's field writes both.
+ */
+export class EventFieldVersions {
+  constructor(private readonly deps: { sportEvents: Pick<SportEventRepository, 'markFieldChanged'> }) {}
+
+  /** A new field version for each of `sportEventIds`, each once, in one write; none for none. */
+  async record(sportEventIds: readonly string[]): Promise<number> {
+    const ids = [...new Set(sportEventIds)];
+    await this.deps.sportEvents.markFieldChanged(ids);
+    return ids.length;
+  }
+}
+
 export class EventDerivations {
   constructor(private readonly deps: EventDerivationsDeps) {}
 

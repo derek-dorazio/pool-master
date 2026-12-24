@@ -5,7 +5,6 @@
  */
 
 import type { FieldReadEvent, SportEventParticipantRepository, SportEventParticipantView, SportEventRepository } from '@poolmaster/shared/db';
-import type { Clock } from '../../core/clock';
 import { eventPlaysField, type SportEvent } from '@poolmaster/shared/domain';
 import { BatchedRead } from '../../core/batched-read';
 import { SportEventError } from './errors';
@@ -29,11 +28,10 @@ export interface EventFieldReads {
 }
 
 export interface EventFieldReaderDeps {
-  sportEvents: Pick<SportEventRepository, 'findById' | 'findByIds' | 'findResultsVersions'>;
+  sportEvents: Pick<SportEventRepository, 'findById' | 'findByIds' | 'findFieldKey'>;
   field: Pick<SportEventParticipantRepository, 'findFieldForEvent' | 'findFieldsForEvents' | 'findPlayerFieldForEvent'>;
   /** The fields read lately: the app's one cache, which every field write forgets. */
   fieldCache: EventFieldCache;
-  now: Clock;
 }
 
 export class EventFieldReader implements EventFieldReads {
@@ -67,17 +65,19 @@ export class EventFieldReader implements EventFieldReads {
   }
 
   /**
-   * The same field, as viewers poll it (#1163): the copy this container keeps under the event's
-   * results version (#3114), else read now and kept. Every contest on the event shares it, and a
-   * results write on any task gives the next poll a new key, so the field's scores move with the
-   * board's. Only what moves no version (participant facts, the valuation, hand values) waits on the
-   * cache's TTL (#3688). A write through the events routes or ingestion forgets it on this container at once.
+   * The same field, as viewers poll it (#1163): the copy this container keeps at the field's key
+   * (#3688: the event's results and field versions and its participants' versions, read in one
+   * statement), else read now and kept. Every contest on the event shares it, and a write on any
+   * task to a result, a valuation, a hand value or a participant's own fact gives the next poll a
+   * new key, so the field never lags what was written. A write through the events routes or
+   * ingestion also forgets it on this container at once.
    */
   async listCachedEventParticipants(sportEventId: string): Promise<SportEventParticipantView[]> {
-    const [version] = await this.deps.sportEvents.findResultsVersions([sportEventId]);
+    const key = await this.deps.sportEvents.findFieldKey(sportEventId);
     // An unknown event is refused by the read itself, and nothing is kept for it.
-    if (version === undefined) return this.listEventParticipants(sportEventId);
-    return this.fieldCache.get(sportEventId, this.deps.now(), () => this.listEventParticipants(sportEventId), version.resultsVersion);
+    if (key === null) return this.listEventParticipants(sportEventId);
+    const version = `${key.resultsVersion}:${key.fieldVersion}:${key.participantVersions}`;
+    return this.fieldCache.get(sportEventId, version, () => this.listEventParticipants(sportEventId));
   }
 
   /**
