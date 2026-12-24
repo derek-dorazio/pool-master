@@ -233,6 +233,6 @@ test('scores and settles an entry on the played NFL playoffs from the NFL\'s def
   while (await cardStatus() !== ContestStatus.COMPLETED && Date.now() < settleBy) await sleep(5_000);
   expect(await cardStatus()).toBe(ContestStatus.COMPLETED);
   const cardBoard = await must(getContestLeaderboard({ client: member.client, path: { contestId: card.id } }), 'Read the Clutch Card\'s leaderboard');
-  expect(cardBoard.entries.map((entry) => [entry.displayPosition, (entry.totalScore ?? 0) > 0])).toEqual([['1', true]]);
+  expect(cardBoard.entries.map((entry) => [entry.displayPosition, (scoreOfText(entry.totalScoreText) ?? 0) > 0])).toEqual([['1', true]]);
   expect([started.vendor.unscripted, started.vendor.violations, started.vendor.failures]).toEqual([[], [], []]);
 }, 20 * 60 * 1000);
