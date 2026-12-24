@@ -374,10 +374,6 @@ export class SportEventTierService {
     return (await this.getEffectiveTiersAndValuations(sportEventId, undefined, choice)).tiers;
   }
 
-  async getEffectiveValuationsForSportEvent(sportEventId: string, choice?: TierSetChoice): Promise<ParticipantValuationView[]> {
-    return (await this.getEffectiveTiersAndValuations(sportEventId, undefined, choice)).valuations;
-  }
-
   /**
    * Both effective views from one read of the tiers, the valuations and the field (#1196). A
    * caller that already holds the set's rows (the field, or the player rows of a PLAYER set)
@@ -492,8 +488,10 @@ export class SportEventTierService {
         422,
       );
     }
-    await this.placeFieldInTiers(event, slot, standing, { unordered: 'REFUSE', tierSize: input.tierSize });
-    return this.getEffectiveTiersForSportEvent(input.sportEventId, { seasonSlotId: slot.seasonSlotId });
+    // The field is read once: placing it writes only valuations, so the answer reads the same rows.
+    const field = await this.deps.field.findBySportEvent(event.id);
+    if (await this.placeFieldInTiers(event, slot, field, standing, { unordered: 'REFUSE', tierSize: input.tierSize })) await this.fieldVersions.record([slot.sportEventId]);
+    return (await this.getEffectiveTiersAndValuations(input.sportEventId, field, { seasonSlotId: slot.seasonSlotId })).tiers;
   }
 
   /**
@@ -502,22 +500,22 @@ export class SportEventTierService {
    * save, which only places again what it can, leaves the field as it is. `standing`: the event's
    * standing tier and price overrides, read under its lock as the write began.
    */
-  private async placeFieldInTiers(event: SportEvent, slot: SportEventTierSlot, standing: readonly StandingAdminOverride[], options: { unordered: 'REFUSE' | 'LEAVE'; tierSize?: number }): Promise<void> {
+  private async placeFieldInTiers(event: SportEvent, slot: SportEventTierSlot, field: readonly SportEventParticipant[], standing: readonly StandingAdminOverride[], options: { unordered: 'REFUSE' | 'LEAVE'; tierSize?: number }): Promise<boolean> {
     const { tierSize } = options;
     const tiers = await this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD);
     if (tiers.length === 0) {
       this.deps.logger?.warn({ sportEventId: event.id }, 'Cannot auto-assign tiers — the event has no tiers yet');
-      return;
+      return false;
     }
     const [profile, knockedOut] = await Promise.all([this.requirePlatformTierProfile(event), this.knockedOutEntering(event.id, slot)]);
-    const order = await this.orderedActiveField(event.id, profile.sources, knockedOut);
+    const order = await this.orderedActiveField(event.id, field, profile.sources, knockedOut);
     if (order === 'NO_FIELD') {
       this.deps.logger?.warn({ sportEventId: event.id }, 'Cannot auto-assign tiers — the event has no active field participants');
-      return;
+      return false;
     }
     if (order === 'NO_ORDER' && options.unordered === 'LEAVE') {
       this.deps.logger?.warn({ sportEventId: event.id }, 'Cannot auto-assign tiers — the field has none of the values its profile orders by');
-      return;
+      return false;
     }
     const { ordered, source, firstSource } = requireFieldOrder(order, event.id);
     const { placements: calculated, tierSettings } = tierPlacements(profile, tiers, ordered, firstSource, source, tierSize);
@@ -526,7 +524,6 @@ export class SportEventTierService {
     const overrides = await this.valuationOverridesOf(slot, standing, tiers);
     const placements = overrides.tierPlacements(calculated);
     await this.deps.valuations.assignSlotTiers({ slot, tierSettings, assignments: placements, write: overrides.writeOf(FactCalculation.FIELD_TIERING, this.deps.now()) });
-    await this.fieldVersions.record([slot.sportEventId]);
     await this.reportOverrides(event, overrides);
     this.deps.logger?.info(
       {
@@ -541,6 +538,7 @@ export class SportEventTierService {
       },
       'Auto-assigned tiers',
     );
+    return true;
   }
 
   /**
@@ -579,6 +577,7 @@ export class SportEventTierService {
       await this.deps.overrideFindings.resolveOfClosedOverrides(dropped.map(({ overrideId }) => overrideId));
     }
     await this.deps.tiers.replace(slot.id, input.tiers);
+    // The new tiers, any closed hand placement and the placing below move the field once.
     await this.fieldVersions.record([slot.sportEventId]);
     this.deps.logger?.info(
       { sportEventId: input.sportEventId, sportEventSlotId: slot.id, tierCount: input.tiers.length, droppedHandPlacements: dropped.length },
@@ -587,8 +586,9 @@ export class SportEventTierService {
     // A second write: should it fail, the new tiers stand with the field partly untiered, which the
     // next Auto-assign tiers or field sync places again. A field with no order is left as it is.
     const closed = new Set(dropped.map(({ overrideId }) => overrideId));
-    await this.placeFieldInTiers(event, slot, standing.filter((override) => !closed.has(override.id)), { unordered: 'LEAVE' });
-    return this.getEffectiveTiersForSportEvent(input.sportEventId, { seasonSlotId: slot.seasonSlotId });
+    const field = await this.deps.field.findBySportEvent(event.id);
+    await this.placeFieldInTiers(event, slot, field, standing.filter((override) => !closed.has(override.id)), { unordered: 'LEAVE' });
+    return (await this.getEffectiveTiersAndValuations(input.sportEventId, field, { seasonSlotId: slot.seasonSlotId })).tiers;
   }
 
   /** The standing hand placements of the slot's set in a tier `tierKeys` no longer names, each with its override: one read. */
@@ -711,7 +711,8 @@ export class SportEventTierService {
     if (problem) {
       throw new SportEventError(problem, 'PRICING_CONFIG_INVALID', 422);
     }
-    const fieldSize = (await this.activeField(sportEventId, await this.knockedOutEntering(sportEventId, slot))).length;
+    const [field, knockedOut] = await Promise.all([this.deps.field.findBySportEvent(sportEventId), this.knockedOutEntering(sportEventId, slot)]);
+    const fieldSize = this.activeField(field, knockedOut).length;
     return fieldSize === 0
       ? { activeParticipantCount: 0, bestPrice: null, worstPrice: null }
       : { activeParticipantCount: fieldSize, bestPrice: priceOnBudgetCurve(pricing, 0, fieldSize), worstPrice: priceOnBudgetCurve(pricing, fieldSize - 1, fieldSize) };
@@ -729,7 +730,9 @@ export class SportEventTierService {
       throw new SportEventError(`Pricing profile ${pricing.platformPricingProfileId} was not found.`, 'PLATFORM_PRICING_PROFILE_NOT_FOUND', 404);
     }
     const [{ sources }, knockedOut] = await Promise.all([this.requirePlatformPricingProfile(event), this.knockedOutEntering(sportEventId, slot)]);
-    const order = await this.orderedActiveField(sportEventId, sources, knockedOut);
+    // The field is read once: pricing it writes only valuations, so the answer reads the same rows.
+    const field = await this.deps.field.findBySportEvent(sportEventId);
+    const order = await this.orderedActiveField(sportEventId, field, sources, knockedOut);
     if (order === 'NO_FIELD') {
       this.deps.logger?.warn({ sportEventId }, 'Cannot auto-assign prices — the event has no active field participants');
       return [];
@@ -747,7 +750,7 @@ export class SportEventTierService {
       { sportEventId, sportEventSlotId: slot.id, source, platformPricingProfileId: pricing.platformPricingProfileId, salaryCap: pricing.salaryCap, pricedCount: assignments.length },
       'Auto-assigned prices',
     );
-    return this.getEffectiveValuationsForSportEvent(sportEventId, { seasonSlotId: slot.seasonSlotId });
+    return (await this.getEffectiveTiersAndValuations(sportEventId, field, { seasonSlotId: slot.seasonSlotId })).valuations;
   }
 
   /**
@@ -818,9 +821,10 @@ export class SportEventTierService {
     }
     // Tiers follow the tier profile's sources and prices the pricing profile's. Both start with
     // the same source (a league's two profiles must), so the two orders agree on who is best.
+    const field = await this.deps.field.findBySportEvent(event.id);
     const [tierOrder, priceOrder, tiers, valuations, standing] = await Promise.all([
-      this.orderedActiveField(event.id, platformTierProfile.sources, knockedOut),
-      this.orderedActiveField(event.id, platformPricingProfile.sources, knockedOut),
+      this.orderedActiveField(event.id, field, platformTierProfile.sources, knockedOut),
+      this.orderedActiveField(event.id, field, platformPricingProfile.sources, knockedOut),
       this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD),
       this.deps.valuations.findBySlot(slot.id, TierSetKind.FIELD),
       // Read under the event's lock, which `valueSyncedField` took first.
@@ -889,31 +893,33 @@ export class SportEventTierService {
    */
   async recalculateValuation(where: ValuationAt, fact: ValuationFact, at: Date): Promise<void> {
     const { event, slot } = await this.requireSet(where.sportEventId, where.seasonSlotId);
-    const knockedOut = await this.knockedOutEntering(event.id, slot);
+    await this.recalculateRow(event, slot, where, fact, at);
+    // The removal closed a hand value the field shows, so the field moves whether or not the
+    // calculation placed the row (#3688): a row it leaves keeps its value but no longer by hand.
+    await this.fieldVersions.record([slot.sportEventId]);
+  }
+
+  /** `recalculateValuation`'s write: the row's calculated tier or price, or nothing when the calculation does not place it. */
+  private async recalculateRow(event: SportEvent, slot: SportEventTierSlot, where: ValuationAt, fact: ValuationFact, at: Date): Promise<void> {
+    const [knockedOut, field] = await Promise.all([this.knockedOutEntering(event.id, slot), this.deps.field.findBySportEvent(event.id)]);
     const write = { source: { kind: 'SYSTEM', calculation: CALCULATION_OF[fact] }, at, overrideEffects: [] } as const;
     if (fact === AdminOverrideFact.SLOT_VALUATION_TIER) {
       const [profile, tiers] = await Promise.all([this.requirePlatformTierProfile(event), this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD)]);
-      const order = await this.orderedActiveField(event.id, profile.sources, knockedOut);
+      const order = await this.orderedActiveField(event.id, field, profile.sources, knockedOut);
       if (order === 'NO_FIELD' || order === 'NO_ORDER' || tiers.length === 0) return;
       const layout = slot.tierLayout;
       const tierSize = layout?.type === TierProfileType.EQUAL_GROUPS ? layout.tierSize ?? undefined : undefined;
       const { placements, tierSettings } = tierPlacements(profile, tiers, order.ordered, order.firstSource, order.source, tierSize);
       const placement = placements.find((each) => each.sportEventParticipantId === where.sportEventParticipantId);
-      if (placement !== undefined) {
-        await this.deps.valuations.assignSlotTiers({ slot, tierSettings, assignments: [placement], write });
-        await this.fieldVersions.record([slot.sportEventId]);
-      }
+      if (placement !== undefined) await this.deps.valuations.assignSlotTiers({ slot, tierSettings, assignments: [placement], write });
       return;
     }
     const pricingProfile = await this.requirePlatformPricingProfile(event);
     const pricing = slot.pricing ?? slotPricingOf(pricingProfile);
-    const order = await this.orderedActiveField(event.id, pricingProfile.sources, knockedOut);
+    const order = await this.orderedActiveField(event.id, field, pricingProfile.sources, knockedOut);
     if (order === 'NO_FIELD' || order === 'NO_ORDER') return;
     const assignment = pricePlacements(order.ordered, order.source, pricing).find((each) => each.sportEventParticipantId === where.sportEventParticipantId);
-    if (assignment !== undefined) {
-      await this.deps.valuations.assignSlotPrices({ slot, pricing, assignments: [assignment], write });
-      await this.fieldVersions.record([slot.sportEventId]);
-    }
+    if (assignment !== undefined) await this.deps.valuations.assignSlotPrices({ slot, pricing, assignments: [assignment], write });
   }
 
   /**
@@ -976,16 +982,16 @@ export class SportEventTierService {
   }
 
   /** The field a slot's set covers: its active rows, less those `knockedOut` before the slot (`knockedOutEntering`). */
-  private async activeField(sportEventId: string, knockedOut: ReadonlySet<string>) {
-    return (await this.deps.field.findBySportEvent(sportEventId))
+  private activeField(field: readonly SportEventParticipant[], knockedOut: ReadonlySet<string>): SportEventParticipant[] {
+    return field
       .filter((entry) => isInField(entry) && !knockedOut.has(entry.id))
       // A full tie keeps this order, so the result never depends on how the rows were read.
       .sort((left, right) => left.participantId.localeCompare(right.participantId));
   }
 
   /** The slot's field still in (`activeField`), in its one order. */
-  private async orderedActiveField(sportEventId: string, sources: readonly FieldOrderBasis[], knockedOut: ReadonlySet<string>): Promise<FieldOrder | 'NO_FIELD' | 'NO_ORDER'> {
-    const active = await this.activeField(sportEventId, knockedOut);
+  private async orderedActiveField(sportEventId: string, field: readonly SportEventParticipant[], sources: readonly FieldOrderBasis[], knockedOut: ReadonlySet<string>): Promise<FieldOrder | 'NO_FIELD' | 'NO_ORDER'> {
+    const active = this.activeField(field, knockedOut);
     if (active.length === 0) return 'NO_FIELD';
     const participantIds = active.map((entry) => entry.participantId);
     const [participants, ratingOf] = await Promise.all([

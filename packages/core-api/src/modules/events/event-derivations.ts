@@ -220,7 +220,10 @@ export class EventResults {
  * price or tier by hand. It is the only caller of `markFieldChanged`, and every write that changes a
  * valuation or a hand value reaches it: the valuation overrides' actions write and recalculate
  * through the tier service (`writeValuationByHand`, `recalculateValuation`), never the counter
- * themselves. A field row joining or leaving the field is a results change and moves
+ * themselves, and `recalculateValuation` records whether or not the calculation places the row,
+ * since the removal closed a hand value either way; a feed sync's close of an override it agrees
+ * with rides on the valuation write that carries the close, which records. A route records once:
+ * the tier list save records for its replace and placing together. A field row joining or leaving the field is a results change and moves
  * `resultsVersion` instead, which the same key reads; the field cache's collision test holds that
  * for the admin's and the feed's field writes both.
  */

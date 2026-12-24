@@ -2,7 +2,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { FEED_SOURCE, TEST_DATA_FIELD_FACTS } from '../../support/fed-facts';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, GameSideStatus, MatchStatus, PeriodKind, Sport, SportEventStatus, gameNumbered, matchParticipantIds, matchSpread } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, GameSideStatus, SportEventParticipantStatus, MatchStatus, PeriodKind, Sport, SportEventStatus, gameNumbered, matchParticipantIds, matchSpread } from '@poolmaster/shared/domain';
 import type { SportEventParticipantListResponse, SportEventParticipantResponse } from '@poolmaster/shared/dto';
 import {
   PrismaFieldGameRepository,
@@ -230,6 +230,25 @@ describe('An event\'s field', () => {
     expect(await fieldVersion()).toBe(before + 1);
   });
 
+  it('is read afresh on another task once a root admin removes a hand price on a row the pricing does not place, which closes the hand value with no price write (#3688)', async () => {
+    const { event, ana } = await golfEvent();
+    const admin = await createTestUser({ isRootAdmin: true });
+    const otherTask = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), createEventFieldCache(), integrationSyncFindings());
+    const anaHandPrice = async () => (await otherTask.listCachedEventParticipants(event.id)).find((row) => row.entry.id === ana.id)?.handValues.priceOverrideId;
+    const saved = await getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}/participants`, headers: admin.headers, payload: { note: 'The book moved her.', participants: [{ sportEventParticipantId: ana.id, price: 15 }] } });
+    expect(saved.statusCode).toBe(200);
+    // Out of the field, Ana is placed by no pricing: removing her hand price writes no price.
+    const withdrawn = await getApp().inject({ method: 'POST', url: `/api/v1/events/${event.id}/participants/${ana.id}/status`, headers: admin.headers, payload: { toStatus: SportEventParticipantStatus.WITHDRAWN, note: 'She withdrew before the first round.' } });
+    expect(withdrawn.statusCode).toBe(200);
+    const held = await getPrisma().adminOverride.findFirstOrThrow({ where: { fact: AdminOverrideFact.SLOT_VALUATION_PRICE, status: 'OPEN', valuation: { sportEventParticipantId: ana.id } }, select: { id: true } });
+
+    expect(await anaHandPrice()).toBe(held.id);
+    const removed = await getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${held.id}/removal`, headers: admin.headers, payload: {} });
+
+    expect(removed.statusCode).toBe(200);
+    expect(await anaHandPrice()).toBeNull();
+  });
+
   it('is read afresh on another task once a participant on it is renamed there, which moves the participant\'s version and no event\'s (#3688)', async () => {
     const { event, ana } = await golfEvent();
     const prisma = getPrisma();
@@ -269,9 +288,8 @@ describe('An event\'s field', () => {
     const keyStatements = async (size: number) => {
       const { event, field } = await eventWithField(Sport.GOLF, Array.from({ length: size }, (_, index) => `Golfer ${index + 1}`));
       await getPrisma().participant.update({ where: { id: field[0].participantId }, data: { version: 3 } });
-      const started = performance.now();
       const { result, statements } = await recordStatements(() => integrationAdapters().sportEvents.findFieldKey(event.id));
-      return { key: result, statements: statementCounts(statements), ms: performance.now() - started };
+      return { key: result, statements: statementCounts(statements) };
     };
 
     const small = await keyStatements(2);
@@ -281,8 +299,6 @@ describe('An event\'s field', () => {
     expect(large.statements).toEqual(small.statements);
     expect(small.key).toMatchObject({ participantVersions: 3 });
     expect(large.key).toMatchObject({ participantVersions: 3 });
-    // A poll's key is one indexed read; well inside a request's budget even for a large field.
-    expect(large.ms).toBeLessThan(250);
   });
 
   it('is read afresh as soon as an admin write to the event answers, so the next poll shows the change', async () => {

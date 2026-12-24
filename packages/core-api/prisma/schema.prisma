@@ -3432,9 +3432,9 @@ model Contest {
   createdAt                DateTime            @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                DateTime            @updatedAt @map("updated_at") @db.Timestamptz
 
-  league                 League                  @relation(fields: [leagueId], references: [id])
-  sportLeagueSeason      SportLeagueSeason       @relation(fields: [sportLeagueSeasonId, championshipYear], references: [id, championshipYear], onDelete: Restrict, map: "contests_season_year_fkey")
-  platformScoringProfile PlatformScoringProfile? @relation(fields: [platformScoringProfileId], references: [id], onDelete: Restrict)
+  league                 League                       @relation(fields: [leagueId], references: [id])
+  sportLeagueSeason      SportLeagueSeason            @relation(fields: [sportLeagueSeasonId, championshipYear], references: [id, championshipYear], onDelete: Restrict, map: "contests_season_year_fkey")
+  platformScoringProfile PlatformScoringProfile?      @relation(fields: [platformScoringProfileId], references: [id], onDelete: Restrict)
   seasonSlots            ContestSeasonSlot[]
   configuration          ContestConfiguration?
   entries                ContestEntry[]
@@ -3781,11 +3781,11 @@ model ContestSeasonSlot {
   createdAt                          DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   /// The composite key keeps the slot's Season the contest's own.
-  contest             Contest                          @relation(fields: [contestId, sportLeagueSeasonId], references: [id, sportLeagueSeasonId], onDelete: Cascade, map: "contest_season_slots_contest_fkey")
-  seasonSlot          SportLeagueSeasonCompetitionSlot @relation(fields: [sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId], references: [sportLeagueSeasonId, id], onDelete: Restrict, map: "contest_season_slots_season_slot_fkey")
-  pendingDrawReceipts ContestDraw[]                    @relation("ContestDrawReceiptsPending")
-  entrySlots          ContestEntrySlot[]
-  entrySlotStandings  ContestEntrySlotStanding[]
+  contest              Contest                          @relation(fields: [contestId, sportLeagueSeasonId], references: [id, sportLeagueSeasonId], onDelete: Cascade, map: "contest_season_slots_contest_fkey")
+  seasonSlot           SportLeagueSeasonCompetitionSlot @relation(fields: [sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId], references: [sportLeagueSeasonId, id], onDelete: Restrict, map: "contest_season_slots_season_slot_fkey")
+  pendingDrawReceipts  ContestDraw[]                    @relation("ContestDrawReceiptsPending")
+  entrySlots           ContestEntrySlot[]
+  entrySlotStandings   ContestEntrySlotStanding[]
 
   emailSubjectCountdowns   EmailSubjectContestSlotCountdown[]
   emailSubjectContestSlots EmailSubjectContestSlot[]
@@ -4837,7 +4837,9 @@ model SportEvent {
   /// tier edit never makes the event's boards recompute. A row joining or leaving the field moves
   /// `resultsVersion` (every field writer records a results change), which the same key reads, so
   /// the participant versions' sum changes meaning only alongside a key part that moves.
-  /// Written only by the event derivations' field step (`EventWrite.FIELD_VALUED`).
+  /// Written only by the field step `EventFieldVersions` (modules/events/event-derivations.ts),
+  /// held by the tier service, through which every valuation write and every opening or closing of
+  /// a tier or price override goes, and by the field grid's save of a hand price or tier.
   /// Source: COMPUTED. Write: UPDATED.
   fieldVersion            Int                            @default(0) @map("field_version")
   createdAt               DateTime                       @default(now()) @map("created_at") @db.Timestamptz
