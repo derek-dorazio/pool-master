@@ -22,6 +22,12 @@ const MINUTE = 60_000;
 /** Emails here are due in 2000, so a claim by then sees only this file's rows. */
 const DUE = new Date('2000-01-01T00:00:00.000Z');
 const minutesAfterDue = (minutes: number) => new Date(DUE.getTime() + minutes * MINUTE);
+/**
+ * The window cases' emails are created at minutes after this, a moment no other file's email has
+ * (#3824): a window counts every email in it, and the files before this one leave theirs behind.
+ */
+const CREATED_FROM = new Date('1980-01-01T00:00:00.000Z');
+const minutesAfterCreatedFrom = (minutes: number) => new Date(CREATED_FROM.getTime() + minutes * MINUTE);
 
 /** The rows an email names, which Postgres holds as real rows and the fake takes as any ids. */
 interface Named {
@@ -37,6 +43,8 @@ interface OutboxWorld extends Named {
   messages: EmailMessageRepository;
   suppressions: EmailSuppressionRepository;
   optOuts: EmailOptOutRepository;
+  /** Records an email as created at `createdAt` and answers its id: set-up, as the window cases need. */
+  recordedAt: (createdAt: Date, input: EmailMessageRecord) => Promise<string>;
 }
 
 let postgresRows: Named | null = null;
@@ -122,24 +130,42 @@ describeRepositoryContract<OutboxWorld>(
   {
     postgres: async () => {
       const prisma = getAppPrisma();
+      const messages = asWriteRouteCalls(new PrismaEmailMessageRepository(prisma, dueRowClaimsOver(prisma)));
       return {
         ...(await postgresNamed()),
-        messages: asWriteRouteCalls(new PrismaEmailMessageRepository(prisma, dueRowClaimsOver(prisma))),
+        messages,
+        recordedAt: async (createdAt, input) => {
+          const id = await recorded(messages, input);
+          await getPrisma().emailMessage.update({ where: { id }, data: { createdAt } });
+          return id;
+        },
         suppressions: asWriteRouteCalls(new PrismaEmailSuppressionRepository(prisma)),
         optOuts: asWriteRouteCalls(new PrismaEmailOptOutRepository(prisma)),
       };
     },
-    inMemory: () => ({
-      leagueId: randomUUID(),
-      otherLeagueId: randomUUID(),
-      contestId: randomUUID(),
-      sportEventId: randomUUID(),
-      otherSportEventId: randomUUID(),
-      userIds: [randomUUID(), randomUUID()],
-      messages: inMemoryEmailMessages(),
-      suppressions: inMemoryEmailSuppressions(),
-      optOuts: inMemoryEmailOptOuts(),
-    }),
+    inMemory: () => {
+      let creatingAt: Date | undefined;
+      const messages = inMemoryEmailMessages(() => creatingAt ?? new Date());
+      return {
+        leagueId: randomUUID(),
+        otherLeagueId: randomUUID(),
+        contestId: randomUUID(),
+        sportEventId: randomUUID(),
+        otherSportEventId: randomUUID(),
+        userIds: [randomUUID(), randomUUID()],
+        messages,
+        suppressions: inMemoryEmailSuppressions(),
+        optOuts: inMemoryEmailOptOuts(),
+        recordedAt: async (createdAt, input) => {
+          creatingAt = createdAt;
+          try {
+            return await recorded(messages, input);
+          } finally {
+            creatingAt = undefined;
+          }
+        },
+      };
+    },
   },
   (world) => {
     describe('EmailMessageRepository.findById', () => {
@@ -293,26 +319,19 @@ describeRepositoryContract<OutboxWorld>(
     describe('EmailMessageRepository.clearContentCreatedBetween', () => {
       it('clears the content of emails created in the window, and of none when the window closes before them', async () => {
         const w = world();
-        const from = new Date(Date.now() - MINUTE);
-        const id = await recorded(w.messages, queued(w));
-        expect(await w.messages.clearContentCreatedBetween(new Date(from.getTime() - 60 * MINUTE), from)).toBe(0);
+        const id = await w.recordedAt(minutesAfterCreatedFrom(61), queued(w));
+        expect(await w.messages.clearContentCreatedBetween(minutesAfterCreatedFrom(0), minutesAfterCreatedFrom(60))).toBe(0);
         expect((await w.messages.findById(id))?.subject).toBe('Your year');
-        expect(await w.messages.clearContentCreatedBetween(from, new Date(Date.now() + MINUTE))).toBe(1);
+        expect(await w.messages.clearContentCreatedBetween(minutesAfterCreatedFrom(60), minutesAfterCreatedFrom(62))).toBe(1);
         expect((await w.messages.findById(id))?.subject).toBeUndefined();
       });
 
       it('[leaves-others] keeps the content of an email created before the window opens and of one created after it closes', async () => {
         const w = world();
-        const tick = () => new Promise((resolve) => { setTimeout(resolve, 50); });
-        const before = await recorded(w.messages, queued(w));
-        await tick();
-        const from = new Date();
-        const inside = await recorded(w.messages, queued(w));
-        await tick();
-        const to = new Date();
-        await tick();
-        const after = await recorded(w.messages, queued(w));
-        expect(await w.messages.clearContentCreatedBetween(from, to)).toBe(1);
+        const before = await w.recordedAt(minutesAfterCreatedFrom(1), queued(w));
+        const inside = await w.recordedAt(minutesAfterCreatedFrom(2), queued(w));
+        const after = await w.recordedAt(minutesAfterCreatedFrom(3), queued(w));
+        expect(await w.messages.clearContentCreatedBetween(minutesAfterCreatedFrom(2), minutesAfterCreatedFrom(3))).toBe(1);
         expect(await Promise.all([before, inside, after].map(async (id) => (await w.messages.findById(id))?.subject))).toEqual(['Your year', undefined, 'Your year']);
       });
     });
