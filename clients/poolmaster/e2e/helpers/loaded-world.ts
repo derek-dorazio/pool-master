@@ -62,6 +62,14 @@ async function senderClient(baseURL: string, credentials: AdminCredentials): Pro
 }
 
 /**
+ * When this run began to play the world: after the load step's first load of every set ended, since
+ * the world-moving phase starts only once the world is loaded. Every play floors its restated starts
+ * here (`playedThrough`'s `loadedAt`), one instant for the whole run, so a game a later play restates
+ * never kicks off before the load that set its teams (#3734).
+ */
+const worldPlayBegan = new Date();
+
+/**
  * Plays the loaded set through `through`, one of the set's own instants (a document's `dueAt`, say):
  * every game that starts by then is restated to have kicked off a moment ago (`playedThrough`), and
  * the set is sent again with the sender's due checks at the instant `through` was loaded at, so
@@ -71,7 +79,7 @@ export async function playLoadedSet(baseURL: string, credentials: AdminCredentia
   const client = await senderClient(baseURL, credentials);
   const committed = setOf(name);
   const offset = await loadedOffsetOf(client, committed);
-  const set = playedThrough(committed, { through, offset, startedAt: new Date(Date.now() - 60_000) });
+  const set = playedThrough(committed, { through, offset, startedAt: new Date(Date.now() - 60_000), loadedAt: worldPlayBegan });
   const dueBy = new Date(Date.parse(through) + offset.weeks * WEEK_MS);
   return sendDocumentSet(set, { client, now: () => dueBy, firstStartAfterMs: 0, release: true });
 }
