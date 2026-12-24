@@ -1089,7 +1089,7 @@ describe('game scores from a provider', () => {
     expect((await viewsOf(matches, event.id))[0].status).toBe(MatchStatus.POSTPONED);
   });
 
-  it('gives the event a new results version with a batch of finals, with its board rebuild, and none with the same finals sent again on the next tick [run-twice] (#3113)', async () => {
+  it('gives the event a new results version with a batch of finals and queues no leaderboard job, and moves none with the same finals sent again on the next tick [run-twice] (#3113, #3114)', async () => {
     const { event, externalId, teamId } = await linkedBracket(Sport.BASKETBALL, `Version League ${randomUUID().slice(0, 8)}`);
     const finals = [
       { providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), state: ProviderGameState.FINAL, homeScore: 70, awayScore: 67 },
@@ -1104,7 +1104,7 @@ describe('game scores from a provider', () => {
 
     // Its results once for the batch, and once more with the event status the finals moved.
     expect(batch).toBeGreaterThan(0);
-    expect(rebuilds).toBe(1);
+    expect(rebuilds).toBe(0);
     expect(await since()).toEqual([batch]);
   });
 

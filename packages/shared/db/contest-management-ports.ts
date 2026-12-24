@@ -6,7 +6,6 @@ import type {
   ContestEntryPick,
   ContestEntryStatus,
   ContestEntryStatusMove,
-  ContestReach,
   ContestTemplateSlot,
   ContestType,
   SportEventParticipantStatus,
@@ -233,66 +232,6 @@ export interface ContestEntryStandingRepository {
    * not written. Every write is of `contestId`.
    */
   upsertMany(contestId: string, writes: readonly ContestEntryStandingWrite[]): Promise<void>;
-}
-
-/**
- * A contest's leaderboard as last computed (#1435): one per contest and shown slot, overwritten
- * in place. `Board` is the board as the API answers it.
- */
-export interface ContestLeaderboardSnapshot<Board> {
-  contestId: string;
-  /**
-   * The covered slot whose picks it shows (#2016), or null for the board of a read naming none
-   * (the latest slot whose picks are revealed).
-   */
-  contestSeasonSlotId: string | null;
-  /** Up by one on every write. */
-  version: number;
-  /**
-   * The board format it was written under (`LEADERBOARD_BOARD_FORMAT` when written, #1761): one
-   * written under an older format may lack a field the response now requires, so it is never served.
-   */
-  boardFormat: number;
-  /** When the rebuild that wrote it began reading. */
-  computedFrom: Date;
-  /** The contest's `updatedAt` it was computed under. */
-  contestUpdatedAt: Date;
-  /** When an event not yet revealed in it starts; null when every event is revealed. */
-  validUntil: Date | null;
-  board: Board;
-}
-
-export type ContestLeaderboardSnapshotWrite<Board> = Omit<ContestLeaderboardSnapshot<Board>, 'version'>;
-
-export interface ContestLeaderboardSnapshotKey {
-  contestId: string;
-  contestSeasonSlotId: string | null;
-}
-
-export interface ContestLeaderboardSnapshotRepository<Board> {
-  /** The snapshot of this contest and shown slot (null: the default board); null when none is stored. */
-  find(key: ContestLeaderboardSnapshotKey): Promise<ContestLeaderboardSnapshot<Board> | null>;
-  /** Several contests' default boards in one read (#1315), in no set order. */
-  findDefaultsByContests(contestIds: readonly string[]): Promise<ContestLeaderboardSnapshot<Board>[]>;
-  /**
-   * Which snapshots are stored, without their boards, of these contests and of every contest on
-   * these events: one read, so a write whose contests no one has viewed costs nothing more.
-   */
-  findKeysByContestsOrEvents(contestIds: readonly string[], sportEventIds: readonly string[]): Promise<ContestLeaderboardSnapshotKey[]>;
-  /**
-   * The contests on the event that have a board stored, and their leagues (#3300): the contests an
-   * event's rebuild reaches, counted by the filter `findKeysByContestsOrEvents` lists an event's
-   * contests by. Two counts.
-   */
-  countContestsWithBoardsOnEvent(sportEventId: string): Promise<ContestReach>;
-  /**
-   * Stores the snapshot unless the one stored began computing at the same moment or later, so an
-   * older rebuild never overwrites a newer board. Answers the snapshot as stored, or null when the
-   * one stored was kept; each store moves `version` up by one.
-   */
-  save(write: ContestLeaderboardSnapshotWrite<Board>): Promise<ContestLeaderboardSnapshot<Board> | null>;
-  /** Drops the snapshots of the keys named, in one statement, so the next read computes each board again. */
-  deleteAll(keys: readonly ContestLeaderboardSnapshotKey[]): Promise<void>;
 }
 
 /**

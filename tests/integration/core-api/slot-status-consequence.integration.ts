@@ -231,6 +231,15 @@ describe('PrismaContestRepository: the contests a Season slot runs (#3300)', () 
     await expect(contests().countCoveringSeasonSlot(ofSeason(randomUUID()), CONTEST_SETTLES_FROM)).resolves.toEqual(NONE);
   });
 
+  it('countOnEvent counts the contests in the named statuses covering a slot played in the event and the leagues they are in, and nothing for an unknown event', async () => {
+    const { week1 } = await reach();
+    const { sportEventId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportLeagueSeasonCompetitionSlotId: week1 }, select: { sportEventId: true } });
+
+    await expect(contests().countOnEvent(sportEventId, [ContestStatus.ACTIVE])).resolves.toEqual(ONE);
+    await expect(contests().countOnEvent(sportEventId, [ContestStatus.DRAFT, ContestStatus.COMPLETED])).resolves.toEqual({ contests: 2, leagues: 1 });
+    await expect(contests().countOnEvent(randomUUID(), [ContestStatus.ACTIVE])).resolves.toEqual(NONE);
+  });
+
   it('countFinishingWithSeasonSlot counts as finishing only the contests with no other covered slot still to finish: the one-week contests while the other week is open, and the two-week contest too once it is over', async () => {
     const { season, week1, week2 } = await reach();
     const admin = await createTestUser({ displayName: 'Slot Reach Admin', isRootAdmin: true });

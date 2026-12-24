@@ -63,7 +63,7 @@ import { LeagueStatus, isActiveLeague,
   SquadMembershipStatus,
   SquadStatus,
   TeamIconKey, SportEventParticipantStatus, OFFERABLE_SPORT_EVENT_STATUSES } from '@poolmaster/shared/domain';
-import type { ContestServiceDeps, StoredLeaderboard } from '../../packages/core-api/src/modules/contests/service';
+import type { ComputedLeaderboard, ContestServiceDeps } from '../../packages/core-api/src/modules/contests/service';
 import type { SetTier } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { buildCoveredSlot, buildLeague, buildUser } from '../factories';
 import {
@@ -78,7 +78,7 @@ import { PLAN_SETTINGS } from '../../packages/core-api/src/modules/plans/plan-se
 import { contestCutoff, ContestCutoffKind, cutoffTiming } from '../../packages/core-api/src/modules/contests/entry-window';
 import { planEntitlementsOver } from './plan-entitlements';
 import { fieldReads } from './field-reads';
-import { InMemoryLeaderboardSnapshots } from './in-memory-leaderboard-snapshots';
+import { InMemoryLeaderboardStore, readLeaderboardCacheMaxBoards } from '../../packages/core-api/src/modules/contests/leaderboard-cache';
 import { sportRowKeys } from './sport-rows';
 import { entrySlotOfEventInFixture } from './contest-rows';
 import { previousEditionIdsAmong } from './sport-event-rows';
@@ -121,6 +121,8 @@ const T0 = new Date('2026-04-01T12:00:00Z');
 
 export class InMemoryContestWorld {
   readonly contests = new Map<string, Contest>();
+  /** How many leaderboard key reads the world has answered: each one's results version. */
+  private leaderboardKeyReads = 0;
   /**
    * When the entry reminder sweep next looks at each contest (#1170). A contest added OPEN or
    * ACTIVE is looked at on the first sweep, as the column's backfill leaves contests already open.
@@ -135,12 +137,6 @@ export class InMemoryContestWorld {
   readonly slotStandings = new Map<string, ContestEntrySlotStandingResult>();
   /** Settled contest standings, one per entry. */
   readonly standings = new Map<string, ContestEntryStandingResult>();
-  /** Each contest's stored leaderboards (#1435). */
-  readonly leaderboardSnapshots = new InMemoryLeaderboardSnapshots<StoredLeaderboard>(
-    (sportEventId) => [...this.contests.values()].filter((contest) => contest.sportEventIds.includes(sportEventId)).map((contest) => contest.id),
-  );
-  /** The contests each read asked to have their stale stored boards rebuilt (#1788), one list per ask. */
-  readonly leaderboardRebuildsAsked: string[][] = [];
   readonly leagues = new Map<string, League>();
   readonly users = new Map<string, User>();
   readonly memberships = new Map<string, LeagueMembership>();
@@ -501,6 +497,25 @@ export class InMemoryContestWorld {
         return contest ? { id: contest.id, leagueId: contest.leagueId, updatedAt: contest.updatedAt } : null;
       },
       findByIds: async (ids) => ids.flatMap((id) => this.contests.get(id) ?? []),
+      // The world tracks no results versions (its tests keep matches and scores in fixtures of
+      // their own), so each key read reports results newer than the last: with no late board sent
+      // (`leaderboardCacheMaxStaleMs` 0 below), every read computes its board, as the world's tests
+      // expect. The cache itself is tested in leaderboard-cache.test and against Postgres.
+      findLeaderboardInputVersions: async (contestIds) => contestIds.flatMap((contestId) => {
+        const contest = this.contests.get(contestId);
+        if (contest === undefined) return [];
+        const entryTimes = [...this.entries.values()].filter((entry) => entry.contestId === contestId).map((entry) => entry.updatedAt.getTime());
+        return [{
+          contestId,
+          contestUpdatedAt: contest.updatedAt,
+          entryCount: entryTimes.length,
+          latestEntryUpdatedAt: entryTimes.length === 0 ? null : new Date(Math.max(...entryTimes)),
+          // The world keeps entry slots on their entries.
+          latestEntrySlotUpdatedAt: null,
+          latestStandingUpdatedAt: new Date((this.leaderboardKeyReads += 1)),
+          events: [...new Set(contest.coveredSlots.flatMap((slot) => (slot.sportEventId === null ? [] : [slot.sportEventId])))].map((sportEventId) => ({ sportEventId, resultsVersion: 0, scheduleVersion: 0 })),
+        }];
+      }),
       countActiveByLeagues: unexercised('ContestRepository.countActiveByLeagues'),
       findSquadsYetToEnter: unexercised('ContestRepository.findSquadsYetToEnter'),
       findByLeague: async (leagueId, statuses) =>
@@ -531,6 +546,7 @@ export class InMemoryContestWorld {
           && statuses.includes(contest.status)).sort(oldestFirst),
       findIdsCoveringSeasonSlot: unexercised('ContestRepository.findIdsCoveringSeasonSlot'),
       countCoveringSeasonSlot: unexercised('ContestRepository.countCoveringSeasonSlot'),
+      countOnEvent: unexercised('ContestRepository.countOnEvent'),
       countFinishingWithSeasonSlot: unexercised('ContestRepository.countFinishingWithSeasonSlot'),
       findBySportEvents: async (sportEventIds) =>
         [...this.contests.values()].filter((contest) => contest.sportEventIds.some((sportEventId) => sportEventIds.includes(sportEventId))).sort(oldestFirst),
@@ -1065,12 +1081,9 @@ export class InMemoryContestWorld {
       participants: { findByIds: async () => [] },
       fieldRows: { findByIds: async () => [] },
       matches: { findBySportEvent: async () => [], findBySportEvents: async () => [] },
-      leaderboardSnapshots: this.leaderboardSnapshots,
-      leaderboardRebuilds: {
-        contestsChanged: async (contestIds) => {
-          this.leaderboardRebuildsAsked.push([...contestIds]);
-        },
-      },
+      // The boards a task keeps (#3114). No late board is sent: see `findLeaderboardInputVersions`.
+      leaderboardStore: new InMemoryLeaderboardStore<ComputedLeaderboard>(readLeaderboardCacheMaxBoards({})),
+      leaderboardCacheMaxStaleMs: 0,
       standings: this.standingRepo(),
       slotStandings: this.slotStandingRepo(),
       memberships: this.membershipRepo(),

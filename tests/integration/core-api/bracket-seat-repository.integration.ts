@@ -1,3 +1,4 @@
+import { StartPrecision } from '@poolmaster/shared/domain';
 /**
  * The Prisma adapter for a postseason event's bracket seats (#2182) against real Postgres: the
  * event's rounds with their Season slots' seats and its competition's seed groups, read in a fixed
@@ -270,7 +271,7 @@ describe('PrismaBracketSeatRepository', () => {
       const semifinal = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: playoff.semifinalId }, select: { sportLeagueCompetitionSlotId: true } });
       const testSlot = await new PrismaSportLeagueSeasonRepository(prisma).createTestSlot({
         sportLeagueId: playoff.sportLeagueId, sportLeagueSeasonId: playoff.sportLeagueSeasonId, slotDefinitionId: semifinal.sportLeagueCompetitionSlotId,
-        label: 'Seat test', startsAt: new Date('2027-01-10T00:00:00Z'), endsAt: null,
+        label: 'Seat test', start: { at: new Date('2027-01-10T00:00:00Z'), precision: StartPrecision.DATE_TIME }, end: null,
       });
       if (testSlot.outcome !== 'CREATED') throw new Error(`fixture: test slot ${testSlot.outcome}`);
       const realSeat = await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findFirstOrThrow({ where: { sportLeagueSeasonCompetitionSlotId: playoff.semifinalId, seed: 1 } });
@@ -380,7 +381,7 @@ describe('PrismaBracketSeatRepository', () => {
       const createAnother = async () => {
         const created = await new PrismaSportLeagueSeasonRepository(prisma).createTestSlot({
           sportLeagueId: playoff.sportLeagueId, sportLeagueSeasonId: playoff.sportLeagueSeasonId, slotDefinitionId: semifinal.sportLeagueCompetitionSlotId,
-          label: `Case ${randomUUID().slice(0, 8)}`, startsAt: new Date('2027-01-10T00:00:00Z'), endsAt: null,
+          label: `Case ${randomUUID().slice(0, 8)}`, start: { at: new Date('2027-01-10T00:00:00Z'), precision: StartPrecision.DATE_TIME }, end: null,
         });
         if (created.outcome !== 'CREATED') throw new Error(`fixture: test slot ${created.outcome}`);
         return created.slot.id;

@@ -95,13 +95,6 @@ export function standingsEmailPositionHeldOpen(tx: Prisma.TransactionClient, dat
   return tx.contestEntryStandingsEmailPosition.create({ data });
 }
 
-// ── earlier deploy: a stored format current code no longer writes ────────────────────────────
-
-/** Earlier deploy: the contests' stored boards marked with `boardFormat`, and with `board` when given, as a deploy before the current format stored them. */
-export function boardsStoredByAnEarlierDeploy(prisma: Db, contestIds: readonly string[], stored: { boardFormat: number; board?: Prisma.InputJsonValue }) {
-  return prisma.contestLeaderboardSnapshot.updateMany({ where: { contestId: { in: [...contestIds] } }, data: stored });
-}
-
 // ── guarded: a corrupt state production code refuses ─────────────────────────────────────────
 
 /** Guarded: an event on no Season slot, which every create path refuses; the slot actions answer it `SPORT_EVENT_HAS_NO_SLOT`. */

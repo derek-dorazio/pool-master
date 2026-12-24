@@ -4540,12 +4540,12 @@ model ContestEntrySlotStanding {
   @@map("contest_entry_slot_standings")
 }
 
-/// A contest's leaderboard as last computed (#1435), one row per contest and shown slot,
-/// overwritten in place. Rebuilt a few seconds after a write changes what it is computed from
-/// (a score save, a sync, a settlement), so every viewer's poll is one read of this row instead of
-/// a computation from every entry, pick and field row. No history is kept: the row goes with its
-/// contest.
-/// Definitive for: none, a cache of the computed leaderboard.
+/// RETIRED by #3114: no reader and no writer. A contest's leaderboard as it was once stored
+/// (#1435); boards are now computed on read and kept by the per-task leaderboard cache, so nothing
+/// reads, writes or rebuilds a row here. The table is dropped by #3115. Its columns are described
+/// as they were last written, for the rows still in it.
+/// Definitive for: none.
+/// PENDING REFACTOR #3115: dropped, with its rows.
 model ContestLeaderboardSnapshot {
   id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (Contest). Write: ONCE.
@@ -4557,28 +4557,23 @@ model ContestLeaderboardSnapshot {
   /// back to it by hand.
   /// Source: FK (ContestSeasonSlot). Write: ONCE.
   contestSeasonSlotId String?   @map("contest_season_slot_id") @db.Uuid
-  /// Goes up by one on every write: what a poll's ETag is built from (#1436).
-  /// Source: COMPUTED (the leaderboard rebuild job). Write: UPDATED.
+  /// Went up by one on every write.
+  /// Source: COMPUTED (by the retired rebuild job; written by nothing since #3114). Write: UPDATED.
   version             Int       @default(1)
-  /// The board format it was written under (#1761): one older than the code's
-  /// `LEADERBOARD_BOARD_FORMAT` is never served, but computed again. 0 is a row written by a task
-  /// still running code from before formats were counted, during the deploy that adds this.
-  /// Source: COMPUTED (the leaderboard rebuild job). Write: UPDATED.
+  /// The board format it was written under (#1761). Nothing reads it since #3114.
+  /// Source: COMPUTED (by the retired rebuild job; written by nothing since #3114). Write: UPDATED.
   boardFormat         Int       @default(0) @map("board_format")
-  /// When the rebuild that wrote it began reading. A rebuild that began earlier never overwrites
-  /// it, so a slow rebuild of older scores cannot replace a newer board.
-  /// Source: COMPUTED (the leaderboard rebuild job). Write: UPDATED.
+  /// When the rebuild that wrote it began reading.
+  /// Source: COMPUTED (by the retired rebuild job; written by nothing since #3114). Write: UPDATED.
   computedFrom        DateTime  @map("computed_from") @db.Timestamptz
-  /// The contest's own `updatedAt` it was computed under: a contest changed since (its status,
-  /// its name) is computed again on the next read.
-  /// Source: COPY (Contest.updatedAt, when computed). Write: UPDATED.
+  /// The contest's own `updatedAt` it was computed under.
+  /// Source: COPY (Contest.updatedAt, when the retired rebuild job computed it). Write: UPDATED.
   contestUpdatedAt    DateTime  @map("contest_updated_at") @db.Timestamptz
-  /// When the next of the contest's events not yet revealed in it starts, after which the board
-  /// must be computed again to show it; null when every event is revealed.
-  /// Source: COMPUTED (the leaderboard rebuild job). Write: UPDATED.
+  /// When the next of the contest's events not yet revealed in it started; null when every event was revealed.
+  /// Source: COMPUTED (by the retired rebuild job; written by nothing since #3114). Write: UPDATED.
   validUntil          DateTime? @map("valid_until") @db.Timestamptz
-  /// The board as the API answers it.
-  /// Source: COMPUTED (the leaderboard rebuild job). Write: UPDATED.
+  /// The board as the API answered it.
+  /// Source: COMPUTED (by the retired rebuild job; written by nothing since #3114). Write: UPDATED.
   board               Json      @db.JsonB
   updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -4856,6 +4851,18 @@ model SportEvent {
   /// Written only by the event derivations' results step (`EventResults`) and in the same UPDATE as a status move.
   /// Source: COMPUTED. Write: UPDATED.
   resultsVersion          Int                            @default(0) @map("results_version")
+  /// Definitive for nothing but change detection (#3114, epic #3089): one more each time a write
+  /// can move when one of the event's picks is revealed: a kickoff, start or postponement written
+  /// by the feed or a root admin, a Game cancelled, or a slot or Game lock moved by the rule or set
+  /// by hand. A leaderboard's key carries it in its structural part, so a board worked out before
+  /// such a write is never served after it (its `validUntil` may be too late). One more per write
+  /// that moved the event's start or any of its locks; a write that moved neither leaves it, and an
+  /// event's first locks, written with the event, leave it at 0 (no board has read it yet). Kept
+  /// apart from `resultsVersion` so a kickoff move never reads as a result change. Never shown.
+  /// Written only by the lock write (`LockTimeService`, for each event whose locks moved) and the
+  /// event derivations for a moved event start (`EVENT_START_MOVED`).
+  /// Source: COMPUTED. Write: UPDATED.
+  scheduleVersion         Int                            @default(0) @map("schedule_version")
   createdAt               DateTime                       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt               DateTime                       @updatedAt @map("updated_at") @db.Timestamptz
 

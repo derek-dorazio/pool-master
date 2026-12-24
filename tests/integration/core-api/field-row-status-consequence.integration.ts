@@ -1,18 +1,19 @@
 /**
  * What a root admin's move of a field row's status will do, against Postgres through the app's own
  * routes (#3300, `rules/service-rules.md` §4 *A root admin action answers its consequence before it
- * is taken*): the read that offers each move counts the contests whose leaderboards the move
- * rebuilds, the move answers the same consequence, and the grid's save no longer sets a status.
+ * is taken*): the read that offers each move counts the live and final contests whose next
+ * board shows the move, the move answers the same consequence, and the grid's save no longer sets a status.
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { FieldRowStatusConsequenceDto, FieldRowStatusMovesResponse, SetFieldRowStatusResponse } from '@poolmaster/shared/dto';
-import { SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { ContestStatus, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import { expectDefined } from '../../support/expect-defined';
-import { cleanupTestData, createTestUser, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
+import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
 import { get } from '../list-route-seeds';
 import { expectFixedQueries } from '../query-scaling';
-import { seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
+import { homePicks, predictionService, seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
+import { passSlotKickoffs } from '../../support/clock-passes';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -30,11 +31,18 @@ async function fieldRowOf(season: Season): Promise<string> {
   return (await getPrisma().sportEventParticipant.findFirstOrThrow({ where: { sportEventId: season.event.id }, select: { id: true } })).id;
 }
 
-/** The contest's board stored the way the app stores it: a read of its leaderboard by a member. */
-async function boardFor(season: Season) {
-  const res = await get(`/api/v1/contests/${season.contest.id}/pick-em-leaderboard`, season.commissioner);
-  expect(res.statusCode).toBe(200);
-  expect(await getPrisma().contestLeaderboardSnapshot.count({ where: { contestId: season.contest.id } })).toBeGreaterThan(0);
+/**
+ * The contest live, its board showing picks a field row's move reaches (#3114): the entry's first
+ * week submitted and the clock past its kickoffs, so the week locks and the contest goes live.
+ */
+async function liveBoardFor(season: Season) {
+  const service = predictionService();
+  await service.saveGamePicks({ ...season.week1.input, picks: homePicks(season.week1.games), tiebreakerValue: 37 });
+  await service.submitGamePicks(season.week1.input);
+  const covered = expectDefined(season.contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === season.week1.input.contestSeasonSlotId));
+  await passSlotKickoffs(getPrisma(), season.event.id, covered.seasonSlotId);
+  await drainBackgroundJobs();
+  expect((await getPrisma().contest.findUniqueOrThrow({ where: { id: season.contest.id }, select: { status: true } })).status).toBe(ContestStatus.ACTIVE);
 }
 
 async function offered(admin: TestUserResult, eventId: string, rowId: string): Promise<FieldRowStatusConsequenceDto[]> {
@@ -52,11 +60,13 @@ async function move(admin: TestUserResult, eventId: string, rowId: string, toSta
 }
 
 describe('a root admin is told what a field row\'s status move will do before making it (#3300)', () => {
-  it('offers each status the row may take with the contests whose boards it rebuilds, and each move answers what was offered', async () => {
+  it('offers each status the row may take with the live contests whose boards show it, and each move answers what was offered', async () => {
     const season = await seedSeasonOfTwoWeeks();
     const admin = await createTestUser({ displayName: 'Field Row Moves Admin', isRootAdmin: true });
     const rowId = await fieldRowOf(season);
-    await boardFor(season);
+    // While the contest is open its board shows no picks, so no board is reached yet.
+    expect((await offered(admin, season.event.id, rowId))[0]?.rebuildsBoards).toEqual({ contests: 0, leagues: 0 });
+    await liveBoardFor(season);
 
     const fromActive = await offered(admin, season.event.id, rowId);
     expect(fromActive.map((each) => each.toStatus)).toEqual([SportEventParticipantStatus.WITHDRAWN, SportEventParticipantStatus.ELIMINATED, SportEventParticipantStatus.DISQUALIFIED]);
@@ -111,7 +121,7 @@ describe('a root admin is told what a field row\'s status move will do before ma
     const season = await seedSeasonOfTwoWeeks();
     const admin = await createTestUser({ displayName: 'Field Row Scaling Admin', isRootAdmin: true });
     const rowId = await fieldRowOf(season);
-    await boardFor(season);
+    await liveBoardFor(season);
 
     await expectFixedQueries({
       route: 'GET /api/v1/events/{eventId}/participants/{sportEventParticipantId}/status-moves',

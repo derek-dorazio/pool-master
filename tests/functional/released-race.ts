@@ -4,9 +4,9 @@ import { setFieldRows } from './field-rows';
 import { standardPricingFor } from './standard-pricing';
 import { tierSetSlotPath } from './tier-set-slot';
 import { expectDefined } from '../support/expect-defined';
+import { RACE_DRIVERS } from './loaded-race';
 
-/** A race's six drivers, by surname: the field `releasedRace` ranks in this order. */
-export const RACE_DRIVERS = ['Larson', 'Byron', 'Bell', 'Blaney', 'Elliott', 'Hamlin'] as const;
+export { RACE_DRIVERS };
 
 /** The six drivers in `sportLeagueId`, each named with `suffix`, made through the API. Answers their ids in `RACE_DRIVERS` order. */
 export async function raceDrivers(client: Client, sportLeagueId: string, suffix: string): Promise<string[]> {

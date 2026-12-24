@@ -1,4 +1,5 @@
-import { expect } from '@jest/globals';
+import { expect, jest } from '@jest/globals';
+import type { ContestService } from '../../../packages/core-api/src/modules/contests/service';
 import { randomUUID } from 'node:crypto';
 import {
   ContestEntryStatus,
@@ -36,13 +37,12 @@ import { writePicks } from '../../support/prediction-writes';
 import {
   cleanupTestData,
   createTestUser,
-  drainBackgroundJobs,
   getApp,
   getAppPrisma,
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests, integrationAdapters, integrationTiers,
-  integrationEventFieldCache, integrationBackgroundJobs } from '../helpers';
+  integrationEventFieldCache } from '../helpers';
 import { recordStatements, statementsOn, StatementVerb } from '../statement-log';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { integrationPlanEntitlements } from '../plan-entitlements';
@@ -220,7 +220,7 @@ async function midSeason() {
 describe('ContestService.getPickEmLeaderboard reads (#762)', () => {
   it('loads the games of all six weeks in one query, and the entries and picks of only the week under way, not a set per week', async () => {
     const season = await midSeason();
-    const service = createContestService(integrationAdapters(), getApp().log, { fieldCache: integrationEventFieldCache, leaderboardRebuildJobs: integrationBackgroundJobs().queue, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
+    const service = createContestService(integrationAdapters(), getApp().log, { fieldCache: integrationEventFieldCache, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
 
     const { result: leaderboard, statements } = await recordStatements(() => service.getPickEmLeaderboard(season.contest.id, season.viewerId).then((read) => read.board));
 
@@ -240,7 +240,7 @@ describe('ContestService.getPickEmLeaderboard reads (#762)', () => {
   it('reports each settled week\'s game count and tiebreaker total from the batched games, and the live week\'s too', async () => {
     const season = await midSeason();
 
-    const leaderboard = (await createContestService(integrationAdapters(), getApp().log, { fieldCache: integrationEventFieldCache, leaderboardRebuildJobs: integrationBackgroundJobs().queue, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() }).getPickEmLeaderboard(season.contest.id, season.viewerId)).board;
+    const leaderboard = (await createContestService(integrationAdapters(), getApp().log, { fieldCache: integrationEventFieldCache, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() }).getPickEmLeaderboard(season.contest.id, season.viewerId)).board;
 
     expect(leaderboard.weeks.map((week) => [week.gameCount, week.tiebreakerTotalPoints])).toEqual([
       [3, 37], [3, 37], [3, 37], [3, 37],
@@ -252,7 +252,7 @@ describe('ContestService.getPickEmLeaderboard reads (#762)', () => {
   it('scores the week under way live and leaves the weeks the entry did not submit, and the week to come, empty', async () => {
     const season = await midSeason();
 
-    const leaderboard = (await createContestService(integrationAdapters(), getApp().log, { fieldCache: integrationEventFieldCache, leaderboardRebuildJobs: integrationBackgroundJobs().queue, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() }).getPickEmLeaderboard(season.contest.id, season.viewerId)).board;
+    const leaderboard = (await createContestService(integrationAdapters(), getApp().log, { fieldCache: integrationEventFieldCache, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() }).getPickEmLeaderboard(season.contest.id, season.viewerId)).board;
 
     const row = expectDefined(leaderboard.entries.find((entry) => entry.entryId === season.entry.id));
     expect(row.weeks.map((week) => [week.submitted, week.points])).toEqual([
@@ -268,7 +268,7 @@ describe('ContestService.getPickEmLeaderboard reads (#762)', () => {
   it('counts a cancelled week for nothing: no games, no tiebreaker total, and settled without a live load', async () => {
     const cancelled = await createWeek('Week 1', new Date(Date.now() - 7 * DAY), SportEventStatus.CANCELLED);
     const { contest, viewerId } = await createPickEmContest([cancelled.event.id]);
-    const service = createContestService(integrationAdapters(), getApp().log, { fieldCache: integrationEventFieldCache, leaderboardRebuildJobs: integrationBackgroundJobs().queue, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
+    const service = createContestService(integrationAdapters(), getApp().log, { fieldCache: integrationEventFieldCache, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
 
     const { result: leaderboard, statements } = await recordStatements(() => service.getPickEmLeaderboard(contest.id, viewerId).then((read) => read.board));
 
@@ -279,7 +279,7 @@ describe('ContestService.getPickEmLeaderboard reads (#762)', () => {
 });
 
 describe('Pick\'em leaderboard week cells and the current week\'s picks (#1751)', () => {
-  const serviceOn = () => createContestService(integrationAdapters(), getApp().log, { fieldCache: integrationEventFieldCache, leaderboardRebuildJobs: integrationBackgroundJobs().queue, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
+  const serviceOn = () => createContestService(integrationAdapters(), getApp().log, { fieldCache: integrationEventFieldCache, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
 
   /** A week whose first game kicked off half an hour ago and whose other two kick off later, the entry picking the home team in each. */
   async function weekUnderWay() {
@@ -366,7 +366,7 @@ describe('A pick\'em leaderboard read narrowed to My entries (#3173)', () => {
     }
     return season;
   }
-  const service = () => createContestService(integrationAdapters(), getApp().log, { fieldCache: integrationEventFieldCache, leaderboardRebuildJobs: integrationBackgroundJobs().queue, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
+  const service = () => createContestService(integrationAdapters(), getApp().log, { fieldCache: integrationEventFieldCache, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
   const names = (entries: ReadonlyArray<{ entryName: string }>) => entries.map((entry) => entry.entryName).sort();
 
   it('answers only the viewer\'s team\'s entries for My entries, through the route in the pick\'em contract', async () => {
@@ -387,43 +387,85 @@ describe('A pick\'em leaderboard read narrowed to My entries (#3173)', () => {
 
     expect(names((await service().getPickEmLeaderboard(season.contest.id, season.viewerId, { mine: true })).board.entries)).toEqual(['Pickers', 'Rivals']);
   });
+
+  it('tags a My entries answer apart from the whole board, and anew once the viewer joins a team, so neither is answered 304 with the other\'s rows (#3114)', async () => {
+    const season = await withRival(false);
+    const reads = service();
+    const whole = await reads.getPickEmLeaderboard(season.contest.id, season.viewerId);
+    const mineWithoutTeam = await reads.getPickEmLeaderboard(season.contest.id, season.viewerId, { mine: true });
+    await getPrisma().squadMembership.create({ data: { leagueId: season.contest.leagueId, squadId: season.squad.id, userId: season.viewerId, status: 'ACTIVE', joinedAt: new Date() } });
+
+    const mineWithTeam = await reads.getPickEmLeaderboard(season.contest.id, season.viewerId, { mine: true });
+
+    expect(new Set([whole.etag, mineWithoutTeam.etag, mineWithTeam.etag]).size).toBe(3);
+    expect(names(mineWithTeam.board.entries)).toEqual(['Pickers']);
+  });
 });
 
-describe('Stored pick\'em leaderboards (#1435)', () => {
-  const serviceOn = () => createContestService(integrationAdapters(), getApp().log, { fieldCache: integrationEventFieldCache, leaderboardRebuildJobs: integrationBackgroundJobs().queue, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
-  const snapshotRows = (contestId: string) => getPrisma().contestLeaderboardSnapshot.findMany({ where: { contestId } });
+describe('Pick\'em leaderboards kept by the cache (#1435, #3114)', () => {
+  const serviceOn = () => createContestService(integrationAdapters(), getApp().log, { fieldCache: integrationEventFieldCache, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
+  const totalOf = (board: { entries: readonly { entryId: string; totalPoints: number | null }[] }, entryId: string) => expectDefined(board.entries.find((entry) => entry.entryId === entryId)).totalPoints;
 
-  it('answers a poll on another API task from the stored board, reading no entries, picks or games again', async () => {
+  /** Reads the board on `service` until `done` holds of it: a board whose results moved is computed behind the read that found it so. */
+  async function readUntil(service: ReturnType<typeof serviceOn>, contestId: string, viewerId: string, done: (read: Awaited<ReturnType<ContestService['getPickEmLeaderboard']>>) => boolean) {
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const read = await service.getPickEmLeaderboard(contestId, viewerId);
+      if (done(read)) return read;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    throw new Error('The new board never landed');
+  }
+
+  it('answers a second read on the same task from the board it keeps, after the access check and the key read alone, reading no entries, picks or games', async () => {
     const season = await midSeason();
-    const first = await serviceOn().getPickEmLeaderboard(season.contest.id, season.viewerId);
+    const service = serviceOn();
+    const first = await service.getPickEmLeaderboard(season.contest.id, season.viewerId);
 
-    const { result, statements } = await recordStatements(() => serviceOn().getPickEmLeaderboard(season.contest.id, season.viewerId));
+    const { result, statements } = await recordStatements(() => service.getPickEmLeaderboard(season.contest.id, season.viewerId));
 
     expect(result).toEqual(first);
     for (const table of ['contest_entries', 'contest_entry_round_match_predictions', 'sport_event_round_matches', 'contest_configurations']) {
       expect(statementsOn(statements, StatementVerb.SELECT, table)).toEqual([]);
     }
-    expect(statementsOn(statements, StatementVerb.SELECT, 'contest_leaderboard_snapshots')).toHaveLength(1);
-    // The contest's own row (1: when it last changed, all a current board needs, #2089) and the
-    // snapshot (1): pinned however many weeks, games, entries and picks the season has.
+    // The contest's own row (its league, for the access check) and the key read (one joined
+    // statement): pinned however many weeks, games, entries and picks the season has.
     expect(statements).toHaveLength(2);
   });
 
-  it('stores the board until the next game kicks off, whose picks it would then reveal', async () => {
+  it('gives another API task the same ETag for the same board, so a poll carrying it is answered alike on every task', async () => {
     const season = await midSeason();
 
-    await serviceOn().getPickEmLeaderboard(season.contest.id, season.viewerId);
+    const [first, other] = [await serviceOn().getPickEmLeaderboard(season.contest.id, season.viewerId), await serviceOn().getPickEmLeaderboard(season.contest.id, season.viewerId)];
 
-    const nextKickoff = expectDefined(season.nextWeek.games[0]?.scheduledDate);
-    expect(await snapshotRows(season.contest.id)).toMatchObject([{ contestSeasonSlotId: null, validUntil: nextKickoff }]);
+    expect(other.etag).toBe(first.etag);
+    expect(other.board).toEqual(first.board);
   });
 
-  it('rebuilds the stored board in a job once an admin saves a game\'s result through the events routes (#1463)', async () => {
+  it('computes a new board once the next game kicks off, whose picks the kept board still hid, never answering the kept one past it', async () => {
+    const season = await midSeason();
+    const service = serviceOn();
+    const first = await service.getPickEmLeaderboard(season.contest.id, season.viewerId);
+    const nextKickoff = expectDefined(season.nextWeek.games[0]?.scheduledDate);
+
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask', 'hrtime', 'performance'] });
+    try {
+      jest.setSystemTime(nextKickoff.getTime() + 60 * 1000);
+      const { result, statements } = await recordStatements(() => service.getPickEmLeaderboard(season.contest.id, season.viewerId));
+
+      expect(result.etag).not.toBe(first.etag);
+      expect(statementsOn(statements, StatementVerb.SELECT, 'contest_entries')).not.toEqual([]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('shows a result an admin saves through the events routes on the next boards of the same task, with no leaderboard job queued (#1463)', async () => {
     const season = await midSeason();
     const admin = await createTestUser({ isRootAdmin: true });
     // The admin result routes write only on a test event (#2074).
     await linkTestSlot(getPrisma(), await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: season.liveWeek.event.id } }));
-    await serviceOn().getPickEmLeaderboard(season.contest.id, season.viewerId);
+    const service = serviceOn();
+    const before = await service.getPickEmLeaderboard(season.contest.id, season.viewerId);
 
     const saved = await getApp().inject({
       method: 'PUT',
@@ -433,18 +475,17 @@ describe('Stored pick\'em leaderboards (#1435)', () => {
     });
 
     expect(saved.statusCode).toBe(200);
-    await drainBackgroundJobs();
-    expect(await snapshotRows(season.contest.id)).toMatchObject([{ version: 2 }]);
-    const { board } = await serviceOn().getPickEmLeaderboard(season.contest.id, season.viewerId);
     // The third home pick now scores too.
-    expect(expectDefined(board.entries.find((entry) => entry.entryId === season.entry.id)).totalPoints).toBe(3);
+    const after = await readUntil(service, season.contest.id, season.viewerId, (read) => totalOf(read.board, season.entry.id) === 3);
+    expect(after.etag).not.toBe(before.etag);
+    expect(await getPrisma().backgroundJob.count({ where: { type: 'REBUILD_LEADERBOARDS' } })).toBe(0);
   });
 
-  it('refuses the lineup leaderboard of a pick\'em contest whose pick\'em board is stored, as before it was stored', async () => {
+  it('refuses the lineup leaderboard of a pick\'em contest whose pick\'em board is kept, as before it was kept', async () => {
     const season = await midSeason();
-    await serviceOn().getPickEmLeaderboard(season.contest.id, season.viewerId);
+    const service = serviceOn();
+    await service.getPickEmLeaderboard(season.contest.id, season.viewerId);
 
-    await expect(serviceOn().getLeaderboard(season.contest.id, season.viewerId)).rejects.toMatchObject({ code: 'CONTEST_FORMAT_MISMATCH' });
-    expect(await snapshotRows(season.contest.id)).toMatchObject([{ version: 1 }]);
+    await expect(service.getLeaderboard(season.contest.id, season.viewerId)).rejects.toMatchObject({ code: 'CONTEST_FORMAT_MISMATCH' });
   });
 });

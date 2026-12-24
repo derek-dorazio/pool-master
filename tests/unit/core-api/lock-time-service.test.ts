@@ -55,6 +55,9 @@ function serviceOver(slots: EventLockSlot[] | null, now = BEFORE_ALL) {
       findUnfinishedEventLocks: async (sportLeagueId) => { steps.push(`read unfinished ${sportLeagueId}`); return event === null ? [] : [event]; },
       writeLocks: async (writes) => { steps.push('write'); written.push(writes); },
     },
+    schedule: {
+      markScheduleChanged: async (sportEventIds) => { if (sportEventIds.length > 0) steps.push(`schedule ${sportEventIds.join(',')}`); },
+    },
     domainEvents: { collectAll: async (domainEvents) => { said.push(...domainEvents); return { jobs: [MOVED_JOB], jobsFor: () => [], queued: () => undefined }; } },
     toldOfLockMove: { lockMovedReach: async (moved) => { told.push(moved); return TOLD; } },
     logger: { info: (fields: object) => { logged.push(fields); } },
@@ -87,6 +90,16 @@ describe('LockTimeService.refreshEventLocks', () => {
         { gameId: 'game-sun', locksAt: at('2027-10-10T16:55:00Z'), previousLocksAt: null },
       ],
     }]);
+  });
+
+  it('gives an event whose locks moved a new schedule version in the same write, but not one the same write created, whose schedule no board has read yet (#3114)', async () => {
+    const moving = serviceOver([slot({ games: [game()] })]);
+    await moving.service.refreshHeldEventLocks(['event-week-5'], []);
+    expect(moving.steps).toEqual(['read', 'write', 'schedule event-week-5']);
+
+    const created = serviceOver([slot({ games: [game()] })]);
+    await created.service.refreshHeldEventLocks(['event-week-5'], ['event-week-5']);
+    expect(created.steps).toEqual(['read', 'write']);
   });
 
   it('says CONTEST_LOCKS_MOVED, naming each lock written beside the one it replaced, when the feed moves a kickoff later before the lock, and says nothing when no lock moves', async () => {
@@ -203,6 +216,16 @@ describe('LockTimeService.refreshEventLocks', () => {
     expect(dayAgain.written[0]?.games).toEqual([]);
   });
 
+  it('gives the event a new schedule version when the feed restates a timed slot\'s kickoff as another day only, since its lock moves to that day (#3694, #3114)', async () => {
+    const timedLock = timed('2027-10-08T00:10:00Z');
+    const { service, written, steps } = serviceOver([slot({ lock: timedLock, games: [game({ kickoff: onDay('2027-10-11'), lock: timedLock })] })]);
+
+    await service.refreshHeldEventLocks(['event-week-5'], []);
+
+    expect(written[0]?.slots.map(({ seasonSlotId }) => seasonSlotId)).toEqual(['week-5']);
+    expect(steps).toEqual(['read', 'write', 'schedule event-week-5']);
+  });
+
   it('locks a slot whose earliest Game lock is a root admin\'s with that Game kickoff\'s source, not ADMIN, so a later Game move still moves the slot (#3080)', async () => {
     const { service, written } = serviceOver([slot({
       games: [game({ lock: { locksAt: at('2027-10-07T23:00:00Z'), lockSource: LockSource.ADMIN } }), game({ gameId: 'game-sun', kickoff: kick('2027-10-10T17:00:00Z'), lock: timed('2027-10-10T16:55:00Z') })],
@@ -268,7 +291,7 @@ describe('LockTimeService root admin lock moves (#3080)', () => {
 
     await expect(service.setAdminLock('event-week-5', { seasonSlotId: 'week-5' }, at('2027-10-07T00:10:00Z'), ACTOR)).resolves.toEqual({ toldOfMove: TOLD });
 
-    expect(steps).toEqual(['lock SPORT_EVENT', 'read', 'write']);
+    expect(steps).toEqual(['lock SPORT_EVENT', 'read', 'write', 'schedule event-week-5']);
     expect(written).toEqual([{ slots: [{ seasonSlotId: 'week-5', ...admin('2027-10-07T00:10:00Z') }], games: [], now: BEFORE_ALL, jobs: [MOVED_JOB] }]);
     const moved = {
       type: DomainEventType.CONTEST_LOCKS_MOVED,
