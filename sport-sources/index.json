@@ -1,103 +1,124 @@
 {
-  "fetchedAt": "2026-12-24T03:57:18.266Z",
+  "fetchedAt": "2026-12-24T04:21:46.190Z",
   "results": [
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/14/roster",
+      "url": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/athletes/3121427",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
-      "file": "01-site.api.espn.com.txt"
+      "file": "01-sports.core.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/29/roster",
+      "url": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/athletes/4243537",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
-      "file": "02-site.api.espn.com.txt"
+      "file": "02-sports.core.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/9/roster",
+      "url": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/athletes/4035004",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
-      "file": "03-site.api.espn.com.txt"
+      "file": "03-sports.core.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/3/roster",
+      "url": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/athletes/3052897",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
-      "file": "04-site.api.espn.com.txt"
+      "file": "04-sports.core.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/2/roster",
+      "url": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/athletes/3917914",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
-      "file": "05-site.api.espn.com.txt"
+      "file": "05-sports.core.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/30/roster",
+      "url": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/athletes/4362611",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
-      "file": "06-site.api.espn.com.txt"
+      "file": "06-sports.core.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/25/roster",
+      "url": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/athletes/4040774",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
-      "file": "07-site.api.espn.com.txt"
+      "file": "07-sports.core.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/21/roster",
+      "url": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/athletes/3128720",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
-      "file": "08-site.api.espn.com.txt"
+      "file": "08-sports.core.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/24/roster",
+      "url": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/athletes/4239996",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
-      "file": "09-site.api.espn.com.txt"
+      "file": "09-sports.core.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/17/roster",
+      "url": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/athletes/4242558",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
-      "file": "10-site.api.espn.com.txt"
+      "file": "10-sports.core.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/34/roster",
+      "url": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/athletes/8439",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
-      "file": "11-site.api.espn.com.txt"
+      "file": "11-sports.core.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/23/roster",
+      "url": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/athletes/16460",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
-      "file": "12-site.api.espn.com.txt"
+      "file": "12-sports.core.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/7/roster",
+      "url": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/athletes/4243389",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
-      "file": "13-site.api.espn.com.txt"
+      "file": "13-sports.core.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/26/roster",
+      "url": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/athletes/4371733",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
-      "file": "14-site.api.espn.com.txt"
+      "file": "14-sports.core.api.espn.com.txt"
+    },
+    {
+      "url": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/athletes/3051738",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "15-sports.core.api.espn.com.txt"
+    },
+    {
+      "url": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/athletes/4241474",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "16-sports.core.api.espn.com.txt"
+    },
+    {
+      "url": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/athletes/3886598",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "17-sports.core.api.espn.com.txt"
     }
   ]
 }
