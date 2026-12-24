@@ -106,10 +106,13 @@ describe('ContestLifecycle through the event lifecycle', () => {
   });
 });
 
-/** The contest emails' jobs as app.ts wires them: the app's own contest notices over the outbox. */
+/**
+ * The contest emails' jobs as app.ts wires them: the app's own contest notices over the outbox.
+ * Its email waits in the outbox, as on an API-only task, so the sender's delivery stays out of the count.
+ */
 function contestEmailJobs() {
   const logger = fakeLogger();
-  const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(), readConfig: integrationEmailConfig, planEntitlements: integrationPlanEntitlements(), env: process.env, logger });
+  const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(), readConfig: integrationEmailConfig, planEntitlements: integrationPlanEntitlements(), env: process.env, logger, wakesSender: false });
   const notices = createContestNotices(integrationAdapters(), { tiers: integrationTiers(), email, jobs: integrationBackgroundJobs().queue, appBaseUrl: 'https://app.example.test', logger });
   return createContestEmailJobs(integrationAdapters(), { notices, logger, readEmailConfig: () => ({ rescheduleNoticeGapHours: 24 }) });
 }
