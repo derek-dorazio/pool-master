@@ -16,7 +16,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { createGames, createMatches, moveMatchStatus } from '../../../packages/core-api/src/adapters/match-status';
 import { syncGameMoved, syncGameStatus } from '../../support/feed-game-writes';
 import { FEED_SOURCE } from '../../support/fed-facts';
-import { adaptersOver } from '../../support/adapters-over';
+import { adaptersOver, seedUnit } from '../../support/adapters-over';
 import { PrismaProviderSyncFindingRepository, resolveEventRoundNotScoredIn } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { PrismaFieldGameRepository } from '../../../packages/core-api/src/adapters/prisma-field-game-repositories';
 import { PrismaSlotNamePatternRepository } from '../../../packages/core-api/src/adapters/prisma-slot-name-pattern-repository';
@@ -167,7 +167,8 @@ async function gameOf(event: { id: string; sportEventSlotId: string }, game: { s
   }]);
   const feedGame = { id: gameId, sportEventId: event.id, sportEventRoundMatchId: matchId };
   if (game.status !== MATCH_INITIAL_STATUS) await syncGameStatus(prisma, feedGame, game.status);
-  if (game.lastProviderNotificationAt) await adaptersOver(prisma).sportEventRoundMatchGames.recordProviderNotification([gameId], game.lastProviderNotificationAt);
+  const notifiedAt = game.lastProviderNotificationAt;
+  if (notifiedAt) await seedUnit(prisma, async () => adaptersOver(prisma).sportEventRoundMatchGames.recordProviderNotification([gameId], notifiedAt));
   return prisma.sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: gameId } });
 }
 
@@ -708,7 +709,7 @@ async function playerPickContestOn(sportEventId: string, status: ContestStatus) 
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
   const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `BOX${suffix.toUpperCase()}`, name: `Box ${suffix}` } });
-  return createContestRow(prisma, new PrismaContestRepository(prisma, rowLocksOver(prisma)), {
+  return createContestRow(prisma, new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), {
     leagueId: league.id, sportEventIds: [sportEventId], name: `Clutch ${suffix}`, status, contestType: ContestType.CLUTCH_CARD,
   });
 }
@@ -1569,7 +1570,7 @@ async function contestOver(sportEventIds: string[], status: ContestStatus = Cont
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
   const customerLeague = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `SW${suffix.toUpperCase()}`, name: `Starts ${suffix}` } });
-  return createContestRow(prisma, new PrismaContestRepository(prisma, rowLocksOver(prisma)), {
+  return createContestRow(prisma, new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), {
     leagueId: customerLeague.id, sportEventIds, name: `Playoffs ${suffix}`, status, contestType: ContestType.CLUTCH_CARD,
   });
 }
@@ -1803,7 +1804,7 @@ describe('the covered Season slots with no posted start (#3064)', () => {
 
 /** Sets a Game 1's kickoff, which is its Match's (`gameKickoffOf`), as the feed's Game sync would, with how precise the feed sent it. */
 async function kickoffOf(game: { sportEventRoundMatchId: string }, kickoff: Date, precision: StartPrecision = StartPrecision.DATE_TIME): Promise<void> {
-  await adaptersOver(getPrisma()).sportEventRoundMatches.edit(game.sportEventRoundMatchId, { kickoff: { scheduled: { scheduledDate: kickoff, scheduledDatePrecision: precision }, source: FEED_SOURCE } }, NOW);
+  await seedUnit(getPrisma(), async () => adaptersOver(getPrisma()).sportEventRoundMatches.edit(game.sportEventRoundMatchId, { kickoff: { scheduled: { scheduledDate: kickoff, scheduledDatePrecision: precision }, source: FEED_SOURCE } }, NOW));
 }
 
 describe('the covered Games with no kickoff (#3064)', () => {

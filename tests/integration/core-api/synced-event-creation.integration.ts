@@ -359,7 +359,7 @@ describe('Synced event creation', () => {
     /** The member's email of the move to `startsAt`, as its job records it, recorded `hoursAgo` before now. */
     const toldMembers = async (hoursAgo: number, startsAt: string) => {
       const movedTo = new Date(startsAt);
-      const { message } = await new PrismaEmailMessageRepository(prisma, dueRowClaimsOver(prisma)).record({
+      const { message } = await new PrismaEmailMessageRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())).record({
         templateKey: 'CONTEST_EVENT_CHANGED', leagueId: league.id, contestId: contest.id,
         about: { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId: contest.id, sportEventId: moving.id, backgroundJobId: randomUUID(), startsAt: movedTo },
         recipientEmail: `member-${suffix.toLowerCase()}@integration.test`,
@@ -419,7 +419,7 @@ describe('Synced event creation', () => {
     const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `SETL${suffix}`, name: `Settled League ${suffix}`, iconKey: 'TROPHY' } });
     const contest = await prisma.contest.create({ data: { leagueId: league.id, ...(await contestOnEvents(prisma, [event.id])), name: `Settled Contest ${suffix}`, status: 'OPEN', contestType: 'TIERED' } });
     /** The members' email of a move to `startsAt`, as its job records it. */
-    const toldMembers = async (startsAt: Date) => new PrismaEmailMessageRepository(prisma, dueRowClaimsOver(prisma)).record({
+    const toldMembers = async (startsAt: Date) => new PrismaEmailMessageRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())).record({
       templateKey: 'CONTEST_EVENT_CHANGED', leagueId: league.id, contestId: contest.id,
       about: { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId: contest.id, sportEventId: event.id, backgroundJobId: randomUUID(), startsAt },
       recipientEmail: `member-${suffix.toLowerCase()}@integration.test`,

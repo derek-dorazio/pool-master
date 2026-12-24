@@ -4,6 +4,7 @@
  * the commit.
  */
 import { randomUUID } from 'node:crypto';
+import type { AppDatabase } from '../../../packages/core-api/src/core/unit-of-work';
 import type { FastifyInstance } from 'fastify';
 import { buildTestFastify } from '../../support/test-fastify';
 import type { PrismaClient } from '@prisma/client';
@@ -37,6 +38,7 @@ import { PrismaBackgroundJobRepository } from '../../../packages/core-api/src/ad
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { jobHandlers, testCurrentJobStart, testJobStarts, asTestLaidJob } from '../../support/in-memory-background-jobs';
 import { callsLogging, fakeLogger, loggedEntries } from '../../support/fake-logger';
+import { expectingRefusedWrite } from '../refused-write-collector';
 import { dueRowClaimsOver } from '../../support/lock-code';
 
 /** These apps register no auth guard, so no request has a signed-in actor whose row the unit would hold. */
@@ -46,7 +48,7 @@ beforeAll(() => setupIntegrationTests());
 afterAll(() => teardownIntegrationTests());
 
 const DOMAIN = '@unit-of-work.integration.test';
-let refusing: PrismaClient;
+let refusing: AppDatabase;
 
 beforeAll(() => {
   refusing = unitOfWorkClient(getPrisma(), 'refuse');
@@ -205,10 +207,13 @@ describe('unit of work for routes', () => {
       });
     });
 
-    const response = await app.inject({ method: 'GET', url: '/writes' });
+    let answered: { status: number; code: string } | undefined;
+    await expectingRefusedWrite({ model: 'emailSuppression', operation: 'create' }, async () => {
+      const response = await app.inject({ method: 'GET', url: '/writes' });
+      answered = { status: response.statusCode, code: response.json<{ error: { code: string } }>().error.code };
+    });
 
-    expect({ status: response.statusCode, code: response.json<{ error: { code: string } }>().error.code })
-      .toEqual({ status: 500, code: 'WRITE_OUTSIDE_UNIT_OF_WORK' });
+    expect(answered).toEqual({ status: 500, code: 'WRITE_OUTSIDE_UNIT_OF_WORK' });
     expect(loggedEntries(logger.error)).toEqual([expect.objectContaining({ errorCode: 'WRITE_OUTSIDE_UNIT_OF_WORK' })]);
     expect(loggedEntries(logger.error)[0]).toMatchObject({ errorCode: 'WRITE_OUTSIDE_UNIT_OF_WORK', err: { model: 'emailSuppression', operation: 'create' }, data: { route: '/writes' } });
     expect(await suppressed(email)).toBe(false);
@@ -232,10 +237,11 @@ describe('unit of work for routes', () => {
       });
     });
 
-    const response = await app.inject({ method: 'POST', url: '/preview' });
+    let statusCode: number | undefined;
+    await expectingRefusedWrite({ model: 'emailSuppression', operation: 'create' }, async () => { statusCode = (await app.inject({ method: 'POST', url: '/preview' })).statusCode; });
 
     expect(wrapped).toBe(false);
-    expect(response.statusCode).toBe(500);
+    expect(statusCode).toBe(500);
     expect(refused).toMatchObject({ name: 'WriteOutsideUnitOfWorkError' });
     expect(await suppressed(email)).toBe(false);
     await app.close();
@@ -303,13 +309,9 @@ describe('unit of work helpers', () => {
     expect(seen.joined).toBe(seen.first);
   });
 
-  it('refuses a write with no unit of work open with an error naming the model and the operation', () => {
-    let refused: unknown;
-    try {
-      void suppress(refusing, addressOf('outside'));
-    } catch (error) {
-      refused = error;
-    }
+  it('refuses a write with no unit of work open with an error naming the model and the operation', async () => {
+    const refused = await expectingRefusedWrite({ model: 'emailSuppression', operation: 'create' }, () => suppress(refusing, addressOf('outside')));
+
     expect(refused).toMatchObject({ code: 'WRITE_OUTSIDE_UNIT_OF_WORK', model: 'emailSuppression', operation: 'create' });
   });
 
@@ -614,7 +616,7 @@ describe('a job that fetches, then writes (#3005)', () => {
     });
 
     await unitOfWork(refusing, () => queue.enqueueAll([asTestLaidJob(() => releaseSportEventJob(queue, sportEventId))]), JOB_UNIT_OF_WORK);
-    await runner.drain();
+    await expectingRefusedWrite({ model: 'emailSuppression', operation: 'create' }, () => runner.drain());
 
     expect({ wrote, suppressed: await suppressed(email) }).toEqual({ wrote: false, suppressed: false });
     const rows = await getPrisma().backgroundJob.findMany({ where: { sportEventId }, select: { lastError: true } });

@@ -52,6 +52,19 @@ export const TABLE_SCAN_ALLOWANCES: readonly TableScanAllowance[] = [
       + 'events in all. Only that page reads it, and an index cannot narrow a read of every row. (Its seasons are the current Season\'s own span since #2003.)',
   },
   {
+    table: 'sport_events',
+    sqlIncludes: 'FROM "public"."sport_events" WHERE EXISTS(SELECT "t0"."sport_event_id" FROM "public"."sport_event_provider_mappings" AS "t0" WHERE (1=1 AND ("public"."sport_events"."id") = ("t0"."sport_event_id") AND "t0"."sport_event_id" IS NOT NULL)) GROUP BY "public"."sport_events"."sport_league_season_id"',
+    reason: 'The nightly current-Season recompute (#2003) asks which Seasons the sync has made an event in, for every league at once, so it groups every event that has '
+      + 'a provider id by its Season. Only that nightly run reads it. It grows with the events synced: #3752 gives the fact an owner the recompute reads without walking events, '
+      + 'and deletes this entry. (Seen once the repository tests ran on the app\'s client, #3697.)',
+  },
+  {
+    table: 'sport_league_seasons',
+    sqlIncludes: 'FROM "public"."sport_league_seasons" WHERE 1=1 OFFSET',
+    reason: 'The nightly current-Season recompute (#2003) chooses every league\'s current Season from all its Seasons\' spans, so it reads every Season row: one per league per '
+      + 'year, a few hundred in all. Only that nightly run reads it, and an index cannot narrow a read of every row.',
+  },
+  {
     table: 'sport_league_season_competition_slots',
     sqlIncludes: 'SELECT MIN("public"."sport_league_season_competition_slots"."starts_at") AS "_min$starts_at", "public"."sport_league_season_competition_slots"."sport_league_id" FROM "public"."sport_league_season_competition_slots"',
     reason: "The root admin's Sports page (#1847) shows every sport league's next start, the earliest of its Season slots still to be played (#2977), "

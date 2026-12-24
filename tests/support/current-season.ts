@@ -7,7 +7,7 @@
  */
 import type { PrismaClient } from '@prisma/client';
 import { CurrentSeasonRecompute } from '../../packages/core-api/src/modules/sport-catalog/current-season-recompute';
-import { adaptersOver } from './adapters-over';
+import { adaptersOver, seedUnit } from './adapters-over';
 
 /**
  * Runs the current-Season recompute for one league on the middle day of `sportLeagueSeasonId`'s
@@ -24,7 +24,7 @@ export async function makeSeasonCurrent(prisma: PrismaClient, sportLeagueId: str
     },
     setCurrentSeasons: (changes) => repository.setCurrentSeasons(changes),
   });
-  await recompute.purge(new Date((season.startsAt.getTime() + season.endsAt.getTime()) / 2));
+  await seedUnit(prisma, () => recompute.purge(new Date((season.startsAt.getTime() + season.endsAt.getTime()) / 2)));
   const { currentSeasonId } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId }, select: { currentSeasonId: true } });
   if (currentSeasonId !== sportLeagueSeasonId) throw new Error(`Season ${sportLeagueSeasonId} is not current on its own middle day: another Season of league ${sportLeagueId} overlaps it.`);
 }
@@ -35,6 +35,6 @@ export async function makeSeasonCurrent(prisma: PrismaClient, sportLeagueId: str
  */
 export async function putBackCurrentSeasons(prisma: PrismaClient, originals: ReadonlyMap<string, string | null>): Promise<void> {
   for (const [sportLeagueId, currentSeasonId] of originals) {
-    await adaptersOver(prisma).sportLeagueSeasons.setCurrentSeasons([{ sportLeagueId, currentSeasonId }]);
+    await seedUnit(prisma, async () => adaptersOver(prisma).sportLeagueSeasons.setCurrentSeasons([{ sportLeagueId, currentSeasonId }]));
   }
 }

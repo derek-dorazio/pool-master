@@ -22,7 +22,7 @@ import { codeOf } from './narrow';
 import { makeSeasonCurrent } from './current-season';
 import { createEventOnSlots, type SlottedEventInput } from './slotted-events';
 import { dateSyncedSlot, uniqueTestSlotLabel } from './test-slots';
-import { adaptersOver } from './adapters-over';
+import { adaptersOver, seedUnit } from './adapters-over';
 
 export const FIXTURE_TOUR_NAME = 'Fixture Tour (plans/147 test editions)';
 
@@ -235,14 +235,15 @@ export async function seasonSlotOfDefinition(
     sportLeagueSeasonId: edition.sportLeagueSeasonId,
     competition: { competitionId: definition.sportLeagueCompetitionId, phaseId: definition.competition.sportLeaguePhaseId },
   });
-  if (options.isTestData && options.dates !== undefined) {
+  const { dates } = options;
+  if (options.isTestData && dates !== undefined) {
     // A test slot's dates are the root admin's (`createTestSlot`).
     if (!('$transaction' in prisma)) throw new Error('A dated test slot is made on the client, not in a transaction.');
-    const created = await adaptersOver(prisma).sportLeagueSeasons.createTestSlot({
+    const created = await seedUnit(prisma, async () => adaptersOver(prisma).sportLeagueSeasons.createTestSlot({
       sportLeagueId: edition.sportLeagueId, sportLeagueSeasonId: edition.sportLeagueSeasonId, slotDefinitionId: sportLeagueCompetitionSlotId,
-      label: options.label, start: { at: options.dates.startsAt, precision: StartPrecision.DATE_TIME },
-      end: options.dates.endsAt === null ? null : { at: options.dates.endsAt, precision: StartPrecision.DATE_TIME },
-    });
+      label: options.label, start: { at: dates.startsAt, precision: StartPrecision.DATE_TIME },
+      end: dates.endsAt === null ? null : { at: dates.endsAt, precision: StartPrecision.DATE_TIME },
+    }));
     if (created.outcome !== 'CREATED') throw new Error(`The test slot was not made: ${created.outcome}.`);
     return created.slot.id;
   }

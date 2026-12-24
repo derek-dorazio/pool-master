@@ -1,5 +1,7 @@
 import { asTestLaidJob } from '../../support/in-memory-background-jobs';
 import { executeFeedRun } from '../../support/fetch-then-write';
+import type { AppDatabase } from '../../../packages/core-api/src/core/unit-of-work';
+import { appClientOver } from '../../support/adapters-over';
 /**
  * Sync findings (#1999) against real Postgres: one row per kind and subject however often the sync
  * raises it, what a raise does to a resolved or waived finding, the retention cleanup, the startup
@@ -12,7 +14,7 @@ import { holdTransaction, waitUntilBlockedBy } from '../contest-lock';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import {
   BackgroundJobType,
   JobTrigger,
@@ -45,7 +47,7 @@ import { PrismaSlotNamePatternRepository } from '../../../packages/core-api/src/
 import { ProviderRateLimitWatch } from '../../../packages/core-api/src/modules/ingestion/findings/provider-rate-limit-watch';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { SyncFindingRetention } from '../../../packages/core-api/src/modules/ingestion/findings/sync-finding-retention';
-import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationOverrideOffers, integrationParticipantService } from '../helpers';
+import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationOverrideOffers, integrationParticipantService } from '../helpers';
 import { BACKGROUND_JOB_MAX_ATTEMPTS } from '../../../packages/core-api/src/modules/background-jobs';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
@@ -58,7 +60,7 @@ import { createSlottedEvent, createEventOnSlots } from '../../support/slotted-ev
 import { rowLocksOver } from '../../support/lock-code';
 import { fakeLogger } from '../../support/fake-logger';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
-import { JOB_UNIT_OF_WORK, unitOfWorkClient } from '../../../packages/core-api/src/core/unit-of-work';
+import { JOB_UNIT_OF_WORK, outsideUnitOfWork, unitOfWorkClient } from '../../../packages/core-api/src/core/unit-of-work';
 import { syncedBy } from '../../support/selected-mapping';
 import { providerRowsReading } from '../../support/provider-rows-reading';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
@@ -103,7 +105,7 @@ function unmapped(sportLeagueId: string, providerId: string, externalId: string,
 }
 
 describe('the sync findings table', () => {
-  const repository = () => new PrismaProviderSyncFindingRepository(getPrisma());
+  const repository = () => new PrismaProviderSyncFindingRepository(getAppPrisma());
 
   it('keeps one row per kind and subject: a second raise counts the sighting and takes the new severity, and opens nothing new', async () => {
     const league = await golfLeague();
@@ -510,10 +512,10 @@ describe('the sync findings table', () => {
  * The app's client with one interruption: on the first raise only, another writer adds `conflict`
  * between the raise's read and its insert, as a second sync task can.
  */
-function clientRacedOnce(conflict: () => Promise<unknown>): PrismaClient {
+function clientRacedOnce(conflict: () => Promise<unknown>): AppDatabase {
   const prisma = getPrisma();
   let raced = false;
-  return new Proxy(prisma, {
+  return appClientOver(new Proxy(prisma, {
     get(target, property, receiver) {
       if (property !== '$transaction') return Reflect.get(target, property, receiver) as unknown;
       return (run: (tx: Prisma.TransactionClient) => Promise<unknown>) => target.$transaction((tx) => run(new Proxy(tx, {
@@ -533,14 +535,14 @@ function clientRacedOnce(conflict: () => Promise<unknown>): PrismaClient {
         },
       })));
     },
-  });
+  }));
 }
 
 describe('the sync findings table, edge cases', () => {
   it('tries a raise once more when another writer adds the same subject first, and counts the sighting on that row', async () => {
     const league = await golfLeague();
     const provider = await balldontlie();
-    const racer = clientRacedOnce(() => new PrismaProviderSyncFindingRepository(getPrisma()).raise([unmapped(league.id, provider.id, 'g-race')], NOW));
+    const racer = clientRacedOnce(() => outsideUnitOfWork(() => new PrismaProviderSyncFindingRepository(getAppPrisma()).raise([unmapped(league.id, provider.id, 'g-race')], NOW)));
 
     const opened = await new PrismaProviderSyncFindingRepository(racer).raise([unmapped(league.id, provider.id, 'g-race')], NOW);
 
@@ -559,7 +561,7 @@ describe('the sync findings table, edge cases', () => {
   });
 
   it('raises nothing for no findings, and deletes nothing when no finding is old enough', async () => {
-    const repository = new PrismaProviderSyncFindingRepository(getPrisma());
+    const repository = new PrismaProviderSyncFindingRepository(getAppPrisma());
 
     await expect(repository.raise([], NOW)).resolves.toEqual([]);
     await expect(repository.deleteResolvedBatchBefore(NOW, 10)).resolves.toBe(0);
@@ -568,7 +570,7 @@ describe('the sync findings table, edge cases', () => {
   it('answers null for a status change on a finding that is gone, and passes on any other failure', async () => {
     const league = await golfLeague();
     const provider = await balldontlie();
-    const repository = new PrismaProviderSyncFindingRepository(getPrisma());
+    const repository = new PrismaProviderSyncFindingRepository(getAppPrisma());
     const [finding] = await repository.raise([unmapped(league.id, provider.id, 'g-1')], NOW);
     const change = { from: ProviderSyncFindingStatus.OPEN, status: ProviderSyncFindingStatus.RESOLVED, waiveNote: null, changedAt: NOW };
 
@@ -580,7 +582,7 @@ describe('the sync findings table, edge cases', () => {
   it('waits for a sync\'s resolve still in flight on the finding, then moves nothing from the OPEN the admin saw and answers null (#3022)', async () => {
     const league = await golfLeague();
     const provider = await balldontlie();
-    const repository = new PrismaProviderSyncFindingRepository(getPrisma());
+    const repository = new PrismaProviderSyncFindingRepository(getAppPrisma());
     const [finding] = await repository.raise([unmapped(league.id, provider.id, 'g-in-flight')], NOW);
     const admin = await createTestUser({ isRootAdmin: true });
     // The sync's resolve, written and not yet committed.
@@ -598,7 +600,7 @@ describe('the sync findings table, edge cases', () => {
   it('answers as reopened only the findings its guarded write reopened: one an admin waived while the raise was under way stays WAIVED and is not answered', async () => {
     const league = await golfLeague();
     const provider = await balldontlie();
-    const repository = new PrismaProviderSyncFindingRepository(getPrisma());
+    const repository = new PrismaProviderSyncFindingRepository(getAppPrisma());
     const [waived, reopened] = await repository.raise([unmapped(league.id, provider.id, 'g-waived'), unmapped(league.id, provider.id, 'g-reopened')], NOW);
     await getPrisma().providerSyncFinding.updateMany({ where: { id: { in: [waived.id, reopened.id] } }, data: { status: ProviderSyncFindingStatus.RESOLVED } });
     // An admin's waive of the first, written and not yet committed, as the sync sees both again.
@@ -617,7 +619,7 @@ describe('the sync findings table, edge cases', () => {
   it('PrismaProviderSyncFindingRepository.setStatus [leaves-others]: moves a finding from the status the admin saw, and leaves one the sync moved since as the sync left it, answering null (#3022)', async () => {
     const league = await golfLeague();
     const provider = await balldontlie();
-    const repository = new PrismaProviderSyncFindingRepository(getPrisma());
+    const repository = new PrismaProviderSyncFindingRepository(getAppPrisma());
     const [seen, movedSince] = await repository.raise([unmapped(league.id, provider.id, 'g-seen'), unmapped(league.id, provider.id, 'g-moved')], NOW);
     const admin = await createTestUser({ isRootAdmin: true });
     // The sync resolves the second after the admin read it OPEN.
@@ -639,12 +641,12 @@ describe('the startup webhook check', () => {
     const service = new ProviderSyncFindingService({
       jobs: testJobQueue(),
       domainEvents: testDomainEvents(),
-      repository: new PrismaProviderSyncFindingRepository(getPrisma()),
-      offers: integrationOverrideOffers(getPrisma()),
-      queuedJobs: integrationAdapters(getPrisma()).backgroundJobs,
+      repository: new PrismaProviderSyncFindingRepository(getAppPrisma()),
+      offers: integrationOverrideOffers(getAppPrisma()),
+      queuedJobs: integrationAdapters(getAppPrisma()).backgroundJobs,
       providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
-      participants: integrationParticipantService(getPrisma(), testDomainEvents()),
-      slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
+      participants: integrationParticipantService(getAppPrisma(), testDomainEvents()),
+      slotNamePatterns: new PrismaSlotNamePatternRepository(getAppPrisma()),
       now: () => NOW,
     });
     const syncedLeagues = synced.map(({ id }) => ({ id, syncProviders: syncedBy(buildProviderMapping({ providerCode: ProviderCode.BALLDONTLIE })) }));
@@ -669,12 +671,12 @@ describe('the startup webhook check, a league dropped from the synced set', () =
     const service = new ProviderSyncFindingService({
       jobs: testJobQueue(),
       domainEvents: testDomainEvents(),
-      repository: new PrismaProviderSyncFindingRepository(getPrisma()),
-      offers: integrationOverrideOffers(getPrisma()),
-      queuedJobs: integrationAdapters(getPrisma()).backgroundJobs,
+      repository: new PrismaProviderSyncFindingRepository(getAppPrisma()),
+      offers: integrationOverrideOffers(getAppPrisma()),
+      queuedJobs: integrationAdapters(getAppPrisma()).backgroundJobs,
       providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
-      participants: integrationParticipantService(getPrisma(), testDomainEvents()),
-      slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
+      participants: integrationParticipantService(getAppPrisma(), testDomainEvents()),
+      slotNamePatterns: new PrismaSlotNamePatternRepository(getAppPrisma()),
       now: () => NOW,
     });
     const synced = (ids: string[]) => ids.map((id) => ({ id, syncProviders: syncedBy(buildProviderMapping({ providerCode: ProviderCode.BALLDONTLIE })) }));
@@ -749,7 +751,7 @@ describe('the sync findings routes (contract)', () => {
   async function seedUnmappedFinding() {
     const league = await golfLeague();
     const provider = await balldontlie();
-    const [finding] = await new PrismaProviderSyncFindingRepository(getPrisma()).raise([{ ...unmapped(league.id, provider.id, `golfer-${randomUUID().slice(0, 6)}`), providerValueName: 'Avery Hart' }], NOW);
+    const [finding] = await new PrismaProviderSyncFindingRepository(getAppPrisma()).raise([{ ...unmapped(league.id, provider.id, `golfer-${randomUUID().slice(0, 6)}`), providerValueName: 'Avery Hart' }], NOW);
     return { league, provider, findingId: finding.id };
   }
 
@@ -786,7 +788,7 @@ describe('the sync findings routes (contract)', () => {
     const league = await golfLeague();
     const otherLeague = await golfLeague();
     const provider = await balldontlie();
-    const repository = new PrismaProviderSyncFindingRepository(getPrisma());
+    const repository = new PrismaProviderSyncFindingRepository(getAppPrisma());
     // Raised oldest first, so most-recently-seen order alone would list the information-only one first.
     const [error] = await repository.raise([unmapped(league.id, provider.id, 'golfer-error', ProviderSyncFindingSeverity.ERROR)], new Date(NOW.getTime() - 2 * DAY_MS));
     const [warning] = await repository.raise([unmapped(otherLeague.id, provider.id, 'golfer-warning', ProviderSyncFindingSeverity.WARNING)], new Date(NOW.getTime() - DAY_MS));
@@ -873,7 +875,7 @@ describe('the sync findings routes (contract)', () => {
     const nameFinding = (providerValue: string) => ({
       kind: ProviderSyncFindingKind.SLOT_NAME_UNMATCHED, severity: ProviderSyncFindingSeverity.INFO, sportLeagueId: league.id, sportEventId: null, providerId: provider.id, providerValue, providerValueName: providerValue,
     });
-    const [finding, taken] = await new PrismaProviderSyncFindingRepository(prisma).raise([nameFinding('memorial tournament'), nameFinding('the memorial tournament')], NOW);
+    const [finding, taken] = await new PrismaProviderSyncFindingRepository(getAppPrisma()).raise([nameFinding('memorial tournament'), nameFinding('the memorial tournament')], NOW);
     const link = (findingId: string, slotDefinitionId: string) => getApp().inject({ method: 'POST', url: `/api/v1/ingestion/sync-findings/${findingId}/slot-link`, headers: rootAdmin.headers, payload: { slotDefinitionId } });
 
     const choicesRes = await getApp().inject({ method: 'GET', url: `/api/v1/ingestion/sync-findings/${finding.id}/slot-choices`, headers: rootAdmin.headers });
@@ -900,7 +902,7 @@ describe('the sync findings routes (contract)', () => {
     // The league's sync now reads its second mapping to BALLDONTLIE.
     const selected = await syncLeagueTo(prisma, league.id, 'nfl');
     const read = await nameSlotDefinitionFor(prisma, { sportLeagueId: league.id, sportLeagueProviderMappingId: selected, pattern: 'u.s. open', seasonIds: [seasonId], covered: false });
-    const [finding] = await new PrismaProviderSyncFindingRepository(prisma).raise([{
+    const [finding] = await new PrismaProviderSyncFindingRepository(getAppPrisma()).raise([{
       kind: ProviderSyncFindingKind.SLOT_NAME_UNMATCHED, severity: ProviderSyncFindingSeverity.INFO, sportLeagueId: league.id, sportEventId: null, providerId: provider.id, providerValue: 'us open', providerValueName: 'US Open',
     }], NOW);
 
@@ -923,7 +925,7 @@ describe('the sync findings routes (contract)', () => {
     const sportLeagueProviderMappingId = await syncLeagueTo(prisma, league.id, 'pga');
     const [seasonId] = await syncSeasonsTo(prisma, league.id, sportLeagueProviderMappingId, [2027]);
     const memorial = await nameSlotDefinitionFor(prisma, { sportLeagueId: league.id, sportLeagueProviderMappingId, pattern: 'the memorial tournament', seasonIds: [seasonId], covered: false });
-    const [finding] = await new PrismaProviderSyncFindingRepository(prisma).raise([{
+    const [finding] = await new PrismaProviderSyncFindingRepository(getAppPrisma()).raise([{
       kind: ProviderSyncFindingKind.SLOT_NAME_UNMATCHED, severity: ProviderSyncFindingSeverity.INFO, sportLeagueId: league.id, sportEventId: null, providerId: provider.id, providerValue: 'memorial tournament', providerValueName: 'Memorial Tournament',
     }], NOW);
 
@@ -979,7 +981,7 @@ describe('the sync findings routes (contract)', () => {
   it('resolves an unmapped participant finding when its feed id is mapped through the participant\'s own mapping route, leaving another feed id\'s finding open', async () => {
     const rootAdmin = await createTestUser({ isRootAdmin: true });
     const { league, provider, findingId } = await seedUnmappedFinding();
-    const [other] = await new PrismaProviderSyncFindingRepository(getPrisma()).raise([unmapped(league.id, provider.id, `golfer-${randomUUID().slice(0, 6)}`)], NOW);
+    const [other] = await new PrismaProviderSyncFindingRepository(getAppPrisma()).raise([unmapped(league.id, provider.id, `golfer-${randomUUID().slice(0, 6)}`)], NOW);
     const prisma = getPrisma();
     const { providerValue } = await prisma.providerSyncFinding.findUniqueOrThrow({ where: { id: findingId } });
     const participant = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Avery Hart', participantType: 'INDIVIDUAL' } });
@@ -1001,7 +1003,7 @@ describe('the sync findings routes (contract)', () => {
     const rootAdmin = await createTestUser({ isRootAdmin: true });
     const league = await golfLeague();
     const provider = await balldontlie();
-    const repository = new PrismaProviderSyncFindingRepository(getPrisma());
+    const repository = new PrismaProviderSyncFindingRepository(getAppPrisma());
     const [, , resolved] = await repository.raise([
       unmapped(league.id, provider.id, 'w-1'),
       unmapped(league.id, provider.id, 'e-1', ProviderSyncFindingSeverity.ERROR),
@@ -1030,16 +1032,16 @@ describe('the failed sync finding (#2092)', () => {
     const league = await golfLeague();
     const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { sportLeagueId: league.id })), name: 'Failing Open', slots: [{ startsAt: NOW }] });
     const provider = await balldontlie();
-    const syncRuns = new PrismaProviderSyncRunRepository(prisma);
+    const syncRuns = new PrismaProviderSyncRunRepository(getAppPrisma());
     const findings = new ProviderSyncFindingService({
       jobs: testJobQueue(),
       domainEvents: testDomainEvents(),
-      repository: new PrismaProviderSyncFindingRepository(prisma),
-      offers: integrationOverrideOffers(prisma),
-      queuedJobs: integrationAdapters(prisma).backgroundJobs,
+      repository: new PrismaProviderSyncFindingRepository(getAppPrisma()),
+      offers: integrationOverrideOffers(getAppPrisma()),
+      queuedJobs: integrationAdapters(getAppPrisma()).backgroundJobs,
       providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
-      participants: integrationParticipantService(prisma, testDomainEvents()),
-      slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),
+      participants: integrationParticipantService(getAppPrisma(), testDomainEvents()),
+      slotNamePatterns: new PrismaSlotNamePatternRepository(getAppPrisma()),
       now: () => NOW,
     });
     const ledger = new ProviderSyncRunLedger(syncRuns, () => new Date(), undefined, findings);
@@ -1084,16 +1086,16 @@ describe('the failed sync finding (#2092)', () => {
     const league = await golfLeague();
     const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { sportLeagueId: league.id })), name: 'Abandoned Open', slots: [{ startsAt: NOW }] });
     const provider = await balldontlie();
-    const syncRuns = new PrismaProviderSyncRunRepository(prisma);
+    const syncRuns = new PrismaProviderSyncRunRepository(getAppPrisma());
     const ledger = new ProviderSyncRunLedger(syncRuns, () => new Date(), undefined, new ProviderSyncFindingService({
       jobs: testJobQueue(),
       domainEvents: testDomainEvents(),
-      repository: new PrismaProviderSyncFindingRepository(prisma),
-      offers: integrationOverrideOffers(prisma),
-      queuedJobs: integrationAdapters(prisma).backgroundJobs,
+      repository: new PrismaProviderSyncFindingRepository(getAppPrisma()),
+      offers: integrationOverrideOffers(getAppPrisma()),
+      queuedJobs: integrationAdapters(getAppPrisma()).backgroundJobs,
       providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
-      participants: integrationParticipantService(prisma, testDomainEvents()),
-      slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),
+      participants: integrationParticipantService(getAppPrisma(), testDomainEvents()),
+      slotNamePatterns: new PrismaSlotNamePatternRepository(getAppPrisma()),
       now: () => NOW,
     }));
     // A field sync job every try of which stopped mid-run, its last try's run still IN_PROGRESS: the next claim gives up on it.

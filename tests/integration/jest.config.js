@@ -37,7 +37,7 @@ module.exports = {
   globalSetup: '<rootDir>/tests/integration/global-setup.cjs',
   // Records which core-api query calls each file runs, for the repository query gate
   // (rules/testing-rules.md §9C, scripts/check-query-call-sites.mjs).
-  setupFilesAfterEnv: ['<rootDir>/tests/integration/query-call-site-recorder.ts'],
+  setupFilesAfterEnv: ['<rootDir>/tests/integration/query-call-site-recorder.ts', '<rootDir>/tests/integration/refused-write-collector.ts'],
   // #2441 — `--shard` splits by recorded file duration, not by file count.
   testSequencer: '<rootDir>/tests/support/duration-sequencer.cjs',
   testTimeout: 30_000,
