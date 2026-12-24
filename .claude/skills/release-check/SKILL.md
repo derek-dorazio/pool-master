@@ -49,9 +49,9 @@ DB-backed failure means.
   migration; an allowance is only for a scan that is right on purpose
   (`rules/model-change-rules.md` *Indexes Follow The Reads And The Foreign Keys*).
 - **A functional test fails on the query budget** → the route it names made more queries
-  than the budget. Batch the reads the route makes per row; the allow-list is for routes
-  that already have a ticket, never a way past the check — `rules/testing-rules.md` §6
-  *Backend Functional API Tests*.
+  than its limit. Batch the reads the route makes per row. A write route's `queryCeiling` is
+  its measured honest cost with a scaling case, never a way past the check —
+  `rules/testing-rules.md` §6 *Backend Functional API Tests*.
 - **Lint fails** → no warn tier exists, so there is no "I'll fix it later" state. A rule at
   0 findings stays at 0.
 - **`poolmaster/no-query-in-loop` fails** → a repository or Prisma call runs once per row.

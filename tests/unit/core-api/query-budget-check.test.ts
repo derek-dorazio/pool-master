@@ -1,18 +1,20 @@
 import { REQUEST_QUERY_BUDGET } from '../../../packages/core-api/src/core/request-query-usage';
-import { QueryBudgetViolationSchema, StaleAllowListEntrySchema, staleAllowListEntries, startQueryBudgetRecorder, type QueryBudgetRecorder, type QueryBudgetViolation, type StaleAllowListEntry } from '../../support/query-budget';
+import { QueryBudgetViolationSchema, UnneededCeilingSchema, startQueryBudgetRecorder, unneededCeilings, type QueryBudgetRecorder, type QueryBudgetViolation, type UnneededCeiling } from '../../support/query-budget';
 import { z } from 'zod';
 
-// The functional suite's query budget check (#1244): which requests it fails on, and which
-// allow-list entries it reports as stale once a full run never saw their route over budget.
+// The functional suite's query budget check (#1244): which requests it fails on, against the
+// budget or the route's own declared ceiling (#3830), and which declared ceilings it reports as
+// unneeded once a full run never saw their route over the budget.
 
-const ALLOWED = 'POST /api/v1/events/:eventId/participants';
-const ALLOW_LIST = { [ALLOWED]: { ticket: 1252 } };
+const DECLARED = 'PATCH /api/v1/events/:eventId/participants';
+const CEILING = REQUEST_QUERY_BUDGET + 10;
 
-describe('functional query budget check (#1244)', () => {
+describe('functional query budget check (#1244, #3830)', () => {
   let recorder: QueryBudgetRecorder;
 
   beforeEach(async () => {
-    recorder = await startQueryBudgetRecorder(ALLOW_LIST);
+    recorder = await startQueryBudgetRecorder();
+    recorder.declare(DECLARED, CEILING);
   });
 
   afterEach(async () => {
@@ -24,44 +26,49 @@ describe('functional query budget check (#1244)', () => {
     return z.array(QueryBudgetViolationSchema).parse(await response.json());
   }
 
-  async function stale(): Promise<StaleAllowListEntry[]> {
-    const response = await fetch(`${recorder.url}/stale`);
-    return z.object({ stale: z.array(StaleAllowListEntrySchema) }).parse(await response.json()).stale;
+  async function unneeded(): Promise<UnneededCeiling[]> {
+    const response = await fetch(`${recorder.url}/unneeded`);
+    return z.object({ unneeded: z.array(UnneededCeilingSchema) }).parse(await response.json()).unneeded;
   }
 
-  it('hands over each request over budget once, and nothing for one at the budget or an allowed route', async () => {
-    recorder.observe('GET /api/v1/leagues/:id', REQUEST_QUERY_BUDGET);
-    recorder.observe('GET /api/v1/leagues', REQUEST_QUERY_BUDGET + 1);
-    recorder.observe(ALLOWED, REQUEST_QUERY_BUDGET + 50);
+  it('hands over each request over its limit once, and nothing for one at the budget or a declared route within its ceiling', async () => {
+    recorder.observe('GET /api/v1/leagues/:id', REQUEST_QUERY_BUDGET, REQUEST_QUERY_BUDGET);
+    recorder.observe('GET /api/v1/leagues', REQUEST_QUERY_BUDGET + 1, REQUEST_QUERY_BUDGET);
+    recorder.observe(DECLARED, CEILING, CEILING);
 
-    expect(await take()).toEqual([{ route: 'GET /api/v1/leagues', queryCount: REQUEST_QUERY_BUDGET + 1 }]);
+    expect(await take()).toEqual([{ route: 'GET /api/v1/leagues', queryCount: REQUEST_QUERY_BUDGET + 1, limit: REQUEST_QUERY_BUDGET }]);
     expect(await take()).toEqual([]);
   });
 
-  it('reports an allow-list entry as stale when its route was not called', async () => {
-    expect(await stale()).toEqual([{ route: ALLOWED, ticket: 1252, mostQueries: null }]);
+  it('fails a declared route that runs over its own ceiling, naming the ceiling', async () => {
+    recorder.observe(DECLARED, CEILING + 1, CEILING);
+
+    expect(await take()).toEqual([{ route: DECLARED, queryCount: CEILING + 1, limit: CEILING }]);
   });
 
-  it('reports an allow-list entry as stale when its route never went over budget', async () => {
-    recorder.observe(ALLOWED, 3);
-    recorder.observe(ALLOWED, REQUEST_QUERY_BUDGET);
-
-    expect(await stale()).toEqual([{ route: ALLOWED, ticket: 1252, mostQueries: REQUEST_QUERY_BUDGET }]);
+  it('reports a declared ceiling as unneeded when its route was not called', async () => {
+    expect(await unneeded()).toEqual([{ route: DECLARED, statements: CEILING, mostQueries: null }]);
   });
 
-  it('keeps an allow-list entry whose route went over budget at least once', async () => {
-    recorder.observe(ALLOWED, 3);
-    recorder.observe(ALLOWED, REQUEST_QUERY_BUDGET + 1);
-    recorder.observe(ALLOWED, 3);
+  it('reports a declared ceiling as unneeded when its route never went over the budget', async () => {
+    recorder.observe(DECLARED, 3, CEILING);
+    recorder.observe(DECLARED, REQUEST_QUERY_BUDGET, CEILING);
 
-    expect(await stale()).toEqual([]);
+    expect(await unneeded()).toEqual([{ route: DECLARED, statements: CEILING, mostQueries: REQUEST_QUERY_BUDGET }]);
   });
 
-  it('lists only the stale entries of a longer allow-list', () => {
+  it('keeps a declared ceiling whose route went over the budget at least once', async () => {
+    recorder.observe(DECLARED, 3, CEILING);
+    recorder.observe(DECLARED, REQUEST_QUERY_BUDGET + 1, CEILING);
+    recorder.observe(DECLARED, 3, CEILING);
+
+    expect(await unneeded()).toEqual([]);
+  });
+
+  it('lists only the unneeded ceilings of several declared', () => {
+    const declared = new Map([['PUT /a', REQUEST_QUERY_BUDGET + 4], ['PUT /b', REQUEST_QUERY_BUDGET + 2]]);
     const seen = new Map([['PUT /a', REQUEST_QUERY_BUDGET + 4], ['PUT /b', 2]]);
 
-    expect(staleAllowListEntries({ 'PUT /a': { ticket: 1 }, 'PUT /b': { ticket: 2 } }, seen)).toEqual([
-      { route: 'PUT /b', ticket: 2, mostQueries: 2 },
-    ]);
+    expect(unneededCeilings(declared, seen)).toEqual([{ route: 'PUT /b', statements: REQUEST_QUERY_BUDGET + 2, mostQueries: 2 }]);
   });
 });

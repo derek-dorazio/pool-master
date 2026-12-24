@@ -14,7 +14,7 @@ import {
 } from '../support/smtp-sink';
 import { FUNCTIONAL_APP_BASE_URL } from './state';
 import { startQueryBudgetRecorder, type QueryBudgetRecorder } from '../support/query-budget';
-import { QUERY_BUDGET_ALLOW_LIST } from './query-budget-allow-list';
+import { REQUEST_QUERY_BUDGET } from '../../packages/core-api/src/core/request-query-usage';
 import { codeOf } from '../support/narrow';
 import { z } from 'zod';
 import { setFirstRootAdminSignIn } from '../support/first-root-admin-sign-in';
@@ -103,13 +103,23 @@ function activeRunsExist(): boolean {
 }
 
 /**
- * Shows the recorder every request's query count (#1244): one over budget and not on the
- * allow-list is a violation the suite takes after every test (tests/functional/query-budget-check.ts).
+ * Shows the recorder every request's query count (#1244): one over its route's limit (the declared
+ * `queryCeiling`, else the budget, #3830) is a violation the suite takes after every test
+ * (tests/functional/query-budget-check.ts), and each declared ceiling, for the full run's check.
  * Observed on send, before the test sees its response, so the check after the test always finds it.
  */
 function observeQueryBudget(app: FastifyInstance, recorder: QueryBudgetRecorder): void {
+  // Each route's declared ceiling (#3830), so the run can fail on one its route never needed.
+  app.addHook('onRoute', (route) => {
+    const ceiling = route.queryCeiling;
+    if (ceiling === undefined) return;
+    for (const method of Array.isArray(route.method) ? route.method : [route.method]) {
+      recorder.declare(`${method} ${route.url}`, ceiling.statements);
+    }
+  });
   app.addHook('onSend', (request, _reply, payload, done) => {
-    recorder.observe(`${request.method} ${request.routeOptions.url ?? request.url}`, request.queryUsage?.queryCount ?? 0);
+    const usage = request.queryUsage;
+    recorder.observe(`${request.method} ${request.routeOptions.url ?? request.url}`, usage?.queryCount ?? 0, usage?.limit ?? REQUEST_QUERY_BUDGET);
     done(null, payload);
   });
 }
@@ -145,7 +155,7 @@ const spawnerPid = Number(process.env.FUNCTIONAL_SPAWNER_PID) || process.ppid;
 async function main(): Promise<void> {
   smtpSink = await startSmtpSinkServer();
   mailInbox = await startMailInboxServer(smtpSink);
-  queryBudgetRecorder = await startQueryBudgetRecorder(QUERY_BUDGET_ALLOW_LIST);
+  queryBudgetRecorder = await startQueryBudgetRecorder();
   process.env.EMAIL_PROVIDER = 'smtp';
   process.env.SMTP_HOST = '127.0.0.1';
   process.env.SMTP_PORT = String(smtpSink.port);

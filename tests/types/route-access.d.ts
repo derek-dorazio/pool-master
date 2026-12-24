@@ -19,6 +19,7 @@ import type {
   RouteGenericInterface,
 } from 'fastify';
 import type { NoScreen, RouteAccess } from '../../packages/core-api/src/plugins/route-access';
+import type { QueryCeiling } from '../../packages/core-api/src/core/request-query-usage';
 
 declare module 'fastify' {
   interface RouteShorthandOptions<
@@ -41,5 +42,7 @@ declare module 'fastify' {
      * (`x-changes-nothing`), which makes the web client's generator give it query options.
      */
     changesNothing?: true;
+    /** A write route's declared query ceiling (#3830; `packages/core-api/types/route-access.d.ts`). */
+    queryCeiling?: QueryCeiling;
   }
 }

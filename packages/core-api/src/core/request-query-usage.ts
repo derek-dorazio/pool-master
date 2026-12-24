@@ -9,13 +9,41 @@ import type { PrismaClient } from '@prisma/client';
  */
 export const REQUEST_QUERY_BUDGET = 26;
 
+/**
+ * A write route's own query ceiling (#3830), declared on the route beside its access: the measured
+ * number of Prisma queries its costliest honest case makes, where that is over
+ * `REQUEST_QUERY_BUDGET`. It is the number, not a round one with headroom, and `why` says what the
+ * statements over the budget buy. A read route cannot declare one (a slow read is fixed), and the
+ * route has a 2-against-20 scaling case (rules/testing-rules.md §9B), so a ceiling holds a fixed
+ * cost and never a read per row.
+ */
+export interface QueryCeiling {
+  /** The most Prisma queries one request of the route may make: more than the budget. */
+  readonly statements: number;
+  /** What the queries over the budget buy, as one sentence that reads on its own in the API document. */
+  readonly why: string;
+}
+
+/** The most Prisma queries a request of a route may make: its declared ceiling, or the budget. */
+export function queryLimitOf(ceiling: QueryCeiling | undefined): number {
+  return ceiling?.statements ?? REQUEST_QUERY_BUDGET;
+}
+
+/** The sentence a route with a query ceiling adds to its description, generated from its declaration (#3830). */
+export function queryCeilingSentence({ statements, why }: QueryCeiling): string {
+  return `It may make up to ${statements} database queries, over the per-request budget of ${REQUEST_QUERY_BUDGET}: ${why}`;
+}
+
 /** The Prisma queries one request made, and the time spent waiting on them. */
 export class RequestQueryUsage {
   private count = 0;
   private waitedMs = 0;
 
-  /** `within`: the usage open around this one, which each query here counts into as well. */
-  constructor(private readonly within?: RequestQueryUsage) {}
+  /**
+   * `within`: the usage open around this one, which each query here counts into as well.
+   * `limit`: the most queries the request may make, from `queryLimitOf` its route.
+   */
+  constructor(private readonly within?: RequestQueryUsage, readonly limit: number = REQUEST_QUERY_BUDGET) {}
 
   get queryCount(): number {
     return this.count;
@@ -27,7 +55,7 @@ export class RequestQueryUsage {
   }
 
   get overBudget(): boolean {
-    return this.count > REQUEST_QUERY_BUDGET;
+    return this.count > this.limit;
   }
 
   record(elapsedMs: number): void {

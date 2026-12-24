@@ -20,7 +20,7 @@ import { ProviderSyncFindingCountsResponseSchema, SeasonSlotBracketSeatsResponse
 import { get, okBody } from '../list-route-seeds';
 // The response as the OpenAPI document states it (contract verification, testing-rules §4).
 import { zSportEventUnplacedGamesResponse } from '@poolmaster/contract/sdk/schemas';
-import { describeScalingDifference, expectConstantQueries, expectSameStatementCount, LARGE_SEED, measureQueryScaling, SMALL_SEED } from '../query-scaling';
+import { describeScalingDifference, expectConstantQueries, expectSameStatementCount, expectSameStatementCountBesidePerRowWrite, LARGE_SEED, measureQueryScaling, SMALL_SEED } from '../query-scaling';
 import { post, reg } from '../../support/provider-places';
 import { expectDefined } from '../../support/expect-defined';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
@@ -1375,6 +1375,27 @@ describe('Provider game slate (#1728)', () => {
       seed: async (rows) => ({ ...(await seatedPlayoff(new Set(), rows)), rootAdmin: await createTestUser({ isRootAdmin: true }) }),
       call: ({ semifinal, rootAdmin }) => get(`/api/v1/events/season-slots/${semifinal.id}/bracket-seats`, rootAdmin),
       rowsShown: (response) => okBody(response, SeasonSlotBracketSeatsResponseSchema).slot.seats.length,
+    });
+  });
+
+  // The route declares a query ceiling over the per-request budget (#3830): each seat's team is an
+  // update of its own (#1308), and nothing else grows with the seats.
+  it('sets every seat of a Season slot with one update per seat and the same statements besides for 2 seats as for 20', async () => {
+    await expectSameStatementCountBesidePerRowWrite({
+      route: 'PUT /api/v1/events/season-slots/{seasonSlotId}/bracket-seats',
+      seed: async (rows) => {
+        const playoff = await seatedPlayoff(new Set(), rows);
+        const seats = await getPrisma().sportLeagueSeasonCompetitionSlotBracketSeat.findMany({ where: { sportLeagueSeasonCompetitionSlotId: playoff.semifinal.id }, select: { id: true, seed: true } });
+        return { ...playoff, seats, rootAdmin: await createTestUser({ isRootAdmin: true }) };
+      },
+      call: ({ semifinal, seats, participantOf, rootAdmin }) => getApp().inject({
+        method: 'PUT',
+        url: `/api/v1/events/season-slots/${semifinal.id}/bracket-seats`,
+        headers: rootAdmin.headers,
+        payload: { seats: seats.map((seat) => ({ seatId: seat.id, participantId: expectDefined(participantOf.get(expectDefined(seat.seed))) })) },
+      }),
+      rowsShown: (response) => okBody(response, SeasonSlotBracketSeatsResponseSchema).slot.seats.filter((seat) => seat.participantId !== null).length,
+      perRowWrite: { table: 'sport_league_season_competition_slot_bracket_seats', perRow: 1, waitsOn: '#1308' },
     });
   });
 
