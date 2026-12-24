@@ -135,7 +135,7 @@ describe('SDK Functional: Horse racing Win/Place/Show', () => {
     await sendCommittedSet(a, set, 'AFTER_PLAY');
     const officialField = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
     const placeOfHorse = Object.fromEntries(officialField.map((row) => [row.participant.name, row.standing?.displayPosition ?? null]));
-    expect([placeOfHorse['Golden Tempo'], placeOfHorse.Renegade, placeOfHorse.Ocelli]).toEqual(['1', '2', '3']);
+    expect([placeOfHorse['Golden Tempo'], placeOfHorse['Renegade'], placeOfHorse['Ocelli']]).toEqual(['1', '2', '3']);
     expect(SCRATCHED.map((horse) => placeOfHorse[horse])).toEqual(SCRATCHED.map(() => null));
     expect(officialField.map((row) => row.race?.isOfficial)).toEqual(officialField.map(() => true));
 

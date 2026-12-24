@@ -293,7 +293,7 @@ describe('sport league handlers', () => {
       readEventFacts: (sportLeagueId) => known(sportLeagueId, {
         league: pageLeague,
         events: [{
-          id: 'e1', name: 'The Open', weekName: null, sportLeagueSeasonId: 'season-2026', startDate: AT, endDate: null, status: 'SCHEDULED' as const, isTestData: false, slots: [], releasedAt: null, lastReleaseCheck: null,
+          id: 'e1', name: 'The Open', weekName: null, sportLeagueSeasonId: 'season-2026', startDate: AT, endDate: null, status: 'SCHEDULED' as const, isTestData: false, slots: [], kindSyncProviders: [], releasedAt: null, lastReleaseCheck: null,
         }],
         fieldSizes: new Map(),
         latestRunsByEvent: new Map(),
@@ -368,12 +368,12 @@ describe('sport league handlers', () => {
   });
 
   it('creates a test slot with 201, its dates read from the request\'s strings and an omitted end as none, and deletes one with 204', async () => {
-    const created = await callHandler(handlers.createTestSlot, stubRequest({ params, body: { slotDefinitionId: 'def-1', label: 'QA run', startsAt: AT.toISOString() } }));
+    const created = await callHandler(handlers.createTestSlot, stubRequest({ params, body: { slotDefinitionId: 'def-1', label: 'QA run', start: { at: AT.toISOString(), precision: StartPrecision.DATE_TIME } } }));
     const deleted = await callHandler(handlers.deleteTestSlot, stubRequest({ params: { sportLeagueId: 'sl1', seasonSlotId: 'slot-1' } }));
 
     expect(created.statusCode).toBe(201);
     expect(created.body).toMatchObject({ slot: { id: 'slot-1', isTestData: true, startsAt: AT.toISOString(), endsAt: null } });
-    expect(service.createTestSlot).toHaveBeenCalledWith('sl1', { slotDefinitionId: 'def-1', label: 'QA run', startsAt: AT, endsAt: null });
+    expect(service.createTestSlot).toHaveBeenCalledWith('sl1', { slotDefinitionId: 'def-1', label: 'QA run', start: { at: AT, precision: StartPrecision.DATE_TIME }, end: null });
     expect(deleted.statusCode).toBe(204);
     expect(service.deleteTestSlot).toHaveBeenCalledWith('sl1', 'slot-1');
   });

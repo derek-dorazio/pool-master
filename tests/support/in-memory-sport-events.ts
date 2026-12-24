@@ -54,7 +54,7 @@ import type { SportEventServiceDeps } from '../../packages/core-api/src/modules/
 import { EventFactEntries } from '../../packages/core-api/src/modules/events/event-fact-entries';
 import { AdminOverrideEntries } from '../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { factAt } from './standing-overrides';
-import { AdminOverrideStatus, type AdminOverrideFact, type AdminOverrideKey, type AdminOverrideScope, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { AdminOverrideStatus, type AdminOverrideFact, type AdminOverrideKey, type AdminOverrideScope, type StandingAdminOverride, isInField } from '@poolmaster/shared/domain';
 import { type CompetitionFormat, type HandEntryState, StartPrecision, sportEventEndsBy, type StartWithPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, isRoundOfMatchesCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
@@ -793,7 +793,7 @@ export class InMemorySportEvents {
       writeFacts: unexercised('ParticipantRepository.writeFacts'),
       addFedParticipants: unexercised('ParticipantRepository.addFedParticipants'),
       findByIds: async (ids) => this.participants.filter((row) => ids.includes(row.id)).sort((left, right) => compareText(left.name, right.name)),
-      search: async () => [...this.participants],
+      ofSportLeague: unexercised('ParticipantRepository.ofSportLeague'),
       // Best rank first, unranked last by name, as the adapter orders them.
       findBySportLeague: async (sportLeagueId, testData = false) => this.participants
         .filter((row) => row.sportLeagueId === sportLeagueId && row.isTestData === testData)
@@ -1187,7 +1187,7 @@ export class InMemorySportEvents {
       // The fake keeps team (FIELD) sets only.
       countValuations: async (sportEventSlotIds, setKinds) => this.tierRows
         .filter((row) => setKinds.includes(TierSetKind.FIELD) && sportEventSlotIds.includes(row.sportEventSlotId))
-        .map((tier) => ({ sportEventSlotId: tier.sportEventSlotId, setKind: TierSetKind.FIELD, sportEventSlotTierId: tier.id, count: this.valuationRows.filter((valuation) => valuation.sportEventSlotTierId === tier.id).length }))
+        .map((tier) => ({ sportEventSlotId: tier.sportEventSlotId, setKind: TierSetKind.FIELD, sportEventSlotTierId: tier.id, count: this.valuationRows.filter((valuation) => valuation.sportEventSlotTierId === tier.id && this.field.some((row) => row.id === valuation.sportEventParticipantId && isInField(row))).length }))
         .filter(({ count }) => count > 0),
     };
   }

@@ -2,7 +2,7 @@ import { sportPlay } from '../../support/sport-play';
 import { namedAt } from '../../support/standing-overrides';
 import { expect } from '@jest/globals';
 import type { SportLeagueSeasonRepository, SportLeagueSyncProvidersWrite, UnfinishedPlayerPickContests } from '@poolmaster/shared/db';
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, BackgroundJobStatus, BackgroundJobType, JobTrigger, type AdminOverrideLocation, ContestType, FieldOrderBasis, ProviderCode, ProviderSyncFindingSeverity, ProviderSyncKind, Sport, ProviderSyncStart, SyncProviderChangeBlocker, SyncProviderChangeState, SyncSwitchNewProviderValue, SyncSwitchOverrideOutcome } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, BackgroundJobStatus, BackgroundJobType, JobTrigger, type AdminOverrideLocation, ContestType, FieldOrderBasis, ProviderCode, ProviderSyncFindingSeverity, ProviderSyncKind, Sport, ProviderSyncStart, SyncProviderChangeBlocker, SyncProviderChangeState, SyncSwitchNewProviderValue, SyncSwitchOverrideOutcome, StartPrecision } from '@poolmaster/shared/domain';
 import type { Participant, SportLeague, SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 import { buildSportConfig } from '../../factories';
 import { SportLeagueService, sportContestTypesOf, type SportDataProviderLookup, type SportLeagueSummary } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
@@ -929,7 +929,7 @@ describe('SportLeagueService — deleting a sport league (#1400)', () => {
 });
 
 describe('SportLeagueService — adding a test slot (#2004)', () => {
-  const input = { slotDefinitionId: 'def-1', label: 'QA 1', startsAt: new Date('2026-06-01T12:00:00Z'), endsAt: null };
+  const input = { slotDefinitionId: 'def-1', label: 'QA 1', start: { at: new Date('2026-06-01T12:00:00Z'), precision: StartPrecision.DATE_TIME }, end: null };
   const slot = { id: 'slot-1', label: 'QA 1', isTestData: true } as SportLeagueSeasonSlot;
   const inSeason = { findById: jest.fn().mockResolvedValue(sportLeague({ currentSeasonId: 'season-2026' })) };
 
@@ -962,15 +962,15 @@ describe('SportLeagueService — adding a test slot (#2004)', () => {
   it('refuses a slot that ends before it starts with 422 TEST_SLOT_ENDS_BEFORE_START, adding nothing', async () => {
     const createTestSlot = jest.fn();
     const { service } = buildService({ sportLeagues: inSeason, seasons: { createTestSlot } });
-    await expect(service.createTestSlot('sl-pga', { ...input, endsAt: new Date('2026-05-31T12:00:00Z') })).rejects.toMatchObject({ code: 'TEST_SLOT_ENDS_BEFORE_START', statusCode: 422 });
+    await expect(service.createTestSlot('sl-pga', { ...input, end: { at: new Date('2026-05-31T12:00:00Z'), precision: StartPrecision.DATE_TIME } })).rejects.toMatchObject({ code: 'TEST_SLOT_ENDS_BEFORE_START', statusCode: 422 });
     expect(createTestSlot).not.toHaveBeenCalled();
   });
 
   it('takes a slot of one game, which ends when it starts, to the Season as the model lets a synced slot, refusing nothing itself (#3290)', async () => {
     const createTestSlot = jest.fn().mockResolvedValue({ outcome: 'LABEL_TAKEN' });
     const { service } = buildService({ sportLeagues: inSeason, seasons: { createTestSlot } });
-    await expect(service.createTestSlot('sl-pga', { ...input, endsAt: input.startsAt })).rejects.toMatchObject({ code: 'TEST_SLOT_LABEL_TAKEN' });
-    expect(createTestSlot).toHaveBeenCalledWith(expect.objectContaining({ startsAt: input.startsAt, endsAt: input.startsAt }));
+    await expect(service.createTestSlot('sl-pga', { ...input, end: input.start })).rejects.toMatchObject({ code: 'TEST_SLOT_LABEL_TAKEN' });
+    expect(createTestSlot).toHaveBeenCalledWith(expect.objectContaining({ start: input.start, end: input.start }));
   });
 
   it('refuses a label the Season already has on that definition with 409 TEST_SLOT_LABEL_TAKEN', async () => {

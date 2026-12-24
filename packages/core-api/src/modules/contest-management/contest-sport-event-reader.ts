@@ -39,7 +39,7 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
   sportEvents: SportEventRepository;
   field: SportEventParticipantRepository;
   tiers: Pick<SportEventSlotTierRepository, 'findTierSlots'>;
-  valuations: Pick<SportEventSlotParticipantValuationRepository, 'findBySlot'>;
+  valuations: Pick<SportEventSlotParticipantValuationRepository, 'findBySlots'>;
   /** Which slots hold a player tier set (#2030). */
   playerSets: Pick<PlayerTierSetRepository, 'findBuiltSlotIds'>;
   matches: SportEventRoundMatchRepository;
@@ -71,8 +71,15 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
    * rounds (`coversMatchRound`), so a matchday pick'em on a tournament's event asks about that
    * matchday's games, never the knockout's still to be decided; every game for a null coverage.
    */
-  const coveredGames = async (sportEventId: string, coverage: ContestRoundCoverage | null) =>
-    (await matches.findBySportEvent(sportEventId)).filter((match) => match.status !== MatchStatus.CANCELLED && (coverage === null || coversMatchRound(coverage, match)));
+  const coveredGames = (games: readonly SportEventRoundMatch[], coverage: ContestRoundCoverage | null) =>
+    games.filter((match) => match.status !== MatchStatus.CANCELLED && (coverage === null || coversMatchRound(coverage, match)));
+  /** Each event's games, from one read of every event's (#3738); an event with none maps to an empty list. */
+  const gamesOfEvents = async (sportEventIds: readonly string[]): Promise<Map<string, SportEventRoundMatch[]>> => {
+    const byEvent = new Map<string, SportEventRoundMatch[]>(sportEventIds.map((sportEventId) => [sportEventId, []]));
+    if (sportEventIds.length === 0) return byEvent;
+    for (const game of await matches.findBySportEvents([...new Set(sportEventIds)])) byEvent.get(game.sportEventId)?.push(game);
+    return byEvent;
+  };
   /**
    * The events' states from one read each of the events and their loaded field
    * counts, however many events (#1355): a contest's events are all asked about at once.
@@ -102,26 +109,36 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
     findById: async (sportEventId) => (await findByIds([sportEventId])).at(0) ?? null,
     findByIds,
     findSlots: (sportEventIds) => sportEvents.findSlots(sportEventIds),
-    findActiveFieldPrices: async (sportEventId) => {
-      const firstSlot = tierSetSlotOf((await tiers.findTierSlots([sportEventId])).get(sportEventId) ?? []);
-      if (firstSlot === undefined) return [];
-      const [entries, eventValuations] = await Promise.all([
-        field.findBySportEvent(sportEventId),
-        valuations.findBySlot(firstSlot.id, TierSetKind.FIELD),
-      ]);
+    findActiveFieldPrices: async (sportEventIds) => {
+      // Each event's first slot's set (#2044), its field and that set's prices: one read of each, however many events (#3738).
+      const [tierSlots, entries] = await Promise.all([tiers.findTierSlots(sportEventIds), field.findBySportEvents(sportEventIds)]);
+      const eventOfSlot = new Map(sportEventIds.flatMap((sportEventId) => {
+        const firstSlot = tierSetSlotOf(tierSlots.get(sportEventId) ?? []);
+        return firstSlot === undefined ? [] : [[firstSlot.id, sportEventId] as const];
+      }));
+      const eventValuations = eventOfSlot.size === 0 ? [] : await valuations.findBySlots([...eventOfSlot.keys()], TierSetKind.FIELD);
       const activeEntryIds = new Set(entries.filter((entry) => entry.status === SportEventParticipantStatus.ACTIVE).map((entry) => entry.id));
-      return eventValuations.flatMap((valuation) =>
-        activeEntryIds.has(valuation.sportEventParticipantId) && valuation.price !== null ? [valuation.price] : []);
+      const prices = new Map<string, number[]>(sportEventIds.map((sportEventId) => [sportEventId, []]));
+      for (const valuation of eventValuations) {
+        const sportEventId = eventOfSlot.get(valuation.sportEventSlotId);
+        if (sportEventId !== undefined && activeEntryIds.has(valuation.sportEventParticipantId) && valuation.price !== null) prices.get(sportEventId)?.push(valuation.price);
+      }
+      return prices;
     },
-    countGames: async (sportEventId, coverage) => (await coveredGames(sportEventId, coverage)).length,
-    countUndecidedGames: async (sportEventId, coverage) => (await coveredGames(sportEventId, coverage)).filter(isUndecided).length,
-    countUndecidedOpeningRoundGames: async (sportEventId) => {
-      const games = await coveredGames(sportEventId, null);
-      const openingRound = openingRoundNumber(games);
-      return games.filter((match) => match.roundNumber === openingRound && isUndecided(match)).length;
+    countEventGames: async (sportEventIds, coverage) => {
+      const gamesOf = await gamesOfEvents(sportEventIds);
+      return new Map(sportEventIds.map((sportEventId) => {
+        const played = coveredGames(gamesOf.get(sportEventId) ?? [], null);
+        const covered = coverage === null ? played : coveredGames(played, coverage);
+        const openingRound = openingRoundNumber(played);
+        return [sportEventId, {
+          games: covered.length,
+          undecided: covered.filter(isUndecided).length,
+          undecidedOpeningRound: played.filter((match) => match.roundNumber === openingRound && isUndecided(match)).length,
+          withoutSpread: covered.filter((match) => matchSpread(match) === null).length,
+        }] as const;
+      }));
     },
-    countGamesWithoutSpread: async (sportEventId, coverage) =>
-      (await coveredGames(sportEventId, coverage)).filter((match) => matchSpread(match) === null).length,
     findBracketProblem: async (sportEventId) => {
       const [games, entries] = await Promise.all([matches.findBySportEvent(sportEventId), field.findBySportEvent(sportEventId)]);
       // The event's own bracket, every knockout round of it: whether its games form one is the
@@ -137,16 +154,18 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
       return slot !== undefined && (await playerSets.findBuiltSlotIds([slot.id])).has(slot.id);
     },
     findKnockoutProblem: async (sportEventId) => {
-      const [games, entries] = await Promise.all([matches.findBySportEvent(sportEventId), field.findBySportEvent(sportEventId)]);
-      const played = games.filter((match) => match.status !== MatchStatus.CANCELLED);
-      // An event with a knockout game plays a knockout round, so only one without reads its rounds
-      // (#2241): whether it plays none, or its knockout games are not placed yet.
-      const eventRounds = knockoutGames(played).length > 0 ? played : await rounds.findBySportEvent(sportEventId);
-      const seeds = knockoutSeeds(entries);
-      return withSeats(sportEventId, knockoutGames(played), entries, (byes, fedSeats) => findKnockoutProblem(played, seeds, eventRounds, byes, fedSeats));
+      // Knockout round points read each win's round, never a link between games (#3722). An event
+      // with a knockout game plays a knockout round, so only one without reads its rounds (#2241):
+      // whether it plays none, or its knockout games are not placed yet.
+      const played = (await matches.findBySportEvent(sportEventId)).filter((match) => match.status !== MatchStatus.CANCELLED);
+      return findKnockoutProblem(knockoutGames(played).length > 0 ? played : await rounds.findBySportEvent(sportEventId));
     },
     findSquaresGameChoices: async (sportEventId, now) => squaresGameChoices(await matches.findBySportEvent(sportEventId), now),
-    findCutoffTiming: async (sportEvent, cutoff) => cutoffTiming(cutoff, sportEvent, cutoff.kind === ContestCutoffKind.GAME_START ? await matches.findBySportEvent(sportEvent.id) : []),
+    findCutoffTimings: async (sportEvents, cutoff) => {
+      // Only a game's kickoff needs the games, and then every event's are read at once (#3738).
+      const gamesOf = cutoff.kind === ContestCutoffKind.GAME_START ? await gamesOfEvents(sportEvents.map((sportEvent) => sportEvent.id)) : new Map<string, SportEventRoundMatch[]>();
+      return sportEvents.map((sportEvent) => cutoffTiming(cutoff, sportEvent, gamesOf.get(sportEvent.id) ?? []));
+    },
   };
 }
 
@@ -155,7 +174,7 @@ export function createBatchedContestOpeningReader({ sportEvents, field, tiers, v
   sportEvents: SportEventRepository;
   field: SportEventParticipantRepository;
   tiers: Pick<SportEventSlotTierRepository, 'findTierSlots'>;
-  valuations: Pick<SportEventSlotParticipantValuationRepository, 'findBySlot'>;
+  valuations: Pick<SportEventSlotParticipantValuationRepository, 'findBySlots'>;
   playerSets: Pick<PlayerTierSetRepository, 'findBuiltSlotIds'>;
   matches: SportEventRoundMatchRepository;
   rounds: Pick<SportEventRoundRepository, 'findBySportEvent'>;

@@ -361,7 +361,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
   });
   backgroundJobs.runWith({
     SYNC_EVENT_FIELD: { fetch: (payload, context) => eventSyncJobs.fetchField(payload, context) },
-    SYNC_EVENT_SCORES: (payload, context) => eventSyncJobs.runScores(payload, context),
+    SYNC_EVENT_SCORES: { fetch: (payload, context) => eventSyncJobs.fetchScores(payload, context) },
     SYNC_LEAGUE_EVENTS: { parts: (payload, context) => leagueEventsSync.parts(payload, context) },
   });
 
@@ -485,15 +485,14 @@ describe('Contract verification (root admin)', () => {
   });
 
   // #1180 — no searched platform list reads every row: events take a sport, sport league or
-  // year, and participants a sport or a search. Customers reads every user and league whole.
+  // year, and participants a sport league. Customers reads every user and league whole.
   it('refuses the platform lists a root admin asks for without a filter, with stable 400 codes', async () => {
     const rootAdmin = await createTestUser({ displayName: 'Root Admin Filter Required', isRootAdmin: true });
     const refusals: Array<{ url: string; code: string }> = [
       { url: '/api/v1/events', code: 'SPORT_EVENT_FILTER_REQUIRED' },
       // #2983 — exactly one list: two lists are never mixed.
       { url: `/api/v1/events?sportLeagueId=${randomUUID()}&sportLeagueSeasonId=${randomUUID()}`, code: 'SPORT_EVENT_FILTER_REQUIRED' },
-      { url: '/api/v1/participants', code: 'SEARCH_TERM_REQUIRED' },
-      { url: '/api/v1/participants?q=ab', code: 'SEARCH_TERM_REQUIRED' },
+      { url: '/api/v1/participants', code: 'FST_ERR_VALIDATION' },
     ];
 
     for (const refusal of refusals) {
@@ -511,7 +510,6 @@ describe('Contract verification (root admin)', () => {
     const sportLeagueId = randomUUID();
     const refused = [
       `/api/v1/participants?sportLeagueId=${sportLeagueId}`,
-      '/api/v1/participants?q=scheffler',
       `/api/v1/participants/${randomUUID()}/provider-mappings`,
       `/api/v1/events?sportLeagueId=${sportLeagueId}`,
     ];
@@ -1365,7 +1363,7 @@ describe('Contract verification (root admin)', () => {
       // --- listParticipants, the golf player list (200) ----------------------
       const playerListRes = await getApp().inject({
         method: 'GET',
-        url: `/api/v1/participants?sportLeagueId=${leagueId}&q=Z3L+Contract+Golfer+${stamp}`,
+        url: `/api/v1/participants?sportLeagueId=${leagueId}`,
         headers: rootAdmin.headers,
       });
       expect(playerListRes.statusCode).toBe(200);
@@ -1400,16 +1398,6 @@ describe('Contract verification (root admin)', () => {
         expect(removed.statusCode).toBe(404);
       }
 
-      // #1180 — the search is trimmed before it reaches the repository: a leading space still
-      // finds names that start with the term, without a sport.
-      const paddedSearchRes = await getApp().inject({
-        method: 'GET',
-        url: `/api/v1/participants?q=%20Z3L+Contract+Golfer+${stamp}`,
-        headers: rootAdmin.headers,
-      });
-      expect(paddedSearchRes.statusCode).toBe(200);
-      expect(paddedSearchRes.json<ParticipantListResponse>().participants).toHaveLength(3);
-
       // --- createTestSlot (201: { slot }) ------------------------------------
       const testSlotRes = await getApp().inject({
         method: 'POST',
@@ -1418,8 +1406,8 @@ describe('Contract verification (root admin)', () => {
         payload: {
           slotDefinitionId: await testSlotDefinitionId(getPrisma(), leagueId, currentSeasonId),
           label: `Z3L ${stamp}`,
-          startsAt: '2081-07-16T08:00:00.000Z',
-          endsAt: '2081-07-19T20:00:00.000Z',
+          start: { at: '2081-07-16T08:00:00.000Z', precision: 'DATE_TIME' },
+          end: { at: '2081-07-19T20:00:00.000Z', precision: 'DATE_TIME' },
         },
       });
       expect(testSlotRes.statusCode).toBe(201);

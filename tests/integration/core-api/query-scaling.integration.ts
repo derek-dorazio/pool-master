@@ -7,7 +7,7 @@
 import { randomUUID } from 'crypto';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { expectSameStatementCount, LARGE_SEED, SMALL_SEED, type QueryScalingCase } from '../query-scaling';
-import { recordStatements, statementShape } from '../statement-log';
+import { expectAtMostStatements, expectCountsWithin, recordStatements, statementShape } from '../statement-log';
 
 // No mocks.
 
@@ -97,5 +97,41 @@ describe('expectSameStatementCount', () => {
     const vacuous: QueryScalingCase<string[], UserRows> = { ...batched, call: (ids) => batched.call(ids.slice(0, 1)) };
 
     await expect(expectSameStatementCount(vacuous)).rejects.toThrow(/the larger seed never reached it/);
+  });
+});
+
+describe('expectCountsWithin', () => {
+  const ceilings: Array<[string, number]> = [['SELECT users', 2], ['UPDATE users', 1]];
+
+  it('passes a tally at its ceilings, and one whose reads fell below them or stopped', () => {
+    expect(() => expectCountsWithin([['SELECT users', 2], ['UPDATE users', 1]], ceilings)).not.toThrow();
+    expect(() => expectCountsWithin([['SELECT users', 1], ['UPDATE users', 1]], ceilings)).not.toThrow();
+    expect(() => expectCountsWithin([['UPDATE users', 1]], ceilings)).not.toThrow();
+  });
+
+  it('fails a target that ran more often than its ceiling, naming it with both numbers and listing the whole tally', () => {
+    const over = () => expectCountsWithin([['SELECT users', 3], ['UPDATE users', 1]], ceilings);
+
+    expect(over).toThrow('  SELECT users ran 3 times; its ceiling is 2');
+    expect(over).toThrow("  ['UPDATE users', 1],");
+  });
+
+  it('fails a target no ceiling names, which is how a new read or write shows', () => {
+    expect(() => expectCountsWithin([['SELECT squads', 1], ['UPDATE users', 1]], ceilings)).toThrow('  SELECT squads ran 1 times; no ceiling names it');
+  });
+
+  it('fails when a write a ceiling names never ran, since a write that stops is not a saving', () => {
+    expect(() => expectCountsWithin([['SELECT users', 2]], ceilings)).toThrow('  UPDATE users never ran; a ceiling names this write, so it must still happen');
+  });
+});
+
+describe('expectAtMostStatements', () => {
+  it('passes a record at or under its ceiling and fails one over it, listing the statements sent', async () => {
+    const ids = await seedUsers(2);
+    const { statements } = await recordStatements(() => oneQueryPerRow.call(ids));
+
+    expect(() => { expectAtMostStatements(statements, 2); }).not.toThrow();
+    expect(() => { expectAtMostStatements(statements, 3); }).not.toThrow();
+    expect(() => { expectAtMostStatements(statements, 1); }).toThrow(/^2 statements were sent; the ceiling is 1\.\n {2}1\. SELECT /);
   });
 });

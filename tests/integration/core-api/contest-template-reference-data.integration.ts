@@ -1728,12 +1728,14 @@ describe('Seeded knockout round points cover every round a template lists', () =
     });
   }
 
-  it('lists the play-in round the MLS and Champions League bracket templates score first, among more than fifty bracket-wide knockout templates', async () => {
+  it('lists the play-in round the Champions League bracket template scores first, and starts the MLS one at Round One, whose seat its Wild Card fills, among more than fifty bracket-wide knockout templates', async () => {
     const templates = await bracketTemplates();
+    const roundsOf = (templateKey: string) => templates.filter(({ template }) => template.templateKey === templateKey).map(({ rounds }) => rounds);
 
     expect(templates.length).toBeGreaterThan(50);
-    expect(templates.filter(({ template }) => ['mls-bracket-doubling', 'champions-league-bracket-doubling'].includes(template.templateKey)).map(({ rounds }) => rounds))
-      .toEqual(Array.from({ length: 2 }, () => [SlotKind.PLAY_IN, SlotKind.ROUND_OF_16, SlotKind.QUARTERFINAL, SlotKind.SEMIFINAL, SlotKind.FINAL]));
+    expect(roundsOf('champions-league-bracket-doubling')).toEqual([[SlotKind.PLAY_IN, SlotKind.ROUND_OF_16, SlotKind.QUARTERFINAL, SlotKind.SEMIFINAL, SlotKind.FINAL]]);
+    // A play-in round is no round of a bracket (#2014): MLS's Wild Card winner is picked as its Round One seat (#3693).
+    expect(roundsOf('mls-bracket-doubling')).toEqual([[SlotKind.ROUND_OF_16, SlotKind.QUARTERFINAL, SlotKind.SEMIFINAL, SlotKind.FINAL]]);
   });
 
   it('scores a champion who wins every round a knockout template lists the sum of each round\'s points, the final its last, in every league', async () => {

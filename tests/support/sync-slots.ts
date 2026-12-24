@@ -5,7 +5,7 @@
  * templates; a league a test made has none, so this adds them. Test code only.
  */
 import type { PrismaClient } from '@prisma/client';
-import { ContestType, EventGrouping, LEAGUE_PLAY_BY_SCORING_FAMILY, SlotProviderMatchType, type ProviderPlace, type ProviderSeasonType } from '@poolmaster/shared/domain';
+import { ContestType, EventGrouping, LEAGUE_PLAY_BY_SCORING_FAMILY, SlotProviderMatchType, TemplateCoverageMode, type ContestScoring, type PeriodUnit, type ProviderPlace, type ProviderSeasonType } from '@poolmaster/shared/domain';
 import { competitionFor, seasonCompetitionFor, type TestCompetition } from './competitions';
 import { newScoringConfigurationId } from './scoring-configuration';
 import { newRulesConfigurationId, testRules } from './rules-configuration';
@@ -106,8 +106,10 @@ export async function unmappedSlotFor(
    * `weekNumber` makes it a WEEK definition of that week, as `syncSlotsFor` does; by default a
    * TOURNAMENT. `canEndTied` makes its games ones that can end level, as a regular season's can.
    * `key` gives it another league's definition's key, for a league that copies that definition.
+   * `scoring` is how the template that lists it scores, where a suite's contests need other than the fixture's.
+   * `slotKind`, `squaresEligible` and `periods` are as a round's (`TestRoundDefinition`).
    */
-  input: { sportLeagueId: string; seasonIds: readonly string[]; weekNumber?: number; canEndTied?: boolean; key?: string },
+  input: { sportLeagueId: string; seasonIds: readonly string[]; weekNumber?: number; canEndTied?: boolean; key?: string; scoring?: ContestScoring } & Pick<TestRoundDefinition, 'squaresEligible' | 'periods'> & { slotKind?: TestRoundDefinition['slotKind'] },
 ): Promise<{ definitionId: string; key: string }> {
   const { definitionId } = await slotDefinitionFor(prisma, { ...input, mapping: null });
   const { key } = await prisma.sportLeagueCompetitionSlot.findUniqueOrThrow({ where: { id: definitionId }, select: { key: true } });
@@ -120,25 +122,33 @@ export interface TestRoundDefinition {
   /** A best-of series of this many games; by default one game. */
   seriesGames?: number;
   seats?: readonly (readonly [number, number, number])[];
+  /** Whether a squares pool can be played on its games; by default not. */
+  squaresEligible?: boolean;
+  /** What its games are played in; by default none. */
+  periods?: TestSlotPeriods;
 }
+
+/** What a definition's games are played in, as `periodUnit` and `periodCount` state it. */
+export type TestSlotPeriods = { unit: PeriodUnit; count: number };
 
 /**
  * A postseason's round slot definitions with no provider mapping row (#3290), in one competition
  * of code `competitionCode`, each played by one Season slot in each of `seasonIds` and listed by an
- * active contest template, with the seats a seated round has in one league-wide seed group coded
+ * active contest template (scored by `scoring` and covering by `coverageMode`, where given; by
+ * default one slot a contest), with the seats a seated round has in one league-wide seed group coded
  * `LEAGUE` and copied to each Season slot with no team, as a migration and the Season's start give
  * a league with a bracket. Answers each round's definition key, round 1 first.
  */
 export async function unmappedRoundSlotsFor(
   prisma: Db & Pick<PrismaClient, 'sportLeagueCompetitionSeedGroup' | 'sportLeagueCompetitionSlotBracketSeat' | 'sportLeagueSeasonCompetitionSlotBracketSeat'>,
-  input: { sportLeagueId: string; seasonIds: readonly string[]; competitionCode: string; rounds: readonly TestRoundDefinition[] },
+  input: { sportLeagueId: string; seasonIds: readonly string[]; competitionCode: string; rounds: readonly TestRoundDefinition[]; scoring?: ContestScoring; coverageMode?: TemplateCoverageMode },
 ): Promise<string[]> {
   const { sportLeagueId } = input;
   const competition = await competitionFor(prisma, { sportLeagueId, phase: 'POSTSEASON', code: input.competitionCode, orderIndex: await nextOrderIndex(prisma, sportLeagueId, 'POSTSEASON') });
   const keys: string[] = [];
   let seedGroupId: string | undefined;
   for (const round of input.rounds) {
-    const { definitionId, seasonSlotIds } = await slotDefinitionFor(prisma, { sportLeagueId, seasonIds: input.seasonIds, mapping: null, competition, slotKind: round.slotKind, seriesGames: round.seriesGames });
+    const { definitionId, seasonSlotIds } = await slotDefinitionFor(prisma, { sportLeagueId, seasonIds: input.seasonIds, mapping: null, competition, slotKind: round.slotKind, seriesGames: round.seriesGames, scoring: input.scoring, coverageMode: input.coverageMode, squaresEligible: round.squaresEligible, periods: round.periods });
     const definition = await prisma.sportLeagueCompetitionSlot.findUniqueOrThrow({ where: { id: definitionId }, select: { key: true, sportLeagueCompetitionId: true } });
     keys.push(definition.key);
     if (round.seats === undefined) continue;
@@ -186,6 +196,14 @@ async function slotDefinitionFor(
   input: SlotMappingInput & {
     sportLeagueId: string;
     seasonIds: readonly string[]; covered?: boolean; seasonSlots?: boolean; window?: TestSlotWindow; competitionCode?: string;
+    /**
+     * How the template that lists the slot scores, where a suite's contests need other than the
+     * fixture's. It and `coverageMode` apply when the league's covering template is first made: a
+     * later call for the same league lists its slot on that template as it stands.
+     */
+    scoring?: ContestScoring;
+    /** What a contest of that template covers: one of its slots (the default), or all of them. */
+    coverageMode?: TemplateCoverageMode;
     competitionPhase?: 'POSTSEASON' | 'POSTSEASON_CONFERENCE'; weekNumber?: number;
     /** A postseason round's kind; by default a TOURNAMENT, or a WEEK where `weekNumber` is given. */
     slotKind?: TestRoundDefinition['slotKind'];
@@ -197,6 +215,8 @@ async function slotDefinitionFor(
     canEndTied?: boolean;
     /** The definition's key; by default one no other definition has. */
     key?: string;
+    squaresEligible?: boolean | undefined;
+    periods?: TestSlotPeriods | undefined;
   },
 ): Promise<{ definitionId: string; seasonSlotIds: string[] }> {
   const { sportLeagueId } = input;
@@ -216,7 +236,8 @@ async function slotDefinitionFor(
       key: input.key ?? `SYNC_SLOT_${String(process.pid)}_${String(++definitionCount)}`,
       ...(input.weekNumber === undefined ? { slotKind: input.slotKind ?? 'TOURNAMENT' as const } : { slotKind: 'WEEK' as const, weekNumber: input.weekNumber }),
       awardsTrophy: false,
-      squaresEligible: false,
+      squaresEligible: input.squaresEligible ?? false,
+      ...(input.periods !== undefined && { periodUnit: input.periods.unit, periodCount: input.periods.count }),
       isNeutralSite: false,
       ...seriesOf(input.seriesGames),
       pairing: 'FIXED',
@@ -242,14 +263,14 @@ async function slotDefinitionFor(
     const template = await prisma.contestConfigTemplate.upsert({
       where: { sportLeagueId_contestType_templateKey: { sportLeagueId, contestType: 'TIERED', templateKey: COVERING_TEMPLATE_KEY } },
       create: {
-        scoringConfigurationId: await newScoringConfigurationId(prisma),
+        scoringConfigurationId: await newScoringConfigurationId(prisma, input.scoring),
         sportLeagueId,
         contestType: 'TIERED',
         templateKey: COVERING_TEMPLATE_KEY,
         name: 'Synced slot pool',
         description: 'Lists the synced slots a test made.',
         sortOrder: 999,
-        coverageMode: 'ONE_SLOT',
+        coverageMode: input.coverageMode ?? TemplateCoverageMode.ONE_SLOT,
         rulesConfigurationId: await newRulesConfigurationId(prisma, testRules(ContestType.TIERED)),
       },
       update: {},

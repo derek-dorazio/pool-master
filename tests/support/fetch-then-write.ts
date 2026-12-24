@@ -3,8 +3,9 @@
  * runner runs them, for a test that is about what the job does and not about the split.
  */
 import type { UnitOfWork } from '@poolmaster/shared/db';
-import { ProviderSyncKind, type EventSyncKind } from '@poolmaster/shared/domain';
-import type { EventFeedSync, EventSyncRequest, IngestionJobRecord } from '../../packages/core-api/src/modules/ingestion/core/event-feed-sync';
+import { ProviderSyncKind, type EventSyncKind, type ProviderSyncRun } from '@poolmaster/shared/domain';
+import type { EventFeedSync, EventSyncRequest, FetchedEventFeed, IngestionJobRecord } from '../../packages/core-api/src/modules/ingestion/core/event-feed-sync';
+import type { ProviderSyncRunLedger } from '../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import type { BackgroundJobAnswer } from '../../packages/core-api/src/modules/background-jobs';
 import type { FailedJobPart, JobParts } from '../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import type { GameBoxScoreRead, GameBoxScoreSync, GameBoxScoreSyncResult } from '../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
@@ -49,20 +50,43 @@ export function boxScoresAnswering(answer: SyncGames): Pick<GameBoxScoreSync, 'r
 type EventFeedRun = EventSyncRequest & { kinds: readonly EventSyncKind[] };
 
 /**
- * An event's feeds of the kinds named, one after another, as their jobs run them: the field feed's
- * read and then its write (in `unitOfWork`), the scores feed whole. A field read the provider
- * failed answers its FAILED record, and a field write that throws rejects, as the job's would.
+ * A submitted run's feed run whole, as a job's fetch and write run it between them: the run
+ * started, `feed`'s record kept as its outcome, or the run failed with what `feed` threw.
  */
-export async function runEventFeeds(sync: Pick<EventFeedSync, 'runEventSync' | 'fetchEventField'>, request: EventFeedRun, unitOfWork: WriteUnit = NO_UNIT): Promise<IngestionJobRecord[]> {
+export async function executeFeedRun(
+  ledger: Pick<ProviderSyncRunLedger, 'startFeedRun' | 'recordFeedRun' | 'failFeedRun'>,
+  syncRun: ProviderSyncRun,
+  feed: () => Promise<IngestionJobRecord>,
+  options: { backgroundJobId?: string } = {},
+): Promise<IngestionJobRecord> {
+  const startedAt = await ledger.startFeedRun(syncRun, options);
+  try {
+    const job = await feed();
+    await ledger.recordFeedRun(syncRun, startedAt, job);
+    return job;
+  } catch (error) {
+    await ledger.failFeedRun(syncRun, startedAt, error);
+    throw error;
+  }
+}
+
+/** An event feed's read, then its write in `unitOfWork`: the FAILED record of a read the provider failed, or what the write answers. */
+export async function readThenWritten(fetching: Promise<FetchedEventFeed>, unitOfWork: WriteUnit = NO_UNIT): Promise<IngestionJobRecord> {
+  const fetched = await fetching;
+  return 'failed' in fetched ? fetched.failed : unitOfWork.run(fetched.write);
+}
+
+/**
+ * An event's feeds of the kinds named, one after another, as their jobs run them: each feed's
+ * read and then its write (in `unitOfWork`). A read the provider failed answers its FAILED record,
+ * and a write that throws rejects, as the job's would.
+ */
+export async function runEventFeeds(sync: Pick<EventFeedSync, 'fetchEventScores' | 'fetchEventField'>, request: EventFeedRun, unitOfWork: WriteUnit = NO_UNIT): Promise<IngestionJobRecord[]> {
   const { kinds, ...event } = request;
   const jobs: IngestionJobRecord[] = [];
   for (const kind of new Set(kinds)) {
-    if (kind !== ProviderSyncKind.FIELD) {
-      jobs.push(...await sync.runEventSync(event));
-      continue;
-    }
-    const fetched = await sync.fetchEventField(event.sport, event.providerCode, event.eventId, event.sportEventId, event.scope);
-    jobs.push('failed' in fetched ? fetched.failed : await unitOfWork.run(fetched.write));
+    const read = kind === ProviderSyncKind.FIELD ? sync.fetchEventField.bind(sync) : sync.fetchEventScores.bind(sync);
+    jobs.push(await readThenWritten(read(event.sport, event.providerCode, event.eventId, event.sportEventId, event.scope), unitOfWork));
   }
   return jobs;
 }

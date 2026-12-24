@@ -1,0 +1,88 @@
+# Which areas a change can affect (#300, #778): lists the changed files and classifies them with
+# scripts/ci-changed-areas.mjs. Used by CI's `changes` job and by the season suite gate
+# (.github/workflows/season-gate.yml), so both read one classification. The reasoning behind
+# every rule: docs/CI-AND-QUALITY-GATES.md (the `changes` job).
+#
+# The caller checks out with `fetch-depth: 0`: the merge base needs history on both sides.
+name: Changed areas
+description: List the files a change touches and classify the areas they can affect.
+inputs:
+  diff:
+    description: >-
+      `merge-base` (a pull request's branch against the merge base with `base-ref`),
+      `last-main-success` (main against the last successful run of `workflow` on main),
+      or `none` (no files, so every area runs).
+    required: true
+  base-ref:
+    description: The branch a `merge-base` diff is taken against.
+    default: main
+  workflow:
+    description: The workflow file whose last successful main push run a `last-main-success` diff starts from.
+    default: ci.yml
+  all-or-nothing:
+    description: "'true' to run every area unless the change is documentation only (#778)."
+    default: 'false'
+  ui-batch:
+    description: "'true' for a pull request into a UI batch branch."
+    default: 'false'
+  github-token:
+    description: Reads the last successful main run (actions read).
+    default: ''
+outputs:
+  code:
+    value: ${{ steps.classify.outputs.code }}
+  service:
+    value: ${{ steps.classify.outputs.service }}
+  client:
+    value: ${{ steps.classify.outputs.client }}
+  season:
+    value: ${{ steps.classify.outputs.season }}
+  batch:
+    value: ${{ steps.classify.outputs.batch }}
+runs:
+  using: composite
+  steps:
+    - name: List the files this branch changes
+      if: inputs.diff == 'merge-base'
+      shell: bash
+      env:
+        BASE_REF: ${{ inputs.base-ref }}
+      run: |
+        git fetch --no-tags origin "$BASE_REF"
+        # Diff against the merge base, not the base tip: otherwise every commit landing on the
+        # base while the branch is open shows up as "changed by this branch".
+        MERGE_BASE=$(git merge-base "origin/$BASE_REF" HEAD)
+        echo "merge base: $MERGE_BASE"
+        git diff --name-only "$MERGE_BASE" HEAD > changed-files.txt
+        wc -l < changed-files.txt
+    # #778 — a push to main is diffed against the last main run that passed, not the previous
+    # commit. A run replaced while pending, or one that failed, never passed, so its commits
+    # stay in this diff and are tested by this run. When the base can't be found, the empty
+    # list runs everything.
+    - name: List the files changed since the last successful main run
+      if: inputs.diff == 'last-main-success'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        WORKFLOW: ${{ inputs.workflow }}
+      run: |
+        BASE=$(gh api "repos/${{ github.repository }}/actions/workflows/$WORKFLOW/runs?branch=main&event=push&status=success&per_page=1" \
+          --jq '.workflow_runs[0].head_sha // empty' || true)
+        echo "last successful main run: ${BASE:-none}"
+        if [ -n "$BASE" ] && git merge-base --is-ancestor "$BASE" HEAD; then
+          git diff --name-only "$BASE" HEAD > changed-files.txt
+        else
+          : > changed-files.txt
+        fi
+        wc -l < changed-files.txt
+    - name: List no files, so every area runs
+      if: inputs.diff == 'none'
+      shell: bash
+      run: ': > changed-files.txt'
+    - name: Classify the changed areas
+      id: classify
+      shell: bash
+      run: >-
+        node scripts/ci-changed-areas.mjs changed-files.txt
+        ${{ inputs.all-or-nothing == 'true' && '--all-or-nothing' || '' }}
+        ${{ inputs.ui-batch == 'true' && '--ui-batch' || '' }}

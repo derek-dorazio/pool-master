@@ -38,7 +38,7 @@
  * instead, because removing it would break that entry.
  */
 
-import { BackgroundJobStatus, BackgroundJobType, describeMatchPlace, findSportRow, isAtPlace, MatchPlaceMap, matchPlaceOf, MatchStatus, ParticipantType, PlayInOutcome, ProviderCode, ProviderSyncKind, ScoringFamily, type SlotKind, type MatchPlace, type Sport, SportEventParticipantStatus, SportEventStatus, type SportLeagueDefinition, sportLeagueDefinitionOf, syncProviderOf } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, describeMatchPlace, findSportRow, isAtPlace, MatchPlaceMap, matchPlaceOf, MatchStatus, ParticipantType, PlayInOutcome, ProviderCode, ProviderSyncKind, ScoringFamily, type SlotKind, StartPrecision, type MatchPlace, type Sport, SportEventParticipantStatus, SportEventStatus, type SportLeagueDefinition, sportLeagueDefinitionOf, syncProviderOf } from '@poolmaster/shared/domain';
 import { addEventParticipants, createProviderLeague, createTestDataProvider, listActivity, loadProviderDocument, selectSyncProviders, updateProviderSettings, writeSportLeagueProviderIdentityMappings, applyEventGolfRoundScores, applyEventRaceResults, autoAssignEventSlotPrices, autoAssignEventSlotTiers, bindParticipantProviderMapping, enterGameStatus, createEvent, createParticipant, createTestSlot, getEvent, getEventBracket, getSeasonSeedGroups, getSeasonSlotBracketSeats, getSportLeagueStructure, listEventParticipants, listEventPlayerField, listEvents, listParticipants, listPlatformPricingProfiles, listProviders, listSportLeagueConferences, listSportLeaguePositions, listSportLeagueProviderMappings, listSportLeagues, listSportLeagueSeasons, listSportLeagueTestParticipants, listSports, loadEventBracket, proposeEventRoundMatchups, saveGameSideLine, recordEventMatchResult, releaseEvent, removeEventParticipant, setEventParticipantStatus, setEventRoundMatchups, setEventSlotStatus, setSeasonSlotBracketSeats, setSeasonSlotPlayInLinks, setSeasonTeams, updateEvent, updateEventParticipants, writeEventGameBoxScore, writeTestSeriesGame, type AutoAssignSportEventPricesRequest, type Client, type LoadSportEventBracketRequest, type SeasonSlotBracketSeatsDto, type SportEventBracketResponse, type SportEventDto, type SportEventParticipantResponse, type SportLeagueDto, type UpdateSportEventParticipantsRequest, type UpdateSportEventRequest } from '@poolmaster/contract/sdk';
 import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import { LoadAction, LoadMode, LoadSubject, type LoadRow } from './load-report';
@@ -397,7 +397,7 @@ class Loader {
     const { slot } = await must(createTestSlot({
       client,
       path: { sportLeagueId },
-      body: { slotDefinitionId: definition.id, label, startsAt: dates.startDate, endsAt: dates.endDate },
+      body: { slotDefinitionId: definition.id, label, start: { at: dates.startDate, precision: StartPrecision.DATE_TIME }, end: { at: dates.endDate, precision: StartPrecision.DATE_TIME } },
     }), `Add a test slot for ${event.name}`);
     return slot.id;
   }
@@ -950,6 +950,8 @@ class Loader {
       body: { teams: entries.map((entry) => ({ participantId: entry.participantId, conferenceId: entry.conferenceId, divisionId: null })) },
     }), `Set the Season teams of ${event.name}`);
     const wanted = new Map<string, string>();
+    // A seat a play-in link fills takes its team from the link, never from a seed (the sender's rule too).
+    const linkFilled = new Set(seatSlots.flatMap((slot) => slot.playInLinks.flatMap((link) => (link.toSeatId === null ? [] : [link.toSeatId]))));
     for (const entry of entries) {
       const { playIn } = entry;
       if (playIn !== null) {
@@ -962,7 +964,7 @@ class Loader {
       const fits = seatSlots.flatMap((slot) => slot.seats.filter((seat) => {
         const group = slot.groups.find((each) => each.id === seat.seedGroupId);
         const inGroup = entry.seedGroup === null ? [null, entry.conferenceId].includes(group?.conferenceId ?? null) : group?.code === entry.seedGroup;
-        return seat.seed === entry.seed && inGroup;
+        return seat.seed === entry.seed && inGroup && !linkFilled.has(seat.id);
       }));
       if (fits.length !== 1) throw new Error(`${event.name}: ${entry.name}'s seed ${String(entry.seed)} fits ${String(fits.length)} bracket seats, not one.`);
       wanted.set(fits[0].id, entry.participantId);

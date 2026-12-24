@@ -28,7 +28,6 @@ import {
 } from '../../../packages/core-api/src/core/unit-of-work';
 import { unitOfWorkRoutes } from '../../../packages/core-api/src/plugins/unit-of-work';
 import { leavingTheProcess } from '../../../packages/core-api/src/core/outbound';
-import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { globalErrorHandler, type ErrorLike } from '../../../packages/core-api/src/core/error-handler';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import { memoizedRead, runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
@@ -547,28 +546,6 @@ describe('calls that leave the process (#3005)', () => {
     }, JOB_UNIT_OF_WORK);
 
     expect(await call).toBe(true);
-  });
-
-  it('lets a job that commits each write call out between its writes, with the write before the call already committed', async () => {
-    const before = addressOf('each-write-before');
-    const after = addressOf('each-write-after');
-    const sportEventId = randomUUID();
-    let sawBefore: boolean | undefined;
-    const { queue, runWith } = integrationBackgroundJobs(refusing);
-    const runner = runWith({
-      SYNC_EVENT_SCORES: async () => {
-        await suppress(refusing, before);
-        await leavingTheProcess('test.call', async () => { sawBefore = await suppressed(before); });
-        await suppress(refusing, after);
-        return DISCARD_BACKGROUND_JOB;
-      },
-    });
-
-    await unitOfWork(refusing, () => queue.enqueueAll([asTestLaidJob(() => queue.request(BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId }, { dedupeKey: null }))]), JOB_UNIT_OF_WORK);
-    await runner.drain();
-
-    expect({ sawBefore, after: await suppressed(after) }).toEqual({ sawBefore: true, after: true });
-    await getPrisma().backgroundJob.deleteMany({ where: { sportEventId } });
   });
 
   it('refuses a call out from a job whose handler runs in one unit of work, so the job fails and its writes roll back', async () => {

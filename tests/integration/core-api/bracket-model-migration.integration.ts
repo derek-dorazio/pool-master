@@ -1,3 +1,4 @@
+import { StartPrecision } from '@poolmaster/shared/domain';
 /**
  * The bracket model migration 034500 seeds (#2182) against real Postgres: each league's seed groups
  * in order, each linked to the conference whose teams it seeds; each postseason's seats
@@ -118,7 +119,7 @@ describe('postseason bracket seats (migration 034500)', () => {
     const definition = await prisma.sportLeagueCompetitionSlot.findUniqueOrThrow({ where: { sportLeagueId_key: { sportLeagueId: LEAGUES.mlb, key: 'QUARTERFINAL' } }, select: { id: true } });
     const season = await prisma.sportLeagueSeasonCompetitionSlot.findFirstOrThrow({ where: { sportLeagueCompetitionSlotId: definition.id }, select: { sportLeagueSeasonId: true } });
     const created = await new PrismaSportLeagueSeasonRepository(prisma).createTestSlot({
-      sportLeagueId: LEAGUES.mlb, sportLeagueSeasonId: season.sportLeagueSeasonId, slotDefinitionId: definition.id, label: 'Bracket seats', startsAt: new Date('2026-10-01T00:00:00.000Z'), endsAt: null,
+      sportLeagueId: LEAGUES.mlb, sportLeagueSeasonId: season.sportLeagueSeasonId, slotDefinitionId: definition.id, label: 'Bracket seats', start: { at: new Date('2026-10-01T00:00:00.000Z'), precision: StartPrecision.DATE_TIME }, end: null,
     });
     if (created.outcome !== 'CREATED') throw new Error(`Expected CREATED, got ${created.outcome}`);
     try {
@@ -166,8 +167,9 @@ describe('every seeded postseason reads as a bracket (#2182)', () => {
       },
     });
     // The six of 034500, the NCAA men's and women's tournaments (042600), the World Cup (043800) and
-    // the five men's conference tournaments (#2155), whose opening rounds feed seats by play-in links.
-    expect(competitions).toHaveLength(14);
+    // the five men's conference tournaments (#2155), whose opening rounds feed seats by play-in links,
+    // and the MLS Cup playoffs (#3693), whose Wild Cards feed Round One by play-in links.
+    expect(competitions).toHaveLength(15);
     for (const competition of competitions) {
       const slots = competition.slots.map((each) => ({ slotId: each.id, slotKind: each.slotKind, pairing: each.pairing }));
       const seats = competition.slots.flatMap((each) => each.bracketSeats.map(({ id, ...seat }) => ({ ...seat, seatId: id, slotId: each.id, participantId: null, teamSetAt: null })));

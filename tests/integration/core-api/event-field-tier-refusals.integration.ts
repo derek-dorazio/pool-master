@@ -116,4 +116,18 @@ describe('a root admin\'s tier saves refused (#2683)', () => {
     expect(errorOf(await assign([{ sportEventParticipantId: randomUUID(), tierKey: 'A', tierOrderIndex: 0 }]))).toEqual([404, 'EVENT_PARTICIPANT_NOT_FOUND']);
     await expect(fieldAndTiers(event.id)).resolves.toEqual(before);
   });
+
+  it('refuses a hand tier move and a price for a golfer out of the field with 409 FIELD_ROW_NOT_IN_FIELD, writing nothing: a withdrawn row keeps the tier and price it had (#3708)', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const { event, entryId, slotRoute } = await draftGolfEvent(admin);
+    await getPrisma().sportEventParticipant.update({ where: { id: entryId }, data: { status: 'WITHDRAWN' } });
+    const before = await fieldAndTiers(event.id);
+
+    const moved = await getApp().inject({ method: 'PUT', url: slotRoute('tiers/assignments'), headers: admin.headers, payload: { note: null, assignments: [{ sportEventParticipantId: entryId, tierKey: 'B', tierOrderIndex: 0 }] } });
+    const priced = await getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}/participants`, headers: admin.headers, payload: { note: null, participants: [{ sportEventParticipantId: entryId, price: 9000 }] } });
+
+    expect(errorOf(moved)).toEqual([409, 'FIELD_ROW_NOT_IN_FIELD']);
+    expect(errorOf(priced)).toEqual([409, 'FIELD_ROW_NOT_IN_FIELD']);
+    await expect(fieldAndTiers(event.id)).resolves.toEqual(before);
+  });
 });

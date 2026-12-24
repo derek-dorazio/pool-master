@@ -335,6 +335,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
         + '409 SPORT_EVENT_SEEDS_LOCKED when a released bracket event\'s seed would change: the upset bonus reads the seeds as they stood at release. '
         + 'On a synced event a ranking, seed or odds entered is a root admin\'s fill (#3286): an AdminOverride on the row records it, and the feed\'s first value replaces it. It needs a note (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one); 409 FIELD_ROW_VALUE_FROM_FEED when the feed states the value; 409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR for an empty value (remove the override instead). '
         + '409 SPORT_EVENT_SEEDS_FROM_SEATS when a seated event\'s seed would change: its seeds come only from its Season bracket seats (10h.2c.5). '
+        + '409 FIELD_ROW_NOT_IN_FIELD when the save sets a price or moves a tier for a row out of the field (inField false): it keeps the tier and price it held when it left, which picks on it were bought at, and there is nothing to place (#3708). '
         + '422 UNKNOWN_TIER_KEY for a tierKey the event has no tier for.',
       operationId: 'updateEventParticipants',
       params: EVENT_PARAMS,
@@ -538,7 +539,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Replace a sport event slot\'s tier assignments',
-      description: `Saves the slot's whole set of tier assignments, all or none. Each participant it moves to another tier is placed by hand (#3287): a root admin override, with the save's note, holds it against the tiering calculation until it agrees or the override is removed. 422 ADMIN_OVERRIDE_NOTE_REQUIRED for a save that moves a participant on an event that is not a test event with no note. Returns the field with the slot's valuations. ${SLOT_LOCK} Root admin only.`,
+      description: `Saves the slot's whole set of tier assignments, all or none. Each participant it moves to another tier is placed by hand (#3287): a root admin override, with the save's note, holds it against the tiering calculation until it agrees or the override is removed. 422 ADMIN_OVERRIDE_NOTE_REQUIRED for a save that moves a participant on an event that is not a test event with no note. 409 FIELD_ROW_NOT_IN_FIELD for a save that moves a row out of the field (inField false) to another tier: it keeps the tier it held when it left (#3708); a row listed in the tier it holds is skipped. Returns the field with the slot's valuations. ${SLOT_LOCK} Root admin only.`,
       operationId: 'replaceEventSlotTierAssignments',
       params: SLOT_PARAMS,
       body: schemaRef('ReplaceSportEventTierAssignmentsRequest'),

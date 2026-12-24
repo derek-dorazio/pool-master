@@ -1,0 +1,214 @@
+/**
+ * The NFL's own playoff set-up against a played postseason (test code, #3290 slice H, #3291): the
+ * committed NFL playoffs set is sent to a fresh site as the QA load sends it, a league runs a
+ * contest from the NFL's default tiered setup and a member picks a team from each seed tier, and
+ * the set is then played to its last document. The contest scores each team for the games it won,
+ * a bye counting as a win, and settles. The league's reference rows (its reseeded rounds, seed
+ * groups and seats, seed-range tiers, quarter periods and contest setups) are the migrations' own:
+ * nothing here copies or makes one.
+ */
+import {
+  autoAssignEventSlotTiers, getContest, getContestLeaderboard, getEvent, getEventBracket, listContestConfigTemplates, listEventParticipants, listEvents, listSportLeagues,
+  releaseEvent, saveGameSideLine, selectContestPick, submitContestEntry, updateEventParticipantGolfRoundScore,
+} from '@poolmaster/contract/sdk';
+import { ContestFormat, ContestStatus, ContestType } from '@poolmaster/shared/domain';
+import { loadedOffsetOf, playedThrough, readCommittedSet, sendDocumentSet, SendOutcome, WEEK_MS } from '@poolmaster/test-data-documents';
+import { PrismaClient } from '@prisma/client';
+import { sideLineBody } from '../support/match-requests';
+import { awaitJobsIdle, must, SEASON_DATABASE_URL } from './harness';
+import { contestFromSetup, enter, entrySlotOf, openFindings, SCHEDULE_AHEAD_MS, seasonCast } from './journey';
+import { SeasonRun } from './run';
+
+const SET = 'american-football-2026-nfl-playoffs/nfl';
+const PLAYOFFS = 'nfl-playoffs-2025-season';
+/** What a document may answer once its set is played to the end: each is taken, or the same as one taken. */
+const TAKEN = new Set<string>([SendOutcome.LOADED, SendOutcome.UNCHANGED, SendOutcome.SUPERSEDED, SendOutcome.RELEASED]);
+
+/**
+ * The players with a line in each conference final and in the Super Bowl. The first holds 18 once
+ * the set's roster maps its one unmapped player (#3715).
+ */
+const BOX_SCORE_PLAYERS = [17, 15, 17];
+
+let run: SeasonRun | undefined;
+
+afterAll(async () => {
+  await run?.stop();
+});
+
+test('scores and settles an entry on the played NFL playoffs from the NFL\'s default tiered template, a bye counting as a win', async () => {
+  const started = await SeasonRun.start([], () => ({}));
+  run = started;
+  const a = started.admin;
+  const committed = readCommittedSet(SET);
+
+  // --- The playoffs load as a draft, with their field seated ---------------------------------------
+  await sendDocumentSet(committed, { client: a, now: () => new Date(), firstStartAfterMs: SCHEDULE_AHEAD_MS });
+  const { sportLeagues } = await must(listSportLeagues({ client: a }), 'List the sport leagues');
+  const nfl = sportLeagues.find((league) => league.urlSegment === committed.manifest.sportLeagueUrlSegment);
+  if (nfl === undefined) throw new Error('The reference data has no NFL');
+  const eventOf = async () => {
+    const { events } = await must(listEvents({ client: a, query: { sportLeagueId: nfl.id } }), 'List the NFL\'s events');
+    const event = events.find((each) => each.providerMappings.some((mapping) => mapping.externalId === PLAYOFFS));
+    if (event === undefined) throw new Error('The playoffs did not load');
+    return event;
+  };
+  const draft = await eventOf();
+  const eventId = draft.id;
+
+  // --- The NFL's tiers are seed ranges (#2160): a per-event tier size has no meaning there -------
+  const slotId = (await must(getEvent({ client: a, path: { eventId } }), 'Read the draft')).event.tierSets.find((each) => each.isTierSetSlot)?.seasonSlotId ?? '';
+  const sized = await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: { eventId, seasonSlotId: slotId }, body: { tierSize: 4 } });
+  expect([sized.response?.status, sized.error?.error.code]).toEqual([422, 'TIER_SIZE_NOT_FOR_RANGES']);
+
+  await must(releaseEvent({ client: a, path: { eventId } }), 'Release the playoffs');
+  const event = (await must(getEvent({ client: a, path: { eventId } }), 'Read the playoffs')).event;
+  expect([event.status, event.roundCount]).toEqual(['SCHEDULED', 4]);
+  const field = (await must(listEventParticipants({ client: a, path: { eventId } }), 'Read the field')).participants;
+  expect([event.participantCount, field.length]).toEqual([14, 14]);
+  const rowOf = (team: string) => {
+    const row = field.find((each) => each.participant.name === team);
+    if (row === undefined) throw new Error(`${team} is not in the field`);
+    return row.id;
+  };
+
+  // --- A contest from the NFL's default template ----------------------------------------------
+  const north = (await seasonCast(started, 'nfl-set')).at(0);
+  const commissioner = north?.commissioner;
+  const member = north?.members.at(1);
+  if (north === undefined || commissioner === undefined || member === undefined) throw new Error('The cast has no league with a member');
+  const nflTemplates = (await must(listContestConfigTemplates({ client: commissioner.client, query: { sportLeagueId: nfl.id } }), 'List the NFL\'s setups')).templates;
+  // A bye counts as a win where a setup scores the teams an entry holds, never where it scores picks (#2170).
+  const doubling = nflTemplates.find((template) => template.templateKey === 'nfl-random-draw-doubling');
+  expect(doubling?.byeCountsAsWin).toBe(true);
+  const predictions = nflTemplates.filter((template) => template.contestFormat === ContestFormat.PREDICTION);
+  expect(predictions.length).toBeGreaterThan(0);
+  expect(predictions.every((template) => !template.byeCountsAsWin)).toBe(true);
+  const templates = nflTemplates.filter((template) => template.contestFormat === ContestFormat.ROSTER);
+  // The three Clutch Card setups are offered too: the test data provider sends player stats.
+  expect(templates.map((template) => template.templateKey).sort()).toEqual([
+    'nfl-budget-pick-3',
+    'nfl-clutch-card-conference-finals', 'nfl-clutch-card-playoffs', 'nfl-clutch-card-super-bowl',
+    'nfl-random-draw-doubling', 'nfl-random-draw-doubling-upset-bonus', 'nfl-random-draw-straight-up',
+    'nfl-tiered-pick-3',
+  ]);
+  const tiered = templates.find((template) => template.isDefault && template.contestType === ContestType.TIERED);
+  expect(tiered?.templateKey).toBe('nfl-tiered-pick-3');
+
+  const contest = await contestFromSetup(commissioner.client, north.leagueId, nfl.id, 'nfl-tiered-pick-3', [eventId], 'Playoff Pool');
+  expect(contest.status).toBe(ContestStatus.OPEN);
+  const contestId = contest.id;
+
+  // One team from each of the NFL's seed tiers (#2160): a 1 seed, a 2 to 4 seed, and a 5 seed or below.
+  const lineup = ['Seattle Seahawks', 'New England Patriots', 'Los Angeles Rams'];
+  const entryId = await enter(member, contestId);
+  for (const team of lineup) {
+    expect((await selectContestPick({ throwOnError: false, client: member.client, path: { contestId, entryId, sportEventParticipantId: rowOf(team) } })).response?.status).toBe(200);
+  }
+  const entrySlotId = await entrySlotOf(member.client, contestId);
+  expect((await submitContestEntry({ throwOnError: false, client: member.client, path: { contestId, entryId, contestSeasonSlotId: entrySlotId } })).response?.status).toBe(200);
+
+  // --- The playoffs play to the Super Bowl --------------------------------------------------------
+  // Each moment a document of the set is due is played in turn, as a site is sent the set again
+  // while its games come due: a reseeded round's pairings are known only once the round before is
+  // final, and one send of the whole played set does not place them (#3715).
+  const offset = await loadedOffsetOf(a, committed);
+  const startedAt = new Date(Date.now() - 60_000);
+  const since = new Date();
+  for (const due of [...new Set(committed.documents.flatMap(({ dueAt }) => (dueAt === null ? [] : [dueAt])))].sort()) {
+    const rows = await sendDocumentSet(playedThrough(committed, { through: due, offset, startedAt }), { client: a, now: () => new Date(Date.parse(due) + offset.weeks * WEEK_MS), firstStartAfterMs: 0 });
+    expect(rows.filter((row) => !TAKEN.has(row.outcome) && row.outcome !== SendOutcome.NOT_DUE).map((row) => `${row.file} ${row.kind} ${row.outcome} ${row.detail}`)).toEqual([]);
+  }
+  await awaitJobsIdle(a, since);
+  expect((await must(getEvent({ client: a, path: { eventId } }), 'Read the playoffs')).event.status).toBe('COMPLETED');
+  // Each round's slot completes dated by its played games, and the EVENTS document sent again after
+  // dates the round where those games are, so no completed slot is reported as changed (#3715).
+  expect((await openFindings(a)).filter((finding) => finding.kind === 'SLOT_CHANGED_AFTER_COMPLETED')).toEqual([]);
+
+  // --- The Super Bowl's quarter scores (#772): Seattle 3-0, 9-0, 12-0 and 29-13 -------------------
+  const bracketOf = async () => (await must(getEventBracket({ client: a, path: { eventId } }), 'Read the bracket')).matches;
+  const superBowlOf = async () => {
+    const match = (await bracketOf()).find((each) => each.roundNumber === 4 && each.matchNumber === 1);
+    const game = match?.games[0];
+    const seattle = match?.sides.find((side) => side.sportEventParticipantId === rowOf('Seattle Seahawks'));
+    const newEngland = match?.sides.find((side) => side.sportEventParticipantId === rowOf('New England Patriots'));
+    if (match === undefined || game === undefined || seattle === undefined || newEngland === undefined) throw new Error('The Super Bowl is not Seattle against New England');
+    const quartersOf = (sideNumber: number) => game.sideResults.find((side) => side.sideNumber === sideNumber)?.periodScores.map((period) => period.score);
+    return { gameId: game.id, isNeutralSite: match.isNeutralSite, status: match.status, seattle, newEngland, seattleQuarters: quartersOf(seattle.sideNumber), newEnglandQuarters: quartersOf(newEngland.sideNumber) };
+  };
+  const superBowl = await superBowlOf();
+  expect([superBowl.seattle.score, superBowl.newEngland.score]).toEqual([29, 13]);
+  const asLoaded = { seattleQuarters: [3, 9, 12, 29], newEnglandQuarters: [0, 0, 0, 13] };
+  expect(superBowl).toMatchObject(asLoaded);
+
+  // --- The box scores (#2031): each decided Game's lines, from the set's BOX_SCORES documents -----
+  // No route reads a Game's stat lines, so they are read from the run's own database.
+  const prisma = new PrismaClient({ datasourceUrl: SEASON_DATABASE_URL });
+  try {
+    const all = await bracketOf();
+    const statLines = await prisma.sportEventRoundMatchGamePlayerStat.findMany({
+      where: { sportEventRoundMatchGameId: { in: all.flatMap((match) => match.games.map((game) => game.id)) } },
+      select: { participantId: true, stat: true, value: true, sportEventRoundMatchGameId: true, player: { select: { name: true } } },
+    });
+    const playersIn = (roundNumber: number, matchNumber: number) => {
+      const gameId = all.find((match) => match.roundNumber === roundNumber && match.matchNumber === matchNumber)?.games[0]?.id;
+      return new Set(statLines.filter((row) => row.sportEventRoundMatchGameId === gameId).map((row) => row.participantId)).size;
+    };
+    expect([playersIn(3, 1), playersIn(3, 2), playersIn(4, 1)]).toEqual(BOX_SCORE_PLAYERS);
+    expect(statLines.filter((row) => row.player.name === 'Drake Maye' && row.sportEventRoundMatchGameId === superBowl.gameId).map((row) => [row.stat, row.value]).sort((left, right) => String(left[0]).localeCompare(String(right[0]))))
+      .toEqual([['PASSING_TOUCHDOWNS', 2], ['PASSING_YARDS', 295], ['RUSHING_YARDS', 37]]);
+    // A box score player loads as the participant of the id the set's roster gives them.
+    const mayeMapping = await prisma.participantProviderMapping.findFirst({ where: { externalId: 'nfl-drake-maye', participant: { name: 'Drake Maye', sportLeagueId: nfl.id } }, select: { participantId: true } });
+    expect(mayeMapping?.participantId).toBe(statLines.find((row) => row.player.name === 'Drake Maye')?.participantId);
+  } finally {
+    await prisma.$disconnect();
+  }
+
+  // Each round numbers its games from 1 (#2161): the Super Bowl is round 4's match 1.
+  const superBowlPlace = { roundNumber: 4, matchNumber: 1 };
+  // Seattle's line of the Super Bowl (#3284): its own points in each quarter, as loaded.
+  const seattleLine = { eventId, gameId: superBowl.gameId, sideNumber: superBowl.seattle.sideNumber };
+  // A fifth quarter of regulation is refused; a member may not enter a line.
+  expect((await saveGameSideLine({ throwOnError: false, client: a, path: seattleLine, body: sideLineBody({ periods: [3, 6, 3, 17, 1], note: 'Read from the box score.' }) })).error?.error.code).toBe('MATCH_PERIOD_INVALID');
+  expect((await saveGameSideLine({ throwOnError: false, client: member.client, path: seattleLine, body: sideLineBody({ periods: [3] }) })).response?.status).toBe(403);
+  // The documents feed the game, so a line entered by hand is an override and needs its note.
+  expect((await saveGameSideLine({ throwOnError: false, client: a, path: seattleLine, body: sideLineBody({ periods: [3, 6, 3, 17] }) })).error?.error.code).toBe('ADMIN_OVERRIDE_NOTE_REQUIRED');
+  // Entered again as the documents state it, the line is the feed's own and is refused; it reads as before.
+  const again = await saveGameSideLine({ throwOnError: false, client: a, path: seattleLine, body: sideLineBody({ periods: [3, 6, 3, 17], note: 'Read from the box score.' }) });
+  expect([again.response?.status, again.error?.error.code]).toEqual([409, 'ADMIN_OVERRIDE_SAME_AS_FEED']);
+  expect(await superBowlOf()).toMatchObject(asLoaded);
+
+  // Results come only from the feed (#2074): the routes that cleared a result or a quarter's score,
+  // postponed a game or replaced a withdrawn participant are gone, so even a root admin gets 404.
+  const removedRoutes = await Promise.all([
+    a.delete({ throwOnError: false, url: '/api/v1/events/{eventId}/bracket/rounds/{roundNumber}/matches/{matchNumber}/result', path: { eventId, ...superBowlPlace } }),
+    a.delete({ throwOnError: false, url: '/api/v1/events/{eventId}/bracket/rounds/{roundNumber}/matches/{matchNumber}/periods/{periodNumber}', path: { eventId, ...superBowlPlace, periodNumber: 2 } }),
+    a.post({ throwOnError: false, url: '/api/v1/events/{eventId}/bracket/rounds/{roundNumber}/matches/{matchNumber}/postpone', path: { eventId, ...superBowlPlace } }),
+    a.put({
+      throwOnError: false,
+      url: '/api/v1/events/{eventId}/participants/{sportEventParticipantId}/replacement',
+      path: { eventId, sportEventParticipantId: superBowl.newEngland.sportEventParticipantId },
+      body: {},
+      headers: { 'Content-Type': 'application/json' },
+    }),
+  ]);
+  expect(removedRoutes.map((removed) => removed.response?.status)).toEqual([404, 404, 404, 404]);
+  // A golfer's round is entered on a fed event too (#3284), so the NFL's is refused for its scoring family, not for being fed.
+  const round = await updateEventParticipantGolfRoundScore({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, sportEventParticipantId: rowOf('Seattle Seahawks') }, body: { strokes: 70, note: 'From the signed card.' } });
+  expect([round.response?.status, round.error?.error.code]).toEqual([422, 'EVENT_SCORING_FAMILY_MISMATCH']);
+  expect(await superBowlOf()).toMatchObject({ isNeutralSite: superBowl.isNeutralSite, status: superBowl.status, ...asLoaded });
+
+  // --- The settled contest ----------------------------------------------------------------------
+  const board = await must(getContestLeaderboard({ client: member.client, path: { contestId } }), 'Read the leaderboard');
+  const points = Object.fromEntries(board.entries.flatMap((entry) => entry.picks)
+    .map((pick): [string, number | null | undefined] => [field.find((row) => row.id === pick.sportEventParticipantId)?.participant.name ?? '', pick.knockout?.points]));
+  // The Seahawks' bye counts as a win, 1, then 2 + 4 + 8; the Patriots 1 + 2 + 4; the Rams 1 + 2.
+  expect(points).toEqual({
+    'Seattle Seahawks': 15,
+    'New England Patriots': 7,
+    'Los Angeles Rams': 3,
+  });
+  expect(board.entries.map((entry) => [entry.totalScore, entry.displayPosition])).toEqual([[25, '1']]);
+  expect((await must(getContest({ client: member.client, path: { contestId } }), 'Read the contest')).contest.status).toBe(ContestStatus.COMPLETED);
+  expect([started.vendor.unscripted, started.vendor.violations, started.vendor.failures]).toEqual([[], [], []]);
+}, 20 * 60 * 1000);

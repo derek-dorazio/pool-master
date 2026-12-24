@@ -710,10 +710,6 @@ export interface ParticipantFactsWrite {
   enterableFacts: EnterableFactsWrite;
 }
 
-export interface ParticipantSearchFilters {
-  sportLeagueId?: string;
-}
-
 /** A provider's id for a participant: the Provider row and the feed's own id (#2096). */
 export interface ParticipantFeedId {
   providerId: string;
@@ -723,13 +719,8 @@ export interface ParticipantFeedId {
 export interface ParticipantRepository {
   findById(id: string): Promise<Participant | null>;
   findByIds(ids: readonly string[]): Promise<Participant[]>;
-  /**
-   * Whole result, narrowed by the query and filters — never paged (§16). Ordered by name.
-   * Cases:
-   * - every-league: no league named, matches from every sport league
-   * - one-league: the matches of the named sport league only
-   */
-  search(query: string, filters: ParticipantSearchFilters): Promise<Participant[]>;
+  /** Every participant of the sport league, test and inactive ones too, by name — never paged (§16). */
+  ofSportLeague(sportLeagueId: string): Promise<Participant[]>;
   /**
    * A sport league's roster (#1853), test participants left out (#2096), or with `testData` only
    * its test participants: best rank first, unranked last, then by name. Never paged.

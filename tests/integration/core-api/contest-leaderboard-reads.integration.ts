@@ -44,6 +44,7 @@ import { rowLocksOver } from '../../support/lock-code';
 import { boardsStoredByAnEarlierDeploy } from '../../support/unreachable-states';
 import { type SettledPlace, writeSettledSlotStandings, writeSettledStandings } from '../../support/settled-standings';
 import { okBody } from '../list-route-seeds';
+import { eventLocksAt, refreshEventLockRows } from '../../support/lock-rows';
 import { ContestLeaderboardResponseSchema } from '@poolmaster/shared/dto';
 
 // The roster contest leaderboard's reads against real Postgres (#1162): however many events the
@@ -906,10 +907,11 @@ describe('Contest leaderboard snapshots (#1435)', () => {
       expect((after.json<{ entries: { totalScore: number }[] }>()).entries.map((entry) => entry.totalScore)).toEqual([-12]);
     });
 
-    it('sends the board again with a new tag and the newly revealed picks once the next event starts, never a 304 for the old board', async () => {
+    it('sends the board again with a new tag and the newly revealed picks once the next event locks, never a 304 for the old board', async () => {
       const live = await createEvent('PGA', 1, SportEventStatus.IN_PROGRESS, [-5, -3, -2, 0]);
-      // The next event starts a minute from now, so the stored board is good only until then.
-      const next = await createEvent('Next', -1 / (24 * 60), SportEventStatus.SCHEDULED, [-1, -4, 0, 0]);
+      // The next event starts six minutes from now and locks five minutes before (#3706), so the
+      // stored board is good only until a minute from now.
+      const next = await createEvent('Next', -6 / (24 * 60), SportEventStatus.SCHEDULED, [-1, -4, 0, 0]);
       const { contest, viewerHeaders, addEntry } = await golfContest([live, next]);
       const pickOf = (event: typeof live, index: number) => expectDefined(event.field[index]?.id);
       await addEntry('Entry 1', [
@@ -919,7 +921,7 @@ describe('Contest leaderboard snapshots (#1435)', () => {
       const before = await poll(contest.id, viewerHeaders);
       const etag = String(before.headers.etag);
 
-      // Only the clock moves, past the next event's start: no write tells the rebuilds of it.
+      // Only the clock moves, past the next event's lock but not its start: no write tells the rebuilds of it.
       jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask', 'hrtime', 'performance'] });
       try {
         jest.setSystemTime(Date.now() + 2 * 60 * 1000);
@@ -936,6 +938,43 @@ describe('Contest leaderboard snapshots (#1435)', () => {
       }
     });
 
+    it('reveals the next event at a root admin\'s hand-set lock, with a new tag, when its start moved earlier under that lock and wrote no lock (#3706)', async () => {
+      const prisma = getPrisma();
+      const live = await createEvent('PGA', 1, SportEventStatus.IN_PROGRESS, [-5, -3, -2, 0]);
+      const next = await createEvent('Next', -30 / (24 * 60), SportEventStatus.SCHEDULED, [-1, -4, 0, 0]);
+      const { contest, viewerHeaders, addEntry } = await golfContest([live, next]);
+      const pickOf = (event: typeof live, index: number) => expectDefined(event.field[index]?.id);
+      await addEntry('Entry 1', [
+        { eventId: live.event.id, fieldRowIds: [pickOf(live, 0), pickOf(live, 1)] },
+        { eventId: next.event.id, fieldRowIds: [pickOf(next, 0), pickOf(next, 1)] },
+      ]);
+      // A root admin locks the next event a minute from now (#3080), well ahead of its start.
+      const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: next.event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+      const admin = await createTestUser({ isRootAdmin: true });
+      const handLock = new Date(Date.now() + 60 * 1000);
+      const set = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${next.event.id}/slots/${seasonSlotId}/lock`, headers: admin.headers, payload: { locksAt: handLock.toISOString() } });
+      expect(set.statusCode).toBe(200);
+      // Its start then moves earlier, still after the hand-set lock: the lock writer keeps the root admin's lock, so no lock moves.
+      await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { startsAt: new Date(Date.now() + 10 * 60 * 1000) } });
+      await refreshEventLockRows(prisma, [next.event.id], new Date());
+      expect((await eventLocksAt(prisma, next.event.id)).getTime()).toBe(handLock.getTime());
+      const before = await poll(contest.id, viewerHeaders);
+      const etag = String(before.headers.etag);
+
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask', 'hrtime', 'performance'] });
+      try {
+        jest.setSystemTime(handLock.getTime() + 60 * 1000);
+        const after = await poll(contest.id, { ...viewerHeaders, 'if-none-match': etag });
+
+        expect(before.json<{ sportEventId: string }>().sportEventId).toBe(live.event.id);
+        expect(after.statusCode).toBe(200);
+        expect(after.headers.etag).not.toBe(etag);
+        expect(after.json<{ sportEventId: string }>().sportEventId).toBe(next.event.id);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     it('refuses a reader outside the league even with the board\'s tag, never answering 304', async () => {
       const { contest, viewerHeaders } = await liveContest();
       const etag = String((await poll(contest.id, viewerHeaders)).headers.etag);
@@ -945,5 +984,26 @@ describe('Contest leaderboard snapshots (#1435)', () => {
 
       expect(refused.statusCode).toBe(403);
     });
+  });
+});
+
+describe('A live contest\'s board reveals an event\'s picks at its lock, not its start (#3074)', () => {
+  it('answers the board, with every entry\'s picks, once the covered slot\'s lock has passed while its first start is still ahead', async () => {
+    // A golfer tees off in two minutes; the league's profile locks five minutes before a timed
+    // start, so the lock passed three minutes ago and the contest is live.
+    const upcoming = await createEvent('Open', -2 / (24 * 60), SportEventStatus.SCHEDULED);
+    const { contest, viewerHeaders, addEntry } = await golfContest([upcoming]);
+    const golfers = upcoming.field.map((row) => expectDefined(row.id));
+    await addEntry('Eagle Eye', [{ eventId: upcoming.event.id, fieldRowIds: [expectDefined(golfers[0]), expectDefined(golfers[1])] }]);
+    await addEntry('Bogey Club', [{ eventId: upcoming.event.id, fieldRowIds: [expectDefined(golfers[2]), expectDefined(golfers[3])] }]);
+    expect((await eventLocksAt(getPrisma(), upcoming.event.id)).getTime()).toBeLessThan(Date.now());
+    expect(expectDefined(upcoming.event.startDate).getTime()).toBeGreaterThan(Date.now());
+
+    const read = await getApp().inject({ method: 'GET', url: `/api/v1/contests/${contest.id}/leaderboard`, headers: viewerHeaders });
+
+    expect([read.statusCode, read.statusCode === 200 ? null : read.json<{ error: { code: string } }>().error.code]).toEqual([200, null]);
+    const board = okBody(read, ContestLeaderboardResponseSchema);
+    expect(board.sportEventId).toBe(upcoming.event.id);
+    expect(new Map(board.entries.map((entry) => [entry.entryName, entry.picks.length]))).toEqual(new Map([['Bogey Club', 2], ['Eagle Eye', 2]]));
   });
 });

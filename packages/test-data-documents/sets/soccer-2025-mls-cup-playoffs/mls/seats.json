@@ -1,0 +1,135 @@
+[
+  {
+    "eventExternalId": "mls-cup-playoffs-2025",
+    "seats": [
+      {
+        "teamExternalId": "mls-philadelphia-union",
+        "seedGroupCode": null,
+        "conferenceCode": "EAST",
+        "seed": 1,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "mls-fc-cincinnati",
+        "seedGroupCode": null,
+        "conferenceCode": "EAST",
+        "seed": 2,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "mls-inter-miami-cf",
+        "seedGroupCode": null,
+        "conferenceCode": "EAST",
+        "seed": 3,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "mls-san-diego-fc",
+        "seedGroupCode": null,
+        "conferenceCode": "WEST",
+        "seed": 1,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "mls-vancouver-whitecaps-fc",
+        "seedGroupCode": null,
+        "conferenceCode": "WEST",
+        "seed": 2,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "mls-los-angeles-fc",
+        "seedGroupCode": null,
+        "conferenceCode": "WEST",
+        "seed": 3,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "mls-charlotte-fc",
+        "seedGroupCode": null,
+        "conferenceCode": "EAST",
+        "seed": 4,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "mls-minnesota-united-fc",
+        "seedGroupCode": null,
+        "conferenceCode": "WEST",
+        "seed": 4,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "mls-new-york-city-fc",
+        "seedGroupCode": null,
+        "conferenceCode": "EAST",
+        "seed": 5,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "mls-seattle-sounders-fc",
+        "seedGroupCode": null,
+        "conferenceCode": "WEST",
+        "seed": 5,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "mls-nashville-sc",
+        "seedGroupCode": null,
+        "conferenceCode": "EAST",
+        "seed": 6,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "mls-columbus-crew",
+        "seedGroupCode": null,
+        "conferenceCode": "EAST",
+        "seed": 7,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "mls-chicago-fire-fc",
+        "seedGroupCode": null,
+        "conferenceCode": "EAST",
+        "seed": 8,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "mls-orlando-city-sc",
+        "seedGroupCode": null,
+        "conferenceCode": "EAST",
+        "seed": 9,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "mls-austin-fc",
+        "seedGroupCode": null,
+        "conferenceCode": "WEST",
+        "seed": 6,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "mls-fc-dallas",
+        "seedGroupCode": null,
+        "conferenceCode": "WEST",
+        "seed": 7,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "mls-portland-timbers",
+        "seedGroupCode": null,
+        "conferenceCode": "WEST",
+        "seed": 8,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "mls-real-salt-lake",
+        "seedGroupCode": null,
+        "conferenceCode": "WEST",
+        "seed": 9,
+        "playIn": null
+      }
+    ],
+    "seedGroupNames": [],
+    "playInLinks": []
+  }
+]
