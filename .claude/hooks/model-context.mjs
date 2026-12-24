@@ -14,7 +14,7 @@
  *   - the models those link to (relation fields): their "Definitive for" line;
  *   - the concepts doc's lines that name the model: its §2 vocabulary row and the smallest
  *     section about it (its heading or opening paragraph names it), never the whole file (about
- *     60 KB), cut at a paragraph or bullet once past the cap.
+ *     60 KB), cut at a paragraph, bullet, row or sentence end once past the cap.
  *
  * A model's full comments are shown once per session, so re-reading a file costs little; the
  * one-line "Definitive for" of a linked model is shown each time. The hook is a reminder,
@@ -105,19 +105,30 @@ function leadOf(text) {
   return lead.join('\n');
 }
 
-/** `text` cut to at most `most` characters at the last paragraph or bullet that ends within it (#2859). */
-function cutAtBoundary(text, most) {
+/**
+ * `text` cut to at most `most` characters at the last boundary that ends within it and lies past
+ * `from` (#2859): a paragraph, a bullet, a table row, or else a sentence end. Never mid-sentence or
+ * mid-row while any boundary is in reach.
+ */
+function cutAtBoundary(text, most, from = 0) {
   const head = text.slice(0, most);
-  const boundary = Math.max(head.lastIndexOf('\n\n'), head.lastIndexOf('\n- '));
-  return (boundary > 0 ? head.slice(0, boundary) : head).trimEnd();
+  const boundaries = [head.lastIndexOf('\n\n'), head.lastIndexOf('\n- '), head.lastIndexOf('\n|')];
+  const block = Math.max(...boundaries);
+  if (block > from) return head.slice(0, block).trimEnd();
+  const sentence = Math.max(head.lastIndexOf('. '), head.lastIndexOf('.\n'));
+  return (sentence > from ? head.slice(0, sentence + 1) : head).trimEnd();
 }
+
+/** The fewest characters of the chosen section kept when rows crowd it: its heading and opening (#2859). */
+const MIN_SECTION_CHARS = 600;
 
 /**
  * The concepts doc's text that names a model: every table row naming it in backticks, and the
  * `###` section (outside the vocabulary tables) that is about it, capped in length. A section is
  * about the model when its heading or first paragraph names it; the smallest such section is
  * shown, and only when none is does the smallest section that names it in passing stand in (#2859).
- * A text past the cap is cut at a paragraph or bullet boundary, never mid-sentence.
+ * A text past the cap is cut at a paragraph, bullet or row boundary, else a sentence end, never
+ * mid-sentence; the chosen section keeps its heading and opening, and rows give way first.
  */
 export function conceptsFor(conceptsText, modelName) {
   const token = `\`${modelName}\``;
@@ -139,11 +150,20 @@ export function conceptsFor(conceptsText, modelName) {
   const isAbout = (section) => names(section.heading, modelName) || names(leadOf(section.text), modelName);
   const bySize = (a, b) => a.text.length - b.text.length;
   const chosen = [...naming.filter(isAbout).sort(bySize), ...naming.filter((section) => !isAbout(section)).sort(bySize)][0];
-  const parts = [];
-  if (rows.length > 0) parts.push(rows.join('\n'));
-  if (chosen) parts.push(`*${chosen.heading}*:\n${chosen.text}`);
-  const text = parts.join('\n\n');
-  return text.length > MAX_CONCEPT_CHARS ? `${cutAtBoundary(text, MAX_CONCEPT_CHARS)}\n… (cut; read ${CONCEPTS} *${chosen?.heading ?? 'Vocabulary'}*)` : text;
+  const rowsText = rows.join('\n');
+  const sectionText = chosen ? `*${chosen.heading}*:\n${chosen.text}` : '';
+  const text = [rowsText, sectionText].filter((part) => part !== '').join('\n\n');
+  if (text.length <= MAX_CONCEPT_CHARS) return text;
+  const cutNote = `\n… (cut; read ${CONCEPTS} *${chosen?.heading ?? 'Vocabulary'}*)`;
+  if (!chosen) return `${cutAtBoundary(rowsText, MAX_CONCEPT_CHARS)}${cutNote}`;
+  // The chosen section keeps its heading and opening; rows give way from the end when they crowd it.
+  const sectionShare = Math.min(sectionText.length, MIN_SECTION_CHARS);
+  const keptRows = rowsText.length + 2 + sectionShare <= MAX_CONCEPT_CHARS || rowsText === ''
+    ? rowsText
+    : cutAtBoundary(rowsText, MAX_CONCEPT_CHARS - 2 - sectionShare);
+  const room = MAX_CONCEPT_CHARS - (keptRows === '' ? 0 : keptRows.length + 2);
+  const keptSection = sectionText.length <= room ? sectionText : cutAtBoundary(sectionText, room, chosen.heading.length + 4);
+  return `${[keptRows, keptSection].filter((part) => part !== '').join('\n\n')}${cutNote}`;
 }
 
 /** The context shown for a file, leaving out models this session has already seen. */
