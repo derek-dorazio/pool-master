@@ -285,6 +285,14 @@ describe('RaceResultService — the feed\'s race sessions (#2045)', () => {
     expect(store.fieldSideRows).toEqual(before);
   });
 
+  it('refuses a correction on an event whose scoring family keeps no race results with 422 EVENT_SCORING_FAMILY_MISMATCH, writing nothing', async () => {
+    const { store, service, event } = await setup(Sport.GOLF);
+
+    await expect(service.correctResult(event.id, { gameId: 'any-game', sideNumber: 1 }, { status: GameSideStatus.FINISHED, position: 1 }, { kind: 'ADMIN', userId: 'admin-1', note: 'Not a race.' }, NOW))
+      .rejects.toMatchObject({ code: 'EVENT_SCORING_FAMILY_MISMATCH', statusCode: 422 });
+    expect(store.fieldSideRows).toEqual([]);
+  });
+
   it('corrects one runner\'s result in the admin\'s name with the race left official, ranking the event\'s standing again (#3284)', async () => {
     const { store, arrow, bolt } = await boltCorrectedToThird();
 
