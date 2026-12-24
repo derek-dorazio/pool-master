@@ -33,7 +33,7 @@ export interface RaceResultEntryDeps {
   overrides: Pick<AdminOverrideRepository, 'standingOverride'>;
   entries: Pick<AdminOverrideEntries, 'record' | 'lockFor'>;
   /** What the entry's change does to a settled slot: refused in a closed year, else the Re-settle it is followed by. */
-  consequences: Pick<AdminEntryConsequences, 'beforeWrite' | 'afterWrite'>;
+  consequences: Pick<AdminEntryConsequences, 'beforeWrite' | 'afterWrite' | 'resolveFeedCorrection'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -87,6 +87,8 @@ export class RaceResultEntry {
     const written = await this.deps.results.correctResult(sportEventId, side, entered, source, at, prepared.settled);
     await this.deps.entries.record(lock, adminOverrideKeyOf({ fact: AdminOverrideFact.RACE_RESULT, subjectId: written.sideResultId }), decision, source, at);
     this.deps.logger?.info({ sportEventId, roundNumber, sportEventParticipantId }, 'A root admin entered a runner\'s race result on a synced event; the feed leaves it to the admin');
+    // The admin's entry is their decision on a feed correction the window refused (#3798).
+    await this.deps.consequences.resolveFeedCorrection(sportEventId);
     return this.deps.consequences.afterWrite(prepared);
   }
 

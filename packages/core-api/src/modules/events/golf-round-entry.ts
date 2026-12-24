@@ -31,7 +31,7 @@ export interface GolfRoundEntryDeps {
   /** The event's rounds: the Season slot the golfer's round is played in. */
   eventRounds: Pick<SportEventRoundRepository, 'findBySportEvent'>;
   /** What the entry's change does to a settled slot: refused in a closed year, else the Re-settle it is followed by. */
-  consequences: Pick<AdminEntryConsequences, 'beforeWrite' | 'afterWrite'>;
+  consequences: Pick<AdminEntryConsequences, 'beforeWrite' | 'afterWrite' | 'resolveFeedCorrection'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -106,6 +106,8 @@ export class GolfRoundEntry {
     if (sideResultId === null) throw new Error(`Golfer ${sportEventParticipantId} has no round ${String(roundNumber)} on sport event ${sportEventId} after it was saved.`);
     await this.deps.entries.record(lock, adminOverrideKeyOf({ fact: AdminOverrideFact.STROKE_PLAY_ROUND, subjectId: sideResultId }), decision, source, this.deps.now());
     this.deps.logger?.info({ sportEventId, roundNumber, sportEventParticipantId }, 'A root admin entered a golfer\'s round on a synced event; the feed leaves it to the admin');
+    // The admin's entry is their decision on a feed correction the window refused (#3798).
+    await this.deps.consequences.resolveFeedCorrection(sportEventId);
     return this.deps.consequences.afterWrite(prepared);
   }
 }

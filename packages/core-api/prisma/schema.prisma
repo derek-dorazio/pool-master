@@ -765,6 +765,7 @@ enum PrismaProviderSyncFindingReason {
   GAME_AMBIGUOUS_ON_DAY
   SLOT_GAME_NOT_MATCHED
   ROUNDS_NOT_SCORED
+  RESULTS_DIFFER_FROM_STORED
 }
 
 /// Where a sync finding stands (#1999).
@@ -903,6 +904,7 @@ enum PrismaProviderSyncFindingKind {
   SLOT_NOT_PLAYED
   EVENT_LISTED_FOR_FINISHED_SLOT
   SERIES_GAMES_DO_NOT_FIT
+  FEED_CORRECTION_PAST_WINDOW
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -5815,6 +5817,8 @@ model ProviderLeague {
   /// scores are still taken (`eventTakesScores`). The window answers whether a finished result may
   /// still change, not whether a game is still to be played: an event that holds a Game not decided
   /// takes its scores past it (#3786), so a game played after its week completed has its final taken.
+  /// It bounds the feed only: a root admin's result correction is taken past it (`eventTakesAdminResults`,
+  /// #3798), up to a closed championship year.
   /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
   statCorrectionHours      Int                           @map("stat_correction_hours")
   /// How long a contest picking players waits after one of its Games is final for that Game's
@@ -7709,7 +7713,8 @@ model ProviderSyncFinding {
   /// How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games found;
   /// ROUNDS_NOT_SCORED: the rounds), for an EVENT_ROUNDS_MISMATCH the round count its feed
   /// states (#3653), and a SERIES_GAMES_DO_NOT_FIT finding's decided Games, with any the feed sends
-  /// past the series' length (#3656); null otherwise.
+  /// past the series' length (#3656), and a FEED_CORRECTION_PAST_WINDOW finding's results that
+  /// differ from the stored ones (#3798); null otherwise.
   /// Source: SYSTEM (with `reason`). Write: UPDATED.
   reasonCount              Int?                              @map("reason_count")
   /// The season type of the place the feed put games in, where the finding is about a place no

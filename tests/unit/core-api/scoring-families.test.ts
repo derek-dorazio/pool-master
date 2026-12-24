@@ -118,6 +118,39 @@ describe('finish position', () => {
   });
 });
 
+describe('a refused batch\'s count of results that differ (#3798)', () => {
+  const deps = (client: ReturnType<typeof asAppClient>) => ({ ports: portsOver(client), providerCode: ProviderCode.BALLDONTLIE, domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED, derivations: recordingDerivations() });
+  const EVENT = { id: 'event-1', fieldSource: CompetitionFieldSource.FEED };
+
+  it('counts a GAME batch with no final game as none differing, reading none of the event\'s matches', async () => {
+    const writer = getScoringFamilyModule(ScoringFamily.HEAD_TO_HEAD).liveScores;
+    if (writer?.category !== 'GAME') throw new Error('head to head takes GAME live scores');
+    const findMany = jest.fn().mockResolvedValue([]);
+
+    await expect(writer.differsFromStored(deps(asAppClient({ sportEventRoundMatch: { findMany } })), EVENT, { category: 'GAME', games: [] })).resolves.toBe(0);
+    expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it('counts a GOLF batch with no round as none differing, reading none of the event\'s rounds', async () => {
+    const writer = getScoringFamilyModule(ScoringFamily.STROKE_PLAY).liveScores;
+    if (writer?.category !== 'GOLF') throw new Error('stroke play takes GOLF live scores');
+    const findMany = jest.fn().mockResolvedValue([]);
+
+    await expect(writer.differsFromStored(deps(asAppClient({ sportEventRound: { findMany } })), EVENT, { category: 'GOLF', externalEventId: 'golf-1', rounds: [] })).resolves.toBe(0);
+    expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it('counts a RACE batch whose scores sync reads no provider as none differing, reading which sessions the league plays once', async () => {
+    const writer = getScoringFamilyModule(ScoringFamily.FINISH_POSITION).liveScores;
+    if (writer?.category !== 'RACE') throw new Error('finish position takes RACE live scores');
+    const findScoresMapping = jest.fn().mockResolvedValue(null);
+    const session = { providerSessionId: '5503', sessionType: 'Race', startsAt: '2025-05-25T13:00:00.000Z', isOfficial: true, runners: [{ participantExternalId: '31', status: 'FINISHED' as const, position: 1 }] };
+
+    await expect(writer.differsFromStored(deps(asAppClient({ sportLeagueProviderMapping: { findFirst: findScoresMapping } })), EVENT, { category: 'RACE', externalEventId: 'f1-1108', sessions: [session] })).resolves.toBe(0);
+    expect(findScoresMapping).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('scoring family registry', () => {
   it('resolves an event to the module of its sport league\'s scoring family, whatever the sport', () => {
     for (const family of Object.values(ScoringFamily)) {

@@ -166,6 +166,22 @@ export function eventTakesScores(event: {
 }
 
 /**
+ * Whether a root admin may enter a result on an event (#3798): the question `eventTakesScores`
+ * answers for the feed, asked for a root admin's correction. The feed's correction window bounds
+ * how long the feed's late values are taken, not a root admin's deliberate correction (§17 *A fed
+ * value and an admin's override*), so a completed event takes one at any time; a closed
+ * championship year is what refuses it (`ADMIN_OVERRIDE_YEAR_CLOSED`). A draft takes one only as
+ * it takes the feed's (a draft that plays only rounds of games, #3278), and a cancelled event none.
+ */
+export function eventTakesAdminResults(event: {
+  status: SportEventStatus;
+  slotDefinitions: readonly Pick<SportEventSlotDefinition, 'matchFormat' | 'slotKind'>[];
+}): boolean {
+  if (event.status === SportEventStatus.DRAFT) return eventPlaysOnlyRoundsOfGames(event);
+  return event.status !== SportEventStatus.CANCELLED;
+}
+
+/**
  * The sync kinds a root admin can run on an event now (#2234): only kinds a provider syncs it by
  * (`kindSyncProviders`: none for a league no provider syncs, and for a test event only the kinds
  * loaded as documents, #3290); its FIELD while it is a draft, scheduled

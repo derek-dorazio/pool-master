@@ -385,6 +385,21 @@ describe('RaceResultService — the feed\'s race sessions (#2045)', () => {
     expect(outcome.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED], results: [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: event.id }] }]);
   });
 
+  it('counts the runners of a refused race session whose finish differs from the stored one, leaving out a session the event does not play, one with no start and an unmapped runner, a runner with no stored result among them, writing nothing (#3798)', async () => {
+    const { store, service, event } = await setup(Sport.AUTO_RACING);
+    await service.persistSessionUpdatesForSportEvent(event.id, [session()], PROVIDER);
+    const stored = store.fieldSideRows.map((side) => ({ ...side }));
+
+    await expect(service.countFinishesDiffering(event.id, [session()], PROVIDER)).resolves.toBe(0);
+    await expect(service.countFinishesDiffering(event.id, [practice, session({ runners: [runner('Arrow', 2), runner('Bolt', 1), runner('Comet', null, GameSideStatus.DID_NOT_FINISH), { participantExternalId: 'feed-Nobody', status: GameSideStatus.FINISHED, position: 4 }] })], PROVIDER)).resolves.toBe(2);
+    await expect(service.countFinishesDiffering(event.id, [practice], PROVIDER)).resolves.toBe(0);
+    // A session with no start yet is no round of the event; a runner on the field with no stored result differs.
+    await expect(service.countFinishesDiffering(event.id, [session({ startsAt: null })], PROVIDER)).resolves.toBe(0);
+    store.fieldSideRows.splice(store.fieldSideRows.findIndex((side) => side.position === 2), 1);
+    await expect(service.countFinishesDiffering(event.id, [session()], PROVIDER)).resolves.toBe(1);
+    expect(store.fieldSideRows).toEqual(stored.filter((side) => side.position !== 2));
+  });
+
   it('writes a race under way as in progress, with no completion time', async () => {
     const { store, service, event } = await setup(Sport.AUTO_RACING);
 

@@ -36,5 +36,8 @@ export const finishPositionScoringFamily: ScoringFamilyModule = {
         deps.providerCode,
       );
     },
+    differsFromStored(deps, event, result) {
+      return createRaceResultService(deps.ports, deps.findings, deps.derivations, deps.logger).countFinishesDiffering(event.id, result.sessions, deps.providerCode);
+    },
   },
 };

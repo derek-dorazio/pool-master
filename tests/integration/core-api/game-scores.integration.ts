@@ -2090,6 +2090,39 @@ describe('period scores from the feed (#2476)', () => {
         expect(queued).toEqual([{ runAt: new Date(expectDefined(entry?.resettleQueued).dueAt), payload: expect.objectContaining({ seasonSlotId }) }]);
       });
 
+      it('takes a side\'s line on a settled Game of an event past its correction window, which bounds only the feed, answered with the automatic Re-settle it is followed by (#3798)', async () => {
+        const { event, externalId, teamId, matches, enter } = await gameInPlay();
+        await drawnSquaresOnGameOne(event.id, matches);
+        await publish(externalId, [finalWith(teamId, quartersOf([[3, 4], [7, 6], [14, 7], [6, 10]]))]);
+        await drainBackgroundJobs();
+        const seasonSlotId = await slotOfGameOne(event.id, matches);
+        await pastItsSyncWindow(event.id);
+
+        const entered = await enter(HOME_SIDE, ADMIN_HOME);
+
+        expect(entered.statusCode).toBe(200);
+        const { entry } = zSaveGameSideLineResponse.parse(entered.json());
+        expect(entry?.automaticResettle).toEqual({ seasonSlotId, resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } });
+        expect(await getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: 'QUEUED' } })).toBe(1);
+      });
+
+      it('refuses a side\'s line on an event past its correction window whose settled Game\'s every contest is in a closed championship year with 409 ADMIN_OVERRIDE_YEAR_CLOSED, the limit on a root admin\'s correction, writing nothing (#3798)', async () => {
+        const { event, externalId, teamId, matches, enter, pointsOf, overrides } = await gameInPlay();
+        const contestId = await drawnSquaresOnGameOne(event.id, matches);
+        await publish(externalId, [finalWith(teamId, quartersOf([[3, 4], [7, 6], [14, 7], [6, 10]]))]);
+        await drainBackgroundJobs();
+        await pastItsSyncWindow(event.id);
+        const contest = await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId }, select: { leagueId: true, championshipYear: true } });
+        await getPrisma().leagueChampionshipYear.create({ data: { leagueId: contest.leagueId, championshipYear: contest.championshipYear, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
+        const pointsBefore = await pointsOf(HOME_SIDE);
+
+        const refused = await enter(HOME_SIDE, ADMIN_HOME);
+
+        expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([409, 'ADMIN_OVERRIDE_YEAR_CLOSED']);
+        expect(await pointsOf(HOME_SIDE)).toEqual(pointsBefore);
+        expect(await overrides()).toEqual([]);
+      });
+
       it('refuses a side\'s line on a settled Game whose every contest is in a championship year its league closed with 409 ADMIN_OVERRIDE_YEAR_CLOSED, as removing an override is, writing nothing (#3284)', async () => {
         const { event, externalId, teamId, matches, enter, pointsOf, overrides } = await gameInPlay();
         const contestId = await drawnSquaresOnGameOne(event.id, matches);
