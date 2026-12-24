@@ -2085,6 +2085,21 @@ export const ProviderSyncFindingKind = {
    */
   SERIES_GAMES_DO_NOT_FIT: 'SERIES_GAMES_DO_NOT_FIT',
   /**
+   * A scores batch the feed sent for a completed event past its correction window, every Game of it
+   * decided, whose results differ from the stored ones (#3798): a late correction. The window bounds
+   * how long the feed's late values are taken (`eventTakesScores`), so the batch is refused and
+   * nothing is written; this makes the refusal seen, never a log only (domain-model-conventions §17:
+   * a mismatch is raised, not bridged). WARNING, one per event. Raised where the publisher refuses the
+   * batch, for pushed and on-load providers (a pulled sync fetches no scores past the window), only
+   * when its scoring family's own comparison (`differsFromStored`) finds a result that differs: a
+   * resend of what is stored raises none. reasonCount is the number of results that differ (a side's
+   * final, or a side's periods of play, or a round or a finishing place). A later refused batch that
+   * agrees resolves it, so a root admin's correction to the feed's values (taken past the window,
+   * `eventTakesAdminResults`) ends it at the feed's next send; a root admin who keeps the stored
+   * results waives it.
+   */
+  FEED_CORRECTION_PAST_WINDOW: 'FEED_CORRECTION_PAST_WINDOW',
+  /**
    * A final game whose periods the feed sends do not fit it (#2476): their count of periods of play
    * is not its slot's, or its periods do not add up to its final score. The game's score is
    * written; its periods are not, and any written while it was played are cleared, so a squares

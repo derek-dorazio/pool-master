@@ -14,6 +14,7 @@
  */
 import { explicitOrderValues, MatchStatus, ProviderSyncFindingKind, SeasonSlotStatus, SportEventStatus, StartPrecision, StartWatchAction, StartWatchActionOrder, StartWatchHorizon, StartWatchState } from '@poolmaster/contract';
 import { gameOverdueExpectedEnd, OVERDUE_AFTER_MS } from './game-overdue';
+import { isMatchDecided } from './match-status';
 import { earliestStart, type StartWithPrecision } from './slot-matching';
 
 const MINUTE_MS = 60 * 1000;
@@ -91,9 +92,6 @@ export function slotStartDueAt(slot: SlotWithoutStartFacts): Date | null {
   return all.length === 0 ? null : new Date(Math.min(...all));
 }
 
-/** The Match statuses that have decided it, after which no Game of it is still to play. */
-const DECIDED_MATCH_STATUSES: readonly MatchStatus[] = [MatchStatus.COMPLETED, MatchStatus.CANCELLED];
-
 /**
  * Whether a Game is the next to play of its Match: the Match is undecided, and the Game is the one
  * after its last completed Game (Game 1 when none has completed). A series Game further on may never
@@ -103,7 +101,7 @@ export function isNextGameToPlay(
   game: { gameNumber: number },
   match: { status: MatchStatus; games: ReadonlyArray<{ gameNumber: number; status: MatchStatus }> },
 ): boolean {
-  if (DECIDED_MATCH_STATUSES.includes(match.status)) return false;
+  if (isMatchDecided(match.status)) return false;
   const completed = match.games.filter((other) => other.status === MatchStatus.COMPLETED).map((other) => other.gameNumber);
   return game.gameNumber === (completed.length === 0 ? 0 : Math.max(...completed)) + 1;
 }

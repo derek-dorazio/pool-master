@@ -516,6 +516,22 @@ describe('Golf round scores — a root admin\'s round on a synced event (#3284)'
     expect(await onlyRoundOf(rory.sep.id)).toMatchObject({ score: 70, scoreToPar: -2 });
   });
 
+  it('raises one FEED_CORRECTION_PAST_WINDOW warning for a feed round past the event\'s correction window that differs from the stored one, writing nothing, and resolves it when a refused round agrees (#3798)', async () => {
+    const { event, rory, tick } = await syncedRound('late-correction');
+    await tick(70, -2);
+    // The event finished a month ago, so its correction window has closed.
+    await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.COMPLETED, endDate: new Date(Date.now() - 30 * 24 * 60 * 60_000) } });
+    const lateCorrections = () => getPrisma().providerSyncFinding.findMany({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.FEED_CORRECTION_PAST_WINDOW }, select: { status: true, severity: true, reasonCount: true } });
+
+    await expect(tick(71, -1)).resolves.toMatchObject({ updatesPersisted: 0 });
+
+    expect(await lateCorrections()).toEqual([{ status: ProviderSyncFindingStatus.OPEN, severity: ProviderSyncFindingSeverity.WARNING, reasonCount: 1 }]);
+    expect(await onlyRoundOf(rory.sep.id)).toMatchObject({ score: 70, scoreToPar: -2 });
+
+    await tick(70, -2);
+    expect(await lateCorrections()).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.RESOLVED })]);
+  });
+
   it('removes a correction on a synced event past its sync window by writing the feed\'s round it held out, as the feed\'s, closed RELEASED_BY_ADMIN with no sync asked (#3502)', async () => {
     const { event, rory, tick, patch, act, overrides } = await syncedRound('round-released-held');
     await tick(70, -2);

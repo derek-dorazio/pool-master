@@ -121,6 +121,18 @@ export type LiveScoreWriter = {
       event: LiveScoreTargetEvent,
       result: Extract<LiveScoreResult, { category: Category }>,
     ): Promise<LiveScorePersistenceResult>;
+    /**
+     * How many of a batch's results differ from the stored ones, for a batch the publisher refuses
+     * (an event past its correction window, every Game of it decided, #3798): by the same comparison
+     * the family's writer decides a change by, so the two never disagree on what a change is. It
+     * writes nothing. A family's results are its sides' finals and periods of play, its rounds, or
+     * its finishing places.
+     */
+    differsFromStored(
+      deps: LiveScoreWriteDeps,
+      event: LiveScoreTargetEvent,
+      result: Extract<LiveScoreResult, { category: Category }>,
+    ): Promise<number>;
   };
 }[LiveScoreCategory];
 
