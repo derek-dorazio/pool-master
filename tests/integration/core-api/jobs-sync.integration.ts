@@ -24,7 +24,9 @@ import { testDomainEvents } from '../../support/domain-events';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import {
-  cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationRosterParticipants, integrationJobUnitOfWork } from '../helpers';
+  cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationRosterParticipants, integrationJobUnitOfWork,
+  asJobUnit,
+} from '../helpers';
 import { expectSecondRunWritesNothing, LAST_LISTED, SYNC_RUN_PER_TRY } from '../run-twice';
 import { rowLocksOver } from '../../support/lock-code';
 import { viaJobHandler } from '../../support/in-memory-background-jobs';
@@ -143,9 +145,9 @@ describe('RESOLVE_MAPPED_PARTICIPANT_FINDINGS job', () => {
     const handler = resolveMappedParticipantFindingsJobHandler(findings);
     const payload = { sportLeagueId: league.id, provider, externalIds: ['33'] };
 
-    await expect(handler(payload)).resolves.toEqual({ changedCount: 1 });
+    await expect(asJobUnit(() => handler(payload))).resolves.toEqual({ changedCount: 1 });
 
-    await expect(expectSecondRunWritesNothing(() => handler(payload))).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    await expect(expectSecondRunWritesNothing(() => asJobUnit(() => handler(payload)))).resolves.toBe(DISCARD_BACKGROUND_JOB);
     const open = await prisma.providerSyncFinding.findMany({ where: { sportLeagueId: league.id, status: ProviderSyncFindingStatus.OPEN }, select: { providerValue: true } });
     expect(open).toEqual([{ providerValue: '99' }]);
   });

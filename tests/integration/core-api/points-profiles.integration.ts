@@ -10,7 +10,7 @@ import {
   PrismaLeagueRepository,
   PrismaPointsProfileRepository,
 } from '../../../packages/core-api/src/adapters';
-import { asWriteRoute, cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRoute, cleanupTestData, eachCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { rowLocksOver } from '../../support/lock-code';
 import { ALL_CONTESTS_PROFILE, CUP_CONTESTS_PROFILE, FIELD_BEATEN_PROFILE, STANDARD_PROFILE, TOP_TEN_PROFILE, placesOf } from '../../support/points-profiles';
 
@@ -27,7 +27,7 @@ async function seedLeague() {
 
 describe('points profiles (#2035)', () => {
   it('starts a league on Standard counting all contests, and seeds the three platform profiles with their places', async () => {
-    const repo = new PrismaPointsProfileRepository(getAppPrisma());
+    const repo = eachCallAsWriteRoute(new PrismaPointsProfileRepository(getAppPrisma()), ['findOrCreateForLeague', 'deleteUnlessUsed']);
     const league = await seedLeague();
 
     const pickable = await repo.findForLeague(league.id);
@@ -37,7 +37,7 @@ describe('points profiles (#2035)', () => {
   });
 
   it('makes a league its own custom points once, reuses them for the same places, and lists them only to that league while it is on them', async () => {
-    const repo = new PrismaPointsProfileRepository(getAppPrisma());
+    const repo = eachCallAsWriteRoute(new PrismaPointsProfileRepository(getAppPrisma()), ['findOrCreateForLeague', 'deleteUnlessUsed']);
     const league = await seedLeague();
     const other = await seedLeague();
 
@@ -56,7 +56,7 @@ describe('points profiles (#2035)', () => {
   });
 
   it('lists the platform points profiles by code and leaves out a league\'s own', async () => {
-    const repo = new PrismaPointsProfileRepository(getAppPrisma());
+    const repo = eachCallAsWriteRoute(new PrismaPointsProfileRepository(getAppPrisma()), ['findOrCreateForLeague', 'deleteUnlessUsed']);
     const own = await repo.findOrCreateForLeague((await seedLeague()).id, placesOf([9, 4]));
 
     const platform = await repo.findPlatform();
@@ -66,7 +66,7 @@ describe('points profiles (#2035)', () => {
   });
 
   it('[leaves-others] PrismaPointsProfileRepository.deleteUnlessUsed removes a league\'s own profile nothing names, keeps one a league or closed year names with how many do, and never removes a platform one', async () => {
-    const repo = new PrismaPointsProfileRepository(getAppPrisma());
+    const repo = eachCallAsWriteRoute(new PrismaPointsProfileRepository(getAppPrisma()), ['findOrCreateForLeague', 'deleteUnlessUsed']);
     const league = await seedLeague();
     const unused = await repo.findOrCreateForLeague(league.id, placesOf([5]));
     const frozen = await repo.findOrCreateForLeague(league.id, placesOf([9, 4]));
@@ -98,7 +98,7 @@ describe('points profiles (#2035)', () => {
   it('makes a league\'s own custom points with the league row naming it', async () => {
     const league = await seedLeague();
     const leagues = new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
-    const pointsProfiles = new PrismaPointsProfileRepository(getAppPrisma());
+    const pointsProfiles = eachCallAsWriteRoute(new PrismaPointsProfileRepository(getAppPrisma()), ['findOrCreateForLeague', 'deleteUnlessUsed']);
 
     const saved = await asWriteRoute(async () => leagues.replaceCupSettings(league.id, {
       cupName: league.cupName,
@@ -129,7 +129,7 @@ describe('championship profiles (#2035)', () => {
 
   it('reads profiles by id, each once, and asks nothing for no ids', async () => {
     const championship = new PrismaChampionshipProfileRepository(getAppPrisma());
-    const points = new PrismaPointsProfileRepository(getAppPrisma());
+    const points = eachCallAsWriteRoute(new PrismaPointsProfileRepository(getAppPrisma()), ['findOrCreateForLeague', 'deleteUnlessUsed']);
 
     await expect(championship.findByIds([CUP_CONTESTS_PROFILE.id, CUP_CONTESTS_PROFILE.id])).resolves.toEqual([CUP_CONTESTS_PROFILE]);
     await expect(championship.findByIds([])).resolves.toEqual([]);

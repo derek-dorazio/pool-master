@@ -9,7 +9,7 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { StartPrecision, AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideRemoval, AdminOverrideStatus, AdminOverrideSubject, ProviderCode, ProviderSyncFindingAction, ProviderSyncKind, ParticipantType, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import type { AdminOverrideActionResponse, AdminOverrideResponse, FieldRowStatusMovesResponse } from '@poolmaster/shared/dto';
-import { cleanupTestData, createTestUser, getApp, getPrisma, getProviderRegistry, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
+import { asWriteRoute, cleanupTestData, createTestUser, getApp, getPrisma, getProviderRegistry, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
 import { draftGolfEvent } from '../draft-golf-event';
 import { holdSportEventLock, waitsBehind } from '../contest-lock';
 import { resultsVersionsSince } from '../results-version';
@@ -369,7 +369,7 @@ describe('a field row an override is keyed to is never deleted out from under it
     const [{ id }] = await getPrisma().adminOverride.findMany({ where: { sportEventParticipantId: entryId }, select: { id: true } });
     expect((await getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${id}/removal`, headers: admin.headers, payload: {} })).statusCode).toBe(200);
 
-    await integrationAdapters().sportEventParticipants.deleteMany([entryId]);
+    await asWriteRoute(() => integrationAdapters().sportEventParticipants.deleteMany([entryId]));
 
     await expect(overrides()).resolves.toEqual([]);
     await expect(getPrisma().sportEventParticipant.count({ where: { id: entryId } })).resolves.toBe(0);

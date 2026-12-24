@@ -12,7 +12,7 @@ import { readJwtSecret } from '../../../packages/core-api/src/core/config';
 import { PrismaEmailOptOutRepository, PrismaEmailSuppressionRepository } from '../../../packages/core-api/src/adapters';
 import { UnsubscribeTokens } from '../../../packages/core-api/src/modules/email';
 import { expectMatchesSchema } from '../../support/expect-matches-schema';
-import {
+import { asWriteRoute,
   cleanupTestData,
   createTestUser,
   getApp,
@@ -65,7 +65,7 @@ describe('email preferences on the account', () => {
 
   it('says the address gets no email at all once it bounced for good', async () => {
     const member = await createTestUser();
-    await new PrismaEmailSuppressionRepository(getAppPrisma()).suppress({ email: member.user.email, suppressionReason: 'BOUNCE' });
+    await asWriteRoute(() => new PrismaEmailSuppressionRepository(getAppPrisma()).suppress({ email: member.user.email, suppressionReason: 'BOUNCE' }));
 
     const response = await getApp().inject({ method: 'GET', url: '/api/v1/users/me/email-preferences', headers: member.headers });
 

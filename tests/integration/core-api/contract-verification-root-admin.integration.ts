@@ -84,6 +84,9 @@ import {
   PrismaSportEventRepository,
   PrismaSportLeagueRepository,
 } from '../../../packages/core-api/src/adapters';
+import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
+import { ROUTE_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
+import { unitOfWorkRoutes } from '../../../packages/core-api/src/plugins/unit-of-work';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
 import { ProviderSeasonScheduleReader } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { ProviderRemapService } from '../../../packages/core-api/src/modules/ingestion/remap/provider-remap-service';
@@ -319,6 +322,8 @@ async function syncedEvent(
 
 async function buildIngestionApp(provider: SportDataProvider | null): Promise<FastifyInstance> {
   const app = buildTestFastify();
+  // Each write route runs in one unit of work, as the app's own set-up gives it (#3005).
+  await app.register(unitOfWorkRoutes, { unitOfWork: new PrismaUnitOfWork(getAppPrisma(), ROUTE_UNIT_OF_WORK), actors: integrationAdapters().users });
   const registry = new ProviderRegistry();
   if (provider) registry.register(provider);
   const eventSyncJobs = integrationEventSyncJobs(registry, {

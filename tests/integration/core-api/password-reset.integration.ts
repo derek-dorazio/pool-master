@@ -452,7 +452,7 @@ describe('password changed email (#848)', () => {
     const mail = new RecordingMailDelivery();
     const { user } = await createTestUser();
     const { user: admin } = await createTestUser({ isRootAdmin: true });
-    await getAppPrisma().user.update({ where: { id: user.id }, data: { passwordHash: null } });
+    await getPrisma().user.update({ where: { id: user.id }, data: { passwordHash: null } });
 
     await expect(buildUserService(mail).resetPassword({ userId: admin.id, isRootAdmin: true }, user.id))
       .resolves.toEqual({ outcome: PasswordResetLinkOutcome.NO_PASSWORD });

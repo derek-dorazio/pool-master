@@ -642,7 +642,7 @@ describe('PrismaProviderDocumentRepository', () => {
     const testEvent = await event(league, 'Test event');
     await linkTestSlot(getPrisma(), testEvent);
     const prisma = getPrisma();
-    await createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), testEvent, [{ roundNumber: 1, scheduledDate: testEvent.startDate }]);
+    await asWriteRoute(() => createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), testEvent, [{ roundNumber: 1, scheduledDate: testEvent.startDate }]));
     const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: testEvent.id }, select: { id: true, sportEventSlotId: true } });
     // Its Game made on a test event holds no id of our own there; the load of its document writes the one it names.
     const match = await createMatchRow(prisma, { sportEventId: testEvent.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1, teams: [null, null], isNeutralSite: true });
@@ -666,7 +666,7 @@ describe('PrismaProviderDocumentRepository', () => {
     const league = await mappedLeague(providerLeague);
     const week = await event(league, 'Week');
     const prisma = getPrisma();
-    await createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), week, [{ roundNumber: 1, scheduledDate: week.startDate }]);
+    await asWriteRoute(() => createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), week, [{ roundNumber: 1, scheduledDate: week.startDate }]));
     const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: week.id }, select: { id: true, sportEventSlotId: true } });
     // Made at a league that reads a provider naming our keys, the Game is named there by its own id (#3288).
     const match = await createMatchRow(prisma, { sportEventId: week.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1, teams: [null, null], isNeutralSite: true });

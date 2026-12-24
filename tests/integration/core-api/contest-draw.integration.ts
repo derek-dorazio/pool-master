@@ -6,7 +6,7 @@
 import { TEST_JOB_START, viaCommissioner, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { whileTableRefuses } from '../refused-writes';
 import { randomUUID } from 'node:crypto';
-import {
+import { integrationJobUnitOfWork, asJobUnit,
   asWriteRoute,
   cleanupTestData,
   getAppPrisma,
@@ -49,7 +49,6 @@ import { sweepstakesDrawReceiptsJobHandler } from '../../../packages/core-api/sr
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { runnableSweep } from '../../support/runnable-sweep';
-import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { rowLocksOver } from '../../support/lock-code';
 import { drawRecordedOnAnotherConnection } from '../../support/unreachable-states';
 
@@ -376,7 +375,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
       /** One receipts sweep as the app runs it (#2853): the sweep queues each draw's job, then the jobs run. */
       sweepReceipts: async () => {
         runner ??= jobs.runWith({ SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(drawReceipts) });
-        await receiptsSweep.queueDue(new Date());
+        await asJobUnit(() => receiptsSweep.queueDue(new Date()));
         await runner.drain();
       },
     };
@@ -404,7 +403,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     await expect(contests.findDrawReceiptsPendingOf(fixture.contestId)).resolves.toEqual({ contestId: fixture.contestId, sportEventId: fixture.sportEventId, failedAttempts: 0 });
     await expect(contests.findDrawReceiptsPendingOf(undrawn.contestId)).resolves.toBeNull();
 
-    await contests.clearDrawReceiptsPending([fixture.contestId]);
+    await asWriteRoute(() => contests.clearDrawReceiptsPending([fixture.contestId]));
 
     expect(await contests.findDrawReceiptsPendingIds()).not.toContain(fixture.contestId);
     await expect(contests.findDrawReceiptsPendingOf(fixture.contestId)).resolves.toBeNull();
@@ -419,13 +418,13 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     await integrationPickWrites().recordDraw(drawOf(fixture));
     await integrationPickWrites().recordDraw(drawOf(other));
 
-    await contests.recordDrawReceiptsFailed([fixture.contestId]);
-    await contests.recordDrawReceiptsFailed([fixture.contestId]);
+    await asWriteRoute(() => contests.recordDrawReceiptsFailed([fixture.contestId]));
+    await asJobUnit(() => contests.recordDrawReceiptsFailed([fixture.contestId]));
 
     await expect(contests.findDrawReceiptsPendingOf(fixture.contestId)).resolves.toEqual({ contestId: fixture.contestId, sportEventId: fixture.sportEventId, failedAttempts: 2 });
 
-    await contests.clearDrawReceiptsPending([fixture.contestId]);
-    await contests.recordDrawReceiptsFailed([fixture.contestId]);
+    await asWriteRoute(() => contests.clearDrawReceiptsPending([fixture.contestId]));
+    await asWriteRoute(() => contests.recordDrawReceiptsFailed([fixture.contestId]));
 
     expect((await getPrisma().contestDraw.findUniqueOrThrow({ where: { contestId: fixture.contestId } })).receiptsFailedAttempts).toBe(2);
     await expect(contests.findDrawReceiptsPendingOf(other.contestId)).resolves.toEqual({ contestId: other.contestId, sportEventId: other.sportEventId, failedAttempts: 0 });
@@ -519,9 +518,9 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
       .sort();
 
     await asWriteRoute(() => viaCommissioner(first.userId)(() => selections.runDraw({ contestId: first.contestId, actorUserId: first.userId })));
-    const { statements: oneOwed } = await recordStatements(() => receiptsSweep.queueDue(new Date()));
+    const { statements: oneOwed } = await recordStatements(() => asJobUnit(() => receiptsSweep.queueDue(new Date())));
     await asWriteRoute(() => viaCommissioner(second.userId)(() => selections.runDraw({ contestId: second.contestId, actorUserId: second.userId })));
-    const { statements: twoOwed } = await recordStatements(() => receiptsSweep.queueDue(new Date()));
+    const { statements: twoOwed } = await recordStatements(() => asJobUnit(() => receiptsSweep.queueDue(new Date())));
 
     // One read of the draws owing receipts and one insert of their jobs, whether one is owed or two.
     expect(statementCounts(twoOwed)).toEqual(statementCounts(oneOwed));
@@ -534,7 +533,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     const { selections, drawReceipts } = wiring();
     await asWriteRoute(() => viaCommissioner(fixture.userId)(() => selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId })));
 
-    const first = await drawReceipts.sendForContest(fixture.contestId);
+    const first = await asWriteRoute(() => drawReceipts.sendForContest(fixture.contestId));
     const second = await drawReceipts.sendForContest(fixture.contestId);
 
     expect(first).toEqual({ changedCount: 1, result: { outcome: 'sent' } });
@@ -551,7 +550,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     await asWriteRoute(() => viaCommissioner(fixture.userId)(() => selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId })));
     // The drawn event starts before the sweep runs.
     await moveEventStart(prisma, fixture.sportEventId, new Date(Date.now() - 60_000));
-    await asRootAdminRequest(() => integrationEventLifecycle().applySportEventStatusTransition({ sportEventId: fixture.sportEventId, toStatus: SportEventStatus.IN_PROGRESS, actor: { type: 'ROOT_ADMIN' } }));
+    await asWriteRoute(() => asRootAdminRequest(() => integrationEventLifecycle().applySportEventStatusTransition({ sportEventId: fixture.sportEventId, toStatus: SportEventStatus.IN_PROGRESS, actor: { type: 'ROOT_ADMIN' } })));
 
     await sweepReceipts();
 
@@ -607,7 +606,7 @@ describe('the automatic Sweepstakes draw at cutoff (#2700)', () => {
     return fixture;
   }
   const sweep = () => runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ sweeps, now: () => new Date(),
-    unitOfWork: passThroughUnitOfWork,
+    unitOfWork: integrationJobUnitOfWork(getAppPrisma()),
     contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     jobs: integrationBackgroundJobs().queue,
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },

@@ -23,7 +23,7 @@ import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/ev
 import { activateEventContestsJob } from '../../../packages/core-api/src/modules/events/event-contests-job-requests';
 import { resettleContestJob } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
 import { rateLeaguePlayersRequest } from '../../../packages/core-api/src/modules/player-ratings/rate-league-players-job';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { dueRowClaimsOver } from '../../support/lock-code';
 import { failedJob, succeededJob, systemJobRequests } from '../../support/failed-jobs';
 import { insertTestSportLeague } from '../../support/test-sport-league';
@@ -222,7 +222,7 @@ describe('BackgroundJobRepository.findOpenFailedOfTypes and failed job retention
     const otherTypeId = await failedJob(getAppPrisma(), fieldSync(), JobErrorType.BAD_DATA, daysAgo(60));
 
     const page = await repository().deletePageDoneFailedBefore(backgroundJobTypesNeedingAdmin(), daysAgo(30), 1, null);
-    const rest = await repository().deletePageDoneFailedBefore(backgroundJobTypesNeedingAdmin(), daysAgo(30), 1, page.next);
+    const rest = await asWriteRoute(() => repository().deletePageDoneFailedBefore(backgroundJobTypesNeedingAdmin(), daysAgo(30), 1, page.next));
 
     const kept = (await getPrisma().backgroundJob.findMany({ where: { status: BackgroundJobStatus.FAILED }, select: { id: true } })).map((row) => row.id);
     expect([page.deleted + rest.deleted, kept.sort()]).toEqual([1, [openId, recentId, otherTypeId].sort()]);
@@ -238,7 +238,7 @@ describe('BackgroundJobRepository.findOpenFailedOfTypes and failed job retention
 
     expect(await repository().deletePageDoneFailedBefore([], daysAgo(30), 10, null)).toEqual({ deleted: 0, next: null });
     expect(await repository().deletePageDoneFailedBefore(backgroundJobTypesNeedingAdmin(), daysAgo(90), 10, null)).toEqual({ deleted: 0, next: null });
-    expect(await repository().deletePageDoneFailedBefore(backgroundJobTypesNeedingAdmin(), daysAgo(30), 10, null)).toEqual({ deleted: 1, next: null });
+    expect(await asWriteRoute(() => repository().deletePageDoneFailedBefore(backgroundJobTypesNeedingAdmin(), daysAgo(30), 10, null))).toEqual({ deleted: 1, next: null });
     const kept = (await getPrisma().backgroundJob.findMany({ where: { status: BackgroundJobStatus.FAILED }, select: { id: true } })).map((row) => row.id);
     expect([kept.includes(nothingReplaces), kept.includes(doneId)]).toEqual([true, false]);
   });
@@ -248,7 +248,7 @@ describe('BackgroundJobRepository.findOpenFailedOfTypes and failed job retention
     const recent = await failedJob(getAppPrisma(), fieldSync(), JobErrorType.BAD_DATA, daysAgo(2));
     const otherType = await failedJob(getAppPrisma(), rating(await golfLeague()), JobErrorType.BAD_DATA, daysAgo(60));
 
-    expect(await repository().deleteBatchFailedOfTypesBefore([BackgroundJobType.SYNC_EVENT_FIELD], daysAgo(30), 10)).toBe(1);
+    expect(await asWriteRoute(() => repository().deleteBatchFailedOfTypesBefore([BackgroundJobType.SYNC_EVENT_FIELD], daysAgo(30), 10))).toBe(1);
     expect((await getPrisma().backgroundJob.findMany({ select: { id: true } })).map((row) => row.id).sort()).toEqual([recent, otherType].sort());
     expect(await repository().deleteBatchFailedOfTypesBefore([BackgroundJobType.SYNC_EVENT_FIELD], daysAgo(30), 10)).toBe(0);
     expect(await repository().deleteBatchFailedOfTypesBefore([], daysAgo(30), 10)).toBe(0);

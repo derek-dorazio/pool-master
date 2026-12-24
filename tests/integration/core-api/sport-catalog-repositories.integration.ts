@@ -5,7 +5,10 @@ import {
   createTestUser,
   getPrisma,
   setupIntegrationTests,
-  teardownIntegrationTests, integrationAdminSlotStatuses, integrationTiers, asJobUnit, integrationAdapters } from '../helpers';
+  teardownIntegrationTests, integrationAdminSlotStatuses, integrationTiers, asJobUnit, integrationAdapters,
+  asWriteRoute,
+  eachCallAsWriteRoute,
+} from '../helpers';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { asTestLaidJob, testCurrentJobStart } from '../../support/in-memory-background-jobs';
@@ -275,7 +278,7 @@ describe('Sport and SportLeague repositories', () => {
   it('finds a sport by its sport value and lists a sport\'s leagues, switched off or not, unplaced ones by name', async () => {
     const sport = await golfSport();
     const sports = new PrismaSportRepository(getAppPrisma());
-    const sportLeagues = new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const sportLeagues = eachCallAsWriteRoute(new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['setActive']);
     await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: 'PGA Tour', championshipYear: 2026 });
     const liv = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: 'LIV Golf', championshipYear: 2026 });
     await sportLeagues.setActive(liv.id, false);
@@ -734,7 +737,7 @@ describe('PrismaSportLeagueRepository.edit', () => {
     const golf = await golfSport();
     const target = await insertTestSportLeague(prisma, { sport: golf.sport, name: `Rename ${tag}`, championshipYear: 2026 });
     const other = await insertTestSportLeague(prisma, { sport: golf.sport, name: `Kept ${tag}`, championshipYear: 2026 });
-    const repository = new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repository = eachCallAsWriteRoute(new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['edit']);
 
     await expect(repository.edit(target.id, { name: `Renamed ${tag}`, autoReleaseDaysBeforeStart: 3 }))
       .resolves.toMatchObject({ id: target.id, name: `Renamed ${tag}`, autoReleaseDaysBeforeStart: 3, isActive: true });
@@ -750,7 +753,7 @@ describe('PrismaSportLeagueRepository.setActive', () => {
     const golf = await golfSport();
     const target = await insertTestSportLeague(prisma, { sport: golf.sport, name: `Switch ${tag}`, championshipYear: 2026 });
     const other = await insertTestSportLeague(prisma, { sport: golf.sport, name: `Bystander ${tag}`, championshipYear: 2026 });
-    const repository = new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repository = eachCallAsWriteRoute(new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['setActive']);
 
     await expect(repository.setActive(target.id, false)).resolves.toMatchObject({ id: target.id, isActive: false, name: `Switch ${tag}` });
     await expect(prisma.sportLeague.findUniqueOrThrow({ where: { id: other.id } })).resolves.toMatchObject({ isActive: true });
@@ -764,7 +767,7 @@ describe('PrismaSportLeagueRepository.setActive', () => {
     const golf = await golfSport();
     const league = await insertTestSportLeague(prisma, { sport: golf.sport, name: `Already on ${randomUUID().slice(0, 8)}`, championshipYear: 2026 });
     const before = await prisma.sportLeague.findUniqueOrThrow({ where: { id: league.id } });
-    const repository = new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repository = eachCallAsWriteRoute(new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['setActive']);
 
     await expect(repository.setActive(league.id, true)).resolves.toMatchObject({ id: league.id, isActive: true });
 
@@ -864,7 +867,7 @@ describe('removing a test slot and an unused sport league', () => {
     ] });
     const otherBefore = await eventRows(other.id);
 
-    await expect(new PrismaSportEventRepository(getAppPrisma()).deleteTestSlot(slotId, event.id)).resolves.toBe(1);
+    await expect(asWriteRoute(() => new PrismaSportEventRepository(getAppPrisma()).deleteTestSlot(slotId, event.id))).resolves.toBe(1);
     expect(await eventRows(other.id)).toEqual(otherBefore);
 
     await expect(prisma.sportEvent.findUnique({ where: { id: event.id } })).resolves.toBeNull();
@@ -879,7 +882,7 @@ describe('removing a test slot and an unused sport league', () => {
     const testSlot = event.seasonSlotId;
     const syncedSlot = (await createEvent('synced slot')).seasonSlotId;
     await prisma.sportEventSlot.deleteMany({ where: { sportLeagueSeasonCompetitionSlotId: testSlot } });
-    const events = new PrismaSportEventRepository(getAppPrisma());
+    const events = eachCallAsWriteRoute(new PrismaSportEventRepository(getAppPrisma()), ['deleteTestSlot']);
 
     await expect(events.deleteTestSlot(testSlot, null)).resolves.toBe(0);
     await expect(events.deleteTestSlot(syncedSlot, null)).resolves.toBe(0);
@@ -927,7 +930,7 @@ describe('ParticipantRepository — listing and writes', () => {
 
   it('creates a participant, reads it by id, and updates only the fields given', async () => {
     const sport = await golfSport();
-    const participants = new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const participants = eachCallAsWriteRoute(new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['create', 'edit']);
 
     const created = await participants.create({
       sportLeagueId: await participantLeagueId(getPrisma(), sport.id),
@@ -965,7 +968,7 @@ describe('ParticipantRepository — listing and writes', () => {
 
   it('edits the short name and ranking it is given, and writes the facts an override may hold only through writeFacts, reading the participant back as saved', async () => {
     const sport = await golfSport();
-    const participants = new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const participants = eachCallAsWriteRoute(new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['create', 'edit', 'writeFacts']);
     const created = await participants.create({
       sportLeagueId: await participantLeagueId(getPrisma(), sport.id), ranking: null, name: 'Old Name', participantType: 'INDIVIDUAL', status: 'ACTIVE', isTestData: false,
     });
@@ -987,7 +990,7 @@ describe('ParticipantRepository — listing and writes', () => {
 
   it('[leaves-others] moves the participant\'s version by one for each edit and facts write, leaving every other participant\'s alone (#3688)', async () => {
     const sport = await golfSport();
-    const participants = new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const participants = eachCallAsWriteRoute(new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['create', 'edit', 'writeFacts']);
     const leagueId = await participantLeagueId(getPrisma(), sport.id);
     const created = await participants.create({ sportLeagueId: leagueId, ranking: null, name: 'Old Name', participantType: 'INDIVIDUAL', status: 'ACTIVE', isTestData: false });
     const other = await participants.create({ sportLeagueId: leagueId, ranking: null, name: 'Other Name', participantType: 'INDIVIDUAL', status: 'ACTIVE', isTestData: false });
@@ -1006,11 +1009,11 @@ describe('ParticipantRepository — listing and writes', () => {
     const sport = await golfSport();
     const participants = new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
     const free = await createParticipant(sport.id, 'Free Golfer');
-    await new PrismaParticipantProviderMappingRepository(getAppPrisma())
-      .bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'feed-free', participantId: free.id, sportLeagueId: free.sportLeagueId, mappedAt: new Date('2026-05-01T00:00:00.000Z') });
+    await asWriteRoute(() => new PrismaParticipantProviderMappingRepository(getAppPrisma())
+      .bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'feed-free', participantId: free.id, sportLeagueId: free.sportLeagueId, mappedAt: new Date('2026-05-01T00:00:00.000Z') }));
     const fielded = await createParticipant(sport.id, 'Fielded Golfer');
-    await new PrismaParticipantProviderMappingRepository(getAppPrisma())
-      .bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'feed-fielded', participantId: fielded.id, sportLeagueId: fielded.sportLeagueId, mappedAt: new Date('2026-05-01T00:00:00.000Z') });
+    await asWriteRoute(() => new PrismaParticipantProviderMappingRepository(getAppPrisma())
+      .bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'feed-fielded', participantId: fielded.id, sportLeagueId: fielded.sportLeagueId, mappedAt: new Date('2026-05-01T00:00:00.000Z') }));
     const event = await createEvent('delete-participant');
     await getPrisma().sportEventParticipant.create({ data: { sportEventId: event.id, participantId: fielded.id } });
 
@@ -1026,7 +1029,7 @@ describe('ParticipantRepository — listing and writes', () => {
 
   it('PrismaParticipantProviderMappingRepository.bind: binds a provider identity once per sport league: binding it again in the league moves it, binding it in another league adds a second, and a league lookup finds only its own', async () => {
     const sport = await golfSport();
-    const mappings = new PrismaParticipantProviderMappingRepository(getAppPrisma());
+    const mappings = eachCallAsWriteRoute(new PrismaParticipantProviderMappingRepository(getAppPrisma()), ['bind']);
     const [first, second] = [await createParticipant(sport.id, 'First'), await createParticipant(sport.id, 'Second')];
     const lcs = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: 'Other league', championshipYear: 2026 });
     const elsewhere = await createLeagueParticipant(lcs.id, 'First elsewhere');
@@ -1048,7 +1051,7 @@ describe('ParticipantRepository — listing and writes', () => {
 
   it('keeps a team and a player of one league apart when the feed gives them the same raw id, since a mapping is unique per participant type', async () => {
     const sport = await golfSport();
-    const mappings = new PrismaParticipantProviderMappingRepository(getAppPrisma());
+    const mappings = eachCallAsWriteRoute(new PrismaParticipantProviderMappingRepository(getAppPrisma()), ['bind']);
     const [team, player] = [await createParticipant(sport.id, 'Raw Team'), await createParticipant(sport.id, 'Raw Player')];
     const raw = { providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: '17', mappedAt: new Date('2026-05-01T00:00:00.000Z') };
 
@@ -1061,7 +1064,7 @@ describe('ParticipantRepository — listing and writes', () => {
 
   it('binds nothing and answers null for a provider id that names no Provider row', async () => {
     const sport = await golfSport();
-    const mappings = new PrismaParticipantProviderMappingRepository(getAppPrisma());
+    const mappings = eachCallAsWriteRoute(new PrismaParticipantProviderMappingRepository(getAppPrisma()), ['bind']);
     const participant = await createParticipant(sport.id, 'Unknown Provider');
 
     await expect(mappings.bind({
@@ -1072,7 +1075,7 @@ describe('ParticipantRepository — listing and writes', () => {
 
   it('reads no provider identities when asked about no external ids, though the provider has some', async () => {
     const sport = await golfSport();
-    const mappings = new PrismaParticipantProviderMappingRepository(getAppPrisma());
+    const mappings = eachCallAsWriteRoute(new PrismaParticipantProviderMappingRepository(getAppPrisma()), ['bind']);
     const participant = await createParticipant(sport.id, 'Unasked');
     await mappings.bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'feed-7', participantId: participant.id, sportLeagueId: participant.sportLeagueId, mappedAt: new Date('2026-05-01T00:00:00.000Z') });
 
@@ -1086,7 +1089,7 @@ describe('PrismaSportEventRepository.moveStatus', () => {
     const other = await createEvent('transition other');
     const before = await eventRows(other.id);
 
-    await expect(new PrismaSportEventRepository(getAppPrisma()).moveStatus([mine.id], { from: ['SCHEDULED'], to: 'IN_PROGRESS' })).resolves.toEqual([mine.id]);
+    await expect(asWriteRoute(() => new PrismaSportEventRepository(getAppPrisma()).moveStatus([mine.id], { from: ['SCHEDULED'], to: 'IN_PROGRESS' }))).resolves.toEqual([mine.id]);
 
     expect(await eventRows(other.id)).toEqual(before);
   });
@@ -1531,7 +1534,7 @@ describe('A sport league\'s lock profile: its unfinished events\' locks and the 
     const refreshes = () => getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.REFRESH_EVENT_LOCKS, payload: { path: ['sportEventId'], equals: sportEventId } } });
     const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: integrationAdapters(getAppPrisma()).backgroundJobs, currentStart: testCurrentJobStart });
     const job = asTestLaidJob(() => queue.request(BackgroundJobType.REFRESH_EVENT_LOCKS, { sportEventId }, { dedupeKey: `${BackgroundJobType.REFRESH_EVENT_LOCKS}:${sportEventId}` }));
-    const sportLeagues = new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const sportLeagues = eachCallAsWriteRoute(new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['edit']);
 
     await sportLeagues.edit(league.id, { platformLockProfileId: profile.id }, { jobs: [job] });
 

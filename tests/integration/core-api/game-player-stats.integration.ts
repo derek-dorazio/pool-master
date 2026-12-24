@@ -30,7 +30,7 @@ import { selectSyncProvider, syncLeagueTo } from '../../support/league-sync';
 import { createMatchRow } from '../../support/match-rows';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { seasonTeamIdOf } from '../../support/season-team';
-import { asJobUnit, viaJobUnit, cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSettlementWiring, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, createTestUser, endJobAnswer, integrationAdapters, integrationBoxScoreScoring, integrationEventResults, getApp } from '../helpers';
+import { asWriteRoute, asJobUnit, viaJobUnit, cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSettlementWiring, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, createTestUser, endJobAnswer, integrationAdapters, integrationBoxScoreScoring, integrationEventResults, getApp } from '../helpers';
 import { whileTableRefuses } from '../refused-writes';
 import { EventBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/event-box-score-sync';
 import { PrismaProviderSyncRunRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-run-repository';
@@ -220,11 +220,11 @@ describe('a Game\'s box score', () => {
     const scores = new PrismaGamePlayerScoreRepository(getAppPrisma());
     const row = (game: typeof mine, value: number) => ({ sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventRoundMatchGameId: game.id, participantId: roster[0].id, platformScoringProfileId: profile.id, value });
     const at = new Date('2026-11-23T00:00:00Z');
-    await scores.replaceGameScores({ sportLeagueId: league.id, games: [{ sportEventRoundMatchGameId: other.id, platformScoringProfileIds: [profile.id] }], rows: [row(other, 4)], scoredAt: new Date() });
+    await asWriteRoute(() => scores.replaceGameScores({ sportLeagueId: league.id, games: [{ sportEventRoundMatchGameId: other.id, platformScoringProfileIds: [profile.id] }], rows: [row(other, 4)], scoredAt: new Date() }));
     const scoreRowsOf = (gameId: string) => prisma.sportEventRoundMatchGamePlayerScore.findMany({ where: { sportEventRoundMatchGameId: gameId }, orderBy: { id: 'asc' } });
     const before = { scores: await scoreRowsOf(other.id), game: await prisma.sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: other.id } }) };
 
-    await scores.replaceGameScores({ sportLeagueId: league.id, games: [{ sportEventRoundMatchGameId: mine.id, platformScoringProfileIds: [profile.id] }], rows: [row(mine, 9)], finalBoxScoreGameIds: [mine.id], scoredAt: at });
+    await asWriteRoute(() => scores.replaceGameScores({ sportLeagueId: league.id, games: [{ sportEventRoundMatchGameId: mine.id, platformScoringProfileIds: [profile.id] }], rows: [row(mine, 9)], finalBoxScoreGameIds: [mine.id], scoredAt: at }));
 
     expect((await scoreRowsOf(mine.id)).map((each) => each.value)).toEqual([9]);
     expect((await prisma.sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: mine.id } })).finalBoxScoreAt).toEqual(at);
@@ -554,8 +554,8 @@ describe('a Clutch Card settles only after its Games\' box scores are read after
     try {
       // Made by hand: the identity action gives neither it nor its Games an id there, so nothing can send its box scores.
       const handMade = await testWeek();
-      await new ProviderIdentityMappingService({ mappings: new PrismaProviderDefinitionMappingRepository(prisma), findings: integrationSyncFindings(getAppPrisma()) })
-        .applyAt(handMade.league.id, { sportLeagueProviderMappingId: handMade.mappingId, providerRowId: testData.id, providerCode: ProviderCode.POOLMASTER });
+      await asWriteRoute(() => new ProviderIdentityMappingService({ mappings: new PrismaProviderDefinitionMappingRepository(prisma), findings: integrationSyncFindings(getAppPrisma()) })
+        .applyAt(handMade.league.id, { sportLeagueProviderMappingId: handMade.mappingId, providerRowId: testData.id, providerCode: ProviderCode.POOLMASTER }));
       expect(await prisma.sportEventRoundMatchGameProviderMapping.count({ where: { sportEventRoundMatchGameId: { in: handMade.gameIds }, sportLeagueProviderMappingId: handMade.mappingId } })).toBe(0);
       expect(await stats.findFinalBoxScoreAwaitedGames([handMade.seasonSlotId])).toEqual([]);
       expect(await events.findHandEntryState(handMade.sportEventId)).toEqual({ testEvent: true, fedKinds: [] });
@@ -904,11 +904,11 @@ describe('the player score reads and writes with nothing to do', () => {
       sportEventRoundMatchId: games[0].sportEventRoundMatchId, sportEventRoundMatchGameId: games[0].id, participantId: roster[0].id, platformScoringProfileId, value,
     });
     // The other scoring's REDZONE row, which this write's delete (of HAT_TRICK only) does not see.
-    await expect(repository.replaceGameScores({ sportLeagueId: league.id, games: [{ sportEventRoundMatchGameId: games[0].id, platformScoringProfileIds: [redzone] }], rows: [row(redzone, 5)], scoredAt: new Date() })).resolves.toBe(true);
+    await asWriteRoute(() => expect(repository.replaceGameScores({ sportLeagueId: league.id, games: [{ sportEventRoundMatchGameId: games[0].id, platformScoringProfileIds: [redzone] }], rows: [row(redzone, 5)], scoredAt: new Date() })).resolves.toBe(true));
 
-    await expect(repository.replaceGameScores({
+    await expect(asWriteRoute(() => repository.replaceGameScores({
       sportLeagueId: league.id, games: [{ sportEventRoundMatchGameId: games[0].id, platformScoringProfileIds: [hatTrick] }], rows: [row(hatTrick, 1), row(redzone, 9)], scoredAt: new Date(),
-    })).resolves.toBe(false);
+    }))).resolves.toBe(false);
 
     expect((await scoreRows(league.id)).map((score) => [score.profile.code, score.value])).toEqual([['REDZONE', 5]]);
   });
@@ -921,12 +921,12 @@ describe('the player score reads and writes with nothing to do', () => {
     const row = (game: typeof first, platformScoringProfileId: string, value: number) => ({
       sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventRoundMatchGameId: game.id, participantId: roster[0].id, platformScoringProfileId, value,
     });
-    await repository.replaceGameScores({
+    await asWriteRoute(() => repository.replaceGameScores({
       sportLeagueId: league.id,
       games: [{ sportEventRoundMatchGameId: first.id, platformScoringProfileIds: [redzone, hatTrick] }, { sportEventRoundMatchGameId: second.id, platformScoringProfileIds: [redzone] }],
       rows: [row(first, redzone, 5), row(first, hatTrick, 1), row(second, redzone, 7)],
       scoredAt: new Date(),
-    });
+    }));
 
     await expect(repository.findGameScores([{ sportEventRoundMatchGameId: first.id, platformScoringProfileIds: [redzone] }])).resolves.toEqual([row(first, redzone, 5)]);
     await expect(repository.findGameScores([{ sportEventRoundMatchGameId: first.id, platformScoringProfileIds: [] }])).resolves.toEqual([]);
@@ -1227,7 +1227,7 @@ describe('a player\'s box score stat a root admin enters on a real event (#3284)
     const [fill] = await overrides();
     expect((await remove(fill.id)).statusCode).toBe(200);
 
-    await integrationAdapters(getAppPrisma()).sportEvents.delete(event.id);
+    await asWriteRoute(() => integrationAdapters(getAppPrisma()).sportEvents.delete(event.id));
 
     expect(await overrides()).toEqual([]);
     await expect(getPrisma().sportEvent.findUnique({ where: { id: event.id } })).resolves.toBeNull();
@@ -1237,7 +1237,7 @@ describe('a player\'s box score stat a root admin enters on a real event (#3284)
     const { enter, overrides, event } = await enteredWeek();
     expect((await enter([{ stat: SportStat.PASSING_TOUCHDOWNS, value: 4 }])).statusCode).toBe(200);
 
-    await integrationAdapters(getAppPrisma()).sportEvents.delete(event.id);
+    await asWriteRoute(() => integrationAdapters(getAppPrisma()).sportEvents.delete(event.id));
 
     expect(await overrides()).toEqual([]);
     await expect(getPrisma().sportEvent.findUnique({ where: { id: event.id } })).resolves.toBeNull();

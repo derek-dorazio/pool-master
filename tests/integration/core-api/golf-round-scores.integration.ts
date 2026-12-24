@@ -19,6 +19,7 @@ import { asJobUnit,
   integrationEventDerivations, providerRowIdOf,
   viaRootAdminWriteRoute,
   viaScoreSyncUnit,
+  asWriteRoute,
 } from '../helpers';
 import { AdminOverrideCloseReason, AdminOverrideFact, BackgroundJobType, JobTrigger, AdminOverrideKind, AdminOverrideStatus, CompetitionFieldSource, ContestStatus, MatchFormat, SlotKind, MatchStatus, PeriodUnit, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ScoringFamily, SeasonSlotStatus, Sport, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
 import { expectAtMostStatements, recordStatements } from '../statement-log';
@@ -585,8 +586,8 @@ describe('Golf round scores — a root admin\'s round on a synced event (#3284)'
     const { rory, jordan, heldOf } = await bothRoundsEntered('remove-many-held-rounds');
     const other = await bothRoundsEntered('remove-many-held-rounds-other');
 
-    await integrationAdapters().sportEventParticipants.deleteMany([rory.sep.id]);
-    await integrationAdapters().sportEventParticipants.delete(other.rory.sep.id);
+    await asWriteRoute(() => integrationAdapters().sportEventParticipants.deleteMany([rory.sep.id]));
+    await asWriteRoute(() => integrationAdapters().sportEventParticipants.delete(other.rory.sep.id));
 
     await expect(heldOf(rory.sep.id)).resolves.toEqual({ overrides: 0, rounds: 0, rows: 0 });
     await expect(heldOf(other.rory.sep.id)).resolves.toEqual({ overrides: 0, rounds: 0, rows: 0 });
