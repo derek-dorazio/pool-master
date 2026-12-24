@@ -536,7 +536,6 @@ export function fakeParticipantProviderMappingRepo(
   return {
     // findByProvider is a single row per the port; findByParticipant is a collection.
     findByParticipant: many(),
-    findByParticipantIds: many(),
     findByProviderExternalIds: many(),
     findByProviderAndSportLeague: many(),
     // A league with no feed, as most tests' leagues are; a test of a synced league names its provider.

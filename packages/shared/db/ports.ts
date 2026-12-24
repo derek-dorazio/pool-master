@@ -829,8 +829,6 @@ export type ProviderMappingScope = { sportEventId: string };
 
 export interface ParticipantProviderMappingRepository {
   findByParticipant(participantId: string): Promise<ParticipantProviderMapping[]>;
-  /** Every mapping of these participants, in one read. */
-  findByParticipantIds(participantIds: readonly string[]): Promise<ParticipantProviderMapping[]>;
   /**
    * Every mapping a provider has for these of its identifiers in the sport league of the event
    * being synced (#1853): a feed id names one participant per sport league. The provider is named

@@ -135,18 +135,17 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('ParticipantProviderMappingRepository.findByParticipantIds', () => {
-      it('answers every mapping of the participants named, not another participant\'s', async () => {
+    describe('ParticipantProviderMappingRepository.findByParticipant', () => {
+      it('answers every mapping of the participant named, not another participant\'s', async () => {
         const w = world();
         const league = await w.sportLeague();
         const amy = await w.participant(league.id, 'Amy');
         const bob = await w.participant(league.id, 'Bob');
-        const cat = await w.participant(league.id, 'Cat');
         await w.mappings.bind(binding(amy, league.id, 'A-1'));
+        await w.mappings.bind(binding(amy, league.id, 'A-2'));
         await w.mappings.bind(binding(bob, league.id, 'B-1'));
-        await w.mappings.bind(binding(cat, league.id, 'C-1'));
-        const found = await w.mappings.findByParticipantIds([amy, bob]);
-        expect(found.map((row) => row.externalId).sort(byText)).toEqual(['A-1', 'B-1']);
+        const found = await w.mappings.findByParticipant(amy);
+        expect(found.map((row) => row.externalId).sort(byText)).toEqual(['A-1', 'A-2']);
       });
     });
 
@@ -184,7 +183,8 @@ describeRepositoryContract<SportEventsWorld>(
         const first = await w.mappings.bind(binding(amy, league.id, 'Z-1'));
         const moved = await w.mappings.bind(binding(bob, league.id, 'Z-1'));
         expect({ id: moved?.id, participantId: moved?.participantId, providerName: moved?.providerName }).toEqual({ id: first?.id, participantId: bob, providerName: TEST_PROVIDER_ROWS.BALLDONTLIE.name });
-        expect((await w.mappings.findByParticipantIds([amy, bob])).map((row) => row.participantId)).toEqual([bob]);
+        expect(await w.mappings.findByParticipant(amy)).toEqual([]);
+        expect((await w.mappings.findByParticipant(bob)).map((row) => row.externalId)).toEqual(['Z-1']);
       });
 
       it('answers null for a provider id no provider has, binding nothing', async () => {
@@ -192,7 +192,7 @@ describeRepositoryContract<SportEventsWorld>(
         const league = await w.sportLeague();
         const amy = await w.participant(league.id, 'Amy');
         expect(await w.mappings.bind({ ...binding(amy, league.id, 'Q-1'), providerId: randomUUID() })).toBeNull();
-        expect(await w.mappings.findByParticipantIds([amy])).toEqual([]);
+        expect(await w.mappings.findByParticipant(amy)).toEqual([]);
       });
     });
 

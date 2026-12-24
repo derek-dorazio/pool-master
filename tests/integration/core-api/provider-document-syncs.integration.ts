@@ -434,6 +434,11 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     const enter = (note: string | null) => runningEveryBackgroundJob(() => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${sportEventId}/rounds/1/golf-scores/${ada.id}`, headers: admin.headers, payload: { strokes: 68, scoreToPar: -4, note } }));
     const adaRound = async () => (await leftIn(league.sportLeagueId)).scores.find((row) => row.name === 'Ada Stone')?.score;
 
+    // A whole-event write by hand on the test event is refused with what to do instead: its documents set its field.
+    const emptySide = (sideNumber: number) => ({ sideNumber, sportEventParticipantId: null, homeAway: 'NONE' });
+    const wholeBracket = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${sportEventId}/bracket`, headers: admin.headers, payload: { matches: [{ roundNumber: 1, matchNumber: 1, sides: [emptySide(1), emptySide(2)], isNeutralSite: true, scheduledDate: null, advancesTo: null }] } });
+    expect([wholeBracket.statusCode, wholeBracket.json<{ error: { code: string } }>().error.code]).toEqual([409, 'SPORT_EVENT_FED_BY_DOCUMENTS']);
+
     const unexplained = await enter(null);
     expect([unexplained.statusCode, unexplained.json<{ error: { code: string } }>().error.code]).toEqual([422, 'ADMIN_OVERRIDE_NOTE_REQUIRED']);
     expect((await enter('The card was signed for 68.')).statusCode).toBe(200);
