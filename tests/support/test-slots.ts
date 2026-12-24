@@ -230,6 +230,24 @@ async function syncedSlotPlaceIn(prisma: Db, sportLeagueId: string, sportLeagueS
 }
 
 /**
+ * A slot the sync keeps in the league's Season, of a definition of its own in the league's
+ * POSTSEASON competition (made when missing), dated `startsAt`. For a case that needs an event's
+ * slots in two phases, where play order and start order disagree. Answers its id.
+ */
+export async function postseasonSlotIdIn(prisma: PrismaClient | Prisma.TransactionClient, sportLeagueId: string, sportLeagueSeasonId: string, startsAt: Date): Promise<string> {
+  const { definitionId: sourceId } = await testSlotPlaceIn(prisma, sportLeagueId, sportLeagueSeasonId);
+  const definition = await prisma.sportLeagueCompetitionSlot.findUniqueOrThrow({ where: { id: sourceId }, omit: { id: true, createdAt: true, updatedAt: true } });
+  const competition = await competitionFor(prisma, { sportLeagueId, phase: 'POSTSEASON' });
+  syncedPlaceCount += 1;
+  const key = `${SYNCED_SLOT_KEY_PREFIX}${String(syncedPlaceCount).padStart(6, '0')}_${String(randomInt(1, 1_000_000))}`;
+  const { id: definitionId } = await prisma.sportLeagueCompetitionSlot.create({
+    data: { ...definition, key, sportLeagueCompetitionId: competition.competitionId, slotKind: 'TOURNAMENT', weekNumber: null, name: null },
+    select: { id: true },
+  });
+  return seasonSlotOfDefinition(prisma, { sportLeagueId, sportLeagueSeasonId }, definitionId, { isTestData: false, label: '', dates: { startsAt, endsAt: null } });
+}
+
+/**
  * Makes an event a test event, as one created on a test slot is: a test slot in its Season, linked
  * to it. Written straight to the database for a test below the API.
  */

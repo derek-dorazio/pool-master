@@ -608,6 +608,17 @@ describeRepositoryContract<SportEventsWorld>(
         const both = await w.events.findSlots([other, event]);
         expect([startsOf(both, event), startsOf(both, other)]).toEqual([[at(7), at(14), at(21)], [at(3), at(28)]]);
       });
+
+      it('answers a regular-season slot before a postseason one though the postseason slot starts first, asked alone or with others (#2971)', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const event = await w.event(league, { startsAt: at(14), postseasonSlotAt: at(7) });
+        const other = await w.event(league, { startsAt: at(21) });
+        const startsOf = (slots: Map<string, readonly { startsAt: Date | null }[]>) => slots.get(event)?.map((slot) => slot.startsAt);
+
+        expect(startsOf(await w.events.findSlots([event]))).toEqual([at(14), at(7)]);
+        expect(startsOf(await w.events.findSlots([other, event]))).toEqual([at(14), at(7)]);
+      });
     });
 
     describe('SportEventRepository.findSlotStartTiming', () => {

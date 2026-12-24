@@ -23,7 +23,7 @@ import type {
   SportLeagueSeasonRepository,
   SportRepository,
 } from '@poolmaster/shared/db';
-import { ParticipantType, ProviderCode, type SeasonSlotStatus, Sport, type SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import { LeaguePhase, ParticipantType, ProviderCode, type SeasonSlotStatus, Sport, type SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import {
   } from '../../../packages/core-api/src/adapters';
 import { BALLDONTLIE_TEST_PROVIDER_ID, TEST_PROVIDER_ROWS } from '../../support/balldontlie-provider-rows';
@@ -33,7 +33,7 @@ import { SPORT_PLATFORM_TIER_PROFILE_CODE, sportLeagueRowDefaults } from '../../
 import { createEventOnSlots, createEventRounds } from '../../support/slotted-events';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
-import { deleteTestSportLeagues, testSlotIdIn } from '../../support/test-slots';
+import { deleteTestSportLeagues, postseasonSlotIdIn, testSlotIdIn } from '../../support/test-slots';
 import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationAdapters } from '../helpers';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { seedContest, seedLeague } from './postgres-rows';
@@ -76,6 +76,8 @@ export interface EventSeed {
   slotStatus?: SeasonSlotStatus;
   /** The starts of slots it plays after its first, each a slot the sync keeps. */
   laterSlotsAt?: readonly Date[];
+  /** The start of a slot it also plays in the league's POSTSEASON competition, a slot the sync keeps. */
+  postseasonSlotAt?: Date;
 }
 
 export interface FieldSeed {
@@ -177,12 +179,13 @@ export async function postgresSportEvents(): Promise<SportEventsWorld> {
       return { id: league.id, sportId: sport.id, seasonId: await fixtureSeasonId(prisma, league.id, YEAR) };
     },
     season: (sportLeagueId, championshipYear) => fixtureSeasonId(prisma, sportLeagueId, championshipYear),
-    event: async (league, { name, startsAt, status, testEvent = false, seasonId = league.seasonId, slotStatus, laterSlotsAt = [] }) => {
+    event: async (league, { name, startsAt, status, testEvent = false, seasonId = league.seasonId, slotStatus, laterSlotsAt = [], postseasonSlotAt }) => {
       const slotId = await testSlotIdIn(prisma, league.id, seasonId, startsAt, null, testEvent);
       // The case's slot status, as a root admin sets it.
       if (slotStatus !== undefined) await setSlotStatusByHand(prisma, [slotId], slotStatus, (await createTestUser({ isRootAdmin: true })).user.id);
       const laterIds = [];
       for (const later of laterSlotsAt) laterIds.push(await testSlotIdIn(prisma, league.id, seasonId, later, null, false));
+      if (postseasonSlotAt !== undefined) laterIds.push(await postseasonSlotIdIn(prisma, league.id, seasonId, postseasonSlotAt));
       const event = await createEventOnSlots(prisma, { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, name: name ?? `Open ${randomUUID().slice(0, 6)}`, seasonSlotIds: [slotId, ...laterIds], status });
       return event.id;
     },
@@ -263,12 +266,17 @@ export function inMemorySportEvents(store: InMemorySportEvents): SportEventsWorl
       store.seasonYears.set(seasonId, championshipYear);
       return seasonId;
     },
-    event: async (league, { name, startsAt, status = SportEventStatus.SCHEDULED, testEvent = false, seasonId = league.seasonId, slotStatus, laterSlotsAt = [] }) => {
+    event: async (league, { name, startsAt, status = SportEventStatus.SCHEDULED, testEvent = false, seasonId = league.seasonId, slotStatus, laterSlotsAt = [], postseasonSlotAt }) => {
       const slotId = store.addTestSlot({ id: league.id, currentSeasonId: seasonId }, startsAt, {
         ...(!testEvent && { isTestData: false, label: null }),
         ...(slotStatus !== undefined && { status: slotStatus }),
       });
       const laterIds = laterSlotsAt.map((later) => store.addTestSlot({ id: league.id, currentSeasonId: seasonId }, later, { isTestData: false, label: null }));
+      if (postseasonSlotAt !== undefined) {
+        const postseasonId = store.addTestSlot({ id: league.id, currentSeasonId: seasonId }, postseasonSlotAt, { isTestData: false, label: null });
+        store.slotPhases.set(postseasonId, LeaguePhase.POSTSEASON);
+        laterIds.push(postseasonId);
+      }
       const event = await createSportEventRow(events, {
         name: name ?? `Open ${randomUUID().slice(0, 6)}`, startDate: startsAt, status, sportLeagueId: league.id, sportLeagueSeasonId: seasonId,
         autoLifecycleEnabled: true, seasonSlotIds: [slotId, ...laterIds],
