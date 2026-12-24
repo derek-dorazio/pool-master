@@ -1080,7 +1080,14 @@ one row per slot definition, #2010) and how a contest made from it covers them (
 `ONE_SLOT`, any one listed slot; `ALL_LISTED`, every listed slot, all of one event (a bracket's
 knockout rounds); `FROM_SLOT`, every listed slot from a chosen one on (survivor), in play order with slots of one
 definition ordered by start; from a test slot, only the test slots the contest's chosen events hold,
-so a contest on QA never covers another test-data load's test slot of the same definition (#2855). A bracket lists
+so a contest on QA never covers another test-data load's test slot of the same definition (#2855);
+`SEASON`, every listed slot of the Season, across its competitions and events (a full-tournament
+sweepstake), made only on the event holding the first of them (422 `SLOT_NOT_COVERABLE` otherwise),
+for the contest types that take it (`allowsSeasonCoverage`: random draw; 422
+`CONTEST_CONFIG_TEMPLATE_SEASON_NOT_ALLOWED` otherwise). A whole-Season random draw deals the
+Season's teams (`ContestEntrySeasonTeamPick`), not an event's field rows, and its coverage mode
+cannot change once a contest was made from the template (422
+`CONTEST_CONFIG_TEMPLATE_COVERAGE_MODE_IN_USE`). A bracket lists
 only knockout slots played head to head, never a WEEK slot, in any phase. The rules are
 `templateCoverageProblem` in `@poolmaster/shared/domain`, checked on every template write
 (422 `CONTEST_CONFIG_TEMPLATE_ALL_LISTED_SPANS_EVENTS`, `CONTEST_CONFIG_TEMPLATE_BRACKET_OUTSIDE_KNOCKOUT`)

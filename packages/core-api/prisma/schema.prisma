@@ -3775,7 +3775,7 @@ model LeagueChampionshipYearStanding {
 /// A Season slot a contest covers (#2014, plan §7): the template's listed slots ∩ the chosen event's
 /// or Season's slots, as its coverage mode allows, written at creation and replaced whole only while
 /// the contest is Set up (`setContestCoverage`). A SEASON contest's rows are every listed slot of
-/// its Season, whether or not an event holds the slot yet, and are never replaced (#2971).
+/// its Season, whether or not an event holds the slot yet (#2971).
 /// The slot's event is the one covering it (`SportEventSlot`); play order is the slots' own.
 /// Definitive for: which Season slots a contest covers.
 model ContestSeasonSlot {
@@ -6424,7 +6424,7 @@ model SportLeaguePhase {
 /// One competition of a phase, timeless (#2153): what a phase's slots are played as, set by
 /// migration. Most phases hold one (code = the phase); NCAA Men's Football's POSTSEASON holds the
 /// CFP, and a POSTSEASON_CONFERENCE phase one tournament per conference. No contest crosses
-/// competitions. Database checks: the code is a code, the order is from 1, and a conference is
+/// competitions but a whole-Season one (SEASON coverage, #2971). Database checks: the code is a code, the order is from 1, and a conference is
 /// named only in a POSTSEASON_CONFERENCE phase (#2052).
 /// Definitive for: a competition within a phase, and how its slots group into events.
 model SportLeagueCompetition {
