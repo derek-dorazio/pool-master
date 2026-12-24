@@ -702,6 +702,8 @@ export type SportEventRoundCreate = SportEventRoundSchedule & { sportEventId: st
 export interface SportEventRoundRepository {
   /** Ordered by round number. */
   findBySportEvent(sportEventId: string): Promise<SportEventRound[]>;
+  /** Every round of the events, in one read however many events (#3745): by event, then round number. */
+  findBySportEvents(sportEventIds: readonly string[]): Promise<SportEventRound[]>;
   /** Creates the given rounds, of one event or several, in one insert (#1253). */
   createMany(rounds: readonly SportEventRoundCreate[]): Promise<void>;
   /** Reschedules existing rounds, all or none. `scheduledEndAt` left undefined is kept. */

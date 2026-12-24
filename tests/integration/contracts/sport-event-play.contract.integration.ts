@@ -122,6 +122,24 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('SportEventRoundRepository.findBySportEvents', () => {
+      it('reads every round of the events asked about, by event and then round number, and none of another event', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const [first, second, other] = [await w.event(league, { startsAt: at(7) }), await w.event(league, { startsAt: at(14) }), await w.event(league, { startsAt: at(21) })];
+        await w.roundsOn(first, 2);
+        await w.roundsOn(second, 3);
+        await w.roundsOn(other, 1);
+
+        const rounds = await w.rounds.findBySportEvents([second, first, second]);
+
+        expect(rounds.map((round) => [round.sportEventId, round.roundNumber])).toEqual(
+          [[first, 1], [first, 2], [second, 1], [second, 2], [second, 3]].sort(([left], [right]) => String(left).localeCompare(String(right))),
+        );
+        expect(await w.rounds.findBySportEvents([])).toEqual([]);
+      });
+    });
+
     describe('SportEventRoundRepository.reschedule', () => {
       it('moves the rounds named, leaves another, and moves none when a round named does not exist', async () => {
         const w = world();

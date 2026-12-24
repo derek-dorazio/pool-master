@@ -1040,6 +1040,9 @@ export class InMemorySportEvents {
       findBySportEvent: async (sportEventId) => this.roundRows
         .filter((row) => row.sportEventId === sportEventId)
         .sort((left, right) => left.roundNumber - right.roundNumber),
+      findBySportEvents: async (sportEventIds) => this.roundRows
+        .filter((row) => sportEventIds.includes(row.sportEventId))
+        .sort((left, right) => left.sportEventId.localeCompare(right.sportEventId) || left.roundNumber - right.roundNumber),
       createMany: async (rounds) => {
         for (const round of rounds) {
           // A round is played in one of its own event's slots: the composite key, raised as a throw.

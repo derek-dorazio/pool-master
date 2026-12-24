@@ -64,7 +64,7 @@ describe('createContestSportEventReader over a soccer tournament before its grou
   it('lets knockout round points take the event while its knockout has no games, and a bracket still waits for its games', async () => {
     const { event } = await worldCupBeforeTheGroupStage();
 
-    await expect(reader().findKnockoutProblem(event.id)).resolves.toBeNull();
+    await expect(reader().findKnockoutProblems([event.id])).resolves.toEqual(new Map([[event.id, null]]));
     await expect(reader().findBracketProblem(event.id)).resolves.toBe('it has no games');
   });
 });

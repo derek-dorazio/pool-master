@@ -202,8 +202,12 @@ export interface ContestCreateSportEventReader {
   isSlotFieldDecided(sportEventId: string, seasonSlotId: string): Promise<boolean>;
   /** Whether the event's slot played in the Season slot holds its player tier set yet (#2030): a contest picking players opens once it does. */
   isPlayerSetBuilt(sportEventId: string, seasonSlotId: string): Promise<boolean>;
-  /** Why knockout round points cannot score the event (no knockout round, or knockout games forming no bracket nor a slate of one-off games), or null when they can (#2225, #2241). */
-  findKnockoutProblem(sportEventId: string): Promise<string | null>;
+  /**
+   * Why knockout round points cannot score each event (it plays no knockout round), or null when
+   * they can (#2225, #2241, #3722): read together whatever the number of events (#3745). Every
+   * event asked about has an entry.
+   */
+  findKnockoutProblems(sportEventIds: readonly string[]): Promise<Map<string, string | null>>;
   /** The Games a squares contest can be played on at `now` (`squaresGameChoices`, #2050), default first. */
   findSquaresGameChoices(sportEventId: string, now: Date): Promise<SquaresGameChoice[]>;
   /**
@@ -1364,13 +1368,11 @@ export class ContestManagementService {
       };
     }
     const scoring = this.resolveContestScoring(sportEvent, scoringInput);
-    for (const each of sportEvents) {
-      // Knockout round points score how far a team went (#715): a regular-season week plays no
-      // knockout round, so there is no round to reach. A bracket makes the same check below, in its
-      // own words, since its entry picks every game.
-      if (scoring.scoringDefinition === ScoringDefinition.KNOCKOUT_ROUND_POINTS && rules.contestType !== ContestType.BRACKET) {
-        await this.assertEventIsKnockout(each.id);
-      }
+    // Knockout round points score how far a team went (#715): a regular-season week plays no
+    // knockout round, so there is no round to reach. A bracket makes the same check below, in its
+    // own words, since its entry picks every game. Every event is asked about at once (#3745).
+    if (scoring.scoringDefinition === ScoringDefinition.KNOCKOUT_ROUND_POINTS && rules.contestType !== ContestType.BRACKET) {
+      this.assertEventsAreKnockouts(sportEvents, await this.sportEventReader.findKnockoutProblems(sportEvents.map((each) => each.id)));
     }
     switch (rules.contestType) {
       case ContestType.TIERED:
@@ -1436,16 +1438,18 @@ export class ContestManagementService {
     );
   }
 
-  private async assertEventIsKnockout(sportEventId: string): Promise<void> {
-    const problem = await this.sportEventReader.findKnockoutProblem(sportEventId);
-    if (problem === null) {
-      return;
+  /** Refuses knockout round points on the first event, in the contest's order, that plays no knockout. */
+  private assertEventsAreKnockouts(sportEvents: readonly ContestCreateSportEventState[], problems: ReadonlyMap<string, string | null>): void {
+    for (const { id: sportEventId } of sportEvents) {
+      const problem = problems.get(sportEventId);
+      if (problem === undefined) throw new Error(`findKnockoutProblems answered nothing for event ${sportEventId}.`);
+      if (problem === null) continue;
+      this.logger.warn({ sportEventId, problem }, 'contest management scoring refused knockout round points on an event whose games form no bracket');
+      throw new ContestManagementError(
+        `Knockout round points score a knockout, but this event's games do not form one: ${problem}.`,
+        CONTEST_EVENT_NOT_A_BRACKET,
+      );
     }
-    this.logger.warn({ sportEventId, problem }, 'contest management scoring refused knockout round points on an event whose games form no bracket');
-    throw new ContestManagementError(
-      `Knockout round points score a knockout, but this event's games do not form one: ${problem}.`,
-      CONTEST_EVENT_NOT_A_BRACKET,
-    );
   }
 
   private assertEventHasGames(sportEventId: string, counts: EventGameCounts): void {
