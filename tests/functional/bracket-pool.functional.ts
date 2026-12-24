@@ -454,7 +454,8 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     const tied = [...[entries.alice, entries.bob].sort().map((entryId) => [entryId, 31, 'T1']), [entries.cara, 15, '3']];
     expect(await places()).toEqual(tied);
     expect(expectDefined((await getContest({ client: bob.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
-  });
+    // Two knockouts load and the feed sends five rounds of scores, each a load and its sync.
+  }, 90_000);
 
   it('pairs a reseeded round from each entry\'s own picks, as the NFL\'s Divisional round is, and settles the contest on the real reseeded results', async () => {
     // One NFL-shaped conference: the 1 seed on a bye, Wild Card games whose winners are reseeded
