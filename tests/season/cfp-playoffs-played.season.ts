@@ -8,7 +8,7 @@
  */
 import { join } from 'node:path';
 import { getEventBracket, listEvents, listSportLeagues } from '@poolmaster/contract/sdk';
-import { loadedOffsetOf, playedThrough, readDocumentSet, sendDocumentSet, SendOutcome, WEEK_MS, type DocumentSet } from '@poolmaster/test-data-documents';
+import { loadedOffsetOf, playedThrough, readDocumentSet, sendDocumentSet, SendOutcome, WEEK_MS, type DocumentSet, type PlayStep } from '@poolmaster/test-data-documents';
 import { must } from './harness';
 import { SCHEDULE_AHEAD_MS } from './journey';
 import { SeasonRun } from './run';
@@ -34,13 +34,14 @@ async function playedSet(moments: (committed: DocumentSet) => readonly string[])
   const committed = readDocumentSet(SET);
   await sendDocumentSet(committed, { client: started.admin, now: () => new Date(), firstStartAfterMs: SCHEDULE_AHEAD_MS, release: true });
   const offset = await loadedOffsetOf(started.admin, committed);
-  // A game is its match's only when it kicks off after both teams were set (10h.2d): the seats were
-  // set as the set loaded, so no game is restated as starting before that load ended.
-  const loadedAt = new Date();
-  const startedAt = new Date(Date.now() - 60_000);
+  // A game is its match's only when it kicks off after both teams were set (10h.2d): each moment's
+  // step is taken after the load before it, so no game starts before the load that set its teams,
+  // and a game an earlier moment started keeps its start (#3755).
+  const steps: PlayStep[] = [];
   const refused: string[] = [];
   for (const through of moments(committed)) {
-    const rows = await sendDocumentSet(playedThrough(committed, { through, offset, startedAt, loadedAt }), { client: started.admin, now: () => new Date(Date.parse(through) + offset.weeks * WEEK_MS), firstStartAfterMs: 0, release: true });
+    steps.push({ through, startedAt: new Date() });
+    const rows = await sendDocumentSet(playedThrough(committed, { offset, steps }), { client: started.admin, now: () => new Date(Date.parse(through) + offset.weeks * WEEK_MS), firstStartAfterMs: 0, release: true });
     refused.push(...rows.filter((row) => !TAKEN.has(row.outcome) && row.outcome !== WAITS).map((row) => `${row.file} ${row.kind} ${row.outcome} ${row.detail}`));
   }
   const { sportLeagues } = await must(listSportLeagues({ client: started.admin }), 'List the sport leagues');

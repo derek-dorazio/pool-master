@@ -34,7 +34,7 @@ test.each([
   expect(stated.length).toBeGreaterThan(0);
   expect(await loadedBoxScoreLines(sportLeagueId)).toEqual([]);
 
-  await playCommittedSet(a, committed, new Date(Date.now() - 60_000));
+  await playCommittedSet(a, committed);
   expect(await openFindingsLeft(a)).toEqual([]);
   for (const eventId of eventIds) expect((await must(getEvent({ client: a, path: { eventId } }), 'Read the event')).event.status).toBe('COMPLETED');
   expect(await loadedBoxScoreLines(sportLeagueId)).toEqual(stated);
