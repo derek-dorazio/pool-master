@@ -80,13 +80,28 @@ describe('contest leaderboard reads', () => {
     const rows = submittedLeaderboardEntries(
       [entry('entry-1', 'Squad One', ContestEntryStatus.SUBMITTED), entry('entry-2', 'Squad Two', ContestEntryStatus.SUBMITTED), entry('entry-3', 'Squad Three', ContestEntryStatus.DRAFT)],
       { sportEventId: 'event-1', entrySlotId: 'contest-slot-1' },
-      picks,
+      picks.inField,
     );
 
     expect(rows.map((row) => [row.id, row.squad.name, row.picks])).toEqual([
       ['entry-1', 'Squad One', [{ id: 'pick-1', sportEventParticipantId: 'sep-1', pickedAt }]],
       ['entry-2', 'Squad Two', []],
     ]);
+  });
+
+  it('keeps a Season team with no row in an event\'s field apart from the picks that score, by event and entry, and gives the entry no pick to score there', async () => {
+    const pickedAt = new Date('2026-05-30T12:00:00.000Z');
+    const outside = { id: 'pick-9', entryId: 'entry-1', sportEventId: 'event-2', sportEventParticipantId: null, pickedAt, seasonTeam: { sportLeagueSeasonTeamId: 'season-team-1', participantId: 'team-1', participantName: 'Erie' } };
+    const picks = await loadEventPicks({
+      picks: fakeContestEntryPickRepo({
+        findByEntriesAndEvents: jest.fn().mockResolvedValue([{ id: 'pick-9', entryId: 'entry-1', sportEventId: 'event-1', sportEventParticipantId: 'sep-1', pickedAt }, outside]),
+      }),
+    }, ['entry-1'], ['event-1', 'event-2']);
+
+    expect(picks.inField.get('event-1')?.get('entry-1')).toEqual([{ id: 'pick-9', sportEventParticipantId: 'sep-1', pickedAt }]);
+    expect(picks.inField.get('event-2')?.get('entry-1')).toBeUndefined();
+    expect(picks.outsideField.get('event-2')?.get('entry-1')).toEqual([outside]);
+    expect(picks.outsideField.get('event-1')).toBeUndefined();
   });
 
   it('scores a golfer by their event to-par, and leaves a golfer with no standing unscored', () => {

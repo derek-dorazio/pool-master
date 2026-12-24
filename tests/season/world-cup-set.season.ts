@@ -176,14 +176,16 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
       const eventScore = scoreOfText(entry.events.find((event) => event.sportEventId === sportEventId)?.totalScoreText ?? null);
       // One dealt team, shown in each event as its own field row there. The knockout's field is
       // its 32 seated teams, so a team that went out in the groups has no row there: the entry has
-      // no pick and so no score in that event, as any entry with nothing scored has.
+      // no pick to score and so no score in that event, and the board lists the team apart, as out.
       const pick = entry.picks.at(0);
       if (pick === undefined) {
         expect(isKnockout).toBe(true);
         expect(eventScore).toBeNull();
+        expect(entry.picksOutsideField.map((outside) => [sofar.teams.has(outside.participantId), outside.isAlive])).toEqual([[true, false]]);
         continue;
       }
       expect(entry.picks).toHaveLength(1);
+      expect(entry.picksOutsideField).toEqual([]);
       const row = eventBoard.participants.find((participant) => participant.id === pick.sportEventParticipantId);
       if (row === undefined) throw new Error('The pick points at no row of the shown event\'s field');
       const expected = isKnockout ? 2 * (pointsOf.get(pick.sportEventParticipantId) ?? 0) : groupWinsOf.get(pick.sportEventParticipantId) ?? 0;

@@ -16,6 +16,8 @@ export type {
   ContestConfigurationEdit,
   ContestConfigurationRepository,
   ContestEntryEventPick,
+  ContestEntryPickInEvent,
+  ContestEntrySeasonTeamEventPick,
   ContestEntryPickParticipant,
   ContestEntryPickRepository,
   ContestEntryPickWithParticipant,

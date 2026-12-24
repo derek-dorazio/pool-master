@@ -76,6 +76,24 @@ export interface ContestEntryEventPick extends ContestEntryPick {
   sportEventId: string;
 }
 
+/**
+ * A whole-Season contest's pick in one of its events whose field holds no row for the dealt team
+ * (#2971): the team itself, never another event's field row. It has no score in the event, so a
+ * reader that scores takes only `ContestEntryEventPick`, by type (`sportEventParticipantId` is
+ * null here); a board names the team and says whether it is out.
+ */
+export interface ContestEntrySeasonTeamEventPick {
+  id: string;
+  entryId: string;
+  pickedAt: Date;
+  sportEventId: string;
+  sportEventParticipantId: null;
+  seasonTeam: { sportLeagueSeasonTeamId: string; participantId: string; participantName: string };
+}
+
+/** An entry's pick in one event: of a field row there, or of a Season team with no row there. */
+export type ContestEntryPickInEvent = ContestEntryEventPick | ContestEntrySeasonTeamEventPick;
+
 export interface ContestEntryPickWithParticipant extends ContestEntryPick {
   /** The event the picked field row belongs to: which of the contest's events the pick is in (#713). */
   sportEventId: string;
@@ -92,9 +110,11 @@ export interface ContestEntryPickWithParticipant extends ContestEntryPick {
 export interface ContestEntryPickRepository {
   /**
    * The entries' picks in the events asked for alone (#1162), each with its event: a leaderboard
-   * reads only the events it scores, not every pick the entries made across the contest.
+   * reads only the events it scores, not every pick the entries made across the contest. A
+   * Season-team pick (#2971) is answered in each asked event its contest covers: as its team's
+   * field row there, or as the team itself where the event's field holds no row for it.
    */
-  findByEntriesAndEvents(entryIds: readonly string[], sportEventIds: readonly string[]): Promise<ContestEntryEventPick[]>;
+  findByEntriesAndEvents(entryIds: readonly string[], sportEventIds: readonly string[]): Promise<ContestEntryPickInEvent[]>;
   /**
    * The entries' picks with their field rows. With a `sportEventId`, only the picks in that one
    * event, filtered in the query (#1196): a lineup is one event's picks (#713), and a season

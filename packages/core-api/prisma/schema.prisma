@@ -4267,8 +4267,9 @@ model ContestScoringFinishPlacePoints {
 /// a correct pick (a pick'em) in the contest's round n (n counting its covered rounds or weeks in
 /// play order) scores pointsPerWin × roundMultiplier^(n−1), times its confidence in a confidence
 /// pick'em, plus upsetBonusPerSeed for each seed of difference when a worse seed wins a knockout.
-/// With nonKnockoutPointsPerWin set, a win in a covered slot that plays no knockout round scores it,
-/// and knockout round n scores pointsPerWin × roundMultiplier^n (#2971).
+/// With nonKnockoutPointsPerWin set, a win in a covered slot played before any knockout round (a
+/// week, a group matchday) scores it; the knockout rounds' formula is the same with or without it
+/// (#2971), so a template that scores a group win 1 and doubles from there states pointsPerWin 2.
 /// A survivor's CORRECT_PICK has no row: it scores survival, not points.
 /// Definitive for: what a knockout win or a correct pick'em pick scores in a contest or template, and what a pick names.
 model ContestScoringGamePoints {
@@ -4286,10 +4287,10 @@ model ContestScoringGamePoints {
   /// What each seed of difference adds when a worse seed wins; at least 0, and 0 is no bonus. Always 0 for a correct pick (database check).
   /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
   upsetBonusPerSeed       Int                     @map("upset_bonus_per_seed")
-  /// What a win scores in a covered slot that plays no knockout round (a week of a regular season,
-  /// a tournament's group matchday; `playsKnockoutRounds`), at least 1; the knockout rounds then
-  /// count up from the round after it (#2971). Null, such a slot scores nothing and the first
-  /// covered knockout round scores pointsPerWin. Always null for a correct pick (database check).
+  /// What a win scores in a covered slot played before any knockout round (a week of a regular
+  /// season, a tournament's group matchday; `playsBeforeKnockoutRounds`), at least 1 (#2971). Null,
+  /// such a slot scores nothing. Either way the first covered knockout round scores pointsPerWin,
+  /// and a third-place play-off scores nothing. Always null for a correct pick (database check).
   /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
   nonKnockoutPointsPerWin Int?                    @map("non_knockout_points_per_win")
   /// What a correct pick names: the winner, or the team that covers the spread. A knockout's is
@@ -4755,8 +4756,9 @@ model ContestEntryPick {
 /// a roster pick that no single event's field row can stand for, since the team's row in a later
 /// event (a knockout not yet seated) does not exist when the pick is made. Its own table, not a
 /// second nullable parent on `ContestEntryPick`. Read in an event as that team's field row there
-/// (`ContestEntryPickRepository`, the one place that resolves it); in an event whose field does not
-/// hold the team it is no pick and scores nothing. An entry holds a Season team at most once. The
+/// (`ContestEntryPickRepository`, the one place that resolves it); in a covered event whose field
+/// holds no row for the team it is read as the Season team itself, scores nothing there, and is
+/// shown as out once that event's field is known whole. An entry holds a Season team at most once. The
 /// service keeps the team one of the contest's Season's, and an entry's picks in one table only:
 /// this one in a SEASON contest, `ContestEntryPick` in every other. Tiered and budget contests
 /// over a Season write it too (#3075).

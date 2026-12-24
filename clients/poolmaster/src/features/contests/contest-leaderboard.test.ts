@@ -197,6 +197,7 @@ describe('buildLeaderboardView', () => {
       displayPosition: '1',
       totalScoreText: toParText(-7),
       events: [{ sportEventId: 'event-1', totalScoreText: '-7', position: 1, displayPosition: '1' }],
+      picksOutsideField: [],
       picks: [],
       ...overrides,
     };
@@ -209,6 +210,7 @@ describe('buildLeaderboardView', () => {
       roundNumbers: [1, 2],
       participants: [rory],
       entries: [entryFixture({
+        picksOutsideField: [],
         picks: [pickFixture({
           pickId: 'pick-1',
           sportEventParticipantId: 'sep-1',
@@ -237,6 +239,7 @@ describe('buildLeaderboardView', () => {
       roundNumbers: [1, 2, 3, 4],
       participants: [cut],
       entries: [entryFixture({
+        picksOutsideField: [],
         picks: [pickFixture({
           pickId: 'pick-1',
           sportEventParticipantId: 'sep-cut',
@@ -319,6 +322,7 @@ describe('buildLeaderboardView', () => {
       entries: [entryFixture({
         displayPosition: null,
         totalScoreText: toParText(null),
+        picksOutsideField: [],
         picks: [pickFixture({
           pickId: 'pick-1',
           sportEventParticipantId: 'sep-3',
@@ -338,6 +342,7 @@ describe('buildLeaderboardView', () => {
       participants: [rory, scottie],
       entries: [entryFixture({
         totalScoreText: toParText(-5),
+        picksOutsideField: [],
         picks: [
           pickFixture({ pickId: 'pick-1', sportEventParticipantId: 'sep-1' }),
           pickFixture({
@@ -361,6 +366,7 @@ describe('buildLeaderboardView', () => {
       participants: [rory],
       entries: [entryFixture({
         totalScoreText: toParText(-5),
+        picksOutsideField: [],
         picks: [pickFixture({ pickId: 'pick-1', sportEventParticipantId: 'sep-1', isDropped: false })],
       })],
     }));
@@ -374,6 +380,7 @@ describe('buildLeaderboardView', () => {
     const view = buildLeaderboardView(responseFixture({
       participants: [rory],
       entries: [entryFixture({
+        picksOutsideField: [],
         picks: [
           pickFixture({ pickId: 'pick-1', sportEventParticipantId: 'sep-1' }),
           pickFixture({ pickId: 'pick-2', sportEventParticipantId: 'sep-missing' }),
@@ -391,6 +398,7 @@ describe('buildLeaderboardView', () => {
       roundNumbers: [1, 2],
       participants: [rory, scottie],
       entries: [entryFixture({
+        picksOutsideField: [],
         picks: [
           pickFixture({ pickId: 'pick-1', sportEventParticipantId: 'sep-1' }),
           pickFixture({ pickId: 'pick-2', sportEventParticipantId: 'sep-2' }),

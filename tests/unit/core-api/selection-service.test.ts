@@ -1450,6 +1450,14 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
     expect(season.recordDraw).not.toHaveBeenCalled();
   });
 
+  it('refuses a whole-Season draw of a contest still a draft with 409 CONTEST_DRAW_NOT_OPEN, by the rule every coverage\'s draw has, dealing nothing and reading no Season team', async () => {
+    const season = setup({ ...DRAW, entries: [...DRAW.entries], contest: { ...DRAW.contest, status: ContestStatus.DRAFT }, coverageMode: TemplateCoverageMode.SEASON, seasonTeamIds: ['st-1', 'st-2', 'st-3', 'st-4', 'st-5'] });
+
+    await expect(season.service.runDraw(runDraw)).rejects.toMatchObject({ code: 'CONTEST_DRAW_NOT_OPEN', statusCode: 409 });
+    expect(season.recordDraw).not.toHaveBeenCalled();
+    expect(season.deps.seasonTeams.findSeasonTeamIds).not.toHaveBeenCalled();
+  });
+
   it('deals an event\'s field, recorded as field rows, for every other coverage mode, and reads no Season team', async () => {
     const event = setup({ ...DRAW, entries: [entry(ENTRY_ID, SQUAD_ID)], coverageMode: TemplateCoverageMode.ALL_LISTED, seasonTeamIds: ['st-1', 'st-2'] });
 

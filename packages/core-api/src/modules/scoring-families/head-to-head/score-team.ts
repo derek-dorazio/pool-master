@@ -31,6 +31,7 @@ import {
   decidedResult,
   nonKnockoutWinPoints,
   SportEventParticipantStatus,
+  SportEventStatus,
   coveredRoundNumbers,
   coveredRoundPoints,
   coversMatchRound,
@@ -110,11 +111,29 @@ function leftOutOfKnockout(
   field: readonly SportEventParticipantView[],
   knockout: ReadonlyArray<Pick<SportEventRoundMatch, 'roundNumber' | 'sides'>>,
 ): Set<string> {
-  if (knockout.length === 0) return new Set();
-  const firstRound = openingRoundNumber(knockout);
-  const drawn = knockout.filter((match) => match.roundNumber === firstRound).every((match) => match.sides.every((side) => side.sportEventParticipantId !== null));
-  if (!drawn) return new Set();
+  if (!openingRoundIsDrawn(knockout)) return new Set();
   return new Set(field.filter((row) => row.holdsSeat === false).map((row) => row.entry.id));
+}
+
+/** Whether the knockout has an opening round with every side drawn: from then on its seats say who is in it. */
+function openingRoundIsDrawn(knockout: ReadonlyArray<Pick<SportEventRoundMatch, 'roundNumber' | 'sides'>>): boolean {
+  if (knockout.length === 0) return false;
+  const firstRound = openingRoundNumber(knockout);
+  return knockout.filter((match) => match.roundNumber === firstRound).every((match) => match.sides.every((side) => side.sportEventParticipantId !== null));
+}
+
+/**
+ * Whether a team with no row in the event's field is out of the event (#2971): the same reading
+ * as `leftOutOfKnockout`, for a whole-Season contest's team the event's field does not hold. No
+ * row means out only once the field is known to be whole: on an event with Season seats, once its
+ * opening round has every side drawn; on an event with none, once it is released. Before that
+ * nothing says the team is out, and it reads as still in.
+ */
+export function isOutWithNoFieldRow(field: readonly SportEventParticipantView[], event: { status: SportEventStatus }): boolean {
+  const seated = field.some((row) => row.holdsSeat !== null);
+  if (!seated) return event.status !== SportEventStatus.DRAFT;
+  const knockout = field.flatMap((row) => row.matches.filter((match) => playsKnockoutRounds(match.slot.slotKind)));
+  return openingRoundIsDrawn(knockout);
 }
 
 /** How a completed match went for one team: a group matchday can end level. */

@@ -7,6 +7,7 @@ import type {
   ContestConfigurationRepository,
   ContestEntryPickRepository,
   ContestEntryRepository,
+  ContestEntrySeasonTeamEventPick,
   ContestEntryWithSquad,
   FieldGameRepository,
   GamePlayerScoreRepository,
@@ -176,6 +177,18 @@ export function toLeaderboardEntryInput(
 export type EntryEventPicks = Map<string, ContestLeaderboardEntryInput['picks']>;
 
 /**
+ * The entries' picks in the events asked for: the picks of field rows, which are what an event
+ * scores, and beside them the Season teams a whole-Season entry holds that have no row in an
+ * event's field (#2971), which score nothing there and are only shown.
+ */
+export interface EventPicks {
+  /** Each event's field-row picks, by event then entry. */
+  inField: Map<string, EntryEventPicks>;
+  /** Each event's Season-team picks with no row in its field, by event then entry. */
+  outsideField: Map<string, Map<string, ContestEntrySeasonTeamEventPick[]>>;
+}
+
+/**
  * The entries' picks in each of the events asked for, by event, in one read however many events
  * (#1162): an event not asked for loads none.
  */
@@ -183,9 +196,16 @@ export async function loadEventPicks(
   deps: Pick<ContestLeaderboardReadDeps, 'picks'>,
   entryIds: readonly string[],
   sportEventIds: readonly string[],
-): Promise<Map<string, EntryEventPicks>> {
+): Promise<EventPicks> {
   const byEvent = new Map<string, EntryEventPicks>(sportEventIds.map((sportEventId) => [sportEventId, new Map()]));
+  const outsideField: EventPicks['outsideField'] = new Map();
   for (const pick of await deps.picks.findByEntriesAndEvents(entryIds, sportEventIds)) {
+    if (pick.sportEventParticipantId === null) {
+      const ofEvent = outsideField.get(pick.sportEventId) ?? new Map<string, ContestEntrySeasonTeamEventPick[]>();
+      ofEvent.set(pick.entryId, [...(ofEvent.get(pick.entryId) ?? []), pick]);
+      outsideField.set(pick.sportEventId, ofEvent);
+      continue;
+    }
     const byEntry = byEvent.get(pick.sportEventId);
     if (!byEntry) continue;
     const list = byEntry.get(pick.entryId) ?? [];
@@ -196,7 +216,7 @@ export async function loadEventPicks(
     });
     byEntry.set(pick.entryId, list);
   }
-  return byEvent;
+  return { inField: byEvent, outsideField };
 }
 
 /** Of the contest's entries, those that SUBMITTED the event (on its entry slot, #2016), in the order given, each with its picks there. */

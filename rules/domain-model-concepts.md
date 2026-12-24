@@ -117,8 +117,10 @@ Two readings of this chain have both been held at once, so it is worth stating p
   is a whole-Season contest's (#2971): a team dealt before any knockout field exists is no one
   event's row, so it is a `ContestEntrySeasonTeamPick`, the Season's team itself, and it is read
   in each covered event as that team's field row there (one resolver, in the pick repository),
-  or as no pick in an event whose field does not hold the team. An entry holds one kind of pick,
-  never both.
+  or, in a covered event whose field holds no row for the team, as the Season team itself: a pick
+  that scores nothing there and that the board lists apart (`picksOutsideField`), out once that
+  event's field is known whole (`isOutWithNoFieldRow`, beside the one rule for who is out of a
+  knockout) and still in until then. An entry holds one kind of pick, never both.
 - **A Contest belongs to one League and covers Season slots** (`ContestSeasonSlot`, in play
   order, #2014), each played by at most one event. Its template lists slot definitions
   (`ContestConfigTemplateSlot`, never a whole phase), and its coverage mode says how a contest

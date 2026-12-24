@@ -610,7 +610,7 @@ export class ContestSettlementService {
         const scores = await scoreContestField(reads, { contestId: contest.id, sportEventId, field, event: sportEvent, scoring: scoring.scoring, coverage: scoring.coverage });
         const { rows: rankedEntries, scores: participants } = rankContestEvent({
           field, scores, countingRule, direction: scoring.definition.direction,
-          submitted: submittedLeaderboardEntries(entries, { sportEventId, entrySlotId }, picks),
+          submitted: submittedLeaderboardEntries(entries, { sportEventId, entrySlotId }, picks.inField),
           tiebreaker: configuration?.tiebreaker ?? null,
         });
         const asOf = resolveContestStandingAsOf(participants, settleAt);

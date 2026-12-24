@@ -97,10 +97,10 @@ export function inPlayOrder<T extends PlayOrderRow>(rows: readonly T[]): T[] {
     return { row, group: playGroupOf(row.seasonSlot), place: { id, startsAt, isTestData, ...definition, ...slotPlaceOf(definition) } };
   }).sort((a, b) => compareInPlayOrder(a.place, b.place));
   // Sorted, so a group is first met at its first slot in play order: a set keeps that order.
-  const groups = [...new Set(keyed.map(({ group }) => group))];
+  const rank = new Map([...new Set(keyed.map(({ group }) => group))].map((group, index) => [group, index]));
   // A stable sort: within a group the play order stands.
   return keyed
-    .sort((a, b) => groups.indexOf(a.group) - groups.indexOf(b.group))
+    .sort((a, b) => Number(rank.get(a.group)) - Number(rank.get(b.group)))
     .map(({ row }) => row);
 }
 

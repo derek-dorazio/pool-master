@@ -13,8 +13,10 @@ import { freshEventEdition } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
 import { rowLocksOver } from '../../support/lock-code';
 import { seasonTeamIdOf } from '../../support/season-team';
-import { createSlottedEvent } from '../../support/slotted-events';
+import { createEventOnSlots, createSlottedEvent } from '../../support/slotted-events';
+import { testSlotIdIn } from '../../support/test-slots';
 import { asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationPickWrites, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { recordStatements, statementCounts } from '../statement-log';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -115,7 +117,7 @@ async function drawSeasonTeams(fixture: SeasonDraw): Promise<void> {
 const seasonPicksOf = (contestId: string) => getPrisma().contestEntrySeasonTeamPick.findMany({ where: { entry: { contestId } }, orderBy: { pickSequence: 'asc' } });
 const picks = () => integrationAdapters().contestEntryPicks;
 /** Rows in one order whatever order they were read in. */
-const sorted = (rows: ReadonlyArray<ReadonlyArray<string | undefined>>) => rows.map((row) => row.join(' ')).sort((a, b) => a.localeCompare(b));
+const sorted = (rows: ReadonlyArray<ReadonlyArray<string | null | undefined>>) => rows.map((row) => row.join(' ')).sort((a, b) => a.localeCompare(b));
 
 describe('a draw of a Season\'s teams (#2971)', () => {
   it('writes each dealt team as a Season-team pick with its deal order, auto-picked, and no field-row pick, with the draw\'s order kept as Season team ids', async () => {
@@ -151,7 +153,7 @@ describe('ContestEntryPickWriter.findEntryEvent on a whole-Season entry (#2971)'
 });
 
 describe('PrismaContestEntryPickRepository over both pick tables (#2971)', () => {
-  it('findByEntriesAndEvents answers a Season-team pick as its team\'s field row in each event asked for, and none in an event whose field does not hold the team', async () => {
+  it('findByEntriesAndEvents answers a Season-team pick as its team\'s field row in each event asked for, and as the Season team itself, with no row, in a covered event whose field does not hold the team', async () => {
     const fixture = await seedSeasonContest();
     const [first, second] = fixture.entryIds;
     const [inBoth, , groupOnly] = fixture.seasonTeamIds;
@@ -165,10 +167,39 @@ describe('PrismaContestEntryPickRepository over both pick tables (#2971)', () =>
       [first, groupStage, fixture.fieldRowOf(groupStage, inBoth)],
       [first, knockout, fixture.fieldRowOf(knockout, inBoth)],
       [second, groupStage, fixture.fieldRowOf(groupStage, groupOnly)],
+      [second, knockout, null],
     ]));
-    expect(knockoutAlone.map((pick) => [pick.entryId, pick.sportEventParticipantId])).toEqual([[first, fixture.fieldRowOf(knockout, inBoth)]]);
+    expect(knockoutAlone.map((pick) => [pick.entryId, pick.sportEventParticipantId])).toEqual([[first, fixture.fieldRowOf(knockout, inBoth)], [second, null]]);
+    const [outside] = knockoutAlone.filter((pick) => pick.sportEventParticipantId === null);
+    const team = await getPrisma().sportLeagueSeasonTeam.findUniqueOrThrow({ where: { id: groupOnly }, select: { team: { select: { id: true, name: true } } } });
+    expect(outside).toMatchObject({ sportEventId: knockout, seasonTeam: { sportLeagueSeasonTeamId: groupOnly, participantId: team.team.id, participantName: team.team.name } });
     // One pick, whichever event it is read in.
     expect(new Set(both.filter((pick) => pick.entryId === first).map((pick) => pick.id)).size).toBe(1);
+  });
+
+  it('findByEntriesAndEvents answers no pick at all for a Season-team pick in an event its contest does not cover', async () => {
+    const fixture = await seedSeasonContest();
+    const other = await seedSeasonContest();
+    await drawSeasonTeams(fixture);
+
+    await expect(picks().findByEntriesAndEvents(fixture.entryIds, other.eventIds)).resolves.toEqual([]);
+  });
+
+  it('findByEntriesAndEvents and findByEntriesWithParticipant read Season-team picks in the same statements for one entry in one event as for every entry in every event', async () => {
+    const fixture = await seedSeasonContest();
+    const [first] = fixture.entryIds;
+    const [groupStage] = fixture.eventIds;
+    await drawSeasonTeams(fixture);
+
+    const oneInEvents = await recordStatements(() => picks().findByEntriesAndEvents([first], [groupStage]));
+    const manyInEvents = await recordStatements(() => picks().findByEntriesAndEvents(fixture.entryIds, fixture.eventIds));
+    const oneWithParticipant = await recordStatements(() => picks().findByEntriesWithParticipant([first]));
+    const manyWithParticipant = await recordStatements(() => picks().findByEntriesWithParticipant(fixture.entryIds));
+
+    expect(manyInEvents.result).toHaveLength(4);
+    expect(statementCounts(manyInEvents.statements)).toEqual(statementCounts(oneInEvents.statements));
+    expect(manyWithParticipant.result).toHaveLength(2);
+    expect(statementCounts(manyWithParticipant.statements)).toEqual(statementCounts(oneWithParticipant.statements));
   });
 
   it('findByEntriesWithParticipant answers a Season-team pick once for every event, as its team\'s row in the contest\'s first event, and in one event as its row there', async () => {
@@ -207,6 +238,25 @@ describe('PrismaContestEntryPickRepository over both pick tables (#2971)', () =>
     expect(sorted(fieldPicks.map((pick) => [pick.entryId, pick.sportEventId, pick.sportEventParticipantId])))
       .toEqual(sorted([[event.entryIds[0], groupStage, rows[0]], [event.entryIds[0], groupStage, rows[2]], [event.entryIds[1], groupStage, rows[1]]]));
     await expect(seasonPicksOf(event.contestId)).resolves.toEqual([]);
+  });
+});
+
+describe('a board\'s key when an event comes to hold a covered slot (#2971)', () => {
+  it('findLeaderboardInputVersions names the new event once a slot the contest already covers comes to hold one, so the kept board is not served', async () => {
+    const fixture = await seedSeasonContest();
+    const startsAt = new Date(Date.now() + 60 * DAY);
+    const seasonSlotId = await testSlotIdIn(getPrisma(), fixture.sportLeagueId, fixture.sportLeagueSeasonId, startsAt, null, false);
+    await getPrisma().contestSeasonSlot.create({ data: { contestId: fixture.contestId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: seasonSlotId } });
+    const eventsOf = async () => {
+      const [versions] = await integrationAdapters().contests.findLeaderboardInputVersions([fixture.contestId]);
+      return sorted(expectDefined(versions).events.map(({ sportEventId }) => [sportEventId]));
+    };
+
+    const before = await eventsOf();
+    const final = await createEventOnSlots(getPrisma(), { sportLeagueId: fixture.sportLeagueId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, name: `Final ${randomUUID().slice(0, 8)}`, status: 'SCHEDULED', seasonSlotIds: [seasonSlotId] });
+
+    expect(before).toEqual(sorted(fixture.eventIds.map((id) => [id])));
+    await expect(eventsOf()).resolves.toEqual(sorted([...fixture.eventIds, final.id].map((id) => [id])));
   });
 });
 

@@ -16,7 +16,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { participantScoreDetailFor } from '../../../packages/core-api/src/modules/contests/contest-leaderboard-calculator';
 import { getScoringFamilyModule } from '../../../packages/core-api/src/modules/scoring-families';
-import { upsetBonusFor } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/score-team';
+import { isOutWithNoFieldRow, upsetBonusFor } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/score-team';
 import type { FieldScoringEvent } from '../../../packages/core-api/src/modules/scoring-families/scoring-family-module';
 import type { SportEventParticipantView } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
@@ -670,5 +670,17 @@ describe('knockout round points — a seated knockout whose field holds teams wi
 
   it('puts nobody out for being named by no match on an event with no seats', () => {
     expect(aliveOf(knockoutField(null))).toMatchObject({ Erie: true });
+  });
+
+  // A whole-Season contest's team the event's field holds no row for: out only once the field is known to be whole.
+  it('says a team with no row in a seated event\'s field is out once the first knockout round is fully drawn, and not before', () => {
+    expect(isOutWithNoFieldRow(knockoutField(true), { status: SportEventStatus.SCHEDULED })).toBe(true);
+    expect(isOutWithNoFieldRow(knockoutField(true, null), { status: SportEventStatus.SCHEDULED })).toBe(false);
+  });
+
+  it('says a team with no row in the field of an event with no seats is out once the event is released, and not while it is a draft', () => {
+    expect(isOutWithNoFieldRow(knockoutField(null), { status: SportEventStatus.SCHEDULED })).toBe(true);
+    expect(isOutWithNoFieldRow(knockoutField(null), { status: SportEventStatus.DRAFT })).toBe(false);
+    expect(isOutWithNoFieldRow([], { status: SportEventStatus.DRAFT })).toBe(false);
   });
 });

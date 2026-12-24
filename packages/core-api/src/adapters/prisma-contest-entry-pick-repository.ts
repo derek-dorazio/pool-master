@@ -5,7 +5,7 @@
 
 import type { Prisma } from '@prisma/client';
 import type {
-  ContestEntryEventPick,
+  ContestEntryPickInEvent,
   ContestEntryPickRepository,
   ContestEntryPickWithParticipant,
 } from '@poolmaster/shared/db';
@@ -93,13 +93,46 @@ function withParticipant(row: PickRow): ContestEntryPickWithParticipant {
 export class PrismaContestEntryPickRepository implements ContestEntryPickRepository {
   constructor(private readonly prisma: RepositoryClient) {}
 
-  async findByEntriesAndEvents(entryIds: readonly string[], sportEventIds: readonly string[]): Promise<ContestEntryEventPick[]> {
+  async findByEntriesAndEvents(entryIds: readonly string[], sportEventIds: readonly string[]): Promise<ContestEntryPickInEvent[]> {
     if (entryIds.length === 0 || sportEventIds.length === 0) return [];
-    const picks = await this.picksIn(entryIds, { sportEventId: { in: [...sportEventIds] } });
-    return picks.map((row) => {
-      const { sportEventParticipant, ...pick } = row;
-      return { ...mapContestEntryPickRowToDomain(pick), sportEventId: sportEventParticipant.sportEventId };
+    const inEvents = { sportEventId: { in: [...sportEventIds] } };
+    const [picks, seasonTeamPicks] = await Promise.all([
+      this.prisma.contestEntryPick.findMany({
+        where: { entryId: { in: [...entryIds] }, sportEventParticipant: inEvents },
+        include: { sportEventParticipant: { select: FIELD_ROW_SELECT } },
+      }),
+      this.prisma.contestEntrySeasonTeamPick.findMany({
+        where: { entryId: { in: [...entryIds] } },
+        select: {
+          ...seasonTeamPickSelect(inEvents),
+          sportLeagueSeasonTeamId: true,
+          seasonTeam: { select: { team: { select: { id: true, name: true, sportEventParticipants: { where: inEvents, select: FIELD_ROW_SELECT } } } } },
+          // The asked events the pick's contest covers: only there is the team answered when it has no row.
+          entry: { select: { contest: { select: { seasonSlots: { where: { seasonSlot: { eventSlot: inEvents } }, select: { seasonSlot: { select: { eventSlot: { select: { sportEventId: true } } } } } } } } } },
+        },
+      }),
+    ]);
+    const inField: PickRow[] = [...picks, ...seasonTeamPicks.flatMap((pick) => pick.seasonTeam.team.sportEventParticipants.map((row) => asFieldPick(pick, row)))];
+    const outsideField = seasonTeamPicks.flatMap((pick): ContestEntryPickInEvent[] => {
+      const { team } = pick.seasonTeam;
+      const held = new Set(team.sportEventParticipants.map((row) => row.sportEventId));
+      const covered = new Set(pick.entry.contest.seasonSlots.flatMap((slot) => slot.seasonSlot.eventSlot?.sportEventId ?? []));
+      return [...covered].filter((sportEventId) => !held.has(sportEventId)).map((sportEventId) => ({
+        id: pick.id,
+        entryId: pick.entryId,
+        pickedAt: pick.pickedAt,
+        sportEventId,
+        sportEventParticipantId: null,
+        seasonTeam: { sportLeagueSeasonTeamId: pick.sportLeagueSeasonTeamId, participantId: team.id, participantName: team.name },
+      }));
     });
+    return [
+      ...inField.sort(comparePicks).map((row) => {
+        const { sportEventParticipant, ...pick } = row;
+        return { ...mapContestEntryPickRowToDomain(pick), sportEventId: sportEventParticipant.sportEventId };
+      }),
+      ...outsideField,
+    ];
   }
 
   async findByEntriesWithParticipant(

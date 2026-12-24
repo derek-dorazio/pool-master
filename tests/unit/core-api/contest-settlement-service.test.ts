@@ -543,6 +543,19 @@ describe('ContestSettlementService.settleContest — a field contest over severa
     expect(summary).toEqual({ contestId: 'majors', slotsSettled: 1, standingsUpserted: 0, completed: false, waiting: null });
   });
 
+  it('stays ACTIVE with its one event frozen and no totals while a slot it covers is held by no event yet, though every held slot finished', async () => {
+    // A whole-Season contest covers its knockout's slots before the knockout event exists.
+    const w = world({ coveredSlots: [TOURNAMENT, buildCoveredSlot({ seasonSlotId: 'season-slot-not-held', sportEventId: null })] });
+    w.finish(SLOT);
+
+    const summary = await settle(w);
+
+    expect(frozenOn(w.slotStandings, ENTRY_SLOT)).toEqual([['entry-a', -6, 1], ['entry-b', -1, 2]]);
+    expect(w.standings).toEqual([]);
+    expect(w.contest().status).toBe(ContestStatus.ACTIVE);
+    expect(summary).toMatchObject({ slotsSettled: 1, standingsUpserted: 0, completed: false });
+  });
+
   it('freezes no event while one of the slots the contest covers there is still to finish', async () => {
     const w = twoEvents();
     w.finish(SLOT);
