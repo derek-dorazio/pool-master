@@ -11,7 +11,6 @@ import {
   type AdminOverrideKey,
   type AdminOverrideScope,
   type AdminOverrideStoredValue,
-  type Contest,
   type SportEventRoundMatch,
   type StandingAdminOverride,
 } from '@poolmaster/shared/domain';
@@ -36,8 +35,7 @@ function entry({ isTest = false, status = MatchStatus.SCHEDULED }: { isTest?: bo
   const match = expectDefined(bracket.find((each) => each.roundNumber === 1 && each.matchNumber === 1), 'match 1');
   const gameOneId = expectDefined(gameNumbered(match, 1), 'game 1').id;
   const enterGameStatus = jest.fn(async (_sportEventId: string, _gameId: string, _status: MatchStatus) => bracket);
-  const countStandingOnMatch = jest.fn(async (_matchId: string) => ({ contestCount: 2, pickCount: 7 }));
-  const findSquaresOnGames = jest.fn(async (_gameIds: readonly string[], _statuses: readonly ContestStatus[]) => [{ id: 'squares-1' } as Contest]);
+  const countCancellationReach = jest.fn(async (_input: { sportEventRoundMatchId: string; gameOneId: string | null; squaresStatuses: readonly ContestStatus[] }) => ({ pickContestCount: 2, pickCount: 7, squaresContestCount: 1 }));
   const opened: Array<{ subject: AdminOverrideKey; kind: AdminOverrideKind; note: string }> = [];
   const closed: Array<{ id: string; reason: string; closedValue: AdminOverrideStoredValue | null }> = [];
   // Each lock taken, and how many reads came before it: the entry reads under the lock (#3501).
@@ -61,14 +59,13 @@ function entry({ isTest = false, status = MatchStatus.SCHEDULED }: { isTest?: bo
     sportEvents: { findHandEntryState: async () => (isTest === null ? null : { testEvent: isTest, fedKinds: isTest ? [] : [ProviderSyncKind.SCORES] }) },
     results: { enterGameStatus },
     matches: { findBySportEvent: async () => bracket },
-    predictions: { countStandingOnMatch },
-    contests: { findSquaresOnGames },
+    contests: { countCancellationReach },
     overrides,
     entries: new AdminOverrideEntries({ overrides, scopeLocks: overrides }),
     consequences: recording.consequences,
     now: () => NOW,
   }), viaAdmin());
-  return { statusEntry, bracket, match, gameOneId, enterGameStatus, countStandingOnMatch, findSquaresOnGames, opened, closed, locked, feedCorrectionsResolved: recording.feedCorrectionsResolved };
+  return { statusEntry, bracket, match, gameOneId, enterGameStatus, countCancellationReach, opened, closed, locked, feedCorrectionsResolved: recording.feedCorrectionsResolved };
 }
 
 const CANCELLED_REACH = { reach: AdminEntryReach.GAME_CANCELLED, pickContestCount: 2, pickCount: 7, squaresContestCount: 1 };
@@ -83,15 +80,14 @@ describe('GameStatusEntry', () => {
   });
 
   it('cancels a synced game through the status owner, opens a CORRECTION on the Game with the note, resolves the event\'s feed correction past the window (#3798), and answers the picks and contests the cancellation reaches', async () => {
-    const { statusEntry, bracket, match, gameOneId, enterGameStatus, countStandingOnMatch, findSquaresOnGames, opened, feedCorrectionsResolved } = entry();
+    const { statusEntry, bracket, match, gameOneId, enterGameStatus, countCancellationReach, opened, feedCorrectionsResolved } = entry();
 
     const answer = await statusEntry.enter(EVENT_ID, gameOneId, MatchStatus.CANCELLED, ADMIN);
 
     expect(answer).toEqual({ matches: bracket, entry: CANCELLED_REACH });
     expect(enterGameStatus).toHaveBeenCalledWith(EVENT_ID, gameOneId, MatchStatus.CANCELLED);
-    expect(countStandingOnMatch).toHaveBeenCalledWith(match.id);
-    // Only squares contests not yet ended are reached.
-    expect(findSquaresOnGames).toHaveBeenCalledWith([gameOneId], [ContestStatus.DRAFT, ContestStatus.OPEN, ContestStatus.ACTIVE]);
+    // One read of the reach: the match's picks, and only the squares contests on its Game 1 not yet ended.
+    expect(countCancellationReach).toHaveBeenCalledWith({ sportEventRoundMatchId: match.id, gameOneId, squaresStatuses: [ContestStatus.DRAFT, ContestStatus.OPEN, ContestStatus.ACTIVE] });
     expect(opened).toEqual([{ subject: { fact: AdminOverrideFact.GAME_STATUS, subjectId: gameOneId }, kind: AdminOverrideKind.CORRECTION, note: ADMIN.note }]);
     expect(feedCorrectionsResolved).toEqual([EVENT_ID]);
   });
