@@ -12,6 +12,7 @@ import {
   listEventParticipants,
   listEventRounds,
   listEventSlotTiers,
+  previewEventGolfRoundScores,
   previewEventSlotResettle,
   resettleEventSlot,
   releaseEvent,
@@ -35,7 +36,7 @@ import { standardSlotPricing } from '../support/budget-pricing';
 import { sportRowKeys } from '../support/sport-rows';
 import { Sport } from '@poolmaster/shared/domain';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
-import { SportEventParticipantResponseSchema } from '@poolmaster/shared/dto';
+import { GolfRoundScorePreviewResponseSchema, SportEventParticipantResponseSchema } from '@poolmaster/shared/dto';
 import { tierSetSlotPath } from './tier-set-slot';
 import { unmappedSlotFor } from '../support/sync-slots';
 import { deleteTestDataLeagues, loadedEventId, strokePlaySeason, testDataCalendar, testDataLeague } from '../support/test-data-league';
@@ -121,7 +122,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     const loaded = expectDefined((await listEventParticipants({ client: c, path: { eventId } })).data).participants;
     expect(loaded.length).toBe(20);
     const fieldRowOf = (index: number) => expectDefined(loaded.find((e) => e.participant.name === golfers[index]?.name)).id;
-    expect(golfers.map((golfer, index) => expectDefined(loaded.find((e) => e.id === fieldRowOf(index))).ranking)).toEqual(golfers.map((golfer) => golfer.ranking));
+    expect(golfers.map((_golfer, index) => expectDefined(loaded.find((e) => e.id === fieldRowOf(index))).ranking)).toEqual(golfers.map((golfer) => golfer.ranking));
     // A seed on a fed field is the admin's override of it, so the save carries the admin's note.
     // Each row's distinct values cost a write of their own, so the 20 rows go up in two saves of
     // ten to stay inside the per-request query budget.
@@ -269,6 +270,11 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     const scored = expectDefined(expectDefined((await listEventParticipants({ client: c, path: { eventId } })).data).participants.find((e) => e.id === firstRowId));
     expect(scored.rounds[0].golf).toMatchObject({ strokes: 70, scoreToPar: -1 });
     expect(scored.standing?.golf).toMatchObject({ eventScoreToPar: -1 });
+
+    // An admin's upload of the round is previewed against the fed scores: a read, naming each row's golfer.
+    const preview = await previewEventGolfRoundScores({ throwOnError: false, client: c, path: { eventId, roundNumber: 1 }, body: { rows: [{ participantId: scored.participantId, strokes: 65, scoreToPar: -1, thru: 18, status: 'FINISHED' }] } });
+    expect(preview.response?.status).toBe(200);
+    expect(expectMatchesSchema(GolfRoundScorePreviewResponseSchema, preview.data).rollup.unresolved).toBe(0);
 
     // The round is fed, so the correction is the admin's override of it, with a note.
     const correction = await updateEventParticipantGolfRoundScore({
