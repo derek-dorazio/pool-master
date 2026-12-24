@@ -64,7 +64,7 @@ export function playsBeforeKnockoutRounds(slotKind: SlotKind): boolean {
  * for each, so a new type must say. A random draw deals the Season's teams before the first
  * covered slot, and each scores slot by slot until it is out. A tiered or budget roster (#3075) is
  * picked once, from the set of the first covered slot, where every Season team must hold a tier or
- * price (`seasonTeamsWithoutSetValue`), and its teams score the same way. Survivor and pick'em take
+ * price (`seasonPoolOf`), and its teams score the same way. Survivor and pick'em take
  * it in their own slice. A bracket, squares and a Clutch Card each need one event's bracket, game
  * or player set.
  */

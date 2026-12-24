@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import { choosePlayerSetSlots, contestPlayerSetSlot, contestSetChoice, tierSetKindOf, duePlayerSetSlots, chooseTierSetSlot, chooseTierSetSlots, contestTierSetSlot, isSlotSetEditable, isTierSetEditable, picksFromSeasonPool, SeasonSlotStatus, seasonTeamsWithoutSetValue, ContestType, SportEventStatus, TemplateCoverageMode, tierSetContestTypes, TierSetKind, tierSetSlotOf, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { choosePlayerSetSlots, contestPlayerSetSlot, contestSetChoice, tierSetKindOf, duePlayerSetSlots, chooseTierSetSlot, chooseTierSetSlots, contestTierSetSlot, isSlotSetEditable, isTierSetEditable, picksFromSeasonPool, SeasonSlotStatus, seasonPoolOf, ContestType, SportEventStatus, TemplateCoverageMode, tierSetContestTypes, TierSetKind, tierSetSlotOf, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 
 const oneSlot = { templateId: 'tiered-one-slot', coverageMode: TemplateCoverageMode.ONE_SLOT };
 const allListed = { templateId: 'tiered-whole-playoffs', coverageMode: TemplateCoverageMode.ALL_LISTED };
@@ -244,24 +244,38 @@ describe('contestPlayerSetSlot', () => {
   });
 });
 
-describe('seasonTeamsWithoutSetValue (#3075)', () => {
-  const teams = [
+describe('seasonPoolOf (#3075)', () => {
+  const seasonTeams = [
     { participantId: 'team-tiered-priced', tiered: true, priced: true },
     { participantId: 'team-tiered-only', tiered: true, priced: false },
     { participantId: 'team-priced-only', tiered: false, priced: true },
     { participantId: 'team-no-row', tiered: false, priced: false },
   ];
+  const rowsOf = (teams: typeof seasonTeams) => teams.filter((team) => team.tiered || team.priced);
 
-  it('names the Season teams holding no tier for a tiered contest, a price alone not counting', () => {
-    expect(seasonTeamsWithoutSetValue(teams, ContestType.TIERED)).toEqual(['team-priced-only', 'team-no-row']);
+  it('names the Season teams holding no tier for a tiered contest, a price alone not counting, and is not valued', () => {
+    expect(seasonPoolOf({ seasonTeams, rows: rowsOf(seasonTeams) }, ContestType.TIERED)).toEqual({ valued: false, unvaluedParticipantIds: ['team-priced-only', 'team-no-row'], outsideSeasonParticipantIds: [] });
   });
 
   it('names the Season teams holding no price for a budget contest, a tier alone not counting', () => {
-    expect(seasonTeamsWithoutSetValue(teams, ContestType.BUDGET_PICK)).toEqual(['team-tiered-only', 'team-no-row']);
+    expect(seasonPoolOf({ seasonTeams, rows: rowsOf(seasonTeams) }, ContestType.BUDGET_PICK).unvaluedParticipantIds).toEqual(['team-tiered-only', 'team-no-row']);
   });
 
-  it('names none when every Season team holds the value its contest picks by', () => {
-    expect(seasonTeamsWithoutSetValue(teams.slice(0, 1), ContestType.TIERED)).toEqual([]);
+  it('is valued when every Season team holds the value its contest picks by and every valued row is a Season team\'s', () => {
+    const valued = seasonTeams.slice(0, 1);
+    expect(seasonPoolOf({ seasonTeams: valued, rows: rowsOf(valued) }, ContestType.TIERED)).toEqual({ valued: true, unvaluedParticipantIds: [], outsideSeasonParticipantIds: [] });
+  });
+
+  it('is not valued when the set values a team that is not one of the Season\'s, naming it, and ignores such a row holding no value its contest picks by', () => {
+    const valued = seasonTeams.slice(0, 1);
+    const rows = [...rowsOf(valued), { participantId: 'team-unplaced-conference', tiered: true, priced: false }, { participantId: 'team-unpriced-stranger', tiered: false, priced: false }];
+    expect(seasonPoolOf({ seasonTeams: valued, rows }, ContestType.TIERED)).toEqual({ valued: false, unvaluedParticipantIds: [], outsideSeasonParticipantIds: ['team-unplaced-conference'] });
+    expect(seasonPoolOf({ seasonTeams: valued, rows }, ContestType.BUDGET_PICK)).toEqual({ valued: true, unvaluedParticipantIds: [], outsideSeasonParticipantIds: [] });
+  });
+
+  it('is not valued for a Season holding no teams, a league of players, whose pool would be empty', () => {
+    expect(seasonPoolOf({ seasonTeams: [], rows: [{ participantId: 'golfer', tiered: true, priced: true }] }, ContestType.TIERED)).toEqual({ valued: false, unvaluedParticipantIds: [], outsideSeasonParticipantIds: ['golfer'] });
+    expect(seasonPoolOf({ seasonTeams: [], rows: [] }, ContestType.TIERED).valued).toBe(false);
   });
 });
 

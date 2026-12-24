@@ -26,9 +26,10 @@ import { standardPricingFor } from './standard-pricing';
 import { tierSetSlotPath } from './tier-set-slot';
 
 // A whole-Season tiered contest picks from the Season's teams (#3075): a league makes one only
-// while every Season team holds a tier in the set of the event it is made on, and an entry's pick
-// of a team's row is kept as its Season team. A row added once the event is released holds no
-// tier, so it is refused before any Season team is looked for.
+// while the set of the event it is made on values exactly the Season's teams (every Season team
+// holds a tier, and every tiered row is a Season team's, which a team whose conference is unmapped
+// is not), and an entry's pick of a team's row is kept as its Season team. A row added once the
+// event is released holds no tier, so it is refused before any Season team is looked for.
 
 const RUN = `season-pool-${Date.now()}`;
 // A regular-season win scores 1, and knockout wins double each round, as a full-tournament setup scores.
@@ -60,11 +61,13 @@ interface SeasonPool {
 }
 
 /**
- * A Season of a regular-season opener of four teams, `openerTeams`, then a two-round bracket of
+ * A Season of a regular-season opener of `openerTeams`, two a game, then a two-round bracket of
  * `BRACKET`, loaded as test data documents: its teams are the teams its games name. The opener's
- * events are tiered, priced and released; a tiered setup covers the whole Season.
+ * events are tiered, priced and released; a tiered setup covers the whole Season. With
+ * `unplacedTeam`, the league has one conference, East, that every team's feed names but that one's,
+ * whose conference code (West) the league has no row for: it plays and is tiered, but has no Season team.
  */
-async function seasonPool(label: string, openerTeams: readonly string[]): Promise<SeasonPool> {
+async function seasonPool(label: string, openerTeams: readonly string[], unplacedTeam?: string): Promise<SeasonPool> {
   const db = getFunctionalPrisma();
   // The migration's reference row, restored in case an earlier suite cleared the sports table.
   await db.sport.upsert({ where: { sport: Sport.BASKETBALL }, create: { sport: Sport.BASKETBALL, ...sportRowKeys(Sport.BASKETBALL) }, update: {} });
@@ -72,6 +75,9 @@ async function seasonPool(label: string, openerTeams: readonly string[]): Promis
   await promoteToRootAdmin(root);
   const a = root.client;
   const conference = await testDataLeague(db, { sport: Sport.BASKETBALL, name: `${label} Conference ${RUN}` });
+  if (unplacedTeam !== undefined) {
+    await db.sportLeagueConference.create({ data: { sportLeagueId: conference.sportLeagueId, code: 'EAST', name: 'East', description: 'Every team the feed places.', displayOrder: 1 } });
+  }
   const [semifinalKey, finalKey] = await unmappedRoundSlotsFor(db, {
     sportLeagueId: conference.sportLeagueId,
     seasonIds: [conference.seasonId],
@@ -83,7 +89,7 @@ async function seasonPool(label: string, openerTeams: readonly string[]): Promis
   // The opener's week, listed on the same setup once the rounds have made it.
   const { key: openerKey } = await unmappedSlotFor(db, { sportLeagueId: conference.sportLeagueId, seasonIds: [conference.seasonId], weekNumber: 1 });
   const calendar = testDataCalendar();
-  const opener = weekOfGames({ externalId: 'opener', name: `${label} Opener ${RUN}`, slotKey: openerKey, teams: openerTeams, kickoffs: [calendar.at(0, 16), calendar.at(0, 18)] });
+  const opener = weekOfGames({ externalId: 'opener', name: `${label} Opener ${RUN}`, slotKey: openerKey, teams: openerTeams, kickoffs: openerTeams.filter((_, index) => index % 2 === 0).map((_, index) => calendar.at(0, 14 + index * 2)) });
   const game = (externalId: string, day: number, homeTeam: string, awayTeam: string) => ({ externalId, gameNumber: 1, start: { at: calendar.at(day, 16) }, homeTeam, awayTeam });
   const classic = {
     externalId: 'classic',
@@ -100,7 +106,11 @@ async function seasonPool(label: string, openerTeams: readonly string[]): Promis
   };
   const teamNames = [...new Set([...openerTeams, ...BRACKET.map((team) => team.name)])];
   const season = headToHeadSeason(conference, calendar, {
-    teams: teamNames.map((name) => ({ externalId: name, name: `${name} ${RUN}` })),
+    teams: teamNames.map((name) => ({
+      externalId: name,
+      name: `${name} ${RUN}`,
+      ...(unplacedTeam !== undefined && { conferenceCode: name === unplacedTeam ? 'WEST' : 'EAST' }),
+    })),
     events: [opener, classic],
     seats: [{ eventExternalId: classic.externalId, seats: BRACKET.map((team) => ({ teamExternalId: team.name, seedGroupCode: 'LEAGUE', conferenceCode: null, seed: team.seed, playIn: null, unseeded: null, groupSetSeat: null })), seedGroupNames: [], playInLinks: [] }],
   });
@@ -133,6 +143,24 @@ describe('SDK Functional: Full-tournament tiered pool', () => {
       { status: 409, code: 'CONTEST_SEASON_TEAMS_NOT_VALUED' },
     );
     expect(await getFunctionalPrisma().contest.count({ where: { leagueId: league.id } })).toBe(0);
+  });
+
+  it('neither offers nor makes a whole-Season tiered contest whose event tiers a team that is not one of the Season\'s, its conference unmapped, refusing with 409 CONTEST_SEASON_TEAMS_NOT_VALUED', async () => {
+    // Every Season team plays the opener and is tiered there. Gonzaga's feed names a conference the
+    // league has no row for, so the Season holds no row for it, yet the opener tiers it too.
+    const pool = await seasonPool('Unplaced', ['Gonzaga', 'Baylor', ...BRACKET.map((team) => team.name)], 'Gonzaga');
+    const db = getFunctionalPrisma();
+    const seasonTeams = await db.sportLeagueSeasonTeam.findMany({ where: { sportLeagueSeasonId: pool.conference.seasonId }, select: { team: { select: { name: true } } } });
+    expect(seasonTeams.map((team) => team.team.name).sort()).toEqual(['Baylor', ...BRACKET.map((team) => team.name)].map((name) => `${name} ${RUN}`).sort());
+    const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Unplaced Commissioner', leagueName: `Unplaced League ${RUN}` });
+    const c = commissioner.client;
+    const offerings = expectMatchesSchema(ContestOfferingListResponseSchema, (await listContestOfferings({ throwOnError: false, client: c, path: { id: league.id } })).data).offerings;
+    expect(offerings.filter((offering) => offering.templateId === pool.templateId)).toEqual([]);
+    expectFunctionalError(
+      await createContest({ throwOnError: false, client: c, path: { id: league.id }, body: contestBody(pool) }),
+      { status: 409, code: 'CONTEST_SEASON_TEAMS_NOT_VALUED' },
+    );
+    expect(await db.contest.count({ where: { leagueId: league.id } })).toBe(0);
   });
 
   it('offers and makes a whole-Season tiered contest once every Season team holds a tier, stores a pick as its Season team, and refuses a row added after release, a team the Season does not hold, for holding no tier', async () => {

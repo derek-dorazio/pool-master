@@ -54,6 +54,7 @@ import { DAY, HOUR, get, okBody, seedEventWithField, seedFootballWeek, seedLeagu
 import { expectConstantQueries } from '../query-scaling';
 import { recordStatements, statementsOn, StatementVerb } from '../statement-log';
 import { oneEventSlotId } from '../../support/test-slots';
+import { seasonTeamIdOf } from '../../support/season-team';
 import { makeSeasonCurrent } from '../../support/current-season';
 import { HOME_SIDE } from '../../support/match-sides';
 import { rowSideTeam } from '../../support/match-rows';
@@ -87,7 +88,11 @@ afterEach(async () => {
  * `tiers` tiers. Every major but the last is played, its entry standings frozen; the last is
  * under way, scored live.
  */
-async function seedRosterContest({ entries, events, golfers = 2, tiers = 2 }: { entries: number; events: number; golfers?: number; tiers?: number }) {
+/**
+ * With `wholeSeason`, the contest is made from a whole-Season template of the event's own sports
+ * league (#3075), so each entry's picks are kept as the picked rows' Season teams.
+ */
+async function seedRosterContest({ entries, events, golfers = 2, tiers = 2, wholeSeason = false }: { entries: number; events: number; golfers?: number; tiers?: number; wholeSeason?: boolean }) {
   const prisma = getPrisma();
   const seeded = await seedLeagueWithTeams(entries);
   const majors = [];
@@ -96,6 +101,7 @@ async function seedRosterContest({ entries, events, golfers = 2, tiers = 2 }: { 
     const major = await seedEventWithField(golfers, {
       startsInDays: live ? -1 : -7 * (events - index),
       status: live ? SportEventStatus.IN_PROGRESS : SportEventStatus.COMPLETED,
+      ownSportLeague: wholeSeason,
     });
     await seedTiers(major.event.id, major.field, tiers);
     majors.push(major);
@@ -113,7 +119,7 @@ async function seedRosterContest({ entries, events, golfers = 2, tiers = 2 }: { 
     data: {
       scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }),
       contestId: contest.id,
-      templateId: await contestTemplateId(prisma, contest.id),
+      templateId: wholeSeason ? await wholeSeasonTemplateId(expectDefined(majors[0]).event.sportLeagueId) : await contestTemplateId(prisma, contest.id),
       rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 }),
     },
   });
@@ -130,11 +136,23 @@ async function seedRosterContest({ entries, events, golfers = 2, tiers = 2 }: { 
         slots: await entrySlotsCreate(prisma, contest.id, { status: 'SUBMITTED', submittedAt: new Date(expectDefined(majors[0]).event.startDate.getTime() - DAY) }),
       },
     });
-    await prisma.contestEntryPick.createMany({
-      data: majors.flatMap(({ field }) => field.map((row) => ({
-        entryId: entry.id, sportEventParticipantId: row.id, pickedAt: settledAt,
-      }))),
-    });
+    if (wholeSeason) {
+      await prisma.contestEntrySeasonTeamPick.createMany({
+        data: await Promise.all(majors.flatMap(({ event, field }) => field.map(async (row, pickIndex) => ({
+          entryId: entry.id,
+          sportLeagueSeasonTeamId: await seasonTeamIdOf(prisma, { sportLeagueId: event.sportLeagueId, sportLeagueSeasonId: contest.sportLeagueSeasonId, participantId: row.participantId }),
+          isAutoPicked: false,
+          lineupSlot: pickIndex + 1,
+          pickedAt: settledAt,
+        })))),
+      });
+    } else {
+      await prisma.contestEntryPick.createMany({
+        data: majors.flatMap(({ field }) => field.map((row) => ({
+          entryId: entry.id, sportEventParticipantId: row.id, pickedAt: settledAt,
+        }))),
+      });
+    }
     await prisma.contestEntrySlotStanding.createMany({
       data: await Promise.all(majors.slice(0, -1).map(async ({ event }) => ({
         contestId: contest.id, contestEntryId: entry.id, contestSeasonSlotId: await standingSlotOfEventRow(prisma, contest.id, event.id), position: index + 1, displayPosition: String(index + 1),
@@ -144,6 +162,26 @@ async function seedRosterContest({ entries, events, golfers = 2, tiers = 2 }: { 
     contestEntries.push(entry);
   }
   return { ...seeded, contest, majors, entries: contestEntries };
+}
+
+/** A tiered template of the sports league covering its whole Season (#3075), as a full-tournament one does. */
+async function wholeSeasonTemplateId(sportLeagueId: string): Promise<string> {
+  const prisma = getPrisma();
+  const template = await prisma.contestConfigTemplate.create({
+    data: {
+      scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }),
+      rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 }),
+      sportLeagueId,
+      coverageMode: 'SEASON',
+      contestType: ContestType.TIERED,
+      templateKey: `whole-season-${sportLeagueId}`,
+      name: 'Whole Season',
+      description: 'A query-scaling fixture covering the whole Season.',
+      sortOrder: 1,
+    },
+    select: { id: true },
+  });
+  return template.id;
 }
 
 /** An OPEN tiered contest on one upcoming major in a league of `teams` teams, none entered, every other one with a draft entry (#3437). */
@@ -716,6 +754,24 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       seed: (entries) => seedRosterContest({ entries, events: 1 }),
       call: ({ contest, commissioner }) => get(`/api/v1/selections/${contest.id}`, commissioner),
       rowsShown: (response) => okBody(response, SelectionStateResponseSchema).entries.length,
+    });
+  });
+
+  it("GET a whole-Season tiered contest's selection room: the same statements for 2 entries holding Season-team picks as for 20 (#3075)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/selections/{contestId}',
+      seed: (entries) => seedRosterContest({ entries, events: 1, wholeSeason: true }),
+      call: ({ contest, commissioner }) => get(`/api/v1/selections/${contest.id}`, commissioner),
+      rowsShown: (response) => okBody(response, SelectionStateResponseSchema).entries.length,
+    });
+  });
+
+  it("GET a whole-Season tiered contest's selection room: the same statements for an entry's 2 Season-team picks as its 20 (#3075)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/selections/{contestId}',
+      seed: (golfers) => seedRosterContest({ entries: 1, events: 1, golfers, wholeSeason: true }),
+      call: ({ contest, commissioner }) => get(`/api/v1/selections/${contest.id}`, commissioner),
+      rowsShown: (response) => okBody(response, SelectionStateResponseSchema).pickHistories.length,
     });
   });
 

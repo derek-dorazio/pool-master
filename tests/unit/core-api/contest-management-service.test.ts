@@ -2119,7 +2119,7 @@ describe('ContestManagementService whole-Season tiered and budget pools (#3075)'
   });
 
   /** The golf tiered setup made to cover a whole Season, with the tier service answering its pool as given. */
-  function seasonService(pool: Array<{ valued: boolean; unvaluedParticipantIds: readonly string[] }>) {
+  function seasonService(pool: Array<{ valued: boolean; unvaluedParticipantIds: readonly string[]; outsideSeasonParticipantIds: readonly string[] }>) {
     const contests = createContestRepo();
     const templates = createContestConfigTemplateRepo();
     const seeded = createContestConfigTemplateRepo();
@@ -2158,7 +2158,7 @@ describe('ContestManagementService whole-Season tiered and budget pools (#3075)'
   }
 
   it('creates a whole-Season tiered contest once every Season team holds a tier in its first covered slot\'s set, asking about its event, covered slots and type', async () => {
-    const { contests, create, seasonPoolValues } = seasonService([{ valued: true, unvaluedParticipantIds: [] }]);
+    const { contests, create, seasonPoolValues } = seasonService([{ valued: true, unvaluedParticipantIds: [], outsideSeasonParticipantIds: [] }]);
 
     await expect(create()).resolves.toBe('contest-1');
 
@@ -2166,13 +2166,13 @@ describe('ContestManagementService whole-Season tiered and budget pools (#3075)'
     expect(contests.create).toHaveBeenCalledTimes(1);
   });
 
-  it('refuses a whole-Season tiered contest with 409 CONTEST_SEASON_TEAMS_NOT_VALUED when a Season team holds no tier there, logging the teams and writing nothing', async () => {
-    const { contests, create, logger } = seasonService([{ valued: false, unvaluedParticipantIds: ['team-unplaced'] }]);
+  it('refuses a whole-Season tiered contest with 409 CONTEST_SEASON_TEAMS_NOT_VALUED when a Season team holds no tier there or the set values a team outside the Season, logging the teams and writing nothing', async () => {
+    const { contests, create, logger } = seasonService([{ valued: false, unvaluedParticipantIds: ['team-unplaced'], outsideSeasonParticipantIds: ['team-outside'] }]);
 
     await expect(create()).rejects.toMatchObject({ code: 'CONTEST_SEASON_TEAMS_NOT_VALUED', statusCode: 409 });
 
     expect(contests.create).not.toHaveBeenCalled();
-    expect(logger.warn.mock.calls[0]?.[0]).toMatchObject({ unvaluedParticipantIds: ['team-unplaced'] });
+    expect(logger.warn.mock.calls[0]?.[0]).toMatchObject({ unvaluedParticipantIds: ['team-unplaced'], outsideSeasonParticipantIds: ['team-outside'] });
   });
 
   it('refuses it the same way when the pool answer holds no value for it, naming no team', async () => {
@@ -2181,7 +2181,7 @@ describe('ContestManagementService whole-Season tiered and budget pools (#3075)'
     await expect(create()).rejects.toMatchObject({ code: 'CONTEST_SEASON_TEAMS_NOT_VALUED' });
 
     expect(contests.create).not.toHaveBeenCalled();
-    expect(logger.warn.mock.calls[0]?.[0]).toMatchObject({ unvaluedParticipantIds: [] });
+    expect(logger.warn.mock.calls[0]?.[0]).toMatchObject({ unvaluedParticipantIds: [], outsideSeasonParticipantIds: [] });
   });
 });
 

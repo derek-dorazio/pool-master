@@ -248,7 +248,9 @@ export interface ContestEntryPickWriter {
    * Adds the pick and answers its id. The pick table's unique index keeps a participant (or Season
    * team) to one pick per entry (#2042). A Season-team pick whose field row's team has no row in
    * the row's Season throws, writing nothing: no request reaches it, since a whole-Season pool is
-   * made only while every Season team holds a value and a field row added after release holds none.
+   * made only while its set values exactly the Season's teams (`seasonPoolOf`: every Season team,
+   * and no row of a team outside the Season, such as one whose conference is unmapped), and a field
+   * row added after release holds no value.
    */
   addMemberPick(pick: MemberPickWrite): Promise<string>;
   /**

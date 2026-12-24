@@ -412,6 +412,7 @@ function seasonPoolsOf(unvaluedEventIds: readonly string[]) {
         request,
         valued: !unvaluedEventIds.includes(request.sportEventId),
         unvaluedParticipantIds: unvaluedEventIds.includes(request.sportEventId) ? ['team-unvalued'] : [],
+        outsideSeasonParticipantIds: [],
       }));
     },
   };

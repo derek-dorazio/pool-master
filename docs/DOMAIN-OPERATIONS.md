@@ -1088,9 +1088,10 @@ for the contest types that take it (`allowsSeasonCoverage`: random draw, tiered 
 Season's teams (`ContestEntrySeasonTeamPick`), not an event's field rows. A whole-Season tiered
 or budget contest (#3075) is picked once, from the tier set or prices of its first covered slot:
 a member picks a team's field row there and the pick is kept as its Season team. It is created,
-and offered, only once every Season team holds a tier or a price in that set, and never for a
-Season holding no teams (`seasonTeamsWithoutSetValue`; 409 `CONTEST_SEASON_TEAMS_NOT_VALUED`
-otherwise). A row added after release holds no tier or price, so every pickable row's team is
+and offered, only once that set values exactly the Season's teams: every Season team holds a
+tier or a price there, and no valued row is a team's that is not one of the Season's (a team
+whose conference the league has no row for plays and is valued, but has no Season team). Never
+for a Season holding no teams (`seasonPoolOf`; 409 `CONTEST_SEASON_TEAMS_NOT_VALUED` otherwise). A row added after release holds no tier or price, so every pickable row's team is
 one of the Season's: a pick of one that is not is a fault, not a refusal. Its best N count
 in each covered event and the contest total is their sum, as a draw's. The coverage mode
 cannot change once a contest was made from the template (422

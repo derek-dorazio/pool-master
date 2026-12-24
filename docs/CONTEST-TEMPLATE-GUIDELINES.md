@@ -37,7 +37,7 @@ spread is seeded but switched off for every league until a feed sends spreads (#
 | NHL | None | Playoffs | Playoffs | Playoffs | Playoffs | None | Conference finals, Stanley Cup Final |
 | MLB | None | Playoffs | Playoffs | Playoffs | Playoffs | None | League championship series, World Series |
 | WNBA | None | Playoffs | Playoffs | Playoffs | None (8 teams) | None | Semifinals, Finals |
-| FIFA World Cup | Group matchdays, straight up and confidence. *Being built: full tournament, not the default (#2971 slice E)* | Knockout. *Being built: full tournament, not the default (#2971 slice E)* | Knockout | Full tournament (the default); knockout | Knockout. *Being built: full tournament, as the default (#3075)* | None | Semifinals, final |
+| FIFA World Cup | Group matchdays, straight up and confidence. *Being built: full tournament, not the default (#2971 slice E)* | Knockout. *Being built: full tournament, not the default (#2971 slice E)* | Knockout | Full tournament (the default); knockout | Full tournament (the default); knockout | None | Semifinals, final |
 | Premier League | Matchweek, straight up and confidence | Matchweeks ("Last Man Standing") | None | None | None | None | None |
 | PGA TOUR | None | None | None | Each tournament | Each tournament | None | None |
 | Formula 1 | None | None | None | Each race | Each race | None | None |
@@ -49,7 +49,7 @@ Their templates stay seeded (the owner, November 2026), so a league comes back w
 | League | What is seeded | Being built or waiting |
 |---|---|---|
 | MLS | Playoffs: survivor, bracket, sweepstakes, tiered and budget, Clutch Card | *Being built: regular-season matchweek pick'em and survivor, which switches the league on (#3857). Nothing runs from the regular season into the playoffs* |
-| FIFA Women's World Cup, UEFA European Championship | As the World Cup, without Clutch Cards | *Being built with the World Cup's: full-tournament pick'em and survivor (#2971 slice E), full-tournament tiered and budget (#3075).* Switched on again with #1814 |
+| FIFA Women's World Cup, UEFA European Championship | As the World Cup, without Clutch Cards | Full-tournament tiered and budget, the default, as the World Cup's. *Being built with the World Cup's: full-tournament pick'em and survivor (#2971 slice E).* Switched on again with #1814 |
 | Copa América | As the World Cup, without tiered, budget and Clutch Cards | *Being built: full-tournament pick'em and survivor (#2971 slice E).* Switched on again with #1814 |
 | UEFA Champions League | League-phase matchday pick'em; knockout survivor, bracket, sweepstakes, tiered and budget; Clutch Cards on the semifinals and final | Deferred (#3854) |
 | ATP, WTA, NCAA tennis | Bracket, sweepstakes, tiered and budget on each tournament | NCAA tennis: #1815 |
@@ -92,8 +92,8 @@ sport leagues, with pilot leagues and contests, before adding more.
   group stage, a competition of their own (#2971), so a matchday pick'em covers them while
   brackets stay on the knockout. A SEASON template covers every slot it lists across the Season's
   competitions; only the contest types that can take their picks before the first slot allow it
-  (`allowsSeasonCoverage`: random draw today; #2971 slice E widens it to survivor and pick'em,
-  which are picked slot by slot as each opens, and #3075 to tiered and budget), and its coverage
+  (`allowsSeasonCoverage`: random draw, tiered and budget, picked once before the first slot; #2971
+  slice E widens it to survivor and pick'em, which are picked slot by slot as each opens), and its coverage
   mode cannot change once a contest was made from it. Where it is offered is under
   *Whole-Season contests* below.
 - **Introduce a new contest type in one sport first** and see how it is taken up before adding
@@ -188,11 +188,11 @@ sport leagues, with pilot leagues and contests, before adding more.
 A contest that runs from a Season's first slot through its last, across competitions (#2971).
 
 - **Only for a tournament whose group stage leads into its knockout** (the World Cup, the
-  Women's World Cup, the Euro, Copa América): the full-tournament sweepstake, and, being built,
-  a full-tournament survivor and pick'em (#2971 slice E; neither is a league's default, its
-  matchday pick'em and knockout survivor keep that) and full-tournament tiered and budget
-  for the World Cup, the Women's World Cup and the Euro (#3075; the league's default, the
-  knockout versions staying).
+  Women's World Cup, the Euro, Copa América): the full-tournament sweepstake; full-tournament
+  tiered and budget for the World Cup, the Women's World Cup and the Euro (#3075; the league's
+  default, the knockout versions staying); and, being built, a full-tournament survivor and
+  pick'em (#2971 slice E; neither is a league's default, its matchday pick'em and knockout
+  survivor keep that).
 - **Not for a league with a regular season and playoffs** (the owner, 24 December 2026): its
   weekly contests and its playoff contests already cover both, so the NFL gets no survivor from
   week 1 to the Super Bowl and MLS none into its playoffs.

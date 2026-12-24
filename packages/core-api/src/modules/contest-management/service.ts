@@ -1619,17 +1619,21 @@ export class ContestManagementService {
 
   /**
    * A whole-Season tiered or budget contest picks from every team of its Season (#3075), valued in
-   * the set of its first covered slot: refused, with its own code, when any team holds no tier (or
-   * no price) there, by the one answer the offerings read too (`seasonPoolValues`), so a setup is
-   * never offered where this refuses it. Any other contest reads nothing here.
+   * the set of its first covered slot: refused, with its own code, when any Season team holds no
+   * tier (or no price) there, or the set values a team that is not one of the Season's, by the one
+   * answer the offerings read too (`seasonPoolValues`), so a setup is never offered where this
+   * refuses it. Any other contest reads nothing here.
    */
   private async assertSeasonPoolValued(template: ContestConfigTemplate, contestType: ContestType, sportEventId: string): Promise<void> {
     if (!picksFromSeasonPool(template.coverageMode, contestType)) return;
     const pool = await this.sportEventTierService.seasonPoolValues([{ sportEventId, coveredSlotDefinitionIds: template.slots.map((slot) => slot.id), contestType }]).then(soleItem);
     if (pool?.valued) return;
-    this.logger.warn({ sportEventId, templateId: template.id, contestType, unvaluedParticipantIds: pool?.unvaluedParticipantIds ?? [] }, 'contest management create contest refused: a Season team holds no value in the first covered slot\'s set');
+    this.logger.warn(
+      { sportEventId, templateId: template.id, contestType, unvaluedParticipantIds: pool?.unvaluedParticipantIds ?? [], outsideSeasonParticipantIds: pool?.outsideSeasonParticipantIds ?? [] },
+      'contest management create contest refused: the first covered slot\'s set does not value exactly the Season\'s teams',
+    );
     throw new ContestManagementError(
-      'A full-tournament contest picks from every team of the Season, and not every team is placed in a tier or priced for the first round yet.',
+      'A full-tournament contest picks from every team of the Season, and the first round\'s tiers or prices are not set for exactly the Season\'s teams yet.',
       CONTEST_SEASON_TEAMS_NOT_VALUED,
       409,
     );

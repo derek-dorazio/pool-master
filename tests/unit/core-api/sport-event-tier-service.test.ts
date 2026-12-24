@@ -1205,23 +1205,23 @@ describe('seasonPoolValues (#3075)', () => {
 
   function readsOver(slots: ReturnType<typeof tierSlot>[], seasonTeams: typeof valuedTeams = valuedTeams) {
     const findTierSlots = jest.fn(async (eventIds: readonly string[]) => new Map(eventIds.map((eventId) => [eventId, slots.filter((slot) => slot.sportEventId === eventId)])));
-    const findSeasonTeamSetValues = jest.fn(async (slotIds: readonly string[]) => new Map(slotIds.map((slotId) => [slotId, seasonTeams])));
-    return { reads: { tiers: { findTierSlots }, valuations: { findSeasonTeamSetValues } }, findTierSlots, findSeasonTeamSetValues };
+    const findSeasonPoolSets = jest.fn(async (slotIds: readonly string[]) => new Map(slotIds.map((slotId) => [slotId, { seasonTeams, rows: seasonTeams }])));
+    return { reads: { tiers: { findTierSlots }, valuations: { findSeasonPoolSets } }, findTierSlots, findSeasonPoolSets };
   }
 
   it('reads the values of the first covered slot holding a set, never a later one, and answers each request with its own: valued for tiered, not for budget where a team holds no price', async () => {
-    const { reads, findTierSlots, findSeasonTeamSetValues } = readsOver([tierSlot('slot-1', 'matchday-1'), tierSlot('slot-2', 'matchday-2')]);
+    const { reads, findTierSlots, findSeasonPoolSets } = readsOver([tierSlot('slot-1', 'matchday-1'), tierSlot('slot-2', 'matchday-2')]);
     const tiered = { sportEventId: 'event-1', coveredSlotDefinitionIds: ['matchday-1', 'matchday-2'], contestType: ContestType.TIERED };
     const budget = { sportEventId: 'event-1', coveredSlotDefinitionIds: ['matchday-1', 'matchday-2'], contestType: ContestType.BUDGET_PICK };
 
     const answers = await seasonPoolValues(reads, [tiered, budget]);
 
     expect(findTierSlots).toHaveBeenCalledTimes(1);
-    expect(findSeasonTeamSetValues).toHaveBeenCalledTimes(1);
-    expect(findSeasonTeamSetValues).toHaveBeenCalledWith(['slot-1']);
+    expect(findSeasonPoolSets).toHaveBeenCalledTimes(1);
+    expect(findSeasonPoolSets).toHaveBeenCalledWith(['slot-1']);
     expect(answers).toEqual([
-      { request: tiered, valued: true, unvaluedParticipantIds: [] },
-      { request: budget, valued: false, unvaluedParticipantIds: ['team-b'] },
+      { request: tiered, valued: true, unvaluedParticipantIds: [], outsideSeasonParticipantIds: [] },
+      { request: budget, valued: false, unvaluedParticipantIds: ['team-b'], outsideSeasonParticipantIds: [] },
     ]);
   });
 
@@ -1229,7 +1229,7 @@ describe('seasonPoolValues (#3075)', () => {
     const { reads, findTierSlots } = readsOver([]);
     const request = { sportEventId: 'event-1', coveredSlotDefinitionIds: ['matchday-1'], contestType: ContestType.TIERED };
 
-    await expect(seasonPoolValues(reads, [request])).resolves.toEqual([{ request, valued: false, unvaluedParticipantIds: [] }]);
+    await expect(seasonPoolValues(reads, [request])).resolves.toEqual([{ request, valued: false, unvaluedParticipantIds: [], outsideSeasonParticipantIds: [] }]);
     await expect(seasonPoolValues(reads, [])).resolves.toEqual([]);
     expect(findTierSlots).toHaveBeenCalledTimes(1);
   });
@@ -1238,6 +1238,6 @@ describe('seasonPoolValues (#3075)', () => {
     const { reads } = readsOver([tierSlot('slot-1', 'matchday-1')], []);
     const request = { sportEventId: 'event-1', coveredSlotDefinitionIds: ['matchday-1'], contestType: ContestType.TIERED };
 
-    await expect(seasonPoolValues(reads, [request])).resolves.toEqual([{ request, valued: false, unvaluedParticipantIds: [] }]);
+    await expect(seasonPoolValues(reads, [request])).resolves.toEqual([{ request, valued: false, unvaluedParticipantIds: [], outsideSeasonParticipantIds: [] }]);
   });
 });

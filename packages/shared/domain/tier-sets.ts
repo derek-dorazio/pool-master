@@ -245,30 +245,60 @@ export function duePlayerSetSlots<Slot extends Pick<SportEventTierSlot, 'id' | '
 }
 
 /**
- * A Season team's value in one slot's team set (#3075): whether its field row there holds a tier,
- * and whether it holds a price. A team with no field row there holds neither.
+ * A team's value in one slot's team set (#3075): whether its field row there holds a tier, and
+ * whether it holds a price. A team with no field row there holds neither.
  */
-export interface SeasonTeamSetValue {
+export interface TeamSetValue {
   participantId: string;
   tiered: boolean;
   priced: boolean;
 }
 
 /**
- * The Season teams a whole-Season tiered or budget contest could not pick from (#3075): those that
- * hold no tier (a tiered contest) or no price (a budget contest) in the set of the contest's first
- * covered slot. The pool of a whole-Season contest is every team of the Season, so the contest
- * exists only where this is empty; contest creation refuses it otherwise and the offering leaves it
- * out, both by this one rule. A withdrawn field row keeps its value (#3708), so it counts as valued.
+ * One slot's team set as a whole-Season pool reads it (#3075): every team of the slot's Season with
+ * its value there, and every field row of the set that holds a value, by its team, whether or not
+ * the team is one of the Season's (a team whose conference is unmapped has a field row but no
+ * Season-team row).
  */
-export function seasonTeamsWithoutSetValue(teams: readonly SeasonTeamSetValue[], contestType: ContestType): string[] {
+export interface SeasonPoolSet {
+  seasonTeams: TeamSetValue[];
+  rows: TeamSetValue[];
+}
+
+/** Whether a whole-Season pool can be picked from (`seasonPoolOf`), and the teams that stop it. */
+export interface SeasonPool {
+  valued: boolean;
+  /** Season teams holding no tier (a tiered contest) or no price (a budget contest) in the set. */
+  unvaluedParticipantIds: string[];
+  /** Teams the set values, so a member could pick, that are not one of the Season's teams. */
+  outsideSeasonParticipantIds: string[];
+}
+
+/**
+ * Whether a whole-Season tiered or budget contest can pick from its set (#3075). Its pool is every
+ * team of the Season, so the set it picks from (its first covered slot's) must value exactly those
+ * teams: every Season team holds a tier (a tiered contest) or a price (a budget contest), and every
+ * row the set values is a Season team's, since a pick is kept as the Season team. A Season holding
+ * no teams (a league of players) has an empty pool, not a valued one. Contest creation refuses
+ * anything else and the offering leaves it out, both by this one rule. A withdrawn field row keeps
+ * its value (#3708), so it counts as valued.
+ */
+export function seasonPoolOf(set: SeasonPoolSet, contestType: ContestType): SeasonPool {
   const picksByTier = contestType === ContestType.TIERED;
-  return teams.filter((team) => !(picksByTier ? team.tiered : team.priced)).map((team) => team.participantId);
+  const holdsValue = (team: TeamSetValue) => (picksByTier ? team.tiered : team.priced);
+  const seasonTeamIds = new Set(set.seasonTeams.map((team) => team.participantId));
+  const unvaluedParticipantIds = set.seasonTeams.filter((team) => !holdsValue(team)).map((team) => team.participantId);
+  const outsideSeasonParticipantIds = set.rows.filter((row) => holdsValue(row) && !seasonTeamIds.has(row.participantId)).map((row) => row.participantId);
+  return {
+    valued: set.seasonTeams.length > 0 && unvaluedParticipantIds.length === 0 && outsideSeasonParticipantIds.length === 0,
+    unvaluedParticipantIds,
+    outsideSeasonParticipantIds,
+  };
 }
 
 /**
  * Whether a contest picks a valued roster from every team of its Season (#3075): a tiered or
- * budget contest covering a whole Season. Its pool rule (`seasonTeamsWithoutSetValue`) applies to
+ * budget contest covering a whole Season. Its pool rule (`seasonPoolOf`) applies to
  * these alone; a random draw's pool is every Season team too, but a draw needs no value.
  */
 export function picksFromSeasonPool(coverageMode: TemplateCoverageMode, contestType: ContestType): boolean {

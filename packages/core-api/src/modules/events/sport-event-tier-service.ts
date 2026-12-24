@@ -45,7 +45,8 @@ import {
   tierSetSlotOf,
   contestPlayerSetSlot,
   contestTierSetSlot,
-  seasonTeamsWithoutSetValue,
+  seasonPoolOf,
+  type SeasonPool,
   isTierSetEditable,
   FieldOrderBasis,
   fieldOrderValue,
@@ -195,38 +196,32 @@ export interface SeasonPoolRequest {
 }
 
 /**
- * Whether a whole-Season tiered or budget contest's pool is every team of its Season (#3075):
- * `valued` only when its event holds the set it picks from and every Season team holds a value
- * there. The Season teams holding none are named, for the refusal's log.
+ * Whether a whole-Season tiered or budget contest's pool is exactly the teams of its Season
+ * (#3075, `seasonPoolOf`), with the teams that stop it named, for the refusal's log.
  */
-export interface SeasonPoolValue {
-  valued: boolean;
-  unvaluedParticipantIds: readonly string[];
-}
+export type SeasonPoolValue = SeasonPool;
 
 /**
- * For each whole-Season tiered or budget contest asked about (#3075), whether its pool is valued,
- * and the Season teams it could not pick from (`seasonTeamsWithoutSetValue`): those holding no
- * tier, or no price, in the team set of the slot the contest picks from (`contestTierSetSlot`,
- * its first covered slot holding one). An event holding no such set, or a Season holding no
- * teams, is not valued: its pool would be empty. Each answer
- * carries its request; two reads however many: the events' slots, and the chosen slots' Season
- * teams with their values. The one answer contest creation and the offerings both read.
+ * For each whole-Season tiered or budget contest asked about (#3075), whether its pool can be
+ * picked from (`seasonPoolOf`) in the team set of the slot the contest picks from
+ * (`contestTierSetSlot`, its first covered slot holding one): every Season team valued there, and
+ * every valued row a Season team's. An event holding no such set is not valued. Each answer
+ * carries its request; two reads however many: the events' slots, and the chosen slots' sets. The
+ * one answer contest creation and the offerings both read.
  */
 export async function seasonPoolValues<Request extends SeasonPoolRequest>(
-  reads: { tiers: Pick<SportEventSlotTierRepository, 'findTierSlots'>; valuations: Pick<SportEventSlotParticipantValuationRepository, 'findSeasonTeamSetValues'> },
+  reads: { tiers: Pick<SportEventSlotTierRepository, 'findTierSlots'>; valuations: Pick<SportEventSlotParticipantValuationRepository, 'findSeasonPoolSets'> },
   requests: readonly Request[],
 ): Promise<Array<SeasonPoolValue & { request: Request }>> {
   if (requests.length === 0) return [];
   const slotsByEvent = await reads.tiers.findTierSlots([...new Set(requests.map((request) => request.sportEventId))]);
   const chosen = requests.map((request) => ({ request, slot: contestTierSetSlot(slotsByEvent.get(request.sportEventId) ?? [], request.coveredSlotDefinitionIds) }));
-  const values = await reads.valuations.findSeasonTeamSetValues([...new Set(chosen.flatMap(({ slot }) => (slot === undefined ? [] : [slot.id])))]);
+  const sets = await reads.valuations.findSeasonPoolSets([...new Set(chosen.flatMap(({ slot }) => (slot === undefined ? [] : [slot.id])))]);
   return chosen.map(({ request, slot }) => {
-    const teams = slot === undefined ? undefined : values.get(slot.id);
-    // No set to pick from, or a Season holding no teams (a league of players): the pool is empty.
-    if (teams === undefined || teams.length === 0) return { request, valued: false, unvaluedParticipantIds: [] };
-    const unvaluedParticipantIds = seasonTeamsWithoutSetValue(teams, request.contestType);
-    return { request, valued: unvaluedParticipantIds.length === 0, unvaluedParticipantIds };
+    const set = slot === undefined ? undefined : sets.get(slot.id);
+    // No set to pick from: the pool holds no value at all.
+    if (set === undefined) return { request, valued: false, unvaluedParticipantIds: [], outsideSeasonParticipantIds: [] };
+    return { request, ...seasonPoolOf(set, request.contestType) };
   });
 }
 

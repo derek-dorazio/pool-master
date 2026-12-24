@@ -39,6 +39,8 @@ interface SeasonRoster {
   fieldRowOf: (sportEventId: string, seasonTeamId: string) => string;
   /** A field row of the first event whose team is no Season team of the contest's Season. */
   strayFieldRowId: string;
+  /** The stray row's team, a participant of the league with no Season-team row. */
+  strayParticipantId: string;
 }
 
 /**
@@ -96,6 +98,7 @@ async function seedSeasonRoster(): Promise<SeasonRoster> {
     participantIds: [participantIds[0], participantIds[1], participantIds[2]],
     fieldRowOf: (sportEventId, seasonTeamId) => expectDefined(fieldRows.get(`${sportEventId}:${seasonTeamId}`)),
     strayFieldRowId: strayRow.id,
+    strayParticipantId: stray.id,
   };
 }
 
@@ -232,8 +235,11 @@ describe('PrismaContestEntryPickRepository over a roster of several Season teams
   });
 });
 
-describe('SportEventSlotParticipantValuationRepository.findSeasonTeamSetValues (#3075)', () => {
-  it('answers each of the slot\'s Season teams with whether its field row there holds a tier and a price, a team valued only in another event\'s slot holding neither', async () => {
+/** Rows in one order whatever order they were read in. */
+const sorted = (rows: ReadonlyArray<readonly string[]>) => rows.map((row) => row.join(' ')).sort((a, b) => a.localeCompare(b));
+
+describe('SportEventSlotParticipantValuationRepository.findSeasonPoolSets (#3075)', () => {
+  it('answers each of the slot\'s Season teams with whether its field row there holds a tier and a price, a team valued only in another event\'s slot holding neither, and each valued row of the slot by its team, a team with no Season-team row included', async () => {
     const prisma = getPrisma();
     const fixture = await seedSeasonRoster();
     const [matchday, knockout] = fixture.eventIds;
@@ -244,21 +250,30 @@ describe('SportEventSlotParticipantValuationRepository.findSeasonTeamSetValues (
     await valueByHand(prisma, matchdaySlot, [
       { sportEventParticipantId: fixture.fieldRowOf(matchday, first), tierKey: 'A', price: 9_000 },
       { sportEventParticipantId: fixture.fieldRowOf(matchday, second), price: 7_000 },
+      { sportEventParticipantId: fixture.strayFieldRowId, tierKey: 'A' },
     ]);
     await defineTiersByHand(prisma, knockoutSlot, [{ tierKey: 'A', tierNumber: 1 }]);
     await valueByHand(prisma, knockoutSlot, [{ sportEventParticipantId: fixture.fieldRowOf(knockout, second), tierKey: 'A', price: 8_000 }]);
 
-    const values = await integrationAdapters().sportEventSlotParticipantValuations.findSeasonTeamSetValues([matchdaySlot.id]);
+    const sets = await integrationAdapters().sportEventSlotParticipantValuations.findSeasonPoolSets([matchdaySlot.id]);
 
     // The Season is the fixture tour's, which other tests add teams to: only this test's are read here.
     const mine = new Set(fixture.participantIds);
-    expect(values.get(matchdaySlot.id)?.filter((team) => mine.has(team.participantId))).toEqual(expect.arrayContaining([
+    const set = expectDefined(sets.get(matchdaySlot.id));
+    expect(set.seasonTeams.filter((team) => mine.has(team.participantId))).toEqual(expect.arrayContaining([
       { participantId: fixture.participantIds[0], tiered: true, priced: true },
       { participantId: fixture.participantIds[1], tiered: false, priced: true },
       { participantId: fixture.participantIds[2], tiered: false, priced: false },
     ]));
-    expect(values.get(matchdaySlot.id)?.filter((team) => mine.has(team.participantId))).toHaveLength(3);
-    expect([...values.keys()]).toEqual([matchdaySlot.id]);
+    expect(set.seasonTeams.filter((team) => mine.has(team.participantId))).toHaveLength(3);
+    expect(set.seasonTeams.map((team) => team.participantId)).not.toContain(fixture.strayParticipantId);
+    // The slot's valued rows: the two Season teams' and the stray team's, which has no Season-team row.
+    expect(sorted(set.rows.map((row) => [row.participantId, String(row.tiered), String(row.priced)]))).toEqual(sorted([
+      [fixture.participantIds[0], 'true', 'true'],
+      [fixture.participantIds[1], 'false', 'true'],
+      [fixture.strayParticipantId, 'true', 'false'],
+    ]));
+    expect([...sets.keys()]).toEqual([matchdaySlot.id]);
   });
 
   it('reads nothing for no slot, and answers several slots in the same statements as one', async () => {
@@ -268,9 +283,9 @@ describe('SportEventSlotParticipantValuationRepository.findSeasonTeamSetValues (
     const slots = [await tierSetSlot(prisma, one.eventIds[0]), await tierSetSlot(prisma, two.eventIds[0]), await tierSetSlot(prisma, two.eventIds[1])];
     const repository = integrationAdapters().sportEventSlotParticipantValuations;
 
-    const none = await recordStatements(() => repository.findSeasonTeamSetValues([]));
-    const single = await recordStatements(() => repository.findSeasonTeamSetValues([slots[0].id]));
-    const several = await recordStatements(() => repository.findSeasonTeamSetValues(slots.map((slot) => slot.id)));
+    const none = await recordStatements(() => repository.findSeasonPoolSets([]));
+    const single = await recordStatements(() => repository.findSeasonPoolSets([slots[0].id]));
+    const several = await recordStatements(() => repository.findSeasonPoolSets(slots.map((slot) => slot.id)));
 
     expect([none.result.size, single.result.size, several.result.size]).toEqual([0, 1, 3]);
     expect(statementCounts(none.statements)).toEqual([]);
