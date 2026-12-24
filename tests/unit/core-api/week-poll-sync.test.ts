@@ -1,6 +1,9 @@
 import { EventGrouping, MatchFormat, ParticipantType, ProviderCode, StartPrecision, ProviderSeasonType, ProviderSyncFindingKind, ProviderSyncFindingReason, SeasonSlotStatus, SlotKind, SlotProviderMatchType, type ParticipantProviderMapping, type ProviderPlace, type ProviderWeekPoll, type SyncSeasonSlot } from '@poolmaster/shared/domain';
-import { WeekPollSync, type WeekPollSyncOptions } from '../../../packages/core-api/src/modules/events/week-poll-sync';
+import { WeekPollSync } from '../../../packages/core-api/src/modules/events/week-poll-sync';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
+
+/** The sync's options, as its constructor takes them. */
+type WeekPollSyncOptions = ConstructorParameters<typeof WeekPollSync>[0];
 
 const LEAGUE = 'league-ncaaf';
 const PROVIDER = { id: 'provider-row', code: ProviderCode.BALLDONTLIE };

@@ -52,6 +52,7 @@ import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/ev
 import { timed, timedPrecisionOf } from '../../support/timed-starts';
 import { rowLocksOver } from '../../support/lock-code';
 import { NO_WEEK_POLLS } from '../../support/poll-ranks';
+import { WeekPollSync } from '../../../packages/core-api/src/modules/events/week-poll-sync';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -94,7 +95,7 @@ const seasonSlateEvent = (providerSeasonId: string, plays: ReturnType<typeof pla
 const feedSlate = ({ name: _slateNamesNone, ...slate }: SlateEvent) => ({ ...slate, idKind: ProviderEventIdKind.SEASON_SLATE });
 
 /**
- * A football league synced from BALLDONTLIE's NFL, with its 2027 Season current, and a slot for
+ * A football league synced from BALLDONTLIE's NFL (or the provider league `providerLeagueCode` names), with its 2027 Season current, and a slot for
  * each place in `slots`: listed by a template unless `covered` is false.
  */
 const LOCK_BACKFILL = join(__dirname, '../../../packages/core-api/prisma/migrations/20271219009900_lock_times_backfill/migration.sql');
@@ -105,7 +106,7 @@ async function runLockBackfill(): Promise<void> {
   await getPrisma().$executeRawUnsafe(statement);
 }
 
-async function footballLeague(slots: ReadonlyArray<{ place: ProviderPlace; covered?: boolean; competitionCode?: string; weekNumber?: number }>) {
+async function footballLeague(slots: ReadonlyArray<{ place: ProviderPlace; covered?: boolean; competitionCode?: string; weekNumber?: number }>, providerLeagueCode = 'nfl') {
   const prisma = getPrisma();
   const sport = await prisma.sport.upsert({
     where: { sport: Sport.FOOTBALL },
@@ -114,7 +115,7 @@ async function footballLeague(slots: ReadonlyArray<{ place: ProviderPlace; cover
   });
   // The suffix starts with a letter: an all-digit word (a UUID's first 8 characters can be) is a week number to an event search.
   const league = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Slot League L${randomUUID().slice(0, 8)}` } });
-  const sportLeagueProviderMappingId = await syncLeagueTo(prisma, league.id, 'nfl');
+  const sportLeagueProviderMappingId = await syncLeagueTo(prisma, league.id, providerLeagueCode);
   const [seasonId] = await syncSeasonsTo(prisma, league.id, sportLeagueProviderMappingId, [2027]);
   const slotIds: Array<{ place: ProviderPlace; id: string }> = [];
   for (const slot of slots) {
@@ -139,7 +140,7 @@ async function switchOffMappedProviderLeague(sportLeagueId: string): Promise<() 
 }
 
 /** The league's events sync over `slate`, a list the test can change between runs. */
-function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams' | 'listRegularSeasonGames' | 'listTimedStarts' | 'readSeasonScheduleState'>, now: () => Date = () => NOW) {
+function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams' | 'listRegularSeasonGames' | 'listTimedStarts' | 'readSeasonScheduleState'>, now: () => Date = () => NOW, weekPolls: Pick<WeekPollSync, 'read' | 'write'> = NO_WEEK_POLLS) {
   const prisma = getAppPrisma();
   const backgroundJobs = integrationBackgroundJobs(prisma);
   // One ledger marks the run and records its outcome, as the app wires it.
@@ -159,7 +160,7 @@ function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonSchedule
     findings: integrationSyncFindings(prisma, undefined, now),
     sportEvents: integrationSportEventServices(prisma).sportEvents,
     runLedger,
-    weekPolls: NO_WEEK_POLLS,
+    weekPolls,
     jobs: backgroundJobs.queue,
     now,
   });
@@ -937,6 +938,52 @@ function seasonSlate(plays: ReturnType<typeof kickoff>[]): SlateEvent {
   // The Season's slate, named by the vendor's season id (10h.2d): its events are found by their slots.
   return { externalId: '2027', idKind: ProviderEventIdKind.SEASON_SLATE, name: null, venue: null, location: null, startDate: new Date(Math.min(...starts)), end: { at: new Date(Math.max(...starts)), precision: StartPrecision.DATE_TIME }, providerSlots: plays };
 }
+
+describe('The events sync asks for each week\'s poll (#2165)', () => {
+  const WEEK_1 = seasonPlace(ProviderSeasonType.WHOLE_SEASON, 1);
+  const KICKOFF = '2027-09-04T16:00:00Z';
+  /** A college football league, its week 1 slot an event per slot, its provider league polling a top 25. */
+  async function pollWeek() {
+    const made = await footballLeague([{ place: WEEK_1, weekNumber: 1 }], 'ncaaf');
+    await getPrisma().sportLeagueCompetition.updateMany({ where: { phase: { sportLeagueId: made.league.id } }, data: { eventGrouping: EventGrouping.EVENT_PER_SLOT } });
+    return made;
+  }
+  /** The events sync at `at`, its weekly poll read from a feed that has published none. */
+  function pollSync(at: Date) {
+    const prisma = getAppPrisma();
+    const adapters = integrationAdapters(prisma);
+    const now = () => at;
+    const weekPolls = new WeekPollSync({
+      seasons: adapters.sportLeagueSeasons,
+      polls: adapters.pollRanks,
+      schedule: { listWeekPolls: async (_league, _provider, _season, places) => places.map((place) => ({ place, published: false as const })) },
+      mappings: adapters.participantProviderMappings,
+      writer: adapters.pollRankWriter,
+      findings: integrationSyncFindings(prisma, undefined, now),
+      derivations: integrationEventDerivations(prisma),
+      now,
+    });
+    return buildSync({ events: [seasonSlateEvent('2027', [play(WEEK_1, KICKOFF)])] }, now, weekPolls);
+  }
+  const pollMissing = (sportLeagueId: string) => getPrisma().providerSyncFinding.findMany({
+    where: { sportLeagueId, kind: ProviderSyncFindingKind.POLL_MISSING },
+    select: { severity: true, status: true, sportEventId: true, seasonSlotId: true },
+  });
+
+  it('raises one WARNING POLL_MISSING naming the week\'s event and Season slot once its poll is still unpublished within a day of its first game, and none while the game is further off', async () => {
+    const { league, slotIdOf } = await pollWeek();
+    await runSync(pollSync(NOW), league.id);
+    const eventSlot = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportLeagueSeasonCompetitionSlotId: expectDefined(slotIdOf(WEEK_1)) }, select: { id: true, sportEventId: true } });
+    const round = await getPrisma().sportEventRound.findFirstOrThrow({ where: { sportEventSlotId: eventSlot.id }, select: { id: true } });
+    await createMatchRow(getPrisma(), { sportEventId: eventSlot.sportEventId, sportEventRoundId: round.id, sportEventSlotId: eventSlot.id, matchNumber: 1, teams: [null, null], isNeutralSite: false, scheduledDate: new Date(KICKOFF) });
+    await runSync(pollSync(new Date('2027-09-01T16:00:00Z')), league.id);
+    expect(await pollMissing(league.id)).toEqual([]);
+
+    await runSync(pollSync(new Date('2027-09-04T04:00:00Z')), league.id);
+
+    expect(await pollMissing(league.id)).toEqual([{ severity: ProviderSyncFindingSeverity.WARNING, status: ProviderSyncFindingStatus.OPEN, sportEventId: eventSlot.sportEventId, seasonSlotId: slotIdOf(WEEK_1) }]);
+  });
+});
 
 describe('The events sync times a day-only slot from its provider\'s first timed start (#2781)', () => {
   /** A tournament its feed dates by the day only, coded by the vendor's id for it. */

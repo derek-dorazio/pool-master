@@ -38,7 +38,7 @@ import type { ProviderSyncFindingService } from '../ingestion/findings/provider-
 import type { SyncWriteDetailRow } from '../ingestion/core/sync-write-diagnostics';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 
-export interface WeekPollSyncOptions {
+interface WeekPollSyncOptions {
   seasons: Pick<SportLeagueSeasonRepository, 'findSyncSlots' | 'findTestSyncSlots'>;
   polls: Pick<PollRankReader, 'findPollRankCountOfSeason' | 'findPolledSeasonSlotIds'>;
   schedule: Pick<ProviderSeasonScheduleReader, 'listWeekPolls'>;
@@ -59,10 +59,10 @@ export interface WeekPollRead {
 }
 
 /** No poll read: a league whose feed sends none, or a Season with no week waiting. */
-export const NO_WEEK_POLL_READ: WeekPollRead = { pollRankCount: null, ask: [], notWaitingSeasonSlotIds: [], answers: [] };
+const NO_WEEK_POLL_READ: WeekPollRead = { pollRankCount: null, ask: [], notWaitingSeasonSlotIds: [], answers: [] };
 
 /** What the Season's poll write did: a change row per poll stored. */
-export interface WeekPollWritten {
+interface WeekPollWritten {
   rows: SyncWriteDetailRow[];
 }
 
