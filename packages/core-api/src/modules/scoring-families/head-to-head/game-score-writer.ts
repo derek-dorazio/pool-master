@@ -590,8 +590,8 @@ function sidePeriodsDiffer(stored: Pick<SportEventRoundMatchGame, 'sideResults'>
  * side's score: the writer's (`gameScoreOf`) and a refused batch's count (`countGameResultsDiffering`)
  * both ask it.
  */
-function sideScoreDiffers(stored: Pick<SportEventRoundMatchGame, 'sideResults'> | null, side: GameSideScoreWrite): boolean {
-  const held = stored === null ? null : sideFinalScoreOf(stored, side.sideNumber);
+function sideScoreDiffers(stored: Pick<SportEventRoundMatchGame, 'sideResults'>, side: GameSideScoreWrite): boolean {
+  const held = sideFinalScoreOf(stored, side.sideNumber);
   const incoming = side.score === null ? null : { score: side.score, shootoutScore: side.shootoutScore };
   return held === null || incoming === null ? held !== incoming : !SIDE_SCORE.equal(incoming, held);
 }
@@ -627,10 +627,11 @@ export async function countGameResultsDiffering(
     const result = resultFromGame(feed, match, sidesOf, teamsOf);
     if (result === null) return count;
     const scores = result.sides.filter((side) => sideScoreDiffers(stored, side)).length;
-    const feedSides = match.slot.periods === null || feed.periodScores === undefined ? null : feedSidesOf(feed, match, sidesOf, teamsOf);
-    const periods = feedSides === null ? 0 : [
-      { sideNumber: feedSides.home, periodScores: (feed.periodScores ?? []).map(({ kind, periodNumber, home }) => ({ kind, periodNumber, score: home })) },
-      { sideNumber: feedSides.away, periodScores: (feed.periodScores ?? []).map(({ kind, periodNumber, away }) => ({ kind, periodNumber, score: away })) },
+    const { periodScores: feedPeriods } = feed;
+    const feedSides = match.slot.periods === null || feedPeriods === undefined ? null : feedSidesOf(feed, match, sidesOf, teamsOf);
+    const periods = feedSides === null || feedPeriods === undefined ? 0 : [
+      { sideNumber: feedSides.home, periodScores: feedPeriods.map(({ kind, periodNumber, home }) => ({ kind, periodNumber, score: home })) },
+      { sideNumber: feedSides.away, periodScores: feedPeriods.map(({ kind, periodNumber, away }) => ({ kind, periodNumber, score: away })) },
     ].filter(({ sideNumber, periodScores }) => sidePeriodsDiffer(stored, sideNumber, periodScores)).length;
     return count + scores + periods;
   }, 0);

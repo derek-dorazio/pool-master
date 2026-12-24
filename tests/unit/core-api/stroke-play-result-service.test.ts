@@ -530,6 +530,19 @@ describe('StrokePlayResultService — provider sync', () => {
     // The in-memory store replaces a row on each write: read Ana's place as it stands.
     return { ...sync, anaPlace: () => { const { position, displayPosition } = expectDefined(standingOf(sync.store, sync.anaEntry.id)); return { position, displayPosition }; } };
   }
+  it('counts the refused feed rounds that differ from the stored ones, a round not stored among them, the last of a golfer\'s round sent twice and no unmapped golfer, writing nothing (#3798)', async () => {
+    const { store, service, event } = await syncSetup();
+    await store.addRounds(event.id, fourRounds);
+    await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 1, -2), update('ext-ben', 1, 0)], ProviderCode.BALLDONTLIE);
+    const stored = store.fieldSideRows.map((each) => ({ ...each }));
+
+    await expect(service.countRoundsDiffering(event.id, [update('ext-ana', 1, -2), update('ext-ben', 1, 0)], ProviderCode.BALLDONTLIE)).resolves.toBe(0);
+    await expect(service.countRoundsDiffering(event.id, [update('ext-ana', 1, -3), update('ext-ben', 1, 1), update('ext-ben', 1, 0), update('ext-ana', 2, -1)], ProviderCode.BALLDONTLIE)).resolves.toBe(2);
+    await expect(service.countRoundsDiffering(event.id, [update('ext-nobody', 1, -1)], ProviderCode.BALLDONTLIE)).resolves.toBe(0);
+    await expect(service.countRoundsDiffering(event.id, [], ProviderCode.BALLDONTLIE)).resolves.toBe(0);
+    expect(store.fieldSideRows).toEqual(stored);
+  });
+
   /** A golfer's round 1 with the place the feed states for them. */
   const placed = (participantExternalId: string, scoreToPar: number, position: number, tied = false) => ({ ...update(participantExternalId, 1, scoreToPar), place: { position, tied } });
 

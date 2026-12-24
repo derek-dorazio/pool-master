@@ -5,7 +5,7 @@ import { EventWrite } from '../../../packages/core-api/src/modules/events/event-
 import { BackgroundJobType, CompetitionFieldSource, ProviderSyncFindingKind, AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, AdminOverrideSubject, HomeAway, MatchStatus, PeriodKind, ProviderCode, ProviderGameState, ParticipantType, SyncWriteSubject, type AdminOverrideScope, type BackgroundJobRequest, type ParticipantProviderMapping, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import type { GamePeriodScoreUpdate, GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { GameIdScope, MatchStatusWrite, ProviderMappedGame, ProviderMappingScope, SportEventRoundMatchGameScoreWrite, SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
-import { writeGameScores as writeScores, type GameScoreWriterDeps } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/game-score-writer';
+import { countGameResultsDiffering, writeGameScores as writeScores, type GameScoreWriterDeps } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/game-score-writer';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import { bracketMatches } from '../../support/bracket-fixtures';
 import { bracketRoundSlots } from '../../support/round-slots';
@@ -1032,6 +1032,41 @@ describe('writeGameScores: a game\'s periods from the feed (#2476)', () => {
 
     expect(periodsOf(applySync)).toEqual([['m1-g1', [[HOME_SIDE, []], [AWAY_SIDE, []]]]]);
     expect(result.gameFindings).toEqual([{ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, providerValue: 'g1' }]);
+  });
+
+  describe('a refused batch\'s count of results that differ (#3798)', () => {
+    /** The bracket with the first match's Game final, KC 24 - BUF 20, holding its quarters. */
+    const decided = () => {
+      const [m1, ...rest] = holding(QUARTER_POINTS);
+      return [{ ...m1, games: m1.games.map((stored) => ({ ...stored, sideResults: stored.sideResults.map((side) => ({ ...side, score: side.sideNumber === HOME_SIDE ? 24 : 20 })) })) }, ...rest];
+    };
+
+    it('counts no result for a final the feed repeats, a game it maps to no Game of the event, one not final, one whose teams are not its match\'s, and an empty batch', async () => {
+      const { deps, applySync, recordResult } = writer(decided());
+
+      await expect(countGameResultsDiffering(deps, EVENT, [final(QUARTER_POINTS)])).resolves.toBe(0);
+      await expect(countGameResultsDiffering(deps, EVENT, [game('g1', 'KC', 'BUF', 24, 20)])).resolves.toBe(0);
+      await expect(countGameResultsDiffering(deps, EVENT, [game('g9', 'KC', 'BUF', 30, 3)])).resolves.toBe(0);
+      await expect(countGameResultsDiffering(deps, EVENT, [game('g1', 'KC', 'BUF', 30, 3, ProviderGameState.IN_PROGRESS)])).resolves.toBe(0);
+      await expect(countGameResultsDiffering(deps, EVENT, [game('g1', 'PHI', 'DAL', 30, 3)])).resolves.toBe(0);
+      await expect(countGameResultsDiffering(deps, EVENT, [])).resolves.toBe(0);
+      expect([applySync.mock.calls, recordResult.mock.calls]).toEqual([[], []]);
+    });
+
+    it('counts each side whose final score differs and each side whose periods of play differ', async () => {
+      const { deps } = writer(decided());
+      const homeFourth = QUARTER_POINTS.map((period) => (period.periodNumber === 4 ? { ...period, home: 8 } : period));
+
+      await expect(countGameResultsDiffering(deps, EVENT, [{ ...final(homeFourth), homeScore: 25 }])).resolves.toBe(2);
+      await expect(countGameResultsDiffering(deps, EVENT, [{ ...final(QUARTER_POINTS), homeScore: 23, awayScore: 21 }])).resolves.toBe(2);
+    });
+
+    it('counts no periods of play for a slot that keeps none, and a score the Game does not hold yet as one that differs', async () => {
+      const { deps } = writer(bracket());
+
+      await expect(countGameResultsDiffering(deps, EVENT, [final(QUARTER_POINTS)])).resolves.toBe(2);
+    });
+
   });
 
   describe('a game a root admin cancelled (#3284)', () => {
