@@ -127,6 +127,36 @@ export function reseededRounds(bracket: readonly Pick<SportEventRoundMatch, 'rou
   return new Set(bracket.filter((match) => reseedingRounds.has(match.roundNumber - 1)).map((match) => match.roundNumber));
 }
 
+/**
+ * Whether a result that changes a match's winner leaves the event a match its field sync can now
+ * place (#3724, #3734), the one rule for both bracket shapes. Placing stays the field sync's: a
+ * feed game is a match's only when its two teams are the match's two sides, so nothing here matches
+ * a game. Either
+ * - the result completes the match's round, and the round after is reseeded with an open side
+ *   (`reseededRounds`): the field sync places it once the round before is final; or
+ * - its side fills set the last open side of a match none of whose Games holds an id at the field's
+ *   provider (`unlinked` answers which of the matches asked about hold none): the field sync links
+ *   it to the provider's game between those two teams.
+ * `unlinked` is asked only when a fill completes a match, so a result that fills one side reads nothing.
+ */
+export async function matchesPlaceableAfter(
+  bracket: readonly SportEventRoundMatch[],
+  match: SportEventRoundMatch,
+  fills: readonly { id: string; sideNumber: number; sportEventParticipantId: string | null }[],
+  unlinked: (matchIds: readonly string[]) => Promise<ReadonlySet<string>>,
+): Promise<boolean> {
+  const roundNumber = match.roundNumber + 1;
+  const roundComplete = !bracket.some((each) => each.roundNumber === match.roundNumber && each.id !== match.id && each.status !== MatchStatus.COMPLETED);
+  if (roundComplete && reseededRounds(bracket).has(roundNumber)
+    && bracket.some((each) => each.roundNumber === roundNumber && each.sides.some((side) => side.sportEventParticipantId === null))) return true;
+  const completed = bracket.filter((candidate) => {
+    const filled = fills.filter((fill) => fill.id === candidate.id);
+    return filled.length > 0 && candidate.sides.every((side) => (filled.find((fill) => fill.sideNumber === side.sideNumber)?.sportEventParticipantId ?? side.sportEventParticipantId) !== null);
+  }).map((candidate) => candidate.id);
+  if (completed.length === 0) return false;
+  return (await unlinked(completed)).size > 0;
+}
+
 /** One seed group of a reseeded round whose open places do not match the winners still to come into it. */
 export interface ReseededPlaceGap {
   roundNumber: number;

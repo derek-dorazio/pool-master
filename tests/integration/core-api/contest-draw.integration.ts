@@ -42,7 +42,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { contestOnEvents, contestTemplateId, coverEvents, entrySlotIdsOfRow } from '../../support/contest-rows';
 import { expectDefined } from '../../support/expect-defined';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
-import { contestRebuildJob } from '../../support/recording-leaderboard-rebuilds';
+import { contestLiveStandingsJob } from '../../support/live-standings-jobs';
 import { testDomainEvents } from '../../support/domain-events';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { sweepstakesDrawReceiptsJobHandler } from '../../../packages/core-api/src/modules/selections/draw-receipts-job-handler';
@@ -245,20 +245,20 @@ describe('ContestEntryPickService.recordDraw', () => {
 describe('ContestEntryPickService.recordDraw writing the draw\'s follow-ups with it (#1969)', () => {
   it('writes the contest\'s leaderboard rebuild with the draw that submits every entry', async () => {
     const fixture = await seedRandomDrawContest();
-    const job = contestRebuildJob(fixture.contestId, TEST_JOB_START);
+    const job = contestLiveStandingsJob(fixture.contestId, TEST_JOB_START);
 
     await integrationPickWrites().recordDraw({ ...drawOf(fixture), jobs: [job] });
 
     await expect(getPrisma().backgroundJob.findMany({ where: { dedupeKey: job.dedupeKey }, select: { type: true, status: true } }))
-      .resolves.toEqual([{ type: 'REBUILD_LEADERBOARDS', status: 'QUEUED' }]);
+      .resolves.toEqual([{ type: 'CONTEST_LIVE_STANDINGS', status: 'QUEUED' }]);
   });
 
-  it('records no draw, pick or submission when the rebuild job cannot be written, so the contest can be drawn again', async () => {
+  it('records no draw, pick or submission when the standings job cannot be written, so the contest can be drawn again', async () => {
     const prisma = getPrisma();
     const fixture = await seedRandomDrawContest();
 
-    await expect(withBackgroundJobsFailing('REBUILD_LEADERBOARDS', () => integrationPickWrites()
-      .recordDraw({ ...drawOf(fixture), jobs: [contestRebuildJob(fixture.contestId, TEST_JOB_START)] }))).rejects.toThrow();
+    await expect(withBackgroundJobsFailing('CONTEST_LIVE_STANDINGS', () => integrationPickWrites()
+      .recordDraw({ ...drawOf(fixture), jobs: [contestLiveStandingsJob(fixture.contestId, TEST_JOB_START)] }))).rejects.toThrow();
 
     await expect(prisma.contestDraw.count({ where: { contestId: fixture.contestId } })).resolves.toBe(0);
     await expect(prisma.contestEntryPick.count({ where: { entry: { contestId: fixture.contestId } } })).resolves.toBe(0);
@@ -848,12 +848,12 @@ describe('ContestEntryPickWriter', () => {
       const other = await seedRandomDrawContest();
       const at = new Date('2026-06-04T15:00:00.000Z');
 
-      await asWriteRoute(() => writer().moveDealtEntries(fixture.entryIds, contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED), at, [contestRebuildJob(fixture.contestId, TEST_JOB_START)]));
+      await asWriteRoute(() => writer().moveDealtEntries(fixture.entryIds, contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED), at, [contestLiveStandingsJob(fixture.contestId, TEST_JOB_START)]));
 
       const rows = await prisma.contestEntrySlot.findMany({ where: { contestEntryId: { in: [...fixture.entryIds, ...other.entryIds] } }, select: { contestEntryId: true, status: true, submittedAt: true } });
       expect(rows.filter((row) => fixture.entryIds.includes(row.contestEntryId))).toEqual(fixture.entryIds.map((): unknown => expect.objectContaining({ status: ContestEntryStatus.SUBMITTED, submittedAt: at })));
       expect(rows.filter((row) => other.entryIds.includes(row.contestEntryId))).toEqual(other.entryIds.map((): unknown => expect.objectContaining({ status: ContestEntryStatus.DRAFT, submittedAt: null })));
-      await expect(prisma.backgroundJob.count({ where: { dedupeKey: contestRebuildJob(fixture.contestId, TEST_JOB_START).dedupeKey } })).resolves.toBe(1);
+      await expect(prisma.backgroundJob.count({ where: { dedupeKey: contestLiveStandingsJob(fixture.contestId, TEST_JOB_START).dedupeKey } })).resolves.toBe(1);
     });
   });
 });

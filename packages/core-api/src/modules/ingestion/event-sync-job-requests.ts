@@ -95,14 +95,15 @@ export const syncScoresOfLatePlacedGamesHandler: DomainEventHandler<typeof Domai
 };
 
 /**
- * A result that finishes the round before an open reseeded round (#3724) has the event's field read
- * again: one field sync of the event, which joins a waiting one, and whose `placeReseededRounds`
- * places the round from the provider's games when it pairs the teams as the reseed does. For every
- * provider, one that starts on load too: its sync reads the document last loaded, so a FIELD loaded
- * before the round's last result is placed without being loaded again.
+ * A results write that leaves a match the field sync can now place (#3724, #3734) has the event's
+ * field read again: one field sync of the event, which joins a waiting one. It places a reseeded
+ * round from the provider's games when they pair the teams as the reseed does
+ * (`placeReseededRounds`), and links a match whose sides are now both set to the provider's game
+ * between those two teams. For every provider, one that starts on load too: its sync reads the
+ * document last loaded, so a FIELD loaded before the result is placed without being loaded again.
  */
-export const syncFieldOfReadyReseededRoundHandler: DomainEventHandler<typeof DomainEventType.RESEEDED_ROUND_READY> = {
-  key: 'sync-field-of-ready-reseeded-round',
+export const syncFieldOfPlaceableMatchesHandler: DomainEventHandler<typeof DomainEventType.MATCHES_PLACEABLE> = {
+  key: 'sync-field-of-placeable-matches',
   queues: [BackgroundJobType.SYNC_EVENT_FIELD],
   jobs: (event, { queue }) => [eventSyncJob(queue, ProviderSyncKind.FIELD, { of: EventSyncOf.OWN_RUN, sportEventId: event.sportEventId }, {})],
 };

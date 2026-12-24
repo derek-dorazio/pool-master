@@ -1,15 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import { ContestType } from '@poolmaster/shared/domain';
-import { rebuildLeaderboardsJobHandler } from '../../../packages/core-api/src/modules/contests/leaderboard-rebuild-job-requests';
-import { leaderboardKindOf, LeaderboardKind, nextKickoffAfter } from '../../../packages/core-api/src/modules/contests/leaderboard-snapshots';
-
-describe('rebuildLeaderboardsJobHandler (#3114)', () => {
-  it('finishes a rebuild job queued before boards moved to the cache, changing nothing, since the next read computes each board from its inputs', async () => {
-    const handler = rebuildLeaderboardsJobHandler();
-
-    await expect(handler({})).resolves.toEqual({ changedCount: 0 });
-  });
-});
+import { leaderboardKindOf, LeaderboardKind, nextKickoffAfter } from '../../../packages/core-api/src/modules/contests/leaderboard-kinds';
 
 describe('nextKickoffAfter', () => {
   const now = new Date('2026-11-08T18:00:00.000Z');
