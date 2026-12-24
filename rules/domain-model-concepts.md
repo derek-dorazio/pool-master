@@ -381,7 +381,7 @@ side n), and a `RESEEDED` round's matches are paired from seeds as the round bef
   competition that breaks a tie some other way (away goals) needs a column on the slot definition
   first. A tie with a leg cancelled, or more legs than it has, does not fit its slot and is raised
   (SERIES_GAMES_DO_NOT_FIT), never left in progress.
-- **Before a bracket can be released:** the format's rows exist, the Season's seats are copied and
+- **Before a seated bracket can be released:** the format's rows exist, the Season's seats are copied and
   every one holds a team (or is fed by a play-in link), every per-Season group name is set, the
   draft event has a field row for every seated team, and the bracket is built with every match
   linked to where its winner goes.
@@ -390,7 +390,9 @@ side n), and a `RESEEDED` round's matches are paired from seeds as the round bef
   link joins them, and its seeds are the feed's, on the field row. Knockout round points need only
   stated rounds (a win scores the value of its Game's round, the final is the event's last round,
   out in round N is the lost Game's round), so a roster or tiered contest takes a fed draw; a
-  bracket contest, whose entry picks every game ahead, needs every match linked.
+  bracket contest, whose entry picks every game ahead, needs every match linked. A team may be in
+  a fed draw's field with no game yet (it enters a later round), and it is in until it loses
+  (#3837).
 
 ### What a league offers
 
