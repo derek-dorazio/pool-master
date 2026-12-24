@@ -171,13 +171,16 @@ lists each, read from the provider now: its round, its two teams (feed id, and n
 is on the field) and a `reason`. The field sync resolves the finding once that list is empty.
 
 - `ROUND_NOT_STATED`: its slot plays several rounds and the feed names none. Wait for the feed.
-- `RESEED_PAIRED_DIFFERENTLY` or `FITS_NO_MATCH`: the feed pairs the teams differently from the
-  bracket. Check the league's published bracket. Where the bracket is wrong, its seats or results
-  are, so correct those through their own routes, and the next field sync places the round. Where
-  the feed is wrong, wait for its correction; on a league whose provider is the loaded test data
-  documents, the correction is a FIELD document that lists the games as they are, loaded through
-  the API. No route places a fed round by hand, so raise a disagreement that lasts with the owner
-  rather than working around it.
+- `RESEED_PAIRED_DIFFERENTLY` or `FITS_NO_MATCH`: the provider lists a pairing the bracket cannot
+  take. Check the league's published bracket. The finding clears when the provider's games agree
+  with the bracket, or the bracket is corrected. A released event's seats are locked
+  (`SPORT_EVENT_BRACKET_LOCKED`), so a wrong seat can only be corrected before release; after it,
+  a wrong result of the round before is corrected through the result routes, and the next field
+  sync places the round. Where the provider is wrong, wait for its correction; on a league whose
+  provider is the loaded test data documents, the correction is a FIELD document that lists the
+  games as they are, loaded through the API. On a vendor feed nothing else settles the round
+  today: no route places a fed round by hand (an override of the match's sides is planned), so
+  raise a disagreement that lasts with the owner rather than working around it.
 
 ## Traps
 
