@@ -17,7 +17,7 @@ import { SYNCED_SLOT_KEY_PREFIX } from '../support/test-slots';
 import type { FastifyInstance } from 'fastify';
 import { PrismaClient, type Prisma } from '@prisma/client';
 import { separateRelationLoads } from '../../packages/core-api/src/core/relation-load-strategy';
-import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, unitOfWork, unitOfWorkClient } from '../../packages/core-api/src/core/unit-of-work';
+import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, unitOfWork, unitOfWorkClient, type AppDatabase } from '../../packages/core-api/src/core/unit-of-work';
 import { PrismaUnitOfWork } from '../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { GamePlayerScoreService } from '../../packages/core-api/src/modules/player-scores/game-player-score-service';
 import jwt from 'jsonwebtoken';
@@ -181,7 +181,7 @@ const INTEGRATION_TEST_LEAGUE_CODE_PREFIXES = [
 let app: FastifyInstance;
 let prisma: PrismaClient;
 /** The app's own client: the statements it sends are the ones the index check plans (#1243). */
-let appPrisma: PrismaClient;
+let appPrisma: AppDatabase;
 let integrationSmtpServer: SmtpSinkServer | undefined;
 let emailSender: EmailSender | undefined;
 let previousMailEnv: Partial<Record<MailEnvironmentKey, string | undefined>> | undefined;
@@ -223,11 +223,11 @@ export const leagueMembershipCache = new LeagueMembershipCache(readLeagueMembers
 export const integrationEventFieldCache = createEventFieldCache(process.env);
 
 /** Which actions an override offers now (#3349), over the test database: what a hand-built findings service is given. */
-export function integrationOverrideOffers(prisma: PrismaClient = getAppPrisma()) {
+export function integrationOverrideOffers(prisma: AppDatabase = getAppPrisma()) {
   return buildAdminOverrideOffers(integrationAdapters(prisma), () => new Date());
 }
 
-export function integrationAdapters(prisma: PrismaClient = getAppPrisma()): Adapters {
+export function integrationAdapters(prisma: AppDatabase = getAppPrisma()): Adapters {
   return buildAdapters(prisma, { leagueMembershipCache });
 }
 
@@ -237,7 +237,7 @@ export function integrationAdapters(prisma: PrismaClient = getAppPrisma()): Adap
  * this wherever the service's writes must land together or its row locks must hold, because a
  * service opens no transaction of its own (#3004): its caller's unit of work is the transaction.
  */
-export function asWriteRoute<Result>(work: () => Promise<Result>, prisma: PrismaClient = getAppPrisma()): Promise<Result> {
+export function asWriteRoute<Result>(work: () => Promise<Result>, prisma: AppDatabase = getAppPrisma()): Promise<Result> {
   return unitOfWork(prisma, work, ROUTE_UNIT_OF_WORK);
 }
 
@@ -261,7 +261,7 @@ export function eachCallAsWriteRoute<Repo extends object>(repo: Repo, methods: r
  * Runs `work` as the job runner runs a handler, in one unit of work (#3005): its writes land
  * together and its row locks hold until the end.
  */
-export function asJobUnit<Result>(work: () => Promise<Result>, prisma: PrismaClient = getAppPrisma()): Promise<Result> {
+export function asJobUnit<Result>(work: () => Promise<Result>, prisma: AppDatabase = getAppPrisma()): Promise<Result> {
   return unitOfWork(prisma, work, JOB_UNIT_OF_WORK);
 }
 
@@ -274,7 +274,7 @@ type AsyncMethodsOf<Service> = {
  * `service` as write routes call it: every method call is one unit of work (`asWriteRoute`). Only
  * the methods that answer a promise are offered; a test calls any other on the service itself.
  */
-export function asWriteRouteCalls<Service extends object>(service: Service, prisma: PrismaClient = getAppPrisma()): AsyncMethodsOf<Service> {
+export function asWriteRouteCalls<Service extends object>(service: Service, prisma: AppDatabase = getAppPrisma()): AsyncMethodsOf<Service> {
   return new Proxy(service, {
     get(target, name): unknown {
       const method: unknown = Reflect.get(target, name, target);
@@ -296,7 +296,7 @@ export interface IntegrationAccountWiring {
 }
 
 /** The sign-in, password reset, email-change undo and user services, as index.ts builds them (#3004). */
-export function integrationAccountServices(prisma: PrismaClient, wiring: Pick<IntegrationAccountWiring, 'email' | 'appBaseUrl'> & Partial<IntegrationAccountWiring>) {
+export function integrationAccountServices(prisma: AppDatabase, wiring: Pick<IntegrationAccountWiring, 'email' | 'appBaseUrl'> & Partial<IntegrationAccountWiring>) {
   const adapters = integrationAdapters(prisma);
   const now = wiring.now ?? (() => new Date());
   return buildAccountServices(
@@ -306,7 +306,7 @@ export function integrationAccountServices(prisma: PrismaClient, wiring: Pick<In
 }
 
 /** The app's one tier service, as index.ts builds it (#3004). */
-export function integrationTiers(prisma: PrismaClient = getAppPrisma(), now: () => Date = () => new Date()): SportEventTierService {
+export function integrationTiers(prisma: AppDatabase = getAppPrisma(), now: () => Date = () => new Date()): SportEventTierService {
   return buildSportEventTierService(integrationAdapters(prisma), { now });
 }
 
@@ -320,7 +320,7 @@ export interface IntegrationSelectionWiring {
 }
 
 /** The app's one contest service, as index.ts builds it (#3004): receipts only when the outbox is given. */
-export function integrationContestService(prisma: PrismaClient = getAppPrisma(), wiring: Omit<IntegrationSelectionWiring, 'domainEvents'> = {}): ContestService {
+export function integrationContestService(prisma: AppDatabase = getAppPrisma(), wiring: Omit<IntegrationSelectionWiring, 'domainEvents'> = {}): ContestService {
   return createContestService(integrationAdapters(prisma), wiring.logger ?? fakeLogger(), {
     fieldCache: integrationEventFieldCache,
     planEntitlements: wiring.planEntitlements ?? integrationPlanEntitlements(prisma),
@@ -330,17 +330,17 @@ export function integrationContestService(prisma: PrismaClient = getAppPrisma(),
   });
 }
 
-const integrationEntryReceipts = (prisma: PrismaClient, wiring: IntegrationSelectionWiring) => (wiring.email
+const integrationEntryReceipts = (prisma: AppDatabase, wiring: IntegrationSelectionWiring) => (wiring.email
   ? createEntryReceipts(integrationAdapters(prisma), { email: wiring.email, appBaseUrl: wiring.appBaseUrl ?? readApplicationBaseUrl(process.env), ...(wiring.logger && { logger: wiring.logger }) })
   : undefined);
 
 /** The one pick write path as write routes and jobs call it: each call is one unit of work. */
-export function integrationPickWrites(prisma: PrismaClient = getAppPrisma()): AsyncMethodsOf<ContestEntryPickService> {
+export function integrationPickWrites(prisma: AppDatabase = getAppPrisma()): AsyncMethodsOf<ContestEntryPickService> {
   return asWriteRouteCalls(buildContestEntryPickService(integrationAdapters(prisma)), prisma);
 }
 
 /** The selection service (#324), as index.ts builds it. */
-export function integrationSelectionService(prisma: PrismaClient, wiring: IntegrationSelectionWiring): SelectionService {
+export function integrationSelectionService(prisma: AppDatabase, wiring: IntegrationSelectionWiring): SelectionService {
   const adapters = integrationAdapters(prisma);
   const logger = wiring.logger ?? fakeLogger();
   return buildSelectionService(adapters, {
@@ -354,7 +354,7 @@ export function integrationSelectionService(prisma: PrismaClient, wiring: Integr
 }
 
 /** The draw receipts job's handler (#1171, #2853), as index.ts builds it. */
-export function integrationDrawReceipts(prisma: PrismaClient, wiring: IntegrationSelectionWiring): DrawReceipts {
+export function integrationDrawReceipts(prisma: AppDatabase, wiring: IntegrationSelectionWiring): DrawReceipts {
   return buildDrawReceipts(integrationAdapters(prisma), { selections: integrationSelectionService(prisma, wiring), logger: wiring.logger ?? fakeLogger() });
 }
 
@@ -362,7 +362,7 @@ export function integrationDrawReceipts(prisma: PrismaClient, wiring: Integratio
  * Every clock-driven email's sweep (#845, #3415), by kind, as the app builds them: from their due
  * reads and the job starter only, apart from their job handlers.
  */
-export function integrationDueSweeps(prisma: PrismaClient, wiring: {
+export function integrationDueSweeps(prisma: AppDatabase, wiring: {
   jobs: BackgroundJobQueue;
   email: Pick<EmailService, 'toldAbout' | 'leaguesToldAbout'>;
   readConfig: () => EmailConfig;
@@ -388,7 +388,7 @@ export function integrationDueSweeps(prisma: PrismaClient, wiring: {
 }
 
 /** The prediction service (#716), as index.ts builds it. */
-export function integrationPredictionService(prisma: PrismaClient, wiring: IntegrationSelectionWiring): PredictionService {
+export function integrationPredictionService(prisma: AppDatabase, wiring: IntegrationSelectionWiring): PredictionService {
   const adapters = integrationAdapters(prisma);
   const receipts = integrationEntryReceipts(prisma, wiring);
   // As its entry points call it (#3414): a member's pick requests, and the void jobs in their unit of work, where a void takes its event's lock (#3113).
@@ -401,7 +401,7 @@ export function integrationPredictionService(prisma: PrismaClient, wiring: Integ
 }
 
 /** The squares service (#1760), as index.ts builds it. */
-export function integrationSquaresService(prisma: PrismaClient, wiring: Omit<IntegrationSelectionWiring, 'domainEvents'> = {}): SquaresService {
+export function integrationSquaresService(prisma: AppDatabase, wiring: Omit<IntegrationSelectionWiring, 'domainEvents'> = {}): SquaresService {
   const adapters = integrationAdapters(prisma);
   const receipts = integrationEntryReceipts(prisma, { ...wiring, domainEvents: testDomainEvents() });
   return buildSquaresService(adapters, {
@@ -412,18 +412,18 @@ export function integrationSquaresService(prisma: PrismaClient, wiring: Omit<Int
 }
 
 /** What a contest can be made of now (#2020), the commissioner notices' read, as index.ts gives it. */
-export function integrationOfferings(prisma: PrismaClient = getAppPrisma()) {
+export function integrationOfferings(prisma: AppDatabase = getAppPrisma()) {
   return createContestOfferingsReader(integrationAdapters(prisma));
 }
 
 /** The event field writes a field service makes (#2026), as index.ts gives them. */
-export function integrationPlayerFieldRows(domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>, prisma: PrismaClient = getAppPrisma()) {
+export function integrationPlayerFieldRows(domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>, prisma: AppDatabase = getAppPrisma()) {
   return (input: Parameters<typeof writePlayerFieldRows>[1]) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents);
 }
 
 /** The services the events routes are given, as index.ts builds them (#3004). */
 export function integrationEventsModuleServices(
-  prisma: PrismaClient,
+  prisma: AppDatabase,
   wiring: { providerRegistry: ProviderRegistry; webhooks: Pick<ProviderWebhookSwitch, 'isOn'>; domainEvents: DomainEvents; sportEventServices?: SportEventServices },
 ) {
   const adapters = integrationAdapters(prisma);
@@ -442,7 +442,7 @@ export function integrationEventsModuleServices(
  * The lock time service as the events routes have it (#3080): a root admin's lock move answers who
  * the lock-moved email tells from the app's own contest notices, as app.ts wires them.
  */
-export function integrationAdminLockTimes(prisma: PrismaClient = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents()): LockTimeService {
+export function integrationAdminLockTimes(prisma: AppDatabase = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents()): LockTimeService {
   const logger = fakeLogger();
   const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig: integrationEmailConfig, planEntitlements: integrationPlanEntitlements(prisma), env: process.env, logger });
   const notices = createContestNotices(integrationAdapters(prisma), { tiers: integrationTiers(prisma), email, jobs: integrationBackgroundJobs(prisma).queue, appBaseUrl: 'https://app.example.test', logger });
@@ -450,33 +450,33 @@ export function integrationAdminLockTimes(prisma: PrismaClient = getAppPrisma(),
 }
 
 /** A job's unit of work, as the app's runner opens one: what a sync's own write steps run in when a test builds the sync. */
-export function integrationJobUnitOfWork(prisma: PrismaClient = getAppPrisma()): PrismaUnitOfWork {
+export function integrationJobUnitOfWork(prisma: AppDatabase = getAppPrisma()): PrismaUnitOfWork {
   return new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK);
 }
 
 /** What a roster sync reads a player's name and its standing overrides through, and the unit of work it writes in (#3285). */
-export function integrationRosterParticipants(prisma: PrismaClient = getAppPrisma()) {
+export function integrationRosterParticipants(prisma: AppDatabase = getAppPrisma()) {
   const adapters = integrationAdapters(prisma);
   return { participants: adapters.participants, adminOverrides: adapters.adminOverrides };
 }
 
 /** The participants routes' service, as index.ts builds it (#3004). */
-export function integrationParticipantService(prisma: PrismaClient, domainEvents: DomainEvents, logger: FastifyBaseLogger = fakeLogger()): AppParticipantService {
+export function integrationParticipantService(prisma: AppDatabase, domainEvents: DomainEvents, logger: FastifyBaseLogger = fakeLogger()): AppParticipantService {
   return buildParticipantService(integrationAdapters(prisma), { domainEvents, now: () => new Date(), logger });
 }
 
 /** The email outbox's ports and unit of work, as index.ts gives them (#3004). */
-export function integrationEmailOutboxDeps(prisma: PrismaClient = getAppPrisma()) {
+export function integrationEmailOutboxDeps(prisma: AppDatabase = getAppPrisma()) {
   return { ports: integrationAdapters(prisma), unitOfWork: new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK) };
 }
 
 /** A league's championship standings (#863), as index.ts builds them. */
-export function integrationChampionship(prisma: PrismaClient = getAppPrisma()): ChampionshipService {
+export function integrationChampionship(prisma: AppDatabase = getAppPrisma()): ChampionshipService {
   return buildChampionshipService(integrationAdapters(prisma), {});
 }
 
 /** The event page service, as index.ts wires it. */
-export function integrationEventPages(prisma: PrismaClient = getAppPrisma(), adapters: Adapters = integrationAdapters(prisma)): EventPageService {
+export function integrationEventPages(prisma: AppDatabase = getAppPrisma(), adapters: Adapters = integrationAdapters(prisma)): EventPageService {
   return createEventPageService({
     now: () => new Date(),
     pages: adapters.eventPages,
@@ -487,7 +487,7 @@ export function integrationEventPages(prisma: PrismaClient = getAppPrisma(), ada
   });
 }
 
-export function integrationBackgroundJobs(prisma: PrismaClient = getAppPrisma()): {
+export function integrationBackgroundJobs(prisma: AppDatabase = getAppPrisma()): {
   queue: BackgroundJobQueue;
   runWith: (handlers: Partial<BackgroundJobHandlers>, abandonedRuns?: Pick<ProviderSyncRunLedger, 'failAbandonedRunsOfJob'>) => BackgroundJobRunner;
 } {
@@ -516,7 +516,7 @@ export function integrationBackgroundJobs(prisma: PrismaClient = getAppPrisma())
  * contests and nobody told (`testDomainEvents`). It runs no settle job: its settlement throws
  * (`NO_SETTLE_JOBS`), so a settlement test builds a lifecycle with the settlement it watches.
  */
-export function integrationEventLifecycle(prisma: PrismaClient = getAppPrisma(), now?: () => Date): EventLifecycleService {
+export function integrationEventLifecycle(prisma: AppDatabase = getAppPrisma(), now?: () => Date): EventLifecycleService {
   const { queue } = integrationBackgroundJobs(prisma);
   const lifecycle = createEventLifecycleService(integrationAdapters(prisma), { domainEvents: testDomainEvents({ queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma), goLiveJobs: queue, now: now ?? (() => new Date()) });
   // The go-live job, called directly, ends as the runner ends it: its next run is written to the job table.
@@ -533,7 +533,9 @@ export function integrationEventLifecycle(prisma: PrismaClient = getAppPrisma(),
  */
 export async function endJobAnswer(run: () => Promise<BackgroundJobAnswer>): Promise<BackgroundJobEnd> {
   const jobs = integrationAdapters().backgroundJobs;
-  return viaJobHandler(async () => endOfAnswer(await run(), (requests) => jobs.enqueueAll(requests)));
+  // The run opens its own units, as its handler does under the runner (a job in parts commits each
+  // part alone, and a failed run keeps what its named units wrote); the jobs it answers are queued in one.
+  return viaJobHandler(async () => endOfAnswer(await run(), (requests) => asJobUnit(() => jobs.enqueueAll(requests))));
 }
 
 /**
@@ -541,7 +543,7 @@ export async function endJobAnswer(run: () => Promise<BackgroundJobAnswer>): Pro
  * and the sync findings, its jobs on the integration queue.
  */
 export function integrationSlotResettles(
-  prisma: PrismaClient = getAppPrisma(),
+  prisma: AppDatabase = getAppPrisma(),
   wiring: { settlement?: ContestSettlementService; domainEvents?: DomainEvents; email?: EmailService } = {},
 ): SlotResettleService {
   const jobs = integrationBackgroundJobs(prisma).queue;
@@ -561,7 +563,7 @@ export function integrationSlotResettles(
  * over the event lifecycle and the sync findings.
  */
 export function integrationSlotStatuses(
-  prisma: PrismaClient = getAppPrisma(),
+  prisma: AppDatabase = getAppPrisma(),
   wiring: { eventLifecycle?: EventLifecycleService; domainEvents?: DomainEvents } = {},
 ): SlotStatusService {
   return buildSlotStatusService(integrationAdapters(prisma), {
@@ -576,7 +578,7 @@ export function integrationSlotStatuses(
 
 /** A root admin's slot status move by hand (#2013) as index.ts builds it, derived through the event derivations (#3389). */
 export function integrationAdminSlotStatuses(
-  prisma: PrismaClient = getAppPrisma(),
+  prisma: AppDatabase = getAppPrisma(),
   wiring: { eventLifecycle?: EventLifecycleService; domainEvents?: DomainEvents } = {},
 ): AdminSlotStatusService {
   const domainEvents = wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
@@ -592,7 +594,7 @@ export function integrationAdminSlotStatuses(
 }
 
 /** The slot tiebreaker game rule (#2048) as index.ts builds it. */
-export function integrationSlotTiebreakers(prisma: PrismaClient = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue })): SlotTiebreakerService {
+export function integrationSlotTiebreakers(prisma: AppDatabase = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue })): SlotTiebreakerService {
   // Its refresh is the REFRESH_SLOT_TIEBREAKERS job's; its choice a root admin's route (#3414).
   return calledVia(new SlotTiebreakerService({ eventResults: integrationEventResults(prisma, domainEvents), now: () => new Date(), slots: integrationAdapters(prisma).slotTiebreakers, scopeLocks: integrationAdapters(prisma).scopeLocks, findings: integrationSyncFindings(prisma), domainEvents }), { refresh: viaJobUnit, chooseTiebreakerGame: viaRootAdminWriteRoute });
 }
@@ -603,7 +605,7 @@ export function integrationSlotTiebreakers(prisma: PrismaClient = getAppPrisma()
  * they follow.
  */
 export function integrationEventDerivations(
-  prisma: PrismaClient = getAppPrisma(),
+  prisma: AppDatabase = getAppPrisma(),
   wiring: { eventLifecycle?: EventLifecycleService; domainEvents?: DomainEvents } = {},
 ): EventDerivations {
   const domainEvents = wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
@@ -622,7 +624,7 @@ export function integrationEventDerivations(
 }
 
 /** The results step (#3113) as index.ts builds it: the one raiser of result changes, with each event's new results version. */
-export function integrationEventResults(prisma: PrismaClient = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue })): EventResults {
+export function integrationEventResults(prisma: AppDatabase = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue })): EventResults {
   return new EventResults({ domainEvents, sportEvents: integrationAdapters(prisma).sportEvents });
 }
 
@@ -633,7 +635,7 @@ export function integrationEventResults(prisma: PrismaClient = getAppPrisma(), d
 const REFRESH_TELLS_NO_ONE_BY_HAND = { lockMovedReach: unexercised('SportEventChangedNotice.lockMovedReach') };
 
 /** The lock time service (#3077) as index.ts builds it: the one writer of slot and Game locks. */
-export function integrationLockTimes(prisma: PrismaClient = getAppPrisma()): LockTimeService {
+export function integrationLockTimes(prisma: AppDatabase = getAppPrisma()): LockTimeService {
   // Its one method is the lock-time job's (#3414), run in the job's unit of work, where it takes the events' row locks (#3080).
   return calledVia(buildLockTimeService(integrationAdapters(prisma), { domainEvents: testDomainEvents(), toldOfLockMove: REFRESH_TELLS_NO_ONE_BY_HAND, now: () => new Date() }), viaJobUnit);
 }
@@ -643,7 +645,7 @@ export function integrationLockTimes(prisma: PrismaClient = getAppPrisma()): Loc
  * follow-up jobs on the integration queue, its champion findings through the sync findings.
  */
 export function integrationSeasonCompetitionStatuses(
-  prisma: PrismaClient = getAppPrisma(),
+  prisma: AppDatabase = getAppPrisma(),
 ): SeasonCompetitionStatusService {
   return buildSeasonCompetitionStatusService(integrationAdapters(prisma), {
     findings: integrationSyncFindings(prisma),
@@ -654,7 +656,7 @@ export function integrationSeasonCompetitionStatuses(
  * The box score writer's scoring as index.ts wires it (#3118): the one scorer of players' Game
  * points, run in the stat write's unit of work.
  */
-export function integrationBoxScoreScoring(prisma: PrismaClient = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue })): { scores: GamePlayerScoreService; unitOfWork: PrismaUnitOfWork; scopeLocks: ScopeLocks } {
+export function integrationBoxScoreScoring(prisma: AppDatabase = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue })): { scores: GamePlayerScoreService; unitOfWork: PrismaUnitOfWork; scopeLocks: ScopeLocks } {
   const ports = integrationAdapters(prisma);
   return {
     scopeLocks: ports.scopeLocks,
@@ -667,7 +669,7 @@ export function integrationBoxScoreScoring(prisma: PrismaClient = getAppPrisma()
 export const integrationEmailConfig = (): EmailConfig => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
 
 /** The event services over `integrationEventLifecycle`, for a test of the services themselves. */
-export function integrationSportEventServices(prisma: PrismaClient = getAppPrisma(), providers?: SportDataProviderLookup): SportEventServices {
+export function integrationSportEventServices(prisma: AppDatabase = getAppPrisma(), providers?: SportDataProviderLookup): SportEventServices {
   const domainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
   return fedAsTheSyncJobs(prisma, createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventFieldCache, integrationEventDerivations(prisma, { domainEvents }), true, integrationBoxScoreScoring(prisma, domainEvents), integrationSlotResettles(prisma, { domainEvents }), new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK), integrationAdminLockTimes(prisma, domainEvents)));
 }
@@ -677,7 +679,7 @@ export function integrationSportEventServices(prisma: PrismaClient = getAppPrism
  * lists, in one unit of work, run as the SYNC_EVENT_FIELD job runs it. `providerGames` stands in for
  * the slate where a test needs its games step to fail.
  */
-export function integrationEventDetailWrite(prisma: PrismaClient = getAppPrisma(), options: { providerGames?: Pick<ProviderGameSlateService, 'syncGames'> } = {}): EventDetailWrite {
+export function integrationEventDetailWrite(prisma: AppDatabase = getAppPrisma(), options: { providerGames?: Pick<ProviderGameSlateService, 'syncGames'> } = {}): EventDetailWrite {
   const persistence = new IngestionPersistence(integrationAdapters(prisma), testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }), () => new Date(), undefined, undefined, undefined, integrationSyncFindings(prisma));
   const providerGames = options.providerGames ?? integrationSportEventServices(prisma).providerGames;
   return calledVia(new EventDetailWrite({ unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK), persistence, providerGames }), viaJobHandler);
@@ -704,7 +706,7 @@ export const viaScoreSyncUnit: AsyncTestEntryPoint = (work) => viaJobHandler(() 
  * queues names that person; a Season slot's seat write opens its route's unit of work. The games sync runs in the field sync's unit of work as `EventDetailWrite`
  * opens it (#3061), since it undoes a refused slate as one step of that unit.
  */
-function fedAsTheSyncJobs(prisma: PrismaClient, services: SportEventServices): SportEventServices {
+function fedAsTheSyncJobs(prisma: AppDatabase, services: SportEventServices): SportEventServices {
   const inFieldSyncUnit: AsyncTestEntryPoint = (work) => viaJobHandler(() => unitOfWork(prisma, work, JOB_UNIT_OF_WORK));
   return {
     ...services,
@@ -725,7 +727,7 @@ function fedAsTheSyncJobs(prisma: PrismaClient, services: SportEventServices): S
  * switch with the test secret, the lookup a sport league's sync is checked against, and the
  * Providers page's saves. No adapter is built from the rows: a test registers its own providers.
  */
-export function integrationProviderSettings(prisma: PrismaClient, registry: ProviderRegistry) {
+export function integrationProviderSettings(prisma: AppDatabase, registry: ProviderRegistry) {
   const adapters = integrationAdapters(prisma);
   const webhooks = new ProviderWebhookSwitch(adapters.providerSettings, { [ProviderCode.BALLDONTLIE]: TEST_BALLDONTLIE_WEBHOOK_SECRET });
   return {
@@ -739,18 +741,18 @@ export function integrationProviderSettings(prisma: PrismaClient, registry: Prov
 }
 
 /** The events sync's Season team writer (#2182, 10h.2c.3), as index.ts wires it. */
-export function integrationSeasonTeams(prisma: PrismaClient = getAppPrisma(), findings: ProviderSyncFindingService = integrationSyncFindings(prisma)): IngestionPersistence {
+export function integrationSeasonTeams(prisma: AppDatabase = getAppPrisma(), findings: ProviderSyncFindingService = integrationSyncFindings(prisma)): IngestionPersistence {
   return calledVia(new IngestionPersistence(integrationAdapters(prisma), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaJobHandler);
 }
 
 /** The seeded Provider row's id (`providers.id`) for a provider code: what a sync's findings are raised under (#3406). */
-export async function providerRowIdOf(code: ProviderCode, prisma: PrismaClient = getAppPrisma()): Promise<string> {
+export async function providerRowIdOf(code: ProviderCode, prisma: AppDatabase = getAppPrisma()): Promise<string> {
   return (await prisma.provider.findUniqueOrThrow({ where: { code }, select: { id: true } })).id;
 }
 
 /** The sync findings service (#1999) as index.ts builds it; a test may pass Provider rows of its own. */
 export function integrationSyncFindings(
-  prisma: PrismaClient = getAppPrisma(),
+  prisma: AppDatabase = getAppPrisma(),
   providers: Pick<ProviderSettingsRepository, 'findAll'> = integrationAdapters(prisma).providerSettings,
   /** The clock a test's sync runs on, so a resolve by the run's start compares like with like. */
   now?: () => Date,
@@ -775,7 +777,7 @@ export function integrationEventSyncJobs(
   registry: ProviderRegistry,
   callbacks: IngestionCallbacks,
   options: {
-    prisma?: PrismaClient;
+    prisma?: AppDatabase;
     schedule?: { getConfig(): Promise<IngestionScheduleConfig> };
     /** The sync findings each run's outcome checks, as index.ts gives the ledger; none by default. */
     findings?: Pick<ProviderSyncFindingService, 'checkEvent' | 'checkRunOutcome'>;
@@ -818,7 +820,7 @@ export function getPrisma(): PrismaClient {
  * The app's client, for repositories, adapters and services a test builds itself: its statements
  * are planned by the missing-index check, as the app's own are (#1301).
  */
-export function getAppPrisma(): PrismaClient {
+export function getAppPrisma(): AppDatabase {
   return appPrisma;
 }
 
@@ -866,7 +868,7 @@ const TEST_APP_JOB_TYPES = [
  * SNS double, and a job runner that is woken rather than timed and runs `TEST_APP_JOB_TYPES`.
  * Nothing is started: no scheduler, no sender timer, no runner poll.
  */
-async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
+async function buildTestApp(prisma: AppDatabase): Promise<FastifyInstance> {
   const testApp = bareTestFastify();
   const now = (): Date => new Date();
   const adapters = integrationAdapters(prisma);
@@ -1581,8 +1583,9 @@ async function settleMigrationSeasonStatuses(prisma: PrismaClient): Promise<void
   const phases = await prisma.sportLeagueSeasonPhase.findMany({ where: moved, select: { id: true } });
   if (competitions.length === 0 && phases.length === 0) return;
   const statuses = integrationSeasonCompetitionStatuses();
-  for (const { id } of competitions) await statuses.refreshCompetition(id);
-  for (const { id } of await prisma.sportLeagueSeasonPhase.findMany({ where: moved, select: { id: true } })) await statuses.refreshPhase(id);
+  // Each move is a job's write, so each runs in a job's unit of work.
+  for (const { id } of competitions) await asJobUnit(() => statuses.refreshCompetition(id));
+  for (const { id } of await prisma.sportLeagueSeasonPhase.findMany({ where: moved, select: { id: true } })) await asJobUnit(() => statuses.refreshPhase(id));
   await prisma.providerSyncFinding.deleteMany();
   await prisma.backgroundJob.deleteMany();
 }
@@ -1591,7 +1594,7 @@ async function settleMigrationSeasonStatuses(prisma: PrismaClient): Promise<void
  * The sport league's Season Cup definition (#2036), made when it has none: every slot, tiered and
  * budget contests. A test sport league has no definitions until a test asks for one.
  */
-export async function ensureSeasonCupDefinition(sportLeagueId: string, prisma: PrismaClient = getAppPrisma()): Promise<string> {
+export async function ensureSeasonCupDefinition(sportLeagueId: string, prisma: PrismaClient = getPrisma()): Promise<string> {
   const definition = await prisma.sportLeagueCupDefinition.upsert({
     where: { sportLeagueId_key: { sportLeagueId, key: 'SEASON' } },
     update: {},
@@ -1611,6 +1614,6 @@ export async function ensureSeasonCupDefinition(sportLeagueId: string, prisma: P
  * What settlement needs beyond its handler map (#2670): the queue its final box score reads go on,
  * and the sync findings, on the integration queue.
  */
-export function integrationSettlementWiring(prisma: PrismaClient = getAppPrisma()): { jobs: BackgroundJobQueue; findings: ProviderSyncFindingService; championship: ChampionshipService; fieldCache: EventFieldCache } {
+export function integrationSettlementWiring(prisma: AppDatabase = getAppPrisma()): { jobs: BackgroundJobQueue; findings: ProviderSyncFindingService; championship: ChampionshipService; fieldCache: EventFieldCache } {
   return { jobs: integrationBackgroundJobs(prisma).queue, findings: integrationSyncFindings(prisma), championship: integrationChampionship(prisma), fieldCache: integrationEventFieldCache };
 }

@@ -7,7 +7,7 @@
 import { ProviderSyncFindingReason, Sport } from '@poolmaster/shared/domain';
 import { PrismaProviderRemapRepository } from '../../../packages/core-api/src/adapters/prisma-provider-remap-repository';
 import type { RemapProviderMapping } from '@poolmaster/shared/db';
-import { asPrismaClient } from '../../support/prisma-double';
+import { asAppClient } from '../../support/prisma-double';
 import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
 import { feedMappingOf, feedMappingRow } from '../../support/selected-mapping';
 
@@ -27,7 +27,7 @@ const none = () => jest.fn().mockResolvedValue([]);
 describe('PrismaProviderRemapRepository data check', () => {
   type DataRowKind = 'positions' | 'conferences' | 'divisions' | 'seasons' | 'slots' | 'seedGroups' | 'formats' | 'sessionTypes' | 'teams';
   function dataRows(rows: Partial<Record<DataRowKind, unknown[]>>) {
-    return asPrismaClient({
+    return asAppClient({
       sportLeaguePositionProviderMapping: { findMany: jest.fn().mockResolvedValue(rows.positions ?? []) },
       sportLeagueConferenceProviderMapping: { findMany: jest.fn().mockResolvedValue(rows.conferences ?? []) },
       sportLeagueConferenceDivisionProviderMapping: { findMany: jest.fn().mockResolvedValue(rows.divisions ?? []) },
@@ -100,7 +100,7 @@ describe('PrismaProviderRemapRepository Games to re-map', () => {
   }
 
   it('groups the Games by Season with their two teams\' ids at the new provider, none when a team has none there, and leaves out a Season with no Game', async () => {
-    const prisma = asPrismaClient({
+    const prisma = asAppClient({
       sportLeagueSeason: { findMany: jest.fn().mockResolvedValue([
         { id: 's-2026', providerMappings: [{ providerSeasonId: '2026' }] },
         { id: 's-2027', providerMappings: [] },
@@ -128,7 +128,7 @@ describe('PrismaProviderRemapRepository Games to re-map', () => {
 
 describe('PrismaProviderRemapRepository players to re-map', () => {
   it('reads each player\'s team at the new provider through his current Season roster row, and whether an open or live contest counts him', async () => {
-    const prisma = asPrismaClient({
+    const prisma = asAppClient({
       sportLeague: { findUniqueOrThrow: jest.fn().mockResolvedValue({ currentSeason: { id: 's-2026', providerMappings: [{ providerSeasonId: '2026' }] } }) },
       participantProviderMapping: { findMany: jest.fn()
         .mockResolvedValueOnce([
@@ -151,7 +151,7 @@ describe('PrismaProviderRemapRepository players to re-map', () => {
   });
 
   it('reads no Season id at the new provider for a league with no current Season', async () => {
-    const prisma = asPrismaClient({
+    const prisma = asAppClient({
       sportLeague: { findUniqueOrThrow: jest.fn().mockResolvedValue({ currentSeason: null }) },
       participantProviderMapping: { findMany: none() },
     });
@@ -169,7 +169,7 @@ describe('PrismaProviderRemapRepository confirmed slot games to re-map', () => {
 
   it('keeps each game\'s id within one provider and leaves out one the new mapping already confirms', async () => {
     const gameMappings = { findMany: jest.fn() };
-    const prisma = asPrismaClient({
+    const prisma = asAppClient({
       sportLeagueSeasonCompetitionSlotGameProviderMapping: { findMany: jest.fn().mockResolvedValueOnce(confirmed).mockResolvedValueOnce([{ externalId: 'g-2' }]) },
       sportEventRoundMatchGameProviderMapping: gameMappings,
     });
@@ -184,7 +184,7 @@ describe('PrismaProviderRemapRepository confirmed slot games to re-map', () => {
   });
 
   it('reads each game\'s id at another provider through its Game, none for a Game not mapped there yet', async () => {
-    const prisma = asPrismaClient({
+    const prisma = asAppClient({
       sportLeagueSeasonCompetitionSlotGameProviderMapping: { findMany: jest.fn().mockResolvedValueOnce(confirmed).mockResolvedValueOnce([{ externalId: 'b-2' }]) },
       sportEventRoundMatchGameProviderMapping: { findMany: jest.fn().mockResolvedValue([
         { externalId: 'g-1', game: { providerMappings: [{ externalId: 'b-1' }] } },
@@ -203,7 +203,7 @@ describe('PrismaProviderRemapRepository confirmed slot games to re-map', () => {
 
   it('reads no Game for a league with no confirmed slot game', async () => {
     const gameMappings = { findMany: jest.fn() };
-    const prisma = asPrismaClient({
+    const prisma = asAppClient({
       sportLeagueSeasonCompetitionSlotGameProviderMapping: { findMany: none() },
       sportEventRoundMatchGameProviderMapping: gameMappings,
     });
@@ -221,7 +221,7 @@ describe('PrismaProviderRemapRepository mapping reads', () => {
       ...feedMappingRow(TO.providerLeague, 'to'),
     };
     const findFirst = jest.fn().mockResolvedValueOnce(row).mockResolvedValueOnce(null);
-    const repository = new PrismaProviderRemapRepository(asPrismaClient({ sportLeagueProviderMapping: { findFirst } }));
+    const repository = new PrismaProviderRemapRepository(asAppClient({ sportLeagueProviderMapping: { findFirst } }));
 
     await expect(repository.findMappingOfProviderLeague('league-1', 'to-league')).resolves.toMatchObject({
       id: 'to', providerLeagueCode: 'to', sportLeagueId: 'league-1', providerRowId: 'provider-b', providerIsEnabled: true, providerLeague: TO.providerLeague,

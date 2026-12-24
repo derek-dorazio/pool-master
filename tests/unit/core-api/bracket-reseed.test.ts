@@ -476,6 +476,18 @@ describe('matchesPlaceableAfter: whether a result leaves a match the field sync 
     expect(unlinked).not.toHaveBeenCalled();
   });
 
+  it('answers yes, reading nothing, for a corrected result that replaces a team on a match whose Game already holds its feed id (#3770)', async () => {
+    const bracket = fixed().map((match) => (match.id === 'f' ? legacyMatch({ id: 'f', roundNumber: 2, matchNumber: 1, slot: finalSlot, homeSportEventParticipantId: 'c', awaySportEventParticipantId: 'a' }) : match));
+    const unlinked = jest.fn(async () => new Set<string>());
+    await expect(matchesPlaceableAfter(bracket, bracket[1], [{ id: 'f', sideNumber: HOME_SIDE, sportEventParticipantId: 'd' }], unlinked)).resolves.toBe(true);
+    expect(unlinked).not.toHaveBeenCalled();
+  });
+
+  it('answers no when a correction writes the same team again on a match whose Game holds its feed id', async () => {
+    const bracket = fixed().map((match) => (match.id === 'f' ? legacyMatch({ id: 'f', roundNumber: 2, matchNumber: 1, slot: finalSlot, homeSportEventParticipantId: 'c', awaySportEventParticipantId: 'a' }) : match));
+    await expect(matchesPlaceableAfter(bracket, bracket[1], finalFill, async () => new Set())).resolves.toBe(false);
+  });
+
   it('answers no for a reseeded round whose round before still has a match to play', async () => {
     const [first, second] = reseedingBracketRoundSlots(2, [1]);
     const bracket = fixed(MatchStatus.SCHEDULED).map((match) => ({ ...match, slot: match.roundNumber === 1 ? first : second }));

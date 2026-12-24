@@ -45,8 +45,7 @@ export const GAMES_PER_WEEK = 2;
 
 /** The pick routes' service, as a member's request calls it (#3414). */
 export function predictionService() {
-  const prisma = getPrisma();
-  return calledVia(buildPredictionService(integrationAdapters(prisma), {
+  return calledVia(buildPredictionService(integrationAdapters(getAppPrisma()), {
     now: () => new Date(),
     domainEvents: testDomainEvents(),
   }), viaMemberRequest, { voidUnplayedGamePicks: viaJobHandler, reopenVoidedEntryWeeks: viaJobHandler });
@@ -126,7 +125,7 @@ export async function seedSeasonOfTwoWeeks() {
       rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }),
     },
   });
-  const contest = expectDefined(await integrationAdapters(prisma).contests.findById(created.id));
+  const contest = expectDefined(await integrationAdapters(getAppPrisma()).contests.findById(created.id));
   const entry = await prisma.contestEntry.create({
     data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, slots: { create: entrySlotIdsOf(contest).map((contestSeasonSlotId) => ({ contestSeasonSlotId })) } },
   });
@@ -135,7 +134,7 @@ export async function seedSeasonOfTwoWeeks() {
   const weekInput = (slot: typeof week1Slot) => ({ contestId: contest.id, entryId: entry.id, contestSeasonSlotId: expectDefined(slot).contestSeasonSlotId, actorUserId: owner.userId });
   /** Each week's status on the entry's own row for it. */
   const statuses = async () => {
-    const stored = expectDefined(await integrationAdapters(prisma).contestEntries.findByIdWithSquad(entry.id));
+    const stored = expectDefined(await integrationAdapters(getAppPrisma()).contestEntries.findByIdWithSquad(entry.id));
     return contest.coveredSlots.map((slot) => contestEntrySlotStatus(stored, slot.contestSeasonSlotId));
   };
   return { event, contest, entry, commissioner: seeded.commissioner, week1: { input: weekInput(week1Slot), ...expectDefined(weeks[0]) }, week2: { input: weekInput(week2Slot), ...expectDefined(weeks[1]) }, statuses };

@@ -166,7 +166,7 @@ describe('Saving the field grid (#1252)', () => {
     await valueByHand(prisma, slot, [{ sportEventParticipantId: expectDefined(first).id, tierKey: 'A', tierOrderIndex: 0, price: 500 }]);
     const before = expectDefined(await valuationOf(slot, expectDefined(first).id));
 
-    await new PrismaSportEventParticipantRepository(prisma).updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries: [
+    await new PrismaSportEventParticipantRepository(getAppPrisma()).updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries: [
       { id: expectDefined(first).id, updates: { seedNumber: 2 }, valuation: { slot, price: null } },
       { id: expectDefined(second).id, updates: { seedNumber: 1 } },
     ] });
@@ -183,7 +183,7 @@ describe('Saving the field grid (#1252)', () => {
     const tierIds = await defineTiersByHand(prisma, slot, [{ tierKey: 'A', tierNumber: 1 }, { tierKey: 'B', tierNumber: 2 }]);
     const [tierA, tierB] = [{ id: expectDefined(tierIds.get('A')) }, { id: expectDefined(tierIds.get('B')) }];
     // Tiered and priced by the odds, as the automatic valuation leaves a row.
-    const valuations = new PrismaSportEventSlotParticipantValuationRepository(prisma);
+    const valuations = new PrismaSportEventSlotParticipantValuationRepository(getAppPrisma());
     await valuations.assignTiers(slot, [{ sportEventParticipantId: row.id, sportEventSlotTierId: tierA.id, tierOrderIndex: 0 }]);
     await prisma.sportEventSlotParticipantValuation.updateMany({ where: { sportEventSlotId: slot.id, sportEventParticipantId: row.id }, data: { tierAssignedSource: ValuationSource.AUTO_ODDS } });
     await valuations.assignSlotPrices({ write: CALCULATED_PRICES, slot, pricing: await standardPricingIn(prisma), assignments: [{ sportEventParticipantId: row.id, price: 500, source: ValuationSource.AUTO_ODDS }] });
@@ -212,7 +212,7 @@ describe('Assigning an event slot\'s tiers and prices (#1252, #2044)', () => {
       const { field, slot } = await eventWithField(size);
       const tier = { id: expectDefined((await defineTiersByHand(getPrisma(), slot, [{ tierKey: 'A', tierNumber: 1 }])).get('A')) };
       // Priced by the odds before any tier, as the automatic pricing leaves a row.
-      await new PrismaSportEventSlotParticipantValuationRepository(getPrisma()).assignSlotPrices({ write: CALCULATED_PRICES,
+      await new PrismaSportEventSlotParticipantValuationRepository(getAppPrisma()).assignSlotPrices({ write: CALCULATED_PRICES,
         slot, pricing: await standardPricingIn(getPrisma()), assignments: [{ sportEventParticipantId: expectDefined(field[0]).id, price: 700, source: ValuationSource.AUTO_ODDS }],
       });
       const priced = expectDefined(await valuationOf(slot, expectDefined(field[0]).id));
@@ -481,10 +481,9 @@ describe('Entering a golf round\'s scores (#1252, #2008)', () => {
   });
 
   it('leaves alone the scored rounds a write does not name, when it names different rounds for different golfers', async () => {
-    const prisma = getPrisma();
     const { event, field } = await eventWithField(2, 2);
     const [golferA, golferB] = [expectDefined(field[0]), expectDefined(field[1])];
-    const repo = new PrismaFieldGameRepository(prisma);
+    const repo = new PrismaFieldGameRepository(getAppPrisma());
     await repo.applyResults(event.id, { standingsBefore: await repo.findStandings(event.id),
       writtenAt: new Date(),
       games: [1, 2].map((roundNumber) => ({ roundNumber, status: MatchStatus.COMPLETED, completedAt: AS_OF, sides: [golferA, golferB].map((golfer) => golferSide(golfer.id, 69 + roundNumber)) })),

@@ -8,7 +8,7 @@
  */
 import type { PrismaClient } from '@prisma/client';
 import { adminSlotStatusMoves, declaredStatusMove, SEASON_SLOT_STATUS_MOVES, type SeasonSlotStatus } from '@poolmaster/shared/domain';
-import { adaptersOver } from './adapters-over';
+import { adaptersOver, seedUnit } from './adapters-over';
 
 /**
  * Sets each slot's status by hand, as `actorUserId` (a root admin), at `at`. Throws for a move a
@@ -27,7 +27,7 @@ export async function setSlotStatusByHand(
     if (slot.status === toStatus) continue;
     const move = adminSlotStatusMoves(slot.status, { playedByEvent: true }).some((each) => each === toStatus) ? declaredStatusMove(SEASON_SLOT_STATUS_MOVES, slot.status, toStatus) : null;
     if (move === null) throw new Error(`A root admin cannot move Season slot ${slot.id} from ${slot.status} to ${toStatus}.`);
-    const moved = await repository.moveStatus(slot.id, { ...move, movedAt: at, setBy: { userId: actorUserId, at } }, []);
+    const moved = await seedUnit(prisma, async () => repository.moveStatus(slot.id, { ...move, movedAt: at, setBy: { userId: actorUserId, at } }, []));
     if (!moved) throw new Error(`Season slot ${slot.id} moved while it was set to ${toStatus}.`);
   }
 }

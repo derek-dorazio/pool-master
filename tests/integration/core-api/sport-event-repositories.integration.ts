@@ -1397,7 +1397,7 @@ describe('PrismaSportEventRepository.createMany: an event\'s id at a provider na
     const poolmaster = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.POOLMASTER }, select: { id: true } });
     if (!scoresFromDocuments) return { league, poolmasterId: poolmaster.id };
     const code = `split-${randomUUID().slice(0, 8)}`;
-    const documents = await new PrismaProviderSettingsRepository(prisma).createLeague(poolmaster.id, { code, name: `Split ${code}`, sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 });
+    const documents = await new PrismaProviderSettingsRepository(getAppPrisma()).createLeague(poolmaster.id, { code, name: `Split ${code}`, sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 });
     if (documents === 'CODE_TAKEN') throw new Error('The test provider league was not made');
     providerLeagueIds.push(documents.id);
     const mapping = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId: league.id, providerLeagueId: documents.id }, select: { id: true } });
@@ -1432,7 +1432,7 @@ describe('PrismaSportEventRepository.createMany: an event\'s id at a provider na
     const prisma = getPrisma();
     const { league, poolmasterId } = await splitLeague(false);
     const code = `docs-${randomUUID().slice(0, 8)}`;
-    const documents = await new PrismaProviderSettingsRepository(prisma).createLeague(poolmasterId, { code, name: `Docs ${code}`, sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 });
+    const documents = await new PrismaProviderSettingsRepository(getAppPrisma()).createLeague(poolmasterId, { code, name: `Docs ${code}`, sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 });
     if (documents === 'CODE_TAKEN') throw new Error('The test provider league was not made');
     providerLeagueIds.push(documents.id);
     await syncLeagueTo(prisma, league.id, code, ProviderCode.POOLMASTER);

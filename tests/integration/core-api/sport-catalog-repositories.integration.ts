@@ -1440,7 +1440,7 @@ describe('SportEvent core repositories', () => {
       await getPrisma().sportEventParticipant.createMany({ data: [member, guest].map((golfer) => ({ sportEventId: event.id, participantId: golfer.id })) });
     }
 
-    const fields = await new PrismaSportEventParticipantRepository(getPrisma()).findFieldsForEvents([
+    const fields = await new PrismaSportEventParticipantRepository(getAppPrisma()).findFieldsForEvents([
       { sportEventId: lpgaEvent.id, sportLeagueId: lpga.id, playsField: true },
       { sportEventId: pgaEvent.id, sportLeagueId: pga.id, playsField: true },
     ]);
@@ -1451,7 +1451,7 @@ describe('SportEvent core repositories', () => {
       [pgaEvent.id, 'Guest', false],
       [pgaEvent.id, 'PGA Member', true],
     ]);
-    await expect(new PrismaSportEventParticipantRepository(getPrisma()).findFieldsForEvents([])).resolves.toEqual([]);
+    await expect(new PrismaSportEventParticipantRepository(getAppPrisma()).findFieldsForEvents([])).resolves.toEqual([]);
   });
 });
 

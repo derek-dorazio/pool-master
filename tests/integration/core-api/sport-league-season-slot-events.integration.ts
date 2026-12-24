@@ -7,7 +7,7 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { SportLeagueSeasonListResponseSchema } from '@poolmaster/shared/dto/sport-catalog.dto';
-import { cleanupTestData, createTestUser, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -88,7 +88,7 @@ describe('PrismaProviderSyncFindingRepository.countOpenOfSeveritiesBySubject and
     await openFinding({ sportLeagueId: league.id, seasonSlotId: second, sportEventId: null, severity: ProviderSyncFindingSeverity.INFO });
     await openFinding({ sportLeagueId: other.id, seasonSlotId: otherSlot, sportEventId: null });
 
-    const counts = await new PrismaProviderSyncFindingRepository(prisma)
+    const counts = await new PrismaProviderSyncFindingRepository(getAppPrisma())
       .countOpenOfSeveritiesBySubject(league.id, [ProviderSyncFindingSeverity.ERROR, ProviderSyncFindingSeverity.WARNING]);
 
     expect([...counts.bySeasonSlot.entries()]).toEqual([[first, 2]]);
@@ -102,7 +102,7 @@ describe('PrismaProviderSyncFindingRepository.countOpenOfSeveritiesBySubject and
     const slot = await testSlotIdIn(prisma, league.id, seasonId, day(1));
     const asked = await createEventOnSlots(prisma, { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, name: 'Asked Open', seasonSlotIds: [slot], status: SportEventStatus.DRAFT });
     await createEventOnSlots(prisma, { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, name: 'Unasked Open', seasonSlotIds: [await testSlotIdIn(prisma, league.id, seasonId, day(3))], status: SportEventStatus.DRAFT });
-    const reader = new PrismaSportLeaguePageReader(prisma);
+    const reader = new PrismaSportLeaguePageReader(getAppPrisma());
 
     await expect(reader.readSlotEvents([asked.id, asked.id])).resolves.toEqual([
       { id: asked.id, name: { name: 'Asked Open', weekName: null }, status: SportEventStatus.DRAFT, autoReleaseOutcome: null },

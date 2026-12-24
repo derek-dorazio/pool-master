@@ -6,6 +6,7 @@
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { RepositoryClient, RepositoryTransactionClient } from '../../../packages/core-api/src/core/repository-client';
+import type { AppDatabase } from '../../../packages/core-api/src/core/unit-of-work';
 
 describe('RepositoryClient', () => {
   it('refuses at compile time each raw statement name on an adapter\'s client', () => {
@@ -48,8 +49,14 @@ describe('RepositoryClient', () => {
     expect(queryRaw).toBe('$queryRaw');
   });
 
+  it('refuses at compile time a plain Prisma client, which would let a write through outside a unit of work', () => {
+    // @ts-expect-error Only the client `unitOfWorkClient` makes is the app's client.
+    const unguarded = (plain: PrismaClient): RepositoryClient => plain;
+    expect(unguarded).toBeInstanceOf(Function);
+  });
+
   it('takes the app\'s full client and a full transaction client with no cast, and keeps each query\'s result type in both $transaction forms', () => {
-    const narrowed = (full: PrismaClient): RepositoryClient => full;
+    const narrowed = (full: AppDatabase): RepositoryClient => full;
     const narrowedTransaction = (full: Prisma.TransactionClient): RepositoryTransactionClient => full;
     const batch = async (client: RepositoryClient): Promise<[number, { id: string } | null]> =>
       client.$transaction([client.league.count(), client.league.findFirst({ select: { id: true } })]);

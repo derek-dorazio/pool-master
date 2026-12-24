@@ -14,7 +14,7 @@ import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { BackgroundJobStatus, type BackgroundJobType } from '@poolmaster/shared/domain';
 import { TEST_JOB_START } from '../support/in-memory-background-jobs';
-import { deliverQueuedIntegrationEmail, drainBackgroundJobs, getAppPrisma, getPrisma, integrationAdapters } from './helpers';
+import { asJobUnit, deliverQueuedIntegrationEmail, drainBackgroundJobs, getAppPrisma, getPrisma, integrationAdapters } from './helpers';
 
 /** Tables no job writes and the tests' own bookkeeping, left out of every fingerprint. */
 const NEVER_COMPARED = new Set(['_prisma_migrations']);
@@ -129,14 +129,14 @@ export async function expectJobQueuedAgainWritesNothing(
   await expectSecondRunWritesNothing(async () => {
     // The copies are the test's own rows, so they record TEST_JOB_START.
     for (const job of done) {
-      const copy = await jobs.enqueueReturning({
+      const copy = await asJobUnit(() => jobs.enqueueReturning({
         type: job.type,
         payload: job.payload,
         start: TEST_JOB_START,
         runAt: new Date(Date.now() - 1_000),
         ...(job.sportEventId !== null && { sportEventId: job.sportEventId }),
         ...(job.sportLeagueId !== null && { sportLeagueId: job.sportLeagueId }),
-      });
+      }));
       copyIds.push(copy.id);
     }
     await drainBackgroundJobs();
