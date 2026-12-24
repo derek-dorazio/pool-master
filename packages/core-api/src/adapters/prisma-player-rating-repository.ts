@@ -53,7 +53,8 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
 
   async findRosterRows(sportLeagueSeasonId: string): Promise<RatingRosterRow[]> {
     const rows = await this.prisma.sportLeagueSeasonParticipantTeam.findMany({
-      where: { sportLeagueSeasonId },
+      // Only a player a field picks is rated: the roster holds the others too (#3715).
+      where: { sportLeagueSeasonId, position: { isFieldEligible: true } },
       select: {
         id: true,
         participantId: true,

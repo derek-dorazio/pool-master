@@ -97,7 +97,7 @@ export interface PlayerRatingRepository {
   findLeague(sportLeagueId: string): Promise<RatingLeague | null>;
   /** The league's latest COMPLETED Season slot that is not test data; null before any. One read. */
   findAsOfSeasonSlotId(sportLeagueId: string): Promise<string | null>;
-  /** The Season's roster rows with their positions' baselines. One read. */
+  /** The Season's roster rows at a position a field picks (#3715), with their positions' baselines. One read. */
   findRosterRows(sportLeagueSeasonId: string): Promise<RatingRosterRow[]>;
   /**
    * The league's completed Games in its COMPLETED, non-test Season slots of the current Season and

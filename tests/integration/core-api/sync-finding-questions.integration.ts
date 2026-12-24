@@ -20,7 +20,7 @@ import {
   type ProviderSyncFindingRaise,
 } from '@poolmaster/shared/domain';
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
-import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -41,7 +41,7 @@ const OTHER_KIND = ProviderSyncFindingKind.COVERED_EVENT_UNLISTED;
 const SEED_GROUP_KIND = ProviderSyncFindingKind.SEED_GROUP_UNMAPPED;
 const { OPEN, RESOLVED } = ProviderSyncFindingStatus;
 
-const repository = () => new PrismaProviderSyncFindingRepository(getPrisma());
+const repository = () => new PrismaProviderSyncFindingRepository(getAppPrisma());
 
 async function golfLeague(): Promise<string> {
   const prisma = getPrisma();

@@ -8,7 +8,7 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestType, eventDatesFromSlots, ParticipantType, ProviderSyncKind, ProviderSyncRunStatus, Sport, SportEventStatus, PositionProviderCodeMeaning } from '@poolmaster/shared/domain';
 import { PrismaSportLeaguePageReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-page-reader';
-import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -38,7 +38,7 @@ afterAll(async () => {
   await teardownIntegrationTests();
 });
 
-const reader = () => new PrismaSportLeaguePageReader(getPrisma());
+const reader = () => new PrismaSportLeaguePageReader(getAppPrisma());
 const at = (iso: string) => new Date(iso);
 
 /** A league of `sportCode` (golf unless given); `synced` maps it to BALLDONTLIE's league of that sport and selects that mapping. */

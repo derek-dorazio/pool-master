@@ -11,7 +11,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { LEAGUE_PLAY_BY_SCORING_FAMILY, type PeriodUnit, StartPrecision } from '@poolmaster/shared/domain';
 import { competitionFor, seasonCompetitionFor, type TestCompetition } from './competitions';
 import { seasonSlotOfDefinition } from './event-edition';
-import { adaptersOver } from './adapters-over';
+import { adaptersOver, seedUnit } from './adapters-over';
 
 type Db = Pick<PrismaClient, 'sportLeague' | 'sportLeaguePhase' | 'sportLeagueCompetition' | 'sportLeagueCompetitionSlot' | 'sportLeagueSeasonPhase' | 'sportLeagueSeasonCompetition'>;
 
@@ -152,10 +152,10 @@ export async function testSlotIdIn(
     // A root admin's test slot is made outside any transaction of the test's.
     if (!('$transaction' in prisma)) throw new Error('A test slot is made on the client, not in a transaction.');
     const { definitionId } = await testSlotPlaceIn(prisma, sportLeagueId, sportLeagueSeasonId);
-    const created = await adaptersOver(prisma).sportLeagueSeasons.createTestSlot({
+    const created = await seedUnit(prisma, async () => adaptersOver(prisma).sportLeagueSeasons.createTestSlot({
       sportLeagueId, sportLeagueSeasonId, slotDefinitionId: definitionId, label: uniqueTestSlotLabel(),
       start: { at: startsAt, precision: StartPrecision.DATE_TIME }, end: endsAt === null ? null : { at: endsAt, precision: StartPrecision.DATE_TIME },
-    });
+    }));
     if (created.outcome !== 'CREATED') throw new Error(`The test slot was not made: ${created.outcome}.`);
     return created.slot.id;
   }
@@ -187,7 +187,7 @@ export async function dateSyncedSlot(
 ): Promise<void> {
   await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId, isTestData: false }, select: { id: true } });
   if (!('$transaction' in prisma)) throw new Error('A synced slot is dated on the client, not in a transaction.');
-  await adaptersOver(prisma).sportLeagueSeasons.recordSyncedSlots({ eventSlots: [], slotDates: [{ seasonSlotId, startsAtPrecision: StartPrecision.DATE_TIME, endsAtPrecision: StartPrecision.DATE_TIME, ...dates }], confirmedWindows: [], startFills: { at: new Date(), effects: [] } });
+  await seedUnit(prisma, async () => adaptersOver(prisma).sportLeagueSeasons.recordSyncedSlots({ eventSlots: [], slotDates: [{ seasonSlotId, startsAtPrecision: StartPrecision.DATE_TIME, endsAtPrecision: StartPrecision.DATE_TIME, ...dates }], confirmedWindows: [], startFills: { at: new Date(), effects: [] } }));
   // Its lock follows its start, as the lock-time job the sync's write queues locks it (#3078).
   await refreshSlotLockRows(prisma, seasonSlotId);
 }

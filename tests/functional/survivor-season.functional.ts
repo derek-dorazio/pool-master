@@ -43,7 +43,7 @@ import {
 import { entrySlotIdOf } from '../support/entry-slots';
 import { standingSlotOfEventRow } from '../support/contest-rows';
 import { expectDefined } from '../support/expect-defined';
-import { adaptersOver } from '../support/adapters-over';
+import { adaptersOver, seedUnit } from '../support/adapters-over';
 import { systemJobRequests } from '../support/failed-jobs';
 import { activateEventContestsJob } from '../../packages/core-api/src/modules/events/event-contests-job-requests';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
@@ -242,7 +242,7 @@ describe('SDK Functional: a survivor season (#719)', () => {
     // The go-live job an earlier write asked for (opening the contest asks for one) can still be
     // waiting when the week starts: the start joins it rather than queueing another, and still
     // answers only once it has run, so the contest reads live.
-    await adaptersOver(db).backgroundJobs.enqueueReturning({ ...activateEventContestsJob(systemJobRequests(db), week1.eventId), runAt: new Date(Date.now() + 3_000) });
+    await seedUnit(db, async () => adaptersOver(db).backgroundJobs.enqueueReturning({ ...activateEventContestsJob(systemJobRequests(db), week1.eventId), runAt: new Date(Date.now() + 3_000) }));
     expect((await setEventSlotsStatus(a, week1.eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
     expect(await contestStatus()).toBe(ContestStatus.ACTIVE);
     await week1.results([1, 'home'], [2, 'home'], [3, 'home'], [4, 'home']);

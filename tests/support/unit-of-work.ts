@@ -1,8 +1,8 @@
 import type { UnitOfWork } from '@poolmaster/shared/db';
-import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, unitOfWork } from '../../packages/core-api/src/core/unit-of-work';
+import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, unitOfWork, type AppDatabase } from '../../packages/core-api/src/core/unit-of-work';
 import { PrismaUnitOfWork } from '../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { viaJobHandler, type AsyncTestEntryPoint } from './in-memory-background-jobs';
-import { asPrismaClient } from './prisma-double';
+import { asAppClient } from './prisma-double';
 
 /**
  * A unit of work that only runs its work: for tests whose repositories are fakes, or a plain
@@ -35,7 +35,20 @@ export function withUnitOfWork<T extends object>(double: T): T & { $transaction:
  * The SYNC job's entry point with its one unit of work open, as the job runner opens it over the
  * app's client (#3005): for a unit test whose adapters stand over a Prisma double.
  */
-export const viaJobUnitOfWork: AsyncTestEntryPoint = (work) => viaJobHandler(() => unitOfWork(asPrismaClient(withUnitOfWork({})), work, JOB_UNIT_OF_WORK));
+export const viaJobUnitOfWork: AsyncTestEntryPoint = (work) => viaJobHandler(() => unitOfWork(asAppClient(withUnitOfWork({})), work, JOB_UNIT_OF_WORK));
+
+/**
+ * `viaJobUnitOfWork` with the unit open over the test's own client (#3697). The app has one client,
+ * so inside a unit every adapter's calls run on that unit's transaction: a unit test whose adapters
+ * stand over a double (`asAppClient(withUnitOfWork(double))`) opens the unit over the same one, or
+ * the adapters' calls would go to another double's.
+ */
+export const viaJobUnitOfWorkOver = (client: AppDatabase): AsyncTestEntryPoint => (work) => viaJobHandler(() => unitOfWork(client, work, JOB_UNIT_OF_WORK));
+
+/** A job's unit of work open over the test's own client, with no job entry point: for a repository test's write. */
+export function inUnitOfWorkOver<T>(client: AppDatabase, work: () => Promise<T>): Promise<T> {
+  return unitOfWork(client, work, JOB_UNIT_OF_WORK);
+}
 
 /**
  * Runs `work` inside a unit of work open over a Prisma double, as a write route or a job would
@@ -43,7 +56,7 @@ export const viaJobUnitOfWork: AsyncTestEntryPoint = (work) => viaJobHandler(() 
  * process, #3005).
  */
 export function insideUnitOfWork<T>(work: () => Promise<T>): Promise<T> {
-  return unitOfWork(asPrismaClient(withUnitOfWork({})), work, JOB_UNIT_OF_WORK);
+  return unitOfWork(asAppClient(withUnitOfWork({})), work, JOB_UNIT_OF_WORK);
 }
 
 /**
@@ -52,5 +65,5 @@ export function insideUnitOfWork<T>(work: () => Promise<T>): Promise<T> {
  * can tell, with `inUnitOfWork`, which of its steps ran inside it.
  */
 export function routeUnitOfWorkOverADouble(): UnitOfWork {
-  return new PrismaUnitOfWork(asPrismaClient(withUnitOfWork({})), ROUTE_UNIT_OF_WORK);
+  return new PrismaUnitOfWork(asAppClient(withUnitOfWork({})), ROUTE_UNIT_OF_WORK);
 }

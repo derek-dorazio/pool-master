@@ -11,10 +11,10 @@
  *   finding per league, Provider and id. A mapped team with no row in the Season's team list skips
  *   the player and raises one ROSTER_TEAM_NOT_IN_SEASON warning on that team (#2422), resolved by
  *   the first roster sync that no longer finds it so. The roster never makes a team or its Season row;
- * - the position is the league's position whose provider code is the feed's, and only one whose
- *   players can be picked into a field (`isFieldEligible`). A code with no row is not one of the
- *   league's positions (the provider codes are inclusion only), and a player with none, or with an
- *   ineligible position, is left off the roster. A player on a team whose feed sends no position,
+ * - the position is the league's position whose provider code is the feed's, pickable into a field
+ *   or not (#3715): `isFieldEligible` decides only what a field offers, so a player no field picks
+ *   is rostered, and his box score lines map. A code with no row is not one of the league's
+ *   positions (the provider codes are inclusion only), and a player with none is left off the roster. A player on a team whose feed sends no position,
  *   or its own spelling of none (a code whose row STATES_NO_POSITION), raises one
  *   ROSTER_PLAYER_POSITION_UNSTATED warning (#2930), resolved by the first roster sync that gives
  *   them one or no longer lists them; a position is never guessed. A code no row names is unknown:
@@ -92,8 +92,8 @@ export interface RosterSyncCounts {
   listed: number;
   /** Players on the roster: a row of theirs written or seen. */
   rostered: number;
-  /** Players left off: no eligible position of the league, or no team. */
-  notEligible: number;
+  /** Players left off: no position of the league, or no team. */
+  notPlaced: number;
   /** Players left off: the feed lists them on several teams and states none as theirs now (#2777). */
   teamsUnstated: number;
   /** Players left off: no team of the league is mapped from their team's feed id. */
@@ -195,8 +195,11 @@ export class LeagueRosterSync {
     // What each of the feed's position codes means for the league (#3602): a position, pickable or
     // not, or the feed's spelling of none. A code with no row is unknown, and named in a warning.
     const codes = new Map((await this.options.rosters.findPositionCodes(league.sportLeagueProviderMappingId)).map((code) => [code.providerCode, code]));
-    const eligible = new Map([...codes.values()].flatMap((code) => (
-      code.meaning === PositionProviderCodeMeaning.NAMES_POSITION && code.isFieldEligible ? [[code.providerCode, code.sportLeaguePositionId] as const] : []
+    // Each code naming a position, pickable into a field or not (#3715): whether a player exists and
+    // whether a field may pick him are two facts, so a player no field picks is still rostered, and
+    // his box score lines map. `isFieldEligible` decides only what a field offers.
+    const positioned = new Map([...codes.values()].flatMap((code) => (
+      code.meaning === PositionProviderCodeMeaning.NAMES_POSITION ? [[code.providerCode, code.sportLeaguePositionId] as const] : []
     )));
     /** The player's position code, or null where the feed sends none or its own spelling of none. */
     const statedCode = (player: ProviderRosterPlayer): string | null => (
@@ -208,13 +211,13 @@ export class LeagueRosterSync {
       if (player.positionCode !== null && !codes.has(player.positionCode) && !unmappedCodes.has(player.positionCode)) unmappedCodes.set(player.positionCode, player.name);
     }
     // A player the feed lists on several teams, stating none as theirs now, has no team to place
-    // them on (#2777): left off, and named in a warning when their position can be picked.
-    const teamsUnstated = players.filter((player) => player.teamsUnstated === true && player.positionCode !== null && eligible.has(player.positionCode));
+    // them on (#2777): left off, and named in a warning when their code names a position.
+    const teamsUnstated = players.filter((player) => player.teamsUnstated === true && player.positionCode !== null && positioned.has(player.positionCode));
     // A player on a team whose feed sends no position (#2930) is left off, never given a guessed
     // one, and named in a warning.
     const positionUnstated = players.filter((player) => statedCode(player) === null && player.teamExternalId !== null);
     const placed = players.flatMap((player) => {
-      const sportLeaguePositionId = player.positionCode === null ? undefined : eligible.get(player.positionCode);
+      const sportLeaguePositionId = player.positionCode === null ? undefined : positioned.get(player.positionCode);
       return sportLeaguePositionId === undefined || player.teamExternalId === null ? [] : [{ player, teamExternalId: player.teamExternalId, sportLeaguePositionId }];
     });
     const ids = await this.options.rosters.findRosterIds({
@@ -404,7 +407,7 @@ export class LeagueRosterSync {
       counts: {
         listed: players.length,
         rostered: seenPlayerIds.length,
-        notEligible: players.length - placed.length - teamsUnstated.length,
+        notPlaced: players.length - placed.length - teamsUnstated.length,
         teamsUnstated: teamsUnstated.length,
         teamUnmapped,
         teamNotInSeason,
@@ -426,5 +429,5 @@ interface RosterSyncWrite {
 }
 
 function emptyCounts(): RosterSyncCounts {
-  return { listed: 0, rostered: 0, notEligible: 0, teamsUnstated: 0, teamUnmapped: 0, teamNotInSeason: 0, heldForMapping: 0 };
+  return { listed: 0, rostered: 0, notPlaced: 0, teamsUnstated: 0, teamUnmapped: 0, teamNotInSeason: 0, heldForMapping: 0 };
 }

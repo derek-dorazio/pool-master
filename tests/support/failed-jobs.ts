@@ -1,7 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 import { JobTrigger, type BackgroundJobRequest, type JobErrorType } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue, type JobRequests } from '../../packages/core-api/src/modules/background-jobs/background-job-queue';
-import { adaptersOver } from './adapters-over';
+import { adaptersOver, seedUnit } from './adapters-over';
 
 /** A time before any job a test queues falls due, so the claim below takes only the job it queued. */
 const LONG_AGO = new Date('2000-01-01T00:00:00.000Z');
@@ -13,11 +13,11 @@ const LONG_AGO = new Date('2000-01-01T00:00:00.000Z');
  */
 export async function failedJob(prisma: PrismaClient, request: Omit<BackgroundJobRequest, 'runAt'>, errorType: JobErrorType, completedAt: Date = new Date()): Promise<string> {
   const jobs = adaptersOver(prisma).backgroundJobs;
-  const job = await jobs.enqueueReturning({ ...request, runAt: LONG_AGO });
-  const claims = await jobs.claimDue({ now: LONG_AGO, limit: 1, leaseUntil: new Date(LONG_AGO.getTime() + 60_000) });
+  const job = await seedUnit(prisma, async () => jobs.enqueueReturning({ ...request, runAt: LONG_AGO }));
+  const claims = await seedUnit(prisma, async () => jobs.claimDue({ now: LONG_AGO, limit: 1, leaseUntil: new Date(LONG_AGO.getTime() + 60_000) }));
   const claim = claims.find((each) => each.id === job.id);
   if (claim === undefined) throw new Error(`Job ${job.id} was not the one claimed; another job was due before it.`);
-  if (!(await jobs.markFailed(claim, { error: 'failed in a test', errorType, completedAt }))) throw new Error(`Job ${job.id} was not marked failed.`);
+  if (!(await seedUnit(prisma, async () => jobs.markFailed(claim, { error: 'failed in a test', errorType, completedAt })))) throw new Error(`Job ${job.id} was not marked failed.`);
   return job.id;
 }
 
@@ -27,11 +27,11 @@ export async function failedJob(prisma: PrismaClient, request: Omit<BackgroundJo
  */
 export async function succeededJob(prisma: PrismaClient, request: Omit<BackgroundJobRequest, 'runAt'>, completedAt: Date = new Date()): Promise<string> {
   const jobs = adaptersOver(prisma).backgroundJobs;
-  const job = await jobs.enqueueReturning({ ...request, runAt: LONG_AGO });
-  const claims = await jobs.claimDue({ now: LONG_AGO, limit: 1, leaseUntil: new Date(LONG_AGO.getTime() + 60_000) });
+  const job = await seedUnit(prisma, async () => jobs.enqueueReturning({ ...request, runAt: LONG_AGO }));
+  const claims = await seedUnit(prisma, async () => jobs.claimDue({ now: LONG_AGO, limit: 1, leaseUntil: new Date(LONG_AGO.getTime() + 60_000) }));
   const claim = claims.find((each) => each.id === job.id);
   if (claim === undefined) throw new Error(`Job ${job.id} was not the one claimed; another job was due before it.`);
-  if (!(await jobs.markSucceeded(claim, completedAt, { changedCount: 1 }))) throw new Error(`Job ${job.id} was not marked succeeded.`);
+  if (!(await seedUnit(prisma, async () => jobs.markSucceeded(claim, completedAt, { changedCount: 1 })))) throw new Error(`Job ${job.id} was not marked succeeded.`);
   return job.id;
 }
 
