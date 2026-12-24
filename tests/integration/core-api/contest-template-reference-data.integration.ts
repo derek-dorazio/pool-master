@@ -1703,7 +1703,7 @@ function championRun(slotKinds: readonly SlotKind[]): SportEventParticipantView[
     rounds: [],
     fieldResults: [],
     matches: matches.filter((match) => match.sides.some((side) => side.sportEventParticipantId === entry.id)),
-    affiliatedWithSportLeague: true,
+    affiliatedWithSportLeague: true, holdsSeat: null,
   }));
 }
 

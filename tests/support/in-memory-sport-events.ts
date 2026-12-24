@@ -1155,7 +1155,7 @@ export class InMemorySportEvents {
       findPlayerFieldForEvent: async () => [],
       findBySportEvents: async (sportEventIds) => [...new Set(sportEventIds)].sort(compareText).flatMap((sportEventId) => bySeed(sportEventId)),
       isSeated: async (sportEventId) => this.emptySeatCounts.has(sportEventId),
-      findSeatedTeams: async (sportEventId) => this.seatedTeams.get(sportEventId) ?? (this.emptySeatCounts.has(sportEventId) ? new Set() : null),
+      findSeatedTeams: async (sportEventId) => this.seatedTeamsOf(sportEventId),
       findFieldForEvent: async ({ sportEventId, sportLeagueId }, seasonSlotId) => bySeed(sportEventId).map((entry) => this.fieldRow(entry, sportLeagueId, seasonSlotId)),
       findFieldsForEvents: async (events) => events.flatMap(({ sportEventId, sportLeagueId }) => bySeed(sportEventId).map((entry) => this.fieldRow(entry, sportLeagueId))),
       findFieldRow: async ({ sportEventId, sportLeagueId }, sportEventParticipantId) => {
@@ -1349,6 +1349,11 @@ export class InMemorySportEvents {
     };
   }
 
+  /** The teams the event's seats hold, as `findSeatedTeams` answers; null for an event with no seat. */
+  private seatedTeamsOf(sportEventId: string): ReadonlySet<string> | null {
+    return this.seatedTeams.get(sportEventId) ?? (this.emptySeatCounts.has(sportEventId) ? new Set() : null);
+  }
+
   /** One field row with everything the field read carries, as copies. */
   private fieldRow(entry: SportEventParticipant, sportLeagueId: string, seasonSlotId?: string): SportEventParticipantView {
     const standing = this.standingRows.find((row) => row.sportEventParticipantId === entry.id);
@@ -1381,6 +1386,7 @@ export class InMemorySportEvents {
         .sort(compareMatchPlaces)
         .map(copyMatch),
       affiliatedWithSportLeague: this.participants.some((row) => row.id === entry.participantId && row.sportLeagueId === sportLeagueId),
+      holdsSeat: this.seatedTeamsOf(entry.sportEventId)?.has(entry.participantId) ?? null,
     };
   }
 

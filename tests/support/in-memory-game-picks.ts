@@ -198,7 +198,7 @@ export class InMemoryGamePicks {
         rounds: [],
         fieldResults: [],
         matches: [],
-        affiliatedWithSportLeague: true,
+        affiliatedWithSportLeague: true, holdsSeat: null,
       }));
     return fieldReads(listEventParticipants);
   }

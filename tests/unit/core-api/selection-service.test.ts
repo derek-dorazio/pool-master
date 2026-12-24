@@ -1439,7 +1439,7 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
 
     const [[recorded]] = seated.recordDraw.mock.calls;
     expect([...recorded.fieldOrder].sort()).toEqual(['sep-a', 'sep-c']);
-    expect(recorded.entries.flatMap((drawn) => drawn.sportEventParticipantIds).sort()).toEqual(['sep-a', 'sep-c']);
+    expect(recorded.entries.flatMap((drawn) => drawn.dealtIds).sort()).toEqual(['sep-a', 'sep-c']);
 
     const tooFew = setup({ ...DRAW, entries: [...DRAW.entries] });
     (tooFew.deps.field.findSeatedTeams as jest.Mock).mockResolvedValue(new Set(['p-a', 'p-c']));

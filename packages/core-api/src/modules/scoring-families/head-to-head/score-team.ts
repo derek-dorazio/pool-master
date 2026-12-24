@@ -98,9 +98,15 @@ export function byeEntries(
 }
 
 /**
- * The field rows a group stage put out (#2241): once the knockout's first round has every side
- * drawn, a team that played group matchdays and is named by no knockout match is out. A field with
- * no group stage puts nobody out here.
+ * The field rows left out of a drawn knockout, the one reading of it, for scoring and the board
+ * alike: once the knockout's first round has every side drawn,
+ * - on an event with Season seats (#2971), a team holding none (`holdsSeat`, from the seats' one
+ *   read) is out: a tournament's knockout event keeps every group-stage team in its field, and its
+ *   group matchdays are another event's;
+ * - on any event, a team that played group matchdays in it and is named by no knockout match is
+ *   out (#2241).
+ * An event with neither seats nor a group stage puts nobody out here: nothing says a team its
+ * bracket does not name yet is out.
  */
 function leftOutOfKnockout(
   field: readonly SportEventParticipantView[],
@@ -112,7 +118,8 @@ function leftOutOfKnockout(
   if (!drawn) return new Set();
   const named = new Set(knockout.flatMap(matchParticipantIds));
   return new Set(field
-    .filter((row) => !named.has(row.entry.id) && row.matches.some((match) => !playsKnockoutRounds(match.slot.slotKind)))
+    .filter((row) => row.holdsSeat === false
+      || (!named.has(row.entry.id) && row.matches.some((match) => !playsKnockoutRounds(match.slot.slotKind))))
     .map((row) => row.entry.id));
 }
 

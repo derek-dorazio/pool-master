@@ -103,7 +103,7 @@ function bracketField(teams: TeamInput[], matchInputs: MatchInput[]): SportEvent
     rounds: [],
     fieldResults: [],
     matches: matches.filter((match) => homeAwayOf(match).homeSportEventParticipantId === entry.id || homeAwayOf(match).awaySportEventParticipantId === entry.id),
-    affiliatedWithSportLeague: true,
+    affiliatedWithSportLeague: true, holdsSeat: null,
   }));
 }
 
