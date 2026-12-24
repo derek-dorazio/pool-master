@@ -88,7 +88,7 @@ function withParticipant(row: PickRow): ContestEntryPickWithParticipant {
  * field row (`ContestEntryPick`) in a contest picked event by event, a Season team
  * (`ContestEntrySeasonTeamPick`) in a contest covering a whole Season. Every read here answers both
  * as picks of field rows, so scoring, boards, lineups, receipts and reminders read one shape and
- * never the second table. Each read is one statement, the entries with both kinds joined.
+ * never the second table. Each read asks the two pick tables once each, never the entries.
  */
 export class PrismaContestEntryPickRepository implements ContestEntryPickRepository {
   constructor(private readonly prisma: RepositoryClient) {}
@@ -113,50 +113,50 @@ export class PrismaContestEntryPickRepository implements ContestEntryPickReposit
     // Every event: a Season-team pick is listed once, as its team's row in the first event of its
     // contest, in play order, whose field holds the team.
     const ofTheirContests = { slots: { some: { seasonSlot: { contestSlots: { some: { contest: { entries: { some: { id: { in: [...entryIds] } } } } } } } } } };
-    const entries = await this.prisma.contestEntry.findMany({
-      where: { id: { in: [...entryIds] } },
-      select: {
-        picks: { include: { sportEventParticipant: { select: FIELD_ROW_SELECT } } },
-        seasonTeamPicks: { select: seasonTeamPickSelect({ sportEvent: ofTheirContests }) },
-        contest: { select: { seasonSlots: { orderBy: COVERED_SLOT_ORDER, select: { seasonSlot: { select: COVERED_SLOT_PLAY_ORDER_SELECT } } } } },
-      },
+    const [picks, seasonTeamPicks] = await Promise.all([
+      this.prisma.contestEntryPick.findMany({ where: { entryId: { in: [...entryIds] } }, include: { sportEventParticipant: { select: FIELD_ROW_SELECT } } }),
+      this.prisma.contestEntrySeasonTeamPick.findMany({
+        where: { entryId: { in: [...entryIds] } },
+        select: {
+          ...seasonTeamPickSelect({ sportEvent: ofTheirContests }),
+          entry: { select: { contest: { select: { seasonSlots: { orderBy: COVERED_SLOT_ORDER, select: { seasonSlot: { select: COVERED_SLOT_PLAY_ORDER_SELECT } } } } } } },
+        },
+      }),
+    ]);
+    const inFirstEvent = seasonTeamPicks.flatMap((pick): PickRow[] => {
+      const eventsInPlayOrder = inPlayOrder(pick.entry.contest.seasonSlots).flatMap((slot) => (slot.seasonSlot.eventSlot === null ? [] : [slot.seasonSlot.eventSlot.sportEventId]));
+      const rows = new Map(pick.seasonTeam.team.sportEventParticipants.map((row) => [row.sportEventId, row]));
+      const row = eventsInPlayOrder.flatMap((id) => rows.get(id) ?? []).at(0);
+      return row === undefined ? [] : [asFieldPick(pick, row)];
     });
-    return entries.flatMap((entry): PickRow[] => {
-      const eventsInPlayOrder = inPlayOrder(entry.contest.seasonSlots).flatMap((slot) => (slot.seasonSlot.eventSlot === null ? [] : [slot.seasonSlot.eventSlot.sportEventId]));
-      const firstRowOf = (pick: SeasonTeamPickRow): FieldRow | undefined => {
-        const rows = new Map(pick.seasonTeam.team.sportEventParticipants.map((row) => [row.sportEventId, row]));
-        const sportEventId = eventsInPlayOrder.find((id) => rows.has(id));
-        return sportEventId === undefined ? undefined : rows.get(sportEventId);
-      };
-      return [...entry.picks, ...entry.seasonTeamPicks.flatMap((pick) => {
-        const row = firstRowOf(pick);
-        return row === undefined ? [] : [asFieldPick(pick, row)];
-      })];
-    }).sort(comparePicks).map(withParticipant);
+    return [...picks, ...inFirstEvent].sort(comparePicks).map(withParticipant);
   }
 
   /** Picks per entry, of either kind; an entry with none is absent from the map. */
   async countByEntries(entryIds: readonly string[]): Promise<Map<string, number>> {
     if (entryIds.length === 0) return new Map();
-    const entries = await this.prisma.contestEntry.findMany({
-      where: { id: { in: [...entryIds] }, OR: [{ picks: { some: {} } }, { seasonTeamPicks: { some: {} } }] },
-      select: { id: true, picks: { select: { id: true } }, seasonTeamPicks: { select: { id: true } } },
-    });
-    return new Map(entries.map((entry) => [entry.id, entry.picks.length + entry.seasonTeamPicks.length]));
+    const where = { entryId: { in: [...entryIds] } };
+    const [picks, seasonTeamPicks] = await Promise.all([
+      this.prisma.contestEntryPick.groupBy({ by: ['entryId'], where, _count: { id: true } }),
+      this.prisma.contestEntrySeasonTeamPick.groupBy({ by: ['entryId'], where, _count: { id: true } }),
+    ]);
+    const counts = new Map<string, number>();
+    for (const row of [...picks, ...seasonTeamPicks]) counts.set(row.entryId, (counts.get(row.entryId) ?? 0) + row._count.id);
+    return counts;
   }
 
   /** The entries' picks in the events `inEvents` names, of both kinds, in the one pick order (`comparePicks`). */
   private async picksIn(entryIds: readonly string[], inEvents: Prisma.SportEventParticipantWhereInput): Promise<PickRow[]> {
-    const entries = await this.prisma.contestEntry.findMany({
-      where: { id: { in: [...entryIds] } },
-      select: {
-        picks: { where: { sportEventParticipant: inEvents }, include: { sportEventParticipant: { select: FIELD_ROW_SELECT } } },
-        seasonTeamPicks: { select: seasonTeamPickSelect(inEvents) },
-      },
-    });
-    return entries.flatMap((entry): PickRow[] => [
-      ...entry.picks,
-      ...entry.seasonTeamPicks.flatMap((pick) => pick.seasonTeam.team.sportEventParticipants.map((row) => asFieldPick(pick, row))),
-    ]).sort(comparePicks);
+    const [picks, seasonTeamPicks] = await Promise.all([
+      this.prisma.contestEntryPick.findMany({
+        where: { entryId: { in: [...entryIds] }, sportEventParticipant: inEvents },
+        include: { sportEventParticipant: { select: FIELD_ROW_SELECT } },
+      }),
+      this.prisma.contestEntrySeasonTeamPick.findMany({ where: { entryId: { in: [...entryIds] } }, select: seasonTeamPickSelect(inEvents) }),
+    ]);
+    return [
+      ...picks,
+      ...seasonTeamPicks.flatMap((pick) => pick.seasonTeam.team.sportEventParticipants.map((row) => asFieldPick(pick, row))),
+    ].sort(comparePicks);
   }
 }

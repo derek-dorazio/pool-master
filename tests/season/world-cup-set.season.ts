@@ -175,11 +175,12 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
       scoredIn.set(entry.entryId, sofar);
       const eventScore = scoreOfText(entry.events.find((event) => event.sportEventId === sportEventId)?.totalScoreText ?? null);
       // One dealt team, shown in each event as its own field row there. The knockout's field is
-      // its 32 seated teams, so a team that went out in the groups has no row there and scores 0.
+      // its 32 seated teams, so a team that went out in the groups has no row there: the entry has
+      // no pick and so no score in that event, as any entry with nothing scored has.
       const pick = entry.picks.at(0);
       if (pick === undefined) {
         expect(isKnockout).toBe(true);
-        expect(eventScore).toBe(0);
+        expect(eventScore).toBeNull();
         continue;
       }
       expect(entry.picks).toHaveLength(1);

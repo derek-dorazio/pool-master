@@ -100,28 +100,21 @@ export function byeEntries(
 
 /**
  * The field rows left out of a drawn knockout, the one reading of it, for scoring and the board
- * alike: once the knockout's first round has every side drawn,
- * - on an event with Season seats (#2971), a team holding none (`holdsSeat`, from the seats' one
- *   read) is out: a tournament's knockout event keeps every group-stage team in its field, and its
- *   group matchdays are another event's;
- * - on any event, a team that played group matchdays in it and is named by no knockout match is
- *   out (#2241).
- * An event with neither seats nor a group stage puts nobody out here: nothing says a team its
- * bracket does not name yet is out.
+ * alike (#2241, #2971): once the knockout's first round has every side drawn, a team holding none
+ * of the event's Season seats is out (`holdsSeat`, the seats' own answer from their one read). A
+ * knockout event that keeps every group-stage team in its field puts out the teams that did not
+ * go through this way. An event with no seats puts nobody out here: nothing says a team its
+ * bracket does not name yet is out, and such a team goes out by losing a Game.
  */
 function leftOutOfKnockout(
   field: readonly SportEventParticipantView[],
-  knockout: ReadonlyArray<Pick<SportEventRoundMatch, 'id' | 'roundNumber' | 'sides'>>,
+  knockout: ReadonlyArray<Pick<SportEventRoundMatch, 'roundNumber' | 'sides'>>,
 ): Set<string> {
   if (knockout.length === 0) return new Set();
   const firstRound = openingRoundNumber(knockout);
   const drawn = knockout.filter((match) => match.roundNumber === firstRound).every((match) => match.sides.every((side) => side.sportEventParticipantId !== null));
   if (!drawn) return new Set();
-  const named = new Set(knockout.flatMap(matchParticipantIds));
-  return new Set(field
-    .filter((row) => row.holdsSeat === false
-      || (!named.has(row.entry.id) && row.matches.some((match) => !playsKnockoutRounds(match.slot.slotKind))))
-    .map((row) => row.entry.id));
+  return new Set(field.filter((row) => row.holdsSeat === false).map((row) => row.entry.id));
 }
 
 /** How a completed match went for one team: a group matchday can end level. */

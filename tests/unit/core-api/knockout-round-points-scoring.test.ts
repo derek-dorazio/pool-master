@@ -534,7 +534,7 @@ describe('knockout round points — a tournament with a group stage (#2241)', ()
     expect(scores(groupStageField(), knockout())).toEqual({ Argentina: 3, Brazil: 0, Chile: 1, Denmark: 0, Erie: 0 });
   });
 
-  it('keeps a team that lost a group matchday in the running until it loses a knockout match, and puts out a team left out of the knockout', () => {
+  it('keeps a team that lost a group matchday in the running until it loses a knockout match, and a team no knockout match names too where the event has no seats', () => {
     const field = groupStageField().map((row) => ({ ...row, matches: row.matches.filter((match) => match.roundNumber <= 3) }));
     const records = Object.fromEntries(family.scoreField(field, TOURNAMENT, knockout(), everyRound(field)).map((row) => [row.name, row.detail]));
 
@@ -543,7 +543,8 @@ describe('knockout round points — a tournament with a group stage (#2241)', ()
       Brazil: { wins: 0, isAlive: false },
       Chile: { wins: 1, isAlive: true },
       Denmark: { wins: 0, isAlive: false },
-      Erie: { wins: 0, isAlive: false },
+      // Only a seat says who did not go through (#2971): this event has none.
+      Erie: { wins: 0, isAlive: true },
     });
   });
 

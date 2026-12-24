@@ -28,6 +28,7 @@ interface SeasonDraw {
   leagueId: string;
   contestId: string;
   userId: string;
+  sportLeagueId: string;
   sportLeagueSeasonId: string;
   /** The group stage's event and the knockout's, in play order. */
   eventIds: [string, string];
@@ -85,6 +86,7 @@ async function seedSeasonContest(): Promise<SeasonDraw> {
     leagueId: league.id,
     contestId: contest.id,
     userId: user.id,
+    sportLeagueId: edition.sportLeagueId,
     sportLeagueSeasonId: edition.sportLeagueSeasonId,
     eventIds: [groupStage.id, knockout.id],
     entryIds: [entries[0].id, entries[1].id],
@@ -130,6 +132,21 @@ describe('a draw of a Season\'s teams (#2971)', () => {
       .resolves.toEqual({ fieldOrder: [inBoth, groupOnly, undealt] });
     const slots = await getPrisma().contestEntrySlot.findMany({ where: { contestId: fixture.contestId } });
     expect(slots.map((slot) => slot.status)).toEqual(['SUBMITTED', 'SUBMITTED']);
+  });
+});
+
+describe('ContestEntryPickWriter.findEntryEvent on a whole-Season entry (#2971)', () => {
+  it('says a drawn whole-Season entry holds Season-team picks, which is what refuses it a field-row pick, and that an entry with none does not', async () => {
+    const drawn = await seedSeasonContest();
+    const undrawn = await seedSeasonContest();
+    await drawSeasonTeams(drawn);
+    const read = async (fixture: SeasonDraw) => {
+      const contestSeasonSlotId = expectDefined((await entrySlotIdsOfRow(getPrisma(), fixture.contestId)).at(0));
+      return asWriteRoute(() => integrationAdapters().contestEntryPickWriter.findEntryEvent(fixture.entryIds[0], { sportEventId: fixture.eventIds[0], contestSeasonSlotId }));
+    };
+
+    expect((await read(drawn))?.holdsSeasonTeamPicks).toBe(true);
+    expect((await read(undrawn))?.holdsSeasonTeamPicks).toBe(false);
   });
 });
 
@@ -251,6 +268,24 @@ describe('removals take an entry\'s Season-team picks (#2971)', () => {
     expect(deleted).toBe(true);
     await expect(getPrisma().contestEntrySeasonTeamPick.count({ where: { entryId: { in: target.entryIds } } })).resolves.toBe(0);
     await expect(seasonPicksOf(other.contestId)).resolves.toHaveLength(2);
+  });
+});
+
+describe('a contest\'s coverage once made (#2971)', () => {
+  it('keeps the slots it covered when it was made: an event and slot added to its Season afterwards are not covered, and its first covered slot does not move', async () => {
+    const fixture = await seedSeasonContest();
+    const contests = integrationAdapters().contests;
+    const before = expectDefined(await contests.findById(fixture.contestId)).coveredSlots.map((slot) => slot.seasonSlotId);
+
+    // A later load adds a slot to the same Season, earlier than every covered one.
+    const added = await createSlottedEvent(getPrisma(), {
+      sportLeagueId: fixture.sportLeagueId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, name: `Added later ${randomUUID().slice(0, 8)}`, status: 'SCHEDULED', slots: [{ startsAt: new Date(Date.now() + DAY) }],
+    });
+
+    const after = expectDefined(await contests.findById(fixture.contestId)).coveredSlots;
+    expect(after.map((slot) => slot.seasonSlotId)).toEqual(before);
+    expect(before).toHaveLength(2);
+    expect(after.map((slot) => slot.sportEventId)).not.toContain(added.id);
   });
 });
 

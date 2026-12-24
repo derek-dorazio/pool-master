@@ -13,7 +13,7 @@ import { SPORT_LEAGUE_ORDER } from './sport-league-order';
 import { PrismaSlotProviderMatchType, type Prisma } from '@prisma/client';
 import { dayOnlySlotsDueInBand, seasonSlotStartingWithinWhere, sportEventSlotDueWhere } from './prisma-season-slot-started';
 import { slotLockedWhere } from './prisma-lock';
-import { readSeatedTeams, readSeatSeeds, seededBySeat } from './seat-seeds';
+import { readEventSeats, readSeatedTeams, readSeatSeeds, seededBySeat, type EventSeatTeams } from './seat-seeds';
 import { PLAY_IN_LINK_SELECT, toPlayInLink } from './prisma-bracket-seat-repository';
 import { EVENT_LINK_SEASON_SLOT_SELECT, writeEventPlayInLinks } from './prisma-play-in-link-copy';
 import { FIELD_ROWS, forgettingFieldRows } from './field-rows';
@@ -1589,6 +1589,14 @@ function toFieldRow(row: FieldRow, sportLeagueId: string, fieldResults: Readonly
  * A field read's rows with seated events' seeds from their seats, in field order: by event as
  * read, then seed, unseeded last; rows of one seed keep the read's order (by name).
  */
+/** A field read's seats as the two maps its rows read: each seated event's seeds, and its seated teams. */
+function seedsAndSeated(seats: ReadonlyMap<string, EventSeatTeams>) {
+  return {
+    seatSeeds: new Map([...seats].map(([id, event]) => [id, event.seeds])),
+    seated: new Map([...seats].map(([id, event]) => [id, event.seated])),
+  };
+}
+
 function inSeatSeedOrder<T extends { sportEventId: string; participantId: string; seedNumber: number | null }>(rows: readonly T[], seatSeeds: ReadonlyMap<string, ReadonlyMap<string, number>>): T[] {
   const seeded = rows.map((row) => seededBySeat(row, seatSeeds));
   if (seatSeeds.size === 0) return seeded;
@@ -1665,11 +1673,11 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
       orderBy: FIELD_ORDER,
     });
     // The seated teams are the seat seeds' own remembered read: no statement more.
-    const [fieldResults, seatSeeds, seated] = await Promise.all([
+    const [fieldResults, seats] = await Promise.all([
       readFieldResults(this.prisma, fieldMatchIds, rows.map((row) => row.id)),
-      readSeatSeeds(this.prisma, [event.sportEventId]),
-      readSeatedTeams(this.prisma, [event.sportEventId]),
+      readEventSeats(this.prisma, [event.sportEventId]),
     ]);
+    const { seatSeeds, seated } = seedsAndSeated(seats);
     return inSeatSeedOrder(rows, seatSeeds).map((row) => toFieldRow(row, event.sportLeagueId, fieldResults, seated, seasonSlotId));
   }
 
@@ -1696,11 +1704,11 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
       include: fieldRowInclude(fieldMatchIds),
       orderBy: FIELD_ORDER,
     });
-    const [fieldResults, seatSeeds, seated] = await Promise.all([
+    const [fieldResults, seats] = await Promise.all([
       readFieldResults(this.prisma, fieldMatchIds, rows.map((row) => row.id)),
-      readSeatSeeds(this.prisma, events.map((event) => event.sportEventId)),
-      readSeatedTeams(this.prisma, events.map((event) => event.sportEventId)),
+      readEventSeats(this.prisma, events.map((event) => event.sportEventId)),
     ]);
+    const { seatSeeds, seated } = seedsAndSeated(seats);
     const seeded = inSeatSeedOrder(rows, seatSeeds);
     return events.flatMap(({ sportEventId, sportLeagueId }) => seeded
       .filter((row) => row.sportEventId === sportEventId)
@@ -1714,11 +1722,11 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
       include: fieldRowInclude(fieldMatchIds),
     });
     if (row === null) return null;
-    const [fieldResults, seatSeeds, seated] = await Promise.all([
+    const [fieldResults, seats] = await Promise.all([
       readFieldResults(this.prisma, fieldMatchIds, [row.id]),
-      readSeatSeeds(this.prisma, [event.sportEventId]),
-      readSeatedTeams(this.prisma, [event.sportEventId]),
+      readEventSeats(this.prisma, [event.sportEventId]),
     ]);
+    const { seatSeeds, seated } = seedsAndSeated(seats);
     return toFieldRow(seededBySeat(row, seatSeeds), event.sportLeagueId, fieldResults, seated);
   }
 
