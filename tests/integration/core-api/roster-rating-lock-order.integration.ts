@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { ParticipantType, Sport } from '@poolmaster/shared/domain';
 import { PrismaPlayerRatingRepository } from '../../../packages/core-api/src/adapters/prisma-player-rating-repository';
 import { PrismaSportLeagueRosterRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-roster-repository';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, asJobUnit } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { fixtureSeasonId } from '../../support/event-edition';
@@ -86,20 +86,20 @@ describe('roster sync and player rating on one Season (#3302)', () => {
     await holding;
 
     // The sync moves the lower row's player (to forward) and marks both players seen.
-    const rosterSync = new PrismaSportLeagueRosterRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).applyRoster({
+    const rosterSync = asJobUnit(() => new PrismaSportLeagueRosterRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).applyRoster({
       sportLeagueId, sportLeagueSeasonId, providerId: BALLDONTLIE_TEST_PROVIDER_ID,
       newPlayers: [], renamedPlayers: [], enterableFacts: FEED_NAMES_NO_OVERRIDES, newRows: [],
       movedRows: [{ participantId: low.participantId, seasonTeamId, sportLeaguePositionId: forwardId }],
       seenPlayerIds: [low.participantId, high.participantId], seenAt: new Date(), jobs: [],
-    });
+    }));
     await pause(500);
     // The rating job writes the higher row's rating first: one statement per distinct rating.
-    const ratingWrite = new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).writeRatings({
+    const ratingWrite = asJobUnit(() => new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).writeRatings({
       writes: [{ rosterRowId: high.id, rating: 1.5 }, { rosterRowId: low.id, rating: 2.5 }],
       ratingAsOfSeasonSlotId: null,
       ratedAt: new Date(),
       jobs: [],
-    });
+    }));
     await pause(500);
     release();
 

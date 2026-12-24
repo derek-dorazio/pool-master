@@ -22,7 +22,9 @@ import {
   withBackgroundJobsFailing,
   integrationSettlementWiring, integrationAdapters,
   integrationEventDerivations,
-  viaRootAdminWriteRoute, viaJobUnit } from '../helpers';
+  viaRootAdminWriteRoute, viaJobUnit,
+  asWriteRoute,
+} from '../helpers';
 import { freshEventEdition } from '../../support/event-edition';
 import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
 import { participantLeagueId } from '../../support/participant-league';
@@ -60,7 +62,7 @@ async function seedRace(status: 'SCHEDULED' | 'COMPLETED' = 'COMPLETED') {
     update: {},
   });
   const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { sport: Sport.HORSE_RACING })), name: `Harbour Stakes ${suffix}`, status, slots: [{ startsAt: new Date('2026-05-02T22:00:00.000Z'), endsAt: new Date('2026-05-02T22:05:00.000Z') }] });
-  await createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: event.startDate }]);
+  await asWriteRoute(() => createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: event.startDate }]));
   const field = [];
   for (const [index, name] of RUNNERS.entries()) {
     const participant = await prisma.participant.create({
@@ -258,7 +260,7 @@ describe('FieldGameRepository — the race as a FIELD match', () => {
     const repo = raceRepository();
     await repo.applyOrder(event.id, { sides: [write(arrow.id, 1)], isOfficial: false, at: AT, standings: [] });
 
-    await new PrismaSportEventParticipantRepository(getAppPrisma()).delete(arrow.id);
+    await asWriteRoute(() => new PrismaSportEventParticipantRepository(getAppPrisma()).delete(arrow.id));
 
     await expect(prisma.sportEventRoundMatchSide.count({ where: { sportEventParticipantId: arrow.id } })).resolves.toBe(0);
     await expect(repo.findBySportEvent(event.id)).resolves.toEqual([]);

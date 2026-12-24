@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto';
 import { ProviderCode, ProviderSyncKind, ProviderSyncStart, Sport } from '@poolmaster/shared/domain';
 import { PrismaProviderSettingsRepository } from '../../../packages/core-api/src/adapters/prisma-provider-settings-repository';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, eachCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
 // The Provider and ProviderLeague port against real Postgres (#1997): the refusals the
 // Providers page's edits answer with, from the database's own keys and constraints. No mocks.
@@ -12,7 +12,7 @@ afterAll(async () => {
   await teardownIntegrationTests();
 });
 
-const repository = () => new PrismaProviderSettingsRepository(getAppPrisma());
+const repository = () => eachCallAsWriteRoute(new PrismaProviderSettingsRepository(getAppPrisma()), ['createIfMissing', 'edit', 'updateLeague', 'createLeague']);
 
 async function seededProvider() {
   return getPrisma().provider.findUniqueOrThrow({

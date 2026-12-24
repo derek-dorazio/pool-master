@@ -26,7 +26,7 @@ import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { expectDefined } from '../../support/expect-defined';
 import { fetchThenWrite } from '../../support/fetch-then-write';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationRosterParticipants, integrationJobUnitOfWork } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationRosterParticipants, integrationJobUnitOfWork, asJobUnit } from '../helpers';
 import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { rowLocksOver } from '../../support/lock-code';
 import { createSportEventRow } from '../../support/sport-event-rows';
@@ -574,8 +574,8 @@ describe('the roster sync', () => {
     expect(await openUnmapped()).toEqual(['CB', 'QB']);
 
     const stored = integrationSyncFindings(getAppPrisma());
-    await new ProviderIdentityMappingService({ mappings: new PrismaProviderDefinitionMappingRepository(prisma), findings: stored })
-      .applyAt(league.id, { sportLeagueProviderMappingId: mappingId, providerRowId: provider.id, providerCode: provider.code });
+    await asJobUnit(() => new ProviderIdentityMappingService({ mappings: new PrismaProviderDefinitionMappingRepository(prisma), findings: stored })
+      .applyAt(league.id, { sportLeagueProviderMappingId: mappingId, providerRowId: provider.id, providerCode: provider.code }));
 
     expect(await openUnmapped()).toEqual([]);
     await run(league.id);
@@ -596,7 +596,7 @@ describe('the roster sync', () => {
     const player = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Pat Doe', participantType: ParticipantType.INDIVIDUAL } });
     const position = await prisma.sportLeaguePosition.findFirstOrThrow({ where: { sportLeagueId: league.id, code: 'QB' } });
 
-    await expect(new PrismaSportLeagueRosterRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).applyRoster({
+    await expect(asJobUnit(() => new PrismaSportLeagueRosterRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).applyRoster({
       sportLeagueId: league.id,
       sportLeagueSeasonId: seasonId,
       providerId,
@@ -607,7 +607,7 @@ describe('the roster sync', () => {
       seenPlayerIds: [player.id],
       seenAt: new Date(),
       jobs: [],
-    })).rejects.toThrow(/sport_league_season_participant_teams_season_team_fkey|Foreign key constraint/);
+    }))).rejects.toThrow(/sport_league_season_participant_teams_season_team_fkey|Foreign key constraint/);
     expect(await rowsOf(seasonId)).toEqual([]);
   });
 
