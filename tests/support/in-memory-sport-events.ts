@@ -968,7 +968,8 @@ export class InMemorySportEvents {
         .sort((left, right) => left.tierNumber - right.tierNumber)
         .map((tier) => tier.tierNumber)])),
       countContests: async (ids) => count(ids, (id) => this.contestsByEvent.get(id) ?? 0),
-      findSlots: async (ids) => new Map(ids.map((id) => [id, [...(this.slotsByEvent.get(id) ?? [])]])),
+      // As the adapter: in play order; one event's slots share a competition, so the Season slot order decides.
+      findSlots: async (ids) => new Map(ids.map((id) => [id, [...(this.slotsByEvent.get(id) ?? [])].sort(compareSeasonSlots)])),
       findSlotStartTiming: async (id) => {
         const event = this.events.find((row) => row.id === id);
         if (event === undefined) return null;
