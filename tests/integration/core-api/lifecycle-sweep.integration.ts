@@ -43,7 +43,7 @@ import { planPreviewEndingJobHandler } from '../../../packages/core-api/src/modu
 import { memberJoinedNextDayJobHandler } from '../../../packages/core-api/src/modules/notifications/member-joined-job-handler';
 import { commissionerNoticeJobHandler, commissionerNoticesJobHandler } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job-handler';
 import { sportEventStillDraftEmailsJobHandler } from '../../../packages/core-api/src/modules/notifications/draft-event-notices-job-handler';
-import { integrationSettlementWiring, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationEmailConfig, integrationSyncFindings, integrationEventPages, deliverQueuedIntegrationEmail, integrationAdapters, integrationContestService, integrationDrawReceipts, integrationDueSweeps, integrationEmailOutboxDeps, integrationOfferings, integrationTiers, integrationPlayerFieldRows, integrationEventFieldCache, integrationEventDerivations, integrationBoxScoreScoring, integrationSlotResettles, integrationLockTimes } from '../helpers';
+import { asJobUnit, cleanupTestData, createTestUser, deliverQueuedIntegrationEmail, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs, integrationBoxScoreScoring, integrationContestService, integrationDrawReceipts, integrationDueSweeps, integrationEmailConfig, integrationEmailOutboxDeps, integrationEventDerivations, integrationEventFieldCache, integrationEventPages, integrationLockTimes, integrationOfferings, integrationPlayerFieldRows, integrationSettlementWiring, integrationSlotResettles, integrationSyncFindings, integrationTiers, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, HOUR, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { contestOnEvents, contestTemplateId, entrySlotOfEventRow, standingSlotOfEventRow } from '../../support/contest-rows';
@@ -56,6 +56,8 @@ import { makeSeasonCurrent } from '../../support/current-season';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { rowLocksOver } from '../../support/lock-code';
+import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
+import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 
 let jobLock: PostgresJobLock;
 
@@ -173,7 +175,7 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
     goLiveJobs: jobs.queue,
   });
   const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ sweeps,
-    unitOfWork: passThroughUnitOfWork,
+    unitOfWork: new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK),
     sportEvents: new PrismaSportEventRepository(prisma),
     jobs: jobs.queue,
     jobLock,
@@ -189,7 +191,7 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
   // Each clock-driven email on its own sweep and lock, as index.ts wires them: each sweep from its
   // due reads and the job starter only, apart from the handlers above (#3415).
   const dueSweeps = integrationDueSweeps(prisma, { jobs: jobs.queue, email, readConfig, logger });
-  const dueSchedulers = Object.values(DueNotificationKind).map((kind) => ({ kind, notifications: dueSweeps[kind] })).map((due) => runnableSweep((sweeps) => new DueNotificationsScheduler({ sweeps, unitOfWork: passThroughUnitOfWork, ...due, jobLock, logger, now: () => now })));
+  const dueSchedulers = Object.values(DueNotificationKind).map((kind) => ({ kind, notifications: dueSweeps[kind] })).map((due) => runnableSweep((sweeps) => new DueNotificationsScheduler({ sweeps, unitOfWork: new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK), ...due, jobLock, logger, now: () => now })));
   /** The lifecycle sweep, then every kind's sweep, as their timers would run them. */
   const sweep = async (): Promise<void> => {
     await scheduler.runSweep();
@@ -351,7 +353,7 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     const queuedSince = new Date();
 
     const { statements } = await recordStatements(async () => {
-      for (const kind of Object.values(DueNotificationKind)) await sweeps[kind].queueDue(monday);
+      for (const kind of Object.values(DueNotificationKind)) await asJobUnit(() => sweeps[kind].queueDue(monday));
     });
 
     const writes = [...new Set(statements.map(statementTarget).filter((target) => target !== null && !target.startsWith(StatementVerb.SELECT)))];
@@ -477,7 +479,7 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     await sweep();
     await expect(reminders()).resolves.toEqual([]);
 
-    await recheckEventRemindersJobHandler(new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), () => now)({ sportEventId: weekTwo.event.id });
+    await asJobUnit(() => recheckEventRemindersJobHandler(new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), () => now)({ sportEventId: weekTwo.event.id }));
     await sweep();
     await sweep();
 
@@ -503,7 +505,7 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
 
     const one = await dueWeeks(1);
     // No runner here, so every job the sweep queues is still waiting when the next sweep comes.
-    const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ sweeps, now: () => new Date(), unitOfWork: passThroughUnitOfWork, sportEvents: new PrismaSportEventRepository(getAppPrisma()), jobs: integrationBackgroundJobs().queue, jobLock, logger: fakeLogger() }));
+    const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ sweeps, now: () => new Date(), unitOfWork: new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK), sportEvents: new PrismaSportEventRepository(getAppPrisma()), jobs: integrationBackgroundJobs().queue, jobLock, logger: fakeLogger() }));
     const { statements: forOne } = await recordStatements(() => scheduler.runSweep());
     const three = await dueWeeks(3);
     const { statements: forFour } = await recordStatements(() => scheduler.runSweep());
@@ -553,10 +555,10 @@ describe('draft event notices, a job per draft (#2917)', () => {
       .filter((sportEventId) => ours.includes(sportEventId))
       .sort();
 
-    const { statements: twoDue } = await recordStatements(() => draftEventNotices.queueDue(monday));
+    const { statements: twoDue } = await recordStatements(() => asJobUnit(() => draftEventNotices.queueDue(monday)));
     const more = await draftsDue(2, monday);
-    const { statements: fourDue } = await recordStatements(() => draftEventNotices.queueDue(monday));
-    await draftEventNotices.queueDue(monday);
+    const { statements: fourDue } = await recordStatements(() => asJobUnit(() => draftEventNotices.queueDue(monday)));
+    await asJobUnit(() => draftEventNotices.queueDue(monday));
 
     // One read of the drafts, one of their slots and one insert of their jobs, whether two are due or four.
     expect(statementCounts(fourDue)).toEqual(statementCounts(twoDue));

@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import { InviteType, LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
 import { PrismaLeagueSetupGuideRepository } from '../../../packages/core-api/src/adapters/prisma-league-setup-guide-repository';
-import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, eachCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -26,7 +26,7 @@ async function seedLeague() {
   return { league, commissioner };
 }
 
-const repository = () => new PrismaLeagueSetupGuideRepository(getAppPrisma());
+const repository = () => eachCallAsWriteRoute(new PrismaLeagueSetupGuideRepository(getAppPrisma()), ['markSettingsReviewed', 'markDismissed']);
 
 describe('PrismaLeagueSetupGuideRepository.readFacts', () => {
   it('counts the league\'s own email invitations and sees its join link, and leaves out another league\'s invitations', async () => {

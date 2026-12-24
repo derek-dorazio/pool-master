@@ -6,7 +6,7 @@
 import { randomUUID } from 'crypto';
 import { LeagueFavoriteSportLeaguesResponseSchema } from '@poolmaster/shared/dto';
 import { PrismaLeagueFavoriteSportLeagueRepository } from '../../../packages/core-api/src/adapters';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, eachCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { get, okBody, seedLeagueWithTeams } from '../list-route-seeds';
 import { expectConstantQueries } from '../query-scaling';
 import { insertTestSportLeague } from '../../support/test-sport-league';
@@ -52,14 +52,14 @@ describe('League favorite sport leagues (#2709)', () => {
     const favored = await seedFavorites(2);
     const plain = await seedLeagueWithTeams(0);
 
-    const favorites = await new PrismaLeagueFavoriteSportLeagueRepository(getAppPrisma()).findByLeagues([favored.league.id, plain.league.id]);
+    const favorites = await eachCallAsWriteRoute(new PrismaLeagueFavoriteSportLeagueRepository(getAppPrisma()), ['saveEventEmailSettings']).findByLeagues([favored.league.id, plain.league.id]);
 
     expect(favorites.get(favored.league.id)?.size).toBe(2);
     expect(favorites.has(plain.league.id)).toBe(false);
   });
 
   it('answers no favorites for no leagues', async () => {
-    const favorites = await new PrismaLeagueFavoriteSportLeagueRepository(getAppPrisma()).findByLeagues([]);
+    const favorites = await eachCallAsWriteRoute(new PrismaLeagueFavoriteSportLeagueRepository(getAppPrisma()), ['saveEventEmailSettings']).findByLeagues([]);
 
     expect(favorites.size).toBe(0);
   });
@@ -72,7 +72,7 @@ describe('League favorite sport leagues (#2709)', () => {
       insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `${name} Tour ${randomUUID().slice(0, 8)}`, timeZone: 'UTC' })));
     await prisma.leagueFavoriteSportLeague.createMany({ data: [kept, dropped].map((sportLeague) => ({ leagueId: league.id, sportLeagueId: sportLeague.id })) });
     await prisma.leagueFavoriteSportLeague.create({ data: { leagueId: other.id, sportLeagueId: dropped.id } });
-    const repository = new PrismaLeagueFavoriteSportLeagueRepository(getAppPrisma());
+    const repository = eachCallAsWriteRoute(new PrismaLeagueFavoriteSportLeagueRepository(getAppPrisma()), ['saveEventEmailSettings']);
 
     await repository.saveEventEmailSettings(league.id, { favoriteSportLeagueIds: [kept.id, added.id], eventEmailDelivery: EventEmailDelivery.WEEKLY_DIGEST });
 
@@ -101,7 +101,7 @@ describe('PrismaLeagueFavoriteSportLeagueRepository.findByLeague', () => {
       data: [{ leagueId: league.id, sportLeagueId: mine.id }, { leagueId: other.league.id, sportLeagueId: theirs.id }],
     });
 
-    const favorites = await new PrismaLeagueFavoriteSportLeagueRepository(getAppPrisma()).findByLeague(league.id);
+    const favorites = await eachCallAsWriteRoute(new PrismaLeagueFavoriteSportLeagueRepository(getAppPrisma()), ['saveEventEmailSettings']).findByLeague(league.id);
 
     expect(favorites).toEqual([{ sportLeagueId: mine.id, sport: Sport.GOLF }]);
   });

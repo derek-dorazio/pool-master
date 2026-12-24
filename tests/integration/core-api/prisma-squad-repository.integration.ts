@@ -34,7 +34,7 @@ describe('PrismaSquadRepository.findByLeague', () => {
   it('[active-only] reads the league\'s active squads by default, leaving out an inactive one and another league\'s', async () => {
     const { league, active } = await seedSquads();
 
-    const squads = await new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findByLeague(league.id);
+    const squads = await eachCallAsWriteRoute(new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['create', 'editDetails']).findByLeague(league.id);
 
     expect(squads.map((squad) => squad.id)).toEqual([active.id]);
   });
@@ -42,7 +42,7 @@ describe('PrismaSquadRepository.findByLeague', () => {
   it('[with-inactive] reads every squad of the league, oldest first, when inactive ones are asked for, still leaving out another league\'s', async () => {
     const { league, active, retired } = await seedSquads();
 
-    const squads = await new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findByLeague(league.id, true);
+    const squads = await eachCallAsWriteRoute(new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['create', 'editDetails']).findByLeague(league.id, true);
 
     expect(squads.map((squad) => squad.id)).toEqual([active.id, retired.id]);
   });
@@ -66,7 +66,7 @@ const statusOf = async (squadId: string) => (await getPrisma().squad.findUniqueO
 describe('PrismaSquadRepository named changes', () => {
   it('creates a squad ACTIVE', async () => {
     const { league, commissioner } = await createLeague('Squad Create');
-    const created = await new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).create({ leagueId: league.id, createdBy: commissioner.id, name: 'Created Team', iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD });
+    const created = await eachCallAsWriteRoute(new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['create', 'editDetails']).create({ leagueId: league.id, createdBy: commissioner.id, name: 'Created Team', iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD });
     expect(created.status).toBe(SquadStatus.ACTIVE);
   });
 
@@ -120,7 +120,7 @@ describe('PrismaSquadRepository named changes', () => {
     const { league, commissioner } = await createLeague('Squad Rename Race');
     const squad = await prisma.squad.create({ data: { leagueId: league.id, name: 'Renamed Team', createdBy: commissioner.id } });
     await prisma.squad.create({ data: { leagueId: league.id, name: 'Holder Team', createdBy: commissioner.id } });
-    const repo = new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repo = eachCallAsWriteRoute(new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['create', 'editDetails']);
 
     await expect(namingSquad('Holder Team', () => repo.editDetails(squad.id, { name: 'Holder Team' }))).rejects.toMatchObject({ code: 'SQUAD_NAME_TAKEN' });
     await expect(prisma.squad.findUniqueOrThrow({ where: { id: squad.id } })).resolves.toMatchObject({ name: 'Renamed Team' });
