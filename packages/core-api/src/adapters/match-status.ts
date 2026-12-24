@@ -177,7 +177,7 @@ export function createMissingSideResults(
   db: RepositoryClient | RepositoryTransactionClient,
   rows: readonly Prisma.SportEventRoundMatchGameSideResultCreateManyInput[],
 ) {
-  return db.sportEventRoundMatchGameSideResult.createManyAndReturn({ data: [...rows], skipDuplicates: true, select: { sportEventRoundMatchSideId: true } });
+  return db.sportEventRoundMatchGameSideResult.createManyAndReturn({ data: [...rows], skipDuplicates: true, select: { id: true, sportEventRoundMatchSideId: true } });
 }
 
 /** Writes one side result's columns; answers the unsent statement. */

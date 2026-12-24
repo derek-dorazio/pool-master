@@ -114,7 +114,7 @@ function setup() {
   const findBySportEvents = jest.fn(async (_ids: readonly string[]) => matches);
   const findBySportEvent = jest.fn(async (_id: string) => matches);
   const findResultsOfGames = jest.fn(async (_gameIds: readonly string[]) => GOLF_ROUNDS);
-  const correctResult = jest.fn(async (_sportEventId: string, _at: { gameId: string; sideNumber: number }, _result: unknown, _source: unknown, _when: Date) => undefined);
+  const correctResult = jest.fn(async (_sportEventId: string, _at: { gameId: string; sideNumber: number }, _result: unknown, _source: unknown, _when: Date) => ({ sideResultId: 'side-result-written' }));
   const correctRound = jest.fn(async (_sportEventId: string, _at: { gameId: string; sideNumber: number }, _round: StrokePlayRound, _source: unknown, _when: Date) => undefined);
   const findStandingsOfRows = jest.fn(async (_rowIds: readonly string[]): Promise<FieldStanding[]> => PLACE_STANDINGS);
   const writePlace = jest.fn(async (_sportEventId: string, _rowId: string, _place: FieldRowPlace | null, _source: unknown, _when: Date) => undefined);

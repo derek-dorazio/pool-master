@@ -55,6 +55,8 @@ test('scores and settles an entry on the played NFL playoffs from the NFL\'s def
   };
   const draft = await eventOf();
   const eventId = draft.id;
+  // The postseason is one event of its competition, which names it (#3747): never its first slot's name.
+  expect([draft.name, draft.weekName]).toEqual(['NFL Playoffs', null]);
 
   // --- The NFL's tiers are seed ranges (#2160): a per-event tier size has no meaning there -------
   const slotId = (await must(getEvent({ client: a, path: { eventId } }), 'Read the draft')).event.tierSets.find((each) => each.isTierSetSlot)?.seasonSlotId ?? '';
@@ -109,16 +111,15 @@ test('scores and settles an entry on the played NFL playoffs from the NFL\'s def
   expect((await submitContestEntry({ throwOnError: false, client: member.client, path: { contestId, entryId, contestSeasonSlotId: entrySlotId } })).response?.status).toBe(200);
 
   // --- The playoffs play to the Super Bowl --------------------------------------------------------
-  // Each moment a document of the set is due is played in turn, as a site is sent the set again
-  // while its games come due: a reseeded round's pairings are known only once the round before is
-  // final, and one send of the whole played set does not place them (#3715).
+  // The whole played set is sent once, as a site that missed the postseason is sent it (#3724):
+  // each document goes in the order its moment came, and a result that finishes the round before a
+  // reseeded round has the field read again, so a FIELD loaded before that result still places it.
   const offset = await loadedOffsetOf(a, committed);
   const startedAt = new Date(Date.now() - 60_000);
   const since = new Date();
-  for (const due of [...new Set(committed.documents.flatMap(({ dueAt }) => (dueAt === null ? [] : [dueAt])))].sort()) {
-    const rows = await sendDocumentSet(playedThrough(committed, { through: due, offset, startedAt }), { client: a, now: () => new Date(Date.parse(due) + offset.weeks * WEEK_MS), firstStartAfterMs: 0 });
-    expect(rows.filter((row) => !TAKEN.has(row.outcome) && row.outcome !== SendOutcome.NOT_DUE).map((row) => `${row.file} ${row.kind} ${row.outcome} ${row.detail}`)).toEqual([]);
-  }
+  const lastDue = [...new Set(committed.documents.flatMap(({ dueAt }) => (dueAt === null ? [] : [dueAt])))].sort().at(-1) ?? '';
+  const rows = await sendDocumentSet(playedThrough(committed, { through: lastDue, offset, startedAt }), { client: a, now: () => new Date(Date.parse(lastDue) + offset.weeks * WEEK_MS), firstStartAfterMs: 0 });
+  expect(rows.filter((row) => !TAKEN.has(row.outcome)).map((row) => `${row.file} ${row.kind} ${row.outcome} ${row.detail}`)).toEqual([]);
   await awaitJobsIdle(a, since);
   expect((await must(getEvent({ client: a, path: { eventId } }), 'Read the playoffs')).event.status).toBe('COMPLETED');
   // Each round's slot completes dated by its played games, and the EVENTS document sent again after
