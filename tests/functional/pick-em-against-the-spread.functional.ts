@@ -1,27 +1,23 @@
 import { readEntrySlotId } from '../support/entry-slots';
-import { deleteTestSportLeagues } from '../support/test-slots';
 import {
   acceptInvitation,
-  addEventParticipants,
   autoAssignEventSlotPrices,
   autoAssignEventSlotTiers,
   createContest,
-  createParticipant,
   enterContest,
   generateInviteLink,
   getEventBracket,
   getGamePicks,
   getPickEmLeaderboard,
   listEventParticipants,
-  loadEventBracket,
   openContest,
-  recordEventMatchResult,
   getEvent,
   releaseEvent,
   saveGamePicks,
   submitGamePicks,
   updateContestConfiguration,
   setMatchSpread,
+  updateEvent,
 } from '@poolmaster/contract/sdk';
 import {
   ContestEntryStatus,
@@ -39,7 +35,7 @@ import {
   PickEmLeaderboardResponseSchema,
   SportEventBracketResponseSchema,
 } from '@poolmaster/shared/dto';
-import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent, contestTemplateFor, setEventSlotsStatus } from './builders';
+import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, contestTemplateFor, setEventSlotsStatus } from './builders';
 import {
   cleanupFunctionalData,
   disconnectFunctionalPrisma,
@@ -47,14 +43,12 @@ import {
   getFunctionalPrisma,
 } from './setup';
 import { expectDefined } from '../support/expect-defined';
-import { AWAY_SIDE, HOME_SIDE, MatchSide, pickSideOf } from '../support/match-sides';
-import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
+import { AWAY_SIDE, HOME_SIDE, pickSideOf } from '../support/match-sides';
 import { standardPricingFor } from './standard-pricing';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
-import { sportRowKeys } from '../support/sport-rows';
-import { insertTestSportLeague } from '../support/test-sport-league';
-import { bracketMatch, dtoSideTeam, homeSpreadRequest, readHomeAway, resultBody } from '../support/match-requests';
-import { setFieldRows } from './field-rows';
+import { unmappedSlotFor } from '../support/sync-slots';
+import { deleteTestDataLeagues, headToHeadSeason, loadedEventId, testDataCalendar, testDataLeague, weekGameKey, weekOfGames } from '../support/test-data-league';
+import { dtoSideTeam, homeSpreadRequest, readHomeAway } from '../support/match-requests';
 import { tierSetSlotPath } from './tier-set-slot';
 
 // A pick'em week scored against the spread end to end over HTTP (#720). An admin releases a week of
@@ -71,44 +65,16 @@ import { tierSetSlotPath } from './tier-set-slot';
 // Alice picks every home team: game 2 and game 4 cover, game 3 pushes, so 2 points. Bob picks
 // every away team: game 1 covers, game 3 pushes, so 1 point, though his teams won only one game.
 //
-// Every date is fixed in 2099, so the server's real clock never reaches the week: the admin
-// starts and completes it by status.
+// The week is loaded from test data documents into a league of its own (#3290), and its results
+// arrive as the feed's scores. A feed of ours sends no spread, so the admin sets each by hand. The
+// admin starts and completes the week by status.
 
 const RUN = `pick-em-ats-${Date.now()}`;
 const TEAMS = ['Duke', 'Vermont', 'Houston', 'Texas', 'Purdue', 'Akron', 'Baylor', 'Colgate'];
-const START = '2099-09-10T17:00:00.000Z';
-
-const created = {
-  sportEventIds: new Set<string>(),
-  participantIds: new Set<string>(),
-  sportLeagueIds: new Set<string>(),
-};
-
-async function cleanup(): Promise<void> {
-  const db = getFunctionalPrisma();
-  const eventIds = [...created.sportEventIds];
-  if (eventIds.length) {
-    await db.contestEntryRoundMatchPrediction.deleteMany({ where: { sportEventRoundMatch: { sportEventId: { in: eventIds } } } });
-    await unlinkContestsFromSportEvents(db, eventIds);
-    await db.sportEventRoundMatch.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventParticipantStanding.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
-    await db.sportEventSlotParticipantValuation.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
-    await db.sportEventParticipant.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventRound.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventSlotTier.deleteMany({ where: { slot: { sportEventId: { in: eventIds } } } });
-    await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
-  }
-  if (created.participantIds.size) {
-    await db.participant.deleteMany({ where: { id: { in: [...created.participantIds] } } });
-  }
-  if (created.sportLeagueIds.size) {
-    await deleteTestSportLeagues(db, [...created.sportLeagueIds]);
-  }
-}
 
 afterAll(async () => {
   await cleanupFunctionalData();
-  await cleanup();
+  await deleteTestDataLeagues(getFunctionalPrisma());
   await disconnectFunctionalPrisma();
 });
 
@@ -118,61 +84,24 @@ type Side = 'home' | 'away';
 describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
   it('needs every spread before a pool against the spread is built, locks a picked game\'s spread, and scores the team that covers with a game on the spread a push', async () => {
     const db = getFunctionalPrisma();
-    // The migration's reference row, restored in case an earlier suite cleared the sports table.
-    await db.sport.upsert({
-      where: { sport: Sport.BASKETBALL },
-      create: { sport: Sport.BASKETBALL, ...sportRowKeys(Sport.BASKETBALL) },
-      update: {},
-    });
     const admin = await buildRegisteredUser({ displayName: 'Spread Director' });
     await promoteToRootAdmin(admin);
     const a = admin.client;
 
     // --- A released week of four games ------------------------------------------------------------
-    const conference = await insertTestSportLeague(getFunctionalPrisma(), { sport: Sport.BASKETBALL, name: `Spread Conference ${RUN}` });
-    const sportLeagueId = conference.id;
-    created.sportLeagueIds.add(sportLeagueId);
-    const teamIds: string[] = [];
-    for (const team of TEAMS) {
-      const participant = await createParticipant({ client: a, body: { sportLeagueId, participantType: 'TEAM', name: `${team} ${RUN}` } });
-      const id = expectDefined(participant.data).participant.id;
-      created.participantIds.add(id);
-      teamIds.push(id);
-    }
-    const event = await createTestEvent({
-      client: a,
-      body: { sportLeagueId: sportLeagueId, championshipYear: 2099, name: `Spread Week ${RUN}`, startDate: START, rounds: 1, autoLifecycleEnabled: false },
-    });
-    const eventId = expectDefined(event.data, JSON.stringify(event.error)).event.id;
-    created.sportEventIds.add(eventId);
-    expect((await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: teamIds } })).data.added).toBe(TEAMS.length);
-    // Release asks every event for its roster setup too: seeds, tiers and prices.
-    expect((await setFieldRows({
-      client: a,
-      path: { eventId },
-      body: { rows: TEAMS.map((team, index) => ({ playerName: `${team} ${RUN}`, seedNumber: index + 1 })) },
-    })).response?.status).toBe(200);
+    const conference = await testDataLeague(db, { sport: Sport.BASKETBALL, name: `Spread Conference ${RUN}` });
+    const { key: weekKey } = await unmappedSlotFor(db, { sportLeagueId: conference.sportLeagueId, seasonIds: [conference.seasonId], weekNumber: 1 });
+    const calendar = testDataCalendar();
+    // Each pair of teams is a game, the home team first, an hour after the one before.
+    const week = weekOfGames({ externalId: 'spread-week', name: `Spread Week ${RUN}`, slotKey: weekKey, teams: TEAMS, kickoffs: [0, 1, 2, 3].map((index) => calendar.at(0, 17 + index)) });
+    const season = headToHeadSeason(conference, calendar, { teams: TEAMS.map((team) => ({ externalId: team, name: `${team} ${RUN}` })), events: [week] });
+    await season.load(a);
+    const eventId = await loadedEventId(a, conference, week.externalId);
+    // The suite moves the week's status by hand.
+    expect((await updateEvent({ throwOnError: false, client: a, path: { eventId }, body: { autoLifecycleEnabled: false } })).response?.status).toBe(200);
+    // Release asks every event for its roster setup too: tiers and prices.
     expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 2 } })).response?.status).toBe(200);
     expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
-    const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
-    const rowOf = (team: string) => expectDefined(field.find((row) => row.participant.name === `${team} ${RUN}`), team).id;
-    const loaded = await loadEventBracket({
-      throwOnError: false,
-      client: a,
-      path: { eventId },
-      body: {
-        matches: [0, 1, 2, 3].map((index) => bracketMatch({
-          matchNumber: index + 1,
-          roundNumber: 1,
-          homeSportEventParticipantId: rowOf(expectDefined(TEAMS[index * 2])),
-          awaySportEventParticipantId: rowOf(expectDefined(TEAMS[index * 2 + 1])),
-          isNeutralSite: false,
-          scheduledDate: START,
-          advancesTo: null,
-        })),
-      },
-    });
-    expect([loaded.error, loaded.response?.status]).toEqual([undefined, 200]);
     const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
     expect([released.error, (await getEvent({ client: a, path: { eventId } })).data.event.status]).toEqual([undefined, 'SCHEDULED']);
 
@@ -276,15 +205,7 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
 
     // --- The week plays and settles against the spread ------------------------------------------
     expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
-    for (const [matchNumber, homeScore, awayScore] of [[1, 70, 67], [2, 60, 64], [3, 73, 70], [4, 80, 70]] as const) {
-      const recorded = await recordEventMatchResult({
-        throwOnError: false,
-        client: a,
-        path: { eventId, roundNumber: 1, matchNumber },
-        body: resultBody({ winnerSide: homeScore > awayScore ? MatchSide.HOME : MatchSide.AWAY, homeScore, awayScore }),
-      });
-      expect([recorded.error, recorded.response?.status]).toEqual([undefined, 200]);
-    }
+    await season.play(a, ([[1, 70, 67], [2, 60, 64], [3, 73, 70], [4, 80, 70]] as const).map(([matchNumber, homeScore, awayScore]) => ({ eventExternalId: week.externalId, gameExternalId: weekGameKey(week.externalId, matchNumber), final: { homeScore, awayScore } })));
     // A week has no winner of its own (#768): every team's game is played, none is ranked.
     const weekField = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
     expect(weekField.map((row) => [row.standing?.position, row.standing?.displayPosition, row.standing?.status])).toEqual(
