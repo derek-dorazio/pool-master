@@ -324,7 +324,6 @@ export function integrationContestService(prisma: PrismaClient = getAppPrisma(),
     fieldCache: integrationEventFieldCache,
     planEntitlements: wiring.planEntitlements ?? integrationPlanEntitlements(prisma),
     tiers: integrationTiers(prisma),
-    leaderboardRebuildJobs: integrationBackgroundJobs(prisma).queue,
     ...(wiring.email && { email: wiring.email }),
     ...(wiring.appBaseUrl !== undefined && { appBaseUrl: wiring.appBaseUrl }),
   });
@@ -613,6 +612,7 @@ export function integrationEventDerivations(
     slotStatuses: integrationSlotStatuses(prisma, { ...wiring, domainEvents }),
     competitions: integrationSeasonCompetitionStatuses(prisma),
     results: integrationEventResults(prisma, domainEvents),
+    schedule: integrationAdapters(prisma).sportEvents,
     scopeLocks: integrationAdapters(prisma).scopeLocks,
     unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
   }), { afterWrite: viaJobHandler, afterResults: viaJobHandler });

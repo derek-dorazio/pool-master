@@ -6,7 +6,7 @@
 import type { PrismaClient } from '@prisma/client';
 import {
   afterCommit, afterUnitOfWork, inUnitOfWork, JOB_UNIT_OF_WORK, keepWhateverTheOutcome, logUnitOfWorkFailuresTo, mayFailOnConstraint,
-  outsideUnitOfWork, storeFromRead, unitOfWork, unitOfWorkClient, writesCommitOneByOne,
+  outsideUnitOfWork, unitOfWork, unitOfWorkClient, writesCommitOneByOne,
 } from '../../../packages/core-api/src/core/unit-of-work';
 import { asPrismaClient } from '../../support/prisma-double';
 import { leavingTheProcess } from '../../../packages/core-api/src/core/outbound';
@@ -155,16 +155,15 @@ describe('the app\'s client', () => {
     expect(calls.slice(2, -1)).toEqual(['tx write', 'tx read', 'tx DELETE FROM leagues', 'tx SELECT 1 FROM']);
   });
 
-  it('lets a write through with no unit open where writes commit one by one, where a read stores what it derived, and on a client that allows it', async () => {
+  it('lets a write through with no unit open where writes commit one by one, and on a client that allows it', async () => {
     const { client, calls } = standInClient();
     const app = unitOfWorkClient(client, 'refuse');
 
     await writesCommitOneByOne('a batch loop', () => app.league.deleteMany());
-    await storeFromRead('a derived store', () => app.league.deleteMany());
     await writesCommitOneByOne('a batch loop', () => app.$executeRaw`DELETE FROM leagues`);
     await unitOfWorkClient(client, 'allow').league.deleteMany();
 
-    expect(calls).toEqual(['base write', 'base write', 'base DELETE FROM leagues', 'base write']);
+    expect(calls).toEqual(['base write', 'base DELETE FROM leagues', 'base write']);
   });
 
   it('opens a unit of work for a $transaction callback, joins the open one, and runs a batch on the open transaction in order', async () => {

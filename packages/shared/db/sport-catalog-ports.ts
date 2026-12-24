@@ -614,6 +614,18 @@ export interface SportEventRepository {
    */
   markResultsChanged(ids: readonly string[], jobs: readonly BackgroundJobRequest[]): Promise<void>;
   /**
+   * Each named event's results version (#3114, `SportEvent.resultsVersion`), in one statement:
+   * what the event field read keys its kept copy by, so the field moves with the board. An id with
+   * no event is left out.
+   */
+  findResultsVersions(ids: readonly string[]): Promise<{ sportEventId: string; resultsVersion: number }[]>;
+  /**
+   * A new version of each event's schedule (#3114, `SportEvent.scheduleVersion`, one more each):
+   * a write moved, or may have moved, when one of its picks is revealed. In the writer's unit of
+   * work. An id with no event moves nothing.
+   */
+  markScheduleChanged(ids: readonly string[]): Promise<void>;
+  /**
    * What says who sets the event's own name (#3285; `eventNameSourceOf`): whether it is a test
    * event, and its first Season slot's definition and competition. Null for an unknown event, or one
    * that covers no slot. One read.
@@ -702,6 +714,8 @@ export type SportEventRoundCreate = SportEventRoundSchedule & { sportEventId: st
 export interface SportEventRoundRepository {
   /** Ordered by round number. */
   findBySportEvent(sportEventId: string): Promise<SportEventRound[]>;
+  /** Every round of the events, in one read however many events (#3745): by event, then round number. */
+  findBySportEvents(sportEventIds: readonly string[]): Promise<SportEventRound[]>;
   /** Creates the given rounds, of one event or several, in one insert (#1253). */
   createMany(rounds: readonly SportEventRoundCreate[]): Promise<void>;
   /** Reschedules existing rounds, all or none. `scheduledEndAt` left undefined is kept. */

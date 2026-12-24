@@ -418,7 +418,7 @@ describe('The events sync matches games to Season slots by provider code (#2005)
       return { slotId, sportEventId: eventSlot.sportEventId, match, gameId: game.id };
     }
     // The lock-time job's refresh, as that job runs it.
-    const lockTimes = (now: Date) => calledVia(new LockTimeService({ seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()), locks: integrationAdapters(getAppPrisma()).scopeLocks, domainEvents: testDomainEvents(), toldOfLockMove: { lockMovedReach: unexercised('SportEventChangedNotice.lockMovedReach') }, now: () => now }), viaJobUnit);
+    const lockTimes = (now: Date) => calledVia(new LockTimeService({ seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()), schedule: integrationAdapters(getAppPrisma()).sportEvents, locks: integrationAdapters(getAppPrisma()).scopeLocks, domainEvents: testDomainEvents(), toldOfLockMove: { lockMovedReach: unexercised('SportEventChangedNotice.lockMovedReach') }, now: () => now }), viaJobUnit);
     const locksOf = async (slotId: string, gameId: string) => {
       const [slot, game] = await Promise.all([
         getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: slotId }, select: { locksAt: true, lockSource: true } }),

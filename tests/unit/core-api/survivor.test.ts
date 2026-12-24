@@ -43,8 +43,6 @@ import { survivorPredictionEngine } from '../../../packages/core-api/src/modules
 import { PredictionService } from '../../../packages/core-api/src/modules/selections/prediction-service';
 import { SelectionError } from '../../../packages/core-api/src/modules/selections/selection-errors';
 import { expectDefined } from '../../support/expect-defined';
-import { placeOnStoredBoard, storeUnderOlderBoardFormat } from '../../support/in-memory-leaderboard-snapshots';
-import { LEADERBOARD_BOARD_FORMAT } from '../../../packages/core-api/src/modules/contests/leaderboard-snapshots';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { InMemoryGamePicks } from '../../support/in-memory-game-picks';
 import { fakeSquaresRepo } from '../../support/repo-fakes';
@@ -649,44 +647,6 @@ describe('PredictionService — a survivor week', () => {
 });
 
 describe('ContestService.getSurvivorLeaderboard', () => {
-  it('gives a cup the stored survivor board\'s places while it is current, rather than computing the board again (#1575)', async () => {
-    const context = setup();
-    context.playWeek1();
-    context.setNow(later(WEEK_2, 2));
-    await context.leaderboard();
-    // Cara's place on the stored board only: a computed board would rank her last.
-    placeOnStoredBoard(context.world.leaderboardSnapshots, context.contest.id, 'entry-cara', 1);
-    const cara = expectDefined(context.world.entries.get('entry-cara')).squadId;
-
-    expect((await context.contestService.livePositionsOfMany([context.contest.id])).get(context.contest.id)).toContainEqual({ squadId: cara, position: 1 });
-  });
-
-  it('asks for a cup contest\'s stale stored survivor board to be rebuilt, rather than computing it on every projection and never storing it (#1788)', async () => {
-    const context = setup();
-    context.playWeek1();
-    context.setNow(later(WEEK_2, 2));
-    await context.leaderboard();
-    storeUnderOlderBoardFormat(context.world.leaderboardSnapshots, context.contest.id);
-
-    await context.contestService.livePositionsOfMany([context.contest.id]);
-    (await context.contestService.livePositionsOfMany([context.contest.id])).get(context.contest.id);
-
-    expect(context.world.leaderboardRebuildsAsked).toEqual([[context.contest.id], [context.contest.id]]);
-  });
-
-  it('computes the survivor board again, rather than answering from the stored one, when that was stored under an older board format (#1761)', async () => {
-    const context = setup();
-    context.playWeek1();
-    context.setNow(later(WEEK_2, 2));
-    const computed = await context.leaderboard();
-    // A place only the stored board holds: a read answering from it would show it.
-    placeOnStoredBoard(context.world.leaderboardSnapshots, context.contest.id, 'entry-cara', 1);
-    storeUnderOlderBoardFormat(context.world.leaderboardSnapshots, context.contest.id);
-
-    expect(await context.leaderboard()).toEqual(computed);
-    expect([...context.world.leaderboardSnapshots.rows.values()].map((row) => row.boardFormat)).toEqual([LEADERBOARD_BOARD_FORMAT]);
-  });
-
   it('ranks entries still in first, then by weeks survived, with entries out in the same week sharing a place', async () => {
     const context = setup();
     context.playWeek1();
@@ -775,15 +735,15 @@ describe('ContestService.getSurvivorLeaderboard', () => {
     );
   });
 
-  it('keeps the stored board only until the next game kicks off, then shows the team picked for it (#1435)', async () => {
+  it('hides a pick until its game kicks off, then shows the team picked for it (#1435, #3114)', async () => {
     const context = setup();
     context.playWeek1();
     context.play(context.gamesByNumber.g3, MatchSide.HOME);
     context.setNow(later(WEEK_2, 2));
-    await context.leaderboard();
+    const before = await context.leaderboard();
 
-    // The Chiefs v Raiders kickoff reveals Alice's week 2 pick: the stored board is good until then.
-    expect([...context.world.leaderboardSnapshots.rows.values()].map((row) => row.validUntil)).toEqual([later(WEEK_2, 24)]);
+    // The Chiefs v Raiders kickoff reveals Alice's week 2 pick: the board's reveal moment is then.
+    expect(expectDefined(before.entries.find((entry) => entry.entryName === 'Alice')).weeks[1]?.team ?? null).not.toBe('Chiefs');
     context.setNow(new Date(later(WEEK_2, 24).getTime() + 1));
     const board = await context.leaderboard();
     expect(expectDefined(board.entries.find((entry) => entry.entryName === 'Alice')).weeks[1]?.team).toBe('Chiefs');

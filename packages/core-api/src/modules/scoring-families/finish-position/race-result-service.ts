@@ -73,7 +73,7 @@ import {
 } from '../../sport-catalog/participant-row-resolver';
 import { displayPlace, placesFormFinishingOrder, standingStatusForResult } from './race-order';
 import type { ScoringFamilyEvent } from '../scoring-family-module';
-import type { SettledSlotCorrections } from '../settled-slot-corrections';
+import type { SettledSlotCorrections, SettledSlotsAsked } from '../settled-slot-corrections';
 import { DomainEventType } from '../../domain-events';
 import { emptySyncWriteDiagnostics, mergeSyncWriteDiagnostics, OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows, type SyncWriteDiagnostics, type SyncWriteDetailRow } from '../../ingestion/core/sync-write-diagnostics';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type RaceResult as RaceResultFact } from '../../admin-overrides/fact-policies';
@@ -493,9 +493,11 @@ export class RaceResultService {
    * keyed by. A FEED source writes the feed's result a removed correction held out, as the feed's
    * (#3502). The event's standing is the finishing order of its latest session with results, as the
    * feed's write ranks it, so a correction of that session ranks the event again. 404
-   * EVENT_PARTICIPANT_NOT_FOUND for a side the Game does not have.
+   * EVENT_PARTICIPANT_NOT_FOUND for a side the Game does not have. A root admin's entry passes the
+   * change's settled slots it read under the event's lock (`settled`), which the write reads no
+   * second time (#3731). Answers the runner's side result as written.
    */
-  async correctResult(sportEventId: string, at: { gameId: string; sideNumber: number }, result: RaceResultFact | null, source: FactSource, when: Date): Promise<void> {
+  async correctResult(sportEventId: string, at: { gameId: string; sideNumber: number }, result: RaceResultFact | null, source: FactSource, when: Date, settled?: SettledSlotsAsked | null): Promise<{ sideResultId: string }> {
     await this.requireRaceScoredEvent(sportEventId);
     // The event's lock before the results the write is decided on are read (#3113).
     await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
@@ -536,9 +538,9 @@ export class RaceResultService {
       }];
     });
     // A result changed in a slot that has settled leaves its contests' standings behind: raised before the write.
-    await this.deps.settledSlots.raiseIfSettled(sportEventId, [side.seasonSlotId]);
+    await this.deps.settledSlots.raiseIfSettled(sportEventId, [side.seasonSlotId], [], settled ?? undefined);
     const enterableFacts: EnterableFactsWrite = unheldFactsWriteOf(source, when);
-    await this.deps.fieldGames.applyResults(sportEventId, {
+    const { sideResults } = await this.deps.fieldGames.applyResults(sportEventId, {
       games: [{ roundNumber: side.roundNumber, status: side.gameStatus, completedAt: side.gameCompletedAt, sides: [write] }],
       standings,
       // Read under the event's lock, as the session's other writes read them; none when no standing is rewritten.
@@ -551,7 +553,11 @@ export class RaceResultService {
     // again as it stands changes no result, and the event keeps its version.
     const moved = side.status !== write.status || side.position !== write.position;
     await this.deps.derivations.afterWrite([sportEventId], moved ? [EventWrite.MATCH_STATUS_MOVED] : [], [], moved ? [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }] : []);
-    this.deps.logger?.info({ sportEventId, sideResultId: side.sideResultId, source: source.kind }, 'Wrote one runner\'s race result');
+    // The side result as written: a free row is inserted again with a new id, a held one keeps its own.
+    const written = sideResults.find((each) => each.sportEventParticipantId === side.sportEventParticipantId && each.roundNumber === side.roundNumber);
+    if (written === undefined) throw new Error(`Runner ${side.sportEventParticipantId}'s result in Game ${at.gameId} was not answered by its write.`);
+    this.deps.logger?.info({ sportEventId, sideResultId: written.sideResultId, source: source.kind }, 'Wrote one runner\'s race result');
+    return { sideResultId: written.sideResultId };
   }
 
   /**

@@ -1,8 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { passMatchKickoff } from '../support/clock-passes';
-import { join } from 'node:path';
 import {
   acceptInvitation,
+  autoAssignEventSlotPrices,
+  autoAssignEventSlotTiers,
   claimSquaresBox,
   clearSquaresBox,
   createContest,
@@ -13,106 +12,94 @@ import {
   getEventBracket,
   getSquaresBoard,
   listContestConfigTemplates,
-  listEvents,
-  listSportLeagues,
   getContestConfiguration,
   openContest,
+  releaseEvent,
   updateContestConfiguration,
+  updateEvent,
   saveGameSideLine,
-  recordEventMatchResult,
   listEventSquaresGames,
+  type Client,
 } from '@poolmaster/contract/sdk';
-import { ContestFormat, ContestStatus, isAtPlace, matchPlaceOf, PeriodUnit, ContestType, Sport } from '@poolmaster/shared/domain';
+import { ContestFormat, ContestStatus, PeriodUnit, ContestType, Sport } from '@poolmaster/shared/domain';
 import { SquaresBoardResponseSchema, SquaresGameChoicesResponseSchema } from '@poolmaster/shared/dto';
-import { LoadMode } from '../../packages/core-api/scripts/seed-golf/load-report';
-import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';
-import { parseSportDataFile } from '../../packages/core-api/scripts/seed-golf/sport-data-file';
-import { buildLeagueWithCommissioner, buildRegisteredUser, inCurrentSeason, promoteToRootAdmin, seasonEvents, setEventSlotsStatus } from './builders';
+import { buildLeagueWithCommissioner, buildRegisteredUser, contestTemplateFor, copyOfSeededTemplate, promoteToRootAdmin, setEventSlotsStatus } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
-import { EVERY_GAME_PLAYED, oneEventOf, tagBoxScores, withoutTestDataRoster } from '../support/sport-test-seed';
 import { sportRowKeys } from '../support/sport-rows';
-import { resultBody, sideLinesOf, withHomeAwayRead } from '../support/match-requests';
+import { sideLinesOf, withHomeAwayRead } from '../support/match-requests';
 import { squaresGameIdOf } from './squares-games';
-import { deleteRunParticipants } from './season-seats';
-import { MatchSide } from '../support/match-sides';
+import { standardPricingFor } from './standard-pricing';
+import { tierSetSlotPath } from './tier-set-slot';
+import { unmappedSlotFor, type TestSlotPeriods } from '../support/sync-slots';
+import { deleteTestDataLeagues, headToHeadSeason, loadedEventId, testDataCalendar, testDataLeague, weekGameKey, weekOfGames } from '../support/test-data-league';
 
-// Super Bowl squares end to end over HTTP (#711): the NFL playoffs test seed loads with its Super
-// Bowl still to play. A commissioner runs a squares contest on it from the NFL's squares preset,
-// two members claim boxes, the commissioner draws the numbers, an admin enters the quarter scores
-// and the final, and the contest settles with the game: each quarter's box wins, and the entries
-// are placed by the quarters they won.
+// Squares end to end over HTTP (#711): a title game loads as test data documents into a league of
+// the test's own, on a postseason slot that takes squares, still to play. A commissioner runs a
+// squares contest on it from a copy of the NFL's squares preset, two members claim boxes, the
+// commissioner draws the numbers, a root admin keeps the scoreboard quarter by quarter, the feed
+// states the final, and the contest settles with the game: each quarter's box wins, and the
+// entries are placed by the quarters they won. The NFL's own preset on its own Super Bowl, and the
+// colleges' on their finals, are the season suite's.
 
 const RUN = `squares-${Date.now()}`;
-const SEED_FILE = join(__dirname, '../../packages/core-api/scripts/seed-golf/american-football-2026-nfl-playoffs-test.json');
-/** The Super Bowl's place: round 4's match 1, as each round numbers its games from 1 (#2161). */
-const SUPER_BOWL = { roundNumber: 4, matchNumber: 1 };
-
-const created = { sportEventIds: new Set<string>() };
-
-async function cleanup(): Promise<void> {
-  const db = getFunctionalPrisma();
-  const eventIds = [...created.sportEventIds];
-  // The run's players, read before its fields go (the loader finds a player by name, #2040).
-  const runParticipantIds = (await db.sportEventParticipant.findMany({ where: { sportEventId: { in: eventIds } }, select: { participantId: true } }))
-    .map((row) => row.participantId);
-  if (eventIds.length) {
-    await db.contestSquaresGame.deleteMany({ where: { game: { sportEventId: { in: eventIds } } } });
-    await db.sportEventRoundMatch.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventParticipantStanding.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
-    await db.sportEventSlotParticipantValuation.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
-    await db.sportEventParticipant.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventRound.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventSlotTier.deleteMany({ where: { slot: { sportEventId: { in: eventIds } } } });
-    await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
-  }
-  // Only those no other event's field still holds.
-  await deleteRunParticipants(db, runParticipantIds, { unfieldedOnly: true });
-}
+/** Why a root admin enters a period score on a fed game: the feed states a game's periods only with its final. */
+const SCOREBOARD_NOTE = 'Kept from the broadcast until the feed states the final.';
+let titleGames = 0;
 
 afterAll(async () => {
   await cleanupFunctionalData();
-  await cleanup();
+  await deleteTestDataLeagues(getFunctionalPrisma());
   await disconnectFunctionalPrisma();
 });
 
+/**
+ * A title game still to play, loaded as test data documents into a league of the test's own on a
+ * postseason slot that takes squares and is played in `periods`, then released: the first of the
+ * slot's `games`, the others there so the field fills the league's tiers (`tierSize` teams to a
+ * tier, or the league's own split). The suite moves the event's status by hand.
+ */
+async function titleGame(a: Client, sport: Sport, periods: TestSlotPeriods, { games, tierSize }: { games: number; tierSize?: number }) {
+  const db = getFunctionalPrisma();
+  // The migration's reference row, restored in case an earlier suite cleared the sports table.
+  await db.sport.upsert({ where: { sport }, create: { sport, ...sportRowKeys(sport) }, update: {} });
+  titleGames += 1;
+  const tag = `${RUN}-${String(titleGames)}`;
+  const league = await testDataLeague(db, { sport, name: `Title League ${tag}` });
+  const { key: slotKey } = await unmappedSlotFor(db, { sportLeagueId: league.sportLeagueId, seasonIds: [league.seasonId], squaresEligible: true, periods });
+  const calendar = testDataCalendar();
+  const teams = Array.from({ length: games * 2 }, (_, index) => `team-${String(index + 1)}-${tag}`);
+  const title = weekOfGames({ externalId: `title-${tag}`, name: `Title Game ${tag}`, slotKey, teams, kickoffs: Array.from({ length: games }, (_, index) => calendar.at(0, 17 + index)) });
+  const season = headToHeadSeason(league, calendar, { teams: teams.map((team) => ({ externalId: team, name: team })), events: [title] });
+  await season.load(a);
+  const eventId = await loadedEventId(a, league, title.externalId);
+  expect((await updateEvent({ throwOnError: false, client: a, path: { eventId }, body: { autoLifecycleEnabled: false } })).response?.status).toBe(200);
+  // Release asks every event for its roster setup too: tiers and prices.
+  expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: tierSize === undefined ? {} : { tierSize } })).response?.status).toBe(200);
+  expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
+  const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
+  expect([released.error, released.response?.status]).toEqual([undefined, 200]);
+  const [game] = expectDefined((await getEventBracket({ client: a, path: { eventId } })).data).matches.map(withHomeAwayRead);
+  const described = { eventExternalId: title.externalId, gameExternalId: weekGameKey(title.externalId, 1) };
+  /** The feed states the final, with each period's points taken from the scoreboard at each period's end. */
+  const playFinal = (ends: readonly { homeScore: number; awayScore: number }[]) => {
+    const last = expectDefined(ends.at(-1));
+    const points = ends.map((end, index) => ({ home: end.homeScore - (ends[index - 1]?.homeScore ?? 0), away: end.awayScore - (ends[index - 1]?.awayScore ?? 0) }));
+    return season.play(a, [{ ...described, final: { homeScore: last.homeScore, awayScore: last.awayScore, periods: points } }]);
+  };
+  return { sportLeagueId: league.sportLeagueId, eventId, game: expectDefined(game), kickOff: () => season.kickOff(a, [described]), playFinal };
+}
+
 describe('SDK Functional: Super Bowl squares', () => {
   it('runs a squares contest on the Super Bowl from claiming boxes to settled winners, each quarter\'s box winning', async () => {
-    // The migration's reference row, restored in case an earlier suite cleared the sports table.
-    await getFunctionalPrisma().sport.upsert({
-      where: { sport: Sport.FOOTBALL },
-      create: { sport: Sport.FOOTBALL, ...sportRowKeys(Sport.FOOTBALL) },
-      update: {},
-    });
     const admin = await buildRegisteredUser({ displayName: 'Squares Director' });
     await promoteToRootAdmin(admin);
     const a = admin.client;
 
-    // --- The test seed, its Super Bowl not yet played ---------------------------------------------
-    const file = parseSportDataFile(JSON.parse(readFileSync(SEED_FILE, 'utf8')) as unknown);
-    const tagged = (key: string | null) => (key === null ? null : `${RUN}-${key}`);
-    const [playoffs] = file.sportLeagues[0].events;
-    playoffs.name = `NFL Playoffs ${RUN}`;
-    for (const player of file.sportLeagues[0].players) player.key = expectDefined(tagged(player.key));
-    for (const entry of playoffs.field) entry.player = expectDefined(tagged(entry.player));
-    for (const match of playoffs.matches ?? []) match.sides = match.sides.map((side) => ({ ...side, player: tagged(side.player) }));
-    tagBoxScores(file.sportLeagues[0], (key) => expectDefined(tagged(key)));
-    withoutTestDataRoster(file.sportLeagues[0]);
-    const superBowlRow = expectDefined((playoffs.matches ?? []).find((match) => isAtPlace(match, SUPER_BOWL)));
-    delete superBowlRow.result;
-    delete superBowlRow.periodScores;
-    // The loader makes the event in the NFL's current Season; another suite may have moved it.
-    await inCurrentSeason((await getFunctionalPrisma().sportLeague.findFirstOrThrow({ where: { name: 'NFL', displayOrder: { not: null } }, select: { id: true } })).id, 2026);
-    await loadSportData(file, { getClient: () => Promise.resolve(a), now: new Date(), mode: LoadMode.APPLY, resultsThrough: EVERY_GAME_PLAYED });
-
-    const nfl = expectDefined(expectDefined((await listSportLeagues({ client: a, query: { sport: Sport.FOOTBALL } })).data).sportLeagues
-      .find((league) => league.name === 'NFL'));
-    const event = expectDefined((await seasonEvents(a, nfl.id, 2026))
-      .find((row) => row.name === playoffs.name));
-    created.sportEventIds.add(event.id);
-    const superBowl = expectDefined(expectDefined((await getEventBracket({ client: a, path: { eventId: event.id } })).data).matches.map(withHomeAwayRead)
-      .find((match) => isAtPlace(match, SUPER_BOWL)));
+    // --- The title game, not yet played ------------------------------------------------------------
+    const { sportLeagueId, eventId, game: superBowl, kickOff, playFinal } = await titleGame(a, Sport.FOOTBALL, { unit: PeriodUnit.QUARTER, count: 4 }, { games: 4 });
+    const event = { id: eventId };
     expect([superBowl.status, superBowl.homeScore]).toEqual(['SCHEDULED', null]);
 
     // --- The league, and a squares contest from the NFL's squares preset ----------------------------
@@ -122,12 +109,11 @@ describe('SDK Functional: Super Bowl squares', () => {
       const invite = await generateInviteLink({ client: commissioner.client, path: { id: league.id }, body: { maxUses: 1 } });
       await acceptInvitation({ client: member.client, body: { inviteCode: expectDefined(invite.data).invitation.inviteCode } });
     }
-    const [preset] = expectDefined((await listContestConfigTemplates({
-      client: commissioner.client,
-      query: { sportLeagueId: nfl.id },
-    })).data).templates
+    // The test's league holds a copy of the NFL's squares preset, as the migration that adds a league seeds one.
+    const presetId = await copyOfSeededTemplate([event.id], 'nfl-squares');
+    const [preset] = expectDefined((await listContestConfigTemplates({ client: commissioner.client, query: { sportLeagueId } })).data).templates
       .filter((template) => template.contestFormat === ContestFormat.SQUARES);
-    expect([preset.templateKey, preset.isDefault]).toEqual(['nfl-squares', true]);
+    expect([preset.id, preset.templateKey, preset.isDefault]).toEqual([presetId, 'nfl-squares', true]);
 
     // The API lists the Games a squares contest can be played on, the Super Bowl's first and its default (#2050).
     const choices = expectMatchesSchema(SquaresGameChoicesResponseSchema, (await listEventSquaresGames({ client: commissioner.client, path: { eventId: event.id } })).data);
@@ -237,11 +223,12 @@ describe('SDK Functional: Super Bowl squares', () => {
     ];
     const final = { homeScore: 30 + homeFor(7), awayScore: 40 + awayFor(0) };
     expect((await setEventSlotsStatus(a, event.id, 'IN_PROGRESS')).response?.status).toBe(200);
-    // The Super Bowl kicks off: its lock passes, which closes the board's cutoff (#3078).
-    await passMatchKickoff(getFunctionalPrisma(), event.id, superBowl.id);
-    // Each quarter goes in as both sides' lines through it, as a root admin keeps the scoreboard (#3284).
+    // The Super Bowl kicks off, as the feed states it: its lock passes, which closes the board's cutoff (#3078).
+    await kickOff();
+    // Each quarter goes in as both sides' lines through it, as a root admin keeps the scoreboard
+    // (#3284): on a fed game each line is the admin's own entry, so it carries a note.
     for (let through = 1; through <= quarters.length; through += 1) {
-      for (const { sideNumber, body } of sideLinesOf(quarters.slice(0, through))) {
+      for (const { sideNumber, body } of sideLinesOf(quarters.slice(0, through), SCOREBOARD_NOTE)) {
         expect((await saveGameSideLine({ throwOnError: false, client: a, path: { eventId: event.id, gameId: superBowlGameId, sideNumber }, body })).response?.status).toBe(200);
       }
     }
@@ -253,8 +240,8 @@ describe('SDK Functional: Super Bowl squares', () => {
       path: { id: league.id },
       body: { name: `Late Squares ${RUN}`, sportEventIds: [event.id], sportEventRoundMatchGameId: superBowlGameId, contestType: ContestType.SQUARES, templateId: preset.id },
     }), { status: 422, code: 'CONTEST_SQUARES_GAME_STARTED' });
-    const otherPreset = expectDefined(expectDefined((await listContestConfigTemplates({ client: commissioner.client, query: { sportLeagueId: nfl.id } })).data).templates
-      .find((template) => template.contestFormat !== ContestFormat.SQUARES), 'an NFL preset other than squares');
+    const otherPreset = expectDefined(expectDefined((await listContestConfigTemplates({ client: commissioner.client, query: { sportLeagueId } })).data).templates
+      .find((template) => template.contestFormat !== ContestFormat.SQUARES), 'a setup of the league other than squares');
     expectFunctionalError(await createContest({
       throwOnError: false,
       client: commissioner.client,
@@ -268,12 +255,13 @@ describe('SDK Functional: Super Bowl squares', () => {
     expect(live.winners.map((winner) => [winner.periodNumber, winner.rowIndex, winner.columnIndex, winner.contestEntryId]))
       .toEqual([[1, 0, 3, aliceEntry], [2, 4, 0, bobEntry], [3, 5, 5, null]]);
 
-    expect((await recordEventMatchResult({
-      throwOnError: false,
-      client: a,
-      path: { eventId: event.id, ...SUPER_BOWL },
-      body: resultBody({ winnerSide: MatchSide.AWAY, ...final }),
-    })).response?.status).toBe(200);
+    // A period past the game's own count is refused.
+    expectFunctionalError(
+      await saveGameSideLine({ throwOnError: false, client: a, path: { eventId: event.id, gameId: superBowlGameId, sideNumber: 1 }, body: { periodScores: [{ kind: 'REGULAR', periodNumber: 5, score: 1 }], note: SCOREBOARD_NOTE } }),
+      { status: 422, code: 'MATCH_PERIOD_INVALID' },
+    );
+    // The feed states the final, the away team winning, with the quarters as the scoreboard had them.
+    await playFinal([...quarters, final]);
 
     // --- Settled with its game, though the playoffs event is still under way -----------------------
     expect(expectDefined((await getContest({ client: alice.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
@@ -285,61 +273,36 @@ describe('SDK Functional: Super Bowl squares', () => {
   });
 });
 
-// Each league's squares preset on its own final: men's college basketball played in two halves,
-// women's in quarters (#786), each read from the final's slot (#2047). Squares are only on football
-// and March Madness (#2164). Each test seed loads with every game played but the final; one entry
-// holds the top row, the other the left column, and every scoring moment lands in the top row.
-const LEAGUE_FINALS = [
-  { sport: Sport.BASKETBALL, file: 'basketball-2026-ncaa-tournaments-test.json', league: 'NCAA Men\'s Basketball', event: 'NCAA Men\'s Tournament', templateKey: 'ncaa-men-squares', periods: { unit: PeriodUnit.HALF, count: 2 } },
-  { sport: Sport.BASKETBALL, file: 'basketball-2026-ncaa-tournaments-test.json', league: 'NCAA Women\'s Basketball', event: 'NCAA Women\'s Tournament', templateKey: 'ncaa-women-squares', periods: { unit: PeriodUnit.QUARTER, count: 4 } },
-] as const;
-
-describe('SDK Functional: squares on each league\'s final, scored at the end of each of its periods', () => {
-  it.each(LEAGUE_FINALS.map((row) => [row.league, row.periods.unit, row] as const))(
-    '%s, %s: the league\'s squares preset runs on its final, takes a score for each period but the last, and settles a winner for every period',
-    async (_league, _unit, row) => {
+// A squares board follows its game's own periods: two halves or four quarters (#786), each read
+// from the game's slot (#2047). One entry holds the top row, the other the left column, and every
+// scoring moment lands in the top row.
+describe('SDK Functional: squares on a title game, scored at the end of each of its periods', () => {
+  it.each([
+    [PeriodUnit.HALF, { unit: PeriodUnit.HALF, count: 2 }],
+    [PeriodUnit.QUARTER, { unit: PeriodUnit.QUARTER, count: 4 }],
+  ] as const)(
+    'a game played in periods of a %s: a squares preset runs on it, takes a score for each period but the last, and settles a winner for every period',
+    async (_unit, periods) => {
       const admin = await buildRegisteredUser({ displayName: 'College Squares Director' });
       await promoteToRootAdmin(admin);
       const a = admin.client;
-      const tag = `${RUN}-${row.templateKey}`;
-      const file = oneEventOf(row.file, row.league, row.event)(tag, 2099);
-      const [event] = file.sportLeagues[0].events;
-      const matches = event.matches ?? [];
-      // The final is the one game of the last round.
-      const finalRow = expectDefined(matches.find((match) => match.roundNumber === Math.max(...matches.map((each) => each.roundNumber))));
-      const finalPlace = matchPlaceOf(finalRow);
-      delete finalRow.result;
-      delete finalRow.periodScores;
-      await loadSportData(file, { getClient: () => Promise.resolve(a), now: new Date(), mode: LoadMode.APPLY, resultsThrough: EVERY_GAME_PLAYED });
+      const { eventId, game: final, kickOff, playFinal } = await titleGame(a, Sport.BASKETBALL, periods, { games: 2, tierSize: 1 });
+      expect([final.status, final.slot.periods]).toEqual(['SCHEDULED', periods]);
 
-      const sportLeague = expectDefined(expectDefined((await listSportLeagues({ client: a, query: { sport: row.sport } })).data).sportLeagues
-        .find((league) => league.name === row.league));
-      const loaded = expectDefined(expectDefined((await listEvents({ client: a, query: { sportLeagueId: sportLeague.id } })).data).events
-        .find((each) => each.name === event.name));
-      created.sportEventIds.add(loaded.id);
-      const final = expectDefined(expectDefined((await getEventBracket({ client: a, path: { eventId: loaded.id } })).data).matches.map(withHomeAwayRead)
-        .find((match) => isAtPlace(match, finalPlace)));
-      expect([final.status, final.slot.periods]).toEqual(['SCHEDULED', row.periods]);
-
-      const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'College Squares Commissioner', leagueName: `College Squares ${tag}` });
+      const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'College Squares Commissioner', leagueName: `College Squares ${RUN} ${periods.unit}` });
       const member = await buildRegisteredUser({ displayName: 'College Squares Member' });
       const invite = await generateInviteLink({ client: commissioner.client, path: { id: league.id }, body: { maxUses: 1 } });
       await acceptInvitation({ client: member.client, body: { inviteCode: expectDefined(invite.data).invitation.inviteCode } });
-      const preset = expectDefined(expectDefined((await listContestConfigTemplates({
-        client: commissioner.client,
-        query: { sportLeagueId: sportLeague.id },
-      })).data).templates.find((template) => template.contestFormat === ContestFormat.SQUARES && template.sportLeagueId === sportLeague.id), `${row.league}'s squares preset`);
-      expect([preset.templateKey, preset.isDefault]).toEqual([row.templateKey, true]);
       const contest = await createContest({
         throwOnError: false,
         client: commissioner.client,
         path: { id: league.id },
         body: {
-          name: `College Squares ${tag}`,
-          sportEventIds: [loaded.id],
-          sportEventRoundMatchGameId: await squaresGameIdOf(commissioner.client, loaded.id, final.id),
+          name: `College Squares ${RUN} ${periods.unit}`,
+          sportEventIds: [eventId],
+          sportEventRoundMatchGameId: await squaresGameIdOf(commissioner.client, eventId, final.id),
           contestType: ContestType.SQUARES,
-          templateId: preset.id,
+          templateId: await contestTemplateFor([eventId], ContestType.SQUARES),
         },
       });
       expect([contest.error, contest.response?.status]).toEqual([undefined, 201]);
@@ -354,35 +317,32 @@ describe('SDK Functional: squares on each league\'s final, scored at the end of 
         if (index > 0) await claimSquaresBox({ client: member.client, path: { contestId, rowIndex: index, columnIndex: 0 }, body: { contestEntryId: leftColumn } });
       }
       const drawn = expectMatchesSchema(SquaresBoardResponseSchema, (await drawSquaresNumbers({ client: commissioner.client, path: { contestId } })).data);
-      expect(drawn.periods).toEqual(row.periods);
+      expect(drawn.periods).toEqual(periods);
       const digits = expectDefined(drawn.digits ?? undefined);
       const homeFor = (column: number) => expectDefined(digits.columnDigits[column]);
       const awayFor = (rowIndex: number) => expectDefined(digits.rowDigits[rowIndex]);
 
       // Every moment lands in the top row: the away score's last digit is row 0's, each period in a new column.
-      const { count } = row.periods;
+      const { count } = periods;
       expect((await setEventSlotsStatus(a, final.sportEventId, 'IN_PROGRESS')).response?.status).toBe(200);
-      // The final tips off: its lock passes, and the board goes live with its first period score (#3078).
-      await passMatchKickoff(getFunctionalPrisma(), final.sportEventId, final.id);
+      // The final tips off, as the feed states it: its lock passes, and the board goes live with its first period score (#3078).
+      await kickOff();
       const finalGameId = expectDefined(final.games[0], 'the final\'s Game').id;
       const ends: { homeScore: number; awayScore: number }[] = [];
       for (let periodNumber = 1; periodNumber < count; periodNumber += 1) {
         ends.push({ homeScore: 10 * periodNumber + homeFor(periodNumber), awayScore: 10 * periodNumber + awayFor(0) });
-        for (const { sideNumber, body } of sideLinesOf(ends)) {
+        // On a fed game each line is the root admin's own entry, so it carries a note.
+        for (const { sideNumber, body } of sideLinesOf(ends, SCOREBOARD_NOTE)) {
           expect((await saveGameSideLine({ throwOnError: false, client: a, path: { eventId: final.sportEventId, gameId: finalGameId, sideNumber }, body })).response?.status).toBe(200);
         }
       }
       // A period past the game's own count is refused.
       expectFunctionalError(
-        await saveGameSideLine({ throwOnError: false, client: a, path: { eventId: final.sportEventId, gameId: finalGameId, sideNumber: 1 }, body: { periodScores: [{ kind: 'REGULAR', periodNumber: count + 1, score: 1 }], note: null } }),
+        await saveGameSideLine({ throwOnError: false, client: a, path: { eventId: final.sportEventId, gameId: finalGameId, sideNumber: 1 }, body: { periodScores: [{ kind: 'REGULAR', periodNumber: count + 1, score: 1 }], note: SCOREBOARD_NOTE } }),
         { status: 422, code: 'MATCH_PERIOD_INVALID' },
       );
-      expect((await recordEventMatchResult({
-        throwOnError: false,
-        client: a,
-        path: { eventId: final.sportEventId, ...finalPlace },
-        body: resultBody({ winnerSide: MatchSide.HOME, homeScore: 100 + homeFor(0), awayScore: 90 + awayFor(0) }),
-      })).response?.status).toBe(200);
+      // The feed states the final, the home team winning, with the periods as the scoreboard had them.
+      await playFinal([...ends, { homeScore: 100 + homeFor(0), awayScore: 90 + awayFor(0) }]);
 
       expect(expectDefined((await getContest({ client: member.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
       const settled = expectMatchesSchema(SquaresBoardResponseSchema, (await getSquaresBoard({ client: member.client, path: { contestId } })).data);
