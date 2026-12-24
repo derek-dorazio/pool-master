@@ -1,8 +1,8 @@
 import { TEST_DATA_SOURCE } from '../../support/fed-facts';
+import type { AppDatabase } from '../../../packages/core-api/src/core/unit-of-work';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import type { PrismaClient } from '@prisma/client';
 import { ContestStatus, SeasonSlotStatus, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { createContestService, createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
@@ -240,7 +240,7 @@ function pickReadsOf(statements: readonly RecordedStatement[], sportEventIds: re
 
 const majorIds = (season: Awaited<ReturnType<typeof fourMajors>>) => season.majors.map((major) => major.event.id);
 
-function serviceOn(prisma: PrismaClient) {
+function serviceOn(prisma: AppDatabase) {
   return createContestService(integrationAdapters(prisma), getApp().log, { fieldCache: integrationEventFieldCache, planEntitlements: integrationPlanEntitlements(prisma), tiers: integrationTiers() });
 }
 

@@ -1,7 +1,7 @@
 import { calledVia } from '../support/in-memory-background-jobs';
 import type { PrismaClient } from '@prisma/client';
 import { GameSideStatus, MatchStatus } from '../../packages/shared/domain';
-import { adaptersOver } from '../support/adapters-over';
+import { adaptersOver, seedUnit } from '../support/adapters-over';
 import { recordingDerivations } from '../support/event-derivations';
 import { createStrokePlayResultService } from '../../packages/core-api/src/modules/events/wiring';
 import type { GolfRoundStatus } from '../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
@@ -29,7 +29,7 @@ export async function writeGolfRounds(
   sportEventId: string,
   rounds: ReadonlyArray<{ roundNumber: number; scores: readonly GolfRoundScore[]; completedAt?: Date | null }>,
 ): Promise<void> {
-  await adaptersOver(prisma).fieldGames.applyResults(sportEventId, { standingsBefore: await adaptersOver(prisma).fieldGames.findStandings(sportEventId),
+  await seedUnit(prisma, async () => adaptersOver(prisma).fieldGames.applyResults(sportEventId, { standingsBefore: await adaptersOver(prisma).fieldGames.findStandings(sportEventId),
     writtenAt: new Date(),
     games: rounds.map(({ roundNumber, scores, completedAt }) => {
       const sides = scores.map((score) => {
@@ -53,7 +53,7 @@ export async function writeGolfRounds(
       };
     }),
     standings: [],
-  });
+  }));
 }
 
 /** One golfer's round as a root admin's upload enters it: the strokes, and how the round ended. */

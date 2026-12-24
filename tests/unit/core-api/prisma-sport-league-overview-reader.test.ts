@@ -6,7 +6,7 @@
 import { expect } from '@jest/globals';
 import { AutoReleaseCheckOutcome, ProviderSyncFindingKind, ProviderSyncKind } from '@poolmaster/shared/domain';
 import { PrismaSportLeagueOverviewReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-overview-reader';
-import { asPrismaClient } from '../../support/prisma-double';
+import { asAppClient } from '../../support/prisma-double';
 
 const NOW = new Date('2027-04-15T12:00:00.000Z');
 
@@ -27,7 +27,7 @@ function prismaDouble(rows: { findings?: unknown[]; heldEvents?: unknown[]; coun
   };
 }
 
-const read = (double: ReturnType<typeof prismaDouble>) => new PrismaSportLeagueOverviewReader(asPrismaClient(double)).readFacts(NOW);
+const read = (double: ReturnType<typeof prismaDouble>) => new PrismaSportLeagueOverviewReader(asAppClient(double)).readFacts(NOW);
 
 describe('PrismaSportLeagueOverviewReader over rows the constraints forbid', () => {
   it('refuses a Sync failed finding with no sync kind rather than showing it under no sync', async () => {

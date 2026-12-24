@@ -126,7 +126,6 @@ async function footballWeek(players: number, gameIds: readonly string[] = ['7001
 }
 
 function boxScoreSync(lines: () => ProviderPlayerGameStats[]) {
-  const prisma = getPrisma();
   const findings = {
     raise: jest.fn(async (..._input: unknown[]) => undefined),
     raiseOfProvider: jest.fn(async (..._input: unknown[]) => undefined),
@@ -140,7 +139,7 @@ function boxScoreSync(lines: () => ProviderPlayerGameStats[]) {
   const sync = calledVia(readingThenWriting(new GameBoxScoreSync({
     overrides: integrationAdapters(getAppPrisma()).adminOverrides,
     now: () => new Date(),
-    sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
+    sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     sportEvents: eventsReadBy(EVENT_READ_ID),
     boxScoreSource: { listBoxScores: async () => lines() },
     stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
@@ -395,7 +394,7 @@ async function playerPickContestOnWeek(sportEventId: string, status: ContestStat
   if (await prisma.contestConfigTemplate.count({ where: { sportLeagueId, contestType: ContestType.CLUTCH_CARD } }) === 0) await playerPickTemplate(prisma, sportLeagueId);
   const suffix = randomUUID().slice(0, 8);
   const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `CLUTCH${suffix.toUpperCase()}`, name: `Clutch ${suffix}` } });
-  return createContestRow(prisma, new PrismaContestRepository(prisma, rowLocksOver(prisma)), {
+  return createContestRow(prisma, new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), {
     leagueId: league.id, sportEventIds: [sportEventId], name: `Clutch ${suffix}`, status, contestType: ContestType.CLUTCH_CARD,
   });
 }
@@ -407,7 +406,7 @@ describe('a provider plan with no player stats (#2686)', () => {
     const sync = calledVia(readingThenWriting(new GameBoxScoreSync({
       overrides: integrationAdapters(getAppPrisma()).adminOverrides,
       now: () => new Date(),
-      sportLeagues: new PrismaSportLeagueRepository(getPrisma(), rowLocksOver(getPrisma())),
+      sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       sportEvents: eventsReadBy(EVENT_READ_ID),
       // The provider answers 401 for a plan without the league's stats, which the reader reports as a refusal.
       boxScoreSource: {
@@ -503,7 +502,7 @@ describe('a Clutch Card settles only after its Games\' box scores are read after
     return { ...week, gameIds, sportEventId, seasonSlotId, contest };
   }
 
-  const settlement = () => calledVia(createContestSettlementService(integrationAdapters(getPrisma()), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() }), viaJobHandler);
+  const settlement = () => calledVia(createContestSettlementService(integrationAdapters(getAppPrisma()), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() }), viaJobHandler);
   it('leaves a Clutch Card live and asks for a box score read at once while its final Game has no box score read since its final, then settles it once one is read and scored', async () => {
     const { league, gameIds, sportEventId, contest } = await weekPlayed();
 
@@ -555,7 +554,7 @@ describe('a Clutch Card settles only after its Games\' box scores are read after
     try {
       // Made by hand: the identity action gives neither it nor its Games an id there, so nothing can send its box scores.
       const handMade = await testWeek();
-      await new ProviderIdentityMappingService({ mappings: new PrismaProviderDefinitionMappingRepository(prisma), findings: integrationSyncFindings(prisma) })
+      await new ProviderIdentityMappingService({ mappings: new PrismaProviderDefinitionMappingRepository(prisma), findings: integrationSyncFindings(getAppPrisma()) })
         .applyAt(handMade.league.id, { sportLeagueProviderMappingId: handMade.mappingId, providerRowId: testData.id, providerCode: ProviderCode.POOLMASTER });
       expect(await prisma.sportEventRoundMatchGameProviderMapping.count({ where: { sportEventRoundMatchGameId: { in: handMade.gameIds }, sportLeagueProviderMappingId: handMade.mappingId } })).toBe(0);
       expect(await stats.findFinalBoxScoreAwaitedGames([handMade.seasonSlotId])).toEqual([]);
@@ -669,7 +668,7 @@ async function contestOnWeek(sportEventIds: readonly string[], status: ContestSt
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
   const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `SCORE${suffix.toUpperCase()}`, name: `Scores ${suffix}` } });
-  const contest = await createContestRow(prisma, new PrismaContestRepository(prisma, rowLocksOver(prisma)), {
+  const contest = await createContestRow(prisma, new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), {
     leagueId: league.id, sportEventIds, name: `Card ${suffix}`, status, contestType: ContestType.TIERED,
   });
   // The contest type that names a composite is #2030's; the fixture records one as it will.
@@ -678,7 +677,7 @@ async function contestOnWeek(sportEventIds: readonly string[], status: ContestSt
 }
 
 describe('a Game\'s player scores', () => {
-  const service = () => calledVia(new GamePlayerScoreService({ now: () => new Date(), scores: new PrismaGamePlayerScoreRepository(getPrisma()), stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), scopeLocks: integrationAdapters().scopeLocks, eventResults: integrationEventResults() }), viaJobUnit);
+  const service = () => calledVia(new GamePlayerScoreService({ now: () => new Date(), scores: new PrismaGamePlayerScoreRepository(getAppPrisma()), stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), scopeLocks: integrationAdapters().scopeLocks, eventResults: integrationEventResults() }), viaJobUnit);
 
   it('has a changed Game\'s player points written once its box score write commits, and queues no scoring job for them (#3118)', async () => {
     const { league, games } = await footballWeek(1);
@@ -817,7 +816,7 @@ describe('a Game\'s player scores', () => {
 // A Clutch Card ranks each picked player by their stored Game scores summed under its own
 // composite (#2030): one read for the whole field, however many players it names.
 describe('a contest\'s composite totals', () => {
-  const service = () => calledVia(new GamePlayerScoreService({ now: () => new Date(), scores: new PrismaGamePlayerScoreRepository(getPrisma()), stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), scopeLocks: integrationAdapters().scopeLocks, eventResults: integrationEventResults() }), viaJobUnit);
+  const service = () => calledVia(new GamePlayerScoreService({ now: () => new Date(), scores: new PrismaGamePlayerScoreRepository(getAppPrisma()), stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), scopeLocks: integrationAdapters().scopeLocks, eventResults: integrationEventResults() }), viaJobUnit);
 
   /** Chief 0 catches 5 passes in Game 7001 and 3 in Game 7003, both Chiefs at the Bills; Chief 1 plays in neither. */
   async function scoredWeek() {
@@ -835,7 +834,7 @@ describe('a contest\'s composite totals', () => {
 
   it('sums each player\'s Game scores under the contest\'s own composite with the Games counted and the stats it weights over the same Games in its order, and leaves out a player no Game scored and a stat it does not weight', async () => {
     const { roster, sportEventId, redzone, hatTrick } = await scoredWeek();
-    const repository = new PrismaGamePlayerScoreRepository(getPrisma());
+    const repository = new PrismaGamePlayerScoreRepository(getAppPrisma());
     const participantIds = roster.map((player) => player.id);
 
     const totals = await repository.findCompositeTotals({ contestId: redzone.id, sportEventId, participantIds });
@@ -856,7 +855,7 @@ describe('a contest\'s composite totals', () => {
 
   it('reads no total for no players, an unknown contest, or another event', async () => {
     const { roster, sportEventId, redzone } = await scoredWeek();
-    const repository = new PrismaGamePlayerScoreRepository(getPrisma());
+    const repository = new PrismaGamePlayerScoreRepository(getAppPrisma());
 
     await expect(repository.findCompositeTotals({ contestId: redzone.id, sportEventId, participantIds: [] })).resolves.toEqual([]);
     await expect(repository.findCompositeTotals({ contestId: randomUUID(), sportEventId, participantIds: [roster[0].id] })).resolves.toEqual([]);
@@ -878,7 +877,7 @@ describe('a contest\'s composite totals', () => {
         await service().scoreGames({ sportLeagueId: week.league.id, sportEventRoundMatchGameIds: week.games.map((game) => game.id) });
         return { contestId: contest.id, sportEventId, participantIds: week.roster.map((player) => player.id) };
       },
-      call: (input) => new PrismaGamePlayerScoreRepository(getPrisma()).findCompositeTotals(input),
+      call: (input) => new PrismaGamePlayerScoreRepository(getAppPrisma()).findCompositeTotals(input),
       rowsShown: (totals) => totals.length,
     });
   });
@@ -886,7 +885,7 @@ describe('a contest\'s composite totals', () => {
 
 describe('the player score reads and writes with nothing to do', () => {
   it('reads no Game and no weights for no ids or an unknown Game, and writes nothing for a Game no composite scores', async () => {
-    const repository = new PrismaGamePlayerScoreRepository(getPrisma());
+    const repository = new PrismaGamePlayerScoreRepository(getAppPrisma());
     const unknownGameId = randomUUID();
 
     await expect(repository.findScoringGames([])).resolves.toEqual([]);
@@ -899,7 +898,7 @@ describe('the player score reads and writes with nothing to do', () => {
 
   it('answers false and writes nothing when a scoring alongside already wrote a row it would write', async () => {
     const { league, games, roster } = await footballWeek(1);
-    const repository = new PrismaGamePlayerScoreRepository(getPrisma());
+    const repository = new PrismaGamePlayerScoreRepository(getAppPrisma());
     const [redzone, hatTrick] = [await profileId('REDZONE'), await profileId('HAT_TRICK')];
     const row = (platformScoringProfileId: string, value: number) => ({
       sportEventRoundMatchId: games[0].sportEventRoundMatchId, sportEventRoundMatchGameId: games[0].id, participantId: roster[0].id, platformScoringProfileId, value,
@@ -917,7 +916,7 @@ describe('the player score reads and writes with nothing to do', () => {
   it('reads back the rows each Game holds under the profiles named for it, and leaves out another profile\'s rows on the same Game and another Game\'s rows', async () => {
     const { league, games, roster } = await footballWeek(1);
     const [first, second] = [games[0], games[1]];
-    const repository = new PrismaGamePlayerScoreRepository(getPrisma());
+    const repository = new PrismaGamePlayerScoreRepository(getAppPrisma());
     const [redzone, hatTrick] = [await profileId('REDZONE'), await profileId('HAT_TRICK')];
     const row = (game: typeof first, platformScoringProfileId: string, value: number) => ({
       sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventRoundMatchGameId: game.id, participantId: roster[0].id, platformScoringProfileId, value,

@@ -1,7 +1,7 @@
 import { ADMIN_OVERRIDE_FACT_SUBJECTS, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, adminOverrideSubjectKeyOf, SportStat } from '@poolmaster/shared/domain';
 import { PrismaAdminOverrideRepository } from '../../../packages/core-api/src/adapters/prisma-admin-override-repository';
 import { PrismaScopeLocks } from '../../../packages/core-api/src/adapters/prisma-scope-locks';
-import { asPrismaClient } from '../../support/prisma-double';
+import { asAppClient } from '../../support/prisma-double';
 import { rowLocksOver } from '../../support/lock-code';
 
 const ENTERED_AT = new Date('2026-12-20T12:00:00.000Z');
@@ -45,7 +45,7 @@ function rowOf(fact: AdminOverrideFact, subjectFields: Record<string, unknown> =
 
 function repositoryReading(rows: readonly unknown[]) {
   const findMany = jest.fn(async () => rows);
-  const prisma = asPrismaClient({ $queryRaw: jest.fn(), $executeRaw: jest.fn(), adminOverride: { findMany } });
+  const prisma = asAppClient({ $queryRaw: jest.fn(), $executeRaw: jest.fn(), adminOverride: { findMany } });
   return { overrides: new PrismaAdminOverrideRepository(prisma, new PrismaScopeLocks(rowLocksOver(prisma))), findMany };
 }
 

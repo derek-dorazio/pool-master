@@ -12,7 +12,7 @@ import { expect } from '@jest/globals';
 import { automaticResettlesDueNow } from '../../support/automatic-resettle';
 import { randomUUID } from 'node:crypto';
 import { ContestStatus, ContestType, ParticipantType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, ScoringDefinition, SeasonSlotStatus, Sport, SportEventStatus, SportStat, TemplateCoverageMode, TierSetKind, ValuationSource } from '@poolmaster/shared/domain';
-import { adaptersOver } from '../../support/adapters-over';
+import { adaptersOver, seedUnit } from '../../support/adapters-over';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import { type ContestResponse, type ContestEntryResponse, type LeagueContextResponse } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
@@ -44,7 +44,7 @@ import {
   createTestUser,
   drainBackgroundJobs,
   getApp,
-  getPrisma,
+  getAppPrisma, getPrisma,
   integrationSettlementWiring,
   integrationAdminSlotStatuses,
   setupIntegrationTests,
@@ -380,7 +380,7 @@ describe('a Clutch Card through the API (#2030)', () => {
     // final's player set is written as its build writes one (the build itself waits on the
     // semifinals' final box scores, a run this pick refusal does not make): the late signing alone, in its first tier.
     const adapters = adaptersOver(prisma);
-    await adapters.sportEventParticipants.writePlayerRows({ sportEventId: playoff.event.id, created: [{ participantId: late.id, teamSportEventParticipantId: playoff.teamRowOf(0) }], moved: [], withdrawn: [] }, []);
+    await seedUnit(prisma, () => adapters.sportEventParticipants.writePlayerRows({ sportEventId: playoff.event.id, created: [{ participantId: late.id, teamSportEventParticipantId: playoff.teamRowOf(0) }], moved: [], withdrawn: [] }, []));
     const lateRow = await prisma.sportEventParticipant.findUniqueOrThrow({ where: { sportEventId_participantId: { sportEventId: playoff.event.id, participantId: late.id } }, select: { id: true } });
     await expect(adapters.playerTierSets.writeSet({
       slot: { id: playoff.finalSlotId, sportEventId: playoff.event.id },
@@ -510,7 +510,7 @@ describe('a Clutch Card through the API (#2030)', () => {
     expect([refused.statusCode, errorCode(refused)]).toEqual([409, 'CONTEST_FIELD_NOT_DECIDED']);
     expect((await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId }, select: { status: true } })).status).toBe('DRAFT');
     // The second semifinal's winner is placed: the card now waits only for the final's stars' tiers.
-    await new PrismaSportEventRoundMatchRepository(prisma).placeSides([{ id: finalGame.id, sides: [{ sideNumber: 2, sportEventParticipantId: playoff.teamRowOf(2) }] }], new Date());
+    await new PrismaSportEventRoundMatchRepository(getAppPrisma()).placeSides([{ id: finalGame.id, sides: [{ sideNumber: 2, sportEventParticipantId: playoff.teamRowOf(2) }] }], new Date());
     const waiting = await open();
     expect([waiting.statusCode, errorCode(waiting)]).toEqual([409, 'CONTEST_PICKS_NOT_TIERED']);
   });

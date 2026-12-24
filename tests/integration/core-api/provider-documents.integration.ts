@@ -317,7 +317,7 @@ describe('loadProviderDocument (#3282)', () => {
 /** Raises an open finding of the PoolMaster provider in the league, as its sync or check would. */
 async function raisedFinding(sportLeagueId: string, subject: { kind: ProviderSyncFindingKind; providerValue?: string; syncKind?: ProviderSyncKind; sportLeagueCompetitionId?: string }) {
   const provider = await poolmaster();
-  await new PrismaProviderSyncFindingRepository(getPrisma()).raise([{
+  await new PrismaProviderSyncFindingRepository(getAppPrisma()).raise([{
     severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId, sportEventId: null, providerId: provider.id, providerValue: null, providerValueName: null, ...subject,
   }], new Date('2026-07-01T00:00:00.000Z'));
 }

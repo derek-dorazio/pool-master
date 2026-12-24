@@ -6,7 +6,7 @@
 import { expect } from '@jest/globals';
 import { Prisma } from '@prisma/client';
 import { PrismaChampionshipProfileRepository, PrismaPointsProfileRepository } from '../../../packages/core-api/src/adapters';
-import { asPrismaClient } from '../../support/prisma-double';
+import { asAppClient, asPrismaClient } from '../../support/prisma-double';
 import { placesOf } from '../../support/points-profiles';
 
 const LEAGUE_ID = 'league-1';
@@ -61,7 +61,7 @@ describe('the points profile adapter', () => {
     const prisma = prismaDouble();
 
     await expect(new PrismaPointsProfileRepository(asPrismaClient(prisma)).findByIds([])).resolves.toEqual([]);
-    await expect(new PrismaChampionshipProfileRepository(asPrismaClient(prisma)).findByIds([])).resolves.toEqual([]);
+    await expect(new PrismaChampionshipProfileRepository(asAppClient(prisma)).findByIds([])).resolves.toEqual([]);
     expect(prisma.platformPointsProfile.findMany).not.toHaveBeenCalled();
     expect(prisma.platformChampionshipProfile.findMany).not.toHaveBeenCalled();
   });

@@ -16,13 +16,14 @@ import { ChampionshipYearSettleScheduler } from '../../packages/core-api/src/mod
 import { ChampionshipYearCheck } from '../../packages/core-api/src/modules/championship/year-check-service';
 import { CheckChampionshipYearJobPayloadSchema } from '../../packages/core-api/src/modules/championship/year-check-job-requests';
 import { buildAdminOverrideOffers, buildBackgroundJobQueue, buildParticipantService, buildProviderSyncFindingService } from '../../packages/core-api/src/composition/services';
-import { adaptersOver } from '../support/adapters-over';
+import { adaptersOver, appClientOver, seedUnit } from '../support/adapters-over';
+import { PrismaUnitOfWork } from '../../packages/core-api/src/adapters/prisma-unit-of-work';
+import { JOB_UNIT_OF_WORK, unitOfWork } from '../../packages/core-api/src/core/unit-of-work';
 import { testDomainEvents } from '../support/domain-events';
 import { fakeLogger } from '../support/fake-logger';
 import { SEASON_DATABASE_URL } from './harness';
 import { runnableSweep } from '../support/runnable-sweep';
 import { testJobStarts } from '../support/in-memory-background-jobs';
-import { passThroughUnitOfWork } from '../support/unit-of-work';
 import { providerRowsReading } from '../support/provider-rows-reading';
 
 /** Throws unless the sweep ran here and finished: LockedSweep logs a skip or a failure and returns. */
@@ -50,7 +51,7 @@ async function withSweepWiring<T>(work: (wiring: { prisma: PrismaClient; jobLock
 export async function runAutoReleaseSweep(): Promise<void> {
   await withSweepWiring(async ({ prisma, jobLock, jobs }) => {
     const logger = fakeLogger();
-    await runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ sweeps, now: () => new Date(), unitOfWork: passThroughUnitOfWork, sportEvents: adaptersOver(prisma).sportEvents, jobs, jobLock, logger })).runSweep();
+    await runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ sweeps, now: () => new Date(), unitOfWork: new PrismaUnitOfWork(appClientOver(prisma), JOB_UNIT_OF_WORK), sportEvents: adaptersOver(prisma).sportEvents, jobs, jobLock, logger })).runSweep();
     requireRan(logger, 'automatic release sweep');
   });
 }
@@ -76,14 +77,14 @@ export async function runChampionshipYearCheck(at: Date): Promise<void> {
     });
     const logger = fakeLogger();
     const years = adapters.championshipYears;
-    await runnableSweep((sweeps) => new ChampionshipYearSettleScheduler({ sweeps, unitOfWork: passThroughUnitOfWork, years, jobs, jobLock, logger, now: () => at })).runSweep();
+    await runnableSweep((sweeps) => new ChampionshipYearSettleScheduler({ sweeps, unitOfWork: new PrismaUnitOfWork(appClientOver(prisma), JOB_UNIT_OF_WORK), years, jobs, jobLock, logger, now: () => at })).runSweep();
     requireRan(logger, 'championship year check');
     const check = new ChampionshipYearCheck({ years, jobs, findings, logger, now: () => at });
     const queued = await prisma.backgroundJob.findMany({ where: { type: 'CHECK_CHAMPIONSHIP_YEAR', status: 'QUEUED' }, select: { payload: true } });
     for (const { payload } of queued) {
       // As the app's runner runs every job's handler: under the system's start, and the year ends its
       // answer carries are queued as the runner queues them (#3152), so they are system-started.
-      await testJobStarts.runJobHandler(async () => endOfAnswer(await check.checkJobYear(CheckChampionshipYearJobPayloadSchema.parse(payload)), (requests) => jobs.enqueueAll(requests)));
+      await testJobStarts.runJobHandler(() => unitOfWork(appClientOver(prisma), async () => endOfAnswer(await check.checkJobYear(CheckChampionshipYearJobPayloadSchema.parse(payload)), (requests) => jobs.enqueueAll(requests)), JOB_UNIT_OF_WORK));
     }
   });
 }
@@ -96,7 +97,7 @@ export async function runChampionshipYearCheck(at: Date): Promise<void> {
 export async function runCurrentSeasonRecompute(): Promise<void> {
   const prisma = new PrismaClient({ datasourceUrl: SEASON_DATABASE_URL });
   try {
-    await new CurrentSeasonRecompute(adaptersOver(prisma).sportLeagueSeasons).purge(new Date());
+    await seedUnit(prisma, () => new CurrentSeasonRecompute(adaptersOver(prisma).sportLeagueSeasons).purge(new Date()));
   } finally {
     await prisma.$disconnect();
   }

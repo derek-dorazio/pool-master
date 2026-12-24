@@ -4,7 +4,7 @@ import type { PrismaClient } from '@prisma/client';
 import type { MatchResultService } from '../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { NO_JOBS_FOR_WRITE } from '../../packages/core-api/src/modules/background-jobs';
 import { createMatchResultService } from '../../packages/core-api/src/modules/events/wiring';
-import { adaptersOver } from './adapters-over';
+import { adaptersOver, appClientOver, seedUnit } from './adapters-over';
 import type { MatchResultWrite, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import { HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, gameNumbered, type ProviderCode } from '@poolmaster/shared/domain';
 import { mapGameAtProvider } from './game-provider-mappings';
@@ -86,7 +86,7 @@ export async function createMatchRow(prisma: PrismaClient, input: MatchRowCreate
   const { roundNumber } = await prisma.sportEventRound.findUniqueOrThrow({ where: { id: sportEventRoundId }, select: { roundNumber: true } });
   const matches = adaptersOver(prisma).sportEventRoundMatches;
   const id = randomUUID();
-  await matches.addMatches(sportEventId, [{
+  await seedUnit(prisma, async () => matches.addMatches(sportEventId, [{
     id,
     roundNumber,
     matchNumber,
@@ -102,24 +102,24 @@ export async function createMatchRow(prisma: PrismaClient, input: MatchRowCreate
     loserAdvancesToMatchId: null,
     loserAdvancesToSideNumber: null,
     seedGroupId: null, gameOneLock: null,
-  }]);
+  }]));
   const game = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: id, gameNumber: 1 } });
   if (providerMapping) await mapGameAtProvider(prisma, game, providerMapping.externalId, providerMapping.providerCode);
   // The Game and its slot lock from its kickoff, as the lock-time job a Game write queues locks them (#3078).
   if (locks !== 'queued') await refreshEventLockRows(prisma, [sportEventId]);
   if (inProgress && !result) {
-    await matches.applyStatuses([{ id, status: MatchStatus.IN_PROGRESS }]);
+    await seedUnit(prisma, async () => matches.applyStatuses([{ id, status: MatchStatus.IN_PROGRESS }]));
     await prisma.sportEventRoundMatchGame.update({ where: { id: game.id }, data: { status: MatchStatus.IN_PROGRESS } });
   }
   if (periods.length > 0) {
-    await matches.saveGamePeriodScores({ source: FEED_SOURCE,
+    await seedUnit(prisma, async () => matches.saveGamePeriodScores({ source: FEED_SOURCE,
       sportEventRoundMatchId: id,
       gameId: game.id,
       sides: [1, 2].map((sideNumber) => ({
         sideNumber,
         periodScores: periods.map((period, index) => ({ kind: PeriodKind.REGULAR, periodNumber: index + 1, score: period[sideNumber - 1] ?? 0 })),
       })),
-    });
+    }));
     if (!result) {
       // A game under way is scored from its periods, as the feed's running score is.
       for (const sideNumber of [1, 2]) {
@@ -158,7 +158,7 @@ export function testMatchResults(prisma: PrismaClient, now?: Date): MatchResultS
     recordResult: inUnit, enterResult: inUnit, enterGameStatus: inUnit, writeGameStatus: inUnit, saveSideLine: inUnit, saveSideFinal: inUnit, saveSidePeriodScores: inUnit,
   });
   function inUnit<T>(work: () => Promise<T>): Promise<T> {
-    return unitOfWork(prisma, work, JOB_UNIT_OF_WORK);
+    return unitOfWork(appClientOver(prisma), work, JOB_UNIT_OF_WORK);
   }
 }
 

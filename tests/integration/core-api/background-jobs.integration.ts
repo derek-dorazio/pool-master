@@ -6,10 +6,12 @@
 import { syncRunOutcome } from '../../support/sync-run-payload';
 import { SCHEDULED_SCORES_RUN, seedSyncRun } from '../../support/sync-run-fixtures';
 import { randomUUID } from 'node:crypto';
-import { asPrismaClient } from '../../support/prisma-double';
+import { asAppClient } from '../../support/prisma-double';
+import { outsideUnitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
 import { BackgroundJobStatus, BackgroundJobType, JobErrorType, JobTrigger, ProviderCode, ReleaseAttemptOutcome, ReleaseCheckHold, ReleaseCheckKey, Sport, type ReleaseAttemptResult, type ReleaseCheck } from '@poolmaster/shared/domain';
 import { releaseSportEventJob, releaseSportEventJobHandler } from '../../../packages/core-api/src/modules/events/release-sport-event-job';
 import {
+  asWriteRoute,
   getAppPrisma,
   getPrisma,
   integrationBackgroundJobs,
@@ -451,7 +453,7 @@ describe('Activity reads and job results (#1819)', () => {
             const written = await query(args);
             if (written.length === 0 && !claimedBetween) {
               claimedBetween = true;
-              await plain.claimDue({ now: soonAfterQueued(), limit: 1, leaseUntil: new Date(Date.now() + MINUTE) });
+              await outsideUnitOfWork(() => plain.claimDue({ now: soonAfterQueued(), limit: 1, leaseUntil: new Date(Date.now() + MINUTE) }));
             }
             return written;
           },
@@ -459,7 +461,8 @@ describe('Activity reads and job results (#1819)', () => {
       },
     });
 
-    const job = await new PrismaBackgroundJobRepository(asPrismaClient(racing), dueRowClaimsOver(asPrismaClient(racing))).enqueueReturning(request);
+    const client = asAppClient(racing);
+    const job = await asWriteRoute(() => new PrismaBackgroundJobRepository(client, dueRowClaimsOver(client)).enqueueReturning(request), client);
 
     expect(claimedBetween).toBe(true);
     expect(job.id).not.toBe(waiting.id);
@@ -478,19 +481,20 @@ describe('Activity reads and job results (#1819)', () => {
         backgroundJob: {
           async createManyAndReturn({ args, query }) {
             const written = await query(args);
-            if (written.length === 0) await plain.claimDue({ now: soonAfterQueued(), limit: 1, leaseUntil: new Date(Date.now() + MINUTE) });
+            if (written.length === 0) await outsideUnitOfWork(() => plain.claimDue({ now: soonAfterQueued(), limit: 1, leaseUntil: new Date(Date.now() + MINUTE) }));
             return written;
           },
           async findUnique({ args, query }) {
             const found = await query(args);
-            if (found === null) await plain.enqueueAll([request]);
+            if (found === null) await outsideUnitOfWork(() => plain.enqueueAll([request]));
             return found;
           },
         },
       },
     });
 
-    await expect(new PrismaBackgroundJobRepository(asPrismaClient(racing), dueRowClaimsOver(asPrismaClient(racing))).enqueueReturning(request))
+    const client = asAppClient(racing);
+    await expect(asWriteRoute(() => new PrismaBackgroundJobRepository(client, dueRowClaimsOver(client)).enqueueReturning(request), client))
       .rejects.toThrow('A SYNC_EVENT_FIELD job was neither written nor found waiting');
   });
 

@@ -8,7 +8,7 @@
 import type { PrismaClient } from '@prisma/client';
 import type { ContestEntrySlotStandingWrite, ContestEntryStandingWrite } from '@poolmaster/shared/db';
 import type { ContestSquadFinish } from '@poolmaster/shared/domain';
-import { adaptersOver } from './adapters-over';
+import { adaptersOver, seedUnit } from './adapters-over';
 
 /** An entry's settled place; the rest of its frozen standing defaults to a settled board's. */
 export type SettledPlace = Pick<ContestEntryStandingWrite, 'contestEntryId' | 'position'> & Partial<Omit<ContestEntryStandingWrite, 'contestId' | 'contestEntryId' | 'position'>>;
@@ -27,7 +27,7 @@ function standingOf(contestId: string, place: SettledPlace): ContestEntryStandin
 
 /** Writes the entries' frozen contest standings, as settlement writes them (`ContestEntryStandingRepository.upsertMany`). */
 export async function writeSettledStandings(prisma: PrismaClient, contestId: string, places: readonly SettledPlace[]): Promise<void> {
-  await adaptersOver(prisma).contestEntryStandings.upsertMany(contestId, places.map((place) => standingOf(contestId, place)));
+  await seedUnit(prisma, async () => adaptersOver(prisma).contestEntryStandings.upsertMany(contestId, places.map((place) => standingOf(contestId, place))));
 }
 
 /**
@@ -37,10 +37,10 @@ export async function writeSettledStandings(prisma: PrismaClient, contestId: str
  */
 export async function writeSettledSlotStandings(prisma: PrismaClient, contestId: string, contestSeasonSlotId: string, places: readonly SettledPlace[]): Promise<void> {
   const writes: ContestEntrySlotStandingWrite[] = places.map((place) => ({ ...standingOf(contestId, place), contestSeasonSlotId }));
-  await adaptersOver(prisma).contestEntrySlotStandings.upsertMany(contestId, writes, []);
+  await seedUnit(prisma, async () => adaptersOver(prisma).contestEntrySlotStandings.upsertMany(contestId, writes, []));
 }
 
 /** Writes the squads' finishes of a settled contest, as settlement writes them (`ChampionshipRepository.replaceContestFinishes`). */
 export async function writeSquadFinishes(prisma: PrismaClient, contestId: string, finishes: readonly ContestSquadFinish[]): Promise<void> {
-  await adaptersOver(prisma).championships.replaceContestFinishes(contestId, finishes);
+  await seedUnit(prisma, async () => adaptersOver(prisma).championships.replaceContestFinishes(contestId, finishes));
 }

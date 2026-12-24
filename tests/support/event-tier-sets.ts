@@ -8,7 +8,7 @@
 import type { PrismaClient } from '@prisma/client';
 import { TierSetKind } from '@poolmaster/shared/domain';
 import { linkTestSlot } from './test-slots';
-import { adaptersOver } from './adapters-over';
+import { adaptersOver, seedUnit } from './adapters-over';
 import { TEST_DATA_FIELD_FACTS } from './fed-facts';
 
 type Db = Parameters<typeof linkTestSlot>[0] & Pick<PrismaClient, 'sportEvent'>;
@@ -54,7 +54,7 @@ export interface TierByHand {
  * profile's (`createDefaultTiers`), never a fixture's own. Answers each tier's id by its key.
  */
 export async function defineTiersByHand(prisma: PrismaClient, slot: TierSetSlot, tiers: readonly TierByHand[]): Promise<Map<string, string>> {
-  await adaptersOver(prisma).sportEventSlotTiers.replace(slot.id, tiers);
+  await seedUnit(prisma, async () => adaptersOver(prisma).sportEventSlotTiers.replace(slot.id, tiers));
   const rows = await prisma.sportEventSlotTier.findMany({ where: { sportEventSlotId: slot.id, setKind: TierSetKind.FIELD }, select: { id: true, tierKey: true } });
   return new Map(rows.map((row) => [row.tierKey, row.id]));
 }
@@ -74,7 +74,7 @@ export interface ValuationByHand {
 export async function valueByHand(prisma: PrismaClient, slot: TierSetSlot, rows: readonly ValuationByHand[]): Promise<void> {
   const tiers = await prisma.sportEventSlotTier.findMany({ where: { sportEventSlotId: slot.id, setKind: TierSetKind.FIELD }, select: { id: true, tierKey: true } });
   const tierIdOf = new Map(tiers.map((tier) => [tier.tierKey, tier.id]));
-  await adaptersOver(prisma).sportEventParticipants.updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries: rows.map((row) => {
+  await seedUnit(prisma, async () => adaptersOver(prisma).sportEventParticipants.updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries: rows.map((row) => {
     const tierId = row.tierKey === undefined ? undefined : tierIdOf.get(row.tierKey);
     if (row.tierKey !== undefined && tierId === undefined) throw new Error(`Slot ${slot.id} has no tier ${row.tierKey}.`);
     return {
@@ -86,6 +86,6 @@ export async function valueByHand(prisma: PrismaClient, slot: TierSetSlot, rows:
         ...(tierId === undefined ? {} : { tier: { sportEventSlotTierId: tierId, tierOrderIndex: row.tierOrderIndex ?? 1 } }),
       },
     };
-  }) });
+  }) }));
 }
 
