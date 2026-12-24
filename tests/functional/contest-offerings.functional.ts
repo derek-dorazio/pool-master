@@ -1,89 +1,45 @@
-import { getEvent, addEventParticipants, autoAssignEventSlotPrices, autoAssignEventSlotTiers, createContest, createParticipant, getContest, getContestOfferingAtSlot, listContestOfferings, listSportLeagues, releaseEvent, type Client } from '@poolmaster/contract/sdk';
-import { ContestOpening, ContestType, Sport } from '@poolmaster/shared/domain';
+import { createContest, getContest, getContestOfferingAtSlot, listContestOfferings } from '@poolmaster/contract/sdk';
+import { ContestOpening, ContestType } from '@poolmaster/shared/domain';
 import { ContestOfferingAtSlotResponseSchema, ContestOfferingListResponseSchema } from '@poolmaster/shared/dto';
-import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent } from './builders';
+import { buildLeagueWithCommissioner, buildRegisteredUser, contestTemplateFor, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
-import { standardPricingFor } from './standard-pricing';
-import { setFieldRows } from './field-rows';
-import { tierSetSlotPath } from './tier-set-slot';
+import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
+import { deleteTestDataLeagues } from '../support/test-data-league';
+import { loadedRaces, releaseRace } from './loaded-race';
 
 // A commissioner's offerings (#2020): each of a league's active templates with the Season slots a
 // contest made from it would cover now. Create contest sends an offering's template, event and
-// starting slot, and the contest it makes covers exactly the offering's slots.
+// starting slot, and the contest it makes covers exactly the offering's slots. The races load as
+// test data documents into a series of the test's own (#3290), which gets its contest types as a
+// migration gives a new league: copies of a seeded series'.
 
 const RUN = `offerings-${Date.now()}`;
-const DRIVERS = ['Larson', 'Byron', 'Bell', 'Blaney', 'Elliott', 'Hamlin'];
 
-const created = {
-  sportEventIds: new Set<string>(),
-  participantIds: new Set<string>(),
-};
-
-async function cleanup(): Promise<void> {
-  const db = getFunctionalPrisma();
-  const eventIds = [...created.sportEventIds];
-  if (eventIds.length) {
-    await db.sportEventSlotParticipantValuation.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
-    await db.sportEventRoundMatch.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventParticipant.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventRound.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventSlotTier.deleteMany({ where: { slot: { sportEventId: { in: eventIds } } } });
-    await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
-  }
-  if (created.participantIds.size) {
-    await db.participant.deleteMany({ where: { id: { in: [...created.participantIds] } } });
-  }
-}
+const created = { sportEventIds: new Set<string>() };
 
 afterAll(async () => {
+  const db = getFunctionalPrisma();
+  await unlinkContestsFromSportEvents(db, [...created.sportEventIds]);
   await cleanupFunctionalData();
-  await cleanup();
+  await deleteTestDataLeagues(db);
   await disconnectFunctionalPrisma();
 });
-
-/** A race in the series with the six drivers on its field, released, tiered and priced when asked. */
-async function race(client: Client, sportLeagueId: string, driverIds: readonly string[], name: string, startDate: string, release: boolean): Promise<string> {
-  const made = await createTestEvent({
-    client,
-    body: { sportLeagueId, championshipYear: 2099, name: `${name} ${RUN}`, startDate, autoLifecycleEnabled: false },
-  });
-  expect(made.response?.status).toBe(201);
-  const eventId = expectDefined(made.data).event.id;
-  created.sportEventIds.add(eventId);
-  if (!release) return eventId;
-  expect((await addEventParticipants({ client, path: { eventId }, body: { participantIds: [...driverIds] } })).data.added).toBe(DRIVERS.length);
-  const upload = await setFieldRows({
-    client,
-    path: { eventId },
-    body: { rows: DRIVERS.map((driver, index) => ({ playerName: `${driver} ${RUN}`, ranking: index + 1 })) },
-  });
-  expect(upload.response?.status).toBe(200);
-  expect((await autoAssignEventSlotTiers({ throwOnError: false, client, path: await tierSetSlotPath(client, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
-  expect((await autoAssignEventSlotPrices({ throwOnError: false, client, path: await tierSetSlotPath(client, eventId), body: await standardPricingFor(client) })).response?.status).toBe(200);
-  await releaseEvent({ client, path: { eventId } });
-  expect((await getEvent({ client, path: { eventId } })).data.event.status).toBe('SCHEDULED');
-  return eventId;
-}
 
 describe('SDK Functional: a commissioner\'s offerings', () => {
   it('offers each active template on the league\'s races, open on a released race and not yet on a draft, names each race\'s next slot, and makes a contest covering exactly the offering\'s slots', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Offer Steward' });
     await promoteToRootAdmin(admin);
     const a = admin.client;
-    const series = expectDefined((await listSportLeagues({ client: a, query: { sport: Sport.AUTO_RACING } })).data).sportLeagues;
-    const nascar = expectDefined(series.find((league) => league.name === 'NASCAR Cup Series'));
-    const driverIds: string[] = [];
-    for (const driver of DRIVERS) {
-      const participant = await createParticipant({ client: a, body: { sportLeagueId: nascar.id, participantType: 'INDIVIDUAL', name: `${driver} ${RUN}` } });
-      const id = expectDefined(participant.data).participant.id;
-      created.participantIds.add(id);
-      driverIds.push(id);
-    }
-    const released = await race(a, nascar.id, driverIds, 'Offer 400', '2099-04-05T19:30:00.000Z', true);
-    const draft = await race(a, nascar.id, driverIds, 'Draft 500', '2099-04-12T19:30:00.000Z', false);
-
+    const { eventIds: [released, draft] } = await loadedRaces(a, getFunctionalPrisma(), {
+      leagueName: `Offer Series ${RUN}`, suffix: RUN,
+      races: [{ externalId: 'offer-400', name: `Offer 400 ${RUN}`, day: 0 }, { externalId: 'draft-500', name: `Draft 500 ${RUN}`, day: 1 }],
+    });
+    created.sportEventIds.add(released).add(draft);
+    await releaseRace(a, released);
+    // The series' formats: its tiered contest type, and a budget and a random draw listing both races.
+    for (const contestType of [ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW]) await contestTemplateFor([released, draft], contestType);
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Offer Chief', leagueName: `Offer Row ${RUN}` });
     const c = commissioner.client;
     const listed = await listContestOfferings({ throwOnError: false, client: c, path: { id: league.id } });
