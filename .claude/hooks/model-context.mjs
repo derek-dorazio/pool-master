@@ -13,7 +13,8 @@
  *     `///` lines;
  *   - the models those link to (relation fields): their "Definitive for" line;
  *   - the concepts doc's lines that name the model: its §2 vocabulary row and the smallest
- *     section that names it, never the whole file (about 60 KB).
+ *     section about it (its heading or opening paragraph names it), never the whole file (about
+ *     60 KB), cut at a paragraph or bullet once past the cap.
  *
  * A model's full comments are shown once per session, so re-reading a file costs little; the
  * one-line "Definitive for" of a linked model is shown each time. The hook is a reminder,
@@ -89,9 +90,34 @@ export function modelsUsedBy(sourceText, models) {
   return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name]) => name);
 }
 
+/** Whether `text` names the model: in backticks, or as the whole word (a heading writes it plain). */
+function names(text, modelName) {
+  return text.includes(`\`${modelName}\``) || new RegExp(`\\b${modelName}\\b`).test(text);
+}
+
+/** A section's opening paragraph: its lines up to the first blank line or list item; none when it opens with a list. */
+function leadOf(text) {
+  const lead = [];
+  for (const line of text.split('\n')) {
+    if (line.trim() === '' || /^\s*([-*]|\d+\.) /.test(line)) break;
+    lead.push(line);
+  }
+  return lead.join('\n');
+}
+
+/** `text` cut to at most `most` characters at the last paragraph or bullet that ends within it (#2859). */
+function cutAtBoundary(text, most) {
+  const head = text.slice(0, most);
+  const boundary = Math.max(head.lastIndexOf('\n\n'), head.lastIndexOf('\n- '));
+  return (boundary > 0 ? head.slice(0, boundary) : head).trimEnd();
+}
+
 /**
  * The concepts doc's text that names a model: every table row naming it in backticks, and the
- * smallest `###` section (outside the vocabulary tables) that does, capped in length.
+ * `###` section (outside the vocabulary tables) that is about it, capped in length. A section is
+ * about the model when its heading or first paragraph names it; the smallest such section is
+ * shown, and only when none is does the smallest section that names it in passing stand in (#2859).
+ * A text past the cap is cut at a paragraph or bullet boundary, never mid-sentence.
  */
 export function conceptsFor(conceptsText, modelName) {
   const token = `\`${modelName}\``;
@@ -109,13 +135,15 @@ export function conceptsFor(conceptsText, modelName) {
   }
   const naming = sections
     .map((section) => ({ ...section, text: section.lines.join('\n').trim() }))
-    .filter((section) => section.text.includes(token))
-    .sort((a, b) => a.text.length - b.text.length);
+    .filter((section) => section.text.includes(token) || names(section.heading, modelName));
+  const isAbout = (section) => names(section.heading, modelName) || names(leadOf(section.text), modelName);
+  const bySize = (a, b) => a.text.length - b.text.length;
+  const chosen = [...naming.filter(isAbout).sort(bySize), ...naming.filter((section) => !isAbout(section)).sort(bySize)][0];
   const parts = [];
   if (rows.length > 0) parts.push(rows.join('\n'));
-  if (naming.length > 0) parts.push(`*${naming[0].heading}*:\n${naming[0].text}`);
+  if (chosen) parts.push(`*${chosen.heading}*:\n${chosen.text}`);
   const text = parts.join('\n\n');
-  return text.length > MAX_CONCEPT_CHARS ? `${text.slice(0, MAX_CONCEPT_CHARS)}\n… (cut; read ${CONCEPTS} *${naming[0]?.heading ?? 'Vocabulary'}*)` : text;
+  return text.length > MAX_CONCEPT_CHARS ? `${cutAtBoundary(text, MAX_CONCEPT_CHARS)}\n… (cut; read ${CONCEPTS} *${chosen?.heading ?? 'Vocabulary'}*)` : text;
 }
 
 /** The context shown for a file, leaving out models this session has already seen. */

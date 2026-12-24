@@ -82,6 +82,51 @@ describe('model context hook', () => {
     assert.doesNotMatch(text, /A league is a tenant/);
   });
 
+  it('prefers a section whose heading names the model over a shorter one that names it only in passing (#2859)', () => {
+    const doc = [
+      '### Contest',
+      '',
+      'A league\'s game on one or more events: who may enter, how it is scored and when it settles. Its entries are its squads\' picks, and its status moves through one owner.',
+      '',
+      '### Words that mean more than one thing',
+      '',
+      '- **Field**: a `Contest`\'s pickable rows.',
+    ].join('\n');
+    const text = conceptsFor(doc, 'Contest');
+    assert.match(text, /^\*Contest\*:\nA league's game/);
+    assert.doesNotMatch(text, /Words that mean more than one thing/);
+  });
+
+  it('falls back to the smallest section that names the model in passing when none is about it', () => {
+    const doc = [
+      '### Entries and picks',
+      '',
+      'What a squad picks.',
+      '',
+      '- A pick is in one `Contest`, and this section runs on a little longer than the other one does.',
+      '',
+      '### Squads',
+      '',
+      'A league member\'s team.',
+      '',
+      '- It enters a `Contest`.',
+    ].join('\n');
+    const text = conceptsFor(doc, 'Contest');
+    assert.match(text, /^\*Squads\*:/);
+    assert.doesNotMatch(text, /Entries and picks/);
+  });
+
+  it('cuts a text past the cap at the end of a whole paragraph or bullet, never mid-sentence (#2859)', () => {
+    const paragraph = (n) => `Paragraph ${String(n)} about the \`Contest\` model, written out at length so that several of them run past the cap. ${'More words. '.repeat(12)}`;
+    const doc = ['### Contest', '', ...Array.from({ length: 12 }, (_unused, n) => [paragraph(n + 1), '']).flat()].join('\n');
+    const text = conceptsFor(doc, 'Contest');
+    const [kept, note] = text.split('\n… (cut; read ');
+    assert.ok(note?.startsWith('rules/domain-model-concepts.md *Contest*'));
+    assert.ok(kept.length <= 1800);
+    assert.match(kept, /More words\.$/);
+    assert.doesNotMatch(kept, /Paragraph 12/);
+  });
+
   it("gives a used model's full comments and a linked model's Definitive for line, and quotes the Model-question rule", () => {
     const { text, shown } = contextFor({ sourceText: 'await prisma.sportEvent.findMany({})', schemaText: schema, conceptsText: concepts });
     assert.deepEqual(shown, ['SportEvent']);
