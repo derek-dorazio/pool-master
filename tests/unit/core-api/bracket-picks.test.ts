@@ -44,6 +44,7 @@ import {
   sixTeamByeBracket,
   thirdPlaceBracket,
   withResults,
+  type GameResult,
 } from '../../support/bracket-fixtures';
 import { roundSlot, weekRoundSlot } from '../../support/round-slots';
 
@@ -230,15 +231,15 @@ describe('scoreBracketPicks — a third-place game', () => {
   // 1, 2, 4 and 8 points for a correct pick in rounds 1 to 4; the third-place game is round 3.
   const SETTINGS: KnockoutRoundPointsSettings = { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 };
   const picks = [pick(1, 'T1'), pick(2, 'T5'), pick(3, 'T2'), pick(4, 'T6'), pick(5, 'T5'), pick(6, 'T2'), pick(7, 'T1'), pick(8, 'T2')];
-  const quarterfinals: Array<[number, { winner: typeof HOME | typeof AWAY }]> = [[1, { winner: HOME }], [2, { winner: AWAY }], [3, { winner: HOME }], [4, { winner: AWAY }]];
+  const quarterfinals: Array<[number, GameResult]> = [[1, { winner: HOME }], [2, { winner: AWAY }], [3, { winner: HOME }], [4, { winner: AWAY }]];
   // T5 beats T1 and T2 beats T6, as the entry picked: T1 and T6 go to the third-place game.
-  const semifinals: Array<[number, { home: string; away: string; winner: typeof HOME | typeof AWAY }]> = [[5, { home: 'T1', away: 'T5', winner: AWAY }], [6, { home: 'T2', away: 'T6', winner: HOME }]];
+  const semifinals: Array<[number, GameResult]> = [[5, { home: 'T1', away: 'T5', winner: AWAY }], [6, { home: 'T2', away: 'T6', winner: HOME }]];
   const outcomeOf = (bracket: ReturnType<typeof thirdPlaceBracket>, matchNumber: number) => scoreBracketPicks(bracket, picks, EIGHT_SEEDS, SETTINGS).picks.get(`m${matchNumber}`)?.outcome;
 
   it('leaves a third-place pick of a semifinal loser pending until that game is played, then scores it', () => {
     const afterSemifinals = withResults(thirdPlaceBracket(), new Map([...quarterfinals, ...semifinals]));
-    const afterThirdPlace = withResults(thirdPlaceBracket(), new Map([...quarterfinals, ...semifinals, [7, { home: 'T1', away: 'T6', winner: HOME }]]));
-    const lostThirdPlace = withResults(thirdPlaceBracket(), new Map([...quarterfinals, ...semifinals, [7, { home: 'T1', away: 'T6', winner: AWAY }]]));
+    const afterThirdPlace = withResults(thirdPlaceBracket(), new Map<number, GameResult>([...quarterfinals, ...semifinals, [7, { home: 'T1', away: 'T6', winner: HOME }]]));
+    const lostThirdPlace = withResults(thirdPlaceBracket(), new Map<number, GameResult>([...quarterfinals, ...semifinals, [7, { home: 'T1', away: 'T6', winner: AWAY }]]));
 
     expect(outcomeOf(afterSemifinals, 7)).toBe(PickOutcome.PENDING);
     expect(outcomeOf(afterThirdPlace, 7)).toBe(PickOutcome.CORRECT);
@@ -246,7 +247,7 @@ describe('scoreBracketPicks — a third-place game', () => {
   });
 
   it('busts a third-place pick once its team wins its semifinal or goes out before it, since neither plays that game', () => {
-    const wonSemifinal = withResults(thirdPlaceBracket(), new Map([...quarterfinals, [5, { home: 'T1', away: 'T5', winner: HOME }]]));
+    const wonSemifinal = withResults(thirdPlaceBracket(), new Map<number, GameResult>([...quarterfinals, [5, { home: 'T1', away: 'T5', winner: HOME }]]));
     const outEarly = withResults(thirdPlaceBracket(), new Map([[1, { winner: AWAY }]]));
 
     expect(outcomeOf(wonSemifinal, 7)).toBe(PickOutcome.BUSTED);
@@ -254,7 +255,7 @@ describe('scoreBracketPicks — a third-place game', () => {
   });
 
   it('keeps a wrong semifinal pick busted after its team also loses the third-place game', () => {
-    const played = withResults(thirdPlaceBracket(), new Map([...quarterfinals, [5, { home: 'T1', away: 'T5', winner: HOME }], [6, { home: 'T2', away: 'T6', winner: HOME }], [7, { home: 'T5', away: 'T6', winner: AWAY }]]));
+    const played = withResults(thirdPlaceBracket(), new Map<number, GameResult>([...quarterfinals, [5, { home: 'T1', away: 'T5', winner: HOME }], [6, { home: 'T2', away: 'T6', winner: HOME }], [7, { home: 'T5', away: 'T6', winner: AWAY }]]));
 
     expect(outcomeOf(played, 5)).toBe(PickOutcome.BUSTED);
   });
