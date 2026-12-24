@@ -121,7 +121,7 @@ describe('SDK Functional: Basketball knockout scoring', () => {
     const season = headToHeadSeason(conference, calendar, {
       teams: FIELD.map((team) => ({ externalId: team.name, name: `${team.name} ${RUN}` })),
       events: [classic],
-      seats: [{ eventExternalId: classic.externalId, seats: FIELD.map((team) => ({ teamExternalId: team.name, seedGroupCode: 'LEAGUE', conferenceCode: null, seed: team.seed, playIn: null })), seedGroupNames: [], playInLinks: [] }],
+      seats: [{ eventExternalId: classic.externalId, seats: FIELD.map((team) => ({ teamExternalId: team.name, seedGroupCode: 'LEAGUE', conferenceCode: null, seed: team.seed, playIn: null, unseeded: null })), seedGroupNames: [], playInLinks: [] }],
     });
     const gameOf = (gameExternalId: string) => ({ eventExternalId: classic.externalId, gameExternalId });
     await season.load(a);
