@@ -8,7 +8,7 @@ import {
 } from '../../../packages/core-api/src/modules/scoring-families/finish-position/race-result-service';
 import { eventStoresRaceResults } from '../../../packages/core-api/src/modules/scoring-families/race-results';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
-import { eventRebuildJob, eventLiveStandingsJob } from '../../support/recording-leaderboard-rebuilds';
+import { eventLiveStandingsJob } from '../../support/recording-leaderboard-rebuilds';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import type { RaceSessionUpdate } from '@poolmaster/shared/dto';
 import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
@@ -328,7 +328,7 @@ describe('RaceResultService — leaderboard rebuild (#1466)', () => {
     await service.applyResults(event.id, { isOfficial: true, rows: FULL_ORDER });
 
     // The race's Game moved, so its slot's status is refreshed with it (#2013).
-    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id, adminStart()), eventLiveStandingsJob(event.id, adminStart())]);
+    expect(store.backgroundJobs).toEqual([ eventLiveStandingsJob(event.id, adminStart())]);
     expect(domainEvents.changedSportEventIds).toEqual([event.id]);
   });
 

@@ -34,7 +34,6 @@ import { LeagueStatus,
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
-import { LeaderboardRebuildSubject, rebuildLeaderboardsJob } from '../../../packages/core-api/src/modules/contests/leaderboard-rebuild-job-requests';
 import { buildContest, buildCoveredSlot } from '../../factories';
 import {
   fakeContestConfigurationRepo,
@@ -403,14 +402,13 @@ describe('ContestSettlementService.settleContest — a field contest on one even
     expect(waitingOn).not.toHaveBeenCalled();
   });
 
-  it('writes the event\'s board rebuild with the frozen standings and wakes the runner once for it, besides the wake for the contest\'s completion', async () => {
+  it('writes the event\'s live standings job with the frozen standings and wakes the runner once for it, besides the wake for the contest\'s completion', async () => {
     const w = world();
     w.finish(SLOT);
 
     await settle(w);
 
     expect(w.eventStandingWrites.mock.calls.map(([, , jobs]) => jobs)).toEqual([[
-      viaJobHandler(() => rebuildLeaderboardsJob(w.queue, LeaderboardRebuildSubject.EVENT, MASTERS)),
       expect.objectContaining({ type: BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, payload: { sportEventId: MASTERS } }),
     ]]);
     expect(w.wakes).toHaveBeenCalledTimes(2);
@@ -556,7 +554,6 @@ describe('ContestSettlementService.settleContest — a cancelled slot counts for
     expect([w.slotStandings, w.standings]).toEqual([[], []]);
     expect(w.eventStandingWrites).not.toHaveBeenCalled();
     expect(w.moves.map(({ contestId, to }) => [contestId, to])).toEqual([['majors', ContestStatus.COMPLETED]]);
-    expect(w.moves[0]?.jobs).toContainEqual(viaJobHandler(() => rebuildLeaderboardsJob(w.queue, LeaderboardRebuildSubject.CONTEST, 'majors')));
   });
 
   it('counts a bracket contest whose every slot is cancelled not completed when another settle completed it first', async () => {

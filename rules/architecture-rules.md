@@ -361,8 +361,7 @@ holding an event as its write left it passes it in, and no step reads it again.
   Game's lock in its insert (`gameLockOf`, the owner `refreshEventLocks` also uses, #3376), but
   still dates its slots, works out its slot locks and tiebreaker games, and moves the locks of
   Games it re-times, by job (`SPORT_EVENT_BRACKET_WRITTEN`): those are writes per round, which the
-  request budget cannot hold; #2833 owns them. A sync
-  that still commits each write (#3005) derives in a unit of its own. No status is moved by a job:
+  request budget cannot hold; #2833 owns them. No status is moved by a job:
   #3119 dropped the status refresh job types.
 
 ### Status bubbles up in the writer's unit of work
@@ -953,15 +952,15 @@ when it answers and roll back together when it throws, so no failure leaves half
 - **A write outside one throws** `WriteOutsideUnitOfWorkError` (a 500 coded
   `WRITE_OUTSIDE_UNIT_OF_WORK`, logged with the route, the model and the operation): a GET that
   writes, or a timer that forgot its unit of work, fails loudly instead of committing part of
-  something. The named exception is a read that stores what it derived from committed rows (a
-  stale leaderboard it computed again): `storeFromRead(reason, …)`.
+  something. A read keeps what it derived in memory (the leaderboard cache, #3114), never in a
+  row.
 - **Nothing leaves the process inside one.** A provider fetch, a password hash or a signing
   certificate fetch runs before it; a CDN purge, a runner kick and a cache forget run after the
   commit (`afterCommit`), and never after a rollback. Email is queued as rows in the same
-  transaction and sent after it. Work that calls out between its writes commits each write alone
-  until it is split into fetch, then one unit of work: `writesCommitOneByOne(reason, …)`, whose
-  reason names the ticket that splits it; the job types still on that list are
-  `JOB_COMMITS_EACH_WRITE`. Every adapter that leaves the process (the sports data provider, the
+  transaction and sent after it. No job commits each write alone: each one that
+  calls out fetches first, then writes in one unit of work. `writesCommitOneByOne(reason, …)` is
+  left for work that is no job and no route: a batch loop whose every batch is one statement (the
+  nightly cleanup) and the claims and marks around a send (the email sender). Every adapter that leaves the process (the sports data provider, the
   mail provider, SNS, the CDN) wraps its one transport call in `leavingTheProcess(what, …)`
   (`core/outbound.ts`), the one way out: inside a unit of work it throws
   `OutboundCallInUnitOfWorkError` (`OUTBOUND_CALL_IN_UNIT_OF_WORK`) before the call starts. There is

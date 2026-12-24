@@ -79,9 +79,12 @@ function eventOf(league: SportDataLeague, event: SportDataEvent): HeadToHeadEven
   const { slotKey: eventSlotKey } = event;
   const slotKeys = event.roundSlotKeys ?? (eventSlotKey === undefined ? [] : Array.from({ length: event.rounds }, () => eventSlotKey));
   if (slotKeys.length === 0) throw new Error(`${event.name} names no slot`);
+  // A seated event's seeds are its seats' (`headToHeadSeatsOf`); one with no seats states the file's seeds on its field (#3722).
+  const seated = event.roundSlotKeys !== undefined;
   const field: HeadToHeadFieldTeam[] = event.field.map((entry) => ({
     externalId: entry.player,
     ...(entry.ranking !== undefined && { ranking: entry.ranking }),
+    ...(!seated && entry.seed !== undefined && entry.seed !== null && { seed: entry.seed }),
   }));
   // A round, not the event, plays series or single games: a one-game final follows two-legged ties.
   const seriesRounds = new Set((event.matches ?? []).filter((match) => (match.games ?? []).length > 0).map((match) => match.roundNumber));

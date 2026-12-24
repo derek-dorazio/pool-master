@@ -1,0 +1,74 @@
+# The season suite gate: the required `season-suite` check, run on a branch by hand
+# (workflow_dispatch) rather than on every push. Derek 2026-12-23 (#3260): the full-season suite
+# runs when a pull request is opened and again before merge, not on each review-fix push.
+#
+# STEP ONE OF TWO. Until the second step, ci.yml still runs the season rows on every pull request
+# push and reports `season-suite` itself; this workflow exists first so that a run dispatched on a
+# pull request's branch can be shown to satisfy the required check on that branch's head before
+# ci.yml stops reporting it (the architecture review's condition). workflow_dispatch only starts a
+# workflow that is on the default branch, so it has to land before it can be tried.
+#
+# Dispatch: gh api -X POST repos/{owner}/{repo}/actions/workflows/season-gate.yml/dispatches -f ref=<branch>
+name: Season suite gate
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # The coverage row reads whether each pending entry's ticket is still open.
+  issues: read
+
+# One run per branch: a newer dispatch replaces the older one, so a re-run never queues behind a
+# stale run.
+concurrency:
+  group: season-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      season: ${{ steps.classify.outputs.season }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Classify the changed areas
+        id: classify
+        uses: ./.github/actions/changed-areas
+        with:
+          # A branch is diffed against its merge base with main, as its pull request is. On main
+          # itself there is nothing to diff against, so every row runs.
+          diff: ${{ github.ref == 'refs/heads/main' && 'none' || 'merge-base' }}
+          base-ref: main
+          all-or-nothing: ${{ github.ref == 'refs/heads/main' }}
+
+  season-rows:
+    name: season
+    needs: [changes]
+    # An unfinished `changes` leaves `season` empty, and `!= 'false'` runs the rows (#778).
+    if: ${{ !cancelled() && needs.changes.outputs.season != 'false' }}
+    uses: ./.github/workflows/season.yml
+
+  # The required check. `always()`, so it reports on every run and is never a skipped job (a skipped
+  # required check counts as passing). Green only when the rows passed, or when `changes` finished
+  # and found nothing the season suite covers.
+  season-suite:
+    name: season-suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [changes, season-rows]
+    if: ${{ always() }}
+    steps:
+      - name: Every season row passed, or the change touches nothing the suite covers
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          SEASON: ${{ needs.changes.outputs.season }}
+          ROWS: ${{ needs.season-rows.result }}
+        run: |
+          echo "changes: $CHANGES (season: ${SEASON:-unknown}), season rows: $ROWS"
+          if [ "$ROWS" = success ]; then exit 0; fi
+          [ "$ROWS" = skipped ] && [ "$CHANGES" = success ] && [ "$SEASON" = false ]

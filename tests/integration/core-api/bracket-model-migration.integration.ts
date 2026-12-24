@@ -1,3 +1,4 @@
+import { StartPrecision } from '@poolmaster/shared/domain';
 /**
  * The bracket model migration 034500 seeds (#2182) against real Postgres: each league's seed groups
  * in order, each linked to the conference whose teams it seeds; each postseason's seats
@@ -118,7 +119,7 @@ describe('postseason bracket seats (migration 034500)', () => {
     const definition = await prisma.sportLeagueCompetitionSlot.findUniqueOrThrow({ where: { sportLeagueId_key: { sportLeagueId: LEAGUES.mlb, key: 'QUARTERFINAL' } }, select: { id: true } });
     const season = await prisma.sportLeagueSeasonCompetitionSlot.findFirstOrThrow({ where: { sportLeagueCompetitionSlotId: definition.id }, select: { sportLeagueSeasonId: true } });
     const created = await new PrismaSportLeagueSeasonRepository(prisma).createTestSlot({
-      sportLeagueId: LEAGUES.mlb, sportLeagueSeasonId: season.sportLeagueSeasonId, slotDefinitionId: definition.id, label: 'Bracket seats', startsAt: new Date('2026-10-01T00:00:00.000Z'), endsAt: null,
+      sportLeagueId: LEAGUES.mlb, sportLeagueSeasonId: season.sportLeagueSeasonId, slotDefinitionId: definition.id, label: 'Bracket seats', start: { at: new Date('2026-10-01T00:00:00.000Z'), precision: StartPrecision.DATE_TIME }, end: null,
     });
     if (created.outcome !== 'CREATED') throw new Error(`Expected CREATED, got ${created.outcome}`);
     try {

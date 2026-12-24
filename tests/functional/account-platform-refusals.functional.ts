@@ -1,3 +1,4 @@
+import { StartPrecision } from '@poolmaster/shared/domain';
 import {
   createPlatformPricingProfile,
   createPlatformTierProfile,
@@ -15,12 +16,14 @@ import {
 } from '@poolmaster/contract/sdk';
 import { ContestType, ProviderCode, Sport } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
-import { addRunSportLeague, attachContestEvent, buildLeagueWithCommissioner, buildRegisteredUser, createTestEvent, promoteToRootAdmin, seedContestFixture, type RegisteredUserContext } from './builders';
+import { addRunSportLeague, attachContestEvent, buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, seedContestFixture, type RegisteredUserContext } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { deleteTestSportLeagues } from '../support/test-slots';
 import { insertTestSportLeague } from '../support/test-sport-league';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
+import { deleteTestDataLeagues } from '../support/test-data-league';
+import { loadedRaces } from './loaded-race';
 
 // Account, billing and platform refusals no API test asserted (#2687): each request is refused
 // with its own code and changes nothing. Every test names the rule it proves.
@@ -33,10 +36,9 @@ afterAll(async () => {
   if (created.sportEventIds.size) {
     const eventIds = [...created.sportEventIds];
     await unlinkContestsFromSportEvents(db, eventIds);
-    await db.sportEventRound.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
   }
   await cleanupFunctionalData();
+  await deleteTestDataLeagues(db);
   if (created.sportLeagueIds.size) await deleteTestSportLeagues(db, [...created.sportLeagueIds]);
   await disconnectFunctionalPrisma();
 });
@@ -181,7 +183,7 @@ describe('Root admin platform refusals (#2687)', () => {
       throwOnError: false,
       client: admin.client,
       path: { sportLeagueId },
-      body: { slotDefinitionId: randomUUID(), label: 'No Season', startsAt: '2099-03-01T12:00:00.000Z' },
+      body: { slotDefinitionId: randomUUID(), label: 'No Season', start: { at: '2099-03-01T12:00:00.000Z', precision: StartPrecision.DATE_TIME } },
     });
 
     expectFunctionalError(slot, { status: 422, code: 'SPORT_LEAGUE_HAS_NO_SEASON' });
@@ -189,9 +191,8 @@ describe('Root admin platform refusals (#2687)', () => {
 
   it('refuses deleting an event a contest runs on with 409 EVENT_HAS_CONTESTS, keeping the event', async () => {
     const admin = await rootAdmin();
-    const sportLeagueId = await runLeague(Sport.GOLF, 'Contested League');
-    const made = await createTestEvent({ client: admin.client, body: { sportLeagueId, championshipYear: 2026, name: `Contested ${RUN}`, startDate: '2026-12-28T12:00:00.000Z' } });
-    const eventId = expectDefined(made.data).event.id;
+    // A race loaded as test data documents into a series of the test's own (#3290).
+    const { eventIds: [eventId] } = await loadedRaces(admin.client, getFunctionalPrisma(), { leagueName: `Contested League ${RUN}`, suffix: RUN, races: [{ externalId: 'contested', name: `Contested ${RUN}`, day: 0 }] });
     created.sportEventIds.add(eventId);
     const { league } = await buildLeagueWithCommissioner();
     const { contestId } = await seedContestFixture(league.id, { name: `On the event ${RUN}`, contestType: ContestType.TIERED, status: 'OPEN' });

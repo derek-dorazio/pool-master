@@ -81,47 +81,20 @@ jobs:
         with:
           # The merge base needs history on both sides; a shallow clone has neither.
           fetch-depth: 0
-      - name: List the files this pull request changes
-        if: github.event_name == 'pull_request'
-        run: |
-          BASE="origin/${{ github.base_ref }}"
-          git fetch --no-tags origin "${{ github.base_ref }}"
-          # Diff against the merge base, not the base tip: otherwise every commit landing on main
-          # while the PR is open shows up as "changed by this PR".
-          MERGE_BASE=$(git merge-base "$BASE" HEAD)
-          echo "merge base: $MERGE_BASE"
-          git diff --name-only "$MERGE_BASE" HEAD > changed-files.txt
-          wc -l < changed-files.txt
-      # #778 — a push to main is diffed against the last main run that passed, not the previous
-      # commit. A run replaced while pending, or one that failed, never passed, so its commits
-      # stay in this diff and are tested and deployed by this run. When the base can't be found,
-      # the empty list runs everything.
-      - name: List the files changed since the last successful main run
-        if: github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          BASE=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" \
-            --jq '.workflow_runs[0].head_sha // empty' || true)
-          echo "last successful main run: ${BASE:-none}"
-          if [ -n "$BASE" ] && git merge-base --is-ancestor "$BASE" HEAD; then
-            git diff --name-only "$BASE" HEAD > changed-files.txt
-          else
-            : > changed-files.txt
-          fi
-          wc -l < changed-files.txt
-      # A deploy tests everything it ships: an empty list runs every job.
-      - name: List no files, so a deploy runs every job
-        if: github.event_name == 'workflow_dispatch'
-        run: ': > changed-files.txt'
       - name: Classify the changed areas
         id: classify
-        # On main, only a documentation-only push skips anything (#778). A PR into a UI batch
-        # branch is refused here unless it is web-app only, and skips the browser e2e.
-        run: >-
-          node scripts/ci-changed-areas.mjs changed-files.txt
-          ${{ github.event_name != 'pull_request' && '--all-or-nothing' || '' }}
-          ${{ startsWith(github.base_ref, 'ui-batch/') && '--ui-batch' || '' }}
+        uses: ./.github/actions/changed-areas
+        with:
+          # A pull request is diffed against its merge base; a push to main against the last
+          # successful main run (#778); a deploy (workflow_dispatch) tests everything it ships,
+          # so it lists no files and runs every job (#281).
+          diff: ${{ github.event_name == 'pull_request' && 'merge-base' || github.event_name == 'push' && 'last-main-success' || 'none' }}
+          base-ref: ${{ github.base_ref }}
+          # On main, only a documentation-only push skips anything (#778). A PR into a UI batch
+          # branch is refused here unless it is web-app only, and skips the browser e2e.
+          all-or-nothing: ${{ github.event_name != 'pull_request' }}
+          ui-batch: ${{ startsWith(github.base_ref, 'ui-batch/') }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
   # Repo-wide gates: the published contract and the model/rule guards. Scope is the
   # whole repository, so this blocks both service and web work.
@@ -955,6 +928,9 @@ jobs:
       # #1181 — core-api keeps public reads (event pages, sport leagues, templates) 30 seconds by
       # default; this lane keeps none, since the journeys read them right after the write they check.
       PUBLIC_READ_CACHE_TTL_MS: '0'
+      # #3114 — a board whose results moved is computed before it answers, never served late: the
+      # journeys read a board right after the write that changes it.
+      LEADERBOARD_CACHE_MAX_STALE_MS: '0'
       # #2404 — every journey signs in and signs up from this one runner, in parallel, so the
       # per-address and per-account sign-in limits would refuse the later ones.
       SIGN_IN_PER_ADDRESS_PER_MIN: '10000'

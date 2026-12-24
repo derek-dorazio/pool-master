@@ -19,8 +19,7 @@ import { errorMessageWithCause } from '../../core/error-message';
 import type { JobStarts } from '../../core/job-start';
 import { jobDeferredUntilOf, jobErrorTypeOf } from './job-error-type';
 import { outsideRequest } from '../../core/request-scope';
-import { afterCommit, writesCommitOneByOne } from '../../core/unit-of-work';
-import { COMMITS_EACH_WRITE_REASON, JOB_COMMITS_EACH_WRITE } from './job-units-of-work';
+import { afterCommit } from '../../core/unit-of-work';
 import { BACKGROUND_JOB_PAYLOADS, type BackgroundJobPayload } from './background-job-payloads';
 import { DISCARD_BACKGROUND_JOB, QueuesJobs, RunAgainLater, type BackgroundJobAnswer, type BackgroundJobEnd } from './background-job-outcome';
 
@@ -374,17 +373,14 @@ export class BackgroundJobRunner {
           : await this.runParts(await this.options.starts.runJobHandler(() => handler.parts(parsed.data, context)), context, refs);
       const run = () => this.options.starts.runJobHandler(write);
       // The jobs the answer queues and its outcome commit together: a try that lost its claim
-      // queues none. Where the handler's writes share that unit of work (every job but the ones
-      // still committing each write), a handler that throws leaves nothing behind either.
+      // queues none. The handler's writes share that unit of work (#3005), so a handler that throws
+      // leaves nothing behind either.
       const record = async (answer: BackgroundJobAnswer): Promise<BackgroundJobEnd> => {
         const end = await this.recordOutcome(job, answer);
         if (end === null) throw new ClaimLostError();
         return end;
       };
-      const outcome = await (JOB_COMMITS_EACH_WRITE[job.type]
-        ? writesCommitOneByOne(COMMITS_EACH_WRITE_REASON, run).then((answer) => this.options.unitOfWork.run(() => record(answer)))
-        : this.options.unitOfWork.run(async () => record(await run()))
-      ).catch((err: unknown) => {
+      const outcome = await this.options.unitOfWork.run(async () => record(await run())).catch((err: unknown) => {
         if (err instanceof ClaimLostError) return null;
         throw err;
       });

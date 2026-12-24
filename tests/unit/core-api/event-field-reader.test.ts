@@ -59,7 +59,7 @@ describe('EventFieldReader', () => {
     expect(batched.batchedFieldReads()).toBe(batched);
   });
 
-  it('serves a field from the cache it is handed, alone or batched, without reading it again', async () => {
+  it('serves a field from the cache it is handed without reading it again, while a fan-out reads it now', async () => {
     const { masters, ana, sportEvents, field } = setup();
     const reader = new EventFieldReader({ now: () => new Date(), sportEvents, field, fieldCache: new ReadCache<SportEventParticipantView[]>() });
 
@@ -67,7 +67,25 @@ describe('EventFieldReader', () => {
     ana.seedNumber = 0;
 
     expect(names(await reader.listCachedEventParticipants(masters.id))).toEqual(['Ben', 'Ana']);
-    expect(names(await reader.batchedFieldReads().listCachedEventParticipants(masters.id))).toEqual(['Ben', 'Ana']);
+    expect(names(await reader.batchedFieldReads().listCachedEventParticipants(masters.id))).toEqual(['Ana', 'Ben']);
+  });
+
+  it('reads the field afresh once the event\'s results version moves, as a results write on any task moves it, without waiting out the TTL', async () => {
+    const { masters, ana, sportEvents, reader } = setup();
+
+    await reader.listCachedEventParticipants(masters.id);
+    ana.seedNumber = 0;
+    expect(names(await reader.listCachedEventParticipants(masters.id))).toEqual(['Ben', 'Ana']);
+
+    await sportEvents.markResultsChanged([masters.id], []);
+
+    expect(names(await reader.listCachedEventParticipants(masters.id))).toEqual(['Ana', 'Ben']);
+  });
+
+  it('refuses a cached read of an unknown event with 404 EVENT_NOT_FOUND and keeps nothing for it', async () => {
+    const { reader } = setup();
+
+    await expect(reader.listCachedEventParticipants('missing-event')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
   });
 
   it('reads an event\'s player rows now, passing the contest\'s covered slots to value them, alone or in a fan-out, and refuses an unknown event with 404 EVENT_NOT_FOUND', async () => {

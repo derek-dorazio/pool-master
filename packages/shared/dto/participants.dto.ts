@@ -40,8 +40,7 @@ export type ParticipantDto = z.infer<typeof ParticipantDtoSchema>;
 
 /** Filters narrow the list; nothing pages it (§16). */
 export const ParticipantListQuerySchema = z.object({
-  q: z.string().optional().describe('Case-insensitive text matched against name, first, last and short name, and a team\'s abbreviation.'),
-  sportLeagueId: z.uuid().optional().describe('Only participants of this sport league.'),
+  sportLeagueId: z.uuid().describe('The sport league whose participants are listed.'),
 }).describe('Filters for the participant catalog.');
 export type ParticipantListQuery = z.infer<typeof ParticipantListQuerySchema>;
 

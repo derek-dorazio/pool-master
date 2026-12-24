@@ -28,7 +28,7 @@ import { jobDeferredUntilOf } from '../../background-jobs/job-error-type';
  * feed failure the ledger recorded, this one the run's job must fail on, so its retry marks the
  * run interrupted.
  */
-export class SyncRunOutcomeUnrecordedError extends Error {
+class SyncRunOutcomeUnrecordedError extends Error {
   constructor(readonly syncRunId: string, cause: unknown) {
     super(`The outcome of sync run ${syncRunId} could not be recorded`, { cause });
     this.name = 'SyncRunOutcomeUnrecordedError';
@@ -246,36 +246,10 @@ export class ProviderSyncRunLedger {
   }
 
   /**
-   * Runs one submitted run's feed and records its outcome. `backgroundJobId` names the job that
-   * picked up a run submitted before it (an admin's sync, #1819), so Activity opens its runs.
-   * A run another writer moved first is not run (`SyncRunAlreadyMovedError`), and one another
-   * writer ended while the feed ran keeps that outcome, with no finding checked.
-   */
-  async executeFeedRun(
-    syncRun: ProviderSyncRun,
-    run: () => Promise<IngestionJobRecord | IngestionJobRecord[]>,
-    options: { backgroundJobId?: string } = {},
-  ): Promise<IngestionJobRecord> {
-    const startedAt = await this.startFeedRun(syncRun, options);
-    let job: IngestionJobRecord;
-    try {
-      const result = await run();
-      const first = Array.isArray(result) ? result.at(0) : result;
-      if (!first) {
-        throw new Error('Sync execution completed without an ingestion job result.');
-      }
-      job = first;
-      await this.recordFeedRun(syncRun, startedAt, job);
-    } catch (error) {
-      await this.failFeedRun(syncRun, startedAt, error);
-      throw error;
-    }
-    return job;
-  }
-
-  /**
-   * Starts a submitted run's feed: SUBMITTED to IN_PROGRESS, naming the job that picked it up.
-   * Answers when it started. A run another writer moved first is not started (`SyncRunAlreadyMovedError`).
+   * Starts a submitted run's feed: SUBMITTED to IN_PROGRESS, naming the job that picked it up
+   * (`backgroundJobId`; for a run submitted before its job, an admin's sync, #1819, so Activity
+   * opens its runs). Answers when it started. A run another writer moved first is not started
+   * (`SyncRunAlreadyMovedError`).
    */
   async startFeedRun(syncRun: ProviderSyncRun, options: { backgroundJobId?: string } = {}): Promise<Date> {
     const startedAt = this.now();

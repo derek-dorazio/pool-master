@@ -159,6 +159,10 @@ function echoUpdate() {
 
 const one = () => jest.fn().mockResolvedValue(null);
 const many = () => jest.fn().mockResolvedValue([]);
+
+const FAKE_LEADERBOARD_TIME = new Date('2026-01-01T00:00:00.000Z');
+/** How many leaderboard key reads the fakes have answered: each one's results moment. */
+let leaderboardKeyReads = 0;
 const nothing = () => jest.fn().mockResolvedValue(undefined);
 
 export function fakeUserRepo(overrides: Partial<UserRepository> = {}): UserRepository {
@@ -452,6 +456,8 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     findSlotStartTiming: jest.fn().mockResolvedValue(null),
     findHandEntryState: jest.fn().mockResolvedValue(null),
     markResultsChanged: jest.fn().mockResolvedValue(undefined),
+    findResultsVersions: jest.fn().mockResolvedValue([]),
+    markScheduleChanged: jest.fn().mockResolvedValue(undefined),
     findNameShape: jest.fn().mockResolvedValue(null),
     writeFacts: one(),
     findEmptyTierNumbers: noCounts(),
@@ -507,7 +513,7 @@ export function fakeParticipantRepo(
   return {
     findById: one(),
     findByIds: many(),
-    search: many(),
+    ofSportLeague: many(),
     findBySportLeague: many(),
     updateRankings: nothing(),
     countBySportLeagues: noCounts(),
@@ -542,10 +548,15 @@ export function fakeParticipantProviderMappingRepo(
 }
 
 export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): ContestRepository {
-  const repo: Omit<ContestRepository, 'findHeadById'> & Partial<ContestRepository> = {
+  const repo: Omit<ContestRepository, 'findHeadById' | 'findByIds'> & Partial<ContestRepository> = {
     findById: one(),
     findSquadsYetToEnter: many(),
-    findByIds: many(),
+    // Each contest asked about, with results newer on every read: a fake service computes every
+    // board it reads, as the in-memory world's does (#3114).
+    findLeaderboardInputVersions: jest.fn(async (contestIds: readonly string[]) => contestIds.map((contestId) => ({
+      contestId, contestUpdatedAt: FAKE_LEADERBOARD_TIME, entryCount: 0, latestEntryUpdatedAt: null, latestEntrySlotUpdatedAt: null,
+      latestStandingUpdatedAt: new Date((leaderboardKeyReads += 1)), events: [],
+    }))),
     findByLeague: many(),
     findByLeagues: many(),
     findCurrentByLeague: many(),
@@ -560,6 +571,7 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
     findSquaresOnGames: many(),
     findIdsCoveringSeasonSlot: many(),
     countCoveringSeasonSlot: jest.fn().mockResolvedValue({ contests: 0, leagues: 0 }),
+    countOnEvent: jest.fn().mockResolvedValue({ contests: 0, leagues: 0 }),
     countFinishingWithSeasonSlot: jest.fn().mockResolvedValue({ settles: { contests: 0, leagues: 0 }, finishes: { contests: 0, leagues: 0 } }),
     findBySportEvents: many(),
     findDraftsLockingBy: many(),
@@ -582,7 +594,12 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
     ...overrides,
   };
   // The head is the stubbed contest's own fields unless a test stubs it.
-  return { findHeadById: async (id: string) => headOf(await repo.findById(id)), ...repo };
+  return {
+    findHeadById: async (id: string) => headOf(await repo.findById(id)),
+    // The contests `findById` answers, as a batched read of them does (#3114: a board's computation reads its contest that way).
+    ...repo,
+    findByIds: repo.findByIds ?? jest.fn(async (ids: readonly string[]) => (await Promise.all(ids.map((id) => repo.findById(id)))).flatMap((contest) => (contest ? [contest] : []))),
+  };
 }
 
 function headOf(contest: Contest | null): ContestHead | null {

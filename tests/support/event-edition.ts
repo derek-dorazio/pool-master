@@ -1,3 +1,4 @@
+import { StartPrecision } from '@poolmaster/shared/domain';
 /**
  * #2003, #2010 — every SportEvent is one sport league's, in one Season of that league (a composite
  * key). A test that writes an event row directly needs both, and usually does not care about
@@ -239,7 +240,8 @@ export async function seasonSlotOfDefinition(
     if (!('$transaction' in prisma)) throw new Error('A dated test slot is made on the client, not in a transaction.');
     const created = await adaptersOver(prisma).sportLeagueSeasons.createTestSlot({
       sportLeagueId: edition.sportLeagueId, sportLeagueSeasonId: edition.sportLeagueSeasonId, slotDefinitionId: sportLeagueCompetitionSlotId,
-      label: options.label, startsAt: options.dates.startsAt, endsAt: options.dates.endsAt,
+      label: options.label, start: { at: options.dates.startsAt, precision: StartPrecision.DATE_TIME },
+      end: options.dates.endsAt === null ? null : { at: options.dates.endsAt, precision: StartPrecision.DATE_TIME },
     });
     if (created.outcome !== 'CREATED') throw new Error(`The test slot was not made: ${created.outcome}.`);
     return created.slot.id;
