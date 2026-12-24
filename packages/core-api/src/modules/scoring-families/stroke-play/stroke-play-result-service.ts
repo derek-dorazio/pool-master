@@ -30,6 +30,8 @@ import { AdminOverrideLockScope, type ProviderCode,
   MatchStatus,
   isMatchDecided,
   isRoundCalledOff,
+  isMatchUnplayed,
+  MATCH_INITIAL_STATUS,
   PARTICIPANT_SCORING_DEFINITIONS,
   ParticipantStandingStatus,
   rankSortedScores,
@@ -49,6 +51,7 @@ import type {
   AdminOverrideRepository,
   FieldGameRepository,
   FieldGameWrite,
+  FieldRoundGame,
   FieldSideResult,
   FieldSideResultWritten,
   FieldSideWrite,
@@ -71,6 +74,7 @@ import { eventPlaceIsFed } from '../event-place-source';
 import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
 import { standingOverridesToWrite } from '../../admin-overrides/scope-locks';
 import { DomainEventType, type ResultChange } from '../../domain-events';
+import type { RoundCallOffPlan } from '../round-call-off';
 
 export class StrokePlayResultError extends Error {
   constructor(
@@ -333,16 +337,24 @@ export class StrokePlayResultService {
    */
   private async writeRounds(
     sportEventId: string,
-    writes: ReadonlyArray<RoundWrite & { participantExternalId?: string }>,
+    sent: ReadonlyArray<RoundWrite & { participantExternalId?: string }>,
     {
       final = false,
       cancelled = false,
       feed,
       direct,
       settled,
+      roundStatus,
     }: {
       final?: boolean;
       cancelled?: boolean;
+      /**
+       * A round's FIELD Game status written by a root admin (#3700): its call-off (CANCELLED, which
+       * creates the Game where the round has none, as the feed's call-off does), or the status a
+       * removed correction of it writes back. Every golfer is totalled again, since a called-off
+       * round counts for nobody. Sent with no golfer's round: the write is the round's Game alone.
+       */
+      roundStatus?: { roundNumber: number; status: MatchStatus };
       /** The feed's write: each round a root admin's override stands on is decided against it (#3284). Absent for an admin's own write. */
       feed?: { providerCode: ProviderCode };
       /**
@@ -356,7 +368,7 @@ export class StrokePlayResultService {
     } = {},
   ): Promise<{ diagnostics: SyncWriteDiagnostics; wrote: EventWrite[]; results: ResultChange[]; overrideFlags: AdminOverrideFlagRaise[]; closedOverrideIds: string[]; sideResults: readonly FieldSideResultWritten[] }> {
     // A tick that sends no round and no call on the tournament has nothing to write or to read.
-    if (writes.length === 0 && !final && !cancelled) return { diagnostics: emptySyncWriteDiagnostics(), wrote: [], results: [], overrideFlags: [], closedOverrideIds: [], sideResults: [] };
+    if (sent.length === 0 && !final && !cancelled && roundStatus === undefined) return { diagnostics: emptySyncWriteDiagnostics(), wrote: [], results: [], overrideFlags: [], closedOverrideIds: [], sideResults: [] };
     // The event's lock before anything the write is decided on is read (#3113): two writers of
     // one event's rounds come one after the other, each with its own results version.
     await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
@@ -364,7 +376,7 @@ export class StrokePlayResultService {
     // the slot completes on it with what was played, unless every round was cancelled. The feed
     // repeats it on every tick after; only its first call is news.
     const feedFinal = (final || cancelled) && !(await this.deps.fieldGames.hasFeedFinal(sportEventId));
-    if (writes.length === 0 && !feedFinal && !cancelled) return { diagnostics: emptySyncWriteDiagnostics(), wrote: [], results: [], overrideFlags: [], closedOverrideIds: [], sideResults: [] };
+    if (sent.length === 0 && !feedFinal && !cancelled && roundStatus === undefined) return { diagnostics: emptySyncWriteDiagnostics(), wrote: [], results: [], overrideFlags: [], closedOverrideIds: [], sideResults: [] };
     // The feed's write reads the rounds' standing overrides before the stored rounds, under the event's lock in the
     // batch's unit of work (#3501): no root admin's entry comes between this read, the stored
     // rounds read next, and the write. One read, however many golfers.
@@ -375,7 +387,7 @@ export class StrokePlayResultService {
     // test event's write is TEST_DATA, and an upload with neither (`applyRoundScores`) is the test
     // event upload, which its route takes only for a test event.
     const placeFed = eventPlaceIsFed(STROKE_PLAY_EVENT, { isTestEvent: feed === undefined && (direct === undefined || direct.source.kind === 'TEST_DATA') });
-    const factsHeld = [...(feed === undefined ? [] : [AdminOverrideFact.STROKE_PLAY_ROUND]), ...(placeFed ? [AdminOverrideFact.FIELD_ROW_PLACE] : [])];
+    const factsHeld = [...(feed === undefined ? [] : [AdminOverrideFact.STROKE_PLAY_ROUND, AdminOverrideFact.GAME_STATUS]), ...(placeFed ? [AdminOverrideFact.FIELD_ROW_PLACE] : [])];
     const standingOverrides = factsHeld.length === 0 ? [] : await standingOverridesToWrite(this.deps.overrides, factsHeld, { sportEventId });
     const standingRounds = standingOverrides.filter((override) => override.fact === AdminOverrideFact.STROKE_PLAY_ROUND);
     const standingPlaces = standingOverrides.filter((override) => override.fact === AdminOverrideFact.FIELD_ROW_PLACE);
@@ -384,6 +396,17 @@ export class StrokePlayResultService {
       this.deps.fieldGames.findStandings(sportEventId),
     ]);
     const storedByKey = new Map(stored.map((result) => [roundKey(result.sportEventParticipantId, result.roundNumber), result]));
+    const asOf = this.deps.now();
+
+    // A round a root admin called off (#3700) holds its FIELD Game's status against the feed: the
+    // feed's status for it, from the rounds it sends or its call-off of the tournament, is decided
+    // against the standing GAME_STATUS override (`decideAutoWrite`), and a round the decision keeps
+    // is held out of the write whole, its golfers' rounds with it.
+    const standingStatuses = standingOverrides.filter((override) => override.fact === AdminOverrideFact.GAME_STATUS);
+    const decidedStatuses = feed === undefined || standingStatuses.length === 0
+      ? NO_ROUND_STATUSES_MET
+      : decideRoundStatuses(sent, stored, await this.deps.fieldGames.findRoundGames([sportEventId]), standingStatuses, { cancelled, providerCode: feed.providerCode, asOf });
+    const writes = decidedStatuses.heldRounds.size === 0 ? sent : sent.filter((write) => !decidedStatuses.heldRounds.has(write.round.roundNumber));
 
     const sideWrites = writes.map((write) => ({ write, side: sideWriteOf(write), before: storedByKey.get(roundKey(write.sportEventParticipantId, write.round.roundNumber)) }));
     const decidedRounds = feed === undefined ? NO_OVERRIDES_MET : this.decideOverriddenRounds(sideWrites, standingRounds, feed.providerCode);
@@ -395,13 +418,15 @@ export class StrokePlayResultService {
     // raised before the write (SettledSlotCorrections says why).
     await this.deps.settledSlots.raiseIfSettled(sportEventId, [...new Set(changed.map((plan) => plan.write.round.slot.seasonSlotId))], [], settled ?? undefined);
 
-    const asOf = this.deps.now();
     // The event's results as they stand after the write: every golfer's rounds, by field row.
     const merged = new Map<string, FieldSideWrite & { roundNumber: number }>(storedByKey);
     for (const { write, side } of changed) {
       merged.set(roundKey(write.sportEventParticipantId, write.round.roundNumber), { ...side, roundNumber: write.round.roundNumber });
     }
-    const games = gameWritesOf(changed.map((plan) => plan.write), [...merged.values()], stored, asOf);
+    const fedGames = gameWritesOf(changed.map((plan) => plan.write), [...merged.values()], stored, asOf);
+    // A root admin's status for a round is its Game's alone: it is written with no golfer's round
+    // (`writeRoundStatus` sends none), so the round's Game is the write's only one.
+    const games = roundStatus === undefined ? fedGames : [{ roundNumber: roundStatus.roundNumber, status: roundStatus.status, completedAt: null, sides: [] }];
 
     // The feed called the tournament off (18.A): its rounds not yet decided are cancelled, once. The
     // feed repeats the call on every tick after it; with every round decided there is nothing left.
@@ -429,7 +454,7 @@ export class StrokePlayResultService {
     const keepPlaces = placeFed && feed === undefined;
     const held = holdPlaces(standingWritesOf(writes, [...merged.values()], standings, asOf, { calledOff, everyGolfer: callOffMoved, keepPlaces }), standings, standingPlaces, writes, feed);
     const standingWrites = held.standings;
-    const decided = mergeOverridesMet(decidedRounds, held.met);
+    const decided = mergeOverridesMet(mergeOverridesMet(decidedRounds, decidedStatuses), held.met);
     const standingByEntry = new Map(standings.map((standing) => [standing.sportEventParticipantId, standing]));
     const changedStandings = standingWrites.filter((write) => {
       const before = standingByEntry.get(write.sportEventParticipantId);
@@ -705,6 +730,60 @@ export class StrokePlayResultService {
     await this.deps.derivations.afterWrite([sportEventId], wrote, [], results);
   }
 
+  /**
+   * A stroke-play event's round as its call-off reads it (#3700, `RoundCallOffOwner`): its FIELD
+   * Game and status, or none yet for a round never played, which the call-off creates CANCELLED as
+   * the feed's call-off of the tournament does. Refused with MATCH_ALREADY_PLAYED once the round is
+   * under way or finished: a round with strokes in it is scored, not called off. No write. 422
+   * EVENT_SCORING_FAMILY_MISMATCH as `requireGolfScoredEvent`; 422 ROUND_BEYOND_SCHEDULE for a round
+   * the event does not have.
+   */
+  async roundToCallOff(sportEventId: string, roundNumber: number): Promise<RoundCallOffPlan> {
+    await this.requireGolfScoredEvent(sportEventId);
+    await this.requireRound(sportEventId, roundNumber);
+    const game = (await this.deps.fieldGames.findRoundGames([sportEventId])).find((each) => each.roundNumber === roundNumber);
+    if (game === undefined) return { refusal: null, games: [{ gameId: null, status: MATCH_INITIAL_STATUS }] };
+    if (game.status !== MatchStatus.CANCELLED && !isMatchUnplayed(game.status)) {
+      return { refusal: { code: 'MATCH_ALREADY_PLAYED', status: 409, message: `Round ${String(roundNumber)} is under way or finished: a round with strokes in it cannot be called off.` }, games: null };
+    }
+    return { refusal: null, games: [{ gameId: game.gameId, status: game.status }] };
+  }
+
+  /**
+   * Calls off one round of a stroke-play event (#3700): its FIELD Game CANCELLED, created where the
+   * round has none, through the one write of the event's rounds, so the event's standing and every
+   * contest leave the round out (`isRoundCalledOff`) and every golfer is totalled again. Refuses as
+   * `roundToCallOff`. Answers the round's Game.
+   */
+  async callOffRound(sportEventId: string, roundNumber: number, source: FactSource, at: Date): Promise<{ gameIds: readonly string[] }> {
+    const plan = await this.roundToCallOff(sportEventId, roundNumber);
+    if (plan.games === null) {
+      this.deps.logger?.warn({ sportEventId, roundNumber, code: plan.refusal.code }, 'Refused to call off a round');
+      throw new StrokePlayResultError(plan.refusal.message, plan.refusal.code, plan.refusal.status);
+    }
+    await this.writeRoundStatus(sportEventId, roundNumber, MatchStatus.CANCELLED, source, at);
+    const game = (await this.deps.fieldGames.findRoundGames([sportEventId])).find((each) => each.roundNumber === roundNumber);
+    if (game === undefined) throw new Error(`Round ${String(roundNumber)} of sport event ${sportEventId} has no FIELD Game after its call-off wrote one.`);
+    this.deps.logger?.info({ sportEventId, roundNumber }, 'Called off a round');
+    return { gameIds: [game.gameId] };
+  }
+
+  /**
+   * One round's FIELD Game status as a root admin's GAME_STATUS fact holds it (#3700): what a removed
+   * correction of a round's call-off writes back, through the one write of the event's rounds. 404
+   * BRACKET_MATCH_NOT_FOUND for a Game that is no round's of the event.
+   */
+  async writeGameStatus(sportEventId: string, gameId: string, status: MatchStatus, source: FactSource, at: Date): Promise<void> {
+    const game = (await this.deps.fieldGames.findRoundGames([sportEventId])).find((each) => each.gameId === gameId);
+    if (game === undefined) throw new StrokePlayResultError(`Sport event ${sportEventId} has no round of FIELD Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
+    await this.writeRoundStatus(sportEventId, game.roundNumber, status, source, at);
+  }
+
+  private async writeRoundStatus(sportEventId: string, roundNumber: number, status: MatchStatus, source: FactSource, at: Date): Promise<void> {
+    const { wrote, results } = await this.writeRounds(sportEventId, [], { roundStatus: { roundNumber, status }, direct: { source, at } });
+    await this.deps.derivations.afterWrite([sportEventId], wrote, [], results);
+  }
+
   /** The event's round of this number; an admin cannot score a round the event does not have (#375). */
   private async requireRound(sportEventId: string, roundNumber: number): Promise<SportEventRound> {
     const round = (await this.deps.rounds.findBySportEvent(sportEventId)).find((candidate) => candidate.roundNumber === roundNumber);
@@ -937,6 +1016,50 @@ interface OverridesMet {
 }
 
 const NO_OVERRIDES_MET: OverridesMet = { heldOut: new Set(), effects: [], flags: [], rows: [] };
+
+const GAME_STATUS = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_STATUS];
+
+/** What a feed write did to the overrides of its rounds' statuses (#3700): the rounds it leaves as the admin entered them, with the rest. */
+type RoundStatusesMet = OverridesMet & { heldRounds: ReadonlySet<number> };
+
+const NO_ROUND_STATUSES_MET: RoundStatusesMet = { ...NO_OVERRIDES_MET, heldRounds: new Set() };
+
+/**
+ * The feed's status for each round whose FIELD Game a root admin's GAME_STATUS override stands on
+ * (#3700), decided by `decideAutoWrite` against the Game as stored. The feed states a round's status
+ * by sending its golfers' rounds (as `gameWritesOf` reads them, over the round's stored results) or
+ * by calling the tournament off (CANCELLED, for a round not yet decided or one the admin cancelled);
+ * a round the feed says nothing of this tick is not decided. A round the decision keeps is held out.
+ */
+function decideRoundStatuses(
+  sent: readonly RoundWrite[],
+  stored: readonly FieldSideResult[],
+  roundGames: readonly FieldRoundGame[],
+  standing: readonly StandingAdminOverride[],
+  { cancelled, providerCode, asOf }: { cancelled: boolean; providerCode: ProviderCode; asOf: Date },
+): RoundStatusesMet {
+  const met = { heldOut: new Set<string>(), effects: [] as AdminOverrideSyncEffect[], flags: [] as AdminOverrideFlagRaise[], rows: [] as SyncWriteDetailRow[], heldRounds: new Set<number>() };
+  for (const override of standing) {
+    const game = roundGames.find((each) => each.gameId === override.subjectId);
+    if (game === undefined) continue;
+    const inRound = sent.filter((write) => write.round.roundNumber === game.roundNumber);
+    const mergedOfRound = new Map<string, FieldSideWrite & { roundNumber: number }>(stored.filter((result) => result.roundNumber === game.roundNumber).map((result) => [result.sportEventParticipantId, result]));
+    for (const write of inRound) mergedOfRound.set(write.sportEventParticipantId, { ...sideWriteOf(write), roundNumber: game.roundNumber });
+    const incoming = inRound.length > 0
+      ? gameWritesOf(inRound, [...mergedOfRound.values()], stored, asOf)[0]?.status ?? null
+      : cancelled && (!isMatchDecided(game.status) || game.status === MatchStatus.CANCELLED) ? MatchStatus.CANCELLED : null;
+    if (incoming === null) continue;
+    const outcome = decideAutoWrite(GAME_STATUS, override, game.status, incoming);
+    if (outcome.effect !== null) met.effects.push(outcome.effect);
+    if (outcome.flag !== null) met.flags.push({ overrideId: override.id, flag: outcome.flag });
+    if (outcome.decision === AutoWriteDecision.KEEP_ENTRY) met.heldRounds.add(game.roundNumber);
+    met.rows.push({
+      id: override.id, entityType: SyncWriteSubject.ADMIN_OVERRIDE, providerCode, internalId: game.gameId,
+      before: { status: game.status }, after: { status: incoming }, disposition: OVERRIDE_DISPOSITIONS[outcome.decision],
+    });
+  }
+  return met;
+}
 
 /** The overrides of two parts of one write, as one: what the write does to each, its flags and its change rows. */
 function mergeOverridesMet(a: OverridesMet, b: OverridesMet): OverridesMet {

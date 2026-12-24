@@ -33,6 +33,7 @@
  * place there, under the same lock, and the admin can set the round again before it starts.
  */
 import type { FastifyBaseLogger } from 'fastify';
+import type { RoundCallOffPlan, RoundCallOffRefusal } from '../round-call-off';
 import type { Clock } from '../../../core/clock';
 import { EventWrite, type EventDerivations } from '../../events/event-derivations';
 import type {
@@ -73,6 +74,8 @@ import {
   eventTakesScores,
   ADMIN_WRITTEN_GAME_STATUSES,
   FEED_WRITTEN_GAME_STATUSES,
+  isMatchUnplayed,
+  isRoundOfMatchesCalledOff,
   sideOfParticipant,
   winnerParticipantId,
   type BackgroundJobRequest,
@@ -224,6 +227,29 @@ function withSideScores(game: SportEventRoundMatchGame, scores: readonly GameSid
       return { ...result, score: write.score, periodScores: [...result.periodScores.filter((period) => period.kind !== PeriodKind.SHOOTOUT), ...shootout] };
     }),
   };
+}
+
+/**
+ * Why a head-to-head round cannot be called off (#3700), or null when it can: a round with no
+ * match has nothing to call off (its warning stays until a real case shows what the feed sends); a
+ * match that sends its winner on, since a knockout cannot lose a round; a round of series, whose
+ * Games take their status from the score sync; a game played or under way.
+ */
+function roundCallOffRefusal(roundNumber: number, round: readonly SportEventRoundMatch[]): RoundCallOffRefusal | null {
+  if (round.length === 0) {
+    return { code: 'ROUND_HOLDS_NO_GAMES', status: 422, message: `Round ${String(roundNumber)} holds no games, so there is nothing of it to call off.` };
+  }
+  if (round.some((match) => match.advancesToMatchId !== null || match.loserAdvancesToMatchId !== null)) {
+    return { code: 'MATCH_IN_BRACKET', status: 422, message: `A match of round ${String(roundNumber)} sends its winner on: a knockout cannot lose a round.` };
+  }
+  if (round.some((match) => match.slot.seriesGames !== 1)) {
+    return { code: 'GAME_STATUS_INVALID', status: 422, message: `Round ${String(roundNumber)} is played in series, whose Games take their status from the score sync.` };
+  }
+  const played = round.find((match) => match.status !== MatchStatus.CANCELLED && (!isMatchUnplayed(match.status) || hasPeriodScores(match)));
+  if (played !== undefined) {
+    return { code: 'MATCH_ALREADY_PLAYED', status: 409, message: `${describeMatchPlace(matchPlaceOf(played), { sentenceStart: true })} is played or under way: a round with a game played cannot be called off.` };
+  }
+  return null;
 }
 
 /** Whether a loaded game sends its winner on to a later match. */
@@ -509,6 +535,66 @@ export class MatchResultService {
     await this.lockEvent(sportEventId);
     const { after, moved } = await this.moveGameStatus(await this.requireReleasedBracketEvent(sportEventId), gameId, status, FEED_WRITTEN_GAME_STATUSES, facts);
     return { after, wrote: moved === null ? [] : resultWrote(moved.from, status), decided: moved?.cancels ?? false };
+  }
+
+  /**
+   * A released head-to-head event's round as its call-off reads it (#3700, `RoundCallOffOwner`):
+   * each match's Game 1 and its status, or why the round cannot be called off
+   * (`roundCallOffRefusal`). No write. 404 EVENT_NOT_FOUND; 422 SPORT_EVENT_NOT_BRACKET; 409
+   * SPORT_EVENT_NOT_RELEASED; 409 SPORT_EVENT_TAKES_NO_SCORES, but for a round already called off.
+   */
+  async roundToCallOff(sportEventId: string, roundNumber: number): Promise<RoundCallOffPlan> {
+    const event = await this.requireReleasedBracketEvent(sportEventId);
+    const round = (await this.deps.matches.findBySportEvent(sportEventId)).filter((match) => match.roundNumber === roundNumber);
+    const games = round.map((match) => ({ gameId: gameNumbered(match, 1)?.id ?? null, status: match.status }));
+    // A round already called off is answered as it stands, though the event it finished takes no more scores.
+    if (isRoundOfMatchesCalledOff(round.map((match) => match.status))) return { refusal: null, games };
+    this.requireTakesScores(event);
+    const refusal = roundCallOffRefusal(roundNumber, round);
+    if (refusal !== null) return { refusal, games: null };
+    return { refusal: null, games };
+  }
+
+  /**
+   * Calls off every game of one round of a released head-to-head event (#3700): the round the feed
+   * states no more of, which only a root admin or the feed can name. Each match not yet cancelled is
+   * cancelled as `enterGameStatus` cancels one, chained in one write under the event's lock, with one
+   * derivation pass for them all. Refuses as `roundToCallOff`, with the refusal's code. Answers the
+   * Games it cancelled; a round already called off answers none.
+   */
+  async callOffRound(sportEventId: string, roundNumber: number): Promise<{ gameIds: readonly string[] }> {
+    await this.lockEvent(sportEventId);
+    const event = await this.requireReleasedBracketEvent(sportEventId);
+    this.requireTakesScores(event);
+    const bracket = await this.deps.matches.findBySportEvent(sportEventId);
+    const round = bracket.filter((match) => match.roundNumber === roundNumber);
+    const refusal = roundCallOffRefusal(roundNumber, round);
+    if (refusal !== null) {
+      this.deps.logger?.warn({ sportEventId, roundNumber, code: refusal.code }, 'Refused to call off a round');
+      throw new SportEventError(refusal.message, refusal.code, refusal.status);
+    }
+    const open = round.filter((match) => match.status !== MatchStatus.CANCELLED);
+    const now = this.deps.now();
+    let after: SportEventRoundMatch[] = bracket;
+    const gameIds: string[] = [];
+    for (const match of open) {
+      const gameOne = gameNumbered(match, 1);
+      const result: MatchResultWrite = {
+        id: match.id, status: MatchStatus.CANCELLED, ending: MatchEnding.PLAYED, completedAt: null, outcomes: pendingOutcomes(match),
+        gameOne: gameOne === null ? null : { gameId: gameOne.id, scores: [], enterableFacts: null },
+      };
+      // A squares contest on a cancelled game ends Final with no scores (#711), as one game's call-off ends it.
+      const jobs = await this.gamesDecided(sportEventId, gameOne === null ? [] : [gameOne.id], now);
+      after = await this.write(event, after, result, [], jobs.jobs);
+      jobs.queued();
+      if (gameOne !== null) gameIds.push(gameOne.id);
+    }
+    if (open.length > 0) {
+      // Every match written moved from a status that is not CANCELLED to CANCELLED.
+      await this.deps.derivations.afterWrite([sportEventId], [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, EventWrite.GAMES_CANCELLED], [], open.map((match) => matchDecided(sportEventId, match.id, now)));
+      this.deps.logger?.info({ sportEventId, roundNumber, matches: open.length }, 'Called off a round');
+    }
+    return { gameIds };
   }
 
   private async writeGameStatusOf(event: SportEvent, gameId: string, status: MatchStatus): Promise<SportEventRoundMatch[]> {

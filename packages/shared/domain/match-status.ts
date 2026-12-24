@@ -85,6 +85,23 @@ export function isRoundOfMatchesCalledOff(statuses: readonly MatchStatus[]): boo
 }
 
 /**
+ * Why a root admin's call-off of a round is refused (#3700), the code the entry refuses with: the
+ * event's scoring family has no called-off round; a head-to-head round with no Games; a round whose
+ * match sends its winner on; a round of series; a game of it played or under way; the round already
+ * called off; or the call-off its standing correction's removal writes.
+ */
+export const ROUND_CALL_OFF_REFUSALS = [
+  'ROUND_CALL_OFF_NOT_SUPPORTED',
+  'ROUND_HOLDS_NO_GAMES',
+  'MATCH_IN_BRACKET',
+  'GAME_STATUS_INVALID',
+  'MATCH_ALREADY_PLAYED',
+  'ADMIN_OVERRIDE_SAME_AS_FEED',
+  'ADMIN_OVERRIDE_REMOVE_TO_RESTORE',
+] as const;
+export type RoundCallOffRefusalCode = (typeof ROUND_CALL_OFF_REFUSALS)[number];
+
+/**
  * Why picks on a game of a weekly pool are void (#2016), or null when they stand: the feed
  * postponed it (only on its POSTPONED, never on silence), or moved it to another slot, its every
  * Game played elsewhere now. A bracket's postponed game is still played, so a bracket voids nothing.

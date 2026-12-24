@@ -4,7 +4,7 @@
  * take their services from here, so each service is assembled in one place.
  */
 
-import type { ProviderCode } from '@poolmaster/shared/domain';
+import { ScoringFamily, type ProviderCode } from '@poolmaster/shared/domain';
 
 import { systemClock, type Clock } from '../../core/clock';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
@@ -12,6 +12,8 @@ import { AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { RootAdminKickoffEntry } from './root-admin-kickoff-entry';
 import { SeasonSlotStartService } from './season-slot-start-service';
 import { GameStatusEntry } from './game-status-entry';
+import { RoundCallOffEntry } from './round-call-off-entry';
+import type { RoundCallOffOwners } from '../scoring-families/round-call-off';
 import { GameSideLineEntry } from './game-side-line-entry';
 import { GolfRoundEntry } from './golf-round-entry';
 import { RaceResultEntry } from './race-result-entry';
@@ -273,6 +275,10 @@ export interface SportEventServices {
   seasonSlotStarts: SeasonSlotStartService;
   /** A root admin's status for one single game: calling it off, on a test event or as a correction over the feed on a synced one (#3284). */
   gameStatusEntries: GameStatusEntry;
+  /** A root admin's call-off of one round, through its scoring family's owner, on a test event or as corrections over the feed on a synced one (#3700). */
+  roundCallOffs: RoundCallOffEntry;
+  /** Each scoring family's owner of a called-off round and of a Game's status, or null where its feed path has none (#3700). */
+  roundCallOffOwners: RoundCallOffOwners;
   sportLeagues: SportLeagueService;
   /** A synced league's event's games from its provider (#1728). */
   providerGames: ProviderGameSlateService;
@@ -484,6 +490,12 @@ export function createSportEventServices(
   // The feed's one box score writer, over the same repository: a test event's box scores (#2031) and a root admin's stats (#3284) go through it.
   const boxScoreWriter = new GamePlayerStatWriter({ stats: ports.gamePlayerStats, ...boxScoreScoring, overrides: ports.adminOverrides, findings });
   const strokePlayResults = createStrokePlayResultService(ports, findings, derivations, logger);
+  // Each family's owner of a called-off round: a family whose feed path has none declares null (#3700).
+  const roundCallOffOwners: RoundCallOffOwners = {
+    [ScoringFamily.HEAD_TO_HEAD]: matchResults,
+    [ScoringFamily.STROKE_PLAY]: strokePlayResults,
+    [ScoringFamily.FINISH_POSITION]: null,
+  };
   const raceResults = createRaceResultService(ports, findings, derivations, logger);
   return {
     eventFacts,
@@ -572,6 +584,17 @@ export function createSportEventServices(
       results: matchResults,
       matches: ports.sportEventRoundMatches,
       predictions: ports.contestEntryRoundMatchPredictions,
+      contests: ports.contests,
+      overrides: ports.adminOverrides,
+      entries: overrideEntries,
+      now: systemClock,
+      logger,
+    }),
+    roundCallOffOwners,
+    roundCallOffs: new RoundCallOffEntry({
+      sportEvents: events,
+      rounds: ports.sportEventRounds,
+      owners: roundCallOffOwners,
       contests: ports.contests,
       overrides: ports.adminOverrides,
       entries: overrideEntries,

@@ -41,6 +41,7 @@ const RESULT_ENTRIES: TestEntryPoints<MatchResultService> = {
   enterGameStatus: viaAdmin(),
   writeGameStatus: viaAdmin(),
   writeFedGameStatus: viaJobHandler,
+  callOffRound: viaAdmin(),
   saveSideLine: viaAdmin(),
   saveSideFinal: viaAdmin(),
   saveSidePeriodScores: viaAdmin(),
@@ -108,6 +109,15 @@ class HomeAwayResults {
   async writeFedGameStatus(sportEventId: string, place: MatchPlace, status: MatchStatus) {
     const { after, ...moved } = await this.service.writeFedGameStatus(sportEventId, await this.gameOneOf(sportEventId, place), status, FED_FACTS);
     return { after: after.map(homeAwayOf), ...moved };
+  }
+
+  /** A round as a root admin's call-off reads it (#3700), and the call-off itself. */
+  async roundToCallOff(sportEventId: string, roundNumber: number) {
+    return this.service.roundToCallOff(sportEventId, roundNumber);
+  }
+
+  async callOffRound(sportEventId: string, roundNumber: number) {
+    return this.service.callOffRound(sportEventId, roundNumber);
   }
 
   private async gameOneOf(sportEventId: string, place: MatchPlace): Promise<string> {
@@ -967,6 +977,49 @@ describe('MatchResultService.writeFedGameStatus', () => {
     const { service, event } = await setup();
 
     await expect(service.writeFedGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.CANCELLED)).rejects.toMatchObject({ code: 'MATCH_IN_BRACKET', statusCode: 422 });
+  });
+});
+
+describe('MatchResultService calling off a round (#3700)', () => {
+  it('reads a released week\'s round as its two Games, each scheduled, then cancels both in one call-off answering their Games, and reads the round called off afterwards with nothing left to cancel', async () => {
+    const { service, event } = await week();
+
+    const plan = await service.roundToCallOff(event.id, 1);
+    const called = await service.callOffRound(event.id, 1);
+    const after = await service.roundToCallOff(event.id, 1);
+    const again = await service.callOffRound(event.id, 1);
+
+    expect(plan).toEqual({ refusal: null, games: [{ gameId: 'game-1-g1', status: MatchStatus.SCHEDULED }, { gameId: 'game-2-g1', status: MatchStatus.SCHEDULED }] });
+    expect(called).toEqual({ gameIds: ['game-1-g1', 'game-2-g1'] });
+    expect(after.games?.map(({ status }) => status)).toEqual([MatchStatus.CANCELLED, MatchStatus.CANCELLED]);
+    expect(again).toEqual({ gameIds: [] });
+  });
+
+  it('answers a round already called off even once the event takes no more scores, and refuses a call-off of one still open then', async () => {
+    const { service, event } = await week();
+    await service.callOffRound(event.id, 1);
+    event.status = SportEventStatus.COMPLETED;
+
+    expect((await service.roundToCallOff(event.id, 1)).refusal).toBeNull();
+    await expect(service.callOffRound(event.id, 1)).rejects.toMatchObject({ code: 'SPORT_EVENT_TAKES_NO_SCORES', statusCode: 409 });
+  });
+
+  it('refuses a round that holds no games with 422 ROUND_HOLDS_NO_GAMES, and one with a game played with 409 MATCH_ALREADY_PLAYED, each read before the write and thrown by it', async () => {
+    const { service, event } = await week();
+    await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
+
+    expect((await service.roundToCallOff(event.id, 2)).refusal?.code).toBe('ROUND_HOLDS_NO_GAMES');
+    expect((await service.roundToCallOff(event.id, 1)).refusal).toMatchObject({ code: 'MATCH_ALREADY_PLAYED', status: 409 });
+    await expect(service.callOffRound(event.id, 1)).rejects.toMatchObject({ code: 'MATCH_ALREADY_PLAYED', statusCode: 409 });
+  });
+
+  it('refuses a knockout round, whose winners go on, with 422 MATCH_IN_BRACKET, and a round of series with 422 GAME_STATUS_INVALID', async () => {
+    const bracket = await setup();
+    const series = await week();
+    for (const match of series.store.matchRows) match.slot = { ...match.slot, seriesGames: 7 };
+
+    expect((await bracket.service.roundToCallOff(bracket.event.id, 1)).refusal?.code).toBe('MATCH_IN_BRACKET');
+    expect((await series.service.roundToCallOff(series.event.id, 1)).refusal?.code).toBe('GAME_STATUS_INVALID');
   });
 });
 

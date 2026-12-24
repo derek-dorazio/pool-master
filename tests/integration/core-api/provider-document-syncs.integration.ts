@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import { readDocumentSet, shiftedDocument, weeksFrom, type TestDataDocument } from '@poolmaster/test-data-documents';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, AdminOverrideKind, GameSideStatus, MatchStatus, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, SeasonScheduleState, SeasonSlotStatus, Sport, SportEventStatus, StartPrecision, ValuationSource } from '@poolmaster/shared/domain';
-import { ProviderDocumentSchema, ProviderLeagueResponseSchema, ProviderSyncRunDetailDtoSchema, SportEventOverviewResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, SyncProvidersResponseSchema, type ProviderDocumentWire, type ProviderIdentityMappingsResponse, PROVIDER_DOCUMENT_SHAPE_VERSIONS } from '@poolmaster/shared/dto';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, GameSideStatus, MatchStatus, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, SeasonScheduleState, SeasonSlotStatus, Sport, SportEventStatus, StartPrecision, ValuationSource } from '@poolmaster/shared/domain';
+import { ProviderDocumentSchema, ProviderLeagueResponseSchema, ProviderSyncRunDetailDtoSchema, SportEventOverviewResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, SyncProvidersResponseSchema, type ProviderDocumentWire, type RoundCallOffResponse, type ProviderIdentityMappingsResponse, PROVIDER_DOCUMENT_SHAPE_VERSIONS } from '@poolmaster/shared/dto';
 import { zProviderDocumentLoadResponse } from '@poolmaster/contract/sdk/schemas';
 import { zErrorEnvelope, zSyncProviderChangeDto } from '@poolmaster/contract/sdk/schemas';
 import { PrismaProviderSettingsRepository } from '../../../packages/core-api/src/adapters/prisma-provider-settings-repository';
@@ -1062,6 +1062,95 @@ describe('a shortened event, its round count set against the rounds not called o
     const fourth = await prisma.sportEventRoundMatch.findFirstOrThrow({ where: { sportEvent: { sportLeagueId: league.sportLeagueId }, sportEventRound: { roundNumber: 4 } }, select: { status: true } });
     expect(fourth.status).toBe(MatchStatus.CANCELLED);
     expect(await mismatch()).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.RESOLVED })]);
+  });
+});
+
+describe('a root admin calls off a loaded tournament\'s round (#3700)', () => {
+  /** A four-round tournament loaded as documents, released, three rounds played; and what a test reads of its fourth round. */
+  async function shortenedTournament() {
+    const prisma = getPrisma();
+    const admin = await createTestUser({ isRootAdmin: true });
+    const providerLeague = await documentLeague(admin.headers);
+    const league = await syncedLeague(providerLeague.code, ProviderCode.POOLMASTER);
+    const externalId = `open-${randomUUID().slice(0, 8)}`;
+    await syncSlotsFor(prisma, { sportLeagueId: league.sportLeagueId, sportLeagueProviderMappingId: league.sportLeagueProviderMappingId, place: vendor(externalId), seasonIds: [league.sportLeagueSeasonId] });
+    const documents = tournamentDocuments(providerLeague.code, externalId, externalId);
+    const withRounds = (rounds: number) => ({ ...documents.events, events: documents.events.events.map((event) => ({ ...event, rounds })) });
+    const scoresOf = (rounds: readonly number[]) => ({
+      ...documents.scores,
+      scores: { ...documents.scores.scores, rounds: rounds.flatMap((round) => ['g-1', 'g-2'].map((participantExternalId, index) => ({ participantExternalId, round, strokes: 70 + index, scoreToPar: index - 2, thru: 18, status: 'FINISHED' as const }))) },
+    } satisfies ProviderDocumentWire);
+    await load(documents.events, admin.headers);
+    await load(documents.field, admin.headers);
+    // Scores are taken for a released event.
+    await prisma.sportEvent.updateMany({ where: { sportLeagueId: league.sportLeagueId }, data: { status: SportEventStatus.SCHEDULED } });
+    await load(scoresOf([1, 2, 3]), admin.headers);
+    const { id: sportEventId } = await prisma.sportEvent.findFirstOrThrow({ where: { sportLeagueId: league.sportLeagueId }, select: { id: true } });
+    const url = `/api/v1/events/${sportEventId}/rounds/4/call-off`;
+    const callOff = (note: string | null) => getApp().inject({ method: 'POST', url, headers: admin.headers, payload: { note } });
+    const read = async () => (await getApp().inject({ method: 'GET', url, headers: admin.headers })).json<RoundCallOffResponse>();
+    const fourth = async () => (await prisma.sportEventRoundMatch.findFirst({ where: { sportEventId, sportEventRound: { roundNumber: 4 } }, select: { status: true } }))?.status ?? null;
+    const overrides = () => prisma.adminOverride.findMany({ where: { game: { sportEventId } }, select: { id: true, fact: true, kind: true, status: true, closeReason: true, note: true } });
+    const mismatch = async () => (await prisma.providerSyncFinding.findMany({ where: { sportLeagueId: league.sportLeagueId, kind: ProviderSyncFindingKind.EVENT_ROUNDS_MISMATCH }, select: { status: true } })).map(({ status }) => status);
+    const totals = async () => (await prisma.sportEventParticipantStanding.findMany({ where: { sportEventParticipant: { sportEventId } }, select: { total: true }, orderBy: { total: 'asc' } })).map(({ total }) => total);
+    return { admin, documents, withRounds, scoresOf, sportEventId, callOff, read, fourth, overrides, mismatch, totals };
+  }
+
+  it('creates the never-played fourth round\'s Game CANCELLED as one CORRECTION with the note, which the next EVENTS document stating three rounds counts called off, resolving EVENT_ROUNDS_MISMATCH', async () => {
+    const { admin, withRounds, callOff, read, fourth, overrides, mismatch } = await shortenedTournament();
+    await load(withRounds(3), admin.headers);
+    expect(await mismatch()).toEqual([ProviderSyncFindingStatus.OPEN]);
+
+    const offered = await read();
+    const noNote = await callOff(null);
+    const called = await callOff('The tour called the fourth round off for weather.');
+    await load(withRounds(3), admin.headers);
+
+    expect([offered.refusal, offered.noteRequired, offered.consequence.gameCount]).toEqual([null, true, 1]);
+    expect(noNote.statusCode).toBe(422);
+    expect(called.statusCode).toBe(200);
+    expect(await fourth()).toBe(MatchStatus.CANCELLED);
+    expect((await overrides()).map(({ fact, kind, status, note }) => [fact, kind, status, note])).toEqual([[AdminOverrideFact.GAME_STATUS, AdminOverrideKind.CORRECTION, AdminOverrideStatus.OPEN, 'The tour called the fourth round off for weather.']]);
+    expect(await mismatch()).toEqual([ProviderSyncFindingStatus.RESOLVED]);
+    expect((await read()).refusal).toBe('ADMIN_OVERRIDE_SAME_AS_FEED');
+  });
+
+  it('holds the called-off round against a scores document that plays it, writing no golfer\'s fourth round and leaving the totals over three rounds, then closes the correction as the feed agreeing once the feed calls the tournament off', async () => {
+    const { admin, documents, scoresOf, callOff, fourth, overrides, totals } = await shortenedTournament();
+    expect((await callOff('Washed out.')).statusCode).toBe(200);
+    const threeRounds = await totals();
+
+    await load(scoresOf([1, 2, 3, 4]), admin.headers);
+    const held = { round: await fourth(), totals: await totals(), overrides: (await overrides()).map(({ status }) => status) };
+    await load({ ...documents.scores, scores: { ...scoresOf([1, 2, 3]).scores, cancelled: true } } satisfies ProviderDocumentWire, admin.headers);
+
+    expect(held).toEqual({ round: MatchStatus.CANCELLED, totals: threeRounds, overrides: [AdminOverrideStatus.OPEN] });
+    expect(await fourth()).toBe(MatchStatus.CANCELLED);
+    expect((await overrides()).map(({ status, closeReason }) => [status, closeReason])).toEqual([[AdminOverrideStatus.CLOSED, 'FEED_AGREED']]);
+  });
+
+  it('puts the round back on the schedule when the root admin removes the correction, through the stroke-play round write', async () => {
+    const { admin, callOff, fourth, overrides } = await shortenedTournament();
+    expect((await callOff('Washed out.')).statusCode).toBe(200);
+    const [override] = await overrides();
+
+    const removed = await getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${override.id}/removal`, headers: { authorization: `Bearer ${admin.accessToken}` } });
+
+    expect(removed.statusCode).toBe(200);
+    expect(await fourth()).toBe(MatchStatus.SCHEDULED);
+    expect((await overrides()).map(({ status, closeReason }) => [status, closeReason])).toEqual([[AdminOverrideStatus.CLOSED, 'RELEASED_BY_ADMIN']]);
+  });
+
+  it('refuses to call off a round under way with 409 MATCH_ALREADY_PLAYED, offering it with that refusal', async () => {
+    const { admin, scoresOf, sportEventId } = await shortenedTournament();
+    await load(scoresOf([1, 2, 3, 4]), admin.headers);
+    const url = `/api/v1/events/${sportEventId}/rounds/3/call-off`;
+
+    const read = (await getApp().inject({ method: 'GET', url, headers: admin.headers })).json<RoundCallOffResponse>();
+    const refused = await getApp().inject({ method: 'POST', url, headers: admin.headers, payload: { note: 'No.' } });
+
+    expect(read.refusal).toBe('MATCH_ALREADY_PLAYED');
+    expect(refused.statusCode).toBe(409);
   });
 });
 
