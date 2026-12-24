@@ -7,8 +7,9 @@
  *
  * Every write here forgets the request's remembered contest reads (#3834): a contest read joins its
  * covered slots' status, lock, start, end and label, so a slot write makes it stale. A helper that
- * answers an unsent statement forgets when it builds the statement, which its caller sends next. A
- * created slot is covered by no contest yet, so a create forgets nothing.
+ * answers an unsent statement forgets when it builds the statement, which its caller sends next:
+ * read no contest between building a slot write and sending it, or the read remembers the old
+ * slot again. A created slot is covered by no contest yet, so a create forgets nothing.
  */
 
 import type { Prisma } from '@prisma/client';
