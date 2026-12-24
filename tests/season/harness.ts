@@ -13,6 +13,7 @@ import { createClient, createConfig, listActivity, loginUser, type Client } from
 import { PrismaClient } from '@prisma/client';
 import { startSmtpSinkServer, type CapturedMail, type SmtpSinkServer } from '../support/smtp-sink';
 import { z } from 'zod';
+import { fetchWaitingOutRateLimit } from '@poolmaster/test-data-documents';
 import { automaticResettlesDueNow } from '../support/automatic-resettle';
 import { LOG_LEVELS, unitDurations } from './unit-durations';
 
@@ -161,13 +162,16 @@ const SESSION_REFRESH_MS = 10 * 60 * 1000;
 
 /**
  * A client signed in as `identifier`. A run outlasts an access token, so the client signs in again
- * before its token gets old, as a person whose session lapsed would.
+ * before its token gets old, as a person whose session lapsed would. A request the API turns away
+ * for its request limit (a root admin's is counted per user) is sent again once the limit's window
+ * has passed, as the document loader's are, so a row that sends whole sets back to back slows down
+ * on a fast runner rather than failing.
  */
 export async function signIn(baseUrl: string, identifier: string, password: string): Promise<{ client: Client; userId: string }> {
   const login = () => must(loginUser({ client: sdkClient(baseUrl), body: { identifier, password } }), `Sign in as ${identifier}`);
   let session = await login();
   let signedInAt = Date.now();
-  const client = createClient(createConfig({ baseUrl, throwOnError: true }));
+  const client = createClient(createConfig({ baseUrl, throwOnError: true, fetch: fetchWaitingOutRateLimit() }));
   client.interceptors.request.use(async (request: Request) => {
     if (Date.now() - signedInAt > SESSION_REFRESH_MS) {
       session = await login();

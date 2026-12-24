@@ -387,7 +387,8 @@ export class SportEventParticipantService implements EventFieldReads {
     // A price or tier written by hand (its override opened with it) is a new version of the field's valuation (#3688).
     if (valued !== null) await this.fieldVersions.record([sportEventId]);
     if (source?.kind === 'ADMIN') {
-      for (const { entry, decision } of entered) await this.deps.entries.record(lock, { fact: FIELD_ROW_NUMBER_FACTS[entry.column], subjectId: entry.rowId }, decision, source, at);
+      // One save's fills open together, however many rows it enters (#3830).
+      if (entered.length > 0) await this.deps.entries.recordMany(lock, entered.map(({ entry, decision }) => ({ subject: { fact: FIELD_ROW_NUMBER_FACTS[entry.column], subjectId: entry.rowId }, decision })), source, at);
       if (valued !== null && enteredValuations.length > 0) {
         // A row valued for the first time has its valuation only now: its overrides are keyed by it.
         const valuationIdOf = new Map((await this.deps.valuations.findBySlot(valued.id, TierSetKind.FIELD)).map((valuation) => [valuation.sportEventParticipantId, valuation.id]));

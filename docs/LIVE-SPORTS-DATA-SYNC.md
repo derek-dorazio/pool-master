@@ -1177,20 +1177,35 @@ posted start, so the same check watches the starts themselves, under the same ru
   the window yet: a root admin's round entry (`updateGolfRoundScore`) is test-event only until the
   override of field round results lands (epic #3280). So past the window the finding is cleared
   only by a root admin's waive or resolve. No action yet.
-- `FEED_CORRECTION_PAST_WINDOW` (#3798, WARNING, one per event): the feed sent a result for a
-  COMPLETED event past its correction window, every Game of it decided (`eventTakesScores` refused
-  the batch), and the result differs from the stored one. The score publisher raises it on the
-  refused path only, counting through the event's scoring family (`LiveScoreWriter.differsFromStored`,
-  the same per-result comparison its writer skips an unchanged result by: a Game's side score and
-  period scores, a golfer's round, a runner's finish; box-score stats are not counted, since a
-  pushed box score is taken past the window and raises `STATS_CHANGED_AFTER_SETTLEMENT`). Its
-  `reason` is RESULTS_DIFFER_FROM_STORED, with `reasonCount` the number of results that differ,
-  written again on each raise. Nothing is written: the root admin decides, and may enter the feed's
-  result, which the window does not bound (`eventTakesAdminResults`). That entry (a side's line, a
-  Game's status, a golfer's round or a runner's place, through `AdminEntryConsequences.resolveFeedCorrection`)
-  resolves it in the entry's unit, since past the window the feed may never send the batch again.
-  A later refused batch that agrees with the stored result also resolves it, and one that still
-  differs raises it again; a root admin may waive it. No action.
+- `FEED_RESULT_NOT_APPLIED` (#3798, #3833, WARNING): a fed result the scores write did not take,
+  that differs from the stored one. Two subjects:
+  - **A match's final refused** (#3833), one per match, keyed by
+    `provider_sync_findings.sport_event_round_match_id` (its CHECK allows the column on this kind
+    and requires it on `SERIES_GAMES_DO_NOT_FIT`): the head-to-head writer's batch
+    (`recordResults`) refused the final, and the finding's `reason` says why, through one
+    exhaustive map from the refusal codes the batch can answer (`FedFinalRefusalCode`):
+    `RESULT_LOCKED_BY_NEXT_MATCH` (its winner or loser already played a next match with a result
+    or scores), `MATCH_SIDES_NOT_SET`, `MATCH_RESULT_INVALID`. No match at its place
+    (`GAMES_UNPLACED` owns an unplaced game) and an event that takes no scores now (decided by the
+    publisher before the write) raise none. A later batch that writes the match's final, or
+    whose final it already holds, resolves it; so does a root admin's entry on that match's Game
+    (a side's line, a status), which also resolves the event's own row. A locked result is refused
+    to the admin's entry too, so the way out there is a waive: a result overturned after its
+    winner played on is not re-run. No action.
+  - **A whole batch past the window** (#3798), one per event, no match: the feed sent a result for a
+    COMPLETED event past its correction window, every Game of it decided (`eventTakesScores` refused
+    the batch), and the result differs from the stored one. The score publisher raises it on the
+    refused path only, counting through the event's scoring family (`LiveScoreWriter.differsFromStored`,
+    the same per-result comparison its writer skips an unchanged result by: a Game's side score and
+    period scores, a golfer's round, a runner's finish; box-score stats are not counted, since a
+    pushed box score is taken past the window and raises `STATS_CHANGED_AFTER_SETTLEMENT`). Its
+    `reason` is RESULTS_DIFFER_FROM_STORED, with `reasonCount` the number of results that differ,
+    written again on each raise. Nothing is written: the root admin decides, and may enter the feed's
+    result, which the window does not bound (`eventTakesAdminResults`). That entry (a side's line, a
+    Game's status, a golfer's round or a runner's place, through `AdminEntryConsequences.resolveFeedCorrection`)
+    resolves it in the entry's unit, since past the window the feed may never send the batch again.
+    A later refused batch that agrees with the stored result also resolves it, and one that still
+    differs raises it again; a root admin may waive it. No action.
 - `SEASON_SCHEDULE_NOT_COMPLETE` (#2644, WARNING, one per Season, keyed by
   `provider_sync_findings.sport_league_season_id`, which a CHECK holds to this kind alone): a Season
   not stated complete (`scheduleState` null or INCOMPLETE) whose real slots an event plays have none

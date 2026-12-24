@@ -204,7 +204,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
         200: schemaRef('ReleaseEventResponse'),
         ...errors(401, 403, 404),
         409: { ...schemaRef('ErrorEnvelope'), description: 'SPORT_EVENT_NOT_DRAFT: the event has already been released.' },
-        422: { ...schemaRef('ErrorEnvelope'), description: 'SPORT_EVENT_NOT_READY: the field is not loaded, an active participant has no tier, a tier has no active participant, prices are not assigned or miss an active participant, a bracket event\'s bracket is incomplete, or, inside its sport league\'s automatic release window before its next slot to start, a slot that pairs by seed has an active participant with no seed (#2049). The rounds, provider-link and contest-setup ready checks hold only the automatic release (#1823). A late release is allowed: the event serves only its slots still to start.' },
+        422: { ...schemaRef('ErrorEnvelope'), description: 'SPORT_EVENT_NOT_READY: the field is not loaded, an active participant has no tier, a tier has no active participant, prices are not assigned or miss an active participant, a bracket event\'s bracket is incomplete (every side named or fed by an earlier match, nobody withdrawn left in it, and on a seated bracket every active participant in it; a fed draw\'s field is the feed\'s, so a participant that enters a later round may hold no match yet, #3837), or, inside its sport league\'s automatic release window before its next slot to start, a slot that pairs by seed has an active participant with no seed (#2049). The rounds, provider-link and contest-setup ready checks hold only the automatic release (#1823). A late release is allowed: the event serves only its slots still to start.' },
       },
     },
     handler: handler.releaseEvent,
@@ -331,6 +331,8 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
 
   fastify.patch('/:eventId/participants', {
     ...write,
+    // #3830: the ceiling only stops the warning; the scaling case holds the growth. It goes when #1308 closes.
+    queryCeiling: { statements: 137, why: 'It grows by one UPDATE per row until #1308; the scaling case holds the growth; this number is the largest field the suite saves.' },
     schema: {
       tags: TAGS,
       summary: 'Update a sport event\'s field',
@@ -755,6 +757,8 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
 
   fastify.put('/season-slots/:seasonSlotId/bracket-seats', {
     ...write,
+    // #3830: the ceiling only stops the warning; the scaling case holds the growth. It goes when #1308 closes.
+    queryCeiling: { statements: 82, why: 'It grows by one UPDATE per seat until #1308; the scaling case holds the growth; this number is the largest bracket the suite saves.' },
     schema: {
       tags: TAGS,
       summary: 'Set a Season slot\'s bracket seats',

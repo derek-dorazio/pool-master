@@ -93,7 +93,7 @@ export class GameSideLineEntry {
     }
     this.deps.logger?.info({ sportEventId, gameId, sideNumber, facts: decided.map((each) => each.fact) }, 'A root admin entered a side\'s line on a synced Game; the feed leaves those values to the admin');
     // The admin's entry is their decision on a feed correction the window refused (#3798).
-    await this.deps.consequences.resolveFeedCorrection(sportEventId);
+    await this.deps.consequences.resolveFeedCorrection(sportEventId, match.id);
     return { matches, entry: await this.deps.consequences.afterWrite(prepared) };
   }
 }

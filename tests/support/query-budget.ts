@@ -2,86 +2,84 @@ import { createServer } from 'node:http';
 import { z } from 'zod';
 import { REQUEST_QUERY_BUDGET } from '../../packages/core-api/src/core/request-query-usage';
 
-/** A request the functional suite fails on (#1244): its route ran more queries than the budget. */
+/**
+ * A request the functional suite fails on (#1244): its route ran more queries than its limit, which
+ * is the route's declared `queryCeiling` or else the budget (#3830).
+ */
 export const QueryBudgetViolationSchema = z.object({
   /** Method and route pattern, such as `GET /api/v1/leagues/:id`. */
   route: z.string(),
   queryCount: z.number(),
+  /** The most the route may run: its declared ceiling, or `REQUEST_QUERY_BUDGET`. */
+  limit: z.number(),
 });
 export type QueryBudgetViolation = z.infer<typeof QueryBudgetViolationSchema>;
 
-/** Routes known to be over budget, each naming the open ticket whose fix removes it. */
-export type QueryBudgetAllowList = Readonly<Record<string, { ticket: number }>>;
-
-/** The violation `route` makes with `queryCount` queries, or null when it is in budget or allowed. */
-export function queryBudgetViolation(
-  route: string,
-  queryCount: number,
-  allowList: QueryBudgetAllowList,
-): QueryBudgetViolation | null {
-  if (queryCount <= REQUEST_QUERY_BUDGET || route in allowList) {
-    return null;
-  }
-  return { route, queryCount };
+/** The violation `route` makes with `queryCount` queries against its `limit`, or null when it is within it. */
+export function queryBudgetViolation(route: string, queryCount: number, limit: number): QueryBudgetViolation | null {
+  return queryCount <= limit ? null : { route, queryCount, limit };
 }
 
 /** The failure message for `violations`, one route per line. */
 export function describeQueryBudgetViolations(violations: readonly QueryBudgetViolation[]): string {
-  const lines = violations.map(({ route, queryCount }) => `  ${route} ran ${queryCount} queries`);
+  const lines = violations.map(({ route, queryCount, limit }) => `  ${route} ran ${queryCount} queries; its limit is ${limit}`);
   return [
-    `Over the per-request query budget of ${REQUEST_QUERY_BUDGET} (rules/testing-rules.md, the query budget):`,
+    `Over the per-request query limit (rules/testing-rules.md, the query budget; ${REQUEST_QUERY_BUDGET} unless the route declares a queryCeiling):`,
     ...lines,
-    'Batch the reads, or add the route to tests/functional/query-budget-allow-list.ts with the ticket that fixes it.',
+    'Batch the reads. A write route whose honest cost is over the budget declares queryCeiling at its measured number, with its why and a 2-against-20 scaling case.',
   ].join('\n');
 }
 
-/** An allow-list entry the run never saw over budget: its fix has landed, or its route is gone. */
-export const StaleAllowListEntrySchema = z.object({
+/** A route's declared query ceiling that the run never saw needed: its route never went over the budget. */
+export const UnneededCeilingSchema = z.object({
   route: z.string(),
-  ticket: z.number(),
+  statements: z.number(),
   /** The most queries the route ran in the run, or null when no test called it. */
   mostQueries: z.number().nullable(),
 });
-export type StaleAllowListEntry = z.infer<typeof StaleAllowListEntrySchema>;
+export type UnneededCeiling = z.infer<typeof UnneededCeilingSchema>;
 
-/** The allow-list entries whose route never went over budget in a run, given the most each ran. */
-export function staleAllowListEntries(
-  allowList: QueryBudgetAllowList,
+/** The declared ceilings whose route never went over the budget in a run, given the most each ran. */
+export function unneededCeilings(
+  declared: ReadonlyMap<string, number>,
   mostQueriesSeen: ReadonlyMap<string, number>,
-): StaleAllowListEntry[] {
-  return Object.entries(allowList)
-    .map(([route, { ticket }]) => ({ route, ticket, mostQueries: mostQueriesSeen.get(route) ?? null }))
+): UnneededCeiling[] {
+  return [...declared]
+    .map(([route, statements]) => ({ route, statements, mostQueries: mostQueriesSeen.get(route) ?? null }))
     .filter(({ mostQueries }) => mostQueries === null || mostQueries <= REQUEST_QUERY_BUDGET);
 }
 
-/** The failure message for `stale` entries, one route per line. */
-export function describeStaleAllowListEntries(stale: readonly StaleAllowListEntry[]): string {
-  const lines = stale.map(({ route, ticket, mostQueries }) => (mostQueries === null
-    ? `  ${route} (#${ticket}) was not called`
-    : `  ${route} (#${ticket}) ran at most ${mostQueries} queries`));
+/** The failure message for `unneeded` ceilings, one route per line. */
+export function describeUnneededCeilings(unneeded: readonly UnneededCeiling[]): string {
+  const lines = unneeded.map(({ route, statements, mostQueries }) => (mostQueries === null
+    ? `  ${route} (ceiling ${statements}) was not called`
+    : `  ${route} (ceiling ${statements}) ran at most ${mostQueries} queries`));
   return [
-    `Query budget allow-list entries no route went over ${REQUEST_QUERY_BUDGET} for in this run:`,
+    `Declared query ceilings no request of their route went over the budget of ${REQUEST_QUERY_BUDGET} for in this run:`,
     ...lines,
-    'Remove them from tests/functional/query-budget-allow-list.ts.',
+    'Take the queryCeiling off the route, or lower it to what the route now runs.',
   ].join('\n');
 }
 
 /** What a functional server saw of the query budget, served for the suite to read. */
 export interface QueryBudgetRecorder {
   url: string;
-  /** Notes one request: a violation when it is over budget and not allowed. */
-  observe(route: string, queryCount: number): void;
+  /** Notes a route's declared ceiling, as the server adds the route. */
+  declare(route: string, statements: number): void;
+  /** Notes one request: a violation when it ran more than its route's `limit`. */
+  observe(route: string, queryCount: number, limit: number): void;
   close(): Promise<void>;
 }
 
 /**
  * Holds what the server saw in memory, the way the mail inbox serves captured mail (#442).
  * `POST /take` hands over the violations recorded since the last take and clears them;
- * `GET /stale` lists the allow-list entries no request has gone over budget for, with the
- * message the suite's teardown fails with.
+ * `GET /unneeded` lists the declared ceilings no request of their route has gone over the budget
+ * for, with the message the suite's teardown fails with (#3830).
  */
-export async function startQueryBudgetRecorder(allowList: QueryBudgetAllowList): Promise<QueryBudgetRecorder> {
+export async function startQueryBudgetRecorder(): Promise<QueryBudgetRecorder> {
   let recorded: QueryBudgetViolation[] = [];
+  const declared = new Map<string, number>();
   const mostQueriesSeen = new Map<string, number>();
   const server = createServer((request, response) => {
     if (request.method === 'POST' && request.url === '/take') {
@@ -91,10 +89,10 @@ export async function startQueryBudgetRecorder(allowList: QueryBudgetAllowList):
       response.end(JSON.stringify(taken));
       return;
     }
-    if (request.method === 'GET' && request.url === '/stale') {
-      const stale = staleAllowListEntries(allowList, mostQueriesSeen);
+    if (request.method === 'GET' && request.url === '/unneeded') {
+      const unneeded = unneededCeilings(declared, mostQueriesSeen);
       response.writeHead(200, { 'content-type': 'application/json' });
-      response.end(JSON.stringify({ stale, message: describeStaleAllowListEntries(stale) }));
+      response.end(JSON.stringify({ unneeded, message: describeUnneededCeilings(unneeded) }));
       return;
     }
     response.writeHead(404).end();
@@ -116,12 +114,14 @@ export async function startQueryBudgetRecorder(allowList: QueryBudgetAllowList):
 
   return {
     url: `http://127.0.0.1:${address.port}`,
-    observe: (route, queryCount) => {
-      if (route in allowList) {
+    declare: (route, statements) => {
+      declared.set(route, statements);
+    },
+    observe: (route, queryCount, limit) => {
+      if (declared.has(route)) {
         mostQueriesSeen.set(route, Math.max(queryCount, mostQueriesSeen.get(route) ?? 0));
-        return;
       }
-      const violation = queryBudgetViolation(route, queryCount, allowList);
+      const violation = queryBudgetViolation(route, queryCount, limit);
       if (violation !== null) {
         recorded.push(violation);
       }

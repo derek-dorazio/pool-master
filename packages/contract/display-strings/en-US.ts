@@ -423,6 +423,9 @@ export const enUS = {
       SLOT_GAME_NOT_MATCHED: 'The confirmed game\'s Game is not matched',
       ROUNDS_NOT_SCORED: 'Rounds the feed neither scored nor called off',
       RESULTS_DIFFER_FROM_STORED: 'Results that differ from the stored ones',
+      RESULT_LOCKED_BY_NEXT_MATCH: 'Its winner already played the next match',
+      MATCH_SIDES_NOT_SET: 'Its teams are not both known yet',
+      MATCH_RESULT_INVALID: 'Its scores cannot be saved for the match',
     },
     ProviderSyncFindingStatus: {
       OPEN: 'Open',
@@ -567,7 +570,7 @@ export const enUS = {
       SLOT_NOT_PLAYED: 'Slot no event plays',
       EVENT_LISTED_FOR_FINISHED_SLOT: 'Feed lists an event for a finished slot',
       SERIES_GAMES_DO_NOT_FIT: 'Series games that do not fit the series',
-      FEED_CORRECTION_PAST_WINDOW: 'Feed correction past the correction window',
+      FEED_RESULT_NOT_APPLIED: 'Feed result not applied',
       CUP_CHANGED_AFTER_CROWNING: 'Crowned cup\'s contest corrected',
       CUP_WAITING_ON_CONTEST: 'Cup waiting on a contest',
       FIRST_GAME_NOT_FOUND: 'First game not found',
@@ -2050,6 +2053,7 @@ export const enUS = {
     week: 'Week',
     weekNumber: 'Week {{n}}',
     // A series match a finding is about (#3656): its round, its number, its length and the Games the feed gives a winner.
+    roundMatch: 'Round {{round}}, match {{match}}',
     seriesMatch: 'Round {{round}}, match {{match}}, best of {{games}}',
     seriesMatchGamesWon: 'Round {{round}}, match {{match}}, best of {{games}}: {{won}} games won',
     // A tie over legs a finding is about (#3839): its round, its number, its legs and the legs the feed gives as played.
