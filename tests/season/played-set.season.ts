@@ -4,8 +4,8 @@
  * document by `playedThrough` (each game's start restated as just past) and sent again. Every series
  * is then final, its Game 1 with the rest, from the documents alone: seated next-round games take
  * their scores in the sync that fills their sides, and nothing is read from a vendor. The NBA plays
- * best-of-seven series after a play-in; MLS plays a wild card game, then best-of-three series whose
- * drawn games go to a shoot-out, then single games.
+ * best-of-seven series after a play-in; MLS plays its 34 regular-season matchweeks (#3857), then a wild
+ * card game, best-of-three series whose drawn games go to a shoot-out, and single games.
  */
 import { join } from 'node:path';
 import { getEventBracket, listEvents, listSportLeagues } from '@poolmaster/contract/sdk';
@@ -14,7 +14,7 @@ import { must } from './harness';
 import { openFindings, SCHEDULE_AHEAD_MS } from './journey';
 import { SeasonRun } from './run';
 
-const SETS = ['basketball-2026-nba-playoffs/nba', 'soccer-2025-mls-cup-playoffs/mls'];
+const SETS = ['basketball-2026-nba-playoffs/nba', 'soccer-2025-mls/mls'];
 
 /** What a document may answer once its set is played to the end: each is taken, or the same as one taken. */
 const TAKEN = new Set<string>([SendOutcome.LOADED, SendOutcome.UNCHANGED, SendOutcome.SUPERSEDED, SendOutcome.RELEASED]);
@@ -26,7 +26,7 @@ afterEach(async () => {
   run = undefined;
 });
 
-test.each(SETS)('a loaded and released set played through its last document has every series final, Game 1 with the rest, with no finding left open (%s)', async (set) => {
+test.each(SETS)('a loaded and released set played through its last document has every match of every event final, Game 1 of each series with the rest, with no finding left open (%s)', async (set) => {
   const started = await SeasonRun.start([], () => ({}));
   run = started;
   const committed = readDocumentSet(join(__dirname, '..', '..', 'packages', 'test-data-documents', 'sets', ...set.split('/')));
@@ -41,10 +41,12 @@ test.each(SETS)('a loaded and released set played through its last document has 
   const { sportLeagues } = await must(listSportLeagues({ client: started.admin }), 'List the sport leagues');
   const league = sportLeagues.find((each) => each.urlSegment === committed.manifest.sportLeagueUrlSegment);
   const { events } = await must(listEvents({ client: started.admin, query: { sportLeagueId: league?.id ?? '' } }), 'List the events');
-  expect(events).toHaveLength(1);
-  const { matches } = await must(getEventBracket({ client: started.admin, path: { eventId: events[0]?.id ?? '' } }), 'Read the bracket');
-  expect(matches.length).toBeGreaterThan(0);
-  expect(matches.filter((match) => !match.isFinal).map((match) => match.id)).toEqual([]);
+  expect(events).toHaveLength(new Set(committed.documents.flatMap(({ document }) => (document.kind === 'EVENTS' ? document.events.map((event) => event.externalId) : []))).size);
+  for (const event of events) {
+    const { matches } = await must(getEventBracket({ client: started.admin, path: { eventId: event.id } }), `Read the matches of ${event.name}`);
+    expect(matches.length).toBeGreaterThan(0);
+    expect(matches.filter((match) => !match.isFinal).map((match) => `${event.name} ${match.id}`)).toEqual([]);
+  }
   expect((await openFindings(started.admin)).map((finding) => `${finding.kind} ${finding.sportLeague.name}`)).toEqual([]);
   expect([started.vendor.unscripted, started.vendor.violations, started.vendor.failures]).toEqual([[], [], []]);
 });

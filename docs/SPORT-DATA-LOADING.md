@@ -507,7 +507,7 @@ group stage are unseeded.
   both legs as its `games`, and a box score for each leg (27.2b). Its 24 teams and the box score
   players carry their
   BALLDONTLIE ids.
-- `soccer-2025-mls-cup-playoffs-test.json`: the 2025 MLS Cup playoffs, nine seeds a conference,
+- `soccer-2025-mls-cup-playoffs-test.json`: the 2025 MLS Cup playoffs (in the document set `soccer-2025-mls`, after the regular season), nine seeds a conference,
   from the wild card round. Each round one best-of-three series is one match scored in games
   won, with no half-time score. Inter Miami beat Vancouver 3-1 in MLS Cup, at home.
 - `soccer-2025-nwsl-playoffs-test.json`: the 2025 NWSL playoffs, eight seeds. Gotham beat
@@ -540,6 +540,13 @@ week is, and every week's field holds all the league's teams:
 A drawn match's result has no winner (`winnerSideNumber` null), which only a week's game or a group
 matchday's may have. Every match
 carries its half-time score. Kickoffs and scores are real, and the odds are made up.
+
+MLS's 2025 regular season is not a seed file: its 34 matchdays, `MLS Matchday 1` to
+`MLS Matchday 34`, are in the committed document set `soccer-2025-mls` (#3857), ahead of the
+MLS Cup playoffs in the same set, since a run sends one set a sport league. Each week's field is
+the clubs that play in it (MLS has bye weeks), and a rescheduled match keeps its matchday, as MLS
+numbers it, and is played on the day it was played, so some weeks run for months and some clubs
+play twice in a week. No match carries a half-time score. The set's manifest names each source.
 
 ## Seeded tennis draws
 
