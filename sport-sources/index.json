@@ -1,75 +1,54 @@
 {
-  "fetchedAt": "2026-12-24T21:14:58.714Z",
+  "fetchedAt": "2026-12-24T21:18:14.549Z",
   "results": [
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250913",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/teams/18966/schedule?season=2025",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
       "file": "01-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250916",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/teams/20232/schedule?season=2025",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
       "file": "02-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250919",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/teams/12011/schedule?season=2025",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
       "file": "03-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250920",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/teams/17606/schedule?season=2025",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
       "file": "04-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250921",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/teams/187/schedule?season=2025",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
       "file": "05-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250924",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/teams/9726/schedule?season=2025",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
       "file": "06-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250927",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/teams/186/schedule?season=2025",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
       "file": "07-site.api.espn.com.txt"
-    },
-    {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20251004",
-      "rendered": false,
-      "status": "OK",
-      "httpStatus": 200,
-      "file": "08-site.api.espn.com.txt"
-    },
-    {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20251005",
-      "rendered": false,
-      "status": "OK",
-      "httpStatus": 200,
-      "file": "09-site.api.espn.com.txt"
-    },
-    {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20251018",
-      "rendered": false,
-      "status": "OK",
-      "httpStatus": 200,
-      "file": "10-site.api.espn.com.txt"
     }
   ]
 }
