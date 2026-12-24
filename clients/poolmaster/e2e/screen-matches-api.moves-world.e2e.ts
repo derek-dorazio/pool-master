@@ -262,6 +262,27 @@ function screensOf(viewer: Viewer, row: Row, reads: ViewerReads): Array<{ surfac
   return screens;
 }
 
+/** How many times a screen is opened again while the world keeps moving under it. */
+const SCREEN_OPENS = 3;
+
+/**
+ * The actions a screen offers, and what the API answered that viewer once the screen had settled.
+ * The world's own jobs still move it after a status is reached (#3813: the auto-draw sweep draws a
+ * squares board up to a minute after its lock, which ends its Draw numbers), so the API is read again
+ * after the screen; a read that changed while the screen was open means the screen is opened again,
+ * and the screen is checked against what the API says now, never against a read from before it.
+ */
+async function screenAsTheApiStands(viewer: Viewer, row: Row, screen: { path: string; landmarks: [string, ...string[]] }, before: ViewerReads) {
+  let expected = describeReads(before);
+  for (let open = 1; ; open += 1) {
+    await openHealthyScreen(viewer.page, screen.path, screen.landmarks);
+    const offered = await offeredActions(viewer.page);
+    const settled = await readAsViewer(viewer, row);
+    if (describeReads(settled) === expected || open === SCREEN_OPENS) return { offered, settled };
+    expected = describeReads(settled);
+  }
+}
+
 /** Every row's screens, for every viewer, against what the API answers that viewer. */
 async function checkEveryRow(state: World, when: string) {
   for (const row of state.rows) {
@@ -269,11 +290,11 @@ async function checkEveryRow(state: World, when: string) {
       await test.step(`${row.contestType}, ${when}, as the ${viewer.role}`, async () => {
         const reads = await readAsViewer(viewer, row);
         for (const screen of screensOf(viewer, row, reads)) {
-          await openHealthyScreen(viewer.page, screen.path, screen.landmarks);
+          const { offered, settled } = await screenAsTheApiStands(viewer, row, screen, reads);
           expect.soft(
-            await offeredActions(viewer.page),
-            `${row.contestType} ${screen.surface} as the ${viewer.role} ${when}: the actions offered are the ones the API allows (${describeReads(reads)})`,
-          ).toEqual(allowedActions(screen.surface, reads));
+            offered,
+            `${row.contestType} ${screen.surface} as the ${viewer.role} ${when}: the actions offered are the ones the API allows (${describeReads(settled)})`,
+          ).toEqual(allowedActions(screen.surface, settled));
         }
       });
     }
