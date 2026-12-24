@@ -24,15 +24,6 @@ export class PrismaParticipantProviderMappingRepository implements ParticipantPr
     return rows.map(mapToMapping);
   }
 
-  async findByParticipantIds(participantIds: readonly string[]): Promise<ParticipantProviderMapping[]> {
-    if (participantIds.length === 0) return [];
-    const rows = await this.prisma.participantProviderMapping.findMany({
-      where: { participantId: { in: [...participantIds] } },
-      include: WITH_PROVIDER_NAME,
-    });
-    return rows.map(mapToMapping);
-  }
-
   async findByProviderExternalIds(providerCode: ProviderCode, scope: ProviderMappingScope, externalIds: readonly string[]): Promise<ParticipantProviderMapping[]> {
     if (externalIds.length === 0) return [];
     const rows = await this.prisma.participantProviderMapping.findMany({

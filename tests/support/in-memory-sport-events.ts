@@ -830,9 +830,8 @@ export class InMemorySportEvents {
 
   mappingRepo(): ParticipantProviderMappingRepository {
     return {
-      findByParticipant: unexercised('ParticipantProviderMappingRepository.findByParticipant'),
+      findByParticipant: async (participantId) => this.mappings.filter((row) => row.participantId === participantId),
       findFedMappings: unexercised('ParticipantProviderMappingRepository.findFedMappings'),
-      findByParticipantIds: async (participantIds) => this.mappings.filter((row) => participantIds.includes(row.participantId)),
       findByProviderExternalIds: async (providerCode, scope, externalIds) => this.mappings.filter((row) => row.providerId === TEST_PROVIDER_ROWS[providerCode].id
         && externalIds.includes(row.externalId) && this.inScope(row.participantId, scope)),
       findByProviderAndSportLeague: unexercised('ParticipantProviderMappingRepository.findByProviderAndSportLeague'),

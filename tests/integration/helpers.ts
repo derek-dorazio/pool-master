@@ -11,6 +11,7 @@
  *   const res = await app.inject({ method: 'GET', url: '/api/v1/leagues', headers });
  */
 
+import { seasonCupDefinition } from '../support/season-cup-definition';
 import { COVERING_TEMPLATE_KEY } from '../support/sync-slots';
 import { unexercised } from '../support/unexercised';
 import { SYNCED_SLOT_KEY_PREFIX } from '../support/test-slots';
@@ -1590,24 +1591,9 @@ async function settleMigrationSeasonStatuses(prisma: PrismaClient): Promise<void
   await prisma.backgroundJob.deleteMany();
 }
 
-/**
- * The sport league's Season Cup definition (#2036), made when it has none: every slot, tiered and
- * budget contests. A test sport league has no definitions until a test asks for one.
- */
-export async function ensureSeasonCupDefinition(sportLeagueId: string, prisma: PrismaClient = getPrisma()): Promise<string> {
-  const definition = await prisma.sportLeagueCupDefinition.upsert({
-    where: { sportLeagueId_key: { sportLeagueId, key: 'SEASON' } },
-    update: {},
-    create: {
-      sportLeagueId,
-      key: 'SEASON',
-      coverage: 'ALL_SLOTS',
-      nameKind: 'SEASON',
-      description: 'Every tiered and budget contest of the season.',
-      contestTypes: { create: [{ contestType: 'TIERED' }, { contestType: 'BUDGET_PICK' }] },
-    },
-  });
-  return definition.id;
+/** The sport league's Season Cup definition (#2036), on the test database unless given. */
+export function ensureSeasonCupDefinition(sportLeagueId: string, prisma: PrismaClient = getPrisma()): Promise<string> {
+  return seasonCupDefinition(prisma, sportLeagueId);
 }
 
 /**

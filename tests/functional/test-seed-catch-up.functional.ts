@@ -91,8 +91,8 @@ describe('SDK Functional: a test seed\'s results as its games are played', () =>
     const roundStarts = (roundNumber: number) => Math.min(...unplayed.filter((match) => match.roundNumber === roundNumber).map(kickoff));
     const midway = new Date(roundStarts(2) - MINUTE_MS);
     const midwayRow = { sportLeague: 'NFL', subject: LoadSubject.EVENT, action: LoadAction.UPDATE, name: eventName, detail: '6 results entered; moved to In Progress' };
-    // A dry run enters no box score, so only the run that applies names the Wild Card games' (#3721).
-    const expectedMidway = [{ ...midwayRow, detail: '6 results entered; 6 box scores entered; moved to In Progress' }];
+    // The old loader enters no box score: a box score is loaded as a document (#3290).
+    const expectedMidway = [midwayRow];
 
     expect(await catchUpTestEvents(file, { getClient, now: midway, mode: LoadMode.DRY_RUN })).toEqual([midwayRow]);
     expect((await readMatches()).every((match) => match.status === MatchStatus.SCHEDULED)).toBe(true);
@@ -106,9 +106,8 @@ describe('SDK Functional: a test seed\'s results as its games are played', () =>
     // A run after the Super Bowl: the other seven games go in, reseeded rounds placed first, and the event completes.
     const superBowlKickoff = Math.max(...unplayed.map(kickoff));
     const after = new Date(superBowlKickoff + MINUTE_MS);
-    // The run writes every played game's box score again, the Wild Card's six with the seven new ones.
     expect(await catchUpTestEvents(file, { getClient, now: after, mode: LoadMode.APPLY })).toEqual([
-      { sportLeague: 'NFL', subject: LoadSubject.EVENT, action: LoadAction.UPDATE, name: eventName, detail: '7 results entered; 13 box scores entered; moved to Completed, settling its contests' },
+      { sportLeague: 'NFL', subject: LoadSubject.EVENT, action: LoadAction.UPDATE, name: eventName, detail: '7 results entered; moved to Completed, settling its contests' },
     ]);
     expect((await readEvent()).status).toBe('COMPLETED');
     expect((await readMatches()).every((match) => match.status === MatchStatus.COMPLETED)).toBe(true);

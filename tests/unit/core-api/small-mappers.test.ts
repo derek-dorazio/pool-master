@@ -29,8 +29,6 @@ import {
   PeriodUnit,
   ContestType,
   EmailSkipReason,
-  GameSideStatus,
-  RaceResultRowError,
   SportEventParticipantStatus,
 } from '@poolmaster/shared/domain';
 import { SportLeaguePositionDtoSchema } from '@poolmaster/shared/dto';
@@ -43,11 +41,9 @@ import {
 } from '../../../packages/core-api/src/mappers/bracket-leaderboard.mapper';
 import { toEmailTestResponseDto } from '../../../packages/core-api/src/mappers/email-test.mapper';
 import { toGamePickPreviewResponse, toGamePicksResponse } from '../../../packages/core-api/src/mappers/game-picks.mapper';
-import { mapGolfRoundScorePreviewToDto } from '../../../packages/core-api/src/mappers/golf-scores.mapper';
 import { toLeagueDto } from '../../../packages/core-api/src/mappers/leagues.mapper';
 import { toLeaguePlanUsageResponse, toPlanFeatureGroupDtos } from '../../../packages/core-api/src/mappers/plans.mapper';
 import { toPickEmLeaderboardResponse, toPickEmLeaderboardReadResponse, type PickEmLeaderboardEntryRow } from '../../../packages/core-api/src/mappers/pick-em-leaderboard.mapper';
-import { mapRaceResultPreviewToDto } from '../../../packages/core-api/src/mappers/race-results.mapper';
 import { toSelectionGroupDto } from '../../../packages/core-api/src/mappers/selections.mapper';
 import {
   mapSportLeaguePositionToDto,
@@ -58,10 +54,7 @@ import {
 import { mapSportEventRoundMatchToDto } from '../../../packages/core-api/src/mappers/sport-event-matches.mapper';
 import { toSquaresBoardResponse } from '../../../packages/core-api/src/mappers/squares.mapper';
 import { toSurvivorLeaderboardResponse, toSurvivorLeaderboardReadResponse } from '../../../packages/core-api/src/mappers/survivor-leaderboard.mapper';
-import type { GolfScorePreviewRow } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
 import type { PlanEntitlements } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
-import type { ParticipantRowResolution } from '../../../packages/core-api/src/modules/sport-catalog/participant-row-resolver';
-import type { RaceResultPreviewRow } from '../../../packages/core-api/src/modules/scoring-families/finish-position/race-result-service';
 import type { GamePickGame, GamePicksView, GamesPreview } from '../../../packages/core-api/src/modules/selections/prediction-service';
 import { expectDefined } from '../../support/expect-defined';
 import type { SquaresBoard } from '../../../packages/core-api/src/modules/selections/squares-service';
@@ -232,46 +225,6 @@ describe('toSquaresBoardResponse', () => {
 
     expect(dto.winners).toEqual([winner]);
     expect(dto.sportEventRoundMatchGameId).toBe(match().games[0]?.id);
-  });
-});
-
-describe('the upload previews count each resolution in their rollup', () => {
-  it('counts a race result preview\'s matched, unresolved, ambiguous and invalid rows', () => {
-    const row = (resolution: ParticipantRowResolution, rowError: RaceResultRowError | null): RaceResultPreviewRow => ({
-      row: { participantId: 'x', resultStatus: GameSideStatus.FINISHED, finishPosition: 1, startPosition: null },
-      resolution,
-      sportEventParticipantId: null,
-      participantName: null,
-      rowError,
-      change: null,
-      before: null,
-      after: { resultStatus: GameSideStatus.FINISHED, finishPosition: 1, startPosition: null, isOfficial: false },
-    });
-
-    const dto = mapRaceResultPreviewToDto({
-      rows: [row('MATCHED', null), row('MATCHED', null), row('UNRESOLVED', RaceResultRowError.DUPLICATE_PARTICIPANT), row('AMBIGUOUS', null)],
-      orderErrors: [],
-    });
-
-    expect(dto.rollup).toEqual({ total: 4, matched: 2, unresolved: 1, ambiguous: 1, invalid: 1 });
-    expect(dto.rows[2]).toEqual(expect.objectContaining({ resolution: 'UNRESOLVED', rowError: RaceResultRowError.DUPLICATE_PARTICIPANT }));
-  });
-
-  it('counts a golf score preview\'s matched, unresolved and ambiguous rows', () => {
-    const row = (resolution: ParticipantRowResolution): GolfScorePreviewRow => ({
-      row: { participantId: 'x', strokes: 70, scoreToPar: -2, status: GameSideStatus.FINISHED },
-      resolution,
-      sportEventParticipantId: null,
-      participantName: null,
-      change: 'UNCHANGED',
-      before: null,
-      after: { strokes: 70, scoreToPar: -2, thru: null, status: GameSideStatus.FINISHED },
-    });
-
-    const dto = mapGolfRoundScorePreviewToDto([row('MATCHED'), row('UNRESOLVED'), row('AMBIGUOUS'), row('AMBIGUOUS')]);
-
-    expect(dto.rollup).toEqual({ total: 4, matched: 1, unresolved: 1, ambiguous: 2 });
-    expect(dto.rows).toHaveLength(4);
   });
 });
 

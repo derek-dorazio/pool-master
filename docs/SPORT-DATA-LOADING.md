@@ -34,7 +34,7 @@ members never see them. The league comes back on by migration once a provider fe
   as the E2E root admin.
 - **Locally, until this loader is removed (#3290):** with the API running, `POOLMASTER_SEED_BASE_URL=http://localhost:3000
   POOLMASTER_SEED_ADMIN_IDENTIFIER=<root admin> POOLMASTER_SEED_ADMIN_PASSWORD=<password>
-  npm run seed:golf -- --file golf-2026.json --mode apply`.
+  npm run seed:golf -- --file american-football-2026-nfl-playoffs-test.json --mode apply`.
 
 **Rebuilding QA** is now [`PROVIDER-DOCUMENT-LOADING.md`](PROVIDER-DOCUMENT-LOADING.md) *Rebuilding
 QA after a reset*. With this loader, locally: reset the database, turn on each synced league's
@@ -159,16 +159,14 @@ lifecycle off: the run moves it to In Progress and Completed itself.
 (1 for a race), and par is golf's alone (`null` for every other sport). An event may give
 `startsAt`, its exact start with a UTC offset (a race's post time); without it an event starts
 at noon UTC on its start date. Every loaded event ends at noon UTC the day after its end date.
-A test seed carries the results its sport is scored on: golf's made-up stroke rounds, a
-bracket's match results (entered as each game is played; *Results go in as the games are
-played* below), a race's real finishing order (each runner's `raceResult`, entered just before
-release as the official result; *Seeded 2026 races* below). Any sport may also have a test slate.
+A test seed carries the results its sport is scored on: a bracket's or week's match results
+(entered as each game is played; *Results go in as the games are played* below). Golf's and a
+race's results load as test data documents (#3290), never through this loader.
 
 **The file says what it is.** Each file starts with an envelope: `schemaVersion`, a `scope`
 (sport from the sport registry, season, sport leagues, and `contents` from `SCHEDULE`,
 `PLAYERS`, `FIELDS`, `BRACKET`, `RESULTS`, `BOX_SCORES`), `testData: true` and its `provenance`. A
-test seed's `contents` hold at least `SCHEDULE`, `PLAYERS`, `FIELDS` and `RESULTS`; a test slate's
-just `PLAYERS` and `FIELDS`. A run refuses the whole file before writing if anything strays
+test seed's `contents` hold at least `SCHEDULE`, `PLAYERS`, `FIELDS` and `RESULTS`. A run refuses the whole file before writing if anything strays
 outside the scope: an event outside the season, a league the scope does not name, or a file
 that does not say `testData: true`. The filename is for people and is never read. The shape is
 in `packages/core-api/scripts/seed-golf/sport-data-file.ts`.
@@ -181,8 +179,7 @@ rolled dates, and makes the event on it; a second event of the same key gets its
 labelled with the next number. An event whose `slotKey` the league has no definition of, or
 that has none, is reported as a conflict and not loaded: most NASCAR and IndyCar races,
 Milano-Sanremo and the Women's World Cup matchdays wait for their definitions. A slotted event
-keeps its slot's dates, so a later run does not re-date it. `build-golf-2026.ts` does not write
-`slotKey` yet; the committed `golf-2026.json` has it.
+keeps its slot's dates, so a later run does not re-date it.
 
 ### Writing a test data file
 
@@ -299,59 +296,11 @@ Both are re-entrant like every load: each step looks first and only adds what is
 second run lists everything as a skip, and a run after a failure part-way fills in the rest. A
 draft entry gets the picks it lacks and is submitted; a submitted one is left alone.
 
-### Test slates: a test field on an event that is already there
-
-A test slate fills the field of one event on the site with a fixed list of players, for
-trying contests before the real field is announced. There is one per sport league in
-`packages/core-api/scripts/seed-golf/test-slates/`: `pga-tour.json` and `lpga-tour.json`
-(the test seed's ranked golfers), and one per sport league of every other roster sport, named
-for the league (`formula-1.json`, `us-thoroughbred.json`); a knockout has none, since a slate
-fills a field but no bracket, and its test data is its last real bracket, whose players come from memory: they are
-for trying contests only.
-Its envelope says `testData` with `contents` `PLAYERS` and `FIELDS` and no events; any sport
-in the registry can have one.
-
-Run the loader with the slate as `--file` (`test-slates/pga-tour.json`) and the event's
-name in `--event`. The sport league and the event must already exist; a slate never creates
-either, and only touches an event that has not started. Its players join the league if they
-are new and fill the field in the file's order, at their rankings. Without `replace_field` it
-fills in like any field load: a player the slate leaves out is withdrawn. With
-`replace_field` ticked, every field row the slate does not list is removed instead, except
-one a contest entry has picked, which is withdrawn so the entry keeps its pick. Such a row
-stays in the field, so every later replace run lists it as removed and withdraws it again;
-that is expected, not a failure. Dry run first, as always.
-
-## Seeded 2026 tournaments
-
-`golf-2026.json` is the test seed: the whole 2026 PGA TOUR (45 tournaments) and LPGA Tour
-(31), each ready for contests. Load it as above with `mode` `apply`. It takes about two
-minutes. Because its envelope says `testData`, each tournament also gets made-up parts:
-
-- **Released** (Scheduled) with automatic lifecycle off, on tours named `PGA TOUR` and
-  `LPGA Tour`, created if missing.
-- **Dates rolled from the run** (*A few "Test-" events at a time* above), each tournament
-  keeping its weekdays. Each goes in its league's current Season (#2003).
-- **A field** of 72 to 144 of the tour's ranked golfers, with rankings, made-up odds, seeds,
-  six tiers filled by odds (10 per tier, the last takes the rest) and prices from 1,000 to
-  10,000.
-- **Final scores already stored:** four rounds (three for the two 54-hole events), a cut
-  to the top 65 and ties after round 2 in full fields, two withdrawals, and par set for
-  every round. Winners are the real 2026 winners where public results named one; everything
-  else is made up.
-
-To test a contest end to end: create and open it, submit entries, then from the tournament's
-⚙ *Move to In Progress* (the contest goes live and its leaderboard shows the
-stored scores straight away) and *Move to Completed* (the contest settles). The scores are
-visible on the event's Field tab before that.
-
-Running it again is safe, including straight after *Reset QA database*: a released
-tournament keeps its dates and is skipped, and once a tour's released test tournament has
-started, its draft moves into the coming week and is released, with a new draft a week after.
-A tournament a run left a draft part-way is finished the same way. Only `Test-` tournaments count as the
-seed's, so a tournament created by hand or imported from the provider is never touched.
-
-The data file is `packages/core-api/scripts/seed-golf/golf-2026.json`, rebuilt by
-`npm run seed:golf:build` from the mock provider's tour files (same answer every time).
+Golf and the finish-position sports (races, cycling, marathons) no longer load here: their
+events, fields, scores and results load as test data documents (#3290,
+[`PROVIDER-DOCUMENT-LOADING.md`](PROVIDER-DOCUMENT-LOADING.md) *Loading the committed sets*), and
+their old files and test slates are gone. A golf or race event this loader still meets (the horse
+racing file test participants load) is released with its field, tiers and prices, still to play.
 
 ## Seeded NFL playoffs
 
@@ -613,31 +562,3 @@ Zheng beat Trevor Svajda 2-1 and Reese Brantmeier beat Berta Passola Folch 2-0. 
 starts at the time the NCAA's printed bracket gives (Eastern); the two finals print none, so each
 states only its day (`scheduledOn`, #3290). Pairings, winners and sets are real; neither source gives rankings or nationalities, so the rankings are an
 ordering, every player is from the US, and the odds are made up. It loads as the hockey seeds do.
-
-## Seeded 2026 races
-
-To try racing contests without setting up a race, load a test seed of the 2026 season as run.
-Four files in `packages/core-api/scripts/seed-golf/` hold every league's 2026 races with their
-real finishing orders. The motor races, horse races and Tour de France carry the whole field;
-Milano-Sanremo, both Giros and the marathons carry only their leading ten finishers:
-
-| File | Sport leagues and races |
-|---|---|
-| `auto-racing-2026-test.json` | Formula 1 (17 Grands Prix, Australia to Singapore), NASCAR Cup Series (32 points races, the Daytona 500 to Charlotte in October), IndyCar (all 18 races, the Indianapolis 500 among them) |
-| `horse-racing-2026-test.json` | US Thoroughbred: the Kentucky Derby, Preakness Stakes and Belmont Stakes, with post positions; the Derby's scratched horses did not start |
-| `cycling-2026-test.json` | UCI WorldTour: Milano-Sanremo, the Giro d'Italia and the Tour de France; UCI Women's WorldTour: the Giro d'Italia Women |
-| `running-2026-test.json` | World Marathon Majors men and women: Tokyo, Boston, London, Sydney, Berlin and Chicago |
-
-Load one with `mode` `apply` like any file. Because its envelope says `testData`:
-
-- **Dates rolled from the run** (*A few "Test-" events at a time* above), post times with them.
-- **Each race released**, with automatic lifecycle off, its field tiered by made-up odds and
-  priced. The finishing order goes in just before release, so a run that stops between the two
-  leaves a draft that the next run finishes.
-- **The official finishing order already entered**: every runner's place (or did not finish,
-  did not start), and grid or post position, as *The finishing order* in
-  [`RACE-SETUP-PROCEDURES.md`](RACE-SETUP-PROCEDURES.md) step 4 would.
-
-Then create a contest on a race, enter it, and move the race through *In Progress* and
-*Completed* from its Manage page: it settles on the finishing order already there. Running the
-file again tops it up as above.

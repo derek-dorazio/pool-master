@@ -1045,10 +1045,8 @@ describe('ParticipantRepository — listing and writes', () => {
       expect.objectContaining({ participantId: second.id, externalId: 'feed-42', mappedAt: new Date('2026-05-02T00:00:00.000Z') }),
     ]);
     await expect(mappings.findByProviderAndSportLeague(BALLDONTLIE_TEST_PROVIDER_ID, lcs.id)).resolves.toEqual([expect.objectContaining({ participantId: elsewhere.id })]);
-    await expect(mappings.findByParticipantIds([second.id, elsewhere.id])).resolves.toEqual(expect.arrayContaining([
-      expect.objectContaining({ participantId: second.id, externalId: 'feed-42' }),
-      expect.objectContaining({ participantId: elsewhere.id, externalId: 'feed-42' }),
-    ]));
+    await expect(mappings.findByParticipant(second.id)).resolves.toEqual([expect.objectContaining({ participantId: second.id, externalId: 'feed-42' })]);
+    await expect(mappings.findByParticipant(elsewhere.id)).resolves.toEqual([expect.objectContaining({ participantId: elsewhere.id, externalId: 'feed-42' })]);
   });
 
   it('keeps a team and a player of one league apart when the feed gives them the same raw id, since a mapping is unique per participant type', async () => {
@@ -1060,7 +1058,8 @@ describe('ParticipantRepository — listing and writes', () => {
     await mappings.bind({ ...raw, participantType: 'TEAM', participantId: team.id, sportLeagueId: team.sportLeagueId });
     await mappings.bind({ ...raw, participantType: 'INDIVIDUAL', participantId: player.id, sportLeagueId: player.sportLeagueId });
 
-    await expect(mappings.findByParticipantIds([team.id, player.id])).resolves.toHaveLength(2);
+    await expect(mappings.findByParticipant(team.id)).resolves.toEqual([expect.objectContaining({ participantType: 'TEAM' })]);
+    await expect(mappings.findByParticipant(player.id)).resolves.toEqual([expect.objectContaining({ participantType: 'INDIVIDUAL' })]);
   });
 
   it('binds nothing and answers null for a provider id that names no Provider row', async () => {

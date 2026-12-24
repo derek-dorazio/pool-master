@@ -1260,3 +1260,38 @@ describe('a player\'s box score stat a root admin enters on a real event (#3284)
     expect(all.length).toBe(two.length);
   });
 });
+
+describe('a root admin\'s stats for one player in one Game, refused before any write', () => {
+  it('refuses a stat named twice with 400 BAD_REQUEST, a Game of another event with 404 BOX_SCORE_GAME_NOT_FOUND, and a player of another league with 422 BOX_SCORE_PLAYER_NOT_IN_LEAGUE, writing no stat', async () => {
+    const week = await footballWeek(1);
+    const other = await footballWeek(1, ['7101', '7102']);
+    const admin = await createTestUser({ isRootAdmin: true });
+    const [game] = week.games;
+    const [player] = week.roster;
+    const enter = (gameId: string, participantId: string, stats: ReadonlyArray<{ stat: SportStat; value: number }>) => getApp().inject({
+      method: 'PUT', url: `/api/v1/events/${week.event.id}/games/${gameId}/players/${participantId}/stats`, headers: admin.headers,
+      payload: { stats, note: 'The official stat sheet differs from the feed.' },
+    });
+    const refusalOf = (response: Awaited<ReturnType<typeof enter>>) => [response.statusCode, response.json<{ error: { code: string } }>().error.code];
+
+    expect(refusalOf(await enter(game.id, player.id, [{ stat: SportStat.RECEPTIONS, value: 4 }, { stat: SportStat.RECEPTIONS, value: 5 }]))).toEqual([400, 'BAD_REQUEST']);
+    expect(refusalOf(await enter(expectDefined(other.games[0]).id, player.id, [{ stat: SportStat.RECEPTIONS, value: 4 }]))).toEqual([404, 'BOX_SCORE_GAME_NOT_FOUND']);
+    expect(refusalOf(await enter(game.id, expectDefined(other.roster[0]).id, [{ stat: SportStat.RECEPTIONS, value: 4 }]))).toEqual([422, 'BOX_SCORE_PLAYER_NOT_IN_LEAGUE']);
+    expect([...await statRows(week.league.id), ...await statRows(other.league.id)]).toEqual([]);
+  });
+});
+
+describe('a golf round or a race result entered on a head-to-head event', () => {
+  it('refuses a golfer\'s round and a runner\'s result on a football event with 422 EVENT_SCORING_FAMILY_MISMATCH, writing no result', async () => {
+    const week = await footballWeek(0);
+    const admin = await createTestUser({ isRootAdmin: true });
+    const row = await getPrisma().sportEventParticipant.findFirstOrThrow({ where: { sportEventId: week.event.id }, select: { id: true } });
+    const note = 'The official result differs from the feed.';
+    const round = await getApp().inject({ method: 'PATCH', url: `/api/v1/events/${week.event.id}/rounds/1/golf-scores/${row.id}`, headers: admin.headers, payload: { strokes: 70, scoreToPar: -2, note } });
+    const race = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${week.event.id}/rounds/1/race-results/${row.id}`, headers: admin.headers, payload: { status: 'FINISHED', position: 1, note } });
+
+    expect([round.statusCode, round.json<{ error: { code: string } }>().error.code]).toEqual([422, 'EVENT_SCORING_FAMILY_MISMATCH']);
+    expect([race.statusCode, race.json<{ error: { code: string } }>().error.code]).toEqual([422, 'EVENT_SCORING_FAMILY_MISMATCH']);
+    expect(await getPrisma().sportEventRoundMatchGameSideResult.count({ where: { sportEventRoundMatchId: { in: week.games.map((game) => game.sportEventRoundMatchId) }, OR: [{ score: { not: null } }, { position: { not: null } }, { scoreToPar: { not: null } }] } })).toBe(0);
+  });
+});

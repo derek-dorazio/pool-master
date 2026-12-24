@@ -30,18 +30,10 @@ import type {
   UpdateSportEventRequest,
   UpdateSportEventRoundsRequest,
 } from '@poolmaster/shared/dto/events.dto';
-import type {
-  GolfRoundScorePreviewResponse,
-  GolfRoundScoreUploadRequest,
-  UpdateGolfRoundScoreRequest,
-} from '@poolmaster/shared/dto/golf-scores.dto';
-import type {
-  RaceResultPreviewResponse,
-  RaceResultUploadRequest,
-  EnterRaceResultRequest,
-} from '@poolmaster/shared/dto/race-results.dto';
+import type { UpdateGolfRoundScoreRequest } from '@poolmaster/shared/dto/golf-scores.dto';
+import type { EnterRaceResultRequest } from '@poolmaster/shared/dto/race-results.dto';
 import type { ParticipantListResponse } from '@poolmaster/shared/dto/participants.dto';
-import type { GameBoxScoreRequest, GameBoxScoreResponse, PlayerGameStatsRequest, PlayerGameStatsResponse } from '@poolmaster/shared/dto/game-box-score.dto';
+import type { PlayerGameStatsRequest, PlayerGameStatsResponse } from '@poolmaster/shared/dto/game-box-score.dto';
 import type { TestSeriesGameRequest, TestSeriesGameResponse } from '@poolmaster/shared/dto/test-series-game.dto';
 import type {
   EnterGameKickoffRequest,
@@ -62,8 +54,6 @@ import type {
 import type { CallOffEventRoundRequest, CallOffEventRoundResponse, RoundCallOffResponse } from '@poolmaster/shared/dto/round-call-off.dto';
 import { ProviderSyncKind, StartPrecision, gameKickoffOf, matchPlaceOf, type MatchPlace } from '@poolmaster/shared/domain';
 import {
-  mapGolfRoundScorePreviewToDto,
-  mapRaceResultPreviewToDto,
   mapSportEventRoundMatchToDto,
   mapParticipantToDto,
   mapSportEventParticipantToDto,
@@ -99,7 +89,6 @@ import { mapSportEventOverviewToDto, mapSportEventPlayerFieldRowToDto, mapUpcomi
 type EventParams = { Params: { eventId: string } };
 /** An event and one Season slot it is played in, whose tier set a slot route reads or writes (#2044). */
 type SlotParams = { Params: { eventId: string; seasonSlotId: string } };
-type RoundParams = { Params: { eventId: string; roundNumber: number } };
 
 /** Only a root admin sees drafts (#431) and reads an event's admin counts (#1198). */
 function isRootAdmin(request: FastifyRequest): boolean {
@@ -160,7 +149,7 @@ export interface EventHandlerDeps {
  * the provider-sync errors, which carry neither, are mapped here.
  */
 export function createEventHandlers({ services, ingestion, eventOverviews, slotTiebreakers, slotStatuses, slotGames, unplacedGames, slotWindows, slotResettles, lockTimes, jobs, now, fieldCache }: EventHandlerDeps) {
-  const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, sideLineEntries, golfRoundEntries, raceResultEntries, placeEntries, kickoffEntries, gameStatusEntries, roundCallOffs, seasonSlotStarts, bracket, contests } = services;
+  const { sportEvents, rounds, field, tiers, matchResults, sideLineEntries, golfRoundEntries, raceResultEntries, placeEntries, kickoffEntries, gameStatusEntries, roundCallOffs, seasonSlotStarts, bracket, contests } = services;
 
   /** The event a read names: a draft is a 404 to anyone but a root admin (#431). */
   async function requireVisibleEvent(request: FastifyRequest<EventParams>): Promise<void> {
@@ -415,46 +404,6 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     ): Promise<SportEventPricePreviewResponse> => {
       const { eventId, seasonSlotId } = request.params;
       return tiers.previewPrices({ sportEventId: eventId, seasonSlotId, pricing: request.query });
-    },
-
-    previewGolfRoundScores: async (
-      request: FastifyRequest<RoundParams & { Body: GolfRoundScoreUploadRequest }>,
-    ): Promise<GolfRoundScorePreviewResponse> => {
-      await requireEvent(request.params.eventId);
-      const rows = await strokePlayResults.previewRoundScores(request.params.eventId, request.params.roundNumber, request.body.rows);
-      return mapGolfRoundScorePreviewToDto(rows);
-    },
-
-    applyGolfRoundScores: async (
-      request: FastifyRequest<RoundParams & { Body: GolfRoundScoreUploadRequest }>,
-    ): Promise<SportEventParticipantListResponse> => {
-      await sportEvents.requireTestEvent(request.params.eventId, [ProviderSyncKind.SCORES]);
-      await strokePlayResults.applyRoundScores(request.params.eventId, request.params.roundNumber, request.body.rows);
-      return fieldResponse(request.params.eventId);
-    },
-
-    previewRaceResults: async (
-      request: FastifyRequest<EventParams & { Body: RaceResultUploadRequest }>,
-    ): Promise<RaceResultPreviewResponse> => {
-      await requireEvent(request.params.eventId);
-      return mapRaceResultPreviewToDto(await raceResults.previewResults(request.params.eventId, request.body));
-    },
-
-    applyRaceResults: async (
-      request: FastifyRequest<EventParams & { Body: RaceResultUploadRequest }>,
-    ): Promise<SportEventParticipantListResponse> => {
-      await sportEvents.requireTestEvent(request.params.eventId, [ProviderSyncKind.SCORES]);
-      await raceResults.applyResults(request.params.eventId, request.body);
-      return fieldResponse(request.params.eventId);
-    },
-
-    writeGameBoxScore: async (
-      request: FastifyRequest<{ Params: { eventId: string; gameId: string }; Body: GameBoxScoreRequest }>,
-    ): Promise<GameBoxScoreResponse> => {
-      const { eventId, gameId } = request.params;
-      await sportEvents.requireTestEvent(eventId, [ProviderSyncKind.BOX_SCORES]);
-      const event = await sportEvents.requireEvent(eventId);
-      return services.testBoxScores.write({ sportLeagueId: event.sportLeagueId, sportEventId: eventId, sportEventRoundMatchGameId: gameId, body: request.body });
     },
 
     enterGamePlayerStats: async (

@@ -732,7 +732,7 @@ describe('League page', () => {
     expect(previewSyncProviderChangeMock).toHaveBeenCalledWith(expect.objectContaining({ query: { providerLeagueId: OTHER_FEED.providerLeagueId } }));
   });
 
-  it('opens the Events grid on the current season, with every column and a link to make a test event in the league, and a row leads to its event page', async () => {
+  it('opens the Events grid on the current season, with every column and no way to make an event by hand, and a row leads to its event page', async () => {
     listSportLeagueEventOverviewsMock.mockResolvedValue({
       data: { events: [event({ id: 'evt-old', name: 'NBA Cup 2026', sportLeagueSeasonId: 's2026', status: 'COMPLETED', releaseMode: 'MANUAL', releaseAtKind: 'ACTUAL' }), event({})] },
     });
@@ -742,7 +742,8 @@ describe('League page', () => {
     expect(screen.queryByTestId('root-admin-league-event-evt-old')).not.toBeInTheDocument();
     expect(screen.getByTestId('root-admin-league-events-filter-summary')).toHaveTextContent('Season');
     expect(screen.getByTestId('root-admin-league-events-count')).toHaveTextContent('2 events');
-    expect(screen.getByTestId('root-admin-league-events-new-test-event')).toHaveAttribute('href', '/manage/sports/basketball/events/new?sportLeagueId=nba');
+    // A test event comes from its loaded documents (#3290), so the grid offers no New test event.
+    expect(screen.queryByTestId('root-admin-league-events-new-test-event')).not.toBeInTheDocument();
     expect(columnHeaders('root-admin-league-events-table')).toEqual(
       expect.arrayContaining(['Event', 'Season', 'Starts', 'Status', 'Release', 'Release date', 'Field', 'Issues', 'Last synced']),
     );
