@@ -27,9 +27,10 @@ They come from the owner's league-by-league template review of November 2026.
 - **No template for a field that does not exist yet.** For example, no upset-bonus template where
   the field has no seeds. Add it when the feed starts giving seeds.
 - **A contest stays inside one competition.** This one is a rule, not a recommendation: the
-  template coverage check refuses a template that spans competitions. A tournament's group
-  matchdays can be its own slots, so that a matchday pick'em covers them while brackets stay on
-  the knockout.
+  template coverage check refuses a template that spans competitions. A soccer tournament's group
+  matchdays are its group stage, a competition of their own (#2971), so a matchday pick'em covers
+  them while brackets stay on the knockout. A sweepstake over the whole tournament waits for
+  whole-Season coverage (#2971 slice D).
 - **Introduce a new contest type in one sport first** and see how it is taken up before adding
   it everywhere.
 

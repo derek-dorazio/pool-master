@@ -62,7 +62,6 @@
     "tests/functional/season-slot-window.functional.ts": 2.6,
     "tests/functional/selections.functional.ts": 19.3,
     "tests/functional/slot-tiebreaker.functional.ts": 2.9,
-    "tests/functional/soccer-tournament.functional.ts": 5.6,
     "tests/functional/sport-catalog-delete.functional.ts": 8.7,
     "tests/functional/sport-selection-scenarios.functional.ts": 269.5,
     "tests/functional/squad-authorization.functional.ts": 37.6,
@@ -306,6 +305,7 @@
     "tests/season/soccer.season.ts": 130.0,
     "tests/season/split-documents-slate.season.ts": 81.0,
     "tests/season/split-documents.season.ts": 73.5,
-    "tests/season/wnba-playoffs.season.ts": 296.0
+    "tests/season/wnba-playoffs.season.ts": 296.0,
+    "tests/season/world-cup-set.season.ts": 150.5
   }
 }

@@ -544,9 +544,10 @@ schools on the first round's days, or anything before the seeds are placed) take
 confirms nothing. In a seated event a window never places a game by its date (#2349): a game in
 it that is not between two of its seeds is placed only where a root admin confirmed it (*The rest
 of a phase* below), or nowhere. A feed-fielded event has no seats (#2241: a soccer tournament,
-whose competition's `fieldSource` is FEED): its group matchdays are `DATE_WINDOW` slots of the
-tournament's one event. The adapter sends each group game as a play with no place, its two teams
-and its id, so the window holding it puts the event on its matchday slot (on the first run, before
+whose competition's `fieldSource` is FEED): its group matchdays are `DATE_WINDOW` slots of its
+group stage, the league's REGULAR competition, one event a matchday, apart from the knockout's one
+event (#2971). The adapter sends each group game as a play with no place, its two teams and its id,
+so the window holding it puts the game on its matchday slot and that matchday's event (on the first run, before
 the event has a field, the games are unplaced and raise GAMES_UNPLACED; the next run places them,
 and a run that places every game of a Season resolves that finding). The slate places a game the
 feed names no place for in the round whose window holds its kickoff. The order is the game's fed place, then a slot a root admin confirmed,
@@ -557,8 +558,8 @@ a window) is written, in draft and after release (`addRoundMatches`): the group 
 the knockout, the Round of 32 once its teams are known. A game placed later in a group matchday
 already written joins it, numbered after its stored games, when neither team plays a stored game of
 that matchday (`roundTakesMoreGames`: a round of unlinked games with both teams set); a stored match
-is never touched. A seated tournament (the World Cup's knockout seats) loads its draft's group
-matchdays with its seats' bracket, so a seats load never wipes them. A game updates its own round's
+is never touched. A seated event loads any feed-placed rounds its seats lay none of with its
+seats' bracket, so a seats load never wipes them. A game updates its own round's
 match of its two teams, since a group pair can meet again in the knockout. Its
 group rounds send their winners nowhere and a team may play more than once in each (a week where a
 pair meets twice, #3265), so a bracket load checks links and repeated teams in the knockout rounds
