@@ -1434,7 +1434,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
         + 'On a test event no provider feeds it is the admin\'s own path, and `note` is null. On a synced event it is a correction over the feed, which needs a `note` saying why, with one override on each Game cancelled, opened together in the same unit of work: '
         + 'the scores sync leaves the Games cancelled, raising FEED_DISAGREES_WITH_OVERRIDE while the feed differs, until the feed also calls them off (closing each override) or the admin removes an override, which puts that Game back as the feed holds it. '
         + ROUND_CALL_OFF_ERRORS
-        + '422 ROUND_HOLDS_NO_GAMES for a head-to-head round with no Games, which has nothing to call off. 422 MATCH_IN_BRACKET when a match of the round sends its winner on: a knockout cannot lose a round. 422 GAME_STATUS_INVALID for a round of series. 409 MATCH_ALREADY_PLAYED while a game of it is played or under way. '
+        + '422 ROUND_HOLDS_NO_GAMES for a head-to-head round with no Games, which has nothing to call off. 422 MATCH_IN_BRACKET when a match of the round sends its winner on: a knockout cannot lose a round. 422 ROUND_CALL_OFF_NOT_SUPPORTED for a round of series, whose call-off is not supported yet. 409 MATCH_ALREADY_PLAYED while a game of it is played or under way. '
         + '422 ADMIN_OVERRIDE_NOTE_REQUIRED on a synced event with no note. 409 ADMIN_OVERRIDE_SAME_AS_FEED for a round already called off. 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE when a Game\'s standing correction is the one its removal calls off. '
         + 'Returns what the call-off reached, counted before it was written, as getEventRoundCallOff offered it. Root admin only.',
       operationId: 'callOffEventRound',
