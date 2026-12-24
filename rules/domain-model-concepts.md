@@ -319,7 +319,9 @@ A playoff bracket is held in three layers, and one word belongs to each.
   teams) is an **unseeded seat**: a match and a side with no seed and no group. Its team is
   entered like any seat's, and has no seed: every seed reader answers "unseeded" for it through
   the one seed owner. A `RESEEDED` round, and the round one leads into, takes no unseeded seat,
-  because reseeding pairs by seed.
+  because reseeding pairs by seed. An unseeded seat may also be filled by a play-in link, where a
+  first round of committee-paired teams feeds seeded places (NCAA women's hockey: three first-round
+  games, whose winners meet seeds 1, 3 and 2); a team from that play-in then has no seed either.
 - **The Season (copied from the format).** Each Season slot copies its seats, and each Season
   seat records the Season team holding that seed this year. A Season's yearly facts (which
   team holds a seed, a third-placed World Cup team's group, a March Madness quarter's name, which
