@@ -421,6 +421,7 @@ export const enUS = {
       GAME_AMBIGUOUS_ON_DAY: 'More than one game of its two teams on its day',
       SLOT_GAME_NOT_MATCHED: 'The confirmed game\'s Game is not matched',
       ROUNDS_NOT_SCORED: 'Rounds the feed neither scored nor called off',
+      RESULTS_DIFFER_FROM_STORED: 'Results that differ from the stored ones',
     },
     ProviderSyncFindingStatus: {
       OPEN: 'Open',
@@ -565,6 +566,7 @@ export const enUS = {
       SLOT_NOT_PLAYED: 'Slot no event plays',
       EVENT_LISTED_FOR_FINISHED_SLOT: 'Feed lists an event for a finished slot',
       SERIES_GAMES_DO_NOT_FIT: 'Series games that do not fit the series',
+      FEED_CORRECTION_PAST_WINDOW: 'Feed correction past the correction window',
       CUP_CHANGED_AFTER_CROWNING: 'Crowned cup\'s contest corrected',
       CUP_WAITING_ON_CONTEST: 'Cup waiting on a contest',
       FIRST_GAME_NOT_FOUND: 'First game not found',

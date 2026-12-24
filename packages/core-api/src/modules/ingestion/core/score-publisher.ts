@@ -24,7 +24,7 @@ import {
   LiveScoreResultSchema,
   type LiveScoreResult,
 } from '@poolmaster/shared/dto';
-import { AdminOverrideLockScope, providerRowOf, type ProviderCode, JobErrorType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, eventTakesScores, SportEventStatus } from '@poolmaster/shared/domain';
+import { AdminOverrideLockScope, providerRowOf, type ProviderCode, JobErrorType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingReason, eventTakesScores, SportEventStatus } from '@poolmaster/shared/domain';
 import type { LiveScoreTargetRead } from '@poolmaster/shared/db';
 import type { SyncWriteDiagnostics } from './sync-write-diagnostics';
 import { emptySyncWriteDiagnostics } from './sync-write-diagnostics';
@@ -60,7 +60,7 @@ export interface LiveScorePublisherDeps {
   /** The event fields this container read lately: an event's is forgotten once its scores are written (#1163). */
   fieldCache?: Pick<EventFieldCache, 'forget'>;
   /** Where a feed participant no participant is mapped to is raised as a finding (#1999). */
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseUnmappedParticipants' | 'raiseOfProvider' | 'resolveOfEventValuesOfProvider' | 'resolveOfEventMatchesOfProvider' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseUnmappedParticipants' | 'raiseOfProvider' | 'resolveOfEvent' | 'resolveOfEventValuesOfProvider' | 'resolveOfEventMatchesOfProvider' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
   /** The clock a completed event's correction window is read against; the wall clock by default. */
   now: Clock;
   /**
@@ -193,6 +193,7 @@ export async function publishLiveScoreUpdate(
       },
       'Skipping live-score persistence — the event takes no scores now',
     );
+    await raiseLateCorrection(deps, sportEvent, validated);
     return {
       updatesReturned,
       updatesPersisted: 0,
@@ -306,6 +307,47 @@ async function raiseFindingsOfWrite(deps: LiveScorePublisherDeps, sportEvent: Pi
  * The family writer's write of this batch, or null when the writer takes another category. Each
  * pair is narrowed together, so a writer is only ever handed the result it is typed for.
  */
+/**
+ * A batch refused for a completed event past its correction window is a late correction (#3798):
+ * nothing of it is written (#2640), and where its scoring family finds a result that differs from
+ * the stored one (`differsFromStored`, the writer's own comparison) it is raised as
+ * FEED_CORRECTION_PAST_WINDOW on the event, with how many differ; one that agrees resolves it, so
+ * a root admin's correction to the feed's values ends it at the feed's next send. A cancelled
+ * event's or an unreleased draft's batch is no correction and raises nothing. Only a pushed or
+ * on-load provider's batch gets here: a pulled sync fetches no scores past the window. The read is
+ * on this refused path alone.
+ */
+async function raiseLateCorrection(deps: LiveScorePublisherDeps, sportEvent: LiveScoreTargetRead, result: LiveScoreResult): Promise<void> {
+  if (sportEvent.status !== SportEventStatus.COMPLETED) return;
+  const writer = deps.scoringFamilyForEvent({ sport: sportEvent.sport, scoringFamily: sportEvent.scoringFamily }).liveScores;
+  const differs = writer === null ? null : differsFor(writer, deps, { id: sportEvent.id, fieldSource: sportEvent.fieldSource }, result);
+  if (differs === null) return;
+  const count = await differs();
+  const at = { kind: ProviderSyncFindingKind.FEED_CORRECTION_PAST_WINDOW, sportLeagueId: sportEvent.sportLeagueId, sportEventId: sportEvent.id };
+  if (count === 0) {
+    await deps.findings.resolveOfEvent(at);
+    return;
+  }
+  deps.logger?.warn(
+    { action: 'liveScore.publish.lateCorrection', data: { providerCode: deps.providerCode, sportEventId: sportEvent.id, differing: count } },
+    'Raised a feed correction past the event\'s correction window: its results differ from the stored ones, and none is written',
+  );
+  await deps.findings.raiseOfProvider(providerRowOf(deps), [{ ...at, severity: ProviderSyncFindingSeverity.WARNING, providerValue: null, providerValueName: null, reason: ProviderSyncFindingReason.RESULTS_DIFFER_FROM_STORED, reasonCount: count }]);
+}
+
+/** The family's count of a refused batch's results that differ, for a batch of the category it accepts; null for any other. */
+function differsFor(
+  writer: LiveScoreWriter,
+  deps: LiveScoreWriteDeps,
+  event: LiveScoreTargetEvent,
+  result: LiveScoreResult,
+): (() => Promise<number>) | null {
+  if (writer.category === 'GOLF' && result.category === 'GOLF') return () => writer.differsFromStored(deps, event, result);
+  if (writer.category === 'GAME' && result.category === 'GAME') return () => writer.differsFromStored(deps, event, result);
+  if (writer.category === 'RACE' && result.category === 'RACE') return () => writer.differsFromStored(deps, event, result);
+  return null;
+}
+
 function writeFor(
   writer: LiveScoreWriter,
   deps: LiveScoreWriteDeps,

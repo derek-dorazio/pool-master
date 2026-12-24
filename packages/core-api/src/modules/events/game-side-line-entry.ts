@@ -32,7 +32,7 @@ export interface GameSideLineEntryDeps {
   overrides: Pick<AdminOverrideRepository, 'standingOverride'>;
   entries: Pick<AdminOverrideEntries, 'record' | 'lockFor'>;
   /** What the entry's change does to a settled slot: refused in a closed year, else the Re-settle it is followed by. */
-  consequences: Pick<AdminEntryConsequences, 'beforeWrite' | 'afterWrite'>;
+  consequences: Pick<AdminEntryConsequences, 'beforeWrite' | 'afterWrite' | 'resolveFeedCorrection'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -92,6 +92,8 @@ export class GameSideLineEntry {
       await this.deps.entries.record(lock, adminOverrideKeyOf({ fact, subjectId: sideResult }), decision, source, at);
     }
     this.deps.logger?.info({ sportEventId, gameId, sideNumber, facts: decided.map((each) => each.fact) }, 'A root admin entered a side\'s line on a synced Game; the feed leaves those values to the admin');
+    // The admin's entry is their decision on a feed correction the window refused (#3798).
+    await this.deps.consequences.resolveFeedCorrection(sportEventId);
     return { matches, entry: await this.deps.consequences.afterWrite(prepared) };
   }
 }

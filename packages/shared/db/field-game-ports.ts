@@ -94,7 +94,7 @@ export interface FieldResultsApply {
    * (`findStandings`): the write keeps what each leaves alone from them and reads none again.
    */
   standingsBefore: readonly FieldStanding[];
-  /** Background jobs the results cause (the event's leaderboard rebuild, #1466), written with them. */
+  /** Background jobs the results cause (#1466), written with them. */
   jobs?: readonly BackgroundJobRequest[];
   /** The moment of the write (#3082): a side it adds takes it as the time its competitor was set. */
   writtenAt: Date;

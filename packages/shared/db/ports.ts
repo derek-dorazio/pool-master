@@ -1431,7 +1431,7 @@ export interface ContestEntryRoundMatchPredictionChange {
   slotStatus: ContestEntryStatusMove | null;
   /** The entry's tiebreaker guess after the change, when it changes (#717): kept on its row for the slot. */
   tiebreakerValue?: number | null;
-  /** Background jobs the change causes (the contest's leaderboard rebuild, #1466), written with it. */
+  /** Background jobs the change causes (#1466), written with it. */
   jobs?: readonly BackgroundJobRequest[];
 }
 
@@ -1500,7 +1500,7 @@ export interface ContestEntryRoundMatchPredictionRepository {
    * contest not given is left standing, so every contest voided in is one the caller queued a
    * reopen for (a pick saved after `findContestsToVoid` read the contests waits for the next void
    * run). Answers each pick voided now. `jobsFor` is given the contests a pick was voided in, and
-   * the jobs it answers (the boards to rebuild, each contest's reopen) are written in the same
+   * the jobs it answers (each contest's reopen) are written in the same
    * transaction, only when a pick was voided.
    */
   voidOnMatches(

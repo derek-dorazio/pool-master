@@ -195,6 +195,31 @@ export class StrokePlayResultService {
     if (rounds.length === 0 && !cancelled) {
       return { updatesReturned: 0, updatesPersisted: 0, updatesSkipped: 0, writeDiagnostics: emptySyncWriteDiagnostics(), changed: [] };
     }
+    const { latest, skipped, unmappedExternalIds } = await this.roundWritesOf(sportEventId, rounds, providerCode);
+    const { diagnostics, wrote, results, overrideFlags, closedOverrideIds } = await this.writeRounds(sportEventId, latest, { final, cancelled, feed: { providerCode } });
+    return {
+      changed: [{ sportEventId, wrote, results }],
+      overrideFlags,
+      closedOverrideIds,
+      updatesReturned: rounds.length,
+      // A golfer-round sent twice in one payload counts once: it is compared and written once.
+      updatesPersisted: latest.length,
+      updatesSkipped: skipped,
+      writeDiagnostics: diagnostics,
+      unmappedExternalIds: [...unmappedExternalIds],
+    };
+  }
+
+  /**
+   * The feed's rounds as the writes they are: each mapped golfer's round of a round the event has,
+   * the last sent where a golfer's round comes twice, with how many were skipped and the golfers no
+   * participant is mapped to. Reads the event's rounds, the golfers' mappings and its field; writes nothing.
+   */
+  private async roundWritesOf(sportEventId: string, rounds: readonly GolfRoundUpdate[], providerCode: ProviderCode): Promise<{
+    latest: Array<RoundWrite & { participantExternalId: string }>;
+    skipped: number;
+    unmappedExternalIds: ReadonlySet<string>;
+  }> {
     const { logger } = this.deps;
 
     // A score for a round the event does not have is skipped: rounds come only from the event's
@@ -288,18 +313,25 @@ export class StrokePlayResultService {
     // A payload can carry the same golfer's round more than once; the last one is what the
     // provider says now, so it is the one compared and written.
     const latest = [...new Map(writes.map((write) => [roundKey(write.sportEventParticipantId, write.round.roundNumber), write])).values()];
-    const { diagnostics, wrote, results, overrideFlags, closedOverrideIds } = await this.writeRounds(sportEventId, latest, { final, cancelled, feed: { providerCode } });
-    return {
-      changed: [{ sportEventId, wrote, results }],
-      overrideFlags,
-      closedOverrideIds,
-      updatesReturned: rounds.length,
-      // A golfer-round sent twice in one payload counts once: it is compared and written once.
-      updatesPersisted: latest.length,
-      updatesSkipped: skipped,
-      writeDiagnostics: diagnostics,
-      unmappedExternalIds: [...unmappedExternalIds],
-    };
+    return { latest, skipped, unmappedExternalIds };
+  }
+
+  /**
+   * How many of a batch's rounds differ from the stored ones (#3798), for a batch the publisher
+   * refuses (an event past its correction window, every Game of it decided): each mapped golfer's
+   * round, by the writer's own comparison (`sameSide`), a round not stored counting as one that
+   * differs. It writes nothing. Four statements: the event's rounds, the golfers' mappings, its
+   * field, and its stored rounds.
+   */
+  async countRoundsDiffering(sportEventId: string, rounds: readonly GolfRoundUpdate[], providerCode: ProviderCode): Promise<number> {
+    if (rounds.length === 0) return 0;
+    const { latest } = await this.roundWritesOf(sportEventId, rounds, providerCode);
+    if (latest.length === 0) return 0;
+    const storedByKey = new Map((await this.deps.fieldGames.findResults(sportEventId)).map((result) => [roundKey(result.sportEventParticipantId, result.roundNumber), result]));
+    return latest.filter((write) => {
+      const before = storedByKey.get(roundKey(write.sportEventParticipantId, write.round.roundNumber));
+      return before === undefined || !sameSide(before, sideWriteOf(write));
+    }).length;
   }
 
   /**
@@ -526,7 +558,7 @@ export class StrokePlayResultService {
    * entry and its override's actions write, only where the event's place is fed (the entry asks
    * `eventPlaceIsFed` first). A FEED source writes the feed's place a removed correction held out,
    * as the feed's (#3502); a null place clears it, the removal of a fill where the feed had stated
-   * none. The standing keeps its status and totals, and the event's boards are rebuilt with the
+   * none. The standing keeps its status and totals, and the event's results version moves with the
    * write. 409 EVENT_PLACE_NO_STANDING for a row with no standing yet: a place comes with a result.
    */
   async writePlace(sportEventId: string, sportEventParticipantId: string, place: FieldRowPlace | null, source: FactSource, at: Date): Promise<void> {
@@ -552,7 +584,7 @@ export class StrokePlayResultService {
       writtenAt: at,
       enterableFacts: unheldFactsWriteOf(source, at),
     });
-    // The results step rebuilds the event's boards and gives it its new results version (#3113);
+    // The results step gives the event its new results version (#3113), which its boards read;
     // the place as it stands, written again, changes no result and the event keeps its version.
     const moved = standing.position !== (place?.position ?? null) || standing.displayPosition !== (place?.displayPosition ?? null);
     await this.deps.derivations.afterWrite([sportEventId], [], [], moved ? [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }] : []);
@@ -867,6 +899,11 @@ function comparableSide(side: FieldSideWrite): Record<string, unknown> {
   return { sportEventParticipantId: side.sportEventParticipantId, strokes: side.score, scoreToPar: side.scoreToPar, thru: side.periodsCompleted, status: side.status };
 }
 
+/**
+ * Whether a round is the one stored: its strokes, score to par, holes thru and status, the round
+ * fact's own values (STROKE_PLAY_ROUND). The one comparison of a round: the writer's (`writeRounds`)
+ * and a refused batch's count (`countRoundsDiffering`, #3798) both ask it.
+ */
 function sameSide(before: FieldSideWrite, after: FieldSideWrite): boolean {
   return JSON.stringify(comparableSide(before)) === JSON.stringify(comparableSide(after));
 }

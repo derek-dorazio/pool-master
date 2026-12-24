@@ -124,13 +124,42 @@ export class RaceResultService {
   constructor(private readonly deps: RaceResultServiceDeps) {}
 
   /**
+   * How many of a batch's runners finish differently from the stored results (#3798), for a batch
+   * the publisher refuses (an event past its correction window, every Game of it decided): each
+   * runner of a session the event plays, placed on its field as the writer places it
+   * (`finishesOf`), by the writer's own comparison (`finishDiffers`). It writes nothing. Five
+   * statements: the league's played sessions, then the event's rounds, the runners' mappings, its
+   * field and its stored results.
+   */
+  async countFinishesDiffering(sportEventId: string, sessions: readonly RaceSessionUpdate[], providerCode: ProviderCode): Promise<number> {
+    const playedSessions = await this.deps.sessionTypes.findEventPlayedSessions(sportEventId);
+    const played = sessionRounds(sessions.map((session) => ({ ...session, startsAt: session.startsAt === null ? null : new Date(session.startsAt) })), playedSessions);
+    if (played.length === 0) return 0;
+    const externalIds = [...new Set(played.flatMap(({ session }) => session.runners.map((runner) => runner.participantExternalId)))];
+    const [eventRounds, mappings, field, stored] = await Promise.all([
+      this.deps.rounds.findBySportEvent(sportEventId),
+      this.deps.mappings.findByProviderExternalIds(providerCode, { sportEventId }, externalIds),
+      this.deps.field.findBySportEvent(sportEventId),
+      this.deps.fieldGames.findResults(sportEventId),
+    ]);
+    const roundNumbers = new Set(eventRounds.map((round) => round.roundNumber));
+    const participantIdByExternalId = new Map(mappings.map((mapping) => [mapping.externalId, mapping.participantId]));
+    const entryIdByParticipantId = new Map(field.map((entry) => [entry.participantId, entry.id]));
+    return played.filter(({ roundNumber }) => roundNumbers.has(roundNumber)).reduce((count, { roundNumber, session }) => {
+      const before = new Map(stored.filter((result) => result.roundNumber === roundNumber).map((result) => [result.sportEventParticipantId, result]));
+      return count + finishesOf(session, participantIdByExternalId, entryIdByParticipantId).finishes
+        .filter((finish) => finishDiffers(before.get(finish.sportEventParticipantId), finish)).length;
+    }, 0);
+  }
+
+  /**
    * The feed's results for the event (#2045): each session its league plays (`findEventPlayedSessions`) is the Round
    * `sessionRounds` numbers it, and a session for a Round the event does not have is skipped. Each
    * runner is resolved through its provider mapping to the event's field: one with no mapping is
    * skipped and answered in `unmappedExternalIds`, one mapped but not on the field is skipped and
    * logged. A race is official when the feed marks its session final. A session whose results are
-   * stored as the feed reports them writes nothing, so a sync that finds no change rebuilds no
-   * leaderboard.
+   * stored as the feed reports them writes nothing, so a sync that finds no change moves no
+   * results version.
    */
   async persistSessionUpdatesForSportEvent(
     sportEventId: string,
@@ -172,18 +201,11 @@ export class RaceResultService {
         skipped += session.runners.length;
         continue;
       }
-      const finishes: RaceFinish[] = [];
-      for (const runner of session.runners) {
-        const participantId = participantIdByExternalId.get(runner.participantExternalId);
-        const sportEventParticipantId = participantId === undefined ? undefined : entryIdByParticipantId.get(participantId);
-        if (participantId === undefined) unmapped.add(runner.participantExternalId);
-        else if (sportEventParticipantId === undefined) offField.add(runner.participantExternalId);
-        if (sportEventParticipantId === undefined) {
-          skipped += 1;
-          continue;
-        }
-        finishes.push({ sportEventParticipantId, externalId: runner.participantExternalId, status: runner.status, position: runner.status === GameSideStatus.FINISHED ? runner.position : null });
-      }
+      const placed = finishesOf(session, participantIdByExternalId, entryIdByParticipantId);
+      const { finishes } = placed;
+      placed.unmapped.forEach((externalId) => unmapped.add(externalId));
+      placed.offField.forEach((externalId) => offField.add(externalId));
+      skipped += placed.unmapped.length + placed.offField.length;
       const before = new Map(stored.filter((result) => result.roundNumber === roundNumber).map((result) => [result.sportEventParticipantId, result]));
       // A runner a root admin's override stands on is decided against it: one the decision keeps
       // is left out of the write, and its stored result is what the event's standing ranks.
@@ -198,7 +220,7 @@ export class RaceResultService {
       const gameUnchanged = [...before.values()].some((result) => result.gameStatus === status);
       const unchanged = (sides.length > 0 || gameUnchanged) && sides.every((side) => {
         const result = before.get(side.sportEventParticipantId);
-        return result !== undefined && result.status === side.status && result.position === side.position && result.gameStatus === status;
+        return result !== undefined && !finishDiffers(result, side) && result.gameStatus === status;
       });
       for (const side of sides) {
         rows.push({
@@ -366,6 +388,39 @@ interface RaceFinish {
   externalId: string;
   status: GameSideStatusValue;
   position: number | null;
+}
+
+/**
+ * A session's runners as finishes on the event's field: each through its provider mapping to its
+ * field row, with the runners no participant is mapped to and those mapped but not on the field,
+ * each counted as skipped by the caller. A runner's place is kept only for one that finished.
+ */
+function finishesOf(
+  session: Pick<RaceSessionUpdate, 'runners'>,
+  participantIdByExternalId: ReadonlyMap<string, string>,
+  entryIdByParticipantId: ReadonlyMap<string, string>,
+): { finishes: RaceFinish[]; unmapped: string[]; offField: string[] } {
+  const placed: { finishes: RaceFinish[]; unmapped: string[]; offField: string[] } = { finishes: [], unmapped: [], offField: [] };
+  for (const runner of session.runners) {
+    const participantId = participantIdByExternalId.get(runner.participantExternalId);
+    const sportEventParticipantId = participantId === undefined ? undefined : entryIdByParticipantId.get(participantId);
+    if (participantId === undefined) placed.unmapped.push(runner.participantExternalId);
+    else if (sportEventParticipantId === undefined) placed.offField.push(runner.participantExternalId);
+    else placed.finishes.push({ sportEventParticipantId, externalId: runner.participantExternalId, status: runner.status, position: runner.status === GameSideStatus.FINISHED ? runner.position : null });
+  }
+  return placed;
+}
+
+/**
+ * Whether a runner's finish differs from the stored one: how its race ended and its place, the
+ * race result fact's own equality (RACE_RESULT); a runner with no stored result differs. The one
+ * comparison of a finish: the writer's (`persistSessionUpdatesForSportEvent`) and a refused
+ * batch's count (`countFinishesDiffering`, #3798) both ask it.
+ */
+function finishDiffers(stored: Pick<FieldSideResult, 'status' | 'position'> | undefined, finish: Pick<FieldSideWrite, 'status' | 'position'>): boolean {
+  const held = stored === undefined ? null : raceResultOfSide(stored);
+  const incoming = raceResultOfSide(finish);
+  return held === null || incoming === null ? held !== incoming : !RACE_RESULT.equal(incoming, held);
 }
 
 /** What a feed write did to the standing overrides of runners' results it met (#3284). */

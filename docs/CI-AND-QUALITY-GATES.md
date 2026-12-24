@@ -1272,6 +1272,7 @@ release, the mock contest feed provider has its own suite, and the full-season s
   node scripts/check-coverage-floors.mjs coverage/service-integration-merged/coverage-final.json
   ```
   Use the Babel provider (the default). A V8 run counts per line, so its numbers are not comparable.
+- **Before a push, the changed files only:** `--changed[=<ref>]` judges only the files the branch changes against `main` (`scripts/changed-since-main.mjs`). A floor no changed file falls under is skipped. `npm run gates:changed` runs it on the repository floor and the merged unit and integration floor, with the query gate's `--changed` mode, from a run of the unit suite and the touched integration files (`rules/workflow-rules.md` §3, item 6). On Dec 21 to 23, 21 of 95 failed PR runs had every shard green and failed only these two gates after them. CI never passes `--changed`.
 - **Fixing a shortfall:** add an integration test for the query or branch the repository misses (`rules/testing-rules.md` *Repository Coverage Floor*).
 
 ### Repository query gate
@@ -1303,6 +1304,9 @@ Query Runs In A Repository Test*.
   npm run queries:check
   node scripts/check-query-call-sites.mjs --untested   # the untested calls by folder
   ```
+  Before a push, `--changed[=<ref>]` judges only the query calls in files the branch changes against
+  `main`, so a run of just the touched integration files is enough (`npm run gates:changed`, under
+  *Repository coverage floor*).
 
 ### Per-file floors on every file (#2103)
 

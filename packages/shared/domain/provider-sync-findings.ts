@@ -247,6 +247,8 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   // The admin's move stands (a finished slot is final): it resolves when the feed stops listing an event there, or is waived.
   [ProviderSyncFindingKind.EVENT_LISTED_FOR_FINISHED_SLOT]: [],
   [ProviderSyncFindingKind.SERIES_GAMES_DO_NOT_FIT]: [],
+  // The stored results stand (the feed's are refused past its window): a later batch that agrees resolves it, or it is waived.
+  [ProviderSyncFindingKind.FEED_CORRECTION_PAST_WINDOW]: [],
 };
 
 /**
@@ -377,6 +379,8 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.EVENT_LISTED_FOR_FINISHED_SLOT]: ['seasonSlotId'],
   // The series match whose Games do not fit it (#3656).
   [ProviderSyncFindingKind.SERIES_GAMES_DO_NOT_FIT]: ['sportEventRoundMatchId'],
+  // The event alone (#3798): one finding however many of its results differ.
+  [ProviderSyncFindingKind.FEED_CORRECTION_PAST_WINDOW]: [],
 };
 
 /**

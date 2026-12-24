@@ -38,5 +38,8 @@ export const strokePlayScoringFamily: ScoringFamilyModule = {
         { final: result.final ?? false, cancelled: result.cancelled ?? false },
       );
     },
+    differsFromStored(deps, event, result) {
+      return createStrokePlayResultService(deps.ports, deps.findings, deps.derivations, deps.logger).countRoundsDiffering(event.id, result.rounds, deps.providerCode);
+    },
   },
 };
