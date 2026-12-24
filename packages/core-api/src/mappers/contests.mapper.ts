@@ -125,7 +125,6 @@ export interface ContestEntryStandingRow {
   tiebreakerValue: number | null;
   position: number | null;
   displayPosition: string | null;
-  countingPickLimit: number;
   scoredPickCount: number;
   picks: ScoredContestEntryPickRow[];
 }
@@ -429,7 +428,6 @@ type LeaderboardFamilyPickDetailMapper = (pick: ScoredContestEntryPickRow, defin
 const LEADERBOARD_PICK_DETAIL_BY_SCORING_FAMILY: Readonly<Record<ScoringFamily, LeaderboardFamilyPickDetailMapper>> = {
   [ScoringFamily.STROKE_PLAY]: (pick) => ({
     golf: {
-      scoreToPar: pick.participant.score,
       scoreToParText: scoreText(ScoringDefinition.STROKES_TO_PAR_TOTAL, pick.participant.score),
       unplayedRoundNumbers: participantScoreDetailFor(ScoringFamily.STROKE_PLAY, pick.participant.detail)
         .unplayedRoundNumbers,
@@ -539,9 +537,7 @@ export function toContestLeaderboardResponse(
     scoringDefinitionId: leaderboard.scoringDefinitionId,
     countingRule: leaderboard.countingRule,
     upsetBonus: leaderboard.upsetBonus,
-    levelScoreText: formatParticipantScore(leaderboard.scoringDefinitionId, 0),
     standsLevel: leaderboard.standsLevel,
-    unplayedRoundToPar: leaderboard.unplayedRoundToPar,
     unplayedRoundToParText: scoreText(ScoringDefinition.STROKES_TO_PAR_TOTAL, leaderboard.unplayedRoundToPar),
     currentRound: leaderboard.currentRound,
     roundNumbers: boardRoundNumbers(participants, leaderboard.entries),
@@ -549,20 +545,15 @@ export function toContestLeaderboardResponse(
     entries: markSharedPlaces(leaderboard.entries).map((entry) => ({
       entryId: entry.entryId,
       entryName: entry.entryName,
-      entryNumber: entry.entryNumber,
       squadId: entry.squadId,
       squadName: entry.squadName,
       position: entry.position,
       tied: entry.tied,
       displayPosition: entry.displayPosition,
-      countingPickLimit: entry.countingPickLimit,
-      scoredPickCount: entry.scoredPickCount,
-      totalScore: entry.score,
       // A level board's entries read the level score (#2632), though none has a score.
       totalScoreText: leaderboard.standsLevel ? formatParticipantScore(leaderboard.scoringDefinitionId, 0) : scoreText(leaderboard.scoringDefinitionId, entry.score),
       events: entry.events.map((event) => ({
         sportEventId: event.sportEventId,
-        totalScore: event.score,
         totalScoreText: scoreText(leaderboard.scoringDefinitionId, event.score),
         position: event.position,
         displayPosition: event.displayPosition,
@@ -572,7 +563,6 @@ export function toContestLeaderboardResponse(
         sportEventParticipantId: pick.sportEventParticipantId,
         pickedAt: pick.pickedAt.toISOString(),
         slot: null,
-        isCounting: pick.isCounting,
         isDropped: pick.isDropped,
         ...pickDetail(pick, leaderboard.scoringDefinitionId),
       })),

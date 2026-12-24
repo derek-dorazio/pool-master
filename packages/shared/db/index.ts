@@ -125,6 +125,7 @@ export type {
 } from './platform-ports';
 export type {
   FieldRound,
+  FieldRoundGame,
   FieldGameRepository,
   FieldGameWrite,
   FieldResultsApply,
@@ -294,6 +295,7 @@ export type {
   ValuationTierKeyAndPrice,
   PlatformTierProfileRepository,
   PlatformTierProfileWrite,
+  EventFieldKey,
 } from './sport-catalog-ports';
 export type {
   CustomerLeagueCommissioner,

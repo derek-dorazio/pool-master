@@ -10,7 +10,7 @@ import { AdminSlotStatusService } from '../../../packages/core-api/src/modules/e
 import { SlotResettleService } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
 import { expect, jest } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
-import { BackgroundJobType, CompetitionFormat, ProviderSyncKind, EventGrouping, MatchFormat, SeasonSlotStatus, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportEvent, type SportLeague, HomeAway, SportEventParticipantStatus, ProviderEventIdKind, ProviderCode, StartPrecision, MatchStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobType, CompetitionFormat, ProviderSyncKind, EventGrouping, MatchFormat, SeasonSlotStatus, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportEvent, type SportLeague, HomeAway, SportEventParticipantStatus, ProviderEventIdKind, ProviderCode, StartPrecision, MatchStatus, ScoringFamily } from '@poolmaster/shared/domain';
 import { legacyMatch } from '../../support/match-sides';
 import type { ContestRepository } from '@poolmaster/shared/db';
 import { EventLifecycleService } from '../../../packages/core-api/src/modules/events/event-lifecycle-service';
@@ -45,6 +45,7 @@ import { SeasonSlotStartService } from '../../../packages/core-api/src/modules/e
 import { RootAdminKickoffEntry } from '../../../packages/core-api/src/modules/events/root-admin-kickoff-entry';
 import { GameSideLineEntry } from '../../../packages/core-api/src/modules/events/game-side-line-entry';
 import { GameStatusEntry } from '../../../packages/core-api/src/modules/events/game-status-entry';
+import { RoundCallOffEntry } from '../../../packages/core-api/src/modules/events/round-call-off-entry';
 import { SportLeagueService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { asFastifyRequest } from '../../support/fastify-doubles';
 import { stubInstance } from '../../support/stub-instance';
@@ -2044,7 +2045,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
     const listBracket = mockFn<SportEventBracketService['listBracket']>(async () => []);
     const handlers = createEventHandlers({
       now: () => new Date(),
-      fieldCache: createEventFieldCache({}),
+      fieldCache: createEventFieldCache(),
       services: {
         sportEvents: context.service,
         eventFacts: stubInstance(EventFactEntries, {}),
@@ -2066,6 +2067,8 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
         testSeriesGames: stubInstance(TestSeriesGameService, {}),
         golfRoundEntries: stubInstance(GolfRoundEntry, {}),
         gameStatusEntries: stubInstance(GameStatusEntry, {}),
+        roundCallOffs: stubInstance(RoundCallOffEntry, {}),
+        roundCallOffOwners: { [ScoringFamily.HEAD_TO_HEAD]: null, [ScoringFamily.STROKE_PLAY]: null, [ScoringFamily.FINISH_POSITION]: null },
         raceResultEntries: stubInstance(RaceResultEntry, {}),
         boxScoreStatEntries: stubInstance(BoxScoreStatEntry, {}),
         placeEntries: stubInstance(FieldRowPlaceEntry, {}),

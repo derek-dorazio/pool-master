@@ -28,6 +28,7 @@ import { expectDefined } from '../support/expect-defined';
 import { standardPricingFor } from './standard-pricing';
 import { tierSetSlotPath } from './tier-set-slot';
 import { committedEventLeague, deleteTestDataLeagues, loadedEventId, sendCommittedSet } from '../support/test-data-league';
+import { scoreOfText } from '../support/score-text';
 
 // Running end to end over HTTP (#627): the Sydney Marathon loads from the committed World Marathon
 // Majors (men) set (#3290) into a series of the test's own, its elite field ranked as the documents
@@ -158,8 +159,8 @@ describe('SDK Functional: Running World Marathon Majors Top 10 points', () => {
       [commissionerEntryId]: { totalScore: 34, displayPosition: '1' },
       [memberEntryId]: { totalScore: 27, displayPosition: '2' },
     };
-    const standingsOf = (entries: Array<{ entryId: string; displayPosition: string | null; totalScore?: number | null }>) =>
-      Object.fromEntries(entries.map((entry) => [entry.entryId, { totalScore: entry.totalScore, displayPosition: entry.displayPosition }]));
+    const standingsOf = (entries: Array<{ entryId: string; displayPosition: string | null; totalScoreText: string | null }>) =>
+      Object.fromEntries(entries.map((entry) => [entry.entryId, { totalScore: scoreOfText(entry.totalScoreText), displayPosition: entry.displayPosition }]));
     const board = expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId } })).data);
     expect(board.scoringDefinitionId).toBe('FINISH_POSITION_POINTS');
     expect(standingsOf(board.entries)).toEqual(expected);

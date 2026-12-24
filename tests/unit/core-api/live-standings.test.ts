@@ -386,7 +386,6 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       score,
       position,
       displayPosition: position === null ? null : String(position),
-      countingPickLimit: 4,
       scoredPickCount: 4,
       tiebreakerValue: null,
       picks: [],

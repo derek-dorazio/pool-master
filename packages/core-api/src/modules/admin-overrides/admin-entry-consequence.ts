@@ -9,7 +9,7 @@
  * entry asks it under its lock, before it writes, and reads the queued Re-settle after.
  */
 import type { SlotStatusState } from '@poolmaster/shared/db';
-import { AdminEntryReach, type AutomaticResettle, type QueuedResettle } from '@poolmaster/shared/domain';
+import { AdminEntryReach, type AutomaticResettle, type ContestReach, type QueuedResettle } from '@poolmaster/shared/domain';
 import type { SlotResettleService } from '../events/slot-resettle-service';
 import { settledSlotsOf, type ResultChange, type SettledSlotCorrectionsDeps, type SettledSlotsAsked } from '../scoring-families/settled-slot-corrections';
 import { AdminOverrideError } from './admin-override-actions';
@@ -52,12 +52,25 @@ export interface GameCancelledEntryConsequence {
 }
 
 /**
+ * A round called off (#3700): what the call-off reaches, counted before the write. Each Game of the
+ * round not yet cancelled is cancelled, and every contest on the event not yet ended scores without
+ * the round, as when the feed calls it off; Remove puts the round back as the feed holds it.
+ */
+export interface RoundCalledOffEntryConsequence {
+  reach: typeof AdminEntryReach.ROUND_CALLED_OFF;
+  /** The Games of the round the call-off cancels, any it creates included. */
+  gameCount: number;
+  /** The contests on the event not yet ended, and their leagues: each scores without the round. */
+  contests: ContestReach;
+}
+
+/**
  * What an entry did beyond its values: the one answer of every entry route (#3284 F4), a union on
  * what the entry reaches, so each route answers only what its fact can do. A result's entry is
  * worked out by `AdminEntryConsequences`; a Season's by its schedule's owner; a cancelled game's by
  * the Game status entry.
  */
-export type AdminEntryConsequence = SettledResultEntryConsequence | SeasonScheduleEntryConsequence | GameCancelledEntryConsequence;
+export type AdminEntryConsequence = SettledResultEntryConsequence | SeasonScheduleEntryConsequence | GameCancelledEntryConsequence | RoundCalledOffEntryConsequence;
 
 export interface AdminEntryConsequencesDeps extends Pick<SettledSlotCorrectionsDeps, 'slots' | 'contests'> {
   resettles: Pick<SlotResettleService, 'automaticResettleOf' | 'queuedResettleOf'>;

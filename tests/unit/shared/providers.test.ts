@@ -68,7 +68,7 @@ describe('the sync kinds a root admin can run on an event now (#2234)', () => {
   const endedAgo = (hours: number) => new Date(now.getTime() - hours * 3_600_000);
   const knockout = [{ slotKind: SlotKind.SEMIFINAL, matchFormat: MatchFormat.HEAD_TO_HEAD }];
   const bothKinds = [{ syncKind: ProviderSyncKind.FIELD }, { syncKind: ProviderSyncKind.SCORES }];
-  const synced = { syncProviderCode: ProviderCode.BALLDONTLIE, kindSyncProviders: bothKinds, syncCorrectionHours: 72, endsBy: endedAgo(1), slotDefinitions: knockout };
+  const synced = { syncProviderCode: ProviderCode.BALLDONTLIE, kindSyncProviders: bothKinds, syncCorrectionHours: 72, endsBy: endedAgo(1), slotDefinitions: knockout, holdsUndecidedGame: false };
 
   it.each([
     [SportEventStatus.DRAFT, ['FIELD']],
@@ -88,12 +88,24 @@ describe('the sync kinds a root admin can run on an event now (#2234)', () => {
     expect(eventSyncKindsOf({ ...completed, endsBy: endedAgo(24 * 365) }, now)).toEqual([]);
   });
 
+  it('a completed event that still holds a Game not decided runs its scores sync past its correction window, and its field sync only within it (#3786)', () => {
+    const completed = { ...synced, status: SportEventStatus.COMPLETED, holdsUndecidedGame: true };
+
+    expect(eventSyncKindsOf({ ...completed, endsBy: endedAgo(24 * 365) }, now)).toEqual(['SCORES']);
+    expect(eventSyncKindsOf({ ...completed, endsBy: undefined }, now)).toEqual(['SCORES']);
+    expect(eventTakesScores({ ...completed, endsBy: endedAgo(24 * 365) }, now)).toBe(true);
+  });
+
+  it('a cancelled event takes no scores, though a Game of it was never decided (#3786)', () => {
+    expect(eventTakesScores({ ...synced, status: SportEventStatus.CANCELLED, holdsUndecidedGame: true }, now)).toBe(false);
+  });
+
   it('a completed event with no stored end has no window to be within, so it runs no field sync', () => {
     expect(eventSyncKindsOf({ ...synced, endsBy: undefined, status: SportEventStatus.COMPLETED }, now)).toEqual([]);
   });
 
   it('an event no provider syncs runs no sync kind even in play', () => {
-    expect(eventSyncKindsOf({ status: SportEventStatus.IN_PROGRESS, slotDefinitions: knockout, kindSyncProviders: [] }, now)).toEqual([]);
+    expect(eventSyncKindsOf({ status: SportEventStatus.IN_PROGRESS, slotDefinitions: knockout, kindSyncProviders: [], holdsUndecidedGame: false }, now)).toEqual([]);
   });
 
   it('runs only the kinds a provider syncs the event by: a test event whose scores alone are loaded as documents runs its scores sync and no field sync (#3290)', () => {
@@ -111,7 +123,7 @@ describe('whether an event takes its feed\'s scores (#3278)', () => {
   const groupMatchday = week;
   const round = { slotKind: SlotKind.QUARTERFINAL, matchFormat: MatchFormat.HEAD_TO_HEAD };
   const golfRound = { slotKind: SlotKind.TOURNAMENT, matchFormat: MatchFormat.FIELD };
-  const draft = (slotDefinitions: ReadonlyArray<{ slotKind: SlotKind; matchFormat: MatchFormat }>) => eventTakesScores({ status: SportEventStatus.DRAFT, slotDefinitions }, now);
+  const draft = (slotDefinitions: ReadonlyArray<{ slotKind: SlotKind; matchFormat: MatchFormat }>) => eventTakesScores({ status: SportEventStatus.DRAFT, slotDefinitions, holdsUndecidedGame: false }, now);
 
   it('takes them on a draft of one week of games, whose pairings are the feed\'s own games', () => {
     expect(draft([week])).toBe(true);
@@ -134,7 +146,7 @@ describe('whether an event takes its feed\'s scores (#3278)', () => {
   });
 
   it('takes them on a released knockout event whatever its slots, as before', () => {
-    expect(eventTakesScores({ status: SportEventStatus.SCHEDULED, slotDefinitions: [round] }, now)).toBe(true);
+    expect(eventTakesScores({ status: SportEventStatus.SCHEDULED, slotDefinitions: [round], holdsUndecidedGame: false }, now)).toBe(true);
   });
 });
 
