@@ -24,7 +24,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationSeasonCompetitionStatuses, integrationEventDerivations } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationSeasonCompetitionStatuses, integrationEventDerivations, asWriteRoute, viaJobUnit } from '../helpers';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 import { SportEventResponseSchema, type ReleaseEventResponse, type SetSlotStatusResponse, type SlotStatusMovesResponse } from '@poolmaster/shared/dto';
@@ -57,31 +57,31 @@ async function week(games: number, status: 'SCHEDULED' | 'DRAFT' = 'SCHEDULED', 
   const sportLeague = await prisma.sportLeague.create({
     data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Status league ${randomUUID()}` },
   });
-  const event = await createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
+  const event = await asWriteRoute(async () => createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
     sportLeagueId: sportLeague.id,
     sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2027),
     name: 'Week 18',
     startDate: KICKOFF,
     status,
     autoLifecycleEnabled: true,
-  });
+  }));
   if (options.testSlot === true) await linkTestSlot(prisma, event);
-  await createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: KICKOFF }]);
+  await asWriteRoute(() => createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: KICKOFF }]));
   const teams = await Promise.all(Array.from({ length: games * 2 }, (_, index) => prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `Team ${index}`, participantType: 'TEAM' } })));
   const field = new PrismaSportEventParticipantRepository(getAppPrisma());
-  await field.createMany(event.id, teams.map((team) => ({ participantId: team.id })));
+  await asWriteRoute(() => field.createMany(event.id, teams.map((team) => ({ participantId: team.id }))));
   const rows = await field.findBySportEvent(event.id);
   const row = (index: number) => expectDefined(rows.find((each) => each.participantId === teams[index]?.id), 'field row').id;
   const matches = new PrismaSportEventRoundMatchRepository(getAppPrisma());
   const matchIds = Array.from({ length: games }, () => randomUUID());
-  await matches.replaceBracket(event.id, matchIds.map((id, index) => ({
+  await asWriteRoute(() => matches.replaceBracket(event.id, matchIds.map((id, index) => ({
     id, roundNumber: 1, matchNumber: index + 1,
     sides: [
       { sideNumber: 1, sportEventParticipantId: row(index * 2 + 1), homeAway: HomeAway.AWAY },
       { sideNumber: 2, sportEventParticipantId: row(index * 2), homeAway: HomeAway.HOME },
     ],
     isNeutralSite: false, scheduledDate: KICKOFF, scheduledDatePrecision: StartPrecision.DATE_TIME, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null,
-  })));
+  }))));
   // The Games lock from their kickoffs, as the job the bracket's write queues locks them (#3078).
   await refreshEventLockRows(prisma, [event.id]);
   const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
@@ -134,7 +134,7 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
 
     const refreshed = await service().refreshSlots([event.id]);
     expect(await seasonSlotStatus(seasonSlotId)).toBe(SeasonSlotStatus.COMPLETED);
-    await viaJobHandler(() => refreshed.followEvents());
+    await viaJobUnit(() => refreshed.followEvents());
     expect(await eventStatus(event.id)).toBe(SportEventStatus.COMPLETED);
 
     const again = await service().refreshSlots([event.id]);
@@ -531,7 +531,7 @@ describe('the one writer of each slot, Match and Game status (#3160)', () => {
     const mine = await week(2);
     const other = await week(1);
 
-    await updateMatchesWhere(getAppPrisma(), { sportEventId: mine.event.id }, { scheduledDate: LATER });
+    await asWriteRoute(() => updateMatchesWhere(getAppPrisma(), { sportEventId: mine.event.id }, { scheduledDate: LATER }));
 
     const rows = await getPrisma().sportEventRoundMatch.findMany({ where: { id: { in: [...mine.matchIds, ...other.matchIds] } }, select: { id: true, status: true, scheduledDate: true } });
     expect(new Map(rows.map((row) => [row.id, [row.status, row.scheduledDate]]))).toEqual(new Map([
@@ -544,7 +544,7 @@ describe('the one writer of each slot, Match and Game status (#3160)', () => {
     const mine = await week(2);
     const other = await week(1);
 
-    await updateGamesWhere(getAppPrisma(), { sportEventId: mine.event.id }, { lastProviderNotificationAt: LATER });
+    await asWriteRoute(() => updateGamesWhere(getAppPrisma(), { sportEventId: mine.event.id }, { lastProviderNotificationAt: LATER }));
 
     const rows = await getPrisma().sportEventRoundMatchGame.findMany({ where: { sportEventRoundMatchId: { in: [...mine.matchIds, ...other.matchIds] } }, select: { sportEventId: true, status: true, lastProviderNotificationAt: true } });
     expect(rows.filter((row) => row.sportEventId === mine.event.id).map((row) => [row.status, row.lastProviderNotificationAt])).toEqual([[MatchStatus.SCHEDULED, LATER], [MatchStatus.SCHEDULED, LATER]]);
@@ -556,7 +556,7 @@ describe('the one writer of each slot, Match and Game status (#3160)', () => {
     const other = await week(1);
     const before = await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: other.seasonSlotId }, select: { status: true, endsAt: true } });
 
-    await updateSeasonSlotsWhere(getAppPrisma(), { id: mine.seasonSlotId }, { endsAt: LATER, endsAtPrecision: StartPrecision.DATE_TIME });
+    await asWriteRoute(() => updateSeasonSlotsWhere(getAppPrisma(), { id: mine.seasonSlotId }, { endsAt: LATER, endsAtPrecision: StartPrecision.DATE_TIME }));
 
     expect(await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: mine.seasonSlotId }, select: { status: true, endsAt: true } })).toEqual({ status: before.status, endsAt: LATER });
     expect(await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: other.seasonSlotId }, select: { status: true, endsAt: true } })).toEqual(before);
@@ -567,13 +567,13 @@ describe('the one writer of each slot, Match and Game status (#3160)', () => {
     const other = await week(1);
     const set = await week(1);
     const window = (status: SlotWindowStatus) => ({ startsAt: KICKOFF, endsAt: LATER, status });
-    await getAppPrisma().$transaction([
+    await asWriteRoute(() => getAppPrisma().$transaction([
       writeSlotWindow(getAppPrisma(), mine.seasonSlotId, window(SlotWindowStatus.TENTATIVE)),
       writeSlotWindow(getAppPrisma(), other.seasonSlotId, window(SlotWindowStatus.TENTATIVE)),
       writeSlotWindow(getAppPrisma(), set.seasonSlotId, window(SlotWindowStatus.CONFIRMED)),
-    ]);
+    ]));
 
-    const { count } = await moveSlotWindowStatus(getAppPrisma(), [mine.seasonSlotId, set.seasonSlotId], { from: [SlotWindowStatus.TENTATIVE], to: SlotWindowStatus.CONFIRMED });
+    const { count } = await asWriteRoute(() => moveSlotWindowStatus(getAppPrisma(), [mine.seasonSlotId, set.seasonSlotId], { from: [SlotWindowStatus.TENTATIVE], to: SlotWindowStatus.CONFIRMED }));
 
     expect(count).toBe(1);
     const rows = await getPrisma().sportLeagueSeasonCompetitionSlot.findMany({ where: { id: { in: [mine.seasonSlotId, other.seasonSlotId, set.seasonSlotId] } }, select: { id: true, windowStatus: true } });
@@ -588,7 +588,7 @@ describe('the one writer of each slot, Match and Game status (#3160)', () => {
     const mine = await week(1);
     const other = await week(1);
 
-    await updateSideResultsWhere(getAppPrisma(), { sportEventRoundMatchId: { in: mine.matchIds } }, { score: 7 });
+    await asWriteRoute(() => updateSideResultsWhere(getAppPrisma(), { sportEventRoundMatchId: { in: mine.matchIds } }, { score: 7 }));
 
     const rows = await getPrisma().sportEventRoundMatchGameSideResult.findMany({ where: { sportEventRoundMatchId: { in: [...mine.matchIds, ...other.matchIds] } }, select: { sportEventRoundMatchId: true, score: true } });
     expect(rows.filter((row) => new Set<string>(mine.matchIds).has(row.sportEventRoundMatchId)).map((row) => row.score)).toEqual([7, 7]);
@@ -610,7 +610,7 @@ describe('a root admin setting a slot\'s status (#2013)', () => {
     const { event, matchIds, seasonSlotId } = await week(2);
     await decideMatches(getAppPrisma(), [expectDefined(matchIds[0], 'match')]);
     await setMatches([{ id: expectDefined(matchIds[1], 'match'), status: MatchStatus.POSTPONED }]);
-    await viaJobHandler(async () => (await service().refreshSlots([event.id])).followEvents());
+    await viaJobUnit(async () => (await service().refreshSlots([event.id])).followEvents());
     expect(await eventStatus(event.id)).toBe(SportEventStatus.IN_PROGRESS);
 
     const res = await setStatus(event.id, seasonSlotId, SeasonSlotStatus.COMPLETED, admin.headers);
@@ -736,7 +736,7 @@ describe('a root admin releasing a draft whose slot is already under way (#2049)
     const refreshed = await service().refreshSlots([event.id]);
     expect(await seasonSlotStatus(seasonSlotId)).toBe(SeasonSlotStatus.IN_PROGRESS);
     // A draft does not follow its slots.
-    await viaJobHandler(() => refreshed.followEvents());
+    await viaJobUnit(() => refreshed.followEvents());
     expect(await eventStatus(event.id)).toBe(SportEventStatus.DRAFT);
     await getPrisma().backgroundJob.deleteMany({ where: { sportEventId: event.id } });
 

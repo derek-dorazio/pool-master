@@ -43,6 +43,9 @@ import {
   integrationSeasonCompetitionStatuses,
   setupIntegrationTests,
   teardownIntegrationTests,
+  asWriteRoute,
+  asWriteRouteCalls,
+  eachCallAsWriteRoute,
 } from '../helpers';
 
 // A Season competition's and phase's status and the champion (#2158) against real Postgres: real
@@ -126,29 +129,29 @@ async function phaseIdOf(seasonCompetitionId: string): Promise<string> {
  */
 async function bracketEvent(sportLeague: { sportLeagueId: string; sportLeagueSeasonId: string }, seasonSlotIds: readonly string[], options: { firstSideTwoOpen?: boolean } = {}) {
   const prisma = getPrisma();
-  const event = await createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
+  const event = await asWriteRoute(() => createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
     sportLeagueId: sportLeague.sportLeagueId, sportLeagueSeasonId: sportLeague.sportLeagueSeasonId, name: `Final ${randomUUID()}`, startDate: KICKOFF, status: 'SCHEDULED', autoLifecycleEnabled: true,
-  });
+  }));
   for (const seasonSlotId of seasonSlotIds) {
     await prisma.sportEventSlot.create({ data: { sportEventId: event.id, sportLeagueSeasonId: sportLeague.sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: seasonSlotId } });
   }
-  await new PrismaSportEventRoundRepository(getAppPrisma()).createMany(seasonSlotIds.map((seasonSlotId, index) => ({ sportEventId: event.id, seasonSlotId, roundNumber: index + 1, scheduledDate: KICKOFF })));
+  await asWriteRoute(() => new PrismaSportEventRoundRepository(getAppPrisma()).createMany(seasonSlotIds.map((seasonSlotId, index) => ({ sportEventId: event.id, seasonSlotId, roundNumber: index + 1, scheduledDate: KICKOFF }))));
   const teams = await Promise.all(seasonSlotIds.flatMap((_, index) => [0, 1].map((side) => prisma.participant.create({
     data: { sportLeagueId: sportLeague.sportLeagueId, name: `Team ${String(index)}-${String(side)} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' },
   }))));
   const field = new PrismaSportEventParticipantRepository(getAppPrisma());
-  await field.createMany(event.id, teams.map((team) => ({ participantId: team.id })));
+  await asWriteRoute(() => field.createMany(event.id, teams.map((team) => ({ participantId: team.id }))));
   const rows = await field.findBySportEvent(event.id);
   const rowOf = (index: number) => expectDefined(rows.find((each) => each.participantId === teams[index]?.id), 'field row').id;
   const matches = seasonSlotIds.map((_, index) => ({ id: randomUUID(), sides: [expectDefined(teams[index * 2], 'team').id, expectDefined(teams[index * 2 + 1], 'team').id] }));
-  await new PrismaSportEventRoundMatchRepository(getAppPrisma()).replaceBracket(event.id, matches.map((match, index) => ({
+  await asWriteRoute(() => new PrismaSportEventRoundMatchRepository(getAppPrisma()).replaceBracket(event.id, matches.map((match, index) => ({
     id: match.id, roundNumber: index + 1, matchNumber: 1,
     sides: [
       { sideNumber: 1, sportEventParticipantId: rowOf(index * 2), homeAway: HomeAway.NONE },
       { sideNumber: 2, sportEventParticipantId: options.firstSideTwoOpen === true && index === 0 ? null : rowOf(index * 2 + 1), homeAway: HomeAway.NONE },
     ],
     isNeutralSite: true, scheduledDate: KICKOFF, scheduledDatePrecision: StartPrecision.DATE_TIME, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null,
-  })));
+  }))));
   return { event, matches };
 }
 
@@ -164,7 +167,7 @@ const setSlot = async (id: string, status: SeasonSlotStatus) => {
 const competitionRow = (id: string) => getPrisma().sportLeagueSeasonCompetition.findUniqueOrThrow({ where: { id }, select: { status: true, championParticipantId: true } });
 const phaseStatus = async (id: string) => (await getPrisma().sportLeagueSeasonPhase.findUniqueOrThrow({ where: { id }, select: { status: true } })).status;
 const findings = (seasonSlotId: string, kind: ProviderSyncFindingKind) => getPrisma().providerSyncFinding.findMany({ where: { seasonSlotId, kind }, select: { status: true } });
-const statuses = () => integrationSeasonCompetitionStatuses(getAppPrisma());
+const statuses = () => asWriteRouteCalls(integrationSeasonCompetitionStatuses(getAppPrisma()));
 
 describe('a Season competition\'s and phase\'s status (#2158)', () => {
   it('steps a competition SCHEDULED, IN_PROGRESS, COMPLETED as its slots start and finish, each move moving its phase in the same call with no phase refresh queued, and a retry writes nothing', async () => {
@@ -196,10 +199,10 @@ describe('a Season competition\'s and phase\'s status (#2158)', () => {
     const semi = await fixture.slot(SlotKind.SEMIFINAL);
     await setSlot(semi, SeasonSlotStatus.IN_PROGRESS);
 
-    const moved = await new PrismaSeasonCompetitionStatusRepository(getAppPrisma()).moveCompetitionStatus(
+    const moved = await asWriteRoute(() => new PrismaSeasonCompetitionStatusRepository(getAppPrisma()).moveCompetitionStatus(
       fixture.playoffs,
       { status: { from: [SeasonCompetitionStatus.IN_PROGRESS], to: SeasonCompetitionStatus.COMPLETED }, champion: { from: null, to: null } },
-    );
+    ));
 
     expect(moved).toBe(false);
     expect((await competitionRow(fixture.playoffs)).status).toBe(SeasonCompetitionStatus.SCHEDULED);
@@ -254,7 +257,7 @@ describe('a Season competition\'s and phase\'s status (#2158)', () => {
 });
 
 describe('the Season competition status reads and writes (#2158)', () => {
-  const repository = () => new PrismaSeasonCompetitionStatusRepository(getAppPrisma());
+  const repository = () => eachCallAsWriteRoute(new PrismaSeasonCompetitionStatusRepository(getAppPrisma()), ['moveCompetitionStatus', 'movePhaseStatus']);
 
   it('reads no competition and no phase for an id that has none', async () => {
     await expect(repository().findCompetition(randomUUID())).resolves.toBeNull();
@@ -336,7 +339,7 @@ describe('the Season competition status reads and writes (#2158)', () => {
     const fixture = await season();
     const firstGameAt = new Date('2027-01-10T18:00:00.000Z');
 
-    await updateSeasonCompetitionsWhere(getAppPrisma(), { id: fixture.playoffs, firstGameAt: null }, { firstGameAt });
+    await asWriteRoute(() => updateSeasonCompetitionsWhere(getAppPrisma(), { id: fixture.playoffs, firstGameAt: null }, { firstGameAt }));
 
     const rows = await getPrisma().sportLeagueSeasonCompetition.findMany({ where: { id: { in: [fixture.playoffs, fixture.regular.id] } }, select: { id: true, status: true, firstGameAt: true } });
     expect(new Map(rows.map((row) => [row.id, [row.status, row.firstGameAt]]))).toEqual(new Map([
