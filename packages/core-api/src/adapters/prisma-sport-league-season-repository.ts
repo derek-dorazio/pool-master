@@ -215,7 +215,10 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     return (await this.currentSeasonFactsOf({ id: sportLeagueId }, now)).at(0) ?? null;
   }
 
-  /** The current-Season facts of the leagues `leagues` selects, each caller passing its fixed shape. */
+  /**
+   * The current-Season facts of the leagues `leagues` selects, each caller passing its fixed shape.
+   * Due: a Season still to start becomes current once the sync has made an event in it (`currentSeasonOf`).
+   */
   private async currentSeasonFactsOf(leagues: Prisma.SportLeagueWhereInput, now: Date): Promise<SportLeagueCurrentSeasonFacts[]> {
     const leagueRows = await this.prisma.sportLeague.findMany({ where: leagues, select: { id: true, currentSeasonId: true }, orderBy: { id: 'asc' } });
     // The leagues' Seasons by their league, through the index that leads with it.
