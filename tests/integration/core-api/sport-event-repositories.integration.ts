@@ -516,10 +516,11 @@ describe('SportEventParticipantRepository — the field', () => {
             data: { participantId: golfer.id, sportLeagueId: golfer.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: `feed-${golfer.id}` },
           });
         }
-        return { eventIds, sportLeagueId: expectDefined(golfers[0]).sportLeagueId };
+        return { eventIds, golfers, sportLeagueId: expectDefined(golfers[0]).sportLeagueId };
       },
-      call: ({ eventIds, sportLeagueId }) => repos().events.findFieldFeedIds(ProviderCode.BALLDONTLIE, sportLeagueId, eventIds),
-      rowsShown: (fields) => [...fields.values()].filter((ids) => ids.size === 1).length,
+      call: async ({ eventIds, golfers, sportLeagueId }) => ({ eventIds, golfers, fields: await repos().events.findFieldFeedIds(ProviderCode.BALLDONTLIE, sportLeagueId, eventIds) }),
+      // Each event's field read as its own golfer's id alone.
+      rowsShown: ({ eventIds, golfers, fields }) => eventIds.filter((eventId, index) => [...(fields.get(eventId) ?? [])].join() === `feed-${expectDefined(golfers[index]).id}`).length,
     });
   });
 

@@ -20,7 +20,7 @@ export class CurrentSeasonRecompute implements NightlyCleanupStep {
 
   /** Resolves to how many leagues' current Season moved. */
   async purge(now: Date): Promise<number> {
-    const facts = await this.seasons.findCurrentSeasonFacts();
+    const facts = await this.seasons.findCurrentSeasonFacts(now);
     const changes = facts.flatMap((league) => {
       const currentSeasonId = currentSeasonOf(league.seasons, now);
       return currentSeasonId === league.currentSeasonId ? [] : [{ sportLeagueId: league.sportLeagueId, currentSeasonId, previousSeasonId: league.currentSeasonId }];

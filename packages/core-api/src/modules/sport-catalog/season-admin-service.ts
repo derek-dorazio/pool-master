@@ -181,9 +181,10 @@ export class SeasonAdminService {
    * it moves: a Season already under way is current at once, not after the nightly recompute.
    */
   private async currentSeasonAfter(sportLeagueId: string, added: { id: string; startsAt: Date; endsAt: Date }): Promise<string | undefined> {
-    const league = await this.deps.seasons.findCurrentSeasonFactsOfLeague(sportLeagueId);
+    const now = this.deps.now();
+    const league = await this.deps.seasons.findCurrentSeasonFactsOfLeague(sportLeagueId, now);
     if (league === null) return undefined;
-    const next = currentSeasonOf([...league.seasons, { ...added, hasSyncedEvent: false }], this.deps.now());
+    const next = currentSeasonOf([...league.seasons, { ...added, hasSyncedEvent: false }], now);
     return next === null || next === league.currentSeasonId ? undefined : next;
   }
 }
