@@ -23,6 +23,12 @@ import { WEEK_MS, type WeekOffset } from './shift';
  * (#3734): that load can have set a next round's teams, and a kickoff before its matchup existed is
  * one no feed could state, so its game would never be linked to its match. A `startedAt` before
  * `loadedAt` is taken as `loadedAt`.
+ *
+ * The limit: every game started by `through` takes the one instant. A caller playing a set one
+ * moment at a time cannot move it forward at each moment, as every finished game's kickoff would
+ * move too (a completed slot changed after it completed), so such a caller floors at its first
+ * load, and a later round's restated start can still come before the load that set its teams.
+ * #3755 restates each game at the step that started it instead.
  */
 export function playedThrough(set: DocumentSet, input: { readonly through: string; readonly offset: WeekOffset; readonly startedAt: Date; readonly loadedAt: Date }): DocumentSet {
   const through = Date.parse(input.through);
