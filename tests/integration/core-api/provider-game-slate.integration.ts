@@ -1,7 +1,7 @@
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, BackgroundJobStatus, BackgroundJobType, AdminOverrideRemoval, squaresGameChoices, HomeAway, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, type ProviderLeagueWithProvider, SlotWindowStatus, Sport, SportEventStatus, type ProviderPlace, ProviderCode, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, BackgroundJobStatus, BackgroundJobType, AdminOverrideRemoval, squaresGameChoices, HomeAway, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, type ProviderLeagueWithProvider, SlotWindowStatus, Sport, SportEventStatus, type ProviderPlace, ProviderCode, SyncWriteDisposition, SyncWriteSubject, UnplacedProviderGameReason, ProviderEventIdKind } from '@poolmaster/shared/domain';
 import { PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
 import { ProviderLeagueRefusedError, type ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import type { BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
@@ -16,8 +16,10 @@ import { eventRoundSlots, fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 import { AWAY_SIDE, HOME_SIDE, MatchSide, sideNumberOfMatchSide } from '../../support/match-sides';
 import { rowSideTeam, testMatchResults } from '../../support/match-rows';
-import { SeasonSlotBracketSeatsResponseSchema, type AdminOverrideActionResponse, type AdminOverrideResponse, type ProviderSyncFindingListResponse } from '@poolmaster/shared/dto';
+import { ProviderSyncFindingCountsResponseSchema, SeasonSlotBracketSeatsResponseSchema, type AdminOverrideActionResponse, type AdminOverrideResponse, type ProviderSyncFindingListResponse } from '@poolmaster/shared/dto';
 import { get, okBody } from '../list-route-seeds';
+// The response as the OpenAPI document states it (contract verification, testing-rules §4).
+import { zSportEventUnplacedGamesResponse } from '@poolmaster/contract/sdk/schemas';
 import { describeScalingDifference, expectConstantQueries, expectSameStatementCount, LARGE_SEED, measureQueryScaling, SMALL_SEED } from '../query-scaling';
 import { post, reg } from '../../support/provider-places';
 import { expectDefined } from '../../support/expect-defined';
@@ -282,6 +284,96 @@ const WINDOWS = [
   { startsAt: new Date('2026-06-18T10:00:00Z'), endsAt: new Date('2026-06-24T10:00:00Z') },
   { startsAt: new Date('2026-06-24T10:00:00Z'), endsAt: new Date('2026-06-28T10:00:00Z') },
 ];
+
+/**
+ * A released one-conference playoff whose Divisional round reseeds, its Wild Card played: the 2 and 4
+ * seeds won at home, the 6 seed away, so the reseed pairs 1 v 6 and 2 v 4.
+ */
+async function reseededPlayoff() {
+  const prisma = getPrisma();
+  const sport = await prisma.sport.upsert({
+    where: { sport: Sport.FOOTBALL },
+    create: { sport: Sport.FOOTBALL, ...sportRowKeys(Sport.FOOTBALL) },
+    update: {},
+  });
+  const sportLeague = await prisma.sportLeague.create({
+    data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `NFL ${randomUUID()}` },
+  });
+  const sportLeagueProviderMappingId = await syncLeagueTo(prisma, sportLeague.id, 'nfl');
+  const externalId = `nfl-2026-postseason-${randomUUID().slice(0, 6)}`;
+  const event = await createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
+    sportLeagueId: sportLeague.id,
+    sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2026),
+    providerRef: { providerCode: PROVIDER, externalId },
+    name: 'NFL Playoffs',
+    startDate: KICKOFF,
+    status: SportEventStatus.DRAFT,
+      autoLifecycleEnabled: true,
+  });
+  const WEEK = 7 * 24 * HOUR;
+  // The Wild Card slot pairs its winners by reseeding, so the Divisional round reseeds (#1926); the
+  // Divisional round links into the final. Each round is its own synced slot, so the event stays synced.
+  const eventSlotIds = await eventRoundSlots(prisma, event.id, [{ slotKind: 'QUARTERFINAL', pairing: 'RESEEDED' }, { slotKind: 'SEMIFINAL' }, { slotKind: 'FINAL', isNeutralSite: true }], { isTestData: false });
+  const eventSlots = await prisma.sportEventSlot.findMany({ where: { id: { in: eventSlotIds } }, select: { id: true, seasonSlot: { select: { id: true, sportLeagueCompetitionSlotId: true } } } });
+  const seasonSlotOf = new Map(eventSlots.map((eventSlot) => [eventSlot.id, eventSlot.seasonSlot]));
+  await new PrismaSportEventRoundRepository(getAppPrisma()).createMany(eventSlotIds.map((eventSlotId, index) => ({
+    sportEventId: event.id, seasonSlotId: seasonSlotOf.get(eventSlotId)?.id ?? '', roundNumber: index + 1, scheduledDate: new Date(KICKOFF.getTime() + index * WEEK),
+  })));
+  // Each round's games name it by the provider's code, which its Season slot maps (#2442).
+  await prisma.sportLeagueCompetitionSlotProviderMapping.createMany({
+    data: eventSlotIds.map((eventSlotId, index) => ({
+      sportLeagueId: sportLeague.id, sportLeagueCompetitionSlotId: seasonSlotOf.get(eventSlotId)?.sportLeagueCompetitionSlotId ?? '', sportLeagueProviderMappingId, matchType: 'SEASON_PLACE' as const, providerSeasonType: 'POSTSEASON' as const, providerPlace: index + 1,
+    })),
+  });
+  // One conference: seeds 2 to 7 play the Wild Card while the 1 seed waits in the reseeded round.
+  const team = (seed: number) => `${externalId}-seed-${seed}`;
+  const row = new Map<number, string>();
+  for (const seed of [1, 2, 3, 4, 5, 6, 7]) {
+    const participant = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `Seed ${seed} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
+    await prisma.participantProviderMapping.create({ data: { participantId: participant.id, sportLeagueId: participant.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: team(seed) } });
+    row.set(seed, (await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id, seedNumber: seed } })).id);
+  }
+  const seedRow = (seed: number) => row.get(seed) ?? null;
+  // The draft's bracket, as its seats or a root admin load it: the final alone at a neutral site.
+  const side = (seed: number | null, matchSide: MatchSide, neutral: boolean) => ({
+    sideNumber: sideNumberOfMatchSide(matchSide), sportEventParticipantId: seed === null ? null : seedRow(seed), homeAway: neutral ? HomeAway.NONE : matchSide === MatchSide.HOME ? HomeAway.HOME : HomeAway.AWAY,
+  });
+  const slot = (matchNumber: number, roundNumber: number, home: number | null, away: number | null, advancesTo: BracketMatchInput['advancesTo'] = null): BracketMatchInput => ({
+    matchNumber,
+    roundNumber,
+    sides: [side(home, MatchSide.HOME, roundNumber === 3), side(away, MatchSide.AWAY, roundNumber === 3)],
+    isNeutralSite: roundNumber === 3,
+    scheduledDate: roundNumber === 1 ? KICKOFF : null,
+    advancesTo,
+  });
+  const final = (matchSide: MatchSide) => ({ roundNumber: 3, matchNumber: 1, sideNumber: sideNumberOfMatchSide(matchSide) });
+  const { providerGames, bracket } = integrationSportEventServices();
+  await viaRootAdminWriteRoute(() => bracket.loadBracket(event.id, [
+    slot(1, 1, 2, 7), slot(2, 1, 3, 6), slot(3, 1, 4, 5),
+    // Each round numbers its games from 1 (#2161).
+    slot(1, 2, 1, null, final(MatchSide.HOME)), slot(2, 2, null, null, final(MatchSide.AWAY)),
+    slot(1, 3, null, null),
+  ]));
+  const game = (id: string, roundNumber: number, home: number, away: number, at: Date): ProviderScheduledGame => ({
+    games: [{ providerGameId: id, gameNumber: 1 }], slotPlace: post(roundNumber), teams: { homeExternalId: team(home), awayExternalId: team(away) }, scheduledAt: timed(at),
+  });
+  const wildCard = [game('w1', 1, 2, 7, KICKOFF), game('w2', 1, 3, 6, KICKOFF), game('w3', 1, 4, 5, KICKOFF)];
+
+  // Released, and the Wild Card played: the 2 and 4 seeds win at home, the 6 seed away.
+  await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
+  for (const [matchNumber, winnerSide] of [[1, 'HOME'], [2, 'AWAY'], [3, 'HOME']] as const) {
+    const winner = sideNumberOfMatchSide(winnerSide);
+    await testMatchResults(prisma).recordResult(event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: winner, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === winner ? 1 : 0 })) }, FED_FACTS);
+  }
+  const divisionalKickoff = new Date(KICKOFF.getTime() + 7 * 24 * HOUR);
+  return { event, externalId, game, wildCard, seedRow, providerGames, divisionalKickoff };
+}
+
+/** The event's GAMES_UNPLACED findings, as status and severity. */
+async function unplacedFindings(sportEventId: string) {
+  return (await getPrisma().providerSyncFinding.findMany({ where: { sportEventId, kind: ProviderSyncFindingKind.GAMES_UNPLACED }, select: { status: true, severity: true } }))
+    .map((finding) => [finding.status, finding.severity]);
+}
 
 describe('Provider game slate (#1728)', () => {
   it('writes a synced draft week\'s games as its matches, then moves a released week\'s kickoff the provider moved', async () => {
@@ -712,82 +804,7 @@ describe('Provider game slate (#1728)', () => {
   });
 
   it('places a released playoff\'s reseeded round from the provider\'s games once the round before is played, with their kickoffs', async () => {
-    const prisma = getPrisma();
-    const sport = await prisma.sport.upsert({
-      where: { sport: Sport.FOOTBALL },
-      create: { sport: Sport.FOOTBALL, ...sportRowKeys(Sport.FOOTBALL) },
-      update: {},
-    });
-    const sportLeague = await prisma.sportLeague.create({
-      data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `NFL ${randomUUID()}` },
-    });
-    const sportLeagueProviderMappingId = await syncLeagueTo(prisma, sportLeague.id, 'nfl');
-    const externalId = `nfl-2026-postseason-${randomUUID().slice(0, 6)}`;
-    const event = await createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
-      sportLeagueId: sportLeague.id,
-      sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2026),
-      providerRef: { providerCode: PROVIDER, externalId },
-      name: 'NFL Playoffs',
-      startDate: KICKOFF,
-      status: SportEventStatus.DRAFT,
-        autoLifecycleEnabled: true,
-    });
-    const WEEK = 7 * 24 * HOUR;
-    // The Wild Card slot pairs its winners by reseeding, so the Divisional round reseeds (#1926); the
-    // Divisional round links into the final. Each round is its own synced slot, so the event stays synced.
-    const eventSlotIds = await eventRoundSlots(prisma, event.id, [{ slotKind: 'QUARTERFINAL', pairing: 'RESEEDED' }, { slotKind: 'SEMIFINAL' }, { slotKind: 'FINAL', isNeutralSite: true }], { isTestData: false });
-    const eventSlots = await prisma.sportEventSlot.findMany({ where: { id: { in: eventSlotIds } }, select: { id: true, seasonSlot: { select: { id: true, sportLeagueCompetitionSlotId: true } } } });
-    const seasonSlotOf = new Map(eventSlots.map((eventSlot) => [eventSlot.id, eventSlot.seasonSlot]));
-    await new PrismaSportEventRoundRepository(getAppPrisma()).createMany(eventSlotIds.map((eventSlotId, index) => ({
-      sportEventId: event.id, seasonSlotId: seasonSlotOf.get(eventSlotId)?.id ?? '', roundNumber: index + 1, scheduledDate: new Date(KICKOFF.getTime() + index * WEEK),
-    })));
-    // Each round's games name it by the provider's code, which its Season slot maps (#2442).
-    await prisma.sportLeagueCompetitionSlotProviderMapping.createMany({
-      data: eventSlotIds.map((eventSlotId, index) => ({
-        sportLeagueId: sportLeague.id, sportLeagueCompetitionSlotId: seasonSlotOf.get(eventSlotId)?.sportLeagueCompetitionSlotId ?? '', sportLeagueProviderMappingId, matchType: 'SEASON_PLACE' as const, providerSeasonType: 'POSTSEASON' as const, providerPlace: index + 1,
-      })),
-    });
-    // One conference: seeds 2 to 7 play the Wild Card while the 1 seed waits in the reseeded round.
-    const team = (seed: number) => `${externalId}-seed-${seed}`;
-    const row = new Map<number, string>();
-    for (const seed of [1, 2, 3, 4, 5, 6, 7]) {
-      const participant = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `Seed ${seed} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
-      await prisma.participantProviderMapping.create({ data: { participantId: participant.id, sportLeagueId: participant.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: team(seed) } });
-      row.set(seed, (await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id, seedNumber: seed } })).id);
-    }
-    const seedRow = (seed: number) => row.get(seed) ?? null;
-    // The draft's bracket, as its seats or a root admin load it: the final alone at a neutral site.
-    const side = (seed: number | null, matchSide: MatchSide, neutral: boolean) => ({
-      sideNumber: sideNumberOfMatchSide(matchSide), sportEventParticipantId: seed === null ? null : seedRow(seed), homeAway: neutral ? HomeAway.NONE : matchSide === MatchSide.HOME ? HomeAway.HOME : HomeAway.AWAY,
-    });
-    const slot = (matchNumber: number, roundNumber: number, home: number | null, away: number | null, advancesTo: BracketMatchInput['advancesTo'] = null): BracketMatchInput => ({
-      matchNumber,
-      roundNumber,
-      sides: [side(home, MatchSide.HOME, roundNumber === 3), side(away, MatchSide.AWAY, roundNumber === 3)],
-      isNeutralSite: roundNumber === 3,
-      scheduledDate: roundNumber === 1 ? KICKOFF : null,
-      advancesTo,
-    });
-    const final = (matchSide: MatchSide) => ({ roundNumber: 3, matchNumber: 1, sideNumber: sideNumberOfMatchSide(matchSide) });
-    const { providerGames, bracket } = integrationSportEventServices();
-    await viaRootAdminWriteRoute(() => bracket.loadBracket(event.id, [
-      slot(1, 1, 2, 7), slot(2, 1, 3, 6), slot(3, 1, 4, 5),
-      // Each round numbers its games from 1 (#2161).
-      slot(1, 2, 1, null, final(MatchSide.HOME)), slot(2, 2, null, null, final(MatchSide.AWAY)),
-      slot(1, 3, null, null),
-    ]));
-    const game = (id: string, roundNumber: number, home: number, away: number, at: Date): ProviderScheduledGame => ({
-      games: [{ providerGameId: id, gameNumber: 1 }], slotPlace: post(roundNumber), teams: { homeExternalId: team(home), awayExternalId: team(away) }, scheduledAt: timed(at),
-    });
-    const wildCard = [game('w1', 1, 2, 7, KICKOFF), game('w2', 1, 3, 6, KICKOFF), game('w3', 1, 4, 5, KICKOFF)];
-
-    // Released, and the Wild Card played: the 2 and 4 seeds win at home, the 6 seed away.
-    await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
-    for (const [matchNumber, winnerSide] of [[1, 'HOME'], [2, 'AWAY'], [3, 'HOME']] as const) {
-      const winner = sideNumberOfMatchSide(winnerSide);
-      await testMatchResults(prisma).recordResult(event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: winner, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === winner ? 1 : 0 })) }, FED_FACTS);
-    }
-    const divisionalKickoff = new Date(KICKOFF.getTime() + WEEK);
+    const { event, externalId, game, wildCard, seedRow, providerGames, divisionalKickoff } = await reseededPlayoff();
     await expect(providerGames.syncGames({
       sportEventId: event.id,
       providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID,
@@ -798,6 +815,125 @@ describe('Provider game slate (#1728)', () => {
       [1, seedRow(1), seedRow(6), divisionalKickoff.toISOString()],
       [2, seedRow(2), seedRow(4), divisionalKickoff.toISOString()],
     ]);
+    expect(await unplacedFindings(event.id)).toEqual([]);
+  });
+
+  describe('a provider game the bracket cannot place raises the event\'s GAMES_UNPLACED (#3737)', () => {
+    it('opens the finding, counted on the Findings menu, and places nothing when the provider pairs a reseeded round differently from the reseed, and resolves it on the sync after the provider\'s games pair as the reseed does', async () => {
+      const { event, externalId, game, wildCard, seedRow, providerGames, divisionalKickoff } = await reseededPlayoff();
+      const sync = (games: ProviderScheduledGame[]) => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [...wildCard, ...games] });
+
+      const rootAdmin = await createTestUser({ isRootAdmin: true });
+      // The league's share of the Findings menu's needs-action count (#3308).
+      const leagueCount = async () => okBody(await get('/api/v1/ingestion/sync-findings/counts', rootAdmin), ProviderSyncFindingCountsResponseSchema).sportLeagues.find((league) => league.sportLeagueId === event.sportLeagueId)?.count ?? 0;
+      const before = await leagueCount();
+
+      await sync([game('d1', 2, 1, 4, divisionalKickoff), game('d2', 2, 2, 6, divisionalKickoff)]);
+      expect((await matchesOf(event.id)).slice(3, 5)).toEqual([[1, seedRow(1), null, null], [2, null, null, null]]);
+      expect(await unplacedFindings(event.id)).toEqual([[ProviderSyncFindingStatus.OPEN, ProviderSyncFindingSeverity.WARNING]]);
+      expect(await leagueCount()).toBe(before + 1);
+
+      await sync([game('d1', 2, 1, 6, divisionalKickoff), game('d2', 2, 2, 4, divisionalKickoff)]);
+      expect((await matchesOf(event.id)).slice(3, 5)).toEqual([
+        [1, seedRow(1), seedRow(6), divisionalKickoff.toISOString()],
+        [2, seedRow(2), seedRow(4), divisionalKickoff.toISOString()],
+      ]);
+      expect(await unplacedFindings(event.id)).toEqual([[ProviderSyncFindingStatus.RESOLVED, ProviderSyncFindingSeverity.WARNING]]);
+      expect(await leagueCount()).toBe(before);
+    });
+
+    it('raises nothing while the provider lists a ready reseeded round in part, each game it lists paired as the reseed pairs it, and places nothing until it lists the rest', async () => {
+      const { event, externalId, game, wildCard, seedRow, providerGames, divisionalKickoff } = await reseededPlayoff();
+      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [...wildCard, game('d1', 2, 1, 6, divisionalKickoff)] });
+      expect((await matchesOf(event.id)).slice(3, 5)).toEqual([[1, seedRow(1), null, null], [2, null, null, null]]);
+      expect(await unplacedFindings(event.id)).toEqual([]);
+    });
+
+    it('opens the finding for the one game of a ready reseeded round the provider lists in part when that game is paired differently from the reseed', async () => {
+      const { event, externalId, game, wildCard, providerGames, divisionalKickoff } = await reseededPlayoff();
+      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [...wildCard, game('d1', 2, 1, 4, divisionalKickoff)] });
+      expect(await unplacedFindings(event.id)).toEqual([[ProviderSyncFindingStatus.OPEN, ProviderSyncFindingSeverity.WARNING]]);
+    });
+
+    it('opens the finding for a game whose teams no match of its round pairs once every match has its teams, and resolves it once the provider corrects the game', async () => {
+      const { event, externalId, game, wildCard, providerGames } = await reseededPlayoff();
+      const sync = (games: ProviderScheduledGame[]) => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
+
+      // The Wild Card's matches are all set; the provider lists the 7 seed's game against the 3 seed, a pair no match holds.
+      await sync([game('w1', 1, 2, 3, KICKOFF), ...wildCard.slice(1)]);
+      expect(await unplacedFindings(event.id)).toEqual([[ProviderSyncFindingStatus.OPEN, ProviderSyncFindingSeverity.WARNING]]);
+
+      await sync(wildCard);
+      expect(await unplacedFindings(event.id)).toEqual([[ProviderSyncFindingStatus.RESOLVED, ProviderSyncFindingSeverity.WARNING]]);
+    });
+
+    describe('a root admin\'s read of the event\'s unplaced games', () => {
+      /** The provider's games of each event, by its provider id, as the stand-in answers its detail. */
+      const listed = new Map<string, ProviderScheduledGame[]>();
+      beforeAll(() => getProviderRegistry().register(fakeSportDataProvider({
+        providerCode: PROVIDER,
+        getEventDetails: (eventId) => Promise.resolve({ providerCode: PROVIDER, externalId: eventId, sport: Sport.FOOTBALL, idKind: ProviderEventIdKind.EVENT, name: 'Playoffs', startDate: KICKOFF, providerSlots: [], participants: [], games: listed.get(eventId) ?? [] }),
+      })));
+      const read = (sportEventId: string, viewer: Parameters<typeof get>[1]) => get(`/api/v1/events/${sportEventId}/unplaced-games`, viewer);
+
+      it('lists each game the provider pairs differently from the reseed with its round, both teams by feed id and field name, and the reason, reading the provider now and writing nothing; a member is refused with 403', async () => {
+        const { event, externalId, game, wildCard, providerGames, divisionalKickoff } = await reseededPlayoff();
+        const divisional = [game('d1', 2, 1, 4, divisionalKickoff), game('d2', 2, 2, 6, divisionalKickoff)];
+        await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [...wildCard, ...divisional] });
+        listed.set(externalId, [...wildCard, ...divisional]);
+        const names = new Map((await getPrisma().participantProviderMapping.findMany({ where: { externalId: { startsWith: externalId } }, select: { externalId: true, participant: { select: { name: true } } } })).map((row) => [row.externalId, row.participant.name]));
+        const team = (seed: number) => ({ feedId: `${externalId}-seed-${seed}`, name: names.get(`${externalId}-seed-${seed}`) ?? null });
+        const findingsBefore = await unplacedFindings(event.id);
+
+        const body = okBody(await read(event.id, await createTestUser({ isRootAdmin: true })), zSportEventUnplacedGamesResponse);
+        expect(body.games).toEqual([
+          { providerGameId: 'd1', roundNumber: 2, home: team(1), away: team(4), reason: UnplacedProviderGameReason.RESEED_PAIRED_DIFFERENTLY },
+          { providerGameId: 'd2', roundNumber: 2, home: team(2), away: team(6), reason: UnplacedProviderGameReason.RESEED_PAIRED_DIFFERENTLY },
+        ]);
+        expect(await unplacedFindings(event.id)).toEqual(findingsBefore);
+        expect((await read(event.id, await createTestUser())).statusCode).toBe(403);
+      });
+
+      it('lists none once the provider pairs the round as the reseed does, the same answer the sync resolves the finding by', async () => {
+        const { event, externalId, game, wildCard, divisionalKickoff } = await reseededPlayoff();
+        listed.set(externalId, [...wildCard, game('d1', 2, 1, 6, divisionalKickoff), game('d2', 2, 2, 4, divisionalKickoff)]);
+        expect(okBody(await read(event.id, await createTestUser({ isRootAdmin: true })), zSportEventUnplacedGamesResponse).games).toEqual([]);
+      });
+
+      it('answers 404 SPORT_EVENT_NOT_FOUND for an event that does not exist', async () => {
+        const response = await read(randomUUID(), await createTestUser({ isRootAdmin: true }));
+        expect([response.statusCode, response.json<{ error: { code: string } }>().error.code]).toEqual([404, 'SPORT_EVENT_NOT_FOUND']);
+      });
+
+      it('GET an event\'s unplaced games: the same statements for 2 games no match pairs as for 6', async () => {
+        const rootAdmin = await createTestUser({ isRootAdmin: true });
+        const { providerGames } = integrationSportEventServices();
+        await expectConstantQueries({
+          route: 'GET /api/v1/events/{eventId}/unplaced-games',
+          seed: async (rows) => {
+            const { event, externalId, slate } = await codedRound(rows);
+            await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: slate });
+            await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
+            // The provider relists every game with its away team one game along: no match of the round pairs or holds any of them.
+            const placed = slate.slice(0, rows);
+            listed.set(externalId, placed.map((each, index) => {
+              const next = expectDefined(placed[(index + 1) % rows].teams);
+              return { ...each, games: [{ providerGameId: `${externalId}-relisted-${String(index)}`, gameNumber: 1 }], teams: { homeExternalId: expectDefined(each.teams).homeExternalId, awayExternalId: next.awayExternalId } };
+            }));
+            return { sportEventId: event.id };
+          },
+          call: async ({ sportEventId }) => okBody(await read(sportEventId, rootAdmin), zSportEventUnplacedGamesResponse),
+          rowsShown: (body) => body.games.filter((each) => each.reason === UnplacedProviderGameReason.FITS_NO_MATCH).length,
+        });
+      });
+    });
+
+    it('raises nothing for a reseeded round\'s games while the round before is still being played, as the reseed has no teams to pair yet', async () => {
+      const { event, externalId, game, wildCard, providerGames, divisionalKickoff } = await reseededPlayoff();
+      await getPrisma().sportEventRoundMatch.updateMany({ where: { sportEventId: event.id, matchNumber: 3, sportEventRound: { roundNumber: 1 } }, data: { status: 'SCHEDULED' } });
+      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [...wildCard, game('d1', 2, 1, 4, divisionalKickoff)] });
+      expect(await unplacedFindings(event.id)).toEqual([]);
+    });
   });
 
   /**

@@ -230,8 +230,8 @@ function asReaderError<T>(resolve: () => T): T {
   }
 }
 
-/** A provider's refusal of a league as this reader's error; anything else as it came. */
-function asScheduleError(error: unknown): never {
+/** A provider's refusal of a league as this reader's error, and a root admin's read's (#3737); anything else as it came. */
+export function asScheduleError(error: unknown): never {
   // #1797 — the provider's plan leaves this league out: say so, not "something went wrong".
   if (error instanceof ProviderLeagueRefusedError) {
     throw new ProviderSeasonScheduleError(error.message, 'PROVIDER_LEAGUE_REFUSED', 422);

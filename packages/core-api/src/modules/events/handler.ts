@@ -78,7 +78,7 @@ import type { SportEventServices } from './wiring';
 import type { LockTimeService } from './lock-time-service';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 import type { AdminSlotStatusService } from './admin-slot-status-service';
-import type { AdminLockOptionsResponse, LockMoveResponse, SetLockRequest, ChooseSlotTiebreakerGameRequest, FieldRowStatusMovesResponse, SetFieldRowStatusResponse, SeasonSeedGroupListResponse, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SeasonSlotWindowResponse, SeasonTeamListResponse, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotPlayInLinksRequest, SetSeasonSlotStatusRequest, SetSeasonSlotWindowRequest, ReleaseEventResponse, SetSeasonTeamsRequest, SetSlotStatusResponse, SlotResettlePreviewResponse, SlotResettleResponse, SlotStatusMovesResponse, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse, SeasonSlotStartConsequenceDto, SeasonSlotStartResponse, EnterSeasonSlotStartRequest } from '@poolmaster/shared/dto';
+import type { AdminLockOptionsResponse, LockMoveResponse, SetLockRequest, ChooseSlotTiebreakerGameRequest, FieldRowStatusMovesResponse, SetFieldRowStatusResponse, SeasonSeedGroupListResponse, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SportEventUnplacedGamesResponse, SeasonSlotWindowResponse, SeasonTeamListResponse, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotPlayInLinksRequest, SetSeasonSlotStatusRequest, SetSeasonSlotWindowRequest, ReleaseEventResponse, SetSeasonTeamsRequest, SetSlotStatusResponse, SlotResettlePreviewResponse, SlotResettleResponse, SlotStatusMovesResponse, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse, SeasonSlotStartConsequenceDto, SeasonSlotStartResponse, EnterSeasonSlotStartRequest } from '@poolmaster/shared/dto';
 import { toSportEventSlotTiebreakerDto } from '../../mappers/slot-tiebreaker.mapper';
 import { toGameCancelledEntryDto, toSettledResultEntryDto } from '../../mappers/admin-overrides.mapper';
 import { toSeasonSeedGroupListResponse, toSeasonSlotBracketSeatsDto, toSeasonTeamListResponse } from '../../mappers/bracket-seats.mapper';
@@ -87,6 +87,8 @@ import type { SlotResettleService } from './slot-resettle-service';
 import type { JobStarter } from '../background-jobs/background-job-queue';
 import { toSeasonSlotGamesDto } from '../../mappers/season-slot-games.mapper';
 import type { SeasonSlotGamesService } from './season-slot-games-service';
+import type { UnplacedGamesRead } from './unplaced-games-read';
+import { toUnplacedGameDto } from '../../mappers/unplaced-games.mapper';
 import type { SeasonSlotWindowService } from './season-slot-window-service';
 import type { EventFieldCache } from './event-field-cache';
 import type { SportLeaguePageService } from '../sport-catalog/sport-league-page';
@@ -136,6 +138,7 @@ export interface EventHandlerDeps {
   slotStatuses: Pick<AdminSlotStatusService, 'setSlotStatus' | 'statusMoves'>;
   /** A root admin confirms the games a Season slot holds (#2349): a game with no code is placed only so. */
   slotGames: Pick<SeasonSlotGamesService, 'slotGames' | 'setSlotGames'>;
+  unplacedGames: Pick<UnplacedGamesRead, 'unplacedGames'>;
   /** A root admin sets a Season slot's date window (#2149), from the published schedule. */
   slotWindows: Pick<SeasonSlotWindowService, 'setWindow'>;
   /** A root admin sets a Season slot's or Game's lock by hand (#3080). */
@@ -155,7 +158,7 @@ export interface EventHandlerDeps {
  * contract code and status and reaches the caller through the global error handler; only
  * the provider-sync errors, which carry neither, are mapped here.
  */
-export function createEventHandlers({ services, ingestion, eventOverviews, slotTiebreakers, slotStatuses, slotGames, slotWindows, slotResettles, lockTimes, jobs, now, fieldCache }: EventHandlerDeps) {
+export function createEventHandlers({ services, ingestion, eventOverviews, slotTiebreakers, slotStatuses, slotGames, unplacedGames, slotWindows, slotResettles, lockTimes, jobs, now, fieldCache }: EventHandlerDeps) {
   const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, sideLineEntries, golfRoundEntries, raceResultEntries, placeEntries, kickoffEntries, gameStatusEntries, seasonSlotStarts, bracket, contests } = services;
 
   /** The event a read names: a draft is a 404 to anyone but a root admin (#431). */
@@ -591,6 +594,11 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     /** A Season slot's confirmed games, and the Season's feed games it can take, read from the provider now (#2349). */
     getSeasonSlotGames: async (request: FastifyRequest<{ Params: { seasonSlotId: string } }>): Promise<SeasonSlotGamesResponse> => {
       return { slot: toSeasonSlotGamesDto(await slotGames.slotGames(request.params.seasonSlotId)) };
+    },
+
+    /** The provider games an event's bracket holds no match for, and why, read from the provider now (#3737). */
+    getSportEventUnplacedGames: async (request: FastifyRequest<{ Params: { eventId: string } }>): Promise<SportEventUnplacedGamesResponse> => {
+      return { games: (await unplacedGames.unplacedGames(request.params.eventId)).map(toUnplacedGameDto) };
     },
 
     /** A root admin confirms the games a Season slot holds (#2349); the events sync then places exactly these. */

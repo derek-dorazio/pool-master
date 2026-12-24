@@ -6511,8 +6511,8 @@ model SportLeagueCompetitionSlotBracketSeat {
   /// soccer's 32 unseeded teams), whose team each Season's bracket names and which plays with no
   /// seed, or a play-in link fills (NCAA women's hockey's quarterfinal places for its first-round
   /// winners). With a `seed`, a seat whose group each Season sets with its team (a World Cup round-of-32
-  /// seat for one of the eight best third-placed teams, whose group depends on which thirds
-  /// qualify): the Season seat's group is then a root admin's (10h.3a). A database check holds a
+  /// seat for one of the eight best third-placed teams, or a Euro round-of-16 seat for one of the four
+  /// best, whose group depends on which thirds qualify): the Season seat's group is then a root admin's (10h.3a). A database check holds a
   /// null seed to a null group; the shape rule holds the rest (`bracketFromSeats`: no unseeded seat
   /// where reseeding pairs by seed, none without a match; a check cannot read the slot's kind).
   /// Source: FK (SportLeagueCompetitionSeedGroup). Write: ONCE.

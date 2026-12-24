@@ -47,14 +47,14 @@ to fix, never a reason to add a sample payload or a "local mode" branch (`rules/
 
 ## Step 3 — test data
 
-Load test data through the admin API with the loader, never through SQL
+Load test data through the admin API with the sender, never through SQL
 (`rules/architecture-rules.md` §6 *Manual-testing seed data goes through the admin API*):
-`npm run seed:golf` with `POOLMASTER_SEED_BASE_URL`, `POOLMASTER_SEED_ADMIN_IDENTIFIER` and
-`POOLMASTER_SEED_ADMIN_PASSWORD` set, `--mode apply`, and either one `--file`
-or `--all-test-data`. Add `--with-participants` for test players with entries in each league's
-test pool, so leaderboards have rows. Every sport takes more than nine minutes; load only the
-sports the screen needs. `docs/SPORT-DATA-LOADING.md` *Loading every test file, with test
-players* says what each option creates.
+`npm run test-data:send` with `POOLMASTER_SEED_BASE_URL`, `POOLMASTER_SEED_ADMIN_IDENTIFIER` and
+`POOLMASTER_SEED_ADMIN_PASSWORD` set and a `--set` for each league the screen needs (one set per
+league). For the browser suite, send the sets the CI job's load step names, with `--release` so
+each event is released as its field loads, and set `POOLMASTER_E2E_GOLDEN_EVENT` as the job does.
+The run loads what is due now; a later run, or a moves-world spec, sends what came due since
+(`docs/PROVIDER-DOCUMENT-LOADING.md` *Loading the committed sets*).
 
 ## Step 4 — the browser
 

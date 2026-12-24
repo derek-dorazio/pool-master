@@ -54,8 +54,7 @@ import {
   soleItem,
   SyncWriteDisposition,
   SyncWriteSubject,
-  gameKickoffWithPrecisionOf,
-} from '@poolmaster/shared/domain';
+  gameKickoffWithPrecisionOf, UnplacedProviderGameReason } from '@poolmaster/shared/domain';
 import { DomainEventType } from '../domain-events/domain-event';
 import { SportEventError } from './errors';
 import type { DomainEvents } from '../domain-events/domain-events';
@@ -234,6 +233,21 @@ export interface ProviderGameSlateInput {
 }
 
 /**
+ * One of the provider's games of an event that is in no match of it (#3737), as
+ * `ProviderGameSlateService.unplacedGames` answers it: what the event's GAMES_UNPLACED finding is
+ * about, and what a root admin reads behind it.
+ */
+export interface UnplacedProviderGame {
+  /** The provider's id for the game's first game. */
+  providerGameId: string | null;
+  /** The event's round the game's slot or teams put it in; null where it names none (ROUND_NOT_STATED). */
+  roundNumber: number | null;
+  /** Its two teams by the provider's ids; null for a game listed before its teams are known. */
+  teams: ProviderGameTeams | null;
+  reason: UnplacedProviderGameReason;
+}
+
+/**
  * A synced sport league's event takes its games from its provider (domain-model-concepts §1 *The sync owns events*, #1728): a game
  * week's games (an NFL week, a Premier League matchweek) become the event's matches, as an admin
  * would load them through `loadBracket`. Each provider game is matched to a stored match by the
@@ -282,7 +296,7 @@ export class ProviderGameSlateService {
    */
   async syncGames(input: ProviderGameSlateInput): Promise<ProviderGameSlateOutcome & ProviderGameSlateWrite> {
     const event = await this.deps.sportEvents.findById(input.sportEventId);
-    const { outcome, rows, roundNotStated } = await this.slateOf(event, input);
+    const { outcome, rows, checksGames } = await this.slateOf(event, input);
     if (event !== null) {
       await this.deps.findings.checkEvent({
         kind: ProviderSyncFindingKind.GAMES_NOT_SYNCED,
@@ -291,9 +305,11 @@ export class ProviderGameSlateService {
         provider: providerRowOf(input),
         found: outcome.outcome === 'REFUSED',
       });
-      // A game of a slot playing several rounds that names none is left out (#3653), until a later sync states it.
-      if (roundNotStated !== null) {
-        await this.deps.findings.checkEvent({ kind: ProviderSyncFindingKind.GAMES_UNPLACED, sportLeagueId: event.sportLeagueId, sportEventId: event.id, provider: providerRowOf(input), found: roundNotStated });
+      // A provider game the event's matches do not hold, as the slate's writes left them, is the
+      // event's GAMES_UNPLACED (#3653, #3737), until a later sync places it; `unplacedGames` alone decides.
+      if (checksGames) {
+        const unplaced = await this.unplacedGames(event, input, await this.deps.matches.findBySportEvent(event.id));
+        await this.deps.findings.checkEvent({ kind: ProviderSyncFindingKind.GAMES_UNPLACED, sportLeagueId: event.sportLeagueId, sportEventId: event.id, provider: providerRowOf(input), found: unplaced.length > 0 });
       }
     }
     this.deps.logger?.info({ providerCode: input.providerCode, externalId: input.externalId, slate: outcome }, 'Synced event games from provider');
@@ -301,14 +317,13 @@ export class ProviderGameSlateService {
   }
 
   /**
-   * The slate's outcome and change rows, and whether a listed game was left out for naming no round
-   * of a slot that plays several (#3653): null where the slate was skipped or refused, which says
-   * nothing of its games.
+   * The slate's outcome and change rows, and whether its games are checked for any left unplaced
+   * (#3737): not where the slate was skipped or refused, which says nothing of its games.
    */
-  private async slateOf(event: SportEvent | null, input: ProviderGameSlateInput): Promise<{ outcome: ProviderGameSlateOutcome; rows: SyncWriteDetailRow[]; roundNotStated: boolean | null }> {
+  private async slateOf(event: SportEvent | null, input: ProviderGameSlateInput): Promise<{ outcome: ProviderGameSlateOutcome; rows: SyncWriteDetailRow[]; checksGames: boolean }> {
     const skipped = skipReason(event);
     if (skipped !== null || event === null) {
-      return { outcome: { outcome: 'SKIPPED', reason: skipped ?? 'NO_EVENT' }, rows: [], roundNotStated: null };
+      return { outcome: { outcome: 'SKIPPED', reason: skipped ?? 'NO_EVENT' }, rows: [], checksGames: false };
     }
 
     // The event's kickoff overrides first, under its lock (#3501), before any read the write decides on.
@@ -321,7 +336,7 @@ export class ProviderGameSlateService {
     // A seats-fed event's feed lists the league's other games too: only its field's teams' are read.
     const fieldRowOf = await this.fieldRows(event, { ...input, games: paired }, seatsFed);
     if (fieldRowOf === null) {
-      return { outcome: { outcome: 'SKIPPED', reason: 'TEAMS_NOT_IN_FIELD' }, rows: [], roundNotStated: null };
+      return { outcome: { outcome: 'SKIPPED', reason: 'TEAMS_NOT_IN_FIELD' }, rows: [], checksGames: false };
     }
     const ownInput: PairedSlateInput = { ...input, games: fieldRowOf.onField };
     const gamesBefore = await this.heldGames(event.id, input.providerCode);
@@ -330,13 +345,10 @@ export class ProviderGameSlateService {
     // slate's unit: they stand whatever the load does, as a bracket the seats cannot load yet is
     // refused (BRACKET_INVALID) and rolls the load back.
     const seeded = event.status === SportEventStatus.DRAFT ? await this.deps.seats.seatedBracket(event, eventRounds.neutralRounds) : null;
-    let roundNotStated = false;
     // The slate's writes and what they move commit with the field sync (#3111, #3061); a refusal
     // undoes them alone, so the field and the seats stand beside its finding.
     try {
       const { outcome } = await this.deps.unitOfWork.runOrUndo(() => this.deps.derivations.writeAndDerive(async () => {
-        // Asked first: a round the slot does not have refuses the slate before it writes (#3653).
-        roundNotStated = [...ownInput.games, ...teamless].some((game) => feedRoundOf(game, eventRounds) === 'ROUND_NOT_STATED');
         const synced = await this.syncMatches(event, ownInput, teamless, fieldRowOf.rowOf, eventRounds, kickoffs, seeded);
         if (synced.outcome !== 'UNCHANGED') await this.dateRoundsByKickoff(event.id);
         const kicksOff = await this.mapProviderGames(event, ownInput, fieldRowOf.rowOf, kickoffs, eventRounds);
@@ -344,10 +356,10 @@ export class ProviderGameSlateService {
         return { outcome: synced, changed: kicksOff ? [{ sportEventId: event.id, wrote: [EventWrite.GAMES_CHANGED] }] : [] };
       }));
       const gamesAfter = await this.heldGames(event.id, input.providerCode);
-      return { outcome, rows: [...gameChangeRows(input.providerCode, gamesBefore, gamesAfter), ...kickoffs.rows], roundNotStated };
+      return { outcome, rows: [...gameChangeRows(input.providerCode, gamesBefore, gamesAfter), ...kickoffs.rows], checksGames: true };
     } catch (error) {
       if (!(error instanceof SportEventError)) throw error;
-      return { outcome: { outcome: 'REFUSED', sportEventId: event.id, code: error.code, message: error.message }, rows: [], roundNotStated: null };
+      return { outcome: { outcome: 'REFUSED', sportEventId: event.id, code: error.code, message: error.message }, rows: [], checksGames: false };
     }
   }
 
@@ -444,6 +456,51 @@ export class ProviderGameSlateService {
   }
 
   /**
+   * Which of the provider's games of the event are in no match of it, and why (#3737): the one
+   * answer the event's GAMES_UNPLACED finding is raised and resolved by, and the one a root admin
+   * reads behind it, from the provider's games and the event's matches as they stand, for any
+   * sport and bracket.
+   * - A game whose slot plays several rounds and which names none: ROUND_NOT_STATED (#3653).
+   * - Once released: a game of a reseeded round whose round before is final, which the provider
+   *   pairs differently from the reseed: RESEED_PAIRED_DIFFERENTLY. A game the reseed pairs alike is
+   *   not unplaced, whether or not the provider lists the rest of its round yet: a sync places the
+   *   round once it lists every game.
+   * - Once released: a game of a round whose matches all have their teams, which no match of the
+   *   round pairs: FITS_NO_MATCH.
+   * A game of a round still waiting on the round before, a draft's (its bracket loads whole), a
+   * game two matches could be, and an event the slate skips are not answered. Reads only.
+   */
+  async unplacedGames(event: SportEvent, input: Pick<ProviderGameSlateInput, 'providerCode' | 'games'>, stored: readonly SportEventRoundMatch[]): Promise<UnplacedProviderGame[]> {
+    if (skipReason(event) !== null) return [];
+    const [rounds, seatsFed] = await Promise.all([this.eventRounds(event.id, input), this.deps.seats.isSeatsFed(event.id)]);
+    const eventRounds: EventRounds = { ...rounds, seatsFed };
+    const notStated = input.games.filter((game) => feedRoundOf(game, eventRounds) === 'ROUND_NOT_STATED')
+      .map((game): UnplacedProviderGame => ({ providerGameId: gameOneIdOf(game), roundNumber: null, teams: game.teams, reason: UnplacedProviderGameReason.ROUND_NOT_STATED }));
+    if (event.status === SportEventStatus.DRAFT) return notStated;
+    const paired = input.games.filter((game): game is PairedScheduledGame => game.teams !== null);
+    const fieldRowOf = await this.fieldRows(event, { providerCode: input.providerCode, games: paired }, seatsFed);
+    if (fieldRowOf === null) return notStated;
+    const games = seatsFed ? seatedGamesOf(fieldRowOf.onField, stored, fieldRowOf.rowOf) : fieldRowOf.onField;
+    const { matches: slate } = slateOf(games, fieldRowOf.rowOf, eventRounds, stored);
+    const { matchOf, ambiguous } = storedMatchesOf(slate, stored, await this.deps.games.findBySportEvent(event.id, input.providerCode));
+    const reseeded = reseededRounds(stored);
+    const unplaced: UnplacedProviderGame[] = [];
+    const reseedWaiting = new Map<number, SlateMatch[]>();
+    for (const entry of slate.filter((each) => matchOf(each) === undefined && !ambiguous.has(each))) {
+      const open = stored.some((match) => match.roundNumber === entry.roundNumber && match.sides.some((side) => side.sportEventParticipantId === null));
+      if (!open) unplaced.push(unplacedOf(entry, games, UnplacedProviderGameReason.FITS_NO_MATCH));
+      else if (reseeded.has(entry.roundNumber) && roundPlacementBlocker(stored, entry.roundNumber) === null) reseedWaiting.set(entry.roundNumber, [...(reseedWaiting.get(entry.roundNumber) ?? []), entry]);
+    }
+    // Only a provider pair the reseed does not make is unplaced: a round the provider lists in part,
+    // each game as the reseed pairs it, waits for the rest of its games, as the slate does.
+    for (const [roundNumber, entries] of reseedWaiting) {
+      const proposed = new Set((await this.deps.bracket.proposeRoundMatchups(event.id, roundNumber)).map(pairKey));
+      unplaced.push(...entries.filter((entry) => !proposed.has(pairKey(entry))).map((entry) => unplacedOf(entry, games, UnplacedProviderGameReason.RESEED_PAIRED_DIFFERENTLY)));
+    }
+    return [...notStated, ...unplaced];
+  }
+
+  /**
    * What the event's rounds tell a slate: those played in a slot whose definition says neutral site
    * (#2154), where a provider game is played by neither side at home, whatever the feed says, so it
    * shows "vs"; where a game names its place, the round of the Season slot each of the event's
@@ -455,7 +512,7 @@ export class ProviderGameSlateService {
    * is listed. Each way finds a slot; the round within it is the one the game states, where the
    * slot plays several (#3653, `slotRoundsOf`).
    */
-  private async eventRounds(sportEventId: string, input: ProviderGameSlateInput): Promise<Omit<EventRounds, 'seatsFed'>> {
+  private async eventRounds(sportEventId: string, input: Pick<ProviderGameSlateInput, 'providerCode' | 'games'>): Promise<Omit<EventRounds, 'seatsFed'>> {
     const uncoded = input.games.some((game) => game.slotPlace === undefined || isRoundlessPostseason(game.slotPlace));
     const [rounds, scope, placed] = await Promise.all([
       this.deps.rounds.listRounds(sportEventId),
@@ -631,7 +688,7 @@ export class ProviderGameSlateService {
    * for a seats-fed event (10h.2d) only the games both of whose teams are on its field. Null when a
    * game's team is not on the field yet (an event's field is its feed's teams, so its games wait).
    */
-  private async fieldRows(event: SportEvent, input: PairedSlateInput, seatsFed: boolean): Promise<{ rowOf: (teamExternalId: string) => string; onField: readonly PairedScheduledGame[] } | null> {
+  private async fieldRows(event: SportEvent, input: Pick<PairedSlateInput, 'providerCode' | 'games'>, seatsFed: boolean): Promise<{ rowOf: (teamExternalId: string) => string; onField: readonly PairedScheduledGame[] } | null> {
     const teamIds = [...new Set(input.games.flatMap((game) => [game.teams.homeExternalId, game.teams.awayExternalId]))];
     const [mappings, field] = await Promise.all([
       this.deps.mappings.findByProviderExternalIds(input.providerCode, { sportEventId: event.id }, teamIds),
@@ -677,13 +734,8 @@ export class ProviderGameSlateService {
       if (!open || games.length !== round.length || roundPlacementBlocker(stored, roundNumber) !== null) continue;
       const proposal = await this.deps.bracket.proposeRoundMatchups(event.id, roundNumber);
       const providerPairs = new Set(games.map(pairKey));
-      if (!proposal.every((matchup) => providerPairs.has(pairKey(matchup)))) {
-        this.deps.logger?.warn(
-          { sportEventId: event.id, roundNumber, providerPairings: [...providerPairs], proposedPairings: proposal.map(pairKey) },
-          'Left a synced event\'s reseeded round unplaced: its provider pairs the teams differently from the reseed; an admin decides',
-        );
-        continue;
-      }
+      // A provider pairing the round differently leaves it, as the event's GAMES_UNPLACED (`unplacedGames`).
+      if (!proposal.every((matchup) => providerPairs.has(pairKey(matchup)))) continue;
       await this.deps.bracket.setRoundMatchups(event.id, roundNumber, proposal);
       placed.push(...proposal.map((matchup) => ({ roundNumber, matchNumber: matchup.matchNumber })));
       this.deps.logger?.info({ sportEventId: event.id, roundNumber }, 'Placed a synced event\'s reseeded round from its provider\'s games');
@@ -751,13 +803,10 @@ export class ProviderGameSlateService {
       );
     }
     const updated: MatchPlace[] = [...placed];
-    const unmatched: string[] = [];
     for (const game of slate) {
       const match = matchOf(game);
-      if (match === undefined) {
-        unmatched.push(pairKey(game));
-        continue;
-      }
+      // A game no match holds is the event's GAMES_UNPLACED, once its round has its teams (`unplacedGames`).
+      if (match === undefined) continue;
       const fedKickoff = game.scheduledAt;
       // A kickoff a root admin entered stands until the feed sends a timed one (#3066).
       const gameOne = gameNumbered(match, 1);
@@ -777,12 +826,6 @@ export class ProviderGameSlateService {
       if (Object.keys(patch).length === 0) continue;
       await this.deps.bracket.updateMatch(event.id, matchPlaceOf(match), patch);
       if (!updated.some((place) => isAtPlace(match, place))) updated.push(matchPlaceOf(match));
-    }
-    if (unmatched.length > 0) {
-      this.deps.logger?.warn(
-        { sportEventId: event.id, unmatchedPairings: unmatched },
-        'A released synced event\'s provider changed games its matches hold fixed; an admin decides',
-      );
     }
     if (updated.length === 0) return { outcome: 'UNCHANGED', sportEventId: event.id };
     this.deps.logger?.info({ sportEventId: event.id, matches: updated }, 'Kept a synced event\'s matches current with its provider\'s games');
@@ -850,6 +893,17 @@ function skipReason(event: SportEvent | null): Extract<ProviderGameSlateOutcome,
   if (!eventPlaysMatches(event)) return 'PLAYS_NO_GAMES';
   if (isSportEventStatusFinished(event.status)) return 'FINISHED';
   return null;
+}
+
+/** The provider's id for a game's first game. */
+function gameOneIdOf(game: ProviderScheduledGame): string | null {
+  return game.games.find((each) => each.gameNumber === 1)?.providerGameId ?? null;
+}
+
+/** A slate match no stored match holds, as the provider game it was read from (`unplacedGames`). */
+function unplacedOf(entry: SlateMatch, games: readonly PairedScheduledGame[], reason: UnplacedProviderGameReason): UnplacedProviderGame {
+  const game = games.find((each) => each.games === entry.feedGames);
+  return { providerGameId: entry.gameOneProviderId, roundNumber: entry.roundNumber, teams: game?.teams ?? null, reason };
 }
 
 /** The slots a game's provider ids are confirmed on (#2442). */

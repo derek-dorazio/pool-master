@@ -7,6 +7,8 @@ import type {
   SportEventBracketResponse,
 } from '@poolmaster/contract/sdk';
 import { expectOk, type AuthHeaders } from './admin-api';
+import type { AdminCredentials } from './admin-session';
+import { loadedFieldOf, playLoadedSet, refusedRows, scoresDueOf, setOf, type LoadedEventName } from './loaded-world';
 
 /**
  * #2819, #3587 — the world the screen-matches-API spec plays in: for each contest type the API
@@ -64,12 +66,20 @@ export function offeringsByType(servedTypes: readonly string[], offerings: reado
   }));
 }
 
-/** A loaded event the world plays, with the match whose game 1 its Live step starts: its first round's first. */
-export type WorldEvent = { eventId: string; firstSeasonSlotId: string; liveMatch: { roundNumber: number; matchNumber: number }; liveGameId: string };
+/**
+ * A loaded event the world plays: its name in the set, and the Game its Live step starts, the one
+ * that starts first (a squares contest is played on it), with that start as the set states it.
+ */
+export type WorldEvent = { eventId: string; name: LoadedEventName; liveGameId: string; liveStartsAt: string };
 
 /** The event's bracket, every match in round order. */
 async function bracketOf(admin: Call, eventId: string): Promise<Match[]> {
   return (await admin<SportEventBracketResponse>('get', `/api/v1/events/${eventId}/bracket`)).matches;
+}
+
+/** The earliest of these instants, or undefined when there is none. */
+function earliest(instants: Readonly<Array<string | null | undefined>>): string | undefined {
+  return instants.filter((instant): instant is string => typeof instant === 'string').sort((left, right) => Date.parse(left) - Date.parse(right)).at(0);
 }
 
 /**
@@ -77,16 +87,18 @@ async function bracketOf(admin: Call, eventId: string): Promise<Match[]> {
  * already moved (an earlier run of this spec) fails the run, saying to load the test data again;
  * the spec never skips and never puts data back itself (`rules/testing-rules.md` §6).
  */
-export async function unplayedEvent(admin: Call, eventId: string): Promise<WorldEvent> {
+export async function unplayedEvent(admin: Call, name: LoadedEventName, eventId: string): Promise<WorldEvent> {
   const matches = await bracketOf(admin, eventId);
-  const first = matches.at(0);
-  const liveGame = first?.games.at(0);
-  if (!first || !liveGame) throw new Error(`loaded event ${eventId} has no game: load the test data again`);
   const played = matches.filter((match) => !match.isUnplayed);
   if (played.length > 0) {
     throw new Error(`loaded event ${eventId} has ${played.length} match(es) already played, so an earlier run moved it: load the test data again (run-local-stack, step 3)`);
   }
-  return { eventId, firstSeasonSlotId: first.slot.seasonSlotId, liveMatch: { roundNumber: first.roundNumber, matchNumber: first.matchNumber }, liveGameId: liveGame.id };
+  const games = matches.flatMap((match) => match.games);
+  const firstStart = earliest(games.map((game) => game.scheduledDate));
+  const liveGame = games.find((game) => game.scheduledDate === firstStart);
+  const liveStartsAt = earliest((loadedFieldOf(name).games ?? []).map((match) => match.scheduledAt?.at));
+  if (!liveGame || liveStartsAt === undefined) throw new Error(`loaded event ${eventId} has no game with a start: load the test data again`);
+  return { eventId, name, liveGameId: liveGame.id, liveStartsAt };
 }
 
 /**
@@ -112,51 +124,34 @@ export async function createContestOn(
   return contest.id;
 }
 
-/**
- * Kicks the live Game off now, which takes a squares contest on it live (its cutoff is the Game's
- * kickoff, #711), starts the event's first slot, and scores the Game's first period, side by side.
- */
-export async function startEvent(admin: Call, event: WorldEvent): Promise<void> {
-  const { roundNumber, matchNumber } = event.liveMatch;
-  await admin('patch', `/api/v1/events/${event.eventId}/bracket/rounds/${roundNumber}/matches/${matchNumber}`, { scheduledDate: new Date().toISOString() });
-  await admin('post', `/api/v1/events/${event.eventId}/slots/${event.firstSeasonSlotId}/status`, { toStatus: 'IN_PROGRESS' });
-  for (const [sideNumber, score] of [[1, 3], [2, 7]] as const) {
-    await admin('put', `/api/v1/events/${event.eventId}/games/${event.liveGameId}/sides/${sideNumber}/line`, {
-      periodScores: [{ kind: 'REGULAR', periodNumber: 1, score }],
-      note: null,
-    });
-  }
+/** Sends the event's set through `through`, as the feed sent it, and fails on any document that did not load. */
+async function playThrough(baseURL: string, credentials: AdminCredentials, event: WorldEvent, through: string): Promise<void> {
+  const refused = refusedRows(await playLoadedSet(baseURL, credentials, event.name, through));
+  if (refused.length > 0) throw new Error(`the set's documents through ${through} did not all load: ${JSON.stringify(refused)}`);
 }
 
-/** Every match's result: side 2 wins, above the live Game's first-period scores. */
-const RESULT = { winnerSideNumber: 2, sides: [{ sideNumber: 1, score: 10 }, { sideNumber: 2, score: 17 }] } as const;
+/**
+ * The feed reports the first Game kicked off, which takes the contests on the event live (a
+ * squares contest's cutoff is its Game's kickoff, #711): the set played through that Game's start
+ * (`playLoadedSet`).
+ */
+export async function startEvent(baseURL: string, credentials: AdminCredentials, event: WorldEvent): Promise<void> {
+  await playThrough(baseURL, credentials, event, event.liveStartsAt);
+}
 
 /**
- * Plays the whole event, round by round, which settles every contest on it: a round whose sides
- * are not all known is placed as the server proposes (a reseeding league), its slot is started,
- * each match takes `RESULT`, and its slot is completed.
+ * The feed reports the whole event, as it did: through each moment it restated the field (a
+ * round's games, placed once the round before is scored), then through its last report of scores,
+ * which completes the event and settles every contest on it. Sent at once, a later field would
+ * name games whose sides the earlier rounds' scores have not placed yet. Nothing here writes a
+ * result by hand.
  */
-export async function playEvent(admin: Call, event: WorldEvent): Promise<void> {
-  const rounds = [...new Set((await bracketOf(admin, event.eventId)).map((match) => match.roundNumber))];
-  const completed = new Set<string>();
-  for (const roundNumber of rounds) {
-    let round = (await bracketOf(admin, event.eventId)).filter((match) => match.roundNumber === roundNumber);
-    if (round.some((match) => match.sides.some((side) => side.sportEventParticipantId === null))) {
-      const proposal = await admin<{ matches: unknown[] }>('get', `/api/v1/events/${event.eventId}/bracket/rounds/${roundNumber}/reseed`);
-      await admin('put', `/api/v1/events/${event.eventId}/bracket/rounds/${roundNumber}/matchups`, { matches: proposal.matches });
-      round = (await bracketOf(admin, event.eventId)).filter((match) => match.roundNumber === roundNumber);
-    }
-    const seasonSlotIds = [...new Set(round.map((match) => match.slot.seasonSlotId))];
-    for (const seasonSlotId of seasonSlotIds) {
-      if (seasonSlotId !== event.firstSeasonSlotId) await admin('post', `/api/v1/events/${event.eventId}/slots/${seasonSlotId}/status`, { toStatus: 'IN_PROGRESS' });
-    }
-    for (const match of round) {
-      await admin('put', `/api/v1/events/${event.eventId}/bracket/rounds/${roundNumber}/matches/${match.matchNumber}/result`, RESULT);
-    }
-    for (const seasonSlotId of seasonSlotIds) {
-      if (completed.has(seasonSlotId)) continue;
-      await admin('post', `/api/v1/events/${event.eventId}/slots/${seasonSlotId}/status`, { toStatus: 'COMPLETED' });
-      completed.add(seasonSlotId);
-    }
-  }
+export async function playEvent(baseURL: string, credentials: AdminCredentials, event: WorldEvent): Promise<void> {
+  const last = scoresDueOf(event.name).at(-1);
+  if (last === undefined) throw new Error(`the set ${event.name.set} has no scores for "${event.name.eventExternalId}"`);
+  const fieldsDue = setOf(event.name).documents.flatMap(({ document, dueAt }) => (
+    document.kind === 'FIELD' && document.eventReadId === event.name.eventExternalId && dueAt !== null ? [dueAt] : []
+  ));
+  const moments = [...new Set([...fieldsDue, last])].sort((left, right) => Date.parse(left) - Date.parse(right));
+  for (const through of moments) await playThrough(baseURL, credentials, event, through);
 }

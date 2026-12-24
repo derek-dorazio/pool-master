@@ -322,9 +322,13 @@ A playoff bracket is held in three layers, and one word belongs to each.
   because reseeding pairs by seed. An unseeded seat may also be filled by a play-in link, where a
   first round of committee-paired teams feeds seeded places (NCAA women's hockey: three first-round
   games, whose winners meet seeds 1, 3 and 2); a team from that play-in then has no seed either.
+  The seats describe the format the league plays now. A past edition played otherwise (the 2023
+  Women's World Cup paired its groups differently from 2027) can't fill them, so a competition
+  whose only test data is such an edition stays unseated until data for the current format
+  exists (#3772).
 - **The Season (copied from the format).** Each Season slot copies its seats, and each Season
   seat records the Season team holding that seed this year. A Season's yearly facts (which
-  team holds a seed, a third-placed World Cup team's group, a March Madness quarter's name, which
+  team holds a seed, a third-placed World Cup or Euro team's group, a March Madness quarter's name, which
   First Four game feeds which seat) are set on the Season rows, never on the definition.
 - **The event (the bracket being played).** Its matches and sides are built from the Season
   seats: each seated team's field row goes on the side its seat names, and every other side is
@@ -352,6 +356,12 @@ side n), and a `RESEEDED` round's matches are paired from seeds as the round bef
   stated round and its two teams are its identity, and it belongs to that round's match of those
   teams whatever its kickoff: the "kicks off after both sides were set" test applies only where the
   feed states no round (#3734).
+  A released event's provider game that no match
+  can hold is the event's own `GAMES_UNPLACED` WARNING, by one answer of which games are unplaced
+  and why (#3737): a game naming no round of a slot that plays several, a ready reseeded round the
+  provider pairs differently from the reseed, or a game no match of a fully set round pairs. The
+  field sync raises it while that answer lists any game and resolves it once it lists none; a
+  round still waiting on the round before is not unplaced.
 - **Where a competition's field comes from** is the competition's `fieldSource`: the feed's teams
   (`FEED`), or the teams a root admin seats (`SEATS`, the CFP), in which case seating a team puts
   it on the field.

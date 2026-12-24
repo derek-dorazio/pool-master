@@ -578,7 +578,7 @@ each test type says how to write it.
 | Route integration | Job test (§6, §8A) | A job does its work against stored rows, is harmless run twice, and handles data that arrives late. Gate: every job type has a `[run-twice]` test (`rules:check:job-repeat-tests`) | Every branch of the handler's logic (unit) | adds or changes a job type | CI shards, real DB |
 | Contract | Contract verification (§4) | Live request and response shapes against the shared DTO schemas, on representative endpoints | Behaviour | adds or changes a DTO or a route's shape | CI, real DB |
 | FAPI | Functional API flow (`tests/functional`; §6 *Backend Functional API Tests*) | A user flow through the generated SDK over real HTTP | Exhaustive branches or query cases; a real league's own reference rows against played data (a season row: a committed set never loads into a real league in the shared functional database, §9A) | adds or changes a user flow, or a step of one | CI shards, real DB |
-| Full season | Season row (`tests/season`; its README) | A whole season for one league shape from a fresh database: league, email invites, contests from setups, picks, results through the sync from a fake provider vendor, settlement, re-settle, the year's close; the wiring across modules, jobs and sweeps. Also a real league's own reference rows (its rounds, seats, tiers, periods and contest setups) against played data: the league's committed test data set sent by the sender and played through its documents, a file a fresh site (the README's *A real league's own reference rows*) | A branch's cases (unit) | adds a contest type, a league shape or a settle path | nightly and on demand (`season.yml`), and the stability gate: a red night is a defect fixed before other API work merges (`workflow-rules.md` §2 *Know The CI Baseline Before You Start*), and it becomes a required check on PRs that touch the API (`architecture-principles.md` §5, move A) |
+| Full season | Season row (`tests/season`; its README) | A whole season for one league shape from a fresh database: league, email invites, contests from setups, picks, results through the sync from a fake provider vendor, settlement, re-settle, the year's close; the wiring across modules, jobs and sweeps. Also a real league's own reference rows (its rounds, seats, tiers, periods and contest setups) against played data: the league's committed test data set sent by the sender and played through its documents, a file a fresh site (the README's *A real league's own reference rows*) | A branch's cases (unit) | adds a contest type, a league shape or a settle path | nightly and on demand (`season.yml`), and the stability gate: a red night is a defect fixed before other API work merges (`workflow-rules.md` §2 *Know The CI Baseline Before You Start*), and the required check `season-suite` on PRs into main (`architecture-principles.md` §5, move A), run when the PR opens and again before merge (`season-gate.yml`; `workflow-rules.md` §6 *The season suite before merge*), and locally on the pushes between (§3) |
 | Web unit | Component, hook or utility test (§5) | Local UI logic and component behaviour | What the API answers | adds or changes UI logic | every push |
 | Web integration | Page test with MSW (§5) | A page's loading, empty and error states, forms and mutations against the generated client's real shapes | Whether the API really answers that | adds or changes a page or a flow on it | every push |
 | Browser | Journey (§6 *Browser E2E Tests*) | A real user completes a use case through the built app and the real API | Every branch or state of a screen | adds or changes a user journey | pre-merge, local stack with a throwaway DB |
@@ -1161,13 +1161,19 @@ that, and it caught nothing. Two kinds of browser test earn their place:
 
 **Data strategy:**
 - E2E tests must create their own data through real UI flows whenever possible (register → create league → invite → etc.).
-- A screen-matches-API spec is not testing the setup flow, so it seeds its rows (a contest of each type in each state) through the API or the test-data loader in `beforeAll`, never the UI.
+- A screen-matches-API spec is not testing the setup flow, so it seeds its rows (a contest of each type in each state) through the API in `beforeAll`, on the loaded events, never the UI.
 
-**Two phases over the loaded world** (#3587). The local stack's browser suite plays on one loaded
-world: the test data files the CI job loads through the admin API. Phase one is every spec that
+**Two phases over the loaded world** (#3587, #3291). The local stack's browser suite plays on one
+loaded world: the committed test data sets the CI job's load step sends through the sender, one set
+per league, each event released as its field loads (`--release`). No spec builds an event, a field,
+tiers or prices by hand, and none uses a test event: a spec names the loaded event it plays by the
+id its documents give it (`e2e/helpers/loaded-world.ts`), and reads what it expects (teams, games,
+tiers, prices) from the API or the set, never types it again. Phase one is every spec that
 only adds its own rows to the loaded events (leagues, contests, entries, members); it runs in
 parallel. Phase two is every spec that moves a loaded event or Game forward (starts, finishes or
-corrects it). Its file name ends `.moves-world.e2e.ts`, which puts it in the `moves-world`
+corrects it): it plays by sending the set's later documents through the same sender, each game or
+slot it reaches restated as started a moment ago by the package's one function (`playedThrough`),
+never by a clock, a kickoff route or a hand result. Its file name ends `.moves-world.e2e.ts`, which puts it in the `moves-world`
 Playwright project: it runs after phase one and only when phase one passes, on one worker, in file
 order. There is no third phase. A phase-two spec only moves time forward, uses only contests and
 entries it made itself (never a phase-one spec's leftovers), and states the world it needs at its

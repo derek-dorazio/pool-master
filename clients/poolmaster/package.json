@@ -44,6 +44,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
+    "@poolmaster/test-data-documents": "*",
     "@storybook/react-vite": "^10.6.11",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",

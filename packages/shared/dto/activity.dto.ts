@@ -40,7 +40,7 @@ export const ActivityJobDtoSchema = z.object({
   }).nullable().describe('The person whose request started an ADMIN or COMMISSIONER job; null for any other trigger, or when that account was deleted.'),
   startedAt: DateTimeSchema.nullable().describe('When its latest try started; null until it is first claimed.'),
   durationSeconds: z.number().int().nonnegative().nullable().describe('How long its latest try took, in whole seconds, from startedAt to completedAt; null until it SUCCEEDED or FAILED.'),
-  changedCount: z.number().int().nonnegative().nullable().describe('How many rows a SUCCEEDED job created or changed: events, field participants, contests settled, boards rebuilt, emails queued. Null until it succeeds.'),
+  changedCount: z.number().int().nonnegative().nullable().describe('How many rows a SUCCEEDED job created or changed: events, field participants, contests settled, emails queued. Null until it succeeds.'),
   errorType: JobErrorTypeSchema.nullable().describe('Why it did not do its work: set with lastError on a failed try (kept while it waits to be retried, and once FAILED), and on a SUCCEEDED job that was held back, such as a release whose checks failed (CHECK_FAILED). Null otherwise.'),
   result: JsonObjectSchema.nullable().describe('What its handler reported it did, once SUCCEEDED; null when it reported nothing. An events sync reports its created, updated and skipped counts and its run.'),
   syncRunIds: z.array(z.uuid()).describe('The provider sync runs the job ran, oldest first; read each with getProviderSyncRun. Empty for a job that is not a sync, or before a sync starts.'),
