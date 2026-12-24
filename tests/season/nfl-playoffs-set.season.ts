@@ -3,7 +3,8 @@
  * committed NFL playoffs set is sent to a fresh site as the QA load sends it, a league runs a
  * contest from the NFL's default tiered setup and a member picks a team from each seed tier, and
  * the set is then played to its last document. The contest scores each team for the games it won,
- * a bye counting as a win, and settles. The league's reference rows (its reseeded rounds, seed
+ * a bye counting as a win, and settles; a Clutch Card over the whole playoffs, its players' lines
+ * read from every Game's box score, settles too (#3721). The league's reference rows (its reseeded rounds, seed
  * groups and seats, seed-range tiers, quarter periods and contest setups) are the migrations' own:
  * nothing here copies or makes one.
  */
@@ -15,8 +16,8 @@ import { ContestFormat, ContestStatus, ContestType } from '@poolmaster/shared/do
 import { loadedOffsetOf, playedThrough, readCommittedSet, sendDocumentSet, SendOutcome, WEEK_MS } from '@poolmaster/test-data-documents';
 import { PrismaClient } from '@prisma/client';
 import { sideLineBody } from '../support/match-requests';
-import { awaitJobsIdle, must, SEASON_DATABASE_URL } from './harness';
-import { contestFromSetup, enter, entrySlotOf, openFindings, SCHEDULE_AHEAD_MS, seasonCast } from './journey';
+import { awaitJobsIdle, must, SEASON_DATABASE_URL, sleep } from './harness';
+import { awaitPickRoom, contestFromSetup, enter, entrySlotOf, openFindings, pickRoster, SCHEDULE_AHEAD_MS, seasonCast } from './journey';
 import { SeasonRun } from './run';
 
 const SET = 'american-football-2026-nfl-playoffs/nfl';
@@ -25,10 +26,15 @@ const PLAYOFFS = 'nfl-playoffs-2025-season';
 const TAKEN = new Set<string>([SendOutcome.LOADED, SendOutcome.UNCHANGED, SendOutcome.SUPERSEDED, SendOutcome.RELEASED]);
 
 /**
- * The players with a line in each conference final and in the Super Bowl. The first holds 18 once
- * the set's roster maps its one unmapped player (#3715).
+ * The players with a line in each Game, by round and match, as ESPN's box scores and nflverse's
+ * player stats agree (#3721). A player of a position no field picks is on no roster until #3715
+ * rosters every position, so three fullbacks' lines and two offensive tackles' are not yet counted.
  */
-const BOX_SCORE_PLAYERS = [17, 15, 17];
+const BOX_SCORE_PLAYERS: ReadonlyArray<readonly [number, number, number]> = [
+  [1, 1, 19], [1, 2, 18], [1, 3, 19], [1, 4, 20], [1, 5, 15], [1, 6, 16],
+  [2, 1, 20], [2, 2, 17], [2, 3, 18], [2, 4, 20],
+  [3, 1, 17], [3, 2, 15], [4, 1, 17],
+];
 
 let run: SeasonRun | undefined;
 
@@ -110,15 +116,23 @@ test('scores and settles an entry on the played NFL playoffs from the NFL\'s def
   const entrySlotId = await entrySlotOf(member.client, contestId);
   expect((await submitContestEntry({ throwOnError: false, client: member.client, path: { contestId, entryId, contestSeasonSlotId: entrySlotId } })).response?.status).toBe(200);
 
+  // A Clutch Card over the whole playoffs, from the Wild Card on (#3721): it settles only once every
+  // covered Game's final box score is read, so every round's BOX_SCORES document must come.
+  const card = await contestFromSetup(commissioner.client, north.leagueId, nfl.id, 'nfl-clutch-card-playoffs', [eventId], 'Playoff Clutch Card');
+  const cardEntryId = await enter(member, card.id);
+  await awaitPickRoom(member, card.id, cardEntryId);
+  await pickRoster(member, card.id, cardEntryId, await entrySlotOf(member.client, card.id), 'BEST');
+
   // --- The playoffs play to the Super Bowl --------------------------------------------------------
   // The whole played set is sent once, as a site that missed the postseason is sent it (#3724):
   // each document goes in the order its moment came, and a result that finishes the round before a
   // reseeded round has the field read again, so a FIELD loaded before that result still places it.
   const offset = await loadedOffsetOf(a, committed);
+  const loadedAt = new Date();
   const startedAt = new Date(Date.now() - 60_000);
   const since = new Date();
   const lastDue = [...new Set(committed.documents.flatMap(({ dueAt }) => (dueAt === null ? [] : [dueAt])))].sort().at(-1) ?? '';
-  const rows = await sendDocumentSet(playedThrough(committed, { through: lastDue, offset, startedAt }), { client: a, now: () => new Date(Date.parse(lastDue) + offset.weeks * WEEK_MS), firstStartAfterMs: 0 });
+  const rows = await sendDocumentSet(playedThrough(committed, { through: lastDue, offset, startedAt, loadedAt }), { client: a, now: () => new Date(Date.parse(lastDue) + offset.weeks * WEEK_MS), firstStartAfterMs: 0 });
   expect(rows.filter((row) => !TAKEN.has(row.outcome)).map((row) => `${row.file} ${row.kind} ${row.outcome} ${row.detail}`)).toEqual([]);
   await awaitJobsIdle(a, since);
   expect((await must(getEvent({ client: a, path: { eventId } }), 'Read the playoffs')).event.status).toBe('COMPLETED');
@@ -155,7 +169,7 @@ test('scores and settles an entry on the played NFL playoffs from the NFL\'s def
       const gameId = all.find((match) => match.roundNumber === roundNumber && match.matchNumber === matchNumber)?.games[0]?.id;
       return new Set(statLines.filter((row) => row.sportEventRoundMatchGameId === gameId).map((row) => row.participantId)).size;
     };
-    expect([playersIn(3, 1), playersIn(3, 2), playersIn(4, 1)]).toEqual(BOX_SCORE_PLAYERS);
+    expect(BOX_SCORE_PLAYERS.map(([roundNumber, matchNumber]) => [roundNumber, matchNumber, playersIn(roundNumber, matchNumber)])).toEqual(BOX_SCORE_PLAYERS);
     expect(statLines.filter((row) => row.player.name === 'Drake Maye' && row.sportEventRoundMatchGameId === superBowl.gameId).map((row) => [row.stat, row.value]).sort((left, right) => String(left[0]).localeCompare(String(right[0]))))
       .toEqual([['PASSING_TOUCHDOWNS', 2], ['PASSING_YARDS', 295], ['RUSHING_YARDS', 37]]);
     // A box score player loads as the participant of the id the set's roster gives them.
@@ -211,5 +225,13 @@ test('scores and settles an entry on the played NFL playoffs from the NFL\'s def
   });
   expect(board.entries.map((entry) => [entry.totalScore, entry.displayPosition])).toEqual([[25, '1']]);
   expect((await must(getContest({ client: member.client, path: { contestId } }), 'Read the contest')).contest.status).toBe(ContestStatus.COMPLETED);
+  // The Clutch Card settled once every Game's final box score loaded, its one entry first on points from its players' lines.
+  // Its settle waits on each Game's final box score, looking again every two minutes, so it can come a few minutes after the rest.
+  const cardStatus = async () => (await must(getContest({ client: member.client, path: { contestId: card.id } }), 'Read the Clutch Card')).contest.status;
+  const settleBy = Date.now() + 300_000;
+  while (await cardStatus() !== ContestStatus.COMPLETED && Date.now() < settleBy) await sleep(5_000);
+  expect(await cardStatus()).toBe(ContestStatus.COMPLETED);
+  const cardBoard = await must(getContestLeaderboard({ client: member.client, path: { contestId: card.id } }), 'Read the Clutch Card\'s leaderboard');
+  expect(cardBoard.entries.map((entry) => [entry.displayPosition, (entry.totalScore ?? 0) > 0])).toEqual([['1', true]]);
   expect([started.vendor.unscripted, started.vendor.violations, started.vendor.failures]).toEqual([[], [], []]);
 }, 20 * 60 * 1000);

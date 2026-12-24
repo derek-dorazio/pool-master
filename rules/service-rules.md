@@ -352,13 +352,9 @@ definition of done.
 - Dates over the wire must be ISO 8601 strings, not `Date` objects.
 - A response that is stored and served again must be recomputed once its shape changes. Fastify
   refuses to serialise a body missing a required field, so a stored copy written before a deploy
-  that added one answers 500. The stored leaderboards carry a board format for this: a change to
-  any leaderboard response (roster, bracket, pick'em or survivor, or a row or week on one) bumps
-  `LEADERBOARD_BOARD_FORMAT` in the same change, and boards stored under an older format are
-  computed again instead of served. A test hashes the four responses' shapes in the contract
-  and fails on a change with no bump; add the new format's hash there, never edit an old one.
-  A bump may only add fields, never remove or rename one: during a rolling deploy a task still
-  on the older code serves the newer board, and drops only the fields its schema does not name.
+  that added one answers 500. Nothing stores a response today: a leaderboard is kept only in
+  its own task's memory, keyed by its inputs' versions (#3114), and a deploy starts each task
+  with none kept.
 
 ### A root admin action answers its consequence before it is taken
 

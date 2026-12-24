@@ -79,9 +79,9 @@ export interface SurvivorLeaderboardModel {
   entries: SurvivorLeaderboardEntryRow[];
 }
 
-/** A stored leaderboard (#1435) as the API answers it: the board it holds, mapped by `toSurvivorLeaderboardResponse` when computed. */
-export function toSurvivorLeaderboardSnapshotResponse(snapshot: { board: SurvivorLeaderboardResponse }): SurvivorLeaderboardResponse {
-  return snapshot.board;
+/** A leaderboard read (#3114) as the API answers it: the board it holds, mapped by `toSurvivorLeaderboardResponse` when it was computed. */
+export function toSurvivorLeaderboardReadResponse(read: { board: SurvivorLeaderboardResponse }): SurvivorLeaderboardResponse {
+  return read.board;
 }
 
 export function toSurvivorLeaderboardResponse(model: SurvivorLeaderboardModel): SurvivorLeaderboardResponse {

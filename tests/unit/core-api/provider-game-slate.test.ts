@@ -850,6 +850,24 @@ describe('ProviderGameSlateService', () => {
       expect((await roundDates())[1]).toEqual([2, new Date(KICKOFF.getTime() + 168 * HOUR).toISOString()]);
     });
 
+    it('links a reseeded round\'s games by the round the feed places them in and their teams, though they kick off before the placement set the sides: the stated round is their identity (#3734)', async () => {
+      const { sync, store, event, playWildCard } = playoffSetup();
+      await sync(WILD_CARD);
+      await moveEventStatus(store.sportEventRepo(), event.id, SportEventStatus.SCHEDULED);
+      playWildCard();
+
+      await sync([...WILD_CARD, playoffGame('d1', 2, 1, 6, 168), playoffGame('d2', 2, 2, 4, 170)]);
+
+      const divisional = (await store.matchRepo().findBySportEvent(event.id)).filter((match) => match.roundNumber === 2);
+      const games = await store.gameRepo().findBySportEvent(event.id, PROVIDER);
+      // The placement set the sides now, after the kickoffs the provider lists.
+      for (const match of divisional) {
+        const setAt = Math.max(...match.sides.map((side) => side.teamSetAt?.getTime() ?? 0));
+        expect(match.scheduledDate?.getTime()).toBeLessThan(setAt);
+      }
+      expect(games.filter(({ game }) => divisional.some((match) => match.id === game.sportEventRoundMatchId)).map(({ externalId }) => externalId).sort((left, right) => String(left).localeCompare(String(right)))).toEqual(['d1', 'd2']);
+    });
+
     it('places each coded game in the round of the slot its code maps to, never by a round the feed counts, and leaves out a game whose code maps no slot', async () => {
       const { sync, sides, rowOf, store, event, slots, playWildCard } = playoffSetup();
       store.feedScopes.set(event.id, {
