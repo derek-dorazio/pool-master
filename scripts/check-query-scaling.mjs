@@ -12,6 +12,11 @@
  * a list whose length code fixes). There are no exemptions: the routes that shipped before the
  * check got their tests with their fixes (#1315, #1316).
  *
+ * A WRITE ROUTE WITH A CEILING (#3830). A route that declares `queryCeiling` (the spec's
+ * `x-query-ceiling`) runs over the per-request budget on purpose, so it must also show that its
+ * cost does not grow with its rows: it is named as `route: '<METHOD> <path>'` in a file that calls
+ * `expectSameStatementCount(` or `expectSameStatementCountBesidePerRowWrite(`.
+ *
  * WHAT IT DOES NOT PROVE. That the test seeds the rows that could cost a query each. The helper
  * refuses a seed the response does not show; the reviewer judges whether it is the right one.
  */
@@ -50,6 +55,25 @@ export function readListRoutes(spec) {
     .map(([path]) => `GET ${path}`);
 }
 
+const WRITE_METHODS = ['post', 'put', 'patch', 'delete'];
+
+/** The `<METHOD> <path>` write routes of a spec that declare a query ceiling (`x-query-ceiling`), in spec order. */
+export function readCeilingRoutes(spec) {
+  return Object.entries(spec.paths ?? {}).flatMap(([path, operations]) => WRITE_METHODS
+    .filter((method) => operations[method]?.['x-query-ceiling'] !== undefined)
+    .map((method) => `${method.toUpperCase()} ${path}`));
+}
+
+/** The write routes test files name for `expectSameStatementCount` or `expectSameStatementCountBesidePerRowWrite`. */
+export function findCeilingTestedRoutes(testTexts) {
+  const tested = new Set();
+  for (const text of testTexts) {
+    if (!text.includes('expectSameStatementCount(') && !text.includes('expectSameStatementCountBesidePerRowWrite(')) continue;
+    for (const match of text.matchAll(/\broute:\s*'((?:POST|PUT|PATCH|DELETE) \/[^']*)'/g)) tested.add(match[1]);
+  }
+  return tested;
+}
+
 /** The routes test files name for `expectConstantQueries` or `expectFixedQueries`. */
 export function findTestedRoutes(testTexts) {
   const tested = new Set();
@@ -60,26 +84,38 @@ export function findTestedRoutes(testTexts) {
   return tested;
 }
 
-export function evaluateQueryScaling({ routes, tested }) {
-  return routes
+export function evaluateQueryScaling({ routes, tested, ceilingRoutes = [], ceilingTested = new Set() }) {
+  const lists = routes
     .filter((route) => !tested.has(route))
     .map((route) => ({
       location: OPENAPI_SPEC,
       message: `${route} answers with a list and has no query-scaling test. Add an expectConstantQueries case, or an `
         + 'expectFixedQueries case when code fixes its length (rules/testing-rules.md §9B *Query Scaling Tests*).',
     }));
+  const ceilings = ceilingRoutes
+    .filter((route) => !ceilingTested.has(route))
+    .map((route) => ({
+      location: OPENAPI_SPEC,
+      message: `${route} declares a query ceiling and has no scaling case. Add an expectSameStatementCount case naming it as its route, or `
+        + 'expectSameStatementCountBesidePerRowWrite where a per-row write is the reason (rules/testing-rules.md §9B *Query Scaling Tests*).',
+    }));
+  return [...lists, ...ceilings];
 }
 
 function main() {
   const { warnOnly } = parseRuleCheckArgs();
-  const routes = readListRoutes(JSON.parse(readFileSync(OPENAPI_SPEC, 'utf8')));
-  const tested = findTestedRoutes(walkFiles(TEST_ROOTS, { extensions: ['ts'] }).map(readTextFile));
+  const spec = JSON.parse(readFileSync(OPENAPI_SPEC, 'utf8'));
+  const routes = readListRoutes(spec);
+  const ceilingRoutes = readCeilingRoutes(spec);
+  const testTexts = walkFiles(TEST_ROOTS, { extensions: ['ts'] }).map(readTextFile);
+  const tested = findTestedRoutes(testTexts);
+  const ceilingTested = findCeilingTestedRoutes(testTexts);
 
   reportFindings({
     title: 'Query scaling',
-    findings: evaluateQueryScaling({ routes, tested }),
+    findings: evaluateQueryScaling({ routes, tested, ceilingRoutes, ceilingTested }),
     warnOnly,
-    emptyMessage: `Query scaling: all ${routes.length} list routes tested.`,
+    emptyMessage: `Query scaling: all ${routes.length} list routes and ${ceilingRoutes.length} routes with a query ceiling tested.`,
   });
 }
 

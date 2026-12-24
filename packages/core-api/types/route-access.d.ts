@@ -20,6 +20,7 @@ import type {
   RouteGenericInterface,
 } from 'fastify';
 import type { NoScreen, RouteAccess } from '../src/plugins/route-access';
+import type { QueryCeiling } from '../src/core/request-query-usage';
 
 declare module 'fastify' {
   interface RouteShorthandOptions<
@@ -42,5 +43,12 @@ declare module 'fastify' {
      * (`x-changes-nothing`), which makes the web client's generator give it query options.
      */
     changesNothing?: true;
+    /**
+     * Set on a write route whose honest cost is over the per-request query budget (#3830): its
+     * measured ceiling and what the queries over the budget buy. Absent means the budget. A read
+     * route's ceiling stops the app from starting, and the API document carries it
+     * (`x-query-ceiling`), which the query scaling check reads to require the route's scaling case.
+     */
+    queryCeiling?: QueryCeiling;
   }
 }
