@@ -327,17 +327,18 @@ export class StrokePlayResultService {
        * round counts for nobody. Sent with no golfer's round: the write is the round's Game alone.
        */
       roundStatus?: { roundNumber: number; status: MatchStatus };
-      /** The feed's write: each round a root admin's override stands on is decided against it (#3284). Absent for an admin's own write. */
-      feed?: { providerCode: ProviderCode };
+      /** The change's settled slots, read by the root admin's entry under the event's lock before it asked the write (#3731). */
+      settled?: SettledSlotsAsked | null;
+    } & (
+      /** The feed's write: each round a root admin's override stands on is decided against it (#3284). */
+      | { feed: { providerCode: ProviderCode }; direct?: undefined }
       /**
        * A write outside the feed's sync, which no override is decided against: a root admin's entry or
        * an override's action (#3284), or the feed's round a removed correction held out, written back
        * as the feed's (#3502). Who writes it, and when.
        */
-      direct?: { source: FactSource; at: Date };
-      /** The change's settled slots, read by the root admin's entry under the event's lock before it asked the write (#3731). */
-      settled?: SettledSlotsAsked | null;
-    } = {},
+      | { feed?: undefined; direct: { source: FactSource; at: Date } }
+    ),
   ): Promise<{ diagnostics: SyncWriteDiagnostics; wrote: EventWrite[]; results: ResultChange[]; overrideFlags: AdminOverrideFlagRaise[]; closedOverrideIds: string[]; sideResults: readonly FieldSideResultWritten[] }> {
     // A tick that sends no round and no call on the tournament has nothing to write or to read.
     if (sent.length === 0 && !final && !cancelled && roundStatus === undefined) return { diagnostics: emptySyncWriteDiagnostics(), wrote: [], results: [], overrideFlags: [], closedOverrideIds: [], sideResults: [] };
@@ -355,10 +356,9 @@ export class StrokePlayResultService {
     // Where the event's place is fed (`eventPlaceIsFed`), the places root admins' overrides stand on
     // are read in the same read: no write moves them but the feed's own stated place, decided
     // against each (#3284). Who writes says which event it is, with no read: the feed and a write
-    // back of the feed's value are on a synced event, a root admin's entry (ADMIN) on a real one; a
-    // test event's write is TEST_DATA, and an upload with neither (`applyRoundScores`) is the test
-    // event upload, which its route takes only for a test event.
-    const placeFed = eventPlaceIsFed(STROKE_PLAY_EVENT, { isTestEvent: feed === undefined && (direct === undefined || direct.source.kind === 'TEST_DATA') });
+    // back of the feed's value are on a synced event, a root admin's entry (ADMIN) on a real one, and
+    // a test event's write is TEST_DATA.
+    const placeFed = eventPlaceIsFed(STROKE_PLAY_EVENT, { isTestEvent: direct?.source.kind === 'TEST_DATA' });
     const factsHeld = [...(feed === undefined ? [] : [AdminOverrideFact.STROKE_PLAY_ROUND, AdminOverrideFact.GAME_STATUS]), ...(placeFed ? [AdminOverrideFact.FIELD_ROW_PLACE] : [])];
     const standingOverrides = factsHeld.length === 0 ? [] : await standingOverridesToWrite(this.deps.overrides, factsHeld, { sportEventId });
     const standingRounds = standingOverrides.filter((override) => override.fact === AdminOverrideFact.STROKE_PLAY_ROUND);
@@ -436,9 +436,9 @@ export class StrokePlayResultService {
     // A round the feed called off that it now scores leaves CANCELLED, which its slot's lock reads.
     const writtenRounds = new Set(games.map((game) => game.roundNumber));
     const uncancelled = stored.some((result) => result.gameStatus === MatchStatus.CANCELLED && writtenRounds.has(result.roundNumber));
-    const enterableFacts: EnterableFactsWrite | undefined = feed !== undefined
+    const enterableFacts: EnterableFactsWrite = feed !== undefined
       ? { source: { kind: 'FEED', providerCode: feed.providerCode }, at: asOf, overrideEffects: decided.effects }
-      : direct === undefined ? undefined : unheldFactsWriteOf(direct.source, direct.at);
+      : unheldFactsWriteOf(direct.source, direct.at);
     // The write's results changed; an override's effect alone changes none (#3113).
     const resultsChanged = games.length > 0 || changedStandings.length > 0 || feedFinal || cancelUnfinished;
     let sideResults: readonly FieldSideResultWritten[] = [];
@@ -453,7 +453,7 @@ export class StrokePlayResultService {
         writtenAt: asOf,
         ...(feedFinal && { feedFinalAt: asOf }),
         ...(cancelUnfinished && { cancelUnfinished }),
-        ...(enterableFacts !== undefined && { enterableFacts }),
+        enterableFacts,
       }));
     }
 
