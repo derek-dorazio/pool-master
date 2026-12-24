@@ -15,6 +15,7 @@ import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getPrisma, holdingBackgroundJobs, runningEveryBackgroundJob, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
 import { get, okBody, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { refreshEventLocks } from '../event-locks';
+import { whileTableRefuses } from '../refused-writes';
 import { expectConstantQueries } from '../query-scaling';
 
 const MINUTE = 60_000;
@@ -110,6 +111,21 @@ describe('a sport league\'s new lock profile (#3080)', () => {
 
     expect([unknown.statusCode, unknown.json<ErrorEnvelope>().error.code]).toEqual([404, 'PLATFORM_LOCK_PROFILE_NOT_FOUND']);
     expect((await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId }, select: { platformLockProfileId: true } })).platformLockProfileId).toBe(nflProfileBefore?.platformLockProfileId);
+    expect(await waitingRefreshes(week.event.id)).toBe(0);
+  });
+
+  it('keeps neither the new lock profile nor its lock jobs when the league\'s switch, the save\'s second write, is refused, so one save of both lands whole or not at all (#3005)', async () => {
+    const { week, admin, sportLeagueId } = await lockedWeek();
+    const profile = await lockProfile('second write refused', 120);
+    const before = await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId }, select: { platformLockProfileId: true, isActive: true } });
+
+    // The save writes the league's details, then its switch: the database refuses the switch.
+    const response = await whileTableRefuses(getPrisma(), 'sport_leagues', 'UPDATE', () => getApp().inject({
+      method: 'PATCH', url: `/api/v1/sport-leagues/${sportLeagueId}`, headers: admin.headers, payload: { platformLockProfileId: profile, isActive: !before.isActive },
+    }), 'NEW.is_active IS DISTINCT FROM OLD.is_active');
+
+    expect(response.statusCode).toBe(500);
+    await expect(getPrisma().sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId }, select: { platformLockProfileId: true, isActive: true } })).resolves.toEqual(before);
     expect(await waitingRefreshes(week.event.id)).toBe(0);
   });
 

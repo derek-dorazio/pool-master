@@ -27,13 +27,16 @@ export type HeadToHeadTeam = {
 };
 
 /**
- * A team in an event's field as a game feed states it. No seed: the game feeds of these leagues
- * send none, so a postseason's seeds come from its seats (the set's seats.json, keyed through the
- * seat routes), the one writer of a seed.
+ * A team in an event's field as a game feed states it. A seated postseason's seeds come from its
+ * seats (the set's seats.json, keyed through the seat routes), never from here. An event with no
+ * seats (a Slam draw, whose pairings the draw makes) takes its seeds from the field as its feed
+ * states them (#3722), where the published draw names them; the writer invents none.
  */
 export type HeadToHeadFieldTeam = {
   readonly externalId: string;
   readonly ranking?: number;
+  /** The team's seed in an event with no seats, as the published draw states it; left out for an unseeded team. */
+  readonly seed?: number;
   /** No odds: no feed of ours sends them, so a test field has none until a root admin enters them (FIELD_ROW_ODDS_TO_WIN). */
 };
 
@@ -250,6 +253,7 @@ function fieldDocument(season: HeadToHeadSeason, event: HeadToHeadEvent, listed:
         name: teamOf(team.externalId).name,
         ...(teamOf(team.externalId).abbreviation !== undefined && { abbreviation: teamOf(team.externalId).abbreviation }),
         ...(team.ranking !== undefined && { ranking: team.ranking }),
+        ...(team.seed !== undefined && { seed: team.seed }),
       })),
       games: event.matches.filter(listed).map((match) => {
         const [first] = match.games as [HeadToHeadGame, ...HeadToHeadGame[]];

@@ -14,7 +14,8 @@ import { WEEK_MS, type WeekOffset } from './shift';
  * restated to start at `startedAt` (a real instant, a moment ago): a game in each FIELD document that
  * places it (a series' later games by their own starts) and each SCORES document that scores it, a race's session in each SCORES document that
  * reports it, and a slot (a tournament's or a race's start,
- * which its contests lock by) in each EVENTS and FIELD document that states it. `offset` is the move
+ * which its contests lock by) in each EVENTS and FIELD document that states it, and its end too once
+ * that is by `through`. `offset` is the move
  * the set's first load chose (`loadedOffsetOf`), so the restated start lands at `startedAt` once the
  * sender moves it. A game or slot starting after `through` keeps its start.
  */
@@ -32,14 +33,21 @@ export function playedThrough(set: DocumentSet, input: { readonly through: strin
   );
 }
 
-type ProviderSlot = { readonly startsAt: string; readonly startsAtPrecision: 'DATE' | 'DATE_TIME' };
+type ProviderSlot = { readonly startsAt: string; readonly startsAtPrecision: 'DATE' | 'DATE_TIME'; readonly endsAt: string; readonly endsAtPrecision: 'DATE' | 'DATE_TIME' };
 
 /**
  * The slots with each one that starts by `through` restated to start a moment ago, to the time: a
  * feed reports a start that has happened by its time, though it listed the day alone before (#3290).
+ * A slot that also ends by `through` has every game of it restated, so its end, its latest game's
+ * start, is restated with them (#3715): left where the feed first stated it, the end falls after the
+ * games' own starts, and a completed slot dated by its games reads that as a game moved out of it.
  */
 function restatedSlots<Slot extends ProviderSlot>(slots: readonly Slot[], started: (at: string) => boolean, restated: string): Slot[] {
-  return slots.map((slot) => (started(slot.startsAt) ? { ...slot, startsAt: restated, startsAtPrecision: 'DATE_TIME' } : slot));
+  return slots.map((slot) => {
+    if (!started(slot.startsAt)) return slot;
+    const begun = { ...slot, startsAt: restated, startsAtPrecision: 'DATE_TIME' as const };
+    return started(slot.endsAt) ? { ...begun, endsAt: restated, endsAtPrecision: 'DATE_TIME' as const } : begun;
+  });
 }
 
 function restatedDocument(document: TestDataDocument, started: (at: string) => boolean, restated: string): TestDataDocument {

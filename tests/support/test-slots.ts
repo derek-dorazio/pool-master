@@ -153,7 +153,8 @@ export async function testSlotIdIn(
     if (!('$transaction' in prisma)) throw new Error('A test slot is made on the client, not in a transaction.');
     const { definitionId } = await testSlotPlaceIn(prisma, sportLeagueId, sportLeagueSeasonId);
     const created = await adaptersOver(prisma).sportLeagueSeasons.createTestSlot({
-      sportLeagueId, sportLeagueSeasonId, slotDefinitionId: definitionId, label: uniqueTestSlotLabel(), startsAt, endsAt,
+      sportLeagueId, sportLeagueSeasonId, slotDefinitionId: definitionId, label: uniqueTestSlotLabel(),
+      start: { at: startsAt, precision: StartPrecision.DATE_TIME }, end: endsAt === null ? null : { at: endsAt, precision: StartPrecision.DATE_TIME },
     });
     if (created.outcome !== 'CREATED') throw new Error(`The test slot was not made: ${created.outcome}.`);
     return created.slot.id;

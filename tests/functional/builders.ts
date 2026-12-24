@@ -1,3 +1,4 @@
+import { StartPrecision } from '@poolmaster/shared/domain';
 import { createEvent, createLeague, createTestSlot, getEvent, listEvents, loginUser, registerUser, setEventSlotStatus, type Client } from '@poolmaster/contract/sdk';
 import { randomUUID } from 'node:crypto';
 import type { ContestConfigTemplate } from '@prisma/client';
@@ -223,19 +224,23 @@ export async function buildLeagueWithCommissioner(overrides?: {
  * test league has none, so it gets a copy of a seeded league's, of its sport where one has the
  * type, as the migration that adds a league seeds them (`placeEventsForTemplate` then fits it).
  * `setup.pickBasis` asks for a pick'em setup that is, or is not, scored against the spread:
- * whether a spread is offered is the template's scoring (#2016, #2018).
+ * whether a spread is offered is the template's scoring (#2016, #2018). `setup.templateKey` asks
+ * for the seeded setup of that key, for a suite whose expected scores are that setup's.
  */
 export async function contestTemplateFor(
   sportEventIds: readonly string[],
   contestType: ContestType,
-  setup: { pickBasis?: GamePickBasis } = {},
+  setup: { pickBasis?: GamePickBasis; templateKey?: string } = {},
 ): Promise<string> {
   const prisma = getFunctionalPrisma();
   const firstId = sportEventIds.at(0);
   if (firstId === undefined) throw new Error('fixture: a contest template needs an event');
   const first = await prisma.sportEvent.findUniqueOrThrow({ where: { id: firstId }, select: { sportLeagueId: true, sportLeague: { select: { sportId: true } } } });
   const order = [{ isDefault: 'desc' as const }, { sortOrder: 'asc' as const }, { id: 'asc' as const }];
-  const configWhere = setup.pickBasis === undefined ? {} : { scoringConfiguration: { gamePoints: { pickBasis: setup.pickBasis } } };
+  const configWhere = {
+    ...(setup.pickBasis !== undefined && { scoringConfiguration: { gamePoints: { pickBasis: setup.pickBasis } } }),
+    ...(setup.templateKey !== undefined && { templateKey: setup.templateKey }),
+  };
   // The league's template listing a slot the events play (a playoff survivor rather than the
   // regular season's), else its default.
   const [owned, played] = await Promise.all([
@@ -451,7 +456,7 @@ export async function createTestEvent({ client, body }: { client: Client; body: 
     throwOnError: false,
     client,
     path: { sportLeagueId },
-    body: { slotDefinitionId, label: uniqueTestSlotLabel(), startsAt: startDate, ...(endDate !== undefined && { endsAt: endDate }) },
+    body: { slotDefinitionId, label: uniqueTestSlotLabel(), start: { at: startDate, precision: StartPrecision.DATE_TIME }, ...(endDate !== undefined && { end: { at: endDate, precision: StartPrecision.DATE_TIME } }) },
   });
   if (!slot.data) throw new Error(`Could not add a test slot: ${JSON.stringify(slot.error)}`);
   return createEvent({ throwOnError: false, client, body: { ...event, seasonSlotIds: [slot.data.slot.id], ...(rounds !== undefined && { rounds }) } });
@@ -488,7 +493,7 @@ async function testRoundSlotIds(client: Client, where: { sportLeagueId: string; 
   const ids: string[] = [];
   for (const [index, slotDefinitionId] of (await roundSlotDefinitionIds(where.sportLeagueId, roundSlots)).entries()) {
     const startsAt = new Date(new Date(where.startDate).getTime() + index * 24 * 60 * 60 * 1000).toISOString();
-    const slot = await createTestSlot({ throwOnError: false, client, path: { sportLeagueId: where.sportLeagueId }, body: { slotDefinitionId, label: uniqueTestSlotLabel(), startsAt } });
+    const slot = await createTestSlot({ throwOnError: false, client, path: { sportLeagueId: where.sportLeagueId }, body: { slotDefinitionId, label: uniqueTestSlotLabel(), start: { at: startsAt, precision: StartPrecision.DATE_TIME } } });
     if (!slot.data) throw new Error(`Could not add round ${index + 1}'s test slot: ${JSON.stringify(slot.error)}`);
     ids.push(slot.data.slot.id);
   }

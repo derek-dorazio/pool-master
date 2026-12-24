@@ -1,4 +1,5 @@
 import { expect } from '@jest/globals';
+import { executeFeedRun } from '../../support/fetch-then-write';
 import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
 import { BackgroundJobType, JobTrigger, ProviderCode, Sport, SYNC_RUN_COMPLETE, SYNC_RUN_DEFER, SYNC_RUN_FAIL, SYNC_RUN_START, SyncWriteDisposition, SyncWriteSubject, type ProviderSyncRun } from '@poolmaster/shared/domain';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
@@ -212,7 +213,7 @@ describe('ProviderSyncRunLedger', () => {
     const syncRun = createSyncRun();
     const job = createJob();
 
-    await expect(ledger.executeFeedRun(syncRun, async () => job)).resolves.toBe(job);
+    await expect(executeFeedRun(ledger, syncRun, async () => job)).resolves.toBe(job);
 
     expect(providerSyncRunUpdate).toHaveBeenNthCalledWith(1, syncRun.id, expect.objectContaining({
       move: SYNC_RUN_START,
@@ -261,7 +262,7 @@ describe('ProviderSyncRunLedger', () => {
     const ledger = new ProviderSyncRunLedger({ create: jest.fn(), move: providerSyncRunUpdate, findById: jest.fn(), findByBackgroundJobIds: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), clearDetailsBatchSubmittedBefore: jest.fn(), deleteBatchSubmittedBefore: jest.fn(), countFinishedByProvider: jest.fn(), failInterrupted: jest.fn() }, () => new Date());
     const job = createJob();
 
-    await ledger.executeFeedRun(createSyncRun(), async () => job);
+    await executeFeedRun(ledger, createSyncRun(), async () => job);
 
     expect(providerSyncRunUpdate.mock.calls[1][1].details?.['writeDiagnostics']).toEqual({
       summary: { total: 3, unchanged: 1, created: 1, updated: 1, deleted: 0 },
@@ -283,7 +284,7 @@ describe('ProviderSyncRunLedger', () => {
       },
     });
 
-    await ledger.executeFeedRun(createSyncRun(), async () => job);
+    await executeFeedRun(ledger, createSyncRun(), async () => job);
 
     expect(providerSyncRunUpdate.mock.calls[1][1].details?.['writeDiagnostics']).toEqual({
       summary: { total: 2, unchanged: 2, created: 0, updated: 0, deleted: 0 },
@@ -302,7 +303,7 @@ describe('ProviderSyncRunLedger', () => {
       errorLog: [{ error: 'No provider registered', at: new Date('2026-05-30T12:00:02.000Z') }],
     });
 
-    await expect(ledger.executeFeedRun(syncRun, async () => failedJob)).resolves.toBe(failedJob);
+    await expect(executeFeedRun(ledger, syncRun, async () => failedJob)).resolves.toBe(failedJob);
 
     expect(providerSyncRunUpdate).toHaveBeenNthCalledWith(2, syncRun.id, expect.objectContaining({
       move: SYNC_RUN_FAIL,
@@ -320,7 +321,7 @@ describe('ProviderSyncRunLedger', () => {
     const syncRun = createSyncRun();
     const executionError = new Error('provider exploded');
 
-    await expect(ledger.executeFeedRun(syncRun, async () => {
+    await expect(executeFeedRun(ledger, syncRun, async () => {
       throw executionError;
     })).rejects.toThrow('provider exploded');
 
@@ -407,7 +408,7 @@ describe('ProviderSyncRunLedger checks each completed run\'s event for its sync\
     const findings = { checkEvent: jest.fn(async (_check: unknown) => undefined), checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown) => undefined) };
     const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), () => new Date(), undefined, findings);
 
-    await ledger.executeFeedRun(createSyncRun({ kind, ...linked }), async () => createJob({ warnings: [{ code: findingKind, reasonCode: null, message: 'Nothing came back.' }] }));
+    await executeFeedRun(ledger, createSyncRun({ kind, ...linked }), async () => createJob({ warnings: [{ code: findingKind, reasonCode: null, message: 'Nothing came back.' }] }));
 
     expect(findings.checkEvent).toHaveBeenCalledWith({ kind: findingKind, sportLeagueId: 'nfl', sportEventId: 'week-1', provider: { id: 'provider-row-1', code: ProviderCode.TEST_DATA }, found: true });
   });
@@ -416,10 +417,10 @@ describe('ProviderSyncRunLedger checks each completed run\'s event for its sync\
     const findings = { checkEvent: jest.fn(async (_check: unknown) => undefined), checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown) => undefined) };
     const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), () => new Date(), undefined, findings);
 
-    await ledger.executeFeedRun(createSyncRun({ kind: 'SCORES', ...linked }), async () => createJob({ warnings: [{ code: 'NO_PROVIDER_LIVE_SCORES', reasonCode: null, message: 'Nothing came back.' }] }));
+    await executeFeedRun(ledger, createSyncRun({ kind: 'SCORES', ...linked }), async () => createJob({ warnings: [{ code: 'NO_PROVIDER_LIVE_SCORES', reasonCode: null, message: 'Nothing came back.' }] }));
     expect(findings.checkEvent).not.toHaveBeenCalled();
 
-    await ledger.executeFeedRun(createSyncRun({ kind: 'SCORES', ...linked }), async () => createJob());
+    await executeFeedRun(ledger, createSyncRun({ kind: 'SCORES', ...linked }), async () => createJob());
     expect(findings.checkEvent).toHaveBeenCalledWith({ kind: 'NO_PROVIDER_LIVE_SCORES', sportLeagueId: 'nfl', sportEventId: 'week-1', provider: { id: 'provider-row-1', code: ProviderCode.TEST_DATA }, found: false });
   });
 
@@ -427,7 +428,7 @@ describe('ProviderSyncRunLedger checks each completed run\'s event for its sync\
     const findings = { checkEvent: jest.fn(async (_check: unknown) => undefined), checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown) => undefined) };
     const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), () => new Date(), undefined, findings);
 
-    await ledger.executeFeedRun(createSyncRun(linked), async () => createJob());
+    await executeFeedRun(ledger, createSyncRun(linked), async () => createJob());
 
     expect(findings.checkEvent).toHaveBeenCalledWith(expect.objectContaining({ kind: 'NO_PROVIDER_PARTICIPANTS', found: false }));
   });
@@ -436,8 +437,8 @@ describe('ProviderSyncRunLedger checks each completed run\'s event for its sync\
     const findings = { checkEvent: jest.fn(async (_check: unknown) => undefined), checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown) => undefined) };
     const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), () => new Date(), undefined, findings);
 
-    await ledger.executeFeedRun(createSyncRun(linked), async () => createJob({ status: 'FAILED', errors: 1, errorLog: [{ error: 'down', at: new Date() }] }));
-    await ledger.executeFeedRun(createSyncRun(), async () => createJob());
+    await executeFeedRun(ledger, createSyncRun(linked), async () => createJob({ status: 'FAILED', errors: 1, errorLog: [{ error: 'down', at: new Date() }] }));
+    await executeFeedRun(ledger, createSyncRun(), async () => createJob());
 
     expect(findings.checkEvent).not.toHaveBeenCalled();
   });
@@ -448,7 +449,7 @@ describe('ProviderSyncRunLedger checks each completed run\'s event for its sync\
     const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), () => new Date(), logger, findings);
     const job = createJob();
 
-    await expect(ledger.executeFeedRun(createSyncRun(linked), async () => job)).resolves.toBe(job);
+    await expect(executeFeedRun(ledger, createSyncRun(linked), async () => job)).resolves.toBe(job);
 
     expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'ingestion.syncFinding.checkFailed' }), expect.any(String));
   });
@@ -464,7 +465,7 @@ describe('ProviderSyncRunLedger checks each run\'s outcome for its failed-sync f
     const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), () => new Date(), undefined, findings);
     const run = createSyncRun(linked);
 
-    await ledger.executeFeedRun(run, async () => createJob());
+    await executeFeedRun(ledger, run, async () => createJob());
 
     expect(findings.checkRunOutcome).toHaveBeenCalledTimes(1);
     expect(findings.checkRunOutcome).toHaveBeenCalledWith(run, 'COMPLETED');
@@ -475,7 +476,7 @@ describe('ProviderSyncRunLedger checks each run\'s outcome for its failed-sync f
     const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), () => new Date(), undefined, findings);
     const run = createSyncRun(linked);
 
-    await ledger.executeFeedRun(run, async () => createJob({ status: 'FAILED', errors: 1, errorLog: [{ error: 'down', at: new Date() }] }));
+    await executeFeedRun(ledger, run, async () => createJob({ status: 'FAILED', errors: 1, errorLog: [{ error: 'down', at: new Date() }] }));
 
     expect(findings.checkRunOutcome).toHaveBeenCalledWith(run, 'FAILED');
     expect(findings.checkEvent).not.toHaveBeenCalled();
@@ -486,7 +487,7 @@ describe('ProviderSyncRunLedger checks each run\'s outcome for its failed-sync f
     const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), () => new Date(), undefined, findings);
     const run = createSyncRun(linked);
 
-    await expect(ledger.executeFeedRun(run, async () => { throw new Error('provider down'); })).rejects.toThrow('provider down');
+    await expect(executeFeedRun(ledger, run, async () => { throw new Error('provider down'); })).rejects.toThrow('provider down');
 
     expect(findings.checkRunOutcome).toHaveBeenCalledTimes(1);
     expect(findings.checkRunOutcome).toHaveBeenCalledWith(run, 'FAILED');
@@ -658,7 +659,7 @@ describe('ProviderSyncRunLedger fails the runs an interrupted job left in progre
     Object.assign(syncRuns.rows[0], { status: 'FAILED', outcomeCode: 'INTERRUPTED' });
     const feed = jest.fn(async () => createJob());
 
-    await expect(ledger.executeFeedRun(run, feed)).rejects.toMatchObject({ name: 'SyncRunAlreadyMovedError' });
+    await expect(executeFeedRun(ledger, run, feed)).rejects.toMatchObject({ name: 'SyncRunAlreadyMovedError' });
     expect(feed).not.toHaveBeenCalled();
     expect(syncRuns.rows[0]).toMatchObject({ status: 'FAILED', outcomeCode: 'INTERRUPTED' });
     expect(findings.checkRunOutcome).not.toHaveBeenCalled();
@@ -675,7 +676,7 @@ describe('ProviderSyncRunLedger fails the runs an interrupted job left in progre
       return job;
     });
 
-    await expect(ledger.executeFeedRun(run, feed)).resolves.toBe(job);
+    await expect(executeFeedRun(ledger, run, feed)).resolves.toBe(job);
     expect(syncRuns.rows[0]).toMatchObject({ status: 'FAILED', outcomeCode: 'INTERRUPTED' });
     expect(findings.checkRunOutcome).not.toHaveBeenCalled();
     expect(findings.checkEvent).not.toHaveBeenCalled();

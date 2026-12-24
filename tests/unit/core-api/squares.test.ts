@@ -1073,13 +1073,6 @@ describe('ContestSettlementService settling a squares contest with its game', ()
       dedupeKey: `CONTEST_SETTLED_EMAILS:${context.contest.id}`,
       subject: { kind: BackgroundJobSubjectKind.CONTEST, id: context.contest.id },
     }, {
-      type: BackgroundJobType.REBUILD_LEADERBOARDS,
-      payload: { subject: 'CONTEST', id: context.contest.id },
-      runAt: undefined,
-      start: SYSTEM_START,
-      dedupeKey: `REBUILD_LEADERBOARDS:CONTEST:${context.contest.id}`,
-      subject: { kind: BackgroundJobSubjectKind.CONTEST, id: context.contest.id },
-    }, {
       type: BackgroundJobType.CROWN_DUE_CUPS,
       payload: { of: 'CONTEST', contestId: context.contest.id },
       runAt: undefined,

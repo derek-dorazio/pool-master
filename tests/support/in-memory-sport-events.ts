@@ -254,6 +254,7 @@ export class InMemorySportEvents {
   autoReleaseChecks = new Map<string, AutoReleaseCheck>();
   /** Each event's `resultsVersion` (#3113), where a results step moved it. */
   resultsVersions = new Map<string, number>();
+  scheduleVersions = new Map<string, number>();
   contestsByEvent = new Map<string, number>();
   /** The Season slots each event covers, as `findSlots` answers them (#2004); a test sets them. */
   slotsByEvent = new Map<string, SportLeagueSeasonSlot[]>();
@@ -793,7 +794,7 @@ export class InMemorySportEvents {
       writeFacts: unexercised('ParticipantRepository.writeFacts'),
       addFedParticipants: unexercised('ParticipantRepository.addFedParticipants'),
       findByIds: async (ids) => this.participants.filter((row) => ids.includes(row.id)).sort((left, right) => compareText(left.name, right.name)),
-      search: async () => [...this.participants],
+      ofSportLeague: unexercised('ParticipantRepository.ofSportLeague'),
       // Best rank first, unranked last by name, as the adapter orders them.
       findBySportLeague: async (sportLeagueId, testData = false) => this.participants
         .filter((row) => row.sportLeagueId === sportLeagueId && row.isTestData === testData)
@@ -979,6 +980,11 @@ export class InMemorySportEvents {
         for (const id of ids) if (this.events.some((event) => event.id === id)) this.resultsVersions.set(id, (this.resultsVersions.get(id) ?? 0) + 1);
         this.backgroundJobs.push(...jobs);
       },
+      markScheduleChanged: async (ids) => {
+        for (const id of new Set(ids)) if (this.events.some((event) => event.id === id)) this.scheduleVersions.set(id, (this.scheduleVersions.get(id) ?? 0) + 1);
+      },
+      findResultsVersions: async (ids) => this.events.filter((event) => ids.includes(event.id))
+        .map((event) => ({ sportEventId: event.id, resultsVersion: this.resultsVersions.get(event.id) ?? 0 })),
       // The store keeps no competitions: an event is one a ONE_EVENT competition with no proper name
       // makes, so the feed sets a synced event's name, and a test event's is its admin's.
       findNameShape: async (id) => {

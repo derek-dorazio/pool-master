@@ -1,5 +1,6 @@
 import { formText } from '@/features/shared/ui/form-text';
 import { slotLabel } from '@poolmaster/contract/display-strings';
+import { StartPrecision } from '@poolmaster/contract';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -54,8 +55,9 @@ export function TestSlotCreateForm({ onCreated, sportLeagueId }: { onCreated: (s
         body: {
           slotDefinitionId: values.slotDefinitionId,
           label: values.label,
-          startsAt: dateTimeLocalValueToIso(values.startsAt, timeZone) ?? values.startsAt,
-          ...(endsAt === undefined ? {} : { endsAt }),
+          // The form takes a date and a time of day, so both are stated to the minute.
+          start: { at: dateTimeLocalValueToIso(values.startsAt, timeZone) ?? values.startsAt, precision: StartPrecision.DATE_TIME },
+          ...(endsAt === undefined ? {} : { end: { at: endsAt, precision: StartPrecision.DATE_TIME } }),
         },
       });
       return response.data.slot;

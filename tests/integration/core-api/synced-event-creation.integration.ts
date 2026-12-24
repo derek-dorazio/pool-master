@@ -1,3 +1,4 @@
+import { expectDefined } from '../../support/expect-defined';
 import { ProviderSeasonScheduleReader } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { expect } from '@jest/globals';
@@ -257,7 +258,7 @@ describe('Synced event creation', () => {
     expect(await open()).toEqual([finding(2027, 'ERROR'), finding(2028, 'ERROR')]);
   });
 
-  it('moves a released event and its rounds when the provider moves it, renames it, and leaves a completed one as it was (#1727)', async () => {
+  it('moves a released event and its rounds when the provider moves it, giving it a new schedule version, renames it, and leaves a completed one as it was (#1727, #3114)', async () => {
     const synced = await golfLeague();
     const feed = { shiftDays: 0, name: undefined as string | undefined };
     const { scheduler } = buildScheduler(feed);
@@ -267,10 +268,18 @@ describe('Synced event creation', () => {
     await prisma.sportEvent.update({ where: { id: released.id }, data: { status: 'SCHEDULED' } });
     await prisma.sportEvent.update({ where: { id: completed.id }, data: { status: 'COMPLETED' } });
 
+    const scheduleVersions = async () => (await prisma.sportEvent.findMany({ where: { id: { in: [released.id, completed.id] } }, select: { id: true, scheduleVersion: true } }))
+      .sort((left, right) => (left.id === released.id ? -1 : right.id === released.id ? 1 : 0)).map((event) => event.scheduleVersion);
+    const [releasedBefore] = await scheduleVersions();
+
     feed.shiftDays = 7;
     feed.name = 'Renamed Open';
     await scheduler.runSweep();
 
+    // The moved event gets a new schedule version, so its contests' kept boards are not served
+    // past the new start (#3114).
+    const [releasedAfter] = await scheduleVersions();
+    expect(releasedAfter).toBeGreaterThan(expectDefined(releasedBefore));
     const after = await prisma.sportEvent.findMany({
       where: { id: { in: [released.id, completed.id] } },
       include: { roundSchedule: { orderBy: { roundNumber: 'asc' } } },

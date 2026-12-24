@@ -48,8 +48,11 @@ import { insertTestSportLeague } from './test-sport-league';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_MS = 7 * DAY_MS;
-/** How long the sender waits for the jobs one load queued. */
-const JOBS_TIMEOUT_MS = 30_000;
+/**
+ * The most the sender waits for the jobs one load queued. It is a ceiling, not a delay: a load of a
+ * large draw (the US Open's 127 matches a tour) takes over 30 seconds of jobs on a CI runner.
+ */
+const JOBS_TIMEOUT_MS = 150_000;
 
 /** A league of the test's own and the test data provider's league its documents name. */
 export type TestDataLeague = {

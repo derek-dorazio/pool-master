@@ -22,7 +22,6 @@ import {
   insertBackgroundJobs,
 } from '../../../packages/core-api/src/adapters/prisma-background-job-repository';
 import { PrismaProviderSyncRunRepository } from '../../../packages/core-api/src/adapters';
-import { LeaderboardRebuildSubject } from '../../../packages/core-api/src/modules/contests/leaderboard-rebuild-job-requests';
 import { jobHandlers, TEST_JOB_START, testCurrentJobStart, testJobStarts, asTestLaidJob, viaSweep } from '../../support/in-memory-background-jobs';
 import { expectDefined } from '../../support/expect-defined';
 import {
@@ -367,7 +366,7 @@ describe('the jobs a job\'s answer queues (#3152)', () => {
 
   it('writes the answered job with the outcome, started by the job, in the job\'s own unit of work', async () => {
     const { queue, runner } = jobAnsweringOne('SUCCEEDS');
-    const job = await enqueueOneReturning(queue, BackgroundJobType.REBUILD_LEADERBOARDS, { subject: LeaderboardRebuildSubject.CONTEST, id: randomUUID() });
+    const job = await enqueueOneReturning(queue, BackgroundJobType.REBUILD_LEADERBOARDS, {});
 
     await runner.drain();
 
@@ -379,7 +378,7 @@ describe('the jobs a job\'s answer queues (#3152)', () => {
 
   it('writes no answered job for a try that lost its claim: the newer attempt\'s answer stands', async () => {
     const { queue, runner } = jobAnsweringOne('LOSES_ITS_CLAIM');
-    await enqueueOne(queue, BackgroundJobType.REBUILD_LEADERBOARDS, { subject: LeaderboardRebuildSubject.CONTEST, id: randomUUID() });
+    await enqueueOne(queue, BackgroundJobType.REBUILD_LEADERBOARDS, {});
 
     await runner.drain();
 
@@ -574,7 +573,7 @@ describe('Activity reads and job results (#1819)', () => {
     const oldEventSettle = await queuedAt(settle(event.id), at(48));
     await queuedAt(syncLeague(other.sportLeague.id), at(1));
     await queuedAt(settle(other.event.id), at(1));
-    await queuedAt(enqueueOneReturning(queue, BackgroundJobType.REBUILD_LEADERBOARDS, { subject: LeaderboardRebuildSubject.CONTEST, id: randomUUID() }, { dedupeKey: null }), at(1));
+    await queuedAt(enqueueOneReturning(queue, BackgroundJobType.REBUILD_LEADERBOARDS, {}, { dedupeKey: null }), at(1));
     const window = { createdFrom: at(24), createdTo: at(0) };
     const ids = (found: Array<{ id: string }>) => found.map((job) => job.id);
 

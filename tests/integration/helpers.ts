@@ -257,8 +257,8 @@ export function eachCallAsWriteRoute<Repo extends object>(repo: Repo, methods: r
 }
 
 /**
- * Runs `work` as the job runner runs a handler whose type commits in one unit of work
- * (`JOB_COMMITS_EACH_WRITE` false): its writes land together and its row locks hold until the end.
+ * Runs `work` as the job runner runs a handler, in one unit of work (#3005): its writes land
+ * together and its row locks hold until the end.
  */
 export function asJobUnit<Result>(work: () => Promise<Result>, prisma: PrismaClient = getAppPrisma()): Promise<Result> {
   return unitOfWork(prisma, work, JOB_UNIT_OF_WORK);
@@ -324,7 +324,6 @@ export function integrationContestService(prisma: PrismaClient = getAppPrisma(),
     fieldCache: integrationEventFieldCache,
     planEntitlements: wiring.planEntitlements ?? integrationPlanEntitlements(prisma),
     tiers: integrationTiers(prisma),
-    leaderboardRebuildJobs: integrationBackgroundJobs(prisma).queue,
     ...(wiring.email && { email: wiring.email }),
     ...(wiring.appBaseUrl !== undefined && { appBaseUrl: wiring.appBaseUrl }),
   });
@@ -613,6 +612,7 @@ export function integrationEventDerivations(
     slotStatuses: integrationSlotStatuses(prisma, { ...wiring, domainEvents }),
     competitions: integrationSeasonCompetitionStatuses(prisma),
     results: integrationEventResults(prisma, domainEvents),
+    schedule: integrationAdapters(prisma).sportEvents,
     scopeLocks: integrationAdapters(prisma).scopeLocks,
     unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
   }), { afterWrite: viaJobHandler, afterResults: viaJobHandler });
@@ -977,6 +977,15 @@ export function getConfirmedSnsSubscriptions(): readonly string[] {
  */
 export async function deliverQueuedIntegrationEmail(): Promise<void> {
   await drainBackgroundJobs();
+  await emailSender?.drain();
+}
+
+/**
+ * Waits until every email the app has queued so far has been handed to the SMTP sink, running no
+ * background job: for a measured request whose own email would otherwise go out in its count or
+ * after it, as the sender happens to wake.
+ */
+export async function deliverQueuedEmailAlone(): Promise<void> {
   await emailSender?.drain();
 }
 

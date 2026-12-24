@@ -82,7 +82,7 @@ describe('SlotTiebreakerService.refresh', () => {
 
     expect(saved[0]?.writes).toEqual([{ sportEventSlotId: 'event-slot-1', tiebreakerGameId: 'g-2', chosen: null }]);
     expect(saved[0]?.jobs).toEqual([]);
-    expect(resultJobs()).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
+    expect(resultJobs()).toEqual([BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
     expect(raise).toHaveBeenCalledWith([]);
   });
 
@@ -165,7 +165,7 @@ describe('SlotTiebreakerService.refresh', () => {
 
     expect(saved[0]?.writes).toEqual([{ sportEventSlotId: 'event-slot-1', tiebreakerGameId: 'g-2', chosen: null }]);
     expect(notice.tiebreakerGamesChangedJobs).toHaveBeenCalledWith(EVENT_ID, [{ seasonSlotId: 'season-slot-1', tiebreakerGameId: 'g-2' }]);
-    expect(resultJobs()).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
+    expect(resultJobs()).toEqual([BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
     expect(saved[0]?.jobs.map((job) => job.type)).toEqual([BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS]);
   });
 });
@@ -206,7 +206,7 @@ describe('SlotTiebreakerService, telling the entries that guessed a replaced gam
       { seasonSlotId: 'season-slot-1', tiebreakerGameId: 'g-2' },
       { seasonSlotId: 'season-slot-2', tiebreakerGameId: 'g-1' },
     ]);
-    expect(resultJobs()).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
+    expect(resultJobs()).toEqual([BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
     expect(saved[0]?.jobs.map((job) => job.type)).toEqual([BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS, BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS]);
   });
 
@@ -220,7 +220,7 @@ describe('SlotTiebreakerService, telling the entries that guessed a replaced gam
 
     expect(notice.tiebreakerGamesChangedJobs).not.toHaveBeenCalled();
     expect(saved[0]?.jobs).toEqual([]);
-    expect(resultJobs()).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
+    expect(resultJobs()).toEqual([BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
   });
 
   it('tells a root admin\'s choice of another game, and not a choice of the game the slot already has', async () => {

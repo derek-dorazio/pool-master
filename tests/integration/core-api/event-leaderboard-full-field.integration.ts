@@ -28,8 +28,9 @@ const SMALL_FIELD = 2;
 /** The exact statements the read sends, whatever the field's size and however many rounds are scored. */
 // 29 since the field read looks for the event's Season seats, whose seeds a seated field reads (10h.2c.5);
 // 30 since the league read reads its per-kind sync providers (#3288); 19 since each read of the
-// event joins its provider ids, slots, Season, league, sync providers and sport into one statement (#3290).
-const EVENT_LEADERBOARD_STATEMENTS = 19;
+// event joins its provider ids, slots, Season, league, sync providers and sport into one statement (#3290); 20 since the field cache is kept at the event's results version, which the
+// read asks first (#3114).
+const EVENT_LEADERBOARD_STATEMENTS = 20;
 
 /** An in-progress golf event of `golfers`, every one scored through four rounds with a standing. */
 async function scoredTournament(golfers: number) {

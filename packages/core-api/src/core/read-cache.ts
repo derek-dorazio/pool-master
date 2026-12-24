@@ -40,6 +40,8 @@ export function readMillisecondsSetting(env: NodeJS.ProcessEnv, name: string, de
 
 interface CachedRead<T> {
   expiresAt: number;
+  /** The version of its inputs the value was computed at, when the caller keys by one. */
+  version: number | null;
   value: Promise<T>;
 }
 
@@ -48,18 +50,22 @@ export class ReadCache<T> {
 
   constructor(private readonly ttlMs: number = READ_CACHE_TTL_MS) {}
 
-  /** The value for `key` computed within the TTL as of `now`, else `compute`'s, kept. */
-  get(key: string, now: Date, compute: () => Promise<T>): Promise<T> {
+  /**
+   * The value for `key` computed within the TTL as of `now`, else `compute`'s, kept. With
+   * `version`, a value computed at another version is never answered: a write elsewhere that moved
+   * the inputs' version misses at once, without waiting out the TTL.
+   */
+  get(key: string, now: Date, compute: () => Promise<T>, version: number | null = null): Promise<T> {
     // A read inside a unit of work sees its uncommitted writes, which no one else may share (#3005).
     if (inUnitOfWork()) return compute();
     const at = now.getTime();
     const cached = this.reads.get(key);
-    if (cached && cached.expiresAt > at) {
+    if (cached && cached.expiresAt > at && cached.version === version) {
       return cached.value;
     }
     this.dropExpired(at);
     const value = compute();
-    const entry = { expiresAt: at + this.ttlMs, value };
+    const entry = { expiresAt: at + this.ttlMs, version, value };
     this.reads.set(key, entry);
     value.catch(() => {
       if (this.reads.get(key) === entry) this.reads.delete(key);

@@ -1002,10 +1002,11 @@ function kickoffOfInput(match: Pick<BracketMatchInput, 'scheduledDate' | 'schedu
 /** The final's rounds of a bracket about to be loaded, by its rounds' slots and its own links (#2006). */
 function finalRoundsOfInput(matches: readonly BracketMatchInput[], rounds: readonly SportEventRound[]): Set<number> {
   const slotOf = new Map(rounds.map((round) => [round.roundNumber, round.slot]));
+  // A loaded bracket states its links, so its final is where they end (#3722).
   return finalRoundNumbers(matches.flatMap((match) => {
     const slot = slotOf.get(match.roundNumber);
     return slot === undefined ? [] : [{ roundNumber: match.roundNumber, slot, advances: match.advancesTo !== null }];
-  }));
+  }), null);
 }
 
 /** The event's rounds of games (#2241, #3265): those played in a slot that plays no knockout round. */
