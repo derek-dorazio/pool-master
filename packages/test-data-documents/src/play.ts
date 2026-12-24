@@ -18,12 +18,18 @@ import { WEEK_MS, type WeekOffset } from './shift';
  * that is by `through`. `offset` is the move
  * the set's first load chose (`loadedOffsetOf`), so the restated start lands at `startedAt` once the
  * sender moves it. A game or slot starting after `through` keeps its start.
+ *
+ * `loadedAt` is when the last load the restatement follows ended, and the start is never earlier
+ * (#3734): that load can have set a next round's teams, and a kickoff before its matchup existed is
+ * one no feed could state, so its game would never be linked to its match. A `startedAt` before
+ * `loadedAt` is taken as `loadedAt`.
  */
-export function playedThrough(set: DocumentSet, input: { readonly through: string; readonly offset: WeekOffset; readonly startedAt: Date }): DocumentSet {
+export function playedThrough(set: DocumentSet, input: { readonly through: string; readonly offset: WeekOffset; readonly startedAt: Date; readonly loadedAt: Date }): DocumentSet {
   const through = Date.parse(input.through);
   if (Number.isNaN(through)) throw new Error(`"${input.through}" is not an instant`);
-  // The committed instant the sender moves to `startedAt`.
-  const restated = new Date(input.startedAt.getTime() - input.offset.weeks * WEEK_MS).toISOString();
+  const startedAt = Math.max(input.startedAt.getTime(), input.loadedAt.getTime());
+  // The committed instant the sender moves to the start.
+  const restated = new Date(startedAt - input.offset.weeks * WEEK_MS).toISOString();
   const started = (at: string) => Date.parse(at) <= through;
   const documents = set.documents.map((each) => ({ ...each, document: restatedDocument(each.document, started, restated) }));
   return documentSetOf(

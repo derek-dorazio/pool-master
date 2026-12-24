@@ -113,10 +113,11 @@ test('scores and settles an entry on the played NFL playoffs from the NFL\'s def
   // while its games come due: a reseeded round's pairings are known only once the round before is
   // final, and one send of the whole played set does not place them (#3715).
   const offset = await loadedOffsetOf(a, committed);
+  const loadedAt = new Date();
   const startedAt = new Date(Date.now() - 60_000);
   const since = new Date();
   for (const due of [...new Set(committed.documents.flatMap(({ dueAt }) => (dueAt === null ? [] : [dueAt])))].sort()) {
-    const rows = await sendDocumentSet(playedThrough(committed, { through: due, offset, startedAt }), { client: a, now: () => new Date(Date.parse(due) + offset.weeks * WEEK_MS), firstStartAfterMs: 0 });
+    const rows = await sendDocumentSet(playedThrough(committed, { through: due, offset, startedAt, loadedAt }), { client: a, now: () => new Date(Date.parse(due) + offset.weeks * WEEK_MS), firstStartAfterMs: 0 });
     expect(rows.filter((row) => !TAKEN.has(row.outcome) && row.outcome !== SendOutcome.NOT_DUE).map((row) => `${row.file} ${row.kind} ${row.outcome} ${row.detail}`)).toEqual([]);
   }
   await awaitJobsIdle(a, since);
