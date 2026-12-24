@@ -11,7 +11,7 @@
 import type { SlotStatusState } from '@poolmaster/shared/db';
 import { AdminEntryReach, type AutomaticResettle, type QueuedResettle } from '@poolmaster/shared/domain';
 import type { SlotResettleService } from '../events/slot-resettle-service';
-import { settledSlotsOf, type ResultChange, type SettledSlotCorrectionsDeps } from '../scoring-families/settled-slot-corrections';
+import { settledSlotsOf, type ResultChange, type SettledSlotCorrectionsDeps, type SettledSlotsAsked } from '../scoring-families/settled-slot-corrections';
 import { AdminOverrideError } from './admin-override-actions';
 
 /** What stating a Season's schedule complete does (#2644): what the screen words. */
@@ -66,6 +66,11 @@ export interface AdminEntryConsequencesDeps extends Pick<SettledSlotCorrectionsD
 /** An entry's change asked before its write: the automatic Re-settle it will be followed by. */
 export interface PreparedAdminEntry {
   readonly automaticResettle: AutomaticResettle | null;
+  /**
+   * The change's settled slots as read here, which the entry hands its writer so the write raises
+   * by them with no second read (#3731); null for an entry of several changes.
+   */
+  readonly settled: SettledSlotsAsked | null;
 }
 
 export class AdminEntryConsequences {
@@ -77,15 +82,24 @@ export class AdminEntryConsequences {
    * where every contest that slot reaches is in a championship year its league closed: the value
    * is no longer changed there, by an entry as by an action. Reads nothing more when the change
    * reaches no settled slot. `changes` are one Game's or one round's, so they share one slot.
+   * What it read rides the answer (`settled`), for the entry's writer.
    */
   async beforeWrite(changes: readonly ResultChange[]): Promise<PreparedAdminEntry> {
-    const [settledSlot] = uniqueSlots((await settledSlotsOf(this.deps, changes)).flat());
-    if (settledSlot === undefined) return { automaticResettle: null };
+    const settledByChange = await settledSlotsOf(this.deps, changes);
+    const [only] = changes;
+    const settled: SettledSlotsAsked | null = changes.length !== 1 || only === undefined ? null : {
+      sportEventId: only.sportEventId,
+      seasonSlotIds: [...only.seasonSlotIds],
+      gameIds: only.changedGames.map((game) => game.id),
+      settled: settledByChange.flat(),
+    };
+    const [settledSlot] = uniqueSlots(settledByChange.flat());
+    if (settledSlot === undefined) return { automaticResettle: null, settled };
     const { automaticResettle, yearClosed } = await this.deps.resettles.automaticResettleOf(settledSlot);
     if (yearClosed) {
       throw new AdminOverrideError(`The result is in a settled slot whose contests are all in a championship year their league closed: its value is no longer changed.`, 'ADMIN_OVERRIDE_YEAR_CLOSED', 409);
     }
-    return { automaticResettle };
+    return { automaticResettle, settled };
   }
 
   /** After the entry wrote: what it did, with the Re-settle its write left queued. */

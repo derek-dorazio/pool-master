@@ -396,6 +396,7 @@ export class InMemorySportEvents {
           seasonCompetitionId: this.slotCompetitions.get(slot.id) ?? `competition-of-${slot.sportLeagueSeasonId}`,
           competitionName: this.competitionNames.get(this.slotCompetitions.get(slot.id) ?? '') ?? null,
           eventGrouping: EventGrouping.EVENT_PER_SLOT,
+          competitionGrouping: this.competitionGroupings.get(this.slotCompetitions.get(slot.id) ?? '') ?? EventGrouping.EVENT_PER_SLOT,
           testSlot: true,
           restOfPhase: false,
           startsAt: slot.startsAt,
@@ -427,6 +428,7 @@ export class InMemorySportEvents {
           seasonCompetitionId: this.slotCompetitions.get(slot.id) ?? `competition-of-${slot.sportLeagueSeasonId}`,
           competitionName: this.competitionNames.get(this.slotCompetitions.get(slot.id) ?? '') ?? null,
           eventGrouping: this.competitionGroupings.get(this.slotCompetitions.get(slot.id) ?? '') ?? EventGrouping.EVENT_PER_SLOT,
+          competitionGrouping: this.competitionGroupings.get(this.slotCompetitions.get(slot.id) ?? '') ?? EventGrouping.EVENT_PER_SLOT,
           testSlot: false,
           restOfPhase: this.restOfPhaseSlotIds.has(slot.id),
           startsAt: slot.startsAt,
@@ -1046,6 +1048,9 @@ export class InMemorySportEvents {
       findBySportEvent: async (sportEventId) => this.roundRows
         .filter((row) => row.sportEventId === sportEventId)
         .sort((left, right) => left.roundNumber - right.roundNumber),
+      findBySportEvents: async (sportEventIds) => this.roundRows
+        .filter((row) => sportEventIds.includes(row.sportEventId))
+        .sort((left, right) => left.sportEventId.localeCompare(right.sportEventId) || left.roundNumber - right.roundNumber),
       createMany: async (rounds) => {
         for (const round of rounds) {
           // A round is played in one of its own event's slots: the composite key, raised as a throw.
@@ -1617,6 +1622,7 @@ export class InMemorySportEvents {
           throw new Error('unknown field row');
         }
         const now = new Date();
+        const sideResults: Array<{ roundNumber: number; sportEventParticipantId: string; sideResultId: string }> = [];
         for (const game of games) {
           const round = this.roundRows.find((row) => row.sportEventId === sportEventId && row.roundNumber === game.roundNumber);
           if (!round) throw new Error(`no round ${game.roundNumber}`);
@@ -1629,6 +1635,7 @@ export class InMemorySportEvents {
             const row = { ...side, sideResultId, gameId: `field-game-${round.id}`, sideNumber, sportEventId, sportEventRoundId: round.id, roundNumber: game.roundNumber, seasonSlotId: round.slot.seasonSlotId, gameStatus: game.status, gameCompletedAt: game.completedAt, updatedAt: now };
             if (index === -1) this.fieldSideRows.push(row);
             else this.fieldSideRows[index] = row;
+            sideResults.push({ roundNumber: game.roundNumber, sportEventParticipantId: side.sportEventParticipantId, sideResultId });
           }
           for (const row of this.fieldSideRows) {
             if (row.sportEventId === sportEventId && row.roundNumber === game.roundNumber) Object.assign(row, { gameStatus: game.status, gameCompletedAt: game.completedAt });
@@ -1651,6 +1658,7 @@ export class InMemorySportEvents {
         }
         if (feedFinalAt && !this.feedFinalAtByEvent.has(sportEventId)) this.feedFinalAtByEvent.set(sportEventId, feedFinalAt);
         this.backgroundJobs.push(...(jobs ?? []));
+        return { sideResults };
       },
     };
   }

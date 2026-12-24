@@ -17,6 +17,8 @@ import type { RowLocks } from '../../../packages/core-api/src/adapters/row-locks
 import { anySeason } from '../../support/contest-rows';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 import { seedEventWithField } from '../list-route-seeds';
+import { recordStatements, statementParams, type RecordedStatement } from '../statement-log';
+import { mayFailOnConstraint, rememberRowLocks, RowLockStrength, rowLocksNotHeld } from '../../../packages/core-api/src/core/unit-of-work';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -305,6 +307,74 @@ describe('RowLocks', () => {
     await expect(locks().contest(rows.contestId)).rejects.toThrow(/outside a unit of work/);
     await expect(locks().member(rows.memberId)).rejects.toThrow(/outside a unit of work/);
     await expect(locks().gamePlayerStatsOf([randomUUID()])).rejects.toThrow(/outside a unit of work/);
+  });
+});
+
+describe('RowLocks remembered by the unit of work (#3731)', () => {
+  const eventLocks = (statements: readonly RecordedStatement[]) => statements.filter(({ sql }) => sql.includes('FROM "sport_events"') && sql.includes('FOR NO KEY UPDATE'));
+  const update = (sportEventId: string) => getPrisma().$queryRaw`SELECT id FROM "sport_events" WHERE id = ${sportEventId}::uuid FOR UPDATE NOWAIT`;
+
+  it('sends no statement for a sport event lock the unit already holds, and a new unit locks the event again', async () => {
+    const { event } = await seedEventWithField(1);
+
+    const { result: held, statements } = await recordStatements(() => getAppPrisma().$transaction(async () => {
+      const first = await locks().sportEvent(event.id);
+      const again = await locks().sportEvent(event.id);
+      await locks().sportEventsAtOnce([event.id]);
+      await expect(update(event.id)).rejects.toThrow(REFUSED);
+      return [first, again];
+    }));
+    expect(held).toEqual([true, true]);
+    expect(eventLocks(statements)).toHaveLength(1);
+
+    const next = await recordStatements(() => getAppPrisma().$transaction(() => locks().sportEvent(event.id)));
+    expect(eventLocks(next.statements)).toHaveLength(1);
+  });
+
+  it('locks only the events of many the unit does not hold yet, in one statement in id order, and holds them all', async () => {
+    const events = [(await seedEventWithField(1)).event, (await seedEventWithField(1)).event, (await seedEventWithField(1)).event];
+    const [first, ...rest] = events.map((event) => event.id);
+
+    const { statements } = await recordStatements(() => getAppPrisma().$transaction(async () => {
+      await locks().sportEvent(first);
+      await locks().sportEventsAtOnce([...rest].reverse().concat(first));
+      for (const id of [first, ...rest]) await expect(update(id)).rejects.toThrow(REFUSED);
+    }));
+
+    const [single, many, ...more] = eventLocks(statements);
+    expect(more).toEqual([]);
+    expect(statementParams(single)).toEqual([first]);
+    expect(statementParams(many)).toEqual([[...rest].reverse()]);
+    expect(many.sql).toContain('ORDER BY id');
+  });
+
+  it('counts a lock held at a strength as held at every weaker one, and not at a stronger one', async () => {
+    await getAppPrisma().$transaction(async () => {
+      rememberRowLocks('rows', ['a'], RowLockStrength.KEY_SHARE);
+      rememberRowLocks('rows', ['b'], RowLockStrength.UPDATE);
+      rememberRowLocks('rows', ['b'], RowLockStrength.KEY_SHARE);
+
+      expect(rowLocksNotHeld('rows', ['a', 'b', 'c'], RowLockStrength.KEY_SHARE)).toEqual(['c']);
+      expect(rowLocksNotHeld('rows', ['a', 'b', 'c'], RowLockStrength.NO_KEY_UPDATE)).toEqual(['a', 'c']);
+      expect(rowLocksNotHeld('rows', ['a', 'b'], RowLockStrength.UPDATE)).toEqual(['a']);
+      expect(rowLocksNotHeld('other', ['a'], RowLockStrength.KEY_SHARE)).toEqual(['a']);
+    });
+  });
+
+  it('forgets a lock taken inside a savepoint that is rolled back, which Postgres released, and takes it again', async () => {
+    const { event } = await seedEventWithField(1);
+
+    const { statements } = await recordStatements(() => getAppPrisma().$transaction(async () => {
+      await expect(mayFailOnConstraint(async () => {
+        await locks().sportEvent(event.id);
+        throw new Error('the step is undone');
+      })).rejects.toThrow('the step is undone');
+      await expect(update(event.id)).resolves.toHaveLength(1);
+      await locks().sportEvent(event.id);
+      await expect(update(event.id)).rejects.toThrow(REFUSED);
+    }));
+
+    expect(eventLocks(statements)).toHaveLength(2);
   });
 });
 
