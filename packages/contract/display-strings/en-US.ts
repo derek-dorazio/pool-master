@@ -2335,7 +2335,7 @@ export const enUS = {
       scoreUnit: 'games',
     },
     SOCCER: {
-      blurb: "World Cup, Euros, Copa América, Champions League, MLS, NWSL and college playoffs: brackets, tiered and budget picks, sweepstakes, survivor, and squares on the big games. Premier League weeks: pick'em with draw picks, and Last Man Standing survivor. Group matchdays: pick'em with draw picks.",
+      blurb: "World Cup, Euros, Copa América, Champions League, MLS, NWSL and college playoffs: brackets, tiered and budget picks, sweepstakes and survivor. Premier League and MLS weeks: pick'em, straight up or confidence, and Last Man Standing survivor. Group matchdays: pick'em.",
       sceneLabel: 'A soccer ball in front of the goal',
       participant_one: 'team',
       participant_other: 'teams',

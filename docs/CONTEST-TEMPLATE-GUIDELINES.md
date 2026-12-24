@@ -111,6 +111,11 @@ They come from the owner's league-by-league template review of November 2026.
   lists, so a team may play several games and a pair may meet twice. No template covers a
   calendar-week slot today; the first one that does must say how its picks read such a week
   (survivor's one team a week, a roster team's week score).
+- **Soccer league seasons read by matchweek** (the Premier League, MLS, #3857): pick'em straight
+  up (the default) and confidence on one matchweek, and a Last Man Standing survivor over the
+  regular season's matchweeks only, never running into a playoff, a team picked again once every
+  club is used. MLS's playoff survivor stays its default survivor. A club can play two matches in
+  an MLS matchweek; a survivor pick is one match, so the entry picks which.
 - **Survivor on a playoff:** one pick per round. Tennis gets no survivor. A bracket is the
   better format there.
 

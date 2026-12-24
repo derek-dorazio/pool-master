@@ -109,6 +109,7 @@ const BALLDONTLIE_CONTRACT_CHECK_LEAGUES = [
   { code: 'nhl', sport: Sport.HOCKEY, name: 'NHL' },
   { code: 'mlb', sport: Sport.BASEBALL, name: 'MLB' },
   { code: 'epl', sport: Sport.SOCCER, name: 'Premier League' },
+  { code: 'mls', sport: Sport.SOCCER, name: 'MLS' },
   { code: 'worldcup', sport: Sport.SOCCER, name: 'FIFA World Cup' },
 ] as const;
 

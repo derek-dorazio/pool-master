@@ -33,15 +33,31 @@ function withState(match: SoccerMatch, status_state: CompetitionStatusState): So
 }
 
 describe('a Premier League season as one provider event', () => {
-  it('is one event under the provider\'s own season id, with an unnamed play per round number its matches carry (a week event\'s name is read from its slot, #2314), leaving out a match with no round number', () => {
+  it('is one event under the provider\'s own season id, with an unnamed play per round number its matches carry (a week event\'s name is read from its slot, #2314), earliest first, and a match with no round number as a play with no place, its teams and its id', () => {
     const events = toMatchweekSeasonEvents(endpoint, Sport.SOCCER, 2026, matches2026);
 
-    expect(events.map((event) => [event.externalId, event.providerSlots.map((play) => play.place)])).toEqual([['2026', [reg(11), reg(12)]]]);
+    expect(events.map((event) => [event.externalId, event.providerSlots.map((play) => play.place)])).toEqual([['2026', [reg(11), null, reg(12)]]]);
     expect(events[0].providerSlots.every((play) => !('name' in play))).toBe(true);
+    expect(events[0].providerSlots.find((play) => play.place === null)).toEqual({
+      place: null,
+      startsAt: new Date('2026-11-25T19:45:00.000Z'),
+      startsAtPrecision: StartPrecision.DATE_TIME,
+      endsAt: new Date('2026-11-25T19:45:00.000Z'),
+      endsAtPrecision: StartPrecision.DATE_TIME,
+      teams: ['6', '11'],
+      gameIds: ['900199'],
+    });
   });
 
-  it('is no event while no match has a round number', () => {
-    expect(toMatchweekSeasonEvents(endpoint, Sport.SOCCER, 2026, matches2026.map((match) => ({ ...match, round_number: null })))).toEqual([]);
+  it('keeps a match with no round number, a playoff match of a league whose feed numbers only its matchweeks, as a play with no place for the sync to raise, never placing it in a matchweek', () => {
+    const events = toMatchweekSeasonEvents(endpoint, Sport.SOCCER, 2026, matches2026.map((match) => ({ ...match, round_number: null })));
+
+    expect(events.map((event) => event.providerSlots.every((play) => play.place === null))).toEqual([true]);
+    expect(events[0].providerSlots).toHaveLength(matches2026.filter((match) => match.home_team_id && match.away_team_id).length);
+  });
+
+  it('is no event while no match has a round number or both its teams', () => {
+    expect(toMatchweekSeasonEvents(endpoint, Sport.SOCCER, 2026, matches2026.map((match) => ({ ...match, round_number: null, away_team_id: null })))).toEqual([]);
   });
 });
 
