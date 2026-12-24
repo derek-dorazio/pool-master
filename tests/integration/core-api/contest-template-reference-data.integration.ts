@@ -718,20 +718,20 @@ describe('Seeded soccer week templates', () => {
       });
 
       // Each covers the league's WEEK slots, its matchdays (#2010, #2167): the Champions League's
-      // eight league-phase weeks, and a tournament's three group matchdays, which sit in the one
-      // competition with its knockout rounds.
+      // eight league-phase weeks, and a tournament's three group matchdays, which make its group
+      // stage, a competition of their own (#2971).
       const matchdays = await getPrisma().sportLeagueCompetitionSlot.findMany({
         where: { sportLeague: { sport: { sport: Sport.SOCCER }, name }, slotKind: SlotKind.WEEK },
-        select: { id: true, competition: { select: { slots: { select: { slotKind: true } } } } },
+        select: { id: true, competition: { select: { phase: { select: { phase: true } }, slots: { select: { slotKind: true } } } } },
       });
       expect(templates.map((template) => [template.templateKey, template.contestType, template.isDefault, template.slots.map((slot) => slot.sportLeagueCompetitionSlotId).sort()])).toEqual([
         [`${prefix}-matchday-pick-em-straight-up`, ContestType.PICK_EM, true, matchdays.map((matchday) => matchday.id).sort()],
         [`${prefix}-matchday-pick-em-confidence`, ContestType.PICK_EM, false, matchdays.map((matchday) => matchday.id).sort()],
       ]);
       expect(matchdays.length).toBe(name === 'UEFA Champions League' ? 8 : 3);
-      // A tournament's matchdays share its competition with its knockout rounds; the Champions
-      // League's league phase is a phase of its own.
-      expect(matchdays.every((matchday) => matchday.competition.slots.some((slot) => slot.slotKind === SlotKind.FINAL))).toBe(name !== 'UEFA Champions League');
+      // Matchdays are a regular phase of their own, apart from the knockout rounds: a tournament's
+      // group stage (#2971), as the Champions League's league phase is.
+      expect(matchdays.map((matchday) => [matchday.competition.phase.phase, matchday.competition.slots.every((slot) => slot.slotKind === SlotKind.WEEK)])).toEqual(matchdays.map(() => [LeaguePhase.REGULAR, true]));
     },
   );
 });

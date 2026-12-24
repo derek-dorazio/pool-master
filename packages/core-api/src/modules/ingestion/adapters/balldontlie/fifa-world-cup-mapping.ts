@@ -2,12 +2,13 @@
  * Pure mappings from BALLDONTLIE's FIFA World Cup responses to the provider port's shapes
  * (#1496, 10h.3a). No I/O.
  *
- * PoolMaster's World Cup event is an edition's tournament competition: its group matchdays and its
- * knockout rounds. The vendor's edition is one provider event under its own season id (`2026`),
- * each match placed by `WORLD_CUP_MATCHES_ENDPOINT`'s row, so a knockout match places on the Season
- * slot its stage's place maps to. A group stage match names no place (the feed gives no matchday
- * we can confirm): it is read by its kickoff in the Season's group matchday windows, and the slate
- * places it in the matchday whose window holds it (#2241).
+ * A World Cup Season plays two competitions (#2971): its group stage, one event a matchday, and its
+ * knockout, one event. The vendor's edition is one provider slate under its own season id (`2026`),
+ * each match placed by `WORLD_CUP_MATCHES_ENDPOINT`'s row, and the sync makes each competition's
+ * events from the slots the slate's matches take (`eventGroupOf`). A knockout match places on the
+ * Season slot its stage's place maps to. A group stage match is what the feed's stage states it is,
+ * and names no matchday we can confirm: it is read by its kickoff in the Season's group matchday
+ * windows, and the slate places it in the matchday whose window holds it (#2241).
  *
  * A knockout match level after extra time is settled by a shoot-out, whose scores the vendor
  * gives apart from the match score (`home_score_penalties`); they go on the game for the writer

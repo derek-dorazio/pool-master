@@ -1,11 +1,12 @@
-import { SlotKind, TemplateCoverageMode, ContestType } from '@poolmaster/shared/domain';
+import { ContestType, EventGrouping, LeaguePhase, SlotKind, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
 // A soccer tournament's group matchdays as Season slots (#2241), as the migrations seed them: the
-// World Cup, Women's World Cup, Euro and Copa America each play their three matchdays in their one
-// competition with the knockout rounds. Every current and later Season holds them, so a matchday
-// pick'em and a whole-tournament sweepstake can cover them; only the fed World Cup places them, by
-// window, and only its 2026 Season has windows yet.
+// World Cup, Women's World Cup, Euro and Copa America each play their three matchdays as their
+// group stage, the league's REGULAR competition, one event a matchday, apart from the knockout
+// rounds' POSTSEASON competition (#2971). Every current and later Season holds them, so a matchday
+// pick'em can cover them; only the fed World Cup places them, by window, and only its 2026 Season
+// has windows yet.
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -55,6 +56,24 @@ describe('Soccer tournaments\' group matchday Season slots (#2241)', () => {
     for (const season of seasons) {
       expect([season.year, season.keys]).toEqual([season.year, season.currentOrLater ? ['WEEK_1', 'WEEK_2', 'WEEK_3'] : []]);
     }
+  });
+
+  it.each(TOURNAMENTS)('makes %s\'s matchdays its group stage: the REGULAR competition, named so, one event a matchday, its phase synced, every Season slot of a matchday in its own Season\'s group stage, and no matchday left with the knockout', async (urlSegment) => {
+    const competitions = await getPrisma().sportLeagueCompetition.findMany({
+      where: { sportLeague: { urlSegment } },
+      orderBy: { code: 'asc' },
+      select: { code: true, name: true, eventGrouping: true, phase: { select: { phase: true, isSynced: true } }, slots: { select: { slotKind: true } } },
+    });
+    const groupStage = competitions.find((competition) => competition.code === 'REGULAR');
+    const knockout = competitions.find((competition) => competition.code === 'POSTSEASON');
+
+    expect([groupStage?.name, groupStage?.eventGrouping, groupStage?.phase, groupStage?.slots.map((slot) => slot.slotKind)])
+      .toEqual(['Group stage', EventGrouping.EVENT_PER_SLOT, { phase: LeaguePhase.REGULAR, isSynced: true }, [SlotKind.WEEK, SlotKind.WEEK, SlotKind.WEEK]]);
+    expect([knockout?.eventGrouping, knockout?.slots.some((slot) => slot.slotKind === SlotKind.WEEK)]).toEqual([EventGrouping.ONE_EVENT, false]);
+    const misplaced = await getPrisma().sportLeagueSeasonCompetitionSlot.count({
+      where: { season: { sportLeague: { urlSegment } }, definition: { slotKind: SlotKind.WEEK }, seasonCompetition: { competition: { code: { not: 'REGULAR' } } } },
+    });
+    expect(misplaced).toBe(0);
   });
 
   it('places the World Cup\'s matchdays by date window under its BALLDONTLIE mapping, and places no feedless tournament\'s matchday at all', async () => {

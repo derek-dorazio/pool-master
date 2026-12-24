@@ -23,6 +23,12 @@ const SeatEntrySchema = z.object({
   playIn: z.object({ matchNumber: z.number().int().min(1), sideNumber: z.number().int().min(1).max(2) }).nullable(),
   /** An unseeded main-round place (#3695): its slot by the definition's key, and the match and side it starts on. Absent for every other seat. */
   unseeded: z.object({ slotKey: Code, matchNumber: z.number().int().min(1), sideNumber: z.number().int().min(1).max(2) }).nullable().default(null),
+  /**
+   * A seat whose group the Season sets (`groupSetPerSeason`: a World Cup round-of-32 seat for a
+   * third-placed team, #2971): its slot by the definition's key, and the match and side it starts
+   * on; the team's group is `seedGroupCode` and its seed `seed`. Absent for every other seat.
+   */
+  groupSetPlace: z.object({ slotKey: Code, matchNumber: z.number().int().min(1), sideNumber: z.number().int().min(1).max(2) }).nullable().default(null),
 });
 
 export const EventSeatsSchema = z.object({

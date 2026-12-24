@@ -1,0 +1,456 @@
+{
+  "provenance": "FIFA World Cup, 2026, as played: the group stage as three matchdays, each its own event, then the knockout stage, the round of 32 to the final with the third-place match. Written on 2026-12-24 from published results through the set writer (#2971 slice B), from openfootball's 2026 World Cup file as fetched that day (https://raw.githubusercontent.com/openfootball/worldcup.json/master/2026/worldcup.json): each of the 104 matches' teams, kickoff (the file's local time and UTC offset, turned to UTC), half-time score, score after extra time and, for the five knockout matches level after extra time, the shoot-out score. Home is the side the file lists first. Every one of the 104 results agrees with martj42/international_results (https://raw.githubusercontent.com/martj42/international_results/master/results.csv, fetched the same day), and that source's shoot-outs file (https://raw.githubusercontent.com/martj42/international_results/master/shootouts.csv) names the same winner of every shoot-out (Paraguay over Germany, Morocco over the Netherlands, Egypt over Australia, Switzerland over Colombia); it gives no shoot-out score, so each shoot-out score is openfootball's alone. A game's period 1 is its first half and period 2 the rest of it (second half and any extra time), so the two sum to its score. Matchdays: a team's first, second and third group match are its matchdays 1, 2 and 3, as FIFA numbers a group's matchdays; every group match has both its teams on the same matchday. Groups are the file's. The round of 32's seats (seats.json) are the bracket FIFA published: each match's place by FIFA's match number (73 to 88, in the order the round of 16 pairs them), each team in the group-position seat its group and that match name, and each of the eight best third-placed teams in the third-place seat of the match it played, with its group. No team is ranked or seeded beyond its seat: the file states no ranking, and no odds are sent, since no feed of ours sends them.",
+  "sportLeagueUrlSegment": "world-cup",
+  "providerLeague": {
+    "code": "test-world-cup",
+    "name": "FIFA World Cup test data",
+    "quietAfterMinutes": 150,
+    "typicalGameMinutes": 120,
+    "statCorrectionHours": 1
+  },
+  "documents": [
+    {
+      "file": "001-events.json"
+    },
+    {
+      "file": "002-field.json"
+    },
+    {
+      "file": "003-field.json"
+    },
+    {
+      "file": "004-field.json"
+    },
+    {
+      "file": "005-field.json"
+    },
+    {
+      "file": "006-scores.json",
+      "dueAt": "2026-06-11T21:00:00.000Z"
+    },
+    {
+      "file": "007-scores.json",
+      "dueAt": "2026-06-12T04:00:00.000Z"
+    },
+    {
+      "file": "008-scores.json",
+      "dueAt": "2026-06-12T21:00:00.000Z"
+    },
+    {
+      "file": "009-scores.json",
+      "dueAt": "2026-06-13T03:00:00.000Z"
+    },
+    {
+      "file": "010-scores.json",
+      "dueAt": "2026-06-13T21:00:00.000Z"
+    },
+    {
+      "file": "011-scores.json",
+      "dueAt": "2026-06-14T00:00:00.000Z"
+    },
+    {
+      "file": "012-scores.json",
+      "dueAt": "2026-06-14T03:00:00.000Z"
+    },
+    {
+      "file": "013-scores.json",
+      "dueAt": "2026-06-14T06:00:00.000Z"
+    },
+    {
+      "file": "014-scores.json",
+      "dueAt": "2026-06-14T19:00:00.000Z"
+    },
+    {
+      "file": "015-scores.json",
+      "dueAt": "2026-06-14T22:00:00.000Z"
+    },
+    {
+      "file": "016-scores.json",
+      "dueAt": "2026-06-15T01:00:00.000Z"
+    },
+    {
+      "file": "017-scores.json",
+      "dueAt": "2026-06-15T04:00:00.000Z"
+    },
+    {
+      "file": "018-scores.json",
+      "dueAt": "2026-06-15T18:00:00.000Z"
+    },
+    {
+      "file": "019-scores.json",
+      "dueAt": "2026-06-15T21:00:00.000Z"
+    },
+    {
+      "file": "020-scores.json",
+      "dueAt": "2026-06-16T00:00:00.000Z"
+    },
+    {
+      "file": "021-scores.json",
+      "dueAt": "2026-06-16T03:00:00.000Z"
+    },
+    {
+      "file": "022-scores.json",
+      "dueAt": "2026-06-16T21:00:00.000Z"
+    },
+    {
+      "file": "023-scores.json",
+      "dueAt": "2026-06-17T00:00:00.000Z"
+    },
+    {
+      "file": "024-scores.json",
+      "dueAt": "2026-06-17T03:00:00.000Z"
+    },
+    {
+      "file": "025-scores.json",
+      "dueAt": "2026-06-17T06:00:00.000Z"
+    },
+    {
+      "file": "026-scores.json",
+      "dueAt": "2026-06-17T19:00:00.000Z"
+    },
+    {
+      "file": "027-scores.json",
+      "dueAt": "2026-06-17T22:00:00.000Z"
+    },
+    {
+      "file": "028-scores.json",
+      "dueAt": "2026-06-18T01:00:00.000Z"
+    },
+    {
+      "file": "029-scores.json",
+      "dueAt": "2026-06-18T04:00:00.000Z"
+    },
+    {
+      "file": "030-scores.json",
+      "dueAt": "2026-06-18T18:00:00.000Z"
+    },
+    {
+      "file": "031-scores.json",
+      "dueAt": "2026-06-18T21:00:00.000Z"
+    },
+    {
+      "file": "032-scores.json",
+      "dueAt": "2026-06-19T00:00:00.000Z"
+    },
+    {
+      "file": "033-scores.json",
+      "dueAt": "2026-06-19T03:00:00.000Z"
+    },
+    {
+      "file": "034-scores.json",
+      "dueAt": "2026-06-19T21:00:00.000Z"
+    },
+    {
+      "file": "035-scores.json",
+      "dueAt": "2026-06-20T00:00:00.000Z"
+    },
+    {
+      "file": "036-scores.json",
+      "dueAt": "2026-06-20T02:30:00.000Z"
+    },
+    {
+      "file": "037-scores.json",
+      "dueAt": "2026-06-20T05:00:00.000Z"
+    },
+    {
+      "file": "038-scores.json",
+      "dueAt": "2026-06-20T19:00:00.000Z"
+    },
+    {
+      "file": "039-scores.json",
+      "dueAt": "2026-06-20T22:00:00.000Z"
+    },
+    {
+      "file": "040-scores.json",
+      "dueAt": "2026-06-21T02:00:00.000Z"
+    },
+    {
+      "file": "041-scores.json",
+      "dueAt": "2026-06-21T06:00:00.000Z"
+    },
+    {
+      "file": "042-scores.json",
+      "dueAt": "2026-06-21T18:00:00.000Z"
+    },
+    {
+      "file": "043-scores.json",
+      "dueAt": "2026-06-21T21:00:00.000Z"
+    },
+    {
+      "file": "044-scores.json",
+      "dueAt": "2026-06-22T00:00:00.000Z"
+    },
+    {
+      "file": "045-scores.json",
+      "dueAt": "2026-06-22T03:00:00.000Z"
+    },
+    {
+      "file": "046-scores.json",
+      "dueAt": "2026-06-22T19:00:00.000Z"
+    },
+    {
+      "file": "047-scores.json",
+      "dueAt": "2026-06-22T23:00:00.000Z"
+    },
+    {
+      "file": "048-scores.json",
+      "dueAt": "2026-06-23T02:00:00.000Z"
+    },
+    {
+      "file": "049-scores.json",
+      "dueAt": "2026-06-23T05:00:00.000Z"
+    },
+    {
+      "file": "050-scores.json",
+      "dueAt": "2026-06-23T19:00:00.000Z"
+    },
+    {
+      "file": "051-scores.json",
+      "dueAt": "2026-06-23T22:00:00.000Z"
+    },
+    {
+      "file": "052-scores.json",
+      "dueAt": "2026-06-24T01:00:00.000Z"
+    },
+    {
+      "file": "053-scores.json",
+      "dueAt": "2026-06-24T04:00:00.000Z"
+    },
+    {
+      "file": "054-scores.json",
+      "dueAt": "2026-06-24T21:00:00.000Z"
+    },
+    {
+      "file": "055-scores.json",
+      "dueAt": "2026-06-25T00:00:00.000Z"
+    },
+    {
+      "file": "056-scores.json",
+      "dueAt": "2026-06-25T03:00:00.000Z"
+    },
+    {
+      "file": "057-scores.json",
+      "dueAt": "2026-06-25T22:00:00.000Z"
+    },
+    {
+      "file": "058-scores.json",
+      "dueAt": "2026-06-26T01:00:00.000Z"
+    },
+    {
+      "file": "059-scores.json",
+      "dueAt": "2026-06-26T04:00:00.000Z"
+    },
+    {
+      "file": "060-scores.json",
+      "dueAt": "2026-06-26T21:00:00.000Z"
+    },
+    {
+      "file": "061-scores.json",
+      "dueAt": "2026-06-27T02:00:00.000Z"
+    },
+    {
+      "file": "062-scores.json",
+      "dueAt": "2026-06-27T05:00:00.000Z"
+    },
+    {
+      "file": "063-scores.json",
+      "dueAt": "2026-06-27T23:00:00.000Z"
+    },
+    {
+      "file": "064-scores.json",
+      "dueAt": "2026-06-28T01:30:00.000Z"
+    },
+    {
+      "file": "065-scores.json",
+      "dueAt": "2026-06-28T04:00:00.000Z"
+    },
+    {
+      "file": "066-scores.json",
+      "dueAt": "2026-06-28T21:00:00.000Z"
+    },
+    {
+      "file": "067-scores.json",
+      "dueAt": "2026-06-29T19:00:00.000Z"
+    },
+    {
+      "file": "068-scores.json",
+      "dueAt": "2026-06-29T22:30:00.000Z"
+    },
+    {
+      "file": "069-field.json",
+      "dueAt": "2026-06-30T03:00:00.000Z"
+    },
+    {
+      "file": "070-scores.json",
+      "dueAt": "2026-06-30T03:00:00.000Z"
+    },
+    {
+      "file": "071-field.json",
+      "dueAt": "2026-06-30T19:00:00.000Z"
+    },
+    {
+      "file": "072-scores.json",
+      "dueAt": "2026-06-30T19:00:00.000Z"
+    },
+    {
+      "file": "073-field.json",
+      "dueAt": "2026-06-30T23:00:00.000Z"
+    },
+    {
+      "file": "074-scores.json",
+      "dueAt": "2026-06-30T23:00:00.000Z"
+    },
+    {
+      "file": "075-scores.json",
+      "dueAt": "2026-07-01T03:00:00.000Z"
+    },
+    {
+      "file": "076-field.json",
+      "dueAt": "2026-07-01T18:00:00.000Z"
+    },
+    {
+      "file": "077-scores.json",
+      "dueAt": "2026-07-01T18:00:00.000Z"
+    },
+    {
+      "file": "078-scores.json",
+      "dueAt": "2026-07-01T22:00:00.000Z"
+    },
+    {
+      "file": "079-field.json",
+      "dueAt": "2026-07-02T02:00:00.000Z"
+    },
+    {
+      "file": "080-scores.json",
+      "dueAt": "2026-07-02T02:00:00.000Z"
+    },
+    {
+      "file": "081-scores.json",
+      "dueAt": "2026-07-02T21:00:00.000Z"
+    },
+    {
+      "file": "082-field.json",
+      "dueAt": "2026-07-03T01:00:00.000Z"
+    },
+    {
+      "file": "083-scores.json",
+      "dueAt": "2026-07-03T01:00:00.000Z"
+    },
+    {
+      "file": "084-scores.json",
+      "dueAt": "2026-07-03T05:00:00.000Z"
+    },
+    {
+      "file": "085-scores.json",
+      "dueAt": "2026-07-03T20:00:00.000Z"
+    },
+    {
+      "file": "086-field.json",
+      "dueAt": "2026-07-04T00:00:00.000Z"
+    },
+    {
+      "file": "087-scores.json",
+      "dueAt": "2026-07-04T00:00:00.000Z"
+    },
+    {
+      "file": "088-field.json",
+      "dueAt": "2026-07-04T03:30:00.000Z"
+    },
+    {
+      "file": "089-scores.json",
+      "dueAt": "2026-07-04T03:30:00.000Z"
+    },
+    {
+      "file": "090-scores.json",
+      "dueAt": "2026-07-04T19:00:00.000Z"
+    },
+    {
+      "file": "091-field.json",
+      "dueAt": "2026-07-04T23:00:00.000Z"
+    },
+    {
+      "file": "092-scores.json",
+      "dueAt": "2026-07-04T23:00:00.000Z"
+    },
+    {
+      "file": "093-scores.json",
+      "dueAt": "2026-07-05T22:00:00.000Z"
+    },
+    {
+      "file": "094-field.json",
+      "dueAt": "2026-07-06T02:00:00.000Z"
+    },
+    {
+      "file": "095-scores.json",
+      "dueAt": "2026-07-06T02:00:00.000Z"
+    },
+    {
+      "file": "096-scores.json",
+      "dueAt": "2026-07-06T21:00:00.000Z"
+    },
+    {
+      "file": "097-field.json",
+      "dueAt": "2026-07-07T02:00:00.000Z"
+    },
+    {
+      "file": "098-scores.json",
+      "dueAt": "2026-07-07T02:00:00.000Z"
+    },
+    {
+      "file": "099-scores.json",
+      "dueAt": "2026-07-07T18:00:00.000Z"
+    },
+    {
+      "file": "100-field.json",
+      "dueAt": "2026-07-07T22:00:00.000Z"
+    },
+    {
+      "file": "101-scores.json",
+      "dueAt": "2026-07-07T22:00:00.000Z"
+    },
+    {
+      "file": "102-scores.json",
+      "dueAt": "2026-07-09T22:00:00.000Z"
+    },
+    {
+      "file": "103-field.json",
+      "dueAt": "2026-07-10T21:00:00.000Z"
+    },
+    {
+      "file": "104-scores.json",
+      "dueAt": "2026-07-10T21:00:00.000Z"
+    },
+    {
+      "file": "105-scores.json",
+      "dueAt": "2026-07-11T23:00:00.000Z"
+    },
+    {
+      "file": "106-field.json",
+      "dueAt": "2026-07-12T03:00:00.000Z"
+    },
+    {
+      "file": "107-scores.json",
+      "dueAt": "2026-07-12T03:00:00.000Z"
+    },
+    {
+      "file": "108-scores.json",
+      "dueAt": "2026-07-14T21:00:00.000Z"
+    },
+    {
+      "file": "109-field.json",
+      "dueAt": "2026-07-15T21:00:00.000Z"
+    },
+    {
+      "file": "110-scores.json",
+      "dueAt": "2026-07-15T21:00:00.000Z"
+    },
+    {
+      "file": "111-scores.json",
+      "dueAt": "2026-07-18T23:00:00.000Z"
+    },
+    {
+      "file": "112-scores.json",
+      "dueAt": "2026-07-19T21:00:00.000Z"
+    }
+  ]
+}
