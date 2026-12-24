@@ -24,7 +24,6 @@ import {
   TiebreakerKind,
   type ContestTiebreaker,
   type SeasonSlotPoll,
-  BackgroundJobSubjectKind,
 } from '@poolmaster/shared/domain';
 import { PredictionService, type GamePicksView } from '../../../packages/core-api/src/modules/selections/prediction-service';
 import type { SubmittedWeek } from '../../../packages/core-api/src/modules/notifications';
@@ -661,7 +660,7 @@ describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved 
 
     expect(context.week.writtenJobs.slice(beforeVoid)).toEqual([reopenVoidedWeeksJob(sportEvent.id, input.contestId)]);
     expect(context.eventResults.marked).toEqual([[sportEvent.id]]);
-    expect(context.eventResults.jobs).toEqual([[eventRebuildJob(sportEvent.id), eventLiveStandingsJob(sportEvent.id)]]);
+    expect(context.eventResults.jobs).toEqual([[ eventLiveStandingsJob(sportEvent.id)]]);
     // One wake for the reopen job and one for the results step's, both written in the void's unit of work.
     expect(context.wakes.mock.calls.length - wakesBeforeVoid).toBe(2);
   });
@@ -673,16 +672,6 @@ describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved 
 
     expect(await service.voidUnplayedGamePicks(sportEvent.id)).toEqual({ voidedCount: 0, contestCount: 0 });
   });
-});
-
-const eventRebuildJob = (sportEventId: string) => ({
-  type: BackgroundJobType.REBUILD_LEADERBOARDS,
-  payload: { subject: 'EVENT', id: sportEventId },
-  dedupeKey: `${BackgroundJobType.REBUILD_LEADERBOARDS}:EVENT:${sportEventId}`,
-  sportEventId,
-  runAt: undefined,
-  start: SYSTEM_START,
-  subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: sportEventId },
 });
 
 const reopenVoidedWeeksJob = (sportEventId: string, contestId: string) => ({
@@ -703,52 +692,25 @@ const eventLiveStandingsJob = (sportEventId: string) => ({
   start: SYSTEM_START,
 });
 
-const contestRebuildJob = (contestId: string) => ({
-  type: BackgroundJobType.REBUILD_LEADERBOARDS,
-  payload: { subject: 'CONTEST', id: contestId },
-  dedupeKey: `${BackgroundJobType.REBUILD_LEADERBOARDS}:CONTEST:${contestId}`,
-  runAt: undefined,
-  start: SYSTEM_START,
-  subject: { kind: BackgroundJobSubjectKind.CONTEST, id: contestId },
-});
-
-describe('PredictionService — what follows a week that moves status, from the domain event map (#1435, #1946)', () => {
-  it('writes the contest\'s rebuild job with the submitted week and wakes the runner once, and writes none when a submit is refused or repeats', async () => {
+describe('PredictionService — what follows a week that moves status, from the domain event map (#1435, #1946, #3114)', () => {
+  it('writes no job and wakes nothing when a week is submitted, sent back to draft or saved, since a read computes the contest\'s board (#3114)', async () => {
     const context = setup();
     await context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.thursday, 3)] });
     await expectRefused(context.service.submitGamePicks(context.input), 'PREDICTION_WEEK_INCOMPLETE', 409);
-    expect(context.week.writtenJobs).toEqual([]);
-    expect(context.wakes).not.toHaveBeenCalled();
-
     await submitFullWeek(context);
-    expect(context.week.writtenJobs).toEqual([contestRebuildJob(context.contest.id)]);
-    expect(context.wakes).toHaveBeenCalledTimes(1);
-
     await context.service.submitGamePicks(context.input);
-    expect(context.week.writtenJobs).toEqual([contestRebuildJob(context.contest.id)]);
-    expect(context.wakes).toHaveBeenCalledTimes(1);
-  });
-
-  it('writes the contest\'s rebuild job with a change that sends a submitted week back to draft, and none with a save that keeps a draft a draft', async () => {
-    const context = setup();
-    await context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.thursday, 3)] });
-    expect(context.week.writtenJobs).toEqual([]);
-
-    await submitFullWeek(context);
     await context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, 3)] });
     expect(context.weekStatus()).toBe(ContestEntryStatus.DRAFT);
-    expect(context.week.writtenJobs).toEqual([contestRebuildJob(context.contest.id), contestRebuildJob(context.contest.id)]);
-    expect(context.wakes).toHaveBeenCalledTimes(2);
-  });
 
-  it('writes no rebuild for a save that leaves a submitted week submitted', async () => {
-    const context = setup();
-    await submitFullWeek(context);
-    await context.service.saveGamePicks({
-      ...context.input, picks: [context.pick(context.games.thursday, 2), context.pick(context.games.sunday, 3)],
-    });
-    expect(context.week.writtenJobs).toEqual([contestRebuildJob(context.contest.id)]);
-    expect(context.wakes).toHaveBeenCalledTimes(1);
+    const kept = setup();
+    await submitFullWeek(kept);
+    await kept.service.saveGamePicks({ ...kept.input, picks: [kept.pick(kept.games.thursday, 2), kept.pick(kept.games.sunday, 3)] });
+    expect(kept.weekStatus()).toBe(ContestEntryStatus.SUBMITTED);
+
+    for (const { week, wakes } of [context, kept]) {
+      expect(week.writtenJobs).toEqual([]);
+      expect(wakes).not.toHaveBeenCalled();
+    }
   });
 
   it('wakes nothing when the submit\'s write fails, so no follow-up runs for a week that was never submitted', async () => {

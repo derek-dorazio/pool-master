@@ -17,7 +17,7 @@ import { loadedOffsetOf, playedThrough, readCommittedSet, sendDocumentSet, SendO
 import { PrismaClient } from '@prisma/client';
 import { sideLineBody } from '../support/match-requests';
 import { awaitJobsIdle, must, SEASON_DATABASE_URL, sleep } from './harness';
-import { awaitPickRoom, contestFromSetup, enter, entrySlotOf, pickRoster, SCHEDULE_AHEAD_MS, seasonCast } from './journey';
+import { awaitPickRoom, contestFromSetup, enter, entrySlotOf, openFindings, pickRoster, SCHEDULE_AHEAD_MS, seasonCast } from './journey';
 import { SeasonRun } from './run';
 
 const SET = 'american-football-2026-nfl-playoffs/nfl';
@@ -134,6 +134,9 @@ test('scores and settles an entry on the played NFL playoffs from the NFL\'s def
   }
   await awaitJobsIdle(a, since);
   expect((await must(getEvent({ client: a, path: { eventId } }), 'Read the playoffs')).event.status).toBe('COMPLETED');
+  // Each round's slot completes dated by its played games, and the EVENTS document sent again after
+  // dates the round where those games are, so no completed slot is reported as changed (#3715).
+  expect((await openFindings(a)).filter((finding) => finding.kind === 'SLOT_CHANGED_AFTER_COMPLETED')).toEqual([]);
 
   // --- The Super Bowl's quarter scores (#772): Seattle 3-0, 9-0, 12-0 and 29-13 -------------------
   const bracketOf = async () => (await must(getEventBracket({ client: a, path: { eventId } }), 'Read the bracket')).matches;

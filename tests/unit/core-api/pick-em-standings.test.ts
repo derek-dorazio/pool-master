@@ -30,8 +30,6 @@ import { loadPickEmWeekStandings } from '../../../packages/core-api/src/modules/
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { ContestOperationError, ContestService } from '../../../packages/core-api/src/modules/contests/service';
 import { expectDefined } from '../../support/expect-defined';
-import { placeOnStoredBoard, storeUnderOlderBoardFormat } from '../../support/in-memory-leaderboard-snapshots';
-import { LEADERBOARD_BOARD_FORMAT } from '../../../packages/core-api/src/modules/contests/leaderboard-snapshots';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { InMemoryGamePicks } from '../../support/in-memory-game-picks';
 import { fakeSquaresRepo } from '../../support/repo-fakes';
@@ -641,29 +639,6 @@ describe('ContestService.livePositionsOfMany — pick\'em', () => {
     expect((await context.contestService.livePositionsOfMany([context.contest.id])).get(context.contest.id)).toEqual([]);
   });
 
-  it('gives a cup the stored pick\'em board\'s places while it is current, rather than computing the board again (#1575)', async () => {
-    const context = setup();
-    context.play(context.week1Games.g1, MatchSide.HOME, 24, 17);
-    await context.leaderboard();
-    // Cara's place on the stored board only: a computed board would rank her third.
-    placeOnStoredBoard(context.world.leaderboardSnapshots, context.contest.id, 'entry-cara', 2);
-    const cara = expectDefined(context.world.entries.get('entry-cara')).squadId;
-
-    expect((await context.contestService.livePositionsOfMany([context.contest.id])).get(context.contest.id)).toContainEqual({ squadId: cara, position: 2 });
-  });
-
-  it('computes the pick\'em board again, rather than answering from the stored one, when that was stored under an older board format (#1761)', async () => {
-    const context = setup();
-    context.play(context.week1Games.g1, MatchSide.HOME, 24, 17);
-    const computed = await context.leaderboard();
-    // A place only the stored board holds: a read answering from it would show it.
-    placeOnStoredBoard(context.world.leaderboardSnapshots, context.contest.id, 'entry-cara', 2);
-    storeUnderOlderBoardFormat(context.world.leaderboardSnapshots, context.contest.id);
-
-    expect(await context.leaderboard()).toEqual(computed);
-    expect([...context.world.leaderboardSnapshots.rows.values()].map((row) => row.boardFormat)).toEqual([LEADERBOARD_BOARD_FORMAT]);
-  });
-
   it('places each entry by its squad once a week is under way, from its played games', async () => {
     const context = setup();
     context.play(context.week1Games.g1, MatchSide.HOME, 24, 17);
@@ -763,44 +738,18 @@ describe('ContestService.listMyLeagueEntries — a live contest\'s places', () =
     expect(shown.map((entry) => [entry.entryId, entry.displayPosition])).toEqual([['entry-alice', 'T1'], ['entry-alice-2', 'T3']]);
   });
 
-  it('asks once for the stale stored boards of the viewer\'s live contests to be rebuilt, rather than computing them on every read and never storing them (#1788)', async () => {
+  it('gives a row the place the leaderboard shows, after a later result too, since both read the one board (#3114)', async () => {
     const context = setup();
     context.play(context.week1Games.g1, MatchSide.HOME, 24, 17);
     const { teammate } = onAlicesTeam(context);
     await context.leaderboard();
-    storeUnderOlderBoardFormat(context.world.leaderboardSnapshots, context.contest.id);
-
-    const mine = flatMyEntries(await context.contestService.listMyLeagueEntries(context.contest.leagueId, teammate.id));
-
-    expect(mine.places).toContainEqual({ entryId: 'entry-alice', position: 1, tied: true, displayPosition: 'T1', isOut: false });
-    expect(context.world.leaderboardRebuildsAsked).toEqual([[context.contest.id]]);
-  });
-
-  it('asks for no rebuild when the stored board is current, or when none is stored, since a contest no one has viewed is computed on its first view', async () => {
-    const context = setup();
-    context.play(context.week1Games.g1, MatchSide.HOME, 24, 17);
-    const { teammate } = onAlicesTeam(context);
-
-    await context.contestService.listMyLeagueEntries(context.contest.leagueId, teammate.id);
-    await context.leaderboard();
-    await context.contestService.listMyLeagueEntries(context.contest.leagueId, teammate.id);
-
-    expect(context.world.leaderboardRebuildsAsked).toEqual([]);
-  });
-
-  it('answers from the leaderboard\'s stored board while it is current, so a row shows the place the leaderboard shows', async () => {
-    const context = setup();
-    context.play(context.week1Games.g1, MatchSide.HOME, 24, 17);
-    const { teammate } = onAlicesTeam(context);
-    await context.leaderboard();
-    // A result the stored board has not been rebuilt for yet: the leaderboard still shows T1.
     context.play(context.week1Games.g2, MatchSide.AWAY, 10, 13);
 
     const mine = flatMyEntries(await context.contestService.listMyLeagueEntries(context.contest.leagueId, teammate.id));
     const board = await context.leaderboard();
 
-    expect(mine.places.find((place) => place.entryId === 'entry-alice')).toEqual({ entryId: 'entry-alice', position: 1, tied: true, displayPosition: 'T1', isOut: false });
-    expect(board.entries.find((entry) => entry.entryId === 'entry-alice')?.displayPosition).toBe('T1');
+    const shown = expectDefined(board.entries.find((entry) => entry.entryId === 'entry-alice'));
+    expect(mine.places.find((place) => place.entryId === 'entry-alice')).toMatchObject({ position: shown.position, displayPosition: shown.displayPosition });
   });
 });
 

@@ -13,7 +13,7 @@
  */
 import { ContestEntryStatus, contestEntrySlotStatus } from '@poolmaster/shared/domain';
 import { BatchedRead, batchedByIds, batchedByKey, withReads } from '../../core/batched-read';
-import type { ContestLeaderboardSnapshotRead, ContestServiceDeps } from './service';
+import type { ContestServiceDeps } from './service';
 
 /**
  * A batched read of rows by entry and event: one read across every entry and event asked for,
@@ -55,11 +55,6 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
   );
   const participants = batchedByIds((ids) => deps.participants.findByIds(ids), (participant) => participant.id);
   const fieldRows = batchedByIds((ids) => deps.fieldRows.findByIds(ids), (row) => row.id);
-  // A fan-out reads each contest's default board, one read for all of them.
-  const defaultSnapshots = new BatchedRead<string, ContestLeaderboardSnapshotRead | null>(async (contestIds) => {
-    const found = new Map((await deps.leaderboardSnapshots.findDefaultsByContests(contestIds)).map((snapshot) => [snapshot.contestId, snapshot]));
-    return contestIds.map((contestId) => found.get(contestId) ?? null);
-  });
   return {
     ...deps,
     contests: withReads(deps.contests, { findById: async (id) => (await contests.load([id])).at(0) ?? null }),
@@ -91,9 +86,6 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
     },
     participants: { findByIds: (ids) => participants.load(ids) },
     fieldRows: { findByIds: (ids) => fieldRows.load(ids) },
-    leaderboardSnapshots: withReads(deps.leaderboardSnapshots, {
-      find: (key) => (key.contestSeasonSlotId === null ? defaultSnapshots.load(key.contestId) : deps.leaderboardSnapshots.find(key)),
-    }),
     eventParticipants: deps.eventParticipants.batchedFieldReads(),
   };
 }

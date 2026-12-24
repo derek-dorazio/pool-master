@@ -1,18 +1,11 @@
 /**
- * ETag and 304 for the polled leaderboards (#1436), from the stored board's identity rather than
- * a hash of the body: an unchanged poll is answered without serializing the board at all.
- *
- * A stored board is the same for every reader of the contest, so its version and the moment it
- * began computing name it. The moment is part of the tag because a dropped board starts again at
- * version 1. The access check runs before this, so a reader turned away never gets a 304.
+ * ETag and 304 for the polled leaderboards (#1436), from the board's identity rather than a hash
+ * of the body: an unchanged poll is answered without serializing the board at all. The tag is the
+ * leaderboard cache's (#3114): the hash of the key of the board sent, the same on every task. The
+ * access check runs before this, so a reader turned away never gets a 304.
  */
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { LeaderboardRead } from './service';
-
-/** The strong ETag of a stored board. */
-export function leaderboardEtag(read: Pick<LeaderboardRead<unknown>, 'version' | 'computedFrom'>): string {
-  return `"lb-${read.version}-${read.computedFrom.getTime()}"`;
-}
 
 /** Whether an If-None-Match header names this tag, or any tag (`*`). */
 export function ifNoneMatchHas(header: string | undefined, etag: string): boolean {
@@ -33,7 +26,7 @@ export function sendLeaderboard<Board>(
   read: LeaderboardRead<Board>,
   toResponse: (read: LeaderboardRead<Board>) => unknown,
 ): FastifyReply {
-  const etag = leaderboardEtag(read);
+  const { etag } = read;
   reply.header('ETag', etag);
   if (ifNoneMatchHas(request.headers['if-none-match'], etag)) return reply.code(304).send();
   return reply.send(toResponse(read));

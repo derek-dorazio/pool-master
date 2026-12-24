@@ -37,8 +37,8 @@ const entry = buildContestEntryDto({ id: 'entry-1', contestId: 'contest-1', name
 const MY_PLACE = { entryId: 'entry-1', position: 3, tied: true, displayPosition: 'T3', isOut: false };
 const totals = { submittedEntryCount: 2, enteredSquadCount: 2, allEntryCount: 3 };
 const me = authUser('user-1');
-const read = <Board>(board: Board) => ({ version: 4, computedFrom: AT, board });
-const etag = `"lb-4-${AT.getTime()}"`;
+const etag = '"lb-board-key-hash"';
+const read = <Board>(board: Board) => ({ etag, board });
 
 /** The lock and first start the service computes for contest-1 (#2015, #3079). */
 const CONTEST_START = new Date('2026-04-09T11:40:00.000Z');
