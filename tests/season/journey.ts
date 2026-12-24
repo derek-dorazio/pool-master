@@ -290,6 +290,25 @@ export async function seasonCast(run: SeasonRun, label: string): Promise<readonl
   return leagues;
 }
 
+/**
+ * One more member for a cast league (test code), for a row whose scenario needs more members than
+ * the cast's three: registered, invited by email, joined through the invitation the email carries,
+ * and given a team, as the cast's own members are.
+ */
+export async function joinCastLeague(run: SeasonRun, league: CastLeague, key: string): Promise<Member> {
+  const account = await register(run.baseUrl, key, Date.now().toString(36));
+  const person = { email: account.email, ...await signIn(run.baseUrl, account.username, PASSWORD) };
+  const sent = await must(sendLeagueInvitations({ client: league.commissioner.client, path: { id: league.leagueId }, body: { emails: [person.email] } }), `Invite ${key} to ${league.name}`);
+  const invitation = sent.sent.find((each) => each.email?.toLowerCase() === person.email);
+  if (!invitation) throw new Error(`No invitation to ${league.name} went to ${person.email}`);
+  const emailed = await awaitMail(run.mail, person.email, (mail) => mail.text.includes(invitation.inviteCode));
+  if (!emailed) throw new Error(`${person.email} has no email carrying their invitation to ${league.name}`);
+  await must(acceptInvitation({ client: person.client, body: { inviteCode: invitation.inviteCode } }), `${key} joins ${league.name}`);
+  const member: Member = { key, email: person.email, client: person.client, squadId: await teamIn(person, league.leagueId, key) };
+  league.members.push(member);
+  return member;
+}
+
 /** A member's active team in a league, made if they have none yet. */
 async function teamIn(person: { client: Client; userId: string }, leagueId: string, key: string): Promise<string> {
   const own = async () => (await must(listLeagueSquads({ client: person.client, path: { id: leagueId } }), 'List the teams')).squads
