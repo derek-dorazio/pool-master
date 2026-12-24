@@ -3593,6 +3593,12 @@
       "key": "DrawPool",
       "now": 0,
       "reason": "retired by #3075"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findCoverageMode",
+      "now": 0,
+      "reason": "retired by #3075"
     }
   ]
 }

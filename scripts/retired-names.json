@@ -557,7 +557,8 @@
     "notEligible": "epic #3715: #3715: RosterSyncCounts.notPlaced",
     "findResultsVersions": "epic #3089: #3688: SportEventRepository.findFieldKey (the field cache key, with the field and participant versions)",
     "EVENT_FIELD_CACHE_TTL_MS": "epic #3089: #3688: the event field cache has no TTL; it is kept at its versions (VersionedReadCache)",
-    "DrawPool": "epic #2971: #3075: RosterPickPool, answered from the template's coverage mode by rosterPickPoolOf"
+    "DrawPool": "epic #2971: #3075: RosterPickPool, answered from the template's coverage mode by rosterPickPoolOf",
+    "findCoverageMode": "epic #2971: #3075: ContestConfiguration.coverageMode, read with the configuration"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1115,5 +1116,6 @@
   "notEligible": 0,
   "findResultsVersions": 0,
   "EVENT_FIELD_CACHE_TTL_MS": 0,
-  "DrawPool": 0
+  "DrawPool": 0,
+  "findCoverageMode": 0
 }

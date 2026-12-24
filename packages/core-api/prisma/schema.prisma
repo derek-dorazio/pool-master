@@ -3873,8 +3873,8 @@ model ContestConfigTemplate {
   /// Source: MIGRATION | ADMIN (contest setups screen). Write: UPDATED.
   maxEntriesPerSquad     Int?                       @map("max_entries_per_squad")
   /// How a contest made from the template covers its slot definitions (#2010). A contest reads its
-  /// own coverage mode here, through its configuration (`findCoverageMode`), so the mode cannot
-  /// change once a contest was made from the template (422, #2971).
+  /// own coverage mode here, through its configuration (`ContestConfiguration.coverageMode`), so
+  /// the mode cannot change once a contest was made from the template (422, #2971).
   /// Source: MIGRATION | ADMIN (contest setups screen, until a contest is made from it). Write: UPDATED.
   coverageMode           PrismaTemplateCoverageMode @map("coverage_mode")
   /// The template's scoring (#2018): a contest made from it copies the row.
