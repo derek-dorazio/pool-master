@@ -143,7 +143,11 @@ export interface CurrentSeasonCandidate {
   id: string;
   startsAt: Date;
   endsAt: Date;
-  /** Whether any event the sync made is in it (slice 7 moves this to its slots). */
+  /**
+   * Whether any event the sync made is in it (slice 7 moves this to its slots). The repository
+   * answers it for Seasons that start after now, the only ones `currentSeasonOf` reads it for
+   * (#3752); a Season begun or over answers false.
+   */
   hasSyncedEvent: boolean;
 }
 

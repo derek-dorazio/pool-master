@@ -188,6 +188,13 @@ async function startDaemon(runId) {
       LOG_LEVEL: process.env.LOG_LEVEL || 'warn',
       NODE_V8_COVERAGE: functionalServerV8CoverageDir,
       OPENAPI_EXPORT: 'false',
+      // #1181, #3769 — set here, on the server the suites call, so a file run by jest directly gets them too.
+      // The public reads (event pages, sport leagues, templates, sports) are not kept: the
+      // tests read an event page right after the event write that changes it.
+      PUBLIC_READ_CACHE_TTL_MS: process.env.PUBLIC_READ_CACHE_TTL_MS || '0',
+      // #3114 — a board whose results moved is computed before it answers: the tests read a board
+      // right after the write that changes it, so no earlier board is served while it computes.
+      LEADERBOARD_CACHE_MAX_STALE_MS: process.env.LEADERBOARD_CACHE_MAX_STALE_MS || '0',
       // #847 — every suite calls from 127.0.0.1, so the per-address password reset limits
       // (5 and 10 a minute) would refuse the shared daemon's later suites. Their refusal is
       // covered in tests/unit/core-api/password-reset.test.ts.

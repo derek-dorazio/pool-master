@@ -11,6 +11,7 @@ import type { NextSeasonCreate } from '@poolmaster/shared/db';
 import { PrismaSportLeaguePageReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-page-reader';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { expectSameStatementCount } from '../query-scaling';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { selectSyncProvider, syncLeagueTo, syncMappingIdOf, syncSeasonsTo } from '../../support/league-sync';
 import { keyedSlotDefinitionId, mapEventToProvider } from '../../support/event-edition';
@@ -42,6 +43,9 @@ async function seasonedLeague() {
   return { league, mappingId, s2025, s2026, s2027 };
 }
 
+/** A moment in the 2025 Season of `seasonedLeague`, with its 2026 and 2027 Seasons still ahead. */
+const IN_2025 = new Date('2025-06-01T00:00:00.000Z');
+
 /** One event in `seasonId`, kept under the provider's id for it as the sync makes one when `synced`, else a test event with none. */
 async function eventIn(sportLeagueId: string, seasonId: string, synced: boolean) {
   const prisma = getPrisma();
@@ -61,13 +65,14 @@ describe('PrismaSportLeagueSeasonRepository', () => {
     expect(otherMapping.map((season) => season.providerSeasonId)).toEqual([null, null, null]);
   });
 
-  it('reads each league\'s current Season and its Seasons\' spans, marking only a Season the sync has made an event in', async () => {
+  it('reads each league\'s current Season and its Seasons\' spans, marking only a Season still ahead that the sync has made an event in', async () => {
     const { league, s2025, s2026, s2027 } = await seasonedLeague();
     await eventIn(league.id, s2026, true);
     await eventIn(league.id, s2027, false);
+    // The app's client, so the index check plans the read: it walks no table (#3752).
     const repository = new PrismaSportLeagueSeasonRepository(getAppPrisma());
 
-    const facts = (await repository.findCurrentSeasonFacts()).find((row) => row.sportLeagueId === league.id);
+    const facts = (await repository.findCurrentSeasonFacts(IN_2025)).find((row) => row.sportLeagueId === league.id);
 
     expect(facts?.currentSeasonId).toBe(s2025);
     expect(facts?.seasons.map((season) => [season.id, season.hasSyncedEvent])).toEqual(expect.arrayContaining([[s2025, false], [s2026, true], [s2027, false]]));
@@ -80,14 +85,60 @@ describe('PrismaSportLeagueSeasonRepository', () => {
     await eventIn(league.id, s2026, true);
     const repository = new PrismaSportLeagueSeasonRepository(getAppPrisma());
 
-    const facts = await repository.findCurrentSeasonFactsOfLeague(league.id);
+    const facts = await repository.findCurrentSeasonFactsOfLeague(league.id, IN_2025);
 
     expect(facts?.sportLeagueId).toBe(league.id);
     expect(facts?.currentSeasonId).toBe(s2025);
     expect(facts?.seasons.map((season) => [season.id, season.hasSyncedEvent])).toEqual(expect.arrayContaining([[s2025, false], [s2026, true], [s2027, false]]));
     expect(facts?.seasons).toHaveLength(3);
     expect(facts?.seasons.map((season) => season.id)).not.toContain(other.s2025);
-    expect(await repository.findCurrentSeasonFactsOfLeague(randomUUID())).toBeNull();
+    expect(await repository.findCurrentSeasonFactsOfLeague(randomUUID(), IN_2025)).toBeNull();
+  });
+
+  it('answers no synced event for a Season under way or over, though the sync made events in it: the rule reads that only of a Season ahead, so those Seasons\' events are never read (#3752)', async () => {
+    const { league, s2025, s2026, s2027 } = await seasonedLeague();
+    await eventIn(league.id, s2025, true);
+    await eventIn(league.id, s2026, true);
+    const repository = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+
+    const inThe2026Season = await repository.findCurrentSeasonFactsOfLeague(league.id, new Date('2026-06-01T00:00:00.000Z'));
+
+    expect(inThe2026Season?.seasons.map((season) => [season.id, season.hasSyncedEvent])).toEqual(expect.arrayContaining([[s2025, false], [s2026, false], [s2027, false]]));
+  });
+
+  it('reads the current-Season facts in the same statements for 2 leagues as for 20, and for a league with 2 Seasons behind it full of synced events as for 20', async () => {
+    const repository = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+    const leagueIds = new Set<string>();
+    await expectSameStatementCount({
+      seed: async (leagues: number) => {
+        leagueIds.clear();
+        for (let index = 0; index < leagues; index += 1) {
+          const { league, s2026 } = await seasonedLeague();
+          await eventIn(league.id, s2026, true);
+          leagueIds.add(league.id);
+        }
+      },
+      call: () => repository.findCurrentSeasonFacts(IN_2025),
+      // The seeded leagues whose Season ahead reads as one the sync has made an event in.
+      rowsShown: (facts) => facts.filter((row) => leagueIds.has(row.sportLeagueId) && row.seasons.some((season) => season.hasSyncedEvent)).length,
+    });
+    await expectSameStatementCount({
+      seed: async (pastSeasons: number) => {
+        const prisma = getPrisma();
+        const sport = await prisma.sport.findUniqueOrThrow({ where: { sport: Sport.BASKETBALL }, select: { id: true } });
+        const league = await prisma.sportLeague.create({
+          data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(Sport.BASKETBALL), sportId: sport.id, name: `Long League ${randomUUID().slice(0, 8)}` },
+        });
+        const mappingId = await syncLeagueTo(prisma, league.id, 'nba');
+        const years = Array.from({ length: pastSeasons }, (_unused, index) => 2000 + index);
+        const seasonIds = await syncSeasonsTo(prisma, league.id, mappingId, [...years, 2030]);
+        for (const seasonId of seasonIds) await eventIn(league.id, seasonId, true);
+        return league.id;
+      },
+      call: (sportLeagueId) => repository.findCurrentSeasonFactsOfLeague(sportLeagueId, IN_2025),
+      // Every Season behind is read for its span alone: only the one ahead reads as synced.
+      rowsShown: (facts) => (facts?.seasons.filter((season) => !season.hasSyncedEvent).length ?? 0),
+    });
   });
 
   it('moves each league\'s current Season as told, clears one to null, and writes nothing for no changes', async () => {
