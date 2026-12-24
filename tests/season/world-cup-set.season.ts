@@ -12,7 +12,7 @@
 import { getContest, getContestLeaderboard, getEvent, getEventBracket, getPickEmLeaderboard, listEventRounds, releaseEvent, runContestDraw } from '@poolmaster/contract/sdk';
 import { ContestStatus } from '@poolmaster/shared/domain';
 import { PrismaClient } from '@prisma/client';
-import { loadCommittedSet, openFindingsLeft, playCommittedSet } from './committed-set';
+import { dueMomentsOf, loadCommittedSet, openFindingsLeft, playCommittedSet } from './committed-set';
 import { must, SEASON_DATABASE_URL } from './harness';
 import { contestFromSetup, enter, entrySlotOf, pickSlot, seasonCast } from './journey';
 import { SeasonRun } from './run';
@@ -96,9 +96,10 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
   expect(dealt.entries.map((entry) => entry.status)).toEqual(['SUBMITTED', 'SUBMITTED']);
 
   // --- The tournament is played, then the pick'em settles -----------------------------------------
-  // The whole set plays in one pass, so each start is restated once (a second pass would restate the
-  // finished matchdays' starts again, a change to a COMPLETED slot).
-  await playCommittedSet(a, committed, new Date(Date.now() - 60_000));
+  // The whole played set is sent once, as the QA load sends it: no World Cup round is reseeded, so
+  // nothing waits on a round before it (#3715), and one send of 112 documents stays well inside the
+  // root admin's request limit, where 92 sends of the set through each due moment do not (#3227).
+  await playCommittedSet(a, committed, new Date(Date.now() - 60_000), dueMomentsOf(committed).slice(-1));
   // Nothing is left open.
   expect(await openFindingsLeft(a)).toEqual([]);
   expect((await must(getEvent({ client: a, path: { eventId: matchdayId } }), 'Read matchday 1')).event.status).toBe('COMPLETED');
