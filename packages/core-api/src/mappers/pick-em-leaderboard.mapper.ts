@@ -84,9 +84,9 @@ export interface PickEmBoardGameRow {
   sides: WeekGameSide[];
 }
 
-/** A stored leaderboard (#1435) as the API answers it: the board it holds, mapped by `toPickEmLeaderboardResponse` when computed. */
-export function toPickEmLeaderboardSnapshotResponse(snapshot: { board: PickEmLeaderboardResponse }): PickEmLeaderboardResponse {
-  return snapshot.board;
+/** A leaderboard read (#3114) as the API answers it: the board it holds, mapped by `toPickEmLeaderboardResponse` when it was computed. */
+export function toPickEmLeaderboardReadResponse(read: { board: PickEmLeaderboardResponse }): PickEmLeaderboardResponse {
+  return read.board;
 }
 
 export function toPickEmLeaderboardResponse(model: PickEmLeaderboardModel): PickEmLeaderboardResponse {

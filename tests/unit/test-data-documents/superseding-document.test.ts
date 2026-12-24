@@ -4,23 +4,22 @@ import { supersedingDocument } from '@poolmaster/test-data-documents/superseding
 
 const SETS = join(__dirname, '../../../packages/test-data-documents/sets');
 const nflPlayoffs = () => readDocumentSet(join(SETS, 'american-football-2026-nfl-playoffs', 'nfl'));
+const nbaPlayoffs = () => readDocumentSet(join(SETS, 'basketball-2026-nba-playoffs', 'nba'));
 const allDue = () => true;
 
 describe('supersedingDocument (#3715)', () => {
+  // The NFL playoffs set sends box scores after every round's scores, so none of its scores is
+  // left out; the NBA playoffs set has scores straight after scores (#3721).
   it('sends a played set\'s field and score documents in the order their moments came, skipping only a document the next due one of its own sync restates', () => {
-    const set = nflPlayoffs();
-    const skipped = set.documents.flatMap((entry, index) => {
+    const skipped = [nflPlayoffs(), nbaPlayoffs()].flatMap((set) => set.documents.flatMap((entry, index) => {
       const later = supersedingDocument(set.documents, index, allDue);
-      return later === null ? [] : [[entry.file, later.file]];
-    });
+      return later === null ? [] : [{ file: entry.file, later: later.file, next: set.documents[index + 1]?.file }];
+    }));
 
     // Each round's FIELD is sent after the scores before it, so a reseeded round is placed from a final round.
-    expect(skipped.some(([file]) => file.endsWith('-field.json'))).toBe(false);
+    expect(skipped.some(({ file }) => file.endsWith('-field.json'))).toBe(false);
     // Only scores followed straight by more of the same event's scores are left out.
-    expect(skipped.every(([file, later]) => {
-      const at = set.documents.findIndex((entry) => entry.file === file);
-      return set.documents[at + 1]?.file === later && file.endsWith('-scores.json');
-    })).toBe(true);
+    expect(skipped.every(({ file, later, next }) => next === later && file.endsWith('-scores.json'))).toBe(true);
     expect(skipped.length).toBeGreaterThan(0);
   });
 

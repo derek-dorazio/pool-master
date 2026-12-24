@@ -938,7 +938,7 @@ describe('game scores from a provider', () => {
     // which read the event once more and stop there: this event's automatic lifecycle is off, so its
     // slot and its status hold. A match going live moves no lock (only a Game cancelled does, #3117),
     // so no lock is read. The live scores are results a board reads: the event's new results
-    // version and its rebuild, one write each for the batch (#3113). Ceilings (§9B).
+    // version and its live standings job, one write each for the batch (#3113). Ceilings (§9B).
     expectCountsWithin(statementCounts(statements), [
       // The batch's shoot-outs taken off its side results (#2046), in one statement.
       ['DELETE sport_event_round_match_game_side_result_period_scores', 1],
@@ -1100,12 +1100,10 @@ describe('game scores from a provider', () => {
 
     await publish(externalId, finals, { sportEventId: event.id });
     const [batch] = await since();
-    const rebuilds = await getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.REBUILD_LEADERBOARDS, sportEventId: event.id } });
     await publish(externalId, finals, { sportEventId: event.id });
 
     // Its results once for the batch, and once more with the event status the finals moved.
     expect(batch).toBeGreaterThan(0);
-    expect(rebuilds).toBe(0);
     expect(await since()).toEqual([batch]);
   });
 

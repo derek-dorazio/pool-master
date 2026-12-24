@@ -193,7 +193,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
   const contestLeague = leagueScope(membershipRepo, leagueOfContest(contestRepo));
   // Every write here is refused in an inactive league (#2692).
   const writableContestLeague = requireWritableLeague(opts.leagues, leagueOfContest(contestRepo));
-  // #2089 — the same league for a leaderboard, which is answered from its stored board: the
+  // #2089 — the same league for a leaderboard, which is answered from its kept board: the
   // league comes from the contest's own row, the one read the service needs while the board is
   // current, so a poll reads nothing more of the contest.
   const leaderboardLeague = leagueScope(membershipRepo, leagueOfContestRow(contestRepo));

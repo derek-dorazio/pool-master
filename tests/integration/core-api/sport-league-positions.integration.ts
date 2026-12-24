@@ -52,7 +52,7 @@ describe('the migration that makes play a league fact', () => {
     }
   });
 
-  it('seeds the NFL\'s eight positions in display order, only QB, RB, WR and TE field-eligible, each with its BALLDONTLIE code on the NFL\'s mapping', async () => {
+  it('seeds the NFL\'s positions in display order, only QB, RB, WR and TE field-eligible, each with its BALLDONTLIE code on the NFL\'s mapping, K also as PK (#3721)', async () => {
     const positions = await getPrisma().sportLeaguePosition.findMany({
       where: { sportLeagueId: NFL_SPORT_LEAGUE_ID },
       orderBy: { displayOrder: 'asc' },
@@ -61,9 +61,11 @@ describe('the migration that makes play a league fact', () => {
 
     expect(positions.map((position) => [position.code, position.isFieldEligible])).toEqual([
       ['QB', true], ['RB', true], ['WR', true], ['TE', true], ['FB', false], ['K', false], ['P', false], ['LB', false],
+      ...['CB', 'DT', 'DE', 'OT', 'S', 'G', 'C', 'DB', 'OG', 'LS', 'OL', 'SS', 'DL', 'FS', 'NT', 'ATH'].map((code) => [code, false]),
     ]);
     for (const position of positions) {
-      expect(position.providerCodes.map((code) => [code.providerCode, code.sportLeagueProviderMapping.providerLeague.code])).toEqual([[position.code, 'nfl']]);
+      const codes = position.code === 'K' ? ['K', 'PK'] : [position.code];
+      expect(position.providerCodes.map((code) => [code.providerCode, code.sportLeagueProviderMapping.providerLeague.code]).sort((left, right) => left[0].localeCompare(right[0]))).toEqual(codes.map((code) => [code, 'nfl']));
     }
   });
 });
@@ -166,7 +168,7 @@ describe('GET /api/v1/sport-leagues/{sportLeagueId}/positions', () => {
 
     expect(response.statusCode).toBe(200);
     const { positions } = SportLeaguePositionListResponseSchema.parse(response.json());
-    expect(positions.map((position) => position.code)).toEqual(['QB', 'RB', 'WR', 'TE', 'FB', 'K', 'P', 'LB']);
+    expect(positions.map((position) => position.code)).toEqual(['QB', 'RB', 'WR', 'TE', 'FB', 'K', 'P', 'LB', 'CB', 'DT', 'DE', 'OT', 'S', 'G', 'C', 'DB', 'OG', 'LS', 'OL', 'SS', 'DL', 'FS', 'NT', 'ATH']);
     expect(positions[0]).toEqual({
       id: expect.any(String),
       code: 'QB',

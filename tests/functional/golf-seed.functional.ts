@@ -1,10 +1,14 @@
 import { deleteTestSportLeagues, TEST_DEFINITION_KEY } from '../support/test-slots';
 import {
+  getEventBracket,
   listEventParticipants,
+  listEventRounds,
   listParticipants,
   listSportLeagues,
 } from '@poolmaster/contract/sdk';
-import { ProviderCode, Sport } from '@poolmaster/shared/domain';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { isAtPlace, MatchStatus, PeriodUnit, ProviderCode, Sport } from '@poolmaster/shared/domain';
 import { LoadAction, LoadMode, LoadSubject, type LoadRow } from '../../packages/core-api/scripts/seed-golf/load-report';
 import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';
 import { seedDateOffsetDays, shiftedEventDates } from '../../packages/core-api/scripts/seed-golf/seed-golf-data';
@@ -15,13 +19,16 @@ import {
   type SportDataFieldEntry,
   type SportDataFile,
 } from '../../packages/core-api/scripts/seed-golf/sport-data-file';
-import { addRunSportLeague, buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, seedContestFixture, type RegisteredUserContext, inCurrentSeason, seasonEvents, createTestEvent } from './builders';
+import { addRunSportLeague, buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, seedContestFixture, type RegisteredUserContext, inCurrentSeason, seasonEvents, createTestEvent, roundSlotDefinitionIds } from './builders';
 import { disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { sportLeagueRowDefaults } from '../support/league-profiles';
+import { EVERY_GAME_PLAYED, tagBoxScores } from '../support/sport-test-seed';
 import { sportRowKeys } from '../support/sport-rows';
 import { sportPlay } from '../support/sport-play';
 import { syncLeagueTo } from '../support/league-sync';
+import { dtoSideTeam, withHomeAwayRead } from '../support/match-requests';
+import { MatchSide } from '../support/match-sides';
 
 // Loading a test data file through the real admin API: a test seed a commissioner can build
 // contests on, its players bound to their feed ids, a test slate, and a second run that changes nothing.
@@ -87,6 +94,7 @@ beforeAll(async () => {
   await db.sport.upsert({ where: { sport: Sport.GOLF }, create: { sport: Sport.GOLF, ...sportRowKeys(Sport.GOLF) }, update: {} });
   await db.sport.upsert({ where: { sport: Sport.HORSE_RACING }, create: { sport: Sport.HORSE_RACING, ...sportRowKeys(Sport.HORSE_RACING) }, update: {} });
   await db.sport.upsert({ where: { sport: Sport.BASKETBALL }, create: { sport: Sport.BASKETBALL, ...sportRowKeys(Sport.BASKETBALL) }, update: {} });
+  await db.sport.upsert({ where: { sport: Sport.FOOTBALL }, create: { sport: Sport.FOOTBALL, ...sportRowKeys(Sport.FOOTBALL) }, update: {} });
   admin = await buildRegisteredUser({ displayName: 'Load Admin' });
   await promoteToRootAdmin(admin);
 });
@@ -344,6 +352,89 @@ describe('Binding a test player\'s feed ids as the test seed loads', () => {
     await expect(db.participant.count({ where: { name: `${prefix}-known Golfer 2` } })).resolves.toBe(0);
     const event = expectDefined((await eventsOf(expectDefined(await leagueNamed(league)).id, 2026))[0]);
     expect((await fieldOf(event.id)).has(`${prefix} Synced Spelling`)).toBe(true);
+  });
+});
+
+describe('Loading the NFL playoffs test seed through the admin API', () => {
+  // The checked-in file, its names and keys tagged with this run so the suite cleans up after it.
+  const prefix = `${RUN}-nfl`;
+  const league = `NFL ${prefix}`;
+  const playoffs = `${prefix} NFL Playoffs`;
+  const getClient = () => Promise.resolve(admin.client);
+  // Release refuses an event that has started by the server's clock, so the seed is dated from today.
+  const now = new Date();
+  const tagged = (key: string | null) => (key === null ? null : `${prefix}-${key}`);
+  function nflSeed(): SportDataFile {
+    const file = parseSportDataFile(JSON.parse(readFileSync(join(__dirname, '../../packages/core-api/scripts/seed-golf/american-football-2026-nfl-playoffs-test.json'), 'utf8')));
+    file.scope.sportLeagues = [league];
+    const [nfl] = file.sportLeagues;
+    nfl.name = league;
+    for (const player of nfl.players) player.key = expectDefined(tagged(player.key));
+    for (const event of nfl.events) {
+      event.name = playoffs;
+      for (const entry of event.field) entry.player = expectDefined(tagged(entry.player));
+      for (const match of event.matches ?? []) match.sides = match.sides.map((side) => ({ ...side, player: tagged(side.player) }));
+    }
+    tagBoxScores(nfl, (key) => expectDefined(tagged(key)));
+    return file;
+  }
+
+  it('releases the playoffs with reseeded Divisional and conference rounds and every result entered, the Seahawks winning the Super Bowl, then skips on a second run', async () => {
+    await addSportLeague(league, Sport.FOOTBALL);
+    const stored = expectDefined(await leagueNamed(league, Sport.FOOTBALL));
+    // As the NFL's migration gives it: a postseason definition per round, each reseeded and of four
+    // quarters, the Super Bowl FINAL.
+    const quarters = { unit: PeriodUnit.QUARTER, count: 4 };
+    const definitionIds = await roundSlotDefinitionIds(stored.id, [
+      { slotKind: 'ROUND_OF_16', pairing: 'RESEEDED', periods: quarters },
+      { slotKind: 'QUARTERFINAL', pairing: 'RESEEDED', periods: quarters },
+      { slotKind: 'SEMIFINAL', pairing: 'RESEEDED', periods: quarters },
+      { slotKind: 'FINAL', pairing: 'RESEEDED', periods: quarters },
+    ]);
+    // And its two conferences, the seed groups the file names each Wild Card and Divisional game by.
+    const db = getFunctionalPrisma();
+    const { sportLeagueCompetitionId } = await db.sportLeagueCompetitionSlot.findUniqueOrThrow({ where: { id: definitionIds[0] }, select: { sportLeagueCompetitionId: true } });
+    await db.sportLeagueCompetitionSeedGroup.createMany({
+      data: ['AFC', 'NFC'].map((code, index) => ({
+        sportLeagueId: stored.id, sportLeagueCompetitionId, code, name: code, description: `The ${code}'s playoff teams.`, orderIndex: index + 1, namedPerSeason: false,
+      })),
+    });
+    const applied = await loadSportData(nflSeed(), { getClient, now, mode: LoadMode.APPLY, resultsThrough: EVERY_GAME_PLAYED });
+    // Every team, and each roster player a box score names (#2031) bound to its feed id; no player rows
+    // to pick from, as the league has no player-pick template, and every game's box score entered.
+    // Mason Rudolph's BALLDONTLIE id is the Packers' too: a feed numbers teams and players apart (#3721).
+    expect(counts(applied)).toEqual({
+      'SPORT_LEAGUE SKIP': 1, 'PLAYER ADD': 159, 'PLAYER UPDATE': 159, 'PLAYER CONFLICT': 1, 'EVENT ADD': 1, 'FIELD ADD': 1, 'BRACKET ADD': 1, 'BOX_SCORE ADD': 1,
+      // The run's own league has no playing positions, so it takes no test data roster (#3225).
+      'ROSTER SKIP': 1,
+    });
+    const event = expectDefined((await eventsOf(stored.id, 2026)).find((row) => row.name === playoffs));
+    // The event plays round n in the file's nth round slot.
+    const rounds = expectDefined((await listEventRounds({ client: admin.client, path: { eventId: event.id } })).data).rounds;
+    expect(rounds.map((round) => round.slot.slotKind)).toEqual(['ROUND_OF_16', 'QUARTERFINAL', 'SEMIFINAL', 'FINAL']);
+    const nameOf = new Map([...(await fieldOf(event.id)).entries()].map(([name, row]) => [row.id, name]));
+    const { matches } = expectDefined((await getEventBracket({ client: admin.client, path: { eventId: event.id } })).data);
+    const at = (roundNumber: number, matchNumber: number) =>
+      expectDefined(matches.find((match) => isAtPlace(match, { roundNumber, matchNumber })));
+    const sides = ([roundNumber, matchNumber]: readonly [number, number]) => {
+      const match = at(roundNumber, matchNumber);
+      return [dtoSideTeam(match, 2), dtoSideTeam(match, 1)].map((id) => (id === null ? null : nameOf.get(id)));
+    };
+
+    expect(matches.every((match) => match.status === MatchStatus.COMPLETED)).toBe(true);
+    // Each conference's 1 seed meets its lowest seed left, as the 2025 season's Divisional round did.
+    expect(([[2, 1], [2, 2], [2, 3], [2, 4]] as const).map(sides)).toEqual([
+      ['Denver Broncos', 'Buffalo Bills'],
+      ['New England Patriots', 'Houston Texans'],
+      ['Seattle Seahawks', 'San Francisco 49ers'],
+      ['Chicago Bears', 'Los Angeles Rams'],
+    ]);
+    // A second reseed places the conference championships: the better seed left hosts.
+    expect(([[3, 1], [3, 2]] as const).map(sides)).toEqual([['Denver Broncos', 'New England Patriots'], ['Seattle Seahawks', 'Los Angeles Rams']]);
+    expect(sides([4, 1])).toEqual(['New England Patriots', 'Seattle Seahawks']);
+    expect(withHomeAwayRead(at(4, 1))).toMatchObject({ winnerSide: MatchSide.AWAY, homeScore: 13, awayScore: 29, isNeutralSite: true });
+
+    expect(changes(await loadSportData(nflSeed(), { getClient, now, mode: LoadMode.APPLY, resultsThrough: EVERY_GAME_PLAYED }))).toEqual([]);
   });
 });
 
