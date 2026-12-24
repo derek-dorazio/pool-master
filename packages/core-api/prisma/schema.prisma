@@ -6218,8 +6218,10 @@ enum PrismaSlotKind {
   TOURNAMENT
 }
 
-/// How one meeting of two sides in a slot is decided (#2002): one game, a best-of series, or
-/// goals over two legs. Mirrors the domain `SeriesFormat`.
+/// How one meeting of two sides in a slot is decided (#2002): one game, a best-of series (the side
+/// past half its Games won), or goals over its legs (AGGREGATE: once every leg is final, a level
+/// aggregate by the last leg's shoot-out, #3839). Decided only by `seriesStandingOf`. Mirrors the
+/// domain `SeriesFormat`.
 enum PrismaSeriesFormat {
   SINGLE_GAME
   BEST_OF

@@ -65,7 +65,8 @@ import {
   compareScores,
   gameNumbered,
   gameScoreOf,
-  gameWinnerSideNumber,
+  matchScoreOf,
+  seriesGameStateOf,
   shootoutScoreOf,
   getSportDefinition,
   periodNoun,
@@ -191,14 +192,9 @@ export function storedResultSides(match: SportEventRoundMatch, result: ResultSid
   const gameOne = gameNumbered(match, 1);
   return result.sides.map(({ sideNumber }) => ({
     sideNumber,
-    score: match.slot.seriesGames === 1 ? (gameOne === null ? null : gameScoreOf(gameOne, sideNumber)) : seriesWinsOf(match, sideNumber),
+    score: match.slot.seriesGames === 1 ? (gameOne === null ? null : gameScoreOf(gameOne, sideNumber)) : matchScoreOf(match, sideNumber),
     shootoutScore: match.slot.seriesGames === 1 && gameOne !== null ? shootoutScoreOf(gameOne, sideNumber) : null,
   }));
-}
-
-/** A series side's Games won, as stored. */
-function seriesWinsOf(match: SportEventRoundMatch, sideNumber: number): number {
-  return match.games.filter((game) => gameWinnerSideNumber(game) === sideNumber).length;
 }
 
 /** A single game's status the feed states, for its status owner to write (#3748). */
@@ -225,9 +221,10 @@ function resultChangeOf(sportEventId: string, match: SportEventRoundMatch): Resu
 /**
  * Whether the match already holds this result: completed, the same winner, and each side's score
  * (and a single game's shoot-out) the same. A repeated sync writes nothing; a result that differs
- * on a completed match is a correction. A series compares its Game wins, so a Game's score
- * corrected without changing the series' Game wins is no correction. That is deliberate while
- * contests score a series on its wins; one that reads a series' per-Game scores must compare them here.
+ * on a completed match is a correction. A series compares its series score (`matchScoreOf`): a
+ * best-of series its Game wins, so a Game's score corrected without changing them is no
+ * correction here; a tie over legs its goals over the legs, so a leg corrected that moves the
+ * aggregate is one, though the winner stands (#3839).
  */
 export function holdsResult(match: SportEventRoundMatch, result: ResultSides): boolean {
   if (match.status !== MatchStatus.COMPLETED || winnerSideNumberOf(match) !== result.winnerSideNumber) return false;
@@ -586,7 +583,9 @@ export class MatchResultService {
       // tournament's group matchday plays none (`playsKnockoutRounds`, #2241), so its games end level
       // where their slot lets them.
       inBracket: playsKnockoutRounds(match.slot.slotKind) && !formsNoBracket(bracket, linksOn),
-      canEndTied: match.slot.canEndTied,
+      // A slot's canEndTied is its games'. A match of more Games never ends level as a whole: a
+      // best-of series has a winner, and a tie level on goals goes to its last leg's shoot-out (#3839).
+      canEndTied: match.slot.seriesGames === 1 && match.slot.canEndTied,
     }) ?? describeWalkoverPeriods(match, ending);
     if (scoreProblem) {
       this.deps.logger?.warn({ sportEventId, ...place, scoreProblem }, 'Refused a match result with invalid scores');
@@ -898,11 +897,9 @@ export class MatchResultService {
    */
   private seriesResultAfter(sportEventId: string, match: SportEventRoundMatch, game: SportEventRoundMatchGame, sideNumber: number, written: { score: number | null; shootoutScore: number | null }): MatchResultInput | null {
     const place = matchPlaceOf(match);
-    const corrected = { ...game, sideResults: game.sideResults.map((result) => (result.sideNumber === sideNumber ? { ...result, score: written.score, shootoutScore: written.shootoutScore } : result)) };
-    const count = seriesStandingOf(match, match.games.map((each) => {
-      const after = each.id === game.id ? corrected : each;
-      return { id: after.id, status: after.status, winnerSideNumber: gameWinnerSideNumber(after) };
-    }));
+    // The Game as the correction leaves it, its shoot-out included: a tie level on goals is decided by the last leg's (#3839).
+    const corrected = withSideScores(game, [{ sideNumber, score: written.score, shootoutScore: written.shootoutScore }], game.status, game.completedAt);
+    const count = seriesStandingOf(match, match.games.map((each) => seriesGameStateOf(each.id === game.id ? corrected : each)));
     if (count === null) {
       this.deps.logger?.warn({ sportEventId, ...place, gameId: game.id }, 'Refused a side\'s final that leaves its series with more decided games than it can have');
       throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })}'s result cannot be saved: the series would have more decided games than it can have.`, 'MATCH_RESULT_INVALID', 422);
@@ -914,7 +911,7 @@ export class MatchResultService {
     }
     // A series' wins are counted from its Games, so a decided series that keeps its winner holds its result already (`holdsResult`).
     if (match.status === MatchStatus.COMPLETED && winnerSideNumberOf(match) === count.winnerSideNumber) return null;
-    return { winnerSideNumber: count.winnerSideNumber, sides: [...count.wins].map(([side, wins]) => ({ sideNumber: side, score: wins, shootoutScore: null })), ending: match.ending };
+    return { winnerSideNumber: count.winnerSideNumber, sides: [...count.scores].map(([side, score]) => ({ sideNumber: side, score, shootoutScore: count.shootoutScores?.get(side) ?? null })), ending: match.ending };
   }
 
   /**

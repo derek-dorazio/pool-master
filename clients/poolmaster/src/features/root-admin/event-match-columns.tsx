@@ -37,7 +37,7 @@ export function eventMatchColumns() {
     }),
     columnHelper.accessor('score', {
       header: 'Score',
-      meta: { info: 'Home first, then away; in a series, games won. Blank until either side scores.', type: { kind: 'text' } },
+      meta: { info: 'Home first, then away; in a best-of series, games won; in a tie over legs, goals over the legs. Blank until either side scores.', type: { kind: 'text' } },
     }),
     columnHelper.accessor('completedAt', {
       header: 'Last result',

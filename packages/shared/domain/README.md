@@ -75,7 +75,7 @@ are covered by the `sports/` row, not one row each.
 | A seed group's name to show (a region's name this Season) | `bracket-seats.ts` | `seedGroupNameOf`; the Season's name, else the group's; read, never copied onto a match |
 | A bracket's final rounds | `bracket-final.ts` | `finalRoundNumbers` |
 | Where a match is (round and number) | `match-place.ts` | `matchPlaceOf`, `compareMatchPlaces` |
-| A match's sides, winner, scores, home and away | `match-sides.ts` | `winningSide`, `matchScoreOf`, `homeAwayOf` |
+| A match's sides, winner, scores, home and away | `match-sides.ts` | `winningSide`, `matchScoreOf`, `seriesScoresOf`, `homeAwayOf` |
 | A match's completion time and venue from its Games | `match-games.ts` | `matchCompletedAt` |
 | Unplayed match statuses and voided picks | `match-status.ts` | `isMatchUnplayed`, `gamePickVoidReasonOf` |
 | A called-off round (counts for nobody): a field round's FIELD Match, any round by its Matches | `match-status.ts` | `isRoundCalledOff`, `isRoundOfMatchesCalledOff` (#3679) |

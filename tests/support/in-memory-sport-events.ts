@@ -90,8 +90,8 @@ import { sportRowKeys } from './sport-rows';
 const T0 = new Date('2026-01-01T00:00:00.000Z');
 
 /** A round's slot as the round read gives it (#2006). */
-function roundSlotOf({ id, slotDefinitionId, name, slotKind, weekNumber, seriesGames, pairing }: SportLeagueSeasonSlot, periods: SlotPeriods | null, isNeutralSite: boolean): SportEventRoundSlot {
-  return { seasonSlotId: id, slotDefinitionId, name, slotKind, weekNumber, seriesGames, pairing, canEndTied: false, isNeutralSite, squaresEligible: true, periods, tiebreakerMatchId: null };
+function roundSlotOf({ id, slotDefinitionId, name, slotKind, weekNumber, seriesGames, seriesFormat, pairing }: SportLeagueSeasonSlot, periods: SlotPeriods | null, isNeutralSite: boolean): SportEventRoundSlot {
+  return { seasonSlotId: id, slotDefinitionId, name, slotKind, weekNumber, seriesGames, seriesFormat, pairing, canEndTied: false, isNeutralSite, squaresEligible: true, periods, tiebreakerMatchId: null };
 }
 
 /** A Game read back, as a database hands it: a copy, its side results in side order. */

@@ -1510,12 +1510,15 @@ final against its standing override, in the same one read of the batch's overrid
 decided single game's result is then the winner the side scores that stand name. A series is
 counted from its Games by one function (`seriesStandingOf`): the score sync counts it from the Games
 its batch leaves, and a root admin's corrected final on a series Game counts it again in the same
-write, so a correction that decides a series, or turns its winner, writes that result at once.
+write, so a correction that decides a series, or turns its winner, writes that result at once. It
+counts by the slot's series format (#3839): a best-of series by Games won, a tie over legs
+(`AGGREGATE`) by goals over its legs once every leg is final, a level aggregate by the last leg's
+shoot-out, which the sync keeps on that leg whatever the leg's own score.
 Where the Games, as the feed states them, do not fit a series (more decided games than it can
-have, whether it is in play or decided, or a decided series they leave with no winner), the series
-keeps what it has and `SERIES_GAMES_DO_NOT_FIT` (WARNING) is raised on the event and our series
-match, with the Games the feed gives a winner as its count; the finding reads the series' length
-from the match. Only a score sync that counts that match's Games and finds them fitting again
+have, whether it is in play or decided, a decided series they leave with no winner, or a tie with
+a leg cancelled), the series keeps what it has and `SERIES_GAMES_DO_NOT_FIT` (WARNING) is raised on
+the event and our series match, with the Games that count toward it as its count (won, or a tie's
+legs played); the finding reads the series' length and format from the match. Only a score sync that counts that match's Games and finds them fitting again
 resolves it (#3656).
 
 Every automatic write of such a fact asks one function, `decideAutoWrite`
