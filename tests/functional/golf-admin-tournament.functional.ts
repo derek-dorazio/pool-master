@@ -271,7 +271,8 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     expect(scored.rounds[0].golf).toMatchObject({ strokes: 70, scoreToPar: -1 });
     expect(scored.standing?.golf).toMatchObject({ eventScoreToPar: -1 });
 
-    // An admin's upload of the round is previewed against the fed scores: a read, naming each row's golfer.
+    // The upload preview answers for a fed round, though its apply refuses one (#3781): here it only
+    // keeps the preview's response under contract, until #3781 moves that check to a test event.
     const preview = await previewEventGolfRoundScores({ throwOnError: false, client: c, path: { eventId, roundNumber: 1 }, body: { rows: [{ participantId: scored.participantId, strokes: 65, scoreToPar: -1, thru: 18, status: 'FINISHED' }] } });
     expect(preview.response?.status).toBe(200);
     expect(expectMatchesSchema(GolfRoundScorePreviewResponseSchema, preview.data).rollup.unresolved).toBe(0);
