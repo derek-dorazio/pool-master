@@ -50,7 +50,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
   type TestUserResult,
-  withoutJsonBodyHeaders, integrationAdapters, integrationBoxScoreScoring, integrationSyncFindings, getAppPrisma } from '../helpers';
+  withoutJsonBodyHeaders, integrationAdapters, integrationBoxScoreScoring, integrationSyncFindings } from '../helpers';
 import { createSlottedEvent } from '../../support/slotted-events';
 
 const YEAR = 2026;
