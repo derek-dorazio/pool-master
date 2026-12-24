@@ -1,13 +1,14 @@
 import {
-  loadContestLeaderboardEntries,
   loadContestScoringConfiguration,
+  loadEventPicks,
+  submittedLeaderboardEntries,
   loadEventField,
   scoreContestField,
   toParticipantScores,
 } from '../../../packages/core-api/src/modules/contests/contest-leaderboard-reads';
 import type { ContestScoringSettings } from '@poolmaster/shared/domain';
-import { GameSideStatus, ContestType, MatchFormat, PeriodUnit, ScoringFamily, SlotKind, Sport, SportEventParticipantStatus, SportEventStatus, type ParticipantStandingStatus } from '@poolmaster/shared/domain';
-import type { FieldRound, SportEventParticipantView } from '@poolmaster/shared/db';
+import { ContestEntryStatus, GameSideStatus, ContestType, MatchFormat, PeriodUnit, ScoringFamily, SlotKind, Sport, SportEventParticipantStatus, SportEventStatus, type ParticipantStandingStatus } from '@poolmaster/shared/domain';
+import type { ContestEntryWithSquad, FieldRound, SportEventParticipantView } from '@poolmaster/shared/db';
 import type { FieldScoringEvent, FieldScoringEventRead } from '../../../packages/core-api/src/modules/scoring-families/scoring-family-module';
 import { SportEventParticipantService } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
 import { stubInstance } from '../../support/stub-instance';
@@ -16,7 +17,6 @@ import { golfRound, golfStanding } from '../../support/golf-rounds';
 import {
   fakeContestConfigurationRepo,
   fakeContestEntryPickRepo,
-  fakeContestEntryRepo,
 } from '../../support/repo-fakes';
 
 /** A golf contest's scoring: the to-par total, 8 for an unplayed round. */
@@ -27,12 +27,6 @@ const GOLF_SCORING: ContestScoringSettings = { scoringDefinition: 'STROKES_TO_PA
 
 /** A golf contest covering its tournament's one slot. */
 const CONTEST = { id: 'contest-1', coveredSlotDefinitionIds: ['def-tournament'] };
-/** A roster contest covering the event's one slot; each entry's one row sits on it (#2016). */
-const ROSTER_CONTEST = {
-  id: 'contest-1',
-  contestType: ContestType.TIERED,
-  coveredSlots: [{ ...buildCoveredSlot({ sportEventId: 'event-1' }), contestSeasonSlotId: 'contest-slot-1' }],
-};
 
 describe('contest leaderboard reads', () => {
   it('reads no scoring configuration for a contest that has none', async () => {
@@ -67,29 +61,47 @@ describe('contest leaderboard reads', () => {
     });
   });
 
-  it('reads only the entries that submitted the scored event and gives an entry with no picks an empty list', async () => {
-    const entries = fakeContestEntryRepo({
-      findByContestWithSquad: jest.fn().mockResolvedValue([
-        { id: 'entry-1', entryNumber: 1, name: 'One', squadId: 'squad-1', squadName: 'Squad One', slots: [{ contestSeasonSlotId: 'contest-slot-1', status: 'SUBMITTED' }] },
-        { id: 'entry-2', entryNumber: 2, name: 'Two', squadId: 'squad-2', squadName: 'Squad Two', slots: [{ contestSeasonSlotId: 'contest-slot-1', status: 'SUBMITTED' }] },
-      ]),
+  it('lists only the entries that submitted the event\'s entry slot, each with its picks in that event, and gives an entry with no picks an empty list', async () => {
+    const at = new Date('2026-05-29T12:00:00.000Z');
+    const entry = (id: string, squadName: string, status: ContestEntryStatus): ContestEntryWithSquad => ({
+      id, contestId: 'contest-1', squadId: `squad-${id}`, squadName, entryNumber: 1, name: id, createdAt: at, updatedAt: at,
+      slots: [{ contestSeasonSlotId: 'contest-slot-1', status }],
     });
     const pickedAt = new Date('2026-05-30T12:00:00.000Z');
-
-    const rows = await loadContestLeaderboardEntries({
-      entries,
+    const picks = await loadEventPicks({
       picks: fakeContestEntryPickRepo({
         findByEntriesAndEvents: jest.fn().mockResolvedValue([
           { id: 'pick-1', entryId: 'entry-1', sportEventId: 'event-1', sportEventParticipantId: 'sep-1', pickedAt },
+          { id: 'pick-2', entryId: 'entry-1', sportEventId: 'event-2', sportEventParticipantId: 'sep-9', pickedAt },
         ]),
       }),
-    }, ROSTER_CONTEST, 'event-1');
+    }, ['entry-1', 'entry-2', 'entry-3'], ['event-1', 'event-2']);
 
-    expect(entries.findByContestWithSquad).toHaveBeenCalledWith('contest-1', { submittedFor: 'contest-slot-1' });
+    const rows = submittedLeaderboardEntries(
+      [entry('entry-1', 'Squad One', ContestEntryStatus.SUBMITTED), entry('entry-2', 'Squad Two', ContestEntryStatus.SUBMITTED), entry('entry-3', 'Squad Three', ContestEntryStatus.DRAFT)],
+      { sportEventId: 'event-1', entrySlotId: 'contest-slot-1' },
+      picks.inField,
+    );
+
     expect(rows.map((row) => [row.id, row.squad.name, row.picks])).toEqual([
       ['entry-1', 'Squad One', [{ id: 'pick-1', sportEventParticipantId: 'sep-1', pickedAt }]],
       ['entry-2', 'Squad Two', []],
     ]);
+  });
+
+  it('keeps a Season team with no row in an event\'s field apart from the picks that score, by event and entry, and gives the entry no pick to score there', async () => {
+    const pickedAt = new Date('2026-05-30T12:00:00.000Z');
+    const outside = { id: 'pick-9', entryId: 'entry-1', sportEventId: 'event-2', sportEventParticipantId: null, pickedAt, seasonTeam: { sportLeagueSeasonTeamId: 'season-team-1', participantId: 'team-1', participantName: 'Erie' } };
+    const picks = await loadEventPicks({
+      picks: fakeContestEntryPickRepo({
+        findByEntriesAndEvents: jest.fn().mockResolvedValue([{ id: 'pick-9', entryId: 'entry-1', sportEventId: 'event-1', sportEventParticipantId: 'sep-1', pickedAt }, outside]),
+      }),
+    }, ['entry-1'], ['event-1', 'event-2']);
+
+    expect(picks.inField.get('event-1')?.get('entry-1')).toEqual([{ id: 'pick-9', sportEventParticipantId: 'sep-1', pickedAt }]);
+    expect(picks.inField.get('event-2')?.get('entry-1')).toBeUndefined();
+    expect(picks.outsideField.get('event-2')?.get('entry-1')).toEqual([outside]);
+    expect(picks.outsideField.get('event-1')).toBeUndefined();
   });
 
   it('scores a golfer by their event to-par, and leaves a golfer with no standing unscored', () => {

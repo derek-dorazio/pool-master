@@ -22,7 +22,7 @@ import type {
   ReminderCheck,
   SeasonSlotOfSeason,
 } from '@poolmaster/shared/db';
-import { type LeagueStatus, contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestWithPreset, compareInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SeasonSlotStatus, type SlotKind, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, SquadStatus, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
+import { type LeagueStatus, contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestWithPreset, compareInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SeasonSlotStatus, type SlotKind, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, SquadStatus, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach, type TemplateCoverageMode } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
 import { neverOpeningDraft } from './never-opening-draft';
 import { slotLockedWhere, slotLockingWithinWhere } from './prisma-lock';
@@ -39,14 +39,20 @@ import type { RowLocks } from './row-locks';
 
 /**
  * The order a contest's covered slots are read in: by their event's start, then the slot's own
- * start, so a contest's events come in the order they are played. An event's own slots are put in
- * play order after the read by `inPlayOrder`, since a slot not scheduled yet has no start (#2287).
+ * start, then id, so the read is the same every time. Their play order is `inPlayOrder`'s, applied
+ * after the read: a slot not scheduled yet has no start (#2287), and two events may share one.
  */
 export const COVERED_SLOT_ORDER: Prisma.ContestSeasonSlotOrderByWithRelationInput[] = [
   { seasonSlot: { eventSlot: { sportEvent: { startDate: 'asc' } } } },
   { seasonSlot: { startsAt: { sort: 'asc', nulls: 'last' } } },
   { sportLeagueSeasonCompetitionSlotId: 'asc' },
 ];
+
+/**
+ * How a contest covers its Season's slots, read from its template (#2971): the one select every
+ * read of a contest's coverage mode joins, so there is one place it is read from.
+ */
+export const TEMPLATE_COVERAGE_MODE_SELECT = { coverageMode: true } as const satisfies Prisma.ContestConfigTemplateSelect;
 
 /**
  * What `inPlayOrder` reads of a covered Season slot: what the one play order reads
@@ -71,22 +77,30 @@ type PlayOrderRow = {
   };
 };
 
+/** What a covered slot is ordered with: its event, or itself while no event plays it. */
+function playGroupOf(seasonSlot: PlayOrderRow['seasonSlot']): string {
+  if (seasonSlot.eventSlot === null) return seasonSlot.id;
+  return seasonSlot.eventSlot.sportEventId;
+}
+
 /**
- * Covered slots read in `COVERED_SLOT_ORDER`, put in the order they are played (#2016, #2287): the
- * events in that order, and an event's own slots in the one play order (`compareInPlayOrder`:
- * phase, competition, then the slot within it), which holds before the sync has scheduled a slot
- * or built its rounds. A slot no event plays stays where it was read.
+ * Covered slots put in the order they are played (#2016, #2287, #2971), whatever order they were
+ * read in: an event's slots together, in the one play order (`compareInPlayOrder`: phase,
+ * competition, then the slot within it), and the events, with each slot no event plays yet, in
+ * the play order of their first slots. So a contest crossing from one competition to the next
+ * reads its group stage before its knockout though both events are given one start, and its first
+ * covered slot, where its entries' rows sit, never moves with a date.
  */
 export function inPlayOrder<T extends PlayOrderRow>(rows: readonly T[]): T[] {
-  const eventRank = new Map<string, number>();
-  const keyed = rows.map((row, index) => {
-    const { id, startsAt, isTestData, definition, eventSlot } = row.seasonSlot;
-    if (eventSlot !== null && !eventRank.has(eventSlot.sportEventId)) eventRank.set(eventSlot.sportEventId, index);
-    const group = eventSlot === null ? index : (eventRank.get(eventSlot.sportEventId) ?? index);
-    return { row, index, group, place: { id, startsAt, isTestData, ...definition, ...slotPlaceOf(definition) } };
-  });
+  const keyed = rows.map((row) => {
+    const { id, startsAt, isTestData, definition } = row.seasonSlot;
+    return { row, group: playGroupOf(row.seasonSlot), place: { id, startsAt, isTestData, ...definition, ...slotPlaceOf(definition) } };
+  }).sort((a, b) => compareInPlayOrder(a.place, b.place));
+  // Sorted, so a group is first met at its first slot in play order: a set keeps that order.
+  const rank = new Map([...new Set(keyed.map(({ group }) => group))].map((group, index) => [group, index]));
+  // A stable sort: within a group the play order stands.
   return keyed
-    .sort((a, b) => a.group - b.group || compareInPlayOrder(a.place, b.place))
+    .sort((a, b) => Number(rank.get(a.group)) - Number(rank.get(b.group)))
     .map(({ row }) => row);
 }
 
@@ -217,6 +231,14 @@ export class PrismaContestRepository implements ContestRepository {
         return event === undefined ? [] : [[event.id, { sportEventId: event.id, resultsVersion: event.resultsVersion, scheduleVersion: event.scheduleVersion }] as const];
       })).values()],
     }));
+  }
+
+  async findCoverageMode(id: string): Promise<TemplateCoverageMode | null> {
+    const row = await this.prisma.contest.findUnique({
+      where: { id },
+      select: { configuration: { select: { template: { select: TEMPLATE_COVERAGE_MODE_SELECT } } } },
+    });
+    return row?.configuration?.template.coverageMode ?? null;
   }
 
   async findById(id: string): Promise<Contest | null> {
@@ -675,6 +697,8 @@ export class PrismaContestRepository implements ContestRepository {
       const removed = [...new Set(contest.coveredSlots.flatMap((slot) => (slot.sportEventId === null ? [] : [slot.sportEventId])))]
         .filter((eventId) => !sportEventIds.includes(eventId));
       if (removed.length > 0) {
+        // A Season-team pick (#2971) is of no one event, and is dealt only once the contest is
+        // past Set up, so none is here to remove.
         await tx.contestEntryPick.deleteMany({
           where: { entry: { contestId: id }, sportEventParticipant: { sportEventId: { in: removed } } },
         });
@@ -723,6 +747,7 @@ export class PrismaContestRepository implements ContestRepository {
     await forgettingReads([ReadMemoKey.contestConfiguration, ReadMemoKey.contest], () => this.prisma.$transaction(async (tx) => {
       await this.locks.contest(id);
       await tx.contestEntryPick.deleteMany({ where: { entry: { contestId: id } } });
+      await tx.contestEntrySeasonTeamPick.deleteMany({ where: { entry: { contestId: id } } });
       await tx.contestEntry.deleteMany({ where: { contestId: id } });
       await deleteContestConfigurations(tx, { contestId: id });
       await tx.contest.delete({ where: { id } });
@@ -746,6 +771,7 @@ export class PrismaContestRepository implements ContestRepository {
       // The same child-first order `delete` takes, for every draft of the batch at once.
       const contestId = { in: drafts.map((draft) => draft.id) };
       await tx.contestEntryPick.deleteMany({ where: { entry: { contestId } } });
+      await tx.contestEntrySeasonTeamPick.deleteMany({ where: { entry: { contestId } } });
       await tx.contestEntry.deleteMany({ where: { contestId } });
       await deleteContestConfigurations(tx, { contestId });
       await tx.contest.deleteMany({ where: { id: contestId } });

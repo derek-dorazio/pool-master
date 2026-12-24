@@ -57,7 +57,7 @@ describe('field row mappers', () => {
   };
 
   it('gives a bare field row null ranking, odds, seed, valuation, standing and race, and no rounds', () => {
-    const dto = mapSportEventParticipantToDto({ entry, participant: scottie, valuation: null, handValues: { tierOverrideId: null, priceOverrideId: null }, standing: null, fieldResults: [], matches: [], affiliatedWithSportLeague: true });
+    const dto = mapSportEventParticipantToDto({ entry, participant: scottie, valuation: null, handValues: { tierOverrideId: null, priceOverrideId: null }, standing: null, fieldResults: [], matches: [], affiliatedWithSportLeague: true, holdsSeat: null });
 
     expect(dto).toMatchObject({
       id: 'sep-1',
@@ -75,7 +75,7 @@ describe('field row mappers', () => {
   });
 
   it('says a field row is in the field while it is ACTIVE and out once withdrawn, eliminated or disqualified, with the answer the pick room gives (#3708)', () => {
-    const inField = (status: SportEventParticipant['status']) => mapSportEventParticipantToDto({ entry: { ...entry, status }, participant: scottie, valuation: null, handValues: { tierOverrideId: null, priceOverrideId: null }, standing: null, fieldResults: [], matches: [], affiliatedWithSportLeague: true }).inField;
+    const inField = (status: SportEventParticipant['status']) => mapSportEventParticipantToDto({ entry: { ...entry, status }, participant: scottie, valuation: null, handValues: { tierOverrideId: null, priceOverrideId: null }, standing: null, fieldResults: [], matches: [], affiliatedWithSportLeague: true, holdsSeat: null }).inField;
 
     expect((['ACTIVE', 'WITHDRAWN', 'ELIMINATED', 'DISQUALIFIED'] as const).map(inField)).toEqual([true, false, false, false]);
   });
@@ -97,7 +97,7 @@ describe('field row mappers', () => {
         { ...golfRound({ roundNumber: 2, strokes: 33, scoreToPar: -1, thru: 9, status: null }), sportEventRoundId: 'er-2' },
       ],
       matches: [],
-      affiliatedWithSportLeague: false,
+      affiliatedWithSportLeague: false, holdsSeat: null,
     };
 
     const dto = mapSportEventParticipantToDto(view);
@@ -140,7 +140,7 @@ describe('field row mappers', () => {
         updatedAt: new Date('2026-04-12T20:00:00.000Z'),
       }],
       matches: [],
-      affiliatedWithSportLeague: true,
+      affiliatedWithSportLeague: true, holdsSeat: null,
     });
 
     expect(dto.rounds).toEqual([]);
@@ -156,7 +156,7 @@ describe('field row mappers', () => {
       standing: { id: 's-1', sportEventParticipantId: 'sep-1', position: null, displayPosition: null, status: 'ACTIVE', asOf: null, total: null, scoreToPar: null, createdAt: created, updatedAt: updated },
       fieldResults: [],
       matches: [],
-      affiliatedWithSportLeague: true,
+      affiliatedWithSportLeague: true, holdsSeat: null,
     });
 
     expect(dto.standing).toMatchObject({ asOf: null, golf: null });

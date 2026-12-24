@@ -66,6 +66,7 @@ const entry: ContestEntryStandingDto = {
   tied: false, displayPosition: '1',
   totalScoreText: '+16',
   events: [{ sportEventId: 'event-1', totalScoreText: '+16', position: 1, displayPosition: '1' }],
+  picksOutsideField: [],
   picks: [unplayedPick],
 };
 

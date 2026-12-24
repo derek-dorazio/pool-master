@@ -11,7 +11,7 @@ import { StartPrecision } from '@poolmaster/shared/domain';
  * through its Season's league (#2042, #2004): a test about another sport's event names that sport.
  */
 import { randomInt, randomUUID } from 'node:crypto';
-import type { Prisma, PrismaClient, PrismaSlotKind, PrismaSlotPairing, SportEvent } from '@prisma/client';
+import type { Prisma, PrismaClient, PrismaSeriesFormat, PrismaSlotKind, PrismaSlotPairing, SportEvent } from '@prisma/client';
 import { ensureChampionshipYears } from './championship-years';
 import { type ProviderCode, Sport, type PeriodUnit } from '@poolmaster/shared/domain';
 import { competitionFor, seasonCompetitionFor } from './competitions';
@@ -181,15 +181,16 @@ export async function keyedSlotDefinitionId(
   prisma: Db,
   sportLeagueId: string,
   key: string,
-  options: { phase?: 'REGULAR' | 'POSTSEASON'; slotKind?: PrismaSlotKind; weekNumber?: number; name?: string; pairing?: PrismaSlotPairing; seriesGames?: number; periods?: { unit: PeriodUnit; count: number }; isNeutralSite?: boolean; squaresEligible?: boolean } = {},
+  options: { phase?: 'REGULAR' | 'POSTSEASON'; slotKind?: PrismaSlotKind; weekNumber?: number; name?: string; pairing?: PrismaSlotPairing; seriesGames?: number; seriesFormat?: PrismaSeriesFormat; canEndTied?: boolean; periods?: { unit: PeriodUnit; count: number }; isNeutralSite?: boolean; squaresEligible?: boolean } = {},
 ): Promise<string> {
   const { competitionId } = await competitionFor(prisma, { sportLeagueId, phase: options.phase ?? 'REGULAR' });
   await prisma.sportLeagueCompetitionSlot.createMany({
     data: [{
       sportLeagueId, sportLeagueCompetitionId: competitionId, key, slotKind: options.slotKind ?? 'TOURNAMENT', weekNumber: options.weekNumber ?? null, name: options.name ?? null,
       awardsTrophy: false, squaresEligible: options.squaresEligible ?? false, isNeutralSite: options.isNeutralSite ?? false,
-      seriesFormat: (options.seriesGames ?? 1) > 1 ? 'BEST_OF' : 'SINGLE_GAME', seriesGames: options.seriesGames ?? 1, pairing: options.pairing ?? 'FIXED',
+      seriesFormat: options.seriesFormat ?? ((options.seriesGames ?? 1) > 1 ? 'BEST_OF' : 'SINGLE_GAME'), seriesGames: options.seriesGames ?? 1, pairing: options.pairing ?? 'FIXED',
       ...(await fixtureSlotPlay(prisma, sportLeagueId)),
+      ...(options.canEndTied === undefined ? {} : { canEndTied: options.canEndTied }),
       ...(options.periods ? { periodUnit: options.periods.unit, periodCount: options.periods.count } : {}),
     }],
     skipDuplicates: true,
@@ -402,6 +403,10 @@ export interface TestRoundSlot {
   name?: string;
   pairing?: PrismaSlotPairing;
   seriesGames?: number;
+  /** How a match of more Games is won; a best-of series unless given (#3839). */
+  seriesFormat?: PrismaSeriesFormat;
+  /** Whether a game of it can end level; not unless given. */
+  canEndTied?: boolean;
   /** What its games are played in (#2047): four quarters a football game; none unless given. */
   periods?: { unit: PeriodUnit; count: number };
   /** Whether its games are played at a neutral site (#2154); at home unless given. */

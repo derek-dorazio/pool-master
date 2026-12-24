@@ -5,7 +5,8 @@
  */
 
 import { PickEmMode, ContestType, isPickEmScoring, type ContestRules, type ContestScoring } from '@poolmaster/shared/domain';
-import { holderOf, predictedSideOf, realSides } from '../../scoring-families/head-to-head/bracket-picks';
+import { predictedSideOf, realSides } from '../../scoring-families/head-to-head/bracket-picks';
+import { holderOf } from '../../scoring-families/head-to-head/pick-holder';
 import { PickWindow } from '../../contests/entry-window';
 import { scoreGamePicks, slotTiebreakerGame, type GamePickScoring } from '../../scoring-families/head-to-head/game-picks';
 import { byKickoffThenPlace, PredictionIssueKind, type PredictionEngine, type PredictionIssue } from './prediction-engine';

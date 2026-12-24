@@ -200,6 +200,10 @@ export class PrismaContestConfigTemplateRepository
     });
   }
 
+  async hasContests(id: string): Promise<boolean> {
+    return (await this.prisma.contestConfiguration.findFirst({ where: { templateId: id }, select: { id: true } })) !== null;
+  }
+
   async findSlotDefinitions(sportLeagueId: string, ids: readonly string[]): Promise<ContestTemplateSlot[]> {
     if (ids.length === 0) return [];
     const rows = await this.prisma.sportLeagueCompetitionSlot.findMany({

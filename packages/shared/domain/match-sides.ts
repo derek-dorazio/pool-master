@@ -2,7 +2,7 @@
  * Reading a match's sides and its Games' side results (#2046): the one place each fact about a
  * side is worked out, which every reader (pick'em, brackets, squares, the API's mappers) calls.
  */
-import { HomeAway, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder } from '@poolmaster/contract';
+import { HomeAway, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, SeriesFormat } from '@poolmaster/contract';
 import type { SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundMatchGameSideResult, SportEventRoundMatchSide } from './sport-catalog-types';
 
 /** What reading a match's sides needs of it. */
@@ -111,7 +111,7 @@ export function matchHomeAwayOf(match: Pick<SportEventRoundMatch, 'games'>, side
  * The side number that won a COMPLETED Game: the higher score, or on a level score the higher
  * shoot-out. Null for a Game not completed, and for one that ended level.
  */
-export function gameWinnerSideNumber(game: Pick<SportEventRoundMatchGame, 'status' | 'sideResults'>): number | null {
+function gameWinnerSideNumber(game: Pick<SportEventRoundMatchGame, 'status' | 'sideResults'>): number | null {
   if (game.status !== MatchStatus.COMPLETED) return null;
   const [first, second, ...more] = [...game.sideResults].sort((a, b) => a.sideNumber - b.sideNumber);
   if (first === undefined || second === undefined || more.length > 0) return null;
@@ -129,16 +129,88 @@ export function gameNumbered(match: Pick<SportEventRoundMatch, 'games'>, gameNum
 }
 
 /**
- * A side's score in the match: its Game 1 score in a single-game match, and in a best-of series
- * the games it has won. Null while a single game has no score, or a series no game decided.
+ * A side's score in the match: its Game 1 score in a single-game match, and in a match of more
+ * Games its series score (`seriesScoresOf`): the Games it won in a best-of series, its goals over
+ * the legs of a tie. Null while a single game has no score, or a series has no Game decided.
  */
-export function matchScoreOf(match: Pick<SportEventRoundMatch, 'slot' | 'games'>, sideNumber: number): number | null {
+export function matchScoreOf(match: Pick<SportEventRoundMatch, 'slot' | 'games'> & Pick<SeriesMatch, 'sides'>, sideNumber: number): number | null {
   if (match.slot.seriesGames === 1) {
     const gameOne = gameNumbered(match, 1);
     return gameOne === null ? null : gameScoreOf(gameOne, sideNumber);
   }
-  const winners = match.games.map(gameWinnerSideNumber).filter((winner) => winner !== null);
-  return winners.length === 0 ? null : winners.filter((winner) => winner === sideNumber).length;
+  const games = match.games.map(seriesGameStateOf);
+  if (!games.some((game) => countsToSeries(match, game))) return null;
+  return seriesScoresOf(match, games).get(sideNumber) ?? null;
+}
+
+/** One side of a Game as a series count reads it: its score and its shoot-out, each null while unscored. */
+interface SeriesGameSide {
+  sideNumber: number;
+  score: number | null;
+  shootoutScore: number | null;
+}
+
+/** A Game of a series or a leg of a tie as the count reads it: its number, status, the side that won it, if any, and its sides' scores. */
+export interface SeriesGameState {
+  id: string;
+  gameNumber: number;
+  status: MatchStatus;
+  /** The side that won the Game (`gameWinnerSideNumber`), or null. */
+  winnerSideNumber: number | null;
+  sides: readonly SeriesGameSide[];
+}
+
+/** What a series count reads of its match: its slot's length and format, and its sides. */
+export interface SeriesMatch {
+  slot: Pick<SportEventRoundMatch['slot'], 'seriesGames' | 'seriesFormat'>;
+  sides: readonly Pick<SportEventRoundMatch['sides'][number], 'sideNumber'>[];
+}
+
+/** A stored Game as a series count reads it. */
+export function seriesGameStateOf(game: Pick<SportEventRoundMatchGame, 'id' | 'gameNumber' | 'status' | 'sideResults'>): SeriesGameState {
+  return {
+    id: game.id,
+    gameNumber: game.gameNumber,
+    status: game.status,
+    winnerSideNumber: gameWinnerSideNumber(game),
+    sides: game.sideResults.map(({ sideNumber }) => ({ sideNumber, score: gameScoreOf(game, sideNumber), shootoutScore: shootoutScoreOf(game, sideNumber) })),
+  };
+}
+
+/** A COMPLETED leg with both sides scored: one whose goals count toward its tie. */
+function isScoredLeg(game: SeriesGameState): boolean {
+  return game.status === MatchStatus.COMPLETED && game.sides.length > 0 && game.sides.every((side) => side.score !== null);
+}
+
+/** Whether a Game counts toward its series' score: a Game won in a best-of series, a scored leg of a tie. */
+export function countsToSeries(match: SeriesMatch, game: SeriesGameState): boolean {
+  const format: SeriesFormat = match.slot.seriesFormat;
+  switch (format) {
+    case SeriesFormat.SINGLE_GAME:
+    case SeriesFormat.BEST_OF:
+      return game.status === MatchStatus.COMPLETED && game.winnerSideNumber !== null;
+    case SeriesFormat.AGGREGATE:
+      return isScoredLeg(game);
+  }
+}
+
+/**
+ * Each side's series score, by side number (#1545, #3839): the one count of a match of more than
+ * one Game, by its slot's format. A best-of series counts the Games each side won; a tie over legs
+ * sums each side's goals over its completed legs (a leg's score is after extra time, and a
+ * shoot-out is never added to it).
+ */
+export function seriesScoresOf(match: SeriesMatch, games: readonly SeriesGameState[]): Map<number, number> {
+  const format: SeriesFormat = match.slot.seriesFormat;
+  switch (format) {
+    case SeriesFormat.SINGLE_GAME:
+    case SeriesFormat.BEST_OF:
+      return new Map(match.sides.map(({ sideNumber }) => [sideNumber, games.filter((game) => countsToSeries(match, game) && game.winnerSideNumber === sideNumber).length]));
+    case SeriesFormat.AGGREGATE: {
+      const legs = games.filter((game) => countsToSeries(match, game));
+      return new Map(match.sides.map(({ sideNumber }) => [sideNumber, legs.reduce((sum, leg) => sum + (leg.sides.find((side) => side.sideNumber === sideNumber)?.score ?? 0), 0)]));
+    }
+  }
 }
 
 /** Whether any of a match's Games has a period of play scored (#772): a game under way, though its status may not say so yet. A shoot-out is not a period of play. */

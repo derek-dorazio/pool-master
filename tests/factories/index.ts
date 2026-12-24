@@ -602,7 +602,7 @@ export function buildSportEventParticipantView(
     standing: null,
     fieldResults: [],
     matches: [],
-    affiliatedWithSportLeague: true,
+    affiliatedWithSportLeague: true, holdsSeat: null,
     ...rest,
   };
 }

@@ -257,6 +257,7 @@ export const enUS = {
       ONE_SLOT: 'One of these',
       ALL_LISTED: 'All of these',
       FROM_SLOT: 'From one of these on',
+      SEASON: 'The whole season',
     },
     BoardLayout: {
       FIELD: 'Field',
@@ -1516,6 +1517,8 @@ export const enUS = {
     CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH: 'These settings do not match the contest type.',
     CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH: 'This scoring does not match how the contest type is scored.',
     CONTEST_CONFIG_TEMPLATE_SPANS_COMPETITIONS: 'Pick slots from one competition only.',
+    CONTEST_CONFIG_TEMPLATE_SEASON_NOT_ALLOWED: 'This contest type cannot cover a whole season.',
+    CONTEST_CONFIG_TEMPLATE_COVERAGE_MODE_IN_USE: 'Contests were made from this contest type, so how it covers its slots cannot change.',
     CONTEST_CONFIG_TEMPLATE_UNKNOWN_SLOT: 'Pick slots from this sport league only.',
     CONTEST_CONFIG_TEMPLATE_ALL_LISTED_SPANS_EVENTS: 'Covering all of its slots needs one event\'s slots.',
     CONTEST_CONFIG_TEMPLATE_BRACKET_OUTSIDE_KNOCKOUT: 'A bracket can cover knockout slots only.',
@@ -2049,6 +2052,9 @@ export const enUS = {
     // A series match a finding is about (#3656): its round, its number, its length and the Games the feed gives a winner.
     seriesMatch: 'Round {{round}}, match {{match}}, best of {{games}}',
     seriesMatchGamesWon: 'Round {{round}}, match {{match}}, best of {{games}}: {{won}} games won',
+    // A tie over legs a finding is about (#3839): its round, its number, its legs and the legs the feed gives as played.
+    seriesTie: 'Round {{round}}, match {{match}}, over {{games}} legs',
+    seriesTieLegsPlayed: 'Round {{round}}, match {{match}}, over {{games}} legs: {{won}} of them played',
     // A week event's name (#2314): its league's name and its week number, never stored on the event.
     eventWeekName: '{{league}} Week {{n}}',
     weekRange: 'Weeks {{first}}–{{last}}',
@@ -2158,6 +2164,14 @@ export const enUS = {
     rulesRoundWinDoubled_other: 'A win scores {{count}} points in the first round, doubled each round after.',
     rulesRoundWinMultiplied_one: 'A win scores {{count}} point in the first round, multiplied by {{multiplier}} each round after.',
     rulesRoundWinMultiplied_other: 'A win scores {{count}} points in the first round, multiplied by {{multiplier}} each round after.',
+    rulesWinBeforeKnockout_one: 'A win before the knockout rounds scores {{count}} point.',
+    rulesWinBeforeKnockout_other: 'A win before the knockout rounds scores {{count}} points.',
+    rulesKnockoutWinSame_one: 'A knockout win scores {{count}} point in every round.',
+    rulesKnockoutWinSame_other: 'A knockout win scores {{count}} points in every round.',
+    rulesKnockoutWinDoubled_one: 'A knockout win scores {{count}} point in the first knockout round, doubled each round after.',
+    rulesKnockoutWinDoubled_other: 'A knockout win scores {{count}} points in the first knockout round, doubled each round after.',
+    rulesKnockoutWinMultiplied_one: 'A knockout win scores {{count}} point in the first knockout round, multiplied by {{multiplier}} each round after.',
+    rulesKnockoutWinMultiplied_other: 'A knockout win scores {{count}} points in the first knockout round, multiplied by {{multiplier}} each round after.',
     rulesByeCountsAsWin: 'A bye counts as a win.',
     rulesUpsetBonus: 'A win over a better seed adds the seed difference.',
     rulesUpsetBonusTimes: 'A win over a better seed adds the seed difference times {{bonus}}.',

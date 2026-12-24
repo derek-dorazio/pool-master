@@ -7,7 +7,7 @@ function row(scoringDefinition: ScoringDefinition, settings: Partial<ScoringConf
   return { id: 'scoring-1', scoringDefinition, tiebreaker: null, strokesToPar: null, finishPoints: null, gamePoints: null, ...settings };
 }
 
-const GAME_POINTS = { pointsPerWin: 10, roundMultiplier: 2, upsetBonusPerSeed: 1, pickBasis: GamePickBasis.STRAIGHT_UP };
+const GAME_POINTS = { pointsPerWin: 10, roundMultiplier: 2, upsetBonusPerSeed: 1, nonKnockoutPointsPerWin: null, pickBasis: GamePickBasis.STRAIGHT_UP };
 
 describe('contest scoring rows (#2018)', () => {
   it('reads a tiebreaker row as its kind and range, and no row as no tiebreaker', () => {
@@ -20,7 +20,7 @@ describe('contest scoring rows (#2018)', () => {
     ['finish points its places in order and its did-not-finish points', row(ScoringDefinition.FINISH_POSITION_POINTS, { finishPoints: { didNotFinishPoints: 0, places: [{ place: 1, points: 25 }, { place: 2, points: 18 }] } }),
       { scoringDefinition: ScoringDefinition.FINISH_POSITION_POINTS, settings: { didNotFinishPoints: 0, places: [{ place: 1, points: 25 }, { place: 2, points: 18 }] } }],
     ['knockout round points without the pick basis a knockout always has', row(ScoringDefinition.KNOCKOUT_ROUND_POINTS, { gamePoints: GAME_POINTS }),
-      { scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: { pointsPerWin: 10, roundMultiplier: 2, upsetBonusPerSeed: 1 } }],
+      { scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: { pointsPerWin: 10, roundMultiplier: 2, upsetBonusPerSeed: 1, nonKnockoutPointsPerWin: null } }],
     ['a composite total no settings, its profile weighing each stat', row(ScoringDefinition.COMPOSITE_TOTAL), { scoringDefinition: ScoringDefinition.COMPOSITE_TOTAL, settings: {} }],
     ['a pick\'em\'s correct pick its points and pick basis', row(ScoringDefinition.CORRECT_PICK, { gamePoints: { ...GAME_POINTS, pickBasis: GamePickBasis.AGAINST_THE_SPREAD } }),
       { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 10, pickBasis: GamePickBasis.AGAINST_THE_SPREAD } }],
@@ -41,8 +41,10 @@ describe('contest scoring rows (#2018)', () => {
     ['strokes to par its unplayed round', { scoringDefinition: ScoringDefinition.STROKES_TO_PAR_TOTAL, settings: { unplayedRoundToPar: 8 } }, { strokesToPar: { create: { unplayedRoundToPar: 8 } } }],
     ['finish points each place', { scoringDefinition: ScoringDefinition.FINISH_POSITION_POINTS, settings: { didNotFinishPoints: 1, places: [{ place: 1, points: 25 }] } },
       { finishPoints: { create: { didNotFinishPoints: 1, places: { create: [{ place: 1, points: 25 }] } } } }],
-    ['knockout points picked straight up', { scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: { pointsPerWin: 10, roundMultiplier: 2, upsetBonusPerSeed: 1 } },
-      { gamePoints: { create: { pointsPerWin: 10, roundMultiplier: 2, upsetBonusPerSeed: 1, pickBasis: GamePickBasis.STRAIGHT_UP } } }],
+    ['knockout points picked straight up, with no points for a win before the knockout rounds unless set', { scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: { pointsPerWin: 10, roundMultiplier: 2, upsetBonusPerSeed: 1 } },
+      { gamePoints: { create: { pointsPerWin: 10, roundMultiplier: 2, upsetBonusPerSeed: 1, nonKnockoutPointsPerWin: null, pickBasis: GamePickBasis.STRAIGHT_UP } } }],
+    ['knockout points with what a win before the knockout rounds scores', { scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: { pointsPerWin: 2, roundMultiplier: 2, upsetBonusPerSeed: 0, nonKnockoutPointsPerWin: 1 } },
+      { gamePoints: { create: { pointsPerWin: 2, roundMultiplier: 2, upsetBonusPerSeed: 0, nonKnockoutPointsPerWin: 1, pickBasis: GamePickBasis.STRAIGHT_UP } } }],
     ['a composite total no settings row', { scoringDefinition: ScoringDefinition.COMPOSITE_TOTAL, settings: {} }, {}],
     ['a pick\'em\'s correct pick with no multiplier and no upset bonus', { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 3, pickBasis: GamePickBasis.STRAIGHT_UP } },
       { gamePoints: { create: { pointsPerWin: 3, roundMultiplier: 1, upsetBonusPerSeed: 0, pickBasis: GamePickBasis.STRAIGHT_UP } } }],

@@ -35,6 +35,8 @@ import {
   ContestEntryStatus,
   ContestStatus,
   ContestType,
+  allowsSeasonCoverage,
+  TemplateCoverageMode,
   contestEntrySlotStatus,
   contestEntrySlotTiebreaker,
   entryOnlySlotOf,
@@ -55,7 +57,9 @@ import {
   hasSportEventStarted,
   LineupValue,
 } from '@poolmaster/shared/domain';
+import { DrawPool } from '@poolmaster/shared/db';
 import type {
+  BracketSeatRepository,
   ContestConfigurationRepository,
   ContestEntryPickRepository,
   ContestEntryPickWithParticipant,
@@ -147,6 +151,8 @@ export interface SelectionServiceDeps {
   /** An event's games: a test slot's pick window runs on them once its event is under way (#2615). */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   now: Clock;
+  /** A Season's teams: what the draw of a contest covering a whole Season deals (#2971). */
+  seasonTeams: Pick<BracketSeatRepository, 'findSeasonTeamIds'>;
   /** The seed a random draw shuffles by (#601); a fresh random one per draw unless given. */
   drawSeed?: () => string;
   /** What follows an entry's status moving (#1969): the follow-up work the domain event map gives it. */
@@ -654,7 +660,7 @@ export class SelectionService {
    */
   async runDraw(input: RunDrawInput): Promise<SelectionView> {
     const { contestId, actorUserId } = input;
-    const context = await this.loadContext(contestId);
+    const context = await this.loadContext(contestId, undefined, { onEntrySlotEvent: true });
 
     const refusal = randomDrawRefusal(context);
     if (refusal) throw refusal;
@@ -685,7 +691,7 @@ export class SelectionService {
    * event, for the job to raise a finding.
    */
   async drawWhenDue(contestId: string): Promise<SweepstakesAutoDrawOutcome> {
-    const context = await this.loadContext(contestId);
+    const context = await this.loadContext(contestId, undefined, { onEntrySlotEvent: true });
     // The draw route's own rule (`randomDrawRefusal`): one drawn already, or no longer an open
     // Sweepstakes taking picks, draws nothing; one with no entry is reported once it is due.
     const refusal = randomDrawRefusal(context);
@@ -711,6 +717,10 @@ export class SelectionService {
    * Deals and records a random draw (#601) by `drawnByUserId`, or by no one for the automatic draw:
    * every entry its picks, every entry submitted. A field too small to deal every entry
    * `picksPerEntry` records nothing; a draw another caller recorded first answers alreadyDrawn.
+   *
+   * What is dealt follows the contest's coverage (#2971), read through its one reader: a contest
+   * covering a whole Season deals the Season's teams, each entry's team for every covered slot, and
+   * any other deals the available field of its one event.
    */
   private async recordDraw(
     context: SelectionContext,
@@ -721,7 +731,12 @@ export class SelectionService {
     const picksPerEntry = engine.rosterSize({ configuration: context.configuration, tiers: context.tiers });
     if (picksPerEntry <= 0) throw selectionErrors.selectionConfigBroken(contestId);
 
-    const fieldIds = [...buildAvailableParticipantIds(context)];
+    const coversSeason = allowsSeasonCoverage(context.contestType)
+      && await this.deps.contests.findCoverageMode(contestId) === TemplateCoverageMode.SEASON;
+    const pool = coversSeason ? DrawPool.SEASON_TEAMS : DrawPool.EVENT_FIELD;
+    const fieldIds = coversSeason
+      ? await this.deps.seasonTeams.findSeasonTeamIds(context.contest.sportLeagueSeasonId)
+      : [...buildAvailableParticipantIds(context)];
     if (fieldIds.length < context.entries.length * picksPerEntry) {
       this.deps.logger?.warn(
         {
@@ -736,7 +751,7 @@ export class SelectionService {
     const seed = this.deps.drawSeed?.() ?? randomBytes(16).toString('hex');
     const deal = dealRandomDraw({
       seed,
-      sportEventParticipantIds: fieldIds,
+      poolIds: fieldIds,
       entryIds: context.entries.map((entry) => entry.id),
       picksPerEntry,
     });
@@ -751,6 +766,7 @@ export class SelectionService {
       ({ drawnAt } = await this.deps.pickWrites.recordDraw({
         contestId,
         seed,
+        pool,
         fieldOrder: deal.fieldOrder,
         entryOrder: deal.entryOrder,
         drawnByUserId,
@@ -819,7 +835,7 @@ export class SelectionService {
   private async loadContext(
     contestId: string,
     requestedSportEventId?: string,
-    options?: { fallBackToCurrent?: boolean; entrySlotId?: string },
+    options?: { fallBackToCurrent?: boolean; entrySlotId?: string; onEntrySlotEvent?: boolean },
   ): Promise<SelectionContext> {
     const contest = await this.deps.contests.findById(contestId);
     if (!contest) throw selectionErrors.contestNotFound(contestId);
@@ -841,7 +857,10 @@ export class SelectionService {
     if (options?.entrySlotId !== undefined && options.entrySlotId !== entrySlotId) {
       throw selectionErrors.slotNotInContest(options.entrySlotId, contestId);
     }
-    const slotEventId = options?.entrySlotId === undefined ? null : eventOfCoveredSlot(contest, options.entrySlotId);
+    // A draw is made on the entry slot's event (#2971): the one event of most contests, and the
+    // first of one covering a whole Season, whose later slots are current once its first has locked.
+    const namedSlotId = options?.entrySlotId ?? (options?.onEntrySlotEvent ? entrySlotId ?? undefined : undefined);
+    const slotEventId = namedSlotId === undefined ? null : eventOfCoveredSlot(contest, namedSlotId);
     const requestedEventId = slotEventId ?? requestedSportEventId;
     const requested = requestedEventId === undefined ? undefined : eventsById.get(requestedEventId);
     if (requestedSportEventId !== undefined && !requested && !options?.fallBackToCurrent) {

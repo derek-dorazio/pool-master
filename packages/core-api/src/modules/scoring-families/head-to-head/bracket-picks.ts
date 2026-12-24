@@ -55,47 +55,13 @@ import type { EventBracketSeats } from '@poolmaster/shared/db';
 import { proposeRoundMatchups, reseededRounds, type ReseedBye } from '../../events/bracket-reseed';
 import { gameTotalPoints, slotTiebreakerGame } from './game-picks';
 import { byeEntries, upsetBonusFor } from './score-team';
-
-/** What a pick names (10h.2f.2): a team, or a main-round seat a play-in feeds, picked as the seat. */
-export const PickHolderKind = {
-  TEAM: 'TEAM',
-  FED_SEAT: 'FED_SEAT',
-} as const;
-export type PickHolderKind = (typeof PickHolderKind)[keyof typeof PickHolderKind];
-
-/**
- * What one pick, or one side of an entry's predicted game, holds: a team (its field row), or a
- * play-in-fed seat (its Season seat), whichever team comes through it. Compared by `sameHolder`.
- */
-export type PickHolder =
-  | { kind: typeof PickHolderKind.TEAM; participantId: string }
-  | { kind: typeof PickHolderKind.FED_SEAT; seasonSeatId: string };
-
-/** Whether two holders name the same team or the same seat. */
-function sameHolder(left: PickHolder | null, right: PickHolder | null): boolean {
-  if (left === null || right === null) return false;
-  if (left.kind === PickHolderKind.TEAM) return right.kind === PickHolderKind.TEAM && right.participantId === left.participantId;
-  return right.kind === PickHolderKind.FED_SEAT && right.seasonSeatId === left.seasonSeatId;
-}
-
-/** A team as a holder. */
-function teamHolder(participantId: string): PickHolder {
-  return { kind: PickHolderKind.TEAM, participantId };
-}
+import { holderIdOf, holderOf, PickHolderKind, sameHolder, teamHolder, type PickHolder, type PickTeamColumns } from './pick-holder';
 
 /** One bracket pick: a team, or a play-in-fed seat (10h.2f.2), an entry says wins one game. Exactly one is set. */
-export interface BracketPick {
+export interface BracketPick extends PickTeamColumns {
   sportEventRoundMatchId: string;
-  sportEventParticipantId: string | null;
-  fedSeasonSeatId: string | null;
 }
 
-/** What a pick names. The database holds exactly one of its team and its fed seat. */
-export function holderOf(pick: Pick<BracketPick, 'sportEventParticipantId' | 'fedSeasonSeatId'>): PickHolder {
-  if (pick.fedSeasonSeatId !== null) return { kind: PickHolderKind.FED_SEAT, seasonSeatId: pick.fedSeasonSeatId };
-  if (pick.sportEventParticipantId === null) throw new Error('A pick names neither a team nor a fed seat.');
-  return teamHolder(pick.sportEventParticipantId);
-}
 
 /**
  * A main-round side a play-in feeds (10h.2f.2), on the event's stored match: the Season seat it is,
@@ -209,8 +175,7 @@ function bracketRoundNumbers(bracket: readonly Pick<SportEventRoundMatch, 'round
  * `seedOf` is given alongside the teams' (two tables' ids, never a built key).
  */
 function reseedIdOf(holder: PickHolder | null): string | null {
-  if (holder === null) return null;
-  return holder.kind === PickHolderKind.TEAM ? holder.participantId : holder.seasonSeatId;
+  return holder === null ? null : holderIdOf(holder);
 }
 
 /** The game as the entry's picks play it: its predicted holders, and the side number the entry picked to win, if any. */

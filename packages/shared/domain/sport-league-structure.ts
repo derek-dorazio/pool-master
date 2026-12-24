@@ -53,7 +53,7 @@ export interface SportLeagueSlotDefinition {
 /**
  * One competition of a phase (#2153): what the phase's slots are played as. Most phases hold one,
  * coded as the phase; NCAA Men's Football's POSTSEASON holds the CFP. No contest crosses
- * competitions.
+ * competitions but a whole-Season one (SEASON coverage, #2971).
  */
 export interface SportLeagueCompetitionDefinition {
   id: string;

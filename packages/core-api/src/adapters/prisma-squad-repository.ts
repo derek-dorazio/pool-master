@@ -114,6 +114,7 @@ export class PrismaSquadRepository implements SquadRepository {
     // Behind the team's row lock: an owner seated since the caller's read made it ACTIVE (#3024).
     if (await this.locks.squadForDelete(squadId) !== SquadStatus.INACTIVE) return false;
     await this.prisma.contestEntryPick.deleteMany({ where: { entry: { squadId } } });
+    await this.prisma.contestEntrySeasonTeamPick.deleteMany({ where: { entry: { squadId } } });
     await this.prisma.contestEntry.deleteMany({ where: { squadId } });
     await this.prisma.squadOwnerInvitation.deleteMany({ where: { squadId } });
     await this.prisma.squadMembership.deleteMany({ where: { squadId } });

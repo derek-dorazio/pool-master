@@ -83,7 +83,8 @@ export interface GamePlayerStatRepository {
   /**
    * The Games, with their sides, their event's Season, the Provider's id for each and whether a
    * settled player-pick contest covers it. One read. With no provider (a test Game's box score,
-   * #2031), every Game's provider id is null.
+   * #2031), every Game's provider id is null. The Games come in the order of the ids asked for, each
+   * with its sides in side number order (#3841).
    */
   findStatGames(input: { sportLeagueId: string; providerCode: ProviderCode | null; sportEventRoundMatchGameIds: readonly string[] }): Promise<StatGame[]>;
   /** Which of these participants are the league's own (#2031). One read, however many. */
