@@ -44,6 +44,8 @@ export interface EventsModuleOptions {
   sportEventServices: EventHandlerDeps['services'];
   sportLeaguePageService: EventHandlerDeps['eventOverviews'];
   seasonSlotGamesService: EventHandlerDeps['slotGames'];
+  /** A root admin's read of an event's unplaced provider games (#3737). */
+  unplacedGames: EventHandlerDeps['unplacedGames'];
   seasonSlotWindowService: EventHandlerDeps['slotWindows'];
   lockTimes: EventHandlerDeps['lockTimes'];
   slotTiebreakers: Pick<SlotTiebreakerService, 'listSlotTiebreakers' | 'chooseTiebreakerGame'>;
@@ -89,6 +91,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     slotResettles: opts.slotResettles,
     jobs: opts.jobs,
     slotGames: opts.seasonSlotGamesService,
+    unplacedGames: opts.unplacedGames,
     slotWindows: opts.seasonSlotWindowService,
     lockTimes: opts.lockTimes,
   });
@@ -958,6 +961,22 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       response: { 200: schemaRef('SeasonSlotGamesResponse'), ...errors(401, 403, 404, 422) },
     },
     handler: handler.getSeasonSlotGames,
+  });
+
+  fastify.get('/:eventId/unplaced-games', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Get an event\'s unplaced provider games',
+      description: 'The games the event\'s provider lists that no match of its bracket holds (#3737), read from the provider at request time as the field sync reads them, with nothing written: '
+        + 'each with its round, its two teams (the provider\'s id, and the name where the team is on the event\'s field) and why it is unplaced. These are what the event\'s GAMES_UNPLACED finding is about; '
+        + 'the field sync raises it while this lists any game and resolves it once it lists none. A reseeded round the provider pairs as the reseed does is not listed, as the next field sync places it, and nor is a round still waiting on the round before. '
+        + '404 SPORT_EVENT_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED for an event no provider syncs the field of; 404 PROVIDER_NOT_FOUND when that provider does not run here; 422 PROVIDER_LEAGUE_REFUSED or PROVIDER_LEAGUE_UNKNOWN as the field sync. Root admin only.',
+      operationId: 'getSportEventUnplacedGames',
+      params: EVENT_PARAMS,
+      response: { 200: schemaRef('SportEventUnplacedGamesResponse'), ...errors(401, 403, 404, 422) },
+    },
+    handler: handler.getSportEventUnplacedGames,
   });
 
   fastify.put('/season-slots/:seasonSlotId/games', {

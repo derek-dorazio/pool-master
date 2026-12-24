@@ -237,6 +237,7 @@ import {
   buildProviderSyncRunLedger,
   buildSeasonCompetitionStatusService,
   buildSeasonSlotGamesService,
+  buildUnplacedGamesRead,
   buildSeasonSlotWindowService,
   buildSelectionService,
   buildSlotResettleService,
@@ -1152,6 +1153,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
       findingViews: syncFindings,
       logger: app.log.child({ module: 'events.slot-games' }),
     }),
+    unplacedGames: buildUnplacedGamesRead(adapters, { registry, providerGames: sportEventServices.providerGames }),
     lockTimes,
     seasonSlotWindowService: buildSeasonSlotWindowService(adapters, {
       derivations: eventDerivations,

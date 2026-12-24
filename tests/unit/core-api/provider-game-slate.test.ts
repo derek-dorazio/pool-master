@@ -413,7 +413,7 @@ describe('ProviderGameSlateService', () => {
   });
 
   it('moves a released week\'s kickoff for a game not yet started, and keeps its pairings and every started game\'s time', async () => {
-    const { service, event, store, matchesNow, field, logger } = setup();
+    const { service, event, store, matchesNow, field, checked } = setup();
     await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK });
     await moveEventStatus(store.sportEventRepo(), event.id, SportEventStatus.SCHEDULED);
     // The week's first game kicked off.
@@ -427,14 +427,12 @@ describe('ProviderGameSlateService', () => {
       [1, field.Bears, field.Lions, KICKOFF.toISOString()],
       [2, field.Packers, field.Vikings, new Date(KICKOFF.getTime() + 8 * HOUR).toISOString()],
     ]);
-    expect(logger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({ sportEventId: event.id, unmatchedPairings: [[field.Bears, field.Vikings].sort().join('|')] }),
-      expect.any(String),
-    );
+    // The added pairing fits no match of the week, whose matches all have their teams: the event's GAMES_UNPLACED.
+    expect(checked.filter((check) => check.kind === 'GAMES_UNPLACED').at(-1)).toEqual({ kind: 'GAMES_UNPLACED', found: true });
   });
 
-  it('logs a game the feed adds to a released week event instead of adding it, since the week\'s games are fixed once released and a week plays no knockout round', async () => {
-    const { service, event, store, matchesNow, field, logger } = setup({ slotKind: SlotKind.WEEK });
+  it('raises the event\'s GAMES_UNPLACED for a game the feed adds to a released week event instead of adding it, since the week\'s games are fixed once released and a week plays no knockout round', async () => {
+    const { service, event, store, matchesNow, field, checked } = setup({ slotKind: SlotKind.WEEK });
     await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [game('g1', 'Bears', 'Lions', 0)] });
     await moveEventStatus(store.sportEventRepo(), event.id, SportEventStatus.SCHEDULED);
 
@@ -442,10 +440,7 @@ describe('ProviderGameSlateService', () => {
       .resolves.toMatchObject({ outcome: 'UNCHANGED', sportEventId: event.id });
 
     expect(await matchesNow()).toEqual([[1, field.Bears, field.Lions, KICKOFF.toISOString()]]);
-    expect(logger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({ sportEventId: event.id, unmatchedPairings: [[field.Packers, field.Vikings].sort().join('|')] }),
-      expect.any(String),
-    );
+    expect(checked.filter((check) => check.kind === 'GAMES_UNPLACED').at(-1)).toEqual({ kind: 'GAMES_UNPLACED', found: true });
   });
 
   it('keeps a released week\'s kickoff a root admin entered while the feed sends none or its day only, and closes the entry unflagged when the feed\'s timed kickoff is the same instant', async () => {
@@ -567,6 +562,7 @@ describe('ProviderGameSlateService', () => {
     const team = (seed: number) => `seed-${seed}`;
 
     function playoffSetup({ status = SportEventStatus.DRAFT, slotIndexOfRound = (roundNumber: number) => roundNumber - 1 }: { status?: Status; slotIndexOfRound?: (roundNumber: number) => number } = {}) {
+      const playoffHolds = kickoffHolds();
       const store = new InMemorySportEvents();
       const sport = store.addSport(Sport.FOOTBALL);
       const league = store.addSportLeague(sport.id, 'NFL');
@@ -626,7 +622,7 @@ describe('ProviderGameSlateService', () => {
         bracket,
         rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
         overrides: kickoffHolds().overrides,
-        findings: kickoffHolds().findings,
+        findings: playoffHolds.findings,
         now: () => KICKOFF,
         domainEvents: testDomainEvents(),
         logger,
@@ -647,7 +643,7 @@ describe('ProviderGameSlateService', () => {
       };
       const roundDates = async () => (await store.roundRepo().findBySportEvent(event.id))
         .map((round) => [round.roundNumber, round.scheduledDate.toISOString()]);
-      return { store, event, slots, rowOf, bracket, service, logger, sync, seatBracket, sides, playWildCard, roundDates };
+      return { store, event, slots, rowOf, bracket, service, logger, sync, seatBracket, sides, playWildCard, roundDates, checked: playoffHolds.checked };
     }
 
     /** A seated match: its place, its two seeds (null while not known), and where its winner goes. */
@@ -891,8 +887,8 @@ describe('ProviderGameSlateService', () => {
       expect(sides()).toEqual(before);
     });
 
-    it('leaves a released reseeded round unplaced, and tells an admin, when the provider pairs its teams differently from the reseed', async () => {
-      const { sync, sides, store, event, playWildCard, logger } = playoffSetup();
+    it('leaves a released reseeded round unplaced, and raises the event\'s GAMES_UNPLACED, when the provider pairs its teams differently from the reseed', async () => {
+      const { sync, sides, store, event, playWildCard, checked } = playoffSetup();
       await sync(WILD_CARD);
       await moveEventStatus(store.sportEventRepo(), event.id, SportEventStatus.SCHEDULED);
       playWildCard();
@@ -901,7 +897,7 @@ describe('ProviderGameSlateService', () => {
         .resolves.toMatchObject({ outcome: 'UNCHANGED', sportEventId: event.id });
 
       expect(sides().slice(3, 5)).toEqual([[2, 1, expect.any(String), null], [2, 2, null, null]]);
-      expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ sportEventId: event.id, roundNumber: 2 }), expect.stringContaining('pairs the teams differently'));
+      expect(checked.filter((check) => check.kind === 'GAMES_UNPLACED').at(-1)).toEqual({ kind: 'GAMES_UNPLACED', found: true });
     });
 
     it('waits to place a reseeded round until every game of the round before has its result', async () => {

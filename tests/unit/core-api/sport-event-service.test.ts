@@ -2074,6 +2074,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
       slotStatuses: stubInstance(AdminSlotStatusService, {}),
       slotResettles: stubInstance(SlotResettleService, {}),
       slotGames: stubInstance(SeasonSlotGamesService, {}),
+      unplacedGames: { unplacedGames: () => Promise.reject(new Error('Not called here')) },
       slotWindows: stubInstance(SeasonSlotWindowService, {}),
       lockTimes: stubInstance(LockTimeService, {}),
       jobs: { enqueueAll: async () => 0 },

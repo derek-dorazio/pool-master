@@ -32,6 +32,7 @@ export * from './slot-tiebreaker.dto';
 export * from './admin-consequence.dto';
 export * from './bracket-seats.dto';
 export * from './season-slot-games.dto';
+export * from './unplaced-games.dto';
 export * from './squares.dto';
 export * from './cups.dto';
 export * from './championship.dto';

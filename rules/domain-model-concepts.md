@@ -340,7 +340,12 @@ side n), and a `RESEEDED` round's matches are paired from seeds as the round bef
 - **A feed game belongs to a bracket match only when its two teams are exactly the match's two
   sides and it kicks off after both sides were set** (`teamSetAt`), so an earlier regular-season
   meeting never links. Two games that both fit are not told apart by order: the slot raises
-  `GAMES_UNPLACED` for a root admin to confirm.
+  `GAMES_UNPLACED` for a root admin to confirm. A released event's provider game that no match
+  can hold is the event's own `GAMES_UNPLACED` WARNING, by one answer of which games are unplaced
+  and why (#3737): a game naming no round of a slot that plays several, a ready reseeded round the
+  provider pairs differently from the reseed, or a game no match of a fully set round pairs. The
+  field sync raises it while that answer lists any game and resolves it once it lists none; a
+  round still waiting on the round before is not unplaced.
 - **Where a competition's field comes from** is the competition's `fieldSource`: the feed's teams
   (`FEED`), or the teams a root admin seats (`SEATS`, the CFP), in which case seating a team puts
   it on the field.

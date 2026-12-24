@@ -120,6 +120,11 @@ export const enUS = {
       COMPLETED: 'Completed',
       CANCELLED: 'Cancelled',
     },
+    UnplacedProviderGameReason: {
+      ROUND_NOT_STATED: 'Names no round of its slot',
+      RESEED_PAIRED_DIFFERENTLY: 'Paired differently from the reseed',
+      FITS_NO_MATCH: 'Fits no match of its round',
+    },
     SeasonScheduleState: {
       INCOMPLETE: 'More to be announced',
       COMPLETE: 'Complete',
