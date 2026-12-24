@@ -108,7 +108,7 @@ describe('Soccer tournaments\' group matchday Season slots (#2241)', () => {
     expect(others).toEqual([]);
   });
 
-  it.each(TOURNAMENTS)('gives %s two random draws over every knockout round and no group matchday, Escalating the default, and each matchday pick\'em one matchday', async (urlSegment) => {
+  it.each(TOURNAMENTS)('gives %s two random draws over the whole Season, every group matchday and knockout round, Escalating the default, two over every knockout round and no group matchday, and each matchday pick\'em one matchday', async (urlSegment) => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
       where: { sportLeague: { urlSegment }, contestType: { in: [ContestType.RANDOM_DRAW, ContestType.PICK_EM] } },
       orderBy: { sortOrder: 'asc' },
@@ -119,14 +119,24 @@ describe('Soccer tournaments\' group matchday Season slots (#2241)', () => {
       select: { id: true },
     });
 
-    // The sweepstake is drawn from the teams seated in the knockout, so its draws list exactly the
-    // POSTSEASON competition's rounds, never a group matchday (#2971).
+    const matchdays = await getPrisma().sportLeagueCompetitionSlot.findMany({
+      where: { sportLeague: { urlSegment }, competition: { code: 'REGULAR' } },
+      select: { id: true },
+    });
+    const everySlot = [...matchdays, ...knockout].map((slot) => slot.id).sort();
+
+    // The full-tournament sweepstake is dealt from the Season's teams before the first group match
+    // and lists every slot of both competitions; the knockout sweepstake is drawn from the teams
+    // seated in the knockout, so it lists exactly the POSTSEASON competition's rounds (#2971).
     const draws = templates.filter((template) => template.contestType === ContestType.RANDOM_DRAW);
     expect(draws.map((draw) => [draw.templateKey, draw.coverageMode, draw.isDefault, draw.slots.map((slot) => slot.sportLeagueCompetitionSlotId).sort()])).toEqual([
+      [`${urlSegment}-full-tournament-random-draw-straight-up`, TemplateCoverageMode.SEASON, false, everySlot],
+      [`${urlSegment}-full-tournament-random-draw-doubling`, TemplateCoverageMode.SEASON, true, everySlot],
       [`${urlSegment}-random-draw-straight-up`, TemplateCoverageMode.ALL_LISTED, false, knockout.map((slot) => slot.id).sort()],
-      [`${urlSegment}-random-draw-doubling`, TemplateCoverageMode.ALL_LISTED, true, knockout.map((slot) => slot.id).sort()],
+      [`${urlSegment}-random-draw-doubling`, TemplateCoverageMode.ALL_LISTED, false, knockout.map((slot) => slot.id).sort()],
     ]);
     expect(knockout.length).toBeGreaterThan(0);
+    expect(matchdays.length).toBeGreaterThan(0);
     const pickEms = templates.filter((template) => template.contestType === ContestType.PICK_EM);
     expect(pickEms.length).toBeGreaterThan(0);
     expect(pickEms.map((template) => [template.templateKey, template.coverageMode, template.slots.every((slot) => slot.definition.slotKind === SlotKind.WEEK)]))

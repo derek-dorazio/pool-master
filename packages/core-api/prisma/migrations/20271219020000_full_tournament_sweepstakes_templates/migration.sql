@@ -12,11 +12,11 @@
 --
 -- The full-tournament doubling template becomes each league's default sweepstake (the owner,
 -- 2026-12-10), so slice C's knockout-only doubling template stops being it, and the knockout-only
--- pair say their scope in their names, as a template narrower than its format does.
+-- pair say their scope in their names, as the full-tournament pair do.
 
 UPDATE contest_config_templates template
 SET is_default = false,
-    name = replace(template.name, 'Sweepstakes:', 'Sweepstakes, knockout:'),
+    name = replace(template.name, '1 team each,', '1 team each, knockout,'),
     updated_at = now()
 FROM sport_leagues league
 WHERE league.id = template.sport_league_id
@@ -39,14 +39,14 @@ SELECT
   -- Where the league's sweepstakes sit in its list: the pair goes in ahead of them.
   (SELECT min(other.sort_order) FROM contest_config_templates other WHERE other.sport_league_id = league.id AND other.contest_type = 'RANDOM_DRAW') AS first_sort_order
 FROM (VALUES
-  ('world-cup', 'doubling', 'Sweepstakes, full tournament: 1 team each, doubling points', 'Before the first match, the draw deals each entry one of the tournament''s teams at random. A group stage win scores 1 point and a Round of 32 win 2, doubling each round to 32 in the final.', 0, true, 2, 2),
-  ('world-cup', 'straight-up', 'Sweepstakes, full tournament: 1 team each, 1 point a win', 'Before the first match, the draw deals each entry one of the tournament''s teams at random. A win scores 1 point, in the group stage and in every knockout round.', 1, false, 1, 1),
-  ('womens-world-cup', 'doubling', 'Sweepstakes, full tournament: 1 team each, doubling points', 'Before the first match, the draw deals each entry one of the tournament''s teams at random. A group stage win scores 1 point and a Round of 16 win 2, doubling each round to 16 in the final.', 0, true, 2, 2),
-  ('womens-world-cup', 'straight-up', 'Sweepstakes, full tournament: 1 team each, 1 point a win', 'Before the first match, the draw deals each entry one of the tournament''s teams at random. A win scores 1 point, in the group stage and in every knockout round.', 1, false, 1, 1),
-  ('euro', 'doubling', 'Sweepstakes, full tournament: 1 team each, doubling points', 'Before the first match, the draw deals each entry one of the tournament''s teams at random. A group stage win scores 1 point and a Round of 16 win 2, doubling each round to 16 in the final.', 0, true, 2, 2),
-  ('euro', 'straight-up', 'Sweepstakes, full tournament: 1 team each, 1 point a win', 'Before the first match, the draw deals each entry one of the tournament''s teams at random. A win scores 1 point, in the group stage and in every knockout round.', 1, false, 1, 1),
-  ('copa-america', 'doubling', 'Sweepstakes, full tournament: 1 team each, doubling points', 'Before the first match, the draw deals each entry one of the tournament''s teams at random. A group stage win scores 1 point, a quarter-final win 2, a semi-final win 4 and the final 8.', 0, true, 2, 2),
-  ('copa-america', 'straight-up', 'Sweepstakes, full tournament: 1 team each, 1 point a win', 'Before the first match, the draw deals each entry one of the tournament''s teams at random. A win scores 1 point, in the group stage and in every knockout round.', 1, false, 1, 1)
+  ('world-cup', 'doubling', 'Sweepstakes: 1 team each, full tournament, doubling points', 'Before the first match, the draw deals each entry one of the tournament''s teams at random. A group stage win scores 1 point and a Round of 32 win 2, doubling each round to 32 in the final.', 1, true, 2, 2),
+  ('world-cup', 'straight-up', 'Sweepstakes: 1 team each, full tournament, 1 point a win', 'Before the first match, the draw deals each entry one of the tournament''s teams at random. A win scores 1 point, in the group stage and in every knockout round.', 0, false, 1, 1),
+  ('womens-world-cup', 'doubling', 'Sweepstakes: 1 team each, full tournament, doubling points', 'Before the first match, the draw deals each entry one of the tournament''s teams at random. A group stage win scores 1 point and a Round of 16 win 2, doubling each round to 16 in the final.', 1, true, 2, 2),
+  ('womens-world-cup', 'straight-up', 'Sweepstakes: 1 team each, full tournament, 1 point a win', 'Before the first match, the draw deals each entry one of the tournament''s teams at random. A win scores 1 point, in the group stage and in every knockout round.', 0, false, 1, 1),
+  ('euro', 'doubling', 'Sweepstakes: 1 team each, full tournament, doubling points', 'Before the first match, the draw deals each entry one of the tournament''s teams at random. A group stage win scores 1 point and a Round of 16 win 2, doubling each round to 16 in the final.', 1, true, 2, 2),
+  ('euro', 'straight-up', 'Sweepstakes: 1 team each, full tournament, 1 point a win', 'Before the first match, the draw deals each entry one of the tournament''s teams at random. A win scores 1 point, in the group stage and in every knockout round.', 0, false, 1, 1),
+  ('copa-america', 'doubling', 'Sweepstakes: 1 team each, full tournament, doubling points', 'Before the first match, the draw deals each entry one of the tournament''s teams at random. A group stage win scores 1 point, a quarter-final win 2, a semi-final win 4 and the final 8.', 1, true, 2, 2),
+  ('copa-america', 'straight-up', 'Sweepstakes: 1 team each, full tournament, 1 point a win', 'Before the first match, the draw deals each entry one of the tournament''s teams at random. A win scores 1 point, in the group stage and in every knockout round.', 0, false, 1, 1)
 ) AS shape (url_segment, kind, name, description, place, is_default, points_per_win, round_multiplier)
 JOIN sport_leagues league ON league.url_segment = shape.url_segment;
 

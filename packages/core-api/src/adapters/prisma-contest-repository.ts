@@ -77,6 +77,12 @@ type PlayOrderRow = {
   };
 };
 
+/** What a covered slot is ordered with: its event, or itself while no event plays it. */
+function playGroupOf(seasonSlot: PlayOrderRow['seasonSlot']): string {
+  if (seasonSlot.eventSlot === null) return seasonSlot.id;
+  return seasonSlot.eventSlot.sportEventId;
+}
+
 /**
  * Covered slots put in the order they are played (#2016, #2287, #2971), whatever order they were
  * read in: an event's slots together, in the one play order (`compareInPlayOrder`: phase,
@@ -87,15 +93,14 @@ type PlayOrderRow = {
  */
 export function inPlayOrder<T extends PlayOrderRow>(rows: readonly T[]): T[] {
   const keyed = rows.map((row) => {
-    const { id, startsAt, isTestData, definition, eventSlot } = row.seasonSlot;
-    return { row, group: eventSlot?.sportEventId ?? id, place: { id, startsAt, isTestData, ...definition, ...slotPlaceOf(definition) } };
+    const { id, startsAt, isTestData, definition } = row.seasonSlot;
+    return { row, group: playGroupOf(row.seasonSlot), place: { id, startsAt, isTestData, ...definition, ...slotPlaceOf(definition) } };
   }).sort((a, b) => compareInPlayOrder(a.place, b.place));
-  // Sorted, so each group's first row is its first slot in play order, and the groups keep that order.
-  const rank = new Map<string, number>();
-  for (const { group } of keyed) if (!rank.has(group)) rank.set(group, rank.size);
+  // Sorted, so a group is first met at its first slot in play order: a set keeps that order.
+  const groups = [...new Set(keyed.map(({ group }) => group))];
   // A stable sort: within a group the play order stands.
   return keyed
-    .sort((a, b) => (rank.get(a.group) ?? 0) - (rank.get(b.group) ?? 0))
+    .sort((a, b) => groups.indexOf(a.group) - groups.indexOf(b.group))
     .map(({ row }) => row);
 }
 

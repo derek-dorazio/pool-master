@@ -1310,6 +1310,8 @@ async function cleanupContestArtifacts(
       },
     },
   });
+  // A whole-Season contest's picks hold their entry without a cascade too (#2971).
+  await database.contestEntrySeasonTeamPick.deleteMany({ where: { entry: { contestId: { in: contestIds } } } });
   // The golf extension cascades from the core standing.
   await database.contestEntryStanding.deleteMany({
     where: {
