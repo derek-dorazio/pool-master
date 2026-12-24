@@ -918,8 +918,12 @@ describe('one sync tick', () => {
         }
         return tick();
       },
-      // Through its starter, the sweep, which opens the tick's unit of work (#3697); answers the jobs it queued.
-      call: async (syncTick) => { await syncTick.runSweep(); return getPrisma().backgroundJob.count(); },
+      // Through its starter, the sweep, which opens the tick's unit of work (#3697); answers the jobs this run queued.
+      call: async (syncTick) => {
+        const before = await getPrisma().backgroundJob.count();
+        await syncTick.runSweep();
+        return (await getPrisma().backgroundJob.count()) - before;
+      },
       rowsShown: (queued) => queued,
     });
   });
@@ -935,8 +939,12 @@ describe('one sync tick', () => {
         }
         return tick();
       },
-      // Through its starter, the sweep, which opens the tick's unit of work (#3697); answers the jobs it queued.
-      call: async (syncTick) => { await syncTick.runSweep(); return getPrisma().backgroundJob.count(); },
+      // Through its starter, the sweep, which opens the tick's unit of work (#3697); answers the jobs this run queued.
+      call: async (syncTick) => {
+        const before = await getPrisma().backgroundJob.count();
+        await syncTick.runSweep();
+        return (await getPrisma().backgroundJob.count()) - before;
+      },
       rowsShown: (queued) => queued,
     });
   });
