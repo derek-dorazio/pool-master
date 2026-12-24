@@ -13,6 +13,7 @@ import {
   ContestDrawEntriesChangedError,
   ContestEntryPickContestMissingError,
   ContestEntryPickEntryMissingError,
+  ContestEntryPickKindMixedError,
   ContestEntryPickService,
 } from '../../../packages/core-api/src/modules/contest-entry-picks/service';
 import { fakeLogger } from '../../support/fake-logger';
@@ -58,6 +59,23 @@ function serviceOver(writer: ContestEntryPickWriter) {
 }
 
 describe('ContestEntryPickService.changeEntryPick', () => {
+  it('refuses a field-row pick for an entry holding Season-team picks with ContestEntryPickKindMixedError before any write, a swap\'s removal included', async () => {
+    const { writer, calls } = fakeWriter({ entry: { ...draftEntry, holdsSeasonTeamPicks: true } });
+    const { service } = serviceOver(writer);
+
+    const failure = service.changeEntryPick({
+      entryId: 'entry-1',
+      sportEventId: 'event-1',
+      contestSeasonSlotId: 'contest-slot-1',
+      at: AT,
+      decide: () => ({ removePickId: 'pick-old', add: { sportEventParticipantId: 'sep-new', participantId: 'p-new', lineupSlot: 1 } }),
+      settle: () => ContestEntryStatus.SUBMITTED,
+    });
+
+    await expect(failure).rejects.toBeInstanceOf(ContestEntryPickKindMixedError);
+    expect(calls).toEqual(['lockEntry', 'findEntryEvent']);
+  });
+
   it('swaps a pick under the entry\'s lock: removes the old one, adds the new one, submits the entry at the given time with its jobs, and logs the change', async () => {
     const { writer, calls } = fakeWriter();
     const { service, logger } = serviceOver(writer);

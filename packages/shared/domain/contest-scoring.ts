@@ -190,7 +190,7 @@ export const KnockoutRoundPointsSettingsSchema = z.object({
   upsetBonusPerSeed: bounded(CONTEST_SCORING_BOUNDS.upsetBonusPerSeed)
     .describe('What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field\'s worst seed.'),
   nonKnockoutPointsPerWin: bounded(CONTEST_SCORING_BOUNDS.pointsPerWin).nullable().optional()
-    .describe('What a win scores in a covered slot that plays no knockout round: a week of a regular season, a tournament\'s group matchday (#2971). The knockout rounds score as they always do, from pointsPerWin in the first covered knockout round. Null, such a slot scores nothing. A request that leaves it out keeps what the contest or its setup has.'),
+    .describe('What a win scores in a covered slot played before any knockout round: a week of a regular season, a tournament\'s group matchday (#2971). A third-place play-off scores nothing. The knockout rounds score as they always do, from pointsPerWin in the first covered knockout round. Null, such a slot scores nothing. A request that leaves it out keeps what the contest or its setup has.'),
 }).describe('Knockout round-points settings: what a win scores, how it grows each round, the upset bonus, and what a win before the knockout rounds scores.');
 export type KnockoutRoundPointsSettings = z.infer<typeof KnockoutRoundPointsSettingsSchema>;
 
@@ -336,7 +336,7 @@ export function keepingUnsentSettings(sent: ContestScoringSettings, stored: Cont
   return { ...sent, settings: { ...sent.settings, nonKnockoutPointsPerWin: nonKnockoutWinPoints(stored.settings) } };
 }
 
-/** What a win scores in a covered slot that plays no knockout round (#2971); null when such a slot scores nothing. */
+/** What a win scores in a covered slot played before any knockout round (`playsBeforeKnockoutRounds`, #2971); null when such a slot scores nothing. */
 export function nonKnockoutWinPoints(settings: KnockoutRoundPointsSettings): number | null {
   return settings.nonKnockoutPointsPerWin ?? null;
 }

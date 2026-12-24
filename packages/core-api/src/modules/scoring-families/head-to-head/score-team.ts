@@ -39,6 +39,7 @@ import {
   MatchSideOutcome,
   MatchStatus,
   opposingSideOf,
+  playsBeforeKnockoutRounds,
   playsKnockoutRounds,
   type ContestRoundCoverage,
   type KnockoutRoundPointsSettings,
@@ -271,7 +272,7 @@ export function scoreKnockoutField(
   // week of a season or group matchday. A draw there is a result too, so the field is scored.
   const winPointsBefore = nonKnockoutWinPoints(settings);
   const playedBefore = (row: SportEventParticipantView) => (winPointsBefore === null ? [] : row.matches.filter((match) => (
-    !playsKnockoutRounds(match.slot.slotKind) && coversMatchRound(coverage, match) && match.status === MatchStatus.COMPLETED
+    playsBeforeKnockoutRounds(match.slot.slotKind) && coversMatchRound(coverage, match) && match.status === MatchStatus.COMPLETED
   )));
   const anyCoveredResult = [...decided.values()].some((result) => coversMatchRound(coverage, result.match))
     || field.some((row) => playedBefore(row).length > 0);

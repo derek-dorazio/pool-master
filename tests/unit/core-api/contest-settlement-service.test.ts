@@ -273,6 +273,7 @@ function world({
     eventStandingWrites,
     standingWrites,
     fields,
+    picks,
     slotStandings,
     standings,
     entries,
@@ -507,6 +508,98 @@ describe('ContestSettlementService.settleContest — a field contest on one even
   });
 });
 
+// A roster contest covering more than one event (#2971, a whole-Season sweepstake): the same
+// settlement path as a one-event contest, each event frozen once on its first covered slot.
+describe('ContestSettlementService.settleContest — a field contest over several events (#2971)', () => {
+  const OPEN = 'event-open';
+  const OPEN_ROUND_ONE = buildCoveredSlot({ seasonSlotId: 'season-slot-open-1', sportEventId: OPEN });
+  const OPEN_ROUND_TWO = buildCoveredSlot({ seasonSlotId: 'season-slot-open-2', sportEventId: OPEN });
+  const OPEN_SLOT = OPEN_ROUND_ONE.contestSeasonSlotId;
+  /** The Masters (entry A -6, entry B -1) and then the Open over two covered slots (entry A +2, entry B -4). */
+  function twoEvents() {
+    const w = world({ coveredSlots: [TOURNAMENT, OPEN_ROUND_ONE, OPEN_ROUND_TWO] });
+    w.events.set(OPEN, { ...(w.events.get(MASTERS) as SportEvent), id: OPEN });
+    w.contests.set('majors', { ...w.contest(), sportEventIds: [MASTERS, OPEN] });
+    w.fields.set(OPEN, [golfer('sep-o1', 2), golfer('sep-o2', -4)]);
+    w.picks.push(pick('pick-a-o', 'entry-a', OPEN, 'sep-o1'), pick('pick-b-o', 'entry-b', OPEN, 'sep-o2'));
+    return w;
+  }
+  /** The rows frozen on one of the contest's slots, by entry, as [entry, score, place]. */
+  const frozenOn = (rows: readonly ContestEntrySlotStandingResult[], contestSeasonSlotId: string) => rows
+    .filter((row) => row.contestSeasonSlotId === contestSeasonSlotId)
+    .map((row) => [row.contestEntryId, row.totalScore, row.position] as const)
+    .sort(([left], [right]) => left.localeCompare(right));
+
+  it('freezes the first event\'s standings when its slots finish, on its first covered slot, and leaves the contest ACTIVE with no totals while a later event is to play', async () => {
+    const w = twoEvents();
+    w.finish(SLOT);
+
+    const summary = await settle(w);
+
+    expect(frozenOn(w.slotStandings, ENTRY_SLOT)).toEqual([['entry-a', -6, 1], ['entry-b', -1, 2]]);
+    expect(w.slotStandings).toHaveLength(2);
+    expect(w.standings).toEqual([]);
+    expect(w.contest().status).toBe(ContestStatus.ACTIVE);
+    expect(summary).toEqual({ contestId: 'majors', slotsSettled: 1, standingsUpserted: 0, completed: false, waiting: null });
+  });
+
+  it('freezes no event while one of the slots the contest covers there is still to finish', async () => {
+    const w = twoEvents();
+    w.finish(SLOT);
+    await settle(w);
+    w.finish(OPEN_ROUND_ONE.seasonSlotId);
+
+    const summary = await settle(w);
+
+    expect(frozenOn(w.slotStandings, OPEN_SLOT)).toEqual([]);
+    expect(w.eventStandingWrites).toHaveBeenCalledTimes(1);
+    expect(summary).toMatchObject({ slotsSettled: 0, completed: false });
+  });
+
+  it('freezes the last event once its last slot finishes, keeps the first event\'s frozen standings as they were, ranks the totals across both and completes the contest', async () => {
+    const w = twoEvents();
+    w.finish(SLOT);
+    await settle(w);
+    // A score moving after its event was frozen changes nothing without a Re-settle.
+    w.fields.set(MASTERS, [golfer('sep-m1', 0), golfer('sep-m2', 0)]);
+    w.finish(OPEN_ROUND_ONE.seasonSlotId);
+    w.finish(OPEN_ROUND_TWO.seasonSlotId);
+
+    const summary = await settle(w);
+
+    expect(frozenOn(w.slotStandings, ENTRY_SLOT)).toEqual([['entry-a', -6, 1], ['entry-b', -1, 2]]);
+    expect(frozenOn(w.slotStandings, OPEN_SLOT)).toEqual([['entry-a', 2, 2], ['entry-b', -4, 1]]);
+    expect(w.standings.map((row) => [row.contestEntryId, row.totalScore, row.position])).toEqual([['entry-b', -5, 1], ['entry-a', -4, 2]]);
+    expect(w.contest().status).toBe(ContestStatus.COMPLETED);
+    expect(summary).toEqual({ contestId: 'majors', slotsSettled: 1, standingsUpserted: 2, completed: true, waiting: null });
+  });
+
+  it('freezes every finished event of one run in one write, when two events finish before the contest is settled', async () => {
+    const w = twoEvents();
+    for (const slot of [TOURNAMENT, OPEN_ROUND_ONE, OPEN_ROUND_TWO]) w.finish(slot.seasonSlotId);
+
+    const summary = await settle(w);
+
+    expect(w.eventStandingWrites).toHaveBeenCalledTimes(1);
+    expect([frozenOn(w.slotStandings, ENTRY_SLOT).length, frozenOn(w.slotStandings, OPEN_SLOT).length]).toEqual([2, 2]);
+    expect(summary).toMatchObject({ slotsSettled: 2, standingsUpserted: 2, completed: true });
+  });
+
+  it('settles one event again after a correction, leaving the other event\'s frozen standings alone, and re-ranks the totals', async () => {
+    const w = twoEvents();
+    for (const slot of [TOURNAMENT, OPEN_ROUND_ONE, OPEN_ROUND_TWO]) w.finish(slot.seasonSlotId);
+    await settle(w);
+    w.fields.set(OPEN, [golfer('sep-o1', -9), golfer('sep-o2', -4)]);
+    w.fields.set(MASTERS, [golfer('sep-m1', 0), golfer('sep-m2', 0)]);
+
+    await w.service.resettleContest('majors', { seasonSlotId: OPEN_ROUND_TWO.seasonSlotId, settleAt: new Date('2026-07-25T12:00:00.000Z') });
+
+    expect(frozenOn(w.slotStandings, ENTRY_SLOT)).toEqual([['entry-a', -6, 1], ['entry-b', -1, 2]]);
+    expect(frozenOn(w.slotStandings, OPEN_SLOT)).toEqual([['entry-a', -9, 1], ['entry-b', -4, 2]]);
+    expect(w.standings.map((row) => [row.contestEntryId, row.totalScore, row.position])).toEqual([['entry-b', -5, 2], ['entry-a', -15, 1]]);
+  });
+});
+
 describe('ContestSettlementService.resettleContest — a slot settled again after a correction (18.B)', () => {
   const CORRECTED_AT = new Date('2026-04-20T12:00:00.000Z');
 
@@ -579,6 +672,19 @@ describe('ContestSettlementService.settleContest — a cancelled slot counts for
 });
 
 describe('ContestSettlementService.settleContest — contests it leaves alone or cannot score', () => {
+  it('settles nothing of a bracket while one of its covered slots is still to finish, as a bracket is scored once over all of them', async () => {
+    const semifinals = buildCoveredSlot({ seasonSlotId: 'season-slot-semifinals', sportEventId: MASTERS });
+    const final = buildCoveredSlot({ seasonSlotId: 'season-slot-final', sportEventId: MASTERS });
+    const w = world({ contestType: ContestType.BRACKET, coveredSlots: [semifinals, final] });
+    w.finish(semifinals.seasonSlotId);
+
+    const summary = await settle(w);
+
+    expect(summary).toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null });
+    expect([w.slotStandings, w.standings]).toEqual([[], []]);
+    expect(w.contest().status).toBe(ContestStatus.ACTIVE);
+  });
+
   it.each([
     ['a contest that is not found', 'no-such-contest', null],
     ['a COMPLETED contest', 'majors', ContestStatus.COMPLETED],

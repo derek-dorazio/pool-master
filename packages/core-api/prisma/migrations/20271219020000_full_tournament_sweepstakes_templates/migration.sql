@@ -7,8 +7,8 @@
 -- Scoring is KNOCKOUT_ROUND_POINTS with what a win before the knockout rounds scores
 -- (non_knockout_points_per_win): the doubling template scores a group win 1 point and a first
 -- knockout round win 2, doubling each round; the straight-up template scores 1 point a win
--- throughout. The third-place play-off is no round of the bracket and is not listed: it scores
--- nothing, as in the knockout-only sweepstake.
+-- throughout. The third-place play-off is listed, as in the knockout-only sweepstake, and scores
+-- nothing: it is neither a round of the bracket nor played before it.
 --
 -- The full-tournament doubling template becomes each league's default sweepstake (the owner,
 -- 2026-12-10), so slice C's knockout-only doubling template stops being it, and the knockout-only
@@ -72,11 +72,9 @@ SELECT rules_id, 'RANDOM_DRAW', 1, 1, now(), now() FROM full_tournament_sweepsta
 INSERT INTO contest_config_templates (id, sport_league_id, contest_type, template_key, name, description, sort_order, is_default, active, coverage_mode, scoring_configuration_id, counts_in_cups, created_at, updated_at, max_entries_per_squad, rules_configuration_id)
 SELECT template_id, sport_league_id, 'RANDOM_DRAW', template_key, name, description, first_sort_order + place, is_default, true, 'SEASON', scoring_id, false, now(), now(), 1, rules_id FROM full_tournament_sweepstakes;
 
--- Every group matchday and every knockout round: the slots of both competitions, less the
--- third-place play-off.
+-- Every slot of both competitions: each group matchday and the whole knockout.
 INSERT INTO contest_config_template_slots (id, sport_league_id, template_id, sport_league_competition_slot_id, created_at)
 SELECT gen_random_uuid(), sweep.sport_league_id, sweep.template_id, slot.id, now()
 FROM full_tournament_sweepstakes sweep
 JOIN sport_league_competitions competition ON competition.sport_league_id = sweep.sport_league_id AND competition.code IN ('REGULAR', 'POSTSEASON')
-JOIN sport_league_competition_slots slot ON slot.sport_league_competition_id = competition.id
-WHERE slot.slot_kind <> 'THIRD_PLACE';
+JOIN sport_league_competition_slots slot ON slot.sport_league_competition_id = competition.id;

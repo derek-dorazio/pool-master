@@ -1,6 +1,6 @@
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportEventSlots } from '../../support/sport-play';
-import { LeagueStatus, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind, type TemplateCoverageMode } from '@poolmaster/shared/domain';
+import { LeagueStatus, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import type {
   Contest,
   ContestConfiguration,
@@ -1428,6 +1428,37 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
 
     const [[recorded]] = recordDraw.mock.calls;
     expect([...recorded.fieldOrder].sort()).toEqual(['sep-a', 'sep-b', 'sep-c']);
+  });
+
+  it('deals a whole-Season contest\'s draw from its Season\'s teams, recorded as Season team ids, never the first event\'s field rows (#2971)', async () => {
+    const season = setup({ ...DRAW, entries: [...DRAW.entries], coverageMode: TemplateCoverageMode.SEASON, seasonTeamIds: ['st-1', 'st-2', 'st-3', 'st-4', 'st-5'] });
+
+    await season.service.runDraw(runDraw);
+
+    const [[recorded]] = season.recordDraw.mock.calls;
+    expect(recorded.pool).toBe(DrawPool.SEASON_TEAMS);
+    expect([...recorded.fieldOrder].sort()).toEqual(['st-1', 'st-2', 'st-3', 'st-4', 'st-5']);
+    expect(recorded.entries.map((drawn) => drawn.dealtIds.length)).toEqual([2, 2]);
+    expect(recorded.entries.flatMap((drawn) => drawn.dealtIds).every((id) => id.startsWith('st-'))).toBe(true);
+    expect(season.deps.seasonTeams.findSeasonTeamIds).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a whole-Season draw its Season\'s teams cannot deal with 409 CONTEST_DRAW_FIELD_TOO_SMALL, though the event\'s field could', async () => {
+    const season = setup({ ...DRAW, entries: [...DRAW.entries], coverageMode: TemplateCoverageMode.SEASON, seasonTeamIds: ['st-1'] });
+
+    await expect(season.service.runDraw(runDraw)).rejects.toMatchObject({ code: 'CONTEST_DRAW_FIELD_TOO_SMALL', statusCode: 409 });
+    expect(season.recordDraw).not.toHaveBeenCalled();
+  });
+
+  it('deals an event\'s field, recorded as field rows, for every other coverage mode, and reads no Season team', async () => {
+    const event = setup({ ...DRAW, entries: [entry(ENTRY_ID, SQUAD_ID)], coverageMode: TemplateCoverageMode.ALL_LISTED, seasonTeamIds: ['st-1', 'st-2'] });
+
+    await event.service.runDraw(runDraw);
+
+    const [[recorded]] = event.recordDraw.mock.calls;
+    expect(recorded.pool).toBe(DrawPool.EVENT_FIELD);
+    expect(recorded.entries.flatMap((drawn) => drawn.dealtIds).every((id) => id.startsWith('sep-'))).toBe(true);
+    expect(event.deps.seasonTeams.findSeasonTeamIds).not.toHaveBeenCalled();
   });
 
   it('deals a seated event\'s draw only from the teams its seats hold, never a field team holding no seat, and refuses one its seated teams cannot deal (#2971)', async () => {

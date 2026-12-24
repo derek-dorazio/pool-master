@@ -272,7 +272,7 @@ export class ContestConfigTemplateService {
       this.logger.warn({ templateId: existing.id, asked: input.slotDefinitionIds.length, found: slots.length }, 'contest template admin update refused for a slot not of its sport league');
       throw new ContestConfigTemplateCoverageError('CONTEST_CONFIG_TEMPLATE_UNKNOWN_SLOT', 'Every slot a template lists must be one of its own sport league\'s.');
     }
-    // A contest reads its coverage through its template (`contestCoverageModeOf`), so a template a
+    // A contest reads its coverage through its template (`ContestRepository.findCoverageMode`), so a template a
     // contest was made from keeps its mode (#2971).
     if (input.coverageMode !== undefined && input.coverageMode !== existing.coverageMode && await this.repository.hasContests(existing.id)) {
       this.logger.warn({ templateId: existing.id, coverageMode: existing.coverageMode, requested: input.coverageMode }, 'contest template admin update refused: a contest was made from it, so its coverage mode is fixed');

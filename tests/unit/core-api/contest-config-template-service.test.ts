@@ -90,7 +90,7 @@ function templateStore(rows: ContestConfigTemplate[], definitions: Record<string
     },
     findSlotDefinitions: async (sportLeagueId, ids) => (definitions[sportLeagueId] ?? []).filter((definition) => ids.includes(definition.id)),
   };
-  return { store, service: new ContestConfigTemplateService(repository, {
+  return { store, templatesWithContests, service: new ContestConfigTemplateService(repository, {
     findOfferingLeagueIds: async (ids) => new Set(ids.filter((id) => clutchCardLeagueIds === undefined || clutchCardLeagueIds.includes(id))),
   }, { findPollRankCounts: async (ids) => new Map(Object.entries(pollRankCounts).filter(([id]) => ids.includes(id))) }) };
 }
@@ -359,6 +359,43 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
       expect(store.get('nfl-squares')?.slots.map((covered) => covered.id)).toEqual(['week-1', 'final']);
     });
 
+    it('accepts SEASON over a week and the playoff rounds for a random draw, as a whole-Season contest crosses competitions', async () => {
+      const { store, service } = templateStore([template({ id: 'draw', sportLeagueId: 'nfl', contestType: ContestType.RANDOM_DRAW, slots: [nfl[2]] })], { nfl });
+
+      await service.updateTemplate('draw', { coverageMode: TemplateCoverageMode.SEASON, slotDefinitionIds: ['week-1', 'week-2', 'wild-card', 'final'] });
+
+      expect(store.get('draw')).toMatchObject({ coverageMode: TemplateCoverageMode.SEASON, slots: [{ id: 'week-1' }, { id: 'week-2' }, { id: 'wild-card' }, { id: 'final' }] });
+    });
+
+    it('refuses SEASON on a template whose contest type does not take it with CONTEST_CONFIG_TEMPLATE_SEASON_NOT_ALLOWED, and stores nothing', async () => {
+      const { store, service } = templateStore([template({ id: 'tiered', sportLeagueId: 'nfl', slots: [nfl[2]] })], { nfl });
+
+      const failure = service.updateTemplate('tiered', { coverageMode: TemplateCoverageMode.SEASON });
+
+      await expect(failure).rejects.toBeInstanceOf(ContestConfigTemplateCoverageError);
+      await expect(failure).rejects.toMatchObject({ code: 'CONTEST_CONFIG_TEMPLATE_SEASON_NOT_ALLOWED' });
+      expect(store.get('tiered')?.coverageMode).toBe(TemplateCoverageMode.ONE_SLOT);
+    });
+
+    it('refuses a coverage mode change once a contest was made from the template with CONTEST_CONFIG_TEMPLATE_COVERAGE_MODE_IN_USE, as the contest reads its mode from it, and stores nothing', async () => {
+      const { store, templatesWithContests, service } = templateStore([template({ id: 'playoffs', sportLeagueId: 'nfl', slots: [nfl[2]] })], { nfl });
+      templatesWithContests.add('playoffs');
+
+      const failure = service.updateTemplate('playoffs', { coverageMode: TemplateCoverageMode.ALL_LISTED, name: 'Renamed' });
+
+      await expect(failure).rejects.toMatchObject({ code: 'CONTEST_CONFIG_TEMPLATE_COVERAGE_MODE_IN_USE' });
+      expect(store.get('playoffs')).toMatchObject({ coverageMode: TemplateCoverageMode.ONE_SLOT, name: 'Pick 6, count 4' });
+    });
+
+    it('still takes any other change, and the same mode sent again, on a template a contest was made from', async () => {
+      const { store, templatesWithContests, service } = templateStore([template({ id: 'playoffs', sportLeagueId: 'nfl', slots: [nfl[2]] })], { nfl });
+      templatesWithContests.add('playoffs');
+
+      await service.updateTemplate('playoffs', { coverageMode: TemplateCoverageMode.ONE_SLOT, name: 'Renamed', slotDefinitionIds: ['wild-card', 'final'] });
+
+      expect(store.get('playoffs')).toMatchObject({ name: 'Renamed', slots: [{ id: 'wild-card' }, { id: 'final' }] });
+    });
+
     it('accepts ALL_LISTED over one competition\'s knockout rounds, the slots one event plays', async () => {
       const { store, service } = templateStore([template({ id: 'playoffs', sportLeagueId: 'nfl', slots: [nfl[2]] })], { nfl });
 
@@ -394,6 +431,21 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
         await service.updateTemplate('draw', { configuration: { ...rules, maxEntriesPerSquad: null, scoring } });
 
         expect(store.get('draw')).toMatchObject({ rules: rules, scoring });
+      });
+
+      it('keeps the template\'s points for a win before the knockout rounds when an edit sends settings without them, and takes them where sent, null included', async () => {
+        const stored = { scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: { pointsPerWin: 2, roundMultiplier: 2, upsetBonusPerSeed: 0, nonKnockoutPointsPerWin: 1 } };
+        const { store, service } = templateStore([{ ...draw(), scoring: stored }], { nfl });
+        const sent = (nonKnockoutPointsPerWin?: number | null) => ({ ...rules, maxEntriesPerSquad: null, scoring: {
+          scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS,
+          settings: { pointsPerWin: 3, roundMultiplier: 1, upsetBonusPerSeed: 0, ...(nonKnockoutPointsPerWin === undefined ? {} : { nonKnockoutPointsPerWin }) },
+        } });
+
+        await service.updateTemplate('draw', { configuration: sent() });
+        expect(store.get('draw')?.scoring).toEqual({ scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: { pointsPerWin: 3, roundMultiplier: 1, upsetBonusPerSeed: 0, nonKnockoutPointsPerWin: 1 } });
+
+        await service.updateTemplate('draw', { configuration: sent(null) });
+        expect(store.get('draw')?.scoring).toMatchObject({ settings: { nonKnockoutPointsPerWin: null } });
       });
 
       it('refuses settings of another definition with the scoring mismatch error (422 CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH), and keeps the stored ones', async () => {

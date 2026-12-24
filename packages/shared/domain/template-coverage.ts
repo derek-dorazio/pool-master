@@ -49,6 +49,16 @@ export function playsKnockoutRounds(slotKind: SlotKind): boolean {
 }
 
 /**
+ * Whether a slot of this kind is played before any knockout round (#2971): a WEEK slot, a week of
+ * a season's games or a tournament's group matchday. What a contest's points for a win before the
+ * knockout rounds score (`nonKnockoutWinPoints`). The third-place play-off is neither this nor a
+ * knockout round, and scores nothing.
+ */
+export function playsBeforeKnockoutRounds(slotKind: SlotKind): boolean {
+  return slotKind === SlotKind.WEEK;
+}
+
+/**
  * Whether a contest type may cover a whole Season (`SEASON` coverage, #2971): every listed slot of
  * its Season, across competitions, in play order. A fact about our own contest types, stated once
  * for each, so a new type must say. A random draw deals the Season's teams before the first

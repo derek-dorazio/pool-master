@@ -81,13 +81,14 @@ export class ContestEntryPickService {
     const write = decide(locked.picks);
     // The lineup the write leaves, built from the locked read rather than read again.
     let picks = locked.picks;
+    // An entry's picks are of one kind (#2971): one holding Season teams takes no field row.
+    // Refused before the first write.
+    if (write?.add && locked.holdsSeasonTeamPicks) throw new ContestEntryPickKindMixedError(entryId);
     if (write?.removePickId) {
       await this.writer.removePick(write.removePickId);
       picks = picks.filter((pick) => pick.id !== write.removePickId);
     }
     if (write?.add) {
-      // An entry's picks are of one kind (#2971): one holding Season teams takes no field row.
-      if (locked.holdsSeasonTeamPicks) throw new ContestEntryPickKindMixedError(entryId);
       // A member's pick has no sequence (#2630): only a draw's deal has an order to keep, and a
       // member's picks are ordered by when they were made.
       const id = await this.writer.addMemberPick({ entryId, sportEventParticipantId: write.add.sportEventParticipantId, lineupSlot: write.add.lineupSlot });
