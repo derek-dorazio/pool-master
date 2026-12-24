@@ -1207,21 +1207,22 @@ describe('MatchResultService on a week of games that form no bracket', () => {
 
 describe('MatchResultService readying a reseeded round for its field sync (#3724)', () => {
   // Two first-round games (1 v 4, 2 v 3) whose slot reseeds, so the final is placed only by seed.
-  function reseedingFinal({ fielded = true, reseeds = true }: { fielded?: boolean; reseeds?: boolean } = {}) {
+  function reseedingFinal({ fielded = true, reseeds = true, linked = false }: { fielded?: boolean; reseeds?: boolean; linked?: boolean } = {}) {
     const store = new InMemorySportEvents();
     const sportRow = store.addSport(Sport.FOOTBALL);
     // A UUID, as the field sync job's payload holds one.
     const event = store.addEvent({ id: '3724aaaa-0000-4000-8000-000000000001', sport: Sport.FOOTBALL, status: SportEventStatus.IN_PROGRESS, ...(fielded && { syncProviderCode: ProviderCode.BALLDONTLIE }) });
     const [one, two, three, four] = [1, 2, 3, 4].map((seed) => store.addToField(event.id, store.addParticipant(sportRow.id, `Seed ${String(seed)}`, { participantType: 'TEAM' }).id, { seedNumber: seed }));
     const slots = reseeds ? reseedingBracketRoundSlots(2, [1]) : bracketRoundSlots(2);
-    const match = (key: number, roundNumber: number, matchNumber: number, home: string | null, away: string | null) => legacyMatch({
+    const match = (key: number, roundNumber: number, matchNumber: number, home: string | null, away: string | null, advancesToSide: MatchSide | null = null) => legacyMatch({
       id: `m${String(key)}`, sportEventId: event.id, roundNumber, slot: slots[roundNumber - 1], matchNumber,
       homeSportEventParticipantId: home, awaySportEventParticipantId: away, isNeutralSite: false,
       scheduledDate: null, status: MatchStatus.SCHEDULED, winnerSide: null, homeScore: null, awayScore: null, homeShootoutScore: null, awayShootoutScore: null, ending: MatchEnding.PLAYED,
-      advancesToMatchId: null, advancesToSide: null, homeSpread: null, completedAt: null, periodScores: [],
+      advancesToMatchId: advancesToSide === null ? null : 'm3', advancesToSide, homeSpread: null, completedAt: null, periodScores: [],
       createdAt: AS_OF, updatedAt: AS_OF,
     });
-    store.matchRows.push(match(1, 1, 1, one.id, four.id), match(2, 1, 2, two.id, three.id), match(3, 2, 1, null, null));
+    // A fixed bracket links each first-round winner into a side of the final.
+    store.matchRows.push(match(1, 1, 1, one.id, four.id, linked ? MatchSide.HOME : null), match(2, 1, 2, two.id, three.id, linked ? MatchSide.AWAY : null), match(3, 2, 1, null, null));
     const domainEvents = new RecordingDomainEvents();
     const service = new HomeAwayResults({ domainEvents, sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), now: () => AS_OF });
     const ready = () => domainEvents.collected.filter((each) => each.type === DomainEventType.MATCHES_PLACEABLE);
@@ -1261,6 +1262,16 @@ describe('MatchResultService readying a reseeded round for its field sync (#3724
     await service.recordResult(event.id, placeOf(2), awayWins);
 
     expect(ready()).toHaveLength(2);
+  });
+
+  it('readies a fixed bracket\'s final for its field sync once the result that sets its last open side is written, its Game holding no feed id (#3734)', async () => {
+    const { service, event, ready, placeOf } = reseedingFinal({ reseeds: false, linked: true });
+
+    await service.recordResult(event.id, placeOf(1), homeWins);
+    expect(ready()).toEqual([]);
+    await service.recordResult(event.id, placeOf(2), homeWins);
+
+    expect(ready()).toEqual([{ type: DomainEventType.MATCHES_PLACEABLE, sportEventId: event.id }]);
   });
 
   it('readies nothing when the round after is not reseeded: its teams come by the bracket\'s links', async () => {

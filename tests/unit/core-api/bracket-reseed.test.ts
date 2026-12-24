@@ -1,9 +1,10 @@
-import { bracketInput, homeAwayOf, legacyMatch, MatchSide, withHomeAway } from '../../support/match-sides';
+import { bracketInput, HOME_SIDE, homeAwayOf, legacyMatch, MatchSide, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import { matchIsNeutralSite, matchPlaceOf, MatchEnding, MatchStatus, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import {
   findReseededPlaceGaps,
   findRoundMatchupProblems,
+  matchesPlaceableAfter,
   proposeRoundMatchups,
   reseededRounds,
   roundPlacementBlocker,
@@ -436,5 +437,48 @@ describe('a reseeded final across seed groups, as the NFL\'s Super Bowl in its s
 
   it('finds no gap before the final: its two places wait for the two conference champions', () => {
     expect(findReseededPlaceGaps(conferenceChampions().map((match) => (match.roundNumber === 3 ? withHomeAway(match, { status: MatchStatus.SCHEDULED, winnerSide: null }) : match)))).toEqual([]);
+  });
+});
+
+
+describe('matchesPlaceableAfter: whether a result leaves a match the field sync can now place (#3724, #3734)', () => {
+  const [semifinalSlot, finalSlot] = bracketRoundSlots(2);
+  /** A fixed bracket: the semifinals' winners meet in the final, whose away side the first semifinal already filled. */
+  const fixed = (secondSemifinal: MatchStatus = MatchStatus.COMPLETED): SportEventRoundMatch[] => [
+    legacyMatch({ id: 's1', roundNumber: 1, matchNumber: 1, slot: semifinalSlot, homeSportEventParticipantId: 'a', awaySportEventParticipantId: 'b', status: MatchStatus.COMPLETED }),
+    legacyMatch({ id: 's2', roundNumber: 1, matchNumber: 2, slot: semifinalSlot, homeSportEventParticipantId: 'c', awaySportEventParticipantId: 'd', status: secondSemifinal }),
+    legacyMatch({ id: 'f', roundNumber: 2, matchNumber: 1, slot: finalSlot, awaySportEventParticipantId: 'a' }),
+  ];
+  const finalFill = [{ id: 'f', sideNumber: HOME_SIDE, sportEventParticipantId: 'c' }];
+
+  it('answers yes for a result whose winner sets the last open side of a match whose Game holds no feed id', async () => {
+    const asked: string[][] = [];
+    await expect(matchesPlaceableAfter(fixed(), fixed()[1], finalFill, async (ids) => { asked.push([...ids]); return new Set(ids); })).resolves.toBe(true);
+    expect(asked).toEqual([['f']]);
+  });
+
+  it('answers no when the completed match\'s Game already holds its feed id', async () => {
+    await expect(matchesPlaceableAfter(fixed(), fixed()[1], finalFill, async () => new Set())).resolves.toBe(false);
+  });
+
+  it('answers no, reading nothing, for a result that leaves a side of its next match open', async () => {
+    const bracket = fixed().map((match) => (match.id === 'f' ? legacyMatch({ id: 'f', roundNumber: 2, matchNumber: 1, slot: finalSlot }) : match));
+    const unlinked = jest.fn(async (ids: readonly string[]) => new Set(ids));
+    await expect(matchesPlaceableAfter(bracket, bracket[1], finalFill, unlinked)).resolves.toBe(false);
+    expect(unlinked).not.toHaveBeenCalled();
+  });
+
+  it('answers yes, reading nothing, for the result that completes the round before an open reseeded round', async () => {
+    const [first, second] = reseedingBracketRoundSlots(2, [1]);
+    const bracket = fixed().map((match) => ({ ...match, slot: match.roundNumber === 1 ? first : second }));
+    const unlinked = jest.fn(async (ids: readonly string[]) => new Set(ids));
+    await expect(matchesPlaceableAfter(bracket, bracket[1], [], unlinked)).resolves.toBe(true);
+    expect(unlinked).not.toHaveBeenCalled();
+  });
+
+  it('answers no for a reseeded round whose round before still has a match to play', async () => {
+    const [first, second] = reseedingBracketRoundSlots(2, [1]);
+    const bracket = fixed(MatchStatus.SCHEDULED).map((match) => ({ ...match, slot: match.roundNumber === 1 ? first : second }));
+    await expect(matchesPlaceableAfter(bracket, bracket[0], [], async (ids) => new Set(ids))).resolves.toBe(false);
   });
 });

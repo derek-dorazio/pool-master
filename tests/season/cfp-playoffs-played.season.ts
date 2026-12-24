@@ -35,12 +35,12 @@ async function playedSet(moments: (committed: DocumentSet) => readonly string[])
   await sendDocumentSet(committed, { client: started.admin, now: () => new Date(), firstStartAfterMs: SCHEDULE_AHEAD_MS, release: true });
   const offset = await loadedOffsetOf(started.admin, committed);
   // A game is its match's only when it kicks off after both teams were set (10h.2d): the seats were
-  // set as the set loaded, so its games are restated as starting just after that, and before now.
-  await new Promise((resolve) => setTimeout(resolve, 1_000));
-  const startedAt = new Date(Date.now() - 500);
+  // set as the set loaded, so no game is restated as starting before that load ended.
+  const loadedAt = new Date();
+  const startedAt = new Date(Date.now() - 60_000);
   const refused: string[] = [];
   for (const through of moments(committed)) {
-    const rows = await sendDocumentSet(playedThrough(committed, { through, offset, startedAt }), { client: started.admin, now: () => new Date(Date.parse(through) + offset.weeks * WEEK_MS), firstStartAfterMs: 0, release: true });
+    const rows = await sendDocumentSet(playedThrough(committed, { through, offset, startedAt, loadedAt }), { client: started.admin, now: () => new Date(Date.parse(through) + offset.weeks * WEEK_MS), firstStartAfterMs: 0, release: true });
     refused.push(...rows.filter((row) => !TAKEN.has(row.outcome) && row.outcome !== WAITS).map((row) => `${row.file} ${row.kind} ${row.outcome} ${row.detail}`));
   }
   const { sportLeagues } = await must(listSportLeagues({ client: started.admin }), 'List the sport leagues');
