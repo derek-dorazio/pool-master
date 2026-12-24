@@ -24,7 +24,7 @@ import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { expectDefined } from '../../support/expect-defined';
 import { fetchThenWrite } from '../../support/fetch-then-write';
-import { cleanupTestData, createTestUser, getApp, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationRosterParticipants, integrationJobUnitOfWork } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationRosterParticipants, integrationJobUnitOfWork } from '../helpers';
 import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { rowLocksOver } from '../../support/lock-code';
 
@@ -61,9 +61,8 @@ async function rosteredLeague() {
 }
 
 function rosterSync(roster: () => ProviderRosterPlayer[]) {
-  const prisma = getPrisma();
   // A not-in-Season team's finding is written and resolved for real (#2422); the unmapped raise is watched.
-  const stored = integrationSyncFindings(prisma);
+  const stored = integrationSyncFindings(getAppPrisma());
   const findings = {
     raise: stored.raise.bind(stored),
     resolveOfLeague: stored.resolveOfLeague.bind(stored),
@@ -76,14 +75,14 @@ function rosterSync(roster: () => ProviderRosterPlayer[]) {
   };
   const syncRuns = inMemorySyncRuns();
   const runLedger = new ProviderSyncRunLedger(syncRuns, () => new Date(), undefined, { checkRunOutcome: findings.checkRunOutcome, checkEvent: async () => undefined });
-  const jobUnit = integrationJobUnitOfWork(prisma);
+  const jobUnit = integrationJobUnitOfWork(getAppPrisma());
   const sync = new LeagueRosterSync({
     now: () => new Date(),
-    sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
-    seasons: new PrismaSportLeagueSeasonRepository(prisma),
+    sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()),
     rosterSource: { listSeasonRoster: async () => roster() },
-    rosters: new PrismaSportLeagueRosterRepository(prisma, rowLocksOver(prisma)),
-    ...integrationRosterParticipants(prisma),
+    rosters: new PrismaSportLeagueRosterRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    ...integrationRosterParticipants(getAppPrisma()),
     findings,
     runMarks: new FetchingJobRunMarks(runLedger, jobUnit),
     runLedger,
@@ -123,7 +122,7 @@ describe('the roster sync', () => {
 
   it('makes no player for one a provider switch\'s re-map left for a root admin to map while that finding is open, and rosters him once it is resolved', async () => {
     const { league, seasonId, providerId } = await rosteredLeague();
-    await integrationSyncFindings(getPrisma()).raise([{
+    await integrationSyncFindings(getAppPrisma()).raise([{
       kind: ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED,
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId: league.id,
@@ -518,7 +517,7 @@ describe('the roster sync', () => {
     await run(league.id);
     expect(await openUnmapped()).toEqual(['CB', 'QB']);
 
-    const stored = integrationSyncFindings(prisma);
+    const stored = integrationSyncFindings(getAppPrisma());
     await new ProviderIdentityMappingService({ mappings: new PrismaProviderDefinitionMappingRepository(prisma), findings: stored })
       .applyAt(league.id, { sportLeagueProviderMappingId: mappingId, providerRowId: provider.id, providerCode: provider.code });
 
@@ -541,7 +540,7 @@ describe('the roster sync', () => {
     const player = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Pat Doe', participantType: ParticipantType.INDIVIDUAL } });
     const position = await prisma.sportLeaguePosition.findFirstOrThrow({ where: { sportLeagueId: league.id, code: 'QB' } });
 
-    await expect(new PrismaSportLeagueRosterRepository(prisma, rowLocksOver(prisma)).applyRoster({
+    await expect(new PrismaSportLeagueRosterRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).applyRoster({
       sportLeagueId: league.id,
       sportLeagueSeasonId: seasonId,
       providerId,
@@ -559,7 +558,7 @@ describe('the roster sync', () => {
   it('finds no Season team, player or roster row for a feed that lists no team and no player, asking only for the provider', async () => {
     const { league, seasonId, providerId } = await rosteredLeague();
 
-    const ids = await new PrismaSportLeagueRosterRepository(getPrisma(), rowLocksOver(getPrisma())).findRosterIds({
+    const ids = await new PrismaSportLeagueRosterRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findRosterIds({
       sportLeagueId: league.id, sportLeagueSeasonId: seasonId, providerCode: ProviderCode.BALLDONTLIE, teamExternalIds: [], playerExternalIds: [],
     });
 
@@ -572,7 +571,7 @@ describe('the roster sync', () => {
     await run(league.id);
     const event = await getPrisma().sportEvent.create({ data: { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, name: 'Week 1', startDate: expectDefined(eventDatesFromSlots([{ startsAt: new Date('2026-09-10T00:00:00.000Z'), endsAt: null, endsAtPrecision: null }])).startDate } });
 
-    const mappings = await new PrismaParticipantProviderMappingRepository(getPrisma())
+    const mappings = await new PrismaParticipantProviderMappingRepository(getAppPrisma())
       .findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportEventId: event.id }, ['17']);
 
     expect(mappings.map((mapping) => mapping.participantId)).toEqual([chiefs.id]);

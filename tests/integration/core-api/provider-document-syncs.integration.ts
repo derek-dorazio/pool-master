@@ -1069,7 +1069,7 @@ describe('a provider and a provider league written after the app started (#3383)
   it('are served at once, with no restart and nothing read again on a timer: the league is offered for sync, sync turns on with it, its loaded document is taken and the job that names the new provider makes the event', async () => {
     const prisma = getPrisma();
     const admin = await createTestUser({ isRootAdmin: true });
-    const rows = new PrismaProviderSettingsRepository(prisma);
+    const rows = new PrismaProviderSettingsRepository(getAppPrisma());
     // Written by the repository alone, as another task's save reaches this one: only the database has the rows.
     const provider = await rows.createIfMissing({ code: ProviderCode.TEST_DATA, name: 'Test data', syncStart: ProviderSyncStart.ON_LOAD, namesOurKeys: true, hasPlayerStats: true });
     providerIds.push(provider.id);

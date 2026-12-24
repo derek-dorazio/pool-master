@@ -1066,7 +1066,7 @@ describe('Provider game slate (#1728)', () => {
     expect(await openWarnings()).toBe(0);
     // Each seated team's field row is read with its seat's seed (10h.2c.5), so seed tiers and the
     // upset bonus see the admin's seeds, whatever seed a row itself holds.
-    const fieldSeeds = await new PrismaSportEventParticipantRepository(prisma).findBySportEvent(event.id);
+    const fieldSeeds = await new PrismaSportEventParticipantRepository(getAppPrisma()).findBySportEvent(event.id);
     expect(new Map(fieldSeeds.map((each) => [each.id, each.seedNumber ?? null]))).toEqual(new Map([1, 2, 3, 4].map((seed) => [row.get(seed), seed])));
   });
 
@@ -1168,7 +1168,7 @@ describe('Provider game slate (#1728)', () => {
       expect(slot.providerSeeds).toBe('SENT');
       const participantOfRow = new Map((await prisma.sportEventParticipant.findMany({ where: { sportEventId: event.id }, select: { id: true, participantId: true } })).map((each) => [each.id, each.participantId]));
       expect(slot.seats.map((seat) => [seat.seed, seat.participantId])).toEqual([[1, participantOfRow.get(row.get(1) ?? '')], [2, participantOfRow.get(row.get(2) ?? '')], [3, participantOfRow.get(row.get(3) ?? '')], [4, null]]);
-      const fieldSeeds = await new PrismaSportEventParticipantRepository(prisma).findBySportEvent(event.id);
+      const fieldSeeds = await new PrismaSportEventParticipantRepository(getAppPrisma()).findBySportEvent(event.id);
       expect(new Map(fieldSeeds.map((each) => [each.id, each.seedNumber ?? null]))).toEqual(new Map([1, 2, 3, 4].map((seed) => [row.get(seed), seed === 4 ? null : seed])));
       expect(await prisma.providerSyncFinding.count({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.BRACKET_SEATS_EMPTY, status: ProviderSyncFindingStatus.OPEN } })).toBe(1);
 

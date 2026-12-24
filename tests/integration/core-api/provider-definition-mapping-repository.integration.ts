@@ -147,7 +147,7 @@ describe('PrismaProviderDefinitionMappingRepository', () => {
       const made = await leagueWithDefinitions();
       const poolmaster = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.POOLMASTER }, select: { id: true, code: true, name: true, namesOurKeys: true } });
       const code = `split-${randomUUID().slice(0, 8)}`;
-      const documents = await new PrismaProviderSettingsRepository(prisma).createLeague(poolmaster.id, { code, name: `Split ${code}`, sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 });
+      const documents = await new PrismaProviderSettingsRepository(getAppPrisma()).createLeague(poolmaster.id, { code, name: `Split ${code}`, sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 });
       if (documents === 'CODE_TAKEN') throw new Error('The test provider league was not made');
       const scores = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId: made.league.id, providerLeagueId: documents.id }, select: { id: true } });
       await prisma.sportLeagueSyncProvider.update({ where: { sportLeagueId_syncKind: { sportLeagueId: made.league.id, syncKind: 'SCORES' } }, data: { sportLeagueProviderMappingId: scores.id } });
@@ -322,7 +322,7 @@ describe('PrismaProviderDefinitionMappingRepository', () => {
       const made = await leagueWithDefinitions();
       const poolmaster = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.POOLMASTER }, select: { id: true } });
       const code = `split-${randomUUID().slice(0, 8)}`;
-      const documents = await new PrismaProviderSettingsRepository(prisma).createLeague(poolmaster.id, { code, name: `Split ${code}`, sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 });
+      const documents = await new PrismaProviderSettingsRepository(getAppPrisma()).createLeague(poolmaster.id, { code, name: `Split ${code}`, sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 });
       if (documents === 'CODE_TAKEN') throw new Error('The test provider league was not made');
       const scores = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId: made.league.id, providerLeagueId: documents.id }, select: { id: true } });
       await prisma.sportLeagueSyncProvider.update({ where: { sportLeagueId_syncKind: { sportLeagueId: made.league.id, syncKind: 'SCORES' } }, data: { sportLeagueProviderMappingId: scores.id } });
@@ -346,7 +346,7 @@ describe('PrismaProviderDefinitionMappingRepository', () => {
       const prisma = getPrisma();
       const made = await leagueWithDefinitions();
       const poolmaster = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.POOLMASTER }, select: { id: true } });
-      const settings = new PrismaProviderSettingsRepository(prisma);
+      const settings = new PrismaProviderSettingsRepository(getAppPrisma());
       const mappingIds: string[] = [];
       const providerLeagueIds: string[] = [];
       for (const kind of ['EVENTS', 'SCORES'] as const) {
