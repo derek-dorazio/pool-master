@@ -433,6 +433,28 @@ export class PrismaContestRepository implements ContestRepository {
     return rows.map(mapToContest);
   }
 
+  async countCancellationReach({ sportEventRoundMatchId, gameOneId, squaresStatuses }: { sportEventRoundMatchId: string; gameOneId: string | null; squaresStatuses: readonly ContestStatus[] }): Promise<{ pickContestCount: number; pickCount: number; squaresContestCount: number }> {
+    const standingOnMatch = { predictions: { some: { sportEventRoundMatchId, voidedAt: null } } };
+    const squaresOnGame = gameOneId === null ? null : { squaresGame: { sportEventRoundMatchGameId: gameOneId }, status: { in: [...squaresStatuses] } };
+    // One read of every contest reached: each with its entries holding a standing pick on the match
+    // (one pick per entry and match), and whether it is a squares contest the cancellation ends.
+    const rows = await this.prisma.contest.findMany({
+      where: { OR: [{ entries: { some: standingOnMatch } }, ...(squaresOnGame === null ? [] : [squaresOnGame])] },
+      select: {
+        status: true,
+        squaresGame: { select: { sportEventRoundMatchGameId: true } },
+        _count: { select: { entries: { where: standingOnMatch } } },
+      },
+      relationLoadStrategy: 'join',
+    });
+    const picked = rows.filter((row) => row._count.entries > 0);
+    return {
+      pickContestCount: picked.length,
+      pickCount: picked.reduce((sum, row) => sum + row._count.entries, 0),
+      squaresContestCount: rows.filter((row) => gameOneId !== null && row.squaresGame?.sportEventRoundMatchGameId === gameOneId && squaresStatuses.includes(row.status)).length,
+    };
+  }
+
   async findSquaresOnGames(gameIds: readonly string[], statuses: readonly ContestStatus[]): Promise<Contest[]> {
     if (gameIds.length === 0) return [];
     const rows = await this.prisma.contest.findMany({

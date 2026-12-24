@@ -546,6 +546,7 @@ export class InMemoryContestWorld {
         [...this.contests.values()].filter((contest) =>
           contest.squaresGame !== undefined && gameIds.includes(contest.squaresGame.sportEventRoundMatchGameId)
           && statuses.includes(contest.status)).sort(oldestFirst),
+      countCancellationReach: unexercised('ContestRepository.countCancellationReach'),
       findIdsCoveringSeasonSlot: unexercised('ContestRepository.findIdsCoveringSeasonSlot'),
       countCoveringSeasonSlot: unexercised('ContestRepository.countCoveringSeasonSlot'),
       countOnEvent: unexercised('ContestRepository.countOnEvent'),

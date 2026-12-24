@@ -472,7 +472,8 @@ async function writePeriodScores(db: RepositoryTransactionClient, writes: readon
  * one read, one update per side result and a fixed number of shoot-out writes for the batch.
  */
 async function writeSideScores(db: RepositoryTransactionClient, games: readonly GameSideScores[]): Promise<void> {
-  if (games.length === 0) return;
+  // A write that names no side's score (a Game called off) has nothing to read or clear (#3830).
+  if (games.every((game) => game.scores.length === 0)) return;
   const results = await sideResultsOf(db, games.map(({ sportEventRoundMatchId, gameId, scores }) => ({ sportEventRoundMatchId, gameId, sideNumbers: scores.map((each) => each.sideNumber) })));
   const rows = games.flatMap(({ gameId, scores }) => scores.map((score) => ({ ...score, resultId: requireResult(results, gameId, score.sideNumber) })));
   // Each scored side result, each row its own value (waits on #2834).

@@ -573,6 +573,7 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
     countActiveByLeagues: jest.fn().mockResolvedValue(new Map()),
     findBySportEvent: many(),
     findSquaresOnGames: many(),
+    countCancellationReach: jest.fn().mockResolvedValue({ pickContestCount: 0, pickCount: 0, squaresContestCount: 0 }),
     findIdsCoveringSeasonSlot: many(),
     countCoveringSeasonSlot: jest.fn().mockResolvedValue({ contests: 0, leagues: 0 }),
     countOnEvent: jest.fn().mockResolvedValue({ contests: 0, leagues: 0 }),

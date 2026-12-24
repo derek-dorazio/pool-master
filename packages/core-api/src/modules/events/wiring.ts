@@ -577,7 +577,6 @@ export function createSportEventServices(
       sportEvents: events,
       results: matchResults,
       matches: ports.sportEventRoundMatches,
-      predictions: ports.contestEntryRoundMatchPredictions,
       contests: ports.contests,
       overrides: ports.adminOverrides,
       entries: overrideEntries,

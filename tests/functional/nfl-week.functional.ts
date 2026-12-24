@@ -191,6 +191,37 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
     expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
   });
 
+  it('calls off every game of a released week one by one, the last too, each within the request query budget (#3830)', async () => {
+    const db = getFunctionalPrisma();
+    const admin = await buildRegisteredUser({ displayName: 'Week Caller' });
+    await promoteToRootAdmin(admin);
+    const a = admin.client;
+    const weekLeague = await testDataLeague(db, { sport: Sport.FOOTBALL, name: `Called Off League ${RUN}` });
+    const { key: slotKey } = await unmappedSlotFor(db, { sportLeagueId: weekLeague.sportLeagueId, seasonIds: [weekLeague.seasonId], weekNumber: 1 });
+    const calendar = testDataCalendar();
+    const week = weekOfGames({
+      externalId: `called-off-week-${RUN}`, name: `Called Off Week ${RUN}`, slotKey, teams: TEAMS,
+      kickoffs: [calendar.at(0, 17), calendar.at(0, 17, 5), calendar.at(0, 20, 25), calendar.at(1, 0, 20)],
+    });
+    await headToHeadSeason(weekLeague, calendar, { teams: TEAMS.map((team) => ({ externalId: team, name: `${team} ${RUN} off` })), events: [week] }).load(a);
+    const eventId = await loadedEventId(a, weekLeague, week.externalId);
+    expect((await updateEvent({ throwOnError: false, client: a, path: { eventId }, body: { autoLifecycleEnabled: false } })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: {} })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
+    expect((await releaseEvent({ throwOnError: false, client: a, path: { eventId } })).error).toBeUndefined();
+    const games = expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId } })).data).matches;
+
+    // The last call-off also moves the slot's tiebreaker off the week's last game and raises its
+    // finding: the request that does the most work. The suite's per-request budget check is the assertion.
+    for (const match of [...games].sort((left, right) => left.matchNumber - right.matchNumber)) {
+      const gameId = expectDefined(match.games.find((each) => each.gameNumber === 1), `game ${String(match.matchNumber)}'s Game 1`).id;
+      const called = await enterGameStatus({ throwOnError: false, client: a, path: { eventId, gameId }, body: { status: MatchStatus.CANCELLED, note: 'Called off for this week.' } });
+      expect([called.error, called.response?.status]).toEqual([undefined, 200]);
+    }
+    expect(expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId } })).data).matches.map((match) => match.status))
+      .toEqual([MatchStatus.CANCELLED, MatchStatus.CANCELLED, MatchStatus.CANCELLED, MatchStatus.CANCELLED]);
+  });
+
   it('loads week 1 of the NFL\'s 2025 season from its test data documents, released with its sixteen games played, and completes it', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Week Loader' });
     await promoteToRootAdmin(admin);
