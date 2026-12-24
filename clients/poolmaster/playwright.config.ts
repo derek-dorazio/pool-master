@@ -42,6 +42,9 @@ export default defineConfig({
       name: 'moves-world',
       testMatch: MOVES_WORLD,
       dependencies: ['chromium'],
+      // No retry (#3813): a retry starts on the world its first attempt moved, which it refuses, so
+      // it could never pass and would only hide whether the first failure was the screen's.
+      retries: 0,
       fullyParallel: false,
       workers: 1,
       use: device,

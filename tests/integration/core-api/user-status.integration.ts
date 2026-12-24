@@ -150,7 +150,7 @@ describe('a member\'s own move that read the account before a root admin suspend
     await getPrisma().user.update({ where: { id: member.user.id }, data: { status: 'INACTIVE' } });
     const service = serviceReadingBefore(member.user.id, () => setStatus(admin.headers, member.user.id, 'SUSPENDED'));
 
-    await expect(service.enableUser({ userId: member.user.id, isRootAdmin: false }, member.user.id))
+    await expect(asWriteRoute(() => service.enableUser({ userId: member.user.id, isRootAdmin: false }, member.user.id)))
       .rejects.toMatchObject({ code: 'ACCOUNT_STATUS_CHANGED', statusCode: 409 });
 
     expect((await getPrisma().user.findUniqueOrThrow({ where: { id: member.user.id } })).status).toBe('SUSPENDED');

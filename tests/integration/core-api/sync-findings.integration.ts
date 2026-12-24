@@ -46,8 +46,10 @@ import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/
 import { PrismaSlotNamePatternRepository } from '../../../packages/core-api/src/adapters/prisma-slot-name-pattern-repository';
 import { ProviderRateLimitWatch } from '../../../packages/core-api/src/modules/ingestion/findings/provider-rate-limit-watch';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
+import { NightlyCleanupScheduler } from '../../../packages/core-api/src/core/nightly-cleanup';
+import { heldHere } from '../../support/job-locks';
 import { SyncFindingRetention } from '../../../packages/core-api/src/modules/ingestion/findings/sync-finding-retention';
-import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationOverrideOffers, integrationParticipantService } from '../helpers';
+import { asJobUnit, asWriteRoute, asWriteRouteCalls, cleanupTestData, createTestUser, eachCallAsWriteRoute, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationOverrideOffers, integrationParticipantService } from '../helpers';
 import { BACKGROUND_JOB_MAX_ATTEMPTS } from '../../../packages/core-api/src/modules/background-jobs';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
@@ -105,7 +107,10 @@ function unmapped(sportLeagueId: string, providerId: string, externalId: string,
 }
 
 describe('the sync findings table', () => {
-  const repository = () => new PrismaProviderSyncFindingRepository(getAppPrisma());
+  /** The repository, each status move run as a write route runs it (#3697). */
+  const repository = () => eachCallAsWriteRoute(new PrismaProviderSyncFindingRepository(getAppPrisma()), [
+    'escalateOpenOfLeagueValues', 'resolveOpenMovedSubjects', 'resolveOpenOfEventAtProvider', 'resolveOpenOfLeagueCompetitionValues', 'resolveOpenOfLeagueExceptParticipants', 'resolveOpenOfLeagueValues', 'resolveOpenOfLeagues', 'resolveOpenOfSeasonEventsExceptValues', 'resolveOpenOfSeasonValueExceptSlots',
+  ]);
 
   it('keeps one row per kind and subject: a second raise counts the sighting and takes the new severity, and opens nothing new', async () => {
     const league = await golfLeague();
@@ -500,9 +505,9 @@ describe('the sync findings table', () => {
     await getPrisma().providerSyncFinding.update({ where: { id: newResolved.id }, data: { status: ProviderSyncFindingStatus.RESOLVED, statusChangedAt: new Date(NOW.getTime() - DAY_MS) } });
     await getPrisma().providerSyncFinding.update({ where: { id: oldWaived.id }, data: { status: ProviderSyncFindingStatus.WAIVED, waiveNote: 'Known', statusChangedAt: old } });
 
-    const deleted = await new SyncFindingRetention(repository()).purge(NOW);
+    // Through its starter, the nightly clean-up, whose deletes commit batch by batch (#3697).
+    await new NightlyCleanupScheduler({ steps: [new SyncFindingRetention(repository())], jobLock: heldHere(), now: () => NOW }).run(NOW);
 
-    expect(deleted).toBe(1);
     const kept = await getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.id }, select: { id: true } });
     expect(kept.map((row) => row.id).sort()).toEqual([newResolved.id, oldOpen.id, oldWaived.id].sort());
   });
@@ -561,7 +566,7 @@ describe('the sync findings table, edge cases', () => {
   });
 
   it('raises nothing for no findings, and deletes nothing when no finding is old enough', async () => {
-    const repository = new PrismaProviderSyncFindingRepository(getAppPrisma());
+    const repository = eachCallAsWriteRoute(new PrismaProviderSyncFindingRepository(getAppPrisma()), ['setStatus']);
 
     await expect(repository.raise([], NOW)).resolves.toEqual([]);
     await expect(repository.deleteResolvedBatchBefore(NOW, 10)).resolves.toBe(0);
@@ -570,7 +575,7 @@ describe('the sync findings table, edge cases', () => {
   it('answers null for a status change on a finding that is gone, and passes on any other failure', async () => {
     const league = await golfLeague();
     const provider = await balldontlie();
-    const repository = new PrismaProviderSyncFindingRepository(getAppPrisma());
+    const repository = eachCallAsWriteRoute(new PrismaProviderSyncFindingRepository(getAppPrisma()), ['setStatus']);
     const [finding] = await repository.raise([unmapped(league.id, provider.id, 'g-1')], NOW);
     const change = { from: ProviderSyncFindingStatus.OPEN, status: ProviderSyncFindingStatus.RESOLVED, waiveNote: null, changedAt: NOW };
 
@@ -582,7 +587,7 @@ describe('the sync findings table, edge cases', () => {
   it('waits for a sync\'s resolve still in flight on the finding, then moves nothing from the OPEN the admin saw and answers null (#3022)', async () => {
     const league = await golfLeague();
     const provider = await balldontlie();
-    const repository = new PrismaProviderSyncFindingRepository(getAppPrisma());
+    const repository = eachCallAsWriteRoute(new PrismaProviderSyncFindingRepository(getAppPrisma()), ['setStatus']);
     const [finding] = await repository.raise([unmapped(league.id, provider.id, 'g-in-flight')], NOW);
     const admin = await createTestUser({ isRootAdmin: true });
     // The sync's resolve, written and not yet committed.
@@ -619,7 +624,7 @@ describe('the sync findings table, edge cases', () => {
   it('PrismaProviderSyncFindingRepository.setStatus [leaves-others]: moves a finding from the status the admin saw, and leaves one the sync moved since as the sync left it, answering null (#3022)', async () => {
     const league = await golfLeague();
     const provider = await balldontlie();
-    const repository = new PrismaProviderSyncFindingRepository(getAppPrisma());
+    const repository = eachCallAsWriteRoute(new PrismaProviderSyncFindingRepository(getAppPrisma()), ['setStatus']);
     const [seen, movedSince] = await repository.raise([unmapped(league.id, provider.id, 'g-seen'), unmapped(league.id, provider.id, 'g-moved')], NOW);
     const admin = await createTestUser({ isRootAdmin: true });
     // The sync resolves the second after the admin read it OPEN.
@@ -651,9 +656,9 @@ describe('the startup webhook check', () => {
     });
     const syncedLeagues = synced.map(({ id }) => ({ id, syncProviders: syncedBy(buildProviderMapping({ providerCode: ProviderCode.BALLDONTLIE })) }));
 
-    await service.checkWebhookSecrets({ syncedLeagues, isMissingSecret: () => true });
+    await asJobUnit(() => service.checkWebhookSecrets({ syncedLeagues, isMissingSecret: () => true }));
     const raised = await getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.id } });
-    await service.checkWebhookSecrets({ syncedLeagues, isMissingSecret: () => false });
+    await asJobUnit(() => service.checkWebhookSecrets({ syncedLeagues, isMissingSecret: () => false }));
     const after = await getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.id } });
 
     expect(raised).toEqual([expect.objectContaining({ kind: ProviderSyncFindingKind.WEBHOOK_SECRET_MISSING, severity: ProviderSyncFindingSeverity.ERROR, providerId: provider.id, status: ProviderSyncFindingStatus.OPEN })]);
@@ -681,8 +686,8 @@ describe('the startup webhook check, a league dropped from the synced set', () =
     });
     const synced = (ids: string[]) => ids.map((id) => ({ id, syncProviders: syncedBy(buildProviderMapping({ providerCode: ProviderCode.BALLDONTLIE })) }));
 
-    await service.checkWebhookSecrets({ syncedLeagues: synced([kept.id, dropped.id]), isMissingSecret: () => true });
-    await service.checkWebhookSecrets({ syncedLeagues: synced([kept.id]), isMissingSecret: () => true });
+    await asJobUnit(() => service.checkWebhookSecrets({ syncedLeagues: synced([kept.id, dropped.id]), isMissingSecret: () => true }));
+    await asJobUnit(() => service.checkWebhookSecrets({ syncedLeagues: synced([kept.id]), isMissingSecret: () => true }));
     const rows = await getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: { in: [kept.id, dropped.id] } }, select: { sportLeagueId: true, status: true } });
 
     expect(Object.fromEntries(rows.map((row) => [row.sportLeagueId, row.status]))).toEqual({
@@ -788,7 +793,7 @@ describe('the sync findings routes (contract)', () => {
     const league = await golfLeague();
     const otherLeague = await golfLeague();
     const provider = await balldontlie();
-    const repository = new PrismaProviderSyncFindingRepository(getAppPrisma());
+    const repository = eachCallAsWriteRoute(new PrismaProviderSyncFindingRepository(getAppPrisma()), ['setStatus']);
     // Raised oldest first, so most-recently-seen order alone would list the information-only one first.
     const [error] = await repository.raise([unmapped(league.id, provider.id, 'golfer-error', ProviderSyncFindingSeverity.ERROR)], new Date(NOW.getTime() - 2 * DAY_MS));
     const [warning] = await repository.raise([unmapped(otherLeague.id, provider.id, 'golfer-warning', ProviderSyncFindingSeverity.WARNING)], new Date(NOW.getTime() - DAY_MS));
@@ -1044,11 +1049,12 @@ describe('the failed sync finding (#2092)', () => {
       slotNamePatterns: new PrismaSlotNamePatternRepository(getAppPrisma()),
       now: () => NOW,
     });
-    const ledger = new ProviderSyncRunLedger(syncRuns, () => new Date(), undefined, findings);
-    const submitted = (kind: 'FIELD' | 'SCORES') => syncRuns.create({
+    // Each mark of a run commits alone, as a fetching job's marks do (#3697).
+    const ledger = asWriteRouteCalls(new ProviderSyncRunLedger(syncRuns, () => new Date(), undefined, findings));
+    const submitted = (kind: 'FIELD' | 'SCORES') => asWriteRoute(() => syncRuns.create({
       providerCode: ProviderCode.BALLDONTLIE, kind, trigger: JobTrigger.SCHEDULE, sportLeagueId: league.id, sportEventId: event.id,
       backgroundJobId: null, status: ProviderSyncRunStatus.SUBMITTED, startedAt: null, completedAt: null, ...syncRunOutcome(),
-    });
+    }));
     const completedJob = (): IngestionJobRecord => ({
       jobType: 'EVENT_PARTICIPANTS_SYNC', providerCode: ProviderCode.BALLDONTLIE, sport: Sport.GOLF, eventExternalId: 'failing-open', status: 'COMPLETED',
       startedAt: NOW, completedAt: NOW, recordsProcessed: 0, errors: 0, errorLog: [], stats: {}, warnings: [], writeDiagnostics: emptySyncWriteDiagnostics(),
@@ -1102,10 +1108,10 @@ describe('the failed sync finding (#2092)', () => {
     const job = await prisma.backgroundJob.create({
       data: { type: 'SYNC_EVENT_FIELD', trigger: JobTrigger.SCHEDULE, payload: { of: 'OWN_RUN', sportEventId: event.id }, attempts: BACKGROUND_JOB_MAX_ATTEMPTS, runAt: new Date(Date.now() - 60_000) },
     });
-    const run = (backgroundJobId: string | null, status: typeof ProviderSyncRunStatus.IN_PROGRESS | typeof ProviderSyncRunStatus.SUBMITTED, kind: 'FIELD' | 'SCORES' = 'FIELD') => syncRuns.create({
+    const run = (backgroundJobId: string | null, status: typeof ProviderSyncRunStatus.IN_PROGRESS | typeof ProviderSyncRunStatus.SUBMITTED, kind: 'FIELD' | 'SCORES' = 'FIELD') => asWriteRoute(() => syncRuns.create({
       providerCode: ProviderCode.BALLDONTLIE, kind, trigger: JobTrigger.SCHEDULE, sportLeagueId: league.id, sportEventId: event.id,
       backgroundJobId, status, startedAt: status === ProviderSyncRunStatus.IN_PROGRESS ? NOW : null, completedAt: null, ...syncRunOutcome({ stats: { read: 3 } }),
-    });
+    }));
     const stranded = await run(job.id, ProviderSyncRunStatus.IN_PROGRESS);
     // A Sync now's job of the same event, every lease on which lapsed before a try started its run: the run names no job yet, only the job's payload names it.
     const neverStarted = await run(null, ProviderSyncRunStatus.SUBMITTED, 'SCORES');
@@ -1140,7 +1146,7 @@ describe('the failed sync finding (#2092)', () => {
       jobType: 'EVENT_PARTICIPANTS_SYNC', providerCode: ProviderCode.BALLDONTLIE, sport: Sport.GOLF, eventExternalId: 'abandoned-open', status: 'COMPLETED',
       startedAt: NOW, completedAt: NOW, recordsProcessed: 0, errors: 0, errorLog: [], stats: {}, warnings: [], writeDiagnostics: emptySyncWriteDiagnostics(),
     });
-    await executeFeedRun(ledger, await run(null, ProviderSyncRunStatus.SUBMITTED), async () => completedJob());
+    await executeFeedRun(asWriteRouteCalls(ledger), await run(null, ProviderSyncRunStatus.SUBMITTED), async () => completedJob());
 
     expect((await failedFindings()).map((row) => [row.syncKind, row.status])).toEqual([['FIELD', ProviderSyncFindingStatus.RESOLVED], ['SCORES', ProviderSyncFindingStatus.OPEN]]);
   });

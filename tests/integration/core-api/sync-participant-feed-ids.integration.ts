@@ -12,7 +12,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'crypto';
 import { expect } from '@jest/globals';
 import { Sport, SportEventParticipantStatus, ProviderEventIdKind, ProviderCode } from '@poolmaster/shared/domain';
-import { getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, asRootAdminRequest, viaFieldSyncUnit, integrationParticipantService } from '../helpers';
+import { asWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, asRootAdminRequest, viaFieldSyncUnit, integrationParticipantService } from '../helpers';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import type { ProviderParticipant, SportEventDetail } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { feedScopeOf, linkedProviderEvent } from '../../support/event-edition';
@@ -156,7 +156,7 @@ describe('the sync matches feed participants by feed id only, within the event\'
     // As the loader writes a test player: created in its league under the file's spelling, then its feed id bound.
     const seeded = await prisma.participant.create({ data: { sportLeagueId, name: `${golfer.name} (test spelling)`, participantType: 'INDIVIDUAL' } });
     const participants = integrationParticipantService(getAppPrisma(), testDomainEvents());
-    await asRootAdminRequest(() => participants.bindProviderMapping(seeded.id, BALLDONTLIE_TEST_PROVIDER_ID, golfer.externalId));
+    await asRootAdminRequest(() => asWriteRoute(() => participants.bindProviderMapping(seeded.id, BALLDONTLIE_TEST_PROVIDER_ID, golfer.externalId)));
 
     await sync(detail);
 

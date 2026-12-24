@@ -22,7 +22,7 @@ import {
   SportLeagueSyncListResponseSchema,
 } from '@poolmaster/shared/dto';
 import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -120,7 +120,7 @@ describe('GET /api/v1/sport-leagues/{sportLeagueId}/events/overview', () => {
     const released = await event(tour.id, { startDate: fromNow(3 * DAY_MS), status: 'DRAFT' });
     const draft = await event(tour.id, { startDate: fromNow(10 * DAY_MS), status: 'DRAFT' });
     const releasedAt = fromNow(-HOUR_MS);
-    await new PrismaSportEventRepository(getAppPrisma()).moveStatus([released.id], { from: [SportEventStatus.DRAFT], to: SportEventStatus.SCHEDULED, release: { releasedAt, autoReleaseCheck: null } });
+    await asWriteRoute(() => new PrismaSportEventRepository(getAppPrisma()).moveStatus([released.id], { from: [SportEventStatus.DRAFT], to: SportEventStatus.SCHEDULED, release: { releasedAt, autoReleaseCheck: null } }));
     const golfer = await getPrisma().participant.create({ data: { sportLeagueId: tour.id, name: `Page Golfer ${randomUUID().slice(0, 8)}`, participantType: 'INDIVIDUAL' } });
     await getPrisma().sportEventParticipant.create({ data: { sportEventId: released.id, participantId: golfer.id } });
     const synced = fromNow(-2 * HOUR_MS);
