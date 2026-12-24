@@ -331,8 +331,8 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
 
   fastify.patch('/:eventId/participants', {
     ...write,
-    // The functional suite's largest save, a full field of new values (#3830); its scaling case holds it to one update per row.
-    queryCeiling: { statements: 137, why: 'It writes each saved row\'s new values as an update of its own, since one update cannot put a different value on each row; batching it waits on #1308 under #2833.' },
+    // #3830: the ceiling only stops the warning; the scaling case holds the growth. It goes when #1308 closes.
+    queryCeiling: { statements: 137, why: 'It grows by one UPDATE per row until #1308; the scaling case holds the growth; this number is the largest field the suite saves.' },
     schema: {
       tags: TAGS,
       summary: 'Update a sport event\'s field',
@@ -757,8 +757,8 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
 
   fastify.put('/season-slots/:seasonSlotId/bracket-seats', {
     ...write,
-    // The functional suite's largest save, a full bracket's seats (#3830); its scaling case holds it to one update per seat.
-    queryCeiling: { statements: 82, why: 'It writes each seat\'s team as an update of its own, since one update cannot put a different team on each seat; batching it waits on #1308 under #2833.' },
+    // #3830: the ceiling only stops the warning; the scaling case holds the growth. It goes when #1308 closes.
+    queryCeiling: { statements: 82, why: 'It grows by one UPDATE per seat until #1308; the scaling case holds the growth; this number is the largest bracket the suite saves.' },
     schema: {
       tags: TAGS,
       summary: 'Set a Season slot\'s bracket seats',
