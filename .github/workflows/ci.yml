@@ -157,6 +157,8 @@ jobs:
           cache: 'npm'
       - run: npm ci
       - uses: ./.github/actions/contract-output
+      # The restored contract output holds no Prisma client, and the query-caller check reads it.
+      - run: npx prisma generate --schema=packages/core-api/prisma/schema.prisma
       - run: npm run build --workspace @poolmaster/shared
       - name: all - rule enforcement checks
         run: npm run rules:check
