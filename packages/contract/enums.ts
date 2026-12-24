@@ -1480,6 +1480,8 @@ export const ProviderSyncFindingReason = {
   SLOT_GAME_NOT_MATCHED: 'SLOT_GAME_NOT_MATCHED',
   /** Rounds of a completed event the feed neither scored nor called off; the finding's `reasonCount` says how many (#3523). */
   ROUNDS_NOT_SCORED: 'ROUNDS_NOT_SCORED',
+  /** Results the feed sent past a completed event's correction window that differ from the stored ones; the finding's `reasonCount` says how many (#3798). */
+  RESULTS_DIFFER_FROM_STORED: 'RESULTS_DIFFER_FROM_STORED',
 } as const;
 export type ProviderSyncFindingReason = (typeof ProviderSyncFindingReason)[keyof typeof ProviderSyncFindingReason];
 /** The order the reasons are listed in. */
@@ -1502,6 +1504,7 @@ export const ProviderSyncFindingReasonOrder = explicitOrder<ProviderSyncFindingR
   [ProviderSyncFindingReason.GAME_AMBIGUOUS_ON_DAY]: 15,
   [ProviderSyncFindingReason.SLOT_GAME_NOT_MATCHED]: 16,
   [ProviderSyncFindingReason.ROUNDS_NOT_SCORED]: 17,
+  [ProviderSyncFindingReason.RESULTS_DIFFER_FROM_STORED]: 18,
 });
 
 /**
@@ -2084,6 +2087,21 @@ export const ProviderSyncFindingKind = {
    * them fitting again; a root admin can also correct a Game through the side's line.
    */
   SERIES_GAMES_DO_NOT_FIT: 'SERIES_GAMES_DO_NOT_FIT',
+  /**
+   * A scores batch the feed sent for a completed event past its correction window, every Game of it
+   * decided, whose results differ from the stored ones (#3798): a late correction. The window bounds
+   * how long the feed's late values are taken (`eventTakesScores`), so the batch is refused and
+   * nothing is written; this makes the refusal seen, never a log only (domain-model-conventions §17:
+   * a mismatch is raised, not bridged). WARNING, one per event. Raised where the publisher refuses the
+   * batch, for pushed and on-load providers (a pulled sync fetches no scores past the window), only
+   * when its scoring family's own comparison (`differsFromStored`) finds a result that differs: a
+   * resend of what is stored raises none. reasonCount is the number of results that differ (a side's
+   * final, or a side's periods of play, or a round or a finishing place). A later refused batch that
+   * agrees resolves it, so a root admin's correction to the feed's values (taken past the window,
+   * `eventTakesAdminResults`) ends it at the feed's next send; a root admin who keeps the stored
+   * results waives it.
+   */
+  FEED_CORRECTION_PAST_WINDOW: 'FEED_CORRECTION_PAST_WINDOW',
   /**
    * A final game whose periods the feed sends do not fit it (#2476): their count of periods of play
    * is not its slot's, or its periods do not add up to its final score. The game's score is

@@ -50,12 +50,10 @@ import { type ProviderCode,
   HomeAway,
   MatchStatus,
   gameNumbered,
-  gameScoreOf as storedGameScoreOf,
   gameWinnerSideNumber,
   homeAwayOf,
   isMatchDecided,
   isMatchUnplayed,
-  shootoutScoreOf,
   winningSide,
   ProviderGameState,
   ProviderSyncFindingKind,
@@ -97,7 +95,7 @@ import { DomainEventType, type DomainEvents } from '../../domain-events';
 import type { LiveScoreGameFinding, LiveScorePersistenceResult, LiveScoreSeriesFinding } from '../../ingestion/core/score-publisher';
 import { mergeSyncWriteDiagnostics, OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows, type SyncWriteDetailRow } from '../../ingestion/core/sync-write-diagnostics';
 import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
-import { ADMIN_OVERRIDE_FACT_POLICIES, sideFinalScoreOf } from '../../admin-overrides/fact-policies';
+import { ADMIN_OVERRIDE_FACT_POLICIES, sideFinalScoreOf, sidePeriodScoresOf } from '../../admin-overrides/fact-policies';
 import type { LiveScoreTargetEvent } from '../scoring-family-module';
 import type { SettledSlotCorrections, SettledSlotsAsked } from '../settled-slot-corrections';
 import { holdsResult, resultChangeOf, storedResultSides, winnerOfSides, type MatchResultService } from './match-result-service';
@@ -572,15 +570,71 @@ function gamePeriods(
 
 /** Whether the Game already holds exactly these periods of play on each side, its shoot-out aside; a Game not yet stored holds none. */
 function holdsPeriods(stored: SportEventRoundMatchGame | null, write: GamePeriodScoresWrite): boolean {
-  const key = (periods: readonly GamePeriodScore[]) => periods
-    .filter((period) => period.kind !== PeriodKind.SHOOTOUT)
-    .map((period) => `${period.kind}:${String(period.periodNumber)}:${String(period.score)}`)
-    .sort()
-    .join(',');
-  return write.sides.every(({ sideNumber, periodScores }) => {
-    const held = stored?.sideResults.find((result) => result.sideNumber === sideNumber)?.periodScores ?? [];
-    return key(held) === key(periodScores);
+  return write.sides.every(({ sideNumber, periodScores }) => !sidePeriodsDiffer(stored, sideNumber, periodScores));
+}
+
+/**
+ * Whether the feed's periods of play for a side differ from the ones its Game holds, its shoot-out
+ * aside (#3798): the side's period scores fact's own equality (GAME_PERIOD_SCORES). The one
+ * comparison of a side's periods: the writer's (`holdsPeriods`) and a refused batch's count
+ * (`countGameResultsDiffering`) both ask it.
+ */
+function sidePeriodsDiffer(stored: Pick<SportEventRoundMatchGame, 'sideResults'> | null, sideNumber: number, periodScores: readonly GamePeriodScore[]): boolean {
+  const held = (stored === null ? null : sidePeriodScoresOf(stored, sideNumber)) ?? [];
+  return !PERIOD_SCORES.equal(periodScores.filter((period) => period.kind !== PeriodKind.SHOOTOUT), held);
+}
+
+/**
+ * Whether the feed's score of a side differs from the one its Game holds, with its shoot-out kicks
+ * (#3798): the side's final score fact's own equality (GAME_SIDE_SCORE). The one comparison of a
+ * side's score: the writer's (`gameScoreOf`) and a refused batch's count (`countGameResultsDiffering`)
+ * both ask it.
+ */
+function sideScoreDiffers(stored: Pick<SportEventRoundMatchGame, 'sideResults'>, side: GameSideScoreWrite): boolean {
+  const held = sideFinalScoreOf(stored, side.sideNumber);
+  const incoming = side.score === null ? null : { score: side.score, shootoutScore: side.shootoutScore };
+  return held === null || incoming === null ? held !== incoming : !SIDE_SCORE.equal(incoming, held);
+}
+
+/**
+ * How many of a batch's results differ from the stored ones (#3798), for a batch the publisher
+ * refuses (an event past its correction window, every Game of it decided): each final game the
+ * feed maps to one of the event's Games, by each side's score and each side's periods of play,
+ * through the same comparisons the writer decides by (`sideScoreDiffers`, `sidePeriodsDiffer`). It
+ * writes nothing. A game the feed maps to no Game of the event, or whose teams are not its match's,
+ * is not counted: the writer would not write it either. Four statements at most: the event's
+ * matches and its Games as the provider maps them, then its matches' sides and the feed's teams.
+ */
+export async function countGameResultsDiffering(
+  deps: Pick<GameScoreWriterDeps, 'providerCode' | 'matches' | 'games' | 'eventParticipants' | 'mappings'>,
+  event: LiveScoreTargetEvent,
+  games: readonly GameScoreUpdate[],
+): Promise<number> {
+  const finals = games.filter((game) => game.state === ProviderGameState.FINAL);
+  if (finals.length === 0) return 0;
+  const [loaded, storedGames] = await Promise.all([deps.matches.findBySportEvent(event.id), deps.games.findBySportEvent(event.id, deps.providerCode)]);
+  const matchById = new Map(loaded.map((match) => [match.id, match]));
+  const storedByExternalId = new Map(storedGames.flatMap((each) => (each.externalId === null ? [] : [[each.externalId, each.game] as const])));
+  const placed = finals.flatMap((feed) => {
+    const stored = storedByExternalId.get(feed.providerGameId);
+    const match = stored === undefined ? undefined : matchById.get(stored.sportEventRoundMatchId);
+    return stored === undefined || match === undefined ? [] : [{ feed, stored, match }];
   });
+  if (placed.length === 0) return 0;
+  const sidesOf = await participantsOfSides(deps, placed.map(({ match }) => match));
+  const teamsOf = await participantsOfTeams(deps, event.id, placed.map(({ feed }) => feed));
+  return placed.reduce((count, { feed, stored, match }) => {
+    const result = resultFromGame(feed, match, sidesOf, teamsOf);
+    if (result === null) return count;
+    const scores = result.sides.filter((side) => sideScoreDiffers(stored, side)).length;
+    const { periodScores: feedPeriods } = feed;
+    const feedSides = match.slot.periods === null || feedPeriods === undefined ? null : feedSidesOf(feed, match, sidesOf, teamsOf);
+    const periods = feedSides === null || feedPeriods === undefined ? 0 : [
+      { sideNumber: feedSides.home, periodScores: feedPeriods.map(({ kind, periodNumber, home }) => ({ kind, periodNumber, score: home })) },
+      { sideNumber: feedSides.away, periodScores: feedPeriods.map(({ kind, periodNumber, away }) => ({ kind, periodNumber, score: away })) },
+    ].filter(({ sideNumber, periodScores }) => sidePeriodsDiffer(stored, sideNumber, periodScores)).length;
+    return count + scores + periods;
+  }, 0);
 }
 
 /** The standing override of one fact of one side of one Game in the batch, or null. */
@@ -914,7 +968,7 @@ function hasBothSides(match: SportEventRoundMatch): match is SidedMatch {
 }
 
 /** The participant behind each match side, by event-participant id. */
-async function participantsOfSides(deps: GameScoreWriterDeps, matches: readonly SportEventRoundMatch[]): Promise<Map<string, string>> {
+async function participantsOfSides(deps: Pick<GameScoreWriterDeps, 'eventParticipants'>, matches: readonly SportEventRoundMatch[]): Promise<Map<string, string>> {
   const ids = [...new Set(matches.flatMap((match) => match.sides.flatMap((side) => (side.sportEventParticipantId === null ? [] : [side.sportEventParticipantId]))))];
   if (ids.length === 0) return new Map();
   const rows = await deps.eventParticipants.findByIds(ids);
@@ -922,7 +976,7 @@ async function participantsOfSides(deps: GameScoreWriterDeps, matches: readonly 
 }
 
 /** The participant each provider team is mapped to in the event's sport league, by the provider's team id. */
-async function participantsOfTeams(deps: GameScoreWriterDeps, sportEventId: string, games: readonly GameScoreUpdate[]): Promise<Map<string, string>> {
+async function participantsOfTeams(deps: Pick<GameScoreWriterDeps, 'providerCode' | 'mappings'>, sportEventId: string, games: readonly GameScoreUpdate[]): Promise<Map<string, string>> {
   const ids = [...new Set(games.flatMap((game) => [game.homeTeamExternalId, game.awayTeamExternalId]))];
   if (ids.length === 0) return new Map();
   const mappings = await deps.mappings.findByProviderExternalIds(deps.providerCode, { sportEventId }, ids);
@@ -1019,8 +1073,7 @@ function gameScoreOf(
   const sides = decideSides(score?.sides ?? match.sides.map(({ sideNumber }) => ({
     sideNumber, score: null, shootoutScore: null, homeAway: stored === null ? defaultHomeAway(match, sideNumber) : homeAwayOf(stored, sideNumber),
   })));
-  const unchanged = stored !== null && stored.status === status && sides.every((side) => storedGameScoreOf(stored, side.sideNumber) === side.score
-    && shootoutScoreOf(stored, side.sideNumber) === side.shootoutScore && homeAwayOf(stored, side.sideNumber) === side.homeAway);
+  const unchanged = stored !== null && stored.status === status && sides.every((side) => !sideScoreDiffers(stored, side) && homeAwayOf(stored, side.sideNumber) === side.homeAway);
   if (unchanged) return null;
   const completed = status === MatchStatus.COMPLETED;
   return { sportEventRoundMatchId: match.id, status, sides, completedAt: completed ? now : null, winnerSideNumber: completed && score !== null ? winnerOfSides(sides) : null };

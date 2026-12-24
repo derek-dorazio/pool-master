@@ -1,4 +1,4 @@
-import { eventFeedRef, eventProviderNameOf, feedEventIdOf, eventSyncKindsOf, eventTakesScores, MatchFormat, SlotKind, SportEventStatus, isProviderSyncedEvent, ProviderCode, ProviderSyncKind, ProviderHealthStatus, providerHealthOfRuns } from '@poolmaster/shared/domain';
+import { eventFeedRef, eventProviderNameOf, feedEventIdOf, eventSyncKindsOf, eventTakesAdminResults, eventTakesScores, MatchFormat, SlotKind, SportEventStatus, isProviderSyncedEvent, ProviderCode, ProviderSyncKind, ProviderHealthStatus, providerHealthOfRuns } from '@poolmaster/shared/domain';
 import { reg } from '../../support/provider-places';
 
 describe('where a synced event is read at its provider (#2004, #2338, #3288)', () => {
@@ -160,5 +160,24 @@ describe('providerHealthOfRuns', () => {
     expect(providerHealthOfRuns({ finished: 5, failed: 0 })).toEqual({ status: ProviderHealthStatus.HEALTHY, errorRate: 0 });
     expect(providerHealthOfRuns({ finished: 4, failed: 1 })).toEqual({ status: ProviderHealthStatus.DEGRADED, errorRate: 0.25 });
     expect(providerHealthOfRuns({ finished: 3, failed: 3 })).toEqual({ status: ProviderHealthStatus.DOWN, errorRate: 1 });
+  });
+});
+
+describe('whether a root admin may enter a result on an event (#3798)', () => {
+  const knockout = [{ slotKind: SlotKind.SEMIFINAL, matchFormat: MatchFormat.HEAD_TO_HEAD }];
+  const roundsOfGames = [{ slotKind: SlotKind.WEEK, matchFormat: MatchFormat.HEAD_TO_HEAD }];
+
+  it.each([
+    [SportEventStatus.SCHEDULED, true],
+    [SportEventStatus.IN_PROGRESS, true],
+    [SportEventStatus.COMPLETED, true],
+    [SportEventStatus.CANCELLED, false],
+    [SportEventStatus.DRAFT, false],
+  ])('a %s knockout event takes a root admin\'s result: %s, with no correction window asked, since the window bounds only the feed', (status, takes) => {
+    expect(eventTakesAdminResults({ status, slotDefinitions: knockout })).toBe(takes);
+  });
+
+  it('a draft that plays only rounds of games takes a root admin\'s result, as it takes the feed\'s (#3278)', () => {
+    expect(eventTakesAdminResults({ status: SportEventStatus.DRAFT, slotDefinitions: roundsOfGames })).toBe(true);
   });
 });
