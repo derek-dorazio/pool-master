@@ -704,7 +704,7 @@ describe('the rate-limit finding', () => {
     const provider = await balldontlie();
     // A client that refuses a write outside a unit of work, as the server's does (#3683). The
     // tests' app client allows one, for seeding, so a watch built over it never met the guard.
-    const app = unitOfWorkClient(getPrisma(), 'refuse');
+    const app = unitOfWorkClient(getPrisma());
     const providers = new PrismaProviderSettingsRepository(app);
     const logger = fakeLogger();
     const pgaQuietMinutes = (await providers.findByCode(ProviderCode.BALLDONTLIE))?.leagues.find((each) => each.code === 'pga')?.quietAfterMinutes ?? 0;

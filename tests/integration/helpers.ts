@@ -955,14 +955,14 @@ export async function setupIntegrationTests(): Promise<void> {
   appClient.$on('query', (event) => indexCheck.receive(event));
   // Each relation loads with its own statement unless a read asks to join, as the API's client does (#2544).
   prisma = separateRelationLoads(testClient);
-  // Repositories the tests build themselves may write with no unit of work open, to seed and to
-  // test one write; the app's routes refuse a write outside one, as the API does (#3005).
+  // The client the tests' own repositories and the app's routes stand on refuses a write with no
+  // unit of work open, as the API's does (#3005, #3697): a test writes as its real caller does.
   const appBase = separateRelationLoads(appClient);
-  appPrisma = unitOfWorkClient(appBase, 'allow');
+  appPrisma = unitOfWorkClient(appBase);
   await Promise.all([prisma.$connect(), appBase.$connect()]);
   await cleanupTestData();
   await startIntegrationMailSink();
-  app = await buildTestApp(unitOfWorkClient(appBase, 'refuse'));
+  app = await buildTestApp(appPrisma);
 }
 
 /** Signs SNS messages the app's SES events route believes, as SNS would (#844 slice 4). */

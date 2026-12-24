@@ -488,11 +488,10 @@ async function inOrder(operations: readonly PromiseLike<unknown>[]): Promise<unk
 
 /**
  * The app's client. Each model call goes to the open unit of work's transaction; with none open,
- * reads go to `base` and writes throw (`writes: 'refuse'`, the app) or go to `base` (`'allow'`, for
- * tests that seed and assert through repositories directly). `$transaction(fn)` opens a unit of
- * work, or joins the open one.
+ * reads go to `base` and writes throw, unless writes commit one by one there
+ * (`writesCommitOneByOne`). `$transaction(fn)` opens a unit of work, or joins the open one.
  */
-export function unitOfWorkClient(base: PrismaClient, writes: 'refuse' | 'allow'): AppDatabase {
+export function unitOfWorkClient(base: PrismaClient): AppDatabase {
   // The one place the mark is given: the proxy below is what the type promises.
   return new Proxy(base, {
     get(target, property, receiver): unknown {
@@ -516,7 +515,7 @@ export function unitOfWorkClient(base: PrismaClient, writes: 'refuse' | 'allow')
       }
       if (typeof property === 'string' && RAW_WRITES.has(property)) {
         if (open) return rawOn(open.tx, property);
-        if (writes === 'refuse' && oneByOne.getStore() === undefined) return () => refuseWrite('$raw', property);
+        if (oneByOne.getStore() === undefined) return () => refuseWrite('$raw', property);
         return Reflect.get(target, property, receiver) as unknown;
       }
       if (open && (property === '$queryRaw' || property === '$queryRawUnsafe')) {
@@ -525,7 +524,7 @@ export function unitOfWorkClient(base: PrismaClient, writes: 'refuse' | 'allow')
       const value = Reflect.get(target, property, receiver) as unknown;
       if (!isModel(property, value)) return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value;
       if (open) return Reflect.get(open.tx, property) as unknown;
-      return writes === 'refuse' && oneByOne.getStore() === undefined ? readOnlyDelegate(String(property), value) : value;
+      return oneByOne.getStore() === undefined ? readOnlyDelegate(String(property), value) : value;
     },
   }) as AppDatabase;
 }
