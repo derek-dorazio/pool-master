@@ -11,7 +11,7 @@
 import { expect } from '@jest/globals';
 import type { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import { ContestType, ParticipantType, Sport, SportEventStatus, TemplateCoverageMode } from '@poolmaster/shared/domain';
+import { ContestType, ParticipantType, ScoringDefinition, Sport, SportEventStatus, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import type { ContestManagementResponse, ContestResponse, LeagueContextResponse } from '@poolmaster/shared/dto';
 import { expectSameStatementCount } from '../query-scaling';
@@ -20,7 +20,7 @@ import { LEVEL_TEST_DEFINITION_KEY, testSlotIdIn, withTestDefinition } from '../
 import { createEventOnSlots } from '../../support/slotted-events';
 import { adaptersOver } from '../../support/adapters-over';
 import { copiedRulesConfigurationId } from '../../support/rules-configuration';
-import { copiedScoringConfigurationId } from '../../support/scoring-configuration';
+import { copiedScoringConfigurationId, newScoringConfigurationId } from '../../support/scoring-configuration';
 import { createMatchRow } from '../../support/match-rows';
 import { COVERING_TEMPLATE_KEY } from '../../support/sync-slots';
 import { insertTestSportLeague } from '../../support/test-sport-league';
@@ -52,13 +52,18 @@ beforeEach(() => cleanupTestData());
  * it, its scoring and rules copied from the NFL's seeded survivor setup. The setup's key is the
  * one test cleanup removes, which takes the league with it, so no later suite lists the setup.
  */
-async function survivorLeague() {
-  return coveringLeague({ contestType: ContestType.SURVIVOR, coverageMode: TemplateCoverageMode.FROM_SLOT, seededTemplate: { contestType: ContestType.SURVIVOR, coverageMode: TemplateCoverageMode.FROM_SLOT, sportLeague: { name: 'NFL' } } });
+async function survivorLeague(contestType: typeof ContestType.SURVIVOR | typeof ContestType.PICK_EM = ContestType.SURVIVOR) {
+  return coveringLeague({
+    contestType, coverageMode: TemplateCoverageMode.FROM_SLOT,
+    // A pick'em picked straight up, so its weeks need no spreads.
+    seededTemplate: { contestType, sportLeague: { name: 'NFL' }, ...(contestType === ContestType.PICK_EM && { scoringConfiguration: { gamePoints: { is: { pickBasis: 'STRAIGHT_UP' } } } }) },
+  });
 }
 
 /**
- * A sport league (football unless `sport` names another) with one test definition and a setup of `contestType` listing it,
- * its scoring and rules copied from the first seeded setup `seededTemplate` finds.
+ * A sport league (football unless `sport` names another) with one test definition and a setup of
+ * `contestType` covering by `coverageMode` that lists it, its scoring and rules copied from the
+ * first seeded setup `seededTemplate` finds. Its key is the one test cleanup removes.
  */
 async function coveringLeague(input: { sport?: Sport; contestType: ContestType; coverageMode: TemplateCoverageMode; seededTemplate: Prisma.ContestConfigTemplateWhereInput }) {
   const prisma = getPrisma();
@@ -68,8 +73,31 @@ async function coveringLeague(input: { sport?: Sport; contestType: ContestType; 
   const template = await prisma.contestConfigTemplate.create({
     data: {
       sportLeagueId: sportLeague.id, contestType: input.contestType, coverageMode: input.coverageMode, active: true,
-      templateKey: COVERING_TEMPLATE_KEY, name: 'Covering setup', description: 'A test setup.', sortOrder: 1,
+      templateKey: COVERING_TEMPLATE_KEY, name: 'Covering', description: 'A test setup.', sortOrder: 1,
       scoringConfigurationId: await copiedScoringConfigurationId(prisma, seeded.scoringConfigurationId),
+      rulesConfigurationId: await copiedRulesConfigurationId(prisma, seeded.rulesConfigurationId),
+    },
+    select: { id: true },
+  });
+  await prisma.contestConfigTemplateSlot.create({ data: { sportLeagueId: sportLeague.id, templateId: template.id, sportLeagueCompetitionSlotId: definitionId } });
+  return { sportLeagueId: sportLeague.id, templateId: template.id };
+}
+
+/**
+ * A football sport league with one test knockout definition (TEST_EVENT, a TOURNAMENT slot) and a
+ * FROM_SLOT tiered setup listing it, scored by knockout round points, its rules copied from a
+ * seeded tiered setup. Its key is the one test cleanup removes, as `survivorLeague`'s is.
+ */
+async function knockoutTieredLeague() {
+  const prisma = getPrisma();
+  const sportLeague = await insertTestSportLeague(prisma, { sport: Sport.FOOTBALL, name: `Knockout ${randomUUID().slice(0, 8)}`, championshipYear: YEAR });
+  const definitionId = await withTestDefinition(prisma, sportLeague.id);
+  const seeded = await prisma.contestConfigTemplate.findFirstOrThrow({ where: { contestType: ContestType.TIERED }, orderBy: { templateKey: 'asc' } });
+  const template = await prisma.contestConfigTemplate.create({
+    data: {
+      sportLeagueId: sportLeague.id, contestType: ContestType.TIERED, coverageMode: TemplateCoverageMode.FROM_SLOT, active: true,
+      templateKey: COVERING_TEMPLATE_KEY, name: 'Knockout tiered', description: 'A test tiered setup scored by knockout round points.', sortOrder: 1,
+      scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } }),
       rulesConfigurationId: await copiedRulesConfigurationId(prisma, seeded.rulesConfigurationId),
     },
     select: { id: true },
@@ -85,7 +113,7 @@ async function coveringLeague(input: { sport?: Sport; contestType: ContestType; 
  * were written), so with `idAbove` the slot is made again (deleted as a root admin deletes an unused
  * test slot) until its id sorts after that slot's: a test of a tie-break must not pass by luck.
  */
-async function testWeek(sportLeagueId: string, days: number, idAbove?: string) {
+async function testWeek(sportLeagueId: string, days: number, idAbove?: string, { game = true }: { game?: boolean } = {}) {
   const prisma = getPrisma();
   const edition = await freshEventEdition(prisma, { sport: Sport.FOOTBALL, sportLeagueId, championshipYear: YEAR });
   const startDate = new Date(Date.now() + days * DAY);
@@ -101,6 +129,7 @@ async function testWeek(sportLeagueId: string, days: number, idAbove?: string) {
     select: { id: true },
   });
   const sides = await prisma.sportEventParticipant.createManyAndReturn({ data: teams.map((team) => ({ sportEventId: event.id, participantId: team.id })), select: { id: true } });
+  if (!game) return { eventId: event.id, seasonSlotId };
   // A survivor week is picked from its games.
   const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } } });
   await createMatchRow(prisma, {
@@ -143,25 +172,59 @@ describe('FROM_SLOT coverage on test slots of one definition (#2855)', () => {
 });
 
 describe('Contest create and open over many events (#3738)', () => {
-  /** A commissioner's league and a survivor setup over `weeks` test weeks, a week apart. */
-  async function survivorWeeks(weeks: number) {
-    const { sportLeagueId, templateId } = await survivorLeague();
+  /** A commissioner's league and a survivor (or pick'em) setup over `weeks` test weeks, a week apart. */
+  async function survivorWeeks(weeks: number, contestType: typeof ContestType.SURVIVOR | typeof ContestType.PICK_EM = ContestType.SURVIVOR) {
+    const { sportLeagueId, templateId } = await survivorLeague(contestType);
     const events: string[] = [];
     for (let week = 1; week <= weeks; week += 1) events.push((await testWeek(sportLeagueId, 7 * week)).eventId);
     const commissioner = await createTestUser({ displayName: 'Many Weeks Commissioner' });
     const league = await getApp().inject({ method: 'POST', url: API_ROUTES.leagues.create, headers: commissioner.headers, payload: buildCreateLeaguePayload(`Many Weeks ${randomUUID().slice(0, 8)}`) });
     expect(league.statusCode).toBe(201);
-    return { templateId, sportEventIds: events, headers: commissioner.headers, leagueId: league.json<LeagueContextResponse>().league.id };
+    return { templateId, contestType, sportEventIds: events, headers: commissioner.headers, leagueId: league.json<LeagueContextResponse>().league.id };
   }
   const createOn = (fixture: Awaited<ReturnType<typeof survivorWeeks>>) => getApp().inject({
     method: 'POST', url: `/api/v1/leagues/${fixture.leagueId}/contests/`, headers: fixture.headers,
-    payload: { name: 'Survivor', sportEventIds: fixture.sportEventIds, contestType: ContestType.SURVIVOR, templateId: fixture.templateId },
+    payload: { name: 'Covering', sportEventIds: fixture.sportEventIds, contestType: fixture.contestType, templateId: fixture.templateId },
+  });
+
+  it('creates a pick\'em contest over 20 events with the same statements as over 2: every event\'s covered games are counted in one read', async () => {
+    await expectSameStatementCount({
+      seed: (weeks) => survivorWeeks(weeks, ContestType.PICK_EM),
+      call: createOn,
+      rowsShown: (created) => {
+        expect([created.statusCode, created.statusCode === 201 ? '' : created.body]).toEqual([201, '']);
+        return created.json<ContestResponse>().contest.sportEvents.length;
+      },
+    });
   });
 
   it('creates a contest over 20 events with the same statements as over 2: the chosen events are read together, never one at a time', async () => {
     await expectSameStatementCount({
       seed: survivorWeeks,
       call: createOn,
+      rowsShown: (created) => {
+        expect([created.statusCode, created.statusCode === 201 ? '' : created.body]).toEqual([201, '']);
+        return created.json<ContestResponse>().contest.sportEvents.length;
+      },
+    });
+  });
+
+  it('creates a tiered contest scored by knockout round points over 20 knockout events with the same statements as over 2: each event\'s games and rounds are read together', async () => {
+    await expectSameStatementCount({
+      seed: async (events) => {
+        const { sportLeagueId, templateId } = await knockoutTieredLeague();
+        const sportEventIds: string[] = [];
+        // No knockout game placed yet, so whether each plays a knockout is read from its rounds.
+        for (let index = 1; index <= events; index += 1) sportEventIds.push((await testWeek(sportLeagueId, 7 * index, undefined, { game: false })).eventId);
+        const commissioner = await createTestUser({ displayName: 'Knockout Commissioner' });
+        const league = await getApp().inject({ method: 'POST', url: API_ROUTES.leagues.create, headers: commissioner.headers, payload: buildCreateLeaguePayload(`Knockout ${randomUUID().slice(0, 8)}`) });
+        expect(league.statusCode).toBe(201);
+        return { templateId, sportEventIds, headers: commissioner.headers, leagueId: league.json<LeagueContextResponse>().league.id };
+      },
+      call: (fixture) => getApp().inject({
+        method: 'POST', url: `/api/v1/leagues/${fixture.leagueId}/contests/`, headers: fixture.headers,
+        payload: { name: 'Knockout tiered', sportEventIds: fixture.sportEventIds, contestType: ContestType.TIERED, templateId: fixture.templateId },
+      }),
       rowsShown: (created) => {
         expect([created.statusCode, created.statusCode === 201 ? '' : created.body]).toEqual([201, '']);
         return created.json<ContestResponse>().contest.sportEvents.length;

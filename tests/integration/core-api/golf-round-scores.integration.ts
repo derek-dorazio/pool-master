@@ -21,7 +21,7 @@ import { asJobUnit,
   viaScoreSyncUnit,
 } from '../helpers';
 import { AdminOverrideCloseReason, AdminOverrideFact, BackgroundJobType, JobTrigger, AdminOverrideKind, AdminOverrideStatus, CompetitionFieldSource, ContestStatus, MatchFormat, SlotKind, MatchStatus, PeriodUnit, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ScoringFamily, SeasonSlotStatus, Sport, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
-import { recordStatements, expectAtMostStatements } from '../statement-log';
+import { expectAtMostStatements, recordStatements } from '../statement-log';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
 import {
   StrokePlayResultError,
@@ -469,6 +469,19 @@ describe('Golf round scores — a root admin\'s round on a synced event (#3284)'
     const findingsOf = (adminOverrideId: string) => prisma.providerSyncFinding.findMany({ where: { adminOverrideId }, select: { kind: true, status: true, seenCount: true }, orderBy: { kind: 'asc' } });
     return { event, rory, tick, patch, act, overrides, findingsOf };
   }
+
+  it('reads a synced round\'s results, round and settled slots once and takes the event\'s lock once when a root admin enters it, with no read of the results after the write (#3731)', async () => {
+    const { tick, patch } = await syncedRound('reads-once');
+    await tick(70, -2);
+
+    const { result, statements } = await recordStatements(() => patch({ strokes: 69, scoreToPar: -3, note: 'The card was signed for 69.' }));
+
+    expect(result.statusCode).toBe(200);
+    // The entry's lock, before the reads it protects; the write under it takes no second one.
+    expect(statements.filter(({ sql }) => sql.includes('FROM "sport_events" WHERE id = $1::uuid FOR NO KEY UPDATE'))).toHaveLength(1);
+    // The round's slot and its settled status are read once, and the side result's id comes back from the write: 83 statements before #3731.
+    expectAtMostStatements(statements, 67);
+  });
 
   it('closes a correction as FEED_AGREED once the feed sends the admin\'s round, which then stands as the feed\'s', async () => {
     const { rory, tick, patch, overrides } = await syncedRound('round-agreed');
@@ -1069,7 +1082,7 @@ describe('SportEventRepository', () => {
         slotDefinitions: [{ slotKind: SlotKind.TOURNAMENT, matchFormat: MatchFormat.FIELD }],
       });
       // The slots' kinds ride the read of their competitions' field source: no statement is added.
-      expectAtMostStatements(statements, LIVE_SCORE_TARGET_STATEMENTS);
+      expect(statements.length).toBe(LIVE_SCORE_TARGET_STATEMENTS);
 
       const { slots: [slot] } = await prisma.sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { slots: { select: { seasonSlot: { select: { definition: { select: { competition: { select: { id: true, fieldSource: true } } } } } } } } } });
       const { competition } = expectDefined(slot).seasonSlot.definition;
