@@ -9,6 +9,10 @@
  *   into a later round (a bye) holds its side; a bye seated on a later round's slot but on no match
  *   yet (the NFL's 1 seeds, #2749, `reseedByesOf`) enters that round's reseeding with the entry's
  *   picked winners. The first round's sides are the real teams.
+ * - **A game its feeders' losers play** (a third-place game, `loserAdvancesToMatchId`, #3853) offers
+ *   the team the entry picked to lose each feeding game: the holder across from its pick there. Its
+ *   pick is pending while its team can still lose the feeding round and play it, and busted once
+ *   the team went out earlier, won that round, or the game ended without its win.
  * - **A pick stands** only while it names a team the entry's picks put in its game. Changing an
  *   earlier pick strands the later picks that depended on it, and `resolveBracketPicks` drops them,
  *   round by round, so a stranded pick also strands the picks that followed from it.
@@ -212,6 +216,7 @@ export function resolveBracketPicks<Pick extends BracketPick>(
   const reseeded = reseededRounds(bracket);
   const pickByMatchId = new Map(picks.map((pick) => [pick.sportEventRoundMatchId, pick]));
   const feederOf = (matchId: string, sideNumber: number) => bracket.find((match) => match.advancesToMatchId === matchId && match.advancesToSideNumber === sideNumber);
+  const loserFeederOf = (matchId: string, sideNumber: number) => bracket.find((match) => match.loserAdvancesToMatchId === matchId && match.loserAdvancesToSideNumber === sideNumber);
 
   const sides = new Map<string, PredictedSides>();
   const kept: Pick[] = [];
@@ -219,6 +224,14 @@ export function resolveBracketPicks<Pick extends BracketPick>(
   // The bracket as the entry's picks play it: each game it picked is decided for its team.
   const predicted: SportEventRoundMatch[] = [];
   const keptHolderByMatchId = new Map<string, PickHolder>();
+  /** Who the entry's picks say loses a game (#3853): the holder across from the one it picked, once both are known. */
+  const predictedLoserOf = (matchId: string): PickHolder | null => {
+    const winner = keptHolderByMatchId.get(matchId);
+    const placed = sides.get(matchId);
+    const winnerSide = winner === undefined ? null : predictedSideOf(placed, winner);
+    if (placed === undefined || winnerSide === null) return null;
+    return [...placed].find(([sideNumber]) => sideNumber !== winnerSide)?.[1] ?? null;
+  };
   const byes = byeEntries(bracket);
   // Reseeding reads a fed seat by its seat's id and seed, and gives back ids: each holder in play, by that id.
   const reseedSeeds = new Map([...seedOf, ...fedSeats.map((seat) => [seat.seasonSeatId, seat.seed] as const)]);
@@ -234,6 +247,7 @@ export function resolveBracketPicks<Pick extends BracketPick>(
       for (const { sideNumber } of match.sides) {
         const team = sideParticipantId(match, sideNumber);
         const feeder = feederOf(match.id, sideNumber);
+        const loserFeeder = loserFeederOf(match.id, sideNumber);
         const fed = roundNumber === firstRound ? fedSeatOn(match.id, sideNumber) : undefined;
         const value: PickHolder | null = fed !== undefined
           ? { kind: PickHolderKind.FED_SEAT, seasonSeatId: fed.seasonSeatId }
@@ -241,6 +255,9 @@ export function resolveBracketPicks<Pick extends BracketPick>(
             ? team === null ? null : teamHolder(team)
             : feeder !== undefined
               ? keptHolderByMatchId.get(feeder.id) ?? null
+              // A side a game's loser goes to (a third-place game's) holds the team the entry picked to lose it.
+              : loserFeeder !== undefined
+                ? predictedLoserOf(loserFeeder.id)
               // A team the event placed here without playing an earlier round is a bye; any other
               // team on an unlinked side got there by results, which the entry predicts for itself.
               : team !== null && byes.get(team)?.entersAtRound === roundNumber ? teamHolder(team) : null;
@@ -401,10 +418,15 @@ export function scoreBracketPicks(
   /** For each team, the games it won by round (with the team it beat), and the round it lost in. */
   const wins = new Map<string, Map<number, string | null>>();
   const firstRound = openingRoundNumber(bracket);
+  /** The round a team first lost in: a semifinal's loser plays on in the third-place game, and its semifinal is still where it went out. */
   const lostIn = new Map<string, number>([...withdrawn].map((sportEventParticipantId) => [sportEventParticipantId, firstRound]));
-  for (const match of bracket) {
+  /** A game the losers of earlier games play (a third-place game), with the round that sends them: only a team that lost in that round plays it. */
+  const loserFedFrom = new Map<string, number>(bracket.flatMap((match) => (match.loserAdvancesToMatchId === null ? [] : [[match.loserAdvancesToMatchId, match.roundNumber] as const])));
+  const completed = new Set<string>();
+  for (const match of [...bracket].sort((left, right) => left.roundNumber - right.roundNumber)) {
     const winnerSide = winningSide(match);
     if (match.status !== MatchStatus.COMPLETED || winnerSide === null) continue;
+    completed.add(match.id);
     const winner = winnerSide.sportEventParticipantId;
     const loser = opposingSideOf(match, winnerSide.sideNumber).sportEventParticipantId;
     if (winner !== null) {
@@ -412,7 +434,7 @@ export function scoreBracketPicks(
       byRound.set(match.roundNumber, loser);
       wins.set(winner, byRound);
     }
-    if (loser !== null) lostIn.set(loser, match.roundNumber);
+    if (loser !== null && !lostIn.has(loser)) lostIn.set(loser, match.roundNumber);
   }
 
   const scored = new Map<string, ScoredBracketPick>();
@@ -426,6 +448,11 @@ export function scoreBracketPicks(
     const team = pickedTeamOf(holderOf(pick), bracket, fedSeats);
     const beaten = team === null ? undefined : wins.get(team);
     const lostRound = team === null ? undefined : lostIn.get(team);
+    const fedFromRound = loserFedFrom.get(pick.sportEventRoundMatchId);
+    // A game losers play: its team is out of it by going out earlier, by winning the round that
+    // sends its losers on, or by the game being over without its win.
+    const outOfLosersGame = fedFromRound !== undefined && team !== null
+      && ((lostRound !== undefined && lostRound < fedFromRound) || beaten?.has(fedFromRound) === true || completed.has(pick.sportEventRoundMatchId));
     if (team !== null && beaten?.has(roundNumber)) {
       const earned = roundValue + upsetBonusFor(
         settings.upsetBonusPerSeed,
@@ -435,7 +462,7 @@ export function scoreBracketPicks(
       scored.set(pick.sportEventRoundMatchId, { outcome: PickOutcome.CORRECT, points: earned });
       points += earned;
       correctPickCount += 1;
-    } else if (lostRound !== undefined && lostRound <= roundNumber) {
+    } else if (fedFromRound !== undefined ? outOfLosersGame : lostRound !== undefined && lostRound <= roundNumber) {
       scored.set(pick.sportEventRoundMatchId, { outcome: PickOutcome.BUSTED, points: 0 });
     } else {
       scored.set(pick.sportEventRoundMatchId, { outcome: PickOutcome.PENDING, points: null });
