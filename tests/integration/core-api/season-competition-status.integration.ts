@@ -276,6 +276,16 @@ describe('the Season competition status reads and writes (#2158)', () => {
     expect(read?.finalSlots).toEqual([{ seasonSlotId: unplaced, sportEventId: event.id, matches: [{ sides: [{ outcome: MatchSideOutcome.PENDING, participantId: expect.any(String) }, { outcome: MatchSideOutcome.PENDING, participantId: null }] }] }]);
   });
 
+  it('reads a competition with its phase in the same read, its other played competitions only: a competition of the phase with no real slot is left out (#3830)', async () => {
+    const fixture = await season();
+    await fixture.slot(SlotKind.FINAL);
+    const phaseId = await fixture.phaseOf(fixture.playoffs);
+
+    await expect(repository().findCompetition(fixture.playoffs)).resolves.toMatchObject({
+      phase: { seasonPhaseId: phaseId, sportLeagueId: fixture.sportLeagueId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, status: SeasonCompetitionStatus.SCHEDULED, otherPlayedCompetitionStatuses: [] },
+    });
+  });
+
   it('writes nothing when another writer moved the phase between the read and the write', async () => {
     const fixture = await season();
     const phaseId = await fixture.phaseOf(fixture.playoffs);

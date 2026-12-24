@@ -23,7 +23,10 @@ const decidedFinal = (winner: string, seasonSlotId = 'final') => ({
   matches: [{ sides: [{ outcome: MatchSideOutcome.WON, participantId: winner }, { outcome: MatchSideOutcome.LOST, participantId: 'runner-up' }] }],
 });
 
-function competition(overrides: Partial<SeasonCompetitionStatusState> = {}): SeasonCompetitionStatusState {
+/** A competition as the store holds it; its phase is read with it from the store's phases and the phase's other competitions. */
+type StoredCompetition = Omit<SeasonCompetitionStatusState, 'phase'>;
+
+function competition(overrides: Partial<StoredCompetition> = {}): StoredCompetition {
   return {
     seasonCompetitionId: 'playoffs', sportLeagueId: 'league-1', seasonPhaseId: 'postseason', status: SeasonCompetitionStatus.SCHEDULED, championParticipantId: null,
     realSlotStatuses: [SeasonSlotStatus.SCHEDULED], finalSlots: [], ...overrides,
@@ -31,14 +34,19 @@ function competition(overrides: Partial<SeasonCompetitionStatusState> = {}): Sea
 }
 
 /** Competitions and phases in memory, with guarded writes that can be told another writer moved a row first. */
-function store(competitions: SeasonCompetitionStatusState[], phases: SeasonPhaseStatusState[] = []) {
+function store(competitions: StoredCompetition[], phases: SeasonPhaseStatusState[] = []) {
   const competitionMoves: Array<{ id: string; move: SeasonCompetitionMove; to: { status: SeasonCompetitionStatus; championParticipantId: string | null } }> = [];
   const phaseMoves: Array<{ id: string; to: SeasonCompetitionStatus }> = [];
   const movedElsewhere = new Set<string>();
   const repo: SeasonCompetitionStatusRepository = {
     findCompetition: async (id) => {
       const row = competitions.find((each) => each.seasonCompetitionId === id);
-      return row === undefined ? null : { ...row };
+      if (row === undefined) return null;
+      // Its phase in the same read, with its other played competitions, as the adapter gives it.
+      const phase = phases.find((each) => each.seasonPhaseId === row.seasonPhaseId)
+        ?? { seasonPhaseId: row.seasonPhaseId, sportLeagueId: row.sportLeagueId, sportLeagueSeasonId: 'season-1', status: SeasonCompetitionStatus.SCHEDULED };
+      const others = competitions.filter((each) => each.seasonPhaseId === row.seasonPhaseId && each.seasonCompetitionId !== id && each.realSlotStatuses.length > 0);
+      return { ...row, phase: { seasonPhaseId: phase.seasonPhaseId, sportLeagueId: phase.sportLeagueId, sportLeagueSeasonId: phase.sportLeagueSeasonId, status: phase.status, otherPlayedCompetitionStatuses: others.map((each) => each.status) } };
     },
     findCompetitionIdsOfEventFinals: async (sportEventIds) => competitions.filter((each) => each.finalSlots.some((slot) => slot.sportEventId !== null && sportEventIds.includes(slot.sportEventId))).map((each) => each.seasonCompetitionId),
     // Guarded by the move's statuses and the champion it was read with, as the adapter is.
@@ -65,7 +73,7 @@ function store(competitions: SeasonCompetitionStatusState[], phases: SeasonPhase
   return { repo, competitionMoves, phaseMoves, movedElsewhere };
 }
 
-function service(competitions: SeasonCompetitionStatusState[], phases: SeasonPhaseStatusState[] = []) {
+function service(competitions: StoredCompetition[], phases: SeasonPhaseStatusState[] = []) {
   const rows = store(competitions, phases);
   const raised: ProviderSyncFindingRaise[] = [];
   const resolved: Array<{ kind: ProviderSyncFindingKind; seasonSlotId: string }> = [];
@@ -95,6 +103,21 @@ describe('SeasonCompetitionStatusService.refreshCompetition', () => {
       to: { status: SeasonCompetitionStatus.IN_PROGRESS, championParticipantId: null },
     }]);
     expect(phaseMoves).toEqual([{ id: 'postseason', to: SeasonCompetitionStatus.IN_PROGRESS }]);
+  });
+
+  it('moves the phase from the phase read with the competition, counting its other played competitions and never a second phase read: COMPLETED only once every played one is (#3830)', async () => {
+    const postseason: SeasonPhaseStatusState = { seasonPhaseId: 'postseason', sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', status: SeasonCompetitionStatus.IN_PROGRESS, playedCompetitionStatuses: [] };
+    const completing = { status: SeasonCompetitionStatus.IN_PROGRESS, realSlotStatuses: [SeasonSlotStatus.COMPLETED] };
+    const otherOpen = service([competition(completing), competition({ seasonCompetitionId: 'consolation', status: SeasonCompetitionStatus.IN_PROGRESS })], [{ ...postseason }]);
+    const otherDone = service([competition(completing), competition({ seasonCompetitionId: 'consolation', status: SeasonCompetitionStatus.COMPLETED })], [{ ...postseason }]);
+    const phaseReads = [otherOpen, otherDone].map((each) => jest.spyOn(each.repo, 'findPhase'));
+
+    await otherOpen.statuses.refreshCompetition('playoffs');
+    await otherDone.statuses.refreshCompetition('playoffs');
+
+    expect(otherOpen.phaseMoves).toEqual([]);
+    expect(otherDone.phaseMoves).toEqual([{ id: 'postseason', to: SeasonCompetitionStatus.COMPLETED }]);
+    expect(phaseReads.map((read) => read.mock.calls.length)).toEqual([0, 0]);
   });
 
   it('writes nothing when another writer moved the competition first', async () => {

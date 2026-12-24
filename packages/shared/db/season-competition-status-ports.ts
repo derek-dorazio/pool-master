@@ -9,6 +9,12 @@ export interface SeasonCompetitionStatusState {
   sportLeagueId: string;
   /** Its Season phase, whose status follows its competitions'. */
   seasonPhaseId: string;
+  /**
+   * Its phase as read with it (#3830), so a competition that moves moves its phase with no second
+   * read: the phase as `findPhase` gives it, but with the statuses of its OTHER played competitions,
+   * since this one's status is the one the refresh works out.
+   */
+  phase: Omit<SeasonPhaseStatusState, 'playedCompetitionStatuses'> & { otherPlayedCompetitionStatuses: SeasonCompetitionStatus[] };
   status: SeasonCompetitionStatus;
   championParticipantId: string | null;
   /** The status of each of its real Season slots. */
@@ -42,6 +48,7 @@ export interface SeasonCompetitionMove {
 
 /** Season competition and phase status (#2158): what the refresh reads, and its guarded writes. */
 export interface SeasonCompetitionStatusRepository {
+  /** A competition with its phase, in one read (#3830). */
   findCompetition(seasonCompetitionId: string): Promise<SeasonCompetitionStatusState | null>;
   /** The Season competitions whose real FINAL Season slot any of the events plays, each once; none for no events. */
   findCompetitionIdsOfEventFinals(sportEventIds: readonly string[]): Promise<string[]>;

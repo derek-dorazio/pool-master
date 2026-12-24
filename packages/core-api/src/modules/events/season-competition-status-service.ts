@@ -16,7 +16,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { SeasonCompetitionStatusRepository, SeasonCompetitionStatusState } from '@poolmaster/shared/db';
+import type { SeasonCompetitionStatusRepository, SeasonCompetitionStatusState, SeasonPhaseStatusState } from '@poolmaster/shared/db';
 import {
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
@@ -91,7 +91,12 @@ export class SeasonCompetitionStatusService {
       { action: 'events.seasonCompetition.statusMoved', data: { seasonCompetitionId, from: state.status, to: status, championParticipantId } },
       'Moved a Season competition status',
     );
-    if (status !== state.status) await this.refreshPhase(state.seasonPhaseId);
+    // The phase was read with the competition (#3830): it follows from the others' statuses and this one's new one.
+    if (status !== state.status) {
+      const { otherPlayedCompetitionStatuses, ...phase } = state.phase;
+      const played = state.realSlotStatuses.length > 0 ? [status] : [];
+      await this.movePhase({ ...phase, playedCompetitionStatuses: [...otherPlayedCompetitionStatuses, ...played] });
+    }
     // A champion the feed corrected after the competition was decided is told to a root admin.
     if (champion.kind === 'CHAMPION' && state.championParticipantId !== null && state.championParticipantId !== championParticipantId) {
       await this.deps.findings.raise([this.findingOf(ProviderSyncFindingKind.CHAMPION_CHANGED, ProviderSyncFindingSeverity.INFO, state, champion.seasonSlotId)]);
@@ -102,7 +107,12 @@ export class SeasonCompetitionStatusService {
   /** Moves one Season phase to the status its played competitions give it; nothing follows from the move. */
   async refreshPhase(seasonPhaseId: string): Promise<StatusRefreshResult> {
     const state = await this.deps.statuses.findPhase(seasonPhaseId);
-    if (state === null) return { changedCount: 0 };
+    return state === null ? { changedCount: 0 } : this.movePhase(state);
+  }
+
+  /** Moves a phase read as `state` to the status its played competitions give it. */
+  private async movePhase(state: SeasonPhaseStatusState): Promise<StatusRefreshResult> {
+    const { seasonPhaseId } = state;
     const status = seasonPhaseStatusOf(state.playedCompetitionStatuses);
     const move = declaredStatusMove(SEASON_COMPETITION_STATUS_MOVES, state.status, status);
     if (move === null) return { changedCount: 0 };
