@@ -18,6 +18,7 @@ import { contestFromSetup, enter, entrySlotOf, keysLeaning, openFindings, pickRo
 import { loadedGolfLeague, PAR, strokesOf } from './loaded-golf';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
+import { scoreOfText } from '../support/score-text';
 
 const TIERED = 'golf-tiered-pick-6-all-count';
 const PROVIDER_LEAGUE_CODE = 'season-suite-tour';
@@ -92,7 +93,7 @@ test('a league with no licensed feed is set up, entered, played and settled from
     const winners = await settledWinners(castLeague, year, [contest.id], 60_000);
     // A league's tie breaker guessed the winner's score exactly; with none, its BEST members share the win.
     expect(winners(contest.id)).toEqual(castLeague.tieBreaker ? [castLeague.tieBreaker.key] : keysLeaning(castLeague, 'BEST'));
-    for (const entry of (await board(castLeague, contest.id)).entries) totals.set(entry.entryId, entry.totalScore ?? null);
+    for (const entry of (await board(castLeague, contest.id)).entries) totals.set(entry.entryId, scoreOfText(entry.totalScoreText));
   }
 
   // The same document again is the same answer: nothing is corrected, so nothing re-settles and no finding is raised.
@@ -100,7 +101,7 @@ test('a league with no licensed feed is set up, entered, played and settled from
   expect(await openFindings(run.admin)).toEqual([]);
   for (const { castLeague, contest } of plays) {
     const { entries } = await board(castLeague, contest.id);
-    expect(entries.map((entry) => [entry.entryId, entry.totalScore ?? null])).toEqual(entries.map((entry) => [entry.entryId, totals.get(entry.entryId)]));
+    expect(entries.map((entry) => [entry.entryId, scoreOfText(entry.totalScoreText)])).toEqual(entries.map((entry) => [entry.entryId, totals.get(entry.entryId)]));
   }
 
   // Nothing was read from a vendor: every fact of the league came in as a document.

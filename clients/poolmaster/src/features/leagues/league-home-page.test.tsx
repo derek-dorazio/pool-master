@@ -124,16 +124,12 @@ function standing(position: number, squadId: string, entryName: string, totalSco
   return {
     entryId: `entry-${squadId}`,
     entryName,
-    entryNumber: 1,
     squadId,
     squadName: `${entryName}'s team`,
     position,
     displayPosition: String(position),
-    countingPickLimit: 4,
-    scoredPickCount: 4,
-    totalScore,
     totalScoreText: toParText(totalScore),
-    events: [{ sportEventId: 'event-1', totalScore, totalScoreText: toParText(totalScore), position, displayPosition: String(position) }],
+    events: [{ sportEventId: 'event-1', totalScoreText: toParText(totalScore), position, displayPosition: String(position) }],
     picks: [],
   };
 }
@@ -147,7 +143,6 @@ function liveLeaderboard(contestId: string, entries: ReturnType<typeof standing>
     scoringDefinitionId: 'STROKES_TO_PAR_TOTAL',
     countingRule: { type: 'BEST_N', count: 4, pickCount: 6 },
     upsetBonus: false,
-    levelScoreText: 'E',
     standsLevel: false,
     unplayedRoundToPar: 8,
     unplayedRoundToParText: '+8',

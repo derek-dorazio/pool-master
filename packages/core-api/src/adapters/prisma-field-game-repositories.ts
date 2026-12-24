@@ -8,7 +8,7 @@
 
 import type { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import type { FieldGameRepository, FieldGameWrite, FieldResultsApply, FieldResultsWritten, FieldRound, FieldSideResult, FieldSideResultWritten, FieldStanding } from '@poolmaster/shared/db';
+import type { FieldGameRepository, FieldGameWrite, FieldResultsApply, FieldResultsWritten, FieldRound, FieldRoundGame, FieldSideResult, FieldSideResultWritten, FieldStanding } from '@poolmaster/shared/db';
 import { HomeAway, MatchStatus, isMatchDecided, matchStatusMoveFrom, matchStatusMoveTo, atMostOne, isRoundCalledOff, isTestEvent, MatchFormat, firstAndLastBy } from '@poolmaster/shared/domain';
 import { createGames, createMatches, createMissingSideResults, updateSideResult, moveGamesWhere, moveGameStatus, moveMatchesWhere, moveMatchStatus } from './match-status';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
@@ -107,6 +107,17 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
       const match = atMostOne(row.matches, 'FIELD match of the round');
       return { sportEventId: row.sportEventId, roundNumber: row.roundNumber, calledOff: match !== undefined && isRoundCalledOff(match.status) };
     });
+  }
+
+  async findRoundGames(sportEventIds: readonly string[]): Promise<FieldRoundGame[]> {
+    if (sportEventIds.length === 0) return [];
+    const rows = await this.prisma.sportEventRoundMatchGame.findMany({
+      relationLoadStrategy: 'join',
+      where: { sportEventId: { in: [...sportEventIds] }, gameNumber: 1, match: FIELD_MATCH_WHERE },
+      select: { id: true, sportEventId: true, status: true, match: { select: { sportEventRound: { select: { roundNumber: true, eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } } } } } } },
+    });
+    return rows.map((row) => ({ sportEventId: row.sportEventId, roundNumber: row.match.sportEventRound.roundNumber, gameId: row.id, status: row.status, seasonSlotId: row.match.sportEventRound.eventSlot.sportLeagueSeasonCompetitionSlotId }))
+      .sort((left, right) => left.sportEventId.localeCompare(right.sportEventId) || left.roundNumber - right.roundNumber);
   }
 
   async findStandings(sportEventId: string): Promise<FieldStanding[]> {

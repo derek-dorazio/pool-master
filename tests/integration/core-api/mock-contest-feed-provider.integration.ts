@@ -68,6 +68,7 @@ import { runnableSweep } from '../../support/runnable-sweep';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 import { selectSyncProvider } from '../../support/league-sync';
 import { providerRowsReading } from '../../support/provider-rows-reading';
+import { scoreOfText } from '../../support/score-text';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -948,8 +949,10 @@ describe('mock contest feed provider event-first verification', () => {
       });
 
     const beforeLive = await readGolfLeaderboard(directContest.id, rootAdmin.headers);
-    expect(beforeLive.entries.every((entry) => entry.totalScore === null)).toBe(true);
-    expect(beforeLive.entries.every((entry) => entry.scoredPickCount === 0)).toBe(true);
+    // Nobody has a score, so the live board stands level and every entry reads the level score (#2632).
+    expect(beforeLive.standsLevel).toBe(true);
+    expect(beforeLive.entries.every((entry) => entry.totalScoreText === 'E')).toBe(true);
+    expect(beforeLive.entries.every((entry) => entry.picks.every((pick) => pick.golf?.scoreToParText === null))).toBe(true);
 
     // Live scores are accepted only while the event is in progress, and the provider never
     // moves its status (#435): the admin starts it.
@@ -965,10 +968,10 @@ describe('mock contest feed provider event-first verification', () => {
 
     const leaderboardAfterR2 = await readGolfLeaderboard(directContest.id, rootAdmin.headers);
     const leaderAfterR2 = leaderboardAfterR2.entries.find((entry) => entry.entryId === directEntries.leader.id);
-    expect(leaderAfterR2?.totalScore).not.toBeNull();
-    expect(leaderAfterR2?.scoredPickCount).toBe(3);
-    expect(leaderAfterR2?.countingPickLimit).toBe(2);
-    expect(leaderAfterR2?.picks.filter((pick) => pick.isCounting)).toHaveLength(2);
+    expect(scoreOfText(leaderAfterR2?.totalScoreText)).not.toBeNull();
+    expect(leaderAfterR2?.picks.filter((pick) => pick.golf?.scoreToParText !== null)).toHaveLength(3);
+    expect(leaderboardAfterR2.countingRule.count).toBe(2);
+    expect(leaderAfterR2?.picks.filter((pick) => !pick.isDropped)).toHaveLength(2);
     expect(leaderAfterR2?.picks.filter((pick) => pick.isDropped)).toHaveLength(1);
     const golfer01AfterR2 = fieldScore(leaderboardAfterR2, golfer01SportEventParticipantId);
     expect(golfer01AfterR2).not.toBeNull();
@@ -990,7 +993,7 @@ describe('mock contest feed provider event-first verification', () => {
     const leaderAfterCorrection = leaderboardAfterCorrection.entries.find((entry) => entry.entryId === directEntries.leader.id);
     const golfer01AfterCorrection = fieldScore(leaderboardAfterCorrection, golfer01SportEventParticipantId);
     expect(golfer01AfterCorrection).toBe((golfer01AfterR2 ?? 0) - 2);
-    expect(leaderAfterCorrection?.picks.filter((pick) => pick.isCounting)).toHaveLength(2);
+    expect(leaderAfterCorrection?.picks.filter((pick) => !pick.isDropped)).toHaveLength(2);
     expect(leaderAfterCorrection?.picks.filter((pick) => pick.isDropped)).toHaveLength(1);
 
     provider.pinEventState(eventExternalId, 'golf-completed');

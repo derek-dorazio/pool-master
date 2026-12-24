@@ -14,6 +14,7 @@ import { contestFromSetup, enter, entrySlotOf, keysLeaning, openFindings, pickRo
 import { GOLFERS, loadedGolfLeague, PAR, strokesOf } from './loaded-golf';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
+import { scoreOfText } from '../support/score-text';
 
 const TIERED = 'golf-tiered-pick-6-all-count';
 const HELD = [1, 2, 3, 4] as const;
@@ -91,7 +92,7 @@ test('a four-round tournament played to three rounds settles its contests on the
     const picks = board.entries.flatMap((entry) => entry.picks);
     expect(picks.length).toBeGreaterThan(0);
     // No golfer is charged for the round nobody played: each counts the three rounds they played.
-    expect(picks.map((pick) => [pick.golf?.unplayedRoundNumbers, pick.golf?.scoreToPar]))
+    expect(picks.map((pick) => [pick.golf?.unplayedRoundNumbers, scoreOfText(pick.golf?.scoreToParText)]))
       .toEqual(picks.map((pick) => [[], threeRoundsToPar.get(golferOf.get(pick.sportEventParticipantId) ?? '')]));
   }
 

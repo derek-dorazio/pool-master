@@ -1632,6 +1632,10 @@ export class InMemorySportEvents {
         .filter((round) => sportEventIds.includes(round.sportEventId))
         .map((round) => ({ sportEventId: round.sportEventId, roundNumber: round.roundNumber, calledOff: ((status) => status !== undefined && isRoundCalledOff(status))(this.fieldMatchStatusByRound.get(round.id)) }))
         .sort((left, right) => left.sportEventId.localeCompare(right.sportEventId) || left.roundNumber - right.roundNumber),
+      findRoundGames: async (sportEventIds) => this.roundRows
+        .filter((round) => sportEventIds.includes(round.sportEventId) && this.fieldMatchStatusByRound.has(round.id))
+        .map((round) => ({ sportEventId: round.sportEventId, roundNumber: round.roundNumber, gameId: `field-game-${round.id}`, status: this.fieldMatchStatusByRound.get(round.id) ?? MatchStatus.SCHEDULED, seasonSlotId: round.slot.seasonSlotId }))
+        .sort((left, right) => left.sportEventId.localeCompare(right.sportEventId) || left.roundNumber - right.roundNumber),
       applyResults: async (sportEventId, { games, standings, jobs, feedFinalAt, cancelUnfinished }) => {
         const entryIds = entryIdsOf(sportEventId);
         if ([...games.flatMap((game) => game.sides), ...standings].some((write) => !entryIds.has(write.sportEventParticipantId))) {

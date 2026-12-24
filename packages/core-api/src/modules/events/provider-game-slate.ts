@@ -396,7 +396,8 @@ export class ProviderGameSlateService {
 
   /**
    * Maps each provider game no Game holds to the Game of its number in the match its slate entry
-   * is (`storedMatchesOf`, #3265), and gives
+   * is (`storedMatchesOf`, #3265), in place of an id that Game holds and the feed no longer lists
+   * (a re-issued game, #3770), and gives
    * a series' later Game the start the feed lists for it (#2773): its kickoff, which its slot is
    * dated from (`gameKickoffOf`). Game 1's kickoff is its match's, which the match sync writes.
    */
@@ -412,6 +413,7 @@ export class ProviderGameSlateService {
       this.deps.games.findByProviderExternalIds(providerCode, { sportEventId: event.id }, providerGameIds),
     ]);
     const heldIds = new Set(held.flatMap((each) => (each.externalId === null ? [] : [each.externalId])));
+    const listedIds = new Set(providerGameIds);
     const slate = slateOf(eventRounds.seatsFed ? seatedGamesOf(input.games, matches, fieldRowOf) : input.games, fieldRowOf, eventRounds, matches).matches;
     const { matchOf } = storedMatchesOf(slate, matches, stored);
     const gameAt = new Map(stored.map((each) => [JSON.stringify([each.game.sportEventRoundMatchId, each.game.gameNumber]), each]));
@@ -433,7 +435,9 @@ export class ProviderGameSlateService {
           const stored = target.game.scheduledDate === null || target.game.scheduledDatePrecision === null ? null : { at: target.game.scheduledDate, precision: target.game.scheduledDatePrecision };
           if (writesFedKickoff(kickoffs, target.game.id, stored, startsAt)) rescheduled.push({ id: target.game.id, scheduledDate: startsAt.at, scheduledDatePrecision: startsAt.precision });
         }
-        if (heldIds.has(providerGameId) || (target !== undefined && target.externalId !== null)) continue;
+        // A Game keeps an id the feed still lists; one the feed no longer lists was re-issued, and the
+        // Game takes the new one (#3770): the adapter moves the old id off it.
+        if (heldIds.has(providerGameId) || (target !== undefined && target.externalId !== null && listedIds.has(target.externalId))) continue;
         const id = target?.game.id ?? randomUUID();
         if (target === undefined) {
           created.push({ id, sportEventId: event.id, sportEventRoundMatchId: match.id, sportEventSlotId: gameOne.game.sportEventSlotId, gameNumber, isNeutralSite: gameOne.game.isNeutralSite, scheduledDate: startsAt?.at ?? null, scheduledDatePrecision: startsAt?.precision ?? null });

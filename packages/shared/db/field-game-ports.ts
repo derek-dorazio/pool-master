@@ -125,6 +125,16 @@ export interface FieldRound {
   calledOff: boolean;
 }
 
+/** One round's FIELD Game (#3700): the Game its call-off, and a correction of its status, are keyed by. */
+export interface FieldRoundGame {
+  sportEventId: string;
+  roundNumber: number;
+  gameId: string;
+  status: MatchStatus;
+  /** The Season slot the round is played in: what a change to the Game's status settles. */
+  seasonSlotId: string;
+}
+
 export interface FieldGameRepository {
   /** Every side result in the event's FIELD Games, by round then field row. Empty before the first. */
   findResults(sportEventId: string): Promise<FieldSideResult[]>;
@@ -152,6 +162,12 @@ export interface FieldGameRepository {
    * A bracket event's rounds are listed too, none called off: its matches are not FIELD.
    */
   findFieldRounds(sportEventIds: readonly string[]): Promise<FieldRound[]>;
+  /**
+   * Each of the events' rounds that has a FIELD Game, by event then round number (#3700): its Game 1,
+   * the Game's status and the round's slot. A round never played has none until a result or a
+   * call-off creates it. One statement however many events.
+   */
+  findRoundGames(sportEventIds: readonly string[]): Promise<FieldRoundGame[]>;
   /**
    * All or none, in one transaction and in a fixed number of statements however big the field: a
    * round's Match and Game are created with its first result, and a competitor new to a round gets

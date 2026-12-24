@@ -125,6 +125,7 @@ export type {
 } from './platform-ports';
 export type {
   FieldRound,
+  FieldRoundGame,
   FieldGameRepository,
   FieldGameWrite,
   FieldResultsApply,

@@ -33,7 +33,7 @@ import {
   ProviderSyncFindingKind,
   ProviderSyncFindingStatus,
   ProviderSyncKind } from '@poolmaster/shared/domain';
-import type { AdminOverrideResponse, EnterGameStatusResponse, GameScoreUpdate } from '@poolmaster/shared/dto';
+import type { AdminOverrideResponse, CallOffEventRoundResponse, EnterGameStatusResponse, GameScoreUpdate, RoundCallOffResponse } from '@poolmaster/shared/dto';
 import { slotLabel } from '@poolmaster/shared/display-strings';
 import { PrismaContestEntryRepository, PrismaContestRepository, PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
 import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
@@ -58,6 +58,7 @@ import { asJobUnit,
   teardownIntegrationTests, integrationAdapters, integrationPredictionService,
   integrationEventDerivations, providerRowIdOf, createTestUser, getApp, getProviderRegistry } from '../helpers';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { selectSyncProvider } from '../../support/league-sync';
 import { mapEventToProvider } from '../../support/event-edition';
 import { seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
@@ -88,9 +89,9 @@ type Week = Awaited<ReturnType<typeof seedFootballWeek>>;
 type Game = Week['games'][number];
 
 /** A two-game NFL week of a season still to come, whose teams the provider knows by id, as a synced week's are. */
-async function providerWeek(startDate: Date) {
+async function providerWeek(startDate: Date, { undatedRound = false }: { undatedRound?: boolean } = {}) {
   const prisma = getPrisma();
-  const week = await seedFootballWeek({ games: 2, startDate, status: SportEventStatus.SCHEDULED });
+  const week = await seedFootballWeek({ games: 2, startDate, status: SportEventStatus.SCHEDULED, undatedRound });
   const field = await prisma.sportEventParticipant.findMany({ where: { sportEventId: week.event.id }, select: { id: true, participantId: true } });
   const { sportLeagueId } = await prisma.sportEvent.findUniqueOrThrow({ where: { id: week.event.id }, select: { sportLeagueId: true } });
   await prisma.participantProviderMapping.createMany({
@@ -744,3 +745,95 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
     expect((await overrides()).map(({ status }) => status)).toEqual([AdminOverrideStatus.OPEN]);
   });
 });
+
+describe('a root admin\'s call-off of a synced week\'s round (#3700)', () => {
+  const NOTE = 'The league called the week off.';
+  const syncedLeagueIds = new Set<string>();
+  afterEach(async () => {
+    for (const sportLeagueId of syncedLeagueIds) await selectSyncProvider(getPrisma(), sportLeagueId, null);
+    syncedLeagueIds.clear();
+  });
+
+  /**
+   * A synced week of two games in round 1 and a game still to be dated in round 2, with a pick'em
+   * pool on it, a root admin, and what a test reads of round 1's call-off. Round 2 keeps the week
+   * going once round 1 is called off.
+   */
+  async function weekToCallOff() {
+    const week = await providerWeek(WEEK_1, { undatedRound: true });
+    const games = week.games.map((game) => expectDefined(game));
+    await enteredContest(ContestType.PICK_EM, [week]);
+    const admin = await createTestUser({ isRootAdmin: true });
+    const url = `/api/v1/events/${week.event.id}/rounds/1/call-off`;
+    const read = async () => (await getApp().inject({ method: 'GET', url, headers: admin.headers })).json<RoundCallOffResponse>();
+    const callOff = (note: string | null = NOTE) => getApp().inject({ method: 'POST', url, headers: admin.headers, payload: { note } });
+    /** The provider's games of the week, each in the state given. */
+    const feedSays = async (state: ProviderGameState, [homeScore, awayScore]: readonly [number | null, number | null] = [null, null]) => publish(week.event.id, await Promise.all(games.map(async (game) => ({
+      providerGameId: await week.providerGameId(game), homeTeamExternalId: week.teamId(game, HOME_SIDE), awayTeamExternalId: week.teamId(game, AWAY_SIDE), state, homeScore, awayScore,
+    }))));
+    const statuses = async () => (await getPrisma().sportEventRoundMatch.findMany({ where: { sportEventId: week.event.id, sportEventRound: { roundNumber: 1 } }, select: { status: true }, orderBy: { matchNumber: 'asc' } })).map(({ status }) => status);
+    const overrides = async () => getPrisma().adminOverride.findMany({
+      where: { game: { sportEventId: week.event.id } }, select: { id: true, fact: true, kind: true, status: true, closeReason: true, note: true }, orderBy: { enteredAt: 'asc' },
+    });
+    return { week, admin, read, callOff, feedSays, statuses, overrides };
+  }
+
+  it('offers the call-off with a note required, then cancels both games as one CORRECTION per Game with the note, answering the Games and the pool it reaches; once called off it is offered no more and refused 409', async () => {
+    const { read, callOff, statuses, overrides } = await weekToCallOff();
+
+    const offered = await read();
+    const noNote = await callOff(null);
+    const called = await callOff();
+    const again = await callOff();
+
+    expect(offered).toEqual({ roundNumber: 1, refusal: null, noteRequired: true, consequence: { reach: AdminEntryReach.ROUND_CALLED_OFF, gameCount: 2, contests: { contests: 1, leagues: 1 } } });
+    expect(errorCodeOf(noNote)).toEqual([422, 'ADMIN_OVERRIDE_NOTE_REQUIRED']);
+    expect([called.statusCode, called.json<CallOffEventRoundResponse>()]).toEqual([200, { roundNumber: 1, entry: offered.consequence }]);
+    expect(errorCodeOf(again)).toEqual([409, 'ADMIN_OVERRIDE_SAME_AS_FEED']);
+    expect((await read()).refusal).toBe('ADMIN_OVERRIDE_SAME_AS_FEED');
+    expect(await statuses()).toEqual([MatchStatus.CANCELLED, MatchStatus.CANCELLED]);
+    expect((await overrides()).map(({ fact, kind, status, note }) => [fact, kind, status, note])).toEqual([
+      [AdminOverrideFact.GAME_STATUS, AdminOverrideKind.CORRECTION, AdminOverrideStatus.OPEN, NOTE],
+      [AdminOverrideFact.GAME_STATUS, AdminOverrideKind.CORRECTION, AdminOverrideStatus.OPEN, NOTE],
+    ]);
+  });
+
+  it('holds the called-off games against the feed\'s finals, then closes each correction as the feed agreeing once the feed calls the games off too', async () => {
+    const { callOff, feedSays, statuses, overrides } = await weekToCallOff();
+    expect((await callOff()).statusCode).toBe(200);
+
+    await feedSays(ProviderGameState.FINAL, [24, 17]);
+    const held = await statuses();
+    await feedSays(ProviderGameState.CANCELLED);
+
+    expect(held).toEqual([MatchStatus.CANCELLED, MatchStatus.CANCELLED]);
+    expect(await statuses()).toEqual([MatchStatus.CANCELLED, MatchStatus.CANCELLED]);
+    expect((await overrides()).map(({ status, closeReason }) => [status, closeReason])).toEqual([[AdminOverrideStatus.CLOSED, 'FEED_AGREED'], [AdminOverrideStatus.CLOSED, 'FEED_AGREED']]);
+  });
+
+  it('puts a called-off game back to scheduled when the admin removes its correction, leaving the other game called off', async () => {
+    const { week, admin, callOff, statuses, overrides } = await weekToCallOff();
+    expect((await callOff()).statusCode).toBe(200);
+    await syncThe(week.event.id);
+    const [first] = await overrides();
+
+    const removed = await getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${expectDefined(first).id}/removal`, headers: { authorization: `Bearer ${admin.accessToken}` } });
+
+    expect(removed.statusCode).toBe(200);
+    expect((await statuses()).sort()).toEqual([MatchStatus.CANCELLED, MatchStatus.SCHEDULED]);
+    expect((await overrides()).map(({ status }) => status).sort()).toEqual([AdminOverrideStatus.CLOSED, AdminOverrideStatus.OPEN]);
+  });
+
+  async function syncThe(sportEventId: string) {
+    getProviderRegistry().register(fakeSportDataProvider({ providerCode: PROVIDER }));
+    const { sportLeagueId } = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { sportLeagueId: true } });
+    syncedLeagueIds.add(sportLeagueId);
+    await mapEventToProvider(getPrisma(), sportEventId, { providerCode: PROVIDER, externalId: `week-${sportEventId}` }, 'nfl');
+    const mapping = await getPrisma().sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId, providerLeague: { code: 'nfl', provider: { code: PROVIDER } } }, select: { id: true } });
+    await selectSyncProvider(getPrisma(), sportLeagueId, mapping.id);
+  }
+});
+
+function errorCodeOf(response: { statusCode: number; json: () => unknown }) {
+  return [response.statusCode, zErrorEnvelope.parse(response.json()).error.code];
+}

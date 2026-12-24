@@ -151,7 +151,6 @@ export function participantFixture(overrides: Partial<ParticipantDto> = {}): Par
     name: 'Rory McIlroy',
     participantType: 'INDIVIDUAL',
     status: 'ACTIVE',
-    externalIds: {},
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     ...overrides,

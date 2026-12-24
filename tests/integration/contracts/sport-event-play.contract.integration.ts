@@ -528,6 +528,28 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('FieldGameRepository.findRoundGames', () => {
+      it('answers each round that has a FIELD Game, by event then round number, with its Game and status: a round never played has none until a result or a call-off creates it, and an event not asked for is left out (#3700)', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event, rowOf } = await fieldEvent(w, league, ['Amy'], 3);
+        const other = await fieldEvent(w, league, ['Cat'], 1);
+        expect(await w.fieldGames.findRoundGames([event])).toEqual([]);
+
+        await w.fieldGames.applyResults(event, { standingsBefore: await w.fieldGames.findStandings(event), writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(rowOf('Amy'), 70, 1)] }], standings: [] });
+        await w.fieldGames.applyResults(event, { standingsBefore: await w.fieldGames.findStandings(event), writtenAt: new Date(), games: [{ roundNumber: 3, status: MatchStatus.CANCELLED, completedAt: null, sides: [] }], standings: [] });
+        await w.fieldGames.applyResults(other.event, { standingsBefore: await w.fieldGames.findStandings(other.event), writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [fieldSide(other.rowOf('Cat'), 35, 1)] }], standings: [] });
+        const games = await w.fieldGames.findRoundGames([event]);
+
+        expect(games.map(({ roundNumber, status }) => [roundNumber, status])).toEqual([[1, MatchStatus.COMPLETED], [3, MatchStatus.CANCELLED]]);
+        expect(new Set(games.map(({ gameId }) => gameId)).size).toBe(2);
+        // Both events at once, each event's rounds together and in round order.
+        const both = await w.fieldGames.findRoundGames([other.event, event]);
+        expect(both.map(({ sportEventId, roundNumber }) => `${sportEventId}:${roundNumber}`)).toEqual([`${event}:1`, `${event}:3`, `${other.event}:1`].sort(byText));
+        expect((await w.fieldGames.findResults(event)).map(({ gameId }) => gameId)).toEqual([games[0]?.gameId]);
+      });
+    });
+
     describe('FieldGameRepository.hasUndecidedRounds', () => {
       it('answers true while a round has no result or one not decided, false once every round is', async () => {
         const w = world();
