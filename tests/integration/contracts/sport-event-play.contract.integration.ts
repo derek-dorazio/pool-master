@@ -392,6 +392,21 @@ describeRepositoryContract<SportEventsWorld>(
         expect((await w.fieldGames.findStandings(event)).find((row) => row.sportEventParticipantId === rowOf('Bob'))?.position).toBe(1);
       });
 
+      it('answers each named competitor\'s side result as written, the id the event\'s results then read, for a new round and one written again (#3731)', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event, rowOf } = await fieldEvent(w, league, ['Amy', 'Bob']);
+        const idsOf = async () => new Map((await w.fieldGames.findResults(event)).map((each) => [each.sportEventParticipantId, each.sideResultId]));
+        const answered = (written: Awaited<ReturnType<typeof w.fieldGames.applyResults>>) => new Map(written.sideResults.map((each) => [each.sportEventParticipantId, [each.roundNumber, each.sideResultId]]));
+
+        const first = await w.fieldGames.applyResults(event, { standingsBefore: [], writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [fieldSide(rowOf('Amy'), 35, 1), fieldSide(rowOf('Bob'), 36, 2)] }], standings: [] });
+        const afterFirst = await idsOf();
+        expect(answered(first)).toEqual(new Map([[rowOf('Amy'), [1, afterFirst.get(rowOf('Amy'))]], [rowOf('Bob'), [1, afterFirst.get(rowOf('Bob'))]]]));
+
+        const again = await w.fieldGames.applyResults(event, { standingsBefore: [], writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [fieldSide(rowOf('Bob'), 34, 1)] }], standings: [] });
+        expect(answered(again)).toEqual(new Map([[rowOf('Bob'), [1, (await idsOf()).get(rowOf('Bob'))]]]));
+      });
+
       it('cancels every round not yet decided when the feed calls play off', async () => {
         const w = world();
         const league = await w.sportLeague();

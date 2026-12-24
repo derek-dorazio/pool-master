@@ -69,6 +69,22 @@ export interface FieldStanding extends Omit<FieldStandingWrite, 'asOf'> {
   createdAt: Date;
 }
 
+/**
+ * A competitor's side result as a results write left it (#3731): a free row is deleted and inserted
+ * again with a new id, and only a row an override holds keeps its id, so the id is answered by the
+ * write rather than read again.
+ */
+export interface FieldSideResultWritten {
+  roundNumber: number;
+  sportEventParticipantId: string;
+  sideResultId: string;
+}
+
+/** What `applyResults` wrote that its caller names afterwards: each named competitor's side result, in no order. */
+export interface FieldResultsWritten {
+  sideResults: readonly FieldSideResultWritten[];
+}
+
 export interface FieldResultsApply {
   games: readonly FieldGameWrite[];
   /** Created or replaced, one per competitor named. */
@@ -139,7 +155,8 @@ export interface FieldGameRepository {
   /**
    * All or none, in one transaction and in a fixed number of statements however big the field: a
    * round's Match and Game are created with its first result, and a competitor new to a round gets
-   * the round's next side number. A round the event does not have is an error.
+   * the round's next side number. A round the event does not have is an error. Answers the side
+   * result of each competitor named, as written (#3731).
    */
-  applyResults(sportEventId: string, apply: FieldResultsApply): Promise<void>;
+  applyResults(sportEventId: string, apply: FieldResultsApply): Promise<FieldResultsWritten>;
 }

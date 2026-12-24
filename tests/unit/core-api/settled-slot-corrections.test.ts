@@ -54,6 +54,17 @@ describe('SettledSlotCorrections', () => {
     expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'results.changedAfterSettlement', seasonSlotIds: ['week-1'] }), expect.any(String));
   });
 
+  it('raises by the settled slots an entry asked of the same change under its lock, reading no slot again, and reads for a change it was not asked of (#3731)', async () => {
+    const { step, reads, raised } = setup([slot('week-1', SeasonSlotStatus.COMPLETED), slot('week-2', SeasonSlotStatus.COMPLETED)]);
+    const asked = { sportEventId: 'event-1', seasonSlotIds: ['week-1'], gameIds: [], settled: [slot('week-1', SeasonSlotStatus.COMPLETED)] };
+
+    await step.raiseIfSettled('event-1', ['week-1'], [], asked);
+    expect([reads, raised.map((raise) => raise.seasonSlotId)]).toEqual([[], ['week-1']]);
+
+    await step.raiseIfSettled('event-1', ['week-1', 'week-2'], [], asked);
+    expect([reads, raised.map((raise) => raise.seasonSlotId)]).toEqual([['event-1'], ['week-1', 'week-1', 'week-2']]);
+  });
+
   it('raises nothing for a change in a slot still being played', async () => {
     const { step, reads, raised } = setup([slot('week-1', SeasonSlotStatus.IN_PROGRESS)]);
 

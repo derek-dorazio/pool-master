@@ -25,6 +25,40 @@ interface UnitOfWorkScope {
   readonly kept: Array<() => Promise<unknown>>;
   /** Savepoints open on the transaction now: more than enclose the running code means two run at once. */
   savepointsOpen: number;
+  /** The row locks the unit holds, by table and row id, at the strongest strength taken (`RowLocks`, #3731). */
+  readonly rowLocksHeld: Map<string, RowLockStrength>;
+}
+
+/**
+ * Postgres's row lock strengths, weakest first: each blocks every lock the ones below it block,
+ * and more. A unit holding a row at one strength holds it at every weaker one.
+ */
+export enum RowLockStrength {
+  KEY_SHARE = 1,
+  SHARE = 2,
+  NO_KEY_UPDATE = 3,
+  UPDATE = 4,
+}
+
+/**
+ * Of `ids` in `table`, the rows the open unit of work does not yet hold at `strength` or stronger,
+ * in the order given (#3731): taking a lock the unit holds is a no-op to the database, so `RowLocks`
+ * skips the round trip. With no unit open, every id: `RowLocks` refuses to lock there anyway.
+ */
+export function rowLocksNotHeld(table: string, ids: readonly string[], strength: RowLockStrength): string[] {
+  const held = scope.getStore()?.rowLocksHeld;
+  if (held === undefined) return [...ids];
+  return ids.filter((id) => (held.get(`${table}:${id}`) ?? 0) < strength);
+}
+
+/** Records that the open unit of work now holds these rows of `table` at `strength`, keeping a stronger lock it held. */
+export function rememberRowLocks(table: string, ids: readonly string[], strength: RowLockStrength): void {
+  const held = scope.getStore()?.rowLocksHeld;
+  if (held === undefined) return;
+  for (const id of ids) {
+    const key = `${table}:${id}`;
+    if ((held.get(key) ?? 0) < strength) held.set(key, strength);
+  }
 }
 
 const scope = new AsyncLocalStorage<UnitOfWorkScope>();
@@ -246,6 +280,8 @@ export async function mayFailOnConstraint<T>(work: () => Promise<T>): Promise<T>
     await outsideQueryUsage(async () => { await open.tx.$executeRaw`SAVEPOINT may_fail_on_constraint`; });
     const hooksBefore = open.afterCommit.length;
     const restoreReads = readMemoMark();
+    // Postgres releases a lock taken inside a savepoint rolled back to, so the unit forgets it too (#3731).
+    const locksBefore = new Map(open.rowLocksHeld);
     try {
       const result = await savepointDepth.run(depth + 1, work);
       await outsideQueryUsage(async () => { await open.tx.$executeRaw`RELEASE SAVEPOINT may_fail_on_constraint`; });
@@ -255,6 +291,8 @@ export async function mayFailOnConstraint<T>(work: () => Promise<T>): Promise<T>
       await outsideQueryUsage(async () => { await open.tx.$executeRaw`ROLLBACK TO SAVEPOINT may_fail_on_constraint`; });
       open.afterCommit.splice(hooksBefore);
       restoreReads();
+      open.rowLocksHeld.clear();
+      for (const [key, strength] of locksBefore) open.rowLocksHeld.set(key, strength);
       throw error;
     }
   } finally {
@@ -299,7 +337,7 @@ export async function unitOfWork<T>(client: PrismaClient, work: () => Promise<T>
         // reads no data, so a request's query count leaves it out. A Prisma query runs when it is
         // awaited, so the await sits inside the uncounted scope.
         await outsideQueryUsage(async () => { await tx.$queryRaw`SELECT set_config('lock_timeout', ${`${limits.lockTimeoutMs}ms`}, true)`; });
-        return scope.run({ tx, afterCommit: hooks, afterEnd: ended, kept, savepointsOpen: 0 }, work);
+        return scope.run({ tx, afterCommit: hooks, afterEnd: ended, kept, savepointsOpen: 0, rowLocksHeld: new Map() }, work);
       },
       { timeout: limits.timeoutMs, maxWait: limits.maxWaitMs },
     );

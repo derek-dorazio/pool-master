@@ -638,13 +638,13 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
         return { value: raceResultOfSide(found.result), settledSlot: () => settledSlotOfRound(deps, override.where.sportEventId, found.result) };
       },
       // A removed fill clears the result (null): the runner had none before it.
-      write: async ({ where }, result, source, at) => deps.raceResults.correctResult(where.sportEventId, where, result, source, at),
+      write: async ({ where }, result, source, at) => { await deps.raceResults.correctResult(where.sportEventId, where, result, source, at); },
       // A removed correction brings the feed's result back with the event's score sync, or as the result the correction held out.
       afterRemoval: {
         kind: 'FEED',
         syncLeavesCorrectedValue: false,
         returns: { by: AdminOverrideFeedReturn.EVENT_SYNC, syncKinds: [ProviderSyncKind.SCORES], sportEventIdOf: ({ where }) => where.sportEventId },
-        write: async ({ where }, result, source, at) => deps.raceResults.correctResult(where.sportEventId, where, result, source, at),
+        write: async ({ where }, result, source, at) => { await deps.raceResults.correctResult(where.sportEventId, where, result, source, at); },
         // A runner's result can be empty: a removal the feed holds nothing against clears it.
         unstatedValue: null,
       },

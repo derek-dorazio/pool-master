@@ -24,7 +24,7 @@ const STROKE_PLAY_ROUND = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.STROKE_
 export interface GolfRoundEntryDeps {
   sportEvents: Pick<SportEventRepository, 'findHandEntryState'>;
   rounds: Pick<StrokePlayResultService, 'updateRoundScore' | 'requireGolfScoredEvent'>;
-  /** The golfer's round as it stands before the entry, and its side result after. */
+  /** The golfer's round as it stands before the entry: its side result after is the write's answer. */
   fieldGames: Pick<FieldGameRepository, 'findResults'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverride'>;
   entries: Pick<AdminOverrideEntries, 'record' | 'lockFor'>;
@@ -66,9 +66,8 @@ export class GolfRoundEntry {
 
     // The event's lock first, before the round is read (#3501): the score sync's write waits for the entry, or the entry for it.
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.STROKE_PLAY_ROUND], { sportEventId });
-    const resultOf = async () => (await this.deps.fieldGames.findResults(sportEventId))
+    const before = (await this.deps.fieldGames.findResults(sportEventId))
       .find((result) => result.sportEventParticipantId === sportEventParticipantId && result.roundNumber === roundNumber);
-    const before = await resultOf();
     const stored: StrokePlayRound | null = before === undefined || before.score === null || before.scoreToPar === null
       ? null
       : { strokes: before.score, scoreToPar: before.scoreToPar, thru: before.periodsCompleted, status: before.status };
@@ -100,11 +99,11 @@ export class GolfRoundEntry {
     const eventRound = (await this.deps.eventRounds.findBySportEvent(sportEventId)).find((each) => each.roundNumber === roundNumber);
     const prepared = await this.deps.consequences.beforeWrite(eventRound === undefined ? [] : [{ sportEventId, seasonSlotIds: [eventRound.slot.seasonSlotId], changedGames: [] }]);
 
-    await this.deps.rounds.updateRoundScore(sportEventId, roundNumber, sportEventParticipantId, patch, source);
-    // The round's side result as the write left it: a free row is deleted and inserted again (only
-    // a row an override holds keeps its id), and the write makes one where the golfer had none.
-    const sideResultId = (await resultOf())?.sideResultId;
-    if (sideResultId === undefined) throw new Error(`Golfer ${sportEventParticipantId} has no round ${String(roundNumber)} on sport event ${sportEventId} after it was saved.`);
+    // The round and its settled slots, read above under the event's lock, go down to the write, which reads neither again (#3731).
+    const { sideResultId } = await this.deps.rounds.updateRoundScore(sportEventId, roundNumber, sportEventParticipantId, patch, source, eventRound === undefined ? undefined : { round: eventRound, settled: prepared.settled });
+    // The round's side result as the write left it, which the write answers: a free row is deleted and
+    // inserted again (only a row an override holds keeps its id), and the write makes one where the golfer had none.
+    if (sideResultId === null) throw new Error(`Golfer ${sportEventParticipantId} has no round ${String(roundNumber)} on sport event ${sportEventId} after it was saved.`);
     await this.deps.entries.record(lock, adminOverrideKeyOf({ fact: AdminOverrideFact.STROKE_PLAY_ROUND, subjectId: sideResultId }), decision, source, this.deps.now());
     this.deps.logger?.info({ sportEventId, roundNumber, sportEventParticipantId }, 'A root admin entered a golfer\'s round on a synced event; the feed leaves it to the admin');
     return this.deps.consequences.afterWrite(prepared);
