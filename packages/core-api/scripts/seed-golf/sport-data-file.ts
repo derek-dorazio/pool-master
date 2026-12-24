@@ -179,6 +179,13 @@ const FieldEntrySchema = z.object({
    */
   unseeded: z.object({ slotKey: z.string().regex(/^[A-Z][A-Z0-9_]*$/), matchNumber: z.number().int().min(1), sideNumber: z.number().int().min(1).max(2) }).strict().optional(),
   /**
+   * A seat whose group the Season sets (#3693): a seat the format fixes for a seed whose group
+   * depends on the year (a Euro round-of-16 seat for one of the four best third-placed teams), by
+   * its slot, match and side. The entry's `seed` and `seedGroup` are its seed and its group this
+   * Season, which the seat takes with the team.
+   */
+  groupSetSeat: z.object({ slotKey: z.string().regex(/^[A-Z][A-Z0-9_]*$/), matchNumber: z.number().int().min(1), sideNumber: z.number().int().min(1).max(2) }).strict().optional(),
+  /**
    * Test data only (RESULTS): made-up odds to win, stored on the field row. A non-golf field
    * states them for every entry or for none (a set gathered from a feed, which sends no odds,
    * #3290); tiers and prices follow the field's order either way.
@@ -605,6 +612,9 @@ function checkLeague(league: SportDataLeague, file: ParsedSportDataFile, hasPar:
     for (const problem of playInProblems(event)) problems.push(`${where}: ${problem}.`);
     for (const entry of event.field.filter((each) => each.unseeded !== undefined && (each.seed != null || each.seedGroup !== undefined || each.playIn !== undefined))) {
       problems.push(`${where}: ${entry.player} holds an unseeded place, so it has no seed, seedGroup or playIn of its own.`);
+    }
+    for (const entry of event.field.filter((each) => each.groupSetSeat !== undefined && (each.seed == null || each.seedGroup === undefined || each.playIn !== undefined || each.unseeded !== undefined))) {
+      problems.push(`${where}: ${entry.player} holds a seat whose group the Season sets, so it states its seed and seedGroup, and no playIn or unseeded place.`);
     }
     for (const entry of event.field) {
       if (!playerKeys.has(entry.player)) problems.push(`${where}: ${entry.player} is not in ${league.name}'s players.`);

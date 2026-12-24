@@ -12,8 +12,8 @@ specified in [`BACKGROUND-JOBS.md`](BACKGROUND-JOBS.md).
   sets its `event_sync_provider_id`. Leagues no provider covers are inactive (*Switched-off
   leagues*).
 - **The sync owns a synced league's events** (domain-model-concepts §1 *The sync owns events*). It creates them, keeps their name,
-  venue and dates current, loads their fields and games, and tiers and prices the field while
-  the event is a draft. A root admin's correction of a name or venue is an override the sync
+  venue, location and dates current, loads their fields and games, and tiers and prices the field while
+  the event is a draft. A root admin's correction of a name, venue or location is an override the sync
   holds over the feed (domain-model-conventions-rules §17 *A fed value and an admin's override*,
   *An event's own name and venue* below); dates come from the event's slots. A sync never
   sets status: status follows the dates. A draft releases itself once its ready checks pass.
@@ -703,12 +703,13 @@ For each provider event:
 
 | Status | Provider may change |
 |---|---|
-| `DRAFT`, `SCHEDULED` | name, venue, start, end, format |
-| `IN_PROGRESS` | name, venue, end, format |
+| `DRAFT`, `SCHEDULED` | name, venue, location, start, end, format |
+| `IN_PROGRESS` | name, venue, location, end, format |
 | `COMPLETED`, `CANCELLED` | nothing |
 
 On a synced event the admin's Edit details shows name, venue and dates read-only
-(any event that is not a test event, `SportEventDto.isTestData` false); location, rounds, field, tiers, prices, release and result entry
+(any event that is not a test event, `SportEventDto.isTestData` false); a changed location is a
+correction with a note, as a venue is (#3710); rounds, field, tiers, prices, release and result entry
 stay the admin's. The older admin routes (Create from provider event, Link score source under
 `/api/v1/events`) remain as a fallback for an event the feed lacks; the Year import went with
 event years (#2003).
@@ -1677,7 +1678,12 @@ events sync writes, what the event read offers (`nameSetBy`), and what the edit 
 feed does not set is refused with 409 `EVENT_NAME_SET_BY_COMPETITION` or
 `EVENT_NAME_SET_BY_SLOT_DEFINITION`, to be changed where it is set, and the sync never compares a
 name the model gives with an override. A venue is fed on every event, and an event the feed gives
-none takes a fill.
+none takes a fill. An event's location (`EVENT_LOCATION`, #3710) is the same as its venue: one
+string each adapter maps from its feed (a town, region and country joined by the adapter, never
+by the sync), written when the event is created and kept current; a fill where the feed sends
+none, which the feed's first location replaces; a correction where it differs. A feed that states
+no location writes nothing and raises no finding. Provider documents state it in `location`, and
+the committed test-data sets keep the locations they carry.
 
 The events sync (`keepProviderEventsCurrent`) writes each listed event in its own unit of work: it
 takes the event's lock, reads the overrides standing on its name and venue under it, decides each

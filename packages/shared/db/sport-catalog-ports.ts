@@ -282,8 +282,10 @@ export interface SportEventEdit {
 /** An event's own facts a root admin may correct (#3285): each given one is written, an omitted one kept. */
 export interface SportEventFactValues {
   name?: string;
-  /** Null clears it: a test event's alone, whose venue no feed writes. */
+  /** Null clears it: a test event's alone, whose venue no feed writes, or a fill's removal. */
   venue?: string | null;
+  /** Where the event is played (#3710); null clears it, as the venue. */
+  location?: string | null;
 }
 
 /** A write of an event's own facts, saying who writes them (#3285): a feed's carries what it did to the overrides it met. */
@@ -1576,10 +1578,16 @@ export interface SportLeagueSeasonRepository {
   findCompetitionsAwaitingFirstGame(sportLeagueId: string, sportLeagueProviderMappingId: string): Promise<FirstGameCompetition[]>;
   /** Writes a Season competition's first game, once: false when one was already written. */
   recordFirstGame(sportLeagueSeasonCompetitionId: string, firstGameAt: Date): Promise<boolean>;
-  /** Every league's current Season and its Seasons, in a fixed number of reads however many leagues. */
-  findCurrentSeasonFacts(): Promise<SportLeagueCurrentSeasonFacts[]>;
-  /** One league's current Season and its Seasons; null when there is no such league. */
-  findCurrentSeasonFactsOfLeague(sportLeagueId: string): Promise<SportLeagueCurrentSeasonFacts | null>;
+  /**
+   * Every league's current Season and its Seasons, in a fixed number of reads however many leagues
+   * and Seasons. Whether the sync has made an event in a Season is answered only for Seasons that
+   * start after `now`, the only ones `currentSeasonOf` reads it for (#3752); every other Season
+   * answers false without its events being read.
+   * Due: every league, once a day: the nightly current-Season recompute chooses each one's current Season again.
+   */
+  findCurrentSeasonFacts(now: Date): Promise<SportLeagueCurrentSeasonFacts[]>;
+  /** One league's current Season and its Seasons, answered as `findCurrentSeasonFacts` answers them at `now`; null when there is no such league. */
+  findCurrentSeasonFactsOfLeague(sportLeagueId: string, now: Date): Promise<SportLeagueCurrentSeasonFacts | null>;
   /**
    * What a root admin's next Season (#1995) is checked and proposed from: the league's selected
    * provider mapping and its Seasons, latest first, each with its id at that mapping. Null for an

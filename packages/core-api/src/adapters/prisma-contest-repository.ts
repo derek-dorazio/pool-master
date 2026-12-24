@@ -22,7 +22,7 @@ import type {
   ReminderCheck,
   SeasonSlotOfSeason,
 } from '@poolmaster/shared/db';
-import { type LeagueStatus, contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestWithPreset, compareCoveredSlots, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SeasonSlotStatus, type SlotKind, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, SquadStatus, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
+import { type LeagueStatus, contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestWithPreset, compareInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SeasonSlotStatus, type SlotKind, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, SquadStatus, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
 import { neverOpeningDraft } from './never-opening-draft';
 import { slotLockedWhere, slotLockingWithinWhere } from './prisma-lock';
@@ -49,16 +49,23 @@ export const COVERED_SLOT_ORDER: Prisma.ContestSeasonSlotOrderByWithRelationInpu
 ];
 
 /**
- * What `inPlayOrder` reads of a covered Season slot: its definition's place in the Season's play
- * (`compareCoveredSlots`), and its event.
+ * What `inPlayOrder` reads of a covered Season slot: what the one play order reads
+ * (`compareInPlayOrder`: its definition's place in the Season's play, its start, whether it is a
+ * test slot, its id), and its event.
  */
 export const COVERED_SLOT_PLAY_ORDER_SELECT = {
+  id: true,
+  startsAt: true,
+  isTestData: true,
   definition: { select: { key: true, slotKind: true, weekNumber: true, ...SLOT_PLACE_SELECT } },
   eventSlot: { select: { sportEventId: true } },
 } as const satisfies Prisma.SportLeagueSeasonCompetitionSlotSelect;
 
 type PlayOrderRow = {
   seasonSlot: {
+    id: string;
+    startsAt: Date | null;
+    isTestData: boolean;
     definition: Pick<SportLeagueSlotDefinition, 'key' | 'slotKind' | 'weekNumber'> & SlotPlaceRow;
     eventSlot: { sportEventId: string } | null;
   };
@@ -66,20 +73,20 @@ type PlayOrderRow = {
 
 /**
  * Covered slots read in `COVERED_SLOT_ORDER`, put in the order they are played (#2016, #2287): the
- * events in that order, and an event's own slots by their definitions' play order
- * (`compareCoveredSlots`: phase, competition, then the slot within it), which holds before the
- * sync has scheduled a slot or built its rounds. A slot no event plays stays where it was read.
+ * events in that order, and an event's own slots in the one play order (`compareInPlayOrder`:
+ * phase, competition, then the slot within it), which holds before the sync has scheduled a slot
+ * or built its rounds. A slot no event plays stays where it was read.
  */
 export function inPlayOrder<T extends PlayOrderRow>(rows: readonly T[]): T[] {
   const eventRank = new Map<string, number>();
   const keyed = rows.map((row, index) => {
-    const { definition, eventSlot } = row.seasonSlot;
+    const { id, startsAt, isTestData, definition, eventSlot } = row.seasonSlot;
     if (eventSlot !== null && !eventRank.has(eventSlot.sportEventId)) eventRank.set(eventSlot.sportEventId, index);
     const group = eventSlot === null ? index : (eventRank.get(eventSlot.sportEventId) ?? index);
-    return { row, index, group, place: { ...definition, ...slotPlaceOf(definition) } };
+    return { row, index, group, place: { id, startsAt, isTestData, ...definition, ...slotPlaceOf(definition) } };
   });
   return keyed
-    .sort((a, b) => a.group - b.group || compareCoveredSlots(a.place, b.place) || a.index - b.index)
+    .sort((a, b) => a.group - b.group || compareInPlayOrder(a.place, b.place))
     .map(({ row }) => row);
 }
 
@@ -90,6 +97,7 @@ export function coversEventWhere(sportEventId: string | { in: string[] }): Prism
 
 /** What a contest read shows of each covered Season slot (#2014): its definition, competition and event. */
 const COVERED_SEASON_SLOT_SELECT = {
+  id: true,
   sportLeagueCompetitionSlotId: true,
   status: true,
   startsAt: true,
@@ -769,6 +777,7 @@ function abandonedDraftWhere(lastSlotStartedBefore: Date): Prisma.ContestWhereIn
 }
 
 type CoveredSeasonSlotRow = {
+  id: string;
   sportLeagueCompetitionSlotId: string;
   status: SeasonSlotStatus;
   startsAt: Date | null;

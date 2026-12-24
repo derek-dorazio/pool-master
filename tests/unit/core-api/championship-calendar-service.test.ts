@@ -79,6 +79,7 @@ describe('championship calendar offered years (#3135)', () => {
 describe('championship calendar response', () => {
   it('names a test slot by its kind with its label beside it, gives each slot its dates as ISO strings or null, and names each unfinished contest by its id', () => {
     const slot = {
+      id: 'slot-final',
       championshipYear: 2025, sportLeagueId: 'nfl', sportLeagueName: 'NFL', phase: LeaguePhase.POSTSEASON, competitionOrderIndex: 1,
       key: 'FINAL', slotKind: SlotKind.FINAL, weekNumber: null, isTestData: false, label: null,
     };

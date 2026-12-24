@@ -1033,6 +1033,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
         data: {
           ...(values.name !== undefined && { name: values.name }),
           ...(values.venue !== undefined && { venue: values.venue }),
+          ...(values.location !== undefined && { location: values.location }),
         },
         select: { id: true },
       });

@@ -1,3 +1,4 @@
+import type { FedGameStatusMove, FedGameStatusOutcome } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { viaJobHandler, SYSTEM_START } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
@@ -15,6 +16,8 @@ import { fakeLogger } from '../../support/fake-logger';
 import { testDomainEvents } from '../../support/domain-events';
 import { homeAwayResult, MatchSide, type HomeAwayFields, withHomeAway } from '../../support/match-sides';
 import { voidUnplayedGamePicksJob } from '../../support/slot-tiebreaker-jobs';
+import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
+import type { ResultChange, SettledSlotsAsked } from '../../../packages/core-api/src/modules/scoring-families/settled-slot-corrections';
 import { buildSportEventParticipant } from '../../factories';
 
 // A provider's final for a match's Game is written through the admin's result path (#1496); a
@@ -86,15 +89,35 @@ function mappedOf(applySync: jest.Mock<Promise<void>, [SportEventRoundMatchGameS
   return applySync.mock.calls.flatMap(([sync]) => sync.mapped.map((each): [string, string] => [each.sportEventRoundMatchGameId, each.externalId]));
 }
 
+/** What the status owner answers for one move, apart from the move itself. */
+type FedAnswer = { written: { after: SportEventRoundMatch[]; wrote: EventWrite[]; decided: boolean } } | { refused: SportEventError };
+
 function writer(matches: SportEventRoundMatch[], unmappedTeams: readonly string[] = [], elsewhere: readonly ProviderMappedGame[] = [], standing: readonly StandingAdminOverride[] = []) {
-  const recordResult = jest.fn<ReturnType<GameScoreWriterDeps['results']['recordResult']>, Parameters<GameScoreWriterDeps['results']['recordResult']>>()
+  type RecordResult = GameScoreWriterDeps['results']['recordResult'];
+  // The result writer as the sync calls it, its settled slots (the batch's one ask, #3766) kept apart in `settledHanded`.
+  const recordResult = jest.fn<ReturnType<RecordResult>, Parameters<RecordResult> extends [infer Event, infer Place, infer Input, infer Facts, ...unknown[]] ? [Event, Place, Input, Facts] : never>()
     .mockResolvedValue([]);
-  // The single game's status owner as the sync calls it (#3748): the match its Game 1 is moved, with what a status move writes.
-  const writeFedGameStatus = jest.fn(async (_sportEventId: string, gameId: string, status: MatchStatus, _facts: unknown) => {
-    const match = matches.find((each) => each.games.some((game) => game.id === gameId));
-    if (match === undefined) return { after: [], wrote: [], decided: false };
-    return { after: [{ ...match, status }], wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, EventWrite.GAMES_CANCELLED], decided: status === MatchStatus.CANCELLED };
-  });
+  const settledHanded: (SettledSlotsAsked | undefined)[] = [];
+  const recordHanded: RecordResult = (sportEventId, place, input, facts, settled) => {
+    settledHanded.push(settled);
+    return recordResult(sportEventId, place, input, facts);
+  };
+  // The single game's status owner as the sync calls it (#3748): each move's match moved, with what a status move writes,
+  // unless a test queues another answer (`fed.answers`) or a failure (`fed.failures`) for the next call.
+  const fed = { calls: [] as [string, readonly FedGameStatusMove[], unknown][], answers: [] as ((move: FedGameStatusMove) => FedAnswer)[], failures: [] as Error[] };
+  const written = (move: FedGameStatusMove): FedAnswer => {
+    const match = matches.find((each) => each.games.some((one) => one.id === move.gameId));
+    return { written: { after: match === undefined ? [] : [{ ...match, status: move.status }], wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, EventWrite.GAMES_CANCELLED], decided: move.status === MatchStatus.CANCELLED } };
+  };
+  async function writeFedGameStatuses<Move extends FedGameStatusMove>(sportEventId: string, moves: readonly Move[], facts: unknown): Promise<FedGameStatusOutcome<Move>[]> {
+    fed.calls.push([sportEventId, moves, facts]);
+    const failure = fed.failures.shift();
+    if (failure !== undefined) throw failure;
+    const answer = fed.answers.shift() ?? written;
+    return moves.map((move) => ({ ...move, ...answer(move) }));
+  }
+  /** Each status the sync asked the owner for, as `[event, Game, status, facts]`. */
+  const fedStatusCalls = () => fed.calls.flatMap(([sportEventId, moves, facts]) => moves.map((move) => [sportEventId, move.gameId, move.status, facts]));
   const findByIds = jest.fn(async (ids: readonly string[]) => ids.map((id) => buildSportEventParticipant({ id, sportEventId: EVENT_ID, participantId: id.replace('sep-', 'p-') })));
   const findByProviderExternalIds = jest.fn(async (providerCode: ProviderCode, _scope: ProviderMappingScope, ids: readonly string[]) => ids
     .filter((id) => !unmappedTeams.includes(id))
@@ -115,20 +138,25 @@ function writer(matches: SportEventRoundMatch[], unmappedTeams: readonly string[
     findByProviderExternalIds: jest.fn(async (_code: string, _scope: GameIdScope, ids: readonly string[]) => elsewhere.filter((each) => each.externalId !== null && ids.includes(each.externalId))),
     applySync,
   };
+  /** Each final's settled slots, asked once for the batch (#3766): none settled. Each ask's changes are kept in `askEach.calls`. */
+  const askEach = Object.assign(<Change extends ResultChange>(changes: readonly Change[]) => {
+    askEach.calls.push(changes);
+    return NO_SETTLED_SLOTS.settledSlots.askEach(changes);
+  }, { calls: [] as (readonly ResultChange[])[] });
   const deps: GameScoreWriterDeps = {
     providerCode: ProviderCode.BALLDONTLIE,
     matches: { findBySportEvent: jest.fn(async () => matches), applyStatuses: async (statuses: readonly MatchStatusWrite[], jobs: readonly BackgroundJobRequest[] = []) => { statusJobs.push([...jobs]); await applyStatuses(statuses); } },
     games,
     eventParticipants: { findByIds },
     mappings: { findByProviderExternalIds },
-    results: { recordResult, writeFedGameStatus },
+    results: { recordResult: recordHanded, writeFedGameStatuses },
     overrides: { standingOverridesToWrite },
-    settledSlots: { raiseIfSettled },
+    settledSlots: { raiseIfSettled, askEach },
     domainEvents: testDomainEvents(),
     now: () => NOW,
     logger,
   };
-  return { deps, recordResult, writeFedGameStatus, findByIds, findByProviderExternalIds, applySync, applyStatuses, statusJobs, logger, standingOverridesToWrite, raiseIfSettled };
+  return { deps, recordResult, fed, fedStatusCalls, findByIds, findByProviderExternalIds, applySync, applyStatuses, statusJobs, logger, standingOverridesToWrite, raiseIfSettled, askEach, settledHanded };
 }
 
 const NOW = new Date('2027-01-10T20:00:00.000Z');
@@ -182,6 +210,28 @@ describe('writeGameScores', () => {
     expect(recordResult).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 2 }, homeAwayResult({ winnerSide: null, homeScore: 20, awayScore: 20 }), FED);
   });
 
+  it('asks the finals\' settled slots once for the batch and hands each result its own answer (#3766)', async () => {
+    const matches = bracket();
+    const { deps, askEach, settledHanded } = writer(matches);
+
+    await writeGameScores(deps, EVENT, [game('g1', 'KC', 'BUF', 10, 13), game('g2', 'PHI', 'DAL', 20, 20)]);
+
+    const askedOf = (match: SportEventRoundMatch) => {
+      const gameId = expectDefined(match.games[0], 'Game 1').id;
+      return { sportEventId: EVENT_ID, seasonSlotIds: [match.slot.seasonSlotId], gameIds: [gameId], settled: [] };
+    };
+    expect(askEach.calls).toHaveLength(1);
+    expect(settledHanded).toEqual(matches.slice(0, 2).map(askedOf));
+  });
+
+  it('asks no settled slot when no final is written', async () => {
+    const { deps, askEach } = writer(bracket());
+
+    await writeGameScores(deps, EVENT, []);
+
+    expect(askEach.calls).toEqual([]);
+  });
+
   it('writes nothing for games not under way on matches with no live score, and reads nothing while every game is linked', async () => {
     const matches = bracket();
     matches[1] = withHomeAway(matches[1], { status: MatchStatus.POSTPONED });
@@ -232,7 +282,7 @@ describe('writeGameScores', () => {
     const matches = bracket();
     matches[0] = withHomeAway(matches[0], { status: MatchStatus.IN_PROGRESS, homeScore: 7, awayScore: 3 });
     matches[1] = withHomeAway(matches[1], { status: MatchStatus.IN_PROGRESS, homeScore: 0, awayScore: 0 });
-    const { deps, applySync, applyStatuses, writeFedGameStatus } = writer(matches);
+    const { deps, applySync, applyStatuses, fedStatusCalls } = writer(matches);
 
     const result = await writeGameScores(deps, EVENT, [
       game('g1', 'KC', 'BUF', null, null, ProviderGameState.POSTPONED),
@@ -240,7 +290,7 @@ describe('writeGameScores', () => {
     ]);
 
     expect(applyStatuses).toHaveBeenCalledWith([{ id: 'm1', status: MatchStatus.POSTPONED }]);
-    expect(writeFedGameStatus.mock.calls).toEqual([[EVENT_ID, 'm2-g1', MatchStatus.CANCELLED, FED]]);
+    expect(fedStatusCalls()).toEqual([[EVENT_ID, 'm2-g1', MatchStatus.CANCELLED, FED]]);
     expect(result.changed.find((each) => each.sportEventId === EVENT_ID)?.wrote).toEqual(expect.arrayContaining([EventWrite.GAMES_CANCELLED, EventWrite.GAMES_POSTPONED_OR_MOVED]));
     // Each Game's score goes with it; where each side plays stays. The cancelled game's Game 1 is
     // its status owner's, written with the match.
@@ -291,31 +341,31 @@ describe('writeGameScores', () => {
     const matches = bracket();
     matches[0] = withHomeAway(matches[0], { status: MatchStatus.CANCELLED });
     matches[1] = withHomeAway(matches[1], { status: MatchStatus.CANCELLED });
-    const { deps, applySync, writeFedGameStatus } = writer(matches);
+    const { deps, applySync, fedStatusCalls } = writer(matches);
 
     await writeGameScores(deps, EVENT, [
       game('g1', 'KC', 'BUF', null, null, ProviderGameState.SCHEDULED),
       game('g2', 'PHI', 'DAL', 7, 0, ProviderGameState.IN_PROGRESS),
     ]);
 
-    expect(writeFedGameStatus.mock.calls).toEqual([[EVENT_ID, 'm1-g1', MatchStatus.SCHEDULED, FED], [EVENT_ID, 'm2-g1', MatchStatus.IN_PROGRESS, FED]]);
+    expect(fedStatusCalls()).toEqual([[EVENT_ID, 'm1-g1', MatchStatus.SCHEDULED, FED], [EVENT_ID, 'm2-g1', MatchStatus.IN_PROGRESS, FED]]);
     expect(scoresOf(applySync).find(([gameId]) => gameId === 'm2-g1')).toEqual(['m2-g1', MatchStatus.IN_PROGRESS, [[0, HomeAway.AWAY], [7, HomeAway.HOME]]]);
   });
 
   it('leaves a match the provider cancelled to the result writer once the provider sends its final, asking no status owner (#3748)', async () => {
     const matches = bracket();
     matches[0] = withHomeAway(matches[0], { status: MatchStatus.CANCELLED });
-    const { deps, writeFedGameStatus } = writer(matches);
+    const { deps, fedStatusCalls } = writer(matches);
 
     await writeGameScores(deps, EVENT, [game('g1', 'KC', 'BUF', 24, 17, ProviderGameState.FINAL)]);
 
-    expect(writeFedGameStatus).not.toHaveBeenCalled();
+    expect(fedStatusCalls()).toEqual([]);
   });
 
   it('leaves a single game the provider cancels as it was, warning, when its status owner refuses the cancel, as it refuses a bracket\'s game (#3748)', async () => {
     const matches = bracket();
-    const { deps, applyStatuses, writeFedGameStatus, logger } = writer(matches);
-    writeFedGameStatus.mockRejectedValueOnce(new SportEventError('A bracket cannot lose a game.', 'MATCH_IN_BRACKET', 422));
+    const { deps, applyStatuses, fed, logger } = writer(matches);
+    fed.answers.push(() => ({ refused: new SportEventError('A bracket cannot lose a game.', 'MATCH_IN_BRACKET', 422) }));
 
     const result = await writeGameScores(deps, EVENT, [game('g2', 'PHI', 'DAL', null, null, ProviderGameState.CANCELLED)]);
 
@@ -325,12 +375,12 @@ describe('writeGameScores', () => {
   });
 
   it('lets an error from the status owner that is not a refusal fail the sync, and records no decided game for a cancel that wrote nothing (#3748)', async () => {
-    const { deps, writeFedGameStatus } = writer(bracket());
-    writeFedGameStatus.mockResolvedValueOnce({ after: [], wrote: [], decided: false });
+    const { deps, fed } = writer(bracket());
+    fed.answers.push(() => ({ written: { after: [], wrote: [], decided: false } }));
     const quiet = await writeGameScores(deps, EVENT, [game('g2', 'PHI', 'DAL', null, null, ProviderGameState.CANCELLED)]);
     expect(quiet.changed.find((each) => each.sportEventId === EVENT_ID)?.results?.map((each) => each.type)).not.toContain(DomainEventType.GAME_DECIDED);
 
-    writeFedGameStatus.mockRejectedValueOnce(new Error('connection lost'));
+    fed.failures.push(new Error('connection lost'));
     await expect(writeGameScores(deps, EVENT, [game('g2', 'PHI', 'DAL', null, null, ProviderGameState.CANCELLED)])).rejects.toThrow('connection lost');
   });
 
@@ -338,14 +388,14 @@ describe('writeGameScores', () => {
     const matches = bracket();
     matches[0] = withHomeAway(matches[0], { status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 27, awayScore: 24 });
     matches[1] = withHomeAway(matches[1], { status: MatchStatus.CANCELLED });
-    const { deps, writeFedGameStatus } = writer(matches);
+    const { deps, fedStatusCalls } = writer(matches);
 
     await writeGameScores(deps, EVENT, [
       game('g1', 'KC', 'BUF', null, null, ProviderGameState.CANCELLED),
       game('g2', 'PHI', 'DAL', null, null, ProviderGameState.CANCELLED),
     ]);
 
-    expect(writeFedGameStatus).not.toHaveBeenCalled();
+    expect(fedStatusCalls()).toEqual([]);
   });
 
   it('puts no live score on a match with a result, from a live game with no score yet, or from one whose teams are not the match\'s', async () => {

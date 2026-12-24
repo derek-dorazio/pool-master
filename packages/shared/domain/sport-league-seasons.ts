@@ -143,7 +143,11 @@ export interface CurrentSeasonCandidate {
   id: string;
   startsAt: Date;
   endsAt: Date;
-  /** Whether any event the sync made is in it (slice 7 moves this to its slots). */
+  /**
+   * Whether any event the sync made is in it (slice 7 moves this to its slots). The repository
+   * answers it for Seasons that start after now, the only ones `currentSeasonOf` reads it for
+   * (#3752); a Season begun or over answers false.
+   */
   hasSyncedEvent: boolean;
 }
 
@@ -238,7 +242,9 @@ type SeasonSlotOrderFields = Pick<SportLeagueSeasonSlot, 'startsAt' | 'slotKind'
 /**
  * Slots in play order within a competition: by kind and week number as their definitions are, a
  * TOURNAMENT slot by its start (the PGA's order changes every year; an undated one comes last, by
- * key), and a test slot after its definition's synced slot, by label.
+ * key), and a test slot after its definition's synced slot, by its start (QA holds one per
+ * test-data load, #2855; an unscheduled one last) and then its label. The order within a
+ * competition of the one play order (`compareInPlayOrder`).
  */
 export function compareSeasonSlots(left: SeasonSlotOrderFields, right: SeasonSlotOrderFields): number {
   const byDate = (left.startsAt?.getTime() ?? Number.MAX_SAFE_INTEGER) - (right.startsAt?.getTime() ?? Number.MAX_SAFE_INTEGER);
@@ -246,6 +252,7 @@ export function compareSeasonSlots(left: SeasonSlotOrderFields, right: SeasonSlo
   return tournaments
     || compareSlotDefinitions(left, right)
     || Number(left.isTestData) - Number(right.isTestData)
+    || byDate
     || (left.label ?? '').localeCompare(right.label ?? '');
 }
 

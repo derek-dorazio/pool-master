@@ -163,6 +163,25 @@ their games are confirmed. A slot whose event was already released kept its game
    the game stays where it was confirmed, the warning stays open, and the playoff slot's event plays
    without that game. Raise it with the owner rather than working around the lock.
 
+## An event's games its bracket cannot place
+
+A released event's own `GAMES_UNPLACED` WARNING (it names the event, not a Season) says its
+provider lists games no match of its bracket holds. `GET /api/v1/events/:eventId/unplaced-games`
+lists each, read from the provider now: its round, its two teams (feed id, and name where the team
+is on the field) and a `reason`. The field sync resolves the finding once that list is empty.
+
+- `ROUND_NOT_STATED`: its slot plays several rounds and the feed names none. Wait for the feed.
+- `RESEED_PAIRED_DIFFERENTLY` or `FITS_NO_MATCH`: the provider lists a pairing the bracket cannot
+  take. Check the league's published bracket. The finding clears when the provider's games agree
+  with the bracket, or the bracket is corrected. A released event's seats are locked
+  (`SPORT_EVENT_BRACKET_LOCKED`), so a wrong seat can only be corrected before release; after it,
+  a wrong result of the round before is corrected through the result routes, and the next field
+  sync places the round. Where the provider is wrong, wait for its correction; on a league whose
+  provider is the loaded test data documents, the correction is a FIELD document that lists the
+  games as they are, loaded through the API. On a vendor feed nothing else settles the round
+  today: no route places a fed round by hand (an override of the match's sides is planned), so
+  raise a disagreement that lasts with the owner rather than working around it.
+
 ## Traps
 
 - **Never type a seed onto a seated event's field row.** The field grid refuses it

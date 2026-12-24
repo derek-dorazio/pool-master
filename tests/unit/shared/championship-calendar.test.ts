@@ -5,6 +5,7 @@
 import { ContestStatus, LeaguePhase, SlotKind, championshipCalendar, type UnfinishedYearSlot } from '@poolmaster/shared/domain';
 
 const slot = (overrides: Partial<UnfinishedYearSlot>): UnfinishedYearSlot => ({
+  id: 'slot-week-18',
   championshipYear: 2025,
   sportLeagueId: 'nfl',
   sportLeagueName: 'NFL',
