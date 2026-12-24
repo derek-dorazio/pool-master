@@ -189,6 +189,12 @@ export interface BracketSeatRepository {
   /** The event's rounds, seats and groups; null for an event none of whose slots has a seat. */
   findForEvent(sportEventId: string): Promise<EventBracketSeats | null>;
   /**
+   * Each event's rounds, seats and groups as `findForEvent` reads one, in the same statements
+   * however many events (#3836): an event none of whose slots has a seat, or that does not exist,
+   * has no entry.
+   */
+  findForEvents(sportEventIds: readonly string[]): Promise<ReadonlyMap<string, EventBracketSeats>>;
+  /**
    * The event's rounds and seats alone, in one statement (#2749): what its reseeded byes are read
    * from, for a caller that needs no groups, play-in links or match groups. Null as `findForEvent`.
    */

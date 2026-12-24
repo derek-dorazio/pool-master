@@ -3,7 +3,8 @@
  * made from it would cover now. An offering is computed, never stored. Its slots are resolved by
  * `resolveCoveredSeasonSlots`, the one coverage rule contest creation also runs, so the offering
  * and the contest made from it cannot differ; whether it opens now is `eventOpening`, the one
- * event-level rule the event list also reads.
+ * event-level rule the event list also reads, then the event's own checks Create contest makes of
+ * the setup (`offeringsCheckedAgainstEvents`, #3836).
  */
 import {
   ContestOpening,
@@ -24,7 +25,7 @@ import {
 } from '@poolmaster/shared/domain';
 import type { SeasonSlotTeam } from '@poolmaster/shared/db';
 import { displayString, testSlotName } from '@poolmaster/shared/display-strings';
-import { eventOpening, slotsWindow, type EventContestOpening, type EventOpeningState } from './contest-opening';
+import { eventOpening, picksWholeBracket, scoresKnockoutRounds, slotsWindow, withBracketProblem, type EventContestOpening, type EventOpeningState } from './contest-opening';
 
 /** A Season slot of a league's current Season, as offerings read it. */
 export interface OfferableSeasonSlot {
@@ -220,6 +221,53 @@ export function offeringsOf(
       || left.templateIndex - right.templateIndex
       || compareSeasonSlots(left.startSlot, right.startSlot))
     .map(({ offering }) => offering);
+}
+
+/** The events whose checks Create contest would make of the offerings (#3836), each once. */
+export interface OfferingEventChecks {
+  /** Events of open offerings that pick a whole bracket (`picksWholeBracket`). */
+  bracketEventIds: string[];
+  /** Events of offerings scored by knockout rounds (`scoresKnockoutRounds`). */
+  knockoutEventIds: string[];
+}
+
+/** The events to ask the bracket and knockout checks of, for the offerings of the templates. */
+export function offeringEventChecks(offerings: readonly ContestOffering[], templates: readonly ContestConfigTemplate[]): OfferingEventChecks {
+  const scoringOf = new Map(templates.map((template) => [template.id, template.scoring.scoringDefinition]));
+  const eventsWhere = (asks: (offering: ContestOffering) => boolean) => [...new Set(offerings.filter(asks).map((offering) => offering.sportEventId))];
+  return {
+    bracketEventIds: eventsWhere((offering) => offering.opening === ContestOpening.OPEN && picksWholeBracket(offering.contestType)),
+    knockoutEventIds: eventsWhere((offering) => {
+      const scoring = scoringOf.get(offering.templateId);
+      return scoring !== undefined && scoresKnockoutRounds(offering.contestType, scoring);
+    }),
+  };
+}
+
+/**
+ * The offerings as Create contest would take them on their events (#3836), so an offering never
+ * names a setup its create refuses: one scored by knockout rounds on an event that plays none is
+ * left out, since it can never open there, and an open bracket whose event's games do not fill in
+ * as one waits as NOT_YET (`withBracketProblem`, the event pages' answer too). `bracketProblems`
+ * and `knockoutProblems` are the reader's answers for `offeringEventChecks`' events.
+ */
+export function offeringsCheckedAgainstEvents(
+  offerings: readonly ContestOffering[],
+  templates: readonly ContestConfigTemplate[],
+  bracketProblems: ReadonlyMap<string, string | null>,
+  knockoutProblems: ReadonlyMap<string, string | null>,
+): ContestOffering[] {
+  const scoringOf = new Map(templates.map((template) => [template.id, template.scoring.scoringDefinition]));
+  return offerings.flatMap((offering) => {
+    const scoring = scoringOf.get(offering.templateId);
+    if (scoring !== undefined && scoresKnockoutRounds(offering.contestType, scoring) && (knockoutProblems.get(offering.sportEventId) ?? null) !== null) return [];
+    const { opening, reason } = withBracketProblem(
+      { opening: offering.opening, reason: offering.openingReason },
+      offering.contestType,
+      bracketProblems.get(offering.sportEventId) ?? null,
+    );
+    return [{ ...offering, opening, openingReason: reason }];
+  });
 }
 
 /**

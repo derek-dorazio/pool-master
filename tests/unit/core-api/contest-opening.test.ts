@@ -4,12 +4,13 @@
  * cutoff).
  */
 import { sportEventSlots, sportPlay } from '../../support/sport-play';
-import { ContestOpening, ContestOpeningReason, ContestType, SeasonSlotStatus, SportEventStatus, Sport, TierSetKind, tierSetKindOf } from '@poolmaster/shared/domain';
+import { ContestOpening, ContestOpeningReason, ContestType, ScoringDefinition, SeasonSlotStatus, SportEventStatus, Sport, TierSetKind, tierSetKindOf } from '@poolmaster/shared/domain';
 import {
   contestOpening,
   eventContestOpenings,
   eventOpening,
   type ContestOpeningReader,
+  type ContestOpeningSetup,
   type EventContestOpening,
   type EventOpeningFacts,
   type OpeningSlot,
@@ -39,6 +40,8 @@ function event(overrides: Partial<ContestCreateSportEventState> = {}): ContestCr
 
 function reader(sportEvent: ContestCreateSportEventState | null, options: {
   bracketProblem?: string | null;
+  /** Why the event plays no knockout round; null (it plays one) by default. */
+  knockoutProblem?: string | null;
   squaresKickoff?: Date | null;
   /** Whether every team of the asked Season slot is known; true by default. */
   slotFieldDecided?: boolean;
@@ -50,7 +53,8 @@ function reader(sportEvent: ContestCreateSportEventState | null, options: {
   return {
     findById: jest.fn().mockResolvedValue(sportEvent),
     findSlots: jest.fn().mockResolvedValue(new Map(sportEvent === null ? [] : [[sportEvent.id, options.slots ?? []]])),
-    findBracketProblem: jest.fn().mockResolvedValue(options.bracketProblem ?? null),
+    findBracketProblems: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, options.bracketProblem ?? null]))),
+    findKnockoutProblems: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, options.knockoutProblem ?? null]))),
     isSlotFieldDecided: jest.fn().mockResolvedValue(options.slotFieldDecided ?? true),
     isPlayerSetBuilt: jest.fn().mockResolvedValue(options.playerSetBuilt ?? true),
     nextSquaresLock: jest.fn().mockResolvedValue(options.squaresKickoff === undefined ? LATER : options.squaresKickoff),
@@ -66,9 +70,11 @@ const FIRST_ROUND_AHEAD = slot('round-of-64-2027', SeasonSlotStatus.SCHEDULED, L
 const FIRST_ROUND_UNDER_WAY = slot('round-of-64-2027', SeasonSlotStatus.IN_PROGRESS, EARLIER);
 const AT_FIRST_ROUND = { startSlot: { seasonSlotId: 'round-of-64-2027', slotDefinitionId: 'round-of-64' } };
 
-const TIERED = { contestType: ContestType.TIERED };
-const BRACKET = { contestType: ContestType.BRACKET };
-const SQUARES = { contestType: ContestType.SQUARES };
+/** A scoring that asks nothing of the event's rounds: anything but knockout round points. */
+const NOT_BY_ROUNDS = ScoringDefinition.FINISH_POSITION_POINTS;
+const TIERED = { contestType: ContestType.TIERED, scoringDefinition: NOT_BY_ROUNDS };
+const BRACKET = { contestType: ContestType.BRACKET, scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS };
+const SQUARES = { contestType: ContestType.SQUARES, scoringDefinition: ScoringDefinition.SQUARES_PERIOD_WIN };
 
 describe('contestOpening', () => {
   it('is OPEN for a released event with its field loaded that has not started', async () => {
@@ -86,6 +92,15 @@ describe('contestOpening', () => {
   it('is CLOSED for an event that has started, even unreleased, so the page leaves the offer out', async () => {
     expect((await contestOpening(reader(event({ startDate: EARLIER })), 'event-1', TIERED, NOW)).opening).toBe(ContestOpening.CLOSED);
     expect((await contestOpening(reader(event({ status: SportEventStatus.DRAFT, startDate: EARLIER })), 'event-1', TIERED, NOW)).opening).toBe(ContestOpening.CLOSED);
+  });
+
+  it('is CLOSED for a setup scored by knockout rounds on an event that plays no knockout round, which Create contest refuses, and OPEN on one that plays one', async () => {
+    const byRounds = { contestType: ContestType.RANDOM_DRAW, scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS };
+    expect(await contestOpening(reader(event(), { knockoutProblem: 'it plays no knockout round' }), 'event-1', byRounds, NOW))
+      .toEqual({ opening: ContestOpening.CLOSED, reason: null, closesAt: null });
+    expect((await contestOpening(reader(event()), 'event-1', byRounds, NOW)).opening).toBe(ContestOpening.OPEN);
+    // A bracket asks for its whole bracket instead, never whether a knockout round is played.
+    expect((await contestOpening(reader(event(), { knockoutProblem: 'it plays no knockout round' }), 'event-1', BRACKET, NOW)).opening).toBe(ContestOpening.OPEN);
   });
 
   it('is CLOSED for an event that no longer exists', async () => {
@@ -134,7 +149,7 @@ describe('contestOpening', () => {
 });
 
 describe('contestOpening\'s reason for each wait and close (#2015)', () => {
-  const reasonOf = async (sportEvent: ContestCreateSportEventState | null, setup: { contestType: ContestType }, options: Parameters<typeof reader>[1] = {}) =>
+  const reasonOf = async (sportEvent: ContestCreateSportEventState | null, setup: ContestOpeningSetup, options: Parameters<typeof reader>[1] = {}) =>
     (await contestOpening(reader(sportEvent, options), 'event-1', setup, NOW)).reason;
 
   it('names the wait: release first, then the field, then a bracket\'s teams', async () => {
@@ -164,7 +179,7 @@ describe('contestOpening holds a field contest for the teams of the slot it star
 
   it('is NOT_YET for a tiered, budget or sweepstakes contest on a slot whose teams wait on earlier games', async () => {
     for (const contestType of [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW]) {
-      const window = await contestOpening(reader(playoffs(), { slotFieldDecided: false, slots: [DIVISIONAL_AHEAD] }), 'event-1', { contestType, ...AT_DIVISIONAL }, NOW);
+      const window = await contestOpening(reader(playoffs(), { slotFieldDecided: false, slots: [DIVISIONAL_AHEAD] }), 'event-1', { contestType, scoringDefinition: NOT_BY_ROUNDS, ...AT_DIVISIONAL }, NOW);
       expect([contestType, window.opening, window.reason, window.closesAt]).toEqual([contestType, ContestOpening.NOT_YET, ContestOpeningReason.FIELD_NOT_DECIDED, LATER]);
     }
   });
@@ -172,14 +187,14 @@ describe('contestOpening holds a field contest for the teams of the slot it star
   it('opens a bracket or pick\'em on that slot, whose picks can be "winner of", and asks nothing of its teams', async () => {
     for (const contestType of [ContestType.BRACKET, ContestType.PICK_EM]) {
       const ask = reader(playoffs(), { slotFieldDecided: false });
-      expect((await contestOpening(ask, 'event-1', { contestType, ...AT_DIVISIONAL }, NOW)).opening).toBe(ContestOpening.OPEN);
+      expect((await contestOpening(ask, 'event-1', { contestType, scoringDefinition: NOT_BY_ROUNDS, ...AT_DIVISIONAL }, NOW)).opening).toBe(ContestOpening.OPEN);
       expect(ask.isSlotFieldDecided).not.toHaveBeenCalled();
     }
   });
 
   it('opens a field contest once the slot\'s teams are decided, and asks about the slot it starts at', async () => {
     const ask = reader(playoffs(), { slotFieldDecided: true });
-    expect((await contestOpening(ask, 'event-1', { contestType: ContestType.TIERED, ...AT_DIVISIONAL }, NOW)).opening).toBe(ContestOpening.OPEN);
+    expect((await contestOpening(ask, 'event-1', { contestType: ContestType.TIERED, scoringDefinition: NOT_BY_ROUNDS, ...AT_DIVISIONAL }, NOW)).opening).toBe(ContestOpening.OPEN);
     expect(ask.isSlotFieldDecided).toHaveBeenCalledWith('event-1', 'divisional-2027');
   });
 
@@ -188,8 +203,8 @@ describe('contestOpening holds a field contest for the teams of the slot it star
     const atWildCard = { startSlot: { seasonSlotId: 'wild-card-2027', slotDefinitionId: 'wild-card' } };
     const asOneField = reader(playoffs({ playsMatches: false }), { slotFieldDecided: false });
 
-    expect((await contestOpening(atFirst, 'event-1', { contestType: ContestType.TIERED, ...atWildCard }, NOW)).opening).toBe(ContestOpening.OPEN);
-    expect((await contestOpening(asOneField, 'event-1', { contestType: ContestType.TIERED, ...AT_DIVISIONAL }, NOW)).opening).toBe(ContestOpening.OPEN);
+    expect((await contestOpening(atFirst, 'event-1', { contestType: ContestType.TIERED, scoringDefinition: NOT_BY_ROUNDS, ...atWildCard }, NOW)).opening).toBe(ContestOpening.OPEN);
+    expect((await contestOpening(asOneField, 'event-1', { contestType: ContestType.TIERED, scoringDefinition: NOT_BY_ROUNDS, ...AT_DIVISIONAL }, NOW)).opening).toBe(ContestOpening.OPEN);
     expect([atFirst.isSlotFieldDecided, asOneField.isSlotFieldDecided].map((ask) => jest.mocked(ask).mock.calls.length)).toEqual([0, 0]);
   });
 });
@@ -200,7 +215,7 @@ describe('contestOpening for a contest picking players (#2030)', () => {
 
   it('is NOT_YET for a Clutch Card until the slot it starts at holds its player tier set, and asks about that slot', async () => {
     const ask = reader(playoffs(), { playerSetBuilt: false, slots: [slot('divisional-2027', SeasonSlotStatus.SCHEDULED, LATER)] });
-    const window = await contestOpening(ask, 'event-1', { contestType: ContestType.CLUTCH_CARD, ...AT_DIVISIONAL }, NOW);
+    const window = await contestOpening(ask, 'event-1', { contestType: ContestType.CLUTCH_CARD, scoringDefinition: NOT_BY_ROUNDS, ...AT_DIVISIONAL }, NOW);
 
     expect([window.opening, window.reason, window.closesAt]).toEqual([ContestOpening.NOT_YET, ContestOpeningReason.PICKS_NOT_TIERED, LATER]);
     expect(ask.isPlayerSetBuilt).toHaveBeenCalledWith('event-1', 'divisional-2027');
@@ -208,7 +223,7 @@ describe('contestOpening for a contest picking players (#2030)', () => {
 
   it('is NOT_YET for a Clutch Card set up with no start slot, since it has no player set to pick from, and asks about no slot', async () => {
     const ask = reader(playoffs(), { playerSetBuilt: true });
-    const window = await contestOpening(ask, 'event-1', { contestType: ContestType.CLUTCH_CARD }, NOW);
+    const window = await contestOpening(ask, 'event-1', { contestType: ContestType.CLUTCH_CARD, scoringDefinition: NOT_BY_ROUNDS }, NOW);
 
     expect([window.opening, window.reason]).toEqual([ContestOpening.NOT_YET, ContestOpeningReason.PICKS_NOT_TIERED]);
     expect(ask.isPlayerSetBuilt).not.toHaveBeenCalled();
@@ -219,9 +234,9 @@ describe('contestOpening for a contest picking players (#2030)', () => {
     const undecided = reader(playoffs(), { slotFieldDecided: false, playerSetBuilt: false });
     const tiered = reader(playoffs(), { playerSetBuilt: false });
 
-    expect((await contestOpening(built, 'event-1', { contestType: ContestType.CLUTCH_CARD, ...AT_DIVISIONAL }, NOW)).opening).toBe(ContestOpening.OPEN);
-    expect((await contestOpening(undecided, 'event-1', { contestType: ContestType.CLUTCH_CARD, ...AT_DIVISIONAL }, NOW)).reason).toBe(ContestOpeningReason.FIELD_NOT_DECIDED);
-    expect((await contestOpening(tiered, 'event-1', { contestType: ContestType.TIERED, ...AT_DIVISIONAL }, NOW)).opening).toBe(ContestOpening.OPEN);
+    expect((await contestOpening(built, 'event-1', { contestType: ContestType.CLUTCH_CARD, scoringDefinition: NOT_BY_ROUNDS, ...AT_DIVISIONAL }, NOW)).opening).toBe(ContestOpening.OPEN);
+    expect((await contestOpening(undecided, 'event-1', { contestType: ContestType.CLUTCH_CARD, scoringDefinition: NOT_BY_ROUNDS, ...AT_DIVISIONAL }, NOW)).reason).toBe(ContestOpeningReason.FIELD_NOT_DECIDED);
+    expect((await contestOpening(tiered, 'event-1', { contestType: ContestType.TIERED, scoringDefinition: NOT_BY_ROUNDS, ...AT_DIVISIONAL }, NOW)).opening).toBe(ContestOpening.OPEN);
     expect(tiered.isPlayerSetBuilt).not.toHaveBeenCalled();
   });
 });
@@ -236,7 +251,7 @@ describe('contestOpening starts from the event-level rule (#1932)', () => {
     ['a draft past its start', event({ status: SportEventStatus.DRAFT, startDate: EARLIER })],
     ['over', event({ status: SportEventStatus.COMPLETED, startDate: EARLIER })],
   ];
-  const SETUPS = Object.values(ContestType).map((contestType) => ({ contestType }));
+  const SETUPS = Object.values(ContestType).map((contestType) => ({ contestType, scoringDefinition: NOT_BY_ROUNDS }));
 
   it.each(EVENTS)('for an event %s, every setup is CLOSED or NOT_YET whenever the event-level row is, with its reason, and OPEN where it is and its own checks pass', async (_name, sportEvent) => {
     for (const setup of SETUPS) {
