@@ -19,6 +19,7 @@
  * picked.
  */
 
+import { EventFieldVersions } from './event-derivations';
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
@@ -185,7 +186,8 @@ function setKindOf(choice: TierSetChoice | undefined): TierSetKind {
 }
 
 export interface SportEventTierServiceDeps {
-  sportEvents: Pick<SportEventRepository, 'findById' | 'findSlotStartTiming' | 'findHandEntryState'>;
+  /** Its events, and their field versions, which every valuation write moves (#3688). */
+  sportEvents: Pick<SportEventRepository, 'findById' | 'findSlotStartTiming' | 'findHandEntryState' | 'markFieldChanged'>;
   tiers: SportEventSlotTierRepository;
   valuations: SportEventSlotParticipantValuationRepository;
   /** The event's row lock (#3506), taken first in every unit that writes the event's tier sets or prices. */
@@ -220,7 +222,12 @@ export interface SportEventTierServiceDeps {
  * `getEffectiveTiersAndValuations`.
  */
 export class SportEventTierService {
-  constructor(private readonly deps: SportEventTierServiceDeps) {}
+  /** The field step (#3688): each valuation write here gives its event a new field version, in its unit of work. */
+  private readonly fieldVersions: EventFieldVersions;
+
+  constructor(private readonly deps: SportEventTierServiceDeps) {
+    this.fieldVersions = new EventFieldVersions({ sportEvents: deps.sportEvents });
+  }
 
   /**
    * Each event's tier-set slot (#2044), or the slot `choice` names, with what its set was tiered
@@ -519,6 +526,7 @@ export class SportEventTierService {
     const overrides = await this.valuationOverridesOf(slot, standing, tiers);
     const placements = overrides.tierPlacements(calculated);
     await this.deps.valuations.assignSlotTiers({ slot, tierSettings, assignments: placements, write: overrides.writeOf(FactCalculation.FIELD_TIERING, this.deps.now()) });
+    await this.fieldVersions.record([slot.sportEventId]);
     await this.reportOverrides(event, overrides);
     this.deps.logger?.info(
       {
@@ -571,6 +579,7 @@ export class SportEventTierService {
       await this.deps.overrideFindings.resolveOfClosedOverrides(dropped.map(({ overrideId }) => overrideId));
     }
     await this.deps.tiers.replace(slot.id, input.tiers);
+    await this.fieldVersions.record([slot.sportEventId]);
     this.deps.logger?.info(
       { sportEventId: input.sportEventId, sportEventSlotId: slot.id, tierCount: input.tiers.length, droppedHandPlacements: dropped.length },
       'Replaced tier definitions',
@@ -641,6 +650,7 @@ export class SportEventTierService {
       sportEventSlotTierId: tierIdByKey.get(assignment.tierKey) as string,
       tierOrderIndex: assignment.tierOrderIndex,
     })));
+    await this.fieldVersions.record([slot.sportEventId]);
     if (source?.kind === 'ADMIN' && entered.length > 0) {
       // A row placed for the first time has its valuation only now: the overrides are keyed by it.
       const valuationIdOf = new Map((await this.deps.valuations.findBySlot(slot.id, TierSetKind.FIELD)).map((valuation) => [valuation.sportEventParticipantId, valuation.id]));
@@ -730,6 +740,7 @@ export class SportEventTierService {
     const overrides = await this.valuationOverridesOf(slot, standing, []);
     const assignments = overrides.pricePlacements(pricePlacements(ordered, source, pricing));
     await this.deps.valuations.assignSlotPrices({ slot, pricing, assignments, write: overrides.writeOf(FactCalculation.FIELD_PRICING, this.deps.now()) });
+    await this.fieldVersions.record([slot.sportEventId]);
     await this.reportOverrides(event, overrides);
 
     this.deps.logger?.info(
@@ -838,7 +849,10 @@ export class SportEventTierService {
           && current?.tierOrderIndex === placement.tierOrderIndex
           && current.tierAssignedSource === placement.source;
       });
-      if (!unchanged) await this.deps.valuations.assignSlotTiers({ slot, tierSettings, assignments: placements, write: tierOverrides.writeOf(FactCalculation.FIELD_TIERING, now) });
+      if (!unchanged) {
+        await this.deps.valuations.assignSlotTiers({ slot, tierSettings, assignments: placements, write: tierOverrides.writeOf(FactCalculation.FIELD_TIERING, now) });
+        await this.fieldVersions.record([slot.sportEventId]);
+      }
       await this.reportOverrides(event, tierOverrides);
       tiersResult = { result: unchanged ? 'UNCHANGED' : 'MADE', basis, tierCount: tiers.length, heldByHand: calculated.length - placements.length };
     }
@@ -851,7 +865,10 @@ export class SportEventTierService {
       const current = stored.get(assignment.sportEventParticipantId);
       return current?.price === assignment.price && current.priceAssignedSource === assignment.source;
     });
-    if (!pricesUnchanged) await this.deps.valuations.assignSlotPrices({ slot, pricing, assignments, write: priceOverrides.writeOf(FactCalculation.FIELD_PRICING, now) });
+    if (!pricesUnchanged) {
+      await this.deps.valuations.assignSlotPrices({ slot, pricing, assignments, write: priceOverrides.writeOf(FactCalculation.FIELD_PRICING, now) });
+      await this.fieldVersions.record([slot.sportEventId]);
+    }
     await this.reportOverrides(event, priceOverrides);
     const pricesResult: SyncedPrices = { result: pricesUnchanged ? 'UNCHANGED' : 'MADE', basis: priceOrder.basis, pricedCount: assignments.length, platformPricingProfileId: pricing.platformPricingProfileId, heldByHand: calculatedPrices.length - assignments.length };
 
@@ -882,7 +899,10 @@ export class SportEventTierService {
       const tierSize = layout?.type === TierProfileType.EQUAL_GROUPS ? layout.tierSize ?? undefined : undefined;
       const { placements, tierSettings } = tierPlacements(profile, tiers, order.ordered, order.firstSource, order.source, tierSize);
       const placement = placements.find((each) => each.sportEventParticipantId === where.sportEventParticipantId);
-      if (placement !== undefined) await this.deps.valuations.assignSlotTiers({ slot, tierSettings, assignments: [placement], write });
+      if (placement !== undefined) {
+        await this.deps.valuations.assignSlotTiers({ slot, tierSettings, assignments: [placement], write });
+        await this.fieldVersions.record([slot.sportEventId]);
+      }
       return;
     }
     const pricingProfile = await this.requirePlatformPricingProfile(event);
@@ -890,7 +910,10 @@ export class SportEventTierService {
     const order = await this.orderedActiveField(event.id, pricingProfile.sources, knockedOut);
     if (order === 'NO_FIELD' || order === 'NO_ORDER') return;
     const assignment = pricePlacements(order.ordered, order.source, pricing).find((each) => each.sportEventParticipantId === where.sportEventParticipantId);
-    if (assignment !== undefined) await this.deps.valuations.assignSlotPrices({ slot, pricing, assignments: [assignment], write });
+    if (assignment !== undefined) {
+      await this.deps.valuations.assignSlotPrices({ slot, pricing, assignments: [assignment], write });
+      await this.fieldVersions.record([slot.sportEventId]);
+    }
   }
 
   /**
@@ -903,6 +926,7 @@ export class SportEventTierService {
     if (fact === AdminOverrideFact.SLOT_VALUATION_PRICE) {
       if (typeof value !== 'number') throw new Error(`A price written by hand was ${value}, not a number.`);
       await this.deps.field.updateMany({ enterableFacts: null, entries: [{ id: where.sportEventParticipantId, updates: {}, valuation: { slot, price: value } }] });
+      await this.fieldVersions.record([slot.sportEventId]);
       return;
     }
     const [tiers, valuations] = await Promise.all([this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD), this.deps.valuations.findBySlot(slot.id, TierSetKind.FIELD)]);
@@ -910,6 +934,7 @@ export class SportEventTierService {
     if (tier === undefined) throw new SportEventError(`Tier ${String(value)} is not one of the slot's tiers.`, 'UNKNOWN_TIER_KEY', 422);
     const last = Math.max(0, ...valuations.filter((each) => each.sportEventSlotTierId === tier.id && each.sportEventParticipantId !== where.sportEventParticipantId).map((each) => each.tierOrderIndex ?? 0));
     await this.deps.valuations.assignTiers(slot, [{ sportEventParticipantId: where.sportEventParticipantId, sportEventSlotTierId: tier.id, tierOrderIndex: last + 1 }]);
+    await this.fieldVersions.record([slot.sportEventId]);
   }
 
   /**

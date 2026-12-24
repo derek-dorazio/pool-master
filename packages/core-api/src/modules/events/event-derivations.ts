@@ -210,6 +210,26 @@ export class EventResults {
   }
 }
 
+/**
+ * The field step (#3688): the one writer of `SportEvent.fieldVersion`. It gives each event whose
+ * valuation or hand values a write changed a new field version, in the writer's unit of work, so
+ * the field cache on every API task reads the field afresh. A valuation moves no date, lock,
+ * tiebreaker, status or result, so no other step follows it. Held by the tier service, the
+ * valuations' one writer, which is built before the derivations' status steps (they read tiers),
+ * as settlement holds `EventResults`. A field row joining or leaving the field, and a field save,
+ * are results changes and move `resultsVersion` instead, which the same key reads.
+ */
+export class EventFieldVersions {
+  constructor(private readonly deps: { sportEvents: Pick<SportEventRepository, 'markFieldChanged'> }) {}
+
+  /** A new field version for each of `sportEventIds`, each once, in one write; none for none. */
+  async record(sportEventIds: readonly string[]): Promise<number> {
+    const ids = [...new Set(sportEventIds)];
+    await this.deps.sportEvents.markFieldChanged(ids);
+    return ids.length;
+  }
+}
+
 export class EventDerivations {
   constructor(private readonly deps: EventDerivationsDeps) {}
 

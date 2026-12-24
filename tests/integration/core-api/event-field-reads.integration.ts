@@ -2,7 +2,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { FEED_SOURCE, TEST_DATA_FIELD_FACTS } from '../../support/fed-facts';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { GameSideStatus, MatchStatus, PeriodKind, Sport, SportEventStatus, gameNumbered, matchParticipantIds, matchSpread } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, GameSideStatus, MatchStatus, PeriodKind, Sport, SportEventStatus, gameNumbered, matchParticipantIds, matchSpread } from '@poolmaster/shared/domain';
 import type { SportEventParticipantListResponse, SportEventParticipantResponse } from '@poolmaster/shared/dto';
 import {
   PrismaFieldGameRepository,
@@ -30,11 +30,12 @@ import {
   integrationEventDerivations,
   viaRootAdminWriteRoute,
   viaScoreSyncUnit,
+  integrationTiers,
 } from '../helpers';
 import { recordStatements, statementCounts, statementParams, statementsOn, StatementVerb, type RecordedStatement, expectCountsWithin } from '../statement-log';
 import { freshEventEdition } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
-import { passReadCacheTtl, restoreReadCacheClock } from '../../support/read-cache-clock';
+import { forgetKeptFields } from '../../support/kept-reads';
 import { createEventFieldCache } from '../../../packages/core-api/src/modules/events/event-field-cache';
 import { createStrokePlayResultService } from '../../../packages/core-api/src/modules/events/wiring';
 import { TEST_DATA_SOURCE } from '../../support/fed-facts';
@@ -58,7 +59,6 @@ afterAll(async () => {
   await teardownIntegrationTests();
 });
 beforeEach(() => cleanupTestData());
-afterEach(() => restoreReadCacheClock());
 
 /**
  * A golf event two rounds in, with a field of three: Ana (seed 1), Bea (seed 2) and Cal
@@ -165,7 +165,7 @@ describe('An event\'s field', () => {
     expect(beaRow).toMatchObject({ valuation: null, standing: null, fieldResults: [] });
   });
 
-  it('is read once for every contest and pick screen on the event within 30 seconds, and again after', async () => {
+  it('is read once for every contest and pick screen on the event while its versions stand, and again once this task forgets it', async () => {
     const { event } = await golfEvent();
     const contestReads = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache, integrationSyncFindings());
     const pickScreenReads = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache, integrationSyncFindings());
@@ -175,17 +175,17 @@ describe('An event\'s field', () => {
       await contestReads.listCachedEventParticipants(event.id);
       await pickScreenReads.listCachedEventParticipants(event.id);
     });
-    passReadCacheTtl();
-    const afterTtl = await recordStatements(() => pickScreenReads.listCachedEventParticipants(event.id));
+    forgetKeptFields();
+    const afterForget = await recordStatements(() => pickScreenReads.listCachedEventParticipants(event.id));
 
     expect(fieldReads(shared.statements)).toHaveLength(1);
-    expect(fieldReads(afterTtl.statements)).toHaveLength(1);
+    expect(fieldReads(afterForget.statements)).toHaveLength(1);
   });
 
-  it('is read afresh on another task within 30 seconds once a score written there moves the event\'s results version, so the field shows what the board shows', async () => {
+  it('is read afresh on another task once a score written there moves the event\'s results version, so the field shows what the board shows', async () => {
     const { event, ana } = await golfEvent();
     // Another API task: a cache of its own, which the write below never forgets.
-    const otherTask = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), createEventFieldCache(process.env), integrationSyncFindings());
+    const otherTask = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), createEventFieldCache(), integrationSyncFindings());
     const anaOf = async () => (await otherTask.listCachedEventParticipants(event.id)).find((row) => row.entry.id === ana.id)?.standing;
 
     expect(await anaOf()).toMatchObject({ scoreToPar: -6, total: 138 });
@@ -195,6 +195,78 @@ describe('An event\'s field', () => {
       .updateRoundScore(event.id, 1, ana.id, { strokes: 66, scoreToPar: -6 }, TEST_DATA_SOURCE);
 
     expect(await anaOf()).toMatchObject({ scoreToPar: -8, total: 136 });
+  });
+
+  it('is read afresh on another task once a root admin there writes a row\'s price by hand, which moves the event\'s field version and no results version (#3688)', async () => {
+    const { event, ana } = await golfEvent();
+    const prisma = getPrisma();
+    const slot = await tierSetSlot(prisma, event.id);
+    const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await prisma.sportEventSlot.findUniqueOrThrow({ where: { id: slot.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+    const otherTask = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), createEventFieldCache(), integrationSyncFindings());
+    const anaPrice = async () => (await otherTask.listCachedEventParticipants(event.id)).find((row) => row.entry.id === ana.id)?.valuation?.price;
+    const versions = () => prisma.sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { resultsVersion: true, fieldVersion: true } });
+
+    expect(await anaPrice()).toBe(12);
+    const before = await versions();
+    await viaRootAdminWriteRoute(() => integrationTiers().writeValuationByHand({ sportEventId: event.id, sportEventParticipantId: ana.id, seasonSlotId: expectDefined(seasonSlotId) }, AdminOverrideFact.SLOT_VALUATION_PRICE, 20));
+
+    expect(await anaPrice()).toBe(20);
+    expect(await versions()).toEqual({ resultsVersion: before.resultsVersion, fieldVersion: before.fieldVersion + 1 });
+  });
+
+  it('is read afresh on another task once a participant on it is renamed there, which moves the participant\'s version and no event\'s (#3688)', async () => {
+    const { event, ana } = await golfEvent();
+    const prisma = getPrisma();
+    const admin = await createTestUser({ isRootAdmin: true });
+    const otherTask = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), createEventFieldCache(), integrationSyncFindings());
+    const anaName = async () => (await otherTask.listCachedEventParticipants(event.id)).find((row) => row.entry.id === ana.id)?.participant.name;
+    const eventVersions = () => prisma.sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { resultsVersion: true, fieldVersion: true } });
+
+    const named = await anaName();
+    const before = await eventVersions();
+    const renamed = await getApp().inject({ method: 'PATCH', url: `/api/v1/participants/${ana.participantId}`, headers: admin.headers, payload: { name: 'Ana Renamed' } });
+
+    expect(renamed.statusCode).toBe(200);
+    expect(named).not.toBe('Ana Renamed');
+    expect(await anaName()).toBe('Ana Renamed');
+    expect(await eventVersions()).toEqual(before);
+  });
+
+  it('keeps a new key when one row leaves the field and another participant\'s version rises by the same amount, since the leaving row moves the results version (#3688)', async () => {
+    const { event, bea, cal } = await golfEvent();
+    const prisma = getPrisma();
+    const key = () => integrationAdapters().sportEvents.findFieldKey(event.id);
+    const before = expectDefined(await key());
+    const beaVersion = (await prisma.participant.findUniqueOrThrow({ where: { id: bea.participantId }, select: { version: true } })).version;
+    const calVersion = (await prisma.participant.findUniqueOrThrow({ where: { id: cal.participantId }, select: { version: true } })).version;
+
+    // Bea leaves through the field's writer; Cal's own version rises by Bea's, so their sum is what it was.
+    await viaRootAdminWriteRoute(() => createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache, integrationSyncFindings()).removeParticipant(event.id, bea.id));
+    await prisma.participant.update({ where: { id: cal.participantId }, data: { version: calVersion + beaVersion } });
+    const after = expectDefined(await key());
+
+    expect(after.participantVersions).toBe(before.participantVersions);
+    expect(after.resultsVersion).toBeGreaterThan(before.resultsVersion);
+  });
+
+  it('keys a poll on one statement whatever the field\'s size: the same one for a field of 2 and of 20, adding the participants\' versions (#3688)', async () => {
+    const keyStatements = async (size: number) => {
+      const { event, field } = await eventWithField(Sport.GOLF, Array.from({ length: size }, (_, index) => `Golfer ${index + 1}`));
+      await getPrisma().participant.update({ where: { id: field[0].participantId }, data: { version: 3 } });
+      const started = performance.now();
+      const { result, statements } = await recordStatements(() => integrationAdapters().sportEvents.findFieldKey(event.id));
+      return { key: result, statements: statementCounts(statements), ms: performance.now() - started };
+    };
+
+    const small = await keyStatements(2);
+    const large = await keyStatements(20);
+
+    expect(small.statements).toEqual([['SELECT sport_events', 1]]);
+    expect(large.statements).toEqual(small.statements);
+    expect(small.key).toMatchObject({ participantVersions: 3 });
+    expect(large.key).toMatchObject({ participantVersions: 3 });
+    // A poll's key is one indexed read; well inside a request's budget even for a large field.
+    expect(large.ms).toBeLessThan(250);
   });
 
   it('is read afresh as soon as an admin write to the event answers, so the next poll shows the change', async () => {

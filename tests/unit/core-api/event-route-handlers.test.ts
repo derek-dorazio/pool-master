@@ -265,7 +265,7 @@ function fakes() {
   };
   const handlers = createEventHandlers({
     now: () => new Date(),
-    fieldCache: createEventFieldCache({}),
+    fieldCache: createEventFieldCache(),
     services: typedServices,
     ingestion: stubInstance(IngestionService, ingestion),
     eventOverviews,

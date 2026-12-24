@@ -13,7 +13,7 @@ import { ContestLeaderboardResponseSchema, type ErrorEnvelope } from '@poolmaste
 import { PARTICIPANT_SCORING_DEFINITIONS, Sport } from '@poolmaster/shared/domain';
 import { freshEventEdition } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
-import { forgetKeptLeaderboard, passReadCacheTtl, restoreReadCacheClock } from '../../support/read-cache-clock';
+import { forgetKeptFields, forgetKeptLeaderboard } from '../../support/kept-reads';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate, standingSlotOfEventRow } from '../../support/contest-rows';
@@ -27,7 +27,6 @@ afterAll(async () => {
   await cleanupTestData();
   await teardownIntegrationTests();
 });
-afterEach(() => restoreReadCacheClock());
 
 describe('pool-master-eux.4: Golf leaderboard read API', () => {
   it('returns a Golf leaderboard ranked from event standings with counting and dropped picks', async () => {
@@ -227,7 +226,7 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
     // Settlement freezes the event's own standing alongside the contest total (#713).
     await writeSettledSlotStandings(prisma, contest.id, await standingSlotOfEventRow(prisma, contest.id, event.id), places);
     // The next viewer poll, after standings the test froze without a write that tells (#1435).
-    passReadCacheTtl();
+    forgetKeptFields();
     await forgetKeptLeaderboard(prisma, contest.id);
     const settledResponse = await getApp().inject({
       method: 'GET',
@@ -246,7 +245,7 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
 
     // #246 — no fallback: a configuration scoring no participant is refused with its own code.
     await scoreContestByCorrectPick(prisma, contest.id);
-    passReadCacheTtl();
+    forgetKeptFields();
     await forgetKeptLeaderboard(prisma, contest.id);
     const noRuleResponse = await getApp().inject({
       method: 'GET',

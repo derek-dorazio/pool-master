@@ -345,7 +345,6 @@ export function createGameScoreWriterDeps(
 /** The event's field as the contest and email readers read it, on the one field cache (#1163). */
 export function createEventFieldReader(ports: Pick<EventPorts, 'sportEventParticipants' | 'sportEvents'>, fieldCache: EventFieldCache): EventFieldReader {
   return new EventFieldReader({
-    now: systemClock,
     sportEvents: ports.sportEvents,
     field: ports.sportEventParticipants,
     fieldCache,

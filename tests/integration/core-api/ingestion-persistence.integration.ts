@@ -1054,6 +1054,21 @@ describe('IngestionPersistence', () => {
       await expect(flagged(override.id)).resolves.toBe(1);
     });
 
+    it('moves a participant\'s version only on the sync that changes their facts: the same feed sent again moves no participant\'s version (#3688)', async () => {
+      const { persistence, detail, names, participantIds } = await correctedGolfer('integration-version-twice');
+      const versions = async () => (await getPrisma().participant.findMany({ where: { id: { in: participantIds } }, select: { id: true, version: true }, orderBy: { id: 'asc' } })).map((row) => row.version);
+      const renamed = { ...detail, participants: detail.participants.map((each, index) => (index === 0 ? { ...rankedGolfer(names[0]), name: 'Renamed Golfer' } : each)) };
+      await persistLinked(persistence, detail);
+      const first = await versions();
+
+      await persistLinked(persistence, renamed);
+      const afterRename = await versions();
+      await persistLinked(persistence, renamed);
+
+      expect(afterRename.reduce((total, each) => total + each, 0)).toBe(first.reduce((total, each) => total + each, 0) + 1);
+      expect(await versions()).toEqual(afterRename);
+    });
+
     it('[by-sync] closes a name correction as agreed once the feed states the same name, first and last names included, flagging nothing', async () => {
       const { persistence, detail, names, correct, nameOf, overrideOf, flagged } = await correctedGolfer('integration-name-agrees');
       const override = await correct();
@@ -1173,7 +1188,7 @@ describe('IngestionPersistence', () => {
           prisma.participantProviderMapping.findMany({ where: { participantId }, orderBy: { id: 'asc' } }),
         ]);
         const before = await stored(rowB.participantId);
-        const [, mappingsOfA] = await stored(rowA.participantId);
+        const [participantABefore, mappingsOfA] = await stored(rowA.participantId);
         const seenAt = new Date('2026-04-16T00:00:00.000Z');
 
         await asWriteRoute(() => integrationAdapters().participants.refreshFedParticipants({
@@ -1185,6 +1200,7 @@ describe('IngestionPersistence', () => {
 
         const [participantA, seenMappings] = await stored(rowA.participantId);
         expect(participantA.name).toBe('Golfer renamed');
+        expect(participantA.version).toBe(participantABefore.version + 1);
         expect(seenMappings.map((mapping) => mapping.lastSeenAt)).toEqual(mappingsOfA.map(() => seenAt));
         await expect(stored(rowB.participantId)).resolves.toEqual(before);
       });

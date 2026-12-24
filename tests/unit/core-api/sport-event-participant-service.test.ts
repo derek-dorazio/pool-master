@@ -12,7 +12,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
-import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
+import { VersionedReadCache } from '../../../packages/core-api/src/core/read-cache';
 import type { SportEventParticipantView } from '@poolmaster/shared/db';
 import { roundSlot } from '../../support/round-slots';
 import { UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
@@ -56,7 +56,7 @@ function setup(sportName: Sport = Sport.GOLF, status: SportEventStatus = SportEv
   const service = calledVia(new SportEventParticipantService({
     overrides, entries, findings,
     now: () => new Date(),
-    fieldCache: new ReadCache<SportEventParticipantView[]>(),
+    fieldCache: new VersionedReadCache<SportEventParticipantView[]>(100),
     sportEvents: store.sportEventRepo(),
     field: store.fieldRepo(),
     participants: store.participantRepo(),
@@ -122,37 +122,35 @@ describe('SportEventParticipantService — the field viewers share', () => {
 
   function sharing() {
     const context = setup();
-    const fieldCache = new ReadCache<SportEventParticipantView[]>();
-    let now = T0;
+    const fieldCache = new VersionedReadCache<SportEventParticipantView[]>(100);
     const serviceSharing = () => calledVia(new SportEventParticipantService({ ...UNCONTENDED_SCOPE_LOCKS, derivations: recordingDerivations(), ...overridesOver(context.store), findings: NO_FINDINGS,
       sportEvents: context.store.sportEventRepo(),
       field: context.store.fieldRepo(),
       participants: context.store.participantRepo(),
       matches: context.store.matchRepo(), tiers: context.store.tierRepo(), valuations: context.store.valuationRepo(), playerFieldRows: async () => undefined, contests: CONTESTS,
       fieldCache,
-      now: () => now,
+      now: () => T0,
     }), viaAdmin(), { followSeats: viaJobHandler });
-    return { ...context, fieldCache, serviceSharing, advance: (ms: number) => { now = new Date(T0.getTime() + ms); } };
+    return { ...context, fieldCache, serviceSharing };
   }
 
-  it('answers every service in the container with the field one of them read in the last 30 seconds, and reads it again after', async () => {
-    const { store, sport, event, serviceSharing, advance } = sharing();
+  it('answers every service in the container with the field one of them read while its versions stand, and reads it again once one moves, however soon (#3688)', async () => {
+    const { store, sport, event, serviceSharing } = sharing();
     const golfer = store.addToField(event.id, store.addParticipant(sport.id, 'Ana').id, { ranking: 5 });
     const contestReads = serviceSharing();
     const pickScreenReads = serviceSharing();
 
     await contestReads.listCachedEventParticipants(event.id);
     golfer.ranking = 1;
-    advance(29_999);
     const shared = await pickScreenReads.listCachedEventParticipants(event.id);
-    advance(30_000);
+    await store.sportEventRepo().markResultsChanged([event.id], []);
     const reread = await pickScreenReads.listCachedEventParticipants(event.id);
 
     expect(shared.map((row) => row.entry.ranking)).toEqual([5]);
     expect(reread.map((row) => row.entry.ranking)).toEqual([1]);
   });
 
-  it('reads the field afresh within the 30 seconds once a write has forgotten it, and listEventParticipants always reads it now', async () => {
+  it('reads the field afresh at once when a write has forgotten it, and listEventParticipants always reads it now', async () => {
     const { store, sport, event, fieldCache, serviceSharing } = sharing();
     const golfer = store.addToField(event.id, store.addParticipant(sport.id, 'Ana').id, { ranking: 5 });
     const service = serviceSharing();
@@ -295,7 +293,7 @@ describe('SportEventParticipantService — changing the field', () => {
     store.eventSlotOf(event.id, { isTestData: true });
     const field = store.fieldRepo();
     const updateMany = jest.spyOn(field, 'updateMany');
-    const service = calledVia(new SportEventParticipantService({ now: () => new Date(), ...UNCONTENDED_SCOPE_LOCKS, derivations: recordingDerivations(), fieldCache: new ReadCache<SportEventParticipantView[]>(), ...overridesOver(store), findings: NO_FINDINGS,
+    const service = calledVia(new SportEventParticipantService({ now: () => new Date(), ...UNCONTENDED_SCOPE_LOCKS, derivations: recordingDerivations(), fieldCache: new VersionedReadCache<SportEventParticipantView[]>(100), ...overridesOver(store), findings: NO_FINDINGS,
       sportEvents: store.sportEventRepo(), field, participants: store.participantRepo(),
       matches: store.matchRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(), playerFieldRows: async () => undefined, contests: CONTESTS,
     }), viaAdmin(), { followSeats: viaJobHandler });

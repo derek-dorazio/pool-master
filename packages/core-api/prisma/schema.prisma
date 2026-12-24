@@ -3190,6 +3190,17 @@ model Participant {
   /// slot's field, never gets a provider mapping, and no roster or sync reads it.
   /// Source: ADMIN (test participant). Write: ONCE.
   isTestData   Boolean                 @default(false) @map("is_test_data")
+  /// Definitive for nothing but change detection (#3688, epic #3089): one more each time a write
+  /// changes one of the participant's own facts (name, first and last name, nationality, status,
+  /// abbreviation, short name, ranking), by the feed or a root admin, override opened or closed
+  /// included. The participant's, not any event's: the field cache of every event they are in
+  /// keys on the sum of its participants' versions, so a rename shows in each without a write
+  /// per event. A write that changes nothing leaves it (the bulk syncs write only the rows that
+  /// changed). A counter that never decreases; never shown and never compared for order.
+  /// Written only by the participant repository's writes, each through its one data helper
+  /// (`participantFactsData`), which adds the increment to every update of the row.
+  /// Source: COMPUTED. Write: UPDATED.
+  version      Int                     @default(0)
 
   sportLeague            SportLeague                                @relation(fields: [sportLeagueId], references: [id])
   providerMappings       ParticipantProviderMapping[]
@@ -3421,9 +3432,9 @@ model Contest {
   createdAt                DateTime            @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                DateTime            @updatedAt @map("updated_at") @db.Timestamptz
 
-  league                 League                       @relation(fields: [leagueId], references: [id])
-  sportLeagueSeason      SportLeagueSeason            @relation(fields: [sportLeagueSeasonId, championshipYear], references: [id, championshipYear], onDelete: Restrict, map: "contests_season_year_fkey")
-  platformScoringProfile PlatformScoringProfile?      @relation(fields: [platformScoringProfileId], references: [id], onDelete: Restrict)
+  league                 League                  @relation(fields: [leagueId], references: [id])
+  sportLeagueSeason      SportLeagueSeason       @relation(fields: [sportLeagueSeasonId, championshipYear], references: [id, championshipYear], onDelete: Restrict, map: "contests_season_year_fkey")
+  platformScoringProfile PlatformScoringProfile? @relation(fields: [platformScoringProfileId], references: [id], onDelete: Restrict)
   seasonSlots            ContestSeasonSlot[]
   configuration          ContestConfiguration?
   entries                ContestEntry[]
@@ -3770,11 +3781,11 @@ model ContestSeasonSlot {
   createdAt                          DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   /// The composite key keeps the slot's Season the contest's own.
-  contest              Contest                          @relation(fields: [contestId, sportLeagueSeasonId], references: [id, sportLeagueSeasonId], onDelete: Cascade, map: "contest_season_slots_contest_fkey")
-  seasonSlot           SportLeagueSeasonCompetitionSlot @relation(fields: [sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId], references: [sportLeagueSeasonId, id], onDelete: Restrict, map: "contest_season_slots_season_slot_fkey")
-  pendingDrawReceipts  ContestDraw[]                    @relation("ContestDrawReceiptsPending")
-  entrySlots           ContestEntrySlot[]
-  entrySlotStandings   ContestEntrySlotStanding[]
+  contest             Contest                          @relation(fields: [contestId, sportLeagueSeasonId], references: [id, sportLeagueSeasonId], onDelete: Cascade, map: "contest_season_slots_contest_fkey")
+  seasonSlot          SportLeagueSeasonCompetitionSlot @relation(fields: [sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId], references: [sportLeagueSeasonId, id], onDelete: Restrict, map: "contest_season_slots_season_slot_fkey")
+  pendingDrawReceipts ContestDraw[]                    @relation("ContestDrawReceiptsPending")
+  entrySlots          ContestEntrySlot[]
+  entrySlotStandings  ContestEntrySlotStanding[]
 
   emailSubjectCountdowns   EmailSubjectContestSlotCountdown[]
   emailSubjectContestSlots EmailSubjectContestSlot[]
@@ -4816,6 +4827,19 @@ model SportEvent {
   /// event derivations for a moved event start (`EVENT_START_MOVED`).
   /// Source: COMPUTED. Write: UPDATED.
   scheduleVersion         Int                            @default(0) @map("schedule_version")
+  /// Definitive for nothing but change detection (#3688, epic #3089): one more each time a write
+  /// changes what the event's field shows of its valuation (a row's tier, price or rating) or its
+  /// hand values (a root admin's standing tier or price override, opened or closed). The field cache
+  /// (`EventFieldReader.listCachedEventParticipants`) keys on it with `resultsVersion` and the
+  /// field's participants' `Participant.version`, so a write on any API task is seen on every
+  /// task's next poll. A write that changes nothing leaves it. A counter that never decreases, not a
+  /// time; never shown and never compared for order. Kept apart from `resultsVersion` so a price or
+  /// tier edit never makes the event's boards recompute. A row joining or leaving the field moves
+  /// `resultsVersion` (every field writer records a results change), which the same key reads, so
+  /// the participant versions' sum changes meaning only alongside a key part that moves.
+  /// Written only by the event derivations' field step (`EventWrite.FIELD_VALUED`).
+  /// Source: COMPUTED. Write: UPDATED.
+  fieldVersion            Int                            @default(0) @map("field_version")
   createdAt               DateTime                       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt               DateTime                       @updatedAt @map("updated_at") @db.Timestamptz
 
