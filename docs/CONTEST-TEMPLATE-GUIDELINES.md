@@ -30,7 +30,7 @@ spread is seeded but switched off for every league until a feed sends spreads (#
 | League | Pick'em | Survivor | Bracket | Sweepstakes | Tiered and budget | Squares | Clutch Card |
 |---|---|---|---|---|---|---|---|
 | NFL | Weekly, straight up and confidence; every playoff game, straight up and confidence | Weekly over weeks 1 to 18; playoffs, one team a round | Playoffs | Playoffs | Playoffs | Any playoff game | Playoffs, conference finals, Super Bowl |
-| NCAA Men's Football | Bowls; conference title games; every CFP game, straight up and confidence. *Being built: weekly, ranked top 25 (#2165)* | CFP. *Being built: weekly (#2165)* | CFP | CFP; bowls | CFP | CFP, bowls and title games | CFP, semifinals, title game |
+| NCAA Men's Football | Weekly over weeks 1 to 14, the poll's top 25 games, straight up and confidence; bowls; conference title games; every CFP game, straight up and confidence. *Being built: the weekly poll that sets the top 25, so a weekly pick'em takes picks once it is stored (#2165)* | Weekly over weeks 1 to 14; CFP | CFP | CFP; bowls | CFP | CFP, bowls and title games | CFP, semifinals, title game |
 | NCAA Men's Basketball | None | Tournament | Tournament; conference tournaments | Tournament | Tournament | Championship game | Tournament, semifinals, championship |
 | NCAA Women's Basketball | None | Tournament | Tournament | Tournament | Tournament | Championship game | Tournament, semifinals, championship |
 | NBA | None | Playoffs | Playoffs | Playoffs | Playoffs | None | Conference finals, Finals |
@@ -172,7 +172,10 @@ sport leagues, with pilot leagues and contests, before adding more.
   can't depend on an admin typing one for every game. They are switched back on when a spread
   feed is chosen.
 - **College football:** limit the weekly pick'em to ranked games, any game with a team ranked
-  25 or better, which the commissioner can change.
+  25 or better, which the commissioner can change *(checked: the three NCAA men's football
+  weekly pick'ems set the poll's top 25 and the NFL's play every game; survivor plays every
+  game)*. Its weeks are the regular season's, 1 to 14; title games, Army–Navy and the bowls
+  are in no week.
 - **A team can play twice in a week** (#3265): a calendar week's event holds every game the feed
   lists, so a team may play several games and a pair may meet twice. No template covers a
   calendar-week slot today; the first one that does must say how its picks read such a week

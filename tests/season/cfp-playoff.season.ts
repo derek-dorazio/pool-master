@@ -339,6 +339,10 @@ function unexpected(findings: Awaited<ReturnType<typeof openFindings>>, sportLea
   return findings.flatMap((finding) => {
     const waiting = finding.kind === 'SLOT_DATES_NEEDED' && finding.seasonSlot !== null && !roundSlotIds.has(finding.seasonSlot.id);
     const regularSeason = finding.kind === 'GAMES_UNPLACED' && finding.severity === 'INFO' && finding.sportLeague.id === sportLeagueId;
-    return waiting || regularSeason ? [] : [{ kind: finding.kind, severity: finding.severity, value: finding.providerValue, names: finding.providerValueName, slot: finding.seasonSlot?.name ?? finding.seasonSlot?.id, event: finding.sportEvent?.id }];
+    // The row plays only the playoff: a regular-season week whose games the feed sends was over
+    // before the row's Season was synced, so it is dated by them and never gets an event, and the
+    // findings check says so once it has ended (#2165 gave the league its weeks).
+    const pastWeek = finding.kind === 'SLOT_NOT_PLAYED' && finding.seasonSlot !== null && !roundSlotIds.has(finding.seasonSlot.id);
+    return waiting || regularSeason || pastWeek ? [] : [{ kind: finding.kind, severity: finding.severity, value: finding.providerValue, names: finding.providerValueName, slot: finding.seasonSlot?.name ?? finding.seasonSlot?.id, event: finding.sportEvent?.id }];
   });
 }
