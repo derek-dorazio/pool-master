@@ -5811,6 +5811,10 @@ model ProviderLeague {
   typicalGameMinutes       Int                           @map("typical_game_minutes")
   /// How long after a contest picking players settles its Games' box scores are still read, in
   /// hours, so a stat the provider corrects late is seen (STATS_CHANGED_AFTER_SETTLEMENT, #2026).
+  /// Also each completed event's correction window (#2357, #2640): how long after its end its feed's
+  /// scores are still taken (`eventTakesScores`). The window answers whether a finished result may
+  /// still change, not whether a game is still to be played: an event that holds a Game not decided
+  /// takes its scores past it (#3786), so a game played after its week completed has its final taken.
   /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
   statCorrectionHours      Int                           @map("stat_correction_hours")
   /// How long a contest picking players waits after one of its Games is final for that Game's
