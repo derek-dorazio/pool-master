@@ -136,8 +136,12 @@ export function reseededRounds(bracket: readonly Pick<SportEventRoundMatch, 'rou
  *   (`reseededRounds`): the field sync places it once the round before is final; or
  * - its side fills set the last open side of a match none of whose Games holds an id at the field's
  *   provider (`unlinked` answers which of the matches asked about hold none): the field sync links
- *   it to the provider's game between those two teams.
- * `unlinked` is asked only when a fill completes a match, so a result that fills one side reads nothing.
+ *   it to the provider's game between those two teams; or
+ * - a fill replaces a team already on a match (a corrected result, not a first fill), whatever its
+ *   Games hold: a feed may re-issue the game between the corrected teams under a new id, and the
+ *   field sync moves the link to it (#3770).
+ * `unlinked` is asked only when a fill completes a match and replaces no team, so a result that
+ * fills one side reads nothing.
  */
 export async function matchesPlaceableAfter(
   bracket: readonly SportEventRoundMatch[],
@@ -149,6 +153,11 @@ export async function matchesPlaceableAfter(
   const roundComplete = !bracket.some((each) => each.roundNumber === match.roundNumber && each.id !== match.id && each.status !== MatchStatus.COMPLETED);
   if (roundComplete && reseededRounds(bracket).has(roundNumber)
     && bracket.some((each) => each.roundNumber === roundNumber && each.sides.some((side) => side.sportEventParticipantId === null))) return true;
+  const replacesTeam = fills.some((fill) => {
+    const side = bracket.find((candidate) => candidate.id === fill.id)?.sides.find((each) => each.sideNumber === fill.sideNumber);
+    return side !== undefined && side.sportEventParticipantId !== null && fill.sportEventParticipantId !== null && side.sportEventParticipantId !== fill.sportEventParticipantId;
+  });
+  if (replacesTeam) return true;
   const completed = bracket.filter((candidate) => {
     const filled = fills.filter((fill) => fill.id === candidate.id);
     return filled.length > 0 && candidate.sides.every((side) => (filled.find((fill) => fill.sideNumber === side.sideNumber)?.sportEventParticipantId ?? side.sportEventParticipantId) !== null);
