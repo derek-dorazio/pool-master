@@ -5,8 +5,8 @@
  * seated from FIFA's published bracket, the eight best third-placed teams included. A league runs
  * the World Cup's matchday pick'em straight up on matchday 1: the member backs side 1 in every game,
  * scoring a point for each game side 1 won and nothing for a draw, as a draw pick is not offered
- * (#2016). The knockout stays unreleased: its tiers are set by odds or ranking, which neither the
- * set nor the live feed states, so its contests wait for an entered ranking and the rest of #2971.
+ * (#2016). The knockout releases too: the set states FIFA's ranking before the tournament, which
+ * tiers its seated field; its contests are the rest of #2971.
  */
 import { getContest, getEvent, getEventBracket, getPickEmLeaderboard, releaseEvent } from '@poolmaster/contract/sdk';
 import { ContestStatus } from '@poolmaster/shared/domain';
@@ -35,7 +35,7 @@ afterAll(async () => {
   await run?.stop();
 });
 
-test('loads the 2026 World Cup as three group matchday events and a seated knockout event, then runs the matchday pick\'em on matchday 1, settling a point for each game side 1 won and nothing for a draw', async () => {
+test('loads the 2026 World Cup as three group matchday events and a seated knockout event that releases on its stated FIFA ranking, then runs the matchday pick\'em on matchday 1, settling a point for each game side 1 won and nothing for a draw', async () => {
   const started = await SeasonRun.start([], () => ({}));
   run = started;
   const a = started.admin;
@@ -61,15 +61,15 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
   const bracket = (await must(getEventBracket({ client: a, path: { eventId: knockoutId } }), 'Read the knockout\'s bracket')).matches;
   expect(new Set(bracket.flatMap((match) => match.sides.map((side) => side.sportEventParticipantId)).filter((id) => id !== null)).size).toBe(32);
 
-  // The three matchdays are released. The knockout is not: its tiers are set by odds or ranking, and
-  // the feed states neither, so until a root admin enters an order it is refused as not ready.
+  // The three matchdays are released, and so is the knockout: its field is tiered by the ranking the
+  // set states, so it is ready.
   for (const externalId of MATCHDAYS) {
     const eventId = eventIdOf(externalId);
     await must(releaseEvent({ client: a, path: { eventId } }), `Release ${externalId}`);
     expect((await must(getEvent({ client: a, path: { eventId } }), `Read ${externalId}`)).event.status).toBe('SCHEDULED');
   }
-  const knockoutRelease = await releaseEvent({ throwOnError: false, client: a, path: { eventId: knockoutId } });
-  expect([knockoutRelease.response?.status, (knockoutRelease.error as { error?: { code?: string } } | undefined)?.error?.code]).toEqual([422, 'SPORT_EVENT_NOT_READY']);
+  await must(releaseEvent({ client: a, path: { eventId: knockoutId } }), 'Release the knockout');
+  expect((await must(getEvent({ client: a, path: { eventId: knockoutId } }), 'Read the knockout')).event.status).toBe('SCHEDULED');
 
   const north = (await seasonCast(started, 'world-cup-set')).at(0);
   const commissioner = north?.commissioner;
@@ -86,8 +86,8 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
 
   // --- The group stage is played, then the pick'em settles -----------------------------------------
   await playCommittedSet(a, committed, new Date(Date.now() - 60_000), dueMomentsOf(committed).filter((due) => due < KNOCKOUT_STARTS));
-  // What is left open is the knockout's field, which nothing orders.
-  expect(new Set(await openFindingsLeft(a))).toEqual(new Set(['FIELD_HAS_NO_ORDER FIFA World Cup']));
+  // Nothing is left open.
+  expect(await openFindingsLeft(a)).toEqual([]);
   expect((await must(getEvent({ client: a, path: { eventId: matchdayId } }), 'Read matchday 1')).event.status).toBe('COMPLETED');
   const matches = (await must(getEventBracket({ client: a, path: { eventId: matchdayId } }), 'Read matchday 1\'s games')).matches;
   const wonBySideOne = matches.filter((match) => match.sides.some((side) => side.sideNumber === 1 && side.outcome === 'WON')).length;
