@@ -1,131 +1,145 @@
 {
-  "fetchedAt": "2026-12-24T21:05:56.400Z",
+  "fetchedAt": "2026-12-24T21:10:36.142Z",
   "results": [
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250216-20250228&limit=200",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250222",
       "rendered": false,
-      "status": "HTTP_ERROR",
-      "httpStatus": 400,
+      "status": "OK",
+      "httpStatus": 200,
       "file": "01-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250301-20250315&limit=200",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250223",
       "rendered": false,
-      "status": "HTTP_ERROR",
-      "httpStatus": 400,
+      "status": "OK",
+      "httpStatus": 200,
       "file": "02-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250316-20250331&limit=200",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250301",
       "rendered": false,
-      "status": "HTTP_ERROR",
-      "httpStatus": 400,
+      "status": "OK",
+      "httpStatus": 200,
       "file": "03-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250401-20250415&limit=200",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250302",
       "rendered": false,
-      "status": "HTTP_ERROR",
-      "httpStatus": 400,
+      "status": "OK",
+      "httpStatus": 200,
       "file": "04-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250416-20250430&limit=200",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250308",
       "rendered": false,
-      "status": "HTTP_ERROR",
-      "httpStatus": 400,
+      "status": "OK",
+      "httpStatus": 200,
       "file": "05-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250501-20250515&limit=200",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250309",
       "rendered": false,
-      "status": "HTTP_ERROR",
-      "httpStatus": 400,
+      "status": "OK",
+      "httpStatus": 200,
       "file": "06-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250516-20250531&limit=200",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250315",
       "rendered": false,
-      "status": "HTTP_ERROR",
-      "httpStatus": 400,
+      "status": "OK",
+      "httpStatus": 200,
       "file": "07-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250601-20250615&limit=200",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250316",
       "rendered": false,
-      "status": "HTTP_ERROR",
-      "httpStatus": 400,
+      "status": "OK",
+      "httpStatus": 200,
       "file": "08-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250616-20250630&limit=200",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250322",
       "rendered": false,
-      "status": "HTTP_ERROR",
-      "httpStatus": 400,
+      "status": "OK",
+      "httpStatus": 200,
       "file": "09-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250701-20250715&limit=200",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250323",
       "rendered": false,
-      "status": "HTTP_ERROR",
-      "httpStatus": 400,
+      "status": "OK",
+      "httpStatus": 200,
       "file": "10-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250716-20250731&limit=200",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250329",
       "rendered": false,
-      "status": "HTTP_ERROR",
-      "httpStatus": 400,
+      "status": "OK",
+      "httpStatus": 200,
       "file": "11-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250801-20250815&limit=200",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250330",
       "rendered": false,
-      "status": "HTTP_ERROR",
-      "httpStatus": 400,
+      "status": "OK",
+      "httpStatus": 200,
       "file": "12-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250816-20250831&limit=200",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250405",
       "rendered": false,
-      "status": "HTTP_ERROR",
-      "httpStatus": 400,
+      "status": "OK",
+      "httpStatus": 200,
       "file": "13-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250901-20250915&limit=200",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250406",
       "rendered": false,
-      "status": "HTTP_ERROR",
-      "httpStatus": 400,
+      "status": "OK",
+      "httpStatus": 200,
       "file": "14-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250916-20250930&limit=200",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250412",
       "rendered": false,
-      "status": "HTTP_ERROR",
-      "httpStatus": 400,
+      "status": "OK",
+      "httpStatus": 200,
       "file": "15-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20251001-20251015&limit=200",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250413",
       "rendered": false,
-      "status": "HTTP_ERROR",
-      "httpStatus": 400,
+      "status": "OK",
+      "httpStatus": 200,
       "file": "16-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20251016-20251018&limit=200",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250419",
       "rendered": false,
-      "status": "HTTP_ERROR",
-      "httpStatus": 400,
+      "status": "OK",
+      "httpStatus": 200,
       "file": "17-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/v2/sports/soccer/usa.1/standings?season=2025",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250426",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
       "file": "18-site.api.espn.com.txt"
+    },
+    {
+      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250427",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "19-site.api.espn.com.txt"
+    },
+    {
+      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250503",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "20-site.api.espn.com.txt"
     }
   ]
 }
