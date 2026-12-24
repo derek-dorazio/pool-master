@@ -115,6 +115,29 @@ describe('PrismaBracketSeatRepository', () => {
     expect(largeStatements).toHaveLength(8);
   });
 
+  it('reads several events\' seats at once, each as its own read gives it, in the same statements for 2 events as for 4, and leaves out an event with no seat or that does not exist (#3836)', async () => {
+    const prisma = getPrisma();
+    const repository = new PrismaBracketSeatRepository(getAppPrisma());
+    const playoffs = [await seatedPlayoff(1), await seatedPlayoff(2), await seatedPlayoff(1), await seatedPlayoff(2)];
+    const unseated = await seatedPlayoff(1);
+    await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.deleteMany({ where: { sportLeagueSeasonCompetitionSlotId: unseated.semifinalId } });
+    const ids = playoffs.map((playoff) => playoff.eventId);
+    const singles = await Promise.all(ids.map((id) => repository.findForEvent(id)));
+
+    const { statements: twoStatements } = await recordStatements(() => repository.findForEvents(ids.slice(0, 2)));
+    const { result, statements: fourStatements } = await recordStatements(() => repository.findForEvents([...ids, unseated.eventId, randomUUID()]));
+
+    expect(new Set(result.keys())).toEqual(new Set(ids));
+    expect(ids.map((id) => result.get(id))).toEqual(singles);
+    expect(fourStatements).toHaveLength(twoStatements.length);
+  });
+
+  it('reads no statement for no events', async () => {
+    const { result, statements } = await recordStatements(() => new PrismaBracketSeatRepository(getAppPrisma()).findForEvents([]));
+    expect(result.size).toBe(0);
+    expect(statements).toHaveLength(0);
+  });
+
   it('reads only the rounds and seats, the same as the whole read gives, in one Prisma read for twice the seats (#2749)', async () => {
     const repository = new PrismaBracketSeatRepository(getAppPrisma());
     const [small, large] = [await seatedPlayoff(2), await seatedPlayoff(4)];

@@ -623,12 +623,12 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
 
   describe('a late correction: the feed\'s final past the window, every Game decided (#3798)', () => {
     const lateCorrections = async (sportEventId: string) => (await getPrisma().providerSyncFinding.findMany({
-      where: { sportEventId, kind: ProviderSyncFindingKind.FEED_CORRECTION_PAST_WINDOW }, select: { status: true, severity: true, reasonCount: true, seenCount: true },
+      where: { sportEventId, kind: ProviderSyncFindingKind.FEED_RESULT_NOT_APPLIED }, select: { status: true, severity: true, reasonCount: true, seenCount: true },
     }));
     const needsAction = async (admin: Awaited<ReturnType<typeof createTestUser>>) => zProviderSyncFindingCountsResponse.parse((await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/sync-findings/counts', headers: admin.headers })).json()).needsAction;
     const scoresOf = async (game: Game) => (await getPrisma().sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: game.id, gameNumber: 1 }, select: { sideResults: { select: { sportEventRoundMatchSideId: true, score: true }, orderBy: { sportEventRoundMatchSideId: 'asc' } } } })).sideResults;
 
-    it('raises one FEED_CORRECTION_PAST_WINDOW warning on the event for a final that differs from the stored one, counting the sides that differ in the latest batch, writing nothing, and moves the needs-action count', async () => {
+    it('raises one FEED_RESULT_NOT_APPLIED warning on the event for a final that differs from the stored one, counting the sides that differ in the latest batch, writing nothing, and moves the needs-action count', async () => {
       const { week, admin, played, feedSays } = await completedWithoutTheCancelledGame(new Date(Date.now() - 3 * HOUR_MS), { otherPlayed: true });
       await syncTheWeek(week.event.id);
       const stored = await scoresOf(played);

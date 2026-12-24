@@ -65,6 +65,6 @@ describe('createContestSportEventReader over a soccer tournament before its grou
     const { event } = await worldCupBeforeTheGroupStage();
 
     await expect(reader().findKnockoutProblems([event.id])).resolves.toEqual(new Map([[event.id, null]]));
-    await expect(reader().findBracketProblem(event.id)).resolves.toBe('it has no games');
+    await expect(reader().findBracketProblems([event.id])).resolves.toEqual(new Map([[event.id, 'it has no games']]));
   });
 });
