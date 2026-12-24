@@ -5,91 +5,21 @@
  * published match DTO, so an assertion on the API names home and away while the wire carries
  * sides.
  */
-import { HomeAway, MatchSideOutcome, PeriodKind, type MatchEnding } from '@poolmaster/shared/domain';
+import { MatchSideOutcome, PeriodKind, type MatchEnding } from '@poolmaster/shared/domain';
 import type {
-  LoadSportEventBracketRequest,
   SaveGameSideLineRequest,
   SetMatchSpreadRequest,
-  RecordSportEventRoundMatchResultRequest,
   RoundMatchupDto,
   SportEventRoundMatchDto,
-  UpdateSportEventRoundMatchRequest,
 } from '@poolmaster/shared/dto/bracket.dto';
 import { MatchSide, sideNumberOfMatchSide } from './match-sides';
 
 const HOME = sideNumberOfMatchSide(MatchSide.HOME);
 const AWAY = sideNumberOfMatchSide(MatchSide.AWAY);
 
-type LoadMatch = LoadSportEventBracketRequest['matches'][number];
-
-/** One match of a bracket load in the home-and-away shape. */
-export interface HomeAwayBracketMatch extends Omit<LoadMatch, 'sides' | 'advancesTo'> {
-  homeSportEventParticipantId: string | null;
-  awaySportEventParticipantId: string | null;
-  advancesTo: { roundNumber: number; matchNumber: number; side: MatchSide } | null;
-}
-
-/** A bracket load's match on its sides: away on side 1, home on side 2, each playing Game 1 where the site says. */
-export function bracketMatch({ homeSportEventParticipantId, awaySportEventParticipantId, advancesTo, ...match }: HomeAwayBracketMatch): LoadMatch {
-  return {
-    ...match,
-    sides: [
-      { sideNumber: AWAY, sportEventParticipantId: awaySportEventParticipantId, homeAway: match.isNeutralSite ? HomeAway.NONE : HomeAway.AWAY },
-      { sideNumber: HOME, sportEventParticipantId: homeSportEventParticipantId, homeAway: match.isNeutralSite ? HomeAway.NONE : HomeAway.HOME },
-    ],
-    advancesTo: advancesTo === null ? null : { roundNumber: advancesTo.roundNumber, matchNumber: advancesTo.matchNumber, sideNumber: sideNumberOfMatchSide(advancesTo.side) },
-  };
-}
-
-/** A match edit in the home-and-away shape: a side left out keeps its team. */
-export interface HomeAwayMatchEdit extends Omit<UpdateSportEventRoundMatchRequest, 'sides'> {
-  homeSportEventParticipantId?: string | null;
-  awaySportEventParticipantId?: string | null;
-}
-
-/** A match edit on sides. Naming one side keeps the other's team as `current` has it. */
-export function matchEdit(
-  { homeSportEventParticipantId, awaySportEventParticipantId, ...edit }: HomeAwayMatchEdit,
-  current?: Pick<SportEventRoundMatchDto, 'id' | 'sides'>,
-): UpdateSportEventRoundMatchRequest {
-  const changesSides = homeSportEventParticipantId !== undefined || awaySportEventParticipantId !== undefined;
-  const teamOf = (given: string | null | undefined, sideNumber: number) => (given === undefined ? (current === undefined ? null : dtoSideTeam(current, sideNumber)) : given);
-  return {
-    ...edit,
-    ...(changesSides && {
-      sides: [
-        { sideNumber: AWAY, sportEventParticipantId: teamOf(awaySportEventParticipantId, AWAY) },
-        { sideNumber: HOME, sportEventParticipantId: teamOf(homeSportEventParticipantId, HOME) },
-      ],
-    }),
-  };
-}
-
 /** A spread request from the home side's spread: side 1, the away side, holds its opposite. */
 export function homeSpreadRequest(homeSpread: number | null): SetMatchSpreadRequest {
   return { spread: homeSpread === null ? null : 0 - homeSpread };
-}
-
-/** A result request in the home-and-away shape. */
-export interface HomeAwayResult {
-  winnerSide: MatchSide | null;
-  homeScore: number | null;
-  awayScore: number | null;
-  homeShootoutScore?: number | null;
-  awayShootoutScore?: number | null;
-  ending?: MatchEnding;
-}
-
-/** A result request on sides. */
-export function resultBody({ winnerSide, homeScore, awayScore, homeShootoutScore, awayShootoutScore, ending }: HomeAwayResult): RecordSportEventRoundMatchResultRequest {
-  return {
-    winnerSideNumber: winnerSide === null ? null : sideNumberOfMatchSide(winnerSide),
-    sides: [
-      { sideNumber: AWAY, score: awayScore, ...(awayShootoutScore !== undefined && { shootoutScore: awayShootoutScore }) },
-      { sideNumber: HOME, score: homeScore, ...(homeShootoutScore !== undefined && { shootoutScore: homeShootoutScore }) },
-    ],
-    ...(ending !== undefined && { ending }),
-  };
 }
 
 /**

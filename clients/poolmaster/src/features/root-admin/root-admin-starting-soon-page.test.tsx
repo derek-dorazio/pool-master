@@ -76,7 +76,7 @@ const BOWL_SEASON: SportLeagueSeasonDto = {
         startsAt: null, endsAt: null, status: 'SCHEDULED', statusSetAt: null, allowedStatusMoves: [],
         seriesFormat: 'SINGLE_GAME', seriesGames: 1, pairing: 'FIXED', isTestData: false, label: null,
         window: { startsAt: '2026-12-26T00:00:00.000Z', endsAt: '2026-12-28T00:00:00.000Z', status: 'TENTATIVE' },
-        sportEventId: 'event-1', takesTestEvent: false, placedByWindow: true, placedByConfirmedGames: false, needsDates: true, bracketSeatCount: 0,
+        sportEventId: 'event-1', placedByWindow: true, placedByConfirmedGames: false, needsDates: true, bracketSeatCount: 0,
         event: { id: 'event-1', name: 'Gator Bowl', weekName: null, status: 'SCHEDULED', autoReleaseOutcome: null, contestCount: 0, openFindingCount: 0 }, openFindingCount: 0,
       }],
     }],

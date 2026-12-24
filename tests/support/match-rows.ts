@@ -165,7 +165,7 @@ export function testMatchResults(prisma: PrismaClient, now?: Date): MatchResultS
   const ignored = { collect: async () => NO_JOBS_FOR_WRITE, collectAll: async () => NO_JOBS_FOR_WRITE, collectResults: async () => NO_JOBS_FOR_WRITE };
   // Each write in a unit of work of its own, as its route or job runs it: it takes the event's lock first (#3113).
   return calledVia(createMatchResultService(adaptersOver(prisma), ignored, { raise: async () => undefined }, recordingDerivations(), () => now ?? new Date()), {
-    recordResults: inUnit, enterResult: inUnit, enterGameStatus: inUnit, writeGameStatus: inUnit, saveSideLine: inUnit, saveSideFinal: inUnit, saveSidePeriodScores: inUnit,
+    recordResults: inUnit, enterGameStatus: inUnit, writeGameStatus: inUnit, saveSideLine: inUnit, saveSideFinal: inUnit, saveSidePeriodScores: inUnit,
   });
   function inUnit<T>(work: () => Promise<T>): Promise<T> {
     return unitOfWork(appClientOver(prisma), work, JOB_UNIT_OF_WORK);

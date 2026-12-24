@@ -27,7 +27,6 @@ import {
 } from '@poolmaster/shared/domain';
 import {
   IngestionScheduleConfigSchema,
-  ParticipantListResponseSchema,
   ParticipantProviderMappingListResponseSchema,
   ProviderListResponseSchema,
   ProviderSyncFindingCountsResponseSchema,
@@ -142,20 +141,6 @@ async function golf() {
     create: { sport: Sport.GOLF, ...sportRowKeys(Sport.GOLF) },
     update: {},
   });
-}
-
-/** A root admin, and `participants` more golfers in the test participant league. */
-async function seedLeagueParticipants(participants: number) {
-  const prisma = getPrisma();
-  const sport = await golf();
-  const suffix = randomUUID().slice(0, 8);
-  const sportLeagueId = await participantLeagueId(prisma, sport.id);
-  await prisma.participant.createMany({
-    data: Array.from({ length: participants }, (_, index) => ({
-      sportLeagueId, name: `League Golfer ${suffix} ${String(index)}`, participantType: 'INDIVIDUAL' as const, status: 'ACTIVE' as const,
-    })),
-  });
-  return { sportLeagueId, rootAdmin: await createTestUser({ isRootAdmin: true }) };
 }
 
 /** A root admin, and one golfer bound to `mappings` provider identities, each from a provider of its own. */
@@ -649,15 +634,6 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
       seed: seedSeasonSeedGroups,
       call: ({ seasonSlotId, rootAdmin }) => get(`/api/v1/events/season-slots/${seasonSlotId}/seed-groups`, rootAdmin),
       rowsShown: (response) => okBody(response, SeasonSeedGroupListResponseSchema).groups.length,
-    });
-  });
-
-  it('GET a sport league\'s participants: the same statements for 2 golfers as for 20', async () => {
-    await expectConstantQueries({
-      route: 'GET /api/v1/participants/',
-      seed: seedLeagueParticipants,
-      call: ({ sportLeagueId, rootAdmin }) => get(`/api/v1/participants/?sportLeagueId=${sportLeagueId}`, rootAdmin),
-      rowsShown: (response) => okBody(response, ParticipantListResponseSchema).participants.length,
     });
   });
 

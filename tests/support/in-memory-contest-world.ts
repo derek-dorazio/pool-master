@@ -958,9 +958,6 @@ export class InMemoryContestWorld {
       findOfferableBySport: async (sport) => this.eventsWhere((event) => event.sport === sport && OFFERABLE_SPORT_EVENT_STATUSES.includes(event.status)),
       findReleasedOfferableBySport: async (sport) => this.eventsWhere((event) => event.sport === sport && OFFERABLE_SPORT_EVENT_STATUSES.includes(event.status)
         && event.status !== SportEventStatus.DRAFT && this.isSportLeagueOn(event.sportLeagueId)),
-      findBySeason: async (sportLeagueSeasonId) => this.eventsWhere((event) => event.sportLeagueSeasonId === sportLeagueSeasonId),
-      findReleasedBySeason: async (sportLeagueSeasonId) => this.eventsWhere((event) => event.sportLeagueSeasonId === sportLeagueSeasonId
-        && event.status !== SportEventStatus.DRAFT),
       findBySportLeague: async (sportLeagueId, statuses) => this.eventsWhere((event) => event.sportLeagueId === sportLeagueId
         && (statuses === undefined || statuses.includes(event.status))),
       findDraftsWithSlotStartingWithin: async (after, by) => this.eventsWhere((event) => event.status === SportEventStatus.DRAFT

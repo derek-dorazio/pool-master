@@ -1,3 +1,4 @@
+import { feedLoad } from '../../support/feed-bracket-load';
 import { randomUUID } from 'node:crypto';
 import { calledVia, viaJobHandler, viaAdmin } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
@@ -1206,7 +1207,7 @@ describe('ProviderGameSlateService', () => {
         roundNumber: 1, matchNumber, isNeutralSite: false, scheduledDate: KICKOFF, advancesTo: null,
         sides: [{ sideNumber: 1, sportEventParticipantId: field.Lions, homeAway: HomeAway.AWAY }, { sideNumber: 2, sportEventParticipantId: field.Bears, homeAway: HomeAway.HOME }],
       });
-      await viaAdmin()(() => context.bracket.loadBracket(context.event.id, [meeting(1), meeting(2)]));
+      await viaAdmin()(() => context.bracket.loadBracket(context.event.id, feedLoad([meeting(1), meeting(2)])));
       await moveEventStatus(context.store.sportEventRepo(), context.event.id, SportEventStatus.SCHEDULED);
 
       await expect(syncOf(context)([weekGame('w1', 'Bears', 'Lions', 5)])).resolves.toMatchObject({ outcome: 'UNCHANGED', sportEventId: context.event.id });

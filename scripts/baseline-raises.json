@@ -3194,18 +3194,6 @@
     },
     {
       "file": "scripts/retired-names.json",
-      "key": "requireTestEvent",
-      "now": 13,
-      "reason": "retired by #3284"
-    },
-    {
-      "file": "scripts/retired-names.json",
-      "key": "SPORT_EVENT_NOT_TEST_DATA",
-      "now": 5,
-      "reason": "retired by #3284"
-    },
-    {
-      "file": "scripts/retired-names.json",
       "key": "REASSIGN_TARGET_TIER_NOT_FOUND",
       "now": 0,
       "reason": "retired by #3287"
@@ -3291,13 +3279,13 @@
     {
       "file": "scripts/retired-names.json",
       "key": "TestDataFactSource",
-      "now": 7,
+      "now": 5,
       "reason": "retired by #3290: the test-event routes' temporary fact source, added by #3281 on the architecture ruling of 2026-12-15"
     },
     {
       "file": "scripts/retired-names.json",
       "key": "testDataSourceOf",
-      "now": 6,
+      "now": 3,
       "reason": "retired by #3290: the one maker of TestDataFactSource"
     },
     {

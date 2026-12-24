@@ -5,7 +5,6 @@ import { ApiError } from "@/lib/errors";
 import {
   DetailEditModal,
   FormModal,
-  PickerModal,
   ReadOnlyDetailModal,
 } from "./modal-templates";
 
@@ -65,64 +64,6 @@ describe("pool-master-3ew: shared modal templates", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Username is already in use.",
     );
-  });
-
-  it("pool-master-3ew.10: renders picker items with selected state and apply", () => {
-    const handleSelect = vi.fn();
-    const handleApply = vi.fn();
-
-    render(
-      <PickerModal
-        getItemLabel={(item) => item.label}
-        items={[
-          { id: "ocean", label: "Ocean" },
-          { id: "forest", label: "Forest" },
-        ]}
-        onApply={handleApply}
-        onCancel={vi.fn()}
-        onOpenChange={vi.fn()}
-        onSelect={handleSelect}
-        open
-        selectedId="ocean"
-        title="Choose icon"
-      />,
-    );
-
-    expect(screen.getByTestId("picker-modal-item-ocean")).toHaveTextContent(
-      "Selected",
-    );
-    fireEvent.click(screen.getByTestId("picker-modal-item-forest"));
-    expect(handleSelect).toHaveBeenCalledWith({ id: "forest", label: "Forest" });
-    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
-    expect(handleApply).toHaveBeenCalledTimes(1);
-  });
-
-  it("marks every item in selectedIds as picked and shows the multi-pick's apply label", () => {
-    render(
-      <PickerModal
-        applyLabel="Add selected (2)"
-        getItemLabel={(item) => item.label}
-        items={[
-          { id: "ocean", label: "Ocean" },
-          { id: "forest", label: "Forest" },
-          { id: "desert", label: "Desert" },
-        ]}
-        onApply={vi.fn()}
-        onCancel={vi.fn()}
-        onOpenChange={vi.fn()}
-        onSelect={vi.fn()}
-        open
-        search={{ label: "Find", onChange: vi.fn(), testId: "picker-search", value: "" }}
-        selectedIds={new Set(["ocean", "desert"])}
-        title="Choose places"
-      />,
-    );
-
-    expect(screen.getByTestId("picker-modal-item-ocean")).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByTestId("picker-modal-item-desert")).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByTestId("picker-modal-item-forest")).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByRole("button", { name: "Add selected (2)" })).toBeEnabled();
-    expect(screen.getByTestId("picker-search")).toBeInTheDocument();
   });
 
   it("shows read-only detail metadata and copies the text it was given", async () => {

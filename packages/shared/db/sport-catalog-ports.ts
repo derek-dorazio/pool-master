@@ -523,13 +523,6 @@ export interface SportEventRepository {
    * now, soonest first then by name: what Create contest offers a member (#3142). Never paged (§16).
    */
   findReleasedOfferableBySport(sport: Sport): Promise<SportEvent[]>;
-  /** One Season's events (#2003), by start date then name: a root admin's list, DRAFT included. Never paged (§16). */
-  findBySeason(sportLeagueSeasonId: string): Promise<SportEvent[]>;
-  /**
-   * One Season's released events (#431), by start date then name: a member's list. A switched-off
-   * league's Season still reads, for the contests already made on it (#1812). Never paged (§16).
-   */
-  findReleasedBySeason(sportLeagueSeasonId: string): Promise<SportEvent[]>;
   /**
    * A sport league's events, every Season, by start date then name: the root admin's and the
    * test-data loaders' list, and the player tier sets' build. Never paged (§16).

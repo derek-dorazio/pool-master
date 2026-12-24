@@ -11,7 +11,7 @@ import {
   sportWord,
   type DisplayStringsModule,
 } from '@poolmaster/shared/display-strings';
-import { AuthProvider, ContestStatus, LeaguePlan, Sport, SUPPORTED_SPORTS } from '@poolmaster/shared/domain';
+import { AuthProvider, ContestStatus, LeaguePlan, Sport } from '@poolmaster/shared/domain';
 
 /** A second language for the lookups to choose between: French words for two entries, and a plural. */
 const frFR: DisplayStringsModule = {
@@ -174,7 +174,7 @@ describe('display string lookups', () => {
 
 describe('sport words (#1960)', () => {
   it('give every sport a non-empty word, singular and plural, for every role that has a generic word', () => {
-    for (const sport of SUPPORTED_SPORTS) {
+    for (const sport of Object.values(Sport)) {
       for (const role of SPORT_WORD_ROLES.filter((each) => hasDisplayString(`word.${each}`))) {
         expect(sportWord(sport, role, { count: 1 })?.trim()).toBeTruthy();
         expect(sportWord(sport, role, { count: 2 })?.trim()).toBeTruthy();

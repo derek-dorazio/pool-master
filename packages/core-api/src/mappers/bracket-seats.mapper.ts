@@ -1,6 +1,6 @@
 /** Bracket seats mapper (#2182, #2053): a Season slot's seats and its seed groups' choices, and a Season's teams (10h.2c.5), to their DTOs. */
-import type { SeasonSeedGroupListResponse, SeasonSlotBracketSeatsDto, SeasonTeamListResponse } from '@poolmaster/shared/dto';
-import type { SeasonSeedGroup, SeasonTeamView } from '@poolmaster/shared/db';
+import type { SeasonSeedGroupListResponse, SeasonSlotBracketSeatsDto } from '@poolmaster/shared/dto';
+import type { SeasonSeedGroup } from '@poolmaster/shared/db';
 import { PlayInLinkTargetKind, seedGroupNameOf, type PlayInLink } from '@poolmaster/shared/domain';
 import type { SeasonSlotSeats } from '../modules/events/bracket-seat-service';
 
@@ -26,10 +26,6 @@ function toPlayInLinkDto(link: PlayInLink): SeasonSlotBracketSeatsDto['playInLin
     toMatchNumber: target.kind === PlayInLinkTargetKind.SIDE ? target.matchNumber : null,
     toSideNumber: target.kind === PlayInLinkTargetKind.SIDE ? target.sideNumber : null,
   };
-}
-
-export function toSeasonTeamListResponse(teams: readonly SeasonTeamView[]): SeasonTeamListResponse {
-  return { teams: teams.map((team) => ({ participantId: team.participantId, name: team.name, conferenceId: team.conferenceId, divisionId: team.divisionId })) };
 }
 
 function toSeasonSeedGroupDto(group: SeasonSeedGroup): SeasonSlotBracketSeatsDto['groups'][number] {

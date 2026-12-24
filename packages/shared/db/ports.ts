@@ -719,40 +719,15 @@ export interface ParticipantFeedId {
 export interface ParticipantRepository {
   findById(id: string): Promise<Participant | null>;
   findByIds(ids: readonly string[]): Promise<Participant[]>;
-  /** Every participant of the sport league, test and inactive ones too, by name — never paged (§16). */
-  ofSportLeague(sportLeagueId: string): Promise<Participant[]>;
   /**
    * A sport league's roster (#1853), test participants left out (#2096), or with `testData` only
    * its test participants: best rank first, unranked last, then by name. Never paged.
    */
   findBySportLeague(sportLeagueId: string, testData?: boolean): Promise<Participant[]>;
-  /**
-   * Who a field of an event in this Season may take (#3715): `findBySportLeague`'s participants, in
-   * its order, less each player whose roster row in the Season is at a position no field picks
-   * (`SportLeaguePosition.isFieldEligible`). One read.
-   */
-  findFieldCandidates(input: { sportLeagueId: string; sportLeagueSeasonId: string; testData: boolean }): Promise<Participant[]>;
-  /**
-   * Of these participants, each `findFieldCandidates` leaves out as no field's (#3715): the ones whose
-   * roster row in the Season is at a position no field picks. One read, by the same rule, so the
-   * candidates list and the add-to-field refusal cannot drift.
-   */
-  findNotPickable(input: { sportLeagueSeasonId: string; participantIds: readonly string[] }): Promise<string[]>;
   /** Re-ranks participants of the sport league, all or none. */
   updateRankings(sportLeagueId: string, rankings: readonly ParticipantRanking[]): Promise<void>;
   /** Rostered participants per sport league, test participants left out, for each id asked about (0 where none). */
   countBySportLeagues(sportLeagueIds: readonly string[]): Promise<Map<string, number>>;
-  create(participant: Omit<Participant, 'id' | 'createdAt' | 'updatedAt'>): Promise<Participant>;
-  /**
-   * The participant and its feed id's provider mapping in one transaction (#2096), with the
-   * mapping's follow-up `jobs`: how a provider-synced league takes a participant. Null, writing
-   * nothing, when another participant of the league already holds the feed id.
-   */
-  createWithProviderMapping(
-    participant: Omit<Participant, 'id' | 'createdAt' | 'updatedAt'>,
-    feedId: ParticipantFeedId,
-    jobs?: readonly BackgroundJobRequest[],
-  ): Promise<Participant | null>;
   /** The root admin's edit of a participant's columns no feed writes: each given field is written, an omitted one kept. */
   edit(id: string, edit: ParticipantEdit): Promise<Participant>;
   /**
@@ -838,12 +813,6 @@ export interface ParticipantProviderMappingRepository {
   findByProviderExternalIds(providerCode: ProviderCode, scope: ProviderMappingScope, externalIds: readonly string[]): Promise<ParticipantProviderMapping[]>;
   /** Every mapping a provider has for the participants of one sport league, in one read. Never paged. */
   findByProviderAndSportLeague(providerId: string, sportLeagueId: string): Promise<ParticipantProviderMapping[]>;
-  /**
-   * The Provider row of the sport league's sync provider (#2096): the provider its selected
-   * mapping names, whose feed ids its participants carry. Null when the league is not synced;
-   * undefined when there is no such league. One read.
-   */
-  findSyncProvider(sportLeagueId: string): Promise<ProviderRowRef | null | undefined>;
   /** The Provider row of this id (#3421), null for none: what a root admin's bind names. One read. */
   findProvider(providerId: string): Promise<ProviderRowRef | null>;
   /**

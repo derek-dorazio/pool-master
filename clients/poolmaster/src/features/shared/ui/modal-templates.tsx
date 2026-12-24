@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import * as Dialog from "@radix-ui/react-dialog";
-import { Check, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { Button } from "./button";
 import { cn } from "./class-names";
@@ -13,7 +13,6 @@ import { Heading } from "./heading";
 import { Notice } from "./notice";
 import { SectionRow, SectionRows } from "./section-card";
 import { ServerErrorBar, type ServerErrorDisplayProps } from "./server-error";
-import { StatusBadge } from "./status-badge";
 
 type ModalProps = {
   children: ReactNode;
@@ -51,7 +50,7 @@ const modalSizeClassNames = {
 /**
  * The dialog frame every shared dialog draws: title, description, close button, focus return and
  * a footer. Not exported: a page opens one of the dialog types below (FormModal, ConfirmDialog,
- * PickerModal, ReadOnlyDetailModal, DetailEditModal), each of which owns its buttons, its
+ * ReadOnlyDetailModal, DetailEditModal), each of which owns its buttons, its
  * pending state and where a failure shows (rules/ux-rules.md §3 *Dialogs and save feedback*).
  */
 function Modal({
@@ -467,158 +466,6 @@ export function DetailEditModal(props: DetailEditModalProps) {
           {error ? <ServerErrorBar className="mt-4" error={error} fallback={errorFallback} title={displayString('page.shared.modalTemplatesSaveFailed')} /> : null}
         </>
       )}
-    </Modal>
-  );
-}
-
-export type PickerModalItem = {
-  id: string;
-};
-
-export type PickerModalProps<TItem extends PickerModalItem> =
-  BaseModalTemplateProps & {
-    /** The apply button's words; defaults to "Apply". A multi-pick says how many, as "Add selected (3)". */
-    applyLabel?: ReactNode;
-    canApply?: boolean;
-    emptyMessage?: ReactNode;
-    errorMessage?: ReactNode;
-    /** Fields shown above the search, such as a choice of source. */
-    filters?: ReactNode;
-    getItemLabel: (item: TItem) => string;
-    isPending?: boolean;
-    itemTestIdPrefix?: string;
-    items: readonly TItem[];
-    onApply: () => void;
-    onSelect: (item: TItem) => void;
-    renderItem?: (item: TItem, selected: boolean) => ReactNode;
-    search?: {
-      label: string;
-      onChange: (value: string) => void;
-      placeholder?: string;
-      testId?: string;
-      value: string;
-    };
-    /** One pick: the chosen item's id. */
-    selectedId?: string | null;
-    /** Several picks: every chosen item's id. Takes the place of `selectedId`. */
-    selectedIds?: ReadonlySet<string>;
-  };
-
-export function PickerModal<TItem extends PickerModalItem>({
-  applyLabel = "Apply",
-  canApply = true,
-  description,
-  emptyMessage = displayString('page.shared.modalNoOptions'),
-  errorMessage,
-  filters,
-  getItemLabel,
-  isPending = false,
-  itemTestIdPrefix = "picker-modal-item",
-  items,
-  onApply,
-  onCancel,
-  onOpenChange,
-  onSelect,
-  open,
-  renderItem,
-  search,
-  selectedId,
-  selectedIds,
-  testId,
-  title,
-}: PickerModalProps<TItem>) {
-  return (
-    <Modal
-      description={description}
-      footer={
-        <>
-          <Button
-            disabled={isPending}
-            onClick={onCancel}
-            type="button"
-            variant="secondary"
-          >
-            {displayString('page.shared.filterPopupCancel')}
-          </Button>
-          <Button
-            data-testid={testId ? `${testId}-apply` : undefined}
-            disabled={!canApply || isPending}
-            isLoading={isPending}
-            onClick={onApply}
-            type="button"
-          >
-            {applyLabel}
-          </Button>
-        </>
-      }
-      isCloseDisabled={isPending}
-      onClose={onCancel}
-      onOpenChange={onOpenChange}
-      open={open}
-      size="lg"
-      testId={testId}
-      title={title}
-    >
-      {filters ? <div className={search ? "mb-4" : undefined}>{filters}</div> : null}
-      {search ? (
-        <FormField label={search.label}>
-          <Input
-            data-testid={search.testId}
-            onChange={(event) => search.onChange(event.target.value)}
-            placeholder={search.placeholder}
-            type="search"
-            value={search.value}
-          />
-        </FormField>
-      ) : null}
-
-      <div
-        className={cn(
-          "grid max-h-96 gap-2 overflow-y-auto pr-1",
-          search ? "mt-4" : null,
-        )}
-      >
-        {items.length > 0 ? (
-          items.map((item) => {
-            const selected = selectedIds ? selectedIds.has(item.id) : item.id === selectedId;
-
-            return (
-              <button
-                aria-pressed={selected}
-                className={cn(
-                  "flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-left transition",
-                  selected
-                    ? "border-primary bg-primary/10 text-foreground"
-                    : "border-border bg-card text-foreground hover:bg-muted/40",
-                )}
-                data-testid={`${itemTestIdPrefix}-${item.id}`}
-                key={item.id}
-                onClick={() => onSelect(item)}
-                type="button"
-              >
-                <span className="min-w-0">
-                  {renderItem ? renderItem(item, selected) : getItemLabel(item)}
-                </span>
-                {selected ? (
-                  <StatusBadge tone="active">
-                    <Check aria-hidden size={14} />
-                    {displayString('page.shared.modalTemplatesSelected')}
-                  </StatusBadge>
-                ) : null}
-              </button>
-            );
-          })
-        ) : (
-          <p className="rounded-lg border border-border bg-background px-4 py-5 text-sm text-muted-foreground">
-            {emptyMessage}
-          </p>
-        )}
-      </div>
-      {errorMessage ? (
-        <Notice className="mt-4" tone="danger">
-          {errorMessage}
-        </Notice>
-      ) : null}
     </Modal>
   );
 }

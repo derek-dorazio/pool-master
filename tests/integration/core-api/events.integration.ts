@@ -1,7 +1,7 @@
 import { viaAdmin } from '../../support/in-memory-background-jobs';
 import { randomUUID } from 'crypto';
 import { Sport } from '@poolmaster/shared/domain';
-import { SportEventParticipantListResponseSchema, type SportEventListResponse, type SportEventResponse } from '@poolmaster/shared/dto';
+import { SportEventParticipantListResponseSchema, type SportEventResponse } from '@poolmaster/shared/dto';
 import {
   cleanupTestData,
   createTestUser,
@@ -12,13 +12,11 @@ import {
   teardownIntegrationTests,
   withoutJsonBodyHeaders,
 } from '../helpers';
-import { fixtureSeasonId, freshEventEdition, createEventOnRoundSlots } from '../../support/event-edition';
+import { freshEventEdition, createEventOnRoundSlots } from '../../support/event-edition';
 import { standardPricingIn } from '../../support/budget-pricing';
 import { tierSetSlot, tierSetSlotRoute, defineTiersByHand, valueByHand } from '../../support/event-tier-sets';
-import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { participantLeagueIdForSport } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
-import { sportPlay } from '../../support/sport-play';
 import { createMatchRow } from '../../support/match-rows';
 import { expectSameStatementCount } from '../query-scaling';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
@@ -152,14 +150,14 @@ describe('events routes', () => {
 
     try {
       type EventList = { events: Array<{ id: string; status: string; readinessStatus: string }> };
-      // A draft can take no contest yet, so it is in its Season's list, not the sport's offerable one.
-      const draftSeasonId = (await prisma.sportEvent.findUniqueOrThrow({ where: { id: notReleasedEventId }, select: { sportLeagueSeasonId: true } })).sportLeagueSeasonId;
-      const adminSeasonRes = await getApp().inject({
+      // A draft can take no contest yet, so it is in its sport league's list, not the sport's offerable one.
+      const draftLeagueId = (await prisma.sportEvent.findUniqueOrThrow({ where: { id: notReleasedEventId }, select: { sportLeagueId: true } })).sportLeagueId;
+      const adminLeagueRes = await getApp().inject({
         method: 'GET',
-        url: `/api/v1/events/?sportLeagueSeasonId=${draftSeasonId}`,
+        url: `/api/v1/events/?sportLeagueId=${draftLeagueId}`,
         headers: admin.headers,
       });
-      expect(adminSeasonRes.statusCode).toBe(200);
+      expect(adminLeagueRes.statusCode).toBe(200);
       const adminRes = await getApp().inject({
         method: 'GET',
         url: '/api/v1/events/?sport=GOLF',
@@ -168,7 +166,7 @@ describe('events routes', () => {
       expect(adminRes.statusCode).toBe(200);
       const adminEvents = adminRes.json<EventList>().events;
       expect(adminEvents.map((event) => event.id)).not.toContain(notReleasedEventId);
-      expect(adminSeasonRes.json<EventList>().events.find((event) => event.id === notReleasedEventId)).toMatchObject({
+      expect(adminLeagueRes.json<EventList>().events.find((event) => event.id === notReleasedEventId)).toMatchObject({
         status: 'DRAFT',
         readinessStatus: 'NOT_RELEASED',
       });
@@ -475,32 +473,6 @@ describe('events routes', () => {
       expect(adminRes.json()).toMatchObject({ event: { id: eventId, status: 'DRAFT' } });
     });
 
-    it('lists a Season\'s DRAFT event to a root admin but leaves it out for a signed-in user who is not one', async () => {
-      const prisma = getPrisma();
-      const admin = await createTestUser({ displayName: 'Season List Admin', isRootAdmin: true });
-      const viewer = await createTestUser({ displayName: 'Season List Member' });
-      const sport = await prisma.sport.findUniqueOrThrow({ where: { sport: Sport.GOLF } });
-      const sportLeague = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Season List Tour ${randomUUID()}` } });
-      const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeague.id, 2098);
-      await prisma.sportEvent.createMany({
-        data: [
-          { sportLeagueId: sportLeague.id, status: 'SCHEDULED' as const, startDate: new Date('2098-04-20T15:00:00.000Z'), name: 'Season List Classic' },
-          { sportLeagueId: sportLeague.id, status: 'DRAFT' as const, startDate: new Date('2098-05-20T15:00:00.000Z'), name: 'Season List Open' },
-        ].map((edition) => ({
-          ...edition,
-          sportLeagueSeasonId,
-        })),
-      });
-      const url = `/api/v1/events?sportLeagueSeasonId=${sportLeagueSeasonId}`;
-
-      const viewerRes = await getApp().inject({ method: 'GET', url, headers: viewer.headers });
-      expect(viewerRes.statusCode).toBe(200);
-      expect(viewerRes.json<SportEventListResponse>().events.map((event) => event.name)).toEqual(['Season List Classic']);
-
-      const adminRes = await getApp().inject({ method: 'GET', url, headers: admin.headers });
-      expect(adminRes.statusCode).toBe(200);
-      expect(adminRes.json<SportEventListResponse>().events.map((event) => String(event.name)).sort((a, b) => a.localeCompare(b))).toEqual(['Season List Classic', 'Season List Open']);
-    });
   });
 });
 

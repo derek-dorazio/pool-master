@@ -862,18 +862,6 @@ describe('SportLeagueService — the sport league\'s participants', () => {
     await expect(missing.listParticipants('missing')).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
   });
 
-  it('lists only the sport league\'s test participants for a test event\'s field, and 404s an unknown sport league', async () => {
-    const testOnes = [participant('p-test', 'Test Golfer')];
-    const findBySportLeague = jest.fn().mockResolvedValue(testOnes);
-    const { service } = buildService({ participants: { findBySportLeague } });
-
-    await expect(service.listTestParticipants('sl-pga')).resolves.toEqual(testOnes);
-    expect(findBySportLeague).toHaveBeenCalledWith('sl-pga', true);
-
-    const { service: missing } = buildService({ sportLeagues: { findById: jest.fn().mockResolvedValue(null) } });
-    await expect(missing.listTestParticipants('missing')).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
-  });
-
   it('sets rankings on the sport league\'s participants and answers with the re-read roster', async () => {
     const { service, deps } = buildService();
 

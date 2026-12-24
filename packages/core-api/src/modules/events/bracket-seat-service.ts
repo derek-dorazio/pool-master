@@ -27,7 +27,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import { ServerBusyError } from '../../core/unit-of-work';
-import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketSeats, SeasonSeatGroup, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView, SportEventParticipantRepository, SportEventRoundMatchRepository, ScopeLocks, UnitOfWork } from '@poolmaster/shared/db';
+import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketSeats, SeasonSeatGroup, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SportEventParticipantRepository, SportEventRoundMatchRepository, ScopeLocks, UnitOfWork } from '@poolmaster/shared/db';
 import { AdminOverrideLockScope, BracketShapeProblemKind, CompetitionFieldSource, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingSeverity, seatsHoldingRelease, seatsRefedBy, type PlayInLink, type SportEvent } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { SportEventError } from './errors';
@@ -44,7 +44,7 @@ import type { SportEventParticipantService } from './sport-event-participant-ser
 const FEED_KEEPS_ITS_TEAMS: ReadonlySet<string> = new Set();
 
 export interface BracketSeatServiceDeps {
-  seats: Pick<BracketSeatRepository, 'findForEvent' | 'setTeams' | 'findMatchHolders' | 'findForSeasonSlot' | 'findSeasonTeamsTarget' | 'setSeasonTeams' | 'setSeasonSeedGroupNames' | 'setPlayInLinks'>;
+  seats: Pick<BracketSeatRepository, 'findForEvent' | 'setTeams' | 'findMatchHolders' | 'findForSeasonSlot' | 'setSeasonSeedGroupNames' | 'setPlayInLinks'>;
   field: Pick<SportEventParticipantRepository, 'findBySportEvent'>;
   /** The event's stored bracket, which a play-in link correction re-applies to (10h.2f.2). */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
@@ -190,26 +190,6 @@ export class BracketSeatService {
     const view = await this.writeSeasonSlotSeats(data, changes, teamsSetAt ?? now);
     this.deps.logger?.info({ action: 'events.seasonBracketSeats.set', seasonSlotId, sportEventId: data.event?.id ?? null, userId, seats: changes }, 'A root admin set Season bracket seats');
     return view;
-  }
-
-  /**
-   * A root admin sets a Season's teams, each in its conference and optionally a division of it
-   * (10h.2c.5): what a seat holds, for a league the team sync does not fill (test data), all or
-   * none; on a synced league the next team sync wins. Teams left out keep their rows. 404 SPORT_LEAGUE_SEASON_NOT_FOUND; 422
-   * SEASON_TEAM_LISTED_TWICE, SEASON_TEAM_NOT_IN_LEAGUE for a participant that is not one of the
-   * Season's league's teams, SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE, SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE.
-   */
-  async setSeasonTeams(sportLeagueSeasonId: string, rows: readonly SeasonTeamRow[], userId: string): Promise<SeasonTeamView[]> {
-    const target = await this.deps.seats.findSeasonTeamsTarget(sportLeagueSeasonId, rows.map((row) => row.participantId));
-    if (target === null) throw new SportEventError(`Season ${sportLeagueSeasonId} was not found.`, 'SPORT_LEAGUE_SEASON_NOT_FOUND', 404);
-    const problem = seasonTeamProblem(target, rows);
-    if (problem !== null) {
-      this.deps.logger?.warn({ sportLeagueSeasonId, problem }, 'Refused a root admin\'s Season teams');
-      throw new SportEventError(problem.message, problem.code, 422);
-    }
-    const teams = await this.deps.seats.setSeasonTeams({ sportLeagueId: target.sportLeagueId, sportLeagueSeasonId }, rows);
-    this.deps.logger?.info({ action: 'events.seasonTeams.set', sportLeagueSeasonId, userId, teams: rows }, 'A root admin set a Season\'s teams');
-    return teams;
   }
 
   /** Every seed group of a Season slot's competition, with its name this Season (10h.2f). 404 as `seasonSlotSeats`. */
@@ -438,31 +418,6 @@ function emptySeatCount(data: Pick<EventBracketSeats, 'seats' | 'playInLinks'>):
 /** The teams the seats hold. */
 function seatedTeams(seats: ReadonlyArray<{ participantId: string | null }>): ReadonlySet<string> {
   return new Set(seats.flatMap((seat) => (seat.participantId === null ? [] : [seat.participantId])));
-}
-
-/** The first reason a Season team write is refused, or null when every row fits the Season's league. */
-interface SeasonTeamProblem {
-  code: Extract<ApiErrorCode, 'SEASON_TEAM_LISTED_TWICE' | 'SEASON_TEAM_NOT_IN_LEAGUE' | 'SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE' | 'SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE'>;
-  message: string;
-}
-
-function seasonTeamProblem(target: SeasonTeamsTarget, rows: readonly SeasonTeamRow[]): SeasonTeamProblem | null {
-  const seen = new Set<string>();
-  for (const row of rows) {
-    if (seen.has(row.participantId)) return { code: 'SEASON_TEAM_LISTED_TWICE', message: `Participant ${row.participantId} is listed twice.` };
-    seen.add(row.participantId);
-    if (!target.teamIds.has(row.participantId)) return { code: 'SEASON_TEAM_NOT_IN_LEAGUE', message: `Participant ${row.participantId} is not one of the Season's league's teams.` };
-    if (row.conferenceId === null) {
-      if (row.divisionId === null) continue;
-      return { code: 'SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE', message: `Division ${row.divisionId} needs its conference.` };
-    }
-    const divisions = target.divisionsOf.get(row.conferenceId);
-    if (divisions === undefined) return { code: 'SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE', message: `Conference ${row.conferenceId} is not one of the Season's league's.` };
-    if (row.divisionId !== null && !divisions.has(row.divisionId)) {
-      return { code: 'SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE', message: `Division ${row.divisionId} is not one of conference ${row.conferenceId}'s.` };
-    }
-  }
-  return null;
 }
 
 /** The first reason a Season seed group name write is refused, or null (10h.2f). */

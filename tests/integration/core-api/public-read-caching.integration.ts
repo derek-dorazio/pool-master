@@ -25,7 +25,9 @@ import {
   teardownIntegrationTests,
 } from '../helpers';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { deleteTestSportLeagues, testSlotId } from '../../support/test-slots';
+import { deleteTestSportLeagues } from '../../support/test-slots';
+import { createSlottedEvent } from '../../support/slotted-events';
+import { freshEventEdition } from '../../support/event-edition';
 import { Sport } from '@poolmaster/shared/domain';
 
 const createdSportLeagueIds: string[] = [];
@@ -167,20 +169,15 @@ describe('admin saves clear the public reads they change (#1181)', () => {
     expect(getCdnInvalidations().paths()).toEqual([PublicReadPath.PLANS]);
   });
 
-  it('a test event created on a sport league\'s test slot clears the event pages at the CDN, since it can be the edition a page offers', async () => {
+  it('a root admin\'s event write clears the event pages at the CDN, since it can change the edition a page offers', async () => {
     const admin = await createTestUser({ displayName: 'Cache Event Admin', isRootAdmin: true });
     const sportLeagueId = await addSportLeague();
-    const seasonSlotId = await testSlotId(getPrisma(), sportLeagueId, new Date('2084-06-16T08:00:00.000Z'), new Date('2084-06-19T20:00:00.000Z'));
+    const event = await createSlottedEvent(getPrisma(), { ...(await freshEventEdition(getPrisma(), { sportLeagueId, championshipYear: 2084 })), name: `Cache Open ${randomUUID()}`, slots: [{ startsAt: new Date('2084-06-16T08:00:00.000Z'), endsAt: new Date('2084-06-19T20:00:00.000Z') }] });
     getCdnInvalidations().reset();
 
-    const response = await getApp().inject({
-      method: 'POST',
-      url: '/api/v1/events',
-      headers: admin.headers,
-      payload: { name: `Cache Open ${randomUUID()}`, seasonSlotIds: [seasonSlotId], autoLifecycleEnabled: false },
-    });
+    const response = await getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}`, headers: admin.headers, payload: { autoLifecycleEnabled: false } });
 
-    expect(response.statusCode).toBe(201);
+    expect(response.statusCode).toBe(200);
     expect(getCdnInvalidations().paths()).toEqual([PublicReadPath.EVENT_PAGES]);
   });
 });

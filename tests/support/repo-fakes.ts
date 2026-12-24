@@ -438,8 +438,6 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     findPlacedGames: async () => [],
     findOfferableBySport: many(),
     findReleasedOfferableBySport: many(),
-    findBySeason: many(),
-    findReleasedBySeason: many(),
     findBySportLeague: many(),
     findDraftsWithSlotStartingWithin: many(),
     findPreviousEditionIds: many(),
@@ -515,14 +513,9 @@ export function fakeParticipantRepo(
   return {
     findById: one(),
     findByIds: many(),
-    ofSportLeague: many(),
     findBySportLeague: many(),
-    findFieldCandidates: many(),
-    findNotPickable: many(),
     updateRankings: nothing(),
     countBySportLeagues: noCounts(),
-    create: echoCreate('participant'),
-    createWithProviderMapping: echoCreate('participant'),
     edit: echoUpdate(),
     writeFacts: nothing(),
     deleteUnlessOnAField: jest.fn().mockResolvedValue(0),
@@ -540,8 +533,6 @@ export function fakeParticipantProviderMappingRepo(
     findByParticipant: many(),
     findByProviderExternalIds: many(),
     findByProviderAndSportLeague: many(),
-    // A league with no feed, as most tests' leagues are; a test of a synced league names its provider.
-    findSyncProvider: jest.fn().mockResolvedValue(null),
     // The Provider row a root admin's bind names: BALLDONTLIE's test row by default.
     findProvider: jest.fn().mockResolvedValue({ id: BALLDONTLIE_TEST_PROVIDER_ID, code: ProviderCode.BALLDONTLIE }),
     bind: echoCreate('participant-provider-mapping'),

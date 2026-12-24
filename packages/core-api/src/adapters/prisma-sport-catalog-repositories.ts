@@ -667,14 +667,6 @@ export class PrismaSportEventRepository implements SportEventRepository {
     });
   }
 
-  async findBySeason(sportLeagueSeasonId: string): Promise<SportEvent[]> {
-    return this.findEventsWhere({ sportLeagueSeasonId });
-  }
-
-  async findReleasedBySeason(sportLeagueSeasonId: string): Promise<SportEvent[]> {
-    return this.findEventsWhere({ sportLeagueSeasonId, ...RELEASED_ONLY });
-  }
-
   async findBySportLeague(sportLeagueId: string, statuses?: readonly SportEventStatus[]): Promise<SportEvent[]> {
     return this.findEventsWhere({
       sportLeagueSeason: { sportLeagueId },
