@@ -427,6 +427,17 @@ export interface SportEventAutoReleaseCandidate {
 export type SportEventLink = { id: string; name: string | null; weekName: EventWeekName | null; sportLeagueId: string; providerCode: ProviderCode | null };
 
 /**
+ * The versions an event's field is kept at (#3688): any of them moving means the field may read
+ * differently. Counters that only grow; `participantVersions` is the sum over the field's rows, and
+ * a row joining or leaving the field moves `resultsVersion` with it.
+ */
+export interface EventFieldKey {
+  resultsVersion: number;
+  fieldVersion: number;
+  participantVersions: number;
+}
+
+/**
  * One of a Season's events an OPEN or ACTIVE contest covers, by the id the league's selected
  * provider mapping keeps for it (#2431): what the events sync checks its feed still lists.
  */
@@ -616,11 +627,18 @@ export interface SportEventRepository {
    */
   markResultsChanged(ids: readonly string[], jobs: readonly BackgroundJobRequest[]): Promise<void>;
   /**
-   * Each named event's results version (#3114, `SportEvent.resultsVersion`), in one statement:
-   * what the event field read keys its kept copy by, so the field moves with the board. An id with
-   * no event is left out.
+   * What the event field read keys its kept copy by (#3688), in one statement: the event's results
+   * and field versions and the sum of its field's participants' versions, so a write on any task to
+   * a result, a valuation, a hand value or a participant's own fact gives every task's next poll a
+   * new key. Null for an unknown event.
    */
-  findResultsVersions(ids: readonly string[]): Promise<{ sportEventId: string; resultsVersion: number }[]>;
+  findFieldKey(sportEventId: string): Promise<EventFieldKey | null>;
+  /**
+   * A new version of each event's field (#3688, `SportEvent.fieldVersion`, one more each): a write
+   * changed its valuation or hand values. Written only by the event derivations' field step, in the
+   * writer's unit of work. An id with no event moves nothing.
+   */
+  markFieldChanged(ids: readonly string[]): Promise<void>;
   /**
    * A new version of each event's schedule (#3114, `SportEvent.scheduleVersion`, one more each):
    * a write moved, or may have moved, when one of its picks is revealed. In the writer's unit of

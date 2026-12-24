@@ -295,6 +295,7 @@ export type {
   ValuationTierKeyAndPrice,
   PlatformTierProfileRepository,
   PlatformTierProfileWrite,
+  EventFieldKey,
 } from './sport-catalog-ports';
 export type {
   CustomerLeagueCommissioner,

@@ -777,7 +777,7 @@ describe('SportEventTierService — prices and the contest-side read', () => {
       assignments: [{ sportEventParticipantId: entry.id, price: 12, source: 'AUTO_ODDS' }],
     });
 
-    await expect(service.getEffectiveValuationsForSportEvent(event.id)).resolves.toEqual([
+    await expect(service.getEffectiveTiersAndValuations(event.id).then(({ valuations }) => valuations)).resolves.toEqual([
       expect.objectContaining({ participantId: 'p-budget', price: 12, tierId: null, tierKey: null }),
     ]);
     await expect(service.getEffectiveTiersForSportEvent(event.id)).resolves.toEqual([]);
@@ -1192,6 +1192,6 @@ describe('SportEventTierService — a set on each slot a tiered or budget templa
 
     const { valuations } = await service.getEffectiveTiersAndValuations(event.id, undefined, { coveredSlotDefinitionIds: ['def-play-in', 'def-r32'], setKind: TierSetKind.FIELD });
 
-    expect([valuations.length, (await service.getEffectiveValuationsForSportEvent(event.id)).length, store.valuationRows.length]).toEqual([12, 0, 12]);
+    expect([valuations.length, (await service.getEffectiveTiersAndValuations(event.id).then(({ valuations }) => valuations)).length, store.valuationRows.length]).toEqual([12, 0, 12]);
   });
 });

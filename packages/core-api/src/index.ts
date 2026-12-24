@@ -62,7 +62,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   // Each write route and job runs in one unit of work, and a write outside one throws (#3005).
   const prisma = unitOfWorkClient(countingQueries(separateRelationLoads(new PrismaClient())), 'refuse');
   // The event fields this task read lately (#1163): one cache for every field reader and writer, and the routes that forget them.
-  const eventFieldCache = createEventFieldCache(process.env);
+  const eventFieldCache = createEventFieldCache();
   // This task's league membership reads, kept for a short TTL (#1355): every membership adapter reads through it.
   const leagueMembershipCache = new LeagueMembershipCache(readLeagueMembershipCacheTtlMs(process.env), systemClock);
   // Every repository, reader and transaction adapter, built once and handed out as its port (#3004).
