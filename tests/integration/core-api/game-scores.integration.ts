@@ -1248,6 +1248,9 @@ describe('game scores from a provider', () => {
       ['SELECT sport_league_sync_providers', 2],
       ['SELECT sport_leagues', 2],
       ['SELECT sports', 1],
+      // The finals the batch wrote close any FEED_RESULT_NOT_APPLIED on their matches (#3833), in one
+      // write for the batch, however many finals.
+      ['UPDATE provider_sync_findings', 1],
       // Each final's two side scores on its Game 1 (#2046), and the Game's status, one row each.
       ['UPDATE sport_event_round_match_game_side_results', 4],
       ['UPDATE sport_event_round_match_games', 2],
