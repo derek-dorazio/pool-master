@@ -9,6 +9,7 @@
  * No mocks of the database.
  */
 import { expect } from '@jest/globals';
+import type { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { ContestType, ParticipantType, Sport, SportEventStatus, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
@@ -23,6 +24,7 @@ import { copiedScoringConfigurationId } from '../../support/scoring-configuratio
 import { createMatchRow } from '../../support/match-rows';
 import { COVERING_TEMPLATE_KEY } from '../../support/sync-slots';
 import { insertTestSportLeague } from '../../support/test-sport-league';
+import { priceTierSetIn, standardPricingIn } from '../../support/budget-pricing';
 import {
   buildCreateLeaguePayload,
   cleanupTestData,
@@ -51,17 +53,22 @@ beforeEach(() => cleanupTestData());
  * one test cleanup removes, which takes the league with it, so no later suite lists the setup.
  */
 async function survivorLeague() {
+  return coveringLeague({ contestType: ContestType.SURVIVOR, coverageMode: TemplateCoverageMode.FROM_SLOT, seededTemplate: { contestType: ContestType.SURVIVOR, coverageMode: TemplateCoverageMode.FROM_SLOT, sportLeague: { name: 'NFL' } } });
+}
+
+/**
+ * A sport league (football unless `sport` names another) with one test definition and a setup of `contestType` listing it,
+ * its scoring and rules copied from the first seeded setup `seededTemplate` finds.
+ */
+async function coveringLeague(input: { sport?: Sport; contestType: ContestType; coverageMode: TemplateCoverageMode; seededTemplate: Prisma.ContestConfigTemplateWhereInput }) {
   const prisma = getPrisma();
-  const sportLeague = await insertTestSportLeague(prisma, { sport: Sport.FOOTBALL, name: `From Slot ${randomUUID().slice(0, 8)}`, championshipYear: YEAR });
+  const sportLeague = await insertTestSportLeague(prisma, { sport: input.sport ?? Sport.FOOTBALL, name: `From Slot ${randomUUID().slice(0, 8)}`, championshipYear: YEAR });
   const definitionId = await withTestDefinition(prisma, sportLeague.id, LEVEL_TEST_DEFINITION_KEY);
-  const seeded = await prisma.contestConfigTemplate.findFirstOrThrow({
-    where: { contestType: ContestType.SURVIVOR, coverageMode: TemplateCoverageMode.FROM_SLOT, sportLeague: { name: 'NFL' } },
-    orderBy: { templateKey: 'asc' },
-  });
+  const seeded = await prisma.contestConfigTemplate.findFirstOrThrow({ where: input.seededTemplate, orderBy: { templateKey: 'asc' } });
   const template = await prisma.contestConfigTemplate.create({
     data: {
-      sportLeagueId: sportLeague.id, contestType: ContestType.SURVIVOR, coverageMode: TemplateCoverageMode.FROM_SLOT, active: true,
-      templateKey: COVERING_TEMPLATE_KEY, name: 'Survivor', description: 'A test survivor setup.', sortOrder: 1,
+      sportLeagueId: sportLeague.id, contestType: input.contestType, coverageMode: input.coverageMode, active: true,
+      templateKey: COVERING_TEMPLATE_KEY, name: 'Covering setup', description: 'A test setup.', sortOrder: 1,
       scoringConfigurationId: await copiedScoringConfigurationId(prisma, seeded.scoringConfigurationId),
       rulesConfigurationId: await copiedRulesConfigurationId(prisma, seeded.rulesConfigurationId),
     },
@@ -181,6 +188,50 @@ describe('Contest create and open over many events (#3738)', () => {
       rowsShown: (opened) => {
         expect([opened.statusCode, opened.statusCode === 200 ? '' : opened.body]).toEqual([200, '']);
         return opened.json<ContestManagementResponse>().contest.sportEvents.length;
+      },
+    });
+  });
+
+  it('creates a budget contest over 20 priced events with the same statements as over 2: every event\'s cap and prices are read together (#3745)', async () => {
+    await expectSameStatementCount({
+      seed: async (weeks: number) => {
+        const prisma = getPrisma();
+        const { sportLeagueId, templateId } = await coveringLeague({
+          // Every event of the contest covered, scored on finish points as the marathon majors' budget setup is.
+          sport: Sport.RUNNING, contestType: ContestType.BUDGET_PICK, coverageMode: TemplateCoverageMode.ALL_LISTED,
+          seededTemplate: { templateKey: 'wmm-women-budget-top-10' },
+        });
+        const pricing = await standardPricingIn(prisma);
+        const sportEventIds: string[] = [];
+        for (let week = 1; week <= weeks; week += 1) {
+          // A race on a test slot a week apart, four runners on its field, so each race alone fills a roster.
+          const edition = await freshEventEdition(prisma, { sport: Sport.RUNNING, sportLeagueId, championshipYear: YEAR });
+          const seasonSlotId = await testSlotIdIn(prisma, sportLeagueId, edition.sportLeagueSeasonId, new Date(Date.now() + 7 * week * DAY));
+          const { id: eventId } = await createEventOnSlots(prisma, { ...edition, name: `Test race ${randomUUID().slice(0, 8)}`, status: SportEventStatus.SCHEDULED, seasonSlotIds: [seasonSlotId], rounds: 1 });
+          const runners = await prisma.participant.createManyAndReturn({
+            data: ['North', 'South', 'East', 'West'].map((name) => ({ sportLeagueId, name: `${name} ${randomUUID().slice(0, 8)}`, participantType: ParticipantType.INDIVIDUAL })),
+            select: { id: true },
+          });
+          await prisma.sportEventParticipant.createMany({ data: runners.map((runner) => ({ sportEventId: eventId, participantId: runner.id })) });
+          const { sportEventSlotId } = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: eventId, roundNumber: 1 } }, select: { sportEventSlotId: true } });
+          // Every runner priced under the Standard cap.
+          await priceTierSetIn(prisma, sportEventSlotId, pricing);
+          const field = await prisma.sportEventParticipant.findMany({ where: { sportEventId: eventId }, select: { id: true } });
+          await prisma.sportEventSlotParticipantValuation.createMany({ data: field.map((row) => ({ sportEventId: eventId, sportEventSlotId, sportEventParticipantId: row.id, price: 1_000 })) });
+          sportEventIds.push(eventId);
+        }
+        const commissioner = await createTestUser({ displayName: 'Budget Weeks Commissioner' });
+        const league = await getApp().inject({ method: 'POST', url: API_ROUTES.leagues.create, headers: commissioner.headers, payload: buildCreateLeaguePayload(`Budget Weeks ${randomUUID().slice(0, 8)}`) });
+        expect(league.statusCode).toBe(201);
+        return { templateId, sportEventIds, headers: commissioner.headers, leagueId: league.json<LeagueContextResponse>().league.id };
+      },
+      call: (fixture) => getApp().inject({
+        method: 'POST', url: `/api/v1/leagues/${fixture.leagueId}/contests/`, headers: fixture.headers,
+        payload: { name: 'Budget', sportEventIds: fixture.sportEventIds, contestType: ContestType.BUDGET_PICK, templateId: fixture.templateId },
+      }),
+      rowsShown: (created) => {
+        expect([created.statusCode, created.statusCode === 201 ? '' : created.body]).toEqual([201, '']);
+        return created.json<ContestResponse>().contest.sportEvents.length;
       },
     });
   });
