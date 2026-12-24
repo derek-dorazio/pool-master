@@ -1446,9 +1446,12 @@ It runs from `.github/workflows/season-gate.yml`, and its `season-suite` job is 
   `main` locally and runs the checks. `main` is pushed into the branch only when the trial conflicts
   or a check fails on it, because a push restarts all of CI. Then they convert the PR to a draft
   and mark it ready for review (the `land-a-pr` skill, Step 2b). Marking it ready is the pre-merge
-  run: an ordinary pull_request run, the kind `protect-main` counts. Like every pull_request run,
-  it plays the PR merged with `main` as `main` stands at that moment, so it tests what the squash
-  will land without a push. Wait for `season-suite` and every season row on that head to pass,
+  run: an ordinary pull_request run, the kind `protect-main` counts. It plays the PR merged with
+  `main` as of the head's last push, the same `main` the head's other required checks ran against.
+  GitHub doesn't recompute a PR's test merge when `main` moves. That's no weaker than before:
+  the ruleset has never required a branch to be up to date. The local trial merge against current
+  `main` covers the gap, and so does the season run on `main` after the merge, which catches two
+  green PRs that break each other. Wait for `season-suite` and every season row on that head to pass,
   then squash. When the opening run is green on the exact head being merged (nothing pushed since),
   that run counts and the toggle is skipped. A push after the toggle needs the toggle again. A PR
   that goes back to draft for more work runs again when it is marked ready, and that's the

@@ -7,8 +7,9 @@
 # - Marked ready for review: the pre-merge run. Once review has approved and the head is green, the
 #   implementer converts the PR to a draft, marks it ready, waits for `season-suite` on that head,
 #   and squashes (the land-a-pr skill). The run is an ordinary pull_request run, the kind
-#   protect-main counts, and plays the PR merged with main as main stands then, so main is pushed
-#   into the branch only when a local trial merge conflicts or fails a check. An opening run that
+#   protect-main counts. It plays the PR's test merge from the head's last push (GitHub doesn't
+#   recompute it when main moves), the same main the head's other checks ran against; main is
+#   pushed into the branch only when a local trial merge with current main conflicts or fails a check. An opening run that
 #   is green on the exact head being merged counts, and the toggle is skipped. A PR opened as a draft gets its
 #   first run here too, when it is marked ready.
 # - A push to main: the signal after merge, read like any red main (the fix-broken-ci skill).

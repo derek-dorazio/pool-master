@@ -26,7 +26,7 @@ on the pushes in between: run the rows your change reaches locally then
 (`rules/workflow-rules.md` §3). It also runs nightly and by hand: the **Full-season suite**
 workflow (`.github/workflows/season.yml`).
 The pre-merge run starts when the PR is converted to a draft and marked ready again (the
-`land-a-pr` skill, Step 2b). Like any pull_request run, it plays the PR merged with the latest main. CI splits the row files into shards of about 12 minutes each by
+`land-a-pr` skill, Step 2b). Like any pull_request run, it plays the PR merged with main as of the head's last push. CI splits the row files into shards of about 12 minutes each by
 their measured time (`scripts/season-shards.mjs` and the duration sequencer), and each shard runs its
 files one after another, each against its freshly made database. A row file must therefore pass
 after any other in the same run, as it does alone. A row file that runs much past 12 minutes

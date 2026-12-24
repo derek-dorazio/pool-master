@@ -59,15 +59,20 @@ A push to a PR starts no season run, so its head has no `season-suite` check and
 for it (`rules/workflow-rules.md` §6 *The season suite before merge*). Once the approval is in and
 the head is green, do this once:
 
-1. Step 1's local trial merge with main and its checks. Push main into the branch only if the
-   trial conflicts or a check fails on it. A push restarts all of CI, so don't push otherwise.
+1. Step 1's local trial merge with current main and its checks. That's the one case where a push
+   comes before the toggle: if the trial conflicts, or main has since changed a generated file, a
+   migration number or anything else the trial's checks fail on, push main into the branch, let all
+   of CI run on the new head, then do step 3. Otherwise don't push, because a push restarts all of
+   CI.
 2. If the PR's opening season run is green on the exact head being merged, skip to step 4. Check
    it by SHA: `season-suite` on the PR's current head SHA came from that run and passed. "Nothing
    meaningful changed since" doesn't count.
 3. Otherwise convert the PR to a draft, then mark it ready for review. Marking it ready is the
-   pre-merge season run, an ordinary pull_request run. Like every pull_request run, it checks out
-   the PR merged with main as main stands when the event fires, so it plays what the squash will
-   land, and main needs no push into the branch for it:
+   pre-merge season run, an ordinary pull_request run. It checks out the PR's test merge, which
+   GitHub computed at the head's last push. So it plays the PR merged with main as of that push,
+   the same main the head's other required checks ran against, not main as it stands now. GitHub
+   doesn't recompute a PR's test merge when main moves. Step 1's trial merge covers the gap, and so
+   does the season run on main after the merge:
 
    ```sh
    gh api -X POST repos/derek-dorazio/pool-master/pulls/<n>/ccr/convert_to_draft
