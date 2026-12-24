@@ -316,6 +316,8 @@ export function headToHeadSeason(
   };
   /** The games named have kicked off, and with them every game that starts no later. */
   const startNow = (named: readonly DescribedGame[]) => {
+    // A load that states only games called off kicks nothing off.
+    if (named.length === 0) return;
     const starts = events.flatMap((event) => event.matches.flatMap((match) => match.games.filter((game) => named.some((each) => keyOf(each) === keyOf({ eventExternalId: event.externalId, gameExternalId: game.externalId }))).map(startOf)));
     if (starts.length !== named.length) throw new Error('The Season describes no such game to kick off');
     playedOnTo(steps, [...starts].sort().at(-1) ?? '');
