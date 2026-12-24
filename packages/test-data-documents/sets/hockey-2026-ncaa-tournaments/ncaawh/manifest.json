@@ -16,35 +16,35 @@
       "file": "02-field.json"
     },
     {
-      "file": "03-field.json",
+      "file": "03-scores.json",
       "dueAt": "2026-03-13T00:30:00.000Z"
     },
     {
-      "file": "04-scores.json",
+      "file": "04-field.json",
       "dueAt": "2026-03-13T00:30:00.000Z"
     },
     {
-      "file": "05-field.json",
+      "file": "05-scores.json",
       "dueAt": "2026-03-13T01:30:00.000Z"
     },
     {
-      "file": "06-scores.json",
+      "file": "06-field.json",
       "dueAt": "2026-03-13T01:30:00.000Z"
     },
     {
-      "file": "07-field.json",
+      "file": "07-scores.json",
       "dueAt": "2026-03-13T02:30:00.000Z"
     },
     {
-      "file": "08-scores.json",
+      "file": "08-field.json",
       "dueAt": "2026-03-13T02:30:00.000Z"
     },
     {
-      "file": "09-field.json",
+      "file": "09-scores.json",
       "dueAt": "2026-03-14T20:30:00.000Z"
     },
     {
-      "file": "10-scores.json",
+      "file": "10-field.json",
       "dueAt": "2026-03-14T20:30:00.000Z"
     },
     {
@@ -52,11 +52,11 @@
       "dueAt": "2026-03-14T21:30:00.000Z"
     },
     {
-      "file": "12-field.json",
+      "file": "12-scores.json",
       "dueAt": "2026-03-15T00:30:00.000Z"
     },
     {
-      "file": "13-scores.json",
+      "file": "13-field.json",
       "dueAt": "2026-03-15T00:30:00.000Z"
     },
     {
@@ -64,11 +64,11 @@
       "dueAt": "2026-03-20T22:30:00.000Z"
     },
     {
-      "file": "15-field.json",
+      "file": "15-scores.json",
       "dueAt": "2026-03-21T02:00:00.000Z"
     },
     {
-      "file": "16-scores.json",
+      "file": "16-field.json",
       "dueAt": "2026-03-21T02:00:00.000Z"
     },
     {

@@ -22,7 +22,7 @@
  * - **Any replacement** of one game by another, by the rule or an admin, tells the entries that
  *   guessed it (SLOT_TIEBREAKER_GAMES_CHANGED, #2016).
  *
- * Each write tells the event's results changed, so its contests' boards are rebuilt with it.
+ * Each write tells the event's results changed, so its contests' boards, computed on read, show it (#3089).
  */
 
 import type { FastifyBaseLogger } from 'fastify';

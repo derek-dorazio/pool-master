@@ -122,8 +122,8 @@ export interface EventReleaseConsequence extends ConsequenceBase, EventFollowsCo
 /**
  * A root admin's move of one field row's status by hand (#3300): withdrawing it, returning it to
  * the field, or marking it eliminated or disqualified, a family discriminated by the status it moves
- * to. Its result is what the event's contests' boards are computed from, so the move rebuilds the
- * boards of every contest on the event that has one, counted by the filter the rebuild lists them by.
+ * to. Its result is what the event's contests' boards are computed from, so the move shows on the
+ * boards of every contest on the event that has one, counted by the filter that lists them.
  */
 export interface FieldRowStatusConsequence extends ConsequenceBase {
   /** The status the row moves to: one its status may move to (`SPORT_EVENT_PARTICIPANT_STATUS_MOVES`). */

@@ -24,19 +24,19 @@
       "dueAt": "2024-06-29T21:00:00.000Z"
     },
     {
-      "file": "05-field.json",
+      "file": "05-scores.json",
       "dueAt": "2024-06-30T18:00:00.000Z"
     },
     {
-      "file": "06-scores.json",
+      "file": "06-field.json",
       "dueAt": "2024-06-30T18:00:00.000Z"
     },
     {
-      "file": "07-field.json",
+      "file": "07-scores.json",
       "dueAt": "2024-06-30T21:00:00.000Z"
     },
     {
-      "file": "08-scores.json",
+      "file": "08-field.json",
       "dueAt": "2024-06-30T21:00:00.000Z"
     },
     {
@@ -44,11 +44,11 @@
       "dueAt": "2024-07-01T18:00:00.000Z"
     },
     {
-      "file": "10-field.json",
+      "file": "10-scores.json",
       "dueAt": "2024-07-01T21:00:00.000Z"
     },
     {
-      "file": "11-scores.json",
+      "file": "11-field.json",
       "dueAt": "2024-07-01T21:00:00.000Z"
     },
     {
@@ -56,11 +56,11 @@
       "dueAt": "2024-07-02T18:00:00.000Z"
     },
     {
-      "file": "13-field.json",
+      "file": "13-scores.json",
       "dueAt": "2024-07-02T21:00:00.000Z"
     },
     {
-      "file": "14-scores.json",
+      "file": "14-field.json",
       "dueAt": "2024-07-02T21:00:00.000Z"
     },
     {
@@ -68,11 +68,11 @@
       "dueAt": "2024-07-05T18:00:00.000Z"
     },
     {
-      "file": "16-field.json",
+      "file": "16-scores.json",
       "dueAt": "2024-07-05T21:00:00.000Z"
     },
     {
-      "file": "17-scores.json",
+      "file": "17-field.json",
       "dueAt": "2024-07-05T21:00:00.000Z"
     },
     {
@@ -80,11 +80,11 @@
       "dueAt": "2024-07-06T18:00:00.000Z"
     },
     {
-      "file": "19-field.json",
+      "file": "19-scores.json",
       "dueAt": "2024-07-06T21:00:00.000Z"
     },
     {
-      "file": "20-scores.json",
+      "file": "20-field.json",
       "dueAt": "2024-07-06T21:00:00.000Z"
     },
     {
@@ -92,11 +92,11 @@
       "dueAt": "2024-07-09T21:00:00.000Z"
     },
     {
-      "file": "22-field.json",
+      "file": "22-scores.json",
       "dueAt": "2024-07-10T21:00:00.000Z"
     },
     {
-      "file": "23-scores.json",
+      "file": "23-field.json",
       "dueAt": "2024-07-10T21:00:00.000Z"
     },
     {

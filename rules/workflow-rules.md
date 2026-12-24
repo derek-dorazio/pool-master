@@ -1069,8 +1069,15 @@ Required local pre-push commands:
 5. `npm run test:poolmaster:unit`
 6. The integration files the change touches, not the whole suite: each changed or added
    `*.integration.ts`, and the files that exercise a changed repository, service or route
-   (find them by searching `tests/integration` for the changed names). Run them with
-   `npm run test:integration -- <files>`. The full integration suite and
+   (find them by searching `tests/integration` for the changed names). Run them with coverage,
+   then the changed-files mode of the two gates CI runs after its shards, the repository query
+   gate and the coverage floors (repository, and unit plus integration merged):
+   `rm -rf coverage/query-call-sites coverage/service-integration`, then
+   `npm run test:integration -- --coverage --coverageDirectory coverage/service-integration <files>`,
+   then `npm run gates:changed` (it reads item 3's unit coverage too). It judges only the files the
+   branch changes against `main`, from these runs alone, so a changed file that other test files
+   cover can read low here. Then add the test the file lacks, or name the file that covers it in
+   the PR. The full integration suite and
    the repository coverage floor (`coverage:floors:check`) are CI's gate: it runs the suite in
    shards, which takes about an hour end to end when run serially on one machine
    (`docs/CI-AND-QUALITY-GATES.md` *Repository coverage floor*). Run the whole suite locally

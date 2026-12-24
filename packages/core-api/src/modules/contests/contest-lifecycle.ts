@@ -6,8 +6,7 @@
  * through `ContestRepository.moveStatus`, which nothing else calls. The move is described as a
  * `CONTEST_STATUS_CHANGED` domain event, and what follows it (the league's emails) is collected
  * from `DOMAIN_EVENT_HANDLERS` and written in the move's transaction: a contest another caller
- * moved first queues nothing, and one that moves always has its jobs. Every move has at least
- * one: its boards' rebuild, since a contest's status shows on them (#1973).
+ * moved first queues nothing, and one that moves always has its jobs.
  */
 
 import type { ContestRepository, ContestStatusMoveTimes, ContestStatusMoveWrite } from '@poolmaster/shared/db';

@@ -148,7 +148,7 @@ export interface SelectionServiceDeps {
   now: Clock;
   /** The seed a random draw shuffles by (#601); a fresh random one per draw unless given. */
   drawSeed?: () => string;
-  /** What follows an entry's status moving (#1969): its contest's leaderboard rebuild, from the domain event map. */
+  /** What follows an entry's status moving (#1969): the follow-up work the domain event map gives it. */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>;
   logger?: FastifyBaseLogger;
 }

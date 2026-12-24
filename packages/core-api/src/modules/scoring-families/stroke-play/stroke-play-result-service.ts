@@ -554,7 +554,7 @@ export class StrokePlayResultService {
    * entry and its override's actions write, only where the event's place is fed (the entry asks
    * `eventPlaceIsFed` first). A FEED source writes the feed's place a removed correction held out,
    * as the feed's (#3502); a null place clears it, the removal of a fill where the feed had stated
-   * none. The standing keeps its status and totals, and the event's boards are rebuilt with the
+   * none. The standing keeps its status and totals, and the event's results version moves with the
    * write. 409 EVENT_PLACE_NO_STANDING for a row with no standing yet: a place comes with a result.
    */
   async writePlace(sportEventId: string, sportEventParticipantId: string, place: FieldRowPlace | null, source: FactSource, at: Date): Promise<void> {
@@ -580,7 +580,7 @@ export class StrokePlayResultService {
       writtenAt: at,
       enterableFacts: unheldFactsWriteOf(source, at),
     });
-    // The results step rebuilds the event's boards and gives it its new results version (#3113);
+    // The results step gives the event its new results version (#3113), which its boards read;
     // the place as it stands, written again, changes no result and the event keeps its version.
     const moved = standing.position !== (place?.position ?? null) || standing.displayPosition !== (place?.displayPosition ?? null);
     await this.deps.derivations.afterWrite([sportEventId], [], [], moved ? [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }] : []);

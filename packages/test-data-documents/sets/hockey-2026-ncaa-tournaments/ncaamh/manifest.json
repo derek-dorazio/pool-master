@@ -24,19 +24,19 @@
       "dueAt": "2026-03-26T23:30:00.000Z"
     },
     {
-      "file": "05-field.json",
+      "file": "05-scores.json",
       "dueAt": "2026-03-27T00:00:00.000Z"
     },
     {
-      "file": "06-scores.json",
+      "file": "06-field.json",
       "dueAt": "2026-03-27T00:00:00.000Z"
     },
     {
-      "file": "07-field.json",
+      "file": "07-scores.json",
       "dueAt": "2026-03-27T03:25:00.000Z"
     },
     {
-      "file": "08-scores.json",
+      "file": "08-field.json",
       "dueAt": "2026-03-27T03:25:00.000Z"
     },
     {
@@ -48,19 +48,19 @@
       "dueAt": "2026-03-28T00:00:00.000Z"
     },
     {
-      "file": "11-field.json",
+      "file": "11-scores.json",
       "dueAt": "2026-03-28T00:30:00.000Z"
     },
     {
-      "file": "12-scores.json",
+      "file": "12-field.json",
       "dueAt": "2026-03-28T00:30:00.000Z"
     },
     {
-      "file": "13-field.json",
+      "file": "13-scores.json",
       "dueAt": "2026-03-28T03:30:00.000Z"
     },
     {
-      "file": "14-scores.json",
+      "file": "14-field.json",
       "dueAt": "2026-03-28T03:30:00.000Z"
     },
     {
@@ -68,11 +68,11 @@
       "dueAt": "2026-03-28T23:00:00.000Z"
     },
     {
-      "file": "16-field.json",
+      "file": "16-scores.json",
       "dueAt": "2026-03-29T01:30:00.000Z"
     },
     {
-      "file": "17-scores.json",
+      "file": "17-field.json",
       "dueAt": "2026-03-29T01:30:00.000Z"
     },
     {
@@ -80,11 +80,11 @@
       "dueAt": "2026-03-29T21:30:00.000Z"
     },
     {
-      "file": "19-field.json",
+      "file": "19-scores.json",
       "dueAt": "2026-03-30T00:00:00.000Z"
     },
     {
-      "file": "20-scores.json",
+      "file": "20-field.json",
       "dueAt": "2026-03-30T00:00:00.000Z"
     },
     {
@@ -92,11 +92,11 @@
       "dueAt": "2026-04-09T23:30:00.000Z"
     },
     {
-      "file": "22-field.json",
+      "file": "22-scores.json",
       "dueAt": "2026-04-10T03:00:00.000Z"
     },
     {
-      "file": "23-scores.json",
+      "file": "23-field.json",
       "dueAt": "2026-04-10T03:00:00.000Z"
     },
     {

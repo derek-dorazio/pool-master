@@ -218,7 +218,7 @@ export interface SportEventRoundMatchRepository {
   /**
    * Replaces every match of the event with `matches`, each with its two sides and its Game 1
    * (#2007, #2046), all or none. Every round named must exist. Each bracket write takes the
-   * background jobs it causes (the event's leaderboard rebuild, #1466) and writes them with it.
+   * background jobs it causes (#1466) and writes them with it.
    * A feed's write also gives each Game 1 its provider id at the league's mapping, in the same
    * transaction (#3265); the event's old Games go first, so their ids are free again. A match
    * `held` keeps is written in place, its ids kept, and `held`'s named removals go first (#3500).

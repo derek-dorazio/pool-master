@@ -141,7 +141,7 @@ export interface PredictionServiceDeps {
   receipts?: GamePicksReceiptNotice;
   /**
    * What follows a week submitted or sent back to draft (#1946), collected before the write and
-   * written in its transaction: the contest's board rebuild among them (#1435, #1466).
+   * written in its transaction (#1435, #1466).
    */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectEach' | 'collectResults'>;
   /** A pick void's new results version (#3113). */
@@ -676,8 +676,8 @@ export class PredictionService {
     if (context.slate?.waiting === true) throw selectionErrors.slateNotSet(context.sportEvent.id);
 
     // Judged against the picks as they stand under the entry's lock (#1268), so a clear or a
-    // change that committed while this submit waited is judged too. What follows a submit (the
-    // board's rebuild, #1466) is written with it.
+    // change that committed while this submit waited is judged too. What follows a submit
+    // (#1466) is written with it.
     const followUps = await this.weekStatusChanged(context, ContestEntryStatus.DRAFT, ContestEntryStatus.SUBMITTED);
     const { written, week } = await this.deps.predictions.save({
       contestEntryId: context.entry.id,
@@ -715,7 +715,7 @@ export class PredictionService {
 
   /**
    * Voids the picks on the event's games the feed postponed or moved to another slot (#2016), in
-   * every pool that voids them, in one write with the event's board rebuild and one
+   * every pool that voids them, in one write with its follow-up jobs and one
    * `REOPEN_VOIDED_ENTRY_WEEKS` job per contest it voided in (#2916), which sends that contest's
    * weeks the void left short back to DRAFT. The void job's handler: a pick already voided is left
    * alone, so running it again voids nothing and queues nothing. A fixed number of statements,
