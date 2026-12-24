@@ -79,7 +79,7 @@ async function playsToChampion({ set, bracket, seeds, unseeded, matches: matchCo
 
   const offset = await loadedOffsetOf(started.admin, committed);
   const through = committed.documents.reduce((last, { dueAt }) => (dueAt !== null && dueAt > last ? dueAt : last), '');
-  const played = playedThrough(committed, { through, offset, startedAt: new Date(Date.now() - 60_000) });
+  const played = playedThrough(committed, { through, offset, startedAt: new Date(Date.now() - 60_000), loadedAt: new Date() });
   const rows = await sendDocumentSet(played, { client: started.admin, now: () => new Date(Date.parse(through) + offset.weeks * WEEK_MS), firstStartAfterMs: 0, release: true });
   expect(rows.filter((row) => !TAKEN.has(row.outcome)).map((row) => `${row.file} ${row.kind} ${row.outcome} ${row.detail}`)).toEqual([]);
 
