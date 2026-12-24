@@ -169,7 +169,8 @@ describe('SDK Functional: Reseeded bracket', () => {
     // --- The Divisional round is played, which locks Wild Card weekend and the reseed -------------
     await play([{ place: at(2, 1), seed: 1, winnerScore: 27, loserScore: 14 }, { place: at(2, 2), seed: 5, winnerScore: 19, loserScore: 16 }]);
     // The feed's late correction back to the 3 is refused: the 6 has played its next game. The
-    // Wild Card result and the 6's place stand.
+    // Wild Card result and the 6's place stand. Only a log records the refusal today; #3833 reports
+    // it through the API, and this case then asserts that report too.
     await play([{ place: at(1, 2), seed: 3, winnerScore: 31, loserScore: 10 }]);
     const played = await bracketNow();
     expect([winnerOf(played, at(1, 2)), sidesOf(played, at(2, 2))]).toEqual([6, [6, 5]]);
