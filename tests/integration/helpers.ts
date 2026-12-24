@@ -530,8 +530,9 @@ export function integrationEventLifecycle(prisma: AppDatabase = getAppPrisma(), 
  */
 export async function endJobAnswer(run: () => Promise<BackgroundJobAnswer>): Promise<BackgroundJobEnd> {
   const jobs = integrationAdapters().backgroundJobs;
-  // A handler and the jobs its answer queues are one unit of work, as the runner runs them.
-  return asJobUnit(() => viaJobHandler(async () => endOfAnswer(await run(), (requests) => jobs.enqueueAll(requests))));
+  // The run opens its own units, as its handler does under the runner (a job in parts commits each
+  // part alone, and a failed run keeps what its named units wrote); the jobs it answers are queued in one.
+  return viaJobHandler(async () => endOfAnswer(await run(), (requests) => asJobUnit(() => jobs.enqueueAll(requests))));
 }
 
 /**
