@@ -66,6 +66,7 @@ function feedIdOf(participant: { providerMappings: Array<{ externalId: string }>
 }
 
 import { resultsVersionsSince } from '../results-version';
+import { adaptersOver, seedUnit } from '../../support/adapters-over';
 beforeAll(async () => { await setupIntegrationTests(); PROVIDER_ROW_ID = await providerRowIdOf(ProviderCode.BALLDONTLIE); });
 afterAll(async () => {
   const prisma = getPrisma();
@@ -547,9 +548,9 @@ describe('IngestionPersistence', () => {
       const { event, detail, persistence, statuses } = await bowlsHoldingBoth('integration-stale-corrected');
       const admin = (await createTestUser({ isRootAdmin: true })).user;
       const row = await prisma.sportEventParticipant.findFirstOrThrow({ where: { sportEventId: event.id, participant: { providerMappings: { some: { externalId: TEAMS[2] } } } }, select: { id: true } });
-      const correction = await integrationAdapters().adminOverrides.open({
+      const correction = await seedUnit(getPrisma(), () => adaptersOver(getPrisma()).adminOverrides.open({
         subject: { fact: AdminOverrideFact.FIELD_ROW_STATUS, subjectId: row.id }, kind: AdminOverrideKind.CORRECTION, enteredByUserId: admin.id, enteredAt: new Date('2026-12-19T12:00:00.000Z'), note: 'The team still plays its bowl.',
-      });
+      }));
 
       await persistLinked(persistence, detail);
 
@@ -877,9 +878,9 @@ describe('IngestionPersistence', () => {
       const fills: StandingAdminOverride[] = [];
       for (const row of rows) {
         await prisma.sportEventParticipant.update({ where: { id: row.id }, data: { ranking: 7 } });
-        fills.push(await integrationAdapters().adminOverrides.open({
+        fills.push(await seedUnit(getPrisma(), () => adaptersOver(getPrisma()).adminOverrides.open({
           subject: { fact: AdminOverrideFact.FIELD_ROW_RANKING, subjectId: row.id }, kind: AdminOverrideKind.FILL, enteredByUserId: admin.id, enteredAt: new Date('2026-04-20T12:00:00.000Z'), note: 'From the tour\'s own list.',
-        }));
+        })));
       }
       const ranked = (ranking: number) => rankedFieldDetail(externalId, golfers.map((golfer) => rankedGolfer(golfer, ranking)));
       const replacedFindings = () => prisma.providerSyncFinding.count({ where: { adminOverrideId: { in: fills.map((fill) => fill.id) }, kind: ProviderSyncFindingKind.ADMIN_FILL_REPLACED } });
@@ -936,9 +937,9 @@ describe('IngestionPersistence', () => {
       const row = await prisma.sportEventParticipant.findFirstOrThrow({ where: { sportEventId: await eventIdOf(externalId) }, select: { id: true } });
       const admin = (await createTestUser({ isRootAdmin: true })).user;
       await prisma.sportEventParticipant.update({ where: { id: row.id }, data: write });
-      const override = await integrationAdapters().adminOverrides.open({
+      const override = await seedUnit(getPrisma(), () => adaptersOver(getPrisma()).adminOverrides.open({
         subject: { fact, subjectId: row.id }, kind, enteredByUserId: admin.id, enteredAt: new Date('2026-04-20T12:00:00.000Z'), note: 'From the tour\'s own notice.',
-      });
+      }));
       const flagged = () => prisma.providerSyncFinding.count({ where: { adminOverrideId: override.id } });
       return { persistence, detail, golfer, override, flagged };
     }
@@ -978,7 +979,7 @@ describe('IngestionPersistence', () => {
       const { persistence, detail, golfer, override } = await overriddenGolfer('integration-status-after-removal', { status: SportEventParticipantStatus.WITHDRAWN }, AdminOverrideFact.FIELD_ROW_STATUS, AdminOverrideKind.CORRECTION);
       // Set-up: the root admin removed the correction, which wrote the unstated status back (field-row-admin-entries covers the route).
       const sportEventId = await eventIdOf(detail.externalId);
-      expect(await integrationAdapters().adminOverrides.closeByAdmin(override.id, { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: expectDefined(override.enteredByUserId, 'who entered it'), closedAt: new Date(), closedValue: SportEventParticipantStatus.WITHDRAWN })).toBe(true);
+      expect(await asWriteRoute(() => integrationAdapters().adminOverrides.closeByAdmin(override.id, { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: expectDefined(override.enteredByUserId, 'who entered it'), closedAt: new Date(), closedValue: SportEventParticipantStatus.WITHDRAWN }))).toBe(true);
       await getPrisma().sportEventParticipant.updateMany({ where: { sportEventId }, data: { status: SportEventParticipantStatus.ACTIVE } });
 
       await persistLinked(persistence, { ...detail, participants: [{ ...rankedGolfer(golfer), status: SportEventParticipantStatus.WITHDRAWN }] });

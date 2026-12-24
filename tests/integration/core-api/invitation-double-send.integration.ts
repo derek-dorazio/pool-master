@@ -22,6 +22,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
   type TestUserResult,
+  eachCallAsWriteRoute,
 } from '../helpers';
 
 beforeAll(() => setupIntegrationTests());
@@ -136,7 +137,7 @@ describe('sending the same invitation request twice at once', () => {
 });
 
 describe('the pending invitation index', () => {
-  const repository = () => new PrismaLeagueInvitationRepository(getAppPrisma());
+  const repository = () => eachCallAsWriteRoute(new PrismaLeagueInvitationRepository(getAppPrisma()), ['create', 'createMany', 'revokePending']);
   const emailed = (leagueId: string, invitedBy: string, email: string | undefined, inviteType: InviteType = InviteType.EMAIL) => ({
     leagueId,
     email,
@@ -188,7 +189,7 @@ describe('the pending invitation index', () => {
   it('refuses a second pending co-owner invitation to the same address in the league as the pending invitation key, on another team too', async () => {
     const { commissioner, leagueId, squadId } = await leagueWithCommissioner('Owner Index');
     const other = await getPrisma().squad.create({ data: { leagueId, name: 'Other Team', createdBy: commissioner.user.id } });
-    const owners = new PrismaSquadOwnerInvitationRepository(getAppPrisma());
+    const owners = eachCallAsWriteRoute(new PrismaSquadOwnerInvitationRepository(getAppPrisma()), ['create']);
     const invitation = (squad: string) => ({
       leagueId,
       squadId: squad,

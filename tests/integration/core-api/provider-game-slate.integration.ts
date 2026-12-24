@@ -6,7 +6,7 @@ import { PrismaSportEventParticipantRepository, PrismaSportEventRepository, Pris
 import { ProviderLeagueRefusedError, type ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import type { BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, setupIntegrationTests, teardownIntegrationTests, integrationLockTimes, integrationSportEventServices, providerRowIdOf, asRootAdminRequest, integrationAdapters, viaRootAdminWriteRoute, viaScoreSyncUnit } from '../helpers';
+import { asRootAdminRequest, cleanupTestData, createTestUser, eachCallAsWriteRoute, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationAdapters, integrationLockTimes, integrationSportEventServices, providerRowIdOf, setupIntegrationTests, teardownIntegrationTests, viaRootAdminWriteRoute, viaScoreSyncUnit } from '../helpers';
 import { holdSportEventLock, waitsBehind } from '../contest-lock';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -29,6 +29,7 @@ import { dateSyncedSlot } from '../../support/test-slots';
 import { PrismaUpcomingStartsReader } from '../../../packages/core-api/src/adapters/prisma-upcoming-starts-reader';
 import { UpcomingStartsService } from '../../../packages/core-api/src/modules/ingestion/upcoming-starts-service';
 import { FED_FACTS } from '../../support/fed-facts';
+import { adaptersOver, seedUnit } from '../../support/adapters-over';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406). */
 let PROVIDER_ROW_ID: string;
@@ -70,7 +71,7 @@ async function syncedWeek() {
     status: SportEventStatus.DRAFT,
     autoLifecycleEnabled: true,
   });
-  await createRoundRows(getPrisma(), new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: KICKOFF }]);
+  await createRoundRows(getPrisma(), eachCallAsWriteRoute(new PrismaSportEventRoundRepository(getAppPrisma()), ['createMany']), event, [{ roundNumber: 1, scheduledDate: KICKOFF }]);
   // The week's games name their place by the provider's code, which its Season slot maps (#2442).
   const { seasonSlot } = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } });
   await prisma.sportLeagueCompetitionSlotProviderMapping.create({
@@ -141,7 +142,7 @@ async function seatedPlayoff(seated: ReadonlySet<number> = new Set([1, 2, 3, 4])
       select: { id: true, seasonSlot: { select: { id: true, sportLeagueCompetitionSlotId: true, sportLeagueSeasonCompetitionId: true, isTestData: true, definition: { select: { slotKind: true, sportLeagueCompetitionId: true } } } } },
     });
     const seasonSlotOf = new Map(eventSlots.map((eventSlot) => [eventSlot.id, eventSlot.seasonSlot]));
-    await new PrismaSportEventRoundRepository(getAppPrisma()).createMany(eventSlotIds.map((eventSlotId, index) => ({
+    await eachCallAsWriteRoute(new PrismaSportEventRoundRepository(getAppPrisma()), ['createMany']).createMany(eventSlotIds.map((eventSlotId, index) => ({
       sportEventId: event.id, seasonSlotId: seasonSlotOf.get(eventSlotId)?.id ?? '', roundNumber: index + 1, scheduledDate: KICKOFF,
     })));
     const semifinal = eventSlots.map((eventSlot) => eventSlot.seasonSlot).find((slot) => slot.definition.slotKind === 'SEMIFINAL');
@@ -198,7 +199,7 @@ async function codedRound(games: number, { seasonSlate = false }: { seasonSlate?
   });
   const [eventSlotId] = await eventRoundSlots(prisma, event.id, [{ slotKind: 'QUARTERFINAL' }], { isTestData: false });
   const { seasonSlot } = await prisma.sportEventSlot.findUniqueOrThrow({ where: { id: eventSlotId }, select: { seasonSlot: { select: { id: true, sportLeagueCompetitionSlotId: true } } } });
-  await new PrismaSportEventRoundRepository(getAppPrisma()).createMany([{ sportEventId: event.id, seasonSlotId: seasonSlot.id, roundNumber: 1, scheduledDate: KICKOFF }]);
+  await eachCallAsWriteRoute(new PrismaSportEventRoundRepository(getAppPrisma()), ['createMany']).createMany([{ sportEventId: event.id, seasonSlotId: seasonSlot.id, roundNumber: 1, scheduledDate: KICKOFF }]);
   await prisma.sportLeagueCompetitionSlotProviderMapping.create({
     data: { sportLeagueId: sportLeague.id, sportLeagueCompetitionSlotId: seasonSlot.sportLeagueCompetitionSlotId, sportLeagueProviderMappingId, matchType: 'SEASON_PLACE', providerSeasonType: 'POSTSEASON', providerPlace: 1 },
   });
@@ -254,7 +255,7 @@ async function windowedTournament() {
     if (found === undefined) throw new Error('fixture: an event slot is missing');
     return found.seasonSlot;
   });
-  await new PrismaSportEventRoundRepository(getAppPrisma()).createMany(seasonSlots.map((seasonSlot, index) => ({ sportEventId: event.id, seasonSlotId: seasonSlot.id, roundNumber: index + 1, scheduledDate: WINDOWS[0].startsAt })));
+  await eachCallAsWriteRoute(new PrismaSportEventRoundRepository(getAppPrisma()), ['createMany']).createMany(seasonSlots.map((seasonSlot, index) => ({ sportEventId: event.id, seasonSlotId: seasonSlot.id, roundNumber: index + 1, scheduledDate: WINDOWS[0].startsAt })));
   await prisma.sportLeagueCompetitionSlotProviderMapping.createMany({
     data: [
       ...seasonSlots.slice(0, 3).map((seasonSlot) => ({ sportLeagueId: sportLeague.id, sportLeagueCompetitionSlotId: seasonSlot.sportLeagueCompetitionSlotId, sportLeagueProviderMappingId, matchType: 'DATE_WINDOW' as const })),
@@ -262,10 +263,10 @@ async function windowedTournament() {
     ],
   });
   // A root admin enters each matchday's window, tentative until the sync places a game in it.
-  const seasons = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+  const seasons = eachCallAsWriteRoute(new PrismaSportLeagueSeasonRepository(getAppPrisma()), ['setSlotWindow']);
   await Promise.all(WINDOWS.map((window, index) => seasons.setSlotWindow(seasonSlots[index].id, { startsAt: window.startsAt, endsAt: window.endsAt, status: SlotWindowStatus.TENTATIVE })));
   // The windows confirmed, as the events sync confirms a window its provider's games fall in.
-  await new PrismaSportLeagueSeasonRepository(getAppPrisma()).recordSyncedSlots({ eventSlots: [], slotDates: [], confirmedWindows: WINDOWS.map((_, index) => seasonSlots[index].id), startFills: { at: new Date(), effects: [] } });
+  await eachCallAsWriteRoute(new PrismaSportLeagueSeasonRepository(getAppPrisma()), ['setSlotWindow']).recordSyncedSlots({ eventSlots: [], slotDates: [], confirmedWindows: WINDOWS.map((_, index) => seasonSlots[index].id), startFills: { at: new Date(), effects: [] } });
   const teams = ['Argentina', 'Brazil', 'France', 'Japan'].map((name) => `${externalId}-${name}`);
   const participants = await prisma.participant.createManyAndReturn({ data: teams.map((name) => ({ sportLeagueId: sportLeague.id, name, participantType: 'TEAM' as const })) });
   await prisma.participantProviderMapping.createMany({ data: participants.map((participant) => ({ participantId: participant.id, sportLeagueId: sportLeague.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM' as const, externalId: participant.name })) });
@@ -316,7 +317,7 @@ async function reseededPlayoff() {
   const eventSlotIds = await eventRoundSlots(prisma, event.id, [{ slotKind: 'QUARTERFINAL', pairing: 'RESEEDED' }, { slotKind: 'SEMIFINAL' }, { slotKind: 'FINAL', isNeutralSite: true }], { isTestData: false });
   const eventSlots = await prisma.sportEventSlot.findMany({ where: { id: { in: eventSlotIds } }, select: { id: true, seasonSlot: { select: { id: true, sportLeagueCompetitionSlotId: true } } } });
   const seasonSlotOf = new Map(eventSlots.map((eventSlot) => [eventSlot.id, eventSlot.seasonSlot]));
-  await new PrismaSportEventRoundRepository(getAppPrisma()).createMany(eventSlotIds.map((eventSlotId, index) => ({
+  await eachCallAsWriteRoute(new PrismaSportEventRoundRepository(getAppPrisma()), ['createMany']).createMany(eventSlotIds.map((eventSlotId, index) => ({
     sportEventId: event.id, seasonSlotId: seasonSlotOf.get(eventSlotId)?.id ?? '', roundNumber: index + 1, scheduledDate: new Date(KICKOFF.getTime() + index * WEEK),
   })));
   // Each round's games name it by the provider's code, which its Season slot maps (#2442).
@@ -962,7 +963,7 @@ describe('Provider game slate (#1728)', () => {
     const eventSlotIds = await eventRoundSlots(prisma, event.id, [{ slotKind: 'SEMIFINAL', pairing: 'RESEEDED' }, { slotKind: 'FINAL', isNeutralSite: true }], { isTestData: false });
     const eventSlots = await prisma.sportEventSlot.findMany({ where: { id: { in: eventSlotIds } }, select: { id: true, seasonSlot: { select: { id: true, sportLeagueCompetitionSlotId: true, definition: { select: { sportLeagueCompetitionId: true } } } } } });
     const seasonSlotOf = new Map(eventSlots.map((eventSlot) => [eventSlot.id, eventSlot.seasonSlot]));
-    await new PrismaSportEventRoundRepository(getAppPrisma()).createMany(eventSlotIds.map((eventSlotId, index) => ({
+    await eachCallAsWriteRoute(new PrismaSportEventRoundRepository(getAppPrisma()), ['createMany']).createMany(eventSlotIds.map((eventSlotId, index) => ({
       sportEventId: event.id, seasonSlotId: seasonSlotOf.get(eventSlotId)?.id ?? '', roundNumber: index + 1, scheduledDate: new Date(KICKOFF.getTime() + index * 14 * 24 * HOUR),
     })));
     await prisma.sportLeagueCompetitionSlotProviderMapping.createMany({
@@ -1554,9 +1555,9 @@ describe('Provider game slate (#1728)', () => {
       const rowOf = async (seed: number) => (await prisma.sportEventParticipant.findFirstOrThrow({ where: { sportEventId: event.id, participantId: participantOf.get(seed) ?? '' }, select: { id: true } })).id;
       const [heldRow, freeRow] = [await rowOf(3), await rowOf(2)];
       const admin = await createTestUser({ isRootAdmin: true });
-      const override = await integrationAdapters().adminOverrides.open({
+      const override = await seedUnit(getPrisma(), () => adaptersOver(getPrisma()).adminOverrides.open({
         subject: { fact: AdminOverrideFact.FIELD_ROW_SEED, subjectId: heldRow }, kind: 'FILL', enteredByUserId: admin.user.id, enteredAt: new Date(), note: 'The league published the seed.',
-      });
+      }));
       const slot = await seats.seasonSlotSeats(semifinal.id);
       const seatOf = (seed: number) => slot.seats.find((each) => each.seed === seed)?.id ?? '';
 

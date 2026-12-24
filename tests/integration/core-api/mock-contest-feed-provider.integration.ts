@@ -40,9 +40,10 @@ import {
   integrationSyncFindings,
   integrationSettlementWiring, integrationAdapters,
   integrationEventDerivations, providerRowIdOf,
-  asRootAdminRequest,
   viaFieldSyncUnit,
   integrationJobUnitOfWork,
+  viaRootAdminWriteRoute,
+  asJobUnit,
 } from '../helpers';
 import { startMockContestFeedProvider } from '../mock-contest-feed-provider-helper';
 import { feedScopeOf, linkedProviderEvent, providerEventWhere } from '../../support/event-edition';
@@ -62,12 +63,13 @@ import { golfRoundsOf } from '../../support/live-score-rounds';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
-import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { dateSyncedSlot } from '../../support/test-slots';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 import { selectSyncProvider } from '../../support/league-sync';
 import { providerRowsReading } from '../../support/provider-rows-reading';
+import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
+import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -760,7 +762,7 @@ describe('mock contest feed provider event-first verification', () => {
       CHECK_PROVIDER_FINDINGS: () => Promise.resolve(DISCARD_BACKGROUND_JOB),
     });
     const syncTick = runnableSweep((sweeps) => new SyncTick({ sweeps,
-      unitOfWork: passThroughUnitOfWork,
+      unitOfWork: new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK),
       sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       dueWork,
       jobHistory: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())),
@@ -810,7 +812,7 @@ describe('mock contest feed provider event-first verification', () => {
       },
     }));
 
-    await viaSweep(() => syncTick.tick());
+    await viaSweep(() => asJobUnit(() => syncTick.tick()));
     await runner.drain();
     const scheduledRuns = await waitForScheduledProviderSyncRuns(BALLDONTLIE_TEST_PROVIDER_ID, 1);
 
@@ -953,7 +955,7 @@ describe('mock contest feed provider event-first verification', () => {
 
     // Live scores are accepted only while the event is in progress, and the provider never
     // moves its status (#435): the admin starts it.
-    await asRootAdminRequest(() => eventLifecycleService.applySportEventStatusTransition({
+    await viaRootAdminWriteRoute(() => eventLifecycleService.applySportEventStatusTransition({
       sportEventId: event.id,
       toStatus: 'IN_PROGRESS',
       actor: { type: 'ROOT_ADMIN' },
