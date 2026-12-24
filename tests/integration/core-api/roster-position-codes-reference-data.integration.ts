@@ -51,6 +51,19 @@ describe('Reference data position provider codes', () => {
     expect(unmapped).toEqual(Object.fromEntries(recorded.map(({ league }) => [league, []])));
   });
 
+  it('has a row for every position code MLS\'s recorded team roster sends, so its roster sync opens no unmapped-position warning (#3878)', async () => {
+    const { response } = z.object({ response: z.object({ data: z.array(z.object({ position_abbreviation: z.string().nullable() })) }) })
+      .parse(JSON.parse(readFileSync(resolve(BALLDONTLIE_FIXTURE_DIR, 'mls/recorded-rosters-2025.json'), 'utf8')));
+    const sent = new Set(response.data.flatMap((entry) => (entry.position_abbreviation === null ? [] : [entry.position_abbreviation])));
+    const seeded = new Set((await getPrisma().sportLeaguePositionProviderMapping.findMany({
+      where: { sportLeagueProviderMapping: { providerLeague: { provider: { code: ProviderCode.BALLDONTLIE }, code: 'mls' } } },
+      select: { providerCode: true },
+    })).map((row) => row.providerCode));
+
+    expect([...sent].sort()).toEqual(['D', 'F', 'G', 'M']);
+    expect([...sent].filter((code) => !seeded.has(code))).toEqual([]);
+  });
+
   it('has a row for every position code the NFL players endpoint sends past its recorded page, so an NFL roster sync opens no unmapped-position warning (#3721)', async () => {
     // Read from BALLDONTLIE's /nfl/v1/players for the 14 teams of the 2025 playoffs, 6,556 players,
     // on 2026-12-23. WLB and LCB (one player each, named only by their code) are left out: the

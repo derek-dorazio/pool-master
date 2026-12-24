@@ -4,6 +4,8 @@ import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ing
 import {
   soccerMatchListSchema,
   soccerMatchSchema,
+  soccerRosterListSchema,
+  soccerRosterSchema,
   soccerTeamListSchema,
   soccerTeamSchema,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/soccer-contract';
@@ -33,6 +35,8 @@ const fixtures: Array<[file: string, document: string, path: string, read: () =>
   ['epl/teams-2026.json', 'epl', BALLDONTLIE_PATHS.epl.teams, () => readBalldontlieFixture('epl', 'teams-2026.json'), soccerTeamListSchema],
   ['epl/matches-2026.json', 'epl', BALLDONTLIE_PATHS.epl.games, () => readBalldontlieFixture('epl', 'matches-2026.json'), soccerMatchListSchema],
   ['mls/recorded-teams-2025.json', 'mls', BALLDONTLIE_PATHS.mls.teams, () => readRecordedResponse('mls', 'recorded-teams-2025.json'), soccerTeamListSchema],
+  ['mls/recorded-rosters-2025.json', 'mls', BALLDONTLIE_PATHS.mls.rosters, () => readRecordedResponse('mls', 'recorded-rosters-2025.json'), soccerRosterListSchema],
+  ['epl/recorded-rosters-2025.json', 'epl', BALLDONTLIE_PATHS.epl.rosters, () => readRecordedResponse('epl', 'recorded-rosters-2025.json'), soccerRosterListSchema],
 ];
 
 /** A component's properties, as the schema the adapter reads names them, from one document. */
@@ -59,6 +63,7 @@ describe('BALLDONTLIE contract of the soccer leagues read by matchweek', () => {
     it.each([
       ['SoccerMatch', soccerMatchSchema],
       ['SoccerTeam', soccerTeamSchema],
+      ['SoccerRoster', soccerRosterSchema],
       ['Pagination', balldontliePaginationSchema],
     ])('documents every field read from %s with a type, nullability and value set the adapter accepts', (component, adapterSchema) => {
       const ours = z.toJSONSchema(adapterSchema, { io: 'input' }) as Record<string, unknown>;
@@ -83,6 +88,7 @@ describe('BALLDONTLIE contract of the soccer leagues read by matchweek', () => {
   it.each([
     ['SoccerMatch', soccerMatchSchema],
     ['SoccerTeam', soccerTeamSchema],
+    ['SoccerRoster', soccerRosterSchema],
   ])('finds the Premier League and MLS documents describing every field the shared reader reads from %s the same way', (component, adapterSchema) => {
     expect(readFields('mls', component, adapterSchema)).toEqual(readFields('epl', component, adapterSchema));
   });
