@@ -401,9 +401,10 @@ describe('Loading the NFL playoffs test seed through the admin API', () => {
     });
     const applied = await loadSportData(nflSeed(), { getClient, now, mode: LoadMode.APPLY, resultsThrough: EVERY_GAME_PLAYED });
     // Every team, and each roster player a box score names (#2031) bound to its feed id; no player rows
-    // to pick from, as the league has no player-pick template, and the three box scores entered.
+    // to pick from, as the league has no player-pick template, and every game's box score entered.
+    // Mason Rudolph's BALLDONTLIE id is the Packers' too: a feed numbers teams and players apart (#3721).
     expect(counts(applied)).toEqual({
-      'SPORT_LEAGUE SKIP': 1, 'PLAYER ADD': 50, 'PLAYER UPDATE': 50, 'PLAYER CONFLICT': 1, 'EVENT ADD': 1, 'FIELD ADD': 1, 'BRACKET ADD': 1, 'BOX_SCORE ADD': 1,
+      'SPORT_LEAGUE SKIP': 1, 'PLAYER ADD': 159, 'PLAYER UPDATE': 159, 'PLAYER CONFLICT': 1, 'EVENT ADD': 1, 'FIELD ADD': 1, 'BRACKET ADD': 1, 'BOX_SCORE ADD': 1,
       // The run's own league has no playing positions, so it takes no test data roster (#3225).
       'ROSTER SKIP': 1,
     });

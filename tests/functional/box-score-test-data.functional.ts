@@ -45,7 +45,9 @@ const created = { sportEventIds: new Set<string>() };
 const originalSeasons = new Map<string, string | null>();
 let admin: RegisteredUserContext;
 
-beforeAll(async () => {
+// A root admin's limit is per caller and per route each minute, and one file's roster can take most
+// of a minute's participant creates, so each file is loaded by a root admin of its own.
+beforeEach(async () => {
   admin = await buildRegisteredUser({ displayName: 'Box Score Loader' });
   await promoteToRootAdmin(admin);
 });

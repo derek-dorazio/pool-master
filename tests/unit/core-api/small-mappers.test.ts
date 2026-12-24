@@ -39,14 +39,14 @@ import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../../support/points-pro
 import { toAuthResponse, toTokenRefreshResponse } from '../../../packages/core-api/src/mappers/auth.mapper';
 import { toLeaguePaymentListResponse, toUserPaymentListResponse } from '../../../packages/core-api/src/mappers/billing.mapper';
 import {
-  toBracketLeaderboardSnapshotResponse,
+  toBracketLeaderboardReadResponse,
 } from '../../../packages/core-api/src/mappers/bracket-leaderboard.mapper';
 import { toEmailTestResponseDto } from '../../../packages/core-api/src/mappers/email-test.mapper';
 import { toGamePickPreviewResponse, toGamePicksResponse } from '../../../packages/core-api/src/mappers/game-picks.mapper';
 import { mapGolfRoundScorePreviewToDto } from '../../../packages/core-api/src/mappers/golf-scores.mapper';
 import { toLeagueDto } from '../../../packages/core-api/src/mappers/leagues.mapper';
 import { toLeaguePlanUsageResponse, toPlanFeatureGroupDtos } from '../../../packages/core-api/src/mappers/plans.mapper';
-import { toPickEmLeaderboardResponse, toPickEmLeaderboardSnapshotResponse, type PickEmLeaderboardEntryRow } from '../../../packages/core-api/src/mappers/pick-em-leaderboard.mapper';
+import { toPickEmLeaderboardResponse, toPickEmLeaderboardReadResponse, type PickEmLeaderboardEntryRow } from '../../../packages/core-api/src/mappers/pick-em-leaderboard.mapper';
 import { mapRaceResultPreviewToDto } from '../../../packages/core-api/src/mappers/race-results.mapper';
 import { toSelectionGroupDto } from '../../../packages/core-api/src/mappers/selections.mapper';
 import {
@@ -57,7 +57,7 @@ import {
 } from '../../../packages/core-api/src/mappers/sport-catalog.mapper';
 import { mapSportEventRoundMatchToDto } from '../../../packages/core-api/src/mappers/sport-event-matches.mapper';
 import { toSquaresBoardResponse } from '../../../packages/core-api/src/mappers/squares.mapper';
-import { toSurvivorLeaderboardResponse, toSurvivorLeaderboardSnapshotResponse } from '../../../packages/core-api/src/mappers/survivor-leaderboard.mapper';
+import { toSurvivorLeaderboardResponse, toSurvivorLeaderboardReadResponse } from '../../../packages/core-api/src/mappers/survivor-leaderboard.mapper';
 import type { GolfScorePreviewRow } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
 import type { PlanEntitlements } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import type { ParticipantRowResolution } from '../../../packages/core-api/src/modules/sport-catalog/participant-row-resolver';
@@ -468,14 +468,14 @@ describe('sport catalog mappers', () => {
 });
 
 describe('the stored leaderboards answer with the board they hold', () => {
-  it('a bracket, pick\'em and survivor snapshot each answers with its board unchanged', () => {
+  it('a bracket, pick\'em and survivor leaderboard read each answers with its board unchanged', () => {
     const bracket = buildBracketLeaderboard();
     const pickEm = buildPickEmLeaderboard();
     const survivor = buildSurvivorLeaderboard();
 
-    expect(toBracketLeaderboardSnapshotResponse({ board: bracket })).toBe(bracket);
-    expect(toPickEmLeaderboardSnapshotResponse({ board: pickEm })).toBe(pickEm);
-    expect(toSurvivorLeaderboardSnapshotResponse({ board: survivor })).toBe(survivor);
+    expect(toBracketLeaderboardReadResponse({ board: bracket })).toBe(bracket);
+    expect(toPickEmLeaderboardReadResponse({ board: pickEm })).toBe(pickEm);
+    expect(toSurvivorLeaderboardReadResponse({ board: survivor })).toBe(survivor);
   });
 });
 

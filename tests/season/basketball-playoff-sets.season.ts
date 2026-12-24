@@ -11,7 +11,7 @@ import {
 } from '@poolmaster/contract/sdk';
 import { ContestFormat, ContestStatus, ContestType } from '@poolmaster/shared/domain';
 import { sendDocumentSet, SendOutcome, type DocumentSet } from '@poolmaster/test-data-documents';
-import { loadCommittedSet, loadedBoxScoreLines, playCommittedSet, statedBoxScoreLines } from './committed-set';
+import { loadCommittedSet, loadedBoxScoreLines, openFindingsLeft, playCommittedSet, statedBoxScoreLines } from './committed-set';
 import { must } from './harness';
 import { contestFromSetup, enter, entrySlotOf, SCHEDULE_AHEAD_MS, seasonCast } from './journey';
 import { SeasonRun } from './run';
@@ -43,6 +43,7 @@ async function loadedPlayoffs(folder: string): Promise<{ committed: DocumentSet;
 /** Plays the set to its last document; each Game then holds exactly the box score lines its documents state (#2031). */
 async function playedToTheEnd(committed: DocumentSet, sportLeagueId: string): Promise<void> {
   await playCommittedSet(started().admin, committed, new Date(Date.now() - 60_000));
+  expect(await openFindingsLeft(started().admin)).toEqual([]);
   expect(await loadedBoxScoreLines(sportLeagueId)).toEqual(statedBoxScoreLines(committed));
 }
 

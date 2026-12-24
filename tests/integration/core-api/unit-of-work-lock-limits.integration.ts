@@ -14,6 +14,7 @@ import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import {
   JOB_UNIT_OF_WORK,
+  logUnitOfWorkFailuresTo,
   ROUTE_UNIT_OF_WORK,
   unitOfWork,
   unitOfWorkClient,
@@ -27,6 +28,7 @@ import { PrismaBackgroundJobRepository } from '../../../packages/core-api/src/ad
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { asTestLaidJob, jobHandlers, testCurrentJobStart, testJobStarts } from '../../support/in-memory-background-jobs';
 import { fakeLogger } from '../../support/fake-logger';
+import { lockedSweeps } from '../../../packages/core-api/src/core/locked-sweep';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 
 /** These apps register no auth guard, so no request has a signed-in actor whose row the unit would hold. */
@@ -250,5 +252,104 @@ describe('unit of work lock and connection limits (#3071)', () => {
     // Every connection the pool hands out afterwards reads the default.
     const after = await Promise.all(Array.from({ length: 5 }, () => getPrisma().$queryRaw<Array<{ value: string }>>`SELECT current_setting('lock_timeout') AS value`));
     expect(after.flat().map(({ value }) => value)).toEqual(Array.from({ length: 5 }, () => '0'));
+  });
+});
+
+/** The threshold the unit of work warns at, as the rule states it: 3 seconds, below a write route's 5 second lock wait. */
+const SLOW_AFTER_MS = 3_000;
+
+describe('a unit of work that holds its transaction past the slow threshold (#3739)', () => {
+  /** The process clock, which a test moves on inside a unit in place of waiting out the threshold. */
+  let skippedMs = 0;
+  /** What each `unitOfWork.slow` warning said, in order. */
+  let slow: Array<Readonly<Record<string, unknown>>> = [];
+  const slowUnits = () => slow;
+  const holdPastThreshold = async (email: string): Promise<void> => {
+    await refusing.emailSuppression.create({ data: { email, suppressionReason: EmailSuppressionReason.BOUNCE } });
+    skippedMs += SLOW_AFTER_MS;
+  };
+
+  beforeEach(() => {
+    slow = [];
+    logUnitOfWorkFailuresTo({
+      error: ({ err }) => { throw err; },
+      warn: ({ action, data }) => { if (action === 'unitOfWork.slow') slow.push(data); },
+    });
+    const clock = performance.now.bind(performance);
+    jest.spyOn(performance, 'now').mockImplementation(() => clock() + skippedMs);
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+    logUnitOfWorkFailuresTo(fakeLogger());
+  });
+
+  it('warns of a write route\'s slow unit by its method and route pattern, and says nothing of a quick request to the same route', async () => {
+    const app = await appWithRoutes(ROUTE_UNIT_OF_WORK, (routes) => {
+      routes.post<{ Params: { label: string }; Querystring: { slow?: string } }>('/suppressions/:label', async (request) => {
+        const email = `${request.params.label}${DOMAIN}`;
+        if (request.query.slow === undefined) await refusing.emailSuppression.create({ data: { email, suppressionReason: EmailSuppressionReason.BOUNCE } });
+        else await holdPastThreshold(email);
+        return { ok: true };
+      });
+    });
+    try {
+      expect((await app.inject({ method: 'POST', url: '/suppressions/quick-route' })).statusCode).toBe(200);
+      expect(slowUnits()).toEqual([]);
+
+      expect((await app.inject({ method: 'POST', url: '/suppressions/slow-route?slow=1' })).statusCode).toBe(200);
+    } finally {
+      await app.close();
+    }
+
+    expect(slowUnits()).toEqual([expect.objectContaining({ entry: 'route', name: 'POST /suppressions/:label', slowAfterMs: SLOW_AFTER_MS })]);
+    // The slow unit still committed: the warning reports it, and refuses nothing.
+    expect(await suppressed(`slow-route${DOMAIN}`)).toBe(true);
+  });
+
+  it('warns of a job\'s slow part by the job\'s type, the part and the job\'s event, and not of its quick part or closing write', async () => {
+    const sportEventId = randomUUID();
+    const jobs = new PrismaBackgroundJobRepository(refusing, dueRowClaimsOver(refusing));
+    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
+    const runner = new BackgroundJobRunner({ starts: testJobStarts, now: () => new Date(),
+      unitOfWork: new PrismaUnitOfWork(refusing, JOB_UNIT_OF_WORK),
+      jobs,
+      logger: fakeLogger(),
+      handlers: jobHandlers({
+        RELEASE_SPORT_EVENT: {
+          parts: () => Promise.resolve({
+            parts: [
+              { name: 'quick', write: async () => { await refusing.emailSuppression.create({ data: { email: addressOf('quick-part'), suppressionReason: EmailSuppressionReason.BOUNCE } }); } },
+              { name: 'slow', write: () => holdPastThreshold(addressOf('slow-part')) },
+            ],
+            close: () => Promise.resolve({ changedCount: 2 }),
+          }),
+        },
+      }),
+      abandonedRuns: { failRunsOfJob: async () => 0 },
+    });
+    await unitOfWork(refusing, () => queue.enqueueAll([asTestLaidJob(() => releaseSportEventJob(queue, sportEventId))]), JOB_UNIT_OF_WORK);
+
+    await runner.drain();
+
+    const job = await getPrisma().backgroundJob.findFirstOrThrow({ where: { sportEventId }, select: { id: true, status: true } });
+    expect(job.status).toBe(BackgroundJobStatus.SUCCEEDED);
+    expect(slowUnits()).toEqual([expect.objectContaining({ entry: 'job', name: 'RELEASE_SPORT_EVENT', part: 'slow', jobId: job.id, sportEventId })]);
+    await getPrisma().backgroundJob.deleteMany({ where: { sportEventId } });
+  });
+
+  it('warns of a sweep\'s slow run by the sweep\'s label', async () => {
+    const email = addressOf('slow-sweep');
+    const sweep = lockedSweeps(testJobStarts)({
+      lockKey: 'slow-unit-test-sweep',
+      jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
+      unitOfWork: new PrismaUnitOfWork(refusing, JOB_UNIT_OF_WORK),
+      intervalMs: 60_000,
+      label: 'slow unit test sweep',
+    }, () => holdPastThreshold(email));
+
+    await sweep.run();
+
+    expect(slowUnits()).toEqual([expect.objectContaining({ entry: 'sweep', name: 'slow unit test sweep' })]);
+    expect(await suppressed(email)).toBe(true);
   });
 });

@@ -1,7 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import {
-  addEventParticipants,
-  createParticipant,
   getEvent,
   getSeasonSeedGroups,
   getSeasonSlotBracketSeats,
@@ -11,16 +9,16 @@ import {
   setSeasonSlotPlayInLinks,
   setSeasonTeams,
   updateEventParticipants,
+  type Client,
 } from '@poolmaster/contract/sdk';
 import { ProviderSyncFindingKind, ProviderSyncFindingStatus, Sport } from '@poolmaster/shared/domain';
 import { SeasonSeedGroupListResponseSchema, SeasonSlotBracketSeatsResponseSchema, SeasonTeamListResponseSchema } from '@poolmaster/shared/dto';
-import { buildRegisteredUser, createTestEvent, promoteToRootAdmin, roundSlotDefinitionIds } from './builders';
+import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
-import { sportRowKeys } from '../support/sport-rows';
-import { insertTestSportLeague } from '../support/test-sport-league';
-import { deleteTestSportLeagues } from '../support/test-slots';
+import { unmappedRoundSlotsFor, unmappedSlotFor, type TestRoundDefinition } from '../support/sync-slots';
+import { deleteTestDataLeagues, headToHeadSeason, loadedEventId, testDataCalendar, testDataLeague, weekOfGames, type TestDataLeague } from '../support/test-data-league';
 
 // A root admin sets a postseason's Season slot bracket seats over HTTP (#2182, #2053) where the feed
 // sends no seed: the seats dialog's read names each seat with the Season teams its group allows, a
@@ -29,105 +27,120 @@ import { deleteTestSportLeagues } from '../support/test-slots';
 // the Season and a released event are refused. A league whose provider sends no seeds has none to
 // load (10h.2c.4). A play-in slot's links send its winner into a main-round seat, which then holds
 // no team of its own (10h.2f.2).
+//
+// Each league is the test's own and takes its Season from loaded documents (#3290): a week whose
+// games name the Season's teams, and a postseason whose teams are still to come, as a game feed
+// states a bracket before its seeds are set. The documents carry no seats, so every seat is empty
+// until the root admin fills it.
 
 const RUN = `bracket-seats-${Date.now()}`;
 const TEAMS = ['Owls', 'Hawks', 'Crows', 'Doves'];
-const ROUND_SLOTS = [{ slotKind: 'SEMIFINAL', key: `SEAT_SF_${randomUUID().slice(0, 8).toUpperCase()}` }, { slotKind: 'FINAL', key: `SEAT_F_${randomUUID().slice(0, 8).toUpperCase()}` }] as const;
-const created = { sportEventIds: new Set<string>(), participantIds: new Set<string>(), sportLeagueIds: new Set<string>() };
+/** Seeds 1 v 4 and 2 v 3, each as `[seed, matchNumber, startingSideNumber]`. */
+const SEMIFINAL_SEATS = [[1, 1, 1], [4, 1, 2], [2, 2, 1], [3, 2, 2]] as const;
+const leagueIds = new Set<string>();
 
 afterAll(async () => {
   const db = getFunctionalPrisma();
-  const eventIds = [...created.sportEventIds];
   await cleanupFunctionalData();
-  if (eventIds.length) {
-    await db.providerSyncFinding.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventParticipant.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventRound.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
-  }
-  if (created.sportLeagueIds.size) {
-    await db.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { sportLeagueId: { in: [...created.sportLeagueIds] } }, data: { seasonTeamId: null } });
+  if (leagueIds.size) {
+    await db.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { sportLeagueId: { in: [...leagueIds] } }, data: { seasonTeamId: null } });
     // A group seeding one conference holds its conference: it goes before the league's conferences do,
     // and its seats, Season and definition, go before it.
-    const conferenceGroupIds = (await db.sportLeagueCompetitionSeedGroup.findMany({ where: { sportLeagueId: { in: [...created.sportLeagueIds] }, conferenceId: { not: null } }, select: { id: true } })).map((group) => group.id);
-    await db.sportLeagueSeasonCompetitionSlotBracketSeat.deleteMany({ where: { sportLeagueId: { in: [...created.sportLeagueIds] } } });
+    const conferenceGroupIds = (await db.sportLeagueCompetitionSeedGroup.findMany({ where: { sportLeagueId: { in: [...leagueIds] }, conferenceId: { not: null } }, select: { id: true } })).map((group) => group.id);
+    await db.sportLeagueSeasonCompetitionSlotBracketSeat.deleteMany({ where: { sportLeagueId: { in: [...leagueIds] } } });
     await db.sportLeagueCompetitionSlotBracketSeat.deleteMany({ where: { seedGroupId: { in: conferenceGroupIds } } });
-    await db.sportLeagueCompetitionSeedGroup.deleteMany({ where: { sportLeagueId: { in: [...created.sportLeagueIds] }, conferenceId: { not: null } } });
+    await db.sportLeagueCompetitionSeedGroup.deleteMany({ where: { sportLeagueId: { in: [...leagueIds] }, conferenceId: { not: null } } });
   }
-  if (created.participantIds.size) await db.participant.deleteMany({ where: { id: { in: [...created.participantIds] } } });
-  if (created.sportLeagueIds.size) await deleteTestSportLeagues(db, [...created.sportLeagueIds]);
+  await deleteTestDataLeagues(db);
   await disconnectFunctionalPrisma();
 });
 
 let leagueCount = 0;
-const PLAY_IN_SLOTS = [{ slotKind: 'PLAY_IN', key: `SEAT_PI_${randomUUID().slice(0, 8).toUpperCase()}` }, ...ROUND_SLOTS] as const;
+
+/** A postseason round a league plays: its slot definition. */
+type LeagueRound = { slotKind: TestRoundDefinition['slotKind']; key: string; definitionId: string; sportLeagueCompetitionId: string };
+
+/**
+ * A basketball league of the test's own that takes test data, with a week of its regular season
+ * and the postseason `rounds`, each seated as given: what a migration and the Season's start give
+ * a league with a bracket.
+ */
+async function postseasonLeague(label: string, rounds: readonly TestRoundDefinition[]): Promise<{ league: TestDataLeague; weekKey: string; rounds: LeagueRound[] }> {
+  const db = getFunctionalPrisma();
+  const league = await testDataLeague(db, { sport: Sport.BASKETBALL, name: `${label} League ${RUN} ${String(++leagueCount)}` });
+  leagueIds.add(league.sportLeagueId);
+  const { sportLeagueId, seasonId } = league;
+  const { key: weekKey } = await unmappedSlotFor(db, { sportLeagueId, seasonIds: [seasonId], weekNumber: 1 });
+  const keys = await unmappedRoundSlotsFor(db, { sportLeagueId, seasonIds: [seasonId], competitionCode: 'PLAYOFFS', rounds });
+  const leagueRounds: LeagueRound[] = [];
+  for (const [index, key] of keys.entries()) {
+    const definition = await db.sportLeagueCompetitionSlot.findFirstOrThrow({ where: { sportLeagueId, key }, select: { id: true, sportLeagueCompetitionId: true } });
+    leagueRounds.push({ slotKind: expectDefined(rounds[index]).slotKind, key, definitionId: definition.id, sportLeagueCompetitionId: definition.sportLeagueCompetitionId });
+  }
+  return { league, weekKey, rounds: leagueRounds };
+}
 
 /** A league's four-team postseason with one league-wide seed group: 1 v 4 and 2 v 3 in the semifinal, as a migration seats it. */
-async function seatedLeague(): Promise<string> {
-  const db = getFunctionalPrisma();
-  await db.sport.upsert({ where: { sport: Sport.BASKETBALL }, create: { sport: Sport.BASKETBALL, ...sportRowKeys(Sport.BASKETBALL) }, update: {} });
-  const { id: sportLeagueId } = await insertTestSportLeague(db, { sport: Sport.BASKETBALL, name: `Seat League ${RUN} ${String(++leagueCount)}` });
-  created.sportLeagueIds.add(sportLeagueId);
-  const [semifinalId] = await roundSlotDefinitionIds(sportLeagueId, ROUND_SLOTS);
-  const { sportLeagueCompetitionId } = await db.sportLeagueCompetitionSlot.findUniqueOrThrow({ where: { id: semifinalId }, select: { sportLeagueCompetitionId: true } });
-  const group = await db.sportLeagueCompetitionSeedGroup.create({
-    data: { sportLeagueId, sportLeagueCompetitionId, code: 'LEAGUE', name: 'League', description: 'The whole league, seeded as one.', orderIndex: 1, namedPerSeason: false },
-  });
-  await db.sportLeagueCompetitionSlotBracketSeat.createMany({
-    data: [[1, 1, 1], [4, 1, 2], [2, 2, 1], [3, 2, 2]].map(([seed, matchNumber, startingSideNumber]) => ({
-      sportLeagueCompetitionId, sportLeagueCompetitionSlotId: semifinalId, seedGroupId: group.id, seed, matchNumber, startingSideNumber,
+const seatedLeague = (label: string) => postseasonLeague(label, [{ slotKind: 'SEMIFINAL', seats: SEMIFINAL_SEATS }, { slotKind: 'FINAL' }]);
+
+/** How many games each kind of round these four-team brackets play has. */
+const GAMES_OF_ROUND: Partial<Record<TestRoundDefinition['slotKind'], number>> = { PLAY_IN: 1, SEMIFINAL: 2, FINAL: 1 };
+
+/**
+ * Loads the league's Season: a week whose games name `teams` (an even number of them, each in its
+ * conference where it has one), which makes them the Season's teams, and the postseason, a round
+ * a day from the first, with every team still to come but the pairs `named` states by round kind
+ * and game. `field` names the teams the feed has in the postseason's field so far; by default it
+ * states none. Answers the postseason event, the slot it plays each round kind in, and each team's id.
+ */
+async function loadPostseason(
+  a: Client,
+  from: Awaited<ReturnType<typeof postseasonLeague>>,
+  input: { teams: readonly { name: string; conferenceCode?: string }[]; field?: readonly string[]; named?: readonly { slotKind: TestRoundDefinition['slotKind']; game: number; teams: readonly [string, string] }[] },
+) {
+  const { league, weekKey, rounds } = from;
+  const calendar = testDataCalendar();
+  const idOf = (name: string) => name.toLowerCase();
+  const week = weekOfGames({ externalId: 'week-1', name: 'Week 1', slotKey: weekKey, teams: input.teams.map((team) => idOf(team.name)), kickoffs: input.teams.slice(0, input.teams.length / 2).map((_, index) => calendar.at(0, 17 + index)) });
+  const pairOf = (slotKind: string, game: number) => input.named?.find((named) => named.slotKind === slotKind && named.game === game)?.teams.map(idOf) ?? [null, null];
+  const postseason = {
+    externalId: 'postseason',
+    name: `Playoffs ${RUN}`,
+    slotKeys: rounds.map((round) => round.key),
+    startDay: calendar.day(2),
+    endDay: calendar.day(2 + rounds.length - 1),
+    field: (input.field ?? []).map((name) => ({ externalId: idOf(name) })),
+    matches: rounds.flatMap((round, roundIndex) => Array.from({ length: expectDefined(GAMES_OF_ROUND[round.slotKind], round.slotKind) }, (_, index) => {
+      const [homeTeam = null, awayTeam = null] = pairOf(round.slotKind, index + 1);
+      return { slotKey: round.key, games: [{ externalId: `${round.slotKind} game ${String(index + 1)}`, gameNumber: 1, start: { at: calendar.at(2 + roundIndex, 17 + index) }, homeTeam, awayTeam }] };
     })),
-  });
-  return sportLeagueId;
+  };
+  await headToHeadSeason(league, calendar, { teams: input.teams.map((team) => ({ externalId: idOf(team.name), name: `${team.name} ${RUN}`, ...(team.conferenceCode !== undefined && { conferenceCode: team.conferenceCode }) })), events: [week, postseason] }).load(a);
+  const eventId = await loadedEventId(a, league, postseason.externalId);
+  // The loaded event plays a slot of its own for each round, with the round's seats copied to it, every one empty.
+  const { slots } = expectDefined((await getEvent({ client: a, path: { eventId } })).data).event;
+  const slotOf = (slotKind: TestRoundDefinition['slotKind']) => ({ id: expectDefined(slots.find((slot) => slot.slotKind === slotKind), slotKind).id });
+  // The Season's teams, as the seats read offers them by name.
+  const offered = expectDefined((await getSeasonSlotBracketSeats({ client: a, path: { seasonSlotId: slotOf('SEMIFINAL').id } })).data).slot.teams;
+  const teamIds = input.teams.map((team) => expectDefined(offered.find((each) => each.name === `${team.name} ${RUN}`), team.name).participantId);
+  return { eventId, slotOf, teamIds };
 }
 
 describe('SDK Functional: a Season slot\'s bracket seats', () => {
-  it('lets a root admin fill a draft\'s empty Season seats from the bracket, keeping a warning open until every seat holds a team and giving each seated team its seat\'s seed, and refuses a team twice, a team outside the Season, a seat of another slot, an announcement in the future, a Season team listed twice or with a division but no conference, a seed load for a league whose provider sends none, and a released event', async () => {
+  it('lets a root admin fill a draft\'s empty Season seats from the bracket, keeping a warning open until every seat holds a team and giving each seated team its seat\'s seed, and refuses a team twice, a team outside the Season, a seat of another slot, an announcement in the future, a seed load for a league whose provider sends none, and a released event', async () => {
     const db = getFunctionalPrisma();
     const admin = await buildRegisteredUser({ displayName: 'Seats Admin' });
     await promoteToRootAdmin(admin);
     const a = admin.client;
-    const sportLeagueId = await seatedLeague();
-    const teamIds: string[] = [];
-    for (const team of TEAMS) {
-      const id = expectDefined((await createParticipant({ client: a, body: { sportLeagueId, participantType: 'TEAM', name: `${team} ${RUN}` } })).data).participant.id;
-      created.participantIds.add(id);
-      teamIds.push(id);
-    }
-    const teamOf = (team: string) => expectDefined(teamIds[TEAMS.indexOf(team)], team);
-    const event = await createTestEvent({
-      client: a,
-      body: { sportLeagueId, championshipYear: 2099, name: `Playoffs ${RUN}`, startDate: '2099-04-18T17:00:00.000Z', roundSlots: ROUND_SLOTS, autoLifecycleEnabled: false },
+    // The feed states the Season's four teams by its week and has three of them in the playoffs so far, Hawks and
+    // Crows by the semifinal it has announced; Doves reaches the field only by its seat.
+    const { eventId, slotOf, teamIds } = await loadPostseason(a, await seatedLeague('Seat'), {
+      teams: TEAMS.map((name) => ({ name })),
+      field: TEAMS.slice(0, 3),
+      named: [{ slotKind: 'SEMIFINAL', game: 2, teams: ['Hawks', 'Crows'] }],
     });
-    const eventId = expectDefined(event.data, JSON.stringify(event.error)).event.id;
-    created.sportEventIds.add(eventId);
-    const [semifinal, final] = expectDefined(event.data).event.slots;
-    // The Season's teams, each in its conference: the teams a root admin can seat.
-    const { sportLeagueSeasonId } = await db.sportEvent.findUniqueOrThrow({ where: { id: eventId }, select: { sportLeagueSeasonId: true } });
-    const conference = await db.sportLeagueConference.create({ data: { sportLeagueId, code: 'ALL', name: 'All teams', description: 'Every team of the test league.', displayOrder: 1 } });
-    const seasonId = expectDefined(sportLeagueSeasonId, 'the event\'s Season');
-    // A test league has no team sync, so a root admin sets its Season's teams (10h.2c.5).
-    const seasonTeams = await setSeasonTeams({ client: a, path: { sportLeagueSeasonId: seasonId }, body: { teams: teamIds.map((participantId) => ({ participantId, conferenceId: conference.id, divisionId: null })) } });
-    const byTeam = (left: string, right: string) => left.localeCompare(right);
-    expect(expectMatchesSchema(SeasonTeamListResponseSchema, seasonTeams.data).teams.map((team) => `${team.participantId} ${team.conferenceId}`).sort(byTeam))
-      .toEqual(teamIds.map((participantId) => `${participantId} ${conference.id}`).sort(byTeam));
-    expectFunctionalError(
-      await setSeasonTeams({ throwOnError: false, client: a, path: { sportLeagueSeasonId: seasonId }, body: { teams: [{ participantId: randomUUID(), conferenceId: conference.id, divisionId: null }] } }),
-      { status: 422, code: 'SEASON_TEAM_NOT_IN_LEAGUE' },
-    );
-    expectFunctionalError(
-      await setSeasonTeams({ throwOnError: false, client: a, path: { sportLeagueSeasonId: seasonId }, body: { teams: [{ participantId: teamIds[0], conferenceId: randomUUID(), divisionId: null }] } }),
-      { status: 422, code: 'SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE' },
-    );
-    expectFunctionalError(
-      await setSeasonTeams({ throwOnError: false, client: a, path: { sportLeagueSeasonId: seasonId }, body: { teams: [teamIds[0], teamIds[0]].map((participantId) => ({ participantId, conferenceId: conference.id, divisionId: null })) } }),
-      { status: 422, code: 'SEASON_TEAM_LISTED_TWICE' },
-    );
-    expectFunctionalError(
-      await setSeasonTeams({ throwOnError: false, client: a, path: { sportLeagueSeasonId: seasonId }, body: { teams: [{ participantId: teamIds[0], conferenceId: null, divisionId: randomUUID() }] } }),
-      { status: 422, code: 'SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE' },
-    );
-    await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: teamIds.slice(0, 3) } });
+    const teamOf = (team: string) => expectDefined(teamIds[TEAMS.indexOf(team)], team);
+    const [semifinal, final] = [slotOf('SEMIFINAL'), slotOf('FINAL')];
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
     const rowOf = (team: string) => expectDefined(field.find((row) => row.participant.name === `${team} ${RUN}`), team).id;
 
@@ -215,25 +228,54 @@ describe('SDK Functional: a Season slot\'s bracket seats', () => {
     );
   });
 
+  // The root admin's Season team route, which the old test data loader set a Season's teams by: it and this test go
+  // with that loader (#3290). A loaded league's Season teams are the teams its feed's games name.
+  it('lets a root admin set a Season\'s teams, each in a conference of its league, and refuses a team outside the league, a conference outside it, a team listed twice and a division with no conference', async () => {
+    const db = getFunctionalPrisma();
+    const admin = await buildRegisteredUser({ displayName: 'Season Teams Admin' });
+    await promoteToRootAdmin(admin);
+    const a = admin.client;
+    const seated = await seatedLeague('Teams');
+    const { sportLeagueId, seasonId } = seated.league;
+    const { teamIds } = await loadPostseason(a, seated, { teams: TEAMS.map((name) => ({ name })) });
+    const conference = await db.sportLeagueConference.create({ data: { sportLeagueId, code: 'ALL', name: 'All teams', description: 'Every team of the test league.', displayOrder: 1 } });
+    const seasonTeams = await setSeasonTeams({ client: a, path: { sportLeagueSeasonId: seasonId }, body: { teams: teamIds.map((participantId) => ({ participantId, conferenceId: conference.id, divisionId: null })) } });
+    const byTeam = (left: string, right: string) => left.localeCompare(right);
+    expect(expectMatchesSchema(SeasonTeamListResponseSchema, seasonTeams.data).teams.map((team) => `${team.participantId} ${team.conferenceId}`).sort(byTeam))
+      .toEqual(teamIds.map((participantId) => `${participantId} ${conference.id}`).sort(byTeam));
+    expectFunctionalError(
+      await setSeasonTeams({ throwOnError: false, client: a, path: { sportLeagueSeasonId: seasonId }, body: { teams: [{ participantId: randomUUID(), conferenceId: conference.id, divisionId: null }] } }),
+      { status: 422, code: 'SEASON_TEAM_NOT_IN_LEAGUE' },
+    );
+    expectFunctionalError(
+      await setSeasonTeams({ throwOnError: false, client: a, path: { sportLeagueSeasonId: seasonId }, body: { teams: [{ participantId: teamIds[0], conferenceId: randomUUID(), divisionId: null }] } }),
+      { status: 422, code: 'SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE' },
+    );
+    expectFunctionalError(
+      await setSeasonTeams({ throwOnError: false, client: a, path: { sportLeagueSeasonId: seasonId }, body: { teams: [teamIds[0], teamIds[0]].map((participantId) => ({ participantId, conferenceId: conference.id, divisionId: null })) } }),
+      { status: 422, code: 'SEASON_TEAM_LISTED_TWICE' },
+    );
+    expectFunctionalError(
+      await setSeasonTeams({ throwOnError: false, client: a, path: { sportLeagueSeasonId: seasonId }, body: { teams: [{ participantId: teamIds[0], conferenceId: null, divisionId: randomUUID() }] } }),
+      { status: 422, code: 'SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE' },
+    );
+  });
+
   it('lets a root admin name a seed group for the Season, shows that name on the seats read, corrects it after release, and refuses a group listed twice, one of another competition and one not named each Season', async () => {
     const db = getFunctionalPrisma();
     const admin = await buildRegisteredUser({ displayName: 'Region Names Admin' });
     await promoteToRootAdmin(admin);
     const a = admin.client;
-    const sportLeagueId = await seatedLeague();
+    const seated = await seatedLeague('Named');
+    const { sportLeagueId } = seated.league;
     // The league's group becomes one named each Season, as a migration marks March Madness's regions.
     const { id: regionId } = await db.sportLeagueCompetitionSeedGroup.findFirstOrThrow({ where: { sportLeagueId, code: 'LEAGUE' }, select: { id: true } });
     const region = await db.sportLeagueCompetitionSeedGroup.update({ where: { id: regionId }, data: { namedPerSeason: true } });
     const fixed = await db.sportLeagueCompetitionSeedGroup.create({
       data: { sportLeagueId, sportLeagueCompetitionId: region.sportLeagueCompetitionId, code: 'FIXED', name: 'Fixed', description: 'A group whose name holds every Season.', orderIndex: 2, namedPerSeason: false },
     });
-    const event = await createTestEvent({
-      client: a,
-      body: { sportLeagueId, championshipYear: 2099, name: `Named Playoffs ${RUN}`, startDate: '2099-04-18T17:00:00.000Z', roundSlots: ROUND_SLOTS, autoLifecycleEnabled: false },
-    });
-    const eventId = expectDefined(event.data, JSON.stringify(event.error)).event.id;
-    created.sportEventIds.add(eventId);
-    const [semifinal] = expectDefined(event.data).event.slots;
+    const { eventId, slotOf } = await loadPostseason(a, seated, { teams: TEAMS.map((name) => ({ name })) });
+    const semifinal = slotOf('SEMIFINAL');
     const path = { seasonSlotId: semifinal.id };
 
     const listed = expectMatchesSchema(SeasonSeedGroupListResponseSchema, (await getSeasonSeedGroups({ client: a, path })).data).groups;
@@ -267,38 +309,15 @@ describe('SDK Functional: a Season slot\'s bracket seats', () => {
     const admin = await buildRegisteredUser({ displayName: 'Play-in Admin' });
     await promoteToRootAdmin(admin);
     const a = admin.client;
-    await db.sport.upsert({ where: { sport: Sport.BASKETBALL }, create: { sport: Sport.BASKETBALL, ...sportRowKeys(Sport.BASKETBALL) }, update: {} });
-    const { id: sportLeagueId } = await insertTestSportLeague(db, { sport: Sport.BASKETBALL, name: `Play-in League ${RUN}` });
-    created.sportLeagueIds.add(sportLeagueId);
-    const [playInId, semifinalId] = await roundSlotDefinitionIds(sportLeagueId, PLAY_IN_SLOTS);
-    const { sportLeagueCompetitionId } = await db.sportLeagueCompetitionSlot.findUniqueOrThrow({ where: { id: semifinalId }, select: { sportLeagueCompetitionId: true } });
-    const group = await db.sportLeagueCompetitionSeedGroup.create({
-      data: { sportLeagueId, sportLeagueCompetitionId, code: 'LEAGUE', name: 'League', description: 'The whole league, seeded as one.', orderIndex: 1, namedPerSeason: false },
-    });
     // Seeds 1 to 4 start the semifinal; the play-in game's two seats have no seed line of their own.
+    const seated = await postseasonLeague('Play-in', [{ slotKind: 'PLAY_IN' }, { slotKind: 'SEMIFINAL', seats: SEMIFINAL_SEATS }, { slotKind: 'FINAL' }]);
+    const playInRound = expectDefined(seated.rounds.find((round) => round.slotKind === 'PLAY_IN'));
     await db.sportLeagueCompetitionSlotBracketSeat.createMany({
-      data: [
-        ...[[1, 1, 1], [4, 1, 2], [2, 2, 1], [3, 2, 2]].map(([seed, matchNumber, startingSideNumber]) => ({
-          sportLeagueCompetitionId, sportLeagueCompetitionSlotId: semifinalId, seedGroupId: group.id, seed, matchNumber, startingSideNumber,
-        })),
-        ...[1, 2].map((startingSideNumber) => ({ sportLeagueCompetitionId, sportLeagueCompetitionSlotId: playInId, seedGroupId: null, seed: null, matchNumber: 1, startingSideNumber })),
-      ],
+      data: [1, 2].map((startingSideNumber) => ({ sportLeagueCompetitionId: playInRound.sportLeagueCompetitionId, sportLeagueCompetitionSlotId: playInRound.definitionId, seedGroupId: null, seed: null, matchNumber: 1, startingSideNumber })),
     });
-    const teamIds: string[] = [];
-    for (const team of [...TEAMS, 'Wrens']) {
-      const id = expectDefined((await createParticipant({ client: a, body: { sportLeagueId, participantType: 'TEAM', name: `${team} ${RUN}` } })).data).participant.id;
-      created.participantIds.add(id);
-      teamIds.push(id);
-    }
-    const event = await createTestEvent({
-      client: a,
-      body: { sportLeagueId, championshipYear: 2099, name: `Play-in Playoffs ${RUN}`, startDate: '2099-04-18T17:00:00.000Z', roundSlots: PLAY_IN_SLOTS, autoLifecycleEnabled: false },
-    });
-    const eventId = expectDefined(event.data, JSON.stringify(event.error)).event.id;
-    created.sportEventIds.add(eventId);
-    const [playIn, semifinal] = expectDefined(event.data).event.slots;
-    const { sportLeagueSeasonId } = await db.sportEvent.findUniqueOrThrow({ where: { id: eventId }, select: { sportLeagueSeasonId: true } });
-    await setSeasonTeams({ client: a, path: { sportLeagueSeasonId: expectDefined(sportLeagueSeasonId) }, body: { teams: teamIds.map((participantId) => ({ participantId, conferenceId: null, divisionId: null })) } });
+    // Wrens is the fifth team, in the play-in game; Larks only makes the week's last pair, and takes no seat.
+    const { eventId, slotOf, teamIds } = await loadPostseason(a, seated, { teams: [...TEAMS, 'Wrens', 'Larks'].map((name) => ({ name })) });
+    const [playIn, semifinal] = [slotOf('PLAY_IN'), slotOf('SEMIFINAL')];
 
     const mainSeats = expectDefined((await getSeasonSlotBracketSeats({ client: a, path: { seasonSlotId: semifinal.id } })).data).slot.seats;
     const seatOf = (seed: number) => expectDefined(mainSeats.find((seat) => seat.seed === seed), `seed ${String(seed)}`).id;
@@ -338,7 +357,6 @@ describe('SDK Functional: a Season slot\'s bracket seats', () => {
       path: { seasonSlotId: playIn.id },
       body: { seats: playInSeats.map((seat, index) => ({ seatId: seat.id, participantId: expectDefined(teamIds[3 + index]) })) },
     });
-    await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: teamIds } });
     const checks = expectDefined((await getEvent({ client: a, path: { eventId } })).data).event.releaseChecks ?? [];
     expect(checks.find((check) => check.key === 'SEATS_FILLED')).toMatchObject({ passed: true, value: { emptySeats: 0 } });
   });
@@ -350,11 +368,10 @@ describe('SDK Functional: a seat whose group the Season sets (10h.3a)', () => {
     const admin = await buildRegisteredUser({ displayName: 'Thirds Admin' });
     await promoteToRootAdmin(admin);
     const a = admin.client;
-    await db.sport.upsert({ where: { sport: Sport.BASKETBALL }, create: { sport: Sport.BASKETBALL, ...sportRowKeys(Sport.BASKETBALL) }, update: {} });
-    const { id: sportLeagueId } = await insertTestSportLeague(db, { sport: Sport.BASKETBALL, name: `Thirds League ${RUN}` });
-    created.sportLeagueIds.add(sportLeagueId);
-    const [semifinalId] = await roundSlotDefinitionIds(sportLeagueId, ROUND_SLOTS);
-    const { sportLeagueCompetitionId } = await db.sportLeagueCompetitionSlot.findUniqueOrThrow({ where: { id: semifinalId }, select: { sportLeagueCompetitionId: true } });
+    const seated = await postseasonLeague('Thirds', [{ slotKind: 'SEMIFINAL' }, { slotKind: 'FINAL' }]);
+    const { sportLeagueId } = seated.league;
+    const semifinalRound = expectDefined(seated.rounds.find((round) => round.slotKind === 'SEMIFINAL'));
+    const { definitionId: semifinalId, sportLeagueCompetitionId } = semifinalRound;
     const group = async (code: string, orderIndex: number) => db.sportLeagueCompetitionSeedGroup.create({
       data: { sportLeagueId, sportLeagueCompetitionId, code, name: code, description: `Group ${code}.`, orderIndex, namedPerSeason: false },
     });
@@ -370,21 +387,11 @@ describe('SDK Functional: a seat whose group the Season sets (10h.3a)', () => {
         sportLeagueCompetitionId, sportLeagueCompetitionSlotId: semifinalId, seedGroupId: seedGroupId as string | null, seed: seed as number, matchNumber: matchNumber as number, startingSideNumber: startingSideNumber as number,
       })),
     });
-    const teamIds: string[] = [];
-    for (const team of TEAMS) {
-      const id = expectDefined((await createParticipant({ client: a, body: { sportLeagueId, participantType: 'TEAM', name: `${team} thirds ${RUN}` } })).data).participant.id;
-      created.participantIds.add(id);
-      teamIds.push(id);
-    }
-    const event = await createTestEvent({
-      client: a,
-      body: { sportLeagueId, championshipYear: 2099, name: `Thirds ${RUN}`, startDate: '2099-04-18T17:00:00.000Z', roundSlots: ROUND_SLOTS, autoLifecycleEnabled: false },
-    });
-    const eventId = expectDefined(event.data, JSON.stringify(event.error)).event.id;
-    created.sportEventIds.add(eventId);
-    const [semifinal] = expectDefined(event.data).event.slots;
-    const { sportLeagueSeasonId } = await db.sportEvent.findUniqueOrThrow({ where: { id: eventId }, select: { sportLeagueSeasonId: true } });
-    await setSeasonTeams({ client: a, path: { sportLeagueSeasonId: expectDefined(sportLeagueSeasonId, 'the event\'s Season') }, body: { teams: teamIds.map((participantId, index) => ({ participantId, conferenceId: index === 3 ? northConference.id : null, divisionId: null })) } });
+    // The feed states the fourth team in the north conference and the others in the south, which seeds no group:
+    // a feed places every team of a league with conferences in one.
+    await db.sportLeagueConference.create({ data: { sportLeagueId, code: 'SOUTH', name: 'South', description: 'The south conference.', displayOrder: 2 } });
+    const { slotOf, teamIds } = await loadPostseason(a, seated, { teams: TEAMS.map((name, index) => ({ name, conferenceCode: index === 3 ? 'NORTH' : 'SOUTH' })) });
+    const semifinal = slotOf('SEMIFINAL');
 
     const seats = expectMatchesSchema(SeasonSlotBracketSeatsResponseSchema, (await getSeasonSlotBracketSeats({ client: a, path: { seasonSlotId: semifinal.id } })).data).slot;
     const inBracketOrder = [...seats.seats].sort((left, right) => (left.matchNumber ?? 0) - (right.matchNumber ?? 0) || (left.seed ?? 0) - (right.seed ?? 0));
@@ -430,11 +437,10 @@ describe('SDK Functional: the teams each Season seat offers (#3295)', () => {
     const admin = await buildRegisteredUser({ displayName: 'Choices Admin' });
     await promoteToRootAdmin(admin);
     const a = admin.client;
-    await db.sport.upsert({ where: { sport: Sport.BASKETBALL }, create: { sport: Sport.BASKETBALL, ...sportRowKeys(Sport.BASKETBALL) }, update: {} });
-    const { id: sportLeagueId } = await insertTestSportLeague(db, { sport: Sport.BASKETBALL, name: `Choices League ${RUN}` });
-    created.sportLeagueIds.add(sportLeagueId);
-    const [semifinalId] = await roundSlotDefinitionIds(sportLeagueId, ROUND_SLOTS);
-    const { sportLeagueCompetitionId } = await db.sportLeagueCompetitionSlot.findUniqueOrThrow({ where: { id: semifinalId }, select: { sportLeagueCompetitionId: true } });
+    const seated = await postseasonLeague('Choices', [{ slotKind: 'SEMIFINAL' }, { slotKind: 'FINAL' }]);
+    const { sportLeagueId } = seated.league;
+    const semifinalRound = expectDefined(seated.rounds.find((round) => round.slotKind === 'SEMIFINAL'));
+    const { definitionId: semifinalId, sportLeagueCompetitionId } = semifinalRound;
     // Two conferences, each a seed group whose seats take only its own teams, as the AFC and NFC seed the NFL's.
     const conference = async (code: string, order: number) => {
       const row = await db.sportLeagueConference.create({ data: { sportLeagueId, code, name: code, description: `The ${code} conference.`, displayOrder: order } });
@@ -449,24 +455,10 @@ describe('SDK Functional: the teams each Season seat offers (#3295)', () => {
         sportLeagueCompetitionId, sportLeagueCompetitionSlotId: semifinalId, seedGroupId: seedGroupId as string, seed: seed as number, matchNumber: matchNumber as number, startingSideNumber: startingSideNumber as number,
       })),
     });
-    const teamIds: string[] = [];
-    for (const team of TEAMS) {
-      const id = expectDefined((await createParticipant({ client: a, body: { sportLeagueId, participantType: 'TEAM', name: `${team} choices ${RUN}` } })).data).participant.id;
-      created.participantIds.add(id);
-      teamIds.push(id);
-    }
-    const event = await createTestEvent({
-      client: a,
-      body: { sportLeagueId, championshipYear: 2099, name: `Choices ${RUN}`, startDate: '2099-04-18T17:00:00.000Z', roundSlots: ROUND_SLOTS, autoLifecycleEnabled: false },
-    });
-    const eventId = expectDefined(event.data, JSON.stringify(event.error)).event.id;
-    created.sportEventIds.add(eventId);
-    const [semifinal] = expectDefined(event.data).event.slots;
-    const { sportLeagueSeasonId } = await db.sportEvent.findUniqueOrThrow({ where: { id: eventId }, select: { sportLeagueSeasonId: true } });
-    // Owls and Hawks play in the east, Crows and Doves in the west.
+    // Owls and Hawks play in the east, Crows and Doves in the west, as the feed states each team's conference.
+    const { slotOf, teamIds } = await loadPostseason(a, seated, { teams: TEAMS.map((name, index) => ({ name, conferenceCode: index < 2 ? 'EAST' : 'WEST' })) });
+    const semifinal = slotOf('SEMIFINAL');
     const [owls, hawks, crows, doves] = teamIds;
-    const conferenceOf = new Map([[owls, east.conferenceId], [hawks, east.conferenceId], [crows, west.conferenceId], [doves, west.conferenceId]]);
-    await setSeasonTeams({ client: a, path: { sportLeagueSeasonId: expectDefined(sportLeagueSeasonId, 'the event\'s Season') }, body: { teams: teamIds.map((participantId) => ({ participantId, conferenceId: expectDefined(conferenceOf.get(participantId)), divisionId: null })) } });
     const choicesBySeed = (slot: { seats: { seedGroupId: string | null; seed: number | null; choices: { participantId: string }[] }[] }) => slot.seats.map((seat) => [
       seat.seedGroupId === east.groupId ? 'EAST' : 'WEST', seat.seed, seat.choices.map((team) => team.participantId).sort(),
     ]);

@@ -23,13 +23,11 @@ import {
 } from '@poolmaster/contract/sdk';
 import { awaitJobsIdle, must, sleep } from './harness';
 import { addSyncedSeason, asksAboutSchedule, awaitJob, awaitPickRoom, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, pickRoster, seasonCast, settledWinners, keysLeaning, kickOffNow, SCHEDULE_AHEAD_MS, type CastLeague, openFindings, pickBySeed, seasonSlots, syncAndRelease, syncEvents, syncField, syncScores, type Member, type SeasonSlot, type SyncedLeague } from './journey';
+import { busyWeekKickoffs } from './busy-week';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { SeriesWorld, type SeriesDialect, type SeriesGameRow, type SeriesTeam } from './world/series-world';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-/** The busy week's day, in a calendar week that has ended; the run's Season starts before it (#3265, #3278). */
-const BUSY_WEEK_DAYS_AGO = 10;
 const SEASON_STARTS_DAYS_AGO = 14;
 
 /** The slot kinds a postseason plays, in the order it plays them: a wave is one kind's matches. */
@@ -124,9 +122,9 @@ async function playOn(active: SeasonRun, world: SeriesWorld, { dialect, rosterSe
   // week's event a pair meets twice and a team plays three times. A Clutch Card league reads a
   // finished week's Games for its players' ratings, so a later events sync makes the week's event,
   // still a draft, and its Games take the feed's finals (#3278).
-  const busyDay = new Date(Date.now() - BUSY_WEEK_DAYS_AGO * DAY_MS);
   const [first, second, third] = world.teams;
-  const busyWeek = [[first, second], [second, first], [second, third]].map(([home, visitor], index) => world.schedule(year, 'regular', home, visitor, new Date(busyDay.getTime() + index * 60 * 60 * 1000)));
+  const kickoffs = busyWeekKickoffs(new Date(), 3);
+  const busyWeek = [[first, second], [second, first], [second, third]].map(([home, visitor], index) => world.schedule(year, 'regular', home, visitor, kickoffs[index]));
   for (const game of busyWeek) world.finish(game, 80, 70);
   const picksPlayers = Object.keys(clutchCards).length > 0;
   // The roster and box score syncs every minute, so a Clutch Card's players and stats are read in time.
