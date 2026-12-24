@@ -53,6 +53,35 @@ changed code the branch touches, the whole gate set (`rules/workflow-rules.md` �
 Local Validation Before Push*). Lint reads the whole program, so a rule can fail on the merge
 while passing on both sides. If the merge changed anything, push it and wait for CI.
 
+## Step 2b — the season suite on the head that merges
+
+A push to a PR starts no season run, so its head has no `season-suite` check and the merge waits
+for it (`rules/workflow-rules.md` §6 *The season suite before merge*). Once the approval is in and
+the head is green, do this once:
+
+1. Step 1's local trial merge with main and its checks. Push main into the branch only if the
+   trial conflicts or a check fails on it. A push restarts all of CI, so don't push otherwise.
+2. If the PR's opening season run is green on the exact head being merged, skip to step 4. Check
+   it by SHA: `season-suite` on the PR's current head SHA came from that run and passed. "Nothing
+   meaningful changed since" doesn't count.
+3. Otherwise convert the PR to a draft, then mark it ready for review. Marking it ready is the
+   pre-merge season run, an ordinary pull_request run. Like every pull_request run, it checks out
+   the PR merged with main as main stands when the event fires, so it plays what the squash will
+   land, and main needs no push into the branch for it:
+
+   ```sh
+   gh api -X POST repos/derek-dorazio/pool-master/pulls/<n>/ccr/convert_to_draft
+   gh api -X POST repos/derek-dorazio/pool-master/pulls/<n>/ccr/ready_for_review
+   ```
+
+   Wait for `season-suite` on that head. Check that every `season / season-rows (i/N)` job ran
+   and passed, because a run whose plan listed no shard would prove nothing.
+4. Squash (Step 3). A push after step 3 leaves the new head with no `season-suite`, so the toggle
+   is done again.
+
+Do not dispatch `season-gate.yml` by hand for this. A dispatched run's `season-suite` check does
+not clear `protect-main`.
+
 ## Step 3 — squash-merge
 
 - **The title** is the PR's title with its number in parentheses, as `git log` on main reads.

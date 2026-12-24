@@ -1,33 +1,53 @@
-# The season suite gate: the required `season-suite` check, run on a branch by hand
-# (workflow_dispatch) rather than on every push. Derek 2026-12-23 (#3260): the full-season suite
-# runs when a pull request is opened and again before merge, not on each review-fix push.
+# The season suite gate: the full-season suite (tests/season) and its required check
+# `season-suite`. Derek 2026-12-23 (#3260): the suite runs when a pull request is opened, and again
+# before merge once review is done, but not on each review-fix push; everything else in CI still
+# runs on every push (ci.yml).
 #
-# STEP ONE OF TWO. Until the second step, ci.yml still runs the season rows on every pull request
-# push and reports `season-suite` itself; this workflow exists first so that a run dispatched on a
-# pull request's branch can be shown to satisfy the required check on that branch's head before
-# ci.yml stops reporting it (the architecture review's condition). workflow_dispatch only starts a
-# workflow that is on the default branch, so it has to land before it can be tried.
+# - Opened into main (not as a draft): the opening run.
+# - Marked ready for review: the pre-merge run. Once review has approved and the head is green, the
+#   implementer converts the PR to a draft, marks it ready, waits for `season-suite` on that head,
+#   and squashes (the land-a-pr skill). The run is an ordinary pull_request run, the kind
+#   protect-main counts, and plays the PR merged with main as main stands then, so main is pushed
+#   into the branch only when a local trial merge conflicts or fails a check. An opening run that
+#   is green on the exact head being merged counts, and the toggle is skipped. A PR opened as a draft gets its
+#   first run here too, when it is marked ready.
+# - A push to main: the signal after merge, read like any red main (the fix-broken-ci skill).
+# - workflow_dispatch: a manual re-run for diagnosis only. Its `season-suite` check does NOT clear
+#   protect-main (PR 3736's proof, docs/CI-AND-QUALITY-GATES.md), so nothing relies on it.
 #
-# Dispatch: gh api -X POST repos/{owner}/{repo}/actions/workflows/season-gate.yml/dispatches -f ref=<branch>
+# A push to a pull request starts nothing here, so its new head has no `season-suite` check, and the
+# protect-main ruleset holds the merge as waiting for it. It never counts a missing run as a pass.
 name: Season suite gate
 
 on:
+  pull_request:
+    types: [opened, ready_for_review]
+    branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
   # The coverage row reads whether each pending entry's ticket is still open.
   issues: read
+  # A push to main is diffed against this workflow's last successful main run (#778).
+  actions: read
 
-# One run per branch: a newer dispatch replaces the older one, so a re-run never queues behind a
-# stale run.
+# One run per branch: a newer run replaces the older one, so a re-run never queues behind a
+# stale run. Main's runs never cancel a running one; GitHub still replaces a pending main run with a
+# newer one, and the diff from the last successful run covers the replaced commit.
 concurrency:
-  group: season-gate-${{ github.ref }}
-  cancel-in-progress: true
+  group: season-gate-${{ github.event_name == 'push' && 'main-push' || github.head_ref || github.ref_name }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
-  changes:
-    name: changes
+  # Not named `changes`: that is one of CI's required checks, and a check of the same name from
+  # this workflow could stand in for it on a head.
+  season-changes:
+    name: season-changes
+    # A draft's opened event plays nothing: the draft gets its run when it is marked ready.
+    if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -40,17 +60,20 @@ jobs:
         id: classify
         uses: ./.github/actions/changed-areas
         with:
-          # A branch is diffed against its merge base with main, as its pull request is. On main
-          # itself there is nothing to diff against, so every row runs.
-          diff: ${{ github.ref == 'refs/heads/main' && 'none' || 'merge-base' }}
+          # A pull request, or a branch dispatched by hand, is diffed against its merge base with
+          # main. A push to main is diffed against this workflow's last successful main run (#778);
+          # a dispatch on main itself runs every row.
+          diff: ${{ github.event_name == 'push' && 'last-main-success' || github.ref == 'refs/heads/main' && 'none' || 'merge-base' }}
           base-ref: main
+          workflow: season-gate.yml
           all-or-nothing: ${{ github.ref == 'refs/heads/main' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
   season-rows:
     name: season
-    needs: [changes]
+    needs: [season-changes]
     # An unfinished `changes` leaves `season` empty, and `!= 'false'` runs the rows (#778).
-    if: ${{ !cancelled() && needs.changes.outputs.season != 'false' }}
+    if: ${{ !cancelled() && needs.season-changes.outputs.season != 'false' }}
     uses: ./.github/workflows/season.yml
 
   # The required check. `always()`, so it reports on every run and is never a skipped job (a skipped
@@ -60,15 +83,20 @@ jobs:
     name: season-suite
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [changes, season-rows]
+    needs: [season-changes, season-rows]
     if: ${{ always() }}
     steps:
       - name: Every season row passed, or the change touches nothing the suite covers
         env:
-          CHANGES: ${{ needs.changes.result }}
-          SEASON: ${{ needs.changes.outputs.season }}
+          DRAFT: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft }}
+          CHANGES: ${{ needs.season-changes.result }}
+          SEASON: ${{ needs.season-changes.outputs.season }}
           ROWS: ${{ needs.season-rows.result }}
         run: |
+          if [ "$DRAFT" = true ]; then
+            echo "::error::A draft plays no season rows; marking it ready for review runs them."
+            exit 1
+          fi
           echo "changes: $CHANGES (season: ${SEASON:-unknown}), season rows: $ROWS"
           if [ "$ROWS" = success ]; then exit 0; fi
           [ "$ROWS" = skipped ] && [ "$CHANGES" = success ] && [ "$SEASON" = false ]

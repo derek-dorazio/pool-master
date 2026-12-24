@@ -4,9 +4,10 @@
 # sync, contests settle, a correction is re-settled and the championship year closes.
 #
 # Nightly at 07:17 UTC (about 2:17 AM Eastern), by hand, and from CI (`workflow_call`): the
-# stability gate on the API (rules/architecture-principles.md §5, move A). CI runs it on every pull
-# request and main push that changes the API, the shared package or the suite, and its `season-suite`
-# check is required. Rows bring kickoffs forward rather than waiting for them, and run in shards of
+# stability gate on the API (rules/architecture-principles.md §5, move A). The season suite gate
+# (season-gate.yml) runs it when a pull request opens, again when it is marked ready before merge,
+# and on main pushes, when the change touches the API, the shared package or the suite; its
+# `season-suite` check is required. Rows bring kickoffs forward rather than waiting for them, and run in shards of
 # about 12 minutes each, split by measured time, so a run takes about as long as its slowest shard.
 # See tests/season/README.md and docs/CI-AND-QUALITY-GATES.md.
 name: Full-season suite
