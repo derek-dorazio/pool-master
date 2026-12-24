@@ -168,7 +168,8 @@ const FieldEntrySchema = z.object({
   /**
    * A play-in seat with no seed line of its own (the NCAA's First Four): the play-in slot's match
    * the entry starts in and its side, in place of `seed` and `seedGroup`. The team takes the seed
-   * of the seat its match's winner is linked to (the event's `playInLinks`).
+   * of the seat its match's winner is linked to (the event's `playInLinks`, or the league's own
+   * links where the format fixes them), and none where that seat is unseeded (#3695).
    */
   playIn: z.object({ matchNumber: z.number().int().min(1), sideNumber: z.number().int().min(1).max(2) }).strict().optional(),
   /**
@@ -314,6 +315,9 @@ const EventSchema = z.object({
    * Where each play-in match's winner goes this Season (10h.2f.2): the main-round seat of a seed in
    * a seed group, which holds no team of its own. The loader sets them through the Season play-in
    * links route, as a root admin keys them in. One per play-in match its field entries start in.
+   * Left out where the league's format fixes where each winner goes (the NCAA women's hockey first
+   * round, #3695): the play-in slot's definition links them, every Season copies the links, and the
+   * loader refuses a play-in match its Season links nowhere.
    */
   playInLinks: z.array(z.object({
     matchNumber: z.number().int().min(1),
@@ -496,8 +500,9 @@ function bracketProblems(event: SportDataEvent, matches: readonly SportDataMatch
 
 /**
  * The play-in seats' problems: an entry on a play-in seat has no seed line; each play-in match
- * seats two teams, on sides 1 and 2, and links its winner to one main-round seat that no field
- * entry holds; and each link is for a play-in match the field seats.
+ * seats two teams, on sides 1 and 2, and, where the event states its links, links its winner to
+ * one main-round seat that no field entry holds; and each link is for a play-in match the field
+ * seats. An event that states no links leaves them to the league's definition (#3695).
  */
 function playInProblems(event: Pick<SportDataEvent, 'field' | 'playInLinks'>): string[] {
   const problems: string[] = [];
@@ -509,7 +514,7 @@ function playInProblems(event: Pick<SportDataEvent, 'field' | 'playInLinks'>): s
     const sides = seated.filter((entry) => entry.matchNumber === matchNumber).map((entry) => entry.sideNumber).sort((left, right) => left - right);
     if (!(sides.length === 2 && sides.includes(1) && sides.includes(2))) problems.push(`play-in match ${String(matchNumber)} seats ${String(sides.length)} teams on sides ${sides.join(', ') || 'none'}, not one on each of sides 1 and 2`);
     const targets = links.filter((link) => link.matchNumber === matchNumber);
-    if (targets.length !== 1) problems.push(`play-in match ${String(matchNumber)} has ${String(targets.length)} winner links, not one`);
+    if (event.playInLinks !== undefined && targets.length !== 1) problems.push(`play-in match ${String(matchNumber)} has ${String(targets.length)} winner links, not one`);
   }
   for (const link of links) {
     if (!matchNumbers.includes(link.matchNumber)) problems.push(`a play-in link is for match ${String(link.matchNumber)}, which no field entry starts in`);

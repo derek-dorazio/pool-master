@@ -518,12 +518,28 @@ describe('hockey-2026-ncaa-tournaments-test.json', () => {
     expect(new Set(matches.map((match) => match.seedGroup))).toEqual(new Set(['REGION_1', 'REGION_2', 'REGION_3', 'REGION_4', undefined]));
   });
 
-  it('seeds the women\'s three first-round winners 6 to 8 straight into the quarterfinals, each team in the field once', () => {
-    expect(women.rounds).toBe(3);
-    expect(women.field.map((entry) => [entry.player, entry.seed]).slice(5)).toEqual([
-      ['ncaawh-uconn-huskies', 6], ['ncaawh-quinnipiac-bobcats', 7], ['ncaawh-yale-bulldogs', 8],
+  it('seeds the women\'s five byes 1 to 5 in one national group and starts the six unseeded teams in three first-round play-in games, each team in the field once (#3695)', () => {
+    expect(women.rounds).toBe(4);
+    expect(women.roundSlotKeys).toEqual(['PLAY_IN', 'QUARTERFINAL', 'SEMIFINAL', 'FINAL']);
+    expect(women.field.slice(0, 5).map((entry) => [entry.seed, entry.seedGroup, entry.playIn])).toEqual([1, 2, 3, 4, 5].map((seed) => [seed, 'NATIONAL', undefined]));
+    expect(women.field.slice(5).map((entry) => [entry.player, entry.seed, entry.playIn])).toEqual([
+      ['ncaawh-minnesota-duluth-bulldogs', undefined, { matchNumber: 1, sideNumber: 1 }], ['ncaawh-yale-bulldogs', undefined, { matchNumber: 1, sideNumber: 2 }],
+      ['ncaawh-princeton-tigers', undefined, { matchNumber: 2, sideNumber: 1 }], ['ncaawh-uconn-huskies', undefined, { matchNumber: 2, sideNumber: 2 }],
+      ['ncaawh-franklin-pierce-ravens', undefined, { matchNumber: 3, sideNumber: 1 }], ['ncaawh-quinnipiac-bobcats', undefined, { matchNumber: 3, sideNumber: 2 }],
     ]);
+    expect(women.playInLinks).toBeUndefined();
     expect(new Set(women.field.map((entry) => entry.player)).size).toBe(women.field.length);
+  });
+
+  it('sends the women\'s first-round winners to the quarterfinals against seeds 1, 3 and 2, and plays seed 4 against seed 5', () => {
+    const matches = women.matches ?? [];
+    expect(matches.filter((match) => match.roundNumber === 1).map((match) => [match.result?.winnerSideNumber, match.advancesTo])).toEqual([
+      [2, { roundNumber: 2, matchNumber: 1, sideNumber: 2 }], [2, { roundNumber: 2, matchNumber: 3, sideNumber: 2 }], [2, { roundNumber: 2, matchNumber: 4, sideNumber: 2 }],
+    ]);
+    expect(matches.filter((match) => match.roundNumber === 2).map((match) => match.sides.map((side) => side.player))).toEqual([
+      ['ncaawh-ohio-state-buckeyes', null], ['ncaawh-minnesota-golden-gophers', 'ncaawh-northeastern-huskies'],
+      ['ncaawh-penn-state-nittany-lions', null], ['ncaawh-wisconsin-badgers', null],
+    ]);
   });
 
   it('ends with Denver beating Wisconsin 2-1 for the men\'s title and Wisconsin beating Ohio State 3-2 for the women\'s, each with its first two periods\' scores', () => {
@@ -531,9 +547,9 @@ describe('hockey-2026-ncaa-tournaments-test.json', () => {
       roundNumber: 4, advancesTo: null, result: { winner: 'HOME', homeScore: 2, awayScore: 1 },
       periodScores: [{ periodNumber: 1, homeScore: 0, awayScore: 1 }, { periodNumber: 2, homeScore: 0, awayScore: 1 }],
     });
-    expect(homeAwayFileMatch(expectDefined(women.matches?.[6]))).toMatchObject({
-      roundNumber: 3, advancesTo: null, result: { winner: 'AWAY', homeScore: 2, awayScore: 3 },
-      periodScores: [{ periodNumber: 1, homeScore: 0, awayScore: 2 }, { periodNumber: 2, homeScore: 0, awayScore: 2 }],
+    expect(homeAwayFileMatch(expectDefined(women.matches?.[9]))).toMatchObject({
+      roundNumber: 4, advancesTo: null, result: { winner: 'HOME', homeScore: 3, awayScore: 2 },
+      periodScores: [{ periodNumber: 1, homeScore: 2, awayScore: 0 }, { periodNumber: 2, homeScore: 2, awayScore: 0 }],
     });
   });
 });
