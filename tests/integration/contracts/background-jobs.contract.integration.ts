@@ -8,7 +8,7 @@ import { BackgroundJobStatus, BackgroundJobType, JobErrorType, type BackgroundJo
 import { PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters/prisma-background-job-repository';
 import { expectDefined } from '../../support/expect-defined';
 import { inMemoryBackgroundJobs, TEST_JOB_START } from '../../support/in-memory-background-jobs';
-import { everyCallAsWriteRoute, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRouteCalls, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 import { dueRowClaimsOver } from '../../support/lock-code';
 
@@ -65,7 +65,7 @@ describeRepositoryContract<JobsWorld>(
     postgres: async () => {
       await getPrisma().backgroundJob.deleteMany();
       return {
-        jobs: everyCallAsWriteRoute(new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()))),
+        jobs: asWriteRouteCalls(new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()))),
         state: async (id) => getPrisma().backgroundJob.findUnique({
           where: { id },
           select: { status: true, attempts: true, runAt: true, lastError: true, errorType: true, completedAt: true },

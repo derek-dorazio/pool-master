@@ -42,7 +42,7 @@ import {
 } from '../../../packages/core-api/src/adapters';
 import { inMemoryLeagueWorld } from '../../support/in-memory-league-world';
 import { takenKeyOf, UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
-import { everyCallAsWriteRoute, cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, leagueMembershipCache } from '../helpers';
+import { asWriteRouteCalls, cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, leagueMembershipCache } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 import { expectDefined } from '../../support/expect-defined';
 import { rowLocksOver } from '../../support/lock-code';
@@ -145,15 +145,15 @@ const ids = (rows: ReadonlyArray<{ id: string }>) => rows.map((row) => row.id);
 export function postgresLeaguePeople(): LeaguePeople {
   const prisma = getAppPrisma();
   return {
-    users: everyCallAsWriteRoute(new PrismaUserRepository(prisma, rowLocksOver(prisma))),
-    leagues: everyCallAsWriteRoute(new PrismaLeagueRepository(prisma, rowLocksOver(prisma))),
+    users: asWriteRouteCalls(new PrismaUserRepository(prisma, rowLocksOver(prisma))),
+    leagues: asWriteRouteCalls(new PrismaLeagueRepository(prisma, rowLocksOver(prisma))),
     // Their writes take the league's membership lock, which holds only inside a unit of work (#3503).
-    memberships: everyCallAsWriteRoute(new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache, rowLocksOver(prisma))),
+    memberships: asWriteRouteCalls(new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache, rowLocksOver(prisma))),
     // Their writes take the team's row lock, which holds only inside a unit of work (#3024).
-    squads: everyCallAsWriteRoute(new PrismaSquadRepository(prisma, rowLocksOver(prisma))),
-    squadMemberships: everyCallAsWriteRoute(new PrismaSquadMembershipRepository(prisma, rowLocksOver(prisma))),
-    leagueInvitations: everyCallAsWriteRoute(new PrismaLeagueInvitationRepository(prisma)),
-    ownerInvitations: everyCallAsWriteRoute(new PrismaSquadOwnerInvitationRepository(prisma)),
+    squads: asWriteRouteCalls(new PrismaSquadRepository(prisma, rowLocksOver(prisma))),
+    squadMemberships: asWriteRouteCalls(new PrismaSquadMembershipRepository(prisma, rowLocksOver(prisma))),
+    leagueInvitations: asWriteRouteCalls(new PrismaLeagueInvitationRepository(prisma)),
+    ownerInvitations: asWriteRouteCalls(new PrismaSquadOwnerInvitationRepository(prisma)),
     setPlan: async (leagueId, plan, planRenewsAt) => {
       await getPrisma().league.update({ where: { id: leagueId }, data: { plan, planRenewsAt } });
     },

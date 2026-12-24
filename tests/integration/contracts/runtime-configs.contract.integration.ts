@@ -6,7 +6,7 @@
 import type { PlatformRuntimeConfigRepository } from '@poolmaster/shared/db';
 import { PrismaPlatformRuntimeConfigRepository } from '../../../packages/core-api/src/adapters/prisma-platform-runtime-config-repository';
 import { inMemoryRuntimeConfigs } from '../../support/in-memory-runtime-configs';
-import { everyCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRouteCalls, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 import { rowLocksOver } from '../../support/lock-code';
 
@@ -29,7 +29,7 @@ describeRepositoryContract<{ configs: PlatformRuntimeConfigRepository }>(
   {
     postgres: async () => {
       await clearSettings();
-      return { configs: everyCallAsWriteRoute(new PrismaPlatformRuntimeConfigRepository(getAppPrisma(), rowLocksOver(getAppPrisma()))) };
+      return { configs: asWriteRouteCalls(new PrismaPlatformRuntimeConfigRepository(getAppPrisma(), rowLocksOver(getAppPrisma()))) };
     },
     inMemory: () => ({ configs: inMemoryRuntimeConfigs() }),
   },

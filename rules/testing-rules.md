@@ -1368,7 +1368,9 @@ test never switches that off; it gives the write the unit its real caller has.
   in `tests/integration/helpers.ts` wraps what it builds as its real caller does, so a test that
   takes its service from a builder writes nothing extra.
 - **A repository test** wraps once in its set-up, not at each call:
-  `eachCallAsWriteRoute(repository, [...the methods that write])`.
+  `eachCallAsWriteRoute(repository, [...the methods that write])`. A fake contract world, whose
+  cases call any method of a repository, wraps each real repository it builds with
+  `asWriteRouteCalls(repository)`.
 - **A shared seed helper** that writes through a repository wraps that write in
   `seedUnit(prisma, …)`. One that is handed a repository, and so cannot know its client, is
   wrapped by the caller that built the repository.

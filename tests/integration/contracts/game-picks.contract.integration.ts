@@ -44,7 +44,7 @@ import { writePicks } from '../../support/prediction-writes';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
-import { everyCallAsWriteRoute, cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRouteCalls, cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 import { rowLocksOver } from '../../support/lock-code';
 
@@ -93,10 +93,10 @@ function entryOf(contest: Contest, entryId: string): Entry {
 async function postgresWorld(): Promise<PicksWorld> {
   const prisma = getPrisma();
   const app = getAppPrisma();
-  const contests = everyCallAsWriteRoute(new PrismaContestRepository(app, rowLocksOver(app)));
-  const entries = everyCallAsWriteRoute(new PrismaContestEntryRepository(app, rowLocksOver(app)));
-  const matchRepo = everyCallAsWriteRoute(new PrismaSportEventRoundMatchRepository(app));
-  const field = everyCallAsWriteRoute(new PrismaSportEventParticipantRepository(app));
+  const contests = asWriteRouteCalls(new PrismaContestRepository(app, rowLocksOver(app)));
+  const entries = asWriteRouteCalls(new PrismaContestEntryRepository(app, rowLocksOver(app)));
+  const matchRepo = asWriteRouteCalls(new PrismaSportEventRoundMatchRepository(app));
+  const field = asWriteRouteCalls(new PrismaSportEventParticipantRepository(app));
   // The integration cleanup empties sport leagues no template names, so the football rows are set up here.
   const sport = await prisma.sport.upsert({ where: { sport: Sport.FOOTBALL }, create: { sport: Sport.FOOTBALL, ...sportRowKeys(Sport.FOOTBALL) }, update: {} });
   const sportLeague = await prisma.sportLeague.upsert({
@@ -109,9 +109,9 @@ async function postgresWorld(): Promise<PicksWorld> {
   return {
     matches: matchRepo,
     field,
-    predictions: everyCallAsWriteRoute(new PrismaContestEntryRoundMatchPredictionRepository(app)),
+    predictions: asWriteRouteCalls(new PrismaContestEntryRoundMatchPredictionRepository(app)),
     week: async (startDate) => {
-      const event = await createSportEventRow(everyCallAsWriteRoute(new PrismaSportEventRepository(app)), {
+      const event = await createSportEventRow(asWriteRouteCalls(new PrismaSportEventRepository(app)), {
         sportLeagueId: sportLeague.id,
         sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2026),
         name: `Contract Week ${randomUUID().slice(0, 6)}`,
@@ -119,7 +119,7 @@ async function postgresWorld(): Promise<PicksWorld> {
         status: 'SCHEDULED',
         autoLifecycleEnabled: true,
       });
-      await createRoundRows(prisma, everyCallAsWriteRoute(new PrismaSportEventRoundRepository(app)), event, [{ roundNumber: 1, scheduledDate: startDate }]);
+      await createRoundRows(prisma, asWriteRouteCalls(new PrismaSportEventRoundRepository(app)), event, [{ roundNumber: 1, scheduledDate: startDate }]);
       const teams = await Promise.all([1, 2, 3, 4, 5, 6].map((index) => prisma.participant.create({
         data: { sportLeagueId: sportLeague.id, name: `Contract Team ${String(index)} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' },
       })));
