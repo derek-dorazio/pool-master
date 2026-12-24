@@ -245,14 +245,14 @@ describe('PrismaBracketSeatRepository', () => {
 
     it('answers a seated event\'s seated teams, the teams its filled seats hold and no other field row, null for an event with no seats, and with no read beyond the field\'s own in a request (#2971)', async () => {
       const usage = new RequestQueryUsage();
-      const prisma = countingQueries(getPrisma());
+      const prisma = appClientOver(countingQueries(getPrisma()));
       const seats = new PrismaBracketSeatRepository(prisma);
       const field = new PrismaSportEventParticipantRepository(prisma);
       const playoff = await seatedPlayoff(2);
       const bySeed = ((await seats.findForEvent(playoff.eventId))?.seats ?? []).sort((left, right) => (left.seed ?? 0) - (right.seed ?? 0));
       const [teamA, teamB] = playoff.teams;
       // Two of the four seats hold a team; the field holds all four teams.
-      await seats.setTeams([{ seatId: bySeed[0].seatId, participantId: teamA, teamSetAt: SET_AT }, { seatId: bySeed[1].seatId, participantId: teamB, teamSetAt: SET_AT }], []);
+      await asWriteRoute(() => seats.setTeams([{ seatId: bySeed[0].seatId, participantId: teamA, teamSetAt: SET_AT }, { seatId: bySeed[1].seatId, participantId: teamB, teamSetAt: SET_AT }], []), prisma);
 
       const seen = await runWithReadMemo(() => runWithQueryUsage(usage, async () => {
         const fieldTeams = (await field.findBySportEvent(playoff.eventId)).map((row) => row.participantId);
