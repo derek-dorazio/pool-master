@@ -1,5 +1,4 @@
 import { viaSweep } from '../../support/in-memory-background-jobs';
-import { scoreOfText } from '../../support/score-text';
 import { join } from 'node:path';
 import { readDocumentSet, shiftedDocument, weeksFrom, type TestDataDocument } from '@poolmaster/test-data-documents';
 import { expect } from '@jest/globals';
