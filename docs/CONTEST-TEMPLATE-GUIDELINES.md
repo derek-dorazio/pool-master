@@ -26,11 +26,14 @@ They come from the owner's league-by-league template review of November 2026.
   playoff rounds, a smaller field).
 - **No template for a field that does not exist yet.** For example, no upset-bonus template where
   the field has no seeds. Add it when the feed starts giving seeds.
-- **A contest stays inside one competition.** This one is a rule, not a recommendation: the
-  template coverage check refuses a template that spans competitions. A soccer tournament's group
-  matchdays are its group stage, a competition of their own (#2971), so a matchday pick'em covers
-  them while brackets stay on the knockout. A sweepstake over the whole tournament waits for
-  whole-Season coverage (#2971 slice D).
+- **A contest stays inside one competition, unless it covers the whole Season.** This one is a
+  rule, not a recommendation: the template coverage check refuses a template that spans
+  competitions under every coverage but SEASON. A soccer tournament's group matchdays are its
+  group stage, a competition of their own (#2971), so a matchday pick'em covers them while
+  brackets stay on the knockout. A SEASON template covers every slot it lists across the Season's
+  competitions; only the contest types that can take their picks before the first slot allow it
+  (`allowsSeasonCoverage`: random draw today), and its coverage mode cannot change once a contest
+  was made from it.
 - **Introduce a new contest type in one sport first** and see how it is taken up before adding
   it everywhere.
 
@@ -63,8 +66,18 @@ They come from the owner's league-by-league template review of November 2026.
   difference).
   - Where the field has seeds, Full is the default.
   - Where it has none (World Cup, Euro, Copa América), offer only Straight up and Escalating,
-    with Escalating as the default. A soccer tournament's draws cover its knockout alone and are
-    drawn from the teams seated in its first knockout round (#2971 slice C).
+    with Escalating as the default.
+- **A tournament with a group stage: two pairs** (#2971). The *full tournament* pair (SEASON
+  coverage) is drawn from every team of the Season before the first group match, so nobody is
+  asked to enter before the groups for teams that score only later: a group stage win scores 1,
+  then the first knockout round 2, doubling each round (Escalating, the league's default), or 1
+  point a win throughout (Straight up). The *knockout* pair covers the knockout alone, is drawn
+  from the teams seated in its first knockout round once they are set, and scores 1 for a first
+  round win. Each pair says its scope in its name ("1 team each, full tournament, ...",
+  "1 team each, knockout, ..."). A third-place play-off scores nothing in either.
+- **A team that is out stays dealt.** In a full-tournament sweepstake a team out in the groups
+  simply stops scoring: the knockout's board lists it under its entry as out, with no score there,
+  once the knockout's first round is fully drawn, and as still in until then.
 - **A slate of one-off postseason games** (bowl games) *(checked)*: Straight up alone, one point
   per win, each game its own final. Never the league's default: its playoff keeps that. A
   regular-season week gets none: weeks are for pick'em and survivor.

@@ -319,7 +319,7 @@ export const ContestConfigTemplateDtoSchema = z.object({
   sportLeagueId: z.uuid().describe(
     'Sport league this template is offered for. Every template belongs to one sport league; two leagues offering the same setup each have their own copy, with the same templateKey.',
   ),
-  coverageMode: z.enum(TemplateCoverageMode).describe('How a contest from the template covers its slots (#2010): ONE_SLOT, the one slot chosen; ALL_LISTED, every listed slot of the chosen event; FROM_SLOT, the chosen slot and every later listed slot of its Season.'),
+  coverageMode: z.enum(TemplateCoverageMode).describe('How a contest from the template covers its slots (#2010): ONE_SLOT, the one slot chosen; ALL_LISTED, every listed slot of the chosen event; FROM_SLOT, the chosen slot and every later listed slot of its Season; SEASON, every listed slot of the Season, across its competitions.'),
   slots: z.array(ContestTemplateSlotDtoSchema).describe('The slot definitions the template covers, in play order. It is offered on an event that has a Season slot of one of them.'),
   contestFormat: z.enum(contestFormatValues).describe('The format a contest made from the template plays: follows from its contest type (#2051), never stored.'),
   contestType: z.enum(contestTypeValues).describe('How an entry picks in a contest created from this template.'),
@@ -363,7 +363,7 @@ export const UpdateContestConfigTemplateRequestSchema = z.object({
   isDefault: z.boolean().optional().describe('Whether this template should be the default choice for future create flows of its sport league and contest type. Setting it unsets the one that was the default.'),
   active: z.boolean().optional().describe('Whether commissioners can select this template in future create flows.'),
   configuration: ContestConfigurationRequestSchema.optional().describe('Updated persisted configuration payload copied into future contests when this template is selected.'),
-  coverageMode: z.enum(TemplateCoverageMode).optional().describe('How future contests from the template cover its slots (#2010). Refused when the listed slots do not fit it: ALL_LISTED needs one event\'s slots.'),
+  coverageMode: z.enum(TemplateCoverageMode).optional().describe('How future contests from the template cover its slots (#2010). Refused when the listed slots do not fit it: ALL_LISTED needs one event\'s slots. SEASON is taken only by a contest type that allows it (422 CONTEST_CONFIG_TEMPLATE_SEASON_NOT_ALLOWED), and the mode cannot change once a contest was made from the template (422 CONTEST_CONFIG_TEMPLATE_COVERAGE_MODE_IN_USE).'),
   slotDefinitionIds: z.array(z.uuid()).min(1).optional().describe('The slot definitions the template covers from now on, each of its own sport league (#2010). Contests already made keep the slots they copied. A bracket lists only knockout slots.'),
 }).refine((value) => Object.keys(value).length > 0, {
   error: 'At least one contest template property must be provided.',

@@ -54,10 +54,10 @@ export const randomDrawSelectionEngine: SelectionEngine = {
   historyRound: ({ entryPickIndex }) => entryPickIndex,
 };
 
-/** One entry's share of a draw: the field rows dealt to it, in the order they were dealt. */
+/** One entry's share of a draw: what was dealt to it (field rows, or Season teams, #2971), in the order dealt. */
 export interface DrawnEntry {
   entryId: string;
-  sportEventParticipantIds: string[];
+  dealtIds: string[];
 }
 
 /** A draw, worked out: the shuffled orders it dealt from, and what each entry was dealt. */
@@ -79,17 +79,18 @@ export interface RandomDrawDeal {
  */
 export function dealRandomDraw(input: {
   seed: string;
-  sportEventParticipantIds: readonly string[];
+  /** The ids the draw deals: an event's available field rows, or a Season's teams (#2971). */
+  poolIds: readonly string[];
   entryIds: readonly string[];
   picksPerEntry: number;
 }): RandomDrawDeal {
   const { seed, picksPerEntry } = input;
-  const fieldOrder = seededShuffle([...input.sportEventParticipantIds].sort(), `${seed}:field`);
+  const fieldOrder = seededShuffle([...input.poolIds].sort(), `${seed}:field`);
   const entryOrder = seededShuffle([...input.entryIds].sort(), `${seed}:entries`);
 
   const entries = entryOrder.map((entryId, entryIndex) => ({
     entryId,
-    sportEventParticipantIds: Array.from(
+    dealtIds: Array.from(
       { length: picksPerEntry },
       (_, round) => itemAt(fieldOrder, round * entryOrder.length + entryIndex, 'field participant'),
     ),
