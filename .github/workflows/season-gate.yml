@@ -73,7 +73,9 @@ jobs:
     name: season
     needs: [season-changes]
     # An unfinished `changes` leaves `season` empty, and `!= 'false'` runs the rows (#778).
-    if: ${{ !cancelled() && needs.season-changes.outputs.season != 'false' }}
+    # A skipped `season-changes` (a draft's opened event) plays nothing; a failed one still runs the
+    # rows, so this tests for `skipped`, not `success`.
+    if: ${{ !cancelled() && needs.season-changes.result != 'skipped' && needs.season-changes.outputs.season != 'false' }}
     uses: ./.github/workflows/season.yml
 
   # The required check. `always()`, so it reports on every run and is never a skipped job (a skipped
