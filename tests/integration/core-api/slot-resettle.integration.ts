@@ -13,9 +13,10 @@ import { expectDefined } from '../../support/expect-defined';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { createMatchRow, readMatchRow, rowSideTeam } from '../../support/match-rows';
 import { contestOnEvents } from '../../support/contest-rows';
-import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, drainBackgroundJobs, endJobAnswer, getApp, getAppPrisma, getPrisma, integrationSlotResettles, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { get } from '../list-route-seeds';
-import { expectConstantQueries } from '../query-scaling';
+import { expectConstantQueries, expectSameStatementCount } from '../query-scaling';
+import { ResettleOf } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
 import { expectAtMostStatements, recordStatements } from '../statement-log';
 import { correctResult, GAMES_PER_WEEK, seasonPlayed, seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
 import { CLOSED_ON_DEFAULTS } from '../../support/points-profiles';
@@ -543,6 +544,39 @@ describe('the Re-settle preview costs the same statements for 2 contests as for 
       seed: seedContestsOnSlot,
       call: ({ eventId, seasonSlotId, admin }) => get(`/api/v1/events/${eventId}/slots/${seasonSlotId}/resettle`, admin),
       rowsShown: (response) => response.json<SlotResettlePreviewResponse>().consequence.resettles.contests,
+    });
+  });
+});
+
+describe('the Re-settle jobs cost the same statements for 2 contests on the slot as for 20', () => {
+  /** The Re-settle's slot job, as the runner runs it: its contests are read together and their jobs written in one insert. */
+  it('RESETTLE_SLOT_CONTESTS queues a re-settle job for each of 2 contests on the slot and of 20 in the same statements', async () => {
+    await expectSameStatementCount({
+      seed: seedContestsOnSlot,
+      call: async ({ eventId, seasonSlotId }) => {
+        const at = new Date().toISOString();
+        await endJobAnswer(() => integrationSlotResettles().resettleSlotContests({ of: ResettleOf.ROOT_ADMIN, seasonSlotId, sportEventId: eventId, requestedAt: at, askedAt: at }));
+        const queued = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RESETTLE_CONTEST, status: BackgroundJobStatus.QUEUED }, select: { payload: true } });
+        return queued.filter((job) => (job.payload as { seasonSlotId?: string }).seasonSlotId === seasonSlotId).length;
+      },
+      rowsShown: (queued) => queued,
+    });
+  });
+
+  /**
+   * The close job past its give-up time, with no contest settled again: it reads the slot's
+   * contests together and tells the root admins of each one left, so a read or a line per contest
+   * would show here.
+   */
+  it('CLOSE_RESETTLED_SLOT_FINDINGS gives up on 2 contests not settled again and on 20 in the same statements, naming each to the root admins', async () => {
+    await expectSameStatementCount({
+      seed: seedContestsOnSlot,
+      call: async ({ eventId, seasonSlotId }) => {
+        const asked = new Date(Date.now() - 2 * 86_400_000).toISOString();
+        const end = await endJobAnswer(() => integrationSlotResettles().closeResettledSlotFindings({ of: ResettleOf.CORRECTION, seasonSlotId, sportEventId: eventId, requestedAt: asked, askedAt: asked, giveUpAt: asked }));
+        return (end as { result?: { contestsNotResettled?: number } }).result?.contestsNotResettled ?? 0;
+      },
+      rowsShown: (left) => left,
     });
   });
 });
