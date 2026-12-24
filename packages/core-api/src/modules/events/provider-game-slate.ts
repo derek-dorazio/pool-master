@@ -56,7 +56,7 @@ import {
   SyncWriteSubject,
   gameKickoffWithPrecisionOf, UnplacedProviderGameReason } from '@poolmaster/shared/domain';
 import { DomainEventType } from '../domain-events/domain-event';
-import { SportEventError } from './errors';
+import { isSportEventError, SportEventError } from './errors';
 import type { DomainEvents } from '../domain-events/domain-events';
 import type { ProviderGameTeams, ProviderScheduledGame } from '../ingestion/core/provider-interface';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
@@ -358,7 +358,7 @@ export class ProviderGameSlateService {
       const gamesAfter = await this.heldGames(event.id, input.providerCode);
       return { outcome, rows: [...gameChangeRows(input.providerCode, gamesBefore, gamesAfter), ...kickoffs.rows], checksGames: true };
     } catch (error) {
-      if (!(error instanceof SportEventError)) throw error;
+      if (!isSportEventError(error)) throw error;
       return { outcome: { outcome: 'REFUSED', sportEventId: event.id, code: error.code, message: error.message }, rows: [], checksGames: false };
     }
   }

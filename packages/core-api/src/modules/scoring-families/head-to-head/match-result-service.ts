@@ -94,7 +94,8 @@ import {
   type HandFactSource,
   type FedFactsWrite,
 } from '@poolmaster/shared/domain';
-import { SportEventError } from '../../events/errors';
+import type { ApiErrorCode } from '@poolmaster/contract';
+import { isSportEventError, SportEventError } from '../../events/errors';
 import { seriesStandingOf } from './series-standing';
 import type { JobsForWrite } from '../../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents, type MatchesPlaceable, type WriterDomainEvent, type ResultChange as EventResultChange } from '../../domain-events';
@@ -150,8 +151,23 @@ interface MatchResultRecord<Facts extends EnterableFactsWrite = FedFactsWrite> {
   resultOn: (match: SportEventRoundMatch) => MatchResultOf<Facts> | null;
 }
 
+/**
+ * Why a final's result cannot change its match (#3833), the checks the feed's batch and the
+ * admin's single entry share (`resultRefusal`): its teams are not both known, its scores cannot be
+ * saved, or a next match its winner or loser plays has a result or scores.
+ */
+export type ResultRefusalCode = 'MATCH_SIDES_NOT_SET' | 'MATCH_RESULT_INVALID' | 'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED';
+
+/**
+ * Every code the feed's batch answers a final refused with (#3833): no match at its place, the
+ * event takes no feed scores now (`takesScoresRefusal`), or a result refusal. A new refusal of the
+ * batch does not compile until its type says so, so every reader of a refused final (the scores
+ * writer's finding) names it.
+ */
+export type FedFinalRefusalCode = ResultRefusalCode | 'BRACKET_MATCH_NOT_FOUND' | 'SPORT_EVENT_NOT_RELEASED' | 'SPORT_EVENT_TAKES_NO_SCORES';
+
 /** What a batch did with one of its finals, in order: written, skipped (its `resultOn` named none), or refused with the error the admin's single entry throws. */
-export type MatchResultRecorded = { outcome: 'WRITTEN' } | { outcome: 'SKIPPED' } | { outcome: 'REFUSED'; refusal: SportEventError };
+export type MatchResultRecorded<Code extends ApiErrorCode = FedFinalRefusalCode> = { outcome: 'WRITTEN' } | { outcome: 'SKIPPED' } | { outcome: 'REFUSED'; refusal: SportEventError<Code> };
 
 /** A batch of finals written: the bracket as it stands after them, and each final's answer in order. */
 interface RecordedResults {
@@ -429,7 +445,9 @@ export class MatchResultService {
    * own rule again at the write (`eventTakesScores`), so a draft that plays only rounds of games
    * takes the results (#3278), any other draft refuses each with 409 SPORT_EVENT_NOT_RELEASED, as
    * the admin's entry does, and an event past its correction window with 409
-   * SPORT_EVENT_TAKES_NO_SCORES. Each final's `facts` carries what its write does to the standing
+   * SPORT_EVENT_TAKES_NO_SCORES. Those are the codes `FedFinalRefusalCode` names. An event that is
+   * not found or plays no matches is thrown (404 EVENT_NOT_FOUND, 422 SPORT_EVENT_NOT_BRACKET): the
+   * publisher hands finals only for an event it read as playing them. Each final's `facts` carries what its write does to the standing
    * overrides of a single game's side scores (#3284), written with it. The batch is one lock, one
    * read of the event and of its bracket, one settled-slot ask, one write and one standings
    * rewrite, whatever its size. It writes no derived fact: the score publisher derives the event
@@ -439,8 +457,9 @@ export class MatchResultService {
   async recordResults(sportEventId: string, finals: readonly MatchResultRecord[]): Promise<RecordedResults> {
     // The feed's batch holds the event's lock already (#3501); taken again here, it is the same lock.
     await this.lockEvent(sportEventId);
+    // The publisher hands finals only for an event it read as playing matches: anything else is a caller's bug, thrown (#3833).
     const event = this.playsMatches(await this.deps.sportEvents.findById(sportEventId), sportEventId);
-    if (event instanceof SportEventError) return { bracket: [], recorded: finals.map(() => ({ outcome: 'REFUSED' as const, refusal: event })) };
+    if (event instanceof SportEventError) throw event;
     // An event that takes no scores now refuses each final its match would take, by the same fold,
     // so each final is still read off its match (a final the match already holds is no refusal).
     const takesNone = this.takesScoresRefusal(event);
@@ -470,16 +489,16 @@ export class MatchResultService {
    * raise, the placeable read and its one event, the Games-decided events (one per decided Game),
    * the standings and the jobs.
    */
-  private async writeResults(
+  private async writeResults<Refused extends ApiErrorCode>(
     sportEvent: SportEvent,
     bracket: readonly SportEventRoundMatch[],
     finals: readonly MatchResultRecord<EnterableFactsWrite>[],
-    refuse: (match: SportEventRoundMatch) => SportEventError | null,
-  ): Promise<{ after: SportEventRoundMatch[]; recorded: MatchResultRecorded[]; decided: EventResultChange[]; wrote: EventWrite[] }> {
+    refuse: (match: SportEventRoundMatch) => SportEventError<Refused> | null,
+  ): Promise<{ after: SportEventRoundMatch[]; recorded: MatchResultRecorded<Refused | ResultRefusalCode | 'BRACKET_MATCH_NOT_FOUND'>[]; decided: EventResultChange[]; wrote: EventWrite[] }> {
     const sportEventId = sportEvent.id;
     const now = this.deps.now();
     let current: SportEventRoundMatch[] = [...bracket];
-    const recorded: MatchResultRecorded[] = [];
+    const recorded: MatchResultRecorded<Refused | ResultRefusalCode | 'BRACKET_MATCH_NOT_FOUND'>[] = [];
     const results: MatchResultWrite[] = [];
     const sideFills: MatchSideFill[] = [];
     const changes: ResultChange[] = [];
@@ -568,7 +587,7 @@ export class MatchResultService {
    * Why a result cannot be written on `match` of `bracket` as it stands: 422 MATCH_SIDES_NOT_SET,
    * 422 MATCH_RESULT_INVALID or 409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED; null when it can.
    */
-  private resultRefusal(sportEventId: string, bracket: readonly SportEventRoundMatch[], match: SportEventRoundMatch, place: MatchPlace, input: MatchResultInput): SportEventError | null {
+  private resultRefusal(sportEventId: string, bracket: readonly SportEventRoundMatch[], match: SportEventRoundMatch, place: MatchPlace, input: MatchResultInput): SportEventError<ResultRefusalCode> | null {
     if (match.sides.some((side) => side.sportEventParticipantId === null)) {
       this.deps.logger?.warn({ sportEventId, ...place }, 'Refused a result for a match whose teams are not both known');
       return new SportEventError(
@@ -654,7 +673,7 @@ export class MatchResultService {
         const { after, moved } = await this.moveGameStatus(event, move.gameId, move.status, FEED_WRITTEN_GAME_STATUSES, facts);
         outcomes.push({ ...move, written: { after, wrote: moved === null ? [] : resultWrote(moved.from, move.status), decided: moved?.cancels ?? false } });
       } catch (error) {
-        if (!(error instanceof SportEventError)) throw error;
+        if (!isSportEventError(error)) throw error;
         outcomes.push({ ...move, refused: error });
       }
     }
@@ -1022,7 +1041,7 @@ export class MatchResultService {
   }
 
   /** 409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED when the match's winner or loser already plays a next match with a result or scores; null when its result can change. */
-  private nextMatchLocked(sportEventId: string, bracket: readonly SportEventRoundMatch[], match: SportEventRoundMatch): SportEventError | null {
+  private nextMatchLocked(sportEventId: string, bracket: readonly SportEventRoundMatch[], match: SportEventRoundMatch): SportEventError<'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED'> | null {
     const winnersNext = bracket.find((candidate) => candidate.id === match.advancesToMatchId) ?? placementOf(bracket, match)?.match;
     // A semifinal's loser plays on in the third-place match (#2353), under the same lock.
     const losersNext = bracket.find((candidate) => candidate.id === match.loserAdvancesToMatchId);
@@ -1070,7 +1089,7 @@ export class MatchResultService {
   }
 
   /** 409 SPORT_EVENT_NOT_RELEASED for a draft: its bracket can still change. */
-  private releasedRefusal(event: SportEvent): SportEventError | null {
+  private releasedRefusal(event: SportEvent): SportEventError<'SPORT_EVENT_NOT_RELEASED'> | null {
     return event.status === SportEventStatus.DRAFT ? this.unreleased(event) : null;
   }
 
@@ -1100,14 +1119,14 @@ export class MatchResultService {
    * released event that takes none now (completed past its correction window, or called off)
    * answers 409 SPORT_EVENT_TAKES_NO_SCORES.
    */
-  private takesScoresRefusal(event: SportEvent): SportEventError | null {
+  private takesScoresRefusal(event: SportEvent): SportEventError<'SPORT_EVENT_NOT_RELEASED' | 'SPORT_EVENT_TAKES_NO_SCORES'> | null {
     if (eventTakesScores(event, this.deps.now())) return null;
     if (event.status === SportEventStatus.DRAFT) return this.unreleased(event);
     this.deps.logger?.warn({ sportEventId: event.id, status: event.status }, 'Refused a feed result for an event that takes no scores now');
     return new SportEventError(`Sport event ${event.id} takes no more scores: it is cancelled, or past its correction window.`, 'SPORT_EVENT_TAKES_NO_SCORES', 409);
   }
 
-  private unreleased(event: SportEvent): SportEventError {
+  private unreleased(event: SportEvent): SportEventError<'SPORT_EVENT_NOT_RELEASED'> {
     this.deps.logger?.warn({ sportEventId: event.id }, 'Refused a match result for an event that is not released');
     return new SportEventError(
       `Sport event ${event.id} is not released yet: its bracket can still change, so it takes no results.`,
@@ -1118,12 +1137,12 @@ export class MatchResultService {
 }
 
 /** 404 BRACKET_MATCH_NOT_FOUND. */
-function matchNotFound(sportEventId: string, place: MatchPlace): SportEventError {
+function matchNotFound(sportEventId: string, place: MatchPlace): SportEventError<'BRACKET_MATCH_NOT_FOUND'> {
   return new SportEventError(`Sport event ${sportEventId} has no ${describeMatchPlace(place)}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
 }
 
 /** 409 MATCH_CANCELLED for a result entered by hand on a cancelled game, which has no score (#2683); null otherwise. */
-function cancelledRefusal(match: SportEventRoundMatch, place: MatchPlace, logger: FastifyBaseLogger | undefined): SportEventError | null {
+function cancelledRefusal(match: SportEventRoundMatch, place: MatchPlace, logger: FastifyBaseLogger | undefined): SportEventError<'MATCH_CANCELLED'> | null {
   if (match.status !== MatchStatus.CANCELLED) return null;
   logger?.warn({ sportEventId: match.sportEventId, ...place }, 'Refused an entered result for a cancelled game');
   return new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} was cancelled, so it has no score.`, 'MATCH_CANCELLED', 409);

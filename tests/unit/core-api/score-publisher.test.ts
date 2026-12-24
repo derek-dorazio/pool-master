@@ -334,23 +334,23 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
         return { findings, persist, differsFromStored, persisted };
       };
 
-      it('raises FEED_CORRECTION_PAST_WINDOW on the event with how many results differ as its reason (written again on each raise), by its family\'s own count, and writes nothing', async () => {
+      it('raises FEED_RESULT_NOT_APPLIED on the event with how many results differ as its reason (written again on each raise), by its family\'s own count, and writes nothing', async () => {
         const { findings, persist, differsFromStored, persisted } = await publishPastWindow(2);
 
         expect(persist).not.toHaveBeenCalled();
         expect(persisted).toMatchObject({ updatesPersisted: 0 });
         expect(differsFromStored).toHaveBeenCalledWith(expect.anything(), { id: 'evt-1', fieldSource: CompetitionFieldSource.FEED }, correction);
         expect(findings.raisedOfProvider).toEqual([[{ id: PROVIDER_ROW_ID, code: ProviderCode.BALLDONTLIE }, [expect.objectContaining({
-          kind: ProviderSyncFindingKind.FEED_CORRECTION_PAST_WINDOW, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: 'league-1', sportEventId: 'evt-1', reason: ProviderSyncFindingReason.RESULTS_DIFFER_FROM_STORED, reasonCount: 2,
+          kind: ProviderSyncFindingKind.FEED_RESULT_NOT_APPLIED, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: 'league-1', sportEventId: 'evt-1', reason: ProviderSyncFindingReason.RESULTS_DIFFER_FROM_STORED, reasonCount: 2,
         })]]]);
         expect(findings.resolvedOfEvent).toEqual([]);
       });
 
-      it('resolves the event\'s FEED_CORRECTION_PAST_WINDOW when the refused batch agrees with what is stored, raising none', async () => {
+      it('resolves the event\'s FEED_RESULT_NOT_APPLIED when the refused batch agrees with what is stored, raising none', async () => {
         const { findings } = await publishPastWindow(0);
 
         expect(findings.raisedOfProvider).toEqual([]);
-        expect(findings.resolvedOfEvent).toEqual([[{ kind: ProviderSyncFindingKind.FEED_CORRECTION_PAST_WINDOW, sportLeagueId: 'league-1', sportEventId: 'evt-1' }]]);
+        expect(findings.resolvedOfEvent).toEqual([[{ kind: ProviderSyncFindingKind.FEED_RESULT_NOT_APPLIED, sportLeagueId: 'league-1', sportEventId: 'evt-1' }]]);
       });
 
       it('asks nothing and raises nothing for a cancelled event\'s batch, which is no correction', async () => {
@@ -649,6 +649,23 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
         sportEventRoundMatchId: 'match-1', providerValue: null, providerValueName: null, reasonCount: 8,
       }]]]);
       expect(findings.resolvedMatchesOfProvider).toEqual([[provider, { kind: ProviderSyncFindingKind.SERIES_GAMES_DO_NOT_FIT, sportLeagueId: 'league-1', sportEventId: 'evt-1', sportEventRoundMatchIds: ['match-2'] }]]);
+    });
+
+    it('raises a fed result not applied on each match whose final the writer refused, with why, and resolves those whose final it wrote or already held (#3833)', async () => {
+      const findings = recordingFindings();
+
+      await publish(result, SCOPE, { now: () => new Date(), findings,
+        ...clientDeps(asPrismaClient({ sportEvent: buildSportEventStub() })),
+        domainEvents: testDomainEvents(), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID,
+        scoringFamilyForEvent: () => familyWriting(async () => ({ ...persisted, refusedFinals: [{ sportEventRoundMatchId: 'match-1', reason: ProviderSyncFindingReason.RESULT_LOCKED_BY_NEXT_MATCH }], appliedFinalMatchIds: ['match-2'] })),
+      });
+
+      const provider = { id: PROVIDER_ROW_ID, code: ProviderCode.BALLDONTLIE };
+      expect(findings.raisedOfProvider).toEqual([[provider, [{
+        kind: ProviderSyncFindingKind.FEED_RESULT_NOT_APPLIED, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: 'league-1', sportEventId: 'evt-1',
+        sportEventRoundMatchId: 'match-1', providerValue: null, providerValueName: null, reason: ProviderSyncFindingReason.RESULT_LOCKED_BY_NEXT_MATCH,
+      }]]]);
+      expect(findings.resolvedMatchesOfProvider).toContainEqual([provider, { kind: ProviderSyncFindingKind.FEED_RESULT_NOT_APPLIED, sportLeagueId: 'league-1', sportEventId: 'evt-1', sportEventRoundMatchIds: ['match-2'] }]);
     });
 
     it('fails the batch when raising the unmapped findings fails, so the run is tried again with the scores and nothing is swallowed (#3069)', async () => {

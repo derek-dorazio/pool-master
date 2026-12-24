@@ -78,7 +78,7 @@ export interface AdminEntryConsequencesDeps extends Pick<SettledSlotCorrectionsD
   /** The event a result was entered on: whether it is completed, and its league (#3798). */
   events: Pick<SportEventRepository, 'findById'>;
   /** Where the event's feed correction past its window is resolved once the admin has entered a result (#3798). */
-  findings: Pick<ProviderSyncFindingService, 'resolveOfEvent'>;
+  findings: Pick<ProviderSyncFindingService, 'resolveOfEvent' | 'resolveOfEventAndMatch'>;
 }
 
 /** An entry's change asked before its write: the automatic Re-settle it will be followed by. */
@@ -122,16 +122,22 @@ export class AdminEntryConsequences {
 
   /**
    * After a root admin's entry of a result on a synced event (a side's line, a Game's status, a
-   * golfer's round, a runner's place): a completed event's open FEED_CORRECTION_PAST_WINDOW
-   * resolves (#3798). The finding asks the admin to decide on the feed's late result; the entry is
-   * that decision, taken past the window (`eventTakesAdminResults`), so no later batch of the feed
-   * is waited for. A later refused batch that still differs raises it again. Reads the event the
-   * entry already read (one request's memo), and writes one statement, in the entry's unit.
+   * golfer's round, a runner's place): the event's open FEED_RESULT_NOT_APPLIED resolves (#3798,
+   * #3833). The finding asks the admin to decide on a fed result the write did not take; the entry
+   * is that decision, so no later batch of the feed is waited for. An entry on a match's Game
+   * (`sportEventRoundMatchId`) resolves the event's whole-batch one and that match's, and leaves
+   * another match's open; one with no match (a round, a place) resolves the event's, which is raised
+   * only past the window, so only on a completed event. A later refused batch that still differs
+   * raises it again. Reads the event the entry already read (one request's memo), and writes at most
+   * one statement, in the entry's unit.
    */
-  async resolveFeedCorrection(sportEventId: string): Promise<void> {
+  async resolveFeedCorrection(sportEventId: string, sportEventRoundMatchId: string | null): Promise<void> {
     const event = await this.deps.events.findById(sportEventId);
-    if (event === null || event.status !== SportEventStatus.COMPLETED) return;
-    await this.deps.findings.resolveOfEvent({ kind: ProviderSyncFindingKind.FEED_CORRECTION_PAST_WINDOW, sportLeagueId: event.sportLeagueId, sportEventId });
+    if (event === null) return;
+    const at = { kind: ProviderSyncFindingKind.FEED_RESULT_NOT_APPLIED, sportLeagueId: event.sportLeagueId, sportEventId };
+    if (sportEventRoundMatchId !== null) await this.deps.findings.resolveOfEventAndMatch({ ...at, sportEventRoundMatchId });
+    // An event with no match holds only the whole-batch row, raised past the window (#3798).
+    else if (event.status === SportEventStatus.COMPLETED) await this.deps.findings.resolveOfEvent(at);
   }
 
   /** After the entry wrote: what it did, with the Re-settle its write left queued. */

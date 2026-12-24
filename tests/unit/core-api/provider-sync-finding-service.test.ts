@@ -65,7 +65,7 @@ function finding(overrides: Partial<ProviderSyncFinding> = {}): ProviderSyncFind
     severity: ProviderSyncFindingSeverity.WARNING,
     status: ProviderSyncFindingStatus.OPEN,
     sportLeague: LEAGUE,
-    sportEvent: null, sportLeagueSeason: null, seriesMatch: null,
+    sportEvent: null, sportLeagueSeason: null, match: null,
     provider: { id: PROVIDER.id, name: PROVIDER.name, namesOurKeys: false },
     providerValue: 'golfer-9',
     providerSeasonPlace: null,
@@ -145,6 +145,7 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
     resolveOpenOfEventAtProviderExceptValues: resolve('resolveOpenOfEventAtProviderExceptValues'),
     resolveOpenOfEventValues: resolve('resolveOpenOfEventValues'),
     resolveOpenOfEventMatches: resolve('resolveOpenOfEventMatches'),
+    resolveOpenOfEventAndMatch: resolve('resolveOpenOfEventAndMatch'),
     resolveOpenOfSyncRun: resolve('resolveOpenOfSyncRun'),
     resolveOpenOfProviders: resolve('resolveOpenOfProviders'),
     resolveOpenOfLeaguesAtSyncKind: resolve('resolveOpenOfLeaguesAtSyncKind'),
@@ -617,6 +618,15 @@ describe('ProviderSyncFindingService resolving what a sync found fixed (#2476)',
     await findings.resolveOfEventMatchesOfProvider(PROVIDER_ROW, { ...input, sportEventRoundMatchIds: [] });
 
     expect(table.resolved).toEqual([{ resolveOpenOfEventMatches: { ...input, provider: PROVIDER_ROW } }]);
+  });
+
+  it('resolves an event\'s OPEN findings about the event alone or the one match a root admin\'s entry was on, at any Provider (#3833)', async () => {
+    const { findings, table } = service();
+    const input = { kind: ProviderSyncFindingKind.FEED_RESULT_NOT_APPLIED, sportLeagueId: LEAGUE.id, sportEventId: 'event-1', sportEventRoundMatchId: 'match-1' };
+
+    await findings.resolveOfEventAndMatch(input);
+
+    expect(table.resolved).toEqual([{ resolveOpenOfEventAndMatch: input }]);
   });
 });
 

@@ -88,7 +88,7 @@ export class RaceResultEntry {
     await this.deps.entries.record(lock, adminOverrideKeyOf({ fact: AdminOverrideFact.RACE_RESULT, subjectId: written.sideResultId }), decision, source, at);
     this.deps.logger?.info({ sportEventId, roundNumber, sportEventParticipantId }, 'A root admin entered a runner\'s race result on a synced event; the feed leaves it to the admin');
     // The admin's entry is their decision on a feed correction the window refused (#3798).
-    await this.deps.consequences.resolveFeedCorrection(sportEventId);
+    await this.deps.consequences.resolveFeedCorrection(sportEventId, null);
     return this.deps.consequences.afterWrite(prepared);
   }
 
