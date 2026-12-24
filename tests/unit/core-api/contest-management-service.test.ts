@@ -111,8 +111,8 @@ import { testDomainEvents } from '../../support/domain-events';
 import { stubInstance } from '../../support/stub-instance';
 import { instanceOf, codeOf } from '../../support/narrow';
 
-/** An event with no bracket seats, read either way the contest reader reads them. */
-const NO_EVENT_SEATS = { ...NO_BRACKET_SEATS.seats, findForEvent: async () => null };
+/** Events with no bracket seats, as the contest reader reads them all at once. */
+const NO_EVENT_SEATS = { ...NO_BRACKET_SEATS.seats, findForEvents: async () => new Map() };
 
 /** The scoring profile every offering league scores its player picks by (#2027). */
 const LEAGUE_SCORING_PROFILE_ID = 'league-scoring-profile';
@@ -423,7 +423,7 @@ function createSportEventReader(overrides?: Partial<{
   findSlots: jest.Mock;
   findActiveFieldPrices: jest.Mock;
   countEventGames: jest.Mock;
-  findBracketProblem: jest.Mock;
+  findBracketProblems: jest.Mock;
   isSlotFieldDecided: jest.Mock;
   isPlayerSetBuilt: jest.Mock;
   findKnockoutProblems: jest.Mock;
@@ -439,7 +439,7 @@ function createSportEventReader(overrides?: Partial<{
       undecidedOpeningRound: overrides?.undecidedGameCount ?? 0,
       withoutSpread: overrides?.gamesWithoutSpreadCount ?? 0,
     }]))),
-    findBracketProblem: jest.fn().mockResolvedValue(overrides?.bracketProblem ?? null),
+    findBracketProblems: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, overrides?.bracketProblem ?? null]))),
     isSlotFieldDecided: jest.fn().mockResolvedValue(overrides?.slotFieldDecided ?? true),
     isPlayerSetBuilt: jest.fn().mockResolvedValue(overrides?.playerSetBuilt ?? true),
     findKnockoutProblems: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, overrides?.knockoutProblem !== undefined ? overrides.knockoutProblem : overrides?.bracketProblem ?? null]))),
@@ -1900,7 +1900,7 @@ describe('ContestManagementService', () => {
       const window = await contestOpening(
         { ...reader, nextSquaresLock: jest.fn().mockResolvedValue(null) },
         '11111111-1111-1111-1111-111111111111',
-        { contestType: ContestType.TIERED },
+        { contestType: ContestType.TIERED, scoring: PICK_EM_SCORING },
         CONTEST_MANAGEMENT_TEST_NOW,
       );
       const contestCoreRepo = createContestRepo();
@@ -1943,7 +1943,7 @@ describe('ContestManagementService', () => {
       const window = await contestOpening(
         { ...reader, nextSquaresLock: jest.fn().mockResolvedValue(null) },
         EVENT_ID,
-        { contestType: ContestType.TIERED, startSlot: { seasonSlotId: coveredSlot.id, slotDefinitionId: EVENT_SLOT_DEFINITION_ID } },
+        { contestType: ContestType.TIERED, scoring: PICK_EM_SCORING, startSlot: { seasonSlotId: coveredSlot.id, slotDefinitionId: EVENT_SLOT_DEFINITION_ID } },
         CONTEST_MANAGEMENT_TEST_NOW,
       );
       const contestCoreRepo = createContestRepo();
@@ -2639,7 +2639,7 @@ describe('ContestManagementService — a contest of several events', () => {
       findSlots: jest.fn(async () => new Map()),
       findActiveFieldPrices: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, [10, 10, 10]]))),
       countEventGames: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, { games: 0, undecidedOpeningRound: 0, withoutSpread: 0 }]))),
-      findBracketProblem: jest.fn().mockResolvedValue(null),
+      findBracketProblems: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, null]))),
       isSlotFieldDecided: jest.fn().mockResolvedValue(true),
       isPlayerSetBuilt: jest.fn().mockResolvedValue(true),
       findKnockoutProblems: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, null]))),
@@ -4037,7 +4037,7 @@ describe('createContestSportEventReader knockout reads over a tournament with gr
     const { reader, findRounds } = readerOver([...GROUP_GAMES, ...KNOCKOUT_GAMES, ...THIRD_PLACE_GAME]);
 
     await expect(reader.findKnockoutProblems([EVENT])).resolves.toEqual(new Map([[EVENT, null]]));
-    await expect(reader.findBracketProblem(EVENT)).resolves.toBeNull();
+    await expect(reader.findBracketProblems([EVENT])).resolves.toEqual(new Map([[EVENT, null]]));
     expect(findRounds).not.toHaveBeenCalled();
   });
 });
@@ -4058,32 +4058,49 @@ describe('createContestSportEventReader bracket check after a play-in', () => {
   };
 
   function readerOver(eventSeats: typeof SEATS | null) {
-    const findForEvent = jest.fn(async () => eventSeats);
-    const findSeatsForEvent = jest.fn(async () => eventSeats);
+    const findForEvents = jest.fn(async (_sportEventIds: readonly string[]) => new Map(eventSeats === null ? [] : [[EVENT, eventSeats]]));
     const store = new InMemorySportEvents();
     const reader = createContestSportEventReader({
       sportEvents: store.sportEventRepo(),
-      field: fakeSportEventParticipantRepo({ findBySportEvent: async () => FIELD }),
+      field: fakeSportEventParticipantRepo({ findBySportEvent: async () => FIELD, findBySportEvents: async () => FIELD }),
       tiers: { findTierSlots: async () => new Map() },
       valuations: { findBySlots: async () => [] },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
-      matches: { ...store.matchRepo(), findBySportEvent: async () => [PLAY_IN_GAME, ...OPENING] },
+      matches: { ...store.matchRepo(), findBySportEvent: async () => [PLAY_IN_GAME, ...OPENING], findBySportEvents: async () => [PLAY_IN_GAME, ...OPENING] },
       rounds: { findBySportEvents: async () => [] },
-      seats: { findForEvent, findSeatsForEvent },
+      seats: { findForEvents },
     });
-    return { reader, findForEvent, findSeatsForEvent };
+    return { reader, findForEvents };
   }
 
   it('finds a bracket in the games after a play-in, once the seat the play-in feeds is read with its links, and leaves the play-in\'s own game out', async () => {
-    const { reader, findForEvent, findSeatsForEvent } = readerOver(SEATS);
+    const { reader, findForEvents } = readerOver(SEATS);
 
-    await expect(reader.findBracketProblem(EVENT)).resolves.toBeNull();
-    expect(findForEvent).toHaveBeenCalledTimes(1);
-    expect(findSeatsForEvent).not.toHaveBeenCalled();
+    await expect(reader.findBracketProblems([EVENT])).resolves.toEqual(new Map([[EVENT, null]]));
+    expect(findForEvents).toHaveBeenCalledTimes(1);
   });
 
   it('still refuses the bracket when the event has no seats to say who fills the side after the play-in', async () => {
-    await expect(readerOver(null).reader.findBracketProblem(EVENT)).resolves.toBe('game 1 of round 1 has a team that no pick can decide');
+    await expect(readerOver(null).reader.findBracketProblems([EVENT])).resolves.toEqual(new Map([[EVENT, 'game 1 of round 1 has a team that no pick can decide']]));
+  });
+
+  it('reads no seats for an event whose games alone fill in as a bracket, so a plain bracket costs no seats read', async () => {
+    const findForEvents = jest.fn(async (_sportEventIds: readonly string[]) => new Map());
+    const store = new InMemorySportEvents();
+    const plain = eightTeamBracket(EVENT);
+    const reader = createContestSportEventReader({
+      sportEvents: store.sportEventRepo(),
+      field: fakeSportEventParticipantRepo({ findBySportEvents: async () => FIELD }),
+      tiers: { findTierSlots: async () => new Map() },
+      valuations: { findBySlots: async () => [] },
+      playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
+      matches: { ...store.matchRepo(), findBySportEvents: async () => plain },
+      rounds: { findBySportEvents: async () => [] },
+      seats: { findForEvents },
+    });
+
+    await expect(reader.findBracketProblems([EVENT])).resolves.toEqual(new Map([[EVENT, null]]));
+    expect(findForEvents).not.toHaveBeenCalled();
   });
 });
 
@@ -4191,6 +4208,34 @@ describe('createBatchedContestOpeningReader', () => {
     const state = expectDefined(await reader.findById(event.id), 'event state');
 
     await expect(reader.nextSquaresLock(state, NOW)).resolves.toEqual(new Date('2026-09-12T00:00:00Z'));
+  });
+
+  it('answers the bracket and knockout checks of events asked one at a time side by side from one read of all their games, each event its own answer', async () => {
+    const store = new InMemorySportEvents();
+    const [first, second] = [store.addEvent({}), store.addEvent({})];
+    addGame(store, first.id, 'first-final', 1, new Date('2026-09-12T00:00:00Z'));
+    const matches = store.matchRepo();
+    const findBySportEvents = jest.fn(matches.findBySportEvents.bind(matches));
+    const reader = createBatchedContestOpeningReader({
+      sportEvents: store.sportEventRepo(),
+      field: store.fieldRepo(),
+      tiers: store.tierRepo(),
+      valuations: store.valuationRepo(),
+      playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
+      matches: { ...matches, findBySportEvents },
+      rounds: store.roundRepo(),
+      seats: NO_EVENT_SEATS,
+    });
+
+    const [firstBracket, secondBracket] = await Promise.all([reader.findBracketProblems([first.id]), reader.findBracketProblems([second.id])]);
+    expect([firstBracket.get(first.id), secondBracket.get(second.id)]).toEqual([null, 'it has no games']);
+    expect(findBySportEvents).toHaveBeenCalledTimes(1);
+
+    findBySportEvents.mockClear();
+    const [firstKnockout, secondKnockout] = await Promise.all([reader.findKnockoutProblems([first.id]), reader.findKnockoutProblems([second.id])]);
+    expect(firstKnockout.get(first.id)).toBeNull();
+    expect(secondKnockout.get(second.id)).toBe('it plays no knockout round');
+    expect(findBySportEvents).toHaveBeenCalledTimes(1);
   });
 
   it('answers no squares kickoff when every game has started', async () => {

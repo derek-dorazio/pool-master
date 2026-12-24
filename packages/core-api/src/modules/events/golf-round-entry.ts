@@ -107,7 +107,7 @@ export class GolfRoundEntry {
     await this.deps.entries.record(lock, adminOverrideKeyOf({ fact: AdminOverrideFact.STROKE_PLAY_ROUND, subjectId: sideResultId }), decision, source, this.deps.now());
     this.deps.logger?.info({ sportEventId, roundNumber, sportEventParticipantId }, 'A root admin entered a golfer\'s round on a synced event; the feed leaves it to the admin');
     // The admin's entry is their decision on a feed correction the window refused (#3798).
-    await this.deps.consequences.resolveFeedCorrection(sportEventId);
+    await this.deps.consequences.resolveFeedCorrection(sportEventId, null);
     return this.deps.consequences.afterWrite(prepared);
   }
 }

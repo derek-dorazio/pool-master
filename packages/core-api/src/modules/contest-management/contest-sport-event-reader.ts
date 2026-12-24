@@ -12,11 +12,12 @@ import type {
   PlayerTierSetRepository,
   SportEventRepository,
   BracketSeatRepository,
+  EventBracketSeats,
 } from '@poolmaster/shared/db';
-import { tierSetSlotOf, TierSetKind, type SportLeagueSeasonSlot, MatchStatus, SportEventParticipantStatus, eventPlaysMatches, squaresGameChoices, hasSportEventStarted, matchSpread, coversMatchRound, openingRoundNumber, type ContestRoundCoverage, type SportEventParticipant, type SportEventRound, type SportEventRoundMatch } from '@poolmaster/shared/domain';
-import { reseededRounds, type ReseedBye } from '../events/bracket-reseed';
+import { tierSetSlotOf, TierSetKind, type SportLeagueSeasonSlot, MatchStatus, SportEventParticipantStatus, eventPlaysMatches, squaresGameChoices, hasSportEventStarted, matchSpread, coversMatchRound, openingRoundNumber, type ContestRoundCoverage, type SportEventRound, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { reseededRounds } from '../events/bracket-reseed';
 import { reseedByesOf } from '../events/seeded-bracket';
-import { fedSeatsOf, findBracketProblem, findKnockoutProblem, isPlayInGame, knockoutGames, type FedSeat } from '../scoring-families/head-to-head/bracket-picks';
+import { fedSeatsOf, findBracketProblem, findKnockoutProblem, isPlayInGame, knockoutGames } from '../scoring-families/head-to-head/bracket-picks';
 import { ContestCutoffKind, cutoffTiming, isSlotFieldDecided } from '../contests/entry-window';
 import { knockoutSeeds } from '../scoring-families/head-to-head/score-team';
 import { BatchedRead, batchedByIds, batchedByKey, withReads } from '../../core/batched-read';
@@ -45,26 +46,37 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
   matches: SportEventRoundMatchRepository;
   rounds: Pick<SportEventRoundRepository, 'findBySportEvents'>;
   /** The event's bracket seats, for the byes a reseeded bracket seats on no match (#2749) and the seats a play-in feeds (#2778). */
-  seats: Pick<BracketSeatRepository, 'findSeatsForEvent' | 'findForEvent'>;
+  seats: Pick<BracketSeatRepository, 'findForEvents'>;
 }): ContestCreateSportEventReader {
   /**
-   * A bracket check that, failing on games of a reseeded round or after a play-in, is asked again
-   * with what the event's seats say: the teams seated to enter a reseeded round on no match of it
-   * (#2749), and the first-round seats a play-in feeds (#2778). The seats are read only then, so a
-   * bracket whose games alone pass, or that neither reseeds nor plays a play-in, costs no read.
+   * Each event's bracket check (`findBracketProblem`) that, failing on games of a reseeded round or
+   * after a play-in, is asked again with what the event's seats say: the teams seated to enter a
+   * reseeded round on no match of it (#2749), and the first-round seats a play-in feeds (#2778).
+   * The seats are read only for those events, all at once (#3836), so brackets whose games alone
+   * pass, or that neither reseed nor play a play-in, cost no read.
    */
-  const withSeats = async (
-    sportEventId: string,
-    games: readonly SportEventRoundMatch[],
-    entries: readonly SportEventParticipant[],
-    check: (byes: readonly ReseedBye[], fedSeats: readonly FedSeat[]) => string | null,
-  ): Promise<string | null> => {
-    const problem = check([], []);
-    if (problem === null || (reseededRounds(games).size === 0 && !games.some(isPlayInGame))) return problem;
-    // Only a bracket after a play-in needs the links; any other reads its seats alone.
-    if (!games.some(isPlayInGame)) return check(reseedByesOf(await seats.findSeatsForEvent(sportEventId), entries), []);
-    const eventSeats = await seats.findForEvent(sportEventId);
-    return check(reseedByesOf(eventSeats, entries), fedSeatsOf(eventSeats, games));
+  const bracketProblemsOf = async (sportEventIds: readonly string[]): Promise<Map<string, string | null>> => {
+    const [gamesOf, entries] = await Promise.all([gamesOfEvents(sportEventIds), field.findBySportEvents(sportEventIds)]);
+    const facts = sportEventIds.map((sportEventId) => {
+      // The event's own bracket, every knockout round of it: whether its games form one is the
+      // event's fact, whichever rounds a contest on it covers. Its group matchdays and third-place
+      // play-off are no round of it (#2241).
+      const knockout = knockoutGames((gamesOf.get(sportEventId) ?? []).filter((match) => match.status !== MatchStatus.CANCELLED));
+      const field = entries.filter((entry) => entry.sportEventId === sportEventId);
+      const seeds = knockoutSeeds(field);
+      const problem = findBracketProblem(knockout, seeds);
+      const asksSeats = problem !== null && (reseededRounds(knockout).size > 0 || knockout.some(isPlayInGame));
+      return { sportEventId, knockout, field, seeds, problem, asksSeats };
+    });
+    const asking = facts.filter((each) => each.asksSeats).map((each) => each.sportEventId);
+    const seatsOf = asking.length === 0 ? new Map<string, EventBracketSeats>() : await seats.findForEvents(asking);
+    return new Map(facts.map(({ sportEventId, knockout, field, seeds, problem, asksSeats }) => {
+      if (!asksSeats) return [sportEventId, problem] as const;
+      const eventSeats = seatsOf.get(sportEventId) ?? null;
+      // Only a bracket after a play-in reads the links; any other its seats alone.
+      const fedSeats = knockout.some(isPlayInGame) ? fedSeatsOf(eventSeats, knockout) : [];
+      return [sportEventId, findBracketProblem(knockout, seeds, reseedByesOf(eventSeats, field), fedSeats)] as const;
+    }));
   };
   /**
    * The event's games a contest covers (#2241), cancelled ones left out: those of its covered slots'
@@ -138,15 +150,7 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
         }] as const;
       }));
     },
-    findBracketProblem: async (sportEventId) => {
-      const [games, entries] = await Promise.all([matches.findBySportEvent(sportEventId), field.findBySportEvent(sportEventId)]);
-      // The event's own bracket, every knockout round of it: whether its games form one is the
-      // event's fact, whichever rounds a contest on it covers. Its group matchdays and third-place
-      // play-off are no round of it (#2241).
-      const knockout = knockoutGames(games.filter((match) => match.status !== MatchStatus.CANCELLED));
-      const seeds = knockoutSeeds(entries);
-      return withSeats(sportEventId, knockout, entries, (byes, fedSeats) => findBracketProblem(knockout, seeds, byes, fedSeats));
-    },
+    findBracketProblems: bracketProblemsOf,
     isSlotFieldDecided: async (sportEventId, seasonSlotId) => isSlotFieldDecided(await matches.findBySportEvent(sportEventId), seasonSlotId),
     isPlayerSetBuilt: async (sportEventId, seasonSlotId) => {
       const slot = (await tiers.findTierSlots([sportEventId])).get(sportEventId)?.find((each) => each.seasonSlotId === seasonSlotId);
@@ -182,7 +186,7 @@ export function createBatchedContestOpeningReader({ sportEvents, field, tiers, v
   playerSets: Pick<PlayerTierSetRepository, 'findBuiltSlotIds'>;
   matches: SportEventRoundMatchRepository;
   rounds: Pick<SportEventRoundRepository, 'findBySportEvents'>;
-  seats: Pick<BracketSeatRepository, 'findSeatsForEvent' | 'findForEvent'>;
+  seats: Pick<BracketSeatRepository, 'findForEvents'>;
 }): ContestOpeningReader {
   const eventsById = batchedByIds((ids) => sportEvents.findByIds(ids), (event) => event.id);
   const participantCounts = new BatchedRead<string, number>(async (sportEventIds) => {
@@ -211,8 +215,19 @@ export function createBatchedContestOpeningReader({ sportEvents, field, tiers, v
     rounds,
     seats,
   });
+  // Each page's bracket and knockout checks, asked one event at a time side by side, each answered from one check of them all (#3836).
+  const bracketProblems = new BatchedRead<string, string | null>(async (sportEventIds) => {
+    const problems = await reader.findBracketProblems([...new Set(sportEventIds)]);
+    return sportEventIds.map((sportEventId) => problems.get(sportEventId) ?? null);
+  });
+  const knockoutProblems = new BatchedRead<string, string | null>(async (sportEventIds) => {
+    const problems = await reader.findKnockoutProblems([...new Set(sportEventIds)]);
+    return sportEventIds.map((sportEventId) => problems.get(sportEventId) ?? null);
+  });
   return {
     ...reader,
+    findBracketProblems: async (sportEventIds) => new Map(await Promise.all(sportEventIds.map(async (sportEventId) => [sportEventId, await bracketProblems.load(sportEventId)] as const))),
+    findKnockoutProblems: async (sportEventIds) => new Map(await Promise.all(sportEventIds.map(async (sportEventId) => [sportEventId, await knockoutProblems.load(sportEventId)] as const))),
     nextSquaresLock: async (sportEvent, now) => {
       const games = await matches.findBySportEvent(sportEvent.id);
       const locks = squaresGameChoices(games, now)

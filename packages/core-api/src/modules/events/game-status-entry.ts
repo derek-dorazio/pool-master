@@ -83,7 +83,7 @@ export class GameStatusEntry {
     const matches = await this.deps.results.enterGameStatus(sportEventId, gameId, status);
     const override = await this.deps.entries.record(lock, subject, decision, source, this.deps.now());
     // The admin's entry is their decision on a feed correction the window refused (#3798).
-    await this.deps.consequences.resolveFeedCorrection(sportEventId);
+    await this.deps.consequences.resolveFeedCorrection(sportEventId, match.id);
     this.deps.logger?.info({ sportEventId, gameId, status, adminOverrideId: override.id }, 'A root admin entered a synced Game\'s status; the feed leaves it to the admin');
     return { matches, entry };
   }

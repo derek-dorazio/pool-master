@@ -1435,6 +1435,12 @@ export const ProviderSyncFindingReason = {
   ROUNDS_NOT_SCORED: 'ROUNDS_NOT_SCORED',
   /** Results the feed sent past a completed event's correction window that differ from the stored ones; the finding's `reasonCount` says how many (#3798). */
   RESULTS_DIFFER_FROM_STORED: 'RESULTS_DIFFER_FROM_STORED',
+  /** A fed final refused because the match's winner or loser already played a next match with a result or scores (#3833). */
+  RESULT_LOCKED_BY_NEXT_MATCH: 'RESULT_LOCKED_BY_NEXT_MATCH',
+  /** A fed final refused because the match's teams are not both known yet (#3833). */
+  MATCH_SIDES_NOT_SET: 'MATCH_SIDES_NOT_SET',
+  /** A fed final refused because its scores cannot be saved for the match, such as a tie where the match cannot end level (#3833). */
+  MATCH_RESULT_INVALID: 'MATCH_RESULT_INVALID',
 } as const;
 export type ProviderSyncFindingReason = (typeof ProviderSyncFindingReason)[keyof typeof ProviderSyncFindingReason];
 /** The order the reasons are listed in. */
@@ -1458,6 +1464,9 @@ export const ProviderSyncFindingReasonOrder = explicitOrder<ProviderSyncFindingR
   [ProviderSyncFindingReason.SLOT_GAME_NOT_MATCHED]: 16,
   [ProviderSyncFindingReason.ROUNDS_NOT_SCORED]: 17,
   [ProviderSyncFindingReason.RESULTS_DIFFER_FROM_STORED]: 18,
+  [ProviderSyncFindingReason.RESULT_LOCKED_BY_NEXT_MATCH]: 19,
+  [ProviderSyncFindingReason.MATCH_SIDES_NOT_SET]: 20,
+  [ProviderSyncFindingReason.MATCH_RESULT_INVALID]: 21,
 });
 
 /**
@@ -2034,27 +2043,33 @@ export const ProviderSyncFindingKind = {
    * than it can have (more than its length, or a side past the wins it takes), in play or decided,
    * or a decided series they leave with no winner. WARNING, about the feed (domain-model-conventions
    * §17: a mismatch is raised, not bridged): nothing is written to the series, which keeps what it
-   * has. Subject: the league, the event and our series match (seriesMatch, with its length);
+   * has. Subject: the league, the event and our series match (match, with its length and format);
    * reasonCount is its Games the feed gives a winner. Raised by the score sync where it counts the
    * series (`seriesStandingOf`), and resolved only by a run that counts that match's Games and finds
    * them fitting again; a root admin can also correct a Game through the side's line.
    */
   SERIES_GAMES_DO_NOT_FIT: 'SERIES_GAMES_DO_NOT_FIT',
   /**
-   * A scores batch the feed sent for a completed event past its correction window, every Game of it
-   * decided, whose results differ from the stored ones (#3798): a late correction. The window bounds
-   * how long the feed's late values are taken (`eventTakesScores`), so the batch is refused and
-   * nothing is written; this makes the refusal seen, never a log only (domain-model-conventions §17:
-   * a mismatch is raised, not bridged). WARNING, one per event. Raised where the publisher refuses the
-   * batch, for pushed and on-load providers (a pulled sync fetches no scores past the window), only
-   * when its scoring family's own comparison (`differsFromStored`) finds a result that differs: a
-   * resend of what is stored raises none. reasonCount is the number of results that differ (a side's
-   * final, or a side's periods of play, or a round or a finishing place). A later refused batch that
-   * agrees resolves it, so a root admin's correction to the feed's values (taken past the window,
-   * `eventTakesAdminResults`) ends it at the feed's next send; a root admin who keeps the stored
-   * results waives it.
+   * A fed result the scores write did not take, that differs from the stored one (#3798, #3833):
+   * the stored result stands and nothing of the feed's is written, and this makes the refusal seen,
+   * never a log only (domain-model-conventions §17: a mismatch is raised, not bridged). WARNING. Two
+   * subjects, one rule:
+   * - a match whose fed final the write refused, on that match (sportEventRoundMatchId), with why as
+   *   its reason: RESULT_LOCKED_BY_NEXT_MATCH (its winner or loser already played a next match with
+   *   a result or scores), MATCH_SIDES_NOT_SET (its teams are not both known yet), MATCH_RESULT_INVALID
+   *   (the final's scores cannot be saved). A later batch that writes that match's final, or whose
+   *   final it already holds, resolves it, and so does a root admin's entry on that match's Game;
+   * - a whole batch sent past a completed event's correction window (`eventTakesScores`), every Game
+   *   decided, on the event alone, reason RESULTS_DIFFER_FROM_STORED and reasonCount the results that
+   *   differ (a side's final, or a side's periods of play, or a round or a finishing place). Raised
+   *   where the publisher refuses the batch, for pushed and on-load providers; a later refused batch
+   *   that agrees resolves it, and so does a root admin's correction (taken past the window,
+   *   `eventTakesAdminResults`).
+   * A resend of what is stored raises none. It offers no correction: a result whose winner has
+   * played on is refused to the admin's entry too, and is not re-run; a root admin who keeps the
+   * stored result waives it.
    */
-  FEED_CORRECTION_PAST_WINDOW: 'FEED_CORRECTION_PAST_WINDOW',
+  FEED_RESULT_NOT_APPLIED: 'FEED_RESULT_NOT_APPLIED',
   /**
    * A final game whose periods the feed sends do not fit it (#2476): their count of periods of play
    * is not its slot's, or its periods do not add up to its final score. The game's score is

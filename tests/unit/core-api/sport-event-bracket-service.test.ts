@@ -463,8 +463,10 @@ describe('SportEventBracketService.releaseBlockers', () => {
     await expect(context.service.releaseBlockers(context.event)).resolves.toEqual([]);
   });
 
-  it('counts a bracket place no team fills and no earlier match feeds, and an active team left out of the bracket', async () => {
+  it('counts a bracket place no team fills and no earlier match feeds, and an active team left out of a seated bracket', async () => {
     const context = setup();
+    // A seated bracket states every place before play, so every active team must hold one.
+    context.store.emptySeatCounts.set(context.event.id, 0);
     const [first, second, final] = bracketOf(context);
     await context.service.loadBracket(context.event.id, onSides([first, { ...second, awaySportEventParticipantId: null }, final]));
 
@@ -472,6 +474,15 @@ describe('SportEventBracketService.releaseBlockers', () => {
       '1 bracket place(s) have no team and no earlier match to fill them',
       '1 active teams are not in the bracket',
     ]);
+  });
+
+  it('lets a fed draw release with an active team on no match yet, as a team that enters a later round is in the field until the feed sends its games', async () => {
+    const context = setup();
+    // Only the first round's game is sent so far; two of the four teams enter the next round, whose games come later.
+    const [first] = bracketOf(context);
+    await context.service.loadBracket(context.event.id, onSides([{ ...first, advancesTo: null }]));
+
+    await expect(context.service.releaseBlockers(context.event)).resolves.toEqual([]);
   });
 
   it('lets a bracket release whose play-in game is fed by another game\'s loser, as the NBA\'s seventh-place loser plays the nine-ten winner', async () => {

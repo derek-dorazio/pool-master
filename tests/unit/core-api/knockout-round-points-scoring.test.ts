@@ -672,6 +672,23 @@ describe('knockout round points — a seated knockout whose field holds teams wi
     expect(aliveOf(knockoutField(null))).toMatchObject({ Erie: true });
   });
 
+  // A fed draw states a round's places only once the feed sends its games (#3837): a team that enters a later round is in until it loses.
+  it('keeps a later round\'s entrant on a fed draw in while no match names it, and puts it out in the round of the game it loses', () => {
+    const outOf = (field: SportEventParticipantView[]) => Object.fromEntries(family.scoreField(field, TOURNAMENT, knockout(), everyRound(field)).map((row) => {
+      const detail = participantScoreDetailFor(ScoringFamily.HEAD_TO_HEAD, row.detail);
+      return [row.name, [detail.isAlive, detail.outInRoundNumber]];
+    }));
+    const openingRound: MatchInput[] = [
+      { matchNumber: 1, round: 1, home: 'Argentina', away: 'Denmark', winner: MatchSide.HOME, advancesTo: 3 },
+      { matchNumber: 2, round: 1, home: 'Brazil', away: 'Chile', winner: MatchSide.HOME },
+    ];
+    const beforeItsGame = bracketField(TEAMS, openingRound);
+    const afterItsGame = bracketField(TEAMS, [...openingRound, { matchNumber: 3, round: 2, home: 'Argentina', away: 'Erie', winner: MatchSide.HOME }]);
+
+    expect(outOf(beforeItsGame)).toMatchObject({ Erie: [true, null], Denmark: [false, 1] });
+    expect(outOf(afterItsGame)).toMatchObject({ Erie: [false, 2], Argentina: [true, null] });
+  });
+
   // A whole-Season contest's team the event's field holds no row for: out only once the field is known to be whole.
   it('says a team with no row in a seated event\'s field is out once the first knockout round is fully drawn, and not before', () => {
     expect(isOutWithNoFieldRow(knockoutField(true), { status: SportEventStatus.SCHEDULED })).toBe(true);
