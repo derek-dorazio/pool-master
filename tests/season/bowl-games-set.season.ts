@@ -82,7 +82,7 @@ test('releases the bowls event though its unseeded field fills none of the leagu
   expect(drawn.entries.map((entry) => entry.status)).toEqual(['SUBMITTED', 'SUBMITTED']);
 
   // --- Every bowl kicks off and is played, then the contests settle ---------------------------------
-  await playCommittedSet(a, committed, new Date(Date.now() - 60_000));
+  await playCommittedSet(a, committed);
   expect(await openFindingsLeft(a)).toEqual([]);
   expect((await must(getEvent({ client: a, path: { eventId } }), 'Read the bowls')).event.status).toBe('COMPLETED');
   const matches = (await must(getEventBracket({ client: a, path: { eventId } }), 'Read the bowls\' games')).matches;

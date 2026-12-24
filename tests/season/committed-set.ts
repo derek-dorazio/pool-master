@@ -4,7 +4,7 @@
  * the package's sender and played by its `playedThrough`; nothing here writes a fact of its own.
  */
 import { listEvents, listSportLeagues, type Client } from '@poolmaster/contract/sdk';
-import { loadedOffsetOf, playedThrough, readCommittedSet, sendDocumentSet, SendOutcome, WEEK_MS, type DocumentSet } from '@poolmaster/test-data-documents';
+import { loadedOffsetOf, playedThrough, readCommittedSet, sendDocumentSet, SendOutcome, WEEK_MS, type DocumentSet, type PlayStep } from '@poolmaster/test-data-documents';
 import { zProviderDocument } from '@poolmaster/contract/sdk/schemas';
 import { PrismaClient } from '@prisma/client';
 import { awaitJobsIdle, must, SEASON_DATABASE_URL } from './harness';
@@ -46,20 +46,23 @@ export function dueMomentsOf(committed: DocumentSet): string[] {
  * Plays the loaded set through `moments` (by default every moment a document of it is due), one
  * moment at a time, as a site is sent the set again while its games come due: a reseeded round's
  * pairings are known only once the round before is final, and one send of the whole played set
- * does not place them (#3715). Every game that has started by a moment is stated as started at
- * `startedAt`, never earlier than the load before the play (`playedThrough`'s floor). Refuses a
- * document the API did not take.
+ * does not place them (#3715). Each moment is a step of `playedThrough`, taken after the load
+ * before it, so a game starts after the load that set its teams and a game an earlier moment
+ * started keeps its start (#3755). `played` is the steps an earlier call played, for a caller that
+ * plays a set in parts; answers them with this call's added. Refuses a document the API did not take.
  */
-export async function playCommittedSet(admin: Client, committed: DocumentSet, startedAt: Date, moments: readonly string[] = dueMomentsOf(committed)): Promise<void> {
-  const loadedAt = new Date();
+export async function playCommittedSet(admin: Client, committed: DocumentSet, moments: readonly string[] = dueMomentsOf(committed), played: readonly PlayStep[] = []): Promise<PlayStep[]> {
   const offset = await loadedOffsetOf(admin, committed);
   const since = new Date();
+  const steps = [...played];
   for (const due of moments) {
-    const rows = await sendDocumentSet(playedThrough(committed, { through: due, offset, startedAt, loadedAt }), { client: admin, now: () => new Date(Date.parse(due) + offset.weeks * WEEK_MS), firstStartAfterMs: 0 });
+    steps.push({ through: due, startedAt: new Date() });
+    const rows = await sendDocumentSet(playedThrough(committed, { offset, steps }), { client: admin, now: () => new Date(Date.parse(due) + offset.weeks * WEEK_MS), firstStartAfterMs: 0 });
     const refused = rows.filter((row) => !TAKEN.has(row.outcome)).map((row) => `${row.file} ${row.kind} ${row.outcome} ${row.detail}`);
     if (refused.length > 0) throw new Error(`Playing the set through ${due} left documents untaken: ${refused.join('; ')}`);
   }
   await awaitJobsIdle(admin, since);
+  return steps;
 }
 
 /**
