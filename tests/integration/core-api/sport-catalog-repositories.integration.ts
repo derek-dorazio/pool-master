@@ -990,7 +990,7 @@ describe('ParticipantRepository — listing and writes', () => {
 
   it('[leaves-others] moves the participant\'s version by one for each edit and facts write, leaving every other participant\'s alone (#3688)', async () => {
     const sport = await golfSport();
-    const participants = new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const participants = eachCallAsWriteRoute(new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['create', 'edit', 'writeFacts']);
     const leagueId = await participantLeagueId(getPrisma(), sport.id);
     const created = await participants.create({ sportLeagueId: leagueId, ranking: null, name: 'Old Name', participantType: 'INDIVIDUAL', status: 'ACTIVE', isTestData: false });
     const other = await participants.create({ sportLeagueId: leagueId, ranking: null, name: 'Other Name', participantType: 'INDIVIDUAL', status: 'ACTIVE', isTestData: false });
