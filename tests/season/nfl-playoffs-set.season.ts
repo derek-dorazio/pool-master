@@ -12,12 +12,13 @@ import {
   autoAssignEventSlotTiers, getContest, getContestLeaderboard, getEvent, getEventBracket, listContestConfigTemplates, listEventParticipants, listEvents, listSportLeagues,
   releaseEvent, saveGameSideLine, selectContestPick, submitContestEntry, updateEventParticipantGolfRoundScore,
 } from '@poolmaster/contract/sdk';
-import { ContestFormat, ContestStatus, ContestType } from '@poolmaster/shared/domain';
+import { ContestFormat, ContestStatus, ContestType, Sport } from '@poolmaster/shared/domain';
 import { loadedOffsetOf, playedThrough, readCommittedSet, sendDocumentSet, SendOutcome, WEEK_MS } from '@poolmaster/test-data-documents';
 import { PrismaClient } from '@prisma/client';
 import { sideLineBody } from '../support/match-requests';
 import { awaitJobsIdle, must, SEASON_DATABASE_URL, sleep } from './harness';
 import { awaitPickRoom, contestFromSetup, enter, entrySlotOf, openFindings, pickRoster, SCHEDULE_AHEAD_MS, seasonCast } from './journey';
+import { ROSTER_CONTEST_TYPES, rosterJourneysOn } from './roster-journeys';
 import { SeasonRun } from './run';
 import { scoreOfText } from '../support/score-text';
 
@@ -124,6 +125,9 @@ test('scores and settles an entry on the played NFL playoffs from the NFL\'s def
   await awaitPickRoom(member, card.id, cardEntryId);
   await pickRoster(member, card.id, cardEntryId, await entrySlotOf(member.client, card.id), 'BEST');
 
+  // A tiered, a budget and a random draw contest from the NFL's setups, settled by the same play.
+  const nflRosters = await rosterJourneysOn(started, Sport.FOOTBALL, nfl.id, eventId, 'NFL playoffs');
+
   // --- The playoffs play to the Super Bowl --------------------------------------------------------
   // The whole played set is sent once, as a site that missed the postseason is sent it (#3724):
   // each document goes in the order its moment came, and a result that finishes the round before a
@@ -137,6 +141,9 @@ test('scores and settles an entry on the played NFL playoffs from the NFL\'s def
   expect(rows.filter((row) => !TAKEN.has(row.outcome)).map((row) => `${row.file} ${row.kind} ${row.outcome} ${row.detail}`)).toEqual([]);
   await awaitJobsIdle(a, since);
   expect((await must(getEvent({ client: a, path: { eventId } }), 'Read the playoffs')).event.status).toBe('COMPLETED');
+  // Each roster contest settled, its board ranked by each entry's best counting picks (#748), before
+  // the corrections below re-settle anything.
+  for (const contestType of ROSTER_CONTEST_TYPES) await nflRosters.expectSettled(contestType);
   // Each round's slot completes dated by its played games, and the EVENTS document sent again after
   // dates the round where those games are, so no completed slot is reported as changed (#3715).
   expect((await openFindings(a)).filter((finding) => finding.kind === 'SLOT_CHANGED_AFTER_COMPLETED')).toEqual([]);
