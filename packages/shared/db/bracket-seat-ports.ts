@@ -173,6 +173,12 @@ export interface BracketSeatRepository {
   /** The event's rounds, seats and groups; null for an event none of whose slots has a seat. */
   findForEvent(sportEventId: string): Promise<EventBracketSeats | null>;
   /**
+   * Each event's rounds, seats and groups as `findForEvent` reads one, in the same statements
+   * however many events (#3836): an event none of whose slots has a seat, or that does not exist,
+   * has no entry.
+   */
+  findForEvents(sportEventIds: readonly string[]): Promise<ReadonlyMap<string, EventBracketSeats>>;
+  /**
    * The event's rounds and seats alone, in one statement (#2749): what its reseeded byes are read
    * from, for a caller that needs no groups, play-in links or match groups. Null as `findForEvent`.
    */
@@ -211,6 +217,8 @@ export interface BracketSeatRepository {
    * their teams' participant ids. A fixed number of statements however many teams.
    */
   addSeasonTeams(target: { sportLeagueId: string; sportLeagueSeasonId: string }, rows: readonly SeasonTeamRow[]): Promise<string[]>;
+  /** The Season's teams, by their Season team ids (#2971): what a draw over a whole Season deals. One read. */
+  findSeasonTeamIds(sportLeagueSeasonId: string): Promise<string[]>;
   /** Whether the Season has any team row yet (#2907). */
   hasSeasonTeams(sportLeagueSeasonId: string): Promise<boolean>;
   /**

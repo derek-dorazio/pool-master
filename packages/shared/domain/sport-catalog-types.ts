@@ -6,7 +6,7 @@
  */
 
 import { ProviderSyncKind } from '@poolmaster/contract';
-import type { ScoringFamily, ProviderCode, ProviderSyncStart, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, ParticipantType, ParticipantStandingStatus, GameSideStatus, SeasonSlotStatus, SlotKind, SlotPairing, SportLeagueNoun, ValuationSource, StartPrecision } from '@poolmaster/contract';
+import type { ScoringFamily, ProviderCode, ProviderSyncStart, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, ParticipantType, ParticipantStandingStatus, GameSideStatus, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SportLeagueNoun, ValuationSource, StartPrecision } from '@poolmaster/contract';
 import type { DomainEntity } from './types';
 import type { ProviderLeagueWithProvider } from './provider-settings';
 import type { SlotPricing } from './budget-pricing';
@@ -200,6 +200,12 @@ export interface SportEventRoundSlot {
   weekNumber: number | null;
   /** How many games a match of the slot is played over, copied to the Season slot from its definition. */
   seriesGames: number;
+  /**
+   * How a match of more than one Game is won (#3839), copied to the Season slot from its
+   * definition: the Games won of a best-of series, or the goals over the legs of a tie. Read
+   * through `seriesScoresOf`, the one count of both.
+   */
+  seriesFormat: SeriesFormat;
   /** Whether the slot's matches are set by fixed links or reseeded. */
   pairing: SlotPairing;
   /**

@@ -17,12 +17,12 @@ import {
   finalTotalPoints,
   rankPredictionStandings,
   fedSeatsOf,
-  holderOf,
   pickedTeamOf,
   resolveBracketPicks,
   scoreBracketPicks,
   type BracketScore,
 } from '../scoring-families/head-to-head/bracket-picks';
+import { holderOf } from '../scoring-families/head-to-head/pick-holder';
 import { knockoutSeeds, withdrawnRowIds } from '../scoring-families/head-to-head/score-team';
 import { reseedByesOf } from '../events/seeded-bracket';
 import { resolveContestScoringDefinition, type ContestScoringResolutionFailure } from './contest-leaderboard-calculator';

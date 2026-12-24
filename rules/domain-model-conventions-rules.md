@@ -477,6 +477,11 @@ column and widens every reader.
 - **One nullable parent is fine** when null has one meaning of its own, such as a Match side
   whose field row is not known yet (an undecided bracket place). The rule is about choosing
   *between* parents, not about a parent that may be missing.
+- **Nor is one detail named two ways** on a row whose parents are all set: a game pick
+  (`ContestEntryRoundMatchPrediction`) always has its entry, match and side, and names the team
+  it means either as a field row or as a play-in-fed seat, exactly one. That is one answer with
+  two true forms, not a choice of parent, so the pair stays on the row and one function
+  (`holderOf`) is its only reader; a third form, or a fact only one form has, splits it.
 
 ### A foreign key points at one table's own id
 
@@ -1076,7 +1081,12 @@ ticket never asks it again for one field: it reads the fact's policy, or propose
    exceptions and are expected to be rare. The three policies, and identity as feed only, are
    on the decisions log (#3260, 2026-12-14). The feed's correction window (how long a completed
    event's late values are taken from the feed) does not limit an admin's correction; a closed
-   championship year does (`eventTakesAdminResults` beside `eventTakesScores`, #3798).
+   championship year does (`eventTakesAdminResults` beside `eventTakesScores`, #3798). A fed
+   result the write does not take, and that differs from the stored one, is raised, never left
+   to a log: one finding kind, `FEED_RESULT_NOT_APPLIED`, whatever the reason (a batch past the
+   window, on the event; a final the write refuses, on its match, with the refusal as its
+   reason), cleared when a later feed write takes or agrees with it, or when a root admin enters
+   or waives it (#3798, #3833).
 3. **An admin's entry is an `AdminOverride` row**, a fill or a correction, keyed to our own row
    (never a provider id, so it survives a provider switch), with who, when and why. Only an
    admin's entry makes a row; a feed's changes are the sync run's change rows. A closed row is

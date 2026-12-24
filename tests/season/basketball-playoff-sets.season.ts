@@ -9,17 +9,20 @@ import {
   getContest, getContestLeaderboard, getEvent, getEventBracket, listContestConfigTemplates, listEventParticipants, listEventRounds, releaseEvent,
   selectContestPick, submitContestEntry,
 } from '@poolmaster/contract/sdk';
-import { ContestFormat, ContestStatus, ContestType } from '@poolmaster/shared/domain';
+import { ContestFormat, ContestStatus, ContestType, Sport } from '@poolmaster/shared/domain';
 import { sendDocumentSet, SendOutcome, type DocumentSet } from '@poolmaster/test-data-documents';
 import { loadCommittedSet, loadedBoxScoreLines, openFindingsLeft, playCommittedSet, statedBoxScoreLines } from './committed-set';
 import { must } from './harness';
 import { contestFromSetup, enter, entrySlotOf, SCHEDULE_AHEAD_MS, seasonCast } from './journey';
+import { ROSTER_CONTEST_TYPES, rosterJourneysOn, type RosterJourneys } from './roster-journeys';
 import { SeasonRun } from './run';
 import { scoreOfText } from '../support/score-text';
 
 const LIMIT_MS = 20 * 60 * 1000;
 
 let run: SeasonRun | undefined;
+/** The NBA playoffs' roster contests. */
+let nbaRosters: RosterJourneys | undefined;
 
 beforeAll(async () => {
   run = await SeasonRun.start([], () => ({}));
@@ -91,6 +94,9 @@ test('loads the played NBA playoffs with the play-in winners seeded 7 and 8, the
   }
   expect((await submitContestEntry({ throwOnError: false, client: member.client, path: { contestId, entryId, contestSeasonSlotId: await entrySlotOf(member.client, contestId) } })).response?.status).toBe(200);
 
+  // A tiered, a budget and a random draw contest from the NBA's setups, settled by the same play.
+  nbaRosters = await rosterJourneysOn(started(), Sport.BASKETBALL, sportLeagueId, eventId, 'NBA playoffs');
+
   // --- The playoffs play to the Finals ------------------------------------------------------------
   await playedToTheEnd(committed, sportLeagueId);
   expect((await must(getEvent({ client: a, path: { eventId } }), 'Read the playoffs')).event.status).toBe('COMPLETED');
@@ -134,6 +140,14 @@ test('loads the played WNBA playoffs as three rounds named by the WNBA, Golden S
   expect(final?.sides.map((side) => [nameOf(side.sportEventParticipantId), side.outcome, side.score]).sort()).toEqual([['Atlanta Dream', 'LOST', 3], ['Golden State Valkyries', 'WON', 4]]);
   expect(bracket.every((match) => match.status === 'COMPLETED')).toBe(true);
 }, LIMIT_MS);
+
+test.each(ROSTER_CONTEST_TYPES.map((contestType) => [Sport.BASKETBALL, contestType] as const))(
+  '%s, %s: a contest from the league preset enters two teams, settles when the event completes and ranks them by the sum of each one\'s best counting picks',
+  async (_sport, contestType) => {
+    if (nbaRosters === undefined) throw new Error('The NBA set did not play');
+    await nbaRosters.expectSettled(contestType);
+  },
+);
 
 test('the fake vendor was never asked for anything', () => {
   expect([started().vendor.unscripted, started().vendor.violations, started().vendor.failures]).toEqual([[], [], []]);

@@ -100,6 +100,10 @@ export interface LiveScorePersistenceResult {
   seriesFindings?: readonly LiveScoreSeriesFinding[];
   /** The matches of the series the write counted and found fitting (#3656): the publisher resolves each one's open SERIES_GAMES_DO_NOT_FIT. */
   fitSeriesMatchIds?: readonly string[];
+  /** The matches whose fed final the write refused, differing from the stored result (#3833): the publisher raises FEED_RESULT_NOT_APPLIED on each, with why. */
+  refusedFinals?: readonly LiveScoreRefusedFinal[];
+  /** The matches whose fed final the write wrote, or already held (#3833): the publisher resolves each one's open FEED_RESULT_NOT_APPLIED. */
+  appliedFinalMatchIds?: readonly string[];
   /**
    * The root admin overrides the write met and flags (#3281): a correction the feed differs from,
    * a fill the feed replaced. The publisher raises each override's finding, or bumps it.
@@ -122,6 +126,12 @@ export interface LiveScoreSeriesFinding {
   sportEventRoundMatchId: string;
   /** Its Games with a winner, with any the feed sends past its length. */
   decidedGames: number;
+}
+
+/** A match whose fed final the write refused (#3833): the match, and why, as the finding's reason. */
+export interface LiveScoreRefusedFinal {
+  sportEventRoundMatchId: string;
+  reason: ProviderSyncFindingReason;
 }
 
 /** The event a live-score batch is for: the one its sync is about (#2182). */
@@ -279,6 +289,17 @@ async function raiseFindingsOfWrite(deps: LiveScorePublisherDeps, sportEvent: Pi
       providerValueName: null,
       reasonCount: decidedGames,
     })),
+    // A fed final the write did not take, on its match (#3833): the stored result stands, and this says so.
+    ...(written.refusedFinals ?? []).map(({ sportEventRoundMatchId, reason }) => ({
+      kind: ProviderSyncFindingKind.FEED_RESULT_NOT_APPLIED,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId: sportEvent.sportLeagueId,
+      sportEventId: sportEvent.id,
+      sportEventRoundMatchId,
+      providerValue: null,
+      providerValueName: null,
+      reason,
+    })),
   ]);
   const resolved = written.resolvedGameFindings ?? [];
   for (const kind of new Set(resolved.map((finding) => finding.kind))) {
@@ -295,6 +316,16 @@ async function raiseFindingsOfWrite(deps: LiveScorePublisherDeps, sportEvent: Pi
     sportEventId: sportEvent.id,
     sportEventRoundMatchIds: written.fitSeriesMatchIds ?? [],
   });
+  // A match whose fed final the write took, or already held, no longer has a final refused (#3833).
+  const applied = written.appliedFinalMatchIds ?? [];
+  if (applied.length > 0) {
+    await deps.findings.resolveOfEventMatchesOfProvider(providerRowOf(deps), {
+      kind: ProviderSyncFindingKind.FEED_RESULT_NOT_APPLIED,
+      sportLeagueId: sportEvent.sportLeagueId,
+      sportEventId: sportEvent.id,
+      sportEventRoundMatchIds: applied,
+    });
+  }
   await deps.findings.raiseOverrideFlags({
     sportLeagueId: sportEvent.sportLeagueId,
     sportEventId: sportEvent.id,
@@ -311,7 +342,8 @@ async function raiseFindingsOfWrite(deps: LiveScorePublisherDeps, sportEvent: Pi
  * A batch refused for a completed event past its correction window is a late correction (#3798):
  * nothing of it is written (#2640), and where its scoring family finds a result that differs from
  * the stored one (`differsFromStored`, the writer's own comparison) it is raised as
- * FEED_CORRECTION_PAST_WINDOW on the event, with how many differ; one that agrees resolves it, so
+ * FEED_RESULT_NOT_APPLIED on the event alone (a match's refused final is raised on its match by
+ * the write, #3833), with how many differ; one that agrees resolves it, so
  * a root admin's correction to the feed's values ends it at the feed's next send. A cancelled
  * event's or an unreleased draft's batch is no correction and raises nothing. Only a pushed or
  * on-load provider's batch gets here: a pulled sync fetches no scores past the window. The read is
@@ -323,7 +355,7 @@ async function raiseLateCorrection(deps: LiveScorePublisherDeps, sportEvent: Liv
   const differs = writer === null ? null : differsFor(writer, deps, { id: sportEvent.id, fieldSource: sportEvent.fieldSource }, result);
   if (differs === null) return;
   const count = await differs();
-  const at = { kind: ProviderSyncFindingKind.FEED_CORRECTION_PAST_WINDOW, sportLeagueId: sportEvent.sportLeagueId, sportEventId: sportEvent.id };
+  const at = { kind: ProviderSyncFindingKind.FEED_RESULT_NOT_APPLIED, sportLeagueId: sportEvent.sportLeagueId, sportEventId: sportEvent.id };
   if (count === 0) {
     await deps.findings.resolveOfEvent(at);
     return;

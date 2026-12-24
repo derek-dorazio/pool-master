@@ -125,6 +125,7 @@ import { scoreGamePicks, weeklySeasonTeamPicks, type TeamPick } from '../scoring
 import { currentRoundOfField } from '../scoring-families/stroke-play/scored-rounds';
 import { unplayedRoundToParOf } from '../scoring-families/stroke-play/unplayed-rounds';
 import type { BracketScore } from '../scoring-families/head-to-head/bracket-picks';
+import { isOutWithNoFieldRow } from '../scoring-families/head-to-head/score-team';
 import { loadSurvivorSeason, type SurvivorSeasonPick } from './survivor-standings';
 import { toSurvivorLeaderboardResponse, type SurvivorLeaderboardModel, type SurvivorLeaderboardPickGameRow } from '../../mappers/survivor-leaderboard.mapper';
 import {
@@ -1048,7 +1049,7 @@ export class ContestService {
     // The shown event is one of the revealed events, and is always computed, so the loop sets it.
     let shown!: { field: SportEventParticipantView[]; rows: ContestEntryStandingRow[]; asOf: Date | null };
     for (const event of revealed) {
-      const entries = submittedLeaderboardEntries(contestEntries, { sportEventId: event.id, entrySlotId: entryOnlySlotOf(contest) }, picks);
+      const entries = submittedLeaderboardEntries(contestEntries, { sportEventId: event.id, entrySlotId: entryOnlySlotOf(contest) }, picks.inField);
       for (const entry of entries) entriesById.set(entry.id, entry);
       const settled = settledByEvent.get(event.id) ?? [];
       const isShown = event.id === shownEvent.id;
@@ -1116,6 +1117,10 @@ export class ContestService {
     // with nothing scored (every event cancelled) keeps its entries unplaced, never crowning all.
     const standsLevel = contest.status === ContestStatus.ACTIVE && totals.length > 0 && totals.every((total) => total.score === null);
     const levelPlace = scoreRankOf(1, totals.length > 1);
+    // A whole-Season entry's teams with no row in the shown event's field (#2971): listed beside
+    // its picks, scoring nothing there, and out once that field is known to be whole.
+    const outsideShownField = picks.outsideField.get(shownEvent.id);
+    const noRowIsOut = isOutWithNoFieldRow(shown.field, shownEvent);
     const leaderboardEntries: ContestLeaderboardEntryRow[] = totals.map((total) => {
       const shownRow = shownRows.get(total.entryId);
       return {
@@ -1130,6 +1135,13 @@ export class ContestService {
         tiebreakerValue: total.entry.tiebreakerValue,
         scoredPickCount: shownRow?.scoredPickCount ?? 0,
         picks: shownRow?.picks ?? [],
+        picksOutsideField: (outsideShownField?.get(total.entryId) ?? []).map((pick) => ({
+          pickId: pick.id,
+          participantId: pick.seasonTeam.participantId,
+          participantName: pick.seasonTeam.participantName,
+          pickedAt: pick.pickedAt,
+          isAlive: !noRowIsOut,
+        })),
         events: resultsByEntry.get(total.entryId) ?? [],
       };
     });

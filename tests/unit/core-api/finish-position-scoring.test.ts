@@ -54,7 +54,7 @@ function field(runners: RunnerInput[]): SportEventParticipantView[] {
       },
       updatedAt: new Date('2026-05-02T22:00:00.000Z'),
     }];
-    return { entry, participant, valuation: null, handValues: { tierOverrideId: null, priceOverrideId: null }, standing: null, fieldResults, matches: [], affiliatedWithSportLeague: true };
+    return { entry, participant, valuation: null, handValues: { tierOverrideId: null, priceOverrideId: null }, standing: null, fieldResults, matches: [], affiliatedWithSportLeague: true, holdsSeat: null };
   });
 }
 

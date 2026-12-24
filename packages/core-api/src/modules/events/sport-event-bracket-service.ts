@@ -536,8 +536,10 @@ export class SportEventBracketService {
 
   /**
    * What still stops the event's release on its bracket's account (design Q3.6), in words an
-   * admin can act on: every side of every match named or filled by an earlier winner, every
-   * active field member in the bracket, and nobody withdrawn left in it. A reseeded round's empty
+   * admin can act on: every side of every match named or filled by an earlier winner, nobody
+   * withdrawn left in it, and on a seated bracket every active field member in it. A seated bracket
+   * states every place before play; a fed draw states a round's places only once the feed sends its
+   * games, so a team that enters a later round is in the field and on no match until then (#3837). A reseeded round's empty
    * sides wait for the round before's winners, so in each of its regions there must be exactly one
    * per match of the round before that links nowhere (a bye team left out shows here). Empty for an
    * event whose sport plays no bracket.
@@ -588,7 +590,9 @@ export class SportEventBracketService {
         blockers.push(`${nameOfRound(group.roundNumber)} has ${group.teamsToCome} ${group.seedGroupName ?? 'group'} team(s) to come, but a group's teams meet in pairs until one is left`);
       }
     }
-    const missing = field.filter((entry) => isInField(entry) && !named.has(entry.id)).length;
+    // Whether the bracket is seated is read only when a team is off every match, so a full bracket reads no more.
+    const unplaced = field.filter((entry) => isInField(entry) && !named.has(entry.id)).length;
+    const missing = unplaced > 0 && (await this.deps.field.isSeated(event.id)) ? unplaced : 0;
     if (missing > 0) {
       blockers.push(`${missing} active ${participant.many} are not in the bracket`);
     }

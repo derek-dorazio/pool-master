@@ -16,6 +16,8 @@ export type {
   ContestConfigurationEdit,
   ContestConfigurationRepository,
   ContestEntryEventPick,
+  ContestEntryPickInEvent,
+  ContestEntrySeasonTeamEventPick,
   ContestEntryPickParticipant,
   ContestEntryPickRepository,
   ContestEntryPickWithParticipant,
@@ -33,6 +35,7 @@ export type {
   ContestEntryStandingWrite,
   ContestWinner,
 } from './contest-management-ports';
+export { DrawPool } from './contest-management-ports';
 export type {
   ContestCreate,
   ContestEntryCreate,

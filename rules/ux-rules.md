@@ -523,8 +523,9 @@ administration area (root admin included), reusing the same shared components.
     how an entry picks and then how it scores, with no setup words (template,
     preset, config). A template lists the slots of its league's Season shape it
     covers (`ContestConfigTemplateSlot`) and how a contest covers them
-    (`coverageMode`: one listed slot, all listed slots of one event, or every
-    listed slot from a chosen one on), and Create contest offers the templates
+    (`coverageMode`: one listed slot, all listed slots of one event, every
+    listed slot from a chosen one on, or every listed slot of the whole
+    Season), and Create contest offers the templates
     covering a slot the chosen event plays. Every sport league has exactly one
     default for each format (contest type), so setup never starts blank; a
     variation is added only where there is something to vary (an upset bonus,

@@ -7,7 +7,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { PrismaParticipantType, PrismaPredictionVoidReason } from '@prisma/client';
+import { type Prisma, PrismaParticipantType, PrismaPredictionVoidReason } from '@prisma/client';
 import { updateMatch, updateMatchesWhere } from './match-status';
 import type { BracketMatchHolder, BracketSeatRepository, ConferenceCodes, BracketSeatTeam, EventBracketSeats, PlayInMatchAdvances, PlayInSeatPickVoids, SeasonSeatGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow } from '@poolmaster/shared/db';
 import { CompetitionFieldSource, PlayInLinkTargetKind, ProviderPlayoffSeeds, ProviderSyncKind, SlotKind, SportEventStatus, type BracketSeat, type PlayInLink, type ProviderCode } from '@poolmaster/shared/domain';
@@ -46,78 +46,96 @@ function roundsAndSeats(slots: readonly { roundNumber: number; slot: { id: strin
   };
 }
 
+/** An event's rounds, each with its Season slot, the slot's definition and seats. */
+const EVENT_SEATS_SELECT = {
+  roundSchedule: {
+    orderBy: { roundNumber: 'asc' },
+    select: {
+      roundNumber: true,
+      eventSlot: {
+        select: {
+          seasonSlot: {
+            select: {
+              id: true,
+              pairing: true,
+              definition: {
+                select: {
+                  slotKind: true,
+                  sportLeagueCompetitionId: true,
+                  competition: { select: { fieldSource: true } },
+                },
+              },
+              bracketSeats: { select: SEAT_SELECT },
+            },
+          },
+        },
+      },
+    },
+  },
+} as const satisfies Prisma.SportEventSelect;
+
+/** An event's read rounds as its slots, each with its round number. */
+function slotsOf<Slot>(event: { roundSchedule: ReadonlyArray<{ roundNumber: number; eventSlot: { seasonSlot: Slot } }> }): Array<{ roundNumber: number; slot: Slot }> {
+  return event.roundSchedule.map((round) => ({ roundNumber: round.roundNumber, slot: round.eventSlot.seasonSlot }));
+}
+
 export class PrismaBracketSeatRepository implements BracketSeatRepository {
   constructor(private readonly prisma: RepositoryClient) {}
 
   /** The event's rounds, each with its Season slot, the slot's definition and seats: one statement. */
   private readEventSeats(sportEventId: string) {
-    return this.prisma.sportEvent.findUnique({
-      where: { id: sportEventId },
-      select: {
-        roundSchedule: {
-          orderBy: { roundNumber: 'asc' },
-          select: {
-            roundNumber: true,
-            eventSlot: {
-              select: {
-                seasonSlot: {
-                  select: {
-                    id: true,
-                    pairing: true,
-                    definition: {
-                      select: {
-                        slotKind: true,
-                        sportLeagueCompetitionId: true,
-                        competition: { select: { fieldSource: true } },
-                      },
-                    },
-                    bracketSeats: { select: SEAT_SELECT },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-    });
+    return this.prisma.sportEvent.findUnique({ where: { id: sportEventId }, select: EVENT_SEATS_SELECT });
   }
 
   async findSeatsForEvent(sportEventId: string): Promise<Pick<EventBracketSeats, 'rounds' | 'seats'> | null> {
     const event = await this.readEventSeats(sportEventId);
     if (event === null) return null;
-    const slots = event.roundSchedule.map((round) => ({ roundNumber: round.roundNumber, slot: round.eventSlot.seasonSlot }));
+    const slots = slotsOf(event);
     if (!slots.some(({ slot }) => slot.bracketSeats.length > 0)) return null;
     return roundsAndSeats(slots);
   }
 
   async findForEvent(sportEventId: string): Promise<EventBracketSeats | null> {
-    const event = await this.readEventSeats(sportEventId);
-    if (event === null) return null;
-    const slots = event.roundSchedule.map((round) => ({ roundNumber: round.roundNumber, slot: round.eventSlot.seasonSlot }));
-    if (!slots.some(({ slot }) => slot.bracketSeats.length > 0)) return null;
-    const competitionIds = [...new Set(slots.map(({ slot }) => slot.definition.sportLeagueCompetitionId))];
-    const playInSlotIds = slots.filter(({ slot }) => slot.definition.slotKind === SlotKind.PLAY_IN).map(({ slot }) => slot.id);
+    return (await this.findForEvents([sportEventId])).get(sportEventId) ?? null;
+  }
+
+  /**
+   * Every event's rounds and seats in one statement, then the seed groups of all their
+   * competitions and the links of all their play-in slots in one each: three statements at most,
+   * however many events.
+   */
+  async findForEvents(sportEventIds: readonly string[]): Promise<ReadonlyMap<string, EventBracketSeats>> {
+    if (sportEventIds.length === 0) return new Map();
+    const events = await this.prisma.sportEvent.findMany({ where: { id: { in: [...new Set(sportEventIds)] } }, select: { id: true, ...EVENT_SEATS_SELECT } });
+    const seated = events.map((event) => ({ id: event.id, slots: slotsOf(event) })).filter(({ slots }) => slots.some(({ slot }) => slot.bracketSeats.length > 0));
+    if (seated.length === 0) return new Map();
+    const competitionIds = [...new Set(seated.flatMap(({ slots }) => slots.map(({ slot }) => slot.definition.sportLeagueCompetitionId)))];
+    const playInSlotIds = seated.flatMap(({ slots }) => slots.filter(({ slot }) => slot.definition.slotKind === SlotKind.PLAY_IN).map(({ slot }) => slot.id));
     const [seedGroups, links] = await Promise.all([
       this.prisma.sportLeagueCompetitionSeedGroup.findMany({
         where: { sportLeagueCompetitionId: { in: competitionIds } },
         orderBy: [{ sportLeagueCompetitionId: 'asc' }, { orderIndex: 'asc' }],
-        select: { id: true, name: true, conferenceId: true },
+        select: { id: true, name: true, conferenceId: true, sportLeagueCompetitionId: true },
       }),
-      // The event's play-in slots' links (10h.2f.2): a link belongs to a PLAY_IN slot only, so an
-      // event with none reads no links, and its bracket load spends no statement on them.
+      // The events' play-in slots' links (10h.2f.2): a link belongs to a PLAY_IN slot only, so
+      // events with none read no links, and their bracket loads spend no statement on them.
       playInSlotIds.length === 0 ? [] : this.prisma.sportLeagueSeasonCompetitionPlayInLink.findMany({
         where: { seasonSlotId: { in: playInSlotIds } },
         orderBy: [{ seasonSlotId: 'asc' }, { matchNumber: 'asc' }, { outcome: 'asc' }],
         select: PLAY_IN_LINK_SELECT,
       }),
     ]);
-    return {
-      ...roundsAndSeats(slots),
-      seedGroups,
-      // An event never crosses competitions (#2154), so its slots' competitions agree.
-      fieldSource: slots.some(({ slot }) => slot.definition.competition.fieldSource === CompetitionFieldSource.SEATS) ? CompetitionFieldSource.SEATS : CompetitionFieldSource.FEED,
-      playInLinks: links.map(toPlayInLink),
-    };
+    return new Map(seated.map(({ id, slots }) => {
+      const competitions = new Set(slots.map(({ slot }) => slot.definition.sportLeagueCompetitionId));
+      const slotIds = new Set(slots.map(({ slot }) => slot.id));
+      return [id, {
+        ...roundsAndSeats(slots),
+        seedGroups: seedGroups.filter((group) => competitions.has(group.sportLeagueCompetitionId)).map(({ id: groupId, name, conferenceId }) => ({ id: groupId, name, conferenceId })),
+        // An event never crosses competitions (#2154), so its slots' competitions agree.
+        fieldSource: slots.some(({ slot }) => slot.definition.competition.fieldSource === CompetitionFieldSource.SEATS) ? CompetitionFieldSource.SEATS : CompetitionFieldSource.FEED,
+        playInLinks: links.filter((link) => slotIds.has(link.seasonSlotId)).map(toPlayInLink),
+      }] as const;
+    }));
   }
 
   async setTeams(teams: readonly BracketSeatTeam[], groups: readonly SeasonSeatGroup[]): Promise<void> {
@@ -317,6 +335,11 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
       where: { sportLeagueId },
       select: { id: true, name: true, providerCodes: codes, divisions: { select: { id: true, providerCodes: codes } } },
     });
+  }
+
+  async findSeasonTeamIds(sportLeagueSeasonId: string): Promise<string[]> {
+    const rows = await this.prisma.sportLeagueSeasonTeam.findMany({ where: { sportLeagueSeasonId }, select: { id: true }, orderBy: { id: 'asc' } });
+    return rows.map((row) => row.id);
   }
 
   async hasSeasonTeams(sportLeagueSeasonId: string): Promise<boolean> {

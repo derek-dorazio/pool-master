@@ -13,7 +13,7 @@ import { SPORT_LEAGUE_ORDER } from './sport-league-order';
 import { PrismaSlotProviderMatchType, type Prisma } from '@prisma/client';
 import { dayOnlySlotsDueInBand, seasonSlotStartingWithinWhere, sportEventSlotDueWhere } from './prisma-season-slot-started';
 import { slotLockedWhere } from './prisma-lock';
-import { readSeatedTeams, readSeatSeeds, seededBySeat } from './seat-seeds';
+import { readEventSeats, readSeatedTeams, readSeatSeeds, seededBySeat, type EventSeatTeams } from './seat-seeds';
 import { PLAY_IN_LINK_SELECT, toPlayInLink } from './prisma-bracket-seat-repository';
 import { EVENT_LINK_SEASON_SLOT_SELECT, writeEventPlayInLinks } from './prisma-play-in-link-copy';
 import { FIELD_ROWS, forgettingFieldRows } from './field-rows';
@@ -1545,7 +1545,7 @@ async function readFieldResults(db: Db, fieldMatchIds: readonly string[], sportE
  * valuation in its event's tier-set slot's set (`chooseTierSetSlot`), or in the set of the slot
  * played in `seasonSlotId`.
  */
-function toFieldRow(row: FieldRow, sportLeagueId: string, fieldResults: ReadonlyMap<string, FieldGameResultView[]>, seasonSlotId?: string): SportEventParticipantView {
+function toFieldRow(row: FieldRow, sportLeagueId: string, fieldResults: ReadonlyMap<string, FieldGameResultView[]>, seated: ReadonlyMap<string, ReadonlySet<string>>, seasonSlotId?: string): SportEventParticipantView {
   const { participant, valuations, sportEvent, standing, matchSides, ...entry } = row;
   const tierSetSlotId = seasonSlotId === undefined
     ? chooseTierSetSlot(inPlayOrder(sportEvent.slots), sportEvent)?.row.id
@@ -1573,6 +1573,7 @@ function toFieldRow(row: FieldRow, sportLeagueId: string, fieldResults: Readonly
       .map((side) => toSportEventRoundMatch(side.match))
       .sort(compareMatchPlaces),
     affiliatedWithSportLeague: participant.sportLeagueId === sportLeagueId,
+    holdsSeat: seated.get(row.sportEventId)?.has(row.participantId) ?? null,
   };
 }
 
@@ -1580,6 +1581,14 @@ function toFieldRow(row: FieldRow, sportLeagueId: string, fieldResults: Readonly
  * A field read's rows with seated events' seeds from their seats, in field order: by event as
  * read, then seed, unseeded last; rows of one seed keep the read's order (by name).
  */
+/** A field read's seats as the two maps its rows read: each seated event's seeds, and its seated teams. */
+function seedsAndSeated(seats: ReadonlyMap<string, EventSeatTeams>) {
+  return {
+    seatSeeds: new Map([...seats].map(([id, event]) => [id, event.seeds])),
+    seated: new Map([...seats].map(([id, event]) => [id, event.seated])),
+  };
+}
+
 function inSeatSeedOrder<T extends { sportEventId: string; participantId: string; seedNumber: number | null }>(rows: readonly T[], seatSeeds: ReadonlyMap<string, ReadonlyMap<string, number>>): T[] {
   const seeded = rows.map((row) => seededBySeat(row, seatSeeds));
   if (seatSeeds.size === 0) return seeded;
@@ -1655,11 +1664,13 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
       include: fieldRowInclude(fieldMatchIds),
       orderBy: FIELD_ORDER,
     });
-    const [fieldResults, seatSeeds] = await Promise.all([
+    // The seated teams are the seat seeds' own remembered read: no statement more.
+    const [fieldResults, seats] = await Promise.all([
       readFieldResults(this.prisma, fieldMatchIds, rows.map((row) => row.id)),
-      readSeatSeeds(this.prisma, [event.sportEventId]),
+      readEventSeats(this.prisma, [event.sportEventId]),
     ]);
-    return inSeatSeedOrder(rows, seatSeeds).map((row) => toFieldRow(row, event.sportLeagueId, fieldResults, seasonSlotId));
+    const { seatSeeds, seated } = seedsAndSeated(seats);
+    return inSeatSeedOrder(rows, seatSeeds).map((row) => toFieldRow(row, event.sportLeagueId, fieldResults, seated, seasonSlotId));
   }
 
   async findPlayerFieldForEvent(event: FieldReadEvent, coveredSeasonSlotIds: readonly string[]): Promise<SportEventParticipantView[]> {
@@ -1673,8 +1684,8 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
     const eventSlots = rows.at(0)?.sportEvent.slots ?? [];
     const setSeasonSlotId = coveredSeasonSlotIds.find((seasonSlotId) => eventSlots.some((slot) => slot.seasonSlot.id === seasonSlotId && valuedSlotIds.has(slot.id)));
     return rows.map((row) => (setSeasonSlotId === undefined
-      ? { ...toFieldRow(row, event.sportLeagueId, new Map()), valuation: null, handValues: NO_HAND_VALUES }
-      : toFieldRow(row, event.sportLeagueId, new Map(), setSeasonSlotId)));
+      ? { ...toFieldRow(row, event.sportLeagueId, new Map(), new Map()), valuation: null, handValues: NO_HAND_VALUES }
+      : toFieldRow(row, event.sportLeagueId, new Map(), new Map(), setSeasonSlotId)));
   }
 
   async findFieldsForEvents(events: readonly FieldReadEvent[]): Promise<SportEventParticipantView[]> {
@@ -1685,14 +1696,15 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
       include: fieldRowInclude(fieldMatchIds),
       orderBy: FIELD_ORDER,
     });
-    const [fieldResults, seatSeeds] = await Promise.all([
+    const [fieldResults, seats] = await Promise.all([
       readFieldResults(this.prisma, fieldMatchIds, rows.map((row) => row.id)),
-      readSeatSeeds(this.prisma, events.map((event) => event.sportEventId)),
+      readEventSeats(this.prisma, events.map((event) => event.sportEventId)),
     ]);
+    const { seatSeeds, seated } = seedsAndSeated(seats);
     const seeded = inSeatSeedOrder(rows, seatSeeds);
     return events.flatMap(({ sportEventId, sportLeagueId }) => seeded
       .filter((row) => row.sportEventId === sportEventId)
-      .map((row) => toFieldRow(row, sportLeagueId, fieldResults)));
+      .map((row) => toFieldRow(row, sportLeagueId, fieldResults, seated)));
   }
 
   async findFieldRow(event: FieldReadEvent, sportEventParticipantId: string): Promise<SportEventParticipantView | null> {
@@ -1702,11 +1714,12 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
       include: fieldRowInclude(fieldMatchIds),
     });
     if (row === null) return null;
-    const [fieldResults, seatSeeds] = await Promise.all([
+    const [fieldResults, seats] = await Promise.all([
       readFieldResults(this.prisma, fieldMatchIds, [row.id]),
-      readSeatSeeds(this.prisma, [event.sportEventId]),
+      readEventSeats(this.prisma, [event.sportEventId]),
     ]);
-    return toFieldRow(seededBySeat(row, seatSeeds), event.sportLeagueId, fieldResults);
+    const { seatSeeds, seated } = seedsAndSeated(seats);
+    return toFieldRow(seededBySeat(row, seatSeeds), event.sportLeagueId, fieldResults, seated);
   }
 
   async countDistinctParticipants(sportEventIds: readonly string[]): Promise<number> {

@@ -7,15 +7,75 @@ reviewing a league's templates. Depart from them when the league gives a reason,
 the PR. When one of these turns out wrong, change it here.
 
 The templates themselves are rows seeded by migration, and the code is the source of truth for
-what each league offers today. This page holds no per-league counts, so it does not go stale
-when templates change.
+what each league offers today. The table under *What each league offers* below is a summary
+for readers: it names contest types and what they cover, never counts, and a PR whose migration
+adds a contest type to a league, or takes one away, changes its row in the same PR.
 
 **Some of these are checked by the seeded-template integration test**
 (`tests/integration/core-api/contest-template-reference-data.integration.ts`); they are marked *(checked)*. Departing from
 one means changing that test in the same PR, with the reason. How a template is named, described and checked is a rule:
 `rules/ux-rules.md` §12 *League Pages and Commissioner Tools* (item 12).
 
-They come from the owner's league-by-league template review of November 2026.
+They come from the owner's league-by-league template review of November 2026, the whole-Season
+decisions of 10 December 2026 (#2971) and the review of 24 December 2026, when the owner went
+through a list of contest types to add (decisions log, #3260).
+
+## What each league offers
+
+A plain cell is on `main`. *Being built* is decided and under way, with its ticket. Against the
+spread is seeded but switched off for every league until a feed sends spreads (#2360).
+
+### Leagues switched on
+
+| League | Pick'em | Survivor | Bracket | Sweepstakes | Tiered and budget | Squares | Clutch Card |
+|---|---|---|---|---|---|---|---|
+| NFL | Weekly, straight up and confidence. *Being built: every playoff game, straight up and confidence (#2971 slice E)* | Weekly over weeks 1 to 18; playoffs, one team a round | Playoffs | Playoffs | Playoffs | Any playoff game | Playoffs, conference finals, Super Bowl |
+| NCAA Men's Football | Bowls; conference title games. *Being built: weekly, ranked top 25 (#2165); every CFP game (#2971 slice E)* | CFP. *Being built: weekly (#2165)* | CFP | CFP; bowls | CFP | CFP, bowls and title games | CFP, semifinals, title game |
+| NCAA Men's Basketball | None | Tournament | Tournament; conference tournaments | Tournament | Tournament | Championship game | Tournament, semifinals, championship |
+| NCAA Women's Basketball | None | Tournament | Tournament | Tournament | Tournament | Championship game | Tournament, semifinals, championship |
+| NBA | None | Playoffs | Playoffs | Playoffs | Playoffs | None | Conference finals, Finals |
+| NHL | None | Playoffs | Playoffs | Playoffs | Playoffs | None | Conference finals, Stanley Cup Final |
+| MLB | None | Playoffs | Playoffs | Playoffs | Playoffs | None | League championship series, World Series |
+| WNBA | None | Playoffs | Playoffs | Playoffs | None (8 teams) | None | Semifinals, Finals |
+| FIFA World Cup | Group matchdays, straight up and confidence. *Being built: full tournament, not the default (#2971 slice E)* | Knockout. *Being built: full tournament, not the default (#2971 slice E)* | Knockout | Full tournament (the default); knockout | Knockout. *Being built: full tournament, as the default (#3075)* | None | Semifinals, final |
+| Premier League | Matchweek, straight up and confidence | Matchweeks ("Last Man Standing") | None | None | None | None | None |
+| PGA TOUR | None | None | None | Each tournament | Each tournament | None | None |
+| Formula 1 | None | None | None | Each race | Each race | None | None |
+
+### Leagues switched off
+
+Their templates stay seeded (the owner, November 2026), so a league comes back with its contests.
+
+| League | What is seeded | Being built or waiting |
+|---|---|---|
+| MLS | Playoffs: survivor, bracket, sweepstakes, tiered and budget, Clutch Card | *Being built: regular-season matchweek pick'em and survivor, which switches the league on (#3857). Nothing runs from the regular season into the playoffs* |
+| FIFA Women's World Cup, UEFA European Championship | As the World Cup, without Clutch Cards | *Being built with the World Cup's: full-tournament pick'em and survivor (#2971 slice E), full-tournament tiered and budget (#3075).* Switched on again with #1814 |
+| Copa América | As the World Cup, without tiered, budget and Clutch Cards | *Being built: full-tournament pick'em and survivor (#2971 slice E).* Switched on again with #1814 |
+| UEFA Champions League | League-phase matchday pick'em; knockout survivor, bracket, sweepstakes, tiered and budget; Clutch Cards on the semifinals and final | Deferred (#3854) |
+| ATP, WTA, NCAA tennis | Bracket, sweepstakes, tiered and budget on each tournament | NCAA tennis: #1815 |
+| LPGA Tour | As the PGA TOUR | |
+| NASCAR Cup Series, IndyCar, US Thoroughbred, UCI WorldTour (men's and women's), World Marathon Majors | Sweepstakes, tiered and budget on each event | |
+| NWSL, PWHL, NCAA Women's Hockey | Playoffs: survivor, bracket, sweepstakes | #1815 |
+| NCAA Men's Hockey | Playoffs: survivor, bracket, sweepstakes, tiered and budget | #1815 |
+| NCAA Men's and Women's Soccer | Tournament: bracket, sweepstakes | #1815 |
+
+### Deferred or decided against
+
+The owner's reason on 24 December 2026 for deferring more leagues: test each format on the first
+sport leagues, with pilot leagues and contests, before adding more.
+
+| What | Where it stands |
+|---|---|
+| La Liga, Bundesliga, Serie A, Ligue 1 and the other soccer leagues: matchweek pick'em and survivor | Deferred (#818) |
+| Switching on the Champions League | Deferred (#3854) |
+| One and Done: one competitor per event all season, each once, nobody knocked out (golf first) | Deferred, with a high-level plan (#3855) |
+| March Madness squares on each Final Four semifinal | Deferred (#3856) |
+| One squares board for a whole tournament | Deferred (#2166) |
+| A bracket that starts at a later round ("second chance") | Deferred (#2171) |
+| Margin Card | An idea, not scheduled (#2151) |
+| Weekly pick'em and survivor on the NBA, WNBA, NHL and MLB regular seasons | Decided against for now (the owner, November 2026, kept 24 December 2026) |
+| An NFL survivor from week 1 to the Super Bowl | Decided against (the owner, 24 December 2026): the weekly and playoff survivors are enough |
+| Regular-season squares; squares on series, soccer or hockey | Decided against (the owner, November 2026) |
 
 ## General
 
@@ -26,11 +86,16 @@ They come from the owner's league-by-league template review of November 2026.
   playoff rounds, a smaller field).
 - **No template for a field that does not exist yet.** For example, no upset-bonus template where
   the field has no seeds. Add it when the feed starts giving seeds.
-- **A contest stays inside one competition.** This one is a rule, not a recommendation: the
-  template coverage check refuses a template that spans competitions. A soccer tournament's group
-  matchdays are its group stage, a competition of their own (#2971), so a matchday pick'em covers
-  them while brackets stay on the knockout. A sweepstake over the whole tournament waits for
-  whole-Season coverage (#2971 slice D).
+- **A contest stays inside one competition, unless it covers the whole Season.** This one is a
+  rule, not a recommendation: the template coverage check refuses a template that spans
+  competitions under every coverage but SEASON. A soccer tournament's group matchdays are its
+  group stage, a competition of their own (#2971), so a matchday pick'em covers them while
+  brackets stay on the knockout. A SEASON template covers every slot it lists across the Season's
+  competitions; only the contest types that can take their picks before the first slot allow it
+  (`allowsSeasonCoverage`: random draw today; #2971 slice E widens it to survivor and pick'em,
+  which are picked slot by slot as each opens, and #3075 to tiered and budget), and its coverage
+  mode cannot change once a contest was made from it. Where it is offered is under
+  *Whole-Season contests* below.
 - **Introduce a new contest type in one sport first** and see how it is taken up before adding
   it everywhere.
 
@@ -63,8 +128,18 @@ They come from the owner's league-by-league template review of November 2026.
   difference).
   - Where the field has seeds, Full is the default.
   - Where it has none (World Cup, Euro, Copa América), offer only Straight up and Escalating,
-    with Escalating as the default. A soccer tournament's draws cover its knockout alone and are
-    drawn from the teams seated in its first knockout round (#2971 slice C).
+    with Escalating as the default.
+- **A tournament with a group stage: two pairs** (#2971). The *full tournament* pair (SEASON
+  coverage) is drawn from every team of the Season before the first group match, so nobody is
+  asked to enter before the groups for teams that score only later: a group stage win scores 1,
+  then the first knockout round 2, doubling each round (Escalating, the league's default), or 1
+  point a win throughout (Straight up). The *knockout* pair covers the knockout alone, is drawn
+  from the teams seated in its first knockout round once they are set, and scores 1 for a first
+  round win. Each pair says its scope in its name ("1 team each, full tournament, ...",
+  "1 team each, knockout, ..."). A third-place play-off scores nothing in either.
+- **A team that is out stays dealt.** In a full-tournament sweepstake a team out in the groups
+  simply stops scoring: the knockout's board lists it under its entry as out, with no score there,
+  once the knockout's first round is fully drawn, and as still in until then.
 - **A slate of one-off postseason games** (bowl games) *(checked)*: Straight up alone, one point
   per win, each game its own final. Never the league's default: its playoff keeps that. A
   regular-season week gets none: weeks are for pick'em and survivor.
@@ -83,8 +158,9 @@ They come from the owner's league-by-league template review of November 2026.
 
 ## Pick'em and survivor
 
-- **Regular seasons get pick'em and survivor across the weeks**: straight up, against the
-  spread, and confidence.
+- **A regular season that offers weekly contests** (football, and soccer per the bullet below)
+  **gets pick'em and survivor across the weeks**: pick'em straight up, against the spread, and
+  confidence.
 - **A slate of one-off postseason games** (bowl games, conference title games): pick'em straight
   up and against the spread, each slate its own competition, so a bowl pick'em leaves out the
   CFP games.
@@ -100,6 +176,32 @@ They come from the owner's league-by-league template review of November 2026.
   (survivor's one team a week, a roster team's week score).
 - **Survivor on a playoff:** one pick per round. Tennis gets no survivor. A bracket is the
   better format there.
+- **Pick'em on a playoff of single games** (the NFL's, the CFP; being built, #2971 slice E):
+  every game of each round, a round a week, straight up and confidence. Never the league's
+  default.
+- **A soccer league's regular season** follows the Premier League: matchweek pick'em straight
+  up and confidence, and a survivor where a loss or a draw puts the entry out. No tiered,
+  budget, squares or bracket.
+
+## Whole-Season contests
+
+A contest that runs from a Season's first slot through its last, across competitions (#2971).
+
+- **Only for a tournament whose group stage leads into its knockout** (the World Cup, the
+  Women's World Cup, the Euro, Copa América): the full-tournament sweepstake, and, being built,
+  a full-tournament survivor and pick'em (#2971 slice E; neither is a league's default, its
+  matchday pick'em and knockout survivor keep that) and full-tournament tiered and budget
+  for the World Cup, the Women's World Cup and the Euro (#3075; the league's default, the
+  knockout versions staying).
+- **Not for a league with a regular season and playoffs** (the owner, 24 December 2026): its
+  weekly contests and its playoff contests already cover both, so the NFL gets no survivor from
+  week 1 to the Super Bowl and MLS none into its playoffs.
+- **A league phase that leads into a knockout** (the Champions League) gets none for now: the
+  owner's choice of 24 December 2026 covers the four tournaments above, and the question comes
+  back when that league is switched on (#3854).
+- The full-tournament survivor leaves out a third-place match; the pick'em lists it.
+- The rule that allows this coverage is the General bullet *A contest stays inside one
+  competition* above.
 
 ## Squares
 

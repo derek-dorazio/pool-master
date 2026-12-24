@@ -1176,20 +1176,35 @@ posted start, so the same check watches the starts themselves, under the same ru
   the window yet: a root admin's round entry (`updateGolfRoundScore`) is test-event only until the
   override of field round results lands (epic #3280). So past the window the finding is cleared
   only by a root admin's waive or resolve. No action yet.
-- `FEED_CORRECTION_PAST_WINDOW` (#3798, WARNING, one per event): the feed sent a result for a
-  COMPLETED event past its correction window, every Game of it decided (`eventTakesScores` refused
-  the batch), and the result differs from the stored one. The score publisher raises it on the
-  refused path only, counting through the event's scoring family (`LiveScoreWriter.differsFromStored`,
-  the same per-result comparison its writer skips an unchanged result by: a Game's side score and
-  period scores, a golfer's round, a runner's finish; box-score stats are not counted, since a
-  pushed box score is taken past the window and raises `STATS_CHANGED_AFTER_SETTLEMENT`). Its
-  `reason` is RESULTS_DIFFER_FROM_STORED, with `reasonCount` the number of results that differ,
-  written again on each raise. Nothing is written: the root admin decides, and may enter the feed's
-  result, which the window does not bound (`eventTakesAdminResults`). That entry (a side's line, a
-  Game's status, a golfer's round or a runner's place, through `AdminEntryConsequences.resolveFeedCorrection`)
-  resolves it in the entry's unit, since past the window the feed may never send the batch again.
-  A later refused batch that agrees with the stored result also resolves it, and one that still
-  differs raises it again; a root admin may waive it. No action.
+- `FEED_RESULT_NOT_APPLIED` (#3798, #3833, WARNING): a fed result the scores write did not take,
+  that differs from the stored one. Two subjects:
+  - **A match's final refused** (#3833), one per match, keyed by
+    `provider_sync_findings.sport_event_round_match_id` (its CHECK allows the column on this kind
+    and requires it on `SERIES_GAMES_DO_NOT_FIT`): the head-to-head writer's batch
+    (`recordResults`) refused the final, and the finding's `reason` says why, through one
+    exhaustive map from the refusal codes the batch can answer (`FedFinalRefusalCode`):
+    `RESULT_LOCKED_BY_NEXT_MATCH` (its winner or loser already played a next match with a result
+    or scores), `MATCH_SIDES_NOT_SET`, `MATCH_RESULT_INVALID`. No match at its place
+    (`GAMES_UNPLACED` owns an unplaced game) and an event that takes no scores now (decided by the
+    publisher before the write) raise none. A later batch that writes the match's final, or
+    whose final it already holds, resolves it; so does a root admin's entry on that match's Game
+    (a side's line, a status), which also resolves the event's own row. A locked result is refused
+    to the admin's entry too, so the way out there is a waive: a result overturned after its
+    winner played on is not re-run. No action.
+  - **A whole batch past the window** (#3798), one per event, no match: the feed sent a result for a
+    COMPLETED event past its correction window, every Game of it decided (`eventTakesScores` refused
+    the batch), and the result differs from the stored one. The score publisher raises it on the
+    refused path only, counting through the event's scoring family (`LiveScoreWriter.differsFromStored`,
+    the same per-result comparison its writer skips an unchanged result by: a Game's side score and
+    period scores, a golfer's round, a runner's finish; box-score stats are not counted, since a
+    pushed box score is taken past the window and raises `STATS_CHANGED_AFTER_SETTLEMENT`). Its
+    `reason` is RESULTS_DIFFER_FROM_STORED, with `reasonCount` the number of results that differ,
+    written again on each raise. Nothing is written: the root admin decides, and may enter the feed's
+    result, which the window does not bound (`eventTakesAdminResults`). That entry (a side's line, a
+    Game's status, a golfer's round or a runner's place, through `AdminEntryConsequences.resolveFeedCorrection`)
+    resolves it in the entry's unit, since past the window the feed may never send the batch again.
+    A later refused batch that agrees with the stored result also resolves it, and one that still
+    differs raises it again; a root admin may waive it. No action.
 - `SEASON_SCHEDULE_NOT_COMPLETE` (#2644, WARNING, one per Season, keyed by
   `provider_sync_findings.sport_league_season_id`, which a CHECK holds to this kind alone): a Season
   not stated complete (`scheduleState` null or INCOMPLETE) whose real slots an event plays have none
@@ -1510,12 +1525,15 @@ final against its standing override, in the same one read of the batch's overrid
 decided single game's result is then the winner the side scores that stand name. A series is
 counted from its Games by one function (`seriesStandingOf`): the score sync counts it from the Games
 its batch leaves, and a root admin's corrected final on a series Game counts it again in the same
-write, so a correction that decides a series, or turns its winner, writes that result at once.
+write, so a correction that decides a series, or turns its winner, writes that result at once. It
+counts by the slot's series format (#3839): a best-of series by Games won, a tie over legs
+(`AGGREGATE`) by goals over its legs once every leg is final, a level aggregate by the last leg's
+shoot-out, which the sync keeps on that leg whatever the leg's own score.
 Where the Games, as the feed states them, do not fit a series (more decided games than it can
-have, whether it is in play or decided, or a decided series they leave with no winner), the series
-keeps what it has and `SERIES_GAMES_DO_NOT_FIT` (WARNING) is raised on the event and our series
-match, with the Games the feed gives a winner as its count; the finding reads the series' length
-from the match. Only a score sync that counts that match's Games and finds them fitting again
+have, whether it is in play or decided, a decided series they leave with no winner, or a tie with
+a leg cancelled), the series keeps what it has and `SERIES_GAMES_DO_NOT_FIT` (WARNING) is raised on
+the event and our series match, with the Games that count toward it as its count (won, or a tie's
+legs played); the finding reads the series' length and format from the match. Only a score sync that counts that match's Games and finds them fitting again
 resolves it (#3656).
 
 Every automatic write of such a fact asks one function, `decideAutoWrite`

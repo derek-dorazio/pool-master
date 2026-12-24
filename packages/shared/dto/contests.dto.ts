@@ -285,6 +285,13 @@ export const ContestEntryStandingDtoSchema = z.object({
   totalScoreText: z.string().nullable().describe('The entry\'s contest total as the leaderboard\'s scoring definition shows it ("+3" to par, "25" points): the sum of its scores in the events it submitted (#713); in a one-event contest, that event\'s score. Null until a pick is scored.'),
   events: z.array(ContestEntryEventResultDtoSchema).describe('The entry\'s score and place in each event it submitted whose picks are revealed, in the contest\'s event order.'),
   picks: z.array(ScoredContestEntryPickDtoSchema).describe('The entry\'s picks in the shown event, counting picks first; empty when it did not submit that event.'),
+  picksOutsideField: z.array(z.object({
+    pickId: z.string().describe('The pick\'s identifier, the same in every event of the contest.'),
+    participantId: z.string().describe('The team: no entry of `participants` matches it, since the shown event\'s field holds no row for it.'),
+    participantName: z.string().describe('The team\'s name.'),
+    pickedAt: z.iso.datetime().describe('When the team was dealt.'),
+    isAlive: z.boolean().describe('False once the shown event\'s field is known to be whole, so the team is out of it (it did not reach this stage); true while that is not known yet.'),
+  })).describe('In a contest covering a whole Season, the teams the entry holds that are not in the shown event\'s field: a team that went out before this stage. They score nothing in the shown event and are not among `picks`. Empty for every other contest.'),
 }).describe('One entry\'s standing in a contest leaderboard: its contest total, its result in each event, and its picks in the shown event. Each pick\'s score lives in its sport\'s block.');
 export type ContestEntryStandingDto = z.infer<typeof ContestEntryStandingDtoSchema>;
 

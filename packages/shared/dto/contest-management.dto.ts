@@ -319,7 +319,7 @@ export const ContestConfigTemplateDtoSchema = z.object({
   sportLeagueId: z.uuid().describe(
     'Sport league this template is offered for. Every template belongs to one sport league; two leagues offering the same setup each have their own copy, with the same templateKey.',
   ),
-  coverageMode: z.enum(TemplateCoverageMode).describe('How a contest from the template covers its slots (#2010): ONE_SLOT, the one slot chosen; ALL_LISTED, every listed slot of the chosen event; FROM_SLOT, the chosen slot and every later listed slot of its Season.'),
+  coverageMode: z.enum(TemplateCoverageMode).describe('How a contest from the template covers its slots (#2010): ONE_SLOT, the one slot chosen; ALL_LISTED, every listed slot of the chosen event; FROM_SLOT, the chosen slot and every later listed slot of its Season; SEASON, every listed slot of the Season, across its competitions.'),
   slots: z.array(ContestTemplateSlotDtoSchema).describe('The slot definitions the template covers, in play order. It is offered on an event that has a Season slot of one of them.'),
   contestFormat: z.enum(contestFormatValues).describe('The format a contest made from the template plays: follows from its contest type (#2051), never stored.'),
   contestType: z.enum(contestTypeValues).describe('How an entry picks in a contest created from this template.'),
@@ -363,7 +363,7 @@ export const UpdateContestConfigTemplateRequestSchema = z.object({
   isDefault: z.boolean().optional().describe('Whether this template should be the default choice for future create flows of its sport league and contest type. Setting it unsets the one that was the default.'),
   active: z.boolean().optional().describe('Whether commissioners can select this template in future create flows.'),
   configuration: ContestConfigurationRequestSchema.optional().describe('Updated persisted configuration payload copied into future contests when this template is selected.'),
-  coverageMode: z.enum(TemplateCoverageMode).optional().describe('How future contests from the template cover its slots (#2010). Refused when the listed slots do not fit it: ALL_LISTED needs one event\'s slots.'),
+  coverageMode: z.enum(TemplateCoverageMode).optional().describe('How future contests from the template cover its slots (#2010). Refused when the listed slots do not fit it: ALL_LISTED needs one event\'s slots. SEASON is taken only by a contest type that allows it (422 CONTEST_CONFIG_TEMPLATE_SEASON_NOT_ALLOWED), and the mode cannot change once a contest was made from the template (422 CONTEST_CONFIG_TEMPLATE_COVERAGE_MODE_IN_USE).'),
   slotDefinitionIds: z.array(z.uuid()).min(1).optional().describe('The slot definitions the template covers from now on, each of its own sport league (#2010). Contests already made keep the slots they copied. A bracket lists only knockout slots.'),
 }).refine((value) => Object.keys(value).length > 0, {
   error: 'At least one contest template property must be provided.',
@@ -484,7 +484,7 @@ const ContestOfferingDtoSchema = z.object({
   suggestedName: z.string().describe('The contest name Create contest starts from: the label, then the contest type ("Super Bowl Bracket").'),
   startsAt: z.iso.datetime().nullable().describe('The covered slots\' earliest start; null until one has its games.'),
   endsAt: z.iso.datetime().nullable().describe('The covered slots\' latest end; null until one has its games.'),
-  opening: z.enum([ContestOpening.OPEN, ContestOpening.NOT_YET]).describe('OPEN: a contest of the offering can be created now. NOT_YET: its event is not released or its field is not loaded. An offering that can no longer open is left out.'),
+  opening: z.enum([ContestOpening.OPEN, ContestOpening.NOT_YET]).describe('OPEN: a contest of the offering can be created now. NOT_YET: its event is not released or its field is not loaded, or for a bracket its event\'s games do not yet fill in as one, so createContest would refuse it (422 CONTEST_EVENT_NOT_A_BRACKET, #3836). An offering that can no longer open is left out, as is one createContest never takes on its event (knockout round points on an event that plays no knockout round).'),
   teams: z.array(ContestOfferingTeamDtoSchema).describe('The teams seated in its covered slots\' games, each once, in play order: empty until a game has a team, and for an event of individuals such as a golf round.'),
   existingContestId: z.uuid().nullable().describe('The league\'s current contest (ContestDto.id) already running the offering (#3460, #3468): the same contest type and preset (template) covering exactly its Season slots, a squares contest on any Game of them. A league runs one contest per format and preset on the same slots, so createContest refuses a second (409 CONTEST_ALREADY_RUNNING, squares only on the same Game); Create contest marks the preset "Already running" and links here. Null when the league runs none.'),
   sameFormatRunning: z.array(SameFormatRunningContestDtoSchema).describe('The league\'s current contests of the offering\'s contest type from other presets on exactly its Season slots (#3468), oldest first: Create contest warns of them before making a second preset ("You already have a Pick’em contest for Week 3, with straight up"), and createContest takes their ids as confirmedSameFormatContestIds (409 CONTEST_SAME_FORMAT_RUNNING without). Empty when there are none.'),

@@ -562,7 +562,7 @@ const SportLeagueCompetitionDefinitionDtoSchema = z.object({
   orderIndex: z.number().int().min(1).describe('Its place among its phase\'s competitions, from 1.'),
   conferenceId: z.uuid().nullable().describe('The conference whose teams alone it places, one of the league\'s conferences (`GET /sport-leagues/{sportLeagueId}/conferences`); null for none. Only a POSTSEASON_CONFERENCE competition names one.'),
   slots: z.array(SportLeagueSlotDefinitionDtoSchema).describe('In play order: weeks by number, then the knockout rounds to the final; tournaments by key until a Season dates them.'),
-}).describe('One competition of a phase (#2153): what the phase\'s slots are played as. No contest crosses competitions.');
+}).describe('One competition of a phase (#2153): what the phase\'s slots are played as. No contest crosses competitions but a whole-Season one (SEASON coverage).');
 
 export const SportLeaguePhaseDefinitionDtoSchema = z.object({
   id: z.uuid(),

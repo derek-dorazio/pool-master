@@ -554,12 +554,14 @@ enum PrismaContestStatus {
 
 /// How a contest made from a template covers the template's slot definitions (#2010, plan §7):
 /// ONE_SLOT, the commissioner picks one; ALL_LISTED, every listed slot of one event; FROM_SLOT, a
-/// starting slot and every later listed slot of the Season. Mirrors the domain
-/// `TemplateCoverageMode`.
+/// starting slot and every later listed slot of the Season in its competition; SEASON, every listed
+/// slot of the Season across its competitions, in play order (#2971), for the contest types that
+/// allow it (`allowsSeasonCoverage`). Mirrors the domain `TemplateCoverageMode`.
 enum PrismaTemplateCoverageMode {
   ONE_SLOT
   ALL_LISTED
   FROM_SLOT
+  SEASON
 }
 
 /// How a contest scores its picks (#2018): one per scoring configuration; mirrors the domain
@@ -766,6 +768,9 @@ enum PrismaProviderSyncFindingReason {
   SLOT_GAME_NOT_MATCHED
   ROUNDS_NOT_SCORED
   RESULTS_DIFFER_FROM_STORED
+  RESULT_LOCKED_BY_NEXT_MATCH
+  MATCH_SIDES_NOT_SET
+  MATCH_RESULT_INVALID
 }
 
 /// Where a sync finding stands (#1999).
@@ -904,7 +909,7 @@ enum PrismaProviderSyncFindingKind {
   SLOT_NOT_PLAYED
   EVENT_LISTED_FOR_FINISHED_SLOT
   SERIES_GAMES_DO_NOT_FIT
-  FEED_CORRECTION_PAST_WINDOW
+  FEED_RESULT_NOT_APPLIED
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -3327,6 +3332,8 @@ model SportLeagueSeasonTeam {
   bracketSeats SportLeagueSeasonCompetitionSlotBracketSeat[]
   /// Its players' roster rows that Season (#2337).
   rosterRows   SportLeagueSeasonParticipantTeam[]
+  /// The roster picks of it, in contests covering the whole Season (#2971).
+  picks        ContestEntrySeasonTeamPick[]
 
   /// One row per Season and team.
   @@unique([sportLeagueSeasonId, participantId], map: "sport_league_season_teams_season_team_key")
@@ -3436,9 +3443,9 @@ model Contest {
   createdAt                DateTime            @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                DateTime            @updatedAt @map("updated_at") @db.Timestamptz
 
-  league                 League                       @relation(fields: [leagueId], references: [id])
-  sportLeagueSeason      SportLeagueSeason            @relation(fields: [sportLeagueSeasonId, championshipYear], references: [id, championshipYear], onDelete: Restrict, map: "contests_season_year_fkey")
-  platformScoringProfile PlatformScoringProfile?      @relation(fields: [platformScoringProfileId], references: [id], onDelete: Restrict)
+  league                 League                  @relation(fields: [leagueId], references: [id])
+  sportLeagueSeason      SportLeagueSeason       @relation(fields: [sportLeagueSeasonId, championshipYear], references: [id, championshipYear], onDelete: Restrict, map: "contests_season_year_fkey")
+  platformScoringProfile PlatformScoringProfile? @relation(fields: [platformScoringProfileId], references: [id], onDelete: Restrict)
   seasonSlots            ContestSeasonSlot[]
   configuration          ContestConfiguration?
   entries                ContestEntry[]
@@ -3770,7 +3777,8 @@ model LeagueChampionshipYearStanding {
 
 /// A Season slot a contest covers (#2014, plan §7): the template's listed slots ∩ the chosen event's
 /// or Season's slots, as its coverage mode allows, written at creation and replaced whole only while
-/// the contest is Set up (`setContestCoverage`).
+/// the contest is Set up (`setContestCoverage`). A SEASON contest's rows are every listed slot of
+/// its Season, whether or not an event holds the slot yet (#2971).
 /// The slot's event is the one covering it (`SportEventSlot`); play order is the slots' own.
 /// Definitive for: which Season slots a contest covers.
 model ContestSeasonSlot {
@@ -3785,11 +3793,11 @@ model ContestSeasonSlot {
   createdAt                          DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   /// The composite key keeps the slot's Season the contest's own.
-  contest              Contest                          @relation(fields: [contestId, sportLeagueSeasonId], references: [id, sportLeagueSeasonId], onDelete: Cascade, map: "contest_season_slots_contest_fkey")
-  seasonSlot           SportLeagueSeasonCompetitionSlot @relation(fields: [sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId], references: [sportLeagueSeasonId, id], onDelete: Restrict, map: "contest_season_slots_season_slot_fkey")
-  pendingDrawReceipts  ContestDraw[]                    @relation("ContestDrawReceiptsPending")
-  entrySlots           ContestEntrySlot[]
-  entrySlotStandings   ContestEntrySlotStanding[]
+  contest             Contest                          @relation(fields: [contestId, sportLeagueSeasonId], references: [id, sportLeagueSeasonId], onDelete: Cascade, map: "contest_season_slots_contest_fkey")
+  seasonSlot          SportLeagueSeasonCompetitionSlot @relation(fields: [sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId], references: [sportLeagueSeasonId, id], onDelete: Restrict, map: "contest_season_slots_season_slot_fkey")
+  pendingDrawReceipts ContestDraw[]                    @relation("ContestDrawReceiptsPending")
+  entrySlots          ContestEntrySlot[]
+  entrySlotStandings  ContestEntrySlotStanding[]
 
   emailSubjectCountdowns   EmailSubjectContestSlotCountdown[]
   emailSubjectContestSlots EmailSubjectContestSlot[]
@@ -3864,8 +3872,10 @@ model ContestConfigTemplate {
   /// no limit (#2120).
   /// Source: MIGRATION | ADMIN (contest setups screen). Write: UPDATED.
   maxEntriesPerSquad     Int?                       @map("max_entries_per_squad")
-  /// How a contest made from the template covers its slot definitions (#2010).
-  /// Source: MIGRATION | ADMIN (contest setups screen). Write: UPDATED.
+  /// How a contest made from the template covers its slot definitions (#2010). A contest reads its
+  /// own coverage mode here, through its configuration (`findCoverageMode`), so the mode cannot
+  /// change once a contest was made from the template (422, #2971).
+  /// Source: MIGRATION | ADMIN (contest setups screen, until a contest is made from it). Write: UPDATED.
   coverageMode           PrismaTemplateCoverageMode @map("coverage_mode")
   /// The template's scoring (#2018): a contest made from it copies the row.
   /// Source: FK (ContestScoringConfiguration; MIGRATION). Write: ONCE.
@@ -4260,29 +4270,38 @@ model ContestScoringFinishPlacePoints {
 /// a correct pick (a pick'em) in the contest's round n (n counting its covered rounds or weeks in
 /// play order) scores pointsPerWin × roundMultiplier^(n−1), times its confidence in a confidence
 /// pick'em, plus upsetBonusPerSeed for each seed of difference when a worse seed wins a knockout.
+/// With nonKnockoutPointsPerWin set, a win in a covered slot played before any knockout round (a
+/// week, a group matchday) scores it; the knockout rounds' formula is the same with or without it
+/// (#2971), so a template that scores a group win 1 and doubles from there states pointsPerWin 2.
 /// A survivor's CORRECT_PICK has no row: it scores survival, not points.
 /// Definitive for: what a knockout win or a correct pick'em pick scores in a contest or template, and what a pick names.
 model ContestScoringGamePoints {
   /// Source: FK (ContestScoringConfiguration). Write: ONCE.
-  configurationId   String                  @id @map("configuration_id") @db.Uuid
+  configurationId         String                  @id @map("configuration_id") @db.Uuid
   /// KNOCKOUT_ROUND_POINTS or CORRECT_PICK (database check); with the id, the scoped key to the configuration.
   /// Source: COPY (ContestScoringConfiguration.scoringDefinition). Write: ONCE.
-  scoringDefinition PrismaScoringDefinition @map("scoring_definition")
+  scoringDefinition       PrismaScoringDefinition @map("scoring_definition")
   /// What a win in the contest's first covered round scores; at least 1.
   /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
-  pointsPerWin      Int                     @map("points_per_win")
+  pointsPerWin            Int                     @map("points_per_win")
   /// What each later round multiplies a win by; at least 1, and 1 scores every round the same. Always 1 for a correct pick (database check): no stored order numbers a pick'em's weeks.
   /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
-  roundMultiplier   Int                     @map("round_multiplier")
+  roundMultiplier         Int                     @map("round_multiplier")
   /// What each seed of difference adds when a worse seed wins; at least 0, and 0 is no bonus. Always 0 for a correct pick (database check).
   /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
-  upsetBonusPerSeed Int                     @map("upset_bonus_per_seed")
+  upsetBonusPerSeed       Int                     @map("upset_bonus_per_seed")
+  /// What a win scores in a covered slot played before any knockout round (a week of a regular
+  /// season, a tournament's group matchday; `playsBeforeKnockoutRounds`), at least 1 (#2971). Null,
+  /// such a slot scores nothing. Either way the first covered knockout round scores pointsPerWin,
+  /// and a third-place play-off scores nothing. Always null for a correct pick (database check).
+  /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
+  nonKnockoutPointsPerWin Int?                    @map("non_knockout_points_per_win")
   /// What a correct pick names: the winner, or the team that covers the spread. A knockout's is
   /// always STRAIGHT_UP (database check).
   /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
-  pickBasis         PrismaGamePickBasis     @map("pick_basis")
-  createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt         DateTime                @updatedAt @map("updated_at") @db.Timestamptz
+  pickBasis               PrismaGamePickBasis     @map("pick_basis")
+  createdAt               DateTime                @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt               DateTime                @updatedAt @map("updated_at") @db.Timestamptz
 
   configuration ContestScoringConfiguration @relation(fields: [configurationId, scoringDefinition], references: [id, scoringDefinition], onDelete: Cascade, onUpdate: Cascade)
 
@@ -4339,14 +4358,16 @@ model ContestEntry {
   contest Contest @relation(fields: [contestId], references: [id])
   squad   Squad   @relation(fields: [squadId], references: [id])
 
-  picks         ContestEntryPick[]
-  slots         ContestEntrySlot[]
-  predictions   ContestEntryRoundMatchPrediction[]
-  standing      ContestEntryStanding?
-  slotStandings ContestEntrySlotStanding[]
-  squares       ContestEntrySquare[]
-  squaresWon    ContestSquaresWinner[]
-  emailMessages EmailMessage[]
+  picks           ContestEntryPick[]
+  /// Its Season-team picks, in a contest covering a whole Season (#2971).
+  seasonTeamPicks ContestEntrySeasonTeamPick[]
+  slots           ContestEntrySlot[]
+  predictions     ContestEntryRoundMatchPrediction[]
+  standing        ContestEntryStanding?
+  slotStandings   ContestEntrySlotStanding[]
+  squares         ContestEntrySquare[]
+  squaresWon      ContestSquaresWinner[]
+  emailMessages   EmailMessage[]
 
   emailSubjects           EmailSubjectEntry[]
   emailSubjectSubmissions EmailSubjectEntrySubmission[]
@@ -4421,6 +4442,12 @@ model ContestEntrySlot {
 /// open are the prediction service's checks. A pick on a game the feed postpones, or moves to
 /// another slot, is voided (#2016): it stays, with when and why, and counts for nothing. A new pick
 /// on the game replaces it. Database check: `voidedAt` and `voidReason` are set together.
+/// The team is named one of two ways, a field row (`sportEventParticipantId`) or a play-in-fed seat
+/// (`fedSeasonSeatId`), with exactly one set. That pair is not an either/or parent (#3843): the
+/// pick's parents, its entry, match and side, are always set, and the pair answers only which team
+/// the member meant, a named team or whoever comes through the seat. Every reader asks `holderOf`
+/// (pick-holder.ts), never which column is null. A third way of naming the team, or a second fact
+/// only seat picks have, is the trigger to split the seat arm into a child table of the pick.
 /// Definitive for: an entry's pick of one game, and its voiding.
 model ContestEntryRoundMatchPrediction {
   id                         String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -4556,7 +4583,9 @@ model ContestEntrySlotStanding {
 /// every entry its picks. Its existence closes the contest's entries and reveals its picks.
 ///
 /// Kept so the draw can be shown and replayed: the seed, and the orders the seeded shuffle put
-/// the field (`sport_event_participants` ids) and the entries in. Dealing round-robin from
+/// the field and the entries in. The field is the ids the draw dealt: field rows
+/// (`sport_event_participants`), or Season teams (`sport_league_season_teams`) for a SEASON
+/// contest's draw (#2971). Dealing round-robin from
 /// those two orders reproduces every pick. One per contest; the unique key is what stops two
 /// presses racing from dealing twice.
 /// Definitive for: a random-draw contest's draw.
@@ -4704,6 +4733,7 @@ model ContestSquaresWinner {
 /// A pick on a contest entry — references a SportEventParticipant.
 /// One participant an entry picked: a roster pick, the only kind of contest that picks
 /// participants. An entry picks a participant at most once (`uq_pick_entry_participant`, #2042).
+/// A contest covering a whole Season keeps its picks in `ContestEntrySeasonTeamPick` instead (#2971).
 /// Definitive for: a roster pick of one field row by an entry.
 model ContestEntryPick {
   id                      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -4729,6 +4759,45 @@ model ContestEntryPick {
   @@unique([entryId, sportEventParticipantId], map: "uq_pick_entry_participant")
   @@index([sportEventParticipantId])
   @@map("contest_entry_picks")
+}
+
+/// One Season team an entry holds, in a contest covering a whole Season (SEASON coverage, #2971):
+/// a roster pick that no single event's field row can stand for, since the team's row in a later
+/// event (a knockout not yet seated) does not exist when the pick is made. Its own table, not a
+/// second nullable parent on `ContestEntryPick`. Read in an event as that team's field row there
+/// (`ContestEntryPickRepository`, the one place that resolves it); in a covered event whose field
+/// holds no row for the team it is read as the Season team itself, scores nothing there, and is
+/// shown as out once that event's field is known whole. An entry holds a Season team at most once. The
+/// service keeps the team one of the contest's Season's, and an entry's picks in one table only:
+/// this one in a SEASON contest, `ContestEntryPick` in every other. Tiered and budget contests
+/// over a Season write it too (#3075).
+/// Definitive for: a roster pick of one Season team by an entry.
+model ContestEntrySeasonTeamPick {
+  id                      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (ContestEntry). Write: ONCE.
+  entryId                 String   @map("entry_id") @db.Uuid
+  /// Source: FK (SportLeagueSeasonTeam; the random draw's). Write: ONCE.
+  sportLeagueSeasonTeamId String   @map("sport_league_season_team_id") @db.Uuid
+  /// True for a random draw's picks.
+  /// Source: SYSTEM. Write: ONCE.
+  isAutoPicked            Boolean  @map("is_auto_picked")
+  /// Source: SYSTEM (the random draw: the round of the deal it came in). Write: ONCE.
+  lineupSlot              Int?     @map("lineup_slot")
+  /// Source: SYSTEM (a random draw's deal order across the contest). Write: ONCE.
+  pickSequence            Int?     @map("pick_sequence")
+  /// Source: SYSTEM. Write: ONCE.
+  pickedAt                DateTime @default(now()) @map("picked_at") @db.Timestamptz
+  createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  entry      ContestEntry          @relation(fields: [entryId], references: [id], onDelete: Restrict)
+  seasonTeam SportLeagueSeasonTeam @relation(fields: [sportLeagueSeasonTeamId], references: [id], onDelete: Restrict)
+
+  /// An entry and a Season team once: the pair is the pick itself, no missing level.
+  @@unique([entryId, sportLeagueSeasonTeamId])
+  /// The picks of a Season team: its foreign key's index.
+  @@index([sportLeagueSeasonTeamId])
+  @@map("contest_entry_season_team_picks")
 }
 
 // =============================================================================
@@ -6212,8 +6281,10 @@ enum PrismaSlotKind {
   TOURNAMENT
 }
 
-/// How one meeting of two sides in a slot is decided (#2002): one game, a best-of series, or
-/// goals over two legs. Mirrors the domain `SeriesFormat`.
+/// How one meeting of two sides in a slot is decided (#2002): one game, a best-of series (the side
+/// past half its Games won), or goals over its legs (AGGREGATE: once every leg is final, a level
+/// aggregate by the last leg's shoot-out, #3839). Decided only by `seriesStandingOf`. Mirrors the
+/// domain `SeriesFormat`.
 enum PrismaSeriesFormat {
   SINGLE_GAME
   BEST_OF
@@ -6366,7 +6437,7 @@ model SportLeaguePhase {
 /// One competition of a phase, timeless (#2153): what a phase's slots are played as, set by
 /// migration. Most phases hold one (code = the phase); NCAA Men's Football's POSTSEASON holds the
 /// CFP, and a POSTSEASON_CONFERENCE phase one tournament per conference. No contest crosses
-/// competitions. Database checks: the code is a code, the order is from 1, and a conference is
+/// competitions but a whole-Season one (SEASON coverage, #2971). Database checks: the code is a code, the order is from 1, and a conference is
 /// named only in a POSTSEASON_CONFERENCE phase (#2052).
 /// Definitive for: a competition within a phase, and how its slots group into events.
 model SportLeagueCompetition {
@@ -7713,8 +7784,8 @@ model ProviderSyncFinding {
   /// How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games found;
   /// ROUNDS_NOT_SCORED: the rounds), for an EVENT_ROUNDS_MISMATCH the round count its feed
   /// states (#3653), and a SERIES_GAMES_DO_NOT_FIT finding's decided Games, with any the feed sends
-  /// past the series' length (#3656), and a FEED_CORRECTION_PAST_WINDOW finding's results that
-  /// differ from the stored ones (#3798); null otherwise.
+  /// past the series' length (#3656), and an event-level FEED_RESULT_NOT_APPLIED finding's results
+  /// that differ from the stored ones (#3798, #3833); null otherwise.
   /// Source: SYSTEM (with `reason`). Write: UPDATED.
   reasonCount              Int?                              @map("reason_count")
   /// The season type of the place the feed put games in, where the finding is about a place no
@@ -7762,8 +7833,10 @@ model ProviderSyncFinding {
   /// Source: FK (SportLeagueSeason). Write: ONCE.
   sportLeagueSeasonId      String?                           @map("sport_league_season_id") @db.Uuid
   /// The series match a SERIES_GAMES_DO_NOT_FIT finding is about (#3656): its Games, as the feed
-  /// states them, do not fit it. Part of the subject; null for every other kind, and never null for
-  /// this one (CHECK provider_sync_findings_series_match_check). A bracket reload that keeps the
+  /// states them, do not fit it; and the match whose fed final the scores write refused, for a
+  /// FEED_RESULT_NOT_APPLIED finding (#3833), null on that kind's event-level row (a whole batch
+  /// refused). Part of the subject; never null for the series kind, and null for every other kind
+  /// (CHECK provider_sync_findings_series_match_check). A bracket reload that keeps the
   /// match keeps the finding; one that removes the match takes it, and the next score sync raises
   /// it again on the new match if the Games still do not fit.
   /// Source: FK (SportEventRoundMatch). Write: ONCE.

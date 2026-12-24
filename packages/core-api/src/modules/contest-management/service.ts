@@ -88,6 +88,7 @@ import {
   ContestOpeningReason,
   isRosterContestType,
   resolveCoveredSeasonSlots,
+  keepingUnsentSettings,
   ContestStatus,
   ContestType,
   canFillBudgetRoster,
@@ -122,7 +123,7 @@ import {
   itemAt,
 } from '@poolmaster/shared/domain';
 import { toEffectiveTierDtoList, withScoringOfType } from '../../mappers/contest-management.mapper';
-import { eventOpening, type EventOpeningReason } from './contest-opening';
+import { eventOpening, scoresKnockoutRounds, type EventOpeningReason } from './contest-opening';
 import { ContestCutoffKind, contestCutoff, slotWaitsForFeedingGames, type ContestCutoff, type CoveredSlotTiming, type EventTiming } from '../contests/entry-window';
 import { errorMessage } from '../../core/error-message';
 import { contestRulesProblemRefusal } from './contest-rules-problem';
@@ -193,8 +194,12 @@ export interface ContestCreateSportEventReader {
    * Every event asked about has an entry, all zeros for one with no games.
    */
   countEventGames(sportEventIds: readonly string[], coverage: ContestRoundCoverage | null): Promise<Map<string, EventGameCounts>>;
-  /** Why the event's games cannot be filled in as a bracket, or null when they can (#721). */
-  findBracketProblem(sportEventId: string): Promise<string | null>;
+  /**
+   * Why each event's games cannot be filled in as a bracket, or null when they can (#721), read
+   * together whatever the number of events (#3836): what Create contest refuses a bracket on, and
+   * what the offerings and event pages ask before they offer one. Every event asked about has an entry.
+   */
+  findBracketProblems(sportEventIds: readonly string[]): Promise<ReadonlyMap<string, string | null>>;
   /**
    * Whether every team of a Season slot's games on the event is known (`isSlotFieldDecided`,
    * #2015): no side of a game of it, cancelled ones left out, still waits for the game feeding it.
@@ -1194,7 +1199,8 @@ export class ContestManagementService {
 
 
   /**
-   * A random draw deals one event's field (#601), so its contest covers exactly one (#713); so does
+   * A random draw is made on one event (#601, #713): the one whose field it deals, or the first event
+   * of a contest covering a whole Season, whose coverage then runs on from it (#2971); so is
    * a bracket, which is one knockout picked to its final (#721), and squares, played on one of its
    * event's games (#711).
    */
@@ -1371,7 +1377,9 @@ export class ContestManagementService {
     // Knockout round points score how far a team went (#715): a regular-season week plays no
     // knockout round, so there is no round to reach. A bracket makes the same check below, in its
     // own words, since its entry picks every game. Every event is asked about at once (#3745).
-    if (scoring.scoringDefinition === ScoringDefinition.KNOCKOUT_ROUND_POINTS && rules.contestType !== ContestType.BRACKET) {
+    // Where the contest also scores a win before the knockout rounds (#2971), a week of games or
+    // a group matchday has wins to score, so it is asked nothing.
+    if (scoresKnockoutRounds(rules.contestType, scoring)) {
       this.assertEventsAreKnockouts(sportEvents, await this.sportEventReader.findKnockoutProblems(sportEvents.map((each) => each.id)));
     }
     switch (rules.contestType) {
@@ -1416,9 +1424,7 @@ export class ContestManagementService {
         };
       case ContestType.BRACKET:
         // A bracket entry picks every game to the final, so the games must fill in as a bracket (#721).
-        for (const each of sportEvents) {
-          await this.assertEventIsBracket(each.id);
-        }
+        this.assertEventsAreBrackets(sportEvents, await this.sportEventReader.findBracketProblems(sportEvents.map((each) => each.id)));
         return {
           rules: { contestType: rules.contestType },
           scoring,
@@ -1426,16 +1432,18 @@ export class ContestManagementService {
     }
   }
 
-  private async assertEventIsBracket(sportEventId: string): Promise<void> {
-    const problem = await this.sportEventReader.findBracketProblem(sportEventId);
-    if (problem === null) {
-      return;
+  /** Refuses a bracket on the first event, in the contest's order, whose games do not fill in as one. */
+  private assertEventsAreBrackets(sportEvents: readonly ContestCreateSportEventState[], problems: ReadonlyMap<string, string | null>): void {
+    for (const { id: sportEventId } of sportEvents) {
+      const problem = problems.get(sportEventId);
+      if (problem === undefined) throw new Error(`findBracketProblems answered nothing for event ${sportEventId}.`);
+      if (problem === null) continue;
+      this.logger.warn({ sportEventId, problem }, 'contest management rules refused a bracket event whose games do not fill in as a bracket');
+      throw new ContestManagementError(
+        `A bracket contest's event must be a knockout every game of which can be picked: ${problem}.`,
+        CONTEST_EVENT_NOT_A_BRACKET,
+      );
     }
-    this.logger.warn({ sportEventId, problem }, 'contest management rules refused a bracket event whose games do not fill in as a bracket');
-    throw new ContestManagementError(
-      `A bracket contest's event must be a knockout every game of which can be picked: ${problem}.`,
-      CONTEST_EVENT_NOT_A_BRACKET,
-    );
   }
 
   /** Refuses knockout round points on the first event, in the contest's order, that plays no knockout. */
@@ -1508,7 +1516,7 @@ export class ContestManagementService {
     if (!isParticipantScoring(requested) || requested.scoringDefinition !== base.scoringDefinition) {
       throw this.scoringDefinitionNotAllowed(sportEvent, requested, base);
     }
-    return requested;
+    return keepingUnsentSettings(requested, base);
   }
   /**
    * A survivor's or squares contest's scoring: its setup's, which takes no settings, so a sent
