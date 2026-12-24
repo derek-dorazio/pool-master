@@ -101,6 +101,19 @@ export class SettledSlotCorrections {
   }
 
   /**
+   * Each change's settled slots, asked once for many under the event's lock (`settledSlotsOf`: two
+   * reads at most), for the writer of each change to hand back to `raiseIfSettled` (#3766): a
+   * feed batch's results raise by one read of the event's slots, not one read each.
+   */
+  async askEach<Change extends ResultChange>(changes: readonly Change[]): Promise<{ change: Change; asked: SettledSlotsAsked }[]> {
+    const settledByChange = await settledSlotsOf(this.deps, changes);
+    return changes.map((change, index) => ({
+      change,
+      asked: { sportEventId: change.sportEventId, seasonSlotIds: change.seasonSlotIds, gameIds: change.changedGames.map((game) => game.id), settled: settledByChange[index] ?? [] },
+    }));
+  }
+
+  /**
    * Raises RESULT_CHANGED_AFTER_SETTLEMENT for each of `seasonSlotIds` that is COMPLETED, given
    * results of the event about to change in those slots, and for the slot of each of
    * `changedGames` that a COMPLETED squares contest was played on, whatever the slot's status.

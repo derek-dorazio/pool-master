@@ -45,6 +45,7 @@ export const ADMIN_OVERRIDE_FACT_SUBJECTS = {
   [AdminOverrideFact.SLOT_VALUATION_PRICE]: AdminOverrideSubject.SLOT_VALUATION,
   [AdminOverrideFact.EVENT_NAME]: AdminOverrideSubject.EVENT,
   [AdminOverrideFact.EVENT_VENUE]: AdminOverrideSubject.EVENT,
+  [AdminOverrideFact.EVENT_LOCATION]: AdminOverrideSubject.EVENT,
   [AdminOverrideFact.GAME_STATUS]: AdminOverrideSubject.GAME,
 } as const satisfies { readonly [Fact in AdminOverrideFact]: AdminOverrideSubject };
 
@@ -163,6 +164,7 @@ export function adminOverrideKeyOf(override: { fact: AdminOverrideFact; subjectI
     case AdminOverrideFact.SLOT_VALUATION_PRICE: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.EVENT_NAME: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.EVENT_VENUE: return { fact: override.fact, subjectId: override.subjectId };
+    case AdminOverrideFact.EVENT_LOCATION: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.GAME_STATUS: return { fact: override.fact, subjectId: override.subjectId };
   }
 }

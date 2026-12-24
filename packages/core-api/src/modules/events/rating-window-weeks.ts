@@ -33,6 +33,7 @@ export function withRegularSeasonPlays(events: readonly SlateEvent[], providerSe
     idKind: ProviderEventIdKind.SEASON_SLATE,
     name: null,
     venue: null,
+    location: null,
     startDate: new Date(Math.min(...times)),
     end: latestStart(plays.map((play) => ({ at: play.endsAt, precision: play.endsAtPrecision }))),
     providerSlots: [...plays],

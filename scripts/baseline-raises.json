@@ -3563,6 +3563,12 @@
       "key": "toSurvivorLeaderboardSnapshotResponse",
       "now": 0,
       "reason": "retired by #3115"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "rebuildsBoards",
+      "now": 0,
+      "reason": "retired by #3687"
     }
   ]
 }

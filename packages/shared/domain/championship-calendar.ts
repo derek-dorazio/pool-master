@@ -4,11 +4,11 @@
  * the sport leagues' Seasons, never from the clock, so every screen names the same year.
  */
 import { ContestStatus, type LeaguePhase } from '@poolmaster/contract';
-import { compareSeasonSlots, type SportLeagueSeasonSlot } from './sport-league-seasons';
-import { compareSlotPlaces } from './sport-league-structure';
+import type { SportLeagueSeasonSlot } from './sport-league-seasons';
+import { compareInPlayOrder } from './play-order';
 
 /** A Season slot of a championship year still to finish, where its Season plays it. */
-export interface UnfinishedYearSlot extends Pick<SportLeagueSeasonSlot, 'key' | 'slotKind' | 'weekNumber' | 'name' | 'startsAt' | 'endsAt' | 'isTestData' | 'label'> {
+export interface UnfinishedYearSlot extends Pick<SportLeagueSeasonSlot, 'id' | 'key' | 'slotKind' | 'weekNumber' | 'name' | 'startsAt' | 'endsAt' | 'isTestData' | 'label'> {
   championshipYear: number;
   sportLeagueId: string;
   /** What screens call the sport league, such as "NFL". */
@@ -69,13 +69,6 @@ export interface ChampionshipCalendarInput {
 
 const earliest = (years: readonly number[]): number | null => (years.length === 0 ? null : Math.min(...years));
 
-/** Where a slot falls in its Season's play: phase, competition, then the slot's own order. */
-function comparePlayOrder(left: UnfinishedYearSlot, right: UnfinishedYearSlot): number {
-  return compareSlotPlaces(
-    { phase: left.phase, competitionOrderIndex: left.competitionOrderIndex },
-    { phase: right.phase, competitionOrderIndex: right.competitionOrderIndex },
-  ) || compareSeasonSlots(left, right);
-}
 
 const slotDate = (slot: UnfinishedYearSlot): number => (slot.endsAt ?? slot.startsAt)?.getTime() ?? Number.MAX_SAFE_INTEGER;
 
@@ -84,7 +77,7 @@ function lastSlots(slots: readonly UnfinishedYearSlot[]): UnfinishedYearSlot[] {
   const lastBySportLeague = new Map<string, UnfinishedYearSlot>();
   for (const slot of slots) {
     const last = lastBySportLeague.get(slot.sportLeagueId);
-    if (last === undefined || comparePlayOrder(slot, last) > 0) lastBySportLeague.set(slot.sportLeagueId, slot);
+    if (last === undefined || compareInPlayOrder(slot, last) > 0) lastBySportLeague.set(slot.sportLeagueId, slot);
   }
   return [...lastBySportLeague.values()]
     .sort((left, right) => slotDate(left) - slotDate(right) || left.sportLeagueName.localeCompare(right.sportLeagueName));

@@ -21,10 +21,11 @@ function setup(shape: EventNameShape | null = FEED_NAMED, venue: string | null =
   const sportEvents = {
     findById: async (id: string) => (id === EVENT_ID ? event : null),
     findNameShape: async (id: string) => (id === EVENT_ID ? shape : null),
-    writeFacts: async (write: { sportEventId: string; values: { name?: string; venue?: string | null }; enterableFacts: { source: unknown } }) => {
+    writeFacts: async (write: { sportEventId: string; values: { name?: string; venue?: string | null; location?: string | null }; enterableFacts: { source: unknown } }) => {
       writes.push([write.sportEventId, write.values, write.enterableFacts.source]);
       if (write.values.name !== undefined) event.name = write.values.name;
       if (write.values.venue !== undefined) event.venue = write.values.venue ?? undefined;
+      if (write.values.location !== undefined) event.location = write.values.location ?? undefined;
     },
   };
   const { eventFacts, opened } = eventOwnFacts(sportEvents);
@@ -105,6 +106,24 @@ describe('a root admin\'s entry of an event\'s own name and venue (#3285)', () =
     await eventFacts.enter(EVENT_ID, { name: 'Test Open', venue: null }, { userId: 'admin-1', note: null }, ALONE);
 
     expect([writes, opened]).toEqual([[[EVENT_ID, { name: 'Test Open', venue: null }, { kind: 'UNFED', userId: 'admin-1' }]], []]);
+  });
+
+  it('corrects a fed location with its note, fills one the feed gives none, refuses a cleared one with 409, and writes a test event\'s as sent (#3710)', async () => {
+    const fed = setup();
+    fed.event.location = 'Troon, Scotland';
+    await fed.eventFacts.enter(EVENT_ID, { location: 'Portrush, Northern Ireland' }, ADMIN, ALONE);
+    const unstated = setup();
+    await unstated.eventFacts.enter(EVENT_ID, { location: 'Portrush, Northern Ireland' }, ADMIN, ALONE);
+    const test = setup({ handEntry: { testEvent: true, fedKinds: [] }, eventGrouping: EventGrouping.ONE_EVENT, competitionName: null });
+    await test.eventFacts.enter(EVENT_ID, { location: 'Testshire' }, { userId: 'admin-1', note: null }, ALONE);
+
+    expect(fed.writes).toEqual([[EVENT_ID, { location: 'Portrush, Northern Ireland' }, { kind: 'ADMIN', ...ADMIN }]]);
+    expect([...fed.opened, ...unstated.opened].map(({ fact, kind }) => ({ fact, kind }))).toEqual([
+      { fact: AdminOverrideFact.EVENT_LOCATION, kind: AdminOverrideKind.CORRECTION },
+      { fact: AdminOverrideFact.EVENT_LOCATION, kind: AdminOverrideKind.FILL },
+    ]);
+    await expect(fed.eventFacts.enter(EVENT_ID, { location: null }, ADMIN, ALONE)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR', statusCode: 409 });
+    expect([test.writes, test.opened]).toEqual([[[EVENT_ID, { location: 'Testshire' }, { kind: 'UNFED', userId: 'admin-1' }]], []]);
   });
 
   it('404s an event that does not exist', async () => {

@@ -111,6 +111,8 @@ export interface AdminOverrideFactValues {
   [AdminOverrideFact.EVENT_NAME]: string;
   /** A sport event's venue (#3285). */
   [AdminOverrideFact.EVENT_VENUE]: string;
+  /** A sport event's location (#3710). */
+  [AdminOverrideFact.EVENT_LOCATION]: string;
   /** A Game's status, as far as an admin may enter one (#3284). */
   [AdminOverrideFact.GAME_STATUS]: MatchStatus;
 }
@@ -388,7 +390,7 @@ function participantFact<Value>(codec: Pick<AdminOverrideFactPolicy<Value>, 'equ
  * work, under the event's row lock. A correction where the feed states one, a fill where it states
  * none, by the one entry rule.
  */
-function eventText(fact: typeof AdminOverrideFact.EVENT_NAME | typeof AdminOverrideFact.EVENT_VENUE): AdminOverrideFactPolicy<string> {
+function eventText(fact: typeof AdminOverrideFact.EVENT_NAME | typeof AdminOverrideFact.EVENT_VENUE | typeof AdminOverrideFact.EVENT_LOCATION): AdminOverrideFactPolicy<string> {
   return {
     policy: AdminOverridePolicy.CORRECT,
     syncKinds: [ProviderSyncKind.EVENTS],
@@ -455,6 +457,7 @@ export const ADMIN_OVERRIDE_FACT_POLICIES: { readonly [Fact in AdminOverrideFact
   [AdminOverrideFact.SLOT_VALUATION_PRICE]: slotValuation(AdminOverrideFact.SLOT_VALUATION_PRICE, z.coerce.number()),
   [AdminOverrideFact.EVENT_NAME]: eventText(AdminOverrideFact.EVENT_NAME),
   [AdminOverrideFact.EVENT_VENUE]: eventText(AdminOverrideFact.EVENT_VENUE),
+  [AdminOverrideFact.EVENT_LOCATION]: eventText(AdminOverrideFact.EVENT_LOCATION),
   [AdminOverrideFact.GAME_STATUS]: gameStatus,
 };
 

@@ -9,6 +9,7 @@ import type { ContestTemplateSlot } from './contest-management-types';
 import type { Contest } from './types';
 import { knockoutRoundPoints, type KnockoutRoundPointsSettings } from './contest-scoring';
 import { compareSlotDefinitions, compareSlotPlaces } from './sport-league-structure';
+import { compareInPlayOrder } from './play-order';
 
 /** Why a template's listed slots are refused (#2010, #2153). */
 export const TemplateCoverageProblem = {
@@ -183,20 +184,6 @@ export function compareSlotStarts(left: Date | null, right: Date | null): number
 }
 
 /**
- * Season slots in play order (#2855): by their definitions (`compareCoveredSlots`), then, between
- * slots of one definition (a Season's test slots: QA holds one per test-data load), by start, an
- * unscheduled one last, then by id, so the order never rests on the order rows were read in.
- */
-function compareCoverableSeasonSlots(
-  left: Pick<CoverableSeasonSlot, keyof CoveredSlot | 'id' | 'startsAt'>,
-  right: Pick<CoverableSeasonSlot, keyof CoveredSlot | 'id' | 'startsAt'>,
-): number {
-  return compareCoveredSlots(left, right)
-    || compareSlotStarts(left.startsAt, right.startsAt)
-    || left.id.localeCompare(right.id);
-}
-
-/**
  * The Season slots a new contest covers, in play order (#2014, plan §7): the template's listed
  * slots ∩ the chosen events' Season slots under ONE_SLOT (the one chosen) and ALL_LISTED (all of
  * them); under FROM_SLOT the listed Season slots from the starting slot on, ending with the
@@ -213,7 +200,9 @@ export function resolveCoveredSeasonSlots(
 ): { seasonSlotIds: string[] } | { problem: ContestCoverageProblem } {
   const listed = [...choice.seasonSlots]
     .filter((slot) => template.slotDefinitionIds.includes(slot.slotDefinitionId))
-    .sort(compareCoverableSeasonSlots);
+    // The one play order (`compareInPlayOrder`): between slots of one definition (a Season's test
+    // slots: QA holds one per test-data load, #2855) by start, an unscheduled one last.
+    .sort(compareInPlayOrder);
   const ofEvent = listed.filter((slot) => slot.sportEventId !== null && choice.sportEventIds.includes(slot.sportEventId));
   const chosenId = choice.startingSlotId ?? null;
   const chosen = chosenId === null ? undefined : ofEvent.find((slot) => slot.id === chosenId);
