@@ -232,7 +232,8 @@ export class SportEventParticipantService implements EventFieldReads {
 
   /**
    * Who a root admin can add to an event's field (#3136): its sport league's active participants
-   * not on the field yet, best rank first; for a test event only the league's test participants,
+   * not on the field yet, less any player its Season's roster holds at a position no field picks
+   * (#3715), best rank first; for a test event only the league's test participants,
    * the only ones its field takes (#2096), else the roster. 404 EVENT_NOT_FOUND.
    */
   async listFieldCandidates(sportEventId: string): Promise<Participant[]> {
@@ -242,7 +243,7 @@ export class SportEventParticipantService implements EventFieldReads {
       this.deps.field.findBySportEvent(sportEventId),
     ]);
     const onField = new Set(field.map((entry) => entry.participantId));
-    const league = await this.deps.participants.findBySportLeague(event.sportLeagueId, testEvent?.testEvent === true);
+    const league = await this.deps.participants.findFieldCandidates({ sportLeagueId: event.sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId, testData: testEvent?.testEvent === true });
     return league.filter((participant) => participant.status === ParticipantStatus.ACTIVE && !onField.has(participant.id));
   }
 

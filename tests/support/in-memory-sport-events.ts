@@ -798,6 +798,10 @@ export class InMemorySportEvents {
       findBySportLeague: async (sportLeagueId, testData = false) => this.participants
         .filter((row) => row.sportLeagueId === sportLeagueId && row.isTestData === testData)
         .sort((left, right) => (left.ranking ?? Number.POSITIVE_INFINITY) - (right.ranking ?? Number.POSITIVE_INFINITY) || compareText(left.name, right.name)),
+      // This world holds no roster rows, so no player is at a position no field picks.
+      findFieldCandidates: async ({ sportLeagueId, testData }) => this.participants
+        .filter((row) => row.sportLeagueId === sportLeagueId && row.isTestData === testData)
+        .sort((left, right) => (left.ranking ?? Number.POSITIVE_INFINITY) - (right.ranking ?? Number.POSITIVE_INFINITY) || compareText(left.name, right.name)),
       updateRankings: async () => undefined,
       countBySportLeagues: unexercised('ParticipantRepository.countBySportLeagues'),
       create: async () => { throw new Error('not used'); },

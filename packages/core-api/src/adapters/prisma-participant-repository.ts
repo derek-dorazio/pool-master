@@ -84,6 +84,19 @@ export class PrismaParticipantRepository implements ParticipantRepository {
     return rows.map(mapToParticipant);
   }
 
+  async findFieldCandidates(input: { sportLeagueId: string; sportLeagueSeasonId: string; testData: boolean }): Promise<Participant[]> {
+    const rows = await this.prisma.participant.findMany({
+      // A player the Season's roster holds at a position no field picks is the league's, but no field's (#3715).
+      where: {
+        sportLeagueId: input.sportLeagueId,
+        isTestData: input.testData,
+        rosterRows: { none: { sportLeagueSeasonId: input.sportLeagueSeasonId, position: { isFieldEligible: false } } },
+      },
+      orderBy: [{ ranking: { sort: 'asc', nulls: 'last' } }, { name: 'asc' }],
+    });
+    return rows.map(mapToParticipant);
+  }
+
   /**
    * Writes only the rankings that change, one update per ranking value, in one transaction (#3122,
    * as the participants grid save does, #1308). Scoped to the sport league so a participant of

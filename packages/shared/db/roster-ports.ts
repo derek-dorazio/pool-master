@@ -81,7 +81,7 @@ export interface SportLeagueRosterRepository {
   applyRoster(write: RosterWrite): Promise<void>;
   /**
    * The Season's rostered players of these teams (#2025, #2337), each with the team they are on, in
-   * one read: who an event's player rows are for. A player no team of these rosters is left out.
+   * one read: who an event's player rows are for, so only those at a position a field picks (#3715). A player no team of these rosters is left out.
    */
   findPlayersOfTeams(input: { sportLeagueId: string; sportLeagueSeasonId: string; teamIds: readonly string[] }): Promise<RosteredPlayer[]>;
 }
