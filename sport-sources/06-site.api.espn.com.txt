@@ -1,0 +1,6 @@
+Source: https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250501-20250515&limit=200
+Final URL: https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20250501-20250515&limit=200
+HTTP 400
+Fetched: 2026-12-24T21:05:55.026Z
+
+{"code":400,"message":"Failed to get events endpoint."}
