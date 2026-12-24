@@ -756,6 +756,8 @@ export class StrokePlayResultService {
    * `roundToCallOff`. Answers the round's Game.
    */
   async callOffRound(sportEventId: string, roundNumber: number, source: FactSource, at: Date): Promise<{ gameIds: readonly string[] }> {
+    // The event's lock before the round is read (#3113), as the synced path takes it: the write below takes it again in the same unit.
+    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
     const plan = await this.roundToCallOff(sportEventId, roundNumber);
     if (plan.games === null) {
       this.deps.logger?.warn({ sportEventId, roundNumber, code: plan.refusal.code }, 'Refused to call off a round');

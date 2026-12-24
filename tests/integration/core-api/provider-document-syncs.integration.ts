@@ -33,6 +33,9 @@ import { PrismaCupRepository } from '../../../packages/core-api/src/adapters/pri
 import { PrismaChampionshipYearRepository } from '../../../packages/core-api/src/adapters/prisma-championship-year-repository';
 import { PrismaSportEventRepository, PrismaSportEventRoundRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import { deleteFieldRowsAndOverrides, deleteMatchesAndOverrides } from '../../support/override-held-deletes';
+import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
+import { newScoringConfigurationId } from '../../support/scoring-configuration';
+import { newRulesConfigurationId } from '../../support/rules-configuration';
 import {
   asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationBackgroundJobs, runningEveryBackgroundJob, setupIntegrationTests,
   withoutJsonBodyHeaders,
@@ -74,12 +77,15 @@ afterEach(async () => {
   const ofFields = { sportEventParticipant: ofLeagues };
   await prisma.sportEventParticipantStanding.deleteMany({ where: ofFields });
   await prisma.sportEventSlotParticipantValuation.deleteMany({ where: ofFields });
+  // A contest's picks (#3700's contest on a shortened tournament) hang from the field rows; cleanupTestData takes its league.
+  await prisma.contestEntryPick.deleteMany({ where: ofFields });
   await deleteFieldRowsAndOverrides(prisma, ofLeagues);
   // An event's own name and venue overrides (#3285) hang from the event.
   await prisma.adminOverride.deleteMany({ where: { sportEvent: { sportLeagueId: { in: leagueIds } } } });
   await prisma.sportEvent.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
   await prisma.participantProviderMapping.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
   await prisma.participant.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
+  await prisma.contestEntry.deleteMany({ where: { contest: { sportLeagueSeason: { sportLeagueId: { in: leagueIds } } } } });
   await deleteTestSportLeagues(prisma, leagueIds);
   const madeProviderIds = providerIds.splice(0);
   const madeLeagues = { OR: [{ id: { in: providerLeagueIds.splice(0) } }, { providerId: { in: madeProviderIds } }] };
@@ -1002,7 +1008,7 @@ describe('an event whose one Season slot plays two of its rounds, loaded as docu
     await load(withRounds(1), admin.headers);
     const opened = await mismatch();
 
-    const called = await getApp().inject({ method: 'POST', url: `/api/v1/events/${event.id}/rounds/2/call-off`, headers: admin.headers, payload: { note: 'The final was not played.' } });
+    const called = await runningEveryBackgroundJob(() => getApp().inject({ method: 'POST', url: `/api/v1/events/${event.id}/rounds/2/call-off`, headers: admin.headers, payload: { note: 'The final was not played.' } }));
     await load(withRounds(1), admin.headers);
 
     expect(opened).toEqual([ProviderSyncFindingStatus.OPEN]);
@@ -1115,17 +1121,40 @@ describe('a root admin calls off a loaded tournament\'s round (#3700)', () => {
     await load(scoresOf([1, 2, 3]), admin.headers);
     const { id: sportEventId } = await prisma.sportEvent.findFirstOrThrow({ where: { sportLeagueId: league.sportLeagueId }, select: { id: true } });
     const url = `/api/v1/events/${sportEventId}/rounds/4/call-off`;
-    const callOff = (note: string | null) => getApp().inject({ method: 'POST', url, headers: admin.headers, payload: { note } });
+    // The call-off runs with every job it queues, so none is left running when a later load's own jobs are drained.
+    const callOff = (note: string | null) => runningEveryBackgroundJob(() => getApp().inject({ method: 'POST', url, headers: admin.headers, payload: { note } }));
     const read = async () => (await getApp().inject({ method: 'GET', url, headers: admin.headers })).json<RoundCallOffResponse>();
     const fourth = async () => (await prisma.sportEventRoundMatch.findFirst({ where: { sportEventId, sportEventRound: { roundNumber: 4 } }, select: { status: true } }))?.status ?? null;
     const overrides = () => prisma.adminOverride.findMany({ where: { game: { sportEventId } }, select: { id: true, fact: true, kind: true, status: true, closeReason: true, note: true } });
     const mismatch = async () => (await prisma.providerSyncFinding.findMany({ where: { sportLeagueId: league.sportLeagueId, kind: ProviderSyncFindingKind.EVENT_ROUNDS_MISMATCH }, select: { status: true } })).map(({ status }) => status);
     const totals = async () => (await prisma.sportEventParticipantStanding.findMany({ where: { sportEventParticipant: { sportEventId } }, select: { total: true }, orderBy: { total: 'asc' } })).map(({ total }) => total);
-    return { admin, documents, withRounds, scoresOf, sportEventId, callOff, read, fourth, overrides, mismatch, totals };
+    /** A finished contest (its picks shown whatever the tournament's dates) on the tournament whose one entry picked both golfers, scored on to par with +8 for a round a golfer did not play: its entry's board total. */
+    const contestTotal = async () => {
+      const suffix = randomUUID().slice(0, 8);
+      const club = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `RCO${suffix.toUpperCase()}`, name: `Call-off League ${suffix}` } });
+      await prisma.leagueMembership.create({ data: { leagueId: club.id, userId: admin.user.id, role: 'COMMISSIONER', status: 'ACTIVE', joinedAt: new Date() } });
+      const contest = await prisma.contest.create({ data: { leagueId: club.id, ...(await contestOnEvents(prisma, [sportEventId])), name: `Call-off ${suffix}`, status: 'COMPLETED', contestType: 'TIERED' } });
+      await prisma.contestConfiguration.create({
+        data: {
+          scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }),
+          contestId: contest.id,
+          templateId: await contestTemplateId(prisma, contest.id),
+          rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: 'TIERED', picksPerTier: 1, countedScores: 2 }),
+        },
+      });
+      const squad = await prisma.squad.create({ data: { leagueId: club.id, createdBy: admin.user.id, name: `Call-off Squad ${suffix}` } });
+      const entry = await prisma.contestEntry.create({ data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: 'Both golfers', slots: await entrySlotsCreate(prisma, contest.id, { status: 'SUBMITTED', submittedAt: new Date() }) } });
+      const rows = await prisma.sportEventParticipant.findMany({ where: { sportEventId }, select: { id: true } });
+      await prisma.contestEntryPick.createMany({ data: rows.map(({ id }) => ({ entryId: entry.id, sportEventParticipantId: id, pickedAt: new Date() })) });
+      const board = await getApp().inject({ method: 'GET', url: `/api/v1/contests/${contest.id}/leaderboard`, headers: admin.headers });
+      expect([board.statusCode, board.statusCode === 200 ? '' : board.body]).toEqual([200, '']);
+      return board.json<{ entries: Array<{ totalScore: number | null }> }>().entries.map(({ totalScore }) => totalScore);
+    };
+    return { admin, documents, withRounds, scoresOf, sportEventId, callOff, read, fourth, overrides, mismatch, totals, contestTotal };
   }
 
-  it('creates the never-played fourth round\'s Game CANCELLED as one CORRECTION with the note, which the next EVENTS document stating three rounds counts called off, resolving EVENT_ROUNDS_MISMATCH', async () => {
-    const { admin, withRounds, callOff, read, fourth, overrides, mismatch } = await shortenedTournament();
+  it('creates the never-played fourth round\'s Game CANCELLED as one CORRECTION with the note, which the next EVENTS document stating three rounds counts called off, resolving EVENT_ROUNDS_MISMATCH, and a contest on the event scores over the three rounds played', async () => {
+    const { admin, withRounds, callOff, read, fourth, overrides, mismatch, contestTotal } = await shortenedTournament();
     await load(withRounds(3), admin.headers);
     expect(await mismatch()).toEqual([ProviderSyncFindingStatus.OPEN]);
 
@@ -1141,6 +1170,8 @@ describe('a root admin calls off a loaded tournament\'s round (#3700)', () => {
     expect((await overrides()).map(({ fact, kind, status, note }) => [fact, kind, status, note])).toEqual([[AdminOverrideFact.GAME_STATUS, AdminOverrideKind.CORRECTION, AdminOverrideStatus.OPEN, 'The tour called the fourth round off for weather.']]);
     expect(await mismatch()).toEqual([ProviderSyncFindingStatus.RESOLVED]);
     expect((await read()).refusal).toBe('ADMIN_OVERRIDE_SAME_AS_FEED');
+    // Contest scoring leaves the called-off round out: each golfer's three rounds (-2 and -1 each), no +8 for round 4.
+    expect(await contestTotal()).toEqual([-9]);
   });
 
   it('holds the called-off round against a scores document that plays it, writing no golfer\'s fourth round and leaving the totals over three rounds, then closes the correction as the feed agreeing once the feed calls the tournament off', async () => {
