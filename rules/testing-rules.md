@@ -1177,8 +1177,11 @@ never by a clock, a kickoff route or a hand result. Its file name ends `.moves-w
 Playwright project: it runs after phase one and only when phase one passes, on one worker, in file
 order. There is no third phase. A phase-two spec only moves time forward, uses only contests and
 entries it made itself (never a phase-one spec's leftovers), and states the world it needs at its
-start: finding it already moved, it fails and says to load the test data again. It never skips
-and never puts data back itself. The browser job is not sharded, so a project dependency orders
+start: finding it already moved, it fails and says to load the test data again. It never skips,
+never puts data back itself, and is never retried: a retry would start on the world its first
+attempt moved (#3813). Its jobs still move the world after a status is reached (the auto-draw
+sweep, a score sync), so a check reads the API again once its screen settles and compares the
+screen with that read, opening the screen again when the read changed while it was open. The browser job is not sharded, so a project dependency orders
 the phases; a sharded job would run phase two as a second invocation after the first passes.
 - Do not hardcode seed data IDs (e.g., `00000000-0000-0000-0000-000000000001`). If a test needs pre-existing data, create it through the UI or API in a `beforeAll` hook.
 **Selector rules:**
