@@ -1,6 +1,9 @@
 import { deleteTestSportLeagues, testSlotId } from '../support/test-slots';
 import { randomUUID } from 'node:crypto';
-import { createParticipant, deleteTestSlot, updateParticipant, type UpdateParticipantResponses } from '@poolmaster/contract/sdk';
+import { createParticipant, deleteTestSlot, listEventParticipants, updateParticipant, type Client, type UpdateParticipantResponses } from '@poolmaster/contract/sdk';
+import { expectDefined } from '../support/expect-defined';
+import { deleteTestDataLeagues } from '../support/test-data-league';
+import { loadedRaces } from './loaded-race';
 import { syncLeagueTo } from '../support/league-sync';
 import { insertTestSportLeague } from '../support/test-sport-league';
 import { Sport } from '@poolmaster/shared/domain';
@@ -21,15 +24,18 @@ import { sportPlay } from '../support/sport-play';
 const createdParticipantIds: string[] = [];
 const createdSportLeagueIds: string[] = [];
 
-/** A golf tour of the run's own, which each participant here belongs to (#1853). */
-/** A golf league of the test's own, synced from BALLDONTLIE's PGA TOUR: a participant made with a feed id is one a feed writes. */
-async function syncedGolfTourId(): Promise<string> {
-  const { id } = await insertTestSportLeague(getFunctionalPrisma(), { sport: Sport.GOLF, name: `FAPI Synced Tour ${randomUUID()}` });
-  createdSportLeagueIds.push(id);
-  await syncLeagueTo(getFunctionalPrisma(), id, 'pga');
-  return id;
+/**
+ * One of a race's drivers, loaded as test data documents into a series of the test's own (#3290):
+ * a participant the feed writes, which a root admin corrects over it.
+ */
+async function loadedDriver(client: Client, label: string): Promise<{ participantId: string; name: string }> {
+  const suffix = `${label} ${randomUUID().slice(0, 8)}`;
+  const { eventIds: [eventId] } = await loadedRaces(client, getFunctionalPrisma(), { leagueName: `FAPI ${suffix} Series`, suffix, races: [{ externalId: 'opener', name: `Opener ${suffix}`, day: 0 }] });
+  const [row] = expectDefined((await listEventParticipants({ client, path: { eventId: expectDefined(eventId) } })).data).participants;
+  return { participantId: expectDefined(row).participant.id, name: expectDefined(row).participant.name };
 }
 
+/** A golf tour of the run's own, which each participant here belongs to (#1853). */
 async function golfTourId(): Promise<string> {
   const database = getFunctionalPrisma();
   const sport = await database.sport.upsert({
@@ -53,6 +59,7 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
+  await deleteTestDataLeagues(getFunctionalPrisma());
   await disconnectFunctionalPrisma();
 });
 
@@ -85,21 +92,10 @@ describe('SDK Functional: Participants', () => {
     await expect(getFunctionalPrisma().participant.count({ where: { name: 'Should Not Exist' } })).resolves.toBe(0);
   });
 
-  it('lets a root admin create a participant with its feed id, then correct its name with a note, opening a standing correction in the admin\'s name (#3285)', async () => {
-    const sportLeagueId = await syncedGolfTourId();
+  it('lets a root admin correct a fed participant\'s name with a note, opening a standing correction in the admin\'s name (#3285)', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Participant Write Root Admin' });
     await promoteToRootAdmin(admin);
-    const name = `FAPI Created ${randomUUID()}`;
-
-    const created = await createParticipant({
-      throwOnError: false,
-      client: admin.client,
-      body: { sportLeagueId, name, participantType: 'INDIVIDUAL', feedId: `fapi-${randomUUID()}` },
-    });
-    expect(created.response?.status).toBe(201);
-    const participantId = created.data?.participant.id as string;
-    createdParticipantIds.push(participantId);
-    expect(created.data?.participant).toMatchObject({ name, sportLeagueId, ranking: null });
+    const { participantId, name } = await loadedDriver(admin.client, 'Write');
 
     const updated = await updateParticipant({
       throwOnError: false,
@@ -115,13 +111,9 @@ describe('SDK Functional: Participants', () => {
   });
 
   it('refuses a root admin\'s correction of a fed participant\'s name, nationality or status with no note with 422, and one that changes nothing with 409, writing nothing either time, and leaves a held name out of an edit that changes the short name (#3285)', async () => {
-    const sportLeagueId = await syncedGolfTourId();
     const admin = await buildRegisteredUser({ displayName: 'Participant Correction Root Admin' });
     await promoteToRootAdmin(admin);
-    const name = `FAPI Correct ${randomUUID()}`;
-    const created = await createParticipant({ client: admin.client, body: { sportLeagueId, name, participantType: 'INDIVIDUAL', feedId: `fapi-${randomUUID()}` } });
-    const participantId = created.data.participant.id;
-    createdParticipantIds.push(participantId);
+    const { participantId, name } = await loadedDriver(admin.client, 'Correct');
     const update = (body: { name?: string; shortName?: string; nationality?: string; status?: 'ACTIVE' | 'INACTIVE'; note?: string }) => updateParticipant({ throwOnError: false, client: admin.client, path: { id: participantId }, body });
 
     expectFunctionalError(await update({ nationality: 'USA' }), { status: 422, code: 'ADMIN_OVERRIDE_NOTE_REQUIRED' });
@@ -160,16 +152,9 @@ describe('SDK Functional: Participants', () => {
   });
 
   it('ignores an injury status a client still sends on a participant update, saving the rest and answering no injury status', async () => {
-    const sportLeagueId = await golfTourId();
     const admin = await buildRegisteredUser({ displayName: 'Participant Update Root Admin' });
     await promoteToRootAdmin(admin);
-
-    const created = await createParticipant({
-      client: admin.client,
-      body: { sportLeagueId, name: `FAPI Injury ${randomUUID()}`, participantType: 'INDIVIDUAL' },
-    });
-    const participantId = created.data.participant.id;
-    createdParticipantIds.push(participantId);
+    const { participantId } = await loadedDriver(admin.client, 'Injury');
 
     // A client built before #2121 still sends the retired field, which the SDK's types no longer have,
     // so the request goes through the client the SDK wraps.

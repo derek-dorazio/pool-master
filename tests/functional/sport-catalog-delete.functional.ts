@@ -1,7 +1,8 @@
-import { deleteTestSportLeagues } from '../support/test-slots';
-import { createParticipant, deleteEvent, deleteParticipant, deleteSportLeague, getLeagueFavoriteSportLeagues, getParticipant, getSportLeague, updateLeagueEventEmailSettings, type Client } from '@poolmaster/contract/sdk';
-import { ProviderCode } from '@poolmaster/shared/domain';
-import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, type RegisteredUserContext, createTestEvent } from './builders';
+import { deleteTestSportLeagues, testSlotDefinitionId, uniqueTestSlotLabel } from '../support/test-slots';
+import { withCurrentSeason } from '../support/event-edition';
+import { createTestSlot, deleteEvent, deleteParticipant, deleteSportLeague, getLeagueFavoriteSportLeagues, getParticipant, getSportLeague, updateLeagueEventEmailSettings, type Client } from '@poolmaster/contract/sdk';
+import { StartPrecision } from '@poolmaster/shared/domain';
+import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, type RegisteredUserContext } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { sportRowKeys } from '../support/sport-rows';
@@ -18,25 +19,14 @@ const RUN = `del-${Date.now()}`;
 const ANY_UUID = '00000000-0000-4000-8000-000000000000';
 
 const created = {
-  sportEventIds: new Set<string>(),
   sportLeagueIds: new Set<string>(),
-  participantIds: new Set<string>(),
   userIds: new Set<string>(),
 };
 
 // What a failed case leaves behind, child first. The cases delete most of it themselves.
 afterAll(async () => {
   const db = getFunctionalPrisma();
-  const eventIds = [...created.sportEventIds];
-  const participantIds = [...created.participantIds];
-  const sportLeagueIds = [...created.sportLeagueIds];
-  await db.sportEventParticipant.deleteMany({ where: { sportEventId: { in: eventIds } } });
-  await db.sportEventRound.deleteMany({ where: { sportEventId: { in: eventIds } } });
-  await db.sportEventSlotTier.deleteMany({ where: { slot: { sportEventId: { in: eventIds } } } });
-  await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
-  await db.participantProviderMapping.deleteMany({ where: { participantId: { in: participantIds } } });
-  await db.participant.deleteMany({ where: { id: { in: participantIds } } });
-  await deleteTestSportLeagues(db, sportLeagueIds);
+  await deleteTestSportLeagues(db, [...created.sportLeagueIds]);
   await deleteTestDataLeagues(db);
   await db.refreshToken.deleteMany({ where: { userId: { in: [...created.userIds] } } });
   await db.user.deleteMany({ where: { id: { in: [...created.userIds] } } });
@@ -65,45 +55,38 @@ async function newTour(name: string): Promise<string> {
   return id;
 }
 
-async function newPlayer(client: Client, sportLeagueId: string, name: string): Promise<string> {
-  const player = await createParticipant({
-    throwOnError: false,
-    client,
-    body: { sportLeagueId, participantType: 'INDIVIDUAL', name: `${name} ${RUN}` },
-  });
-  expect(player.response?.status).toBe(201);
-  const id = expectDefined(player.data).participant.id;
-  created.participantIds.add(id);
-  return id;
+/**
+ * A race loaded as test data documents into a series of the test's own (#3290), its drivers on
+ * its field: answers the series, the race and one of its drivers.
+ */
+async function loadedRace(client: Client, name: string): Promise<{ sportLeagueId: string; eventId: string; participantId: string }> {
+  const { season, eventIds: [eventId] } = await loadedRaces(client, getFunctionalPrisma(), { leagueName: `${name} ${RUN}`, suffix: `${name} ${RUN}`, races: [{ externalId: 'opener', name: `${name} Opener ${RUN}`, day: 0 }] });
+  const { participantId } = await getFunctionalPrisma().sportEventParticipant.findFirstOrThrow({ where: { sportEventId: expectDefined(eventId) }, select: { participantId: true } });
+  return { sportLeagueId: season.league.sportLeagueId, eventId: expectDefined(eventId), participantId };
 }
 
-async function newTournament(client: Client, sportLeagueId: string, name: string): Promise<string> {
-  const tournament = await createTestEvent({
-    client,
-    body: {
-      name: `${name} ${RUN}`,
-      startDate: '2099-07-16T08:00:00.000Z',
-      endDate: '2099-07-19T20:00:00.000Z',
-      sportLeagueId,
-      championshipYear: 2099,
-      autoLifecycleEnabled: false,
-    },
-  });
-  expect(tournament.response?.status).toBe(201);
-  const id = expectDefined(tournament.data).event.id;
-  created.sportEventIds.add(id);
-  return id;
+/** A loaded race's driver once the root admin has deleted the race: a participant on no event field. */
+async function fieldlessDriver(client: Client, name: string): Promise<{ sportLeagueId: string; participantId: string }> {
+  const { sportLeagueId, eventId, participantId } = await loadedRace(client, name);
+  expect((await deleteEvent({ throwOnError: false, client, path: { eventId } })).response?.status).toBe(204);
+  return { sportLeagueId, participantId };
 }
 
 beforeAll(() => ensureGolfSportRow());
 
 describe('SDK Functional: a root admin deletes a sport league or a participant nothing uses (#1400)', () => {
-  it('deletes a sport league with no events and no participants, taking the test slot and Season phase its deleted event left with it', async () => {
+  it('deletes a sport league with no events and no participants, taking its test slot and Season phase with it', async () => {
     const { client } = await rootAdmin();
     const sportLeagueId = await newTour('Delete Tour');
-    // A tournament made and deleted again leaves the league with no event.
-    const eventId = await newTournament(client, sportLeagueId, 'Delete Tour Open');
-    expect((await deleteEvent({ throwOnError: false, client, path: { eventId } })).response?.status).toBe(204);
+    // A test slot a root admin added, which no event plays.
+    const sportLeagueSeasonId = await withCurrentSeason(getFunctionalPrisma(), sportLeagueId, 2099);
+    const slot = await createTestSlot({
+      throwOnError: false,
+      client,
+      path: { sportLeagueId },
+      body: { slotDefinitionId: await testSlotDefinitionId(getFunctionalPrisma(), sportLeagueId, sportLeagueSeasonId), label: uniqueTestSlotLabel(), start: { at: '2099-07-16T08:00:00.000Z', precision: StartPrecision.DATE_TIME } },
+    });
+    expect(slot.response?.status).toBe(201);
 
     const deleted = await deleteSportLeague({ throwOnError: false, client, path: { sportLeagueId } });
 
@@ -116,8 +99,7 @@ describe('SDK Functional: a root admin deletes a sport league or a participant n
 
   it('refuses to delete a sport league that still has a participant with 409 SPORT_LEAGUE_IN_USE, and keeps both (#1853)', async () => {
     const { client } = await rootAdmin();
-    const sportLeagueId = await newTour('Rostered Tour');
-    const participantId = await newPlayer(client, sportLeagueId, 'Rostered Golfer');
+    const { sportLeagueId, participantId } = await fieldlessDriver(client, 'Rostered Series');
 
     expectFunctionalError(await deleteSportLeague({ throwOnError: false, client, path: { sportLeagueId } }), { status: 409, code: 'SPORT_LEAGUE_IN_USE' });
 
@@ -154,8 +136,7 @@ describe('SDK Functional: a root admin deletes a sport league or a participant n
 
   it('refuses to delete a sport league that still has an event with 409 SPORT_LEAGUE_IN_USE, and keeps it', async () => {
     const { client } = await rootAdmin();
-    const sportLeagueId = await newTour('Busy Tour');
-    await newTournament(client, sportLeagueId, 'Busy Tour Open');
+    const { sportLeagueId } = await loadedRace(client, 'Busy Series');
 
     expectFunctionalError(await deleteSportLeague({ throwOnError: false, client, path: { sportLeagueId } }), { status: 409, code: 'SPORT_LEAGUE_IN_USE' });
 
@@ -164,18 +145,10 @@ describe('SDK Functional: a root admin deletes a sport league or a participant n
 
   it('deletes a participant on no event field, taking its provider identities with it, and leaves its sport league', async () => {
     const { client } = await rootAdmin();
-    const sportLeagueId = await newTour('Roster Tour');
-    const participantId = await newPlayer(client, sportLeagueId, 'Retired Golfer');
+    const { sportLeagueId, participantId } = await fieldlessDriver(client, 'Roster Series');
     const db = getFunctionalPrisma();
-    await db.participantProviderMapping.create({
-      data: {
-        participantId,
-        sportLeagueId,
-        providerId: (await db.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } })).id,
-        participantType: 'INDIVIDUAL',
-        externalId: `retired-${RUN}`,
-      },
-    });
+    // The feed's identity for the driver, which the load wrote.
+    expect(await db.participantProviderMapping.count({ where: { participantId } })).toBe(1);
 
     const deleted = await deleteParticipant({ throwOnError: false, client, path: { id: participantId } });
 
@@ -205,8 +178,7 @@ describe('SDK Functional: a root admin deletes a sport league or a participant n
 
   it('refuses both deletes to a signed-in user who is not a root admin with 403, and deletes nothing', async () => {
     const { client: adminClient } = await rootAdmin();
-    const sportLeagueId = await newTour('Guarded Tour');
-    const participantId = await newPlayer(adminClient, sportLeagueId, 'Guarded Golfer');
+    const { sportLeagueId, participantId } = await loadedRace(adminClient, 'Guarded Series');
     const member = await buildRegisteredUser({ displayName: 'Catalog Delete Member' });
     created.userIds.add(member.userId);
     const deny = { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' };
