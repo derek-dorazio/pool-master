@@ -247,7 +247,6 @@ enum PrismaBackgroundJobType {
   CONTEST_SETTLED_EMAILS
   CONTEST_EVENT_CHANGED_EMAILS
   SETTLE_GAME_CONTESTS
-  REBUILD_LEADERBOARDS
   SYNC_LEAGUE_EVENTS
   RELEASE_SPORT_EVENT
   VALUE_SYNCED_FIELD
@@ -3438,7 +3437,6 @@ model Contest {
   squadFinishes          ContestSquadFinish[]
   expansions             ContestExpansion[]
   payments               LeaguePayment[]
-  leaderboardSnapshots   ContestLeaderboardSnapshot[]
 
   emailSubjects             EmailSubjectContest[]
   emailSubjectEvents        EmailSubjectContestEvent[]
@@ -3777,7 +3775,6 @@ model ContestSeasonSlot {
   pendingDrawReceipts  ContestDraw[]                    @relation("ContestDrawReceiptsPending")
   entrySlots           ContestEntrySlot[]
   entrySlotStandings   ContestEntrySlotStanding[]
-  leaderboardSnapshots ContestLeaderboardSnapshot[]
 
   emailSubjectCountdowns   EmailSubjectContestSlotCountdown[]
   emailSubjectContestSlots EmailSubjectContestSlot[]
@@ -4538,50 +4535,6 @@ model ContestEntrySlotStanding {
   @@unique([contestEntryId, contestSeasonSlotId])
   @@index([contestId, contestSeasonSlotId, position])
   @@map("contest_entry_slot_standings")
-}
-
-/// RETIRED by #3114: no reader and no writer. A contest's leaderboard as it was once stored
-/// (#1435); boards are now computed on read and kept by the per-task leaderboard cache, so nothing
-/// reads, writes or rebuilds a row here. The table is dropped by #3115. Its columns are described
-/// as they were last written, for the rows still in it.
-/// Definitive for: none.
-/// PENDING REFACTOR #3115: dropped, with its rows.
-model ContestLeaderboardSnapshot {
-  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  /// Source: FK (Contest). Write: ONCE.
-  contestId           String    @map("contest_id") @db.Uuid
-  /// The covered slot whose picks it shows (#2016), or null for the board a viewer gets when
-  /// naming none (the latest slot whose picks are revealed). The (contest, slot) unique key is
-  /// NULLS NOT DISTINCT (set in the migration), so a contest has one default board. Prisma cannot
-  /// say NULLS NOT DISTINCT: if a generated migration ever recreates this index, add the clause
-  /// back to it by hand.
-  /// Source: FK (ContestSeasonSlot). Write: ONCE.
-  contestSeasonSlotId String?   @map("contest_season_slot_id") @db.Uuid
-  /// Went up by one on every write.
-  /// Source: COMPUTED (by the retired rebuild job; written by nothing since #3114). Write: UPDATED.
-  version             Int       @default(1)
-  /// The board format it was written under (#1761). Nothing reads it since #3114.
-  /// Source: COMPUTED (by the retired rebuild job; written by nothing since #3114). Write: UPDATED.
-  boardFormat         Int       @default(0) @map("board_format")
-  /// When the rebuild that wrote it began reading.
-  /// Source: COMPUTED (by the retired rebuild job; written by nothing since #3114). Write: UPDATED.
-  computedFrom        DateTime  @map("computed_from") @db.Timestamptz
-  /// The contest's own `updatedAt` it was computed under.
-  /// Source: COPY (Contest.updatedAt, when the retired rebuild job computed it). Write: UPDATED.
-  contestUpdatedAt    DateTime  @map("contest_updated_at") @db.Timestamptz
-  /// When the next of the contest's events not yet revealed in it started; null when every event was revealed.
-  /// Source: COMPUTED (by the retired rebuild job; written by nothing since #3114). Write: UPDATED.
-  validUntil          DateTime? @map("valid_until") @db.Timestamptz
-  /// The board as the API answered it.
-  /// Source: COMPUTED (by the retired rebuild job; written by nothing since #3114). Write: UPDATED.
-  board               Json      @db.JsonB
-  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz
-
-  contest           Contest            @relation(fields: [contestId], references: [id], onDelete: Cascade)
-  contestSeasonSlot ContestSeasonSlot? @relation(fields: [contestId, contestSeasonSlotId], references: [contestId, id], onDelete: Cascade, map: "contest_leaderboard_snapshots_slot_fkey")
-
-  @@unique([contestId, contestSeasonSlotId])
-  @@map("contest_leaderboard_snapshots")
 }
 
 /// A random-draw contest's draw (#601): the commissioner's one explicit "Run draw", which dealt

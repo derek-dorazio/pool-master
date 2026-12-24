@@ -832,8 +832,8 @@ type EventChangeRequest = (seeded: Awaited<ReturnType<typeof openContestsOnSched
 const cancel: EventChangeRequest = ({ admin, eventId }) => slotStatusRequest(admin.headers, eventId, 'CANCELLED');
 /**
  * What an admin's cancellation sends (#1458): the event and its answer, then one read of the
- * contests told and one insert of their email jobs, the settle job and the event's leaderboard
- * rebuild job, written with the status (#1466). No league, member or entry is read, so the count is
+ * contests told and one insert of their email jobs, the settle job and the event's live standings
+ * job, written with the status (#1466). No league, member or entry is read, so the count is
  * the same however many contests, in however many leagues, the event holds.
  */
 const PINNED_CANCEL_COUNTS: Array<[string, number]> = [

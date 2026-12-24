@@ -17,7 +17,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, viaRootAdminWriteRoute } from '../helpers';
 import { calledVia, SYSTEM_START } from '../../support/in-memory-background-jobs';
-import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
+import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
 import { seedFootballWeek } from '../list-route-seeds';
 import { holdSportEventLock, waitUntilBlockedBy } from '../contest-lock';
 import { resultsVersionsSince } from '../results-version';
@@ -46,9 +46,9 @@ async function week() {
 
 const homeWins = { winnerSideNumber: HOME_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 17 }, { sideNumber: HOME_SIDE, score: 20 }] };
 
-/** The event's board rebuild jobs on the job table. */
+/** The event's live standings jobs on the job table. */
 function rebuildJobs(sportEventId: string) {
-  return getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.REBUILD_LEADERBOARDS, sportEventId } });
+  return getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, sportEventId } });
 }
 
 describe('PrismaSportEventRepository.markResultsChanged (#3113)', () => {
@@ -57,7 +57,7 @@ describe('PrismaSportEventRepository.markResultsChanged (#3113)', () => {
     const repository = new PrismaSportEventRepository(getAppPrisma());
     const moved = await resultsVersionsSince([mine.event.id, also.event.id, other.event.id]);
 
-    await repository.markResultsChanged([mine.event.id, also.event.id], [eventRebuildJob(mine.event.id, SYSTEM_START)]);
+    await repository.markResultsChanged([mine.event.id, also.event.id], [eventLiveStandingsJob(mine.event.id, SYSTEM_START)]);
     await repository.markResultsChanged([mine.event.id], []);
 
     expect(await moved()).toEqual([2, 1, 0]);

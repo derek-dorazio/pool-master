@@ -15,7 +15,7 @@ import {
   ContestEntryPickService,
 } from '../../../packages/core-api/src/modules/contest-entry-picks/service';
 import { fakeLogger } from '../../support/fake-logger';
-import { contestRebuildJob } from '../../support/recording-leaderboard-rebuilds';
+import { contestLiveStandingsJob } from '../../support/live-standings-jobs';
 
 const AT = new Date('2026-11-09T18:00:00.000Z');
 const DRAWN_AT = new Date('2026-11-09T18:05:00.000Z');
@@ -61,7 +61,7 @@ describe('ContestEntryPickService.changeEntryPick', () => {
     const { writer, calls } = fakeWriter();
     const { service, logger } = serviceOver(writer);
     const settle = jest.fn(() => ContestEntryStatus.SUBMITTED);
-    const jobs = [contestRebuildJob('contest-1', TEST_JOB_START)];
+    const jobs = [contestLiveStandingsJob('contest-1', TEST_JOB_START)];
 
     const result = await service.changeEntryPick({
       entryId: 'entry-1',
