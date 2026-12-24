@@ -3887,6 +3887,32 @@ describe('createContestSportEventReader field, game and price reads', () => {
     await expect(reader.findActiveFieldPrices([EVENT])).resolves.toEqual(new Map([[EVENT, [9000]]]));
   });
 
+  it('gives each event its own active prices, an empty list to an event with no tier slot, and reads no prices when no event has one (#3738)', async () => {
+    const reader = readerOver({ entries: [{ id: 'in', status: 'ACTIVE' }], valuations: [{ sportEventParticipantId: 'in', price: 9000 }] });
+
+    await expect(reader.findActiveFieldPrices([EVENT, 'event-untiered'])).resolves.toEqual(new Map([[EVENT, [9000]], ['event-untiered', []]]));
+    await expect(reader.findActiveFieldPrices(['event-untiered'])).resolves.toEqual(new Map([['event-untiered', []]]));
+  });
+
+  it('counts nothing and reads no games for no events, and gives an event with no games all zeros (#3738)', async () => {
+    const reader = readerOver({});
+
+    await expect(reader.countEventGames([], null)).resolves.toEqual(new Map());
+    await expect(reader.countEventGames([EVENT], null)).resolves.toEqual(new Map([[EVENT, { games: 0, undecided: 0, undecidedOpeningRound: 0, withoutSpread: 0 }]]));
+  });
+
+  it('times a squares cutoff by its Game\'s kickoff from the event\'s games, and a first-covered-game cutoff by the event without reading games (#3738)', async () => {
+    const games = [legacyMatch({ id: 'g1', status: MatchStatus.SCHEDULED, roundNumber: 1, scheduledDate: new Date('2026-06-03T00:00:00.000Z') })];
+    const reader = readerOver({ games });
+    const event = expectDefined(await (createSportEventReader({ startDate: new Date('2026-06-01T00:00:00.000Z') }).findById as ContestCreateSportEventReader['findById'])(EVENT));
+    const squares: ContestCutoff = { kind: ContestCutoffKind.GAME_START, sportEventRoundMatchGameId: 'g1-g1' };
+    const firstGame: ContestCutoff = { kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots: [] };
+
+    await expect(reader.findCutoffTimings([event], squares)).resolves.toEqual([cutoffTiming(squares, event, games)]);
+    await expect(reader.findCutoffTimings([event], firstGame)).resolves.toEqual([cutoffTiming(firstGame, event, [])]);
+    expect(cutoffTiming(squares, event, games).startDate).not.toEqual(event.startDate);
+  });
+
   it('counts the games without a spread, leaving out a cancelled one, and lists the squares Game choices', async () => {
     const games = [
       legacyMatch({ id: 'g1', status: MatchStatus.SCHEDULED, roundNumber: 1, homeSpread: null, scheduledDate: new Date('2026-01-03T00:00:00.000Z') }),
