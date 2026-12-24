@@ -1,12 +1,12 @@
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, AdminOverrideRemoval, squaresGameChoices, HomeAway, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, type ProviderLeagueWithProvider, SlotWindowStatus, Sport, SportEventStatus, type ProviderPlace, ProviderCode, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, BackgroundJobStatus, BackgroundJobType, AdminOverrideRemoval, squaresGameChoices, HomeAway, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, type ProviderLeagueWithProvider, SlotWindowStatus, Sport, SportEventStatus, type ProviderPlace, ProviderCode, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
 import { PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
 import { ProviderLeagueRefusedError, type ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import type { BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, setupIntegrationTests, teardownIntegrationTests, integrationLockTimes, integrationSportEventServices, providerRowIdOf, asRootAdminRequest, integrationAdapters, viaRootAdminWriteRoute } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, setupIntegrationTests, teardownIntegrationTests, integrationLockTimes, integrationSportEventServices, providerRowIdOf, asRootAdminRequest, integrationAdapters, viaRootAdminWriteRoute, viaScoreSyncUnit } from '../helpers';
 import { holdSportEventLock, waitsBehind } from '../contest-lock';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -800,7 +800,11 @@ describe('Provider game slate (#1728)', () => {
     ]);
   });
 
-  it('places a released playoff\'s final between two seed groups\' champions from the provider\'s game once both groups\' finals are played, as the NFL places its Super Bowl', async () => {
+  /**
+   * A released playoff whose conference championships' slot reseeds, so its final is left unlinked
+   * and placed by seed (#1926, #2557): each conference's 1 and 3 seeds play its championship.
+   */
+  async function conferenceFinals() {
     const prisma = getPrisma();
     const sport = await prisma.sport.upsert({ where: { sport: Sport.FOOTBALL }, create: { sport: Sport.FOOTBALL, ...sportRowKeys(Sport.FOOTBALL) }, update: {} });
     const sportLeague = await prisma.sportLeague.create({
@@ -848,21 +852,30 @@ describe('Provider game slate (#1728)', () => {
     const side = (rowId: string | null, matchSide: MatchSide, neutral: boolean) => ({
       sideNumber: sideNumberOfMatchSide(matchSide), sportEventParticipantId: rowId, homeAway: neutral ? HomeAway.NONE : matchSide === MatchSide.HOME ? HomeAway.HOME : HomeAway.AWAY,
     });
-    const { providerGames, bracket } = integrationSportEventServices();
+    const { providerGames, bracket, matchResults } = integrationSportEventServices();
     await viaRootAdminWriteRoute(() => bracket.loadBracket(event.id, [
       { matchNumber: 1, roundNumber: 1, sides: [side(rowOf('AFC', 1), MatchSide.HOME, false), side(rowOf('AFC', 3), MatchSide.AWAY, false)], isNeutralSite: false, scheduledDate: KICKOFF, advancesTo: null, seedGroupId: groupOf.get('AFC') ?? null },
       { matchNumber: 2, roundNumber: 1, sides: [side(rowOf('NFC', 1), MatchSide.HOME, false), side(rowOf('NFC', 3), MatchSide.AWAY, false)], isNeutralSite: false, scheduledDate: KICKOFF, advancesTo: null, seedGroupId: groupOf.get('NFC') ?? null },
       { matchNumber: 1, roundNumber: 2, sides: [side(null, MatchSide.HOME, true), side(null, MatchSide.AWAY, true)], isNeutralSite: true, scheduledDate: null, advancesTo: null, seedGroupId: null },
     ]));
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
-    for (const [matchNumber, winnerSide] of [[1, 'AWAY'], [2, 'HOME']] as const) {
-      const winner = sideNumberOfMatchSide(winnerSide);
-      await testMatchResults(prisma).recordResult(event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: winner, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === winner ? 1 : 0 })) }, FED_FACTS);
-    }
-    const finalKickoff = new Date(KICKOFF.getTime() + 14 * 24 * HOUR);
     const game = (id: string, place: number, home: string, away: string, at: Date): ProviderScheduledGame => ({
       games: [{ providerGameId: id, gameNumber: 1 }], slotPlace: post(place), teams: { homeExternalId: home, awayExternalId: away }, scheduledAt: timed(at),
     });
+    const play = (matchNumber: number, winnerSide: MatchSide) => {
+      const winner = sideNumberOfMatchSide(winnerSide);
+      // As the score sync writes it, its follow-up jobs queued with it.
+      return matchResults.recordResult(event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: winner, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === winner ? 1 : 0 })) }, FED_FACTS);
+    };
+    return { prisma, event, externalId, team, rowOf, providerGames, game, play };
+  }
+
+  it('places a released playoff\'s final between two seed groups\' champions from the provider\'s game once both groups\' finals are played, as the NFL places its Super Bowl', async () => {
+    const { event, externalId, team, rowOf, providerGames, game, play } = await conferenceFinals();
+    // The AFC's 3 seed and the NFC's 1 seed win.
+    await play(1, MatchSide.AWAY);
+    await play(2, MatchSide.HOME);
+    const finalKickoff = new Date(KICKOFF.getTime() + 14 * 24 * HOUR);
 
     await expect(providerGames.syncGames({
       sportEventId: event.id,
@@ -872,6 +885,62 @@ describe('Provider game slate (#1728)', () => {
     })).resolves.toMatchObject({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 2, matchNumber: 1 }] });
     // The NFC's 1 seed, the better seed, takes the host's side of the neutral-site final.
     expect((await matchesOf(event.id))[2]).toEqual([1, rowOf('NFC', 1), rowOf('AFC', 3), finalKickoff.toISOString()]);
+  });
+
+  it('queues the event\'s field sync when a result finishes the round before an open reseeded round, so a final its provider listed before that result is placed on the sync (#3724)', async () => {
+    const { prisma, event, externalId, team, rowOf, providerGames, game, play } = await conferenceFinals();
+    const finalKickoff = new Date(KICKOFF.getTime() + 14 * 24 * HOUR);
+    const slate = [game('c1', 3, team('AFC', 1), team('AFC', 3), KICKOFF), game('c2', 3, team('NFC', 1), team('NFC', 3), KICKOFF), game('sb', 4, team('AFC', 3), team('NFC', 1), finalKickoff)];
+    const fieldSyncs = () => prisma.backgroundJob.count({ where: { type: BackgroundJobType.SYNC_EVENT_FIELD, status: BackgroundJobStatus.QUEUED, payload: { path: ['sportEventId'], equals: event.id } } });
+    // The provider lists the final before the championships are played: nothing places it yet.
+    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: slate });
+    expect((await matchesOf(event.id))[2]?.slice(0, 3)).toEqual([1, null, null]);
+
+    // The first championship's result leaves the round open: no sync is queued for it.
+    await play(1, MatchSide.AWAY);
+    expect(await fieldSyncs()).toBe(0);
+    // The second finishes the round before the open final: the event's field sync is queued.
+    await play(2, MatchSide.HOME);
+    expect(await fieldSyncs()).toBe(1);
+
+    // That sync, reading the provider's games again, places the final.
+    await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: slate }))
+      .resolves.toMatchObject({ outcome: 'MATCHES_UPDATED', matches: [{ roundNumber: 2, matchNumber: 1 }] });
+    expect((await matchesOf(event.id))[2]).toEqual([1, rowOf('NFC', 1), rowOf('AFC', 3), finalKickoff.toISOString()]);
+  });
+
+  it('queues one field sync when one scores batch finishes both matches of the round before an open reseeded round (#3724)', async () => {
+    const { prisma, event, play } = await conferenceFinals();
+    const fieldSyncs = () => prisma.backgroundJob.count({ where: { type: BackgroundJobType.SYNC_EVENT_FIELD, status: BackgroundJobStatus.QUEUED, payload: { path: ['sportEventId'], equals: event.id } } });
+
+    // Both championships' finals in one scores job: each result is written against the bracket the one before it left.
+    await viaScoreSyncUnit(async () => {
+      await play(1, MatchSide.AWAY);
+      await play(2, MatchSide.HOME);
+    });
+
+    expect(await fieldSyncs()).toBe(1);
+  });
+
+  it('queues the event\'s field sync again when a corrected final changes the winner of the round before a reseeded round its provider\'s games did not place (#3724)', async () => {
+    const { prisma, event, externalId, team, providerGames, game, play } = await conferenceFinals();
+    const finalKickoff = new Date(KICKOFF.getTime() + 14 * 24 * HOUR);
+    const fieldSyncs = () => prisma.backgroundJob.count({ where: { type: BackgroundJobType.SYNC_EVENT_FIELD, status: BackgroundJobStatus.QUEUED, payload: { path: ['sportEventId'], equals: event.id } } });
+    // The AFC's 3 seed and the NFC's 1 seed win, but the provider pairs the final with the AFC's 1 seed.
+    const slate = [game('c1', 3, team('AFC', 1), team('AFC', 3), KICKOFF), game('c2', 3, team('NFC', 1), team('NFC', 3), KICKOFF), game('sb', 4, team('AFC', 1), team('NFC', 1), finalKickoff)];
+    await play(1, MatchSide.AWAY);
+    await play(2, MatchSide.HOME);
+    expect(await fieldSyncs()).toBe(1);
+    // That sync runs: its job is gone from the queue.
+    await prisma.backgroundJob.deleteMany({ where: { type: BackgroundJobType.SYNC_EVENT_FIELD, payload: { path: ['sportEventId'], equals: event.id } } });
+    // It leaves the final for the admin: its provider pairs it with a team that lost.
+    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: slate });
+    expect((await matchesOf(event.id))[2]?.slice(0, 3)).toEqual([1, null, null]);
+
+    // The provider corrects the AFC final: the AFC's 1 seed won it. The round is read again.
+    await play(1, MatchSide.HOME);
+
+    expect(await fieldSyncs()).toBe(1);
   });
 
   it('loads a synced draft playoff with Season seats from the teams its seats hold, not the provider\'s games: the better seed on side 1, the semifinals linked into the final', async () => {

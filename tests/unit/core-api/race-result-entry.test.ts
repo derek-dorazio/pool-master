@@ -6,7 +6,8 @@ import type { RaceResult } from '../../../packages/core-api/src/modules/admin-ov
 import { RaceResultEntry } from '../../../packages/core-api/src/modules/events/race-result-entry';
 import { RaceResultError } from '../../../packages/core-api/src/modules/scoring-families/finish-position/race-result-service';
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
-import { NOTHING_SETTLED, recordingEntryConsequences } from '../../support/admin-entry-consequences';
+import { NOTHING_SETTLED, recordingEntryConsequences, settledAskedOf } from '../../support/admin-entry-consequences';
+import type { SettledSlotsAsked } from '../../../packages/core-api/src/modules/scoring-families/settled-slot-corrections';
 import type { SettledResultEntryConsequence } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry-consequence';
 
 // A root admin's result for one runner in one session of a race (#3284): on a test event the
@@ -28,10 +29,11 @@ function fedSide(status: GameSideStatus | null = GameSideStatus.FINISHED, positi
 }
 
 /** The entry over an event that is a test event or not, with Drift's side holding the feed's result, or none. */
-function entry({ isTest = false, stored = true, standing = null, consequence = NOTHING_SETTLED, keepsRaces = true, writtenAway = false }: { isTest?: boolean; stored?: boolean; standing?: StandingAdminOverride | null; consequence?: SettledResultEntryConsequence; keepsRaces?: boolean; writtenAway?: boolean } = {}) {
+function entry({ isTest = false, stored = true, standing = null, consequence = NOTHING_SETTLED, keepsRaces = true }: { isTest?: boolean; stored?: boolean; standing?: StandingAdminOverride | null; consequence?: SettledResultEntryConsequence; keepsRaces?: boolean } = {}) {
   const settled = recordingEntryConsequences(consequence);
   const sides: FieldSideResult[] = [stored ? fedSide() : fedSide(null, null)];
-  const correctResult = jest.fn(async (_eventId: string, _at: { gameId: string; sideNumber: number }, _result: RaceResult | null, _source: FactSource, _when: Date) => undefined);
+  // The write answers the side result as written: a free row is inserted again with a new id.
+  const correctResult = jest.fn(async (_eventId: string, _at: { gameId: string; sideNumber: number }, _result: RaceResult | null, _source: FactSource, _when: Date, _settled?: SettledSlotsAsked | null) => ({ sideResultId: 'side-result-written' }));
   const opened: Array<{ subject: AdminOverrideKey; kind: AdminOverrideKind; enteredByUserId: string | null; note: string }> = [];
   // Each step in order: the event's lock and each read of the runner's side, so a test can see the lock comes first.
   const steps: string[] = [];
@@ -54,7 +56,6 @@ function entry({ isTest = false, stored = true, standing = null, consequence = N
     },
     fieldGames: {
       findResults: async () => { steps.push('read sides'); return sides; },
-      findResultsOfGames: async (gameIds: readonly string[]) => { steps.push(`read sides of ${gameIds.join(' ')}`); return writtenAway ? [] : sides; },
     },
     overrides,
     entries: new AdminOverrideEntries({ overrides, scopeLocks: overrides }),
@@ -73,8 +74,9 @@ describe('RaceResultEntry', () => {
 
     await raceResultEntry.enter(EVENT_ID, 1, RUNNER, THIRD, ADMIN);
 
-    expect(correctResult).toHaveBeenCalledWith(EVENT_ID, expect.objectContaining({ gameId: 'game-1', sideNumber: 3 }), THIRD, { kind: 'ADMIN', userId: 'admin-1', note: NOTE }, NOW);
-    expect(opened).toEqual([expect.objectContaining({ subject: { fact: AdminOverrideFact.RACE_RESULT, subjectId: 'side-result-1' }, kind: AdminOverrideKind.CORRECTION, enteredByUserId: 'admin-1', note: NOTE })]);
+    // The session's settled slots, read under the event's lock, go down to the write (#3731).
+    expect(correctResult).toHaveBeenCalledWith(EVENT_ID, expect.objectContaining({ gameId: 'game-1', sideNumber: 3 }), THIRD, { kind: 'ADMIN', userId: 'admin-1', note: NOTE }, NOW, settledAskedOf([{ sportEventId: EVENT_ID, seasonSlotIds: [SLOT_ID], changedGames: [] }]));
+    expect(opened).toEqual([expect.objectContaining({ subject: { fact: AdminOverrideFact.RACE_RESULT, subjectId: 'side-result-written' }, kind: AdminOverrideKind.CORRECTION, enteredByUserId: 'admin-1', note: NOTE })]);
   });
 
   it('takes the event\'s lock before it reads the runner\'s side on a synced event, so the score sync\'s write never comes between the read and the entry', async () => {
@@ -82,7 +84,7 @@ describe('RaceResultEntry', () => {
 
     await raceResultEntry.enter(EVENT_ID, 1, RUNNER, THIRD, ADMIN);
 
-    expect(steps).toEqual([`lock SPORT_EVENT ${EVENT_ID}`, 'read sides', 'read sides of game-1']);
+    expect(steps).toEqual([`lock SPORT_EVENT ${EVENT_ID}`, 'read sides']);
   });
 
   it('opens a FILL override for a runner whose side the feed has given no result yet', async () => {
@@ -90,7 +92,7 @@ describe('RaceResultEntry', () => {
 
     await raceResultEntry.enter(EVENT_ID, 1, RUNNER, { status: GameSideStatus.DID_NOT_FINISH, position: null }, ADMIN);
 
-    expect(opened).toEqual([expect.objectContaining({ subject: { fact: AdminOverrideFact.RACE_RESULT, subjectId: 'side-result-1' }, kind: AdminOverrideKind.FILL })]);
+    expect(opened).toEqual([expect.objectContaining({ subject: { fact: AdminOverrideFact.RACE_RESULT, subjectId: 'side-result-written' }, kind: AdminOverrideKind.FILL })]);
   });
 
   it('saves a test event\'s result as the admin\'s own with no note, takes no lock and opens no override', async () => {
@@ -152,11 +154,12 @@ describe('RaceResultEntry', () => {
     expect(opened).toEqual([]);
   });
 
-  it('reads only the runner\'s own Game again after the write, and opens no override when the written side cannot be found there', async () => {
-    const { raceResultEntry, opened, steps } = entry({ writtenAway: true });
+  it('opens the override on the side result the write answers, reading the runner\'s side no second time (#3731)', async () => {
+    const { raceResultEntry, opened, steps } = entry();
 
-    await expect(raceResultEntry.enter(EVENT_ID, 1, RUNNER, THIRD, ADMIN)).rejects.toThrow(`Runner ${RUNNER}'s result in Game game-1 was not found after it was written.`);
-    expect(steps).toEqual([`lock SPORT_EVENT ${EVENT_ID}`, 'read sides', 'read sides of game-1']);
-    expect(opened).toEqual([]);
+    await raceResultEntry.enter(EVENT_ID, 1, RUNNER, THIRD, ADMIN);
+
+    expect(steps).toEqual([`lock SPORT_EVENT ${EVENT_ID}`, 'read sides']);
+    expect(opened).toEqual([expect.objectContaining({ subject: { fact: AdminOverrideFact.RACE_RESULT, subjectId: 'side-result-written' } })]);
   });
 });

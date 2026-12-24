@@ -720,13 +720,16 @@ describe('soccer-2025-ncaa-tournaments-test.json', () => {
     }
   });
 
-  it('starts the men\'s 16 national seeds in the second round on the home side, unseeded teams sharing seed 17, Washington winning the final', () => {
+  it('starts the men\'s 16 national seeds in the second round on the home side, the 32 unseeded teams each on an unseeded first-round place with no seed (#3695), Washington winning the final', () => {
     const seedOf = new Map(men.field.map((entry) => [entry.player, entry.seed]));
     const secondRound = (men.matches ?? []).map(homeAwayFileMatch).filter((match) => match.roundNumber === 2);
     expect(men.field).toHaveLength(48);
     expect(secondRound.map((match) => seedOf.get(match.home ?? '')).sort((left, right) => (left ?? 0) - (right ?? 0))).toEqual(Array.from({ length: 16 }, (_, index) => index + 1));
     expect(secondRound.every((match) => match.away === null)).toBe(true);
-    expect(men.field.filter((entry) => entry.seed === 17)).toHaveLength(32);
+    const unseeded = men.field.filter((entry) => entry.unseeded !== undefined);
+    expect(unseeded).toHaveLength(32);
+    expect(unseeded.every((entry) => entry.seed === undefined && entry.unseeded?.slotKey === 'ROUND_OF_64')).toBe(true);
+    expect(new Set(unseeded.map((entry) => `${String(entry.unseeded?.matchNumber)}:${String(entry.unseeded?.sideNumber)}`)).size).toBe(32);
     expect(homeAwayFileMatch(expectDefined(men.matches?.at(-1)))).toMatchObject({ home: null, away: null, result: { winner: 'AWAY', homeScore: 2, awayScore: 3 } });
   });
 

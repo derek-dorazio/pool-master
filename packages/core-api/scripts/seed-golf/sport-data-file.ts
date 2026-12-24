@@ -172,6 +172,12 @@ const FieldEntrySchema = z.object({
    */
   playIn: z.object({ matchNumber: z.number().int().min(1), sideNumber: z.number().int().min(1).max(2) }).strict().optional(),
   /**
+   * An unseeded seat (#3695): a place the format has on a main-round slot's match and side, which
+   * each year's bracket gives a team with no seed (an NCAA soccer first-round team the committee
+   * pairs), in place of `seed` and `seedGroup`. The team has no seed.
+   */
+  unseeded: z.object({ slotKey: z.string().regex(/^[A-Z][A-Z0-9_]*$/), matchNumber: z.number().int().min(1), sideNumber: z.number().int().min(1).max(2) }).strict().optional(),
+  /**
    * Test data only (RESULTS): made-up odds to win, stored on the field row. A non-golf field
    * states them for every entry or for none (a set gathered from a feed, which sends no odds,
    * #3290); tiers and prices follow the field's order either way.
@@ -592,6 +598,9 @@ function checkLeague(league: SportDataLeague, file: ParsedSportDataFile, hasPar:
       problems.push(`${where}: marks a seed, which only a sport played as a bracket has.`);
     }
     for (const problem of playInProblems(event)) problems.push(`${where}: ${problem}.`);
+    for (const entry of event.field.filter((each) => each.unseeded !== undefined && (each.seed != null || each.seedGroup !== undefined || each.playIn !== undefined))) {
+      problems.push(`${where}: ${entry.player} holds an unseeded place, so it has no seed, seedGroup or playIn of its own.`);
+    }
     for (const entry of event.field) {
       if (!playerKeys.has(entry.player)) problems.push(`${where}: ${entry.player} is not in ${league.name}'s players.`);
       if (results === SeedResults.STROKE_ROUNDS) {
