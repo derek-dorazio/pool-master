@@ -4,9 +4,9 @@
 # sync, contests settle, a correction is re-settled and the championship year closes.
 #
 # Nightly at 07:17 UTC (about 2:17 AM Eastern), by hand, and from CI (`workflow_call`): the
-# stability gate on the API (rules/architecture-principles.md §5, move A). The season suite gate
-# (season-gate.yml) runs it when a pull request opens, again before merge, and on main pushes, when
-# the change touches the API, the shared package or the suite; its `season-suite` check is required. Rows bring kickoffs forward rather than waiting for them, and run in shards of
+# stability gate on the API (rules/architecture-principles.md §5, move A). CI runs it on every pull
+# request and main push that changes the API, the shared package or the suite, and its `season-suite`
+# check is required. Rows bring kickoffs forward rather than waiting for them, and run in shards of
 # about 12 minutes each, split by measured time, so a run takes about as long as its slowest shard.
 # See tests/season/README.md and docs/CI-AND-QUALITY-GATES.md.
 name: Full-season suite
@@ -17,14 +17,6 @@ on:
     - cron: '17 7 * * *'
   workflow_dispatch:
   workflow_call:
-    inputs:
-      merge-main:
-        description: >-
-          Play the branch merged with the latest main, as the squash would land it, rather than the
-          branch as it stands. The season suite gate sets it on a dispatch before merge, so the run
-          proves what merges without a push of main into the branch. A conflict fails the run.
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -52,15 +44,6 @@ jobs:
       shards: ${{ steps.plan.outputs.shards }}
     steps:
       - uses: actions/checkout@v7
-        with:
-          # Full history to merge main; `0` is falsy in an expression, so the test is inverted.
-          fetch-depth: ${{ !inputs.merge-main && 1 || 0 }}
-      - name: Merge the latest main, as the squash would land it
-        if: inputs.merge-main
-        run: |
-          git fetch --no-tags origin main
-          git -c user.name=season-gate -c user.email=season-gate@users.noreply.github.com merge --no-edit origin/main
-          echo "playing $(git rev-parse --short HEAD^1) merged with main $(git rev-parse --short origin/main)"
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -103,15 +86,6 @@ jobs:
       POOLMASTER_SERVICE_VERSION: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v7
-        with:
-          # Full history to merge main; `0` is falsy in an expression, so the test is inverted.
-          fetch-depth: ${{ !inputs.merge-main && 1 || 0 }}
-      - name: Merge the latest main, as the squash would land it
-        if: inputs.merge-main
-        run: |
-          git fetch --no-tags origin main
-          git -c user.name=season-gate -c user.email=season-gate@users.noreply.github.com merge --no-edit origin/main
-          echo "playing $(git rev-parse --short HEAD^1) merged with main $(git rev-parse --short origin/main)"
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc

@@ -19,14 +19,9 @@ It needs a local Postgres. `SEASON_DATABASE_URL` names the database it makes and
 host but the local one and any name not ending `_test`. A run takes several minutes of real
 time. Set `SEASON_LOG_LEVEL=info` to see the app's logs.
 
-The season suite gate (`.github/workflows/season-gate.yml`) runs it on a pull request when it is
-opened and again when dispatched before merge, and on each push to main, when the change touches
-the API, the shared package or the suite (its `season-suite` check is required). It does not run
-on the pushes in between: run the rows your change reaches locally then
-(`rules/workflow-rules.md` §3). It also runs nightly and by hand: the **Full-season suite**
-workflow (`.github/workflows/season.yml`).
-The pre-merge run is started on the branch, after merging main, with
-`gh api -X POST repos/derek-dorazio/pool-master/actions/workflows/season-gate.yml/dispatches -f ref=<branch>`. CI splits the row files into shards of about 12 minutes each by
+CI runs it on pull requests and main pushes that change the API, the shared package or the suite
+(its `season-suite` check is required), nightly and by hand: the **Full-season suite** workflow
+(`.github/workflows/season.yml`). CI splits the row files into shards of about 12 minutes each by
 their measured time (`scripts/season-shards.mjs` and the duration sequencer), and each shard runs its
 files one after another, each against its freshly made database. A row file must therefore pass
 after any other in the same run, as it does alone. A row file that runs much past 12 minutes

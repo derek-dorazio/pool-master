@@ -1,7 +1,7 @@
 // #2441 -- measures how long each integration and functional test file takes in CI and writes
 // tests/support/test-file-durations.json, which tests/support/duration-sequencer.cjs uses to
 // split those suites, and the season suite, across shards by time. It runs no tests: it reads the shard jobs' logs of
-// the last few green CI and season suite gate runs on main through `gh api` and takes each file's median.
+// the last few green CI runs on main through `gh api` and takes each file's median.
 //
 // A file's time is the gap between its PASS/FAIL line and the line before it, so it includes
 // the file's compile and coverage cost, which Jest's own per-file figure leaves out. The first
@@ -24,7 +24,6 @@ const { planShards } = require('../tests/support/duration-plan.cjs');
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DURATIONS_PATH = 'tests/support/test-file-durations.json';
 export const SHARD_JOB = /^(?:service-(integration|functional-api)-tests|season \/ season-rows) \((\d+)\/(\d+)\)$/;
-const SHARD_WORKFLOWS = ['ci.yml', 'season-gate.yml'];
 const SUITES = { integration: 'tests/integration/', 'functional-api': 'tests/functional/', season: 'tests/season/' };
 
 const TIMESTAMPED = /^﻿?(\d{4}-\d\d-\d\dT[\d:.]+Z) (.*)$/;
@@ -111,12 +110,9 @@ function main(argv) {
   const repo = option('--repo', 'derek-dorazio/pool-master');
   const reportOnly = argv.includes('--report-only');
 
-  // The integration and functional shards run in CI; the season shards in the season suite gate.
-  const runs = SHARD_WORKFLOWS.flatMap(
-    (workflow) =>
-      gh([`repos/${repo}/actions/workflows/${workflow}/runs?branch=main&event=push&status=success&per_page=${runCount}`])
-        .workflow_runs,
-  );
+  const runs = gh([
+    `repos/${repo}/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=${runCount}`,
+  ]).workflow_runs;
   const samples = [];
   const jobMinutes = new Map();
   for (const run of runs) {
