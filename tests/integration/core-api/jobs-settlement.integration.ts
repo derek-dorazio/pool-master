@@ -53,13 +53,6 @@ describe('SETTLE_CONTEST job', () => {
   });
 });
 
-describe('REBUILD_LEADERBOARDS job', () => {
-  it('[run-twice] queued again over unchanged data, it stores no board again and queues no second contest rebuild', async () => {
-    await seasonSettled();
-
-    await expectJobQueuedAgainWritesNothing(BackgroundJobType.REBUILD_LEADERBOARDS, {});
-  });
-});
 
 describe('RESETTLE_SLOT_CONTESTS job', () => {
   it('[run-twice] queued again after its contests were re-settled, the contest jobs it queues again settle nothing and send no second "Results corrected" email', async () => {

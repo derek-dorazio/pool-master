@@ -97,7 +97,7 @@ Required implications:
 - **Everything that reads the output runs the step first.** `build` and `typecheck` depend on
   it in `turbo.json`; the root lint, test, `rules:check` and `api:validate` scripts start with
   `npm run api:refresh`; `npm install` ends with it (the root `prepare`). A new root script
-  that compiles, lints or tests does the same. CI builds it once, in `all-contract-gates`, and
+  that compiles, lints or tests does the same. CI builds it once, in the `contract-output` job, and
   every other job restores it (`.github/actions/contract-output`); an image build runs the
   step in its build stage.
 - **What a reviewer reads** is the route schema and DTO diff, which is the contract's source
@@ -952,8 +952,8 @@ when it answers and roll back together when it throws, so no failure leaves half
 - **A write outside one throws** `WriteOutsideUnitOfWorkError` (a 500 coded
   `WRITE_OUTSIDE_UNIT_OF_WORK`, logged with the route, the model and the operation): a GET that
   writes, or a timer that forgot its unit of work, fails loudly instead of committing part of
-  something. The named exception is a read that stores what it derived from committed rows (a
-  stale leaderboard it computed again): `storeFromRead(reason, …)`.
+  something. A read keeps what it derived in memory (the leaderboard cache, #3114), never in a
+  row.
 - **Nothing leaves the process inside one.** A provider fetch, a password hash or a signing
   certificate fetch runs before it; a CDN purge, a runner kick and a cache forget run after the
   commit (`afterCommit`), and never after a rollback. Email is queued as rows in the same
@@ -1030,6 +1030,16 @@ when it answers and roll back together when it throws, so no failure leaves half
   model write that meets a lock also gives up at the limit but answers a 500, and writes nothing,
   until the client reports the Postgres code (#1308); where that shows up, the unit takes its lock
   with a `RowLocks` read first.
+- **A unit that holds its transaction 3 seconds or longer is reported** (#3739). The unit of work
+  times every unit, from its first statement to its commit or rollback, and logs a warning
+  (`unitOfWork.slow`) for one at or past `SLOW_UNIT_OF_WORK_MS`: one number for every route, job
+  and sweep, set below the 5 seconds a write route waits for a lock, because a unit that holds a
+  row longer than that turns a person's write behind it into `BUSY_TRY_AGAIN`. The warning names
+  the unit by what started it (`namingUnitsOfWork`, called by the write routes' plugin, the job
+  runner and a sweep's run, and by nothing else): the route's method and pattern, the job's type
+  with its part and the job's id, sport league and event, or the sweep's label. It raises no
+  finding and no alarm, and there is no number per job: a unit that shows up is split or made
+  quicker. The query is in `docs/LOGGING-OPERATIONS.md` *Units of work that hold locks too long*.
 - **A value with more than one writer is written under a lock or a guarded write.** Where a route
   and a feed sync, or a job and a route, write the same value, each takes a row lock before its
   read (`RowLocks`), or writes guarded by the value it read, or both go through one owner writer.
@@ -1074,7 +1084,13 @@ when it answers and roll back together when it throws, so no failure leaves half
   `ScopeLocks` (`FOR NO KEY UPDATE`; several of one kind in one statement in id order), first in its
   unit; `RowLocks` is called for a scope lock only by that port's adapter, and the standing-override
   read for a feed's write takes its lock inside its own adapter through the same adapter (#3501,
-  #3555). A slot's tiebreaker write (the rule's refresh and a root admin's choice) and a bracket
+  #3555). A unit of work remembers the sport event rows it has locked and at what strength
+  (#3731): an entry takes the event's lock before its reads, the writer it calls takes it again
+  for its own proof, and the second request sends no statement. Every caller still makes every
+  lock call its proof needs, in this section's order; the memory is never a reason to drop one,
+  since a writer called from another path is then unlocked. A savepoint rolled back to forgets the
+  locks taken inside it, as Postgres releases them, and a lock that answers a row's columns is
+  never remembered. A slot's tiebreaker write (the rule's refresh and a root admin's choice) and a bracket
   load or added rounds take the event's before they read the slots or the Games, since one writes
   the Game a slot names and the other deletes or adds Games (#3555); the field valuation job and
   the tier and price writes take it before they read the event (#3506); a root admin's entry or

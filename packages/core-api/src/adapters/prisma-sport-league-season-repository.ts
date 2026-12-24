@@ -207,26 +207,32 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     return count > 0;
   }
 
-  async findCurrentSeasonFacts(): Promise<SportLeagueCurrentSeasonFacts[]> {
-    return this.currentSeasonFactsOf({});
+  async findCurrentSeasonFacts(now: Date): Promise<SportLeagueCurrentSeasonFacts[]> {
+    return this.currentSeasonFactsOf({}, now);
   }
 
-  async findCurrentSeasonFactsOfLeague(sportLeagueId: string): Promise<SportLeagueCurrentSeasonFacts | null> {
-    return (await this.currentSeasonFactsOf({ id: sportLeagueId })).at(0) ?? null;
+  async findCurrentSeasonFactsOfLeague(sportLeagueId: string, now: Date): Promise<SportLeagueCurrentSeasonFacts | null> {
+    return (await this.currentSeasonFactsOf({ id: sportLeagueId }, now)).at(0) ?? null;
   }
 
-  /** The current-Season facts of the leagues `leagues` selects, each caller passing its fixed shape. */
-  private async currentSeasonFactsOf(leagues: Prisma.SportLeagueWhereInput): Promise<SportLeagueCurrentSeasonFacts[]> {
-    const [leagueRows, seasons, synced] = await Promise.all([
-      this.prisma.sportLeague.findMany({ where: leagues, select: { id: true, currentSeasonId: true }, orderBy: { id: 'asc' } }),
-      this.prisma.sportLeagueSeason.findMany({ where: { sportLeague: leagues }, select: { id: true, sportLeagueId: true, startsAt: true, endsAt: true } }),
-      // A Season the sync has made an event in: one with a provider id (#2004).
-      this.prisma.sportEvent.groupBy({
-        by: ['sportLeagueSeasonId'],
-        where: { sportLeague: leagues, providerMappings: { some: {} } },
+  /**
+   * The current-Season facts of the leagues `leagues` selects, each caller passing its fixed shape.
+   * Due: a Season still to start becomes current once the sync has made an event in it (`currentSeasonOf`).
+   */
+  private async currentSeasonFactsOf(leagues: Prisma.SportLeagueWhereInput, now: Date): Promise<SportLeagueCurrentSeasonFacts[]> {
+    const leagueRows = await this.prisma.sportLeague.findMany({ where: leagues, select: { id: true, currentSeasonId: true }, orderBy: { id: 'asc' } });
+    // The leagues' Seasons by their league, through the index that leads with it.
+    const ofLeagues = { sportLeagueId: { in: leagueRows.map((league) => league.id) } };
+    const [seasons, synced] = await Promise.all([
+      this.prisma.sportLeagueSeason.findMany({ where: ofLeagues, select: { id: true, sportLeagueId: true, startsAt: true, endsAt: true } }),
+      // A Season ahead of now the sync has made an event in: one with a provider id (#2004), asked
+      // of each Season still to start, never of the events of Seasons begun or over (#3752).
+      this.prisma.sportLeagueSeason.findMany({
+        where: { ...ofLeagues, startsAt: { gt: now }, sportEvents: { some: { providerMappings: { some: {} } } } },
+        select: { id: true },
       }),
     ]);
-    const withSyncedEvent = new Set(synced.map((group) => group.sportLeagueSeasonId));
+    const withSyncedEvent = new Set(synced.map((season) => season.id));
     return leagueRows.map((league) => ({
       sportLeagueId: league.id,
       currentSeasonId: league.currentSeasonId,
@@ -548,6 +554,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         seasonCompetitionId: row.sportLeagueSeasonCompetitionId,
         competitionName: row.seasonCompetition.competition.name,
         eventGrouping: row.seasonCompetition.competition.eventGrouping,
+        competitionGrouping: row.seasonCompetition.competition.eventGrouping,
         // The synced slots only (`isTestData: false` above).
         testSlot: false,
         conferenceTeams: conferenceTeamsOf(row.seasonCompetition.competition.conference),
@@ -582,7 +589,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         id: true,
         sportLeagueCompetitionSlotId: true,
         sportLeagueSeasonCompetitionId: true,
-        seasonCompetition: { select: { competition: { select: { name: true } } } },
+        seasonCompetition: { select: { competition: { select: { name: true, eventGrouping: true } } } },
         startsAt: true,
         startsAtPrecision: true,
         endsAt: true,
@@ -609,6 +616,8 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       // A test slot holds an event of its own, never one of its competition's synced events: its
       // event's slots are the ones its document names (`providerEventGroupOf`).
       eventGrouping: EventGrouping.EVENT_PER_SLOT,
+      // Its event is named as its competition's are (#3747): a postseason's by the competition.
+      competitionGrouping: row.seasonCompetition.competition.eventGrouping,
       testSlot: true,
       // The document names the slot outright, so no conference narrows what it holds.
       conferenceTeams: null,

@@ -19,7 +19,7 @@ import { errorMessageWithCause } from '../../core/error-message';
 import type { JobStarts } from '../../core/job-start';
 import { jobDeferredUntilOf, jobErrorTypeOf } from './job-error-type';
 import { outsideRequest } from '../../core/request-scope';
-import { afterCommit } from '../../core/unit-of-work';
+import { afterCommit, namingUnitsOfWork, namingUnitsOfWorkPart } from '../../core/unit-of-work';
 import { BACKGROUND_JOB_PAYLOADS, type BackgroundJobPayload } from './background-job-payloads';
 import { DISCARD_BACKGROUND_JOB, QueuesJobs, RunAgainLater, type BackgroundJobAnswer, type BackgroundJobEnd } from './background-job-outcome';
 
@@ -319,7 +319,9 @@ export class BackgroundJobRunner {
 
   /** Runs one job in a slot; when it ends, the slot claims the next due job. */
   private runInSlot(job: BackgroundJob): void {
-    const running: Promise<void> = this.runOne(job).finally(() => {
+    // Every unit of work the job opens is named by its type and scope, for the report of a slow one (#3739).
+    const name = { entry: 'job' as const, name: job.type, ids: { jobId: job.id, sportLeagueId: job.sportLeagueId, sportEventId: job.sportEventId } };
+    const running: Promise<void> = namingUnitsOfWork(name, () => this.runOne(job)).finally(() => {
       this.inFlight.delete(running);
       void this.fill();
     });
@@ -429,7 +431,7 @@ export class BackgroundJobRunner {
       if (index > 0 && !await context.renewLease()) throw new ClaimLostError();
       try {
         const write = part.fetch === undefined ? part.write : await starts.runJobHandler(part.fetch);
-        await unitOfWork.run(() => starts.runJobHandler(write));
+        await namingUnitsOfWorkPart(part.name, () => unitOfWork.run(() => starts.runJobHandler(write)));
       } catch (error) {
         failed.push({ name: part.name, error });
         this.options.logger?.error({ action: 'backgroundJobs.partFailed', data: { ...refs, part: part.name }, err: error }, 'A part of a background job failed; its other parts still run');

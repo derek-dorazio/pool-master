@@ -147,18 +147,6 @@ function startedEmailsJob(contestId: string) {
   };
 }
 
-/** The rebuild of a contest's boards written with its every move (#1973). */
-function contestRebuildJob(contestId: string) {
-  return {
-    type: BackgroundJobType.REBUILD_LEADERBOARDS,
-    payload: { subject: 'CONTEST', id: contestId },
-    runAt: undefined,
-    start: SYSTEM_START,
-    dedupeKey: `REBUILD_LEADERBOARDS:CONTEST:${contestId}`,
-    subject: { kind: BackgroundJobSubjectKind.CONTEST, id: contestId },
-  };
-}
-
 /** The go-live job (#1952): an event's start no longer writes it (#3078). */
 const activateJob = {
   type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS,
@@ -179,19 +167,6 @@ function settleContestRow(contestId: string, settleAt: Date) {
     dedupeKey: `SETTLE_CONTEST:${contestId}`,
     subject: { kind: BackgroundJobSubjectKind.CONTEST, id: contestId },
   }) as unknown;
-}
-
-/** The job rebuilding the event's stored boards that each status change writes (#1466). */
-function rebuildJob() {
-  return {
-    type: BackgroundJobType.REBUILD_LEADERBOARDS,
-    payload: { subject: 'EVENT', id: 'sport-event-1' },
-    sportEventId: 'sport-event-1',
-    runAt: undefined,
-    start: SYSTEM_START,
-    dedupeKey: 'REBUILD_LEADERBOARDS:EVENT:sport-event-1',
-    subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: 'sport-event-1' },
-  };
 }
 
 function fakeSettlement() {
@@ -273,7 +248,7 @@ describe('EventLifecycleService release guard (#431)', () => {
     expect(start.release).toBeUndefined();
   });
 
-  it('writes each status change\'s jobs with the change itself: the release rebuilds the event\'s boards and builds its league\'s due player sets, the start also takes its contests live; the release queues no status catch-up, which its caller derives (#3117)', async () => {
+  it('writes each status change\'s jobs with the change itself: the release builds its league\'s due player sets and rebuilds no board (#3114), the start also takes its contests live; the release queues no status catch-up, which its caller derives (#3117)', async () => {
     const store = new InMemorySportEvents();
     const event = store.addEvent({ id: 'sport-event-1', name: 'PGA Championship', startDate: new Date('2026-05-14T12:00:00.000Z'), status: SportEventStatus.DRAFT, sportLeagueSeasonId: 'season-2026' });
     const jobs = startedJobs();
@@ -283,11 +258,9 @@ describe('EventLifecycleService release guard (#431)', () => {
     await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.IN_PROGRESS, actor: { type: 'SYSTEM' } });
 
     expect(store.backgroundJobs.map((job) => [job.type, job.payload])).toEqual([
-      [BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'EVENT', id: 'sport-event-1' }],
       [BackgroundJobType.BUILD_PLAYER_TIER_SETS, { of: 'FIRST_SLOTS' as const, sportLeagueId: event.sportLeagueId }],
-      [BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'EVENT', id: 'sport-event-1' }],
     ]);
-    expect(jobs.queued).toHaveBeenCalledTimes(2);
+    expect(jobs.queued).toHaveBeenCalledTimes(1);
   });
 
   it('starts from the event its caller holds without reading it again, and a held draft another caller released since moves nothing and answers the event as it now stands', async () => {
@@ -455,7 +428,7 @@ describe('EventLifecycleService.applySportEventStatusTransition', () => {
     expect(storedEvent().status).toBe(SportEventStatus.SCHEDULED);
   });
 
-  it('writes no settle job when the event completes, only its boards\' rebuild, since the completions of its slots settle its contests (18.A)', async () => {
+  it('writes no job when the event completes, no settle job and no board rebuild, since the completions of its slots settle its contests (18.A)', async () => {
     const settlement = fakeSettlement();
     const store = new InMemorySportEvents();
     store.addEvent({ id: 'sport-event-1', name: 'Golf', startDate: new Date('2026-05-28T12:00:00.000Z'), endDate: new Date('2026-05-31T22:00:00.000Z'), status: SportEventStatus.IN_PROGRESS });
@@ -464,7 +437,7 @@ describe('EventLifecycleService.applySportEventStatusTransition', () => {
 
     await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.COMPLETED, actor: { type: 'SYSTEM' } });
 
-    expect(store.backgroundJobs).toEqual([rebuildJob()]);
+    expect(store.backgroundJobs).toEqual([]);
     expect(settlement.contestIdsToSettleOnSlot).not.toHaveBeenCalled();
   });
 
@@ -661,9 +634,9 @@ describe('EventLifecycleService taking contests live', () => {
       from: [ContestStatus.OPEN],
       to: ContestStatus.ACTIVE,
     }));
-    expect(written).toEqual([startedEmailsJob('contest-1'), contestRebuildJob('contest-1')]);
-    // Once for the contest's job, once for the status change's own follow-ups.
-    expect(jobs.queued).toHaveBeenCalledTimes(2);
+    expect(written).toEqual([startedEmailsJob('contest-1')]);
+    // Once, for the contest's job: the status change itself has no follow-up left (#3114).
+    expect(jobs.queued).toHaveBeenCalledTimes(1);
   });
 
   it('starts every contest going live at the event\'s start in one write, and writes an email job for each it moved, none for one already live', async () => {
@@ -686,9 +659,9 @@ describe('EventLifecycleService taking contests live', () => {
 
     expect(contests.contests.moveStatus).toHaveBeenCalledTimes(1);
     expect(contests.contests.moveStatus).toHaveBeenCalledWith(['contest-1', 'contest-2', 'contest-3'], expect.objectContaining({ to: ContestStatus.ACTIVE }));
-    expect(written).toEqual([startedEmailsJob('contest-1'), contestRebuildJob('contest-1'), startedEmailsJob('contest-2'), contestRebuildJob('contest-2')]);
-    // Once for the contests' jobs, once for the status change's own follow-ups.
-    expect(jobs.queued).toHaveBeenCalledTimes(2);
+    expect(written).toEqual([startedEmailsJob('contest-1'), startedEmailsJob('contest-2')]);
+    // Once, for the contests' jobs: the status change itself has no follow-up left (#3114).
+    expect(jobs.queued).toHaveBeenCalledTimes(1);
   });
 
   it('still wakes the runner for the contests already live when a later start\'s write fails, since their jobs committed with them', async () => {
@@ -724,7 +697,7 @@ describe('EventLifecycleService taking contests live', () => {
     await expect(service.activateEventContests({ sportEventId: 'sport-event-1' }))
       .rejects.toThrow('database unavailable');
 
-    expect(written).toEqual([startedEmailsJob('contest-at-start'), contestRebuildJob('contest-at-start')]);
+    expect(written).toEqual([startedEmailsJob('contest-at-start')]);
     expect(jobs.queued).toHaveBeenCalledTimes(1);
   });
 
@@ -789,7 +762,7 @@ describe('EventLifecycleService taking contests live', () => {
     expect(contests.contests.moveStatus).toHaveBeenCalledWith([squares.id], expect.objectContaining({ to: ContestStatus.ACTIVE }));
   });
 
-  it('writes no contest-started email job when the contest is already active, leaves no job row for the go-live run that moved nothing, and wakes the runner only for the status change\'s own follow-ups', async () => {
+  it('writes no contest-started email job when the contest is already active, leaves no job row for the go-live run that moved nothing, and wakes no runner, since the status change has no follow-up of its own left (#3114)', async () => {
     const { sportEvents } = seededEvents({ status: SportEventStatus.SCHEDULED });
     const written: unknown[] = [];
     const jobs = startedJobs();
@@ -803,7 +776,7 @@ describe('EventLifecycleService taking contests live', () => {
     expect(await service.activateEventContests({ sportEventId: 'sport-event-1' })).toBe(DISCARD_BACKGROUND_JOB);
 
     expect(written).toEqual([]);
-    expect(jobs.queued).toHaveBeenCalledTimes(1);
+    expect(jobs.queued).not.toHaveBeenCalled();
   });
 
   it('starts the contest with its "Contest is live" job from the handler map, which needs no game-settlement queue wired', async () => {
@@ -820,7 +793,7 @@ describe('EventLifecycleService taking contests live', () => {
 
     expect(contests.contests.moveStatus).toHaveBeenCalledWith(['contest-1'], expect.objectContaining({ to: ContestStatus.ACTIVE }));
     const jobsOf = expectDefined(jest.mocked(contests.contests.moveStatus).mock.calls[0]?.[1].jobs);
-    expect(jobsOf(['contest-1']).map((job) => job.type)).toEqual([BackgroundJobType.CONTEST_STARTED_EMAILS, BackgroundJobType.REBUILD_LEADERBOARDS]);
+    expect(jobsOf(['contest-1']).map((job) => job.type)).toEqual([BackgroundJobType.CONTEST_STARTED_EMAILS]);
   });
 });
 
@@ -1142,8 +1115,8 @@ describe('EventLifecycleService when another caller changes the status first (#1
   });
 });
 
-describe('EventLifecycleService — leaderboard rebuild (#1466)', () => {
-  it('writes the event\'s rebuild job with each status change and wakes the runner once the status is written', async () => {
+describe('EventLifecycleService — leaderboards (#1466, #3114)', () => {
+  it('writes no leaderboard job with a status change: a read computes the board', async () => {
     const store = new InMemorySportEvents();
     store.addEvent({ id: 'sport-event-1', status: SportEventStatus.SCHEDULED });
     const jobs = startedJobs();
@@ -1151,8 +1124,8 @@ describe('EventLifecycleService — leaderboard rebuild (#1466)', () => {
 
     await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.IN_PROGRESS, actor: { type: 'ROOT_ADMIN' } });
 
-    expect(store.backgroundJobs).toEqual([rebuildJob()]);
-    expect(jobs.queued).toHaveBeenCalledTimes(1);
+    expect(store.backgroundJobs).toEqual([]);
+    expect(jobs.queued).not.toHaveBeenCalled();
   });
 
   it('wakes no rebuild when another caller changed the status first, since that change wrote its own', async () => {

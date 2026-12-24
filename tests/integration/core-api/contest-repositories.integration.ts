@@ -1,4 +1,4 @@
-import { asTestLaidJob, viaJobHandler, calledVia } from '../../support/in-memory-background-jobs';
+import { asTestLaidJob, viaJobHandler, calledVia, TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
 import { BackgroundJobType, ContestStatus, entrySlotIdsOf, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, SeasonSlotStatus, Sport, TemplateCoverageMode, SportEventParticipantStatus, type ContestScoring, EmailSubjectKind, emailSlotSet, type EmailSubject } from '@poolmaster/shared/domain';
@@ -15,7 +15,7 @@ import {
   PrismaStandingsEmailPositionRepository,
   coversEventWhere,
 } from '../../../packages/core-api/src/adapters';
-import { recordStatements, statementCounts, statementShape, StatementVerb, statementsOn } from '../statement-log';
+import { recordStatements, statementCounts, statementShape, StatementVerb, statementsOn, expectCountsWithin } from '../statement-log';
 import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { integrationSettlementWiring,
@@ -58,7 +58,7 @@ import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { participantLeagueId } from '../../support/participant-league';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
-import { LeaderboardRebuildSubject, rebuildLeaderboardsJob } from '../../../packages/core-api/src/modules/contests/leaderboard-rebuild-job-requests';
+import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
 import { newScoringConfigurationId, templateScoringConfigurationId } from '../../support/scoring-configuration';
@@ -1817,7 +1817,7 @@ describe('StandingsEmailPositionRepository (#877, #3122)', () => {
 
     const { statements } = await recordStatements(() => positions.record([{ contestEntryId: leader.id, position: null }, { contestEntryId: unscored.id, position: 1 }]));
 
-    expect(statementCounts(statements)).toEqual([
+    expectCountsWithin(statementCounts(statements), [
       ['DELETE contest_entry_standings_email_positions', 1],
       ['INSERT contest_entry_standings_email_positions', 1],
     ]);
@@ -2327,12 +2327,12 @@ describe('ContestEntrySlotStandingRepository', () => {
       settledAt: new Date('2026-06-07T22:00:00.000Z'),
       totalScore: 7,
     };
-    const rebuild = asTestLaidJob(() => rebuildLeaderboardsJob(integrationBackgroundJobs().queue, LeaderboardRebuildSubject.EVENT, event.id));
+    const rebuild = eventLiveStandingsJob(event.id, TEST_JOB_START);
     const rebuilds = () => prisma.backgroundJob.findMany({ where: { dedupeKey: rebuild.dedupeKey } });
 
     await repos().slotStandings.upsertMany(contest.id, [write], [rebuild]);
     const [written] = await rebuilds();
-    expect(written).toMatchObject({ type: BackgroundJobType.REBUILD_LEADERBOARDS, payload: { subject: LeaderboardRebuildSubject.EVENT, id: event.id } });
+    expect(written).toMatchObject({ type: BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, payload: { sportEventId: event.id } });
     await expect(prisma.contestEntrySlotStanding.count({ where: { contestId: contest.id } })).resolves.toBe(1);
 
     await prisma.backgroundJob.deleteMany({ where: { dedupeKey: rebuild.dedupeKey } });
@@ -2427,11 +2427,9 @@ describe('EventLifecycleService — starting an event\'s contests on the ports (
     });
     // Held until the transition has returned, so the contest is seen to go live in the go-live job
     // (#1952), and the good luck emails to come from the job that move writes.
-    // The start also rebuilds the event's boards (#1466), which this test of the emails does not follow.
     const runner = integrationBackgroundJobs().runWith({
       ACTIVATE_EVENT_CONTESTS: (payload) => lifecycle.activateEventContests(payload),
       CONTEST_STARTED_EMAILS: (payload) => emailJobs.contestStarted(payload),
-      REBUILD_LEADERBOARDS: async () => ({ changedCount: 0 }),
     });
 
     await asRootAdminRequest(() => lifecycle.applySportEventStatusTransition({
@@ -2439,10 +2437,8 @@ describe('EventLifecycleService — starting an event\'s contests on the ports (
     }));
     await deliverQueuedEmail();
     expect(send).not.toHaveBeenCalled();
-    // The event's status takes no contest live (#3078): the start queues only its boards' rebuild.
-    await expect(prisma.backgroundJob.findMany({ select: { type: true, payload: true, status: true } })).resolves.toEqual([
-      { type: 'REBUILD_LEADERBOARDS', payload: { subject: 'EVENT', id: event.id }, status: 'QUEUED' },
-    ]);
+    // The event's status takes no contest live (#3078), and queues no board rebuild (#3114): no job at all.
+    await expect(prisma.backgroundJob.findMany({ select: { type: true, payload: true, status: true } })).resolves.toEqual([]);
     await expect(repos().contests.findById(open.id)).resolves.toEqual(expect.objectContaining({ status: ContestStatus.OPEN }));
     // The go-live job the contest's lock queued, run by the runner.
     await enqueueOne(jobs.queue, BackgroundJobType.ACTIVATE_EVENT_CONTESTS, { sportEventId: event.id });

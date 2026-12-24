@@ -325,7 +325,6 @@ export function integrationContestService(prisma: PrismaClient = getAppPrisma(),
     fieldCache: integrationEventFieldCache,
     planEntitlements: wiring.planEntitlements ?? integrationPlanEntitlements(prisma),
     tiers: integrationTiers(prisma),
-    leaderboardRebuildJobs: integrationBackgroundJobs(prisma).queue,
     ...(wiring.email && { email: wiring.email }),
     ...(wiring.appBaseUrl !== undefined && { appBaseUrl: wiring.appBaseUrl }),
   });
@@ -614,6 +613,7 @@ export function integrationEventDerivations(
     slotStatuses: integrationSlotStatuses(prisma, { ...wiring, domainEvents }),
     competitions: integrationSeasonCompetitionStatuses(prisma),
     results: integrationEventResults(prisma, domainEvents),
+    schedule: integrationAdapters(prisma).sportEvents,
     scopeLocks: integrationAdapters(prisma).scopeLocks,
     unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
   }), { afterWrite: viaJobHandler, afterResults: viaJobHandler });
@@ -844,7 +844,6 @@ const TEST_APP_JOB_TYPES = [
   'RELEASE_SPORT_EVENT',
   'SETTLE_GAME_CONTESTS',
   'SETTLE_GAME_CONTEST',
-  'REBUILD_LEADERBOARDS',
   'RESOLVE_MAPPED_PARTICIPANT_FINDINGS',
   'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR',
   'CHECK_CHAMPIONSHIP_YEAR',

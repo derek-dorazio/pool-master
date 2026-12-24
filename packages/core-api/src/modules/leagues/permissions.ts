@@ -182,7 +182,7 @@ export function leagueOfContest(contestRepo: ContestRepository): LeagueResolver 
 
 /**
  * The same league, read from the contest's own row alone (#2089): for a route whose handler needs
- * no more of the contest, such as a leaderboard poll answered from its stored board, so the
+ * no more of the contest, such as a leaderboard poll answered from its kept board, so the
  * contest's Season, sport and covered slots are not read for the check.
  */
 export function leagueOfContestRow(contestRepo: ContestRepository): LeagueResolver {

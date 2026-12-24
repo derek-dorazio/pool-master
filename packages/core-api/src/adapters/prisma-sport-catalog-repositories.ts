@@ -840,6 +840,18 @@ export class PrismaSportEventRepository implements SportEventRepository {
     return forgettingReads(ReadMemoKey.sportEvent, () => (jobs.length > 0 ? this.prisma.$transaction(write) : write(this.prisma)));
   }
 
+  async findResultsVersions(ids: readonly string[]): Promise<{ sportEventId: string; resultsVersion: number }[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.sportEvent.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, resultsVersion: true } });
+    return rows.map((row) => ({ sportEventId: row.id, resultsVersion: row.resultsVersion }));
+  }
+
+  async markScheduleChanged(ids: readonly string[]): Promise<void> {
+    if (ids.length === 0) return;
+    // In the writer's unit of work, as the results version is (#3113, #3114).
+    await this.prisma.sportEvent.updateMany({ where: { id: { in: [...new Set(ids)] } }, data: { scheduleVersion: { increment: 1 } } });
+  }
+
   async markResultsChanged(ids: readonly string[], jobs: readonly BackgroundJobRequest[]): Promise<void> {
     if (ids.length === 0 && jobs.length === 0) return;
     // Always called in the writer's unit of work (the derivations' results step), so both writes are its.
@@ -1343,6 +1355,16 @@ export class PrismaSportEventRoundRepository implements SportEventRoundRepositor
       where: { sportEventId },
       include: ROUND_SLOT_INCLUDE,
       orderBy: { roundNumber: 'asc' },
+    });
+    return rows.map(toSportEventRound);
+  }
+
+  async findBySportEvents(sportEventIds: readonly string[]): Promise<SportEventRound[]> {
+    if (sportEventIds.length === 0) return [];
+    const rows = await this.prisma.sportEventRound.findMany({
+      where: { sportEventId: { in: [...new Set(sportEventIds)] } },
+      include: ROUND_SLOT_INCLUDE,
+      orderBy: [{ sportEventId: 'asc' }, { roundNumber: 'asc' }],
     });
     return rows.map(toSportEventRound);
   }

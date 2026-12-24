@@ -49,6 +49,7 @@ export function headToHeadSeatsOf(league: SportDataLeague, inWindow: (day: strin
       conferenceCode: conferenceOf.get(entry.player) ?? null,
       seed: seatSeedOf(event, entry),
       playIn: entry.playIn ?? null,
+      unseeded: null,
     })),
     seedGroupNames: Object.entries(event.seedGroupNames ?? {}).map(([seedGroupCode, name]) => ({ seedGroupCode, name })),
     playInLinks: (event.playInLinks ?? []).map((link) => ({ matchNumber: link.matchNumber, toSeedGroupCode: link.toSeedGroup, toSeed: link.toSeed })),
@@ -122,14 +123,20 @@ function gamesOf(event: SportDataEvent, match: SportDataMatch, one: string | nul
   if (match.games !== undefined && match.games.length > 0) {
     return match.games.map((game) => {
       const home = homeSideOf(game.sides);
-      const score = (side: number) => game.sides.find((each) => each.sideNumber === side)?.score ?? 0;
+      const sideOf = (side: number) => game.sides.find((each) => each.sideNumber === side);
+      const score = (side: number) => sideOf(side)?.score ?? 0;
+      const [homeShootout, awayShootout] = [sideOf(home)?.shootoutScore, sideOf(3 - home)?.shootoutScore];
       return {
         externalId: gameId(event, match.roundNumber, match.matchNumber, game.gameNumber),
         gameNumber: game.gameNumber,
         start: { at: new Date(game.scheduledAt).toISOString() },
         homeTeam: teamOn(home),
         awayTeam: teamOn(3 - home),
-        final: { homeScore: score(home), awayScore: score(3 - home) },
+        final: {
+          homeScore: score(home),
+          awayScore: score(3 - home),
+          ...(homeShootout !== undefined && awayShootout !== undefined && { shootout: { home: homeShootout, away: awayShootout } }),
+        },
       };
     });
   }

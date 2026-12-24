@@ -26,13 +26,13 @@ import {
   toContestEntryListResponse,
   toContestEntryResponse,
   toContestResponse,
-  toContestLeaderboardSnapshotResponse,
+  toContestLeaderboardReadResponse,
   toMyContestEntriesResponse,
 } from '../../mappers/contests.mapper';
 import { sendLeaderboard } from './leaderboard-etag';
-import { toBracketLeaderboardSnapshotResponse } from '../../mappers/bracket-leaderboard.mapper';
-import { toPickEmLeaderboardSnapshotResponse } from '../../mappers/pick-em-leaderboard.mapper';
-import { toSurvivorLeaderboardSnapshotResponse } from '../../mappers/survivor-leaderboard.mapper';
+import { toBracketLeaderboardReadResponse } from '../../mappers/bracket-leaderboard.mapper';
+import { toPickEmLeaderboardReadResponse } from '../../mappers/pick-em-leaderboard.mapper';
+import { toSurvivorLeaderboardReadResponse } from '../../mappers/survivor-leaderboard.mapper';
 import { createRequestContextLogger } from '../../core/logger';
 import { sendError, sendValidationIssues } from '../../core/error-handler';
 import { LEAGUE_PLANS } from '@poolmaster/shared/domain';
@@ -250,7 +250,7 @@ export function createContestHandlers(contestService: ContestService) {
     const userId = request.authUser?.userId as string;
     logger.debug({ contestId: request.params.contestId, userId, mine: request.query.mine === true, searched: Boolean(request.query.search) }, 'contest leaderboard route start');
     try {
-      const snapshot = await contestService.getLeaderboard(
+      const leaderboard = await contestService.getLeaderboard(
         request.params.contestId,
         userId,
         request.query.sportEventId,
@@ -259,11 +259,11 @@ export function createContestHandlers(contestService: ContestService) {
       logger.info({
         contestId: request.params.contestId,
         userId,
-        version: snapshot.version,
-        entryCount: snapshot.board.entries.length,
-        participantCount: snapshot.board.participants.length,
+        etag: leaderboard.etag,
+        entryCount: leaderboard.board.entries.length,
+        participantCount: leaderboard.board.participants.length,
       }, 'contest leaderboard route completed');
-      return sendLeaderboard(request, reply, snapshot, toContestLeaderboardSnapshotResponse);
+      return sendLeaderboard(request, reply, leaderboard, toContestLeaderboardReadResponse);
     } catch (err) {
       if (err instanceof ContestNotFoundError) {
         logger.warn({ contestId: request.params.contestId, userId }, 'contest leaderboard route missing contest');
@@ -291,8 +291,8 @@ export function createContestHandlers(contestService: ContestService) {
     logger.debug({ contestId: request.params.contestId, userId }, 'bracket leaderboard route start');
     try {
       const leaderboard = await contestService.getBracketLeaderboard(request.params.contestId, userId, { mine: request.query.mine });
-      logger.info({ contestId: request.params.contestId, userId, version: leaderboard.version, entryCount: leaderboard.board.entries.length }, 'bracket leaderboard route completed');
-      return sendLeaderboard(request, reply, leaderboard, toBracketLeaderboardSnapshotResponse);
+      logger.info({ contestId: request.params.contestId, userId, etag: leaderboard.etag, entryCount: leaderboard.board.entries.length }, 'bracket leaderboard route completed');
+      return sendLeaderboard(request, reply, leaderboard, toBracketLeaderboardReadResponse);
     } catch (err) {
       if (err instanceof ContestNotFoundError) {
         logger.warn({ contestId: request.params.contestId, userId }, 'bracket leaderboard route missing contest');
@@ -316,8 +316,8 @@ export function createContestHandlers(contestService: ContestService) {
     logger.debug({ contestId: request.params.contestId, userId }, 'pick\'em leaderboard route start');
     try {
       const leaderboard = await contestService.getPickEmLeaderboard(request.params.contestId, userId, { mine: request.query.mine });
-      logger.info({ contestId: request.params.contestId, userId, version: leaderboard.version, entryCount: leaderboard.board.entries.length, weekCount: leaderboard.board.weeks.length }, 'pick\'em leaderboard route completed');
-      return sendLeaderboard(request, reply, leaderboard, toPickEmLeaderboardSnapshotResponse);
+      logger.info({ contestId: request.params.contestId, userId, etag: leaderboard.etag, entryCount: leaderboard.board.entries.length, weekCount: leaderboard.board.weeks.length }, 'pick\'em leaderboard route completed');
+      return sendLeaderboard(request, reply, leaderboard, toPickEmLeaderboardReadResponse);
     } catch (err) {
       if (err instanceof ContestNotFoundError) {
         logger.warn({ contestId: request.params.contestId, userId }, 'pick\'em leaderboard route missing contest');
@@ -341,8 +341,8 @@ export function createContestHandlers(contestService: ContestService) {
     logger.debug({ contestId: request.params.contestId, userId }, 'survivor leaderboard route start');
     try {
       const leaderboard = await contestService.getSurvivorLeaderboard(request.params.contestId, userId, { mine: request.query.mine });
-      logger.info({ contestId: request.params.contestId, userId, version: leaderboard.version, entryCount: leaderboard.board.entries.length, weekCount: leaderboard.board.weeks.length }, 'survivor leaderboard route completed');
-      return sendLeaderboard(request, reply, leaderboard, toSurvivorLeaderboardSnapshotResponse);
+      logger.info({ contestId: request.params.contestId, userId, etag: leaderboard.etag, entryCount: leaderboard.board.entries.length, weekCount: leaderboard.board.weeks.length }, 'survivor leaderboard route completed');
+      return sendLeaderboard(request, reply, leaderboard, toSurvivorLeaderboardReadResponse);
     } catch (err) {
       if (err instanceof ContestNotFoundError) {
         logger.warn({ contestId: request.params.contestId, userId }, 'survivor leaderboard route missing contest');

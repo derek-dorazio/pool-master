@@ -57,9 +57,6 @@ const env = {
   // version-info.json, which the functional global setup writes (#180).
   POOLMASTER_ENVIRONMENT: process.env.POOLMASTER_ENVIRONMENT ?? 'test',
   LOG_LEVEL: process.env.LOG_LEVEL ?? 'warn',
-  // #1181 — the public reads (event pages, sport leagues, templates, sports) are not kept: the
-  // tests read an event page right after the event write that changes it.
-  PUBLIC_READ_CACHE_TTL_MS: process.env.PUBLIC_READ_CACHE_TTL_MS ?? '0',
 };
 
 const buildResult = run('npm', ['run', 'build', '--workspace', '@poolmaster/shared'], env);

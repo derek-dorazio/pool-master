@@ -12,9 +12,8 @@ import type { EventFieldCache } from '../events/event-field-cache';
 import type { EventFieldReads } from '../events/event-field-reader';
 import { ContestSettlementService, type ContestSettlementDeps } from './contest-settlement-service';
 import type { BracketStandingsReadDeps } from './bracket-standings';
-import { ContestService, type ContestServiceDeps, type StoredLeaderboard } from './service';
-import { readLeaderboardSnapshotMaxAgeMs } from './leaderboard-snapshots';
-import { JobLeaderboardRebuilds } from './leaderboard-rebuild-job-requests';
+import { ContestService, type ComputedLeaderboard, type ContestServiceDeps } from './service';
+import { InMemoryLeaderboardStore, readLeaderboardCacheMaxBoards, readLeaderboardCacheMaxStaleMs } from './leaderboard-cache';
 import type { DomainEvents } from '../domain-events';
 import type {
   BackgroundJobRepository,
@@ -26,7 +25,6 @@ import type {
   ContestEntrySlotStandingRepository,
   ContestEntryStandingRepository,
   ContestExpansionRepository,
-  ContestLeaderboardSnapshotRepository,
   FieldGameRepository,
   ContestRepository,
   ContestSquaresRepository,
@@ -56,7 +54,6 @@ export interface ContestPorts {
   readonly contestEntrySlotStandings: ContestEntrySlotStandingRepository;
   readonly contestEntryStandings: ContestEntryStandingRepository;
   readonly contestExpansions: ContestExpansionRepository;
-  readonly contestLeaderboardSnapshots: ContestLeaderboardSnapshotRepository<StoredLeaderboard>;
   readonly fieldGames: FieldGameRepository;
   readonly contests: ContestRepository;
   readonly gamePlayerScores: GamePlayerScoreRepository;
@@ -99,11 +96,12 @@ function createContestLeaderboardReadDeps(
   };
 }
 
-/** How old a stored leaderboard may be before a read computes it again (#1435). */
-const leaderboardSnapshotMaxAgeMs = readLeaderboardSnapshotMaxAgeMs(process.env);
+/** The leaderboard cache's two settings (#3114), read once at start-up. */
+const leaderboardCacheMaxStaleMs = readLeaderboardCacheMaxStaleMs(process.env);
+const leaderboardCacheMaxBoards = readLeaderboardCacheMaxBoards(process.env);
 
 export function createContestService(
-  ports: Pick<ContestPorts, 'bracketSeats' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contestExpansions' | 'contestLeaderboardSnapshots' | 'contests' | 'fieldGames' | 'gamePlayerScores' | 'leagueMemberships' | 'leagues' | 'participants' | 'pollRanks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'squads' | 'users'>,
+  ports: Pick<ContestPorts, 'bracketSeats' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contestExpansions' | 'contests' | 'fieldGames' | 'gamePlayerScores' | 'leagueMemberships' | 'leagues' | 'participants' | 'pollRanks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'squads' | 'users'>,
   logger: FastifyBaseLogger,
   options: {
     planEntitlements: PlanEntitlementsService;
@@ -111,11 +109,6 @@ export function createContestService(
     tiers: ContestServiceDeps['tiers'];
     /** The app's one event field cache, built in index.ts (#1163). */
     fieldCache: EventFieldCache;
-    /**
-     * The app's one job queue, built at the composition root (#3152). A stale stored board is
-     * rebuilt by a job; the queue stays here until #3114 turns that rebuild into a follow-up.
-     */
-    leaderboardRebuildJobs: ConstructorParameters<typeof JobLeaderboardRebuilds>[0];
     email?: EmailService;
     appBaseUrl?: string;
   },
@@ -141,11 +134,9 @@ export function createContestService(
     logger,
     email: options.email,
     appBaseUrl: options.appBaseUrl,
-    leaderboardSnapshots: ports.contestLeaderboardSnapshots,
-    leaderboardSnapshotMaxAgeMs,
-    // Stale stored boards that my entries or a cup's projection computed are rebuilt by a job
-    // (#1788), which the runner on any task claims on its next poll.
-    leaderboardRebuilds: new JobLeaderboardRebuilds(options.leaderboardRebuildJobs),
+    // The task's one store of boards (#3114): built here, once, with the one contest service.
+    leaderboardStore: new InMemoryLeaderboardStore<ComputedLeaderboard>(leaderboardCacheMaxBoards),
+    leaderboardCacheMaxStaleMs,
   });
 }
 

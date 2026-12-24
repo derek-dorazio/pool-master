@@ -9,7 +9,7 @@ import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOv
 import { SportEventParticipantService } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { expectDefined } from '../../support/expect-defined';
-import { eventRebuildJob, eventLiveStandingsJob } from '../../support/recording-leaderboard-rebuilds';
+import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
@@ -20,8 +20,8 @@ import { UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
 // The field's rules against an in-memory store: the one read every field screen uses,
 // seeding from the sport league, adding anyone, the all-or-none grid save, and removal.
 
-/** What an event's rebuild reaches: two contests with boards, in one league. */
-const BOARDS = { countContestsWithBoardsOnEvent: async () => ({ contests: 2, leagues: 1 }) };
+/** The boards a field row's move changes: two live or final contests on the event, in one league. */
+const CONTESTS = { countOnEvent: async () => ({ contests: 2, leagues: 1 }) };
 
 /** A field service that raises no override warning: what tests of other writes build it with. */
 const NO_FINDINGS = { raiseOverrideFlags: async () => undefined };
@@ -62,7 +62,7 @@ function setup(sportName: Sport = Sport.GOLF, status: SportEventStatus = SportEv
     participants: store.participantRepo(),
     matches: store.matchRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(),
     playerFieldRows: async ({ sportEventId }) => { rosterFollows.push(sportEventId); },
-    boards: BOARDS,
+    contests: CONTESTS,
     ...UNCONTENDED_SCOPE_LOCKS, derivations,
   }), viaAdmin(), { followSeats: viaJobHandler });
   return { store, service, sport, sportLeague, event, domainEvents, rosterFollows, overrides, raisedFlags };
@@ -128,7 +128,7 @@ describe('SportEventParticipantService — the field viewers share', () => {
       sportEvents: context.store.sportEventRepo(),
       field: context.store.fieldRepo(),
       participants: context.store.participantRepo(),
-      matches: context.store.matchRepo(), tiers: context.store.tierRepo(), valuations: context.store.valuationRepo(), playerFieldRows: async () => undefined, boards: BOARDS,
+      matches: context.store.matchRepo(), tiers: context.store.tierRepo(), valuations: context.store.valuationRepo(), playerFieldRows: async () => undefined, contests: CONTESTS,
       fieldCache,
       now: () => now,
     }), viaAdmin(), { followSeats: viaJobHandler });
@@ -297,7 +297,7 @@ describe('SportEventParticipantService — changing the field', () => {
     const updateMany = jest.spyOn(field, 'updateMany');
     const service = calledVia(new SportEventParticipantService({ now: () => new Date(), ...UNCONTENDED_SCOPE_LOCKS, derivations: recordingDerivations(), fieldCache: new ReadCache<SportEventParticipantView[]>(), ...overridesOver(store), findings: NO_FINDINGS,
       sportEvents: store.sportEventRepo(), field, participants: store.participantRepo(),
-      matches: store.matchRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(), playerFieldRows: async () => undefined, boards: BOARDS,
+      matches: store.matchRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(), playerFieldRows: async () => undefined, contests: CONTESTS,
     }), viaAdmin(), { followSeats: viaJobHandler });
     const same = store.addToField(event.id, store.addParticipant(sport.id, 'Same').id, { ranking: 4, oddsToWin: 20 });
     const moved = store.addToField(event.id, store.addParticipant(sport.id, 'Moved').id, { ranking: 5, oddsToWin: 30 });
@@ -446,7 +446,7 @@ describe('SportEventParticipantService.followSeats — a seats-fed draft\'s fiel
 
     expect(result).toEqual({ added: 1, removed: 1, kept: 0 });
     expect(store.field.filter((entry) => entry.sportEventId === event.id).map((entry) => entry.participantId).sort()).toEqual([oregon.id, ohioState.id].sort());
-    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id, SYSTEM_START), eventLiveStandingsJob(event.id, SYSTEM_START)]);
+    expect(store.backgroundJobs).toEqual([ eventLiveStandingsJob(event.id, SYSTEM_START)]);
   });
 
   it('removes only the teams it is told may leave, so one slot\'s seat write never takes off a team another slot is still to seat', async () => {
@@ -550,7 +550,7 @@ describe('SportEventParticipantService — the field comes from the feed (#2008)
 });
 
 describe('SportEventParticipantService — leaderboard rebuild (#1466)', () => {
-  it('writes the event\'s rebuild job with each field write (add, grid save, removal) and wakes the runner after each', async () => {
+  it('writes the event\'s live standings job with each field write (add, grid save, removal) and wakes the runner after each', async () => {
     const { store, service, sport, event, domainEvents } = setup();
     const guest = store.addParticipant(sport.id, 'Guest', { sportLeagueId: store.addSportLeague(sport.id, 'LIV Golf').id });
 
@@ -559,7 +559,7 @@ describe('SportEventParticipantService — leaderboard rebuild (#1466)', () => {
     await service.updateParticipants(event.id, [{ sportEventParticipantId: added.id, ranking: 3 }], ADMIN);
     await service.removeParticipant(event.id, added.id);
 
-    expect(store.backgroundJobs).toEqual(Array.from({ length: 3 }, () => [eventRebuildJob(event.id, adminStart()), eventLiveStandingsJob(event.id, adminStart())]).flat());
+    expect(store.backgroundJobs).toEqual(Array.from({ length: 3 }, () => [ eventLiveStandingsJob(event.id, adminStart())]).flat());
     expect(domainEvents.changedSportEventIds).toEqual([event.id, event.id, event.id]);
   });
 

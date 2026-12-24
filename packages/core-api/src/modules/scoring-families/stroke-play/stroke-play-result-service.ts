@@ -50,6 +50,7 @@ import type {
   FieldGameRepository,
   FieldGameWrite,
   FieldSideResult,
+  FieldSideResultWritten,
   FieldSideWrite,
   FieldStanding,
   FieldStandingWrite,
@@ -62,7 +63,7 @@ import type {
 import type { SyncWriteDetailRow, SyncWriteDiagnostics } from '../../ingestion/core/sync-write-diagnostics';
 import { emptySyncWriteDiagnostics, mergeSyncWriteDiagnostics, OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows } from '../../ingestion/core/sync-write-diagnostics';
 import type { ScoringFamilyEvent } from '../scoring-family-module';
-import type { SettledSlotCorrections } from '../settled-slot-corrections';
+import type { SettledSlotCorrections, SettledSlotsAsked } from '../settled-slot-corrections';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type FieldRowPlace, type StrokePlayRound } from '../../admin-overrides/fact-policies';
 import { eventPlaceIsFed } from '../event-place-source';
 import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
@@ -102,6 +103,15 @@ export interface GolfRoundValues {
   scoreToPar: number;
   thru: number | null;
   status: GolfRoundStatus;
+}
+
+/**
+ * What a root admin's round entry read under the event's lock before it asked the write (#3731):
+ * the event's round, and the change's settled slots. The write reads neither a second time.
+ */
+export interface RoundEntryRead {
+  round: SportEventRound;
+  settled: SettledSlotsAsked | null;
 }
 
 export interface GolfRoundScorePatch {
@@ -301,6 +311,7 @@ export class StrokePlayResultService {
       cancelled = false,
       feed,
       direct,
+      settled,
     }: {
       final?: boolean;
       cancelled?: boolean;
@@ -312,10 +323,12 @@ export class StrokePlayResultService {
        * as the feed's (#3502). Who writes it, and when.
        */
       direct?: { source: FactSource; at: Date };
+      /** The change's settled slots, read by the root admin's entry under the event's lock before it asked the write (#3731). */
+      settled?: SettledSlotsAsked | null;
     } = {},
-  ): Promise<{ diagnostics: SyncWriteDiagnostics; wrote: EventWrite[]; results: ResultChange[]; overrideFlags: AdminOverrideFlagRaise[]; closedOverrideIds: string[] }> {
+  ): Promise<{ diagnostics: SyncWriteDiagnostics; wrote: EventWrite[]; results: ResultChange[]; overrideFlags: AdminOverrideFlagRaise[]; closedOverrideIds: string[]; sideResults: readonly FieldSideResultWritten[] }> {
     // A tick that sends no round and no call on the tournament has nothing to write or to read.
-    if (writes.length === 0 && !final && !cancelled) return { diagnostics: emptySyncWriteDiagnostics(), wrote: [], results: [], overrideFlags: [], closedOverrideIds: [] };
+    if (writes.length === 0 && !final && !cancelled) return { diagnostics: emptySyncWriteDiagnostics(), wrote: [], results: [], overrideFlags: [], closedOverrideIds: [], sideResults: [] };
     // The event's lock before anything the write is decided on is read (#3113): two writers of
     // one event's rounds come one after the other, each with its own results version.
     await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
@@ -323,7 +336,7 @@ export class StrokePlayResultService {
     // the slot completes on it with what was played, unless every round was cancelled. The feed
     // repeats it on every tick after; only its first call is news.
     const feedFinal = (final || cancelled) && !(await this.deps.fieldGames.hasFeedFinal(sportEventId));
-    if (writes.length === 0 && !feedFinal && !cancelled) return { diagnostics: emptySyncWriteDiagnostics(), wrote: [], results: [], overrideFlags: [], closedOverrideIds: [] };
+    if (writes.length === 0 && !feedFinal && !cancelled) return { diagnostics: emptySyncWriteDiagnostics(), wrote: [], results: [], overrideFlags: [], closedOverrideIds: [], sideResults: [] };
     // The feed's write reads the rounds' standing overrides before the stored rounds, under the event's lock in the
     // batch's unit of work (#3501): no root admin's entry comes between this read, the stored
     // rounds read next, and the write. One read, however many golfers.
@@ -352,7 +365,7 @@ export class StrokePlayResultService {
     const changed = planned.filter((plan) => plan.disposition !== 'UNCHANGED');
     // A round written or corrected in a slot that has settled leaves its contests' standings behind:
     // raised before the write (SettledSlotCorrections says why).
-    await this.deps.settledSlots.raiseIfSettled(sportEventId, changed.map((plan) => plan.write.round.slot.seasonSlotId));
+    await this.deps.settledSlots.raiseIfSettled(sportEventId, [...new Set(changed.map((plan) => plan.write.round.slot.seasonSlotId))], [], settled ?? undefined);
 
     const asOf = this.deps.now();
     // The event's results as they stand after the write: every golfer's rounds, by field row.
@@ -403,9 +416,10 @@ export class StrokePlayResultService {
       : direct === undefined ? undefined : unheldFactsWriteOf(direct.source, direct.at);
     // The write's results changed; an override's effect alone changes none (#3113).
     const resultsChanged = games.length > 0 || changedStandings.length > 0 || feedFinal || cancelUnfinished;
+    let sideResults: readonly FieldSideResultWritten[] = [];
     if (resultsChanged || decided.effects.length > 0) {
       // The event's new results version, with what follows it, is the caller's results step (#3113).
-      await this.deps.fieldGames.applyResults(sportEventId, {
+      ({ sideResults } = await this.deps.fieldGames.applyResults(sportEventId, {
         games,
         standings: changedStandings,
         // Read above under the event's lock: the write reads them no second time.
@@ -415,7 +429,7 @@ export class StrokePlayResultService {
         ...(feedFinal && { feedFinalAt: asOf }),
         ...(cancelUnfinished && { cancelUnfinished }),
         ...(enterableFacts !== undefined && { enterableFacts }),
-      });
+      }));
     }
 
     const changedStandingIds = new Set(changedStandings.map((write) => write.sportEventParticipantId));
@@ -441,7 +455,7 @@ export class StrokePlayResultService {
         after: comparableStanding(after),
       };
     });
-    return { overrideFlags: decided.flags, closedOverrideIds: decided.effects.flatMap((effect) => (effect.effect === 'CLOSE' ? [effect.overrideId] : [])), diagnostics: mergeSyncWriteDiagnostics([summarizeSyncWriteRows(roundRows), summarizeSyncWriteRows(standingRows), summarizeSyncWriteRows(decided.rows)]), wrote: [
+    return { sideResults, overrideFlags: decided.flags, closedOverrideIds: decided.effects.flatMap((effect) => (effect.effect === 'CLOSE' ? [effect.overrideId] : [])), diagnostics: mergeSyncWriteDiagnostics([summarizeSyncWriteRows(roundRows), summarizeSyncWriteRows(standingRows), summarizeSyncWriteRows(decided.rows)]), wrote: [
       ...(statusMoved ? [EventWrite.MATCH_STATUS_MOVED] : []),
       // The call-off cancels the rounds still unfinished, and a score on a called-off round takes it
       // back out: either moves what its slot's lock reads.
@@ -522,9 +536,11 @@ export class StrokePlayResultService {
   /**
    * Single-cell correction of one golfer's round. Unpatched values keep what was recorded. A
    * correction that would create the round must carry strokes and to par, because the server
-   * never fills either in (#116, #398).
+   * never fills either in (#116, #398). A root admin's entry passes what it read under the event's
+   * lock (`read`), which the write reads no second time (#3731). Answers the golfer's side result as
+   * written: null where the round was the one stored, and nothing was written.
    */
-  async updateRoundScore(sportEventId: string, roundNumber: number, sportEventParticipantId: string, patch: GolfRoundScorePatch, source: HandSource): Promise<void> {
+  async updateRoundScore(sportEventId: string, roundNumber: number, sportEventParticipantId: string, patch: GolfRoundScorePatch, source: HandSource, read?: RoundEntryRead): Promise<{ sideResultId: string | null }> {
     await this.requireGolfScoredEvent(sportEventId);
     const entry = await this.deps.field.findById(sportEventParticipantId);
     if (!entry || entry.sportEventId !== sportEventId) {
@@ -534,7 +550,7 @@ export class StrokePlayResultService {
         404,
       );
     }
-    const round = await this.requireRound(sportEventId, roundNumber);
+    const round = read?.round.roundNumber === roundNumber ? read.round : await this.requireRound(sportEventId, roundNumber);
     const existing = (await this.deps.fieldGames.findResults(sportEventId))
       .find((result) => result.sportEventParticipantId === sportEventParticipantId && result.roundNumber === roundNumber);
     const before = existing ? roundValuesOf(existing) : null;
@@ -549,7 +565,7 @@ export class StrokePlayResultService {
     }
     const thru = patch.thru !== undefined ? patch.thru : before?.thru ?? null;
     requireThruWithinRound(round, patch.thru ?? null);
-    const { wrote, results } = await this.writeRounds(sportEventId, [{
+    const { wrote, results, sideResults } = await this.writeRounds(sportEventId, [{
       sportEventParticipantId,
       round,
       strokes,
@@ -559,8 +575,10 @@ export class StrokePlayResultService {
       // Left out, the golfer's cut and the round's finish keep what is stored.
       missedCut: patch.missedCut ?? null,
       completedAt: patch.completedAt ? new Date(patch.completedAt) : null,
-    }], { direct: { source, at: this.deps.now() } });
+    }], { direct: { source, at: this.deps.now() }, settled: read?.settled ?? null });
     await this.deps.derivations.afterWrite([sportEventId], wrote, [], results);
+    const written = sideResults.find((each) => each.sportEventParticipantId === sportEventParticipantId && each.roundNumber === roundNumber);
+    return { sideResultId: written?.sideResultId ?? null };
   }
 
   /**

@@ -202,6 +202,26 @@ fields @timestamp, level, service, action, msg, data.providerId, data.sport, dat
 | limit 200
 ```
 
+### Units of work that hold locks too long
+
+Every write route, job and sweep runs in a unit of work, one transaction. One that stays open
+3 seconds or longer logs a warning, `unitOfWork.slow`, when it ends (`SLOW_UNIT_OF_WORK_MS`,
+#3739). A write route waits 5 seconds for a row lock, so a unit that nears that is about to make
+a person's write behind it answer 503 `BUSY_TRY_AGAIN`. `data.entry` is `route`, `job` or
+`sweep`; `data.name` is the route's method and pattern, the job's type or the sweep's label;
+a job in parts adds `data.part`, and a job adds `data.jobId` and its `data.sportLeagueId` or
+`data.sportEventId`.
+
+```sql
+fields @timestamp, data.entry, data.name, data.part, data.durationMs, data.sportEventId, data.sportLeagueId, data.jobId
+| filter action = "unitOfWork.slow"
+| sort data.durationMs desc
+| limit 100
+```
+
+A name that keeps appearing is a unit to split into parts or make quicker
+(`rules/architecture-rules.md` §5 *What shares a transaction*).
+
 ### Find repeated invalid branches
 
 ```sql

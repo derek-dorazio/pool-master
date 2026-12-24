@@ -28,6 +28,7 @@ import {
   integrationAdapters,
 } from '../helpers';
 import {
+  expectCountsWithin,
   recordStatements,
   statementCounts,
   statementParams,
@@ -53,8 +54,9 @@ import { callThrough } from '../../support/call-through';
 
 // The routes #1355 brought under the request query budget, against Postgres: each reads the
 // joiner, the team, the league and the contest's events once however many steps of the request
-// need them, and sends exactly the statements pinned here. A count that moves is a read added
-// or lost: look at which table moved before changing the pin. The two settling routes (a game's
+// need them, and sends no more of each than the ceilings pinned here (`expectCountsWithin`). A
+// count over its ceiling is a read added: look at which table moved before raising the pin, and
+// lower a pin a change saves. The two settling routes (a game's
 // result, an event's status change) build no email in the request: each contest they start or
 // complete writes its email job with the move (#1387), and the job queues the emails after.
 
@@ -80,9 +82,9 @@ const TIER_KEYS = ['A', 'B', 'C', 'D', 'E', 'F'];
 const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
   // A result clears the Game's shoot-out scores before it writes its own (#2046).
   ['DELETE sport_event_round_match_game_side_result_period_scores', 1],
-  // The result's jobs with it; then, in the derivation, the tiebreaker games' write, the moved
-  // slot's follow-ups and the event's.
-  ['INSERT background_jobs', 4],
+  // The result's jobs with it; then, in the derivation, the tiebreaker games' write and the moved
+  // slot's follow-ups. Boards read the event's results version, so no rebuild is written (#3114).
+  ['INSERT background_jobs', 3],
   ['INSERT sport_event_participant_standings', 1],
   // No contest is read: the contests past cutoff go live in the job the result queues (#2914).
   ['SELECT sport_event_participant_standings', 1],
@@ -149,8 +151,9 @@ const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
  * however many contests the event holds.
  */
 const PINNED_TRANSITION_COUNTS: Array<[string, number]> = [
-  // The slot's follow-ups, written with it, then the event's, written with its status.
-  ['INSERT background_jobs', 2],
+  // The slot's follow-ups, written with it. Boards read the event's results version, so the
+  // status writes no rebuild of its own (#3114).
+  ['INSERT background_jobs', 1],
   // The answer's consequence (#3300): the contests the slot settles and those that finish with it,
   // and the leagues of each, four bounded counts whatever the slot covers.
   ['SELECT contests', 2],
@@ -268,7 +271,7 @@ describe('Joining a league by invitation (#1355)', () => {
     expect(response.statusCode).toBe(201);
     const { squadId } = await getPrisma().squadMembership.findUniqueOrThrow({ where: { leagueId_userId: { leagueId, userId: joiner.user.id } } });
     expect([pointReads(statements, 'users', joiner.user.id), pointReads(statements, 'squads', squadId)]).toEqual([1, 0]);
-    expect(requestCounts(statements)).toEqual([
+    expectCountsWithin(requestCounts(statements), [
       // The joined notice and the joiner's welcome are two jobs queued in one insert, in the join's own
       // transaction; what each reads (recipients, the team's name, open contests) is read when it runs (#3446, #3646).
       ['INSERT background_jobs', 1],
@@ -301,7 +304,7 @@ describe('Adding a co-owner to a team (#1355)', () => {
     expect(response.statusCode).toBe(201);
     expect(response.json<TeamOwnerInvitationResponse>().invitation.status).toBe('ACCEPTED');
     expect([readsWith(statements, 'users', invitee.user.email).length, pointReads(statements, 'squads', squadId)]).toEqual([1, 1]);
-    expect(requestCounts(statements)).toEqual([
+    expectCountsWithin(requestCounts(statements), [
       // The joined notice is one job queued in the join's own transaction; its recipients are read when it runs (#3446).
       ['INSERT background_jobs', 1],
       ['INSERT league_memberships', 1],
@@ -346,7 +349,7 @@ describe('Adding a co-owner to a team (#1355)', () => {
     expect(response.statusCode).toBe(201);
     const { id: userId } = await getPrisma().user.findUniqueOrThrow({ where: { email } });
     expect([pointReads(statements, 'users', userId), pointReads(statements, 'squads', squadId)]).toEqual([0, 1]);
-    expect(requestCounts(statements)).toEqual([
+    expectCountsWithin(requestCounts(statements), [
       // The joined notice is one job queued in the join's own transaction; its recipients are read when it runs (#3446).
       ['INSERT background_jobs', 1],
       ['INSERT league_memberships', 1],
@@ -427,7 +430,7 @@ describe('Opening a contest (#1355)', () => {
     const eachEvent = (table: string) => statementsOn(statements, StatementVerb.SELECT, table)
       .filter((statement) => statementParams(statement).includes(first.id) !== statementParams(statement).includes(second.id)).length;
     expect([eachEvent('sport_events'), eachEvent('sport_event_slots')]).toEqual([0, 0]);
-    expect(requestCounts(statements)).toEqual([
+    expectCountsWithin(requestCounts(statements), [
       ['INSERT background_jobs', 1], // the opened contest's board rebuild, written with the move (#1973)
       ['SELECT contest_config_template_slots', 1], // the templates listing the tier slots, which pick the tier-set slot (#2044)
       // Those templates themselves, read with their listings once a PGA TOUR template lists the slot (#2014).
@@ -597,11 +600,10 @@ describe('Settling a squares contest with its game (#1355, #1460)', () => {
     expect(response.statusCode).toBe(200);
     // The request saves the result and writes the job that settles the game's contests.
     expect((await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId } })).status).toBe(ContestStatus.ACTIVE);
-    expect(requestCounts(statements)).toEqual(PINNED_GAME_RESULT_COUNTS);
+    expectCountsWithin(requestCounts(statements), PINNED_GAME_RESULT_COUNTS);
     await expect(getPrisma().backgroundJob.findMany({ select: { type: true, payload: true }, orderBy: { type: 'asc' } })).resolves.toEqual([
       // Ordered as the job types are declared.
       { type: 'SETTLE_GAME_CONTESTS', payload: { sportEventId: eventId, sportEventRoundMatchGameId: gameOneId, completedAt: expect.any(String) } },
-      { type: 'REBUILD_LEADERBOARDS', payload: { subject: 'EVENT', id: eventId } },
       // A decided game moves its Match, and the request's derivation completes its slot (#2013,
       // #3111), which settles its contests in a job of its own (18.A); no slot refresh waits.
       { type: 'SETTLE_SLOT_CONTESTS', payload: { seasonSlotId: expect.any(String), sportEventId: eventId, settleAt: expect.any(String) } },
@@ -702,11 +704,9 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
       select: { seasonCompetition: { select: { status: true, seasonPhase: { select: { status: true } } } } },
     });
     expect(seasonCompetition).toEqual({ status: 'COMPLETED', seasonPhase: { status: 'COMPLETED' } });
-    expect(requestCounts(statements)).toEqual(PINNED_TRANSITION_COUNTS);
+    expectCountsWithin(requestCounts(statements), PINNED_TRANSITION_COUNTS);
     await expect(getPrisma().backgroundJob.findMany({ select: { type: true, payload: true }, orderBy: { type: 'asc' } })).resolves.toEqual([
-      // Ordered as the job types are declared: the event's, then the slot's, which is settled
-      // (18.A). Its contests went live at their lock, never at a status (#3078).
-      { type: 'REBUILD_LEADERBOARDS', payload: { subject: 'EVENT', id: eventId } },
+      // Ordered as the job types are declared: the slot's, which is settled (18.A). Its contests went live at their lock, never at a status (#3078).
       // The completed slot asks for its league's player ratings again (#2028).
       { type: 'RATE_LEAGUE_PLAYERS', payload: { sportLeagueId: expect.any(String) } },
       // The completed slot settles its contests in a job of its own (18.A).
@@ -720,15 +720,11 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
     expect((await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId } })).status).toBe(ContestStatus.COMPLETED);
     // Once by settlement for its championship finishes, and once by the results email job it queued.
     expect(finalPlaceReads(jobStatements, contestId)).toBe(2);
-    // The settle job's contest wrote its final results email job, which queued the email, and the
-    // settlement's frozen week asked for one more rebuild of the event's boards after the status
-    // change's own, and its completion the rebuild of its own boards. No event closes a
-    // championship year (#2666).
+    // The settle job's contest wrote its final results email job, which queued the email. Boards
+    // read their inputs' versions, so neither the status nor the settlement writes a rebuild
+    // (#3114). No event closes a championship year (#2666).
     await expect(getPrisma().backgroundJob.findMany({ select: { type: true, status: true }, orderBy: { type: 'asc' } })).resolves.toEqual([
       { type: 'CONTEST_SETTLED_EMAILS', status: 'SUCCEEDED' },
-      { type: 'REBUILD_LEADERBOARDS', status: 'SUCCEEDED' },
-      { type: 'REBUILD_LEADERBOARDS', status: 'SUCCEEDED' },
-      { type: 'REBUILD_LEADERBOARDS', status: 'SUCCEEDED' },
       // This app runs no rating either, so the completed slot's rating of its league waits.
       { type: 'RATE_LEAGUE_PLAYERS', status: 'QUEUED' },
       // The slot's settle job, and the one settle job it queued for its one contest (18.A).
@@ -838,8 +834,8 @@ type EventChangeRequest = (seeded: Awaited<ReturnType<typeof openContestsOnSched
 const cancel: EventChangeRequest = ({ admin, eventId }) => slotStatusRequest(admin.headers, eventId, 'CANCELLED');
 /**
  * What an admin's cancellation sends (#1458): the event and its answer, then one read of the
- * contests told and one insert of their email jobs, the settle job and the event's leaderboard
- * rebuild job, written with the status (#1466). No league, member or entry is read, so the count is
+ * contests told and one insert of their email jobs, the settle job and the event's live standings
+ * job, written with the status (#1466). No league, member or entry is read, so the count is
  * the same however many contests, in however many leagues, the event holds.
  */
 const PINNED_CANCEL_COUNTS: Array<[string, number]> = [

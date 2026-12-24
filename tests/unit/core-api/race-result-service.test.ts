@@ -7,6 +7,7 @@ import {
 } from '../../../packages/core-api/src/modules/scoring-families/finish-position/race-result-service';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import type { RaceSessionUpdate } from '@poolmaster/shared/dto';
+import type { FieldGameRepository } from '@poolmaster/shared/db';
 import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
 import { expectDefined } from '../../support/expect-defined';
 import { UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
@@ -29,7 +30,7 @@ let playedSessionTypes: string[] = ['Race'];
 /** The root admin overrides of runners' results standing when the feed writes: none unless a test enters one. */
 let standingResults: StandingAdminOverride[] = [];
 
-async function setup(sport: Sport = Sport.HORSE_RACING, settledSlots: Pick<typeof NO_SETTLED_SLOTS.settledSlots, 'raiseIfSettled'> = NO_SETTLED_SLOTS.settledSlots) {
+async function setup(sport: Sport = Sport.HORSE_RACING, settledSlots: Pick<typeof NO_SETTLED_SLOTS.settledSlots, 'raiseIfSettled'> = NO_SETTLED_SLOTS.settledSlots, fieldGamesOf: (repo: FieldGameRepository) => FieldGameRepository = (repo) => repo) {
   const store = new InMemorySportEvents();
   const sportRow = store.addSport(sport);
   const event = store.addEvent({ sport });
@@ -46,7 +47,7 @@ async function setup(sport: Sport = Sport.HORSE_RACING, settledSlots: Pick<typeo
     storesRaceResults: eventStoresRaceResults,
     field: store.fieldRepo(),
     mappings: store.mappingRepo(),
-    fieldGames: store.fieldGameRepo(),
+    fieldGames: fieldGamesOf(store.fieldGameRepo()),
     rounds: store.roundRepo(),
     sessionTypes: { findEventPlayedSessions: async () => ({ every: false, types: new Set(playedSessionTypes) }) },
     ...UNCONTENDED_SCOPE_LOCKS,
@@ -257,6 +258,20 @@ describe('RaceResultService — the feed\'s race sessions (#2045)', () => {
 
     expect(store.fieldSideRows.find((each) => each.sportEventParticipantId === comet.id)?.status).toBe(GameSideStatus.DID_NOT_FINISH);
     expect(outcome.overrideFlags.map((flag) => flag.overrideId)).toEqual(['override-bolt']);
+  });
+
+  it('answers the side result id its write gave the corrected runner, and fails rather than answer one when the write names no row for the runner (#3731)', async () => {
+    const { store, service, event } = await setup(Sport.AUTO_RACING);
+    await service.persistSessionUpdatesForSportEvent(event.id, [session()], PROVIDER);
+    const bolt = expectDefined(store.fieldSideRows[1]);
+    const written = await service.correctResult(event.id, bolt, { status: GameSideStatus.FINISHED, position: 3 }, { kind: 'ADMIN', userId: 'admin-1', note: 'Placed third.' }, NOW);
+    expect(written.sideResultId).toBe(store.fieldSideRows.find((each) => each.sportEventParticipantId === bolt.sportEventParticipantId)?.sideResultId);
+
+    const silent = await setup(Sport.AUTO_RACING, undefined, (repo) => ({ ...repo, applyResults: async (...args) => { await repo.applyResults(...args); return { sideResults: [] }; } }));
+    await silent.service.persistSessionUpdatesForSportEvent(silent.event.id, [session()], PROVIDER);
+    const silentBolt = expectDefined(silent.store.fieldSideRows[1]);
+    await expect(silent.service.correctResult(silent.event.id, silentBolt, { status: GameSideStatus.FINISHED, position: 3 }, { kind: 'ADMIN', userId: 'admin-1', note: 'Placed third.' }, NOW))
+      .rejects.toThrow('was not answered by its write');
   });
 
   it('refuses a correction of a side the race\'s Game does not have with 404 EVENT_PARTICIPANT_NOT_FOUND, writing nothing', async () => {

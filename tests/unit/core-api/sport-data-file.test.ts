@@ -286,7 +286,7 @@ describe('sport data bracket', () => {
   interface BracketFile {
     testData: boolean;
     scope: { contents: string[] };
-    sportLeagues: Array<{ events: Array<{ rounds?: number; field: Array<{ player: string; seed?: number; seedGroup?: string; playIn?: { matchNumber: number; sideNumber: number }; oddsToWin?: number; rounds?: number[] }>; matches: BracketMatch[] }> }>;
+    sportLeagues: Array<{ events: Array<{ rounds?: number; field: Array<{ player: string; seed?: number; seedGroup?: string; playIn?: { matchNumber: number; sideNumber: number }; unseeded?: { slotKey: string; matchNumber: number; sideNumber: number }; oddsToWin?: number; rounds?: number[] }>; matches: BracketMatch[] }> }>;
   }
 
   function bracketFile(): BracketFile {
@@ -414,6 +414,28 @@ describe('sport data bracket', () => {
       'NCAA Men, Tournament: a play-in link is for match 2, which no field entry starts in.',
       'NCAA Men, Tournament: play-in match 2\'s winner goes to the seat of REGION_1 16, which ncaa-vermont holds.',
     ]);
+  });
+
+  it('reads a play-in game whose event states no winner links at all, leaving them to the league\'s definition, which the loader then checks (#3695)', () => {
+    const file = playInFile();
+    const [event] = file.sportLeagues[0].events;
+    delete event.playInLinks;
+
+    const [read] = parseSportDataFile(file).sportLeagues[0].events;
+    expect([read.playInLinks, read.field.filter((entry) => entry.playIn !== undefined).map((entry) => entry.player)]).toEqual([undefined, ['ncaa-texas', 'ncaa-xavier']]);
+  });
+
+  it('reads an unseeded place by slot, match and side with no seed line, and refuses one that also carries a seed, a seed group or a play-in game (#3695)', () => {
+    const file = bracketFile();
+    const [event] = file.sportLeagues[0].events;
+    const unseeded = { slotKey: 'ROUND_OF_64', matchNumber: 1, sideNumber: 2 };
+    Object.assign(expectDefined(event.field[1]), { seed: undefined, unseeded });
+    expect(parseSportDataFile(file).sportLeagues[0].events[0].field.filter((entry) => entry.unseeded !== undefined).map((entry) => [entry.player, entry.unseeded, entry.seed])).toEqual([
+      [expectDefined(event.field[1]).player, unseeded, undefined],
+    ]);
+
+    Object.assign(expectDefined(event.field[1]), { seed: 16 });
+    expect(problemsOf(file)).toContain(`NCAA Men, Tournament: ${expectDefined(event.field[1]).player} holds an unseeded place, so it has no seed, seedGroup or playIn of its own.`);
   });
 
   it('refuses a bracket the scope\'s contents leave out, and BRACKET without FIELDS', () => {

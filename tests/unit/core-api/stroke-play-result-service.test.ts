@@ -10,7 +10,7 @@ import { StrokePlayResultService, type GolfRoundScorePatch, type StrokePlayResul
 import { eventStoresGolfRoundScores } from '../../../packages/core-api/src/modules/scoring-families/golf-round-scores';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { fakeLogger } from '../../support/fake-logger';
-import { eventRebuildJob, eventLiveStandingsJob } from '../../support/recording-leaderboard-rebuilds';
+import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
@@ -962,13 +962,13 @@ describe('StrokePlayResultService — provider sync', () => {
 });
 
 describe('StrokePlayResultService — leaderboard rebuild (#1466)', () => {
-  it('writes the event\'s leaderboard rebuild job with the results, and wakes the runner after it', async () => {
+  it('writes the event\'s live standings job with the results, and wakes the runner after it', async () => {
     const { store, service, event, anaEntry, domainEvents } = setup();
 
     await enterRound(store, service, event.id, 1, [{ participantId: anaEntry.participantId, ...row() }]);
 
     // The round's Game moved, so its slot's status is refreshed with it (#2013).
-    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id, adminStart()), eventLiveStandingsJob(event.id, adminStart())]);
+    expect(store.backgroundJobs).toEqual([ eventLiveStandingsJob(event.id, adminStart())]);
     expect(domainEvents.changedSportEventIds).toEqual([event.id]);
   });
 

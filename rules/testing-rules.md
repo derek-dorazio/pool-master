@@ -1161,13 +1161,19 @@ that, and it caught nothing. Two kinds of browser test earn their place:
 
 **Data strategy:**
 - E2E tests must create their own data through real UI flows whenever possible (register → create league → invite → etc.).
-- A screen-matches-API spec is not testing the setup flow, so it seeds its rows (a contest of each type in each state) through the API or the test-data loader in `beforeAll`, never the UI.
+- A screen-matches-API spec is not testing the setup flow, so it seeds its rows (a contest of each type in each state) through the API in `beforeAll`, on the loaded events, never the UI.
 
-**Two phases over the loaded world** (#3587). The local stack's browser suite plays on one loaded
-world: the test data files the CI job loads through the admin API. Phase one is every spec that
+**Two phases over the loaded world** (#3587, #3291). The local stack's browser suite plays on one
+loaded world: the committed test data sets the CI job's load step sends through the sender, one set
+per league, each event released as its field loads (`--release`). No spec builds an event, a field,
+tiers or prices by hand, and none uses a test event: a spec names the loaded event it plays by the
+id its documents give it (`e2e/helpers/loaded-world.ts`), and reads what it expects (teams, games,
+tiers, prices) from the API or the set, never types it again. Phase one is every spec that
 only adds its own rows to the loaded events (leagues, contests, entries, members); it runs in
 parallel. Phase two is every spec that moves a loaded event or Game forward (starts, finishes or
-corrects it). Its file name ends `.moves-world.e2e.ts`, which puts it in the `moves-world`
+corrects it): it plays by sending the set's later documents through the same sender, each game or
+slot it reaches restated as started a moment ago by the package's one function (`playedThrough`),
+never by a clock, a kickoff route or a hand result. Its file name ends `.moves-world.e2e.ts`, which puts it in the `moves-world`
 Playwright project: it runs after phase one and only when phase one passes, on one worker, in file
 order. There is no third phase. A phase-two spec only moves time forward, uses only contests and
 entries it made itself (never a phase-one spec's leftovers), and states the world it needs at its

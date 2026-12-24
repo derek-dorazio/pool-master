@@ -1056,8 +1056,12 @@ describe('SYNC_EVENT_BOX_SCORES job', () => {
   });
 });
 
-/** The statements of a stat list's entry on a real event (#3284), pinned: however many stats it names. 38 since main read every event with its includes joined (was 52). */
-const PINNED_STAT_LIST_ENTRY = 38;
+/**
+ * The most statements a stat list's entry on a real event sends (#3284), however many stats it
+ * names: a ceiling (testing-rules §9B). 38 since main read every event with its includes joined
+ * (was 52); 37 once its unit remembered the event's lock, taken by the entry and again by its writer (#3731).
+ */
+const STAT_LIST_ENTRY_CEILING = 37;
 
 describe('a player\'s box score stat a root admin enters on a real event (#3284)', () => {
   /** A real week with one Chiefs player whose first read sends 3 touchdowns and 291 yards, a root admin, and the entry and removal routes. */
@@ -1240,7 +1244,7 @@ describe('a player\'s box score stat a root admin enters on a real event (#3284)
     await expect(getPrisma().sportEvent.findUnique({ where: { id: event.id } })).resolves.toBeNull();
   });
 
-  it('enters a list of stats in a pinned count of statements, the same for 2 stats as for every stat the feed never sent: every stat\'s override is recorded in one call', async () => {
+  it('enters a list of stats in at most a ceiling of statements, the same for 2 stats as for every stat the feed never sent: every stat\'s override is recorded in one call', async () => {
     const statementsOf = async (stats: readonly SportStat[]) => {
       const { enter } = await enteredWeek();
       const { result, statements } = await recordStatements(() => enter(stats.map((stat) => ({ stat, value: 1 }))));
@@ -1253,7 +1257,7 @@ describe('a player\'s box score stat a root admin enters on a real event (#3284)
     const all = await statementsOf(unsent);
 
     expect(unsent.length).toBeGreaterThan(10);
-    expect(two.length).toBe(PINNED_STAT_LIST_ENTRY);
+    expect(two.length).toBeLessThanOrEqual(STAT_LIST_ENTRY_CEILING);
     expect(all.length).toBe(two.length);
   });
 });

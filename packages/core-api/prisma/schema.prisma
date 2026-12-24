@@ -247,7 +247,6 @@ enum PrismaBackgroundJobType {
   CONTEST_SETTLED_EMAILS
   CONTEST_EVENT_CHANGED_EMAILS
   SETTLE_GAME_CONTESTS
-  REBUILD_LEADERBOARDS
   SYNC_LEAGUE_EVENTS
   RELEASE_SPORT_EVENT
   VALUE_SYNCED_FIELD
@@ -3438,7 +3437,6 @@ model Contest {
   squadFinishes          ContestSquadFinish[]
   expansions             ContestExpansion[]
   payments               LeaguePayment[]
-  leaderboardSnapshots   ContestLeaderboardSnapshot[]
 
   emailSubjects             EmailSubjectContest[]
   emailSubjectEvents        EmailSubjectContestEvent[]
@@ -3777,7 +3775,6 @@ model ContestSeasonSlot {
   pendingDrawReceipts  ContestDraw[]                    @relation("ContestDrawReceiptsPending")
   entrySlots           ContestEntrySlot[]
   entrySlotStandings   ContestEntrySlotStanding[]
-  leaderboardSnapshots ContestLeaderboardSnapshot[]
 
   emailSubjectCountdowns   EmailSubjectContestSlotCountdown[]
   emailSubjectContestSlots EmailSubjectContestSlot[]
@@ -4540,55 +4537,6 @@ model ContestEntrySlotStanding {
   @@map("contest_entry_slot_standings")
 }
 
-/// A contest's leaderboard as last computed (#1435), one row per contest and shown slot,
-/// overwritten in place. Rebuilt a few seconds after a write changes what it is computed from
-/// (a score save, a sync, a settlement), so every viewer's poll is one read of this row instead of
-/// a computation from every entry, pick and field row. No history is kept: the row goes with its
-/// contest.
-/// Definitive for: none, a cache of the computed leaderboard.
-model ContestLeaderboardSnapshot {
-  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  /// Source: FK (Contest). Write: ONCE.
-  contestId           String    @map("contest_id") @db.Uuid
-  /// The covered slot whose picks it shows (#2016), or null for the board a viewer gets when
-  /// naming none (the latest slot whose picks are revealed). The (contest, slot) unique key is
-  /// NULLS NOT DISTINCT (set in the migration), so a contest has one default board. Prisma cannot
-  /// say NULLS NOT DISTINCT: if a generated migration ever recreates this index, add the clause
-  /// back to it by hand.
-  /// Source: FK (ContestSeasonSlot). Write: ONCE.
-  contestSeasonSlotId String?   @map("contest_season_slot_id") @db.Uuid
-  /// Goes up by one on every write: what a poll's ETag is built from (#1436).
-  /// Source: COMPUTED (the leaderboard rebuild job). Write: UPDATED.
-  version             Int       @default(1)
-  /// The board format it was written under (#1761): one older than the code's
-  /// `LEADERBOARD_BOARD_FORMAT` is never served, but computed again. 0 is a row written by a task
-  /// still running code from before formats were counted, during the deploy that adds this.
-  /// Source: COMPUTED (the leaderboard rebuild job). Write: UPDATED.
-  boardFormat         Int       @default(0) @map("board_format")
-  /// When the rebuild that wrote it began reading. A rebuild that began earlier never overwrites
-  /// it, so a slow rebuild of older scores cannot replace a newer board.
-  /// Source: COMPUTED (the leaderboard rebuild job). Write: UPDATED.
-  computedFrom        DateTime  @map("computed_from") @db.Timestamptz
-  /// The contest's own `updatedAt` it was computed under: a contest changed since (its status,
-  /// its name) is computed again on the next read.
-  /// Source: COPY (Contest.updatedAt, when computed). Write: UPDATED.
-  contestUpdatedAt    DateTime  @map("contest_updated_at") @db.Timestamptz
-  /// When the next of the contest's events not yet revealed in it starts, after which the board
-  /// must be computed again to show it; null when every event is revealed.
-  /// Source: COMPUTED (the leaderboard rebuild job). Write: UPDATED.
-  validUntil          DateTime? @map("valid_until") @db.Timestamptz
-  /// The board as the API answers it.
-  /// Source: COMPUTED (the leaderboard rebuild job). Write: UPDATED.
-  board               Json      @db.JsonB
-  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz
-
-  contest           Contest            @relation(fields: [contestId], references: [id], onDelete: Cascade)
-  contestSeasonSlot ContestSeasonSlot? @relation(fields: [contestId, contestSeasonSlotId], references: [contestId, id], onDelete: Cascade, map: "contest_leaderboard_snapshots_slot_fkey")
-
-  @@unique([contestId, contestSeasonSlotId])
-  @@map("contest_leaderboard_snapshots")
-}
-
 /// A random-draw contest's draw (#601): the commissioner's one explicit "Run draw", which dealt
 /// every entry its picks. Its existence closes the contest's entries and reveals its picks.
 ///
@@ -4856,6 +4804,18 @@ model SportEvent {
   /// Written only by the event derivations' results step (`EventResults`) and in the same UPDATE as a status move.
   /// Source: COMPUTED. Write: UPDATED.
   resultsVersion          Int                            @default(0) @map("results_version")
+  /// Definitive for nothing but change detection (#3114, epic #3089): one more each time a write
+  /// can move when one of the event's picks is revealed: a kickoff, start or postponement written
+  /// by the feed or a root admin, a Game cancelled, or a slot or Game lock moved by the rule or set
+  /// by hand. A leaderboard's key carries it in its structural part, so a board worked out before
+  /// such a write is never served after it (its `validUntil` may be too late). One more per write
+  /// that moved the event's start or any of its locks; a write that moved neither leaves it, and an
+  /// event's first locks, written with the event, leave it at 0 (no board has read it yet). Kept
+  /// apart from `resultsVersion` so a kickoff move never reads as a result change. Never shown.
+  /// Written only by the lock write (`LockTimeService`, for each event whose locks moved) and the
+  /// event derivations for a moved event start (`EVENT_START_MOVED`).
+  /// Source: COMPUTED. Write: UPDATED.
+  scheduleVersion         Int                            @default(0) @map("schedule_version")
   createdAt               DateTime                       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt               DateTime                       @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -6544,17 +6504,22 @@ model SportLeagueCompetitionSlotBracketSeat {
   sportLeagueCompetitionId     String   @map("sport_league_competition_id") @db.Uuid
   /// Source: FK (SportLeagueCompetitionSlot). Write: ONCE.
   sportLeagueCompetitionSlotId String   @map("sport_league_competition_slot_id") @db.Uuid
-  /// Null in two cases. With `seed` null too, a PLAY_IN slot's seat whose seed line changes every
-  /// Season (the NCAA's First Four): its team's seed is the seat its play-in match's winner is
-  /// linked to (`SportLeagueSeasonCompetitionPlayInLink`). With a `seed`, a seat whose group each
-  /// Season sets with its team (a World Cup round-of-32 seat for one of the eight best third-placed
-  /// teams, whose group depends on which thirds qualify): the Season seat's group is then a root
-  /// admin's (10h.3a). A database check holds a null seed to a null group; the service holds the
-  /// rest (a check cannot read the slot's kind).
+  /// Null in two cases. With `seed` null too, a seat with no seed line: on a PLAY_IN slot, one whose
+  /// seed line changes every Season (the NCAA's First Four), its team's seed the seat its play-in
+  /// match's winner is linked to (`SportLeagueSeasonCompetitionPlayInLink`); on a main-round slot,
+  /// an unseeded seat (#3695), a first-round place the format fixes but holds no seed for (NCAA
+  /// soccer's 32 unseeded teams), whose team each Season's bracket names and which plays with no
+  /// seed, or a play-in link fills (NCAA women's hockey's quarterfinal places for its first-round
+  /// winners). With a `seed`, a seat whose group each Season sets with its team (a World Cup round-of-32
+  /// seat for one of the eight best third-placed teams, whose group depends on which thirds
+  /// qualify): the Season seat's group is then a root admin's (10h.3a). A database check holds a
+  /// null seed to a null group; the shape rule holds the rest (`bracketFromSeats`: no unseeded seat
+  /// where reseeding pairs by seed, none without a match; a check cannot read the slot's kind).
   /// Source: FK (SportLeagueCompetitionSeedGroup). Write: ONCE.
   seedGroupId                  String?  @map("seed_group_id") @db.Uuid
   /// The team's place in its seed group, from 1 (a third-placed team's 3 where the group is the
-  /// Season's); null only on a PLAY_IN slot's seat, whose group is null too.
+  /// Season's); null on a seat with no seed line, whose group is null too: a PLAY_IN slot's, or an
+  /// unseeded main-round seat (#3695).
   /// Source: MIGRATION. Write: ONCE.
   seed                         Int?
   /// The match of the slot the seat starts in, numbered in bracket order. Null, with the side, for

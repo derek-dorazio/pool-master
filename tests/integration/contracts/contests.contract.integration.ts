@@ -138,6 +138,26 @@ describeRepositoryContract<ContestsWorld>(
       });
     });
 
+    describe('ContestRepository.findLeaderboardInputVersions', () => {
+      it('answers each named contest with its entry count and the events its slots are played in, once each, and leaves out a contest not named or gone', async () => {
+        const w = world();
+        const league = await w.league();
+        const first = await w.event({ startDate: at(48) });
+        const second = await w.event({ startDate: at(72) });
+        const named = await w.contest(league, [first.id, second.id]);
+        await w.contest(league, [first.id]);
+
+        const answered = await w.contests.findLeaderboardInputVersions([named, randomUUID()]);
+
+        expect(answered.map(({ contestId, entryCount, latestEntryUpdatedAt, events }) => ({
+          contestId,
+          entryCount,
+          latestEntryUpdatedAt,
+          events: events.map(({ sportEventId }) => sportEventId).sort(byText),
+        }))).toEqual([{ contestId: named, entryCount: 0, latestEntryUpdatedAt: null, events: [first.id, second.id].sort(byText) }]);
+      });
+    });
+
     describe('ContestRepository.findByLeagues', () => {
       it('answers the contests of the leagues named in the statuses named, oldest first, not another league\'s', async () => {
         const w = world();

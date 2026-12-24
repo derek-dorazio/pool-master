@@ -194,8 +194,8 @@ function fakes() {
       previewPrices: fn({ activeParticipantCount: 3, bestPrice: 12000, worstPrice: 6000 }),
       replaceTiersConsequence: fn([{ sportEventParticipantId: 'sep-1', tierKey: 'tier-3' }]),
     },
-    strokePlayResults: { updateRoundScore: fn(undefined) },
-    raceResults: { correctResult: fn(undefined) },
+    strokePlayResults: { updateRoundScore: fn({ sideResultId: null }) },
+    raceResults: { correctResult: fn({ sideResultId: 'side-result-1' }) },
     matchResults: {
       enterResult: fn([]), cancelMatch: fn([]),
     },

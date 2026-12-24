@@ -614,6 +614,18 @@ export interface SportEventRepository {
    */
   markResultsChanged(ids: readonly string[], jobs: readonly BackgroundJobRequest[]): Promise<void>;
   /**
+   * Each named event's results version (#3114, `SportEvent.resultsVersion`), in one statement:
+   * what the event field read keys its kept copy by, so the field moves with the board. An id with
+   * no event is left out.
+   */
+  findResultsVersions(ids: readonly string[]): Promise<{ sportEventId: string; resultsVersion: number }[]>;
+  /**
+   * A new version of each event's schedule (#3114, `SportEvent.scheduleVersion`, one more each):
+   * a write moved, or may have moved, when one of its picks is revealed. In the writer's unit of
+   * work. An id with no event moves nothing.
+   */
+  markScheduleChanged(ids: readonly string[]): Promise<void>;
+  /**
    * What says who sets the event's own name (#3285; `eventNameSourceOf`): whether it is a test
    * event, and its first Season slot's definition and competition. Null for an unknown event, or one
    * that covers no slot. One read.
@@ -702,6 +714,8 @@ export type SportEventRoundCreate = SportEventRoundSchedule & { sportEventId: st
 export interface SportEventRoundRepository {
   /** Ordered by round number. */
   findBySportEvent(sportEventId: string): Promise<SportEventRound[]>;
+  /** Every round of the events, in one read however many events (#3745): by event, then round number. */
+  findBySportEvents(sportEventIds: readonly string[]): Promise<SportEventRound[]>;
   /** Creates the given rounds, of one event or several, in one insert (#1253). */
   createMany(rounds: readonly SportEventRoundCreate[]): Promise<void>;
   /** Reschedules existing rounds, all or none. `scheduledEndAt` left undefined is kept. */
@@ -1544,10 +1558,16 @@ export interface SportLeagueSeasonRepository {
   findCompetitionsAwaitingFirstGame(sportLeagueId: string, sportLeagueProviderMappingId: string): Promise<FirstGameCompetition[]>;
   /** Writes a Season competition's first game, once: false when one was already written. */
   recordFirstGame(sportLeagueSeasonCompetitionId: string, firstGameAt: Date): Promise<boolean>;
-  /** Every league's current Season and its Seasons, in a fixed number of reads however many leagues. */
-  findCurrentSeasonFacts(): Promise<SportLeagueCurrentSeasonFacts[]>;
-  /** One league's current Season and its Seasons; null when there is no such league. */
-  findCurrentSeasonFactsOfLeague(sportLeagueId: string): Promise<SportLeagueCurrentSeasonFacts | null>;
+  /**
+   * Every league's current Season and its Seasons, in a fixed number of reads however many leagues
+   * and Seasons. Whether the sync has made an event in a Season is answered only for Seasons that
+   * start after `now`, the only ones `currentSeasonOf` reads it for (#3752); every other Season
+   * answers false without its events being read.
+   * Due: every league, once a day: the nightly current-Season recompute chooses each one's current Season again.
+   */
+  findCurrentSeasonFacts(now: Date): Promise<SportLeagueCurrentSeasonFacts[]>;
+  /** One league's current Season and its Seasons, answered as `findCurrentSeasonFacts` answers them at `now`; null when there is no such league. */
+  findCurrentSeasonFactsOfLeague(sportLeagueId: string, now: Date): Promise<SportLeagueCurrentSeasonFacts | null>;
   /**
    * What a root admin's next Season (#1995) is checked and proposed from: the league's selected
    * provider mapping and its Seasons, latest first, each with its id at that mapping. Null for an

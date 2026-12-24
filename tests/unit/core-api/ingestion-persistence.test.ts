@@ -1,9 +1,8 @@
-import { calledVia, SYSTEM_START } from '../../support/in-memory-background-jobs';
+import { calledVia } from '../../support/in-memory-background-jobs';
 import { viaJobUnitOfWork, withUnitOfWork } from '../../support/unit-of-work';
 import type { Prisma } from '@prisma/client';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { testDomainEvents } from '../../support/domain-events';
-import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { expect } from '@jest/globals';
 import { BackgroundJobType, ProviderCode, Sport, SportEventParticipantStatus, ProviderEventIdKind, SyncWriteDisposition, SyncWriteSubject, type ProviderRowRef } from '@poolmaster/shared/domain';
@@ -412,7 +411,7 @@ describe('IngestionPersistence', () => {
     });
   });
 
-  it('writes the sync\'s follow-up job with a field sync that changes a row, then the event\'s new results version with its leaderboard rebuild, in the sync\'s unit of work, and wakes the runner after it (#1435, #1466, #1952, #3113)', async () => {
+  it('writes the sync\'s follow-up job with a field sync that changes a row, then the event\'s new results version with its live standings, in the sync\'s unit of work, and wakes the runner after it (#1435, #1466, #1952, #3113)', async () => {
     const detail: SportEventDetail = {
       ...buildInProgressEvent(),
       externalId: 'golf-open-2026',
@@ -464,13 +463,13 @@ describe('IngestionPersistence', () => {
 
     expect(prisma.backgroundJob.createMany.mock.calls.map(([{ data }]) => data.map((job) => job.type))).toEqual([
       [BackgroundJobType.VALUE_SYNCED_FIELD],
-      [eventRebuildJob('sport-event-1', SYSTEM_START).type, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS],
+      [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS],
     ]);
     expect(prisma.sportEvent.updateMany).toHaveBeenCalledWith({ where: { id: { in: ['sport-event-1'] } }, data: { resultsVersion: { increment: 1 } } });
     expect(domainEvents.changedSportEventIds).toEqual(['sport-event-1']);
   });
 
-  it('writes no rebuild job for a field sync that changes no row, since no board can have moved, but still writes the sync\'s follow-up job (#1466, #1952)', async () => {
+  it('writes no live standings job for a field sync that changes no row, since no standing can have moved, but still writes the sync\'s follow-up job (#1466, #1952)', async () => {
     const detail: SportEventDetail = {
       ...buildInProgressEvent(),
       externalId: 'golf-open-2026',

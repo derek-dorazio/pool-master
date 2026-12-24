@@ -38,7 +38,7 @@
  * instead, because removing it would break that entry.
  */
 
-import { BackgroundJobStatus, BackgroundJobType, describeMatchPlace, findSportRow, isAtPlace, MatchPlaceMap, matchPlaceOf, MatchStatus, ParticipantType, PlayInOutcome, ProviderCode, ProviderSyncKind, ScoringFamily, type SlotKind, StartPrecision, type MatchPlace, type Sport, SportEventParticipantStatus, SportEventStatus, type SportLeagueDefinition, sportLeagueDefinitionOf, syncProviderOf } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, describeMatchPlace, findSportRow, isAtPlace, MatchPlaceMap, matchPlaceOf, MatchStatus, ParticipantType, PlayInOutcome, ProviderCode, ProviderSyncKind, ScoringFamily, SlotKind, StartPrecision, type MatchPlace, type Sport, SportEventParticipantStatus, SportEventStatus, type SportLeagueDefinition, sportLeagueDefinitionOf, syncProviderOf } from '@poolmaster/shared/domain';
 import { addEventParticipants, createProviderLeague, createTestDataProvider, listActivity, loadProviderDocument, selectSyncProviders, updateProviderSettings, writeSportLeagueProviderIdentityMappings, applyEventGolfRoundScores, applyEventRaceResults, autoAssignEventSlotPrices, autoAssignEventSlotTiers, bindParticipantProviderMapping, enterGameStatus, createEvent, createParticipant, createTestSlot, getEvent, getEventBracket, getSeasonSeedGroups, getSeasonSlotBracketSeats, getSportLeagueStructure, listEventParticipants, listEventPlayerField, listEvents, listParticipants, listPlatformPricingProfiles, listProviders, listSportLeagueConferences, listSportLeaguePositions, listSportLeagueProviderMappings, listSportLeagues, listSportLeagueSeasons, listSportLeagueTestParticipants, listSports, loadEventBracket, proposeEventRoundMatchups, saveGameSideLine, recordEventMatchResult, releaseEvent, removeEventParticipant, setEventParticipantStatus, setEventRoundMatchups, setEventSlotStatus, setSeasonSlotBracketSeats, setSeasonSlotPlayInLinks, setSeasonTeams, updateEvent, updateEventParticipants, writeEventGameBoxScore, writeTestSeriesGame, type AutoAssignSportEventPricesRequest, type Client, type LoadSportEventBracketRequest, type SeasonSlotBracketSeatsDto, type SportEventBracketResponse, type SportEventDto, type SportEventParticipantResponse, type SportLeagueDto, type UpdateSportEventParticipantsRequest, type UpdateSportEventRequest } from '@poolmaster/contract/sdk';
 import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import { LoadAction, LoadMode, LoadSubject, type LoadRow } from './load-report';
@@ -134,8 +134,9 @@ function found<T>(value: T | undefined, what: string): T {
 }
 
 /** A provider identity as one key: the provider's id and its feed id for the participant. */
-function feedKey(providerCode: ProviderCode, externalId: string): string {
-  return `${providerCode}:${externalId}`;
+/** A feed id's key: a provider numbers its teams and its players apart, so team 22 and player 22 are two participants (#3721). */
+function feedKey(providerCode: ProviderCode, participantType: ParticipantType, externalId: string): string {
+  return `${providerCode}:${participantType}:${externalId}`;
 }
 
 /** A player the loader finds or makes a participant for: a league's team (or golfer), or one of its roster players. */
@@ -173,17 +174,17 @@ async function playersOnSite(client: Client, leagueName: string, players: Readon
     for (const code of codes) found(providerIds.get(code), `${leagueName}: provider ${code}'s Provider row`);
     for (const [providerCode, providerId] of providerIds) {
       const { providerMappings } = await must(listSportLeagueProviderMappings({ client, query: { providerId, sportLeagueId } }), `List ${providerCode} feed ids`);
-      for (const mapping of providerMappings) byFeedId.set(feedKey(providerCode, mapping.externalId), mapping.participantId);
+      for (const mapping of providerMappings) byFeedId.set(feedKey(providerCode, mapping.participantType, mapping.externalId), mapping.participantId);
     }
   }
   return { byName, byFeedId, testIds, providerIds };
 }
 
 /** The player's participant on the site: by a feed id, else by name; null for none. Two feed ids on two participants stop the load. */
-function existingParticipantId(leagueName: string, player: LoadedPlayer, onSite: PlayersOnSite): string | null {
+function existingParticipantId(leagueName: string, player: LoadedPlayer, participantType: ParticipantType, onSite: PlayersOnSite): string | null {
   const feedIds = Object.entries(player.feedIds ?? {}) as Array<[ProviderCode, string]>;
   const mapped = feedIds.flatMap(([providerCode, externalId]) => {
-    const participantId = onSite.byFeedId.get(feedKey(providerCode, externalId));
+    const participantId = onSite.byFeedId.get(feedKey(providerCode, participantType, externalId));
     return participantId === undefined ? [] : [participantId];
   });
   if (new Set(mapped).size > 1) {
@@ -193,10 +194,13 @@ function existingParticipantId(leagueName: string, player: LoadedPlayer, onSite:
 }
 
 /** The participant of each of a league's players and roster players already on the site, by key, for a later run that writes none. */
-async function participantIdsOnSite(client: Client, league: SportDataLeague, sportLeagueId: string): Promise<Map<string, string | null>> {
-  const players: LoadedPlayer[] = [...league.players, ...(league.rosterPlayers ?? [])];
-  const onSite = await playersOnSite(client, league.name, players, sportLeagueId);
-  return new Map(players.map((player) => [player.key, existingParticipantId(league.name, player, onSite)]));
+async function participantIdsOnSite(client: Client, league: SportDataLeague, sportLeagueId: string, playerType: ParticipantType): Promise<Map<string, string | null>> {
+  const rosterPlayers = league.rosterPlayers ?? [];
+  const onSite = await playersOnSite(client, league.name, [...league.players, ...rosterPlayers], sportLeagueId);
+  return new Map([
+    ...league.players.map((player): [string, string | null] => [player.key, existingParticipantId(league.name, player, playerType, onSite)]),
+    ...rosterPlayers.map((player): [string, string | null] => [player.key, existingParticipantId(league.name, player, ParticipantType.INDIVIDUAL, onSite)]),
+  ]);
 }
 
 function splitName(name: string): { firstName: string; lastName: string } {
@@ -438,7 +442,7 @@ class Loader {
     const binds: Array<{ participantId: string | null; player: LoadedPlayer; providerCode: ProviderCode; externalId: string }> = [];
     for (const player of players) {
       const feedIds = Object.entries(player.feedIds ?? {}) as Array<[ProviderCode, string]>;
-      let id = existingParticipantId(league.name, player, onSite);
+      let id = existingParticipantId(league.name, player, participantType, onSite);
       // A test participant, made here or by an earlier run, never takes a feed id (#2096).
       let isTestParticipant = id !== null && testIds.has(id);
       if (id === null) {
@@ -453,7 +457,7 @@ class Loader {
               ...('ranking' in player && { ranking: player.ranking }),
               participantType,
               name: player.name,
-              nationality: player.countryCode,
+              ...(player.countryCode !== undefined && { nationality: player.countryCode }),
               ...splitName(player.name),
               // A synced league takes a player with its sync provider's feed id, or as test data.
               ...(feedId !== undefined ? { feedId } : { isTestData: isTestParticipant }),
@@ -461,13 +465,13 @@ class Loader {
           }), `Create player ${player.name}`);
           id = created.participant.id;
           // The create mapped the sync provider's feed id with the player.
-          if (feedId !== undefined && syncProviderCode !== null) byFeedId.set(feedKey(syncProviderCode, feedId), id);
+          if (feedId !== undefined && syncProviderCode !== null) byFeedId.set(feedKey(syncProviderCode, participantType, feedId), id);
         }
       } else {
         this.report({ sportLeague: league.name, subject: LoadSubject.PLAYER, action: LoadAction.SKIP, name: player.name, detail: null });
       }
       for (const [providerCode, externalId] of isTestParticipant ? [] : feedIds) {
-        if (!byFeedId.has(feedKey(providerCode, externalId))) binds.push({ participantId: id, player, providerCode, externalId });
+        if (!byFeedId.has(feedKey(providerCode, participantType, externalId))) binds.push({ participantId: id, player, providerCode, externalId });
       }
       ids.set(player.key, id);
     }
@@ -921,7 +925,8 @@ class Loader {
    * league has no team sync to set them). Each entry takes the seat of its seed whose group takes
    * its team's conference (or any team, for a league-wide group); a seed that fits no seat or more
    * than one stops the load. A play-in entry takes the play-in seat of its game and side, and the
-   * file's play-in links follow (`linkPlayIns`). Seats already right are not written again, a seat
+   * file's play-in links follow (`linkPlayIns`); an unseeded entry takes the unseeded seat of its
+   * slot, match and side (#3695), as the test data sender seats one. Seats already right are not written again, a seat
    * the file gives no team is emptied, and a released event's seats are locked.
    */
   private async seatField(client: Client, eventId: string, league: SportDataLeague, event: FieldSource, participantIds: ReadonlyMap<string, string | null>, seatSlots: readonly SeasonSlotBracketSeatsDto[]): Promise<void> {
@@ -929,19 +934,23 @@ class Loader {
     const { event: stored } = await must(getEvent({ client, path: { eventId } }), `Read ${event.name}`);
     const { conferences } = await must(listSportLeagueConferences({ client, path: { sportLeagueId: stored.sportLeagueId } }), `Read the conferences of ${league.name}`);
     const conferenceIdOf = new Map(conferences.map((conference) => [conference.code, conference.id]));
+    const slotKeyOf = new Map(stored.slots.map((slot) => [slot.id, slot.key]));
+    // A play-in place is a seat of the PLAY_IN slot: a main round's unseeded seat has the same shape (#3695).
+    const playInSlotIds = new Set(stored.slots.filter((slot) => slot.slotKind === SlotKind.PLAY_IN).map((slot) => slot.id));
     const players = new Map(league.players.map((player) => [player.key, player]));
     const entries = event.field.map((entry, index) => {
       const player = found(players.get(entry.player), `${event.name}: the player ${entry.player}`);
-      // A team seeded into a named group (a March Madness region), or onto a play-in seat with no
-      // seed line (the First Four), has no conference to read its seat from.
-      const conferenceCode = entry.seedGroup === undefined && entry.playIn === undefined ? found(player.conference, `${event.name}: ${player.name}'s conference, which a seated postseason's teams need`) : player.conference;
+      // A team seeded into a named group (a March Madness region), onto a play-in seat with no
+      // seed line (the First Four), or onto an unseeded seat (#3695), has no conference to read its seat from.
+      const conferenceCode = entry.seedGroup === undefined && entry.playIn === undefined && entry.unseeded === undefined ? found(player.conference, `${event.name}: ${player.name}'s conference, which a seated postseason's teams need`) : player.conference;
       return {
         name: player.name,
         participantId: found(participantIds.get(entry.player) ?? undefined, `${event.name}: the participant id for ${entry.player}`),
         conferenceId: conferenceCode === undefined ? null : found(conferenceIdOf.get(conferenceCode), `${league.name}: the conference ${conferenceCode}`),
         seedGroup: entry.seedGroup ?? null,
-        seed: entry.playIn !== undefined ? null : entry.seed === undefined ? index + 1 : entry.seed,
+        seed: entry.playIn !== undefined || entry.unseeded !== undefined ? null : entry.seed === undefined ? index + 1 : entry.seed,
         playIn: entry.playIn ?? null,
+        unseeded: entry.unseeded ?? null,
       };
     });
     await must(setSeasonTeams({
@@ -955,8 +964,15 @@ class Loader {
     for (const entry of entries) {
       const { playIn } = entry;
       if (playIn !== null) {
-        const seats = seatSlots.flatMap((slot) => slot.seats.filter((seat) => seat.seed === null && seat.matchNumber === playIn.matchNumber && seat.startingSideNumber === playIn.sideNumber));
+        const seats = seatSlots.filter((slot) => playInSlotIds.has(slot.seasonSlotId)).flatMap((slot) => slot.seats.filter((seat) => seat.seed === null && seat.matchNumber === playIn.matchNumber && seat.startingSideNumber === playIn.sideNumber));
         if (seats.length !== 1) throw new Error(`${event.name}: ${entry.name}'s play-in match ${String(playIn.matchNumber)} side ${String(playIn.sideNumber)} fits ${String(seats.length)} play-in seats, not one.`);
+        wanted.set(seats[0].id, entry.participantId);
+        continue;
+      }
+      const { unseeded } = entry;
+      if (unseeded !== null) {
+        const seats = seatSlots.filter((slot) => slotKeyOf.get(slot.seasonSlotId) === unseeded.slotKey).flatMap((slot) => slot.seats.filter((seat) => seat.seed === null && seat.seedGroupId === null && seat.matchNumber === unseeded.matchNumber && seat.startingSideNumber === unseeded.sideNumber));
+        if (seats.length !== 1) throw new Error(`${event.name}: ${entry.name}'s unseeded place, ${unseeded.slotKey} match ${String(unseeded.matchNumber)} side ${String(unseeded.sideNumber)}, fits ${String(seats.length)} seats, not one.`);
         wanted.set(seats[0].id, entry.participantId);
         continue;
       }
@@ -986,7 +1002,9 @@ class Loader {
     for (const { seasonSlotId, seats } of [...emptied, ...seated]) {
       await must(setSeasonSlotBracketSeats({ client, path: { seasonSlotId }, body: { seats } }), `Seat ${event.name}`);
     }
-    if (event.playInLinks !== undefined) await this.linkPlayIns(client, stored.sportLeagueId, event, entries.flatMap((entry) => (entry.playIn === null ? [] : [entry.playIn])), event.playInLinks, seatSlots);
+    const starts = entries.flatMap((entry) => (entry.playIn === null ? [] : [entry.playIn]));
+    if (event.playInLinks !== undefined) await this.linkPlayIns(client, stored.sportLeagueId, event, starts, event.playInLinks, seatSlots);
+    else unlinkedPlayIns(event, starts, seatSlots);
   }
 
   /**
@@ -1284,7 +1302,7 @@ export async function catchUpTestEvents(
           if (apply) await enterBracketResultsFor(client, stored.id, { ...fileEventOnSite(fileEvent, eventStart), name: stored.name }, through, eventStart);
           details.push(`${due.length} ${due.length === 1 ? 'result' : 'results'} entered`);
           if (file.scope.contents.includes(SportDataContent.BOX_SCORES) && (fileEvent.boxScores ?? []).length > 0) {
-            const written = apply ? await enterBoxScoresFor(client, stored.id, { ...fileEvent, name: stored.name }, league.rosterPlayers ?? [], await participantIdsOnSite(client, league, siteLeague.id)) : 0;
+            const written = apply ? await enterBoxScoresFor(client, stored.id, { ...fileEvent, name: stored.name }, league.rosterPlayers ?? [], await participantIdsOnSite(client, league, siteLeague.id, sportLeagueDefinitionOf(file.scope.sport, file.scope).participantType)) : 0;
             if (apply && written > 0) details.push(`${written} box ${written === 1 ? 'score' : 'scores'} entered`);
           }
         }
@@ -1310,6 +1328,17 @@ export async function catchUpTestEvents(
     }
   }
   return rows;
+}
+
+/**
+ * Refuses an event whose file states no play-in links when a play-in match its entries start in
+ * sends its winner nowhere: the file leaves the links to the league's definition (#3695), which
+ * every Season copies, so a match with none is a definition the format does not fit.
+ */
+function unlinkedPlayIns(event: FieldSource, starts: readonly { matchNumber: number }[], seatSlots: readonly SeasonSlotBracketSeatsDto[]): void {
+  const links = seatSlots.flatMap((slot) => slot.playInLinks);
+  const unlinked = [...new Set(starts.map((start) => start.matchNumber))].filter((matchNumber) => !links.some((link) => link.matchNumber === matchNumber && link.outcome === PlayInOutcome.WINNER));
+  if (unlinked.length > 0) throw new Error(`${event.name}: the file states no play-in links, and the league's Season links no winner of play-in match ${unlinked.join(', ')}.`);
 }
 
 /** What a refused API call says: the error envelope's message, or the body as JSON when it has none. */

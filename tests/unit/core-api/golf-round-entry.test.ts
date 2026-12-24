@@ -5,7 +5,7 @@ import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/adm
 import { GolfRoundEntry } from '../../../packages/core-api/src/modules/events/golf-round-entry';
 import { StrokePlayResultError, type GolfRoundScorePatch } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
-import { NOTHING_SETTLED, recordingEntryConsequences } from '../../support/admin-entry-consequences';
+import { NOTHING_SETTLED, recordingEntryConsequences, settledAskedOf } from '../../support/admin-entry-consequences';
 import type { SettledResultEntryConsequence } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry-consequence';
 import { SlotKind, SlotPairing, type SportEventRound } from '@poolmaster/shared/domain';
 
@@ -43,6 +43,7 @@ function entry({ isTest = false, fed = !isTest, stored = true, consequence = NOT
     const after = { ...before, ...(patch.strokes !== undefined && { score: patch.strokes }), ...(patch.scoreToPar !== undefined && { scoreToPar: patch.scoreToPar }) };
     if (index === -1) results.push(after);
     else results[index] = after;
+    return { sideResultId: after.sideResultId };
   });
   const opened: Array<{ subject: AdminOverrideKey; kind: AdminOverrideKind; enteredByUserId: string | null; note: string }> = [];
   // Each step in order: the event's lock, and each read of the round, so a test can see the lock comes first.
@@ -81,7 +82,8 @@ describe('GolfRoundEntry', () => {
 
     await golfRoundEntry.enter(EVENT_ID, 1, GOLFER, { strokes: 69, scoreToPar: -3 }, { userId: 'admin-1', note: NOTE });
 
-    expect(updateRoundScore).toHaveBeenCalledWith(EVENT_ID, 1, GOLFER, { strokes: 69, scoreToPar: -3 }, { kind: 'ADMIN', userId: 'admin-1', note: NOTE });
+    // The round and its settled slots, read under the event's lock, go down to the write (#3731).
+    expect(updateRoundScore).toHaveBeenCalledWith(EVENT_ID, 1, GOLFER, { strokes: 69, scoreToPar: -3 }, { kind: 'ADMIN', userId: 'admin-1', note: NOTE }, { round: ROUND_ONE, settled: settledAskedOf([{ sportEventId: EVENT_ID, seasonSlotIds: [SLOT_ID], changedGames: [] }]) });
     expect(opened).toEqual([expect.objectContaining({ subject: { fact: AdminOverrideFact.STROKE_PLAY_ROUND, subjectId: 'side-result-1' }, kind: AdminOverrideKind.CORRECTION, enteredByUserId: 'admin-1', note: NOTE })]);
   });
 
@@ -91,7 +93,8 @@ describe('GolfRoundEntry', () => {
     await golfRoundEntry.enter(EVENT_ID, 1, GOLFER, { strokes: 69, scoreToPar: -3 }, { userId: 'admin-1', note: NOTE });
 
     expect(steps[0]).toBe(`lock SPORT_EVENT ${EVENT_ID}`);
-    expect(steps.slice(1)).toEqual(['read rounds', 'read rounds']);
+    // Read once: the side result's id after the write is the write's answer (#3731).
+    expect(steps.slice(1)).toEqual(['read rounds']);
   });
 
   it('opens a FILL override on the side result the write makes for a round the feed never sent', async () => {
@@ -117,7 +120,7 @@ describe('GolfRoundEntry', () => {
     await expect(golfRoundEntry.enter(EVENT_ID, 1, GOLFER, { strokes: 69, scoreToPar: -3 }, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
     await golfRoundEntry.enter(EVENT_ID, 1, GOLFER, { strokes: 69, scoreToPar: -3 }, { userId: 'admin-1', note: NOTE });
 
-    expect(updateRoundScore).toHaveBeenCalledWith(EVENT_ID, 1, GOLFER, { strokes: 69, scoreToPar: -3 }, expect.objectContaining({ kind: 'ADMIN', note: NOTE }));
+    expect(updateRoundScore).toHaveBeenCalledWith(EVENT_ID, 1, GOLFER, { strokes: 69, scoreToPar: -3 }, expect.objectContaining({ kind: 'ADMIN', note: NOTE }), expect.objectContaining({ round: ROUND_ONE }));
     expect(opened).toEqual([expect.objectContaining({ subject: { fact: AdminOverrideFact.STROKE_PLAY_ROUND, subjectId: 'side-result-1' }, kind: AdminOverrideKind.CORRECTION, note: NOTE })]);
   });
 

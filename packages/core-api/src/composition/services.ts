@@ -233,8 +233,8 @@ export function buildParticipantFactEntries(adapters: Adapters, now: Clock): Par
   return new ParticipantFactEntries({ participants: adapters.participants, mappings: adapters.participantProviderMappings, overrides: adapters.adminOverrides, entries: new AdminOverrideEntries({ overrides: adapters.adminOverrides, scopeLocks: adapters.scopeLocks }), now });
 }
 
-export function buildLockTimeService(adapters: Adapters, deps: Omit<LockTimeServiceDeps, 'seasons' | 'locks'>): LockTimeService {
-  return new LockTimeService({ ...deps, seasons: adapters.sportLeagueSeasons, locks: adapters.scopeLocks });
+export function buildLockTimeService(adapters: Adapters, deps: Omit<LockTimeServiceDeps, 'seasons' | 'schedule' | 'locks'>): LockTimeService {
+  return new LockTimeService({ ...deps, seasons: adapters.sportLeagueSeasons, schedule: adapters.sportEvents, locks: adapters.scopeLocks });
 }
 
 export function buildDrawReceipts(adapters: Adapters, deps: Omit<DrawReceiptsDeps, 'contests'>): DrawReceipts {

@@ -57,7 +57,7 @@ import { mockFn } from '../../support/mock-fn';
 import { eventChangedJob, recordingSportEventChangedNotice } from '../../support/sport-event-changed-notice';
 import { fakeLogger } from '../../support/fake-logger';
 import { expectDefined } from '../../support/expect-defined';
-import { eventRebuildJob, eventLiveStandingsJob } from '../../support/recording-leaderboard-rebuilds';
+import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 import { moveEventStatus } from '../../support/sport-event-status';
@@ -2002,7 +2002,7 @@ describe('SportEventService — a start the feed moves keeps the round schedule 
     expect(roundsOf(built.store, built.eventId)).toEqual(before);
   });
 
-  it('writes the event\'s rebuild job with an admin edit, and with a moved start alongside the leagues\' notice, waking the runner after each (#1466)', async () => {
+  it('writes the event\'s live standings job with an admin edit, and with a moved start alongside the leagues\' notice, waking the runner after each (#1466)', async () => {
     const domainEvents = new RecordingDomainEvents();
     const notice = recordingSportEventChangedNotice();
     const built = await feedEvent(SportEventStatus.SCHEDULED, notice, domainEvents);
@@ -2012,10 +2012,10 @@ describe('SportEventService — a start the feed moves keeps the round schedule 
     await built.service.updateEvent(built.eventId, { location: 'Pebble Beach' }, ADMIN_EDIT);
     await feedMovesStart(built, 1);
 
-    expect(built.store.backgroundJobs).toEqual([eventRebuildJob(built.eventId, adminStart()), eventLiveStandingsJob(built.eventId, adminStart()), eventChangedJob(built.eventId, 'RESCHEDULED'), eventRebuildJob(built.eventId, SYSTEM_START), eventLiveStandingsJob(built.eventId, SYSTEM_START)]);
+    expect(built.store.backgroundJobs).toEqual([ eventLiveStandingsJob(built.eventId, adminStart()), eventChangedJob(built.eventId, 'RESCHEDULED'), eventLiveStandingsJob(built.eventId, SYSTEM_START)]);
     expect(domainEvents.changedSportEventIds).toEqual([built.eventId, built.eventId]);
   });
-  it('writes no rebuild job and moves no results version for an admin edit that sends every value as it was (#3113)', async () => {
+  it('writes no live standings job and moves no results version for an admin edit that sends every value as it was (#3113)', async () => {
     const built = await feedEvent(SportEventStatus.SCHEDULED, recordingSportEventChangedNotice(), new RecordingDomainEvents());
     await built.service.updateEvent(built.eventId, { name: 'Renamed Open', venue: 'Augusta National', location: 'Augusta, GA' }, ADMIN_EDIT);
     built.store.backgroundJobs.length = 0;

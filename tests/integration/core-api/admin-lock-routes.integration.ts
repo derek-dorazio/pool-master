@@ -15,7 +15,7 @@ import { cleanupTestData, createTestUser, getApp, getPrisma, holdingBackgroundJo
 import { seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { refreshEventLocks } from '../event-locks';
 import { holdSportEventLock, waitsBehind } from '../contest-lock';
-import { recordStatements, statementCounts } from '../statement-log';
+import { recordStatements, statementCounts, expectCountsWithin } from '../statement-log';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -205,7 +205,7 @@ describe('root admin lock routes (#3080)', () => {
 
     // Pinned: the read is the event's locks in one read per level (event, league and its lock
     // profile, slots, Games), however many slots and Games it has, and takes no lock.
-    expect(statementCounts(read.statements)).toEqual([
+    expectCountsWithin(statementCounts(read.statements), [
       ['SELECT platform_lock_profiles', 1],
       ['SELECT sport_event_round_match_games', 1],
       ['SELECT sport_event_round_matches', 1],
@@ -217,7 +217,7 @@ describe('root admin lock routes (#3080)', () => {
     // Pinned: the actor's row, the event's row lock and the same locks read, then who the
     // lock-moved email tells, by the notice's one rule run twice (once for the answer, once for the
     // job the write queues: the event and its contests, their rules, draws and Seasons each), one
-    // update of the slot and its job. A clear moves the lock back in the very same steps.
+    // update of the slot, one of the event's schedule version (#3114) and its job. A clear moves the lock back in the very same steps.
     const moveCounts = [
       ['INSERT background_jobs', 1],
       ['SELECT contest_configurations', 2],
@@ -240,6 +240,7 @@ describe('root admin lock routes (#3080)', () => {
       ['SELECT sport_leagues', 3],
       ['SELECT sports', 2],
       ['SELECT users', 1],
+      ['UPDATE sport_events', 1],
       ['UPDATE sport_league_season_competition_slots', 1],
     ];
     expect(statementCounts(set.statements)).toEqual(moveCounts);

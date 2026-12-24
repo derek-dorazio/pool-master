@@ -204,7 +204,8 @@ describe('american-football-2026-nfl-playoffs-test.json', () => {
   it('names each roster player\'s position and the test data provider league, so a site with no roster sync rosters the players its box scores name', () => {
     expect(nfl.testDataRoster).toEqual({ providerLeagueCode: 'nfl', quietAfterMinutes: 90, typicalGameMinutes: 210, statCorrectionHours: 48 });
     const positions = new Set((nfl.rosterPlayers ?? []).map((player) => player.position));
-    expect([...positions].sort((left, right) => (left ?? '').localeCompare(right ?? ''))).toEqual(['FB', 'QB', 'RB', 'TE', 'WR']);
+    // Two offensive tackles caught passes in the Wild Card and Divisional games (#3721).
+    expect([...positions].sort((left, right) => (left ?? '').localeCompare(right ?? ''))).toEqual(['FB', 'OT', 'QB', 'RB', 'TE', 'WR']);
     expect((nfl.rosterPlayers ?? []).find((player) => player.name === 'Drake Maye')?.position).toBe('QB');
   });
 
@@ -224,31 +225,37 @@ describe('american-football-2026-nfl-playoffs-test.json', () => {
     expect(matches[12]).toMatchObject({ isNeutralSite: true, result: { winner: 'AWAY', homeScore: 13, awayScore: 29 } });
   });
 
-  it('carries the Super Bowl\'s score at the end of each of the first three quarters, the Seahawks ahead 3-0, 9-0 and 12-0, and no other game\'s', () => {
+  it('carries every game\'s score at the end of each period before its last, the Super Bowl\'s Seahawks ahead 3-0, 9-0 and 12-0, and an overtime game\'s four quarters', () => {
     expect(matches[12].periodScores).toEqual([
       { periodNumber: 1, homeScore: 0, awayScore: 3 },
       { periodNumber: 2, homeScore: 0, awayScore: 9 },
       { periodNumber: 3, homeScore: 0, awayScore: 12 },
     ]);
-    expect(matches.slice(0, 12).every((match) => match.periodScores === undefined)).toBe(true);
+    expect(matches.map((match) => match.periodScores?.length)).toEqual([3, 3, 3, 3, 3, 3, 4, 3, 3, 4, 3, 3, 3]);
+    // Denver beat Buffalo 33-30 in overtime, level at 30 after four quarters (#3721).
+    expect(matches[6].periodScores?.at(-1)).toEqual({ periodNumber: 4, homeScore: 30, awayScore: 30 });
   });
-  it('carries box scores for both conference championships and the Super Bowl, each line on the team its player played for there', () => {
+  it('carries a box score for every game, each line on the team its player played for there', () => {
     const boxScores = playoffs.boxScores ?? [];
-    expect(boxScores.map((box) => [box.roundNumber, box.matchNumber, box.gameNumber, box.lines.length])).toEqual([[3, 1, 1, 18], [3, 2, 1, 15], [4, 1, 1, 17]]);
+    expect(boxScores.map((box) => [box.roundNumber, box.matchNumber, box.gameNumber, box.lines.length])).toEqual([
+      [1, 1, 1, 19], [1, 2, 1, 18], [1, 3, 1, 19], [1, 4, 1, 21], [1, 5, 1, 16], [1, 6, 1, 16],
+      [2, 1, 1, 21], [2, 2, 1, 17], [2, 3, 1, 19], [2, 4, 1, 20],
+      [3, 1, 1, 18], [3, 2, 1, 15], [4, 1, 1, 17],
+    ]);
     const teamOf = new Map((nfl.rosterPlayers ?? []).map((player) => [player.key, player.team]));
     const teamsIn = (box: (typeof boxScores)[number]) => [...new Set(box.lines.map((line) => teamOf.get(line.player)))].sort((left, right) => String(left).localeCompare(String(right)));
-    expect(boxScores.map(teamsIn)).toEqual([
+    expect(boxScores.slice(-3).map(teamsIn)).toEqual([
       ['nfl-denver-broncos', 'nfl-new-england-patriots'],
       ['nfl-los-angeles-rams', 'nfl-seattle-seahawks'],
       ['nfl-new-england-patriots', 'nfl-seattle-seahawks'],
     ]);
-    expect(boxScores[2].lines.find((line) => line.player === 'nfl-drake-maye')?.stats).toEqual({ PASSING_TOUCHDOWNS: 2, PASSING_YARDS: 295, RUSHING_YARDS: 37 });
+    expect(boxScores[12].lines.find((line) => line.player === 'nfl-drake-maye')?.stats).toEqual({ PASSING_TOUCHDOWNS: 2, PASSING_YARDS: 295, RUSHING_YARDS: 37 });
   });
 
   it('names every team and every box score player by their BALLDONTLIE id, so they load as the participants the feed syncs', () => {
     expect(nfl.players.every((player) => player.feedIds?.BALLDONTLIE !== undefined)).toBe(true);
     expect(nfl.players.find((player) => player.key === 'nfl-new-england-patriots')?.feedIds).toEqual({ BALLDONTLIE: '1' });
-    expect((nfl.rosterPlayers ?? []).length).toBe(36);
+    expect((nfl.rosterPlayers ?? []).length).toBe(145);
     expect((nfl.rosterPlayers ?? []).every((player) => player.feedIds?.BALLDONTLIE !== undefined)).toBe(true);
     expect(nfl.rosterPlayers?.find((player) => player.key === 'nfl-drake-maye')?.feedIds).toEqual({ BALLDONTLIE: '279866' });
   });
@@ -511,12 +518,28 @@ describe('hockey-2026-ncaa-tournaments-test.json', () => {
     expect(new Set(matches.map((match) => match.seedGroup))).toEqual(new Set(['REGION_1', 'REGION_2', 'REGION_3', 'REGION_4', undefined]));
   });
 
-  it('seeds the women\'s three first-round winners 6 to 8 straight into the quarterfinals, each team in the field once', () => {
-    expect(women.rounds).toBe(3);
-    expect(women.field.map((entry) => [entry.player, entry.seed]).slice(5)).toEqual([
-      ['ncaawh-uconn-huskies', 6], ['ncaawh-quinnipiac-bobcats', 7], ['ncaawh-yale-bulldogs', 8],
+  it('seeds the women\'s five byes 1 to 5 in one national group and starts the six unseeded teams in three first-round play-in games, each team in the field once (#3695)', () => {
+    expect(women.rounds).toBe(4);
+    expect(women.roundSlotKeys).toEqual(['PLAY_IN', 'QUARTERFINAL', 'SEMIFINAL', 'FINAL']);
+    expect(women.field.slice(0, 5).map((entry) => [entry.seed, entry.seedGroup, entry.playIn])).toEqual([1, 2, 3, 4, 5].map((seed) => [seed, 'NATIONAL', undefined]));
+    expect(women.field.slice(5).map((entry) => [entry.player, entry.seed, entry.playIn])).toEqual([
+      ['ncaawh-minnesota-duluth-bulldogs', undefined, { matchNumber: 1, sideNumber: 1 }], ['ncaawh-yale-bulldogs', undefined, { matchNumber: 1, sideNumber: 2 }],
+      ['ncaawh-princeton-tigers', undefined, { matchNumber: 2, sideNumber: 1 }], ['ncaawh-uconn-huskies', undefined, { matchNumber: 2, sideNumber: 2 }],
+      ['ncaawh-franklin-pierce-ravens', undefined, { matchNumber: 3, sideNumber: 1 }], ['ncaawh-quinnipiac-bobcats', undefined, { matchNumber: 3, sideNumber: 2 }],
     ]);
+    expect(women.playInLinks).toBeUndefined();
     expect(new Set(women.field.map((entry) => entry.player)).size).toBe(women.field.length);
+  });
+
+  it('sends the women\'s first-round winners to the quarterfinals against seeds 1, 3 and 2, and plays seed 4 against seed 5', () => {
+    const matches = women.matches ?? [];
+    expect(matches.filter((match) => match.roundNumber === 1).map((match) => [match.result?.winnerSideNumber, match.advancesTo])).toEqual([
+      [2, { roundNumber: 2, matchNumber: 1, sideNumber: 2 }], [2, { roundNumber: 2, matchNumber: 3, sideNumber: 2 }], [2, { roundNumber: 2, matchNumber: 4, sideNumber: 2 }],
+    ]);
+    expect(matches.filter((match) => match.roundNumber === 2).map((match) => match.sides.map((side) => side.player))).toEqual([
+      ['ncaawh-ohio-state-buckeyes', null], ['ncaawh-minnesota-golden-gophers', 'ncaawh-northeastern-huskies'],
+      ['ncaawh-penn-state-nittany-lions', null], ['ncaawh-wisconsin-badgers', null],
+    ]);
   });
 
   it('ends with Denver beating Wisconsin 2-1 for the men\'s title and Wisconsin beating Ohio State 3-2 for the women\'s, each with its first two periods\' scores', () => {
@@ -524,9 +547,9 @@ describe('hockey-2026-ncaa-tournaments-test.json', () => {
       roundNumber: 4, advancesTo: null, result: { winner: 'HOME', homeScore: 2, awayScore: 1 },
       periodScores: [{ periodNumber: 1, homeScore: 0, awayScore: 1 }, { periodNumber: 2, homeScore: 0, awayScore: 1 }],
     });
-    expect(homeAwayFileMatch(expectDefined(women.matches?.[6]))).toMatchObject({
-      roundNumber: 3, advancesTo: null, result: { winner: 'AWAY', homeScore: 2, awayScore: 3 },
-      periodScores: [{ periodNumber: 1, homeScore: 0, awayScore: 2 }, { periodNumber: 2, homeScore: 0, awayScore: 2 }],
+    expect(homeAwayFileMatch(expectDefined(women.matches?.[9]))).toMatchObject({
+      roundNumber: 4, advancesTo: null, result: { winner: 'HOME', homeScore: 3, awayScore: 2 },
+      periodScores: [{ periodNumber: 1, homeScore: 2, awayScore: 0 }, { periodNumber: 2, homeScore: 2, awayScore: 0 }],
     });
   });
 });
@@ -713,13 +736,16 @@ describe('soccer-2025-ncaa-tournaments-test.json', () => {
     }
   });
 
-  it('starts the men\'s 16 national seeds in the second round on the home side, unseeded teams sharing seed 17, Washington winning the final', () => {
+  it('starts the men\'s 16 national seeds in the second round on the home side, the 32 unseeded teams each on an unseeded first-round place with no seed (#3695), Washington winning the final', () => {
     const seedOf = new Map(men.field.map((entry) => [entry.player, entry.seed]));
     const secondRound = (men.matches ?? []).map(homeAwayFileMatch).filter((match) => match.roundNumber === 2);
     expect(men.field).toHaveLength(48);
     expect(secondRound.map((match) => seedOf.get(match.home ?? '')).sort((left, right) => (left ?? 0) - (right ?? 0))).toEqual(Array.from({ length: 16 }, (_, index) => index + 1));
     expect(secondRound.every((match) => match.away === null)).toBe(true);
-    expect(men.field.filter((entry) => entry.seed === 17)).toHaveLength(32);
+    const unseeded = men.field.filter((entry) => entry.unseeded !== undefined);
+    expect(unseeded).toHaveLength(32);
+    expect(unseeded.every((entry) => entry.seed === undefined && entry.unseeded?.slotKey === 'ROUND_OF_64')).toBe(true);
+    expect(new Set(unseeded.map((entry) => `${String(entry.unseeded?.matchNumber)}:${String(entry.unseeded?.sideNumber)}`)).size).toBe(32);
     expect(homeAwayFileMatch(expectDefined(men.matches?.at(-1)))).toMatchObject({ home: null, away: null, result: { winner: 'AWAY', homeScore: 2, awayScore: 3 } });
   });
 
