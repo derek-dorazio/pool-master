@@ -8,7 +8,7 @@ import { loadedOffsetOf, playedThrough, readCommittedSet, sendDocumentSet, SendO
 import { zProviderDocument } from '@poolmaster/contract/sdk/schemas';
 import { PrismaClient } from '@prisma/client';
 import { awaitJobsIdle, must, SEASON_DATABASE_URL } from './harness';
-import { SCHEDULE_AHEAD_MS } from './journey';
+import { openFindings, SCHEDULE_AHEAD_MS } from './journey';
 
 /** What a document may answer once its moment is played: taken, the same as one taken, or not due yet. */
 const TAKEN = new Set<string>([SendOutcome.LOADED, SendOutcome.UNCHANGED, SendOutcome.SUPERSEDED, SendOutcome.RELEASED, SendOutcome.NOT_DUE]);
@@ -95,4 +95,9 @@ export async function loadedBoxScoreLines(sportLeagueId: string): Promise<string
   } finally {
     await prisma.$disconnect();
   }
+}
+
+/** Every finding still open on the site, as its kind and its league's name: a set played to its end leaves none. */
+export async function openFindingsLeft(admin: Client): Promise<string[]> {
+  return (await openFindings(admin)).map((finding) => `${finding.kind} ${finding.sportLeague.name}`);
 }

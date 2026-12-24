@@ -40,6 +40,7 @@ const RESULT_ENTRIES: TestEntryPoints<MatchResultService> = {
   enterResult: viaAdmin(),
   enterGameStatus: viaAdmin(),
   writeGameStatus: viaAdmin(),
+  writeFedGameStatus: viaJobHandler,
   saveSideLine: viaAdmin(),
   saveSideFinal: viaAdmin(),
   saveSidePeriodScores: viaAdmin(),
@@ -97,6 +98,12 @@ class HomeAwayResults {
   /** The status a removal of the root admin's status writes back, past the entry's own gates. */
   async writeGameStatus(sportEventId: string, place: MatchPlace, status: MatchStatus) {
     return (await this.service.writeGameStatus(sportEventId, await this.gameOneOf(sportEventId, place), status)).map(homeAwayOf);
+  }
+
+  /** The feed's status of the match's Game 1 as the score sync writes it (#3748). */
+  async writeFedGameStatus(sportEventId: string, place: MatchPlace, status: MatchStatus) {
+    const { after, ...moved } = await this.service.writeFedGameStatus(sportEventId, await this.gameOneOf(sportEventId, place), status, FED_FACTS);
+    return { after: after.map(homeAwayOf), ...moved };
   }
 
   private async gameOneOf(sportEventId: string, place: MatchPlace): Promise<string> {
@@ -911,6 +918,51 @@ describe('MatchResultService.enterGameStatus', () => {
     const games = await service.writeGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.SCHEDULED);
 
     expect(games.map((game) => [game.matchNumber, game.status])).toEqual([[1, MatchStatus.SCHEDULED], [2, MatchStatus.SCHEDULED]]);
+  });
+});
+
+// #3748: the feed calling off a single game, as the score sync writes it through the status owner.
+describe('MatchResultService.writeFedGameStatus', () => {
+  it('cancels a single game the feed calls off, match and Game 1 together, with its squares settling job, and answers what it wrote and that it decided the game', async () => {
+    const { store, event } = await week();
+    const settlement = gameSettlement();
+    const service = new HomeAwayResults({ sportEvents: store.sportEventRepo(), matches: store.matchRepo(), domainEvents: settlement.domainEvents, now: () => AS_OF });
+
+    const moved = await service.writeFedGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.CANCELLED);
+
+    expect(moved.after.find((game) => isAtPlace(game, { roundNumber: 1, matchNumber: 1 }))?.status).toBe(MatchStatus.CANCELLED);
+    expect([moved.wrote, moved.decided]).toEqual([[EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, EventWrite.GAMES_CANCELLED], true]);
+    // The squares contests on its Game 1 end with it; the match decided is the sync batch's to raise.
+    expect(settlement.domainEvents.collected.filter((each) => each.type === DomainEventType.MATCH_GAME_DECIDED).map((each) => each.sportEventRoundMatchGameId)).toEqual(['game-1-g1']);
+    expect(settlement.decided(event.id, 'game-1')).toEqual([]);
+  });
+
+  it('writes nothing and decides nothing for a game the feed calls off that is already cancelled', async () => {
+    const { service, event } = await week();
+    await service.writeFedGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.CANCELLED);
+
+    const again = await service.writeFedGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.CANCELLED);
+
+    expect([again.wrote, again.decided]).toEqual([[], false]);
+    expect(again.after.find((game) => isAtPlace(game, { roundNumber: 1, matchNumber: 1 }))?.status).toBe(MatchStatus.CANCELLED);
+  });
+
+  it('puts a game the feed called off back under way when the feed lists it in progress, which a root admin\'s status never writes', async () => {
+    const { service, event } = await week();
+    await service.writeFedGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.CANCELLED);
+
+    const back = await service.writeFedGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.IN_PROGRESS);
+
+    expect(back.after.find((game) => isAtPlace(game, { roundNumber: 1, matchNumber: 1 }))?.status).toBe(MatchStatus.IN_PROGRESS);
+    expect([back.wrote, back.decided]).toEqual([[EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, EventWrite.GAMES_CANCELLED], false]);
+    await service.writeFedGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.CANCELLED);
+    await expect(service.writeGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.IN_PROGRESS)).rejects.toMatchObject({ code: 'GAME_STATUS_INVALID', statusCode: 422 });
+  });
+
+  it('refuses (422 MATCH_IN_BRACKET) a bracket game the feed calls off, as it refuses a root admin\'s cancel', async () => {
+    const { service, event } = await setup();
+
+    await expect(service.writeFedGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.CANCELLED)).rejects.toMatchObject({ code: 'MATCH_IN_BRACKET', statusCode: 422 });
   });
 });
 

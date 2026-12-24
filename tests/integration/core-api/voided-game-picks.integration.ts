@@ -1,3 +1,4 @@
+import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 /**
  * Picks on a game that will not be played in its week are voided (#2016), end to end against real
  * Postgres: the provider's write that postpones a game, or moves it to another week, raises
@@ -10,6 +11,7 @@ import { viaJobHandler } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import {
   BackgroundJobType,
+  SeasonSlotStatus,
   ContestEntryStatus,
   ContestStatus,
   ContestType,
@@ -445,8 +447,8 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
   }
 
   /** A synced week with a pick'em pool on it, a root admin, and what a test reads of Game 1's status, overrides and findings. */
-  async function cancellableWeek() {
-    const week = await providerWeek(WEEK_1);
+  async function cancellableWeek(startDate: Date = WEEK_1) {
+    const week = await providerWeek(startDate);
     const [cancelled, played] = week.games.map((game) => expectDefined(game));
     const contest = await enteredContest(ContestType.PICK_EM, [week]);
     const admin = await createTestUser({ isRootAdmin: true });
@@ -513,6 +515,91 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
 
     expect(await statusOf()).toBe(MatchStatus.CANCELLED);
     expect(await findings()).toEqual([[ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, ProviderSyncFindingStatus.OPEN, 2]]);
+    expect((await overrides()).map(({ status }) => status)).toEqual([AdminOverrideStatus.OPEN]);
+  });
+
+  /** Game 1's lock of the cancelled match: when picks on it close, and where that came from. */
+  const lockOf = async (gameId: string) => getPrisma().sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: gameId }, select: { locksAt: true, lockSource: true, status: true } });
+
+  it('cancels a single game\'s match when the feed cancels the game with no root admin\'s entry, through the status owner, giving the week a new results version and leaving no override (#3748)', async () => {
+    const { week, feedSays, statusOf, overrides } = await cancellableWeek();
+    const moved = await resultsVersionsSince([week.event.id]);
+
+    await feedSays(ProviderGameState.CANCELLED);
+
+    expect(await statusOf()).toBe(MatchStatus.CANCELLED);
+    expect(expectDefined((await moved())[0])).toBeGreaterThan(0);
+    expect(await overrides()).toEqual([]);
+  });
+
+  it('puts a game the feed cancelled back on the schedule when the feed lists it scheduled again, its lock worked out from its start again, with a new results version (#3748)', async () => {
+    const { week, gameId, feedSays, statusOf } = await cancellableWeek();
+    const before = await lockOf(gameId);
+    await feedSays(ProviderGameState.CANCELLED);
+    // A cancelled game keeps the lock it had, which a game put back takes up again.
+    expect(await lockOf(gameId)).toEqual({ ...before, status: MatchStatus.CANCELLED });
+    const moved = await resultsVersionsSince([week.event.id]);
+
+    await feedSays(ProviderGameState.SCHEDULED);
+
+    expect(await statusOf()).toBe(MatchStatus.SCHEDULED);
+    expect(await lockOf(gameId)).toEqual(before);
+    expect(expectDefined((await moved())[0])).toBeGreaterThan(0);
+  });
+
+  it('keeps a game\'s lock that has passed when the feed cancels the game and then lists it scheduled again: picks on it stay closed (#3748)', async () => {
+    const { gameId, feedSays, statusOf } = await cancellableWeek(new Date(Date.now() - 60 * 60_000));
+    const before = await lockOf(gameId);
+    expect(expectDefined(before.locksAt).getTime()).toBeLessThan(Date.now());
+
+    await feedSays(ProviderGameState.CANCELLED);
+    await feedSays(ProviderGameState.SCHEDULED);
+
+    expect(await statusOf()).toBe(MatchStatus.SCHEDULED);
+    expect(await lockOf(gameId)).toEqual(before);
+  });
+
+  it('puts a game the feed cancelled back under way, with its live score, when the feed lists it in progress (#3748)', async () => {
+    const { feedSays, statusOf, gameId } = await cancellableWeek();
+    await feedSays(ProviderGameState.CANCELLED);
+
+    await feedSays(ProviderGameState.IN_PROGRESS, [7, 3]);
+
+    expect(await statusOf()).toBe(MatchStatus.IN_PROGRESS);
+    expect((await getPrisma().sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: gameId }, select: { status: true } })).status).toBe(MatchStatus.IN_PROGRESS);
+  });
+
+  /** The week with the feed's cancel of its first game, and its slot completed without it. */
+  async function completedWithoutTheCancelledGame() {
+    const cancellable = await cancellableWeek();
+    const prisma = getPrisma();
+    await cancellable.feedSays(ProviderGameState.CANCELLED);
+    const slots = await prisma.sportEventSlot.findMany({ where: { sportEventId: cancellable.week.event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+    await setSlotStatusByHand(prisma, slots.map((slot) => slot.sportLeagueSeasonCompetitionSlotId), SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
+    const findingKinds = async () => (await prisma.providerSyncFinding.findMany({ where: { sportEventId: cancellable.week.event.id, status: ProviderSyncFindingStatus.OPEN }, select: { kind: true } })).map(({ kind }) => kind);
+    expect(await findingKinds()).toEqual([]);
+    return { ...cancellable, findingKinds };
+  }
+
+  it('raises SLOT_CHANGED_AFTER_COMPLETED when the feed puts back a game it cancelled on a week completed without it, as the feed\'s final reversing the cancel does (#3748)', async () => {
+    const putBack = await completedWithoutTheCancelledGame();
+    await putBack.feedSays(ProviderGameState.SCHEDULED);
+    expect([await putBack.statusOf(), await putBack.findingKinds()]).toEqual([MatchStatus.SCHEDULED, [ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED]]);
+
+    const final = await completedWithoutTheCancelledGame();
+    await final.feedSays(ProviderGameState.FINAL, [24, 17]);
+    expect(await final.statusOf()).toBe(MatchStatus.COMPLETED);
+    expect(await final.findingKinds()).toContain(ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED);
+  });
+
+  it('keeps a root admin\'s cancellation while the feed lists the game scheduled or in progress, holding it against both (#3748)', async () => {
+    const { enter, feedSays, statusOf, overrides } = await cancellableWeek();
+    expect((await enter()).statusCode).toBe(200);
+
+    await feedSays(ProviderGameState.SCHEDULED);
+    expect(await statusOf()).toBe(MatchStatus.CANCELLED);
+    await feedSays(ProviderGameState.IN_PROGRESS, [7, 3]);
+    expect(await statusOf()).toBe(MatchStatus.CANCELLED);
     expect((await overrides()).map(({ status }) => status)).toEqual([AdminOverrideStatus.OPEN]);
   });
 
