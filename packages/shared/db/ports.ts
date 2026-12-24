@@ -991,6 +991,20 @@ export interface ContestRepository {
    */
   findSquaresOnGames(gameIds: readonly string[], statuses: readonly Contest['status'][]): Promise<Contest[]>;
   /**
+   * What calling a single game off reaches (#3284, #3830): the standing (not voided) picks on its
+   * match and the contests they are in, since a pick on it then counts for nothing, and the squares
+   * contests in any of `squaresStatuses` on its Game 1, which the cancellation ends. One read,
+   * whatever the number of picks: an entry holds at most one pick on a match. The one statement
+   * answers a row per contest reached, so its payload grows with the contests on a popular game;
+   * Prisma cannot give the three counts in one statement without raw SQL, so if that payload ever
+   * shows in a profile, the trade is back to two count statements.
+   *
+   * Cases:
+   * - with-game-one: the picks on the match, and the squares contests on its Game 1
+   * - no-game-one: the picks on the match alone, for a match with no Game 1
+   */
+  countCancellationReach(input: { sportEventRoundMatchId: string; gameOneId: string | null; squaresStatuses: readonly Contest['status'][] }): Promise<{ pickContestCount: number; pickCount: number; squaresContestCount: number }>;
+  /**
    * The ids of the contests in any of these statuses that one Season slot runs (18.A), oldest
    * first: those covering it, but a contest played on one Game (squares), which goes live and
    * settles with that Game. A finished slot's settle job fans out over them, in two reads (the
@@ -1516,12 +1530,6 @@ export interface ContestEntryRoundMatchPredictionRepository {
   findVoidedOnMatches(sportEventRoundMatchIds: readonly string[], contestId: string): Promise<VoidedGamePick[]>;
   /** Whether any entry, in any contest, has a pick on the game: its spread is then fixed (#720). */
   hasAnyOnMatch(sportEventRoundMatchId: string): Promise<boolean>;
-  /**
-   * The standing (not voided) picks on the game, and the contests they are in (#3284): what a
-   * root admin is told a cancelled game reaches, since a pick on it then counts for nothing. Two
-   * counts, whatever the number of picks.
-   */
-  countStandingOnMatch(sportEventRoundMatchId: string): Promise<{ contestCount: number; pickCount: number }>;
   save(change: ContestEntryRoundMatchPredictionSave): Promise<ContestEntryRoundMatchPredictionSaveResult>;
 }
 

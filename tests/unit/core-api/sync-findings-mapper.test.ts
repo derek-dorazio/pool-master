@@ -5,6 +5,7 @@ import {
   ProviderSyncFindingAction,
   StartPrecision,
   ProviderSyncFindingKind,
+  SeriesFormat,
   ProviderSyncFindingReason,
   ProviderSyncFindingSeverity,
   ProviderSyncFindingStatus,
@@ -158,8 +159,8 @@ describe('toProviderSyncFindingDto', () => {
     expect(dto).toMatchObject({ providerValueName: null, reason: ProviderSyncFindingReason.GAME_AMBIGUOUS_ON_DAY, reasonCount: 2 });
   });
 
-  it('sends a series finding\'s match with its place in the bracket and its length, and its decided Games as the count, matching the published schema (#3656)', () => {
-    const seriesMatch = { id: '3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f', roundNumber: 2, matchNumber: 1, seriesGames: 7 };
+  it('sends a series finding\'s match with its place in the bracket its length and how it is won, and its decided Games as the count, matching the published schema (#3656)', () => {
+    const seriesMatch = { id: '3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f', roundNumber: 2, matchNumber: 1, seriesGames: 7, seriesFormat: SeriesFormat.BEST_OF };
     const dto = toDto(finding({ kind: ProviderSyncFindingKind.SERIES_GAMES_DO_NOT_FIT, providerValue: null, seriesMatch, reasonCount: 8 }));
 
     expect(ProviderSyncFindingDtoSchema.parse(dto)).toEqual(dto);

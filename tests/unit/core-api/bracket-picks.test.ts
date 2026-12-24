@@ -23,8 +23,6 @@ import {
   finalTotalPoints,
   findBracketProblem,
   findKnockoutProblem,
-  holderOf,
-  PickHolderKind,
   pickedTeamOf,
   predictedOn,
   predictedSideOf,
@@ -32,8 +30,8 @@ import {
   resolveBracketPicks,
   scoreBracketPicks,
   type FedSeat,
-  type PickHolder,
 } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/bracket-picks';
+import { holderOf, PickHolderKind, type PickHolder } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/pick-holder';
 import { knockoutSeeds, withdrawnRowIds } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/score-team';
 import {
   EIGHT_SEEDS,
