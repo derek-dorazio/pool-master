@@ -83,7 +83,14 @@ describe('templateCoverageProblem', () => {
     },
   );
 
-  it.each([ContestType.PICK_EM, ContestType.BRACKET, ContestType.SURVIVOR, ContestType.SQUARES, ContestType.CLUTCH_CARD])(
+  it.each([ContestType.SURVIVOR, ContestType.PICK_EM])(
+    'takes SEASON for a %s template over the regular weeks and the playoff rounds, each covered slot its own week',
+    (contestType) => {
+      expect(templateCoverageProblem({ coverageMode: TemplateCoverageMode.SEASON, contestType }, [regular({ slotKind: SlotKind.WEEK, weekNumber: 1 }), slot(), slot({ slotKind: SlotKind.FINAL, key: 'FINAL' })])).toBeNull();
+    },
+  );
+
+  it.each([ContestType.BRACKET, ContestType.SQUARES, ContestType.CLUTCH_CARD])(
     'refuses SEASON for a %s template with SEASON_NOT_ALLOWED, even over one competition',
     (contestType) => {
       expect(templateCoverageProblem({ coverageMode: TemplateCoverageMode.SEASON, contestType }, [slot()])).toBe(TemplateCoverageProblem.SEASON_NOT_ALLOWED);

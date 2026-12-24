@@ -1,7 +1,8 @@
 /**
  * Whole-Season coverage against Postgres (#2971 slice D): a draw's Season-team picks, the one
  * read that resolves them to each event's field rows beside field-row picks, the removals that
- * take them, the reads the draw and the template rule make, and the template refusals at the API.
+ * take them, the reads the draw and the template rule make, and the template refusals at the API;
+ * and a survivor or pick'em's weeks and board key as a later event appears (slice E).
  */
 import { randomUUID } from 'node:crypto';
 import { RosterPickPool } from '@poolmaster/shared/db';
@@ -16,6 +17,7 @@ import { seasonTeamIdOf } from '../../support/season-team';
 import { createEventOnSlots, createSlottedEvent } from '../../support/slotted-events';
 import { testSlotIdIn } from '../../support/test-slots';
 import { asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationPickWrites, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { loadSurvivorWeeks } from '../../../packages/core-api/src/modules/contests/survivor-standings';
 import { recordStatements, statementCounts } from '../statement-log';
 
 beforeAll(() => setupIntegrationTests());
@@ -241,19 +243,47 @@ describe('PrismaContestEntryPickRepository over both pick tables (#2971)', () =>
   });
 });
 
-describe('a board\'s key when an event comes to hold a covered slot (#2971)', () => {
-  it('findLeaderboardInputVersions names the new event once a slot the contest already covers comes to hold one, so the kept board is not served', async () => {
+/** A slot the contest covers that no event holds yet, as a knockout's slot is before its event is synced. */
+async function coverSlotNoEventHolds(fixture: SeasonDraw): Promise<string> {
+  const seasonSlotId = await testSlotIdIn(getPrisma(), fixture.sportLeagueId, fixture.sportLeagueSeasonId, new Date(Date.now() + 60 * DAY), null, false);
+  await getPrisma().contestSeasonSlot.create({ data: { contestId: fixture.contestId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: seasonSlotId } });
+  return seasonSlotId;
+}
+
+const eventOnSlot = (fixture: SeasonDraw, seasonSlotId: string) => createEventOnSlots(getPrisma(), { sportLeagueId: fixture.sportLeagueId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, name: `Final ${randomUUID().slice(0, 8)}`, status: 'SCHEDULED', seasonSlotIds: [seasonSlotId] });
+
+describe('a whole-Season survivor or pick\'em\'s weeks as its events appear (#2971 slice E)', () => {
+  it('loadSurvivorWeeks keeps every week\'s number when a later covered slot comes to hold an event, which then joins as the next week', async () => {
     const fixture = await seedSeasonContest();
-    const startsAt = new Date(Date.now() + 60 * DAY);
-    const seasonSlotId = await testSlotIdIn(getPrisma(), fixture.sportLeagueId, fixture.sportLeagueSeasonId, startsAt, null, false);
-    await getPrisma().contestSeasonSlot.create({ data: { contestId: fixture.contestId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: seasonSlotId } });
+    await getPrisma().contest.update({ where: { id: fixture.contestId }, data: { contestType: ContestType.SURVIVOR } });
+    const seasonSlotId = await coverSlotNoEventHolds(fixture);
+    const adapters = integrationAdapters();
+    const weeksOf = async () => {
+      const contest = expectDefined(await adapters.contests.findById(fixture.contestId) ?? undefined);
+      const weeks = await loadSurvivorWeeks({ sportEvents: adapters.sportEvents, matches: adapters.sportEventRoundMatches }, contest, new Date());
+      return weeks.map((week) => [week.weekNumber, week.event.id]);
+    };
+
+    const before = await weeksOf();
+    const final = await eventOnSlot(fixture, seasonSlotId);
+
+    expect(before).toEqual([[1, fixture.eventIds[0]], [2, fixture.eventIds[1]]]);
+    await expect(weeksOf()).resolves.toEqual([[1, fixture.eventIds[0]], [2, fixture.eventIds[1]], [3, final.id]]);
+  });
+});
+
+describe('a board\'s key when an event comes to hold a covered slot (#2971)', () => {
+  it.each([ContestType.RANDOM_DRAW, ContestType.SURVIVOR, ContestType.PICK_EM])('findLeaderboardInputVersions names the new event once a slot a %s contest already covers comes to hold one, so the kept board is not served', async (contestType) => {
+    const fixture = await seedSeasonContest();
+    await getPrisma().contest.update({ where: { id: fixture.contestId }, data: { contestType } });
+    const seasonSlotId = await coverSlotNoEventHolds(fixture);
     const eventsOf = async () => {
       const [versions] = await integrationAdapters().contests.findLeaderboardInputVersions([fixture.contestId]);
       return sorted(expectDefined(versions).events.map(({ sportEventId }) => [sportEventId]));
     };
 
     const before = await eventsOf();
-    const final = await createEventOnSlots(getPrisma(), { sportLeagueId: fixture.sportLeagueId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, name: `Final ${randomUUID().slice(0, 8)}`, status: 'SCHEDULED', seasonSlotIds: [seasonSlotId] });
+    const final = await eventOnSlot(fixture, seasonSlotId);
 
     expect(before).toEqual(sorted(fixture.eventIds.map((id) => [id])));
     await expect(eventsOf()).resolves.toEqual(sorted([...fixture.eventIds, final.id].map((id) => [id])));

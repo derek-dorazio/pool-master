@@ -368,7 +368,7 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
     });
 
     it('refuses SEASON on a template whose contest type does not take it with CONTEST_CONFIG_TEMPLATE_SEASON_NOT_ALLOWED, and stores nothing', async () => {
-      const squares = template({ id: 'sq', sportLeagueId: 'nfl', slots: [nfl[2]], contestType: ContestType.SQUARES, rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, maxEntriesPerSquad: 1, scoring: SQUARES_SCORING });
+      const squares = template({ id: 'sq', sportLeagueId: 'nfl', contestType: ContestType.SQUARES, rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, maxEntriesPerSquad: 1, scoring: SQUARES_SCORING, slots: [nfl[2]] });
       const { store, service } = templateStore([squares], { nfl });
 
       const failure = service.updateTemplate('sq', { coverageMode: TemplateCoverageMode.SEASON });

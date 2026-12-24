@@ -145,7 +145,6 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
         const openingRound = openingRoundNumber(played);
         return [sportEventId, {
           games: covered.length,
-          undecided: covered.filter(isUndecided).length,
           undecidedOpeningRound: played.filter((match) => match.roundNumber === openingRound && isUndecided(match)).length,
           withoutSpread: covered.filter((match) => matchSpread(match) === null).length,
         }] as const;

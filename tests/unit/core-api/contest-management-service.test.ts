@@ -436,7 +436,6 @@ function createSportEventReader(overrides?: Partial<{
     findActiveFieldPrices: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, overrides?.activeFieldPrices ?? []]))),
     countEventGames: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, {
       games: overrides?.gameCount ?? 0,
-      undecided: overrides?.undecidedGameCount ?? 0,
       undecidedOpeningRound: overrides?.undecidedGameCount ?? 0,
       withoutSpread: overrides?.gamesWithoutSpreadCount ?? 0,
     }]))),
@@ -813,6 +812,8 @@ describe('ContestManagementService', () => {
       coveredSlots?: Array<Pick<ContestCoveredSlot, 'seasonSlotId' | 'slotDefinitionId' | 'sportEventId' | 'status' | 'startsAt' | 'isTestData'>>;
       seasonPollRankCount?: number;
       leagueIsActive?: boolean;
+      /** The contest's stored rules and scoring; a tiered contest's by default. */
+      configuration?: { rules: ContestRules; scoring: ContestScoring };
     }) {
       const contestCoreRepo = createContestRepo();
       const draft = {
@@ -837,7 +838,7 @@ describe('ContestManagementService', () => {
         return [draft.id];
       });
       const tiers = createSportEventTierServiceStub(options?.tierCount ?? 0);
-      const configurations = createContestConfigurationRepo();
+      const configurations = options?.configuration === undefined ? createContestConfigurationRepo() : createContestConfigurationRepo(options.configuration.scoring, options.configuration.rules);
       const polls = pollRankCounts({}, options?.seasonPollRankCount ?? null);
       const service = calledVia(new ContestManagementService({
         domainEvents: testDomainEvents(),
@@ -860,6 +861,43 @@ describe('ContestManagementService', () => {
 
     /** The playoffs' slots in play order: the wild-card round's games decide the divisional round's teams. */
     const PLAYOFF_SLOT_DEFINITIONS = ['wild-card', 'divisional', 'conference'];
+
+    describe('a whole-Season pool picked week by week (#2971 slice E)', () => {
+      const GROUP_STAGE = '11111111-1111-1111-1111-111111111111';
+      const KNOCKOUT = '22222222-2222-2222-2222-222222222222';
+      const covered = [
+        { seasonSlotId: 'matchday-1', slotDefinitionId: 'week-1', sportEventId: GROUP_STAGE, status: SeasonSlotStatus.SCHEDULED, startsAt: new Date('2027-06-11T18:00:00.000Z'), isTestData: false },
+        { seasonSlotId: 'round-of-32', slotDefinitionId: 'round-of-32', sportEventId: KNOCKOUT, status: SeasonSlotStatus.SCHEDULED, startsAt: new Date('2027-06-28T18:00:00.000Z'), isTestData: false },
+      ];
+      /** The group stage's games decided; the knockout's, as before the group stage is played: none placed, every seat waiting on the groups. */
+      const groupStageReader = (groupStage: { games: number; undecidedOpeningRound: number }) => {
+        const reader = createSportEventReader({ playsMatches: true });
+        const counts = new Map([[GROUP_STAGE, groupStage], [KNOCKOUT, { games: 0, undecidedOpeningRound: 16 }]]);
+        reader.countEventGames.mockImplementation(async (ids: readonly string[]) => new Map(ids.map((id) => [id, { ...(counts.get(id) ?? { games: 0, undecidedOpeningRound: 0 }), withoutSpread: 0 }])));
+        return reader;
+      };
+      const pools: Array<[ContestType, { rules: ContestRules; scoring: ContestScoring }]> = [
+        [ContestType.SURVIVOR, { rules: { contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: false }, scoring: CORRECT_PICK_SCORING }],
+        [ContestType.PICK_EM, { rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }, scoring: PICK_EM_SCORING }],
+      ];
+
+      it.each(pools)('opens a whole-Season %s while its knockout has no game placed and every seat waits on the group stage: only the event it starts on needs its games and their teams', async (contestType, configuration) => {
+        const { service, contestCoreRepo } = buildService({ reader: groupStageReader({ games: 24, undecidedOpeningRound: 0 }), contestType, sportEventIds: [GROUP_STAGE, KNOCKOUT], coveredSlots: covered, configuration });
+
+        await service.openContest('league-1', 'contest-1');
+
+        expect(contestCoreRepo.moveStatus).toHaveBeenCalledTimes(1);
+      });
+
+      it.each(pools)('fails to open a whole-Season %s whose first week has a game with a team still to be decided, which release never lets an event have, as a broken invariant (a 500) and not a refusal, opening nothing', async (contestType, configuration) => {
+        const { service, contestCoreRepo } = buildService({ reader: groupStageReader({ games: 24, undecidedOpeningRound: 1 }), contestType, sportEventIds: [GROUP_STAGE, KNOCKOUT], coveredSlots: covered, configuration });
+
+        const failure = service.openContest('league-1', 'contest-1');
+        await expect(failure).rejects.toThrow('opening round has 1 game(s) with a team still to be decided');
+        await expect(failure).rejects.not.toHaveProperty('statusCode');
+        expect(contestCoreRepo.moveStatus).not.toHaveBeenCalled();
+      });
+    });
 
     it('refuses to open a contest in an inactive league, which is read-only, opening nothing', async () => {
       const { service, contestCoreRepo } = buildService({ leagueIsActive: false });
@@ -2676,7 +2714,7 @@ describe('ContestManagementService — a contest of several events', () => {
       findByIds: jest.fn().mockImplementation(async (ids: readonly string[]) => ids.flatMap((id) => byId.get(id) ?? [])),
       findSlots: jest.fn(async () => new Map()),
       findActiveFieldPrices: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, [10, 10, 10]]))),
-      countEventGames: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, { games: 0, undecided: 0, undecidedOpeningRound: 0, withoutSpread: 0 }]))),
+      countEventGames: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, { games: 0, undecidedOpeningRound: 0, withoutSpread: 0 }]))),
       findBracketProblems: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, null]))),
       isSlotFieldDecided: jest.fn().mockResolvedValue(true),
       isPlayerSetBuilt: jest.fn().mockResolvedValue(true),
@@ -3209,11 +3247,20 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
   });
 
-  it('refuses a pick\'em contest on an event with a game whose team is still undecided with 422 CONTEST_EVENT_GAME_UNDECIDED, writing nothing', async () => {
+  it('creates a pick\'em contest on a playoff whose opening round\'s teams are known while its later rounds\' still wait on the results, as a playoff survivor is (#2971)', async () => {
+    const { contestCoreRepo, service } = pickEmService({ gameCount: 7 });
+
+    await service.createContest({ leagueId: 'league-1' }, pickEmRequest());
+
+    expect(contestCoreRepo.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails to create a pick\'em contest on an event whose opening round has a game with a team still to be decided, which release never lets an event have, as a broken invariant (a 500) and not a refusal, writing nothing', async () => {
     const { contestCoreRepo, service } = pickEmService({ gameCount: 3, undecidedGameCount: 1 });
 
-    await expect(service.createContest({ leagueId: 'league-1' }, pickEmRequest()))
-      .rejects.toMatchObject({ code: 'CONTEST_EVENT_GAME_UNDECIDED', statusCode: 422 });
+    const failure = service.createContest({ leagueId: 'league-1' }, pickEmRequest());
+    await expect(failure).rejects.toThrow('opening round has 1 game(s) with a team still to be decided');
+    await expect(failure).rejects.not.toHaveProperty('statusCode');
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
   });
 
@@ -3975,7 +4022,7 @@ describe('createContestSportEventReader field, game and price reads', () => {
     const reader = readerOver({});
 
     await expect(reader.countEventGames([], null)).resolves.toEqual(new Map());
-    await expect(reader.countEventGames([EVENT], null)).resolves.toEqual(new Map([[EVENT, { games: 0, undecided: 0, undecidedOpeningRound: 0, withoutSpread: 0 }]]));
+    await expect(reader.countEventGames([EVENT], null)).resolves.toEqual(new Map([[EVENT, { games: 0, undecidedOpeningRound: 0, withoutSpread: 0 }]]));
   });
 
   it('times a squares cutoff by its Game\'s kickoff from the event\'s games, and a first-covered-game cutoff by the event without reading games (#3738)', async () => {
@@ -4053,13 +4100,13 @@ describe('createContestSportEventReader knockout reads over a tournament with gr
     await expect(readerOver(GROUP_GAMES, ROUNDS.slice(0, 3)).reader.findKnockoutProblems([EVENT])).resolves.toEqual(new Map([[EVENT, 'it plays no knockout round']]));
   });
 
-  it('counts a matchday pick\'em\'s games in its covered matchday alone, so the knockout\'s undecided games never stop it, while a contest covering the final counts the final undecided', async () => {
+  it('counts a matchday pick\'em\'s games in its covered matchday alone, and the undecided games of the event\'s opening round only, so a final whose teams come from the results is no undecided game', async () => {
     const { reader } = readerOver([...GROUP_GAMES, ...KNOCKOUT_GAMES, ...THIRD_PLACE_GAME]);
     const matchday1 = { slotDefinitionIds: [weekRoundSlot(1).slotDefinitionId] };
     const final = { slotDefinitionIds: [roundSlot(SlotKind.FINAL).slotDefinitionId] };
 
-    await expect(reader.countEventGames([EVENT], matchday1).then((counts) => counts.get(EVENT))).resolves.toMatchObject({ games: 1, undecided: 0, withoutSpread: 1 });
-    await expect(reader.countEventGames([EVENT], final).then((counts) => counts.get(EVENT)?.undecided)).resolves.toBe(1);
+    await expect(reader.countEventGames([EVENT], matchday1).then((counts) => counts.get(EVENT))).resolves.toMatchObject({ games: 1, undecidedOpeningRound: 0, withoutSpread: 1 });
+    await expect(reader.countEventGames([EVENT], final).then((counts) => counts.get(EVENT))).resolves.toMatchObject({ games: 1, undecidedOpeningRound: 0 });
   });
 
   it('judges a placed knockout from its games alone, without reading the rounds, and fills it in as a bracket with the group and third-place games left out', async () => {
@@ -4180,7 +4227,7 @@ describe('createContestSportEventReader event and game counts', () => {
     const reader = readerOn(store);
     const everyRound = { slotDefinitionIds: (await store.matchRepo().findBySportEvent(event.id)).map((match) => match.slot.slotDefinitionId) };
 
-    await expect(reader.countEventGames([event.id], everyRound).then((counts) => counts.get(event.id))).resolves.toEqual({ games: 3, undecided: 2, undecidedOpeningRound: 1, withoutSpread: 3 });
+    await expect(reader.countEventGames([event.id], everyRound).then((counts) => counts.get(event.id))).resolves.toEqual({ games: 3, undecidedOpeningRound: 1, withoutSpread: 3 });
   });
 });
 

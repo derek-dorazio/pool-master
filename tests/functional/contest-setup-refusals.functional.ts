@@ -177,7 +177,7 @@ describe('SDK Functional: Create contest refuses a contest its events or rules c
 describe('SDK Functional: Create contest refuses a game contest its event or game cannot make', () => {
   let commissioner: Client;
   let leagueId: string;
-  let events: { title: string; emptyWeek: string; undecided: string };
+  let events: { title: string; emptyWeek: string; knockout: string };
   let titleGameId: string;
   let templates: { squares: string; bracket: string; pickEm: string; tiered: string };
 
@@ -206,28 +206,28 @@ describe('SDK Functional: Create contest refuses a game contest its event or gam
       rounds: [{ slotKind: 'QUARTERFINAL', seats: [1, 8, 4, 5, 2, 7, 3, 6].map((seed, index) => [seed, Math.floor(index / 2) + 1, index % 2 === 0 ? HOME_SIDE : AWAY_SIDE] as const) }, { slotKind: 'SEMIFINAL' }, { slotKind: 'FINAL' }],
     });
     const seedOf = (team: string) => teams.indexOf(team) + 1;
-    const undecided: HeadToHeadEvent = {
+    const knockout: HeadToHeadEvent = {
       externalId: 'knockout', name: `Knockout Still Waiting ${RUN}`, slotKeys: knockoutKeys, startDay: calendar.day(1), endDay: calendar.day(3), field,
       matches: [['owls', 'herons'], ['bears', 'foxes'], ['hawks', 'otters'], ['wolves', 'stags']].map(([home, away], index) => ({
         slotKey: expectDefined(knockoutKeys[0]),
         games: [{ externalId: `quarter-final ${String(index + 1)}`, gameNumber: 1, start: { at: calendar.at(1, 21) }, homeTeam: expectDefined(home), awayTeam: expectDefined(away) }],
       })),
     };
-    const season = headToHeadSeason(league, calendar, { teams: teams.map((team) => ({ externalId: team, name: `${team} ${RUN}` })), events: [title, emptyWeek, undecided],
+    const season = headToHeadSeason(league, calendar, { teams: teams.map((team) => ({ externalId: team, name: `${team} ${RUN}` })), events: [title, emptyWeek, knockout],
       seats: [{
-        eventExternalId: undecided.externalId,
+        eventExternalId: knockout.externalId,
         seats: teams.map((team) => ({ teamExternalId: team, seedGroupCode: 'LEAGUE', conferenceCode: null, seed: seedOf(team), playIn: null, unseeded: null, groupSetSeat: null })),
         seedGroupNames: [],
         playInLinks: [],
       }],
     });
     await season.load(a);
-    const [titleId, emptyWeekId, undecidedId] = await Promise.all([title, emptyWeek, undecided].map((event) => loadedEventId(a, league, event.externalId)));
-    for (const eventId of [titleId, emptyWeekId, undecidedId]) await releaseGames(a, eventId);
+    const [titleId, emptyWeekId, knockoutId] = await Promise.all([title, emptyWeek, knockout].map((event) => loadedEventId(a, league, event.externalId)));
+    for (const eventId of [titleId, emptyWeekId, knockoutId]) await releaseGames(a, eventId);
     // Every game of the empty week is called off once it is released, as the feed states a postponement.
     await season.play(a, [1, 2, 3, 4].map((matchNumber) => ({ eventExternalId: emptyWeek.externalId, gameExternalId: weekGameKey(emptyWeek.externalId, matchNumber), cancelled: true as const })));
     expect(expectDefined((await getEventBracket({ client: a, path: { eventId: emptyWeekId } })).data).matches.map((game) => game.status)).toEqual(['CANCELLED', 'CANCELLED', 'CANCELLED', 'CANCELLED']);
-    events = { title: titleId, emptyWeek: emptyWeekId, undecided: undecidedId };
+    events = { title: titleId, emptyWeek: emptyWeekId, knockout: knockoutId };
     const [titleGame] = expectDefined((await getEventBracket({ client: a, path: { eventId: titleId } })).data).matches;
     titleGameId = await squaresGameIdOf(a, titleId, expectDefined(titleGame).id);
     // The league's contest types, as a migration gives a new league (copies of a seeded league's).
@@ -235,7 +235,7 @@ describe('SDK Functional: Create contest refuses a game contest its event or gam
       squares: await contestTemplateFor([events.title], ContestType.SQUARES),
       bracket: await contestTemplateFor([events.title], ContestType.BRACKET),
       tiered: await contestTemplateFor([events.title], ContestType.TIERED),
-      pickEm: await contestTemplateFor([events.emptyWeek, events.undecided], ContestType.PICK_EM),
+      pickEm: await contestTemplateFor([events.emptyWeek, events.knockout], ContestType.PICK_EM),
     };
 
     const built = await buildLeagueWithCommissioner({ displayName: 'Game Chief', leagueName: `Game Row ${RUN}` });
@@ -262,12 +262,18 @@ describe('SDK Functional: Create contest refuses a game contest its event or gam
       name: `Bracket ${RUN}`, sportEventIds: [events.title, events.emptyWeek], contestType: ContestType.BRACKET, templateId: templates.bracket,
     }), { status: 422, code: 'CONTEST_BRACKET_SINGLE_EVENT' }],
     ['a pick\'em on a week with no games to pick', () => pickEm(events.emptyWeek), { status: 422, code: 'CONTEST_EVENT_HAS_NO_GAMES' }],
-    ['a pick\'em on a knockout with a game whose teams are still to be decided', () => pickEm(events.undecided), { status: 422, code: 'CONTEST_EVENT_GAME_UNDECIDED' }],
   ];
 
   it.each(rows)('refuses %s, and writes no contest', async (_rule, body, refusal) => {
     expectFunctionalError(await createContest({ throwOnError: false, client: commissioner, path: { id: leagueId }, body: body() }), refusal);
     expect(await getFunctionalPrisma().contest.count({ where: { leagueId } })).toBe(0);
+  });
+
+  it('takes a pick\'em on a knockout whose quarter-finals are stated while its semi-finals and final wait on their results, as their teams come from the results (#2971)', async () => {
+    const created = await createContest({ throwOnError: false, client: commissioner, path: { id: leagueId }, body: pickEm(events.knockout) });
+
+    expect(created.response?.status).toBe(201);
+    expect(await getFunctionalPrisma().contest.count({ where: { leagueId } })).toBe(1);
   });
 });
 
