@@ -4,8 +4,7 @@ import { readDocumentSet, shiftedDocument, weeksFrom, type TestDataDocument } fr
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, GameSideStatus, MatchStatus, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, SeasonScheduleState, SeasonSlotStatus, Sport, SportEventStatus, StartPrecision, ValuationSource } from '@poolmaster/shared/domain';
-import { ProviderDocumentSchema, ProviderLeagueResponseSchema, ProviderSyncRunDetailDtoSchema, SportEventOverviewResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, SyncProvidersResponseSchema, type ProviderDocumentWire, type RoundCallOffResponse, type ContestLeaderboardResponse, type ProviderIdentityMappingsResponse, PROVIDER_DOCUMENT_SHAPE_VERSIONS } from '@poolmaster/shared/dto';
-import { scoreOfText } from '../../support/score-text';
+import { ProviderDocumentSchema, ProviderLeagueResponseSchema, ProviderSyncRunDetailDtoSchema, SportEventOverviewResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, SyncProvidersResponseSchema, type ProviderDocumentWire, type RoundCallOffResponse, type ProviderIdentityMappingsResponse, PROVIDER_DOCUMENT_SHAPE_VERSIONS } from '@poolmaster/shared/dto';
 import { zProviderDocumentLoadResponse } from '@poolmaster/contract/sdk/schemas';
 import { zErrorEnvelope, zSyncProviderChangeDto } from '@poolmaster/contract/sdk/schemas';
 import { PrismaProviderSettingsRepository } from '../../../packages/core-api/src/adapters/prisma-provider-settings-repository';
@@ -37,6 +36,7 @@ import { deleteFieldRowsAndOverrides, deleteMatchesAndOverrides } from '../../su
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
+import { scoreOfText } from '../../support/score-text';
 import {
   asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationBackgroundJobs, runningEveryBackgroundJob, setupIntegrationTests,
   withoutJsonBodyHeaders,
@@ -1149,7 +1149,7 @@ describe('a root admin calls off a loaded tournament\'s round (#3700)', () => {
       await prisma.contestEntryPick.createMany({ data: rows.map(({ id }) => ({ entryId: entry.id, sportEventParticipantId: id, pickedAt: new Date() })) });
       const board = await getApp().inject({ method: 'GET', url: `/api/v1/contests/${contest.id}/leaderboard`, headers: admin.headers });
       expect([board.statusCode, board.statusCode === 200 ? '' : board.body]).toEqual([200, '']);
-      return board.json<ContestLeaderboardResponse>().entries.map(({ totalScoreText }) => scoreOfText(totalScoreText));
+      return board.json<{ entries: Array<{ totalScoreText: string | null }> }>().entries.map(({ totalScoreText }) => scoreOfText(totalScoreText));
     };
     return { admin, documents, withRounds, scoresOf, sportEventId, callOff, read, fourth, overrides, mismatch, totals, contestTotal };
   }
