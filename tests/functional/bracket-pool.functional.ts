@@ -1,7 +1,5 @@
 import {
   acceptInvitation,
-  autoAssignEventSlotPrices,
-  autoAssignEventSlotTiers,
   setEventSlotStatus,
   createContest,
   enterContest,
@@ -11,14 +9,10 @@ import {
   getContestLeaderboard,
   getEventBracket,
   getGamePicks,
-  listEventParticipants,
   openContest,
-  getEvent,
-  releaseEvent,
   saveGamePicks,
   submitGamePicks,
   updateContestEntry,
-  updateEvent,
 } from '@poolmaster/contract/sdk';
 import {
   ContestEntryStatus,
@@ -28,18 +22,15 @@ import {
   PickOutcome,
   ContestType,
   ScoringDefinition,
-  Sport,
   isAtPlace,
   matchPlaceOf,
-  describeMatchPlace,
   type MatchPlace,
 } from '@poolmaster/shared/domain';
 import {
   BracketLeaderboardResponseSchema,
   GamePicksResponseSchema,
-  SportEventBracketResponseSchema,
 } from '@poolmaster/shared/dto';
-import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, contestTemplateFor, setEventSlotsStatus } from './builders';
+import { buildLeagueWithCommissioner, buildRegisteredUser, contestTemplateFor, setEventSlotsStatus } from './builders';
 import {
   cleanupFunctionalData,
   disconnectFunctionalPrisma,
@@ -49,13 +40,11 @@ import {
 } from './setup';
 import { entrySlotIdOf } from '../support/entry-slots';
 import { expectDefined } from '../support/expect-defined';
-import { standardPricingFor } from './standard-pricing';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { readHomeAway } from '../support/match-requests';
 import { AWAY_SIDE, HOME_SIDE, pickSideOf, predictedHomeAndAway, type PickSides } from '../support/match-sides';
-import { tierSetSlotPath } from './tier-set-slot';
-import { unmappedRoundSlotsFor, type TestRoundDefinition } from '../support/sync-slots';
-import { deleteTestDataLeagues, headToHeadSeason, loadedEventId, testDataCalendar, testDataLeague } from '../support/test-data-league';
+import { deleteTestDataLeagues } from '../support/test-data-league';
+import { loadedKnockout } from './loaded-knockout';
 import { scoringConfigurationIdWithTiebreaker } from '../support/scoring-configuration';
 import { newRulesConfigurationId, storedRulesOf } from '../support/rules-configuration';
 
@@ -86,98 +75,6 @@ afterAll(async () => {
 
 type Client = Awaited<ReturnType<typeof buildRegisteredUser>>['client'];
 
-/** A game of a described knockout: its place, its teams by seed as it was played (the home team first), and the day of the calendar it is on. */
-interface DescribedMatch extends MatchPlace {
-  home: number;
-  away: number;
-  day: number;
-}
-
-/**
- * A released knockout of teams named `Seed <n>`, seeded n by its seats, on a league of its own
- * that takes test data (#3290): the admin's client, the event and its field rows by seed, its
- * games by round and number, and `play`, which states a game's final as the feed does. The
- * tournament is described whole, as it was played: the feed states a later round's teams once the
- * games before it are final. No game has a start time, only its day.
- */
-async function loadedKnockout(options: {
-  label: string;
-  seeds: readonly number[];
-  tierSize: number;
-  /** The rounds, round 1 first, the seated ones with their seats as `[seed, matchNumber, sideNumber]`: the home team on side 2. */
-  rounds: readonly TestRoundDefinition[];
-  matches: readonly DescribedMatch[];
-  /** The teams that start in a play-in game, by seed: the game and side each starts on, and the seed whose main-round seat the game's winner takes. */
-  playIn?: readonly { seed: number; matchNumber: number; sideNumber: number; toSeed: number }[];
-}) {
-  const db = getFunctionalPrisma();
-  const admin = await buildRegisteredUser({ displayName: `${options.label} Director` });
-  await promoteToRootAdmin(admin);
-  const a = admin.client;
-
-  const league = await testDataLeague(db, { sport: Sport.BASKETBALL, name: `${options.label} League ${RUN}` });
-  const { sportLeagueId } = league;
-  const keys = await unmappedRoundSlotsFor(db, { sportLeagueId, seasonIds: [league.seasonId], competitionCode: 'KNOCKOUT', rounds: options.rounds });
-  const calendar = testDataCalendar();
-  const team = (seed: number) => `seed-${String(seed)}`;
-  const gameKey = (place: MatchPlace) => `round ${String(place.roundNumber)} game ${String(place.matchNumber)}`;
-  const lastDay = Math.max(...options.matches.map((match) => match.day));
-  const playIn = options.playIn ?? [];
-  const knockout = {
-    externalId: 'knockout',
-    name: `${options.label} ${RUN}`,
-    slotKeys: keys,
-    startDay: calendar.day(0),
-    endDay: calendar.day(lastDay),
-    field: options.seeds.map((seed, index) => ({ externalId: team(seed), ranking: index + 1 })),
-    matches: options.matches.map((match) => ({
-      slotKey: expectDefined(keys[match.roundNumber - 1], `round ${String(match.roundNumber)}`),
-      games: [{ externalId: gameKey(match), gameNumber: 1, start: { day: calendar.day(match.day) }, homeTeam: team(match.home), awayTeam: team(match.away) }],
-    })),
-  };
-  const season = headToHeadSeason(league, calendar, {
-    teams: options.seeds.map((seed) => ({ externalId: team(seed), name: `Seed ${seed} ${options.label} ${RUN}` })),
-    events: [knockout],
-    seats: [{
-      eventExternalId: knockout.externalId,
-      seats: options.seeds.map((seed) => {
-        const start = playIn.find((each) => each.seed === seed);
-        return start === undefined
-          ? { teamExternalId: team(seed), seedGroupCode: 'LEAGUE', conferenceCode: null, seed, playIn: null, unseeded: null, groupSetSeat: null }
-          : { teamExternalId: team(seed), seedGroupCode: null, conferenceCode: null, seed: null, playIn: { matchNumber: start.matchNumber, sideNumber: start.sideNumber }, unseeded: null, groupSetSeat: null };
-      }),
-      seedGroupNames: [],
-      playInLinks: [...new Map(playIn.map((each) => [each.matchNumber, { matchNumber: each.matchNumber, toSeedGroupCode: 'LEAGUE', toSeed: each.toSeed }])).values()],
-    }],
-  });
-  await season.load(a);
-  const eventId = await loadedEventId(a, league, knockout.externalId);
-  // The suite moves the knockout's status by hand.
-  expect((await updateEvent({ throwOnError: false, client: a, path: { eventId }, body: { autoLifecycleEnabled: false } })).response?.status).toBe(200);
-  expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: options.tierSize } })).response?.status).toBe(200);
-  expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
-
-  const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
-  const row = (seed: number) => expectDefined(field.find((each) => each.participant.name === `Seed ${seed} ${options.label} ${RUN}`), `seed ${seed}`).id;
-  const seedOf = (rowId: string | null | undefined) => (rowId ? expectDefined(field.find((each) => each.id === rowId)).seedNumber ?? null : null);
-
-  const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
-  expect([released.error, (await getEvent({ client: a, path: { eventId } })).data.event.status]).toEqual([undefined, 'SCHEDULED']);
-
-  const bracket = expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId } })).data).matches;
-  const gameId = (place: MatchPlace) => expectDefined(bracket.find((match) => isAtPlace(match, place)), describeMatchPlace(place)).id;
-  /** The feed states games final in one document: at each `place` the team seeded `seed` won, by `winnerScore` to `loserScore`. */
-  const play = async (results: readonly { place: MatchPlace; seed: number; winnerScore: number; loserScore: number }[]) => {
-    await season.play(a, results.map(({ place, seed, winnerScore, loserScore }) => {
-      const described = expectDefined(options.matches.find((match) => isAtPlace(match, place)), describeMatchPlace(place));
-      expect([described.home, described.away]).toContain(seed);
-      const [homeScore, awayScore] = described.home === seed ? [winnerScore, loserScore] : [loserScore, winnerScore];
-      return { eventExternalId: knockout.externalId, gameExternalId: gameKey(place), final: { homeScore, awayScore } };
-    }));
-  };
-  return { admin: a, eventId, sportLeagueId, row, seedOf, gameId, play };
-}
-
 /** A league of three teams: the commissioner's and two members'. */
 async function leagueOfThree(label: string) {
   const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: `${label} Commissioner`, leagueName: `${label} Pool ${RUN}` });
@@ -197,6 +94,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     // game of the next round, down to the final, round 4's game 1. Each round numbers its games from 1 (#2161).
     const firstRound: Array<[number, number]> = [[1, 16], [8, 9], [5, 12], [4, 13], [6, 11], [3, 14], [7, 10], [2, 15]];
     const { admin: a, eventId, row, gameId, play } = await loadedKnockout({
+      run: RUN,
       label: 'Sixteen',
       seeds: Array.from({ length: 16 }, (_, index) => index + 1),
       tierSize: 4,
@@ -246,6 +144,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     // The league also runs a later bracket, still open when this one settles, so its championship
     // year stays open for the Re-settle at the end: a year closes once its last contest is final.
     const laterKnockout = await loadedKnockout({
+      run: RUN,
       label: 'Sixteen Later', seeds: [1, 2, 3, 4], tierSize: 1,
       rounds: [{ slotKind: 'SEMIFINAL', seats: [[1, 1, HOME_SIDE], [4, 1, AWAY_SIDE], [2, 2, HOME_SIDE], [3, 2, AWAY_SIDE]] }, { slotKind: 'FINAL' }],
       matches: [{ ...at(1, 1), home: 1, away: 4, day: 0 }, { ...at(1, 2), home: 2, away: 3, day: 0 }, { ...at(2, 1), home: 1, away: 2, day: 1 }],
@@ -461,6 +360,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     // One NFL-shaped conference: the 1 seed on a bye, Wild Card games whose winners are reseeded
     // into the Divisional round (#1926), and a conference final fed by links.
     const { admin: a, eventId, row, seedOf, gameId, play } = await loadedKnockout({
+      run: RUN,
       label: 'Reseed',
       seeds: [1, 2, 3, 4, 5, 6, 7],
       tierSize: 2,
@@ -552,6 +452,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     // A play-in is the event's round 1 (#2184): seeds 4 and 5 play for the place against the 1
     // seed in round 2. The contest's setup lists the semi-final and final slots only.
     const { admin: a, eventId, sportLeagueId, row, gameId, play } = await loadedKnockout({
+      run: RUN,
       label: 'PlayIn',
       seeds: [1, 2, 3, 4, 5],
       tierSize: 1,

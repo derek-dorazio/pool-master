@@ -246,6 +246,11 @@ export type TestHeadToHeadSeason = {
   kickOff(client: Client, games: readonly DescribedGame[]): Promise<SendRow[]>;
   /** States games' finals (or a game called off). A game not yet kicked off kicks off first. */
   play(client: Client, results: ReadonlyArray<DescribedGame & ({ readonly final: HeadToHeadFinal } | { readonly cancelled: true })>): Promise<SendRow[]>;
+  /**
+   * Restates the teams of games not yet played, as a feed pairs a later round again after a
+   * correction to the round before: sent with the next `kickOff` or `play`.
+   */
+  pair(games: ReadonlyArray<DescribedGame & { readonly homeTeam: string; readonly awayTeam: string }>): void;
 };
 
 export function headToHeadSeason(
@@ -335,6 +340,13 @@ export function headToHeadSeason(
       // Every game stated so far stands once the last of them is over.
       const lastEnd = Math.max(...events.flatMap((event) => event.matches.flatMap((match) => match.games)).filter(settled).map(endOf));
       return sent(sendTestData(client, stated(), calendar, new Date(lastEnd).toISOString()));
+    },
+    pair: (games) => {
+      restate(games, (game, at) => {
+        if (settled(game)) throw new Error(`Game "${game.externalId}" is played: its teams stand`);
+        const { homeTeam, awayTeam } = games[at];
+        return { ...game, homeTeam, awayTeam };
+      });
     },
   };
 }
