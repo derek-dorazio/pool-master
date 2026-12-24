@@ -203,7 +203,6 @@ export const CONTEST_BUDGET_SALARY_CAP_MISMATCH = 'CONTEST_BUDGET_SALARY_CAP_MIS
 export const CONTEST_EVENT_HAS_NO_GAMES = 'CONTEST_EVENT_HAS_NO_GAMES';
 
 /** Error code for a pick'em contest given an event with a game whose team is still undecided (#716). */
-export const CONTEST_EVENT_GAME_UNDECIDED = 'CONTEST_EVENT_GAME_UNDECIDED';
 
 /**
  * Error code for a pick'em contest scored against the spread given a released event with a game

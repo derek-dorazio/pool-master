@@ -43,7 +43,6 @@ import {
   CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH,
   CONTEST_EVENT_NOT_PRICED,
   CONTEST_EVENT_ALREADY_STARTED,
-  CONTEST_EVENT_GAME_UNDECIDED,
   CONTEST_EVENT_NOT_A_BRACKET,
   CONTEST_EVENT_HAS_NO_GAMES,
   CONTEST_EVENT_SPREAD_MISSING,
@@ -1331,7 +1330,7 @@ export class ContestManagementService {
         this.assertEventHasGames(each.id, games);
         // Its opening round is picked first, so both teams of each of its games must be known; a
         // playoff's later rounds' come from the results, as a playoff survivor's do (#785).
-        this.refuseUndecidedGames(each.id, games.undecidedOpeningRound);
+        this.assertOpeningRoundDecided(each.id, games.undecidedOpeningRound);
       }
       // Picks against the spread need every game's spread before the week joins the contest (#720).
       if (againstTheSpread) {
@@ -1366,7 +1365,7 @@ export class ContestManagementService {
         const games = gameCountsOf(counts, each.id);
         this.assertEventHasGames(each.id, games);
         // A survivor playoff's opening round is picked first, so both teams of each of its games must be known (#785).
-        this.refuseUndecidedGames(each.id, games.undecidedOpeningRound);
+        this.assertOpeningRoundDecided(each.id, games.undecidedOpeningRound);
       }
       return {
         rules: storedContestRules(rules),
@@ -1479,16 +1478,19 @@ export class ContestManagementService {
     );
   }
 
-  /** A pick names one of a game's two teams, so the week a contest starts on, with a team no earlier result decides, could never be submitted. */
-  private refuseUndecidedGames(sportEventId: string, undecided: number): void {
+  /**
+   * A pick names one of a game's two teams, so the week a contest starts on needs both teams of
+   * every game of its opening round, which no earlier result decides. Release already refuses an
+   * event with such a place empty (`SportEventBracketService`'s ready check), and a feed never takes
+   * a team off a game, so a released event never has one: one here is a broken invariant, not a
+   * refusal (a 500).
+   */
+  private assertOpeningRoundDecided(sportEventId: string, undecided: number): void {
     if (undecided === 0) {
       return;
     }
-    this.logger.warn({ sportEventId, undecided }, 'contest management rules refused a pick\'em event with an undecided game');
-    throw new ContestManagementError(
-      'A pick\'em contest\'s events must have both teams of every game decided.',
-      CONTEST_EVENT_GAME_UNDECIDED,
-    );
+    this.logger.error({ sportEventId, undecided }, 'contest management found a released event whose opening round has a game with a team still to be decided');
+    throw new Error(`Released event ${sportEventId}'s opening round has ${String(undecided)} game(s) with a team still to be decided.`);
   }
 
   private assertEventGamesSpread(sportEventId: string, counts: EventGameCounts): void {

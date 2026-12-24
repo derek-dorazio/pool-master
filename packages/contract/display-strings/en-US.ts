@@ -1539,7 +1539,6 @@ export const enUS = {
     CONTEST_EVENTS_LOCKED: 'The contest is no longer in Set up, so its event can no longer change.',
     CONTEST_EVENTS_SEASON_MISMATCH: 'Every event must be in this contest\'s season.',
     CONTEST_EVENT_ALREADY_STARTED: 'The event has already started, so it’s too late to run the draw.',
-    CONTEST_EVENT_GAME_UNDECIDED: 'That game has not been decided yet.',
     CONTEST_EVENT_HAS_NO_GAMES: 'This event has no games yet.',
     CONTEST_EVENT_NOT_A_BRACKET: 'This event is not played as a bracket.',
     CONTEST_EVENT_NOT_IN_CONTEST: 'That event is not in this contest.',

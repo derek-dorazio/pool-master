@@ -889,10 +889,12 @@ describe('ContestManagementService', () => {
         expect(contestCoreRepo.moveStatus).toHaveBeenCalledTimes(1);
       });
 
-      it.each(pools)('refuses to open a whole-Season %s whose first week has a game with a team still to be decided, with 422 CONTEST_EVENT_GAME_UNDECIDED, opening nothing', async (contestType, configuration) => {
+      it.each(pools)('fails to open a whole-Season %s whose first week has a game with a team still to be decided, which release never lets an event have, as a broken invariant (a 500) and not a refusal, opening nothing', async (contestType, configuration) => {
         const { service, contestCoreRepo } = buildService({ reader: groupStageReader({ games: 24, undecidedOpeningRound: 1 }), contestType, sportEventIds: [GROUP_STAGE, KNOCKOUT], coveredSlots: covered, configuration });
 
-        await expect(service.openContest('league-1', 'contest-1')).rejects.toMatchObject({ code: 'CONTEST_EVENT_GAME_UNDECIDED', statusCode: 422 });
+        const failure = service.openContest('league-1', 'contest-1');
+        await expect(failure).rejects.toThrow('opening round has 1 game(s) with a team still to be decided');
+        await expect(failure).rejects.not.toHaveProperty('statusCode');
         expect(contestCoreRepo.moveStatus).not.toHaveBeenCalled();
       });
     });
@@ -3177,11 +3179,12 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
     expect(contestCoreRepo.create).toHaveBeenCalledTimes(1);
   });
 
-  it('refuses a pick\'em contest on an event with a game whose team is still undecided with 422 CONTEST_EVENT_GAME_UNDECIDED, writing nothing', async () => {
+  it('fails to create a pick\'em contest on an event whose opening round has a game with a team still to be decided, which release never lets an event have, as a broken invariant (a 500) and not a refusal, writing nothing', async () => {
     const { contestCoreRepo, service } = pickEmService({ gameCount: 3, undecidedGameCount: 1 });
 
-    await expect(service.createContest({ leagueId: 'league-1' }, pickEmRequest()))
-      .rejects.toMatchObject({ code: 'CONTEST_EVENT_GAME_UNDECIDED', statusCode: 422 });
+    const failure = service.createContest({ leagueId: 'league-1' }, pickEmRequest());
+    await expect(failure).rejects.toThrow('opening round has 1 game(s) with a team still to be decided');
+    await expect(failure).rejects.not.toHaveProperty('statusCode');
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
   });
 
