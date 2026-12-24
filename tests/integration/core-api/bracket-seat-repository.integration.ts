@@ -13,7 +13,7 @@ import { readSeatSeeds } from '../../../packages/core-api/src/adapters/seat-seed
 import { expectDefined } from '../../support/expect-defined';
 import { PrismaBracketSeatRepository } from '../../../packages/core-api/src/adapters/prisma-bracket-seat-repository';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
-import { asWriteRoute, cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRouteCalls, asWriteRoute, cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { recordStatements } from '../statement-log';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
@@ -90,7 +90,7 @@ async function seatedPlayoff(semifinals: number) {
 describe('PrismaBracketSeatRepository', () => {
   it('reads the event\'s rounds by number with their Season slots\' kind and pairing, each seat on its Season slot, and the competition\'s seed group', async () => {
     const playoff = await seatedPlayoff(2);
-    const read = await new PrismaBracketSeatRepository(getAppPrisma()).findForEvent(playoff.eventId);
+    const read = await asWriteRouteCalls(new PrismaBracketSeatRepository(getAppPrisma())).findForEvent(playoff.eventId);
 
     expect(read?.rounds).toEqual([
       { roundNumber: 1, seasonSlotId: playoff.semifinalId, slotKind: SlotKind.SEMIFINAL, pairing: SlotPairing.FIXED },
@@ -132,18 +132,18 @@ describe('PrismaBracketSeatRepository', () => {
     const prisma = getPrisma();
     const playoff = await seatedPlayoff(1);
     await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.deleteMany({ where: { sportLeagueSeasonCompetitionSlotId: playoff.semifinalId } });
-    await expect(new PrismaBracketSeatRepository(getAppPrisma()).findForEvent(playoff.eventId)).resolves.toBeNull();
+    await expect(asWriteRouteCalls(new PrismaBracketSeatRepository(getAppPrisma())).findForEvent(playoff.eventId)).resolves.toBeNull();
   });
 
   it('sets seats\' teams, swapping two seats\' teams in one write though a team holds one seat per slot', async () => {
     const prisma = getPrisma();
-    const repository = new PrismaBracketSeatRepository(getAppPrisma());
+    const repository = asWriteRouteCalls(new PrismaBracketSeatRepository(getAppPrisma()));
     const playoff = await seatedPlayoff(1);
     const seats = (await repository.findForEvent(playoff.eventId))?.seats ?? [];
     const [first, second] = seats.sort((left, right) => (left.seed ?? 0) - (right.seed ?? 0));
     const [teamA, teamB] = playoff.teams;
 
-    await repository.setTeams([{ seatId: first.seatId, participantId: teamA, teamSetAt: SET_AT }, { seatId: second.seatId, participantId: teamB, teamSetAt: SET_AT }], []);
+    await asWriteRoute(() => repository.setTeams([{ seatId: first.seatId, participantId: teamA, teamSetAt: SET_AT }, { seatId: second.seatId, participantId: teamB, teamSetAt: SET_AT }], []));
     await repository.setTeams([{ seatId: first.seatId, participantId: teamB, teamSetAt: SET_AT }, { seatId: second.seatId, participantId: teamA, teamSetAt: SET_AT }], []);
 
     const held = await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findMany({ where: { sportLeagueSeasonCompetitionSlotId: playoff.semifinalId }, select: { seed: true, seasonTeam: { select: { participantId: true } } }, orderBy: { seed: 'asc' } });
@@ -152,12 +152,12 @@ describe('PrismaBracketSeatRepository', () => {
 
   it('[leaves-others] PrismaBracketSeatRepository.setTeams sets and clears only the seats named, leaving another playoff\'s seats as they were', async () => {
     const prisma = getPrisma();
-    const repository = new PrismaBracketSeatRepository(getAppPrisma());
+    const repository = asWriteRouteCalls(new PrismaBracketSeatRepository(getAppPrisma()));
     const mine = await seatedPlayoff(1);
     const other = await seatedPlayoff(1);
     const seatsOf = (seasonSlotId: string) => prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findMany({ where: { sportLeagueSeasonCompetitionSlotId: seasonSlotId }, orderBy: { id: 'asc' } });
     const [otherFirst] = ((await repository.findForEvent(other.eventId))?.seats ?? []).sort((left, right) => (left.seed ?? 0) - (right.seed ?? 0));
-    await repository.setTeams([{ seatId: otherFirst.seatId, participantId: other.teams[0], teamSetAt: SET_AT }], []);
+    await asWriteRoute(() => repository.setTeams([{ seatId: otherFirst.seatId, participantId: other.teams[0], teamSetAt: SET_AT }], []));
     const before = await seatsOf(other.semifinalId);
     const [first, second] = ((await repository.findForEvent(mine.eventId))?.seats ?? []).sort((left, right) => (left.seed ?? 0) - (right.seed ?? 0));
 
@@ -168,11 +168,11 @@ describe('PrismaBracketSeatRepository', () => {
   });
 
   it('writes each seat\'s team with the time it was set, reads it back on the event\'s seats, and clears it with the team', async () => {
-    const repository = new PrismaBracketSeatRepository(getAppPrisma());
+    const repository = asWriteRouteCalls(new PrismaBracketSeatRepository(getAppPrisma()));
     const playoff = await seatedPlayoff(1);
     const [first] = ((await repository.findForEvent(playoff.eventId))?.seats ?? []).sort((left, right) => (left.seed ?? 0) - (right.seed ?? 0));
 
-    await repository.setTeams([{ seatId: first.seatId, participantId: playoff.teams[0], teamSetAt: SET_AT }], []);
+    await asWriteRoute(() => repository.setTeams([{ seatId: first.seatId, participantId: playoff.teams[0], teamSetAt: SET_AT }], []));
     expect((await repository.findForEvent(playoff.eventId))?.seats.find((seat) => seat.seatId === first.seatId)).toMatchObject({ participantId: playoff.teams[0], teamSetAt: SET_AT });
 
     await repository.setTeams([{ seatId: first.seatId, participantId: null, teamSetAt: null }], []);
@@ -185,10 +185,10 @@ describe('PrismaBracketSeatRepository', () => {
     await expect(repository.findForEvent(randomUUID())).resolves.toBeNull();
     const playoff = await seatedPlayoff(1);
     const [first] = ((await repository.findForEvent(playoff.eventId))?.seats ?? []).sort((left, right) => (left.seed ?? 0) - (right.seed ?? 0));
-    await repository.setTeams([{ seatId: first.seatId, participantId: playoff.teams[0], teamSetAt: SET_AT }], []);
+    await asWriteRoute(() => repository.setTeams([{ seatId: first.seatId, participantId: playoff.teams[0], teamSetAt: SET_AT }], []));
 
     const { statements } = await recordStatements(() => repository.setTeams([], []));
-    await repository.setTeams([{ seatId: first.seatId, participantId: null, teamSetAt: null }], []);
+    await asWriteRoute(() => repository.setTeams([{ seatId: first.seatId, participantId: null, teamSetAt: null }], []));
 
     expect(statements).toHaveLength(0);
     await expect(prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findUniqueOrThrow({ where: { id: first.seatId }, select: { seasonTeamId: true } })).resolves.toEqual({ seasonTeamId: null });
@@ -197,13 +197,13 @@ describe('PrismaBracketSeatRepository', () => {
   describe('a seated field\'s seeds (10h.2c.5)', () => {
     it('gives each field row its seat\'s seed, in seat seed order, whatever the row itself holds, and follows a seat change with no field write', async () => {
       const prisma = getPrisma();
-      const seats = new PrismaBracketSeatRepository(getAppPrisma());
-      const field = new PrismaSportEventParticipantRepository(getAppPrisma());
+      const seats = asWriteRouteCalls(new PrismaBracketSeatRepository(getAppPrisma()));
+      const field = asWriteRouteCalls(new PrismaSportEventParticipantRepository(getAppPrisma()));
       const playoff = await seatedPlayoff(2);
       const bySeed = ((await seats.findForEvent(playoff.eventId))?.seats ?? []).sort((left, right) => (left.seed ?? 0) - (right.seed ?? 0));
       const [teamA, teamB, teamC] = playoff.teams;
       // The rows hold seeds 1-4 of their own (an old copy); the seats say A is 2, B is 1, and C and D hold none.
-      await seats.setTeams([{ seatId: bySeed[0].seatId, participantId: teamB, teamSetAt: SET_AT }, { seatId: bySeed[1].seatId, participantId: teamA, teamSetAt: SET_AT }], []);
+      await asWriteRoute(() => seats.setTeams([{ seatId: bySeed[0].seatId, participantId: teamB, teamSetAt: SET_AT }, { seatId: bySeed[1].seatId, participantId: teamA, teamSetAt: SET_AT }], []));
       const read = async () => (await field.findBySportEvent(playoff.eventId)).map((row) => [row.participantId, row.seedNumber ?? null]);
 
       expect(await read()).toEqual([[teamB, 1], [teamA, 2], [playoff.teams[2], null], [playoff.teams[3], null]]);
@@ -245,7 +245,7 @@ describe('PrismaBracketSeatRepository', () => {
 
     it('refuses one Season team in two seats of one competition, on two of its slots', async () => {
       const prisma = getPrisma();
-      const seats = new PrismaBracketSeatRepository(getAppPrisma());
+      const seats = asWriteRouteCalls(new PrismaBracketSeatRepository(getAppPrisma()));
       const playoff = await seatedPlayoff(1);
       const semifinalSeat = await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findFirstOrThrow({ where: { sportLeagueSeasonCompetitionSlotId: playoff.semifinalId }, orderBy: { seed: 'asc' } });
       const finalSlot = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: playoff.finalId }, select: { sportLeagueCompetitionSlotId: true, sportLeagueSeasonCompetitionId: true, isTestData: true } });
@@ -259,7 +259,7 @@ describe('PrismaBracketSeatRepository', () => {
           definitionSeatId: definitionSeat.id, seedGroupId: playoff.groupId, seed: 1, matchNumber: 1, startingSideNumber: 1,
         },
       });
-      await seats.setTeams([{ seatId: semifinalSeat.id, participantId: playoff.teams[0], teamSetAt: SET_AT }], []);
+      await asWriteRoute(() => seats.setTeams([{ seatId: semifinalSeat.id, participantId: playoff.teams[0], teamSetAt: SET_AT }], []));
 
       await expect(seats.setTeams([{ seatId: finalSeat.id, participantId: playoff.teams[0], teamSetAt: SET_AT }], [])).rejects.toMatchObject({ code: 'P2002' });
       expect((await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findUniqueOrThrow({ where: { id: finalSeat.id } })).seasonTeamId).toBeNull();
@@ -267,10 +267,10 @@ describe('PrismaBracketSeatRepository', () => {
 
     it('seats a team on a real slot and on a test slot of the same Season competition, and reads a test slot\'s seats alone', async () => {
       const prisma = getPrisma();
-      const seats = new PrismaBracketSeatRepository(getAppPrisma());
+      const seats = asWriteRouteCalls(new PrismaBracketSeatRepository(getAppPrisma()));
       const playoff = await seatedPlayoff(1);
       const semifinal = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: playoff.semifinalId }, select: { sportLeagueCompetitionSlotId: true } });
-      const testSlot = await new PrismaSportLeagueSeasonRepository(getAppPrisma()).createTestSlot({
+      const testSlot = await asWriteRouteCalls(new PrismaSportLeagueSeasonRepository(getAppPrisma())).createTestSlot({
         sportLeagueId: playoff.sportLeagueId, sportLeagueSeasonId: playoff.sportLeagueSeasonId, slotDefinitionId: semifinal.sportLeagueCompetitionSlotId,
         label: 'Seat test', start: { at: new Date('2027-01-10T00:00:00Z'), precision: StartPrecision.DATE_TIME }, end: null,
       });
@@ -278,7 +278,7 @@ describe('PrismaBracketSeatRepository', () => {
       const realSeat = await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findFirstOrThrow({ where: { sportLeagueSeasonCompetitionSlotId: playoff.semifinalId, seed: 1 } });
       const testSeat = await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findFirstOrThrow({ where: { sportLeagueSeasonCompetitionSlotId: testSlot.slot.id, seed: 1 } });
 
-      await seats.setTeams([{ seatId: realSeat.id, participantId: playoff.teams[0], teamSetAt: SET_AT }], []);
+      await asWriteRoute(() => seats.setTeams([{ seatId: realSeat.id, participantId: playoff.teams[0], teamSetAt: SET_AT }], []));
       await seats.setTeams([{ seatId: testSeat.id, participantId: playoff.teams[0], teamSetAt: SET_AT }], []);
 
       expect(testSeat).toMatchObject({ isTestData: true, sportLeagueSeasonCompetitionId: realSeat.sportLeagueSeasonCompetitionId });
@@ -324,7 +324,7 @@ describe('PrismaBracketSeatRepository', () => {
       await finalMatch(1, [rowOf(1), rowOf(3)]);
       await finalMatch(2, [rowOf(2), null]);
 
-      const holders = await new PrismaBracketSeatRepository(getAppPrisma()).findMatchHolders(playoff.sportLeagueSeasonId, [playoff.semifinalId, playoff.finalId ?? ''], playoff.sportLeagueProviderMappingId);
+      const holders = await asWriteRouteCalls(new PrismaBracketSeatRepository(getAppPrisma())).findMatchHolders(playoff.sportLeagueSeasonId, [playoff.semifinalId, playoff.finalId ?? ''], playoff.sportLeagueProviderMappingId);
 
       expect(holders).toEqual([
         { seasonSlotId: playoff.semifinalId, teamFeedIds: ['team-1', 'team-2'] },
@@ -344,7 +344,7 @@ describe('PrismaBracketSeatRepository', () => {
     });
 
     it('reads in the same number of statements for a bracket of twice the seats', async () => {
-      const repository = new PrismaBracketSeatRepository(getAppPrisma());
+      const repository = asWriteRouteCalls(new PrismaBracketSeatRepository(getAppPrisma()));
       const [small, large] = [await mappedPlayoff(2), await mappedPlayoff(4)];
       const { statements: smallStatements } = await recordStatements(() => repository.findMatchHolders(small.sportLeagueSeasonId, [small.semifinalId], small.sportLeagueProviderMappingId));
       const { result, statements: largeStatements } = await recordStatements(() => repository.findMatchHolders(large.sportLeagueSeasonId, [large.semifinalId], large.sportLeagueProviderMappingId));
@@ -356,11 +356,11 @@ describe('PrismaBracketSeatRepository', () => {
 
   describe('readSeatSeeds', () => {
     it('reads two seated events\' seeds by team in one call, each event\'s own, and leaves an unseated event out', async () => {
-      const repository = new PrismaBracketSeatRepository(getAppPrisma());
+      const repository = asWriteRouteCalls(new PrismaBracketSeatRepository(getAppPrisma()));
       const [first, second] = [await seatedPlayoff(1), await seatedPlayoff(1)];
       for (const playoff of [first, second]) {
         const [seed1] = ((await repository.findForEvent(playoff.eventId))?.seats ?? []).sort((left, right) => (left.seed ?? 0) - (right.seed ?? 0));
-        await repository.setTeams([{ seatId: seed1.seatId, participantId: playoff.teams[0], teamSetAt: SET_AT }], []);
+        await asWriteRoute(() => repository.setTeams([{ seatId: seed1.seatId, participantId: playoff.teams[0], teamSetAt: SET_AT }], []));
       }
       const unseated = randomUUID();
 
@@ -379,7 +379,7 @@ describe('PrismaBracketSeatRepository', () => {
       const playoff = await seatedPlayoff(1);
       const semifinal = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: playoff.semifinalId }, select: { sportLeagueCompetitionSlotId: true } });
       const createAnother = async () => {
-        const created = await new PrismaSportLeagueSeasonRepository(getAppPrisma()).createTestSlot({
+        const created = await asWriteRouteCalls(new PrismaSportLeagueSeasonRepository(getAppPrisma())).createTestSlot({
           sportLeagueId: playoff.sportLeagueId, sportLeagueSeasonId: playoff.sportLeagueSeasonId, slotDefinitionId: semifinal.sportLeagueCompetitionSlotId,
           label: `Case ${randomUUID().slice(0, 8)}`, start: { at: new Date('2027-01-10T00:00:00Z'), precision: StartPrecision.DATE_TIME }, end: null,
         });
@@ -393,7 +393,7 @@ describe('PrismaBracketSeatRepository', () => {
     it('[real-slot] reads the real slots\' seats of the Season competition and leaves a test slot\'s seats out', async () => {
       const { playoff, testSlotId } = await withTestSlot();
 
-      const read = await new PrismaBracketSeatRepository(getAppPrisma()).findForSeasonSlot(playoff.semifinalId);
+      const read = await asWriteRouteCalls(new PrismaBracketSeatRepository(getAppPrisma())).findForSeasonSlot(playoff.semifinalId);
 
       expect(slotsOf(read)).toEqual([playoff.semifinalId]);
       expect(slotsOf(read)).not.toContain(testSlotId);
@@ -402,7 +402,7 @@ describe('PrismaBracketSeatRepository', () => {
     it('[lone-test-slot] reads a test slot no event plays by its own seats alone, leaving the real slot\'s out', async () => {
       const { testSlotId } = await withTestSlot();
 
-      const read = await new PrismaBracketSeatRepository(getAppPrisma()).findForSeasonSlot(testSlotId);
+      const read = await asWriteRouteCalls(new PrismaBracketSeatRepository(getAppPrisma())).findForSeasonSlot(testSlotId);
 
       expect(slotsOf(read)).toEqual([testSlotId]);
       expect(read?.seats).toHaveLength(2);
@@ -416,9 +416,9 @@ describe('PrismaBracketSeatRepository', () => {
         data: { sportLeagueId: playoff.sportLeagueId, sportLeagueSeasonId: playoff.sportLeagueSeasonId, name: 'Case test event', startDate: expectDefined(eventDatesFromSlots([{ startsAt: new Date('2027-01-10T00:00:00Z'), endsAt: null, endsAtPrecision: null }])).startDate },
       });
       const playedBy = (seasonSlotId: string) => ({ sportEventId: event.id, sportLeagueSeasonId: playoff.sportLeagueSeasonId, seasonSlotId });
-      await new PrismaSportLeagueSeasonRepository(getAppPrisma()).recordSyncedSlots({ eventSlots: [playedBy(testSlotId), playedBy(otherTestSlotId)], slotDates: [], confirmedWindows: [], startFills: { at: new Date(), effects: [] } });
+      await asWriteRouteCalls(new PrismaSportLeagueSeasonRepository(getAppPrisma())).recordSyncedSlots({ eventSlots: [playedBy(testSlotId), playedBy(otherTestSlotId)], slotDates: [], confirmedWindows: [], startFills: { at: new Date(), effects: [] } });
 
-      const read = await new PrismaBracketSeatRepository(getAppPrisma()).findForSeasonSlot(testSlotId);
+      const read = await asWriteRouteCalls(new PrismaBracketSeatRepository(getAppPrisma())).findForSeasonSlot(testSlotId);
 
       expect(read?.event).toMatchObject({ id: event.id });
       expect(slotsOf(read).sort()).toEqual([testSlotId, otherTestSlotId].sort());
@@ -428,7 +428,7 @@ describe('PrismaBracketSeatRepository', () => {
     it('reads a Season slot\'s seats, its competition\'s seed groups, the Season\'s teams by name with their conference, and the draft event playing it', async () => {
       const playoff = await seatedPlayoff(2);
 
-      const read = await new PrismaBracketSeatRepository(getAppPrisma()).findForSeasonSlot(playoff.semifinalId);
+      const read = await asWriteRouteCalls(new PrismaBracketSeatRepository(getAppPrisma())).findForSeasonSlot(playoff.semifinalId);
 
       expect(read).toMatchObject({ seasonSlotId: playoff.semifinalId, sportLeagueId: playoff.sportLeagueId, event: { id: playoff.eventId, isDraft: true } });
       expect(read?.seats.map((seat) => [seat.slotId, seat.seed, seat.matchNumber, seat.participantId])).toEqual([1, 2, 3, 4].map((seed) => [playoff.semifinalId, seed, Math.ceil(seed / 2), null]));
@@ -440,7 +440,7 @@ describe('PrismaBracketSeatRepository', () => {
 
     it('reads whether the league\'s selected provider sends seeds, the provider\'s id for the Season, and each Season team\'s feed id at that provider', async () => {
       const prisma = getPrisma();
-      const repository = new PrismaBracketSeatRepository(getAppPrisma());
+      const repository = asWriteRouteCalls(new PrismaBracketSeatRepository(getAppPrisma()));
       const sent = await seatedPlayoff(1);
       const mappingId = await syncLeagueTo(prisma, sent.sportLeagueId, 'wnba');
       await prisma.sportLeagueSeasonProviderMapping.create({ data: { sportLeagueId: sent.sportLeagueId, sportLeagueSeasonId: sent.sportLeagueSeasonId, sportLeagueProviderMappingId: mappingId, providerSeasonId: '2026' } });
@@ -475,14 +475,14 @@ describe('PrismaBracketSeatRepository', () => {
         { sportLeagueId: playoff.sportLeagueId, sportLeagueProviderMappingId, sportLeagueCompetitionId: own.sportLeagueCompetitionId, seedGroupId: playoff.groupId, providerValue: 'GROUP_1' },
       ] });
 
-      const read = await new PrismaBracketSeatRepository(getAppPrisma()).findForSeasonSlot(playoff.semifinalId);
+      const read = await asWriteRouteCalls(new PrismaBracketSeatRepository(getAppPrisma())).findForSeasonSlot(playoff.semifinalId);
 
       expect(read?.providerGroupValues).toEqual(new Map([['GROUP_1', playoff.groupId]]));
     });
 
     it('reads a slot no event plays with no event, a released event as not a draft, and nothing for a slot that does not exist', async () => {
       const prisma = getPrisma();
-      const repository = new PrismaBracketSeatRepository(getAppPrisma());
+      const repository = asWriteRouteCalls(new PrismaBracketSeatRepository(getAppPrisma()));
       const playoff = await seatedPlayoff(1);
 
       await prisma.sportEvent.update({ where: { id: playoff.eventId }, data: { status: SportEventStatus.SCHEDULED } });
@@ -494,7 +494,7 @@ describe('PrismaBracketSeatRepository', () => {
     });
 
     it('reads in the same number of statements for twice the seats and Season teams', async () => {
-      const repository = new PrismaBracketSeatRepository(getAppPrisma());
+      const repository = asWriteRouteCalls(new PrismaBracketSeatRepository(getAppPrisma()));
       const [small, large] = [await seatedPlayoff(2), await seatedPlayoff(4)];
       const { statements: smallStatements } = await recordStatements(() => repository.findForSeasonSlot(small.semifinalId));
       const { result, statements: largeStatements } = await recordStatements(() => repository.findForSeasonSlot(large.semifinalId));
@@ -511,18 +511,18 @@ describe('PrismaBracketSeatRepository', () => {
       const prisma = getPrisma();
       const playoff = await seatedPlayoff(1);
       await prisma.sportLeagueCompetitionSeedGroup.update({ where: { id: playoff.groupId }, data: { namedPerSeason: true } });
-      const read = await new PrismaBracketSeatRepository(getAppPrisma()).findForSeasonSlot(playoff.semifinalId);
+      const read = await asWriteRouteCalls(new PrismaBracketSeatRepository(getAppPrisma())).findForSeasonSlot(playoff.semifinalId);
       if (read === null) throw new Error('fixture: no Season slot');
       return { ...playoff, target: { sportLeagueSeasonCompetitionId: read.sportLeagueSeasonCompetitionId, sportLeagueCompetitionId: read.sportLeagueCompetitionId } };
     }
 
     it('names a group for the slot\'s Season, renames it in place, then clears it, the slot\'s read giving each name as it stands', async () => {
-      const repository = new PrismaBracketSeatRepository(getAppPrisma());
+      const repository = asWriteRouteCalls(new PrismaBracketSeatRepository(getAppPrisma()));
       const playoff = await namedPlayoff();
       const seasonNameOf = async () => (await repository.findForSeasonSlot(playoff.semifinalId))?.seedGroups.map((group) => [group.namedPerSeason, group.seasonName]);
 
       expect(await seasonNameOf()).toEqual([[true, null]]);
-      await repository.setSeasonSeedGroupNames(playoff.target, [{ seedGroupId: playoff.groupId, name: 'South' }]);
+      await asWriteRoute(() => repository.setSeasonSeedGroupNames(playoff.target, [{ seedGroupId: playoff.groupId, name: 'South' }]));
       expect(await seasonNameOf()).toEqual([[true, 'South']]);
       await repository.setSeasonSeedGroupNames(playoff.target, [{ seedGroupId: playoff.groupId, name: 'East' }]);
       expect(await seasonNameOf()).toEqual([[true, 'East']]);
@@ -532,10 +532,10 @@ describe('PrismaBracketSeatRepository', () => {
     });
 
     it('[leaves-others] PrismaBracketSeatRepository.setSeasonSeedGroupNames clears its own Season\'s group name, leaving another playoff\'s Season name', async () => {
-      const repository = new PrismaBracketSeatRepository(getAppPrisma());
+      const repository = asWriteRouteCalls(new PrismaBracketSeatRepository(getAppPrisma()));
       const mine = await namedPlayoff();
       const other = await namedPlayoff();
-      await repository.setSeasonSeedGroupNames(mine.target, [{ seedGroupId: mine.groupId, name: 'South' }]);
+      await asWriteRoute(() => repository.setSeasonSeedGroupNames(mine.target, [{ seedGroupId: mine.groupId, name: 'South' }]));
       await repository.setSeasonSeedGroupNames(other.target, [{ seedGroupId: other.groupId, name: 'West' }]);
 
       await repository.setSeasonSeedGroupNames(mine.target, [{ seedGroupId: mine.groupId, name: null }]);
@@ -545,10 +545,10 @@ describe('PrismaBracketSeatRepository', () => {
     });
 
     it('refuses, at the database, a Season name for a group of another competition than its Season competition\'s', async () => {
-      const repository = new PrismaBracketSeatRepository(getAppPrisma());
+      const repository = asWriteRouteCalls(new PrismaBracketSeatRepository(getAppPrisma()));
       const [named, other] = [await namedPlayoff(), await namedPlayoff()];
 
-      await expect(repository.setSeasonSeedGroupNames(named.target, [{ seedGroupId: other.groupId, name: 'South' }])).rejects.toThrow();
+      await asWriteRoute(() => expect(repository.setSeasonSeedGroupNames(named.target, [{ seedGroupId: other.groupId, name: 'South' }])).rejects.toThrow());
       expect(await getPrisma().sportLeagueSeasonCompetitionSeedGroup.count({ where: { seedGroupId: other.groupId } })).toBe(0);
     });
 
@@ -575,7 +575,7 @@ describe('PrismaBracketSeatRepository', () => {
     }
 
     it('reads the Season\'s league, which named participants are its teams, and its conferences with their divisions', async () => {
-      const repository = new PrismaBracketSeatRepository(getAppPrisma());
+      const repository = asWriteRouteCalls(new PrismaBracketSeatRepository(getAppPrisma()));
       const league = await withNewTeams(2, 1);
 
       const target = await repository.findSeasonTeamsTarget(league.sportLeagueSeasonId, [league.added[0], randomUUID()]);
@@ -588,7 +588,7 @@ describe('PrismaBracketSeatRepository', () => {
 
     it('creates new teams\' rows, moves a team to the conference given, keeps teams left out, and answers every team of the Season', async () => {
       const prisma = getPrisma();
-      const repository = new PrismaBracketSeatRepository(getAppPrisma());
+      const repository = asWriteRouteCalls(new PrismaBracketSeatRepository(getAppPrisma()));
       const league = await withNewTeams(2, 1);
       const [kept, moved] = league.teams;
 
@@ -606,11 +606,11 @@ describe('PrismaBracketSeatRepository', () => {
     });
 
     it('writes 2 new teams or 20 in the same number of statements', async () => {
-      const repository = new PrismaBracketSeatRepository(getAppPrisma());
+      const repository = asWriteRouteCalls(new PrismaBracketSeatRepository(getAppPrisma()));
       const [small, large] = [await withNewTeams(2, 2), await withNewTeams(2, 20)];
       const rowsOf = (league: typeof small) => league.added.map((participantId) => ({ participantId, conferenceId: league.conferenceId, divisionId: null }));
-      const { statements: smallStatements } = await recordStatements(() => repository.setSeasonTeams(small, rowsOf(small)));
-      const { result, statements: largeStatements } = await recordStatements(() => repository.setSeasonTeams(large, rowsOf(large)));
+      const { statements: smallStatements } = await recordStatements(() => asWriteRoute(() => repository.setSeasonTeams(small, rowsOf(small))));
+      const { result, statements: largeStatements } = await recordStatements(() => asWriteRoute(() => repository.setSeasonTeams(large, rowsOf(large))));
 
       expect(result).toHaveLength(22);
       expect(largeStatements).toHaveLength(smallStatements.length);

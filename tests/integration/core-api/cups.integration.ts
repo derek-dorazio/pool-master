@@ -7,7 +7,7 @@ import { ContestType, CupCoverage, CupName, ScoringDefinition, CupStatus, CupTro
 import { PrismaCupRepository, PrismaPointsProfileRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { STANDARD_PROFILE, placesOf } from '../../support/points-profiles';
-import {
+import { asWriteRouteCalls, asWriteRoute,
   cleanupTestData,
   createTestUser,
   ensureSeasonCupDefinition,
@@ -87,11 +87,11 @@ async function seedLeague() {
 describe('PrismaCupRepository (#841)', () => {
   it('[leaves-others] keeps a finding about a cup as one row per cup (raiseIn counts only the cup raised again), read back naming the cup by its league, year and name, resolved by cup (PrismaProviderSyncFindingRepository.resolveOpenOfCup, the other cup\'s kept open), and refused for a cup of another sport league (#2036)', async () => {
     const prisma = getPrisma();
-    const cups = new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
-    const findings = new PrismaProviderSyncFindingRepository(getAppPrisma());
+    const cups = asWriteRouteCalls(new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())));
+    const findings = asWriteRouteCalls(new PrismaProviderSyncFindingRepository(getAppPrisma()));
     const { league, contest, cupKey } = await seedLeague();
     const { sportLeagueId } = await contest('Masters');
-    const first = await cups.ensure(await cupKey(sportLeagueId));
+    const first = await asWriteRoute(async () => cups.ensure(await cupKey(sportLeagueId)));
     const second = await cups.ensure(await cupKey(sportLeagueId, 2027));
     const waiting = (cupId: string): ProviderSyncFindingRaise => ({
       kind: ProviderSyncFindingKind.CUP_WAITING_ON_CONTEST, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId,
@@ -120,12 +120,12 @@ describe('PrismaCupRepository (#841)', () => {
   });
 
   it('makes one cup per league, Season and cup definition, returning the same cup when asked again', async () => {
-    const repo = new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repo = asWriteRouteCalls(new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())));
     const { league, contest, cupKey } = await seedLeague();
     const { sportLeagueId } = await contest('Masters');
     const key = await cupKey(sportLeagueId);
 
-    const first = await repo.ensure(key);
+    const first = await asWriteRoute(() => repo.ensure(key));
     const again = await repo.ensure(key);
     await repo.ensure({ ...key, championshipYear: 2027 });
 
@@ -136,7 +136,7 @@ describe('PrismaCupRepository (#841)', () => {
 
   it('reads the cup\'s season and sports league contests by first event start, leaving out drafts, other seasons and other sports leagues', async () => {
     const prisma = getPrisma();
-    const repo = new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repo = asWriteRouteCalls(new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())));
     const { league, contest } = await seedLeague();
     const { sportLeagueId } = await contest('Open', { startDate: '2026-06-18T12:00:00.000Z', status: 'ACTIVE' });
     await contest('Masters', { startDate: '2026-04-09T12:00:00.000Z' });
@@ -161,7 +161,7 @@ describe('PrismaCupRepository (#841)', () => {
   /** A league's cup contests in two seasons and two tours, plus a draft. */
   async function seedCupContests() {
     const prisma = getPrisma();
-    const repo = new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repo = asWriteRouteCalls(new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())));
     const { league, contest } = await seedLeague();
     const { sportLeagueId } = await contest('Open', { startDate: '2026-06-18T12:00:00.000Z', status: 'ACTIVE' });
     await contest('Masters', { startDate: '2026-04-09T12:00:00.000Z' });
@@ -202,11 +202,11 @@ describe('PrismaCupRepository (#841)', () => {
   });
 
   it('reads every cup of the league, of every season, oldest first, and no other league\'s (#1166)', async () => {
-    const repo = new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repo = asWriteRouteCalls(new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())));
     const { league, contest, cupKey } = await seedLeague();
     const other = await seedLeague();
     const { sportLeagueId } = await contest('Masters');
-    const first = await repo.ensure(await cupKey(sportLeagueId, 2025));
+    const first = await asWriteRoute(async () => repo.ensure(await cupKey(sportLeagueId, 2025)));
     const second = await repo.ensure(await cupKey(sportLeagueId, 2026));
     await repo.ensure(await cupKey(sportLeagueId, 2026, other.league.id));
 
@@ -214,7 +214,7 @@ describe('PrismaCupRepository (#841)', () => {
   });
 
   it('reads the seasons the league has a listed contest in, newest first and each once, leaving out a season with only a draft', async () => {
-    const repo = new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repo = asWriteRouteCalls(new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())));
     const { league, contest, cupKey } = await seedLeague();
     const { sportLeagueId } = await contest('Masters');
     await contest('Open', { status: 'ACTIVE' });
@@ -222,7 +222,7 @@ describe('PrismaCupRepository (#841)', () => {
     await contest('Next season draft', { championshipYear: 2027, status: 'DRAFT' });
     // A cup is made with a contest it counts: each of these Seasons has the league's cup.
     for (const year of [2026, 2025, 2027]) {
-      await repo.ensure(await cupKey(sportLeagueId, year));
+      await asWriteRoute(async () => repo.ensure(await cupKey(sportLeagueId, year)));
     }
 
     await expect(repo.findChampionshipYears(league.id)).resolves.toEqual([2026, 2025]);
@@ -230,7 +230,7 @@ describe('PrismaCupRepository (#841)', () => {
 
   it('reads each squad\'s settled finish in the contests, and when it was written', async () => {
     const prisma = getPrisma();
-    const repo = new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repo = asWriteRouteCalls(new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())));
     const { league, squads, contest } = await seedLeague();
     const { contest: masters } = await contest('Masters');
     await writeSquadFinishes(prisma, masters.id, [
@@ -249,16 +249,16 @@ describe('PrismaCupRepository (#841)', () => {
 
   it('crowns an open cup once, freezing its standings and points profile, and refuses a crowned cup without a crowning date', async () => {
     const prisma = getPrisma();
-    const repo = new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repo = asWriteRouteCalls(new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())));
     const { league, squads, contest, cupKey } = await seedLeague();
     const { sportLeagueId } = await contest('Masters');
-    const cup = await repo.ensure(await cupKey(sportLeagueId));
+    const cup = await asWriteRoute(async () => repo.ensure(await cupKey(sportLeagueId)));
     const crownedAt = new Date('2026-09-30T12:00:00.000Z');
     const standing = (squadId: string, position: number, points: number, trophy: CupTrophy | null) => ({
       cupId: cup.id, squadId, position, displayPosition: String(position), points, wins: position === 1 ? 1 : 0, podiums: 1, contestsCounted: 1, trophy,
     });
     const standings = [standing(squads.eagles.id, 1, 1000, CupTrophy.CHAMPION), standing(squads.birdies.id, 2, 800, CupTrophy.RUNNER_UP)];
-    const profile = await new PrismaPointsProfileRepository(getAppPrisma()).findOrCreateForLeague(league.id, placesOf([10, 5]));
+    const profile = await asWriteRouteCalls(new PrismaPointsProfileRepository(getAppPrisma())).findOrCreateForLeague(league.id, placesOf([10, 5]));
 
     expect(cup).toMatchObject({ status: CupStatus.OPEN, crownedAt: null, crownedPointsProfileId: null });
     await expect(repo.findStandings([cup.id])).resolves.toEqual([]);
@@ -275,7 +275,7 @@ describe('PrismaCupRepository (#841)', () => {
   });
 
   it('reads several crowned cups\' frozen standings in one read, by cup and position (#1166)', async () => {
-    const repo = new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repo = asWriteRouteCalls(new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())));
     const { squads, contest, cupKey } = await seedLeague();
     const { sportLeagueId } = await contest('Masters');
     const crownedAt = new Date('2026-09-30T12:00:00.000Z');
@@ -299,7 +299,7 @@ describe('PrismaCupRepository (#841)', () => {
 
   it('reads each sport league\'s cup definitions with their coverage, listed slots and contest types, and none for a league with none (#2036)', async () => {
     const prisma = getPrisma();
-    const repo = new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repo = asWriteRouteCalls(new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())));
     const { contest } = await seedLeague();
     const { sportLeagueId, seasonSlotId } = await contest('Masters');
     const seasonCupId = await ensureSeasonCupDefinition(sportLeagueId, prisma);
@@ -325,7 +325,7 @@ describe('PrismaCupRepository (#841)', () => {
 
   it('reads a contest as a cup counts it, with its league, Season, covered slot definitions and whether its setup counts in cups, and null for one that is gone (#2036)', async () => {
     const prisma = getPrisma();
-    const repo = new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repo = asWriteRouteCalls(new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())));
     const { league, contest } = await seedLeague();
     const { contest: masters, sportLeagueId, seasonSlotId } = await contest('Masters');
     const { sportLeagueCompetitionSlotId } = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId } });
@@ -339,7 +339,7 @@ describe('PrismaCupRepository (#841)', () => {
 
   it('reads each Season asked for once, with its unstated schedule and its real slots, each with its status, its end (its window\'s while its games have none) and its event, leaving out test slots and other Seasons (#2036)', async () => {
     const prisma = getPrisma();
-    const repo = new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repo = asWriteRouteCalls(new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())));
     const { contest, commissioner } = await seedLeague();
     const masters = await contest('Masters');
     const open = await contest('Open');
@@ -372,7 +372,7 @@ describe('PrismaCupRepository (#841)', () => {
 
   it('finds the open cups of every league on a slot\'s Season whose definition covers it: every-slot cups and cups listing it, never a crowned one or one listing other slots (#2036)', async () => {
     const prisma = getPrisma();
-    const repo = new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repo = asWriteRouteCalls(new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())));
     const { squads, contest, cupKey } = await seedLeague();
     const other = await seedLeague();
     const masters = await contest('Masters');
@@ -384,7 +384,7 @@ describe('PrismaCupRepository (#841)', () => {
       update: {},
       create: { sportLeagueId, key: 'LISTED', coverage: 'LISTED_SLOTS', nameKind: 'MAJORS', description: 'A listed cup.', contestTypes: { create: [{ contestType: 'TIERED' }] } },
     });
-    const seasonCup = await repo.ensure(await cupKey(sportLeagueId));
+    const seasonCup = await asWriteRoute(async () => repo.ensure(await cupKey(sportLeagueId)));
     const otherLeagueCup = await repo.ensure(await cupKey(sportLeagueId, 2026, other.league.id));
     const lastSeasonCup = await repo.ensure(await cupKey(sportLeagueId, 2025));
     const listedCup = await repo.ensure({ ...(await cupKey(sportLeagueId)), cupDefinitionId: listing.id });
@@ -435,8 +435,8 @@ describe('PrismaChampionshipRepository.findCupContestIds', () => {
       data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Cupless tour ${randomUUID().slice(0, 8)}` },
     });
     const noCup = await counted('No cup', { sportLeagueId: cuplessTour.id });
-    const cups = new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
-    await cups.ensure(await cupKey(masters.sportLeagueId, 2026));
+    const cups = asWriteRouteCalls(new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())));
+    await asWriteRoute(async () => cups.ensure(await cupKey(masters.sportLeagueId, 2026)));
     await cups.ensure(await cupKey(masters.sportLeagueId, 2025));
     return { league, masters: masters.contest.id, lastSeason: lastSeason.contest.id, uncounted: uncounted.contest.id, noCup: noCup.contest.id };
   }
@@ -444,12 +444,12 @@ describe('PrismaChampionshipRepository.findCupContestIds', () => {
   it('[one-year] reads the year\'s contests a cup on their Season counts, leaving out another year\'s, a contest its setup keeps out and one on a Season with no cup', async () => {
     const { league, masters } = await cupContests();
 
-    await expect(new PrismaChampionshipRepository(getAppPrisma()).findCupContestIds(league.id, 2026)).resolves.toEqual(new Set([masters]));
+    await expect(asWriteRouteCalls(new PrismaChampionshipRepository(getAppPrisma())).findCupContestIds(league.id, 2026)).resolves.toEqual(new Set([masters]));
   });
 
   it('[every-year] reads the cup contests of every year when no year is named', async () => {
     const { league, masters, lastSeason } = await cupContests();
 
-    await expect(new PrismaChampionshipRepository(getAppPrisma()).findCupContestIds(league.id, null)).resolves.toEqual(new Set([masters, lastSeason]));
+    await expect(asWriteRouteCalls(new PrismaChampionshipRepository(getAppPrisma())).findCupContestIds(league.id, null)).resolves.toEqual(new Set([masters, lastSeason]));
   });
 });
