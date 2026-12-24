@@ -91,8 +91,8 @@ import {
 import { SportEventError } from '../../events/errors';
 import { seriesStandingOf } from './series-standing';
 import type { JobsForWrite } from '../../background-jobs/background-job-queue';
-import { DomainEventType, type DomainEvents, type ReseededRoundReady, type WriterDomainEvent, type ResultChange as EventResultChange } from '../../domain-events';
-import { reseededRounds } from '../../events/bracket-reseed';
+import { DomainEventType, type DomainEvents, type MatchesPlaceable, type WriterDomainEvent, type ResultChange as EventResultChange } from '../../domain-events';
+import { matchesPlaceableAfter } from '../../events/bracket-reseed';
 import { formsNoBracket } from '../../events/sport-event-bracket-service';
 import type { ChangedGame, ResultChange, SettledSlotCorrections } from '../settled-slot-corrections';
 
@@ -132,7 +132,8 @@ export interface MatchResultServiceDeps {
   sportEvents: Pick<SportEventRepository, 'findById'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'applyResult' | 'saveGamePeriodScores'>;
   /** A side's final score in a Game that is not a decided single game's result, written as the feed's Game scores are (#3284). */
-  games: Pick<SportEventRoundMatchGameRepository, 'applySync'>;
+  /** And the Games' ids at the field's provider, which say whether a match a result completes is linked to a feed game yet (#3734). */
+  games: Pick<SportEventRoundMatchGameRepository, 'applySync' | 'findBySportEvent'>;
   /** What follows each result and score it writes (#1946): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>;
   /**
@@ -450,10 +451,10 @@ export class MatchResultService {
     // The game is decided: what follows (its squares contests' settling) is written with its
     // result, and the match's being decided (its contests past their cutoff going live, #2914) by
     // the caller's results step (#3113).
-    // A result that finishes the round before an open reseeded round has the event's field read
-    // again, which places the round (#3724), with its write.
-    const ready = winnerChanges ? reseededRoundReady(sportEvent, bracket, match) : null;
-    const jobs = await this.gamesDecided(sportEventId, result.gameOne === null ? [] : [result.gameOne.gameId], now, ready === null ? [] : [ready]);
+    // A result that leaves a match the field sync can now place has the event's field read again
+    // (#3724, #3734), with its write.
+    const placeable = winnerChanges ? await this.placeableAfter(sportEvent, bracket, match, sideFills) : null;
+    const jobs = await this.gamesDecided(sportEventId, result.gameOne === null ? [] : [result.gameOne.gameId], now, placeable === null ? [] : [placeable]);
     const after = await this.write(sportEvent, bracket, result, sideFills, jobs.jobs);
     jobs.queued();
     this.deps.logger?.info({ sportEventId, ...place, winnerSideNumber: input.winnerSideNumber, ending, winnerChanges, corrects }, 'Saved a match result');
@@ -722,6 +723,21 @@ export class MatchResultService {
     }
     const placed = placementOf(bracket, match);
     return placed ? sideFillOf({ id: placed.match.id, sideNumber: placed.sideNumber }, match, rowId) : null;
+  }
+
+  /**
+   * The event's field read again, when a result leaves a match its field sync can now place
+   * (`matchesPlaceableAfter`), on an event whose FIELD a provider syncs; null otherwise. A root admin
+   * places the matches of an event no feed fields.
+   */
+  private async placeableAfter(event: SportEvent, bracket: readonly SportEventRoundMatch[], match: SportEventRoundMatch, sideFills: readonly MatchSideFill[]): Promise<MatchesPlaceable | null> {
+    const field = event.kindSyncProviders.find((each) => each.syncKind === ProviderSyncKind.FIELD);
+    if (field === undefined) return null;
+    const placeable = await matchesPlaceableAfter(bracket, match, sideFills, async (matchIds) => {
+      const linked = new Set((await this.deps.games.findBySportEvent(event.id, field.providerCode)).flatMap(({ game, externalId }) => (externalId === null ? [] : [game.sportEventRoundMatchId])));
+      return new Set(matchIds.filter((id) => !linked.has(id)));
+    });
+    return placeable ? { type: DomainEventType.MATCHES_PLACEABLE, sportEventId: event.id } : null;
   }
 
   private async write(
@@ -1027,18 +1043,3 @@ export function gameStatusChangeOf(match: SportEventRoundMatch, gameId: string):
   return { sportEventId: match.sportEventId, seasonSlotIds: [match.slot.seasonSlotId], changedGames: periodsChangedOn(match, gameId) };
 }
 
-/**
- * The reseeded round a result that changes a match's winner readies (#3724), its first result or a
- * correction, or null: the round after the match's
- * is reseeded and still has an open side, every other match of the match's round is already final,
- * and a provider syncs the event's field, whose sync places the round (`placeReseededRounds`). A
- * root admin places a round of an event no feed fields.
- */
-function reseededRoundReady(event: SportEvent, bracket: readonly SportEventRoundMatch[], match: SportEventRoundMatch): ReseededRoundReady | null {
-  if (!event.kindSyncProviders.some((each) => each.syncKind === ProviderSyncKind.FIELD)) return null;
-  const roundNumber = match.roundNumber + 1;
-  if (!reseededRounds(bracket).has(roundNumber)) return null;
-  if (!bracket.some((each) => each.roundNumber === roundNumber && each.sides.some((side) => side.sportEventParticipantId === null))) return null;
-  if (bracket.some((each) => each.roundNumber === match.roundNumber && each.id !== match.id && each.status !== MatchStatus.COMPLETED)) return null;
-  return { type: DomainEventType.RESEEDED_ROUND_READY, sportEventId: event.id, roundNumber };
-}

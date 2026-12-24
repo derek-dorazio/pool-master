@@ -70,7 +70,11 @@ type BracketServiceDeps = ConstructorParameters<typeof SportEventBracketService>
 const bracketService = (deps: Omit<BracketServiceDeps, 'derivations'> & Partial<Pick<BracketServiceDeps, 'derivations'>>) => calledVia(new SportEventBracketService({ derivations: recordingDerivations(), ...deps }), BRACKET_ENTRIES);
 
 /** A Game score write no test of a match's result makes: a side's final in a decided single game goes through its result. */
-const NO_GAME_SCORE_WRITES: MatchResultServiceDeps['games'] = { applySync: () => Promise.reject(new Error('This test writes no Game score apart from a result.')) };
+const NO_GAME_SCORE_WRITES: MatchResultServiceDeps['games'] = {
+  applySync: () => Promise.reject(new Error('This test writes no Game score apart from a result.')),
+  // Asked only for an event a provider fields; these tests' events have none.
+  findBySportEvent: () => Promise.reject(new Error('This test\'s event has no field provider to link a Game at.')),
+};
 
 class HomeAwayResults {
   private readonly service: MatchResultService;
@@ -1220,7 +1224,7 @@ describe('MatchResultService readying a reseeded round for its field sync (#3724
     store.matchRows.push(match(1, 1, 1, one.id, four.id), match(2, 1, 2, two.id, three.id), match(3, 2, 1, null, null));
     const domainEvents = new RecordingDomainEvents();
     const service = new HomeAwayResults({ domainEvents, sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), now: () => AS_OF });
-    const ready = () => domainEvents.collected.filter((each) => each.type === DomainEventType.RESEEDED_ROUND_READY);
+    const ready = () => domainEvents.collected.filter((each) => each.type === DomainEventType.MATCHES_PLACEABLE);
     const placeOf = (key: number) => matchPlaceOf(expectDefined(store.matchRows.find((row) => row.id === `m${String(key)}`)));
     const matchOf = (key: number) => expectDefined(store.matchRows.find((row) => row.id === `m${String(key)}`));
     return { service, event, ready, placeOf, matchOf, one, two };
@@ -1244,7 +1248,7 @@ describe('MatchResultService readying a reseeded round for its field sync (#3724
     expect(ready()).toEqual([]);
     await service.recordResult(event.id, placeOf(2), homeWins);
 
-    expect(ready()).toEqual([{ type: DomainEventType.RESEEDED_ROUND_READY, sportEventId: event.id, roundNumber: 2 }]);
+    expect(ready()).toEqual([{ type: DomainEventType.MATCHES_PLACEABLE, sportEventId: event.id }]);
   });
 
   it('readies it again for a corrected winner, and not for the same result written again', async () => {
@@ -1641,7 +1645,7 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
   it('clears a side\'s final with none through the Game\'s score write, its status kept (#3284)', async () => {
     const { store, event, game } = await weekWithSettledSlots();
     const written: unknown[] = [];
-    const games: MatchResultServiceDeps['games'] = { applySync: (sync) => { written.push(sync.scores.map((score) => score.sides.map((side) => [side.sideNumber, side.score]))); return Promise.resolve(); } };
+    const games: MatchResultServiceDeps['games'] = { ...NO_GAME_SCORE_WRITES, applySync: (sync) => { written.push(sync.scores.map((score) => score.sides.map((side) => [side.sideNumber, side.score]))); return Promise.resolve(); } };
     const clearing = resultService({ ...NO_SETTLED_SLOTS, sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games, domainEvents: testDomainEvents(), now: () => AS_OF });
 
     await clearing.saveSideFinal(event.id, game.id, 1, null, ADMIN_SOURCE);
@@ -1678,7 +1682,7 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
         sideResults: game.sideResults.map((result) => ({ ...result, score: (result.sideNumber === 1) === oneWins.includes(gameNumber) ? 90 : 80 })),
       }));
       const written: unknown[] = [];
-      const games: MatchResultServiceDeps['games'] = { applySync: (sync) => { written.push(sync.scores.map((score) => score.id)); return Promise.resolve(); } };
+      const games: MatchResultServiceDeps['games'] = { ...NO_GAME_SCORE_WRITES, applySync: (sync) => { written.push(sync.scores.map((score) => score.id)); return Promise.resolve(); } };
       const matches = store.matchRepo();
       const applyResult = jest.spyOn(matches, 'applyResult');
       const service = resultService({ ...NO_SETTLED_SLOTS, derivations: recordingDerivations(), sportEvents: store.sportEventRepo(), matches, games, domainEvents: testDomainEvents(), now: () => AS_OF });

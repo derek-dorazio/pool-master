@@ -1022,6 +1022,62 @@ describe('Provider game slate (#1728)', () => {
     expect(ids.map((game) => game.providerMappings.map((mapping) => mapping.externalId))).toEqual([['s1'], ['s2'], ['f1']]);
   });
 
+  it('queues one field sync when the results that set both sides of a fixed bracket\'s next match, its Game holding no feed id, are written in one scores batch, so a final its provider listed before then takes its feed id (#3734)', async () => {
+    const prisma = getPrisma();
+    const { event, externalId, team } = await seatedPlayoff();
+    const series = (id: string, home: number, away: number): ProviderScheduledGame => ({
+      games: [{ providerGameId: id, gameNumber: 1 }], teams: { homeExternalId: team(home), awayExternalId: team(away) }, scheduledAt: timed(KICKOFF),
+    });
+    const { providerGames, matchResults } = integrationSportEventServices();
+    const slate = [series('s1', 2, 1), series('s2', 4, 3), series('f1', 1, 3)];
+    const fieldSyncs = () => prisma.backgroundJob.count({ where: { type: BackgroundJobType.SYNC_EVENT_FIELD, status: BackgroundJobStatus.QUEUED, payload: { path: ['sportEventId'], equals: event.id } } });
+    const finalIds = async () => (await prisma.sportEventRoundMatchGame.findMany({
+      where: { sportEventId: event.id, match: { sportEventRound: { roundNumber: 2 } } },
+      select: { providerMappings: { select: { externalId: true } } },
+    })).flatMap((game) => game.providerMappings.map((mapping) => mapping.externalId));
+    // The provider lists the final before the semifinals are played: its teams are not the final's sides yet, so it takes no id.
+    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: slate });
+    await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
+    expect(await finalIds()).toEqual([]);
+
+    // Both semifinals' finals in one scores job: seeds 1 and 3 win and meet in the final.
+    await viaScoreSyncUnit(async () => {
+      for (const matchNumber of [1, 2]) {
+        await matchResults.recordResult(event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: 1, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === 1 ? 1 : 0 })) }, FED_FACTS);
+      }
+    });
+    expect(await fieldSyncs()).toBe(1);
+
+    // That sync, reading the provider's games again, links the final's Game.
+    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: slate });
+    expect(await finalIds()).toEqual(['f1']);
+  });
+
+  it('queues no field sync for a result that fills one side of a fixed bracket\'s next match, nor for one whose next match\'s Game already holds its feed id (#3734)', async () => {
+    const prisma = getPrisma();
+    const { event, externalId, team } = await seatedPlayoff();
+    const series = (id: string, home: number, away: number): ProviderScheduledGame => ({
+      games: [{ providerGameId: id, gameNumber: 1 }], teams: { homeExternalId: team(home), awayExternalId: team(away) }, scheduledAt: timed(KICKOFF),
+    });
+    const { providerGames, matchResults } = integrationSportEventServices();
+    const fieldSyncs = () => prisma.backgroundJob.count({ where: { type: BackgroundJobType.SYNC_EVENT_FIELD, status: BackgroundJobStatus.QUEUED, payload: { path: ['sportEventId'], equals: event.id } } });
+    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [series('s1', 2, 1), series('s2', 4, 3)] });
+    await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
+    const play = (matchNumber: number, winner: number) => matchResults.recordResult(event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: winner, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === winner ? 1 : 0 })) }, FED_FACTS);
+
+    // The first semifinal fills one side of the final: the provider cannot be matched to it yet.
+    await play(1, 1);
+    expect(await fieldSyncs()).toBe(0);
+    // The final's Game takes its id by hand first (as a vendor's own scheduled field sync would have mapped it).
+    const final = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId: event.id, match: { sportEventRound: { roundNumber: 2 } } }, select: { id: true } });
+    const mapping = await prisma.sportEventRoundMatchGameProviderMapping.findFirstOrThrow({ where: { game: { sportEventId: event.id } }, select: { sportLeagueId: true, sportLeagueProviderMappingId: true } });
+    await prisma.sportEventRoundMatchGameProviderMapping.create({ data: { ...mapping, sportEventRoundMatchGameId: final.id, externalId: 'f1' } });
+
+    await play(2, 1);
+
+    expect(await fieldSyncs()).toBe(0);
+  });
+
   it('seats no team on a field sync, whatever seed a field row holds, so an empty seat stays empty and its side of the bracket waits for a root admin', async () => {
     const prisma = getPrisma();
     const { event, externalId, semifinal, team, row } = await seatedPlayoff(new Set());
