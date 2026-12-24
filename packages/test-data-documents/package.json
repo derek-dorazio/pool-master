@@ -34,6 +34,10 @@
       "types": "./src/play.ts",
       "default": "./src/play.ts"
     },
+    "./superseding-document": {
+      "types": "./src/superseding-document.ts",
+      "default": "./src/superseding-document.ts"
+    },
     "./sender": {
       "types": "./src/sender.ts",
       "default": "./src/sender.ts"

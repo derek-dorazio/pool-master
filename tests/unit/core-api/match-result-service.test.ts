@@ -2,7 +2,7 @@ import { EventWrite } from '../../../packages/core-api/src/modules/events/event-
 import { testDomainEvents } from '../../support/domain-events';
 import { ADMIN_SOURCE, TEST_DATA_SOURCE, FED_FACTS } from '../../support/fed-facts';
 import { expect, jest } from '@jest/globals';
-import { StartPrecision, BackgroundJobSubjectKind, BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, isAtPlace, matchCompletedAt, matchPlaceOf, type MatchPlace, MatchEnding, PeriodUnit, type SlotPeriods, MatchSideOutcome, SlotKind, MatchStatus, ParticipantStandingStatus, PeriodKind, Sport, SportEventStatus, type BackgroundJobRequest, type GamePeriodScore, type JobStart } from '@poolmaster/shared/domain';
+import { ProviderCode, StartPrecision, BackgroundJobSubjectKind, BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, isAtPlace, matchCompletedAt, matchPlaceOf, type MatchPlace, MatchEnding, PeriodUnit, type SlotPeriods, MatchSideOutcome, SlotKind, MatchStatus, ParticipantStandingStatus, PeriodKind, Sport, SportEventStatus, type BackgroundJobRequest, type GamePeriodScore, type JobStart } from '@poolmaster/shared/domain';
 import { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { MatchResultService, type MatchResultServiceDeps, describeScoreProblem, gameStandings, sideFinalChangeOf, sidePeriodScoresChangeOf, winnerOfSides } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { bracketInput, homeAwayOf, homeAwayResult, legacyMatch, MatchSide, placeTeam, type HomeAwayResultRequest } from '../../support/match-sides';
@@ -15,7 +15,7 @@ import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/backg
 import { DomainEventType, type DomainEvents } from '../../../packages/core-api/src/modules/domain-events';
 import { testEventResults, type TestEventResults } from '../../support/event-results';
 import { adminStart, calledVia, inMemoryBackgroundJobs, SYSTEM_START, testCurrentJobStart, viaAdmin, viaJobHandler, type TestEntryPoints } from '../../support/in-memory-background-jobs';
-import { bracketRoundSlots } from '../../support/round-slots';
+import { bracketRoundSlots, reseedingBracketRoundSlots } from '../../support/round-slots';
 import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
 import { recordingDerivations } from '../../support/event-derivations';
 import { SettledSlotCorrections } from '../../../packages/core-api/src/modules/scoring-families/settled-slot-corrections';
@@ -40,6 +40,7 @@ const RESULT_ENTRIES: TestEntryPoints<MatchResultService> = {
   enterResult: viaAdmin(),
   enterGameStatus: viaAdmin(),
   writeGameStatus: viaAdmin(),
+  writeFedGameStatus: viaJobHandler,
   saveSideLine: viaAdmin(),
   saveSideFinal: viaAdmin(),
   saveSidePeriodScores: viaAdmin(),
@@ -97,6 +98,12 @@ class HomeAwayResults {
   /** The status a removal of the root admin's status writes back, past the entry's own gates. */
   async writeGameStatus(sportEventId: string, place: MatchPlace, status: MatchStatus) {
     return (await this.service.writeGameStatus(sportEventId, await this.gameOneOf(sportEventId, place), status)).map(homeAwayOf);
+  }
+
+  /** The feed's status of the match's Game 1 as the score sync writes it (#3748). */
+  async writeFedGameStatus(sportEventId: string, place: MatchPlace, status: MatchStatus) {
+    const { after, ...moved } = await this.service.writeFedGameStatus(sportEventId, await this.gameOneOf(sportEventId, place), status, FED_FACTS);
+    return { after: after.map(homeAwayOf), ...moved };
   }
 
   private async gameOneOf(sportEventId: string, place: MatchPlace): Promise<string> {
@@ -914,6 +921,51 @@ describe('MatchResultService.enterGameStatus', () => {
   });
 });
 
+// #3748: the feed calling off a single game, as the score sync writes it through the status owner.
+describe('MatchResultService.writeFedGameStatus', () => {
+  it('cancels a single game the feed calls off, match and Game 1 together, with its squares settling job, and answers what it wrote and that it decided the game', async () => {
+    const { store, event } = await week();
+    const settlement = gameSettlement();
+    const service = new HomeAwayResults({ sportEvents: store.sportEventRepo(), matches: store.matchRepo(), domainEvents: settlement.domainEvents, now: () => AS_OF });
+
+    const moved = await service.writeFedGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.CANCELLED);
+
+    expect(moved.after.find((game) => isAtPlace(game, { roundNumber: 1, matchNumber: 1 }))?.status).toBe(MatchStatus.CANCELLED);
+    expect([moved.wrote, moved.decided]).toEqual([[EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, EventWrite.GAMES_CANCELLED], true]);
+    // The squares contests on its Game 1 end with it; the match decided is the sync batch's to raise.
+    expect(settlement.domainEvents.collected.filter((each) => each.type === DomainEventType.MATCH_GAME_DECIDED).map((each) => each.sportEventRoundMatchGameId)).toEqual(['game-1-g1']);
+    expect(settlement.decided(event.id, 'game-1')).toEqual([]);
+  });
+
+  it('writes nothing and decides nothing for a game the feed calls off that is already cancelled', async () => {
+    const { service, event } = await week();
+    await service.writeFedGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.CANCELLED);
+
+    const again = await service.writeFedGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.CANCELLED);
+
+    expect([again.wrote, again.decided]).toEqual([[], false]);
+    expect(again.after.find((game) => isAtPlace(game, { roundNumber: 1, matchNumber: 1 }))?.status).toBe(MatchStatus.CANCELLED);
+  });
+
+  it('puts a game the feed called off back under way when the feed lists it in progress, which a root admin\'s status never writes', async () => {
+    const { service, event } = await week();
+    await service.writeFedGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.CANCELLED);
+
+    const back = await service.writeFedGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.IN_PROGRESS);
+
+    expect(back.after.find((game) => isAtPlace(game, { roundNumber: 1, matchNumber: 1 }))?.status).toBe(MatchStatus.IN_PROGRESS);
+    expect([back.wrote, back.decided]).toEqual([[EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, EventWrite.GAMES_CANCELLED], false]);
+    await service.writeFedGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.CANCELLED);
+    await expect(service.writeGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.IN_PROGRESS)).rejects.toMatchObject({ code: 'GAME_STATUS_INVALID', statusCode: 422 });
+  });
+
+  it('refuses (422 MATCH_IN_BRACKET) a bracket game the feed calls off, as it refuses a root admin\'s cancel', async () => {
+    const { service, event } = await setup();
+
+    await expect(service.writeFedGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.CANCELLED)).rejects.toMatchObject({ code: 'MATCH_IN_BRACKET', statusCode: 422 });
+  });
+});
+
 // #3284: a root admin's line for one side of one Game: its own points in each period, its final, or both.
 describe('MatchResultService.saveSideLine', () => {
   it('saves a side\'s points in each period while the game is played, leaving the other side and the other games as they are', async () => {
@@ -1198,6 +1250,83 @@ describe('MatchResultService on a week of games that form no bracket', () => {
     for (const team of [bills, jets]) {
       expect(standingOf(team.id)).toMatchObject({ position: null, displayPosition: null, status: ParticipantStandingStatus.COMPLETE });
     }
+  });
+});
+
+describe('MatchResultService readying a reseeded round for its field sync (#3724)', () => {
+  // Two first-round games (1 v 4, 2 v 3) whose slot reseeds, so the final is placed only by seed.
+  function reseedingFinal({ fielded = true, reseeds = true }: { fielded?: boolean; reseeds?: boolean } = {}) {
+    const store = new InMemorySportEvents();
+    const sportRow = store.addSport(Sport.FOOTBALL);
+    // A UUID, as the field sync job's payload holds one.
+    const event = store.addEvent({ id: '3724aaaa-0000-4000-8000-000000000001', sport: Sport.FOOTBALL, status: SportEventStatus.IN_PROGRESS, ...(fielded && { syncProviderCode: ProviderCode.BALLDONTLIE }) });
+    const [one, two, three, four] = [1, 2, 3, 4].map((seed) => store.addToField(event.id, store.addParticipant(sportRow.id, `Seed ${String(seed)}`, { participantType: 'TEAM' }).id, { seedNumber: seed }));
+    const slots = reseeds ? reseedingBracketRoundSlots(2, [1]) : bracketRoundSlots(2);
+    const match = (key: number, roundNumber: number, matchNumber: number, home: string | null, away: string | null) => legacyMatch({
+      id: `m${String(key)}`, sportEventId: event.id, roundNumber, slot: slots[roundNumber - 1], matchNumber,
+      homeSportEventParticipantId: home, awaySportEventParticipantId: away, isNeutralSite: false,
+      scheduledDate: null, status: MatchStatus.SCHEDULED, winnerSide: null, homeScore: null, awayScore: null, homeShootoutScore: null, awayShootoutScore: null, ending: MatchEnding.PLAYED,
+      advancesToMatchId: null, advancesToSide: null, homeSpread: null, completedAt: null, periodScores: [],
+      createdAt: AS_OF, updatedAt: AS_OF,
+    });
+    store.matchRows.push(match(1, 1, 1, one.id, four.id), match(2, 1, 2, two.id, three.id), match(3, 2, 1, null, null));
+    const domainEvents = new RecordingDomainEvents();
+    const service = new HomeAwayResults({ domainEvents, sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), now: () => AS_OF });
+    const ready = () => domainEvents.collected.filter((each) => each.type === DomainEventType.RESEEDED_ROUND_READY);
+    const placeOf = (key: number) => matchPlaceOf(expectDefined(store.matchRows.find((row) => row.id === `m${String(key)}`)));
+    const matchOf = (key: number) => expectDefined(store.matchRows.find((row) => row.id === `m${String(key)}`));
+    return { service, event, ready, placeOf, matchOf, one, two };
+  }
+
+  it('readies nothing once the round after holds both its teams', async () => {
+    const { service, event, ready, placeOf, matchOf, one, two } = reseedingFinal();
+    await service.recordResult(event.id, placeOf(1), homeWins);
+    placeTeam(matchOf(3), MatchSide.HOME, one.id);
+    placeTeam(matchOf(3), MatchSide.AWAY, two.id);
+
+    await service.recordResult(event.id, placeOf(2), homeWins);
+
+    expect(ready()).toEqual([]);
+  });
+
+  it('readies the round after once its last open match is final, not on the first of the round', async () => {
+    const { service, event, ready, placeOf } = reseedingFinal();
+
+    await service.recordResult(event.id, placeOf(1), homeWins);
+    expect(ready()).toEqual([]);
+    await service.recordResult(event.id, placeOf(2), homeWins);
+
+    expect(ready()).toEqual([{ type: DomainEventType.RESEEDED_ROUND_READY, sportEventId: event.id, roundNumber: 2 }]);
+  });
+
+  it('readies it again for a corrected winner, and not for the same result written again', async () => {
+    const { service, event, ready, placeOf } = reseedingFinal();
+    await service.recordResult(event.id, placeOf(1), homeWins);
+    await service.recordResult(event.id, placeOf(2), homeWins);
+
+    await service.recordResult(event.id, placeOf(2), homeWins);
+    expect(ready()).toHaveLength(1);
+    await service.recordResult(event.id, placeOf(2), awayWins);
+
+    expect(ready()).toHaveLength(2);
+  });
+
+  it('readies nothing when the round after is not reseeded: its teams come by the bracket\'s links', async () => {
+    const { service, event, ready, placeOf } = reseedingFinal({ reseeds: false });
+
+    await service.recordResult(event.id, placeOf(1), homeWins);
+    await service.recordResult(event.id, placeOf(2), homeWins);
+
+    expect(ready()).toEqual([]);
+  });
+
+  it('readies nothing on an event no provider fields: a root admin places its round', async () => {
+    const { service, event, ready, placeOf } = reseedingFinal({ fielded: false });
+
+    await service.recordResult(event.id, placeOf(1), homeWins);
+    await service.recordResult(event.id, placeOf(2), homeWins);
+
+    expect(ready()).toEqual([]);
   });
 });
 

@@ -6,7 +6,7 @@
  * plays; a row that plays its set to the end makes the same check with `loadedBoxScoreLines`.
  */
 import { getEvent, releaseEvent } from '@poolmaster/contract/sdk';
-import { loadCommittedSet, loadedBoxScoreLines, playCommittedSet, statedBoxScoreLines } from './committed-set';
+import { loadCommittedSet, loadedBoxScoreLines, openFindingsLeft, playCommittedSet, statedBoxScoreLines } from './committed-set';
 import { must } from './harness';
 import { SeasonRun } from './run';
 
@@ -35,6 +35,7 @@ test.each([
   expect(await loadedBoxScoreLines(sportLeagueId)).toEqual([]);
 
   await playCommittedSet(a, committed, new Date(Date.now() - 60_000));
+  expect(await openFindingsLeft(a)).toEqual([]);
   for (const eventId of eventIds) expect((await must(getEvent({ client: a, path: { eventId } }), 'Read the event')).event.status).toBe('COMPLETED');
   expect(await loadedBoxScoreLines(sportLeagueId)).toEqual(stated);
 }, LIMIT_MS);

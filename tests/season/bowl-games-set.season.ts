@@ -10,7 +10,7 @@
 import { getContest, getContestLeaderboard, getEvent, getEventBracket, getPickEmLeaderboard, listContestConfigTemplates, listEventParticipants, listEventRounds, listEventSquaresGames, releaseEvent, runContestDraw } from '@poolmaster/contract/sdk';
 import { ContestStatus } from '@poolmaster/shared/domain';
 import { PrismaClient } from '@prisma/client';
-import { loadCommittedSet, playCommittedSet } from './committed-set';
+import { loadCommittedSet, openFindingsLeft, playCommittedSet } from './committed-set';
 import { must, SEASON_DATABASE_URL } from './harness';
 import { contestFromSetup, enter, entrySlotOf, pickSlot, seasonCast } from './journey';
 import { SeasonRun } from './run';
@@ -83,6 +83,7 @@ test('releases the bowls event though its unseeded field fills none of the leagu
 
   // --- Every bowl kicks off and is played, then the contests settle ---------------------------------
   await playCommittedSet(a, committed, new Date(Date.now() - 60_000));
+  expect(await openFindingsLeft(a)).toEqual([]);
   expect((await must(getEvent({ client: a, path: { eventId } }), 'Read the bowls')).event.status).toBe('COMPLETED');
   const matches = (await must(getEventBracket({ client: a, path: { eventId } }), 'Read the bowls\' games')).matches;
   const winners = new Set(matches.flatMap((match) => match.sides.filter((side) => side.outcome === 'WON').map((side) => side.sportEventParticipantId)));

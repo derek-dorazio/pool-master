@@ -12,6 +12,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { UnitOfWork } from '@poolmaster/shared/db';
 import { errorMessage } from './error-message';
+import { namingUnitsOfWork } from './unit-of-work';
 import type { JobLock } from './job-lock';
 import type { JobStarts } from './job-start';
 import { runWithReadMemo } from './request-read-memo';
@@ -108,7 +109,7 @@ class LockedSweep implements Sweep {
     }
     this.running = true;
     try {
-      const ran = await jobLock.runExclusive(lockKey, () => this.starts.runSweep(() => runWithReadMemo(() => unitOfWork.run(this.work))));
+      const ran = await jobLock.runExclusive(lockKey, () => this.starts.runSweep(() => runWithReadMemo(() => namingUnitsOfWork({ entry: 'sweep', name: label }, () => unitOfWork.run(this.work)))));
       if (!ran) {
         logger?.debug({ action: 'lockedSweep.heldElsewhere', data: { lockKey } }, `Skipped the ${label} because another server task runs it`);
       }

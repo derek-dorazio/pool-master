@@ -89,6 +89,12 @@ function mappedOf(applySync: jest.Mock<Promise<void>, [SportEventRoundMatchGameS
 function writer(matches: SportEventRoundMatch[], unmappedTeams: readonly string[] = [], elsewhere: readonly ProviderMappedGame[] = [], standing: readonly StandingAdminOverride[] = []) {
   const recordResult = jest.fn<ReturnType<GameScoreWriterDeps['results']['recordResult']>, Parameters<GameScoreWriterDeps['results']['recordResult']>>()
     .mockResolvedValue([]);
+  // The single game's status owner as the sync calls it (#3748): the match its Game 1 is moved, with what a status move writes.
+  const writeFedGameStatus = jest.fn(async (_sportEventId: string, gameId: string, status: MatchStatus, _facts: unknown) => {
+    const match = matches.find((each) => each.games.some((game) => game.id === gameId));
+    if (match === undefined) return { after: [], wrote: [], decided: false };
+    return { after: [{ ...match, status }], wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, EventWrite.GAMES_CANCELLED], decided: status === MatchStatus.CANCELLED };
+  });
   const findByIds = jest.fn(async (ids: readonly string[]) => ids.map((id) => buildSportEventParticipant({ id, sportEventId: EVENT_ID, participantId: id.replace('sep-', 'p-') })));
   const findByProviderExternalIds = jest.fn(async (providerCode: ProviderCode, _scope: ProviderMappingScope, ids: readonly string[]) => ids
     .filter((id) => !unmappedTeams.includes(id))
@@ -115,14 +121,14 @@ function writer(matches: SportEventRoundMatch[], unmappedTeams: readonly string[
     games,
     eventParticipants: { findByIds },
     mappings: { findByProviderExternalIds },
-    results: { recordResult },
+    results: { recordResult, writeFedGameStatus },
     overrides: { standingOverridesToWrite },
     settledSlots: { raiseIfSettled },
     domainEvents: testDomainEvents(),
     now: () => NOW,
     logger,
   };
-  return { deps, recordResult, findByIds, findByProviderExternalIds, applySync, applyStatuses, statusJobs, logger, standingOverridesToWrite, raiseIfSettled };
+  return { deps, recordResult, writeFedGameStatus, findByIds, findByProviderExternalIds, applySync, applyStatuses, statusJobs, logger, standingOverridesToWrite, raiseIfSettled };
 }
 
 const NOW = new Date('2027-01-10T20:00:00.000Z');
@@ -222,25 +228,24 @@ describe('writeGameScores', () => {
     expect(again.writeDiagnostics.rows).toEqual([]);
   });
 
-  it('takes a live score back off a match once the provider says its game has not started or was cancelled, and marks it postponed when the provider postpones it', async () => {
+  it('takes a live score back off a match the provider postpones and marks it postponed, and cancels a single game the provider cancels, match and all, through its status owner (#3748)', async () => {
     const matches = bracket();
     matches[0] = withHomeAway(matches[0], { status: MatchStatus.IN_PROGRESS, homeScore: 7, awayScore: 3 });
     matches[1] = withHomeAway(matches[1], { status: MatchStatus.IN_PROGRESS, homeScore: 0, awayScore: 0 });
-    const { deps, applySync, applyStatuses } = writer(matches);
+    const { deps, applySync, applyStatuses, writeFedGameStatus } = writer(matches);
 
-    await writeGameScores(deps, EVENT, [
+    const result = await writeGameScores(deps, EVENT, [
       game('g1', 'KC', 'BUF', null, null, ProviderGameState.POSTPONED),
       game('g2', 'PHI', 'DAL', null, null, ProviderGameState.CANCELLED),
     ]);
 
-    expect(applyStatuses).toHaveBeenCalledWith([
-      { id: 'm1', status: MatchStatus.POSTPONED },
-      { id: 'm2', status: MatchStatus.SCHEDULED },
-    ]);
-    // Each Game's score goes with it; where each side plays stays.
+    expect(applyStatuses).toHaveBeenCalledWith([{ id: 'm1', status: MatchStatus.POSTPONED }]);
+    expect(writeFedGameStatus.mock.calls).toEqual([[EVENT_ID, 'm2-g1', MatchStatus.CANCELLED, FED]]);
+    expect(result.changed.find((each) => each.sportEventId === EVENT_ID)?.wrote).toEqual(expect.arrayContaining([EventWrite.GAMES_CANCELLED, EventWrite.GAMES_POSTPONED_OR_MOVED]));
+    // Each Game's score goes with it; where each side plays stays. The cancelled game's Game 1 is
+    // its status owner's, written with the match.
     expect(scoresOf(applySync)).toEqual([
       ['m1-g1', MatchStatus.POSTPONED, [[null, HomeAway.AWAY], [null, HomeAway.HOME]]],
-      ['m2-g1', MatchStatus.CANCELLED, [[null, HomeAway.AWAY], [null, HomeAway.HOME]]],
     ]);
   });
 
@@ -282,17 +287,76 @@ describe('writeGameScores', () => {
     expect(applyStatuses).toHaveBeenCalledWith([{ id: 'm1', status: MatchStatus.IN_PROGRESS }]);
   });
 
-  it('puts no live score on a match with a result or cancelled, from a live game with no score yet, or from one whose teams are not the match\'s', async () => {
+  it('puts a single game the provider had cancelled back where the provider lists it, through its status owner, and writes its live score in the same sync (#3748)', async () => {
+    const matches = bracket();
+    matches[0] = withHomeAway(matches[0], { status: MatchStatus.CANCELLED });
+    matches[1] = withHomeAway(matches[1], { status: MatchStatus.CANCELLED });
+    const { deps, applySync, writeFedGameStatus } = writer(matches);
+
+    await writeGameScores(deps, EVENT, [
+      game('g1', 'KC', 'BUF', null, null, ProviderGameState.SCHEDULED),
+      game('g2', 'PHI', 'DAL', 7, 0, ProviderGameState.IN_PROGRESS),
+    ]);
+
+    expect(writeFedGameStatus.mock.calls).toEqual([[EVENT_ID, 'm1-g1', MatchStatus.SCHEDULED, FED], [EVENT_ID, 'm2-g1', MatchStatus.IN_PROGRESS, FED]]);
+    expect(scoresOf(applySync).find(([gameId]) => gameId === 'm2-g1')).toEqual(['m2-g1', MatchStatus.IN_PROGRESS, [[0, HomeAway.AWAY], [7, HomeAway.HOME]]]);
+  });
+
+  it('leaves a match the provider cancelled to the result writer once the provider sends its final, asking no status owner (#3748)', async () => {
+    const matches = bracket();
+    matches[0] = withHomeAway(matches[0], { status: MatchStatus.CANCELLED });
+    const { deps, writeFedGameStatus } = writer(matches);
+
+    await writeGameScores(deps, EVENT, [game('g1', 'KC', 'BUF', 24, 17, ProviderGameState.FINAL)]);
+
+    expect(writeFedGameStatus).not.toHaveBeenCalled();
+  });
+
+  it('leaves a single game the provider cancels as it was, warning, when its status owner refuses the cancel, as it refuses a bracket\'s game (#3748)', async () => {
+    const matches = bracket();
+    const { deps, applyStatuses, writeFedGameStatus, logger } = writer(matches);
+    writeFedGameStatus.mockRejectedValueOnce(new SportEventError('A bracket cannot lose a game.', 'MATCH_IN_BRACKET', 422));
+
+    const result = await writeGameScores(deps, EVENT, [game('g2', 'PHI', 'DAL', null, null, ProviderGameState.CANCELLED)]);
+
+    expect(applyStatuses).toHaveBeenCalledWith([]);
+    expect(result.changed.find((each) => each.sportEventId === EVENT_ID)?.wrote).not.toContain(EventWrite.GAMES_CANCELLED);
+    expect(logger.warn).toHaveBeenCalledWith({ action: 'liveScore.game.statusRefused', data: { sportEventId: EVENT_ID, roundNumber: 1, matchNumber: 2, providerGameId: 'g2', status: MatchStatus.CANCELLED, code: 'MATCH_IN_BRACKET' } }, expect.any(String));
+  });
+
+  it('lets an error from the status owner that is not a refusal fail the sync, and records no decided game for a cancel that wrote nothing (#3748)', async () => {
+    const { deps, writeFedGameStatus } = writer(bracket());
+    writeFedGameStatus.mockResolvedValueOnce({ after: [], wrote: [], decided: false });
+    const quiet = await writeGameScores(deps, EVENT, [game('g2', 'PHI', 'DAL', null, null, ProviderGameState.CANCELLED)]);
+    expect(quiet.changed.find((each) => each.sportEventId === EVENT_ID)?.results?.map((each) => each.type)).not.toContain(DomainEventType.GAME_DECIDED);
+
+    writeFedGameStatus.mockRejectedValueOnce(new Error('connection lost'));
+    await expect(writeGameScores(deps, EVENT, [game('g2', 'PHI', 'DAL', null, null, ProviderGameState.CANCELLED)])).rejects.toThrow('connection lost');
+  });
+
+  it('asks no status owner to cancel a single game the provider cancels once its match has a result or is already cancelled (#3748)', async () => {
     const matches = bracket();
     matches[0] = withHomeAway(matches[0], { status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 27, awayScore: 24 });
     matches[1] = withHomeAway(matches[1], { status: MatchStatus.CANCELLED });
+    const { deps, writeFedGameStatus } = writer(matches);
+
+    await writeGameScores(deps, EVENT, [
+      game('g1', 'KC', 'BUF', null, null, ProviderGameState.CANCELLED),
+      game('g2', 'PHI', 'DAL', null, null, ProviderGameState.CANCELLED),
+    ]);
+
+    expect(writeFedGameStatus).not.toHaveBeenCalled();
+  });
+
+  it('puts no live score on a match with a result, from a live game with no score yet, or from one whose teams are not the match\'s', async () => {
+    const matches = bracket();
+    matches[0] = withHomeAway(matches[0], { status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 27, awayScore: 24 });
     matches[2] = linked(matches[2], 'g3', { homeSportEventParticipantId: 'sep-KC', awaySportEventParticipantId: 'sep-PHI' });
     const extra = linked(bracketMatches(EVENT_ID, [{ matchNumber: 4, round: 2, home: 'sep-BUF', away: 'sep-DAL' }])[0], 'g4');
     const { deps, applySync, applyStatuses } = writer([...matches, extra]);
 
     const result = await writeGameScores(deps, EVENT, [
       game('g1', 'KC', 'BUF', 30, 24, ProviderGameState.IN_PROGRESS),
-      game('g2', 'PHI', 'DAL', 7, 0, ProviderGameState.IN_PROGRESS),
       game('g3', 'KC', 'PHI', null, null, ProviderGameState.IN_PROGRESS),
       game('g4', 'BUF', 'KC', 3, 0, ProviderGameState.IN_PROGRESS),
     ]);

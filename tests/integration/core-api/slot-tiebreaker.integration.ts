@@ -15,7 +15,7 @@ import { createRoundRows, createSportEventRow } from '../../support/sport-event-
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { cleanupTestData, getAppPrisma, getPrisma, asJobUnit, asRootAdminRequest, asWriteRoute, integrationAdapters, integrationSportEventServices, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationEventResults } from '../helpers';
-import { recordStatements, statementCounts } from '../statement-log';
+import { recordStatements, statementCounts, expectCountsWithin } from '../statement-log';
 import { cancelMatches } from '../../support/match-rows';
 import { holdTransaction, waitUntilBlockedBy } from '../contest-lock';
 import { resultsVersionsSince } from '../results-version';
@@ -139,7 +139,7 @@ describe('SlotTiebreakerService.refresh', () => {
     // its sides' teams and its round; a slot's kind, its league's poll size and its poll, #2165);
     // no write. A league with no provider selected reads no provider league. Before them, one
     // statement locks the events' rows (#3555).
-    expect(statementCounts(statements)).toEqual([
+    expectCountsWithin(statementCounts(statements), [
       ['SELECT sport_event_participants', 1],
       ['SELECT sport_event_round_match_games', 1],
       ['SELECT sport_event_round_match_sides', 1],
