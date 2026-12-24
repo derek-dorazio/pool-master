@@ -52,6 +52,11 @@ function game(options: {
   neutral?: boolean;
   /** Out of a ranked pick'em's slate (#2165) when false. */
   inSlate?: boolean;
+  /**
+   * The away side is a play-in-fed seat the entry picked as the seat (10h.2f.2), and `cameThrough`
+   * the team its play-in sent through, while undefined it is unplayed. `picked` is then left out.
+   */
+  seatPick?: { seasonSeatId: string; candidates: readonly string[]; cameThrough?: string };
 }): GamePickGame {
   const away = team(options.away);
   const home = team(options.home);
@@ -75,8 +80,10 @@ function game(options: {
         team: away,
         score: null,
         outcome: MatchSideOutcome.PENDING,
-        predictedTeam: options.predictedAway === undefined ? away : team(options.predictedAway),
-        predictedFedSeat: null,
+        predictedTeam: options.seatPick !== undefined
+          ? (options.seatPick.cameThrough === undefined ? null : team(options.seatPick.cameThrough))
+          : options.predictedAway === undefined ? away : team(options.predictedAway),
+        predictedFedSeat: options.seatPick === undefined ? null : { seasonSeatId: options.seatPick.seasonSeatId, seedNumber: 16, candidates: options.seatPick.candidates.map(team) },
         spread: options.homeSpread === undefined ? null : 0 - options.homeSpread,
         pollRank: null,
       },
@@ -95,13 +102,21 @@ function game(options: {
     locked: false,
     inSlate: options.inSlate ?? true,
         revealed: true,
-    pick: options.picked === undefined
-      ? null
-      : {
+    pick: options.seatPick !== undefined
+      ? {
         sportEventRoundMatchId: options.id,
-        sportEventParticipantId: `sep-${options.picked}`,
-        confidence: options.confidence ?? null,
-      } as ContestEntryRoundMatchPrediction,
+        sportEventParticipantId: null,
+        fedSeasonSeatId: options.seatPick.seasonSeatId,
+        confidence: null,
+      } as ContestEntryRoundMatchPrediction
+      : options.picked === undefined
+        ? null
+        : {
+          sportEventRoundMatchId: options.id,
+          sportEventParticipantId: `sep-${options.picked}`,
+          fedSeasonSeatId: null,
+          confidence: options.confidence ?? null,
+        } as ContestEntryRoundMatchPrediction,
     pickScore: null,
     survivorOutcome: null,
   };
@@ -356,6 +371,28 @@ describe('EntryReceipts', () => {
     expect(text).not.toContain('First Round');
     expect(text.indexOf('Championship')).toBeLessThan(text.indexOf('Elite Eight'));
     expect(text).toContain('You can change your bracket until Thu, Mar 19, 2026');
+  });
+
+  it('names a bracket pick of a play-in-fed seat by the team that came through it once its play-in is played, and leaves it off while it is unplayed (#3843)', async () => {
+    const { contest, event, entry, owners } = await entryIn(ContestType.BRACKET, {
+      name: 'NCAA Tournament', sport: Sport.BASKETBALL, roundCount: 2, startDate: KICKOFF,
+    });
+    slotNames = ['First Round', 'Championship'];
+    const bracket = (cameThrough?: string) => view({ contestId: contest.id, entryId: entry.id, sportEventId: event.id }, {
+      contestType: ContestType.BRACKET,
+      picksCloseAt: new Date('2026-03-19T16:15:00.000Z'),
+      games: [
+        game({ id: 'r1', away: 'TBD1', home: 'Houston', roundNumber: 1, seatPick: { seasonSeatId: 'seat-16', candidates: ['Howard', 'Wagner'], ...(cameThrough === undefined ? {} : { cameThrough }) } }),
+        game({ id: 'r2', away: 'TBD2', home: 'TBD3', predictedAway: 'Duke', predictedHome: 'Auburn', picked: 'Duke', roundNumber: 2 }),
+      ],
+    });
+
+    await submitted(bracket('Howard'));
+    expect(textTo(owners[0].id)).toContain('- First Round: Howard');
+
+    outbox = inMemoryEmailMessages();
+    await submitted(bracket());
+    expect(textTo(owners[0].id)).not.toContain('First Round');
   });
 
   it('sends a survivor receipt with the team, its game and when the pick locks', async () => {
