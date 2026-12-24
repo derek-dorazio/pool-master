@@ -179,7 +179,7 @@ export type ReleaseEventResponse = z.infer<typeof ReleaseEventResponseSchema>;
 
 const FieldRowStatusConsequenceDtoSchema = z.object({
   toStatus: z.enum(SportEventParticipantStatus).describe('The status the field row moves to: ACTIVE returns it to the field; WITHDRAWN, ELIMINATED or DISQUALIFIED takes it out.'),
-  rebuildsBoards: ConsequenceContestReachDtoSchema.describe('The contests on the event whose next board shows the row\'s new status: every live or final one covering a slot of the event (boards are computed on read, #3114). A pick of a row taken out stays on its entry and scores as the row\'s status says.'),
+  boardsShowingIt: ConsequenceContestReachDtoSchema.describe('The contests on the event whose next board shows the row\'s new status: every live or final one covering a slot of the event (boards are computed on read, #3114). A pick of a row taken out stays on its entry and scores as the row\'s status says.'),
   undoable,
 }).describe('What moving one field row to a status by hand does.');
 export type FieldRowStatusConsequenceDto = z.infer<typeof FieldRowStatusConsequenceDtoSchema>;

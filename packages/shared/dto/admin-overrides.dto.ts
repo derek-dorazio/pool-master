@@ -123,6 +123,10 @@ const AdminOverrideValueDtoSchema = z.discriminatedUnion('fact', [
     venue: z.string().describe('Where the event is played.'),
   }).describe('An event\'s venue (#3285).'),
   z.object({
+    fact: z.literal(AdminOverrideFact.EVENT_LOCATION),
+    location: z.string().describe('Where the event is played: its town, region or country, as one line.'),
+  }).describe('An event\'s location (#3710).'),
+  z.object({
     fact: z.literal(AdminOverrideFact.GAME_STATUS),
     status: z.enum(MatchStatus).describe('The Game\'s status: CANCELLED when an admin calls the game off.'),
   }).describe('A Game\'s status.'),

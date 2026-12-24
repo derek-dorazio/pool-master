@@ -11,7 +11,7 @@ const games = [
   { providerGameId: '8', startsAt: new Date('2026-11-06T00:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, completed: false, teams: ['3', '4'] as const },
 ];
 const postseasonSlate = {
-  externalId: '2026', idKind: ProviderEventIdKind.SEASON_SLATE, name: null, venue: null,
+  externalId: '2026', idKind: ProviderEventIdKind.SEASON_SLATE, name: null, venue: null, location: null,
   startDate: new Date('2027-04-18T00:00:00Z'), end: { at: new Date('2027-06-20T00:00:00Z'), precision: StartPrecision.DATE_TIME }, providerSlots: [],
 };
 
@@ -35,7 +35,7 @@ describe('withRegularSeasonPlays', () => {
 
   it('lists the plays as a slate of their own, dated by their games, where the provider lists no slate for the Season yet', () => {
     expect(withRegularSeasonPlays([], '2026', plays)).toEqual([{
-      externalId: '2026', idKind: ProviderEventIdKind.SEASON_SLATE, name: null, venue: null,
+      externalId: '2026', idKind: ProviderEventIdKind.SEASON_SLATE, name: null, venue: null, location: null,
       startDate: games[0].startsAt, end: { at: games[1].startsAt, precision: StartPrecision.DATE_TIME }, providerSlots: plays,
     }]);
   });

@@ -170,8 +170,10 @@ describe('every seeded postseason reads as a bracket (#2182)', () => {
     // the five men's conference tournaments (#2155), whose opening rounds feed seats by play-in links,
     // the MLS Cup playoffs (#3693), whose Wild Cards feed Round One by play-in links, and the NCAA
     // men's and women's soccer tournaments (#3695), whose first rounds hold unseeded seats, and the
-    // NCAA women's hockey tournament (#3695), whose first round feeds unseeded quarterfinal seats.
-    expect(competitions).toHaveLength(18);
+    // NCAA women's hockey tournament (#3695), whose first round feeds unseeded quarterfinal seats,
+    // and the NWSL playoffs, the NCAA men's hockey tournament, the Euro and the Copa América
+    // (#3693 part 2), the Euro's third-placed seats taking their group each Season.
+    expect(competitions).toHaveLength(22);
     for (const competition of competitions) {
       const slots = competition.slots.map((each) => ({ slotId: each.id, slotKind: each.slotKind, pairing: each.pairing }));
       const seats = competition.slots.flatMap((each) => each.bracketSeats.map(({ id, ...seat }) => ({ ...seat, seatId: id, slotId: each.id, participantId: null, teamSetAt: null })));

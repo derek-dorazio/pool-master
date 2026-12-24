@@ -66,7 +66,7 @@ const RESETTLE_PREVIEW: SlotResettlePreview = {
 const RELEASE_CONSEQUENCE = { eventBecomes: SportEventStatus.SCHEDULED, slotsToStart: 1, slotsStarted: 0, locksTiers: true, locksSeeds: false, undoable: false };
 const ISO = AT.toISOString();
 const EVENT_ID = '11111111-1111-4111-8111-111111111111';
-const WITHDRAW_CONSEQUENCE: FieldRowStatusConsequence = { toStatus: SportEventParticipantStatus.WITHDRAWN, rebuildsBoards: { contests: 2, leagues: 1 }, undoable: true };
+const WITHDRAW_CONSEQUENCE: FieldRowStatusConsequence = { toStatus: SportEventParticipantStatus.WITHDRAWN, boardsShowingIt: { contests: 2, leagues: 1 }, undoable: true };
 
 /** A round called off (#3700): one Game, and two contests in one league on the event. */
 const ROUND_CALLED_OFF: RoundCalledOffEntryConsequence = { reach: AdminEntryReach.ROUND_CALLED_OFF, gameCount: 1, contests: { contests: 2, leagues: 1 } };

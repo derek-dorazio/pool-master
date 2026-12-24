@@ -817,7 +817,7 @@ describe('Event page ⚙ dialog Edit', () => {
     expect(await within(dialog).findByTestId('root-admin-event-settings-dialog-facts')).toBeInTheDocument();
   });
 
-  it('leaves a synced event\'s dates, and a name its competition sets, out of the form, and saves a location alone with no note', async () => {
+  it('leaves a synced event\'s dates, and a name its competition sets, out of the form, and saves a changed location as a correction only once it has a note', async () => {
     updateEventMock.mockResolvedValue({ data: { event: tournament({ isTestData: false, nameSetBy: EventNameSetBy.COMPETITION, location: 'Hoylake' }) } });
     renderEventPage('/manage/sports/golf/events/tour-1/field', { event: tournament({ isTestData: false, nameSetBy: EventNameSetBy.COMPETITION }) });
 
@@ -827,10 +827,12 @@ describe('Event page ⚙ dialog Edit', () => {
     }
     await userEvent.clear(within(dialog).getByTestId('root-admin-sport-event-edit-location'));
     await userEvent.type(within(dialog).getByTestId('root-admin-sport-event-edit-location'), 'Hoylake');
+    expect(within(dialog).getByTestId('root-admin-event-settings-dialog-save')).toBeDisabled();
+    await userEvent.type(within(dialog).getByTestId('root-admin-sport-event-edit-note'), 'The feed names last year\'s town');
     await userEvent.click(within(dialog).getByTestId('root-admin-event-settings-dialog-save'));
 
     await waitFor(() => expect(updateEventMock).toHaveBeenCalledTimes(1));
-    expect(updateEventMock.mock.calls[0][0]).toHaveProperty('body', { location: 'Hoylake' });
+    expect(updateEventMock.mock.calls[0][0]).toHaveProperty('body', { location: 'Hoylake', note: 'The feed names last year\'s town' });
   });
 
   it('saves a synced event\'s changed name and venue as a correction only once it has a note, where the feed sets the name', async () => {

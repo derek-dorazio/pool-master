@@ -143,8 +143,8 @@ async function loadedKnockout(options: {
       seats: options.seeds.map((seed) => {
         const start = playIn.find((each) => each.seed === seed);
         return start === undefined
-          ? { teamExternalId: team(seed), seedGroupCode: 'LEAGUE', conferenceCode: null, seed, playIn: null, unseeded: null }
-          : { teamExternalId: team(seed), seedGroupCode: null, conferenceCode: null, seed: null, playIn: { matchNumber: start.matchNumber, sideNumber: start.sideNumber }, unseeded: null };
+          ? { teamExternalId: team(seed), seedGroupCode: 'LEAGUE', conferenceCode: null, seed, playIn: null, unseeded: null, groupSetSeat: null }
+          : { teamExternalId: team(seed), seedGroupCode: null, conferenceCode: null, seed: null, playIn: { matchNumber: start.matchNumber, sideNumber: start.sideNumber }, unseeded: null, groupSetSeat: null };
       }),
       seedGroupNames: [],
       playInLinks: [...new Map(playIn.map((each) => [each.matchNumber, { matchNumber: each.matchNumber, toSeedGroupCode: 'LEAGUE', toSeed: each.toSeed }])).values()],

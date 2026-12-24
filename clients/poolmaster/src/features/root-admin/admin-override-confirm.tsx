@@ -65,6 +65,8 @@ function AdminOverrideValue({ value, sport }: { value: AdminOverrideValueDto; sp
       return <span>{value.name}</span>;
     case AdminOverrideFact.EVENT_VENUE:
       return <span>{value.venue}</span>;
+    case AdminOverrideFact.EVENT_LOCATION:
+      return <span>{value.location}</span>;
     case AdminOverrideFact.GAME_STATUS:
       return <span>{enumLabel('MatchStatus', value.status)}</span>;
     default:

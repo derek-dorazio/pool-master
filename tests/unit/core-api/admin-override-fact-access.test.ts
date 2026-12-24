@@ -912,7 +912,7 @@ describe('a participant\'s own facts (#3285)', () => {
   });
 });
 
-describe('an event\'s own name and venue (#3285)', () => {
+describe('an event\'s own name, venue and location (#3285, #3710)', () => {
   it('read each from the event\'s own row, many in one read and one alone, settle nothing, and fail an override whose event is gone', async () => {
     const { accesses, atEvent, findEvents } = setup();
 
@@ -926,17 +926,21 @@ describe('an event\'s own name and venue (#3285)', () => {
     await expect(accesses[AdminOverrideFact.EVENT_VENUE].readValues([atEvent(AdminOverrideFact.EVENT_VENUE, 'event-gone')])).rejects.toThrow(/names sport event event-gone, which does not exist/);
   });
 
-  it('write a value, the feed\'s held one as the feed\'s, through the event\'s one writer of them; a fill\'s venue clears, and a name never does', async () => {
+  it('write a value, the feed\'s held one as the feed\'s, through the event\'s one writer of them; a fill\'s venue or location clears, and a name never does', async () => {
     const { accesses, atEvent, writeEventFacts } = setup();
 
     await accesses[AdminOverrideFact.EVENT_NAME].write(atEvent(AdminOverrideFact.EVENT_NAME), 'The Open', ADMIN, AT);
     await feedOf(accesses[AdminOverrideFact.EVENT_VENUE])?.write(atEvent(AdminOverrideFact.EVENT_VENUE), 'Royal Portrush', FEED, AT);
     await accesses[AdminOverrideFact.EVENT_VENUE].write(atEvent(AdminOverrideFact.EVENT_VENUE), null, ADMIN, AT);
+    await feedOf(accesses[AdminOverrideFact.EVENT_LOCATION])?.write(atEvent(AdminOverrideFact.EVENT_LOCATION), 'Portrush, Northern Ireland', FEED, AT);
+    await accesses[AdminOverrideFact.EVENT_LOCATION].write(atEvent(AdminOverrideFact.EVENT_LOCATION), null, ADMIN, AT);
 
     expect(writeEventFacts.mock.calls).toEqual([
       [EVENT_ID, { name: 'The Open' }, ADMIN, AT],
       [EVENT_ID, { venue: 'Royal Portrush' }, FEED, AT],
       [EVENT_ID, { venue: null }, ADMIN, AT],
+      [EVENT_ID, { location: 'Portrush, Northern Ireland' }, FEED, AT],
+      [EVENT_ID, { location: null }, ADMIN, AT],
     ]);
     await expect(accesses[AdminOverrideFact.EVENT_NAME].write(atEvent(AdminOverrideFact.EVENT_NAME), null, ADMIN, AT)).rejects.toThrow(/event's name was asked to clear it/);
   });

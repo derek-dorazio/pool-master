@@ -74,7 +74,6 @@ jobs:
       code: ${{ steps.classify.outputs.code }}
       service: ${{ steps.classify.outputs.service }}
       client: ${{ steps.classify.outputs.client }}
-      season: ${{ steps.classify.outputs.season }}
       batch: ${{ steps.classify.outputs.batch }}
     steps:
       - uses: actions/checkout@v7
@@ -1115,39 +1114,10 @@ jobs:
           echo "- Target: production build via \`vite preview\`, \`/api\` proxied to core-api on a throwaway Postgres" >> $GITHUB_STEP_SUMMARY
           echo "- Specs: all, on the test data the load step sends (#3291): first the specs that only add rows, then the world-moving ones (\`*.moves-world.e2e.ts\`: golden, racing and knockout journeys, screens match the API)" >> $GITHUB_STEP_SUMMARY
 
-  # The full-season suite (tests/season, .github/workflows/season.yml), the stability gate on the
-  # API (rules/architecture-principles.md §5, move A): a whole season played through the real API
-  # against a fake vendor, in shards of rows split by measured time. It runs when the API, the shared package or the suite
-  # changes (`season`), and on every code push to main. Gated like the suites above (#350, #778):
-  # an unfinished `changes` runs it rather than skipping it.
-  season-rows:
-    name: season
-    needs: [contract-output, changes]
-    if: ${{ !cancelled() && needs.contract-output.result == 'success'
-        && needs.changes.outputs.season != 'false' && needs.changes.outputs.batch != 'true' }}
-    permissions:
-      contents: read
-      # The coverage row, in whichever shard draws it, reads whether each pending entry's ticket is still open.
-      issues: read
-    uses: ./.github/workflows/season.yml
-
-  # The one required check for the full-season suite: green when every row passed, or when the
-  # change runs no row (a skipped job is no failure). The shard count follows the suite's size, so
-  # the shard jobs' names change with it, and branch protection requires this job rather than each
-  # shard.
-  season-suite:
-    name: season-suite
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    needs: [season-rows]
-    if: ${{ always() }}
-    steps:
-      - name: Every season row passed, or none had to run
-        env:
-          RESULT: ${{ needs.season-rows.result }}
-        run: |
-          echo "season rows: $RESULT"
-          [ "$RESULT" = "success" ] || [ "$RESULT" = "skipped" ]
+  # The full-season suite and its required check `season-suite` are not run here: they run from
+  # .github/workflows/season-gate.yml when a pull request is opened, again when it is marked ready
+  # before merge, and on each push to main, not on every push to a pull request (Derek 2026-12-23,
+  # #3260).
 
   # =========================================================================
   # QA deploy: publish images -> migrate -> roll out -> browser e2e.
