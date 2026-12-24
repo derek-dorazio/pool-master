@@ -70,6 +70,31 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('ParticipantRepository.findFieldCandidates', () => {
+      it('answers the league\'s participants a field may take best rank first and unranked by name, or with testData its test participants alone, never another league\'s (#3715)', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const other = await w.sportLeague();
+        const unranked = await w.participant(league.id, 'Zed Player');
+        const first = await w.participant(league.id, 'Amy Player', { ranking: 1 });
+        const tester = await w.participant(league.id, 'Test Player', { isTestData: true });
+        await w.participant(other.id, 'Elsewhere Player');
+        const sportLeagueSeasonId = randomUUID();
+        expect(ids(await w.participants.findFieldCandidates({ sportLeagueId: league.id, sportLeagueSeasonId, testData: false }))).toEqual([first, unranked]);
+        expect(ids(await w.participants.findFieldCandidates({ sportLeagueId: league.id, sportLeagueSeasonId, testData: true }))).toEqual([tester]);
+      });
+    });
+
+    describe('ParticipantRepository.findNotPickable', () => {
+      it('answers none of the participants sent when no roster row of the Season places them at a position no field picks, and none for no ids (#3715)', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const player = await w.participant(league.id, 'Amy Player');
+        expect(await w.participants.findNotPickable({ sportLeagueSeasonId: randomUUID(), participantIds: [player] })).toEqual([]);
+        expect(await w.participants.findNotPickable({ sportLeagueSeasonId: randomUUID(), participantIds: [] })).toEqual([]);
+      });
+    });
+
     describe('ProfileRepository.findBySportLeague of tier profiles', () => {
       it('answers the tier profile the sport league names, and null for a league that does not exist', async () => {
         const w = world();

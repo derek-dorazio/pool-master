@@ -516,6 +516,8 @@ export function fakeParticipantRepo(
     findByIds: many(),
     ofSportLeague: many(),
     findBySportLeague: many(),
+    findFieldCandidates: many(),
+    findNotPickable: many(),
     updateRankings: nothing(),
     countBySportLeagues: noCounts(),
     create: echoCreate('participant'),

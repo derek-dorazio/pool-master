@@ -1616,6 +1616,7 @@ export const enUS = {
     EVENT_SYNC_KIND_UNAVAILABLE: 'This event can’t run that sync right now. Live scores sync only while it is in play.',
     EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS: 'These syncs read different providers. Sync them one at a time.',
     FIELD_HAS_NO_ORDER: 'No one in the field has a value for any of this league\'s order sources, so it cannot be put in tiers or priced.',
+    FIELD_PARTICIPANT_NOT_PICKABLE: 'A player you chose plays a position no contest picks, so they can\'t join a field.',
     FIELD_ROW_NOT_IN_FIELD: 'That entrant is out of the field, so they cannot be moved to another tier or given a price.',
     FIELD_ROW_VALUE_FROM_FEED: 'The feed sends this value, so it cannot be filled in by hand.',
     FST_ERR_VALIDATION: 'The request is not valid. Check the details and try again.',

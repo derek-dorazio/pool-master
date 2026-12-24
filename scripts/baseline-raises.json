@@ -3572,6 +3572,12 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "notEligible",
+      "now": 0,
+      "reason": "retired by #3715"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "findResultsVersions",
       "now": 0,
       "reason": "retired by #3688"

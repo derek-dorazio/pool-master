@@ -3230,8 +3230,9 @@ model Participant {
 }
 
 /// A player's roster row (#2025, plan §4): one per Season and player, naming their team and their
-/// position in that Season. Written by the roster sync, which keeps only field-eligible
-/// positions and never deletes a player missing from the feed; it updates their team and position
+/// position in that Season. Written by the roster sync for every player whose code names a
+/// position, pickable or not (#3715: `SportLeaguePosition.isFieldEligible` decides only what a
+/// field offers), and which never deletes a player missing from the feed; it updates their team and position
 /// and when the feed last listed them. No trade history is kept. Every key runs through the
 /// sport league, so the player and their position are one league's, and the team through the
 /// Season, so it is one of the row's own Season's teams (#2337).

@@ -554,6 +554,7 @@
     "toPickEmLeaderboardSnapshotResponse": "epic #3089: #3115: toPickEmLeaderboardReadResponse",
     "toSurvivorLeaderboardSnapshotResponse": "epic #3089: #3115: toSurvivorLeaderboardReadResponse",
     "rebuildsBoards": "epic #3089: #3687: FieldRowStatusConsequence.boardsShowingIt (boards are computed on read)",
+    "notEligible": "epic #3715: #3715: RosterSyncCounts.notPlaced",
     "findResultsVersions": "epic #3089: #3688: SportEventRepository.findFieldKey (the field cache key, with the field and participant versions)",
     "EVENT_FIELD_CACHE_TTL_MS": "epic #3089: #3688: the event field cache has no TTL; it is kept at its versions (VersionedReadCache)"
   },
@@ -1110,6 +1111,7 @@
   "toPickEmLeaderboardSnapshotResponse": 0,
   "toSurvivorLeaderboardSnapshotResponse": 0,
   "rebuildsBoards": 0,
+  "notEligible": 0,
   "findResultsVersions": 0,
   "EVENT_FIELD_CACHE_TTL_MS": 0
 }

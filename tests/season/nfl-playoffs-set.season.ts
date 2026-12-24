@@ -27,13 +27,13 @@ const TAKEN = new Set<string>([SendOutcome.LOADED, SendOutcome.UNCHANGED, SendOu
 
 /**
  * The players with a line in each Game, by round and match, as ESPN's box scores and nflverse's
- * player stats agree (#3721). A player of a position no field picks is on no roster until #3715
- * rosters every position, so three fullbacks' lines and two offensive tackles' are not yet counted.
+ * player stats agree (#3721). Every position is rostered (#3715), so the three fullbacks' lines and
+ * two offensive tackles' count too, though no field picks those positions.
  */
 const BOX_SCORE_PLAYERS: ReadonlyArray<readonly [number, number, number]> = [
-  [1, 1, 19], [1, 2, 18], [1, 3, 19], [1, 4, 20], [1, 5, 15], [1, 6, 16],
-  [2, 1, 20], [2, 2, 17], [2, 3, 18], [2, 4, 20],
-  [3, 1, 17], [3, 2, 15], [4, 1, 17],
+  [1, 1, 19], [1, 2, 18], [1, 3, 19], [1, 4, 21], [1, 5, 16], [1, 6, 16],
+  [2, 1, 21], [2, 2, 17], [2, 3, 19], [2, 4, 20],
+  [3, 1, 18], [3, 2, 15], [4, 1, 17],
 ];
 
 let run: SeasonRun | undefined;
