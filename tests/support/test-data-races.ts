@@ -10,7 +10,7 @@
  */
 import type { PrismaClient } from '@prisma/client';
 import type { Client } from '@poolmaster/contract/sdk';
-import { finishPositionDocuments, playedThrough, type FinishPositionEvent, type FinishPositionRunner, type SendRow } from '@poolmaster/test-data-documents';
+import { finishPositionDocuments, playedThrough, type FinishPositionEvent, type FinishPositionRunner, type PlayStep, type SendRow } from '@poolmaster/test-data-documents';
 import { unmappedSlotFor } from './sync-slots';
 import { loadedEventId, sendTestData, testDataCalendar, testDataSetOf, type TestDataLeague } from './test-data-league';
 
@@ -59,8 +59,12 @@ export async function raceSeason(database: PrismaClient, league: TestDataLeague,
     slotKeys.set(race.externalId, race.slotKey ?? (await unmappedSlotFor(database, { sportLeagueId: league.sportLeagueId, seasonIds: [league.seasonId] })).key);
   }
   const fields = new Map(races.map((race) => [race.externalId, [...race.field]]));
-  /** When the Season last loaded: a race restated as started never starts before it. */
-  let loadedAt = new Date(0);
+  /**
+   * Each race the feed has said started, in turn (`playedThrough`'s steps, #3755): a step is taken
+   * at the play, after the load before it, so no race starts before that load (#3734), and a race an
+   * earlier play started keeps its start.
+   */
+  const steps: PlayStep[] = [];
   const placeOf = (race: DescribedRace, runner: DescribedRunner, ranking: number) => {
     if (race.finish === undefined) return ranking;
     const place = race.finish.indexOf(runner.externalId);
@@ -85,11 +89,7 @@ export async function raceSeason(database: PrismaClient, league: TestDataLeague,
   const set = () => testDataSetOf(league, finishPositionDocuments({ source: league.source, providerSeasonId: league.providerSeasonId, sessionType: RACE_SESSION, events: races.map(eventOf) }));
   return {
     league,
-    load: async (client) => {
-      const rows = await sendTestData(client, set(), calendar);
-      loadedAt = new Date();
-      return rows;
-    },
+    load: (client) => sendTestData(client, set(), calendar),
     eventIdOf: (client, externalId) => loadedEventId(client, league, externalId),
     startsAt: (externalId) => calendar.moved(calendar.at(raceOf(externalId).day, 18)),
     slotKeyOf: (externalId) => slotKeys.get(raceOf(externalId).externalId) ?? '',
@@ -97,7 +97,10 @@ export async function raceSeason(database: PrismaClient, league: TestDataLeague,
       // The race has started by the feed's word: every race through it is restated as started a
       // moment ago, by the package's one function for it, and the sender's clock is the day after.
       const { day } = raceOf(externalId);
-      const started = playedThrough(set(), { through: calendar.at(day, 18), offset: calendar.offset, startedAt: new Date(Date.now() - 60_000), loadedAt });
+      const through = calendar.at(day, 18);
+      const last = steps.at(-1);
+      if (last === undefined || through > last.through) steps.push({ through, startedAt: new Date() });
+      const started = playedThrough(set(), { offset: calendar.offset, steps });
       return sendTestData(client, started, calendar, calendar.at(day + 1, 12));
     },
     restateField: (client, externalId, runners) => {
