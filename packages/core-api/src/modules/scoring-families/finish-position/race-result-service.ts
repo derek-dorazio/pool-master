@@ -356,8 +356,8 @@ export class RaceResultService {
    * runner is resolved through its provider mapping to the event's field: one with no mapping is
    * skipped and answered in `unmappedExternalIds`, one mapped but not on the field is skipped and
    * logged. A race is official when the feed marks its session final. A session whose results are
-   * stored as the feed reports them writes nothing, so a sync that finds no change rebuilds no
-   * leaderboard.
+   * stored as the feed reports them writes nothing, so a sync that finds no change moves no
+   * results version.
    */
   async persistSessionUpdatesForSportEvent(
     sportEventId: string,

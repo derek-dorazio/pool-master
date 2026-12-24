@@ -498,9 +498,9 @@ export class SportEventBracketService {
     const held = await this.heldOf(sportEventId, load);
     const lockRule = await this.deps.seasons.findEventLockRule(sportEventId);
     const writes = this.bracketWrite(load, lockRule, held.idOf);
-    const rebuild = combineJobsForWrite(await this.gamesWrite(sportEventId), await this.placedPastScoresWindow(event, load, lockRule.timeZone));
-    await this.deps.matches.replaceBracket(sportEventId, writes, rebuild.jobs, held.bracket);
-    rebuild.queued();
+    const followUps = combineJobsForWrite(await this.gamesWrite(sportEventId), await this.placedPastScoresWindow(event, load, lockRule.timeZone));
+    await this.deps.matches.replaceBracket(sportEventId, writes, followUps.jobs, held.bracket);
+    followUps.queued();
     await this.resultsChanged(sportEventId);
     this.deps.logger?.info({ sportEventId, matches: matches.length, kept: held.bracket.kept.length, droppedOverrides: held.bracket.droppedOverrideIds.length }, 'Loaded bracket');
     return { matches: await this.deps.matches.findBySportEvent(sportEventId), kept: held.bracket.kept };
@@ -605,9 +605,9 @@ export class SportEventBracketService {
     // New matches only: every one takes a new id.
     const lockRule = await this.deps.seasons.findEventLockRule(sportEventId);
     const writes = this.bracketWrite(load, lockRule, () => undefined);
-    const rebuild = combineJobsForWrite(await this.gamesWrite(sportEventId), await this.placedPastScoresWindow(event, load, lockRule.timeZone));
-    await this.deps.matches.addMatches(sportEventId, writes, rebuild.jobs);
-    rebuild.queued();
+    const followUps = combineJobsForWrite(await this.gamesWrite(sportEventId), await this.placedPastScoresWindow(event, load, lockRule.timeZone));
+    await this.deps.matches.addMatches(sportEventId, writes, followUps.jobs);
+    followUps.queued();
     await this.resultsChanged(sportEventId);
     this.deps.logger?.info({ sportEventId, rounds: roundNumbers, matches: matches.length }, 'Added rounds to the bracket');
     return this.deps.matches.findBySportEvent(sportEventId);
@@ -677,9 +677,9 @@ export class SportEventBracketService {
       }
     }
     const now = this.deps.now();
-    const rebuild = await this.gamesWrite(sportEventId);
-    await this.deps.matches.edit(match.id, toEdit(edit), now, rebuild.jobs);
-    rebuild.queued();
+    const followUps = await this.gamesWrite(sportEventId);
+    await this.deps.matches.edit(match.id, toEdit(edit), now, followUps.jobs);
+    followUps.queued();
     await this.resultsChanged(sportEventId);
     // A squares grid closes at its game's start (#1170).
     if (edit.kickoff !== undefined && edit.kickoff.scheduled?.at.getTime() !== match.scheduledDate?.getTime()) {
@@ -713,9 +713,9 @@ export class SportEventBracketService {
       this.assertSpreadKept(event, match, spread);
       await this.assertSpreadUnpicked(event, match);
     }
-    const rebuild = await this.gamesWrite(sportEventId);
-    await this.deps.matches.edit(match.id, { spread }, this.deps.now(), rebuild.jobs);
-    rebuild.queued();
+    const followUps = await this.gamesWrite(sportEventId);
+    await this.deps.matches.edit(match.id, { spread }, this.deps.now(), followUps.jobs);
+    followUps.queued();
     await this.resultsChanged(sportEventId);
     this.deps.logger?.info({ sportEventId, ...place, spread }, 'Set a game\'s spread');
     const updated = (await this.deps.matches.findBySportEvent(sportEventId)).find((candidate) => candidate.id === match.id);
@@ -822,12 +822,12 @@ export class SportEventBracketService {
     }
     // A reseeded round's matchups are numbered within the round.
     const idByNumber = new Map(bracket.filter((match) => match.roundNumber === roundNumber).map((match) => [match.matchNumber, match.id]));
-    const rebuild = await this.gamesWrite(sportEventId);
+    const followUps = await this.gamesWrite(sportEventId);
     await this.deps.matches.placeSides(matchups.map((matchup) => ({
       id: idByNumber.get(matchup.matchNumber) as string,
       sides: matchup.sides,
-    })), this.deps.now(), rebuild.jobs);
-    rebuild.queued();
+    })), this.deps.now(), followUps.jobs);
+    followUps.queued();
     await this.resultsChanged(sportEventId);
     this.deps.logger?.info({ sportEventId, roundNumber, matches: matchups.length }, 'Placed a reseeded round');
     return this.deps.matches.findBySportEvent(sportEventId);

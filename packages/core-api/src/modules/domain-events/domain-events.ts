@@ -41,7 +41,7 @@ export class DomainEvents {
   /**
    * The jobs that follow several events one write describes, in order, with one wake once it has
    * committed. A job whose dedupe key an earlier one holds is left out (#1969): the queue would
-   * keep only the first, so a draw submitting every entry sends one rebuild, not one per entry.
+   * keep only the first, so a draw submitting every entry queues each follow-up once, not once per entry.
    */
   async collectAll(events: readonly WriterDomainEvent[]): Promise<JobsForWrite> {
     return this.collectEvery(events);

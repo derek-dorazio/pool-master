@@ -55,7 +55,7 @@ export interface BracketSeatServiceDeps {
   providerSeeds: Pick<ProviderSeasonScheduleReader, 'listPlayoffSeeds'>;
   /** A seeds load's write, opened after the provider is read: nothing leaves the process inside one (#3005). */
   unitOfWork: UnitOfWork;
-  /** The jobs a link correction's voided seat picks set off: the event's boards rebuilt (10h.2f.2). */
+  /** The jobs a link correction's voided seat picks set off (10h.2f.2). */
   /** A play-in correction's voided picks' new results version (#3113). */
   derivations: Pick<EventDerivations, 'afterResults'>;
   /** The event's row, taken before a correction voids its picks (#3113). */
@@ -311,7 +311,7 @@ export class BracketSeatService {
    * match has a result: where an event plays the slot and its bracket is stored, each changed play-in
    * match's advance columns are re-applied in the same transaction. Answers the slot's seats and
    * links. A seat the correction re-points (`seatsRefedBy`) has its standing picks voided with
-   * PLAY_IN_LINK_CHANGED in the same transaction, and the event's boards rebuilt. 404 as `seasonSlotSeats`; 409 SPORT_EVENT_BRACKET_LOCKED for a released event whose stored
+   * PLAY_IN_LINK_CHANGED in the same transaction, and the event's results version moved (#3113), so its boards show it. 404 as `seasonSlotSeats`; 409 SPORT_EVENT_BRACKET_LOCKED for a released event whose stored
    * bracket lacks a target match; 422 PLAY_IN_DECIDED for a change to a decided match, and each
    * `playInLinkProblem` code. Where an event plays the slot, its empty-seat finding follows: a seat a
    * ready play-in fills no longer holds release.
