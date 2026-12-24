@@ -12,7 +12,7 @@ import {
   PrismaEmailSuppressionRepository,
 } from '../../../packages/core-api/src/adapters';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions } from '../../support/in-memory-email-messages';
-import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRouteCalls, cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 import { seedContest, seedEvent, seedLeague } from './postgres-rows';
 import { dueRowClaimsOver } from '../../support/lock-code';
@@ -124,9 +124,9 @@ describeRepositoryContract<OutboxWorld>(
       const prisma = getAppPrisma();
       return {
         ...(await postgresNamed()),
-        messages: new PrismaEmailMessageRepository(prisma, dueRowClaimsOver(prisma)),
-        suppressions: new PrismaEmailSuppressionRepository(prisma),
-        optOuts: new PrismaEmailOptOutRepository(prisma),
+        messages: asWriteRouteCalls(new PrismaEmailMessageRepository(prisma, dueRowClaimsOver(prisma))),
+        suppressions: asWriteRouteCalls(new PrismaEmailSuppressionRepository(prisma)),
+        optOuts: asWriteRouteCalls(new PrismaEmailOptOutRepository(prisma)),
       };
     },
     inMemory: () => ({

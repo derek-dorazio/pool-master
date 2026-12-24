@@ -14,7 +14,7 @@ import {
 import { PrismaEmailMessageRepository, PrismaEmailSuppressionRepository } from '../../../packages/core-api/src/adapters';
 import { expectMatchesSchema } from '../../support/expect-matches-schema';
 import { complaint, permanentBounce, sesEvent, TEST_TOPIC_ARN } from '../../support/sns-messages';
-import {
+import { asWriteRoute,
   buildCreateLeaguePayload,
   cleanupTestData,
   createTestUser,
@@ -192,8 +192,8 @@ describe('email suppression and delivery outcome queries', () => {
   it('suppresses an address once, lower-cased, keeps the first reason, and finds it whatever its case', async () => {
     const address = `Suppressed-${String(Date.now())}@Integration.Test`;
 
-    await suppressions().suppress({ email: address, suppressionReason: 'BOUNCE' });
-    await suppressions().suppress({ email: address.toUpperCase(), suppressionReason: 'COMPLAINT' });
+    await asWriteRoute(() => suppressions().suppress({ email: address, suppressionReason: 'BOUNCE' }));
+    await asWriteRoute(() => suppressions().suppress({ email: address.toUpperCase(), suppressionReason: 'COMPLAINT' }));
 
     const rows = await getPrisma().emailSuppression.findMany({ where: { email: address.toLowerCase() } });
     expect(rows).toHaveLength(1);
@@ -211,10 +211,10 @@ describe('email suppression and delivery outcome queries', () => {
   it('records an outcome only forward from where the email stands, and returns undefined for an id it never sent', async () => {
     const { providerMessageId } = await sentInvite();
 
-    const delivered = await messages().recordDeliveryOutcome(providerMessageId, { status: 'DELIVERED' });
-    const bounced = await messages().recordDeliveryOutcome(providerMessageId, { status: 'BOUNCED', error: 'Bounced: Permanent' });
-    const lateDelivery = await messages().recordDeliveryOutcome(providerMessageId, { status: 'DELIVERED' });
-    const unknown = await messages().recordDeliveryOutcome('never-sent', { status: 'DELIVERED' });
+    const delivered = await asWriteRoute(() => messages().recordDeliveryOutcome(providerMessageId, { status: 'DELIVERED' }));
+    const bounced = await asWriteRoute(() => messages().recordDeliveryOutcome(providerMessageId, { status: 'BOUNCED', error: 'Bounced: Permanent' }));
+    const lateDelivery = await asWriteRoute(() => messages().recordDeliveryOutcome(providerMessageId, { status: 'DELIVERED' }));
+    const unknown = await asWriteRoute(() => messages().recordDeliveryOutcome('never-sent', { status: 'DELIVERED' }));
 
     expect([delivered?.status, bounced?.status, lateDelivery?.status]).toEqual(['DELIVERED', 'BOUNCED', 'BOUNCED']);
     expect(bounced?.lastError).toBe('Bounced: Permanent');

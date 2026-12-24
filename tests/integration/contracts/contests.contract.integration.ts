@@ -10,7 +10,7 @@ import { ContestStatus, ContestType, ScoringDefinition, SeasonSlotStatus, Sport,
 import { PrismaContestConfigurationRepository, PrismaContestRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { writeFixtureConfiguration } from '../../support/contest-rows';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
-import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRouteCalls, cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { describeRepositoryContract } from '../repository-contract';
 import { seedContest, seedEvent, seedLeague } from './postgres-rows';
@@ -57,9 +57,9 @@ async function postgresWorld(): Promise<ContestsWorld> {
   const prisma = getPrisma();
   const app = getAppPrisma();
   return {
-    contests: new PrismaContestRepository(app, rowLocksOver(app)),
-    configurations: new PrismaContestConfigurationRepository(app),
-    events: new PrismaSportEventRepository(app),
+    contests: asWriteRouteCalls(new PrismaContestRepository(app, rowLocksOver(app))),
+    configurations: asWriteRouteCalls(new PrismaContestConfigurationRepository(app)),
+    events: asWriteRouteCalls(new PrismaSportEventRepository(app)),
     league: async () => (await seedLeague()).leagueId,
     event: async ({ startDate, status, championshipYear, slotStatus }) => {
       const id = await seedEvent({ startDate, status, championshipYear });

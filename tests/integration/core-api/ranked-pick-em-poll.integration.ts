@@ -27,7 +27,7 @@ import { predictionService } from '../season-of-two-weeks';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationAdapters, integrationSyncFindings, setupIntegrationTests, viaJobUnit, teardownIntegrationTests, integrationEventResults } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationAdapters, integrationSyncFindings, setupIntegrationTests, viaJobUnit, teardownIntegrationTests, integrationEventResults, asWriteRoute } from '../helpers';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { rowLocksOver } from '../../support/lock-code';
 import { selectSyncProvider } from '../../support/league-sync';
@@ -64,26 +64,26 @@ async function week({ polled }: { polled: boolean }) {
     await selectSyncProvider(prisma, sportLeague.id, mapping.id);
   }
   const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeague.id, 2027);
-  const event = await createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
+  const event = await asWriteRoute(() => createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
     sportLeagueId: sportLeague.id, sportLeagueSeasonId, name: 'Week 3', startDate: SATURDAY_NOON, status: 'SCHEDULED', autoLifecycleEnabled: false,
-  });
+  }));
   const seasonSlotId = await putEventInSlot(prisma, event.id, await keyedSlotDefinitionId(prisma, sportLeague.id, 'WEEK_3', { slotKind: 'WEEK', weekNumber: 3 }));
-  await createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: SATURDAY_NOON }]);
+  await asWriteRoute(() => createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: SATURDAY_NOON }]));
   const teams = await Promise.all(['A', 'B', 'C', 'D'].map((name) => prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `Team ${name}`, participantType: 'TEAM' } })));
   const field = new PrismaSportEventParticipantRepository(getAppPrisma());
-  await field.createMany(event.id, teams.map((team) => ({ participantId: team.id })));
+  await asWriteRoute(() => field.createMany(event.id, teams.map((team) => ({ participantId: team.id }))));
   const rows = await field.findBySportEvent(event.id);
   const fieldRow = (index: number) => expectDefined(rows.find((each) => each.participantId === teams[index]?.id), 'field row').id;
   const ids = [randomUUID(), randomUUID()];
   const kickoffs = [SATURDAY_NOON, SATURDAY_NIGHT];
-  await new PrismaSportEventRoundMatchRepository(getAppPrisma()).replaceBracket(event.id, ids.map((id, index) => ({
+  await asWriteRoute(() => new PrismaSportEventRoundMatchRepository(getAppPrisma()).replaceBracket(event.id, ids.map((id, index) => ({
     id, roundNumber: 1, matchNumber: index + 1,
     sides: [
       { sideNumber: 1, sportEventParticipantId: fieldRow(index * 2 + 1), homeAway: HomeAway.AWAY },
       { sideNumber: 2, sportEventParticipantId: fieldRow(index * 2), homeAway: HomeAway.HOME },
     ],
     isNeutralSite: false, scheduledDate: kickoffs[index] ?? null, scheduledDatePrecision: timedPrecisionOf(kickoffs[index] ?? null), advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null,
-  })));
+  }))));
   // The Games and the week lock from their kickoffs, as the lock-time job a Game write queues locks them (#3078).
   await refreshEventLocks([event.id]);
   const games = await prisma.sportEventRoundMatchGame.findMany({ where: { sportEventId: event.id }, select: { id: true, sportEventRoundMatchId: true } });

@@ -25,7 +25,7 @@ import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/
 import { expectDefined } from '../../support/expect-defined';
 import { createFieldRows } from '../../support/field-row-seeds';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
-import { asJobUnit, integrationJobUnitOfWork, integrationLockTimes, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, getProviderRegistry, holdingBackgroundJobs, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, leagueMembershipCache, integrationEventDerivations, asWriteRoute, providerRowIdOf } from '../helpers';
+import { asWriteRouteCalls, asJobUnit, integrationJobUnitOfWork, integrationLockTimes, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, getProviderRegistry, holdingBackgroundJobs, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, leagueMembershipCache, integrationEventDerivations, asWriteRoute, providerRowIdOf } from '../helpers';
 import { holdSportEventLock, waitsBehind } from '../contest-lock';
 import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
@@ -94,7 +94,7 @@ async function linkedBracket(sportOf: typeof Sport.BASKETBALL | typeof Sport.SOC
     create: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: leagueName },
     update: {},
   });
-  const events = new PrismaSportEventRepository(getAppPrisma());
+  const events = asWriteRouteCalls(new PrismaSportEventRepository(getAppPrisma()));
   const externalId = `scope-${randomUUID()}`;
   const event = await createSportEventRow(events, {
     sportLeagueId: sportLeague.id,
@@ -122,19 +122,19 @@ async function linkedBracket(sportOf: typeof Sport.BASKETBALL | typeof Sport.SOC
     // Each round in a slot of its own, whose series length the round plays.
     const eventSlotIds = await eventRoundSlots(prisma, event.id, seriesRounds, { isTestData: !syncedSlots });
     const eventSlots = await prisma.sportEventSlot.findMany({ where: { id: { in: eventSlotIds } }, select: { id: true, sportLeagueSeasonCompetitionSlotId: true } });
-    await new PrismaSportEventRoundRepository(getAppPrisma()).createMany(schedule.map((round, index) => ({
+    await asWriteRouteCalls(new PrismaSportEventRoundRepository(getAppPrisma())).createMany(schedule.map((round, index) => ({
       sportEventId: event.id, ...round,
       seasonSlotId: expectDefined(eventSlots.find((eventSlot) => eventSlot.id === eventSlotIds[index]), 'round slot').sportLeagueSeasonCompetitionSlotId,
     })));
   } else {
-    await createRoundRows(getPrisma(), new PrismaSportEventRoundRepository(getAppPrisma()), event, schedule);
+    await createRoundRows(getPrisma(), asWriteRouteCalls(new PrismaSportEventRoundRepository(getAppPrisma())), event, schedule);
   }
   const names = ['Duke', 'Houston', 'Auburn', 'Florida'];
   const teams = await Promise.all(names.map((name) => prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name, participantType: 'TEAM' } })));
   await prisma.participantProviderMapping.createMany({
     data: teams.map((team, index) => ({ participantId: team.id, sportLeagueId: sportLeague.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: `${externalId}-team-${String(index + 1)}` })),
   });
-  const field = new PrismaSportEventParticipantRepository(getAppPrisma());
+  const field = asWriteRouteCalls(new PrismaSportEventParticipantRepository(getAppPrisma()));
   await createFieldRows(field, event.id, teams.map((team, index) => ({ participantId: team.id, seedNumber: index + 1 })));
   const entries = await field.findBySportEvent(event.id);
   const entryOf = (name: string) => expectDefined(entries.find((entry) => entry.participantId === teams.find((team) => team.name === name)?.id), name);
@@ -148,7 +148,7 @@ async function linkedBracket(sportOf: typeof Sport.BASKETBALL | typeof Sport.SOC
     { id: randomUUID(), roundNumber: 1, matchNumber: 2, sides: neutralSides(entryOf('Florida').id, entryOf('Auburn').id), isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: finalId, advancesToSideNumber: AWAY_SIDE, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null },
     { id: finalId, roundNumber: 2, matchNumber: 3, sides: neutralSides(null, null), isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null },
   ];
-  await matches.replaceBracket(event.id, bracket);
+  await asWriteRoute(() => matches.replaceBracket(event.id, bracket));
   // Mapped directly here; the sync maps games itself, which the auto-linking test covers.
   if (mapGames) {
     await mapGameOne(event.id, 1, 1, 'g1');
@@ -258,7 +258,7 @@ async function publish(externalId: string, games: GameScoreUpdate[], scope?: { s
 
 /** A scores job queued by the system for the event, as the scores sweep queues one. */
 function queuedScoresJob(sportEventId: string) {
-  return withTestJobStart({ trigger: JobTrigger.SYSTEM }, () => enqueueOneReturning(new BackgroundJobQueue({ now: () => new Date(), jobs: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())), currentStart: testCurrentJobStart }), BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId }, { dedupeKey: null }));
+  return asJobUnit(() => withTestJobStart({ trigger: JobTrigger.SYSTEM }, () => enqueueOneReturning(new BackgroundJobQueue({ now: () => new Date(), jobs: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())), currentStart: testCurrentJobStart }), BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId }, { dedupeKey: null })));
 }
 
 /** A provider's live scores written as the app writes them, for the event a scores job is about. */
@@ -616,9 +616,9 @@ describe('game scores from a provider', () => {
       await publish(externalId, gamesOf(teamId, [2]));
       const gameOneId = expectDefined((await getPrisma().sportEventRoundMatchGame.findFirst({ where: { sportEventRoundMatchId: semifinalId, gameNumber: 1 }, select: { id: true } })), 'game 1').id;
 
-      await matches.replaceBracket(event.id, bracket, [], { kept: [{ id: semifinalId, gameOneId, keepsKickoff: false }], droppedOverrideIds: [], droppedTiebreakerSlotIds: [] });
+      await asWriteRoute(() => matches.replaceBracket(event.id, bracket, [], { kept: [{ id: semifinalId, gameOneId, keepsKickoff: false }], droppedOverrideIds: [], droppedTiebreakerSlotIds: [] }));
       const afterKeep = await seriesFindings(event.id);
-      await matches.replaceBracket(event.id, bracket);
+      await asWriteRoute(() => matches.replaceBracket(event.id, bracket));
 
       expect(afterKeep).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.OPEN, sportEventRoundMatchId: semifinalId })]);
       expect(await seriesFindings(event.id)).toEqual([]);
@@ -627,7 +627,7 @@ describe('game scores from a provider', () => {
     it('[leaves-others] PrismaProviderSyncFindingRepository.resolveOpenOfEventMatches resolves the event\'s open findings at the Provider about the matches given, leaving another match\'s and another event\'s', async () => {
       const one = await seriesBracket();
       const other = await seriesBracket();
-      const findings = new PrismaProviderSyncFindingRepository(getAppPrisma());
+      const findings = asWriteRouteCalls(new PrismaProviderSyncFindingRepository(getAppPrisma()));
       const [secondId, otherId] = [
         expectDefined((await one.matches.findBySportEvent(one.event.id)).find((match) => match.matchNumber === 2), 'second semifinal').id,
         other.semifinalId,
@@ -1060,7 +1060,7 @@ describe('game scores from a provider', () => {
     const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: event.sportLeagueId }, select: { id: true, providerLeague: { select: { code: true } } } });
     await selectSyncProvider(prisma, event.sportLeagueId, mapping.id);
     // Another event of the Season holding the same provider id, its mapping older than the job's event's.
-    const other = await createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
+    const other = await createSportEventRow(asWriteRouteCalls(new PrismaSportEventRepository(getAppPrisma())), {
       sportLeagueId: event.sportLeagueId,
       sportLeagueSeasonId: await fixtureSeasonId(prisma, event.sportLeagueId, 2027),
       name: 'Other competition',
@@ -2427,7 +2427,7 @@ describe('PrismaSportEventRoundMatchGameRepository notifications and provider id
     const { event, g1, g2 } = await semifinalGames();
     const receivedAt = new Date('2027-04-03T23:00:00.000Z');
 
-    await new PrismaSportEventRoundMatchGameRepository(getAppPrisma()).recordProviderNotification([g1], receivedAt);
+    await asWriteRouteCalls(new PrismaSportEventRoundMatchGameRepository(getAppPrisma())).recordProviderNotification([g1], receivedAt);
 
     const marked = await getPrisma().sportEventRoundMatchGame.findMany({ where: { sportEventId: event.id, id: { in: [g1, g2] } }, select: { id: true, lastProviderNotificationAt: true } });
     expect(new Map(marked.map((game) => [game.id, game.lastProviderNotificationAt]))).toEqual(new Map([[g1, receivedAt], [g2, null]]));
@@ -2439,7 +2439,7 @@ describe('PrismaSportEventRoundMatchGameRepository notifications and provider id
     await getPrisma().sportEventRoundMatchGame.update({ where: { id: g1 }, data: { status: MatchStatus.IN_PROGRESS } });
     await getPrisma().sportEventRoundMatchGame.update({ where: { id: g2 }, data: { status: MatchStatus.SCHEDULED, scheduledDate: new Date('2027-04-10T00:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME } });
 
-    await new PrismaSportEventRoundMatchGameRepository(getAppPrisma()).recordEventNotification([event.id], receivedAt);
+    await asWriteRouteCalls(new PrismaSportEventRoundMatchGameRepository(getAppPrisma())).recordEventNotification([event.id], receivedAt);
 
     const marked = await getPrisma().sportEventRoundMatchGame.findMany({ where: { id: { in: [g1, g2] } }, select: { id: true, lastProviderNotificationAt: true } });
     expect(new Map(marked.map((game) => [game.id, game.lastProviderNotificationAt]))).toEqual(new Map([[g1, receivedAt], [g2, null]]));
@@ -2460,7 +2460,7 @@ describe('PrismaSportEventRoundMatchGameRepository notifications and provider id
       await prisma.sportEventRoundMatchGame.update({ where: { id: gameId }, data: { status: MatchStatus.SCHEDULED, scheduledDate: kickoff.own, scheduledDatePrecision: StartPrecision.DATE_TIME } });
     }
 
-    await new PrismaSportEventRoundMatchGameRepository(getAppPrisma()).recordEventNotification([event.id], receivedAt);
+    await asWriteRouteCalls(new PrismaSportEventRoundMatchGameRepository(getAppPrisma())).recordEventNotification([event.id], receivedAt);
 
     const marked = await prisma.sportEventRoundMatchGame.findMany({ where: { id: { in: [g1, g2] } }, select: { id: true, lastProviderNotificationAt: true } });
     expect(new Map(marked.map((game) => [game.id, game.lastProviderNotificationAt]))).toEqual(new Map([[g1, receivedAt], [g2, null]]));
@@ -2527,7 +2527,9 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
   const ENTERED_AT = new Date('2027-04-01T12:00:00.000Z');
   const HELD_AT = new Date('2027-04-02T12:00:00.000Z');
   const FEED_PERIODS = [{ kind: PeriodKind.REGULAR, periodNumber: 1, score: 7 }];
-  const overrides = () => integrationAdapters().adminOverrides;
+  // A write runs as an admin's route; a read whose statements are counted runs bare, with no unit's own statements.
+  const overrides = () => asWriteRouteCalls(integrationAdapters().adminOverrides);
+  const overrideReads = () => integrationAdapters().adminOverrides;
 
   /** The two semifinal Games, each with its two side results, and a root admin. */
   async function gamesWithSides() {
@@ -2572,7 +2574,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
 
   it('[leaves-others] resolves the open findings of a kind about the overrides named (PrismaProviderSyncFindingRepository.resolveOpenOfOverrides), [by-sync] with no one named and [by-admin] in the admin\'s name, leaving another override\'s and another kind\'s open, and says whether an override has an open one (hasOpenOfOverride)', async () => {
     const { event, admin, first, second } = await gamesWithSides();
-    const findings = new PrismaProviderSyncFindingRepository(getAppPrisma());
+    const findings = asWriteRouteCalls(new PrismaProviderSyncFindingRepository(getAppPrisma()));
     const [bySync, byAdmin, other] = [
       await overrides().open(entryBy(admin.id, periodsOf(expectDefined(first.sideResultIds[0], 'side result')))),
       await overrides().open(entryBy(admin.id, periodsOf(expectDefined(first.sideResultIds[1], 'side result')))),
@@ -2685,7 +2687,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     const elsewhere = await overrides().open(entryBy(admin.id, kickoffOf(second.id), AdminOverrideKind.FILL));
     const both = [AdminOverrideFact.GAME_KICKOFF, AdminOverrideFact.GAME_PERIOD_SCORES];
 
-    const { result, statements } = await recordStatements(() => overrides().standingOverridesForGames([first.id], both));
+    const { result, statements } = await recordStatements(() => overrideReads().standingOverridesForGames([first.id], both));
 
     // The overrides with their Games, side results and sides joined in: one statement however many Games.
     expect(statements).toHaveLength(1);
@@ -2706,7 +2708,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     await overrides().closeByAdmin(closed.id, { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: admin.id, closedAt: HELD_AT, closedValue: null });
     await overrides().open(entryBy(admin.id, kickoffOf(second.id), AdminOverrideKind.FILL));
 
-    const { result, statements } = await recordStatements(() => overrides().overridesOnGames([first.id]));
+    const { result, statements } = await recordStatements(() => overrideReads().overridesOnGames([first.id]));
 
     // One read by the Game's key, one by its side results', one by its players' stat rows' (#3284): each by its own index.
     expectAtMostStatements(statements, 3);
@@ -2723,7 +2725,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     await overrides().closeByAdmin(closed.id, { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: admin.id, closedAt: HELD_AT, closedValue: null });
     const both = [AdminOverrideFact.GAME_KICKOFF, AdminOverrideFact.GAME_PERIOD_SCORES];
 
-    const { result, statements } = await recordStatements(() => overrides().standingOverridesOfLeague(sportLeagueId, both));
+    const { result, statements } = await recordStatements(() => overrideReads().standingOverridesOfLeague(sportLeagueId, both));
 
     // The overrides, then their Games, side results, sides, the side results' Games and the events' names: a fixed number however many there are.
     expectAtMostStatements(statements, 6);

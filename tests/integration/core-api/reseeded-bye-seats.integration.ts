@@ -15,7 +15,7 @@ import { PrismaBracketSeatRepository } from '../../../packages/core-api/src/adap
 import { createContestSportEventReader } from '../../../packages/core-api/src/modules/contest-management/contest-sport-event-reader';
 import type { ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { createSportEventRow } from '../../support/sport-event-rows';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests, providerRowIdOf, viaRootAdminWriteRoute } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests, providerRowIdOf, viaRootAdminWriteRoute, asWriteRoute } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { SYNCED_PROVIDER_CODE, syncLeagueTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -91,7 +91,7 @@ async function nflPlayoff() {
     if (slot === undefined) throw new Error('fixture: a round without its Season slot');
     return slot;
   });
-  await new PrismaSportEventRoundRepository(getAppPrisma()).createMany(slots.map((slot, index) => ({ sportEventId: event.id, seasonSlotId: slot.id, roundNumber: index + 1, scheduledDate: KICKOFF })));
+  await asWriteRoute(() => new PrismaSportEventRoundRepository(getAppPrisma()).createMany(slots.map((slot, index) => ({ sportEventId: event.id, seasonSlotId: slot.id, roundNumber: index + 1, scheduledDate: KICKOFF }))));
   const [wildCard, divisional] = slots;
   const competitionId = wildCard.definition.sportLeagueCompetitionId;
 

@@ -47,7 +47,7 @@ async function seedLeague(isActive = true) {
   const { user } = await createTestUser({ displayName: `Memo ${suffix}` });
   const league = await prisma.league.create({ data: { cupName: 'Memo Cup', leagueCode: `MEMO${suffix}`, name: `Memo ${suffix}` } });
   // Inactivated through its owner's move, as a league is (testing-rules §1B).
-  if (!isActive) await new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).inactivate(league.id);
+  if (!isActive) await asWriteRoute(() => new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).inactivate(league.id));
   const membership = await prisma.leagueMembership.create({
     data: { leagueId: league.id, userId: user.id, role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.ACTIVE },
   });
@@ -88,7 +88,7 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
     const after = await runWithReadMemo(async () => {
       await leagues.findById(league.id);
       await memberships.findByLeagueAndUser(league.id, user.id);
-      await leagues.replaceDetails(league.id, { name: 'Renamed League', description: league.description, iconKey: league.iconKey });
+      await asWriteRoute(() => leagues.replaceDetails(league.id, { name: 'Renamed League', description: league.description, iconKey: league.iconKey }));
       await asWriteRoute(() => memberships.inactivate(membership));
       return {
         league: await leagues.findById(league.id),
@@ -194,8 +194,8 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
     const after = await runWithReadMemo(async () => {
       await users.findById(user.id);
       await squads.findById(squad.id);
-      await users.editProfile(user.id, { email: user.email, firstName: 'Renamed', lastName: user.lastName });
-      await squads.editDetails(squad.id, { name: 'Renamed Team' });
+      await asWriteRoute(() => users.editProfile(user.id, { email: user.email, firstName: 'Renamed', lastName: user.lastName }));
+      await asWriteRoute(() => squads.editDetails(squad.id, { name: 'Renamed Team' }));
       return { user: await users.findById(user.id), squad: await squads.findById(squad.id) };
     });
 

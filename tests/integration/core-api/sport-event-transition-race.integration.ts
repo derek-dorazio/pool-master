@@ -11,7 +11,7 @@ import {
   EventLifecycleService,
   type FinishedSportEventSettlement,
 } from '../../../packages/core-api/src/modules/events/event-lifecycle-service';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationSyncFindings, asRootAdminRequest } from '../helpers';
+import { asJobUnit, asWriteRoute, cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationSyncFindings, asRootAdminRequest } from '../helpers';
 import { createSportEventRow } from '../../support/sport-event-rows';
 import { freshEventEdition } from '../../support/event-edition';
 import { fakeLogger } from '../../support/fake-logger';
@@ -65,14 +65,14 @@ function lifecycleCountingSettlements() {
 }
 
 async function createInProgressEvent() {
-  return createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
+  return asWriteRoute(async () => createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
     ...(await freshEventEdition(getPrisma())),
     name: 'Race Open',
     startDate: new Date('2026-06-04T12:00:00.000Z'),
     end: { at: new Date('2026-06-07T12:00:00.000Z'), precision: StartPrecision.DATE_TIME },
     status: SportEventStatus.IN_PROGRESS,
     autoLifecycleEnabled: true,
-  });
+  }));
 }
 
 describe('a sport event status change made by two callers at once', () => {
@@ -80,11 +80,12 @@ describe('a sport event status change made by two callers at once', () => {
     const event = await createInProgressEvent();
     const { service, completions } = lifecycleCountingSettlements();
     const before = await completions(event.id);
-    const complete = () => viaJobHandler(() => service.applySportEventStatusTransition({
+    // Each caller is a job, its writes in its own unit of work (#3697).
+    const complete = () => viaJobHandler(() => asJobUnit(() => service.applySportEventStatusTransition({
       sportEventId: event.id,
       toStatus: SportEventStatus.COMPLETED,
       actor: { type: 'SYSTEM' },
-    }));
+    })));
 
     await Promise.all([complete(), complete()]);
 
@@ -96,19 +97,19 @@ describe('a sport event status change made by two callers at once', () => {
     const event = await createInProgressEvent();
     const { service, completions } = lifecycleCountingSettlements();
     const before = await completions(event.id);
-    await asRootAdminRequest(() => service.applySportEventStatusTransition({
+    await asRootAdminRequest(() => asWriteRoute(() => service.applySportEventStatusTransition({
       sportEventId: event.id,
       toStatus: SportEventStatus.COMPLETED,
       actor: { type: 'ROOT_ADMIN' },
-    }));
+    })));
 
     // The scheduler read the event as IN_PROGRESS before the admin's change landed.
-    await viaJobHandler(() => service.applySportEventStatusTransition({
+    await viaJobHandler(() => asJobUnit(() => service.applySportEventStatusTransition({
       sportEventId: event.id,
       toStatus: SportEventStatus.COMPLETED,
       actor: { type: 'SYSTEM' },
       fromStatus: SportEventStatus.IN_PROGRESS,
-    }));
+    })));
 
     await expect(completions(event.id)).resolves.toBe(before + 1);
   });

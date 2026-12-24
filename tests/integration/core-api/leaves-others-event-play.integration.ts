@@ -7,7 +7,7 @@ import { FED_FACTS, FEED_SOURCE } from '../../support/fed-facts';
 import { randomUUID } from 'node:crypto';
 import type { SportEventRoundMatchWrite } from '@poolmaster/shared/db';
 import { GameSideStatus, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, PeriodKind, ProviderCode, Sport, StartPrecision } from '@poolmaster/shared/domain';
-import { teardownIntegrationTests, setupIntegrationTests } from '../helpers';
+import { asJobUnit, asWriteRoute, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { afterSportEventsWorlds, at, NOW, postgresSportEvents, type SeededLeague, type SportEventsWorld } from '../contracts/sport-events-world';
 import { eventRows } from '../leaves-others';
 
@@ -37,7 +37,7 @@ async function bracketEvent(w: SportEventsWorld, league: SeededLeague) {
   const final = matchWrite(2, 1, [null, null]);
   const semiOne = matchWrite(1, 1, [rowOf('A'), rowOf('B')], { advancesToMatchId: final.id, advancesToSideNumber: 1 });
   const semiTwo = matchWrite(1, 2, [rowOf('C'), rowOf('D')], { advancesToMatchId: final.id, advancesToSideNumber: 2 });
-  await w.matches.replaceBracket(event, [final, semiOne, semiTwo]);
+  await asWriteRoute(() => w.matches.replaceBracket(event, [final, semiOne, semiTwo]));
   const gameOf = async (matchId: string) => {
     const match = (await w.matches.findBySportEvent(event)).find((each) => each.id === matchId);
     if (!match) throw new Error(`No match ${matchId}`);
@@ -70,7 +70,7 @@ const fieldSide = (sportEventParticipantId: string, score: number) => ({
 describe('PrismaSportEventRoundMatchRepository.replaceBracket', () => {
   it('[leaves-others] replaces only its own event\'s head-to-head matches', async () => {
     const { w, mine, other, before } = await twoBrackets();
-    await w.matches.replaceBracket(mine.event, [matchWrite(1, 1, [mine.rowOf('A'), mine.rowOf('D')])]);
+    await asWriteRoute(() => w.matches.replaceBracket(mine.event, [matchWrite(1, 1, [mine.rowOf('A'), mine.rowOf('D')])]));
     expect((await w.matches.findBySportEvent(mine.event)).length).toBe(1);
     expect(await eventRows(other.event)).toEqual(before);
   });
@@ -153,7 +153,7 @@ describe('PrismaSportEventRoundMatchGameRepository.recordProviderNotification', 
   it('[leaves-others] stamps only the Games named, leaving the other event\'s Games', async () => {
     const { w, mine, other, before } = await twoBrackets();
     const game = await mine.gameOf(mine.semiOne);
-    await w.games.recordProviderNotification([game.id], NOW);
+    await asJobUnit(() => w.games.recordProviderNotification([game.id], NOW));
     const games = (await w.matches.findBySportEvent(mine.event)).flatMap((match) => match.games);
     expect(games.map((each) => [each.id === game.id, each.lastProviderNotificationAt])).toEqual(expect.arrayContaining([[true, NOW], [false, null]]));
     expect(await eventRows(other.event)).toEqual(before);

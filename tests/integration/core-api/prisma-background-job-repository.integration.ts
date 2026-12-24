@@ -10,7 +10,7 @@ import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/backg
 import { testCurrentJobStart, asTestLaidJob } from '../../support/in-memory-background-jobs';
 import { PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters';
 import { insertBackgroundJobs } from '../../../packages/core-api/src/adapters/prisma-background-job-repository';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, eachCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
@@ -32,7 +32,7 @@ const HOUR = 60 * 60 * 1000;
 const NOON = new Date('2019-06-15T12:00:00Z').getTime();
 const at = (hoursBefore: number) => new Date(NOON - hoursBefore * HOUR);
 const WINDOW = { createdFrom: at(24), createdTo: at(0) };
-const repository = () => new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
+const repository = () => eachCallAsWriteRoute(new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())), ['enqueueReturning', 'markSucceeded']);
 const ids = (jobs: ReadonlyArray<{ id: string }>) => jobs.map((job) => job.id);
 
 async function league(withEvent: boolean) {
@@ -53,7 +53,7 @@ async function league(withEvent: boolean) {
  * (`BACKGROUND_JOB_SCOPES`), then dated and finished as the test needs.
  */
 async function job(input: { scope: { sportLeagueId: string } | { sportEventId: string } | 'none'; createdAt: Date; type?: typeof BackgroundJobType.SYNC_EVENT_FIELD | typeof BackgroundJobType.SYNC_EVENT_SCORES; status?: BackgroundJobStatus }) {
-  const repository = new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
+  const repository = eachCallAsWriteRoute(new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())), ['enqueueReturning', 'markSucceeded']);
   const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: repository, currentStart: testCurrentJobStart });
   const { scope } = input;
   const request = asTestLaidJob(() => scope === 'none'

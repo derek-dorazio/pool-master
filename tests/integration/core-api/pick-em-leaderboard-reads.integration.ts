@@ -34,15 +34,7 @@ import { resultBody } from '../../support/match-requests';
 import { setEventSlotsStatusByHand } from '../../support/slot-status-by-hand';
 import { linkTestSlot } from '../../support/test-slots';
 import { writePicks } from '../../support/prediction-writes';
-import {
-  cleanupTestData,
-  createTestUser,
-  getApp,
-  getAppPrisma,
-  getPrisma,
-  setupIntegrationTests,
-  teardownIntegrationTests, integrationAdapters, integrationTiers,
-  integrationEventFieldCache } from '../helpers';
+import { asWriteRoute, cleanupTestData, createTestUser, eachCallAsWriteRoute, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationEventFieldCache, integrationTiers, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { recordStatements, statementsOn, StatementVerb } from '../statement-log';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { integrationPlanEntitlements } from '../plan-entitlements';
@@ -95,26 +87,26 @@ async function createWeek(label: string, startDate: Date, status: SportEventStat
     create: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: 'NFL' },
     update: {},
   });
-  const event = await createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
+  const event = await asWriteRoute(async () => createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
     sportLeagueId: sportLeague.id,
     sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2026),
     name: label,
     startDate,
     status,
     autoLifecycleEnabled: false,
-  });
-  await createRoundRows(getPrisma(), new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: startDate }]);
+  }));
+  await asWriteRoute(() => createRoundRows(getPrisma(), new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: startDate }]));
   // The week is its Season slot (18.A0): the slot stands where its games' results would have moved it.
   // These games carry no results, so a root admin moves the slot where its results would have.
   await setEventSlotsStatusByHand(prisma, event.id, SEASON_SLOT_STATUS_OF_WEEK[status], (await createTestUser({ isRootAdmin: true })).user.id);
   const teams = await Promise.all(['Bills', 'Jets', 'Chiefs', 'Raiders', 'Eagles', 'Giants'].map((name) => prisma.participant.create({
     data: { sportLeagueId: sportLeague.id, name: `${name} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' },
   })));
-  const field = new PrismaSportEventParticipantRepository(getAppPrisma());
+  const field = eachCallAsWriteRoute(new PrismaSportEventParticipantRepository(getAppPrisma()), ['createMany']);
   await field.createMany(event.id, teams.map((team) => ({ participantId: team.id })));
   const rows = await field.findBySportEvent(event.id);
   const rowOf = (index: number) => expectDefined(rows.find((row) => row.participantId === teams[index]?.id));
-  const matchRepo = new PrismaSportEventRoundMatchRepository(getAppPrisma());
+  const matchRepo = eachCallAsWriteRoute(new PrismaSportEventRoundMatchRepository(getAppPrisma()), ['replaceBracket']);
   await matchRepo.replaceBracket(event.id, [1, 2, 3].map((matchNumber) => ({
     id: randomUUID(),
     roundNumber: 1,
@@ -142,7 +134,7 @@ async function createWeek(label: string, startDate: Date, status: SportEventStat
 
 /** Every game of the week played, home winning each 20-17, so the last game totals 37 points. */
 async function playWeek(games: readonly SportEventRoundMatch[]) {
-  const matches = new PrismaSportEventRoundMatchRepository(getAppPrisma());
+  const matches = eachCallAsWriteRoute(new PrismaSportEventRoundMatchRepository(getAppPrisma()), ['replaceBracket']);
   for (const game of games) {
     await matches.applyResults({ results: [singleGameResult(game, { winnerSideNumber: HOME_SIDE, scores: [17, 20] })], sideFills: [], standings: [] });
   }
@@ -167,7 +159,7 @@ async function createPickEmContest(sportEventIds: string[]) {
     status: ContestStatus.ACTIVE,
     contestType: ContestType.PICK_EM,
   });
-  await writeFixtureConfiguration(getAppPrisma(), {
+  await writeFixtureConfiguration(getPrisma(), {
     contestId: contest.id,
     templateId: await contestTemplateId(getPrisma(), contest.id),
     rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null },
@@ -294,7 +286,7 @@ describe('Pick\'em leaderboard week cells and the current week\'s picks (#1751)'
     const season = await midSeason();
     const [firstGame] = season.liveWeek.games;
     // The live week's first game goes to the away team instead, busting the entry's home pick.
-    await new PrismaSportEventRoundMatchRepository(getAppPrisma()).applyResults({
+    await eachCallAsWriteRoute(new PrismaSportEventRoundMatchRepository(getAppPrisma()), ['replaceBracket']).applyResults({
       results: [singleGameResult(expectDefined(firstGame), { winnerSideNumber: AWAY_SIDE, scores: [24, 10] })],
       sideFills: [],
       standings: [],

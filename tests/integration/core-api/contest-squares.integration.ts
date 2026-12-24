@@ -4,7 +4,7 @@
  * entry within its box limit and the grid fixed once its digits are drawn.
  */
 import { randomUUID } from 'node:crypto';
-import {
+import { integrationJobUnitOfWork, asWriteRoute,
   cleanupTestData,
   getAppPrisma,
   getPrisma,
@@ -23,7 +23,6 @@ import {
 } from '../../../packages/core-api/src/adapters';
 import { recordStatements } from '../statement-log';
 import { PrismaContestResettleRepository } from '../../../packages/core-api/src/adapters/prisma-contest-resettle-repository';
-import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { entrySlotIdsOfRow, firstCoveredSeasonSlotIdRow } from '../../support/contest-rows';
 import { seedSquaresContest, SQUARES_KICKOFF, type SquaresFixture } from '../squares-fixture';
 import { gameLocksAt, refreshEventLocks } from '../event-locks';
@@ -414,9 +413,9 @@ describe('PrismaSquaresRepository frozen winners', () => {
     const winner = (periodNumber: number, contestEntryId: string | null) => ({
       contestId: fixture.contestId, periodNumber, isFinal: periodNumber === 4, rowIndex: 3, columnIndex: periodNumber, contestEntryId, settledAt: DRAWN_AT,
     });
-    await squares.replaceWinners(fixture.contestId, [winner(2, first), winner(1, second)]);
-    await squares.replaceWinners(other.contestId, [{ ...winner(2, other.entryIds[0]), contestId: other.contestId }]);
-    await squares.replaceWinners(fixture.contestId, [winner(4, null), winner(1, first)]);
+    await asWriteRoute(() => squares.replaceWinners(fixture.contestId, [winner(2, first), winner(1, second)]));
+    await asWriteRoute(() => squares.replaceWinners(other.contestId, [{ ...winner(2, other.entryIds[0]), contestId: other.contestId }]));
+    await asWriteRoute(() => squares.replaceWinners(fixture.contestId, [winner(4, null), winner(1, first)]));
 
     expect((await squares.findWinners(fixture.contestId)).map((each) => [each.periodNumber, each.isFinal, each.contestEntryId])).toEqual([[1, false, first], [4, true, null]]);
     expect((await squares.findWinners(other.contestId)).map((each) => [each.periodNumber, each.contestEntryId])).toEqual([[2, other.entryIds[0]]]);
@@ -426,7 +425,7 @@ describe('PrismaSquaresRepository frozen winners', () => {
 describe('the automatic draw sweep queues one job per due board', () => {
   const KICKOFF = new Date('2030-02-03T23:30:00.000Z');
   const sweepAt = () => runnableSweep((sweeps) => new SquaresAutoDrawScheduler({ sweeps,
-    unitOfWork: passThroughUnitOfWork,
+    unitOfWork: integrationJobUnitOfWork(getAppPrisma()),
     squares: new PrismaSquaresRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     jobs: integrationBackgroundJobs().queue,
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },

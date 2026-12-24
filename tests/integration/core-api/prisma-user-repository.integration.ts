@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { LeagueMembershipStatus, LeagueRole, UserStatus } from '@poolmaster/shared/domain';
 import { PrismaUserRepository } from '../../../packages/core-api/src/adapters';
 import { updateUser, updateUsersWhere } from '../../../packages/core-api/src/adapters/prisma-user-repository';
-import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, eachCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { addMember, createLeague } from '../league-fixture';
 import { rowLocksOver } from '../../support/lock-code';
 
@@ -28,7 +28,7 @@ describe('PrismaUserRepository.findActiveByLeagues', () => {
     await addMember(league.id, member.user.id, LeagueRole.MEMBER);
     await addMember(league.id, removed.user.id, LeagueRole.MEMBER, LeagueMembershipStatus.INACTIVE);
 
-    const users = await new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findActiveByLeagues([league.id]);
+    const users = await eachCallAsWriteRoute(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['create', 'moveStatus']).findActiveByLeagues([league.id]);
 
     expect(users.map((user) => user.id).sort()).toEqual([commissioner.id, member.user.id].sort());
     expect(users.some((user) => user.id === other.commissioner.id)).toBe(false);
@@ -39,7 +39,7 @@ describe('PrismaUserRepository.findActiveByLeagues', () => {
     const member = await createTestUser();
     await addMember(league.id, member.user.id, LeagueRole.MEMBER);
 
-    const users = await new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findActiveByLeagues([league.id], [LeagueRole.COMMISSIONER]);
+    const users = await eachCallAsWriteRoute(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['create', 'moveStatus']).findActiveByLeagues([league.id], [LeagueRole.COMMISSIONER]);
 
     expect(users.map((user) => user.id)).toEqual([commissioner.id]);
   });
@@ -47,7 +47,7 @@ describe('PrismaUserRepository.findActiveByLeagues', () => {
 
 describe('PrismaUserRepository create and findByEmail', () => {
   it('creates a user with the fields and password hash given, and finds them by email, null for an email no one has', async () => {
-    const users = new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const users = eachCallAsWriteRoute(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['create', 'moveStatus']);
     const email = `created-${randomUUID()}@integration.test`;
 
     const created = await users.create(
@@ -64,7 +64,7 @@ describe('PrismaUserRepository create and findByEmail', () => {
 
 describe('PrismaUserRepository.findByIds', () => {
   it('reads every user named in one call, leaving out an id with no user, and reads nothing for no ids', async () => {
-    const users = new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const users = eachCallAsWriteRoute(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['create', 'moveStatus']);
     const [first, second] = await Promise.all([
       createTestUser({ displayName: `Receipt Owner ${randomUUID().slice(0, 8)}` }),
       createTestUser({ displayName: `Receipt Co-owner ${randomUUID().slice(0, 8)}` }),
@@ -82,7 +82,7 @@ describe('PrismaUserRepository.moveStatus, through moveUserStatus', () => {
     const member = await createTestUser();
     const other = await createTestUser();
 
-    const moved = await new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).moveStatus(member.user.id, { from: [UserStatus.ACTIVE], to: UserStatus.SUSPENDED });
+    const moved = await eachCallAsWriteRoute(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['create', 'moveStatus']).moveStatus(member.user.id, { from: [UserStatus.ACTIVE], to: UserStatus.SUSPENDED });
 
     expect(moved).toMatchObject({ id: member.user.id, status: UserStatus.SUSPENDED });
     await expect(getPrisma().user.findUniqueOrThrow({ where: { id: other.user.id } })).resolves.toMatchObject({ status: UserStatus.ACTIVE });
@@ -92,7 +92,7 @@ describe('PrismaUserRepository.moveStatus, through moveUserStatus', () => {
     const member = await createTestUser();
     await getPrisma().user.update({ where: { id: member.user.id }, data: { status: UserStatus.SUSPENDED } });
 
-    await expect(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).moveStatus(member.user.id, { from: [UserStatus.INACTIVE], to: UserStatus.ACTIVE })).resolves.toBeNull();
+    await expect(eachCallAsWriteRoute(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['create', 'moveStatus']).moveStatus(member.user.id, { from: [UserStatus.INACTIVE], to: UserStatus.ACTIVE })).resolves.toBeNull();
 
     await expect(getPrisma().user.findUniqueOrThrow({ where: { id: member.user.id } })).resolves.toMatchObject({ status: UserStatus.SUSPENDED });
   });

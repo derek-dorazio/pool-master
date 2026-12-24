@@ -1213,13 +1213,14 @@ describe('MatchResultService calling off a round (#3700)', () => {
     await expect(service.callOffRound(event.id, 1)).rejects.toMatchObject({ code: 'MATCH_ALREADY_PLAYED', statusCode: 409 });
   });
 
-  it('refuses a knockout round, whose winners go on, with 422 MATCH_IN_BRACKET, and a round of series with 422 GAME_STATUS_INVALID', async () => {
+  it('refuses a knockout round, whose winners go on, with 422 MATCH_IN_BRACKET, and a round of series with 422 ROUND_CALL_OFF_NOT_SUPPORTED, whose call-off is not supported yet', async () => {
     const bracket = await setup();
     const series = await week();
     for (const match of series.store.matchRows) match.slot = { ...match.slot, seriesGames: 7 };
 
     expect((await bracket.service.roundToCallOff(bracket.event.id, 1)).refusal?.code).toBe('MATCH_IN_BRACKET');
-    expect((await series.service.roundToCallOff(series.event.id, 1)).refusal?.code).toBe('GAME_STATUS_INVALID');
+    expect((await series.service.roundToCallOff(series.event.id, 1)).refusal).toMatchObject({ code: 'ROUND_CALL_OFF_NOT_SUPPORTED', status: 422 });
+    await expect(series.service.callOffRound(series.event.id, 1)).rejects.toMatchObject({ code: 'ROUND_CALL_OFF_NOT_SUPPORTED', statusCode: 422 });
   });
 });
 

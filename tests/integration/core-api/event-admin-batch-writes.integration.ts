@@ -18,7 +18,7 @@ import {
   PrismaSportEventSlotParticipantValuationRepository,
 } from '../../../packages/core-api/src/adapters';
 import type { FieldSideWrite, FieldStandingWrite } from '@poolmaster/shared/db';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRoute, cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { expectCountsWithin, recordStatements, statementCounts, type RecordedStatement } from '../statement-log';
 import { TEST_DATA_FIELD_FACTS } from '../../support/fed-facts';
 import { expectDefined } from '../../support/expect-defined';
@@ -114,7 +114,7 @@ describe('Adding players to an event\'s field (#1252)', () => {
     const counts = await queriesFor(async (size, measure) => {
       const { sportLeagueId, event } = await golfEvent();
       const golfers = await participants(sportLeagueId, size);
-      await measure(() => new PrismaSportEventParticipantRepository(getAppPrisma()).createMany(event.id, golfers.map((golfer) => ({ participantId: golfer.id }))));
+      await asWriteRoute(() => measure(() => new PrismaSportEventParticipantRepository(getAppPrisma()).createMany(event.id, golfers.map((golfer) => ({ participantId: golfer.id })))));
       const field = await getPrisma().sportEventParticipant.findMany({ where: { sportEventId: event.id }, select: { participantId: true, status: true, seedNumber: true } });
       expect(field.map((row) => [row.participantId, row.status, row.seedNumber])).toEqual(expect.arrayContaining(golfers.map((golfer) => [golfer.id, 'ACTIVE', null])));
       expect(field).toHaveLength(golfers.length);

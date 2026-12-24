@@ -6,7 +6,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
-import { getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { recordStatements, statementCounts, statementParams, statementsOn, StatementVerb } from '../statement-log';
 import { fixtureSeasonId, fixtureTourId } from '../../support/event-edition';
 import { createSportEventRow } from '../../support/sport-event-rows';
@@ -23,14 +23,14 @@ const PINNED_COUNTS: Array<[string, number]> = [
 async function eventOnSlot(isTestData: boolean) {
   const prisma = getPrisma();
   const sportLeagueId = await fixtureTourId(prisma);
-  const event = await createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
+  const event = await asWriteRoute(async () => createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
     sportLeagueId,
     sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeagueId, 2026),
     name: `Guard ${randomUUID().slice(0, 8)}`,
     startDate: new Date('2026-06-01T12:00:00.000Z'),
     status: 'SCHEDULED',
     autoLifecycleEnabled: true,
-  });
+  }));
   await linkTestSlot(prisma, event, isTestData);
   return event;
 }

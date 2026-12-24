@@ -10,7 +10,7 @@ import { linkedProviderEvent } from '../../support/event-edition';
 import { InMemoryFieldRowOverrides } from '../../support/in-memory-admin-overrides';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { defineTiersByHand, tierSetSlot } from '../../support/event-tier-sets';
-import { cleanupTestData, createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, asWriteRoute } from '../helpers';
+import { asWriteRouteCalls, cleanupTestData, createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, asWriteRoute } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 
 beforeAll(() => setupIntegrationTests());
@@ -64,7 +64,7 @@ describeRepositoryContract<World>(
       const placeInTier = async (valuationId: string, tierKey: string) => {
         await prisma.sportEventSlotParticipantValuation.update({ where: { id: valuationId }, data: { sportEventSlotTierId: tierIds.get(tierKey) ?? null } });
       };
-      return { overrides: integrationAdapters().adminOverrides, rows, valuations: [await valuationOf(rows[0]), await valuationOf(rows[1])], sportEventId: event.id, sportEventSlotId: slot.id, placeInTier, adminId: admin.id };
+      return { overrides: asWriteRouteCalls(integrationAdapters().adminOverrides), rows, valuations: [await valuationOf(rows[0]), await valuationOf(rows[1])], sportEventId: event.id, sportEventSlotId: slot.id, placeInTier, adminId: admin.id };
     },
     inMemory: () => {
       const tierOf = new Map<string, string>();

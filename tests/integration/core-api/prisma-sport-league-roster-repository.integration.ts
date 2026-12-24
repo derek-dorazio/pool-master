@@ -6,7 +6,7 @@ import { ProviderCode } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
 import { ParticipantType, Sport } from '@poolmaster/shared/domain';
 import { PrismaSportLeagueRosterRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-roster-repository';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, eachCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { fixtureSeasonId } from '../../support/event-edition';
@@ -53,7 +53,7 @@ describe('PrismaSportLeagueRosterRepository.applyRoster', () => {
     });
     const seenAt = new Date('2026-10-05T00:00:00Z');
 
-    await new PrismaSportLeagueRosterRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).applyRoster({
+    await eachCallAsWriteRoute(new PrismaSportLeagueRosterRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['applyRoster']).applyRoster({
       sportLeagueId, sportLeagueSeasonId, providerId: BALLDONTLIE_TEST_PROVIDER_ID,
       newPlayers: [], renamedPlayers: [], enterableFacts: FEED_NAMES_NO_OVERRIDES, newRows: [],
       movedRows: [{ participantId: traded.id, seasonTeamId: toRow.id, sportLeaguePositionId: forward.id }],

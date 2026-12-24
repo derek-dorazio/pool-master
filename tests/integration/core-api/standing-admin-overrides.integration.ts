@@ -25,7 +25,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { linkedProviderEvent } from '../../support/event-edition';
 import { createMatchRow, rowSideId } from '../../support/match-rows';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { asWriteRoute, cleanupTestData, createTestUser, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters } from '../helpers';
+import { asWriteRoute, cleanupTestData, createTestUser, eachCallAsWriteRoute, getApp, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { findUnindexedScans } from '../index-check';
 import { expectConstantQueries } from '../query-scaling';
 import { expectAtMostStatements, recordStatements } from '../statement-log';
@@ -36,7 +36,8 @@ beforeEach(() => cleanupTestData());
 
 const DAY = 24 * 60 * 60 * 1000;
 const KICKOFF = new Date('2027-05-02T19:30:00.000Z');
-const overrides = () => integrationAdapters().adminOverrides;
+/** The overrides repository, each write run as the root admin's write route runs it (#3697). */
+const overrides = () => eachCallAsWriteRoute(integrationAdapters().adminOverrides, ['open', 'keepEachOverFeed', 'closeByAdmin']);
 
 /** A head-to-head league of its own. */
 async function footballLeague() {

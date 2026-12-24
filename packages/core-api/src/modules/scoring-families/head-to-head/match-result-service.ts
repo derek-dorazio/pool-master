@@ -279,7 +279,7 @@ function withSideScores(game: SportEventRoundMatchGame, scores: readonly GameSid
  * Why a head-to-head round cannot be called off (#3700), or null when it can: a round with no
  * match has nothing to call off (its warning stays until a real case shows what the feed sends); a
  * match that sends its winner on, since a knockout cannot lose a round; a round of series, whose
- * Games take their status from the score sync; a game played or under way.
+ * call-off is not supported yet (#3796: nothing fed leaves one to call off); a game played or under way.
  */
 function roundCallOffRefusal(roundNumber: number, round: readonly SportEventRoundMatch[]): RoundCallOffRefusal | null {
   if (round.length === 0) {
@@ -289,7 +289,7 @@ function roundCallOffRefusal(roundNumber: number, round: readonly SportEventRoun
     return { code: 'MATCH_IN_BRACKET', status: 422, message: `A match of round ${String(roundNumber)} sends its winner on: a knockout cannot lose a round.` };
   }
   if (round.some((match) => match.slot.seriesGames !== 1)) {
-    return { code: 'GAME_STATUS_INVALID', status: 422, message: `Round ${String(roundNumber)} is played in series, whose Games take their status from the score sync.` };
+    return { code: 'ROUND_CALL_OFF_NOT_SUPPORTED', status: 422, message: `Round ${String(roundNumber)} is played in series, and a round of series cannot be called off yet.` };
   }
   const played = round.find((match) => match.status !== MatchStatus.CANCELLED && (!isMatchUnplayed(match.status) || hasPeriodScores(match)));
   if (played !== undefined) {

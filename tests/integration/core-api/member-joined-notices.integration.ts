@@ -11,7 +11,7 @@ import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/b
 import { createEmailOutbox, EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { createMemberJoinedNotices } from '../../../packages/core-api/src/modules/notifications';
 import { fakeLogger } from '../../support/fake-logger';
-import { buildCreateLeaguePayload, cleanupTestData, createTestUser, deliverQueuedIntegrationEmail, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationEmailOutboxDeps, integrationDueSweeps } from '../helpers';
+import { asJobUnit, buildCreateLeaguePayload, cleanupTestData, createTestUser, deliverQueuedIntegrationEmail, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs, integrationDueSweeps, integrationEmailOutboxDeps, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { recordStatements, statementCounts, statementsOn, StatementVerb } from '../statement-log';
@@ -62,9 +62,9 @@ describe('New member joined, the next day (#2851)', () => {
   it('queues one next day job per busy league, in the same statements whether one league is due or three', async () => {
     const { sweep } = memberJoinedNotices();
     const first = await busyLeague();
-    const { statements: oneDue } = await recordStatements(() => sweep.queueDue(NOW));
+    const { statements: oneDue } = await recordStatements(() => asJobUnit(() => sweep.queueDue(NOW)));
     const more = [await busyLeague(), await busyLeague()];
-    const { statements: threeDue } = await recordStatements(() => sweep.queueDue(NOW));
+    const { statements: threeDue } = await recordStatements(() => asJobUnit(() => sweep.queueDue(NOW)));
 
     // One read of the recent joins, one of who was told that day, one of each join's own, and one insert of the jobs.
     expect(statementCounts(threeDue)).toEqual(statementCounts(oneDue));
