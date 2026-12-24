@@ -718,6 +718,26 @@ describe('Seeded soccer week templates', () => {
     ]);
   });
 
+  it('gives MLS the Premier League\'s three week templates on its 34 regular-season matchweeks and no playoff slot, ahead of its playoff templates, its playoff survivor staying the default survivor (#3857)', async () => {
+    const templates = await getPrisma().contestConfigTemplate.findMany({
+      where: { sportLeague: { sport: { sport: Sport.SOCCER }, name: 'MLS' } },
+      include: { slots: { select: { definition: { select: { slotKind: true, competition: { select: { code: true } } } } } } },
+      orderBy: [{ sortOrder: 'asc' }],
+    });
+    const weekTemplates = templates.filter((template) => ['mls-pick-em-straight-up', 'mls-pick-em-confidence', 'mls-survivor'].includes(template.templateKey));
+
+    expect(weekTemplates.map((template) => [template.templateKey, template.contestType, template.coverageMode, template.isDefault, template.sortOrder, seededRulesOf(template.id)])).toEqual([
+      ['mls-pick-em-straight-up', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, true, 1, { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null, maxEntriesPerSquad: 1 }],
+      ['mls-pick-em-confidence', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, false, 2, { contestType: 'PICK_EM', mode: 'CONFIDENCE', rankedTopN: null, maxEntriesPerSquad: 1 }],
+      ['mls-survivor', ContestType.SURVIVOR, TemplateCoverageMode.FROM_SLOT, false, 3, { contestType: 'SURVIVOR', lives: 1, reuseTeamsOnceAllUsed: true, maxEntriesPerSquad: 1 }],
+    ]);
+    for (const template of weekTemplates) {
+      expect(template.slots).toHaveLength(34);
+      expect(template.slots.every((slot) => slot.definition.slotKind === SlotKind.WEEK && slot.definition.competition.code === 'REGULAR')).toBe(true);
+    }
+    expect(templates.filter((template) => template.contestType === ContestType.SURVIVOR && template.isDefault).map((template) => template.templateKey)).toEqual(['mls-knockout-survivor']);
+  });
+
   it('offers a draw pick in no pick\'em description, every game pick naming a team (#2016)', async () => {
     const offeringDraws = await getPrisma().contestConfigTemplate.findMany({
       where: { contestType: ContestType.PICK_EM, description: { contains: 'or a draw' } },
