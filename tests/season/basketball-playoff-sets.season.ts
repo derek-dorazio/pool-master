@@ -15,6 +15,7 @@ import { loadCommittedSet, loadedBoxScoreLines, playCommittedSet, statedBoxScore
 import { must } from './harness';
 import { contestFromSetup, enter, entrySlotOf, SCHEDULE_AHEAD_MS, seasonCast } from './journey';
 import { SeasonRun } from './run';
+import { scoreOfText } from '../support/score-text';
 
 const LIMIT_MS = 20 * 60 * 1000;
 
@@ -111,7 +112,7 @@ test('loads the played NBA playoffs with the play-in winners seeded 7 and 8, the
     'New York Knicks': 15,
     'Minnesota Timberwolves': 1,
   });
-  expect(board.entries.map((entry) => [entry.totalScore, entry.displayPosition])).toEqual([[23, '1']]);
+  expect(board.entries.map((entry) => [scoreOfText(entry.totalScoreText), entry.displayPosition])).toEqual([[23, '1']]);
   expect((await must(getContest({ client: member.client, path: { contestId } }), 'Read the contest')).contest.status).toBe(ContestStatus.COMPLETED);
 }, LIMIT_MS);
 

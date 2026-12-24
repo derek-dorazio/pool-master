@@ -18,6 +18,7 @@ import { sideLineBody } from '../support/match-requests';
 import { awaitJobsIdle, must, SEASON_DATABASE_URL } from './harness';
 import { contestFromSetup, enter, entrySlotOf, openFindings, SCHEDULE_AHEAD_MS, seasonCast } from './journey';
 import { SeasonRun } from './run';
+import { scoreOfText } from '../support/score-text';
 
 const SET = 'american-football-2026-nfl-playoffs/nfl';
 const PLAYOFFS = 'nfl-playoffs-2025-season';
@@ -210,7 +211,7 @@ test('scores and settles an entry on the played NFL playoffs from the NFL\'s def
     'New England Patriots': 7,
     'Los Angeles Rams': 3,
   });
-  expect(board.entries.map((entry) => [entry.totalScore, entry.displayPosition])).toEqual([[25, '1']]);
+  expect(board.entries.map((entry) => [scoreOfText(entry.totalScoreText), entry.displayPosition])).toEqual([[25, '1']]);
   expect((await must(getContest({ client: member.client, path: { contestId } }), 'Read the contest')).contest.status).toBe(ContestStatus.COMPLETED);
   expect([started.vendor.unscripted, started.vendor.violations, started.vendor.failures]).toEqual([[], [], []]);
 }, 20 * 60 * 1000);

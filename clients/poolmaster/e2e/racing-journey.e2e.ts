@@ -455,10 +455,11 @@ test('act 4: the root admin starts the race, its official finishing order comes 
     const leaderboard = await page.request.get(`/api/v1/contests/${state.contestId}/leaderboard`);
     expect(leaderboard.ok(), `GET the leaderboard answered ${leaderboard.status()}`).toBe(true);
     const body = (await leaderboard.json()) as {
-      entries: Array<{ entryId: string; position: number | null; totalScore: number | null }>;
+      entries: Array<{ entryId: string; position: number | null; totalScoreText: string | null }>;
     };
     const entry = body.entries.find((candidate) => candidate.entryId === state.entryId);
-    expect(entry?.totalScore).toBe(EXPECTED_ENTRY_POINTS);
+    // A points total is shown as its number ("25").
+    expect(entry?.totalScoreText).toBe(String(EXPECTED_ENTRY_POINTS));
     expect(entry?.position).toBe(1);
 
     await page.goto(`/league/${run.leagueCode}/contests/${state.contestId}`);

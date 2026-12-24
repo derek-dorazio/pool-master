@@ -48,6 +48,7 @@ import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { sportRowKeys } from '../support/sport-rows';
 import { sideLineBody, withHomeAwayRead } from '../support/match-requests';
 import { tierSetSlotPath } from './tier-set-slot';
+import { scoreOfText } from '../support/score-text';
 
 // Knockout scoring end to end over HTTP (#699): an admin releases a four-team, two-round bracket, a
 // commissioner runs a contest scored by knockout round points (1 for a first-round win, 2 for the
@@ -211,7 +212,7 @@ describe('SDK Functional: Basketball knockout scoring', () => {
     // After the first round: Duke 1, Vermont 1 + (15 - 2) = 14, Houston and Texas 0; the best two count.
     const totalsOf = async () => Object.fromEntries(
       expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId } })).data).entries
-        .map((entry) => [entry.entryId, entry.totalScore]),
+        .map((entry) => [entry.entryId, scoreOfText(entry.totalScoreText)]),
     );
     expect(await totalsOf()).toEqual({ [entryId]: 15 });
     // Both finalists' picks name the final as their next game; the first-round losers have none.

@@ -877,7 +877,6 @@ test('act 5: each round of scores moves the leaderboard, and only a counted pick
     // Best-N-of-M has to be live for the asymmetry this act ends on to mean anything: a contest
     // that counted every pick could not drop one. Act 2 created it one pick per tier on six tiers, counted 4.
     expect(read.countingRuleCount).toBeLessThan(PLAYER_COUNT);
-    expect(read.entry.countingPickLimit).toBe(read.countingRuleCount);
     expect(read.entry.scoredPickCount).toBe(PLAYER_COUNT);
     expectCountingPicksExplainTheTotal(read);
     return read;
@@ -1076,7 +1075,7 @@ test('act 6: completing the event settles the contest and freezes its standing a
     expect(read.entry.total).toBe(finalLive.entry.total);
     expect(read.entry.position).toBe(finalLive.entry.position);
     expect(read.entry.displayPosition).toBe(finalLive.entry.displayPosition);
-    expect(read.entry.countingPickLimit).toBe(finalLive.entry.countingPickLimit);
+    expect(read.countingRuleCount).toBe(finalLive.countingRuleCount);
     expect(read.entry.scoredPickCount).toBe(finalLive.entry.scoredPickCount);
     // Finalized: the entry carries a position rather than sitting unranked, and the picks still
     // explain the frozen total, because no score has moved since settlement read them.
@@ -1207,10 +1206,8 @@ type ContestLeaderboardBody = {
     entryId: string;
     position: number | null;
     displayPosition: string | null;
-    scoredPickCount: number;
-    countingPickLimit: number;
-    totalScore: number | null;
-    picks: Array<{ pickId: string; sportEventParticipantId: string; isCounting: boolean; isDropped: boolean }>;
+    totalScoreText: string | null;
+    picks: Array<{ pickId: string; sportEventParticipantId: string; isDropped: boolean; golf: { scoreToParText: string | null } | null }>;
   }>;
 };
 
@@ -1223,8 +1220,8 @@ type LeaderboardRead = {
     total: number | null;
     position: number | null;
     displayPosition: string | null;
+    /** How many of its picks have a score yet. */
     scoredPickCount: number;
-    countingPickLimit: number;
     /** Field-row ids of the picks that count toward the total, best first. */
     countingIds: string[];
     /** Field-row ids of the picks that are scored but dropped, best first. */
@@ -1302,14 +1299,13 @@ async function readContestLeaderboard(page: Page, contestId: string, entryId: st
   return {
     countingRuleCount: body.countingRule.count,
     entry: {
-      total: standing.totalScore,
+      total: toParOfText(standing.totalScoreText),
       position: standing.position,
       displayPosition: standing.displayPosition,
-      scoredPickCount: standing.scoredPickCount,
-      countingPickLimit: standing.countingPickLimit,
+      scoredPickCount: standing.picks.filter((pick) => pick.golf?.scoreToParText != null).length,
       // The endpoint returns picks counting first and best first within that, so both lists
       // come back in merit order without this file re-deriving one.
-      countingIds: standing.picks.filter((pick) => pick.isCounting).map((pick) => pick.sportEventParticipantId),
+      countingIds: standing.picks.filter((pick) => !pick.isDropped).map((pick) => pick.sportEventParticipantId),
       droppedIds: standing.picks.filter((pick) => pick.isDropped).map((pick) => pick.sportEventParticipantId),
       pickIds: standing.picks.map((pick) => pick.pickId),
     },
@@ -1319,6 +1315,12 @@ async function readContestLeaderboard(page: Page, contestId: string, entryId: st
       .sort((left, right) => (left.standing?.position ?? 0) - (right.standing?.position ?? 0))
       .map((row) => row.id),
   };
+}
+
+/** A to-par total as the leaderboard shows it ("E", "+3", "-2"), read back as a number to add up. */
+function toParOfText(text: string | null): number | null {
+  if (text === null) return null;
+  return text === 'E' ? 0 : Number(text);
 }
 
 /**
@@ -1333,7 +1335,7 @@ async function readContestLeaderboard(page: Page, contestId: string, entryId: st
 function expectCountingPicksExplainTheTotal(read: LeaderboardRead): void {
   const counting = read.entry.countingIds.map((fieldEntryId) => scoreOn(read, fieldEntryId));
   const dropped = read.entry.droppedIds.map((fieldEntryId) => scoreOn(read, fieldEntryId));
-  expect(counting).toHaveLength(read.entry.countingPickLimit);
+  expect(counting).toHaveLength(read.countingRuleCount);
   expect(dropped.length).toBeGreaterThan(0);
   expect(counting.reduce((sum, score) => sum + score, 0)).toBe(read.entry.total);
   expect(Math.max(...counting)).toBeLessThan(Math.min(...dropped));

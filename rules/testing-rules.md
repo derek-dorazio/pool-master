@@ -1271,8 +1271,7 @@ Follow-up work goes through the domain event handler map (`architecture-rules.md
 *Follow-up work is a domain event handler*), and each piece of it is tested where it lives:
 
 - **The map is pinned.** One unit test holds `{ eventType: [handler keys] }` as a literal, so
-  adding, removing or reordering a follow-up changes the pin and shows in review, like the
-  leaderboard format hash.
+  adding, removing or reordering a follow-up changes the pin and shows in review.
 - **Each handler is unit-tested from event to job requests**: this event in, these requests
   out, and none when its `when` says no, covering every line. A test also checks that the job
   types a handler queues are the ones it declares, since the generated table in
