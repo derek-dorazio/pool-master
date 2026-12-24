@@ -1,4 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
+import { unitOfWorkClient, type AppDatabase } from '../../packages/core-api/src/core/unit-of-work';
 
 /**
  * Hands a partial Prisma double to a constructor that takes a `PrismaClient` (#345 Phase 2 PR 2).
@@ -27,4 +28,14 @@ import type { PrismaClient } from '@prisma/client';
  */
 export function asPrismaClient(double: { [K in keyof PrismaClient]?: unknown }): PrismaClient {
   return double as PrismaClient;
+}
+
+/**
+ * A partial Prisma double as the app's client (#3697), for a unit test that builds a real adapter
+ * over it. It is made as the API makes its own, so it refuses a write outside a unit of work: a
+ * test of a write gives the double `withUnitOfWork` and opens one (`insideUnitOfWork`,
+ * `viaJobUnitOfWork`).
+ */
+export function asAppClient(double: { [K in keyof PrismaClient]?: unknown }): AppDatabase {
+  return unitOfWorkClient(asPrismaClient(double), 'refuse');
 }

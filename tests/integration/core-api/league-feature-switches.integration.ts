@@ -11,7 +11,7 @@ import {
   cleanupTestData,
   createTestUser,
   getApp,
-  getPrisma,
+  getAppPrisma, getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
   type TestUserResult,
@@ -88,7 +88,7 @@ describe('PrismaLeagueFeatureSwitchRepository.save', () => {
   it('[leaves-others] writes both switches on the one league and its guide step time once (updateLeague, updateLeaguesWhere), a later save keeping the first time and another league untouched', async () => {
     const prisma = getPrisma();
     const [{ league }, other] = await Promise.all([seedLeagueWithTeams(0), seedLeagueWithTeams(0)]);
-    const repo = new PrismaLeagueFeatureSwitchRepository(getPrisma());
+    const repo = new PrismaLeagueFeatureSwitchRepository(getAppPrisma());
     const first = new Date('2026-06-01T00:00:00Z');
 
     await repo.save(league.id, { championshipSwitch: LeagueFeatureSwitch.OFF, cupsSwitch: LeagueFeatureSwitch.OFF }, first);

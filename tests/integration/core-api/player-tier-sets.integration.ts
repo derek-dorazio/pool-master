@@ -4,7 +4,7 @@
  * covers as a playoff goes on, the set kept as built once ratings move, the league's player tier
  * profile, and a build whose statements do not grow with the field. No mocks of the database.
  */
-import { adaptersOver } from '../../support/adapters-over';
+import { adaptersOver, seedUnit } from '../../support/adapters-over';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { BackgroundJobType, ContestType, ParticipantType, SeasonSlotStatus, Sport, SportEventStatus, TierSetKind, ValuationSource } from '@poolmaster/shared/domain';
@@ -188,7 +188,7 @@ describe('Player tier sets (#2030)', () => {
     const before = await playerSetOf(playoff.semifinalSlotId);
     // A ratings run writes every roster row a new rating, to show the built set keeps its players.
     const rosterRows = await getPrisma().sportLeagueSeasonParticipantTeam.findMany({ where: { sportLeagueId: playoff.league.id }, select: { id: true } });
-    await adaptersOver(getPrisma()).playerRatings.writeRatings({ writes: rosterRows.map((row) => ({ rosterRowId: row.id, rating: 5 })), ratingAsOfSeasonSlotId: null, ratedAt: new Date(), jobs: [] });
+    await seedUnit(getPrisma(), async () => adaptersOver(getPrisma()).playerRatings.writeRatings({ writes: rosterRows.map((row) => ({ rosterRowId: row.id, rating: 5 })), ratingAsOfSeasonSlotId: null, ratedAt: new Date(), jobs: [] }));
 
     expect(await service.buildDue(playoff.league.id, null)).toMatchObject({ sportEventSlotIds: [] });
     expect(await playerSetOf(playoff.semifinalSlotId)).toEqual(before);

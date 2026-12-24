@@ -78,7 +78,7 @@ async function eventAndLeague(sportLeagueId: string): Promise<{ sportEventId: st
 async function contestOn(sportLeagueId: string, contestType: ContestType, status: ContestStatus): Promise<{ id: string; name: string }> {
   const prisma = getPrisma();
   const { sportEventId, leagueId } = await eventAndLeague(sportLeagueId);
-  const contest = await createContestRow(prisma, new PrismaContestRepository(prisma, rowLocksOver(prisma)), {
+  const contest = await createContestRow(prisma, new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), {
     leagueId, sportEventIds: [sportEventId], name: `${contestType} ${status} ${randomUUID().slice(0, 8)}`, status, contestType,
   });
   return { id: contest.id, name: contest.name };

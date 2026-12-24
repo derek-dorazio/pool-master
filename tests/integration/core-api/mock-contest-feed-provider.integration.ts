@@ -876,7 +876,7 @@ describe('mock contest feed provider event-first verification', () => {
     const eventSyncJobs = integrationEventSyncJobs(registry, {
       onEventDetail: (detail, scope) => fieldWrite.write(detail, scope),
       onLiveScores: async (result, scope) =>
-        viaJobHandler(() => publishLiveScoreUpdate(result, { sportEventId: scope.sportEventId }, { now: () => new Date(), ports: integrationAdapters(prisma), providerCode: scope.providerCode, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() })),
+        viaJobHandler(() => publishLiveScoreUpdate(result, { sportEventId: scope.sportEventId }, { now: () => new Date(), ports: integrationAdapters(getAppPrisma()), providerCode: scope.providerCode, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() })),
     });
     const rootAdmin = await createTestUser({
       displayName: 'Golf Live E2E Root Admin',

@@ -326,7 +326,6 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     onEventDetail: async () => ({ writeDiagnostics: emptySyncWriteDiagnostics() }),
     onLiveScores: async () => emptyLiveScorePersistenceResult(),
   });
-  const prisma = getPrisma();
   const backgroundJobs = integrationBackgroundJobs();
   const providerRows = integrationProviderSettings(getAppPrisma(), registry);
   const ingestionService = new IngestionService({
@@ -372,23 +371,23 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
   await app.register(authGuard);
   await app.register(requestLimitPlugin);
   const activity = new ActivityService({ now: () => new Date(),
-    jobs: new PrismaBackgroundJobRepository(prisma, dueRowClaimsOver(prisma)),
-    syncRuns: new PrismaProviderSyncRunRepository(prisma),
-    sportEvents: new PrismaSportEventRepository(prisma),
-    sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
+    jobs: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())),
+    syncRuns: new PrismaProviderSyncRunRepository(getAppPrisma()),
+    sportEvents: new PrismaSportEventRepository(getAppPrisma()),
+    sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
   });
   const providerDocumentScopes = new ProviderDocumentScopes({
-    sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
-    seasons: new PrismaSportLeagueSeasonRepository(prisma),
-    sportEvents: new PrismaSportEventRepository(prisma),
-    documents: new PrismaProviderDocumentRepository(prisma),
+    sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()),
+    sportEvents: new PrismaSportEventRepository(getAppPrisma()),
+    documents: new PrismaProviderDocumentRepository(getAppPrisma()),
   });
   await app.register(ingestionModule, {
     prefix: '/api/v1/ingestion',
     ingestionService,
     providerRegistry: registry,
     providerDocuments: providerRows.documentService,
-    newestProviderDocuments: new NewestProviderDocumentReader({ scopes: providerDocumentScopes, documents: new PrismaProviderDocumentRepository(prisma) }),
+    newestProviderDocuments: new NewestProviderDocumentReader({ scopes: providerDocumentScopes, documents: new PrismaProviderDocumentRepository(getAppPrisma()) }),
     sampleProviderDocuments: new SampleProviderDocumentReader({ scopes: providerDocumentScopes }),
     leagueEventsSync,
     jobs: backgroundJobs.queue,
@@ -408,16 +407,16 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     providerSettings: providerRows.settingsService,
   });
   await app.register(activityModule, { prefix: '/api/v1/activity', activity, jobs: backgroundJobs.queue });
-  await app.register(participantsModule, { prefix: '/api/v1/participants', participantService: integrationParticipantService(prisma, testDomainEvents({ queue: backgroundJobs.queue })), eventFieldCache: integrationEventFieldCache });
+  await app.register(participantsModule, { prefix: '/api/v1/participants', participantService: integrationParticipantService(getAppPrisma(), testDomainEvents({ queue: backgroundJobs.queue })), eventFieldCache: integrationEventFieldCache });
   await app.register(eventsModule, {
     prefix: '/api/v1/events',
     ingestionService,
     eventFieldCache: integrationEventFieldCache,
     cdn: new RecordingCdnInvalidator(),
-    ...integrationEventsModuleServices(prisma, { providerRegistry: registry, webhooks: providerRows.webhooks, domainEvents: testDomainEvents() }),
-    slotTiebreakers: new SlotTiebreakerService({ eventResults: integrationEventResults(), now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(prisma), scopeLocks: integrationAdapters(prisma).scopeLocks, findings: integrationSyncFindings(prisma), domainEvents: testDomainEvents() }),
-    slotStatuses: integrationAdminSlotStatuses(prisma),
-    slotResettles: integrationSlotResettles(prisma),
+    ...integrationEventsModuleServices(getAppPrisma(), { providerRegistry: registry, webhooks: providerRows.webhooks, domainEvents: testDomainEvents() }),
+    slotTiebreakers: new SlotTiebreakerService({ eventResults: integrationEventResults(), now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(getAppPrisma()), scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks, findings: integrationSyncFindings(getAppPrisma()), domainEvents: testDomainEvents() }),
+    slotStatuses: integrationAdminSlotStatuses(getAppPrisma()),
+    slotResettles: integrationSlotResettles(getAppPrisma()),
     jobs: backgroundJobs.queue,
   });
   await app.ready();

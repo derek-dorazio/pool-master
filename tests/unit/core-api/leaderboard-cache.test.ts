@@ -9,9 +9,8 @@ import {
 import { LeaderboardKind } from '../../../packages/core-api/src/modules/contests/leaderboard-kinds';
 import { REQUEST_QUERY_BUDGET, RequestQueryUsage, countingQueriesOf, runWithQueryUsage } from '../../../packages/core-api/src/core/request-query-usage';
 import { memoizedRead, runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
-import type { RepositoryClient } from '../../../packages/core-api/src/core/repository-client';
 import { inUnitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
-import { asPrismaClient } from '../../support/prisma-double';
+import { asAppClient } from '../../support/prisma-double';
 import { routeUnitOfWorkOverADouble, withUnitOfWork } from '../../support/unit-of-work';
 import { z } from 'zod';
 
@@ -462,7 +461,7 @@ describe('LeaderboardCache', () => {
     const { cache, behaviour, set } = setup();
     set('contest-1', { structural: 's1', results: 'r1' }, []);
     // The repository's root client, as `memoizedRead` tells it from a transaction's.
-    const client = asPrismaClient(withUnitOfWork({})) as RepositoryClient;
+    const client = asAppClient(withUnitOfWork({}));
     let contestName = 'Before';
     const readName = () => memoizedRead(client, 'contest:contest-1', () => Promise.resolve(contestName));
     behaviour.compute = async () => ({ rows: [await readName()] });

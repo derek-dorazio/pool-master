@@ -1,6 +1,6 @@
 // The one place that builds a database adapter (rules/architecture-principles.md §4 *The target shape*).
 
-import type { PrismaClient } from '@prisma/client';
+import type { AppDatabase } from '../core/unit-of-work';
 import type {
   BackgroundJobRepository,
   BracketSeatRepository,
@@ -175,7 +175,7 @@ export interface BuildAdaptersDeps {
  * Each is declared as its port, so what the root hands out is the port and nothing an adapter
  * class adds to it. No logic belongs here: one construction per line.
  */
-export function buildAdapters(fullClient: PrismaClient, { leagueMembershipCache }: BuildAdaptersDeps) {
+export function buildAdapters(fullClient: AppDatabase, { leagueMembershipCache }: BuildAdaptersDeps) {
   // Every adapter holds the client without raw statements; only the locks and the claims hold the full one (#3154).
   const prisma: RepositoryClient = fullClient;
   const locks = new RowLocks(fullClient);

@@ -2,7 +2,7 @@ import type { PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { MATCH_INITIAL_STATUS, MatchStatus, type StartPrecision } from '@poolmaster/shared/domain';
 import { createGames, createMatches } from '../../packages/core-api/src/adapters/match-status';
-import { adaptersOver } from './adapters-over';
+import { adaptersOver, seedUnit } from './adapters-over';
 import { FED_FACTS } from './fed-facts';
 
 // A Game's facts as the feed's score sync writes them (`SportEventRoundMatchGameRepository.applySync`),
@@ -29,17 +29,17 @@ const NOTHING_BUT_SCORES = { providerCode: null, created: [], mapped: [], moved:
  */
 export async function syncGameStatus(prisma: PrismaClient, game: FeedGame, status: MatchStatus, completedAt: Date | null = null, at?: Date): Promise<void> {
   const stored = await prisma.sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: game.id }, select: { scheduledDate: true, match: { select: { scheduledDate: true } } } });
-  await adaptersOver(prisma).sportEventRoundMatchGames.applySync({
+  await seedUnit(prisma, async () => adaptersOver(prisma).sportEventRoundMatchGames.applySync({
     ...NOTHING_BUT_SCORES,
     enterableFacts: { ...FED_FACTS, at: at ?? stored.scheduledDate ?? stored.match.scheduledDate ?? FED_FACTS.at },
     sportEventId: game.sportEventId,
     scores: [{ id: game.id, sportEventRoundMatchId: game.sportEventRoundMatchId, status, sides: [], completedAt }],
-  });
+  }));
 }
 
 /** Records that the provider moved a Game to another week's Game, as the score sync records it. */
 export async function syncGameMoved(prisma: PrismaClient, game: FeedGame, movedToGameId: string): Promise<void> {
-  await adaptersOver(prisma).sportEventRoundMatchGames.applySync({ ...NOTHING, sportEventId: game.sportEventId, moved: [{ id: game.id, movedToGameId }] });
+  await seedUnit(prisma, async () => adaptersOver(prisma).sportEventRoundMatchGames.applySync({ ...NOTHING, sportEventId: game.sportEventId, moved: [{ id: game.id, movedToGameId }] }));
 }
 
 /** The statuses the sync's live-status write (`applyStatuses`) moves a Match to. */
@@ -69,7 +69,7 @@ export async function createFeedGame(prisma: PrismaClient, game: FeedGameCreate)
   await createGames(prisma, [{ id: gameId, sportEventId: game.sportEventId, sportEventRoundMatchId: matchId, sportEventSlotId: game.sportEventSlotId, gameNumber: 1, status: MATCH_INITIAL_STATUS, ...kickoff }]);
   if (game.status !== undefined && game.status !== MATCH_INITIAL_STATUS) {
     const live = LIVE_MATCH_STATUSES.find((status) => status === game.status);
-    if (live !== undefined) await adaptersOver(prisma).sportEventRoundMatches.applyStatuses([{ id: matchId, status: live }]);
+    if (live !== undefined) await seedUnit(prisma, async () => adaptersOver(prisma).sportEventRoundMatches.applyStatuses([{ id: matchId, status: live }]));
     await syncGameStatus(prisma, { id: gameId, sportEventId: game.sportEventId, sportEventRoundMatchId: matchId }, game.status);
   }
   return prisma.sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: gameId } });

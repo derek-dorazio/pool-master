@@ -112,7 +112,7 @@ async function contestOver(sportEventIds: string[], status: ContestStatus = Cont
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
   const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `US${suffix.toUpperCase()}`, name: `Upcoming ${suffix}` } });
-  return createContestRow(prisma, new PrismaContestRepository(prisma, rowLocksOver(prisma)), {
+  return createContestRow(prisma, new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), {
     leagueId: league.id, sportEventIds, name: `Watch ${suffix}`, status, contestType: ContestType.CLUTCH_CARD,
   });
 }

@@ -952,8 +952,18 @@ when it answers and roll back together when it throws, so no failure leaves half
 - **A write outside one throws** `WriteOutsideUnitOfWorkError` (a 500 coded
   `WRITE_OUTSIDE_UNIT_OF_WORK`, logged with the route, the model and the operation): a GET that
   writes, or a timer that forgot its unit of work, fails loudly instead of committing part of
-  something. A read keeps what it derived in memory (the leaderboard cache, #3114), never in a
+  something. The client reports the refusal to the unit of work's log sink before it throws
+  (`unitOfWork.writeOutside`, at error, with the model, the operation and the stack), so a
+  `catch` that absorbs the error for its own reason does not hide it (#3697). A read keeps what it derived in memory (the leaderboard cache, #3114), never in a
   row.
+- **The app's client is its own type** (#3697). `unitOfWorkClient` answers an `AppDatabase`, and
+  nothing else makes one: no cast, no second constructor. Every adapter, the row locks, the
+  due-row claims, `PrismaUnitOfWork` and `buildAdapters` take that type, so a plain
+  `PrismaClient`, which would let a stray write through, does not compile where a write could
+  go through it. Code that starts its own work (a sweep, the job runner, a watch on a timer) is
+  given its `UnitOfWork` by the composition root as a constructor argument and opens none any
+  other way. Tests stand on the same client (`testing-rules.md` §9A *A test writes as its real
+  caller does*).
 - **Nothing leaves the process inside one.** A provider fetch, a password hash or a signing
   certificate fetch runs before it; a CDN purge, a runner kick and a cache forget run after the
   commit (`afterCommit`), and never after a rollback. Email is queued as rows in the same

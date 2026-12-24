@@ -2,7 +2,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../support/balldontlie-provider-ro
 import { randomUUID } from 'node:crypto';
 import { PlayInOutcome, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { createSportEventRow } from '../support/sport-event-rows';
-import { getAppPrisma, getPrisma, integrationAdapters } from './helpers';
+import { asWriteRoute, getAppPrisma, getPrisma, integrationAdapters } from './helpers';
 import { sportLeagueRowDefaults } from '../support/league-profiles';
 import { SYNCED_PROVIDER_CODE, syncLeagueTo } from '../support/league-sync';
 import { sportRowKeys } from '../support/sport-rows';
@@ -50,9 +50,9 @@ export async function playInPlayoff() {
     select: { id: true, seasonSlot: { select: { id: true, sportLeagueCompetitionSlotId: true, sportLeagueSeasonCompetitionId: true, isTestData: true, definition: { select: { slotKind: true, sportLeagueCompetitionId: true } } } } },
   });
   const seasonSlotOf = new Map(eventSlots.map((eventSlot) => [eventSlot.id, eventSlot.seasonSlot]));
-  await integrationAdapters(getAppPrisma()).sportEventRounds.createMany(eventSlotIds.map((eventSlotId, index) => ({
+  await asWriteRoute(() => integrationAdapters(getAppPrisma()).sportEventRounds.createMany(eventSlotIds.map((eventSlotId, index) => ({
     sportEventId: event.id, seasonSlotId: seasonSlotOf.get(eventSlotId)?.id ?? '', roundNumber: index + 1, scheduledDate: KICKOFF,
-  })));
+  }))));
   const slotOf = (kind: string) => {
     const slot = eventSlots.map((eventSlot) => eventSlot.seasonSlot).find((each) => each.definition.slotKind === kind);
     if (slot === undefined) throw new Error(`fixture: no ${kind} slot`);

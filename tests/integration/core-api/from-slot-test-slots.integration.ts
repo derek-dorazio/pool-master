@@ -18,7 +18,7 @@ import { expectSameStatementCount } from '../query-scaling';
 import { freshEventEdition } from '../../support/event-edition';
 import { LEVEL_TEST_DEFINITION_KEY, testSlotIdIn, withTestDefinition } from '../../support/test-slots';
 import { createEventOnSlots } from '../../support/slotted-events';
-import { adaptersOver } from '../../support/adapters-over';
+import { adaptersOver, seedUnit } from '../../support/adapters-over';
 import { copiedRulesConfigurationId } from '../../support/rules-configuration';
 import { copiedScoringConfigurationId, newScoringConfigurationId } from '../../support/scoring-configuration';
 import { createMatchRow } from '../../support/match-rows';
@@ -120,7 +120,8 @@ async function testWeek(sportLeagueId: string, days: number, idAbove?: string, {
   const events = adaptersOver(prisma).sportEvents;
   let seasonSlotId = await testSlotIdIn(prisma, sportLeagueId, edition.sportLeagueSeasonId, startDate);
   while (idAbove !== undefined && seasonSlotId < idAbove) {
-    await events.deleteTestSlot(seasonSlotId, null);
+    const passed = seasonSlotId;
+    await seedUnit(prisma, () => events.deleteTestSlot(passed, null));
     seasonSlotId = await testSlotIdIn(prisma, sportLeagueId, edition.sportLeagueSeasonId, startDate);
   }
   const event = await createEventOnSlots(prisma, { ...edition, name: `Test week ${randomUUID().slice(0, 8)}`, status: SportEventStatus.SCHEDULED, seasonSlotIds: [seasonSlotId], rounds: 1 });

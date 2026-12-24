@@ -18,8 +18,8 @@ import {
 } from '../../../packages/core-api/src/modules/scoring-families';
 import { expectDefined } from '../../support/expect-defined';
 import { FIELD_MATCH_WHERE } from '../../../packages/core-api/src/adapters/season-slot-select';
-import { asPrismaClient } from '../../support/prisma-double';
-import { viaJobUnitOfWork, withUnitOfWork } from '../../support/unit-of-work';
+import { asAppClient } from '../../support/prisma-double';
+import { viaJobUnitOfWorkOver, withUnitOfWork } from '../../support/unit-of-work';
 import { buildAdapters } from '../../../packages/core-api/src/composition/adapters';
 import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
 import { recordingDerivations } from '../../support/event-derivations';
@@ -60,7 +60,7 @@ describe.each(Object.values(ScoringFamily))('scoring family %s', (family) => {
 });
 
 /** The live score writers' ports over a stubbed client, built as the composition root builds them (#3004). */
-const portsOver = (prisma: ReturnType<typeof asPrismaClient>) => buildAdapters(prisma, { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) });
+const portsOver = (prisma: ReturnType<typeof asAppClient>) => buildAdapters(prisma, { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) });
 
 describe('stroke play', () => {
   it('accepts GOLF live scores, the category its golf round rows are written from', () => {
@@ -80,8 +80,9 @@ describe('head to head', () => {
     const findGames = jest.fn().mockResolvedValue([]);
 
     // In the score sync's unit of work, where the batch first takes the event's lock (#3501).
-    const result = await viaJobUnitOfWork(() => writer.persist(
-      { ports: portsOver(asPrismaClient(withUnitOfWork({ sportEventRoundMatch: { findMany }, sportEventRoundMatchGame: { findMany: findGames }, adminOverride: { findMany: jest.fn().mockResolvedValue([]) } }))), providerCode: ProviderCode.BALLDONTLIE, domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED, derivations: recordingDerivations() },
+    const client = asAppClient(withUnitOfWork({ sportEventRoundMatch: { findMany }, sportEventRoundMatchGame: { findMany: findGames }, adminOverride: { findMany: jest.fn().mockResolvedValue([]) } }));
+    const result = await viaJobUnitOfWorkOver(client)(() => writer.persist(
+      { ports: portsOver(client), providerCode: ProviderCode.BALLDONTLIE, domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED, derivations: recordingDerivations() },
       { id: 'event-1', fieldSource: CompetitionFieldSource.FEED },
       { category: 'GAME', games: [] },
     ));
@@ -107,7 +108,7 @@ describe('finish position', () => {
     const session = { providerSessionId: '5503', sessionType: 'Race', startsAt: '2025-05-25T13:00:00.000Z', isOfficial: true, runners: [{ participantExternalId: '31', status: 'FINISHED' as const, position: 1 }] };
 
     const result = await writer.persist(
-      { ports: portsOver(asPrismaClient({ sportLeagueProviderMapping: { findFirst: findScoresMapping } })), providerCode: ProviderCode.BALLDONTLIE, domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED, derivations: recordingDerivations() },
+      { ports: portsOver(asAppClient({ sportLeagueProviderMapping: { findFirst: findScoresMapping } })), providerCode: ProviderCode.BALLDONTLIE, domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED, derivations: recordingDerivations() },
       { id: 'event-1', fieldSource: CompetitionFieldSource.FEED },
       { category: 'RACE', externalEventId: 'f1-1108', sessions: [session] },
     );

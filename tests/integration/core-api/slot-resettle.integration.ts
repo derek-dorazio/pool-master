@@ -398,7 +398,7 @@ describe('a correction to a settled slot re-settles it by itself (#3060)', () =>
 
 describe('the Re-settle repository on rows that are not there', () => {
   it('answers no contests for a slot that does not exist, and no re-settle time for a contest that does not exist', async () => {
-    const resettles = new PrismaContestResettleRepository(getPrisma());
+    const resettles = new PrismaContestResettleRepository(getAppPrisma());
 
     await expect(resettles.findCandidates('00000000-0000-4000-8000-000000000000')).resolves.toEqual([]);
     await expect(resettles.findResettledAt('00000000-0000-4000-8000-000000000000')).resolves.toBeNull();

@@ -7,7 +7,7 @@
  */
 import type { PrismaClient } from '@prisma/client';
 import { buildSeasonCompetitionStatusService } from '../../packages/core-api/src/composition/services';
-import { adaptersOver } from './adapters-over';
+import { adaptersOver, seedUnit } from './adapters-over';
 
 /**
  * Refreshes the Season competition's status (and champion) from its slots, then its phase's from
@@ -18,7 +18,7 @@ export async function refreshSeasonCompetitionAndPhase(prisma: PrismaClient, sea
   const service = buildSeasonCompetitionStatusService(adaptersOver(prisma), {
     findings: { raise: async () => undefined, resolveOfSeasonSlot: async () => 0 },
   });
-  await service.refreshCompetition(seasonCompetitionId);
+  await seedUnit(prisma, async () => service.refreshCompetition(seasonCompetitionId));
   const competition = await prisma.sportLeagueSeasonCompetition.findUniqueOrThrow({
     where: { id: seasonCompetitionId },
     select: { sportLeagueSeasonId: true, sportLeaguePhaseId: true },
@@ -27,5 +27,5 @@ export async function refreshSeasonCompetitionAndPhase(prisma: PrismaClient, sea
     where: { sportLeagueSeasonId_sportLeaguePhaseId: { sportLeagueSeasonId: competition.sportLeagueSeasonId, sportLeaguePhaseId: competition.sportLeaguePhaseId } },
     select: { id: true },
   });
-  await service.refreshPhase(phase.id);
+  await seedUnit(prisma, async () => service.refreshPhase(phase.id));
 }

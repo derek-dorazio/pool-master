@@ -1,4 +1,5 @@
 import { testDomainEvents } from '../../support/domain-events';
+import { appClientOver } from '../../support/adapters-over';
 import { FEED_SOURCE, TEST_DATA_FIELD_FACTS } from '../../support/fed-facts';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -392,7 +393,7 @@ describe('Within one request (#2371)', () => {
 
   it('reads an event\'s field rows once, however many readers ask, and afresh after a field row write in it', async () => {
     const { event, bea } = await golfEvent();
-    const field = new PrismaSportEventParticipantRepository(countingQueries(getPrisma()));
+    const field = new PrismaSportEventParticipantRepository(appClientOver(countingQueries(getPrisma())));
 
     const seen = await inRequest(async (usage) => {
       const first = await field.findBySportEvent(event.id);
@@ -411,7 +412,7 @@ describe('Within one request (#2371)', () => {
 
   it('reads an event\'s field results once, and afresh after a result write in it', async () => {
     const { event, bea } = await golfEvent();
-    const fieldGames = new PrismaFieldGameRepository(countingQueries(getPrisma()));
+    const fieldGames = new PrismaFieldGameRepository(appClientOver(countingQueries(getPrisma())));
 
     const seen = await inRequest(async (usage) => {
       const first = await fieldGames.findResults(event.id);
