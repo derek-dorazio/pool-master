@@ -406,6 +406,8 @@ function createSportEventReader(overrides?: Partial<{
   activeFieldPrices: number[];
   gameCount: number;
   undecidedGameCount: number;
+  /** Games of a round after the event's opening round with a team still to be decided: a playoff's later rounds, whose teams come from the results. */
+  undecidedLaterRoundGameCount: number;
   gamesWithoutSpreadCount: number;
   bracketProblem: string | null;
   /** Whether every team of the slot a field contest starts at is known; true by default. */
@@ -436,7 +438,7 @@ function createSportEventReader(overrides?: Partial<{
     findActiveFieldPrices: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, overrides?.activeFieldPrices ?? []]))),
     countEventGames: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, {
       games: overrides?.gameCount ?? 0,
-      undecided: overrides?.undecidedGameCount ?? 0,
+      undecided: (overrides?.undecidedGameCount ?? 0) + (overrides?.undecidedLaterRoundGameCount ?? 0),
       undecidedOpeningRound: overrides?.undecidedGameCount ?? 0,
       withoutSpread: overrides?.gamesWithoutSpreadCount ?? 0,
     }]))),
@@ -3008,6 +3010,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
   function pickEmService(options: {
     gameCount: number;
     undecidedGameCount?: number;
+    undecidedLaterRoundGameCount?: number;
     gamesWithoutSpreadCount?: number;
     sport?: Sport;
     playsMatches?: boolean;
@@ -3020,6 +3023,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
       playsMatches: options.playsMatches ?? true,
       gameCount: options.gameCount,
       undecidedGameCount: options.undecidedGameCount,
+      undecidedLaterRoundGameCount: options.undecidedLaterRoundGameCount,
       gamesWithoutSpreadCount: options.gamesWithoutSpreadCount,
     });
     const templateRepo = createContestConfigTemplateRepo();
@@ -3131,6 +3135,14 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
     await expect(service.createContest({ leagueId: 'league-1' }, pickEmRequest()))
       .rejects.toMatchObject({ code: CONTEST_EVENT_HAS_NO_GAMES, statusCode: 422 });
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
+  });
+
+  it('creates a pick\'em contest on a playoff whose opening round\'s teams are known while its later rounds\' still wait on the results, as a playoff survivor is (#2971)', async () => {
+    const { contestCoreRepo, service } = pickEmService({ gameCount: 7, undecidedLaterRoundGameCount: 3 });
+
+    await service.createContest({ leagueId: 'league-1' }, pickEmRequest());
+
+    expect(contestCoreRepo.create).toHaveBeenCalledTimes(1);
   });
 
   it('refuses a pick\'em contest on an event with a game whose team is still undecided with 422 CONTEST_EVENT_GAME_UNDECIDED, writing nothing', async () => {
