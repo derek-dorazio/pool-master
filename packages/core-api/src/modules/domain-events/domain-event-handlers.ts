@@ -8,16 +8,6 @@
  * docs/BACKGROUND-JOBS.md is generated from it (`npm run docs:domain-events`).
  */
 
-import {
-  rebuildChangedResultsLeaderboardsHandler,
-  rebuildFrozenStandingsLeaderboardsHandler,
-  rebuildContestLeaderboardsHandler,
-  rebuildCorrectedContestLeaderboardsHandler,
-  rebuildDecidedGameLeaderboardsHandler,
-  rebuildEventLeaderboardsHandler,
-  rebuildMovedContestLeaderboardsHandler,
-  rebuildScoredGamesLeaderboardsHandler,
-} from '../contests/leaderboard-rebuild-job-requests';
 import { settleDecidedGameContestsHandler } from '../contests/settle-game-job-requests';
 import {
   rateLeagueOnPlayerFieldRowsHandler,
@@ -55,7 +45,7 @@ import { sendYearInReviewHandler } from '../history/year-review-job-requests';
 import { tellMemberJoinedHandler } from '../notifications/member-joined-job';
 import { welcomeJoinerHandler } from '../leagues/join-welcome-job';
 import { resettleCorrectedSlotHandler } from '../events/slot-resettle-job-requests';
-import { syncScoresOfLatePlacedGamesHandler } from '../ingestion/event-sync-job-requests';
+import { syncFieldOfReadyReseededRoundHandler, syncScoresOfLatePlacedGamesHandler } from '../ingestion/event-sync-job-requests';
 import { DomainEventType } from './domain-event';
 import type { DomainEventHandlerMap } from './domain-event-handler';
 
@@ -63,13 +53,13 @@ export const DOMAIN_EVENT_HANDLERS = {
   // An event's status takes no contest live: contests go live at their locks (#3078).
   [DomainEventType.SPORT_EVENT_STATUS_CHANGED]: [
     tellLeaguesEventCancelledHandler,
-    rebuildEventLeaderboardsHandler,
     // A released event's first slot gets its player tier set (#2030).
     buildPlayerTierSetsOnReleaseHandler,
   ],
   [DomainEventType.SPORT_EVENT_RESCHEDULED]: [tellLeaguesEventRescheduledHandler],
-  // A results write can finish a round: its live contests hear their standings (#2849).
-  [DomainEventType.SPORT_EVENT_RESULTS_CHANGED]: [rebuildChangedResultsLeaderboardsHandler, tellLiveStandingsOnResultsChangedHandler],
+  // A results write can finish a round: its live contests hear their standings (#2849). Its boards
+  // need nothing: the event's results version moved, so their next read computes them (#3114).
+  [DomainEventType.SPORT_EVENT_RESULTS_CHANGED]: [tellLiveStandingsOnResultsChangedHandler],
   // A games write's slot dates, lock times and tiebreaker games are derived in its own unit of work
   // (`EventDerivations`, #3111); its contests' reminders are rechecked.
   [DomainEventType.SPORT_EVENT_GAMES_CHANGED]: [recheckRemindersOnGamesChangedHandler],
@@ -77,17 +67,19 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.SPORT_EVENT_BRACKET_WRITTEN]: [refreshBracketWrittenSlotDatesHandler, refreshBracketWrittenLocksHandler, refreshBracketWrittenSlotTiebreakersHandler],
   // Games a feed placed after their scores window have their scores read at once (#3278).
   [DomainEventType.GAMES_PLACED_PAST_SCORES_WINDOW]: [syncScoresOfLatePlacedGamesHandler],
-  [DomainEventType.GAME_DECIDED]: [rebuildDecidedGameLeaderboardsHandler, recheckRemindersOnGameDecidedHandler, tellLiveStandingsOnGameDecidedHandler],
+  // A result that finishes the round before an open reseeded round reads the event's field again (#3724).
+  [DomainEventType.RESEEDED_ROUND_READY]: [syncFieldOfReadyReseededRoundHandler],
+  [DomainEventType.GAME_DECIDED]: [recheckRemindersOnGameDecidedHandler, tellLiveStandingsOnGameDecidedHandler],
   // A Game decided settles the squares contests played on it (#2019), a Saturday Wild Card game while its round plays on.
   [DomainEventType.MATCH_GAME_DECIDED]: [settleDecidedGameContestsHandler],
-  [DomainEventType.CONTEST_ENTRY_SLOT_STATUS_CHANGED]: [rebuildContestLeaderboardsHandler],
+  // A week submitted or sent back to draft is in its contest's leaderboard key (#3114): nothing follows it.
+  [DomainEventType.CONTEST_ENTRY_SLOT_STATUS_CHANGED]: [],
   // A contest opened by its commissioner (DRAFT to OPEN) has no email handler: its entry reminders
   // start from the `nextReminderAt` the move sets, and its "New contest open" email is told by
-  // contest management. Every move rebuilds the contest's boards.
+  // contest management. A move changes the contest's row, so its boards' key (#3114).
   [DomainEventType.CONTEST_STATUS_CHANGED]: [
     tellLeagueContestStartedHandler,
     tellLeagueContestSettledHandler,
-    rebuildMovedContestLeaderboardsHandler,
     crownContestCupsHandler,
     timeOpenedContestGoLiveHandler,
   ],
@@ -109,17 +101,17 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.CONTEST_LOCKS_MOVED]: [timeMovedLocksGoLiveHandler, recheckRemindersOnLocksMovedHandler, tellContestsLockMovedHandler],
   // A Game's new box score rescores its players' composites (#2027).
   // Scores of a completed slot's Games, and a player field built, rate the league's players again
-  // (#2028); scores a running contest reads rebuild its event's boards (#2681).
-  [DomainEventType.GAME_PLAYER_SCORES_WRITTEN]: [rateLeagueOnScoresWrittenHandler, rebuildScoredGamesLeaderboardsHandler],
+  // (#2028); scores a running contest reads move its event's results version (#2681, #3113).
+  [DomainEventType.GAME_PLAYER_SCORES_WRITTEN]: [rateLeagueOnScoresWrittenHandler],
   [DomainEventType.PLAYER_FIELD_ROWS_WRITTEN]: [rateLeagueOnPlayerFieldRowsHandler],
   // A rating run that found Games unscored under the league's composite has them scored (#2028),
   // and the slot after the one rated gets its player tier set (#2030).
   [DomainEventType.PLAYER_RATINGS_WRITTEN]: [scoreUnscoredRatingGamesHandler, backfillRatingBoxScoresHandler, buildPlayerTierSetsOnRatingsHandler],
-  // Each contest a root admin's Re-settle settles again (18.B) rebuilds its boards and tells its
-  // league's commissioners; a crowned cup that counts it stays as crowned and raises a finding (#2036).
-  // A settle's frozen standings rebuild the event's boards and tell its live contests (#1973, #2849, #3113).
-  [DomainEventType.CONTEST_EVENT_STANDINGS_FROZEN]: [rebuildFrozenStandingsLeaderboardsHandler, tellLiveStandingsOnStandingsFrozenHandler],
-  [DomainEventType.CONTEST_RESULTS_CORRECTED]: [rebuildCorrectedContestLeaderboardsHandler, tellCommissionersResultsCorrectedHandler, flagCrownedCupCorrectionHandler],
+  // Each contest a root admin's Re-settle settles again (18.B) tells its league's commissioners; a
+  // crowned cup that counts it stays as crowned and raises a finding (#2036). A settle's frozen
+  // standings tell its live contests (#1973, #2849, #3113); boards read them through their key (#3114).
+  [DomainEventType.CONTEST_EVENT_STANDINGS_FROZEN]: [tellLiveStandingsOnStandingsFrozenHandler],
+  [DomainEventType.CONTEST_RESULTS_CORRECTED]: [tellCommissionersResultsCorrectedHandler, flagCrownedCupCorrectionHandler],
   // A correction to a settled slot re-settles it by itself a quiet window later (#3060).
   [DomainEventType.SETTLED_SLOT_CORRECTED]: [resettleCorrectedSlotHandler],
   // A sport league's new lock profile works out again the locks of its events still ahead (#3080).

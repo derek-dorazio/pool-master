@@ -82,7 +82,7 @@ async function seatedPlayoffAndItsSet(seriesGames: number, { seatedTeams = TEAMS
   });
   const seats: EventSeats[] = [{
     eventExternalId: event.externalId,
-    seats: TEAMS.slice(0, seatedTeams).map((_, index) => ({ teamExternalId: teamId(index), seedGroupCode: 'LEAGUE', conferenceCode: null, seed: index + 1, playIn: null })),
+    seats: TEAMS.slice(0, seatedTeams).map((_, index) => ({ teamExternalId: teamId(index), seedGroupCode: 'LEAGUE', conferenceCode: null, seed: index + 1, playIn: null, unseeded: null })),
     seedGroupNames: [],
     playInLinks: [],
   }];

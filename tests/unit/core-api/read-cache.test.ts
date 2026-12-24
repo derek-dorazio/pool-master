@@ -1,9 +1,8 @@
 import { ReadCache, readCacheTtlMs } from '../../../packages/core-api/src/core/read-cache';
 
-// What forgetting a read does (#1163): a write this container made drops the key, or every
-// key, at once, so the next read computes afresh, even while an older computation is still in
-// flight. Keeping a read for its TTL, sharing one in flight and dropping a failed one are
-// covered through the contest leaderboard cache, which keeps its boards in a ReadCache.
+// What a kept read answers (#1163, #3114): within its TTL and at the version it was computed at,
+// and what forgetting it does: a write this container made drops the key, or every key, at once,
+// so the next read computes afresh, even while an older computation is still in flight.
 
 const T0 = new Date('2026-10-28T20:00:00.000Z');
 const at = (ms: number) => new Date(T0.getTime() + ms);
@@ -63,5 +62,23 @@ describe('ReadCache.clear', () => {
 
     await expect(cache.get('event-1', at(1), async () => 'event 1 again')).resolves.toBe('event 1 again');
     await expect(cache.get('event-2', at(1), async () => 'event 2 again')).resolves.toBe('event 2 again');
+  });
+});
+
+describe('ReadCache.get', () => {
+  it('answers the kept value within the TTL, and computes afresh once the TTL has passed', async () => {
+    const cache = new ReadCache<string>(1_000);
+    await cache.get('event-1', at(0), async () => 'first');
+
+    await expect(cache.get('event-1', at(999), async () => 'second')).resolves.toBe('first');
+    await expect(cache.get('event-1', at(1_000), async () => 'third')).resolves.toBe('third');
+  });
+
+  it('computes afresh within the TTL when asked at another version than the kept value\'s, and keeps the new one at its version', async () => {
+    const cache = new ReadCache<string>();
+    await cache.get('event-1', at(0), async () => 'at version 1', 1);
+
+    await expect(cache.get('event-1', at(1), async () => 'at version 2', 2)).resolves.toBe('at version 2');
+    await expect(cache.get('event-1', at(2), async () => 'again', 2)).resolves.toBe('at version 2');
   });
 });

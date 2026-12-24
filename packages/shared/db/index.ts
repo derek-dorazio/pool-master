@@ -31,10 +31,6 @@ export type {
   ContestEntryStandingRepository,
   ContestEntryStandingResult,
   ContestEntryStandingWrite,
-  ContestLeaderboardSnapshot,
-  ContestLeaderboardSnapshotKey,
-  ContestLeaderboardSnapshotRepository,
-  ContestLeaderboardSnapshotWrite,
   ContestWinner,
 } from './contest-management-ports';
 export type {
@@ -73,6 +69,7 @@ export type {
   ContestHead,
   ContestRepository,
   ContestSquadYetToEnter,
+  ContestLeaderboardInputVersions,
   SeasonSlotOfSeason,
   LeagueInvitationRepository,
   LeagueMembershipRepository,
@@ -131,7 +128,9 @@ export type {
   FieldGameRepository,
   FieldGameWrite,
   FieldResultsApply,
+  FieldResultsWritten,
   FieldSideResult,
+  FieldSideResultWritten,
   FieldSideWrite,
   FieldStanding,
   FieldStandingWrite,

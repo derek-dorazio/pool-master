@@ -1,15 +1,12 @@
 import { ContestEntryStatus } from '@poolmaster/shared/domain';
-import { LEADERBOARD_BOARD_FORMAT, LeaderboardKind } from '../../../packages/core-api/src/modules/contests/leaderboard-snapshots';
 import type {
   ContestEntryEventPick,
   ContestEntrySeasonPrediction,
   ContestEntrySlotStandingResult,
   ContestEntryWithSquad,
-  ContestLeaderboardSnapshot,
 } from '@poolmaster/shared/db';
 import { batchedLeaderboardDeps } from '../../../packages/core-api/src/modules/contests/batched-leaderboard-reads';
-import type { StoredLeaderboard } from '../../../packages/core-api/src/modules/contests/service';
-import { buildContest, buildContestConfiguration, buildParticipant, buildPickEmLeaderboard, buildSportEvent } from '../../factories';
+import { buildContest, buildContestConfiguration, buildParticipant, buildSportEvent } from '../../factories';
 import { fieldReads } from '../../support/field-reads';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { legacyMatch } from '../../support/match-sides';
@@ -34,10 +31,6 @@ function prediction(id: string, contestEntryId: string, sportEventId: string): C
   };
 }
 
-function snapshot(contestId: string, contestSeasonSlotId: string | null, version: number): ContestLeaderboardSnapshot<StoredLeaderboard> {
-  return { contestId, contestSeasonSlotId, version, boardFormat: LEADERBOARD_BOARD_FORMAT, computedFrom: T, contestUpdatedAt: T, validUntil: null, board: { kind: LeaderboardKind.PICK_EM, board: buildPickEmLeaderboard() } };
-}
-
 const STANDING: ContestEntrySlotStandingResult = {
   id: 'standing-1', contestId: 'c2', contestEntryId: 'e3', contestSeasonSlotId: 'week-2', position: 1, displayPosition: '1',
   scoredPickCount: 1, totalScore: 3, asOf: T, settledAt: T,
@@ -54,7 +47,6 @@ function ports() {
   const picks = [pick('p1', 'e1', 'week-1'), pick('p2', 'e3', 'week-2')];
   const predictions = [prediction('g1', 'e1', 'week-1'), prediction('g2', 'e3', 'week-2')];
   const matches = [legacyMatch({ id: 'm2', sportEventId: 'week-2' }), legacyMatch({ id: 'm1', sportEventId: 'week-1' })];
-  const snapshots = [snapshot('c1', null, 1), snapshot('c2', null, 4), snapshot('c2', 'slot-2', 7)];
   const batchedFieldReads = fieldReads(async () => []);
   const reads = {
     contests: { ...world.contestRepo(), findByIds: jest.fn(async (ids: readonly string[]) => contests.filter((row) => ids.includes(row.id))) },
@@ -69,10 +61,6 @@ function ports() {
     matches: { findBySportEvent: async () => [], findBySportEvents: jest.fn(async (_ids: readonly string[]) => matches) },
     predictions: { findByEntriesAndEvent: async () => [], findByEntriesAndEvents: jest.fn(async (_entryIds: readonly string[], _eventIds: readonly string[]) => predictions) },
     participants: { findByIds: jest.fn(async (ids: readonly string[]) => ids.map((id) => buildParticipant({ id }))) },
-    leaderboardSnapshots: Object.assign(world.leaderboardSnapshots, {
-      findDefaultsByContests: jest.fn(async (ids: readonly string[]) => snapshots.filter((row) => ids.includes(row.contestId) && row.contestSeasonSlotId === null)),
-      find: jest.fn(async (key: { contestId: string; contestSeasonSlotId: string | null }) => snapshots.find((row) => row.contestId === key.contestId && row.contestSeasonSlotId === key.contestSeasonSlotId) ?? null),
-    }),
     eventParticipants: { ...fieldReads(async () => []), batchedFieldReads: () => batchedFieldReads },
   };
   return { reads, batchedFieldReads, deps: batchedLeaderboardDeps(world.contestServiceDeps(reads)) };
@@ -139,20 +127,5 @@ describe('batchedLeaderboardDeps', () => {
     expect([weekTwo.map((row) => row.id), both.map((row) => row.id)]).toEqual([['m2'], ['m1', 'm2']]);
     expect(reads.matches.findBySportEvents).toHaveBeenCalledTimes(1);
     expect(deps.eventParticipants).toBe(batchedFieldReads);
-  });
-
-  it('reads every contest\'s default board in one read, a slot\'s board on its own, and answers a board never stored with null', async () => {
-    const { reads, deps } = ports();
-
-    const answers = await Promise.all([
-      deps.leaderboardSnapshots.find({ contestId: 'c1', contestSeasonSlotId: null }),
-      deps.leaderboardSnapshots.find({ contestId: 'c2', contestSeasonSlotId: null }),
-      deps.leaderboardSnapshots.find({ contestId: 'c3', contestSeasonSlotId: null }),
-      deps.leaderboardSnapshots.find({ contestId: 'c2', contestSeasonSlotId: 'slot-2' }),
-    ]);
-
-    expect(answers.map((snapshot) => snapshot?.version ?? null)).toEqual([1, 4, null, 7]);
-    expect(reads.leaderboardSnapshots.findDefaultsByContests.mock.calls).toEqual([[['c1', 'c2', 'c3']]]);
-    expect(reads.leaderboardSnapshots.find.mock.calls).toEqual([[{ contestId: 'c2', contestSeasonSlotId: 'slot-2' }]]);
   });
 });

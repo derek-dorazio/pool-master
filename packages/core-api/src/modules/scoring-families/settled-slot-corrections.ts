@@ -43,6 +43,20 @@ export interface ResultChange {
 }
 
 /**
+ * A change's settled slots as a root admin's entry read them, under the event's lock before its
+ * write (`AdminEntryConsequences.beforeWrite`, #3731): the writer the entry calls raises by them
+ * rather than reading the event's slots a second time in the same unit. It answers for the change
+ * it was asked of, the same slots and Games, and for no other.
+ */
+export interface SettledSlotsAsked {
+  readonly sportEventId: string;
+  readonly seasonSlotIds: readonly string[];
+  readonly gameIds: readonly string[];
+  /** Of the slots asked, the ones the change leaves settled contests behind in (`settledSlotsOf`). */
+  readonly settled: readonly SlotStatusState[];
+}
+
+/**
  * The slots each change leaves settled contests behind in, in the order of the changes, by the one
  * rule (`SettledSlotCorrections.settledOf`): many changes, across events, in two reads at most (the
  * changed Games' COMPLETED squares contests, and the events' slots), none when nothing is named.
@@ -75,19 +89,26 @@ export class SettledSlotCorrections {
    * played on, whatever the slot's status. The one rule `raiseIfSettled` raises by, and what a
    * root admin is told before a change by hand (#3281). Reads nothing when nothing is named.
    */
-  async settledOf(sportEventId: string, seasonSlotIds: Iterable<string>, changedGames: readonly ChangedGame[]): Promise<SlotStatusState[]> {
+  async settledOf(sportEventId: string, seasonSlotIds: Iterable<string>, changedGames: readonly ChangedGame[], asked?: SettledSlotsAsked): Promise<SlotStatusState[]> {
+    const slotIds = [...seasonSlotIds];
+    // Asked already under the event's lock, by the entry that calls this write (#3731): no second read.
+    if (asked !== undefined && asked.sportEventId === sportEventId
+      && sameIds(slotIds, asked.seasonSlotIds) && sameIds(changedGames.map((game) => game.id), asked.gameIds)) {
+      return [...asked.settled];
+    }
     // One change asked, so its one answer is the whole of it.
-    return (await settledSlotsOf(this.deps, [{ sportEventId, seasonSlotIds: [...seasonSlotIds], changedGames }])).flat();
+    return (await settledSlotsOf(this.deps, [{ sportEventId, seasonSlotIds: slotIds, changedGames }])).flat();
   }
 
   /**
    * Raises RESULT_CHANGED_AFTER_SETTLEMENT for each of `seasonSlotIds` that is COMPLETED, given
    * results of the event about to change in those slots, and for the slot of each of
    * `changedGames` that a COMPLETED squares contest was played on, whatever the slot's status.
-   * Reads nothing when nothing is named: the event's slots once, and the Games' contests once.
+   * Reads nothing when nothing is named: the event's slots once, and the Games' contests once;
+   * nothing when `asked` already answers for every slot and Game named (#3731).
    */
-  async raiseIfSettled(sportEventId: string, seasonSlotIds: Iterable<string>, changedGames: readonly ChangedGame[] = []): Promise<void> {
-    const settled = await this.settledOf(sportEventId, seasonSlotIds, changedGames);
+  async raiseIfSettled(sportEventId: string, seasonSlotIds: Iterable<string>, changedGames: readonly ChangedGame[] = [], asked?: SettledSlotsAsked): Promise<void> {
+    const settled = await this.settledOf(sportEventId, seasonSlotIds, changedGames, asked);
     if (settled.length === 0) return;
     this.deps.logger?.warn(
       { action: 'results.changedAfterSettlement', sportEventId, seasonSlotIds: settled.map((slot) => slot.seasonSlotId) },
@@ -104,4 +125,10 @@ export class SettledSlotCorrections {
       seasonSlotId: slot.seasonSlotId,
     })));
   }
+}
+
+/** Whether two lists name the same ids, in any order. */
+function sameIds(left: readonly string[], right: readonly string[]): boolean {
+  const named = new Set(right);
+  return new Set(left).size === named.size && left.every((id) => named.has(id));
 }

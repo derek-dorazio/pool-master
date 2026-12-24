@@ -7,7 +7,10 @@ import { z } from 'zod';
 
 const Code = z.string().regex(/^[A-Z][A-Z0-9_]*$/);
 
-/** One team's seat as the set states it: by its seed in a seed group, or by the play-in match and side it starts on. */
+/**
+ * One team's seat as the set states it: by its seed in a seed group, by the play-in match and side
+ * it starts on, or by the main-round slot, match and side of the unseeded place it starts on (#3695).
+ */
 const SeatEntrySchema = z.object({
   /** The provider's id for the team, as the set's documents name it. */
   teamExternalId: z.string().min(1),
@@ -15,9 +18,11 @@ const SeatEntrySchema = z.object({
   seedGroupCode: Code.nullable(),
   /** The team's conference code, which picks its seat's group where `seedGroupCode` is null; null for a league with none. */
   conferenceCode: z.string().min(1).nullable(),
-  /** Null for a play-in seat, which has no seed line. */
+  /** Null for a play-in seat or an unseeded place, which have no seed line. */
   seed: z.number().int().positive().nullable(),
   playIn: z.object({ matchNumber: z.number().int().min(1), sideNumber: z.number().int().min(1).max(2) }).nullable(),
+  /** An unseeded main-round place (#3695): its slot by the definition's key, and the match and side it starts on. Absent for every other seat. */
+  unseeded: z.object({ slotKey: Code, matchNumber: z.number().int().min(1), sideNumber: z.number().int().min(1).max(2) }).nullable().default(null),
 });
 
 export const EventSeatsSchema = z.object({
