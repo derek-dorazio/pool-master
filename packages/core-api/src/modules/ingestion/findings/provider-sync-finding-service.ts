@@ -419,6 +419,14 @@ export class ProviderSyncFindingService {
   }
 
   /**
+   * A root admin's entry on one match's Game (#3833): the event's OPEN findings of the kind about the
+   * event alone or that match resolve, in one statement; another match's stay. Returns how many did.
+   */
+  async resolveOfEventAndMatch(input: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId: string; sportEventRoundMatchId: string }): Promise<number> {
+    return this.deps.repository.resolveOpenOfEventAndMatch(input, this.now());
+  }
+
+  /**
    * An app check on one Season slot no longer finds what it raised (#2158): the slot's OPEN
    * findings of the kind resolve, in one statement. Returns how many did.
    */

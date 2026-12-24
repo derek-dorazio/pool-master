@@ -35,7 +35,7 @@ function finding(overrides: Partial<ProviderSyncFinding> = {}): ProviderSyncFind
     severity: ProviderSyncFindingSeverity.WARNING,
     status: ProviderSyncFindingStatus.OPEN,
     sportLeague: { id: '7b2eac0a-7c2a-4e3a-9f65-4b8a0a5a6d32', name: 'PGA TOUR', sport: Sport.GOLF, sportUrlSegment: 'golf' },
-    sportEvent: null, sportLeagueSeason: null, seriesMatch: null,
+    sportEvent: null, sportLeagueSeason: null, match: null,
     provider: null,
     providerValue: 'golfer-9',
     providerSeasonPlace: null,
@@ -159,11 +159,11 @@ describe('toProviderSyncFindingDto', () => {
   });
 
   it('sends a series finding\'s match with its place in the bracket and its length, and its decided Games as the count, matching the published schema (#3656)', () => {
-    const seriesMatch = { id: '3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f', roundNumber: 2, matchNumber: 1, seriesGames: 7 };
-    const dto = toDto(finding({ kind: ProviderSyncFindingKind.SERIES_GAMES_DO_NOT_FIT, providerValue: null, seriesMatch, reasonCount: 8 }));
+    const match = { id: '3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f', roundNumber: 2, matchNumber: 1, seriesGames: 7 };
+    const dto = toDto(finding({ kind: ProviderSyncFindingKind.SERIES_GAMES_DO_NOT_FIT, providerValue: null, match, reasonCount: 8 }));
 
     expect(ProviderSyncFindingDtoSchema.parse(dto)).toEqual(dto);
-    expect(dto).toMatchObject({ seriesMatch, reasonCount: 8, providerValue: null });
+    expect(dto).toMatchObject({ match, reasonCount: 8, providerValue: null });
   });
 
   it('sends a finding\'s own team and Season slot by id and name, with the slot\'s kind and week', () => {

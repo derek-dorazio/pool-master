@@ -104,8 +104,8 @@ export interface ProviderSyncFinding {
   competition: ProviderSyncFindingCompetition | null;
   /** The Season it is about (a SEASON_SCHEDULE_NOT_COMPLETE finding's, #2644), by its name; null for kinds that name none. */
   sportLeagueSeason: { id: string; name: string } | null;
-  /** The series it is about (a SERIES_GAMES_DO_NOT_FIT finding's, #3656), with the series' length; null for kinds that name none. */
-  seriesMatch: ProviderSyncFindingSeriesMatch | null;
+  /** The match it is about, with its series' length: a SERIES_GAMES_DO_NOT_FIT finding's series (#3656), or the match whose fed final a FEED_RESULT_NOT_APPLIED finding says was refused (#3833); null for kinds and rows that name none. */
+  match: ProviderSyncFindingMatch | null;
   waiveNote: string | null;
   firstSeenAt: Date;
   lastSeenAt: Date;
@@ -116,8 +116,8 @@ export interface ProviderSyncFinding {
   statusChangedBy: ProviderSyncFindingChanger | null;
 }
 
-/** A finding's series match: where it is in its event's bracket, and how many games its series has. */
-export interface ProviderSyncFindingSeriesMatch {
+/** A finding's match: where it is in its event's bracket, and how many games its series has (1 for a single game). */
+export interface ProviderSyncFindingMatch {
   id: string;
   roundNumber: number;
   matchNumber: number;
@@ -247,8 +247,9 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   // The admin's move stands (a finished slot is final): it resolves when the feed stops listing an event there, or is waived.
   [ProviderSyncFindingKind.EVENT_LISTED_FOR_FINISHED_SLOT]: [],
   [ProviderSyncFindingKind.SERIES_GAMES_DO_NOT_FIT]: [],
-  // The stored results stand (the feed's are refused past its window): a later batch that agrees resolves it, or it is waived.
-  [ProviderSyncFindingKind.FEED_CORRECTION_PAST_WINDOW]: [],
+  // The stored result stands (#3798, #3833): a later batch that writes it or agrees resolves it, or it
+  // is waived. No correction is offered: a result whose winner played on is refused to the admin's entry too.
+  [ProviderSyncFindingKind.FEED_RESULT_NOT_APPLIED]: [],
 };
 
 /**
@@ -379,8 +380,8 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.EVENT_LISTED_FOR_FINISHED_SLOT]: ['seasonSlotId'],
   // The series match whose Games do not fit it (#3656).
   [ProviderSyncFindingKind.SERIES_GAMES_DO_NOT_FIT]: ['sportEventRoundMatchId'],
-  // The event alone (#3798): one finding however many of its results differ.
-  [ProviderSyncFindingKind.FEED_CORRECTION_PAST_WINDOW]: [],
+  // The event, and the match where the refused final is one match's (KIND_OPTIONAL_OWN_SUBJECTS).
+  [ProviderSyncFindingKind.FEED_RESULT_NOT_APPLIED]: [],
 };
 
 /**
@@ -393,6 +394,8 @@ const KIND_OPTIONAL_OWN_SUBJECTS: Readonly<Partial<Record<ProviderSyncFindingKin
   [ProviderSyncFindingKind.REMAP_MAPPING_MISSING]: ['participantId'],
   // A game a root admin confirmed on a slot names the slot, so they know where to confirm it again.
   [ProviderSyncFindingKind.REMAP_GAME_UNMATCHED]: ['seasonSlotId'],
+  // A final the write refused names its match (#3833); a whole batch refused past the window names none (#3798).
+  [ProviderSyncFindingKind.FEED_RESULT_NOT_APPLIED]: ['sportEventRoundMatchId'],
 };
 
 /**

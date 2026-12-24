@@ -181,6 +181,17 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     return count;
   }
 
+  async resolveOpenOfEventAndMatch(question: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId: string; sportEventRoundMatchId: string }, resolvedAt: Date): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openOfKind(question.kind, {
+        sportLeagueId: question.sportLeagueId, sportEventId: question.sportEventId,
+        OR: [{ sportEventRoundMatchId: null }, { sportEventRoundMatchId: question.sportEventRoundMatchId }],
+      }),
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
+
   async resolveOpenOfEventMatches(
     question: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId: string; provider: ProviderRowRef; sportEventRoundMatchIds: readonly string[] },
     resolvedAt: Date,
@@ -801,7 +812,7 @@ function toFinding(row: FindingRow, names: ReadonlyMap<string, EventName>): Prov
     adminOverride: row.adminOverride === null ? null : findingOverrideOf(row.adminOverride),
     competition: row.sportLeagueCompetition,
     sportLeagueSeason: row.sportLeagueSeason,
-    seriesMatch: row.sportEventRoundMatch === null ? null : {
+    match: row.sportEventRoundMatch === null ? null : {
       id: row.sportEventRoundMatch.id,
       roundNumber: row.sportEventRoundMatch.sportEventRound.roundNumber,
       matchNumber: row.sportEventRoundMatch.matchNumber,

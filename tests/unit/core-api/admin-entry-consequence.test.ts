@@ -22,7 +22,7 @@ const AUTOMATIC = { seasonSlotId: SLOT_ID, resettles: { contests: 2, leagues: 1 
 function consequencesOf(status: SeasonSlotStatus, { yearClosed = false, queued = true, event = null }: { yearClosed?: boolean; queued?: boolean; event?: SportEvent | null } = {}) {
   const asked: string[] = [];
   /** Each feed correction past the window the step resolved (#3798). */
-  const resolved: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId: string }[] = [];
+  const resolved: Array<{ resolveOfEvent: unknown } | { resolveOfEventAndMatch: unknown }> = [];
   const consequences = new AdminEntryConsequences({
     slots: { findBySportEvents: async () => { asked.push('slots'); return [slot(status)]; } },
     contests: { findSquaresOnGames: async () => { asked.push('squares'); return []; } },
@@ -31,7 +31,10 @@ function consequencesOf(status: SeasonSlotStatus, { yearClosed = false, queued =
       queuedResettleOf: async (seasonSlotId) => { asked.push('queued'); return queued ? { seasonSlotId, dueAt: DUE } : null; },
     },
     events: { findById: async () => event },
-    findings: { resolveOfEvent: async (input) => { resolved.push(input); return 1; } },
+    findings: {
+      resolveOfEvent: async (input) => { resolved.push({ resolveOfEvent: input }); return 1; },
+      resolveOfEventAndMatch: async (input) => { resolved.push({ resolveOfEventAndMatch: input }); return 1; },
+    },
   });
   return { consequences, asked, resolved };
 }
@@ -39,15 +42,17 @@ function consequencesOf(status: SeasonSlotStatus, { yearClosed = false, queued =
 const ROUND_CHANGE = { sportEventId: EVENT_ID, seasonSlotIds: [SLOT_ID], changedGames: [] };
 
 describe('AdminEntryConsequences', () => {
-  it('resolves a completed event\'s feed correction past its window once a root admin has entered a result on it, and nothing for an event still being played or one gone (#3798)', async () => {
-    const completed = consequencesOf(SeasonSlotStatus.COMPLETED, { event: buildSportEvent({ id: EVENT_ID, sportLeagueId: 'league-1', status: SportEventStatus.COMPLETED }) });
-    const live = consequencesOf(SeasonSlotStatus.IN_PROGRESS, { event: buildSportEvent({ id: EVENT_ID, status: SportEventStatus.IN_PROGRESS }) });
+  it('resolves the event\'s fed result not applied once a root admin has entered a result on it, the event\'s own and the entry\'s match\'s where it names one, and nothing for an event gone (#3798, #3833)', async () => {
+    const onRound = consequencesOf(SeasonSlotStatus.COMPLETED, { event: buildSportEvent({ id: EVENT_ID, sportLeagueId: 'league-1', status: SportEventStatus.COMPLETED }) });
+    const onMatch = consequencesOf(SeasonSlotStatus.IN_PROGRESS, { event: buildSportEvent({ id: EVENT_ID, sportLeagueId: 'league-1', status: SportEventStatus.IN_PROGRESS }) });
     const gone = consequencesOf(SeasonSlotStatus.IN_PROGRESS);
 
-    await Promise.all([completed, live, gone].map(({ consequences }) => consequences.resolveFeedCorrection(EVENT_ID)));
+    await onRound.consequences.resolveFeedCorrection(EVENT_ID, null);
+    await onMatch.consequences.resolveFeedCorrection(EVENT_ID, 'match-1');
+    await gone.consequences.resolveFeedCorrection(EVENT_ID, 'match-1');
 
-    expect(completed.resolved).toEqual([{ kind: ProviderSyncFindingKind.FEED_CORRECTION_PAST_WINDOW, sportLeagueId: 'league-1', sportEventId: EVENT_ID }]);
-    expect([live.resolved, gone.resolved]).toEqual([[], []]);
+    const at = { kind: ProviderSyncFindingKind.FEED_RESULT_NOT_APPLIED, sportLeagueId: 'league-1', sportEventId: EVENT_ID };
+    expect([onRound.resolved, onMatch.resolved, gone.resolved]).toEqual([[{ resolveOfEvent: at }], [{ resolveOfEventAndMatch: { ...at, sportEventRoundMatchId: 'match-1' } }], []]);
   });
 
   it('names the automatic Re-settle of a COMPLETED slot the change is in, with the settled slots it read for the writer, then the Re-settle the write left queued', async () => {
