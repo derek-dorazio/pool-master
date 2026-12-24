@@ -1583,8 +1583,9 @@ async function settleMigrationSeasonStatuses(prisma: PrismaClient): Promise<void
   const phases = await prisma.sportLeagueSeasonPhase.findMany({ where: moved, select: { id: true } });
   if (competitions.length === 0 && phases.length === 0) return;
   const statuses = integrationSeasonCompetitionStatuses();
-  for (const { id } of competitions) await statuses.refreshCompetition(id);
-  for (const { id } of await prisma.sportLeagueSeasonPhase.findMany({ where: moved, select: { id: true } })) await statuses.refreshPhase(id);
+  // Each move is a job's write, so each runs in a job's unit of work.
+  for (const { id } of competitions) await asJobUnit(() => statuses.refreshCompetition(id));
+  for (const { id } of await prisma.sportLeagueSeasonPhase.findMany({ where: moved, select: { id: true } })) await asJobUnit(() => statuses.refreshPhase(id));
   await prisma.providerSyncFinding.deleteMany();
   await prisma.backgroundJob.deleteMany();
 }
