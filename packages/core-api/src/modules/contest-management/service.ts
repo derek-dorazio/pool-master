@@ -160,12 +160,10 @@ export interface ContestCreateSportEventState {
 export interface EventGameCounts {
   /** The games in the covered rounds. */
   games: number;
-  /** Those with a team still to be decided. */
-  undecided: number;
   /**
    * The games of the event's opening round, whatever the contest covers, with a team still to be
-   * decided: a playoff survivor pool needs only its first round's teams known, the later rounds'
-   * come from the results (#785).
+   * decided: a pool picked round by round (survivor, pick'em) needs only its first round's teams
+   * known, the later rounds' come from the results (#785, #2971).
    */
   undecidedOpeningRound: number;
   /** The covered games with no spread yet (#720). */
@@ -752,7 +750,7 @@ export class ContestManagementService {
     const { rules, scoring } = await this.resolveContestRules(await this.findContestSportEvents(contest), input, () => this.templateOf(contestId, configuration), {
       requested: input.scoring,
       base: configuration.scoring,
-    }, contestRoundCoverage(contest));
+    }, contestRoundCoverage(contest), contest.coveredSlots.at(0)?.sportEventId ?? null);
 
     // One write (#2626): the rules, the entry limit as sent (null is unlimited) and the name.
     const refreshedConfiguration = await this.contestConfigurationRepo.editSettings(configuration.id, {
@@ -821,7 +819,7 @@ export class ContestManagementService {
     // still in the field. Rules nobody could enter are refused here too.
     await this.resolveContestRules(sportEvents, configuration.rules, () => this.templateOf(contestId, configuration), {
       base: configuration.scoring,
-    }, contestRoundCoverage(contest));
+    }, contestRoundCoverage(contest), contest.coveredSlots.at(0)?.sportEventId ?? null);
 
     // Compare-and-set: of two presses racing, only one moves the contest.
     const openedAt = this.now();
@@ -1296,7 +1294,18 @@ export class ContestManagementService {
     template: () => Promise<Pick<ContestConfigTemplate, 'scoring'>>,
     scoringInput: ContestScoringInput,
     coverage: ContestRoundCoverage,
+    /**
+     * The event of the contest's first covered slot, where it starts, once its events are all the
+     * events it covers (opening it, a rules edit). Null where the events are the ones it is made on
+     * (create, a coverage change), each of which it starts on.
+     */
+    startsOn: string | null = null,
   ): Promise<{ rules: ContestRules; scoring: ContestScoring }> {
+    // A contest picked week by week (pick'em, survivor) needs the games of the week it starts on,
+    // both teams of each known: a later week's games and teams come from the feed and the results
+    // before it, and its picks open once they are known (#785, #2971). A whole-Season contest's
+    // knockout waits on its group stage, so only the event it starts on is asked.
+    const startEvents = startsOn === null ? sportEvents : sportEvents.filter((each) => each.id === startsOn);
     // One sport league, so one sport: the first event answers the sport's questions, and every
     // event is checked where the events can differ (tiers, prices, rounds).
     const sportEvent = this.assertOneSportLeague(sportEvents);
@@ -1317,14 +1326,16 @@ export class ContestManagementService {
       // A pick'em entry picks the winner of each game, so every event must have games (#716).
       // Every event's games are counted in one read, however many events (#3738).
       const counts = await this.sportEventReader.countEventGames(sportEvents.map((each) => each.id), coverage);
-      for (const each of sportEvents) {
+      for (const each of startEvents) {
         const games = gameCountsOf(counts, each.id);
         this.assertEventHasGames(each.id, games);
-        this.refuseUndecidedGames(each.id, games.undecided);
-        // Picks against the spread need every game's spread before the week joins the contest (#720).
-        if (againstTheSpread) {
-          this.assertEventGamesSpread(each.id, games);
-        }
+        // Its opening round is picked first, so both teams of each of its games must be known; a
+        // playoff's later rounds' come from the results, as a playoff survivor's do (#785).
+        this.refuseUndecidedGames(each.id, games.undecidedOpeningRound);
+      }
+      // Picks against the spread need every game's spread before the week joins the contest (#720).
+      if (againstTheSpread) {
+        for (const each of sportEvents) this.assertEventGamesSpread(each.id, gameCountsOf(counts, each.id));
       }
       // A ranked pick'em (#2165) only where the league's feed sends a weekly poll, at most its size.
       const pollRankCount = (await this.polls.findPollRankCounts([sportEvent.sportLeagueId])).get(sportEvent.sportLeagueId) ?? null;
@@ -1350,8 +1361,8 @@ export class ContestManagementService {
       // The event's opening round, whatever the contest covers: a playoff whose first covered
       // round waits on its play-in (the NCAA tournament's First Four) is still picked round by round.
       // Every event's games are counted in one read, however many events (#3738).
-      const counts = await this.sportEventReader.countEventGames(sportEvents.map((each) => each.id), null);
-      for (const each of sportEvents) {
+      const counts = await this.sportEventReader.countEventGames(startEvents.map((each) => each.id), null);
+      for (const each of startEvents) {
         const games = gameCountsOf(counts, each.id);
         this.assertEventHasGames(each.id, games);
         // A survivor playoff's opening round is picked first, so both teams of each of its games must be known (#785).
@@ -1468,7 +1479,7 @@ export class ContestManagementService {
     );
   }
 
-  /** A pick names one of a game's two teams, so a week with a team still to be decided could never be submitted. */
+  /** A pick names one of a game's two teams, so the week a contest starts on, with a team no earlier result decides, could never be submitted. */
   private refuseUndecidedGames(sportEventId: string, undecided: number): void {
     if (undecided === 0) {
       return;
