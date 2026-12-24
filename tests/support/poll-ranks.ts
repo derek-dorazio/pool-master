@@ -24,5 +24,5 @@ export const NO_POLLS: PollRankReader = pollRanksOf();
 /** A league events sync's polls for a league whose feed sends none (#2165): nothing read, nothing written. */
 export const NO_WEEK_POLLS = {
   read: async () => NO_WEEK_POLL_READ,
-  write: async () => ({ rows: [], missingPollEventIds: [] }),
+  write: async () => ({ rows: [] }),
 };

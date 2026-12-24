@@ -65,7 +65,6 @@ import type { SlotStatusService } from './slot-status-service';
 import type { SeasonScheduleStateService } from '../sport-catalog/season-schedule-state-service';
 import type { CoveredEventUnlisted, ProviderEventsKeptCurrent, ProviderSeasonImport, SlotCheck, SportEventService } from './service';
 import { tellSettledEventStartJob } from './settled-start-job';
-import { refreshSlotTiebreakersJob } from './slot-tiebreaker-job';
 import type { WeekPollRead, WeekPollSync } from './week-poll-sync';
 
 /**
@@ -127,8 +126,6 @@ interface SeasonSync {
   rows: SyncWriteDetailRow[];
   /** The events whose held-back start the feed left where it was (#1735): each is told in a job of its own (#3150). */
   settledStartEventIds: ProviderEventsKeptCurrent['settledStartEventIds'];
-  /** The events of the weeks whose poll this run found missing (#2165): their tiebreaker games stop waiting for it. */
-  missingPollEventIds: string[];
 }
 
 /**
@@ -365,10 +362,7 @@ export class LeagueEventsSync {
     const ratingWeekJobs = syncsOnSchedule(selected.providerSyncStart) ? this.ratingWeekJobs(ratingWeeks) : [];
     const settledStartJobs = synced.flatMap((season) => season.settledStartEventIds)
       .map((sportEventId) => tellSettledEventStartJob(this.options.jobs, sportEventId));
-    // A week whose poll is missing chooses its tiebreaker game from every game from now (#2165).
-    const missingPollJobs = synced.flatMap((season) => season.missingPollEventIds)
-      .map((sportEventId) => refreshSlotTiebreakersJob(this.options.jobs, sportEventId));
-    return new QueuesJobs([...ratingWeekJobs, ...settledStartJobs, ...missingPollJobs], () => ({
+    return new QueuesJobs([...ratingWeekJobs, ...settledStartJobs], () => ({
       changedCount: syncChangedRows(writeDiagnostics),
       result: { syncRunId: run.id, sportLeagueSeasonIds: seasons.map((season) => season.id), ...counts, written: writeDiagnostics.summary },
     }));
@@ -606,7 +600,7 @@ export class LeagueEventsSync {
         after: { place },
       })),
     ];
-    return { sportLeagueSeasonId: season.id, seasonName: season.name, skipped: imported.skipped, rows, settledStartEventIds, missingPollEventIds: polls.missingPollEventIds };
+    return { sportLeagueSeasonId: season.id, seasonName: season.name, skipped: imported.skipped, rows, settledStartEventIds };
   }
 
   /**
@@ -785,7 +779,7 @@ export class LeagueEventsSync {
     const imported = await this.options.sportEvents.importProviderSeason({
       sportLeagueId, sportLeagueSeasonId: season.id, providerCode: provider.providerCode, sportLeagueProviderMappingId: provider.sportLeagueProviderMappingId, providerEvents, ratingSlotIds: new Set([ratingWeek.seasonSlotId]),
     });
-    return { sportLeagueSeasonId: season.id, seasonName: season.name, skipped: imported.skipped, rows: createdEventRows(provider.providerCode, imported.created), settledStartEventIds: [], missingPollEventIds: [] };
+    return { sportLeagueSeasonId: season.id, seasonName: season.name, skipped: imported.skipped, rows: createdEventRows(provider.providerCode, imported.created), settledStartEventIds: [] };
   }
 
   /**

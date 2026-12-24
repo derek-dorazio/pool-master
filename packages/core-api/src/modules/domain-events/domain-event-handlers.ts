@@ -32,7 +32,7 @@ import {
 import { valueSyncedFieldHandler } from '../events/value-synced-field-job';
 import { refreshBracketWrittenLocksHandler, refreshLockProfileLocksHandler } from '../events/lock-time-job';
 import { refreshBracketWrittenSlotDatesHandler } from '../events/season-slot-dates-job';
-import { refreshBracketWrittenSlotTiebreakersHandler, refreshWeekPollSlotTiebreakersHandler } from '../events/slot-tiebreaker-job';
+import { refreshBracketWrittenSlotTiebreakersHandler } from '../events/slot-tiebreaker-job';
 import { resolveMappedParticipantFindingsHandler } from '../ingestion/findings/mapped-participant-findings-job';
 import { recheckAllRemindersHandler, recheckRemindersOnGameDecidedHandler, recheckRemindersOnGamesChangedHandler, recheckRemindersOnLocksMovedHandler } from '../notifications/recheck-reminders-job';
 import { reopenVoidedEntryWeeksHandler, voidUnplayedGamePicksHandler } from '../selections/void-game-picks-job';
@@ -65,8 +65,6 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.SPORT_EVENT_GAMES_CHANGED]: [recheckRemindersOnGamesChangedHandler],
   // A root admin's bracket write dates its slots and works out its locks and tiebreaker games by job.
   [DomainEventType.SPORT_EVENT_BRACKET_WRITTEN]: [refreshBracketWrittenSlotDatesHandler, refreshBracketWrittenLocksHandler, refreshBracketWrittenSlotTiebreakersHandler],
-  // A week's stored poll narrows its tiebreaker games to the ranked ones (#2165).
-  [DomainEventType.WEEK_POLL_WRITTEN]: [refreshWeekPollSlotTiebreakersHandler],
   // Games a feed placed after their scores window have their scores read at once (#3278).
   [DomainEventType.GAMES_PLACED_PAST_SCORES_WINDOW]: [syncScoresOfLatePlacedGamesHandler],
   // A result that finishes the round before an open reseeded round reads the event's field again (#3724).

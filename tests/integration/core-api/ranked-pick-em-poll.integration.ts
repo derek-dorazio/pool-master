@@ -4,6 +4,7 @@ import { ContestStatus, ContestType, entrySlotIdsOf, HomeAway, PickEmMode, Sport
 import { timedPrecisionOf } from '../../support/timed-starts';
 import {
   PrismaPollRankReader,
+  PrismaPollRankWriter,
   PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
   PrismaSportEventRoundMatchRepository,
@@ -93,7 +94,7 @@ async function week({ polled }: { polled: boolean }) {
   const storePoll = (ranks: readonly [number, number][]) => prisma.sportLeagueSeasonCompetitionSlotPollRank.createMany({
     data: ranks.map(([team, rank]) => ({ seasonSlotId, participantId: expectDefined(teams[team], 'team').id, rank, createdAt: POLL_OUT })),
   });
-  return { sportLeague, sportLeagueSeasonId, event, seasonSlotId, fieldRow, gameOf, slot, storePoll };
+  return { sportLeague, sportLeagueSeasonId, event, seasonSlotId, teams, fieldRow, gameOf, slot, storePoll };
 }
 
 function tiebreakers() {
@@ -182,6 +183,65 @@ describe('PrismaPollRankReader.findForEvents, a poll\'s edges', () => {
 
     expect(await new PrismaPollRankReader(getAppPrisma()).findForEvents([event.id]))
       .toEqual([{ seasonSlotId, setAt: new Date(POLL_OUT.getTime() - 60_000), ranks: new Map([[fieldRow(0), 3]]) }]);
+  });
+});
+
+describe('PrismaPollRankReader.findPolledSeasonSlotIds', () => {
+  it('names the Season slots asked about that hold a stored poll, and leaves out one whose poll has not arrived and one not asked about', async () => {
+    const polled = await week({ polled: true });
+    const waiting = await week({ polled: true });
+    const notAsked = await week({ polled: true });
+    await polled.storePoll([[0, 1]]);
+    await notAsked.storePoll([[0, 1]]);
+    const reader = new PrismaPollRankReader(getAppPrisma());
+
+    expect(await reader.findPolledSeasonSlotIds([polled.seasonSlotId, waiting.seasonSlotId])).toEqual(new Set([polled.seasonSlotId]));
+    expect(await reader.findPolledSeasonSlotIds([])).toEqual(new Set());
+  });
+});
+
+describe('PrismaPollRankWriter.writeWeekPolls (#2165)', () => {
+  const ranksOf = (seasonSlotId: string) => getPrisma().sportLeagueSeasonCompetitionSlotPollRank.findMany({
+    where: { seasonSlotId }, select: { participantId: true, rank: true, createdAt: true }, orderBy: { rank: 'asc' },
+  });
+
+  it('stores every rank of each week\'s poll at one moment, answering the Season slots stored', async () => {
+    const first = await week({ polled: true });
+    const second = await week({ polled: true });
+    const team = (of: typeof first, index: number) => expectDefined(of.teams[index], 'team').id;
+
+    const stored = await asWriteRoute(() => new PrismaPollRankWriter(getAppPrisma()).writeWeekPolls([
+      { seasonSlotId: first.seasonSlotId, ranks: [{ participantId: team(first, 2), rank: 1 }, { participantId: team(first, 0), rank: 2 }] },
+      { seasonSlotId: second.seasonSlotId, ranks: [{ participantId: team(second, 1), rank: 1 }] },
+    ]));
+
+    expect(new Set(stored)).toEqual(new Set([first.seasonSlotId, second.seasonSlotId]));
+    const rows = await ranksOf(first.seasonSlotId);
+    expect(rows.map((row) => [row.participantId, row.rank])).toEqual([[team(first, 2), 1], [team(first, 0), 2]]);
+    expect(new Set([...rows, ...(await ranksOf(second.seasonSlotId))].map((row) => row.createdAt.getTime())).size).toBe(1);
+  });
+
+  it('[leaves-others] leaves a week\'s stored poll as it is and writes no poll with no rank, storing only the other weeks', async () => {
+    const held = await week({ polled: true });
+    const empty = await week({ polled: true });
+    const fresh = await week({ polled: true });
+    await held.storePoll([[0, 1]]);
+    const before = await ranksOf(held.seasonSlotId);
+
+    const stored = await asWriteRoute(() => new PrismaPollRankWriter(getAppPrisma()).writeWeekPolls([
+      { seasonSlotId: held.seasonSlotId, ranks: [{ participantId: expectDefined(held.teams[1], 'team').id, rank: 1 }] },
+      { seasonSlotId: empty.seasonSlotId, ranks: [] },
+      { seasonSlotId: fresh.seasonSlotId, ranks: [{ participantId: expectDefined(fresh.teams[3], 'team').id, rank: 4 }] },
+    ]));
+
+    expect(stored).toEqual([fresh.seasonSlotId]);
+    expect(await ranksOf(held.seasonSlotId)).toEqual(before);
+    expect(await ranksOf(empty.seasonSlotId)).toEqual([]);
+    expect((await ranksOf(fresh.seasonSlotId)).map((row) => row.rank)).toEqual([4]);
+  });
+
+  it('writes nothing for no polls', async () => {
+    await expect(asWriteRoute(() => new PrismaPollRankWriter(getAppPrisma()).writeWeekPolls([]))).resolves.toEqual([]);
   });
 });
 

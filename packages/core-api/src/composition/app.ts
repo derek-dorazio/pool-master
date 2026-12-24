@@ -867,7 +867,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
       mappings: adapters.participantProviderMappings,
       writer: adapters.pollRankWriter,
       findings: syncFindings,
-      domainEvents,
+      derivations: eventDerivations,
       now,
     }),
     jobs: backgroundJobs,

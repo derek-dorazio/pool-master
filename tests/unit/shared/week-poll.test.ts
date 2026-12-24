@@ -1,0 +1,81 @@
+import { ProviderSeasonType, SeasonSlotStatus, SlotKind, SlotProviderMatchType, pollRanksToStore, slotTakesPoll, weekPollPlan, weeksMissingPoll, type ProviderPlace, type WeekPollAsk } from '@poolmaster/shared/domain';
+
+const weekPlace = (week: number): ProviderPlace => ({ matchType: SlotProviderMatchType.SEASON_PLACE, seasonType: ProviderSeasonType.WHOLE_SEASON, place: week });
+
+function week(seasonSlotId: string, overrides: Partial<Parameters<typeof weekPollPlan>[0][number]> = {}): Parameters<typeof weekPollPlan>[0][number] {
+  return {
+    seasonSlotId,
+    slotKind: SlotKind.WEEK,
+    status: SeasonSlotStatus.SCHEDULED,
+    sportEventId: `event-${seasonSlotId}`,
+    datedByGames: true,
+    providerPlace: weekPlace(6),
+    startsAt: new Date('2025-10-04T16:00:00Z'),
+    ...overrides,
+  };
+}
+
+describe('which weeks the events sync asks a poll for', () => {
+  it('asks for a scheduled week with its games placed and no stored poll, by the place its provider names it by', () => {
+    const plan = weekPollPlan([week('w6')], new Set(), 25);
+
+    expect(plan.ask).toEqual([{ seasonSlotId: 'w6', sportEventId: 'event-w6', place: weekPlace(6), startsAt: new Date('2025-10-04T16:00:00Z') }]);
+    expect(plan.notWaitingSeasonSlotIds).toEqual([]);
+  });
+
+  it('asks for no week of a league whose provider league ranks no poll', () => {
+    expect(weekPollPlan([week('w6')], new Set(), null)).toEqual({ ask: [], notWaitingSeasonSlotIds: [] });
+  });
+
+  it('asks for no slot that is not a week, such as a bowl slot', () => {
+    expect(weekPollPlan([week('bowls', { slotKind: SlotKind.TOURNAMENT })], new Set(), 25)).toEqual({ ask: [], notWaitingSeasonSlotIds: [] });
+  });
+
+  it('no longer asks for a week that holds a stored poll, which is not waiting', () => {
+    expect(weekPollPlan([week('w6')], new Set(['w6']), 25)).toEqual({ ask: [], notWaitingSeasonSlotIds: ['w6'] });
+  });
+
+  it.each([SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED])('no longer asks for a week that is %s, which is not waiting', (status) => {
+    expect(weekPollPlan([week('w6', { status })], new Set(), 25)).toEqual({ ask: [], notWaitingSeasonSlotIds: ['w6'] });
+  });
+
+  it('waits to ask for a week with no event, or with no Games placed yet, until a later run', () => {
+    const plan = weekPollPlan([week('no-event', { sportEventId: null }), week('no-games', { datedByGames: false })], new Set(), 25);
+
+    expect(plan).toEqual({ ask: [], notWaitingSeasonSlotIds: [] });
+  });
+
+  it('asks for a week once though it is listed twice', () => {
+    expect(weekPollPlan([week('w6'), week('w6')], new Set(), 25).ask).toHaveLength(1);
+  });
+
+  it('takes a poll for a week of a league whose provider league ranks one, and for nothing else', () => {
+    expect(slotTakesPoll(SlotKind.WEEK, 25)).toBe(true);
+    expect(slotTakesPoll(SlotKind.WEEK, null)).toBe(false);
+    expect(slotTakesPoll(SlotKind.TOURNAMENT, 25)).toBe(false);
+  });
+});
+
+describe('which waiting weeks count as missing their poll', () => {
+  const waiting = (startsAt: string | null): WeekPollAsk => ({ seasonSlotId: 'w6', sportEventId: 'e6', place: weekPlace(6), startsAt: startsAt === null ? null : new Date(startsAt) });
+
+  it('counts a week whose first game is within a day as missing its poll', () => {
+    expect(weeksMissingPoll([waiting('2025-10-04T16:00:00Z')], new Date('2025-10-03T17:00:00Z'))).toHaveLength(1);
+  });
+
+  it('does not count a week whose first game is more than a day away, or that has no start yet', () => {
+    expect(weeksMissingPoll([waiting('2025-10-04T16:00:00Z'), waiting(null)], new Date('2025-10-03T15:00:00Z'))).toEqual([]);
+  });
+});
+
+describe('which ranks of a published poll are stored', () => {
+  it('stores the ranks within the league\'s poll size and leaves out teams listed past it', () => {
+    const ranks = [{ externalId: '1', rank: 1 }, { externalId: '2', rank: 25 }, { externalId: '3', rank: 26 }];
+
+    expect(pollRanksToStore(ranks, 25)).toEqual([{ externalId: '1', rank: 1 }, { externalId: '2', rank: 25 }]);
+  });
+
+  it('keeps teams tied on a rank, each with the shared rank', () => {
+    expect(pollRanksToStore([{ externalId: '1', rank: 24 }, { externalId: '2', rank: 24 }], 25)).toHaveLength(2);
+  });
+});

@@ -9,8 +9,8 @@
  * every team it ranks within the poll size maps to a participant of the league, or nothing is
  * written. A team that maps none raises the UNMAPPED_PARTICIPANT finding with reason
  * WEEK_POLL_WAITING, and the poll is asked for again on each run until it is mapped, since a poll
- * written without a team would fix a wrong slate for good. The write's follow-up (the week's
- * tiebreaker games among the ranked ones) is the WEEK_POLL_WRITTEN domain event's.
+ * written without a team would fix a wrong slate for good. The week's tiebreaker games are derived
+ * again in the same unit of work (`EventDerivations`, #3111), among the ranked games.
  *
  * A week still with no poll a day before its first game (`isPollOverdue`) raises POLL_MISSING,
  * which resolves when its poll is written or the week stops waiting (started or cancelled).
@@ -33,8 +33,7 @@ import {
 } from '@poolmaster/shared/domain';
 import type { ParticipantProviderMappingRepository, PollRankReader, PollRankWriter, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import type { Clock } from '../../core/clock';
-import { DomainEventType } from '../domain-events/domain-event';
-import type { DomainEvents } from '../domain-events/domain-events';
+import { EventWrite, type EventDerivations } from './event-derivations';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type { SyncWriteDetailRow } from '../ingestion/core/sync-write-diagnostics';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
@@ -46,7 +45,8 @@ export interface WeekPollSyncOptions {
   mappings: Pick<ParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
   writer: PollRankWriter;
   findings: Pick<ProviderSyncFindingService, 'raiseOfProvider' | 'resolveSlotsOfProvider'>;
-  domainEvents: Pick<DomainEvents, 'collectEach'>;
+  /** The week's tiebreaker games, derived again in the same unit of work (#3111) once its poll is stored or found missing. */
+  derivations: Pick<EventDerivations, 'afterWrite'>;
   now: Clock;
 }
 
@@ -61,11 +61,9 @@ export interface WeekPollRead {
 /** No poll read: a league whose feed sends none, or a Season with no week waiting. */
 export const NO_WEEK_POLL_READ: WeekPollRead = { pollRankCount: null, ask: [], notWaitingSeasonSlotIds: [], answers: [] };
 
-/** What the Season's poll write did: a change row per poll stored, and the weeks whose poll is now missing. */
+/** What the Season's poll write did: a change row per poll stored. */
 export interface WeekPollWritten {
   rows: SyncWriteDetailRow[];
-  /** The events of the weeks that raised POLL_MISSING: their tiebreaker games stop waiting for the poll. */
-  missingPollEventIds: string[];
 }
 
 export class WeekPollSync {
@@ -101,7 +99,7 @@ export class WeekPollSync {
    * resolve it.
    */
   async write(sportLeagueId: string, providerRow: ProviderRowRef, read: WeekPollRead): Promise<WeekPollWritten> {
-    if (read.pollRankCount === null) return { rows: [], missingPollEventIds: [] };
+    if (read.pollRankCount === null) return { rows: [] };
     const pollRankCount = read.pollRankCount;
     const published = read.ask.flatMap((week) => {
       const answer = read.answers.find((each) => samePlace(each.place, week.place));
@@ -150,7 +148,11 @@ export class WeekPollSync {
     const missingIds = new Set(missing.map((week) => week.seasonSlotId));
     const notMissing = [...read.notWaitingSeasonSlotIds, ...read.ask.map((week) => week.seasonSlotId).filter((id) => !missingIds.has(id))];
     if (notMissing.length > 0) await this.options.findings.resolveSlotsOfProvider(providerRow, { kind: ProviderSyncFindingKind.POLL_MISSING, sportLeagueId, seasonSlotIds: notMissing });
-    return { rows, missingPollEventIds: missing.map((week) => week.sportEventId) };
+    // The weeks' tiebreaker games follow the poll, under the Season lock the unit already holds.
+    const pollEvents = whole.filter(({ week }) => written.has(week.seasonSlotId)).map(({ week }) => week.sportEventId);
+    if (pollEvents.length > 0) await this.options.derivations.afterWrite([...new Set(pollEvents)], [EventWrite.POLL_WRITTEN]);
+    if (missing.length > 0) await this.options.derivations.afterWrite([...new Set(missing.map((week) => week.sportEventId))], [EventWrite.POLL_MISSING]);
+    return { rows };
   }
 
   /**
@@ -165,15 +167,9 @@ export class WeekPollSync {
     return new Map(mappings.map((mapping) => [mapping.externalId, mapping.participantId]));
   }
 
-  /** The whole polls, written in one write with the jobs their WEEK_POLL_WRITTEN events follow up with; answers the weeks stored. */
+  /** The whole polls, written in one write; answers the weeks stored. */
   private async writePolls(polls: readonly { week: WeekPollAsk; ranks: readonly { participantId: string; rank: number }[] }[]): Promise<Set<string>> {
     if (polls.length === 0) return new Set();
-    const followUps = await this.options.domainEvents.collectEach(
-      polls.map(({ week }) => ({ type: DomainEventType.WEEK_POLL_WRITTEN, sportEventId: week.sportEventId, seasonSlotId: week.seasonSlotId })),
-      (event) => event.seasonSlotId,
-    );
-    const stored = await this.options.writer.writeWeekPolls(polls.map(({ week, ranks }) => ({ seasonSlotId: week.seasonSlotId, ranks })), (written) => followUps.jobsFor(written));
-    if (stored.length > 0) followUps.queued();
-    return new Set(stored);
+    return new Set(await this.options.writer.writeWeekPolls(polls.map(({ week, ranks }) => ({ seasonSlotId: week.seasonSlotId, ranks }))));
   }
 }

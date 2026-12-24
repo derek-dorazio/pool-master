@@ -3,14 +3,12 @@
  * Season's lock, which every write of the Season's slots takes first.
  */
 import type { PollRankWriter, WeekPollWrite } from '@poolmaster/shared/db';
-import type { BackgroundJobRequest } from '@poolmaster/shared/domain';
-import { insertBackgroundJobs } from './prisma-background-job-repository';
 import type { RepositoryClient } from '../core/repository-client';
 
 export class PrismaPollRankWriter implements PollRankWriter {
   constructor(private readonly prisma: RepositoryClient) {}
 
-  async writeWeekPolls(polls: readonly WeekPollWrite[], followUps: (storedSeasonSlotIds: readonly string[]) => readonly BackgroundJobRequest[]): Promise<string[]> {
+  async writeWeekPolls(polls: readonly WeekPollWrite[]): Promise<string[]> {
     const ranked = polls.filter((poll) => poll.ranks.length > 0);
     if (ranked.length === 0) return [];
     // Read under the Season's lock the caller holds: a poll is never added to.
@@ -26,8 +24,6 @@ export class PrismaPollRankWriter implements PollRankWriter {
     await this.prisma.sportLeagueSeasonCompetitionSlotPollRank.createMany({
       data: stored.flatMap((poll) => poll.ranks.map(({ participantId, rank }) => ({ seasonSlotId: poll.seasonSlotId, participantId, rank }))),
     });
-    const storedIds = stored.map((poll) => poll.seasonSlotId);
-    await insertBackgroundJobs(this.prisma, followUps(storedIds));
-    return storedIds;
+    return stored.map((poll) => poll.seasonSlotId);
   }
 }

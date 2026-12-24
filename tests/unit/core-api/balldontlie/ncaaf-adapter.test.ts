@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { EventGrouping, isWholeSeasonWeek, ProviderGameState, Sport, type ProviderEventScope } from '../../../../packages/shared/domain';
+import { EventGrouping, isWholeSeasonWeek, ProviderGameState, ProviderSeasonType, SlotProviderMatchType, Sport, type ProviderEventScope, type ProviderPlace } from '../../../../packages/shared/domain';
+import { ProviderLeagueRefusedError } from '../../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { createFakeBalldontlie, pagedRoute, type FakeBalldontlie, type FakeRoute } from '../../../support/balldontlie-fake-api';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
@@ -176,6 +177,35 @@ describe('BalldontlieAdapter (College Football Playoff)', () => {
 
       expect(gameIdsOf(result)).toHaveLength(101);
       expect(harness.api.requests).toHaveLength(2);
+    });
+  });
+
+  describe('getWeekPolls (#2165)', () => {
+    const week = (place: number): ProviderPlace => ({ matchType: SlotProviderMatchType.SEASON_PLACE, seasonType: ProviderSeasonType.WHOLE_SEASON, place });
+    const options = { providerLeague: balldontlieLeague('ncaaf'), providerSeasonId: '2025' };
+    /** The vendor's rankings, filtered by season and week as it documents; the fixture is week 6's poll. */
+    const rankingsRoute: FakeRoute = (request) => ({
+      body: { data: request.query.get('week') === '6' ? z.object({ data: z.array(z.unknown()) }).parse(readBalldontlieFixture('ncaaf', 'rankings-week.json')).data : [] },
+    });
+
+    it('reads each week asked for by its season and week, its ranked teams by their feed ids, and a week the vendor lists no ranking for as not yet published', async () => {
+      const harness = setup({ ...defaultRoutes, '/ncaaf/v1/rankings': rankingsRoute });
+      restore = harness.restore;
+
+      const polls = await harness.adapter.getWeekPolls(Sport.FOOTBALL, [week(6), week(7)], options);
+
+      expect(polls).toEqual([
+        { place: week(6), published: true, ranks: [{ externalId: '64', rank: 1 }, { externalId: '101', rank: 2 }, { externalId: '106', rank: 3 }] },
+        { place: week(7), published: false },
+      ]);
+      expect(collegeRequests(harness.api)).toEqual(['/ncaaf/v1/rankings?season=2025&week=6', '/ncaaf/v1/rankings?season=2025&week=7']);
+    });
+
+    it('reports the league refused when the plan does not include rankings, never that no poll is published', async () => {
+      const harness = setup({ ...defaultRoutes, '/ncaaf/v1/rankings': () => ({ status: 401, body: { error: 'Unauthorized' } }) });
+      restore = harness.restore;
+
+      await expect(harness.adapter.getWeekPolls(Sport.FOOTBALL, [week(6)], options)).rejects.toBeInstanceOf(ProviderLeagueRefusedError);
     });
   });
 
