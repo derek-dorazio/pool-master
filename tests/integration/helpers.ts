@@ -530,7 +530,8 @@ export function integrationEventLifecycle(prisma: AppDatabase = getAppPrisma(), 
  */
 export async function endJobAnswer(run: () => Promise<BackgroundJobAnswer>): Promise<BackgroundJobEnd> {
   const jobs = integrationAdapters().backgroundJobs;
-  return viaJobHandler(async () => endOfAnswer(await run(), (requests) => jobs.enqueueAll(requests)));
+  // A handler and the jobs its answer queues are one unit of work, as the runner runs them.
+  return asJobUnit(() => viaJobHandler(async () => endOfAnswer(await run(), (requests) => jobs.enqueueAll(requests))));
 }
 
 /**
@@ -1588,7 +1589,7 @@ async function settleMigrationSeasonStatuses(prisma: PrismaClient): Promise<void
  * The sport league's Season Cup definition (#2036), made when it has none: every slot, tiered and
  * budget contests. A test sport league has no definitions until a test asks for one.
  */
-export async function ensureSeasonCupDefinition(sportLeagueId: string, prisma: PrismaClient = getAppPrisma()): Promise<string> {
+export async function ensureSeasonCupDefinition(sportLeagueId: string, prisma: PrismaClient = getPrisma()): Promise<string> {
   const definition = await prisma.sportLeagueCupDefinition.upsert({
     where: { sportLeagueId_key: { sportLeagueId, key: 'SEASON' } },
     update: {},

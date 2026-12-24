@@ -49,7 +49,9 @@ function hearing(log: UnitOfWorkFailureLog): UnitOfWorkFailureLog {
 
 const nameSink = unitOfWorkModule.logUnitOfWorkFailuresTo;
 // Every later naming of the sink (the app at start-up, a test of what the unit reports) is heard too.
-Reflect.set(unitOfWorkModule, 'logUnitOfWorkFailuresTo', (log: UnitOfWorkFailureLog) => { nameSink(hearing(log)); });
+const hooked = Reflect.set(unitOfWorkModule, 'logUnitOfWorkFailuresTo', (log: UnitOfWorkFailureLog) => { nameSink(hearing(log)); });
+// A module whose export cannot be replaced would leave the app's sink unheard, silently: refuse to run instead.
+if (!hooked || unitOfWorkModule.logUnitOfWorkFailuresTo === nameSink) throw new Error('refused-write-collector could not hook logUnitOfWorkFailuresTo');
 nameSink(hearing({ error: () => undefined, warn: () => undefined }));
 
 function failOnRefusedWrites(when: string): void {
