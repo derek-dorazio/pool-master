@@ -1,8 +1,8 @@
-import type { FedGameStatusMove, FedGameStatusOutcome } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
+import type { FedGameStatusMove, FedGameStatusOutcome, MatchResultInput, MatchResultRecorded } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { viaJobHandler, SYSTEM_START } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
-import { BackgroundJobType, CompetitionFieldSource, ProviderSyncFindingKind, AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, AdminOverrideSubject, HomeAway, MatchStatus, PeriodKind, ProviderCode, ProviderGameState, ParticipantType, SyncWriteSubject, type AdminOverrideScope, type BackgroundJobRequest, type ParticipantProviderMapping, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { BackgroundJobType, CompetitionFieldSource, ProviderSyncFindingKind, AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, AdminOverrideSubject, HomeAway, MatchStatus, PeriodKind, ProviderCode, ProviderGameState, ParticipantType, SyncWriteSubject, type AdminOverrideScope, type BackgroundJobRequest, type ParticipantProviderMapping, type SportEventRoundMatch, type StandingAdminOverride, type MatchPlace, type FedFactsWrite } from '@poolmaster/shared/domain';
 import type { GamePeriodScoreUpdate, GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { GameIdScope, MatchStatusWrite, ProviderMappedGame, ProviderMappingScope, SportEventRoundMatchGameScoreWrite, SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
 import { writeGameScores as writeScores, type GameScoreWriterDeps } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/game-score-writer';
@@ -16,8 +16,6 @@ import { fakeLogger } from '../../support/fake-logger';
 import { testDomainEvents } from '../../support/domain-events';
 import { homeAwayResult, MatchSide, type HomeAwayFields, withHomeAway } from '../../support/match-sides';
 import { voidUnplayedGamePicksJob } from '../../support/slot-tiebreaker-jobs';
-import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
-import type { ResultChange, SettledSlotsAsked } from '../../../packages/core-api/src/modules/scoring-families/settled-slot-corrections';
 import { buildSportEventParticipant } from '../../factories';
 
 // A provider's final for a match's Game is written through the admin's result path (#1496); a
@@ -93,14 +91,29 @@ function mappedOf(applySync: jest.Mock<Promise<void>, [SportEventRoundMatchGameS
 type FedAnswer = { written: { after: SportEventRoundMatch[]; wrote: EventWrite[]; decided: boolean } } | { refused: SportEventError };
 
 function writer(matches: SportEventRoundMatch[], unmappedTeams: readonly string[] = [], elsewhere: readonly ProviderMappedGame[] = [], standing: readonly StandingAdminOverride[] = []) {
-  type RecordResult = GameScoreWriterDeps['results']['recordResult'];
-  // The result writer as the sync calls it, its settled slots (the batch's one ask, #3766) kept apart in `settledHanded`.
-  const recordResult = jest.fn<ReturnType<RecordResult>, Parameters<RecordResult> extends [infer Event, infer Place, infer Input, infer Facts, ...unknown[]] ? [Event, Place, Input, Facts] : never>()
-    .mockResolvedValue([]);
-  const settledHanded: (SettledSlotsAsked | undefined)[] = [];
-  const recordHanded: RecordResult = (sportEventId, place, input, facts, settled) => {
-    settledHanded.push(settled);
-    return recordResult(sportEventId, place, input, facts);
+  // Each final the sync's one batch (#3800) writes, as `[event, place, input, facts]`, read off its
+  // match as the results before it in the batch answered it. A SportEventError a test queues
+  // refuses that final, as the service answers it; any other error fails the batch.
+  const recordResult = jest.fn<Promise<SportEventRoundMatch[]>, [string, MatchPlace, MatchResultInput, FedFactsWrite]>().mockResolvedValue([]);
+  const recordResults: GameScoreWriterDeps['results']['recordResults'] = async (sportEventId, finals) => {
+    const current = new Map(matches.map((match) => [match.id, match]));
+    const recorded: MatchResultRecorded[] = [];
+    for (const { place, resultOn } of finals) {
+      const match = [...current.values()].find((each) => each.roundNumber === place.roundNumber && each.matchNumber === place.matchNumber);
+      const resolved = match === undefined ? null : resultOn(match);
+      if (resolved === null) {
+        recorded.push({ outcome: 'SKIPPED' });
+        continue;
+      }
+      try {
+        for (const each of await recordResult(sportEventId, place, resolved.input, resolved.facts)) current.set(each.id, each);
+        recorded.push({ outcome: 'WRITTEN' });
+      } catch (error) {
+        if (!(error instanceof SportEventError)) throw error;
+        recorded.push({ outcome: 'REFUSED', refusal: error });
+      }
+    }
+    return { bracket: [...current.values()], recorded };
   };
   // The single game's status owner as the sync calls it (#3748): each move's match moved, with what a status move writes,
   // unless a test queues another answer (`fed.answers`) or a failure (`fed.failures`) for the next call.
@@ -138,25 +151,20 @@ function writer(matches: SportEventRoundMatch[], unmappedTeams: readonly string[
     findByProviderExternalIds: jest.fn(async (_code: string, _scope: GameIdScope, ids: readonly string[]) => elsewhere.filter((each) => each.externalId !== null && ids.includes(each.externalId))),
     applySync,
   };
-  /** Each final's settled slots, asked once for the batch (#3766): none settled. Each ask's changes are kept in `askEach.calls`. */
-  const askEach = Object.assign(<Change extends ResultChange>(changes: readonly Change[]) => {
-    askEach.calls.push(changes);
-    return NO_SETTLED_SLOTS.settledSlots.askEach(changes);
-  }, { calls: [] as (readonly ResultChange[])[] });
   const deps: GameScoreWriterDeps = {
     providerCode: ProviderCode.BALLDONTLIE,
     matches: { findBySportEvent: jest.fn(async () => matches), applyStatuses: async (statuses: readonly MatchStatusWrite[], jobs: readonly BackgroundJobRequest[] = []) => { statusJobs.push([...jobs]); await applyStatuses(statuses); } },
     games,
     eventParticipants: { findByIds },
     mappings: { findByProviderExternalIds },
-    results: { recordResult: recordHanded, writeFedGameStatuses },
+    results: { recordResults, writeFedGameStatuses },
     overrides: { standingOverridesToWrite },
-    settledSlots: { raiseIfSettled, askEach },
+    settledSlots: { raiseIfSettled },
     domainEvents: testDomainEvents(),
     now: () => NOW,
     logger,
   };
-  return { deps, recordResult, fed, fedStatusCalls, findByIds, findByProviderExternalIds, applySync, applyStatuses, statusJobs, logger, standingOverridesToWrite, raiseIfSettled, askEach, settledHanded };
+  return { deps, recordResult, fed, fedStatusCalls, findByIds, findByProviderExternalIds, applySync, applyStatuses, statusJobs, logger, standingOverridesToWrite, raiseIfSettled };
 }
 
 const NOW = new Date('2027-01-10T20:00:00.000Z');
@@ -208,28 +216,6 @@ describe('writeGameScores', () => {
 
     expect(recordResult).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 1 }, homeAwayResult({ winnerSide: MatchSide.AWAY, homeScore: 10, awayScore: 13 }), FED);
     expect(recordResult).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 2 }, homeAwayResult({ winnerSide: null, homeScore: 20, awayScore: 20 }), FED);
-  });
-
-  it('asks the finals\' settled slots once for the batch and hands each result its own answer (#3766)', async () => {
-    const matches = bracket();
-    const { deps, askEach, settledHanded } = writer(matches);
-
-    await writeGameScores(deps, EVENT, [game('g1', 'KC', 'BUF', 10, 13), game('g2', 'PHI', 'DAL', 20, 20)]);
-
-    const askedOf = (match: SportEventRoundMatch) => {
-      const gameId = expectDefined(match.games[0], 'Game 1').id;
-      return { sportEventId: EVENT_ID, seasonSlotIds: [match.slot.seasonSlotId], gameIds: [gameId], settled: [] };
-    };
-    expect(askEach.calls).toHaveLength(1);
-    expect(settledHanded).toEqual(matches.slice(0, 2).map(askedOf));
-  });
-
-  it('asks no settled slot when no final is written', async () => {
-    const { deps, askEach } = writer(bracket());
-
-    await writeGameScores(deps, EVENT, []);
-
-    expect(askEach.calls).toEqual([]);
   });
 
   it('writes nothing for games not under way on matches with no live score, and reads nothing while every game is linked', async () => {

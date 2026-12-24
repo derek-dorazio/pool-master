@@ -1477,6 +1477,20 @@ match of it is no goal (owner's decision, 2026-12-23).
   spec. It has no exemption list: every list route has its case.
 - A count that grows is a defect: fix the read (§3 *Defect Verification Protocol*), never loosen the
   case.
+- **A write that puts a different value on each row.** Prisma cannot send an UPDATE that sets a
+  different value on each row as one statement, and those writes wait on their tickets under the
+  per-row-value epic, #2833, with no raw SQL in the meantime (#1308). A route or job holding one
+  takes `expectSameStatementCountBesidePerRowWrite` from `tests/integration/query-scaling.ts`
+  instead of `expectSameStatementCount`, naming the write: `perRowWrite: { table, perRow, waitsOn }`.
+  It fails unless every other statement is the same in number for 2 rows as for 20, and the named
+  UPDATE is sent exactly `perRow` times per seeded row in both runs. Exact both ways: a new
+  statement that grows fails it, and so does the day the #2833 ticket batches the write, which
+  sends the case back to `expectSameStatementCount`, so it retires itself. Review accepts it only
+  for an UPDATE of a different value per row inside one transaction, bounded by one sync, event or
+  contest, with its #2833 ticket named in `waitsOn`; never for a read, an insert, a delete, or an
+  update whose rows can be grouped by value. It is the one exception for an open external blocker
+  with its ticket (owner's decision, 2026-12-09), and it lives in the test that measures it: there
+  is no list of such writes.
 - **A pinned count is a ceiling.** A test that states how many statements a call sends states
   the most it may send: more fails, fewer passes, so a change that removes reads edits no test.
   `expectCountsWithin(statementCounts(statements), ceilings)` from

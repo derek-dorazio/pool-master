@@ -320,23 +320,43 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     });
   }
 
-  /** A result's status is the feed's value (or a test event's entered one), moved by `match-status.ts`. */
-  async applyResult({ result, sideFills, standings, jobs = [] }: MatchResultApply): Promise<void> {
-    const { id, status, ending, outcomes, gameOne, completedAt } = result;
+  /**
+   * Each result's status is the feed's value (or a test event's entered one), moved by
+   * `match-status.ts`. A batch's results are written together (#3800): each status, outcome and
+   * Game status move once per value, the side scores in one call, the standings once and the jobs
+   * in one insert.
+   */
+  async applyResults({ results, sideFills, standings, jobs = [] }: MatchResultApply): Promise<void> {
+    // A match named twice takes its last result, with the override effects of each (`MatchResultApply`).
+    const latest = [...new Map(results.map((result) => [result.id, result])).values()];
+    const effects = results.flatMap((result) => (result.gameOne?.enterableFacts ? [{ at: result.gameOne.enterableFacts.at, effects: result.gameOne.enterableFacts.overrideEffects }] : []));
+    const fills = [...new Map(sideFills.map((fill) => [`${fill.id}:${String(fill.sideNumber)}`, fill])).values()];
     await this.prisma.$transaction(async (tx) => {
-      await moveMatchStatus(tx, [id], matchStatusMoveTo(status), ending);
-      // poolmaster-allow-query-in-loop: a match's two sides
-      for (const { sideNumber, outcome } of outcomes) await tx.sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: id, sideNumber }, data: { outcome } });
-      if (gameOne !== null) {
-        // A single game's Game 1 is the match: it takes the result's status and completion time.
-        await moveGameStatus(tx, [gameOne.gameId], matchStatusMoveTo(status), gameOne.enterableFacts?.at ?? null, completedAt);
-        await writeSideScores(tx, [{ sportEventRoundMatchId: id, gameId: gameOne.gameId, scores: gameOne.scores }]);
-        // What the write did to the standing overrides of the side scores it reached (#3284).
-        if (gameOne.enterableFacts !== null) await applyAdminOverrideSyncEffects(tx, gameOne.enterableFacts.overrideEffects, gameOne.enterableFacts.at);
+      for (const [, group] of groupBy(latest, (result) => `${result.status}:${result.ending}`)) {
+        // one statement per status and ending a batch writes, not per result
+        await moveMatchStatus(tx, group.map((result) => result.id), matchStatusMoveTo(group[0].status), group[0].ending);
       }
-      for (const sideFill of sideFills) {
+      const outcomes = latest.flatMap((result) => result.outcomes.map(({ sideNumber, outcome }) => ({ sportEventRoundMatchId: result.id, sideNumber, outcome })));
+      for (const [, group] of groupBy(outcomes, (each) => each.outcome)) {
+        // poolmaster-allow-query-in-loop: one statement per outcome (won, lost, tied, pending), not per side
+        await tx.sportEventRoundMatchSide.updateMany({ where: { OR: group.map(({ sportEventRoundMatchId, sideNumber }) => ({ sportEventRoundMatchId, sideNumber })) }, data: { outcome: group[0].outcome } });
+      }
+      // A single game's Game 1 is the match: it takes the result's status and completion time.
+      const gameOnes = latest.flatMap((result) => (result.gameOne === null ? [] : [{ result, gameOne: result.gameOne }]));
+      for (const [, group] of groupBy(gameOnes, ({ result, gameOne }) => `${result.status}:${String(gameOne.enterableFacts?.at.getTime() ?? null)}:${String(result.completedAt?.getTime() ?? null)}`)) {
+        const [{ result, gameOne }] = group;
+        // one statement per status and time a batch writes, not per Game
+        await moveGameStatus(tx, group.map((each) => each.gameOne.gameId), matchStatusMoveTo(result.status), gameOne.enterableFacts?.at ?? null, result.completedAt);
+      }
+      await writeSideScores(tx, gameOnes.map(({ result, gameOne }) => ({ sportEventRoundMatchId: result.id, gameId: gameOne.gameId, scores: gameOne.scores })));
+      // What the writes did to the standing overrides of the side scores they reached (#3284).
+      for (const [, group] of groupBy(effects, (each) => String(each.at.getTime()))) {
+        // one call per time a batch writes, not per result
+        await applyAdminOverrideSyncEffects(tx, group.flatMap((each) => each.effects), group[0].at);
+      }
+      for (const sideFill of fills) {
         // The same team written again keeps its time (10h.2d).
-        // poolmaster-allow-query-in-loop: the winner's next match and the loser's third-place match at most
+        // poolmaster-allow-query-in-loop: each result's next match and third-place match, each side its own team
         await tx.sportEventRoundMatchSide.updateMany({
           where: { sportEventRoundMatchId: sideFill.id, sideNumber: sideFill.sideNumber, ...otherTeamThan(sideFill.sportEventParticipantId) },
           data: { sportEventParticipantId: sideFill.sportEventParticipantId, teamSetAt: sideFill.teamSetAt },
@@ -350,6 +370,17 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       if (jobs.length > 0) await insertBackgroundJobs(tx, jobs);
     });
   }
+}
+
+/** The rows by key, in first-seen order: each group non-empty. */
+function groupBy<Row>(rows: readonly Row[], keyOf: (row: Row) => string): Map<string, [Row, ...Row[]]> {
+  const groups = new Map<string, [Row, ...Row[]]>();
+  for (const row of rows) {
+    const group = groups.get(keyOf(row));
+    if (group === undefined) groups.set(keyOf(row), [row]);
+    else group.push(row);
+  }
+  return groups;
 }
 
 /**

@@ -41,7 +41,7 @@ import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters
 import { testDomainEvents } from '../../support/domain-events';
 import { viaJobHandler } from '../../support/in-memory-background-jobs';
 import { recordStatements } from '../statement-log';
-import { expectSameStatementCount } from '../query-scaling';
+import { expectSameStatementCountBesidePerRowWrite } from '../query-scaling';
 import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { timed } from '../../support/timed-starts';
@@ -541,8 +541,11 @@ describe('a week\'s finals cost the same statements for 2 Games as for 20', () =
     return { sportEventId, games };
   }
 
-  it('SYNC_EVENT_SCORES writes the finals of a week of 2 Games and of 20 in the same statements: its Games, side results and follow-up jobs are read and written in batches', async () => {
-    await expectSameStatementCount({
+  // One batch for the event's finals (#3800). Each side result's score is its own UPDATE until #2834
+  // batches writes that put a different value on each row, so the case names that write and its count.
+  it('SYNC_EVENT_SCORES writes the finals of a week of 2 Games and of 20 in the same statements but one score UPDATE per side: its Games, side results and follow-up jobs are read and written in batches', async () => {
+    await expectSameStatementCountBesidePerRowWrite({
+      perRowWrite: { table: 'sport_event_round_match_game_side_results', perRow: 2, waitsOn: '#2834' },
       seed: weekOfGames,
       call: async ({ sportEventId, games }) => {
         await publishFinals(sportEventId, games.map((game, index) => ({ game, scores: [80 + index, 70] as const })));

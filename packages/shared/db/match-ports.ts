@@ -176,15 +176,20 @@ export interface BracketStandingWrite {
 }
 
 export interface MatchResultApply {
-  result: MatchResultWrite;
   /**
-   * The later matches' sides the result fills: the winner's next match, when the match advances
-   * anywhere, and the loser's third-place match, for a semifinal that sends its loser there (#2353).
+   * The results, in the order they were decided (#3800): a feed's batch of finals, or one result
+   * alone. A match named twice takes its last result, with every result's override effects.
+   */
+  results: readonly MatchResultWrite[];
+  /**
+   * The later matches' sides the results fill, in order: each winner's next match, when its match
+   * advances anywhere, and the loser's third-place match, for a semifinal that sends its loser
+   * there (#2353). A side filled twice takes its last team.
    */
   sideFills: readonly MatchSideFill[];
-  /** Created or replaced, one per team in the bracket. */
+  /** Created or replaced, one per team in the bracket, as it stands after every result. */
   standings: readonly BracketStandingWrite[];
-  /** Background jobs the result causes (settling the game's squares contests), written with it. */
+  /** Background jobs the results cause (settling the game's squares contests), written with it. */
   jobs?: readonly BackgroundJobRequest[];
 }
 
@@ -242,8 +247,12 @@ export interface SportEventRoundMatchRepository {
   applyStatuses(statuses: readonly MatchStatusWrite[], jobs?: readonly BackgroundJobRequest[]): Promise<void>;
   /** Both sides of each match given, all or none: a reseeded round's teams placed (#722), set at `at`. */
   placeSides(matches: readonly { id: string; sides: readonly MatchSideTeam[] }[], at: Date, jobs?: readonly BackgroundJobRequest[]): Promise<void>;
-  /** A result entered or cleared, the side it fills and the standings it leaves, all or none. */
-  applyResult(apply: MatchResultApply): Promise<void>;
+  /**
+   * Results entered or cleared, the sides they fill and the standings they leave, all or none, in
+   * a fixed number of statements however many results (#3800), but for each side result's score,
+   * one row at a time until #2834.
+   */
+  applyResults(apply: MatchResultApply): Promise<void>;
   /**
    * Writes one Game's period scores (#772, #2046) as `source`, who a write of a fact a root admin
    * may also enter always names (#3281), with any background jobs it causes in the same transaction.

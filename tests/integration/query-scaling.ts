@@ -105,6 +105,51 @@ export async function expectSameStatementCount<Fixture, Result>(scalingCase: Que
 }
 
 /**
+ * A write that puts a different value on each row, which Prisma cannot send as one statement: an
+ * UPDATE of one table, waiting on its ticket under the per-row-value epic (#2833).
+ */
+export interface PerRowWrite {
+  /** The table the UPDATE writes, as the statement names it (`sport_event_round_match_game_side_results`). */
+  table: string;
+  /** How many of the UPDATEs each seeded row sends: exact, at 2 rows and at 20. */
+  perRow: number;
+  /** The #2833 ticket that batches the write (`#2834`), which retires this case to `expectSameStatementCount`. */
+  waitsOn: `#${number}`;
+}
+
+/** Whether a statement is the per-row UPDATE `write` names. */
+function isPerRowWrite(sql: string, write: PerRowWrite): boolean {
+  return sql.startsWith(`UPDATE "public"."${write.table}" SET `);
+}
+
+/**
+ * The one exception to `expectSameStatementCount` (testing-rules §9B *A write that puts a
+ * different value on each row*): a route or job holding an UPDATE that puts a different value on
+ * each row, waiting on its #2833 ticket. Fails unless every other statement is the same in number
+ * for a seed of 2 as for 20, and the named UPDATE is sent exactly `perRow` times per seeded row in
+ * both runs. Exact both ways: a new statement that grows fails it, and so does the day the write
+ * is batched, which sends the case back to `expectSameStatementCount`.
+ */
+export async function expectSameStatementCountBesidePerRowWrite<Fixture, Result>(
+  scalingCase: QueryScalingCase<Fixture, Result> & { perRowWrite: PerRowWrite },
+): Promise<void> {
+  const { perRowWrite } = scalingCase;
+  const scaling = await measureQueryScaling(scalingCase);
+  const named = (statements: RecordedStatement[]) => statements.filter(({ sql }) => isPerRowWrite(sql, perRowWrite)).length;
+  const [smallNamed, largeNamed] = [named(scaling.small), named(scaling.large)];
+  if (scaling.small.length - smallNamed !== scaling.large.length - largeNamed) {
+    throw new Error(`A statement besides the per-row UPDATE of ${perRowWrite.table} grows with the rows read.\n${describeScalingDifference(scaling)}`);
+  }
+  if (smallNamed !== perRowWrite.perRow * SMALL_SEED || largeNamed !== perRowWrite.perRow * LARGE_SEED) {
+    throw new Error(
+      `The UPDATE of ${perRowWrite.table} was sent ${smallNamed} times for ${SMALL_SEED} rows and ${largeNamed} for ${LARGE_SEED}, `
+        + `not ${perRowWrite.perRow} per row. If ${perRowWrite.waitsOn} has batched it, move this case to expectSameStatementCount.`
+        + `\n${describeScalingDifference(scaling)}`,
+    );
+  }
+}
+
+/**
  * The scaling test for one list route: `route` names it for the `rules:check:query-scaling`
  * scanner and must be the route `call` requests.
  */

@@ -150,7 +150,7 @@ export async function playGames(sportEventId: string, gameIds: readonly string[]
   const matches = integrationAdapters(getAppPrisma()).sportEventRoundMatches;
   const games = (await matches.findBySportEvent(sportEventId)).filter((game) => gameIds.includes(game.id));
   for (const game of games) {
-    await matches.applyResult({ result: singleGameResult(game, { winnerSideNumber: HOME_SIDE, scores: [17, 20], completedAt }), sideFills: [], standings: [] });
+    await matches.applyResults({ results: [singleGameResult(game, { winnerSideNumber: HOME_SIDE, scores: [17, 20], completedAt })], sideFills: [], standings: [] });
   }
 }
 

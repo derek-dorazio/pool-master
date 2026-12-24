@@ -377,29 +377,29 @@ describe('Entering a bracket match\'s result (#1252)', () => {
         isNeutralSite: false,
       });
       const repo = new PrismaSportEventRoundMatchRepository(getAppPrisma());
-      await repo.applyResult({
-        result: {
+      await repo.applyResults({
+        results: [{
           id: earlierMatch.id,
           status: MatchStatus.COMPLETED,
           ending: MatchEnding.PLAYED,
           completedAt: AS_OF,
           outcomes: [{ sideNumber: AWAY_SIDE, outcome: MatchSideOutcome.LOST }, { sideNumber: HOME_SIDE, outcome: MatchSideOutcome.WON }],
           gameOne: null,
-        },
+        }],
         sideFills: [],
         standings: [{ sportEventParticipantId: expectDefined(home).id, position: 4, displayPosition: '4', status: ParticipantStandingStatus.ACTIVE, asOf: AS_OF }],
       });
       const earlier = await getPrisma().sportEventParticipantStanding.findUniqueOrThrow({ where: { sportEventParticipantId: expectDefined(home).id } });
 
-      await measure(() => repo.applyResult({
-        result: {
+      await measure(() => repo.applyResults({
+        results: [{
           id: match.id,
           status: MatchStatus.COMPLETED,
           ending: MatchEnding.PLAYED,
           completedAt: AS_OF,
           outcomes: [{ sideNumber: AWAY_SIDE, outcome: MatchSideOutcome.LOST }, { sideNumber: HOME_SIDE, outcome: MatchSideOutcome.WON }],
           gameOne: null,
-        },
+        }],
         sideFills: [],
         standings: field.map((row, index) => ({ sportEventParticipantId: row.id, position: index + 1, displayPosition: `${index + 1}`, status: ParticipantStandingStatus.ACTIVE, asOf: AS_OF })),
       }));
