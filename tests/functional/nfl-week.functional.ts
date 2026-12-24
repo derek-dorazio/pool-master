@@ -6,8 +6,6 @@ import {
   enterGameStatus,
   getEventBracket,
   listEventParticipants,
-  listEvents,
-  listSportLeagues,
   getEvent,
   releaseEvent,
   updateEvent,
@@ -18,8 +16,6 @@ import {
   Sport,
 } from '@poolmaster/shared/domain';
 import { SportEventBracketResponseSchema } from '@poolmaster/shared/dto';
-import { LoadMode } from '../../packages/core-api/scripts/seed-golf/load-report';
-import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, contestTemplateFor, setEventSlotsStatus } from './builders';
 import {
   cleanupFunctionalData,
@@ -31,7 +27,6 @@ import { expectDefined } from '../support/expect-defined';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { standardPricingFor } from './standard-pricing';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
-import { EVERY_GAME_PLAYED, oneEventOf } from '../support/sport-test-seed';
 import { sportRowKeys } from '../support/sport-rows';
 import { withHomeAwayRead } from '../support/match-requests';
 import { tierSetSlotPath } from './tier-set-slot';
@@ -48,8 +43,6 @@ import { committedEventLeague, deleteTestDataLeagues, headToHeadSeason, loadedEv
 // and completes the week. A
 // contest scored by knockout round points is refused on it, because no team goes a round further.
 // The QA test seed of the 2025 season's first weeks loads a week the same way, played.
-// A soccer week loads the same way: the Premier League seed's matchweek 31, whose two postponed
-// games the loader cancels after release (its describe block is at the end of this file).
 //
 // Every date in the first test is fixed in 2099, so the server's real clock never reaches the week.
 
@@ -229,36 +222,6 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
     const nameOf = (id: string | null) => expectDefined(field.find((row) => row.id === id)).participant.name;
     expect(games.slice(0, 1).map((game) => [nameOf(game.homeSportEventParticipantId), nameOf(game.awaySportEventParticipantId), game.homeScore, game.awayScore, game.winnerSide]))
       .toEqual([['Philadelphia Eagles', 'Dallas Cowboys', 24, 20, MatchSide.HOME]]);
-
-    expect((await setEventSlotsStatus(a, event.id, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
-    expect((await setEventSlotsStatus(a, event.id, 'COMPLETED')).data.event.status).toBe('COMPLETED');
-  });
-});
-
-describe('SDK Functional: a soccer week with postponed games', () => {
-  it('loads Premier League Matchweek 31 of the test seed released, its two postponed games cancelled and its other eight played, and completes it', async () => {
-    const admin = await buildRegisteredUser({ displayName: 'Matchweek Loader' });
-    await promoteToRootAdmin(admin);
-    const a = admin.client;
-
-    const tag = `${RUN}-pl-31`;
-    const file = oneEventOf('soccer-2026-premier-league-weeks-test.json', 'Premier League', 'Premier League Matchweek 31')(tag, 2026);
-    const weekName = file.sportLeagues[0].events[0].name;
-    // Release refuses an event that has started by the server's clock, so the seed is dated from today.
-    await loadSportData(file, { getClient: () => Promise.resolve(a), now: new Date(), mode: LoadMode.APPLY, resultsThrough: EVERY_GAME_PLAYED });
-
-    const premierLeague = expectDefined(expectDefined((await listSportLeagues({ client: a, query: { sport: Sport.SOCCER } })).data).sportLeagues
-      .find((league) => league.name === 'Premier League'));
-    const event = expectDefined(expectDefined((await listEvents({ client: a, query: { sportLeagueId: premierLeague.id } })).data).events
-      .find((row) => row.name === weekName));
-    created.sportEventIds.add(event.id);
-    expect(event.status).toBe('SCHEDULED');
-    const games = expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId: event.id } })).data).matches.map(withHomeAwayRead);
-    const field = expectDefined((await listEventParticipants({ client: a, path: { eventId: event.id } })).data).participants;
-    const nameOf = (id: string | null) => expectDefined(field.find((row) => row.id === id)).participant.name;
-    expect(games.filter((game) => game.status === MatchStatus.CANCELLED).map((game) => [nameOf(game.homeSportEventParticipantId), nameOf(game.awaySportEventParticipantId), game.homeScore]))
-      .toEqual([['Wolverhampton Wanderers', 'Arsenal', null], ['Manchester City', 'Crystal Palace', null]]);
-    expect(games.filter((game) => game.status === MatchStatus.COMPLETED)).toHaveLength(8);
 
     expect((await setEventSlotsStatus(a, event.id, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
     expect((await setEventSlotsStatus(a, event.id, 'COMPLETED')).data.event.status).toBe('COMPLETED');

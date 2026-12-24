@@ -24,6 +24,14 @@ export const MATCH_STATUS_MOVES = {
  */
 export const ADMIN_ENTERED_GAME_STATUSES: readonly MatchStatus[] = [MatchStatus.CANCELLED];
 
+/**
+ * The statuses a single game's status owner writes for its feed (#3748): the feed calling a game
+ * off, and the feed putting a game it no longer calls off back where it lists it, scheduled,
+ * postponed or under way. A game's status is a fed fact, followed both ways unless a root admin's
+ * correction holds it; completed follows from the feed's final, through the result writer.
+ */
+export const FEED_WRITTEN_GAME_STATUSES: readonly MatchStatus[] = [MatchStatus.CANCELLED, MatchStatus.SCHEDULED, MatchStatus.POSTPONED, MatchStatus.IN_PROGRESS];
+
 /** The status a Match or Game is created in when nothing has been played: a bracket load, or a Game a sync adds. A feed's result row is created in the feed's status. */
 export const MATCH_INITIAL_STATUS = MatchStatus.SCHEDULED;
 
@@ -37,6 +45,13 @@ export type MatchStatusMove<To extends MatchStatus = MatchStatus> = To extends M
  * before it begins. Both lock its picks at its time, new or old, and neither has a score.
  */
 export const UNPLAYED_MATCH_STATUSES: readonly MatchStatus[] = [MatchStatus.SCHEDULED, MatchStatus.POSTPONED];
+
+/**
+ * The statuses a single game's status owner writes for a root admin (#3284): the cancel an admin
+ * enters (`ADMIN_ENTERED_GAME_STATUSES`), and the status still to be played that a removed entry
+ * puts back. Under way and completed follow from scores, never from a hand.
+ */
+export const ADMIN_WRITTEN_GAME_STATUSES: readonly MatchStatus[] = [...ADMIN_ENTERED_GAME_STATUSES, ...UNPLAYED_MATCH_STATUSES];
 
 /** Whether a game is still to be played: scheduled, or postponed before it began. */
 export function isMatchUnplayed(status: MatchStatus): boolean {
