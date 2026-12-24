@@ -19,7 +19,7 @@
  * A random draw closes entries early (#601): once it has dealt, nobody may enter, leave or
  * change an entry, or the deal would no longer be the one every entry was given.
  */
-import { ContestStatus, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, gameKickoffOf, hasSportEventStarted, isSportEventStatusFinished, ACTIVE_LEAGUE_CONTEST_STATUSES, contestRoundCoverage, entryOnlySlotOf, entrySlotScope, picksSlotBySlot, PickWindowScope, type ContestRoundCoverage, type Contest, type ContestCoveredSlot, type ContestRules, type ContestRulesInput, type ContestSquaresGame, type SportEventRoundMatch, type SportEventRoundMatchGame, type SportEventSlotDefinition } from '@poolmaster/shared/domain';
+import { ContestStatus, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, gameKickoffOf, hasSportEventStarted, isSportEventStatusFinished, ACTIVE_LEAGUE_CONTEST_STATUSES, contestRoundCoverage, entryOnlySlotOf, isLocked, entrySlotScope, picksSlotBySlot, PickWindowScope, type ContestRoundCoverage, type Contest, type ContestCoveredSlot, type ContestRules, type ContestRulesInput, type ContestSquaresGame, type SportEventRoundMatch, type SportEventRoundMatchGame, type SportEventSlotDefinition } from '@poolmaster/shared/domain';
 import { isLeagueReadOnly } from '../leagues/league-read-only';
 
 /**
@@ -288,25 +288,45 @@ export function areEventPicksOpen(
 }
 
 /**
- * Whether one event's picks are visible to everyone in the league, not only their owners.
+ * When one window's picks are visible to everyone in the league, not only their owners, and
+ * whether they are now (#3706): the one reveal rule, which every board, entry read and pick read
+ * asks.
  *
  * pool-master-dxd.13: picks are hidden from non-owners while the contest takes entries (DRAFT or
- * OPEN). Once it is live, each event's picks are revealed when that event starts (#713), so week
- * 7's picks stay hidden while week 6 is played. A random draw is public from the moment it is
- * dealt (#601): nobody chose those picks, so there is nothing to hide.
+ * OPEN). Once it is live, each window's picks are revealed at its lock (#3078, the concepts page's
+ * "a slot's picks are visible to the league once it locks"), slot by slot, so week 7's picks stay
+ * hidden while week 6 is played. The lock decides it, never the event's start or status: a lock
+ * ahead of the start (the profile's lead, a root admin's earlier lock, a day-only start) reveals
+ * at the lock, as the contest goes live. A finished event and a completed contest show everything.
+ * A random draw is public from the moment it is dealt (#601): nobody chose those picks, so there
+ * is nothing to hide.
+ *
+ * `revealsAt` is when a window still hidden is revealed: its lock, so a board kept until then is
+ * still right (`validUntil`). Null once revealed, and while the window has no lock yet.
  */
+export type PicksReveal = { revealed: boolean; revealsAt: Date | null };
+
+export function picksRevealOf(
+  contest: Pick<Contest, 'status' | 'drawnAt'>,
+  window: EventTiming,
+  now: Date,
+): PicksReveal {
+  if (contest.drawnAt !== undefined || contest.status === ContestStatus.COMPLETED || isSportEventStatusFinished(window.status)) {
+    return { revealed: true, revealsAt: null };
+  }
+  // The window's start date is its lock (`cutoffTiming`).
+  const lock = { locksAt: window.startDate };
+  const live = contest.status !== ContestStatus.DRAFT && contest.status !== ContestStatus.OPEN;
+  return live && isLocked(lock, now) ? { revealed: true, revealsAt: null } : { revealed: false, revealsAt: lock.locksAt };
+}
+
+/** Whether one window's picks are visible to everyone in the league now (`picksRevealOf`). */
 export function areEventPicksRevealed(
   contest: Pick<Contest, 'status' | 'drawnAt'>,
-  sportEvent: EventTiming,
+  window: EventTiming,
   now: Date,
 ): boolean {
-  if (contest.drawnAt !== undefined) {
-    return true;
-  }
-  if (contest.status === ContestStatus.DRAFT || contest.status === ContestStatus.OPEN) {
-    return false;
-  }
-  return contest.status === ContestStatus.COMPLETED || hasSportEventStarted(sportEvent, now);
+  return picksRevealOf(contest, window, now).revealed;
 }
 
 /** A match's lock: its Game 1's (#3078); null while it has none, a later round's game not yet timed. */

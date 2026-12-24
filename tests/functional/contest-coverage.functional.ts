@@ -1,94 +1,49 @@
-import { getEvent, addEventParticipants, autoAssignEventSlotPrices, autoAssignEventSlotTiers, createContest, createParticipant, getContest, listContestConfigTemplates, listSportLeagues, openContest, releaseEvent, setContestCoverage, type Client } from '@poolmaster/contract/sdk';
-import { ContestFormat, ContestStatus, ContestType, Sport } from '@poolmaster/shared/domain';
+import { createContest, getContest, openContest, setContestCoverage } from '@poolmaster/contract/sdk';
+import { ContestStatus, ContestType } from '@poolmaster/shared/domain';
 import { CONTEST_EVENTS_LOCKED } from '@poolmaster/shared/dto';
-import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent } from './builders';
+import { buildLeagueWithCommissioner, buildRegisteredUser, contestTemplateFor, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
-import { standardPricingFor } from './standard-pricing';
-import { setFieldRows } from './field-rows';
-import { tierSetSlotPath } from './tier-set-slot';
+import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
+import { deleteTestDataLeagues } from '../support/test-data-league';
+import { loadedRaces, releaseRace } from './loaded-race';
 
 // A contest's event and starting slot change only while it is in Set up (#2014): a commissioner
 // who built a draft on the wrong race moves it to the right one, and the contest then covers that
 // race's slot; once the contest is open its coverage is fixed, and a change is refused with
-// CONTEST_EVENTS_LOCKED, leaving it as it was.
+// CONTEST_EVENTS_LOCKED, leaving it as it was. The races load as test data documents into a
+// series of the test's own (#3290).
 
 const RUN = `coverage-${Date.now()}`;
-const DRIVERS = ['Larson', 'Byron', 'Bell', 'Blaney', 'Elliott', 'Hamlin'];
+const MINUTE_MS = 60 * 1000;
 
-const created = {
-  sportEventIds: new Set<string>(),
-  participantIds: new Set<string>(),
-};
-
-async function cleanup(): Promise<void> {
-  const db = getFunctionalPrisma();
-  const eventIds = [...created.sportEventIds];
-  if (eventIds.length) {
-    await db.sportEventSlotParticipantValuation.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
-    await db.sportEventRoundMatch.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventParticipant.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventRound.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventSlotTier.deleteMany({ where: { slot: { sportEventId: { in: eventIds } } } });
-    await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
-  }
-  if (created.participantIds.size) {
-    await db.participant.deleteMany({ where: { id: { in: [...created.participantIds] } } });
-  }
-}
+const created = { sportEventIds: new Set<string>() };
 
 afterAll(async () => {
+  const db = getFunctionalPrisma();
+  await unlinkContestsFromSportEvents(db, [...created.sportEventIds]);
   await cleanupFunctionalData();
-  await cleanup();
+  await deleteTestDataLeagues(db);
   await disconnectFunctionalPrisma();
 });
-
-/** A released race in the series with the six drivers ranked, tiered and priced. */
-async function releasedRace(client: Client, sportLeagueId: string, driverIds: readonly string[], name: string, startDate: string, driverSuffix = RUN): Promise<string> {
-  const race = await createTestEvent({
-    client,
-    body: { sportLeagueId, championshipYear: 2099, name: `${name} ${RUN}`, startDate, autoLifecycleEnabled: false },
-  });
-  expect(race.response?.status).toBe(201);
-  const eventId = expectDefined(race.data).event.id;
-  created.sportEventIds.add(eventId);
-  expect((await addEventParticipants({ client, path: { eventId }, body: { participantIds: [...driverIds] } })).data.added).toBe(DRIVERS.length);
-  const upload = await setFieldRows({
-    client,
-    path: { eventId },
-    body: { rows: DRIVERS.map((driver, index) => ({ playerName: `${driver} ${driverSuffix}`, ranking: index + 1 })) },
-  });
-  expect(upload.response?.status).toBe(200);
-  expect((await autoAssignEventSlotTiers({ throwOnError: false, client, path: await tierSetSlotPath(client, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
-  expect((await autoAssignEventSlotPrices({ throwOnError: false, client, path: await tierSetSlotPath(client, eventId), body: await standardPricingFor(client) })).response?.status).toBe(200);
-  await releaseEvent({ client, path: { eventId } });
-  expect((await getEvent({ client, path: { eventId } })).data.event.status).toBe('SCHEDULED');
-  return eventId;
-}
 
 describe('SDK Functional: a contest\'s event changes only in Set up', () => {
   it('moves a draft to another race of its Season, covering that race\'s slot, and refuses a change once the contest is open, leaving it as it was', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Race Control' });
     await promoteToRootAdmin(admin);
     const a = admin.client;
-    const series = expectDefined((await listSportLeagues({ client: a, query: { sport: Sport.AUTO_RACING } })).data).sportLeagues;
-    const nascar = expectDefined(series.find((league) => league.name === 'NASCAR Cup Series'));
-    const driverIds: string[] = [];
-    for (const driver of DRIVERS) {
-      const participant = await createParticipant({ client: a, body: { sportLeagueId: nascar.id, participantType: 'INDIVIDUAL', name: `${driver} ${RUN}` } });
-      const id = expectDefined(participant.data).participant.id;
-      created.participantIds.add(id);
-      driverIds.push(id);
-    }
-    const wrongRace = await releasedRace(a, nascar.id, driverIds, 'Harbour 400', '2099-02-15T19:30:00.000Z');
-    const rightRace = await releasedRace(a, nascar.id, driverIds, 'Valley 500', '2099-02-22T19:30:00.000Z');
+    const { eventIds: [wrongRace, rightRace] } = await loadedRaces(a, getFunctionalPrisma(), {
+      leagueName: `Coverage Series ${RUN}`, suffix: RUN,
+      races: [{ externalId: 'harbour-400', name: `Harbour 400 ${RUN}`, day: 0 }, { externalId: 'valley-500', name: `Valley 500 ${RUN}`, day: 1 }],
+    });
+    created.sportEventIds.add(wrongRace).add(rightRace);
+    await releaseRace(a, wrongRace);
+    await releaseRace(a, rightRace);
 
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Crew Chief', leagueName: `Pit Row ${RUN}` });
     const c = commissioner.client;
-    const template = expectDefined(expectDefined((await listContestConfigTemplates({
-      client: c,
-      query: { sportLeagueId: nascar.id },
-    })).data).templates.find((candidate) => candidate.isDefault && candidate.contestFormat === ContestFormat.ROSTER));
+    // The series' tiered contest type, listing both races' slots.
+    const template = { id: await contestTemplateFor([wrongRace, rightRace], ContestType.TIERED) };
     const draft = await createContest({
       throwOnError: false,
       client: c,
@@ -124,23 +79,16 @@ describe('SDK Functional: a contest\'s event changes only in Set up', () => {
     const admin = await buildRegisteredUser({ displayName: 'Race Steward' });
     await promoteToRootAdmin(admin);
     const a = admin.client;
-    const series = expectDefined((await listSportLeagues({ client: a, query: { sport: Sport.AUTO_RACING } })).data).sportLeagues;
-    const nascar = expectDefined(series.find((league) => league.name === 'NASCAR Cup Series'));
-    const driverIds: string[] = [];
-    for (const driver of DRIVERS) {
-      const participant = await createParticipant({ client: a, body: { sportLeagueId: nascar.id, participantType: 'INDIVIDUAL', name: `${driver} window ${RUN}` } });
-      const id = expectDefined(participant.data).participant.id;
-      created.participantIds.add(id);
-      driverIds.push(id);
-    }
-    const raceStart = '2099-03-01T19:30:00.000Z';
+    const { season, eventIds: [race] } = await loadedRaces(a, getFunctionalPrisma(), {
+      leagueName: `Window Series ${RUN}`, suffix: `window ${RUN}`, races: [{ externalId: 'window-300', name: `Window 300 ${RUN}`, day: 0 }],
+    });
+    created.sportEventIds.add(race);
+    await releaseRace(a, race);
     // Picks close at the race's lock: its league's lock profile locks five minutes before the start (#3078).
-    const raceLock = '2099-03-01T19:25:00.000Z';
-    const race = await releasedRace(a, nascar.id, driverIds, 'Window 300', raceStart, `window ${RUN}`);
+    const raceLock = new Date(season.startsAt('window-300').getTime() - 5 * MINUTE_MS).toISOString();
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Window Chief', leagueName: `Window Row ${RUN}` });
     const c = commissioner.client;
-    const template = expectDefined(expectDefined((await listContestConfigTemplates({ client: c, query: { sportLeagueId: nascar.id } })).data)
-      .templates.find((candidate) => candidate.isDefault && candidate.contestFormat === ContestFormat.ROSTER));
+    const template = { id: await contestTemplateFor([race], ContestType.TIERED) };
     const draft = await createContest({
       client: c,
       path: { id: league.id },

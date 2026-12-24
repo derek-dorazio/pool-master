@@ -412,289 +412,305 @@
             {
               "player": "ncaam-vermont",
               "ranking": 1,
+              "seedGroup": "NATIONAL",
               "seed": 1,
               "oddsToWin": 4.0
             },
             {
               "player": "ncaam-virginia",
               "ranking": 2,
+              "seedGroup": "NATIONAL",
               "seed": 2,
               "oddsToWin": 6.0
             },
             {
               "player": "ncaam-princeton",
               "ranking": 3,
+              "seedGroup": "NATIONAL",
               "seed": 3,
               "oddsToWin": 8.0
             },
             {
               "player": "ncaam-maryland",
               "ranking": 4,
+              "seedGroup": "NATIONAL",
               "seed": 4,
               "oddsToWin": 10.0
             },
             {
               "player": "ncaam-smu",
               "ranking": 5,
+              "seedGroup": "NATIONAL",
               "seed": 5,
               "oddsToWin": 12.0
             },
             {
               "player": "ncaam-indiana",
               "ranking": 6,
+              "seedGroup": "NATIONAL",
               "seed": 6,
               "oddsToWin": 14.0
             },
             {
               "player": "ncaam-georgetown",
               "ranking": 7,
+              "seedGroup": "NATIONAL",
               "seed": 7,
               "oddsToWin": 16.0
             },
             {
               "player": "ncaam-portland",
               "ranking": 8,
+              "seedGroup": "NATIONAL",
               "seed": 8,
               "oddsToWin": 18.0
             },
             {
               "player": "ncaam-san-diego",
               "ranking": 9,
+              "seedGroup": "NATIONAL",
               "seed": 9,
               "oddsToWin": 20.0
             },
             {
               "player": "ncaam-high-point",
               "ranking": 10,
+              "seedGroup": "NATIONAL",
               "seed": 10,
               "oddsToWin": 22.0
             },
             {
               "player": "ncaam-bryant",
               "ranking": 11,
+              "seedGroup": "NATIONAL",
               "seed": 11,
               "oddsToWin": 24.0
             },
             {
               "player": "ncaam-stanford",
               "ranking": 12,
+              "seedGroup": "NATIONAL",
               "seed": 12,
               "oddsToWin": 26.0
             },
             {
               "player": "ncaam-uconn",
               "ranking": 13,
+              "seedGroup": "NATIONAL",
               "seed": 13,
               "oddsToWin": 28.0
             },
             {
               "player": "ncaam-akron",
               "ranking": 14,
+              "seedGroup": "NATIONAL",
               "seed": 14,
               "oddsToWin": 30.0
             },
             {
               "player": "ncaam-nc-state",
               "ranking": 15,
+              "seedGroup": "NATIONAL",
               "seed": 15,
               "oddsToWin": 32.0
             },
             {
               "player": "ncaam-furman",
               "ranking": 16,
+              "seedGroup": "NATIONAL",
               "seed": 16,
               "oddsToWin": 34.0
             },
             {
               "player": "ncaam-clemson",
               "ranking": 17,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 2, "sideNumber": 1},
               "oddsToWin": 36.0
             },
             {
               "player": "ncaam-cleveland-state",
               "ranking": 18,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 10, "sideNumber": 2},
               "oddsToWin": 38.0
             },
             {
               "player": "ncaam-cornell",
               "ranking": 19,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 6, "sideNumber": 1},
               "oddsToWin": 40.0
             },
             {
               "player": "ncaam-denver",
               "ranking": 20,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 3, "sideNumber": 1},
               "oddsToWin": 42.0
             },
             {
               "player": "ncaam-duke",
               "ranking": 21,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 13, "sideNumber": 1},
               "oddsToWin": 44.0
             },
             {
               "player": "ncaam-elon",
               "ranking": 22,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 9, "sideNumber": 2},
               "oddsToWin": 46.0
             },
             {
               "player": "ncaam-fairleigh-dickinson",
               "ranking": 23,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 13, "sideNumber": 2},
               "oddsToWin": 48.0
             },
             {
               "player": "ncaam-florida-atlantic",
               "ranking": 24,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 11, "sideNumber": 2},
               "oddsToWin": 50.0
             },
             {
               "player": "ncaam-grand-canyon",
               "ranking": 25,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 4, "sideNumber": 2},
               "oddsToWin": 52.0
             },
             {
               "player": "ncaam-hofstra",
               "ranking": 26,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 1, "sideNumber": 2},
               "oddsToWin": 54.0
             },
             {
               "player": "ncaam-kansas-city",
               "ranking": 27,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 8, "sideNumber": 1},
               "oddsToWin": 56.0
             },
             {
               "player": "ncaam-kentucky",
               "ranking": 28,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 15, "sideNumber": 2},
               "oddsToWin": 58.0
             },
             {
               "player": "ncaam-lafayette",
               "ranking": 29,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 6, "sideNumber": 2},
               "oddsToWin": 60.0
             },
             {
               "player": "ncaam-lindenwood",
               "ranking": 30,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 8, "sideNumber": 2},
               "oddsToWin": 62.0
             },
             {
               "player": "ncaam-marshall",
               "ranking": 31,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 10, "sideNumber": 1},
               "oddsToWin": 64.0
             },
             {
               "player": "ncaam-michigan",
               "ranking": 32,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 14, "sideNumber": 1},
               "oddsToWin": 66.0
             },
             {
               "player": "ncaam-north-carolina",
               "ranking": 33,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 5, "sideNumber": 1},
               "oddsToWin": 68.0
             },
             {
               "player": "ncaam-north-florida",
               "ranking": 34,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 5, "sideNumber": 2},
               "oddsToWin": 70.0
             },
             {
               "player": "ncaam-notre-dame",
               "ranking": 35,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 14, "sideNumber": 2},
               "oddsToWin": 72.0
             },
             {
               "player": "ncaam-oregon-state",
               "ranking": 36,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 7, "sideNumber": 1},
               "oddsToWin": 74.0
             },
             {
               "player": "ncaam-saint-louis",
               "ranking": 37,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 15, "sideNumber": 1},
               "oddsToWin": 76.0
             },
             {
               "player": "ncaam-seton-hall",
               "ranking": 38,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 16, "sideNumber": 1},
               "oddsToWin": 78.0
             },
             {
               "player": "ncaam-siena",
               "ranking": 39,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 16, "sideNumber": 2},
               "oddsToWin": 80.0
             },
             {
               "player": "ncaam-st-john-s",
               "ranking": 40,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 12, "sideNumber": 2},
               "oddsToWin": 82.0
             },
             {
               "player": "ncaam-syracuse",
               "ranking": 41,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 1, "sideNumber": 1},
               "oddsToWin": 84.0
             },
             {
               "player": "ncaam-uc-irvine",
               "ranking": 42,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 3, "sideNumber": 2},
               "oddsToWin": 86.0
             },
             {
               "player": "ncaam-ucf",
               "ranking": 43,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 11, "sideNumber": 1},
               "oddsToWin": 88.0
             },
             {
               "player": "ncaam-ucla",
               "ranking": 44,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 4, "sideNumber": 1},
               "oddsToWin": 90.0
             },
             {
               "player": "ncaam-unc-greensboro",
               "ranking": 45,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 9, "sideNumber": 1},
               "oddsToWin": 92.0
             },
             {
               "player": "ncaam-washington",
               "ranking": 46,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 7, "sideNumber": 2},
               "oddsToWin": 94.0
             },
             {
               "player": "ncaam-west-virginia",
               "ranking": 47,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 12, "sideNumber": 1},
               "oddsToWin": 96.0
             },
             {
               "player": "ncaam-western-michigan",
               "ranking": 48,
-              "seed": 17,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 2, "sideNumber": 2},
               "oddsToWin": 98.0
             }
           ],
@@ -2812,385 +2828,417 @@
             {
               "player": "ncaaw-notre-dame",
               "ranking": 1,
+              "seedGroup": "REGION_4",
               "seed": 1,
               "oddsToWin": 4.0
             },
             {
               "player": "ncaaw-stanford",
               "ranking": 2,
+              "seedGroup": "REGION_1",
               "seed": 1,
               "oddsToWin": 6.0
             },
             {
               "player": "ncaaw-vanderbilt",
               "ranking": 3,
+              "seedGroup": "REGION_3",
               "seed": 1,
               "oddsToWin": 8.0
             },
             {
               "player": "ncaaw-virginia",
               "ranking": 4,
+              "seedGroup": "REGION_2",
               "seed": 1,
               "oddsToWin": 10.0
             },
             {
               "player": "ncaaw-duke",
               "ranking": 5,
+              "seedGroup": "REGION_2",
               "seed": 2,
               "oddsToWin": 12.0
             },
             {
               "player": "ncaaw-georgetown",
               "ranking": 6,
+              "seedGroup": "REGION_4",
               "seed": 2,
               "oddsToWin": 14.0
             },
             {
               "player": "ncaaw-michigan-state",
               "ranking": 7,
+              "seedGroup": "REGION_1",
               "seed": 2,
               "oddsToWin": 16.0
             },
             {
               "player": "ncaaw-tcu",
               "ranking": 8,
+              "seedGroup": "REGION_3",
               "seed": 2,
               "oddsToWin": 18.0
             },
             {
               "player": "ncaaw-colorado",
               "ranking": 9,
+              "seedGroup": "REGION_1",
               "seed": 3,
               "oddsToWin": 20.0
             },
             {
               "player": "ncaaw-florida-state",
               "ranking": 10,
+              "seedGroup": "REGION_4",
               "seed": 3,
               "oddsToWin": 22.0
             },
             {
               "player": "ncaaw-kansas",
               "ranking": 11,
+              "seedGroup": "REGION_2",
               "seed": 3,
               "oddsToWin": 24.0
             },
             {
               "player": "ncaaw-tennessee",
               "ranking": 12,
+              "seedGroup": "REGION_3",
               "seed": 3,
               "oddsToWin": 26.0
             },
             {
               "player": "ncaaw-lsu",
               "ranking": 13,
+              "seedGroup": "REGION_3",
               "seed": 4,
               "oddsToWin": 28.0
             },
             {
               "player": "ncaaw-ucla",
               "ranking": 14,
+              "seedGroup": "REGION_1",
               "seed": 4,
               "oddsToWin": 30.0
             },
             {
               "player": "ncaaw-washington",
               "ranking": 15,
+              "seedGroup": "REGION_2",
               "seed": 4,
               "oddsToWin": 32.0
             },
             {
               "player": "ncaaw-wisconsin",
               "ranking": 16,
+              "seedGroup": "REGION_4",
               "seed": 4,
               "oddsToWin": 34.0
             },
             {
               "player": "ncaaw-arkansas",
               "ranking": 17,
+              "seedGroup": "REGION_2",
               "seed": 5,
               "oddsToWin": 36.0
             },
             {
               "player": "ncaaw-byu",
               "ranking": 18,
+              "seedGroup": "REGION_1",
               "seed": 5,
               "oddsToWin": 38.0
             },
             {
               "player": "ncaaw-baylor",
               "ranking": 19,
+              "seedGroup": "REGION_4",
               "seed": 5,
               "oddsToWin": 40.0
             },
             {
               "player": "ncaaw-iowa",
               "ranking": 20,
+              "seedGroup": "REGION_3",
               "seed": 5,
               "oddsToWin": 42.0
             },
             {
               "player": "ncaaw-louisville",
               "ranking": 21,
+              "seedGroup": "REGION_2",
               "seed": 6,
               "oddsToWin": 44.0
             },
             {
               "player": "ncaaw-mississippi-state",
               "ranking": 22,
+              "seedGroup": "REGION_4",
               "seed": 6,
               "oddsToWin": 46.0
             },
             {
               "player": "ncaaw-texas-tech",
               "ranking": 23,
+              "seedGroup": "REGION_3",
               "seed": 6,
               "oddsToWin": 48.0
             },
             {
               "player": "ncaaw-xavier",
               "ranking": 24,
+              "seedGroup": "REGION_1",
               "seed": 6,
               "oddsToWin": 50.0
             },
             {
               "player": "ncaaw-memphis",
               "ranking": 25,
+              "seedGroup": "REGION_3",
               "seed": 7,
               "oddsToWin": 52.0
             },
             {
               "player": "ncaaw-ucf",
               "ranking": 26,
+              "seedGroup": "REGION_2",
               "seed": 7,
               "oddsToWin": 54.0
             },
             {
               "player": "ncaaw-wake-forest",
               "ranking": 27,
+              "seedGroup": "REGION_1",
               "seed": 7,
               "oddsToWin": 56.0
             },
             {
               "player": "ncaaw-west-virginia",
               "ranking": 28,
+              "seedGroup": "REGION_4",
               "seed": 7,
               "oddsToWin": 58.0
             },
             {
               "player": "ncaaw-alabama",
               "ranking": 29,
+              "seedGroup": "REGION_1",
               "seed": 8,
               "oddsToWin": 60.0
             },
             {
               "player": "ncaaw-clemson",
               "ranking": 30,
+              "seedGroup": "REGION_3",
               "seed": 8,
               "oddsToWin": 62.0
             },
             {
               "player": "ncaaw-georgia",
               "ranking": 31,
+              "seedGroup": "REGION_4",
               "seed": 8,
               "oddsToWin": 64.0
             },
             {
               "player": "ncaaw-penn-state",
               "ranking": 32,
+              "seedGroup": "REGION_2",
               "seed": 8,
               "oddsToWin": 66.0
             },
             {
               "player": "ncaaw-army",
               "ranking": 33,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 10, "sideNumber": 2},
               "oddsToWin": 68.0
             },
             {
               "player": "ncaaw-cal-poly",
               "ranking": 34,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 1, "sideNumber": 2},
               "oddsToWin": 70.0
             },
             {
               "player": "ncaaw-california-baptist",
               "ranking": 35,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 13, "sideNumber": 2},
               "oddsToWin": 72.0
             },
             {
               "player": "ncaaw-dartmouth",
               "ranking": 36,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 12, "sideNumber": 2},
               "oddsToWin": 74.0
             },
             {
               "player": "ncaaw-dayton",
               "ranking": 37,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 6, "sideNumber": 2},
               "oddsToWin": 76.0
             },
             {
               "player": "ncaaw-elon",
               "ranking": 38,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 15, "sideNumber": 2},
               "oddsToWin": 78.0
             },
             {
               "player": "ncaaw-grambling",
               "ranking": 39,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 23, "sideNumber": 2},
               "oddsToWin": 80.0
             },
             {
               "player": "ncaaw-high-point",
               "ranking": 40,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 9, "sideNumber": 2},
               "oddsToWin": 82.0
             },
             {
               "player": "ncaaw-houston-christian",
               "ranking": 41,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 19, "sideNumber": 2},
               "oddsToWin": 84.0
             },
             {
               "player": "ncaaw-illinois",
               "ranking": 42,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 24, "sideNumber": 2},
               "oddsToWin": 86.0
             },
             {
               "player": "ncaaw-kentucky",
               "ranking": 43,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 14, "sideNumber": 2},
               "oddsToWin": 88.0
             },
             {
               "player": "ncaaw-liberty",
               "ranking": 44,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 18, "sideNumber": 2},
               "oddsToWin": 90.0
             },
             {
               "player": "ncaaw-lipscomb",
               "ranking": 45,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 30, "sideNumber": 2},
               "oddsToWin": 92.0
             },
             {
               "player": "ncaaw-maine",
               "ranking": 46,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 16, "sideNumber": 2},
               "oddsToWin": 94.0
             },
             {
               "player": "ncaaw-milwaukee",
               "ranking": 47,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 7, "sideNumber": 2},
               "oddsToWin": 96.0
             },
             {
               "player": "ncaaw-montana",
               "ranking": 48,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 11, "sideNumber": 2},
               "oddsToWin": 98.0
             },
             {
               "player": "ncaaw-north-carolina",
               "ranking": 49,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 21, "sideNumber": 2},
               "oddsToWin": 100.0
             },
             {
               "player": "ncaaw-northwestern",
               "ranking": 50,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 2, "sideNumber": 2},
               "oddsToWin": 102.0
             },
             {
               "player": "ncaaw-ohio-state",
               "ranking": 51,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 26, "sideNumber": 2},
               "oddsToWin": 104.0
             },
             {
               "player": "ncaaw-pepperdine",
               "ranking": 52,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 3, "sideNumber": 2},
               "oddsToWin": 106.0
             },
             {
               "player": "ncaaw-sacred-heart",
               "ranking": 53,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 31, "sideNumber": 2},
               "oddsToWin": 108.0
             },
             {
               "player": "ncaaw-samford",
               "ranking": 54,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 29, "sideNumber": 2},
               "oddsToWin": 110.0
             },
             {
               "player": "ncaaw-south-carolina",
               "ranking": 55,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 8, "sideNumber": 2},
               "oddsToWin": 112.0
             },
             {
               "player": "ncaaw-south-dakota-state",
               "ranking": 56,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 20, "sideNumber": 2},
               "oddsToWin": 114.0
             },
             {
               "player": "ncaaw-tennessee-tech",
               "ranking": 57,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 17, "sideNumber": 2},
               "oddsToWin": 116.0
             },
             {
               "player": "ncaaw-texas-state",
               "ranking": 58,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 28, "sideNumber": 2},
               "oddsToWin": 118.0
             },
             {
               "player": "ncaaw-uic",
               "ranking": 59,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 25, "sideNumber": 2},
               "oddsToWin": 120.0
             },
             {
               "player": "ncaaw-utsa",
               "ranking": 60,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 22, "sideNumber": 2},
               "oddsToWin": 122.0
             },
             {
               "player": "ncaaw-utah-state",
               "ranking": 61,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 4, "sideNumber": 2},
               "oddsToWin": 124.0
             },
             {
               "player": "ncaaw-utah-valley",
               "ranking": 62,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 5, "sideNumber": 2},
               "oddsToWin": 126.0
             },
             {
               "player": "ncaaw-wagner",
               "ranking": 63,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 32, "sideNumber": 2},
               "oddsToWin": 128.0
             },
             {
               "player": "ncaaw-western-michigan",
               "ranking": 64,
-              "seed": 9,
+              "unseeded": {"slotKey": "ROUND_OF_64", "matchNumber": 27, "sideNumber": 2},
               "oddsToWin": 130.0
             }
           ],

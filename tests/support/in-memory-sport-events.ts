@@ -254,6 +254,7 @@ export class InMemorySportEvents {
   autoReleaseChecks = new Map<string, AutoReleaseCheck>();
   /** Each event's `resultsVersion` (#3113), where a results step moved it. */
   resultsVersions = new Map<string, number>();
+  scheduleVersions = new Map<string, number>();
   contestsByEvent = new Map<string, number>();
   /** The Season slots each event covers, as `findSlots` answers them (#2004); a test sets them. */
   slotsByEvent = new Map<string, SportLeagueSeasonSlot[]>();
@@ -395,6 +396,7 @@ export class InMemorySportEvents {
           seasonCompetitionId: this.slotCompetitions.get(slot.id) ?? `competition-of-${slot.sportLeagueSeasonId}`,
           competitionName: this.competitionNames.get(this.slotCompetitions.get(slot.id) ?? '') ?? null,
           eventGrouping: EventGrouping.EVENT_PER_SLOT,
+          competitionGrouping: this.competitionGroupings.get(this.slotCompetitions.get(slot.id) ?? '') ?? EventGrouping.EVENT_PER_SLOT,
           testSlot: true,
           restOfPhase: false,
           startsAt: slot.startsAt,
@@ -426,6 +428,7 @@ export class InMemorySportEvents {
           seasonCompetitionId: this.slotCompetitions.get(slot.id) ?? `competition-of-${slot.sportLeagueSeasonId}`,
           competitionName: this.competitionNames.get(this.slotCompetitions.get(slot.id) ?? '') ?? null,
           eventGrouping: this.competitionGroupings.get(this.slotCompetitions.get(slot.id) ?? '') ?? EventGrouping.EVENT_PER_SLOT,
+          competitionGrouping: this.competitionGroupings.get(this.slotCompetitions.get(slot.id) ?? '') ?? EventGrouping.EVENT_PER_SLOT,
           testSlot: false,
           restOfPhase: this.restOfPhaseSlotIds.has(slot.id),
           startsAt: slot.startsAt,
@@ -793,7 +796,7 @@ export class InMemorySportEvents {
       writeFacts: unexercised('ParticipantRepository.writeFacts'),
       addFedParticipants: unexercised('ParticipantRepository.addFedParticipants'),
       findByIds: async (ids) => this.participants.filter((row) => ids.includes(row.id)).sort((left, right) => compareText(left.name, right.name)),
-      search: async () => [...this.participants],
+      ofSportLeague: unexercised('ParticipantRepository.ofSportLeague'),
       // Best rank first, unranked last by name, as the adapter orders them.
       findBySportLeague: async (sportLeagueId, testData = false) => this.participants
         .filter((row) => row.sportLeagueId === sportLeagueId && row.isTestData === testData)
@@ -983,6 +986,11 @@ export class InMemorySportEvents {
         for (const id of ids) if (this.events.some((event) => event.id === id)) this.resultsVersions.set(id, (this.resultsVersions.get(id) ?? 0) + 1);
         this.backgroundJobs.push(...jobs);
       },
+      markScheduleChanged: async (ids) => {
+        for (const id of new Set(ids)) if (this.events.some((event) => event.id === id)) this.scheduleVersions.set(id, (this.scheduleVersions.get(id) ?? 0) + 1);
+      },
+      findResultsVersions: async (ids) => this.events.filter((event) => ids.includes(event.id))
+        .map((event) => ({ sportEventId: event.id, resultsVersion: this.resultsVersions.get(event.id) ?? 0 })),
       // The store keeps no competitions: an event is one a ONE_EVENT competition with no proper name
       // makes, so the feed sets a synced event's name, and a test event's is its admin's.
       findNameShape: async (id) => {
@@ -1044,6 +1052,9 @@ export class InMemorySportEvents {
       findBySportEvent: async (sportEventId) => this.roundRows
         .filter((row) => row.sportEventId === sportEventId)
         .sort((left, right) => left.roundNumber - right.roundNumber),
+      findBySportEvents: async (sportEventIds) => this.roundRows
+        .filter((row) => sportEventIds.includes(row.sportEventId))
+        .sort((left, right) => left.sportEventId.localeCompare(right.sportEventId) || left.roundNumber - right.roundNumber),
       createMany: async (rounds) => {
         for (const round of rounds) {
           // A round is played in one of its own event's slots: the composite key, raised as a throw.
@@ -1615,6 +1626,7 @@ export class InMemorySportEvents {
           throw new Error('unknown field row');
         }
         const now = new Date();
+        const sideResults: Array<{ roundNumber: number; sportEventParticipantId: string; sideResultId: string }> = [];
         for (const game of games) {
           const round = this.roundRows.find((row) => row.sportEventId === sportEventId && row.roundNumber === game.roundNumber);
           if (!round) throw new Error(`no round ${game.roundNumber}`);
@@ -1627,6 +1639,7 @@ export class InMemorySportEvents {
             const row = { ...side, sideResultId, gameId: `field-game-${round.id}`, sideNumber, sportEventId, sportEventRoundId: round.id, roundNumber: game.roundNumber, seasonSlotId: round.slot.seasonSlotId, gameStatus: game.status, gameCompletedAt: game.completedAt, updatedAt: now };
             if (index === -1) this.fieldSideRows.push(row);
             else this.fieldSideRows[index] = row;
+            sideResults.push({ roundNumber: game.roundNumber, sportEventParticipantId: side.sportEventParticipantId, sideResultId });
           }
           for (const row of this.fieldSideRows) {
             if (row.sportEventId === sportEventId && row.roundNumber === game.roundNumber) Object.assign(row, { gameStatus: game.status, gameCompletedAt: game.completedAt });
@@ -1649,6 +1662,7 @@ export class InMemorySportEvents {
         }
         if (feedFinalAt && !this.feedFinalAtByEvent.has(sportEventId)) this.feedFinalAtByEvent.set(sportEventId, feedFinalAt);
         this.backgroundJobs.push(...(jobs ?? []));
+        return { sideResults };
       },
     };
   }

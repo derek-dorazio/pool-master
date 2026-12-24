@@ -38,7 +38,7 @@ import type {
   SeasonScheduleStateWrite,
 } from '@poolmaster/shared/db';
 import { eventKindSyncProvidersOf, kindMappingIdOf, kindMappingOf, kindSyncSelect, NAMED_AT_OUR_KEYS_COUNT, SYNC_PROVIDER_SELECT } from './prisma-sync-provider';
-import { EventGrouping, vendorPlace, NOT_OVER_SPORT_EVENT_STATUSES, ProviderSyncKind, StartPrecision, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot, type ParticipantType, atMostOne, isSlotStatusSettled, isSlotDatedByHand, SeasonSlotStatus, SeasonScheduleState, NO_PLAYED_SESSIONS, playedSessionsOf, type PlayedSessions } from '@poolmaster/shared/domain';
+import { EventGrouping, vendorPlace, NOT_OVER_SPORT_EVENT_STATUSES, ProviderSyncKind, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot, type ParticipantType, atMostOne, isSlotStatusSettled, isSlotDatedByHand, SeasonSlotStatus, SeasonScheduleState, NO_PLAYED_SESSIONS, playedSessionsOf, type PlayedSessions } from '@poolmaster/shared/domain';
 import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { calendarWeekOf, PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
@@ -458,10 +458,10 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       row = await mayFailOnConstraint(() => this.prisma.$transaction(async (tx) => {
         const created = await createSeasonSlot(tx, {
           ...seasonSlotFromDefinition(definition, { sportLeagueId: input.sportLeagueId, sportLeagueSeasonId: input.sportLeagueSeasonId, sportLeagueSeasonCompetitionId: competition.id }),
-          // A root admin's test slot dates are times of day (#3097).
-          startsAt: input.startsAt,
-          startsAtPrecision: StartPrecision.DATE_TIME,
-          ...(input.endsAt === null ? { endsAt: null, endsAtPrecision: null } : { endsAt: input.endsAt, endsAtPrecision: StartPrecision.DATE_TIME }),
+          // Its dates as they were stated, each with its precision (#3707): a document's day-only start stays a day.
+          startsAt: input.start.at,
+          startsAtPrecision: input.start.precision,
+          ...(input.end === null ? { endsAt: null, endsAtPrecision: null } : { endsAt: input.end.at, endsAtPrecision: input.end.precision }),
           isTestData: true,
           label: input.label,
         }, SEASON_SLOT_SELECT);
@@ -548,6 +548,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         seasonCompetitionId: row.sportLeagueSeasonCompetitionId,
         competitionName: row.seasonCompetition.competition.name,
         eventGrouping: row.seasonCompetition.competition.eventGrouping,
+        competitionGrouping: row.seasonCompetition.competition.eventGrouping,
         // The synced slots only (`isTestData: false` above).
         testSlot: false,
         conferenceTeams: conferenceTeamsOf(row.seasonCompetition.competition.conference),
@@ -582,7 +583,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         id: true,
         sportLeagueCompetitionSlotId: true,
         sportLeagueSeasonCompetitionId: true,
-        seasonCompetition: { select: { competition: { select: { name: true } } } },
+        seasonCompetition: { select: { competition: { select: { name: true, eventGrouping: true } } } },
         startsAt: true,
         startsAtPrecision: true,
         endsAt: true,
@@ -609,6 +610,8 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       // A test slot holds an event of its own, never one of its competition's synced events: its
       // event's slots are the ones its document names (`providerEventGroupOf`).
       eventGrouping: EventGrouping.EVENT_PER_SLOT,
+      // Its event is named as its competition's are (#3747): a postseason's by the competition.
+      competitionGrouping: row.seasonCompetition.competition.eventGrouping,
       testSlot: true,
       // The document names the slot outright, so no conference narrows what it holds.
       conferenceTeams: null,

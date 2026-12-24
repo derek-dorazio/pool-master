@@ -932,8 +932,8 @@ export class SportEventService {
     }
     // The new events, their slots' dates and what both move (each event's locks and tiebreaker
     // games, #3078) are one unit of work (#3111): each event derives once, after its slots are dated,
-    // so a new event's locks read its first starts. The sync commits each write, so a derivation that
-    // failed after its write committed would never run again.
+    // so a new event's locks read its first starts. A derivation that fails takes its write back
+    // with it, and the next sync writes both.
     const { written, slotStartFills } = await this.deps.derivations.writeAndDerive(async () => {
       const at = this.now();
       const fills = await this.slotStartFills(input.sportLeagueSeasonId, fedStarts);
@@ -1420,6 +1420,9 @@ export class SportEventService {
     if (updates.autoLifecycleEnabled === true && !autoLifecycleEnabled) await this.deps.derivations.afterWrite([sportEventId], [EventWrite.LIFECYCLE_RESUMED]);
     if (shiftMs !== 0) {
       await this.deps.rounds.shiftSchedule(sportEventId, shiftMs);
+      // A moved start can move when its contests reveal picks: the derivation gives the event a
+      // new schedule version (#3114); a kickoff or slot move that moves a lock gets one from the lock step.
+      await this.deps.derivations.afterWrite([sportEventId], [EventWrite.EVENT_START_MOVED]);
       await this.deps.contests.recheckReminders({ sportEventId }, this.now());
     }
     return this.requireAdminSummary(sportEventId);
@@ -1965,10 +1968,11 @@ const FED_BY_EVENTS_SYNC: HandEntryState = { testEvent: false, fedKinds: EVENT_F
  * feeds the event it names, a test slot's included (#3290).
  */
 function syncedEventName(slot: SyncSeasonSlot): ModelEventName | undefined {
-  // The sync reads one slot at a time: a ONE_EVENT competition's event is named by the competition alone.
-  const source = eventNameSourceOf(slot.eventGrouping === EventGrouping.EVENT_PER_SLOT
-    ? { handEntry: FED_BY_EVENTS_SYNC, eventGrouping: slot.eventGrouping, slotKind: slot.slotKind, slotName: slot.slotName }
-    : { handEntry: FED_BY_EVENTS_SYNC, eventGrouping: slot.eventGrouping, competitionName: slot.competitionName });
+  // The sync reads one slot at a time: a ONE_EVENT competition's event is named by the competition
+  // alone, a test slot's too (#3747), by its competition's own grouping, never the one it groups by.
+  const source = eventNameSourceOf(slot.competitionGrouping === EventGrouping.EVENT_PER_SLOT
+    ? { handEntry: FED_BY_EVENTS_SYNC, eventGrouping: slot.competitionGrouping, slotKind: slot.slotKind, slotName: slot.slotName }
+    : { handEntry: FED_BY_EVENTS_SYNC, eventGrouping: slot.competitionGrouping, competitionName: slot.competitionName });
   switch (source.setBy) {
     case EventNameSetBy.COMPETITION:
     case EventNameSetBy.SLOT_DEFINITION:

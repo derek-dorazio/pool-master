@@ -25,7 +25,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type {
   AdminOverrideRepository,
-  ContestLeaderboardSnapshotRepository,
+  ContestRepository,
   ParticipantRepository,
   SportEventParticipantPatch,
   SportEventRoundMatchRepository,
@@ -58,6 +58,7 @@ import {
   unheldFactsWriteOf,
   AdminOverrideLockScope,
   type HandFactSource,
+  ContestStatus,
   isInField,
 } from '@poolmaster/shared/domain';
 import type { EventDerivations } from './event-derivations';
@@ -76,6 +77,10 @@ import { AutoWriteFlag } from '../admin-overrides/decide-auto-write';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 
 // The field row a reader sees lives with the port that reads it (#1163).
+
+/** The statuses in which a contest's board shows its event's field (#3114). */
+const BOARDS_SHOWN_IN = [ContestStatus.ACTIVE, ContestStatus.COMPLETED] as const;
+
 export type { SportEventParticipantView } from '@poolmaster/shared/db';
 
 export interface AddFieldResult {
@@ -154,8 +159,8 @@ export interface SportEventParticipantServiceDeps {
   valuations: Pick<SportEventSlotParticipantValuationRepository, 'findBySlot'>;
   /** The fields read lately: the app's one cache, which every field write forgets. */
   fieldCache: EventFieldCache;
-  /** The contests on an event whose boards a field row's status move rebuilds, for its consequence (#3300). */
-  boards: Pick<ContestLeaderboardSnapshotRepository<unknown>, 'countContestsWithBoardsOnEvent'>;
+  /** The contests on an event whose boards a field row's status move changes, for its consequence (#3300). */
+  contests: Pick<ContestRepository, 'countOnEvent'>;
   /** The new results version of an event a field write changes, with what follows it (#3113). */
   derivations: Pick<EventDerivations, 'afterResults'>;
   /** The event's row, taken before a field write's first write (#3113). */
@@ -527,7 +532,8 @@ export class SportEventParticipantService implements EventFieldReads {
    * status is in the same table, and rewrites the same columns and boards.
    */
   private async consequencesOf(sportEventId: string, toStatuses: readonly SportEventParticipantStatus[]): Promise<FieldRowStatusConsequence[]> {
-    const rebuildsBoards = await this.deps.boards.countContestsWithBoardsOnEvent(sportEventId);
+    // The boards shown: a live or final contest's (#3114); a draft's or an open one's shows no picks yet.
+    const rebuildsBoards = await this.deps.contests.countOnEvent(sportEventId, BOARDS_SHOWN_IN);
     return toStatuses.map((toStatus) => ({ toStatus, rebuildsBoards, undoable: true }));
   }
 

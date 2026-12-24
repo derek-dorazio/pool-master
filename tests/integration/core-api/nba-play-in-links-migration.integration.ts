@@ -6,7 +6,7 @@
  * play-in code the feed's play-in games are placed by; and every Season slot's copy. No mocks.
  */
 import { expect } from '@jest/globals';
-import { bracketFromSeats, PlayInLinkTargetKind, PlayInOutcome, SlotKind, type PlayInLink } from '@poolmaster/shared/domain';
+import { bracketFromSeats, PlayInLinkTargetKind, PlayInOutcome, SlotKind, StartPrecision, type PlayInLink } from '@poolmaster/shared/domain';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { createEventOnSlots } from '../../support/slotted-events';
@@ -200,7 +200,7 @@ describe('a test event\'s play-in slot links its own main-round seats (#3693)', 
       });
       const startsAt = new Date('2094-04-14T23:00:00.000Z');
       const testSlot = async (key: string, label: string) => {
-        const made = await repository.createTestSlot({ sportLeagueId: NBA, sportLeagueSeasonId, slotDefinitionId: definitionOf(key), label, startsAt, endsAt: null });
+        const made = await repository.createTestSlot({ sportLeagueId: NBA, sportLeagueSeasonId, slotDefinitionId: definitionOf(key), label, start: { at: startsAt, precision: StartPrecision.DATE_TIME }, end: null });
         if (made.outcome !== 'CREATED') throw new Error(`Test slot ${key} ${label}: ${made.outcome}`);
         return made.slot.id;
       };

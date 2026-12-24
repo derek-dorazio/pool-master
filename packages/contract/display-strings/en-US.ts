@@ -1769,7 +1769,6 @@ export const enUS = {
     ROUND_THRU_BEYOND_HOLES: 'Holes completed cannot be more than the round has. Playoff holes are not part of a round.',
     ROUND_VALUES_REQUIRED: 'A new round needs both its strokes and its score to par.',
     ROUND_VALUE_FEED_ONLY: 'On a synced event, a golfer\'s cut and finish time come from the feed and cannot be entered.',
-    SEARCH_TERM_REQUIRED: 'Choose a sport league, or type a few more characters.',
     SEASON_SCHEDULE_STATE_FED: 'The feed says more of this Season\'s schedule is to come, so it is changed through the feed\'s document.',
     SEASON_SLOTS_NOT_ONE_SEASON: 'A test event\'s slots must all be in one Season.',
     SEASON_SLOT_GAME_NOT_IN_FEED: 'That game is not one of the Season\'s games without a place.',

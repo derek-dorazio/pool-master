@@ -1,0 +1,521 @@
+[
+  {
+    "eventExternalId": "ncaam-soccer-tournament-2025",
+    "seats": [
+      {
+        "teamExternalId": "ncaam-georgetown",
+        "seedGroupCode": "NATIONAL",
+        "conferenceCode": null,
+        "seed": 7,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaam-ucf",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 11,
+          "sideNumber": 1
+        }
+      },
+      {
+        "teamExternalId": "ncaam-florida-atlantic",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 11,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaam-high-point",
+        "seedGroupCode": "NATIONAL",
+        "conferenceCode": null,
+        "seed": 10,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaam-west-virginia",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 12,
+          "sideNumber": 1
+        }
+      },
+      {
+        "teamExternalId": "ncaam-st-john-s",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 12,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaam-nc-state",
+        "seedGroupCode": "NATIONAL",
+        "conferenceCode": null,
+        "seed": 15,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaam-marshall",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 10,
+          "sideNumber": 1
+        }
+      },
+      {
+        "teamExternalId": "ncaam-cleveland-state",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 10,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaam-virginia",
+        "seedGroupCode": "NATIONAL",
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaam-unc-greensboro",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 9,
+          "sideNumber": 1
+        }
+      },
+      {
+        "teamExternalId": "ncaam-elon",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 9,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaam-akron",
+        "seedGroupCode": "NATIONAL",
+        "conferenceCode": null,
+        "seed": 14,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaam-michigan",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 14,
+          "sideNumber": 1
+        }
+      },
+      {
+        "teamExternalId": "ncaam-notre-dame",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 14,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaam-princeton",
+        "seedGroupCode": "NATIONAL",
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaam-duke",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 13,
+          "sideNumber": 1
+        }
+      },
+      {
+        "teamExternalId": "ncaam-fairleigh-dickinson",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 13,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaam-bryant",
+        "seedGroupCode": "NATIONAL",
+        "conferenceCode": null,
+        "seed": 11,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaam-seton-hall",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 16,
+          "sideNumber": 1
+        }
+      },
+      {
+        "teamExternalId": "ncaam-siena",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 16,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaam-indiana",
+        "seedGroupCode": "NATIONAL",
+        "conferenceCode": null,
+        "seed": 6,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaam-saint-louis",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 15,
+          "sideNumber": 1
+        }
+      },
+      {
+        "teamExternalId": "ncaam-kentucky",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 15,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaam-portland",
+        "seedGroupCode": "NATIONAL",
+        "conferenceCode": null,
+        "seed": 8,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaam-denver",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 3,
+          "sideNumber": 1
+        }
+      },
+      {
+        "teamExternalId": "ncaam-uc-irvine",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 3,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaam-san-diego",
+        "seedGroupCode": "NATIONAL",
+        "conferenceCode": null,
+        "seed": 9,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaam-ucla",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 4,
+          "sideNumber": 1
+        }
+      },
+      {
+        "teamExternalId": "ncaam-grand-canyon",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 4,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaam-furman",
+        "seedGroupCode": "NATIONAL",
+        "conferenceCode": null,
+        "seed": 16,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaam-clemson",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 2,
+          "sideNumber": 1
+        }
+      },
+      {
+        "teamExternalId": "ncaam-western-michigan",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 2,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaam-vermont",
+        "seedGroupCode": "NATIONAL",
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaam-syracuse",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 1,
+          "sideNumber": 1
+        }
+      },
+      {
+        "teamExternalId": "ncaam-hofstra",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 1,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaam-maryland",
+        "seedGroupCode": "NATIONAL",
+        "conferenceCode": null,
+        "seed": 4,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaam-north-carolina",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 5,
+          "sideNumber": 1
+        }
+      },
+      {
+        "teamExternalId": "ncaam-north-florida",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 5,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaam-uconn",
+        "seedGroupCode": "NATIONAL",
+        "conferenceCode": null,
+        "seed": 13,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaam-cornell",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 6,
+          "sideNumber": 1
+        }
+      },
+      {
+        "teamExternalId": "ncaam-lafayette",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 6,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaam-stanford",
+        "seedGroupCode": "NATIONAL",
+        "conferenceCode": null,
+        "seed": 12,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaam-kansas-city",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 8,
+          "sideNumber": 1
+        }
+      },
+      {
+        "teamExternalId": "ncaam-lindenwood",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 8,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaam-smu",
+        "seedGroupCode": "NATIONAL",
+        "conferenceCode": null,
+        "seed": 5,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "ncaam-oregon-state",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 7,
+          "sideNumber": 1
+        }
+      },
+      {
+        "teamExternalId": "ncaam-washington",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null,
+        "unseeded": {
+          "slotKey": "ROUND_OF_64",
+          "matchNumber": 7,
+          "sideNumber": 2
+        }
+      }
+    ],
+    "seedGroupNames": [],
+    "playInLinks": []
+  }
+]

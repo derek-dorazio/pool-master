@@ -1,7 +1,7 @@
 # The contract output (packages/contract/generated and the mock feed's) is built from the route
 # schemas and never committed (rules/architecture-rules.md §2 *Contract Output Is Built, Never
 # Committed*). In CI the
-# `all-contract-gates` job builds it once and uploads turbo's cache entry for it; every other job
+# `contract-output` job builds it once and uploads turbo's cache entry for it; every other job
 # that compiles, lints or tests runs this after `npm ci`, and gets the files from that entry in
 # under a second. Where the run has no such artifact (a workflow started on its own), or the
 # entry does not match the checkout, the same step builds the output instead: about 20 seconds,

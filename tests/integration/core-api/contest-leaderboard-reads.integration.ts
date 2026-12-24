@@ -2,11 +2,11 @@ import { TEST_DATA_SOURCE } from '../../support/fed-facts';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { PrismaClient } from '@prisma/client';
 import { ContestStatus, SeasonSlotStatus, Sport, SportEventStatus } from '@poolmaster/shared/domain';
-import { PrismaContestLeaderboardSnapshotRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { createContestService, createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
-import { LEADERBOARD_BOARD_FORMAT } from '../../../packages/core-api/src/modules/contests/leaderboard-snapshots';
+import type { ContestService } from '../../../packages/core-api/src/modules/contests/service';
 import {
   cleanupTestData,
   createTestUser,
@@ -14,35 +14,33 @@ import {
   getApp,
   getAppPrisma,
   getPrisma,
-  holdingBackgroundJobs,
   setupIntegrationTests,
   teardownIntegrationTests,
-  withBackgroundJobsFailing,
   integrationSettlementWiring,
   integrationSyncFindings, integrationAdapters, integrationTiers,
-  integrationEventFieldCache, integrationBackgroundJobs,
+  integrationEventFieldCache, integrationEventDerivations,
   viaRootAdminWriteRoute,
   viaScoreSyncUnit,
 } from '../helpers';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { recordStatements, statementCounts, statementParams, statementsOn, statementTarget, StatementVerb, type RecordedStatement } from '../statement-log';
 import { freshEventEdition } from '../../support/event-edition';
-import { linkTestSlot } from '../../support/test-slots';
 import { expectDefined } from '../../support/expect-defined';
 import { participantLeagueId } from '../../support/participant-league';
 import { testDomainEvents } from '../../support/domain-events';
 import { sportRowKeys } from '../../support/sport-rows';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate, standingSlotOfEventRow } from '../../support/contest-rows';
 import { finishSlotsAndSettle } from '../finish-slots';
-import { newScoringConfigurationId, scoreContestByCorrectPick } from '../../support/scoring-configuration';
+import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { createEventRounds, createSlottedEvent } from '../../support/slotted-events';
 import { createStrokePlayResultService } from '../../../packages/core-api/src/modules/events/wiring';
+import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { recordingDerivations } from '../../support/event-derivations';
 import { rowLocksOver } from '../../support/lock-code';
-import { boardsStoredByAnEarlierDeploy } from '../../support/unreachable-states';
 import { type SettledPlace, writeSettledSlotStandings, writeSettledStandings } from '../../support/settled-standings';
 import { okBody } from '../list-route-seeds';
+import { eventLocksAt, refreshEventLockRows } from '../../support/lock-rows';
 import { ContestLeaderboardResponseSchema } from '@poolmaster/shared/dto';
 
 // The roster contest leaderboard's reads against real Postgres (#1162): however many events the
@@ -244,7 +242,7 @@ function pickReadsOf(statements: readonly RecordedStatement[], sportEventIds: re
 const majorIds = (season: Awaited<ReturnType<typeof fourMajors>>) => season.majors.map((major) => major.event.id);
 
 function serviceOn(prisma: PrismaClient) {
-  return createContestService(integrationAdapters(prisma), getApp().log, { fieldCache: integrationEventFieldCache, leaderboardRebuildJobs: integrationBackgroundJobs(prisma).queue, planEntitlements: integrationPlanEntitlements(prisma), tiers: integrationTiers() });
+  return createContestService(integrationAdapters(prisma), getApp().log, { fieldCache: integrationEventFieldCache, planEntitlements: integrationPlanEntitlements(prisma), tiers: integrationTiers() });
 }
 
 describe('ContestService.getLeaderboard reads (#1162)', () => {
@@ -301,21 +299,7 @@ describe('ContestService.getLeaderboard reads (#1162)', () => {
     ]);
   });
 
-  it('answers a second viewer on another API task from the stored snapshot, reading no entries or picks again', async () => {
-    const season = await fourMajors(ContestStatus.ACTIVE, false);
-
-    // Two services, as two API tasks each build their own: the snapshot is shared in the database (#1435).
-    const { result: [first, second], statements } = await recordStatements(async () => [
-      await serviceOn(getAppPrisma()).getLeaderboard(season.contest.id, season.viewerId),
-      await serviceOn(getAppPrisma()).getLeaderboard(season.contest.id, season.viewerId),
-    ]);
-
-    expect(second).toEqual(first);
-    expect(statementsOn(statements, StatementVerb.SELECT, 'contest_entries')).toHaveLength(1);
-    expect(pickReadsOf(statements)).toHaveLength(1);
-  });
-
-  it('computes the live standings email\'s board afresh even when a viewer\'s board is stored, so an email never reports older scores', async () => {
+  it('computes the live standings email\'s board afresh even when the task keeps a viewer\'s board, so an email never reports older scores', async () => {
     const season = await fourMajors(ContestStatus.ACTIVE, false);
     const service = serviceOn(getAppPrisma());
 
@@ -523,340 +507,108 @@ describe('Roster settlement freezes the last live board (#1435)', () => {
   });
 });
 
-describe('Contest leaderboard snapshots (#1435)', () => {
-  /** The golfer on this field row now stands at `scoreToPar`, as a score save writes it. */
+describe('Contest leaderboards kept by the cache (#3114)', () => {
+  /** The golfer on this field row now stands at `scoreToPar`, as a root admin's score save writes it. */
   async function setScore(fieldRowId: string, scoreToPar: number) {
-    // A correction of the golfer's first round, the second being level: the save works out the standing.
+    // A correction of the golfer's first round, the second being level: the save works out the standing
+    // and gives the event a new results version (#3113).
     const { sportEventId } = await getPrisma().sportEventParticipant.findUniqueOrThrow({ where: { id: fieldRowId }, select: { sportEventId: true } });
-    await calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), recordingDerivations()), viaRootAdminWriteRoute, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit }).updateRoundScore(sportEventId, 1, fieldRowId, { strokes: 72 + scoreToPar, scoreToPar }, TEST_DATA_SOURCE);
+    await calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminWriteRoute, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit }).updateRoundScore(sportEventId, 1, fieldRowId, { strokes: 72 + scoreToPar, scoreToPar }, TEST_DATA_SOURCE);
   }
 
   async function liveContest() {
-    const event = await createEvent('PGA', 1, SportEventStatus.IN_PROGRESS, [-5, -3, -2, 0]);
-    // The scores' upload ran its own rebuild; a test counts only the jobs after it.
-    const setupJobIds = (await rebuildJobRows(event.event.id)).map((job) => job.id);
-    const live = { ...event, setupJobIds };
+    const live = await createEvent('PGA', 1, SportEventStatus.IN_PROGRESS, [-5, -3, -2, 0]);
     const { contest, viewerId, viewerHeaders, addEntry } = await golfContest([live]);
-    const golfers = live.field.map((row) => row.id);
-    const entry = await addEntry('Entry 1', [{ eventId: live.event.id, fieldRowIds: [golfers[0], golfers[1]].map((id) => expectDefined(id)) }]);
-    return { live, contest, viewerId, viewerHeaders, golfers, entry };
+    const golfers = live.field.map((row) => expectDefined(row.id));
+    const entry = await addEntry('Entry 1', [{ eventId: live.event.id, fieldRowIds: [expectDefined(golfers[0]), expectDefined(golfers[1])] }]);
+    return { live, contest, viewerId, viewerHeaders, golfers, entry, addEntry };
   }
 
-  const snapshotRows = (contestId: string) => getPrisma().contestLeaderboardSnapshot.findMany({ where: { contestId } });
-  const rebuildJobRows = (sportEventId: string, setupJobIds: string[] = []) => getPrisma().backgroundJob.findMany({
-    where: { type: 'REBUILD_LEADERBOARDS', payload: { path: ['id'], equals: sportEventId }, id: { notIn: setupJobIds } },
-    select: { id: true, status: true },
-    orderBy: { createdAt: 'asc' },
-  });
-  const rebuildJobs = async (live: { event: { id: string }; setupJobIds: string[] }) =>
-    (await rebuildJobRows(live.event.id, live.setupJobIds)).map(({ status }) => ({ status }));
+  const totals = (read: { board: { entries: readonly { entryName: string; totalScore?: number | null }[] } }) => read.board.entries.map((entry) => [entry.entryName, entry.totalScore]);
 
-  it('answers a poll from the stored board in one read by its key, after the access check, reading no entries, picks or field', async () => {
-    const { contest, viewerId } = await liveContest();
-    await serviceOn(getAppPrisma()).getLeaderboard(contest.id, viewerId);
-
-    const { result, statements } = await recordStatements(() => serviceOn(getAppPrisma()).getLeaderboard(contest.id, viewerId));
-
-    expect(result.board.entries.map((entry) => [entry.entryName, entry.totalScore])).toEqual([['Entry 1', -8]]);
-    expect(statementsOn(statements, StatementVerb.SELECT, 'contest_leaderboard_snapshots')).toHaveLength(1);
-    for (const table of ['contest_entries', 'contest_entry_picks', 'sport_event_participants', 'contest_configurations']) {
-      expect(statementsOn(statements, StatementVerb.SELECT, table)).toEqual([]);
+  /** Reads the board on `service` until `done` holds of it: a late board's new one is computed behind the read that found it late. */
+  async function readUntil(service: ReturnType<typeof serviceOn>, contestId: string, viewerId: string, done: (read: Awaited<ReturnType<ContestService['getLeaderboard']>>) => boolean) {
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const read = await service.getLeaderboard(contestId, viewerId);
+      if (done(read)) return read;
+      await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    // The contest's own row (1: its league and when it last changed, all a current board needs,
-    // #2089) and the snapshot (1): pinned, however many entries, picks, golfers and covered slots.
-    // The contest's sport and covered slots are read only when the board is rebuilt.
-    expect(statements).toHaveLength(2);
-  });
+    throw new Error('The new board never landed');
+  }
 
-  it('rebuilds a stored board from the new scores after a score write, moving its version up, and builds none for a contest no one has read', async () => {
-    const { live, contest, viewerId, golfers } = await liveContest();
-    const unread = await golfContest([live]);
+  it('answers a second read on the same task from the board it keeps, after the access check and the key read alone, reading no entries, picks or field', async () => {
+    const { contest, viewerId } = await liveContest();
     const service = serviceOn(getAppPrisma());
     const first = await service.getLeaderboard(contest.id, viewerId);
 
-    await setScore(expectDefined(golfers[0]), -9);
-    await service.rebuildLeaderboardSnapshots({ sportEventIds: [live.event.id], contestIds: [] });
+    const { result, statements } = await recordStatements(() => service.getLeaderboard(contest.id, viewerId));
 
-    expect(await snapshotRows(contest.id)).toMatchObject([{ version: first.version + 1 }]);
-    const { result: second, statements } = await recordStatements(() => service.getLeaderboard(contest.id, viewerId));
-    // -9 and -3 now count: the board read is the one rebuilt, not one computed by the read.
-    expect(second.board.entries.map((entry) => [entry.entryName, entry.totalScore])).toEqual([['Entry 1', -12]]);
-    expect(statementsOn(statements, StatementVerb.SELECT, 'contest_entries')).toEqual([]);
-    expect(await snapshotRows(unread.contest.id)).toEqual([]);
-  });
-
-  it('rebuilds the boards of every contest on the event in the same reads for 2 contests as for 5, and one write per board', async () => {
-    const rebuildStatements = async (contestCount: number) => {
-      const live = await createEvent('PGA', 1, SportEventStatus.IN_PROGRESS, [-5, -3, -2, 0]);
-      const golfers = live.field.map((row) => expectDefined(row.id));
-      for (let index = 0; index < contestCount; index++) {
-        const { contest, viewerId, addEntry } = await golfContest([live]);
-        await addEntry('Entry 1', [{ eventId: live.event.id, fieldRowIds: [expectDefined(golfers[0]), expectDefined(golfers[1])] }]);
-        await serviceOn(getAppPrisma()).getLeaderboard(contest.id, viewerId);
-      }
-      const { statements } = await recordStatements(() => serviceOn(getAppPrisma()).rebuildLeaderboardSnapshots({ sportEventIds: [live.event.id], contestIds: [] }));
-      return statements;
-    };
-
-    const two = await rebuildStatements(2);
-    const five = await rebuildStatements(5);
-
-    const reads = (statements: typeof two) => statements.filter((statement) => statement.sql.startsWith('SELECT')).length;
-    const writes = (statements: typeof two) => statements.filter((statement) => !statement.sql.startsWith('SELECT')).map((statement) => statement.sql.split(' SET ')[0]);
-    expect(reads(five)).toBe(reads(two));
-    // Each board is its own row with its own JSON: one UPDATE apiece, answering the version stored.
-    // The default board's slot is null, which no unique lookup can name (#2016), so the UPDATE
-    // returning the row runs in a transaction of its own.
-    // The boards rebuild side by side, so their statements interleave: counted, not ordered.
-    const counted = (statements: typeof two) => writes(statements).reduce<Record<string, number>>((counts, sql) => ({ ...counts, [sql]: (counts[sql] ?? 0) + 1 }), {});
-    const perBoard = (boards: number) => ({ BEGIN: boards, 'UPDATE "public"."contest_leaderboard_snapshots"': boards, COMMIT: boards });
-    expect(counted(two)).toEqual(perBoard(2));
-    expect(counted(five)).toEqual(perBoard(5));
-  });
-
-  it('answers an admin\'s event saves before rebuilding, queuing one rebuild job for the event however many saves, which then rebuilds the stored board (#1463)', async () => {
-    const { live, contest, viewerId, golfers } = await liveContest();
-    const admin = await createTestUser({ isRootAdmin: true });
-    await serviceOn(getAppPrisma()).getLeaderboard(contest.id, viewerId);
-    await setScore(expectDefined(golfers[1]), -6);
-
-    const saves = await holdingBackgroundJobs(async () => {
-      const first = await getApp().inject({ method: 'PATCH', url: `/api/v1/events/${live.event.id}`, headers: admin.headers, payload: { location: 'Louisville' } });
-      const second = await getApp().inject({ method: 'PATCH', url: `/api/v1/events/${live.event.id}`, headers: admin.headers, payload: { location: 'Charlotte' } });
-      return [first.statusCode, second.statusCode];
-    });
-
-    expect(saves).toEqual([200, 200]);
-    // The saves answered with the board as it was: the rebuild waits as one job for the event.
-    expect(await snapshotRows(contest.id)).toMatchObject([{ version: 1 }]);
-    expect(await rebuildJobs(live)).toEqual([{ status: 'QUEUED' }]);
-
-    await drainBackgroundJobs();
-
-    expect(await rebuildJobs(live)).toEqual([{ status: 'SUCCEEDED' }]);
-    expect(await snapshotRows(contest.id)).toMatchObject([{ version: 2 }]);
-    const { board } = await serviceOn(getAppPrisma()).getLeaderboard(contest.id, viewerId);
-    expect(board.entries.map((entry) => entry.totalScore)).toEqual([-11]);
-  });
-
-
-  const correctRound = (eventId: string, fieldRowId: string, headers: Record<string, string>) => getApp().inject({
-    method: 'PATCH', url: `/api/v1/events/${eventId}/rounds/1/golf-scores/${fieldRowId}`, headers, payload: { strokes: 60, scoreToPar: -12, note: null },
-  });
-  it('writes a score correction\'s rebuild job with the score itself, so the board is rebuilt from it (#1466)', async () => {
-    const { live, contest, viewerId, golfers } = await liveContest();
-    const admin = await createTestUser({ isRootAdmin: true });
-    // The admin score correction writes only on a test event (#2074).
-    await linkTestSlot(getPrisma(), await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: live.event.id } }));
-    await serviceOn(getAppPrisma()).getLeaderboard(contest.id, viewerId);
-
-    const response = await holdingBackgroundJobs(() => correctRound(live.event.id, expectDefined(golfers[0]), admin.headers));
-
-    expect(response.statusCode).toBe(200);
-    expect(await rebuildJobs(live)).toEqual([{ status: 'QUEUED' }]);
-    await drainBackgroundJobs();
-    expect(await snapshotRows(contest.id)).toMatchObject([{ version: 2 }]);
-  });
-
-  it('answers a score correction with an error, queuing no rebuild, when its rebuild job cannot be written, and the admin\'s retry queues it (#1466)', async () => {
-    const { live, golfers } = await liveContest();
-    const admin = await createTestUser({ isRootAdmin: true });
-    // The admin score correction writes only on a test event (#2074).
-    await linkTestSlot(getPrisma(), await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: live.event.id } }));
-    const golfer = expectDefined(golfers[0]);
-
-    const failed = await withBackgroundJobsFailing('REBUILD_LEADERBOARDS', () => correctRound(live.event.id, golfer, admin.headers));
-
-    // The ranks, the score write's last statement, roll back with the job; the error tells the
-    // admin the save did not finish, so they save again.
-    expect(failed.statusCode).toBe(500);
-    expect(await rebuildJobs(live)).toEqual([]);
-
-    const retried = await holdingBackgroundJobs(() => correctRound(live.event.id, golfer, admin.headers));
-    expect(retried.statusCode).toBe(200);
-    expect(await rebuildJobs(live)).toEqual([{ status: 'QUEUED' }]);
-  });
-
-  it('queues one more rebuild for a save made while the event\'s rebuild job runs, so the board ends on that save\'s scores (#1463)', async () => {
-    const { live, contest, viewerId, golfers } = await liveContest();
-    const admin = await createTestUser({ isRootAdmin: true });
-    await serviceOn(getAppPrisma()).getLeaderboard(contest.id, viewerId);
-    // Each save edits the event, so each moves its boards (#3113: an edit that changes nothing does not).
-    const save = (location: string) => () => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${live.event.id}`, headers: admin.headers, payload: { location } });
-    await holdingBackgroundJobs(save('Louisville'));
-
-    // The waiting job is claimed, as a runner starting it does, and the next save lands meanwhile.
-    await getPrisma().backgroundJob.updateMany({
-      where: { type: 'REBUILD_LEADERBOARDS', payload: { path: ['id'], equals: live.event.id } },
-      data: { status: 'RUNNING', dedupeKey: null, attempts: 1, leaseUntil: new Date(Date.now() + 60_000) },
-    });
-    await setScore(expectDefined(golfers[1]), -6);
-    await holdingBackgroundJobs(save('Medinah'));
-
-    expect(await rebuildJobs(live)).toEqual([{ status: 'RUNNING' }, { status: 'QUEUED' }]);
-    await drainBackgroundJobs();
-    const { board } = await serviceOn(getAppPrisma()).getLeaderboard(contest.id, viewerId);
-    expect(board.entries.map((entry) => entry.totalScore)).toEqual([-11]);
-  });
-
-  it('reads asked contests\' default boards and the snapshot keys of asked contests and of every contest on asked events, leaving out a contest asked about neither way', async () => {
-    const [first, second, third] = [
-      await createEvent('Keys One', 3, SportEventStatus.IN_PROGRESS),
-      await createEvent('Keys Two', 3, SportEventStatus.IN_PROGRESS),
-      await createEvent('Keys Three', 3, SportEventStatus.IN_PROGRESS),
-    ];
-    const [named, onEvent, elsewhere] = [(await golfContest([first])).contest, (await golfContest([second])).contest, (await golfContest([third])).contest];
-    const snapshots = new PrismaContestLeaderboardSnapshotRepository<{ label: string }>(getAppPrisma());
-    for (const contest of [named, onEvent, elsewhere]) {
-      await snapshots.save({
-        contestId: contest.id, contestSeasonSlotId: null, boardFormat: LEADERBOARD_BOARD_FORMAT, computedFrom: new Date(), contestUpdatedAt: contest.updatedAt, validUntil: null, board: { label: contest.id },
-      });
+    expect(result).toEqual(first);
+    expect(totals(result)).toEqual([['Entry 1', -8]]);
+    for (const table of ['contest_entry_picks', 'sport_event_participants', 'contest_configurations', 'sport_event_rounds']) {
+      expect(statementsOn(statements, StatementVerb.SELECT, table)).toEqual([]);
     }
-
-    const defaults = await snapshots.findDefaultsByContests([named.id, onEvent.id]);
-    const keys = await snapshots.findKeysByContestsOrEvents([named.id], [second.event.id]);
-
-    expect(defaults.map((snapshot) => snapshot.board.label).sort()).toEqual([named.id, onEvent.id].sort());
-    expect(keys).toEqual([named.id, onEvent.id].sort().map((contestId) => ({ contestId, contestSeasonSlotId: null })));
-    await expect(snapshots.findKeysByContestsOrEvents([], [])).resolves.toEqual([]);
-    await expect(snapshots.findDefaultsByContests([])).resolves.toEqual([]);
+    // The contest's own row (its league, for the access check) and the key read (one joined
+    // statement, #3114): pinned, however many entries, picks, golfers and covered slots.
+    expect(statements.map(statementTarget)).toEqual(['SELECT contests', 'SELECT contests']);
   });
 
-  it('never lets a rebuild that began earlier overwrite a board computed from newer reads', async () => {
-    const { contest } = await liveContest();
-    const snapshots = new PrismaContestLeaderboardSnapshotRepository<{ label: string }>(getAppPrisma());
-    const at = (ms: number) => new Date(Date.UTC(2026, 10, 7, 21, 0, 0, ms));
-    const write = (label: string, computedFrom: Date) => snapshots.save({
-      contestId: contest.id, contestSeasonSlotId: null, boardFormat: LEADERBOARD_BOARD_FORMAT, computedFrom, contestUpdatedAt: contest.updatedAt, validUntil: null, board: { label },
-    });
-
-    expect(await write('first', at(100))).toMatchObject({ version: 1, board: { label: 'first' } });
-    expect(await write('older', at(50))).toBeNull();
-    expect(await write('same moment', at(100))).toBeNull();
-    expect(await snapshots.find({ contestId: contest.id, contestSeasonSlotId: null })).toMatchObject({ version: 1, board: { label: 'first' } });
-
-    expect(await write('newer', at(200))).toMatchObject({ version: 2, board: { label: 'newer' } });
-    expect(await snapshots.find({ contestId: contest.id, contestSeasonSlotId: null })).toMatchObject({ version: 2, board: { label: 'newer' } });
-  });
-
-  it('lets the newer of two first builds win even when the older one inserts first, between the newer one\'s two writes', async () => {
-    const { contest } = await liveContest();
-    const appPrisma = getAppPrisma();
-    const older = new PrismaContestLeaderboardSnapshotRepository<{ label: string }>(appPrisma);
-    const write = (label: string, ms: number) => ({
-      contestId: contest.id, contestSeasonSlotId: null, boardFormat: LEADERBOARD_BOARD_FORMAT, computedFrom: new Date(Date.UTC(2026, 10, 7, 21, 0, 0, ms)), contestUpdatedAt: contest.updatedAt, validUntil: null, board: { label },
-    });
-    // The newer build finds no row to overwrite; the older build's insert lands before its own.
-    let olderInserted = false;
-    const racing = new Proxy(appPrisma, {
-      get(target, property, receiver) {
-        if (property !== 'contestLeaderboardSnapshot') return Reflect.get(target, property, receiver) as unknown;
-        const model = target.contestLeaderboardSnapshot;
-        return new Proxy(model, {
-          get(modelTarget, method, modelReceiver) {
-            if (method !== 'createMany' || olderInserted) return Reflect.get(modelTarget, method, modelReceiver) as unknown;
-            return async (args: Parameters<typeof model.createMany>[0]) => {
-              olderInserted = true;
-              await older.save(write('older', 100));
-              return modelTarget.createMany(args);
-            };
-          },
-        });
-      },
-    });
-
-    const saved = await new PrismaContestLeaderboardSnapshotRepository<{ label: string }>(racing).save(write('newer', 200));
-
-    expect(saved).toMatchObject({ version: 2, board: { label: 'newer' } });
-    expect(await older.find({ contestId: contest.id, contestSeasonSlotId: null })).toMatchObject({ version: 2, board: { label: 'newer' } });
-  });
-
-  it('drops a stored board its rebuild can no longer show, so the next read answers why', async () => {
-    const { live, contest, viewerId } = await liveContest();
-    const service = serviceOn(getAppPrisma());
-    await service.getLeaderboard(contest.id, viewerId);
-    await scoreContestByCorrectPick(getPrisma(), contest.id);
-
-    await service.rebuildLeaderboardSnapshots({ sportEventIds: [live.event.id], contestIds: [] });
-
-    expect(await snapshotRows(contest.id)).toEqual([]);
-    await expect(service.getLeaderboard(contest.id, viewerId)).rejects.toMatchObject({ code: 'CONTEST_LEADERBOARD_SCORING_MISMATCH' });
-  });
-
-  it('computes the board again on the next read once the contest changed since it was stored, such as completing', async () => {
+  it('gives two tasks the same tag for the same board, each computing it once from its own reads, since nothing is kept in the database', async () => {
     const { contest, viewerId } = await liveContest();
-    const service = serviceOn(getAppPrisma());
-    await service.getLeaderboard(contest.id, viewerId);
-    await getPrisma().contest.update({ where: { id: contest.id }, data: { name: `${contest.name} renamed` } });
 
-    const { statements } = await recordStatements(() => service.getLeaderboard(contest.id, viewerId));
-
-    expect(statementsOn(statements, StatementVerb.SELECT, 'contest_entries')).toHaveLength(1);
-    expect(await snapshotRows(contest.id)).toMatchObject([{ version: 2 }]);
-  });
-
-  it('computes the board again on the next read, and stores it under the current format, when the stored one was written under an older board format (#1761)', async () => {
-    const { contest, viewerId } = await liveContest();
-    const service = serviceOn(getAppPrisma());
-    await service.getLeaderboard(contest.id, viewerId);
-    await boardsStoredByAnEarlierDeploy(getPrisma(), [contest.id], { boardFormat: LEADERBOARD_BOARD_FORMAT - 1 });
-
-    const { statements } = await recordStatements(() => service.getLeaderboard(contest.id, viewerId));
-
-    expect(statementsOn(statements, StatementVerb.SELECT, 'contest_entries')).toHaveLength(1);
-    expect(await snapshotRows(contest.id)).toMatchObject([{ version: 2, boardFormat: LEADERBOARD_BOARD_FORMAT }]);
-  });
-
-  it('overwrites a board stored under an older format even when it began computing later, so it is never kept in place of a current one', async () => {
-    const { contest } = await liveContest();
-    const snapshots = new PrismaContestLeaderboardSnapshotRepository<{ label: string }>(getAppPrisma());
-    const write = (label: string, boardFormat: number, ms: number) => snapshots.save({
-      contestId: contest.id, contestSeasonSlotId: null, boardFormat, computedFrom: new Date(Date.UTC(2026, 10, 7, 21, 0, 0, ms)), contestUpdatedAt: contest.updatedAt, validUntil: null, board: { label },
-    });
-
-    await write('older format', LEADERBOARD_BOARD_FORMAT - 1, 200);
-
-    expect(await write('current format', LEADERBOARD_BOARD_FORMAT, 100)).toMatchObject({ version: 2, boardFormat: LEADERBOARD_BOARD_FORMAT, board: { label: 'current format' } });
-  });
-
-  it('never overwrites a board stored under a newer format, even from a rebuild that began later, so a task still on older code mid-deploy cannot replace it', async () => {
-    const { contest } = await liveContest();
-    const snapshots = new PrismaContestLeaderboardSnapshotRepository<{ label: string }>(getAppPrisma());
-    const write = (label: string, boardFormat: number, ms: number) => snapshots.save({
-      contestId: contest.id, contestSeasonSlotId: null, boardFormat, computedFrom: new Date(Date.UTC(2026, 10, 7, 21, 0, 0, ms)), contestUpdatedAt: contest.updatedAt, validUntil: null, board: { label },
-    });
-
-    await write('newer format', LEADERBOARD_BOARD_FORMAT + 1, 100);
-
-    expect(await write('current format', LEADERBOARD_BOARD_FORMAT, 200)).toBeNull();
-    expect(await snapshots.find({ contestId: contest.id, contestSeasonSlotId: null })).toMatchObject({ version: 1, boardFormat: LEADERBOARD_BOARD_FORMAT + 1, board: { label: 'newer format' } });
-  });
-
-  it('keeps one stored board per shown event, on the event\'s covered slot, and one default board, and deletes them with their contest', async () => {
-    const settled = await createEvent('Masters', 200, SportEventStatus.COMPLETED, [-1, -2, -3, -4]);
-    const live = await createEvent('PGA', 1, SportEventStatus.IN_PROGRESS, [-5, -3, -2, 0]);
-    const { contest, viewerId, addEntry } = await golfContest([settled, live]);
-    await addEntry('Entry 1', [
-      { eventId: settled.event.id, fieldRowIds: [expectDefined(settled.field[0]).id, expectDefined(settled.field[1]).id] },
-      { eventId: live.event.id, fieldRowIds: [expectDefined(live.field[0]).id, expectDefined(live.field[1]).id] },
+    const { result: [first, second], statements } = await recordStatements(async () => [
+      await serviceOn(getAppPrisma()).getLeaderboard(contest.id, viewerId),
+      await serviceOn(getAppPrisma()).getLeaderboard(contest.id, viewerId),
     ]);
-    const service = serviceOn(getAppPrisma());
-    await service.getLeaderboard(contest.id, viewerId);
-    await service.getLeaderboard(contest.id, viewerId, settled.event.id);
 
-    const settledSlot = await standingSlotOfEventRow(getPrisma(), contest.id, settled.event.id);
-    expect((await snapshotRows(contest.id)).map((row) => row.contestSeasonSlotId)).toEqual(expect.arrayContaining([null, settledSlot]));
-    expect(await snapshotRows(contest.id)).toHaveLength(2);
-
-    await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).delete(contest.id);
-    expect(await snapshotRows(contest.id)).toEqual([]);
+    expect(second).toEqual(first);
+    expect(pickReadsOf(statements)).toHaveLength(2);
+    expect(statements.filter((statement) => !statement.sql.startsWith('SELECT')).map((statement) => statement.sql.split(' ')[0])).toEqual([]);
   });
 
-  describe('ETag and 304 by the stored board (#1436)', () => {
+  it('answers the first read after a score save with the kept board at once, and the board with the new score once its computation behind that read lands', async () => {
+    const { contest, viewerId, golfers } = await liveContest();
+    const service = serviceOn(getAppPrisma());
+    const before = await service.getLeaderboard(contest.id, viewerId);
+
+    await setScore(expectDefined(golfers[0]), -9);
+    const late = await service.getLeaderboard(contest.id, viewerId);
+    const landed = await readUntil(service, contest.id, viewerId, (read) => read.etag !== before.etag);
+
+    // Only the event's results moved: the prior board answers, under its own tag, while the new one computes.
+    expect(late).toEqual(before);
+    // -9 and -3 now count.
+    expect(totals(landed)).toEqual([['Entry 1', -12]]);
+  });
+
+  it('waits for the new board when the contest\'s entries change, never answering the kept board, which no longer lists every entry', async () => {
+    const { live, contest, viewerId, golfers, addEntry } = await liveContest();
+    const service = serviceOn(getAppPrisma());
+    await service.getLeaderboard(contest.id, viewerId);
+
+    await addEntry('Entry 2', [{ eventId: live.event.id, fieldRowIds: [expectDefined(golfers[2]), expectDefined(golfers[3])] }]);
+    const read = await service.getLeaderboard(contest.id, viewerId);
+
+    expect(totals(read)).toEqual([['Entry 1', -8], ['Entry 2', -2]]);
+  });
+
+  it('waits for the new board when the contest itself changed, such as going Final, rather than answering the live one', async () => {
+    const { contest, viewerId } = await liveContest();
+    const service = serviceOn(getAppPrisma());
+    const live = await service.getLeaderboard(contest.id, viewerId);
+
+    // Set-up: the contest's row moves, as any write to it moves its updatedAt.
+    await getPrisma().contest.update({ where: { id: contest.id }, data: { name: `${contest.name} renamed` } });
+    const read = await service.getLeaderboard(contest.id, viewerId);
+
+    expect(read.etag).not.toBe(live.etag);
+  });
+
+  describe('ETag and 304 by the kept board (#1436, #3114)', () => {
     const poll = (contestId: string, headers: Record<string, string>) =>
       getApp().inject({ method: 'GET', url: `/api/v1/contests/${contestId}/leaderboard`, headers });
 
-    it('answers a poll holding the current board with 304 and no body, after the access check and one snapshot read', async () => {
+    it('answers a poll holding the current board with 304 and no body, after the access check and the key read, reading no entries', async () => {
       const { contest, viewerHeaders } = await liveContest();
       const first = await poll(contest.id, viewerHeaders);
       const etag = String(first.headers.etag);
@@ -864,52 +616,33 @@ describe('Contest leaderboard snapshots (#1435)', () => {
       const { result: second, statements } = await recordStatements(() => poll(contest.id, { ...viewerHeaders, 'if-none-match': etag }));
 
       expect(first.statusCode).toBe(200);
-      expect(etag).toMatch(/^"lb-1-\d+"$/);
+      expect(etag).toMatch(/^"lb-[\w-]+"$/);
       expect([second.statusCode, second.body, second.headers.etag]).toEqual([304, '', etag]);
       expect(second.headers['cache-control']).toBe(first.headers['cache-control']);
-      expect(statementsOn(statements, StatementVerb.SELECT, 'contest_leaderboard_snapshots')).toHaveLength(1);
-      expect(statementsOn(statements, StatementVerb.SELECT, 'contest_entries')).toEqual([]);
+      expect(statementsOn(statements, StatementVerb.SELECT, 'contest_entry_picks')).toEqual([]);
     });
 
-    it('answers 200 with a board computed again when the stored board predates a response field, rather than failing to send the stored one (#1761)', async () => {
-      const { contest, viewerHeaders } = await liveContest();
-      expect((await poll(contest.id, viewerHeaders)).statusCode).toBe(200);
-      const [row] = await snapshotRows(contest.id);
-      const stored = expectDefined(row).board as { board: { entries: Record<string, unknown>[] } };
-      // As a board written before a deploy that added `totalScoreText` to each entry would be stored.
-      const withoutField = { ...stored, board: { ...stored.board, entries: stored.board.entries.map(({ totalScoreText: _dropped, ...entry }) => entry) } };
-      const storeOldBoard = (boardFormat: number) => boardsStoredByAnEarlierDeploy(getPrisma(), [contest.id], { boardFormat, board: withoutField as Prisma.InputJsonValue });
-
-      // Served as stored, such a board cannot be sent: the response requires the field.
-      await storeOldBoard(LEADERBOARD_BOARD_FORMAT);
-      expect((await poll(contest.id, viewerHeaders)).statusCode).toBe(500);
-
-      // Stored before formats were counted, as every board stored before #1761 is (the column's 0).
-      await storeOldBoard(0);
-      const read = await poll(contest.id, viewerHeaders);
-
-      expect(read.statusCode).toBe(200);
-      expect(read.json<{ entries: { totalScoreText: string }[] }>().entries.map((entry) => entry.totalScoreText)).toEqual(['-8']);
-      expect(await snapshotRows(contest.id)).toMatchObject([{ boardFormat: LEADERBOARD_BOARD_FORMAT }]);
-    });
-
-    it('sends the board again with a new tag once a rebuild stored newer scores', async () => {
-      const { live, contest, viewerHeaders, golfers } = await liveContest();
+    it('sends the board again with a new tag once the board with newer scores has landed', async () => {
+      const { contest, viewerHeaders, golfers } = await liveContest();
       const etag = String((await poll(contest.id, viewerHeaders)).headers.etag);
 
       await setScore(expectDefined(golfers[0]), -9);
-      await serviceOn(getAppPrisma()).rebuildLeaderboardSnapshots({ sportEventIds: [live.event.id], contestIds: [] });
-      const after = await poll(contest.id, { ...viewerHeaders, 'if-none-match': etag });
+      let after = await poll(contest.id, { ...viewerHeaders, 'if-none-match': etag });
+      for (let attempt = 0; attempt < 100 && after.statusCode === 304; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        after = await poll(contest.id, { ...viewerHeaders, 'if-none-match': etag });
+      }
 
       expect(after.statusCode).toBe(200);
       expect(after.headers.etag).not.toBe(etag);
       expect((after.json<{ entries: { totalScore: number }[] }>()).entries.map((entry) => entry.totalScore)).toEqual([-12]);
     });
 
-    it('sends the board again with a new tag and the newly revealed picks once the next event starts, never a 304 for the old board', async () => {
+    it('sends the board again with a new tag and the newly revealed picks once the next event locks, never a 304 for the old board', async () => {
       const live = await createEvent('PGA', 1, SportEventStatus.IN_PROGRESS, [-5, -3, -2, 0]);
-      // The next event starts a minute from now, so the stored board is good only until then.
-      const next = await createEvent('Next', -1 / (24 * 60), SportEventStatus.SCHEDULED, [-1, -4, 0, 0]);
+      // The next event starts six minutes from now and locks five minutes before (#3706), so the
+      // stored board is good only until a minute from now.
+      const next = await createEvent('Next', -6 / (24 * 60), SportEventStatus.SCHEDULED, [-1, -4, 0, 0]);
       const { contest, viewerHeaders, addEntry } = await golfContest([live, next]);
       const pickOf = (event: typeof live, index: number) => expectDefined(event.field[index]?.id);
       await addEntry('Entry 1', [
@@ -919,7 +652,7 @@ describe('Contest leaderboard snapshots (#1435)', () => {
       const before = await poll(contest.id, viewerHeaders);
       const etag = String(before.headers.etag);
 
-      // Only the clock moves, past the next event's start: no write tells the rebuilds of it.
+      // Only the clock moves, past the next event's lock but not its start: no write tells the rebuilds of it.
       jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask', 'hrtime', 'performance'] });
       try {
         jest.setSystemTime(Date.now() + 2 * 60 * 1000);
@@ -936,6 +669,126 @@ describe('Contest leaderboard snapshots (#1435)', () => {
       }
     });
 
+    /** A live major and the next, starting `startsInMinutes` from now, with one entry picking in both. */
+    async function liveAndNext(startsInMinutes: number) {
+      const live = await createEvent('PGA', 1, SportEventStatus.IN_PROGRESS, [-5, -3, -2, 0]);
+      const next = await createEvent('Next', -startsInMinutes / (24 * 60), SportEventStatus.SCHEDULED);
+      const { contest, viewerHeaders, addEntry } = await golfContest([live, next]);
+      const pickOf = (event: typeof live, index: number) => expectDefined(event.field[index]?.id);
+      await addEntry('Entry 1', [
+        { eventId: live.event.id, fieldRowIds: [pickOf(live, 0), pickOf(live, 1)] },
+        { eventId: next.event.id, fieldRowIds: [pickOf(next, 0), pickOf(next, 1)] },
+      ]);
+      return { live, next, contest, viewerHeaders };
+    }
+
+    /** The next major's start moved to `startsInMinutes` from now, as the events sync writes a moved start: the slot's dates, then their derivation. */
+    async function moveStart(sportEventId: string, startsInMinutes: number) {
+      const startsAt = new Date(Date.now() + startsInMinutes * 60 * 1000);
+      const { sportLeagueSeasonCompetitionSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+      await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: sportLeagueSeasonCompetitionSlotId }, data: { startsAt, endsAt: new Date(startsAt.getTime() + 3 * DAY) } });
+      await getPrisma().sportEvent.update({ where: { id: sportEventId }, data: { startDate: startsAt } });
+      // The slot's move and the event's start move, each as its writer reports it: a start that moves
+      // after its lock has passed moves no lock, and only the start move gives a new schedule version.
+      await integrationEventDerivations().afterWrite([sportEventId], [EventWrite.SLOTS_RESCHEDULED, EventWrite.EVENT_START_MOVED]);
+    }
+
+    /** The poll after only the clock moved two minutes on. */
+    async function pollTwoMinutesOn(contestId: string, headers: Record<string, string>) {
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask', 'hrtime', 'performance'] });
+      try {
+        jest.setSystemTime(Date.now() + 2 * 60 * 1000);
+        return await poll(contestId, headers);
+      } finally {
+        jest.useRealTimers();
+      }
+    }
+
+    it('waits for a new board once the next major\'s start moves earlier than the kept board\'s reveal moment, and shows its picks when its lock passes, never a 304 for the board kept before the move', async () => {
+      const { next, contest, viewerHeaders } = await liveAndNext(2 * 24 * 60);
+      const etag = String((await poll(contest.id, viewerHeaders)).headers.etag);
+
+      await moveStart(next.event.id, 1);
+      const after = await pollTwoMinutesOn(contest.id, { ...viewerHeaders, 'if-none-match': etag });
+
+      expect(after.statusCode).toBe(200);
+      expect(after.headers.etag).not.toBe(etag);
+      expect(after.json<{ sportEventId: string }>().sportEventId).toBe(next.event.id);
+    });
+
+    it('keeps hiding the next major\'s picks once its start moves later, the new board good until the new lock, answering 304 for it past the old one (#3706)', async () => {
+      // Six minutes from its start, so its lock (five minutes before) is a minute from now.
+      const { live, next, contest, viewerHeaders } = await liveAndNext(6);
+      const etag = String((await poll(contest.id, viewerHeaders)).headers.etag);
+
+      await moveStart(next.event.id, 2 * 24 * 60);
+      const moved = await poll(contest.id, { ...viewerHeaders, 'if-none-match': etag });
+      const movedEtag = String(moved.headers.etag);
+      const later = await pollTwoMinutesOn(contest.id, { ...viewerHeaders, 'if-none-match': movedEtag });
+
+      expect(moved.statusCode).toBe(200);
+      expect(movedEtag).not.toBe(etag);
+      expect(moved.json<{ sportEventId: string }>().sportEventId).toBe(live.event.id);
+      expect([later.statusCode, later.headers.etag]).toEqual([304, movedEtag]);
+    });
+
+    it('waits for a new board once a root admin sets a covered slot\'s lock, reading the entries again rather than answering the board kept before it', async () => {
+      const { next, contest, viewerHeaders } = await liveAndNext(2 * 24 * 60);
+      const admin = await createTestUser({ displayName: 'Lock Admin', isRootAdmin: true });
+      const etag = String((await poll(contest.id, viewerHeaders)).headers.etag);
+      const { sportLeagueSeasonCompetitionSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: next.event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+
+      const set = await getApp().inject({
+        method: 'PUT',
+        url: `/api/v1/events/${next.event.id}/slots/${sportLeagueSeasonCompetitionSlotId}/lock`,
+        headers: admin.headers,
+        payload: { locksAt: new Date(Date.now() + DAY).toISOString() },
+      });
+      const { result: after, statements } = await recordStatements(() => poll(contest.id, { ...viewerHeaders, 'if-none-match': etag }));
+
+      expect(set.statusCode).toBe(200);
+      expect(after.statusCode).toBe(200);
+      expect(after.headers.etag).not.toBe(etag);
+      expect(statementsOn(statements, StatementVerb.SELECT, 'contest_entry_picks')).not.toEqual([]);
+    });
+
+    it('reveals the next event at a root admin\'s hand-set lock, with a new tag, when its start moved earlier under that lock and wrote no lock (#3706)', async () => {
+      const prisma = getPrisma();
+      const live = await createEvent('PGA', 1, SportEventStatus.IN_PROGRESS, [-5, -3, -2, 0]);
+      const next = await createEvent('Next', -30 / (24 * 60), SportEventStatus.SCHEDULED, [-1, -4, 0, 0]);
+      const { contest, viewerHeaders, addEntry } = await golfContest([live, next]);
+      const pickOf = (event: typeof live, index: number) => expectDefined(event.field[index]?.id);
+      await addEntry('Entry 1', [
+        { eventId: live.event.id, fieldRowIds: [pickOf(live, 0), pickOf(live, 1)] },
+        { eventId: next.event.id, fieldRowIds: [pickOf(next, 0), pickOf(next, 1)] },
+      ]);
+      // A root admin locks the next event a minute from now (#3080), well ahead of its start.
+      const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: next.event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+      const admin = await createTestUser({ isRootAdmin: true });
+      const handLock = new Date(Date.now() + 60 * 1000);
+      const set = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${next.event.id}/slots/${seasonSlotId}/lock`, headers: admin.headers, payload: { locksAt: handLock.toISOString() } });
+      expect(set.statusCode).toBe(200);
+      // Its start then moves earlier, still after the hand-set lock: the lock writer keeps the root admin's lock, so no lock moves.
+      await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { startsAt: new Date(Date.now() + 10 * 60 * 1000) } });
+      await refreshEventLockRows(prisma, [next.event.id], new Date());
+      expect((await eventLocksAt(prisma, next.event.id)).getTime()).toBe(handLock.getTime());
+      const before = await poll(contest.id, viewerHeaders);
+      const etag = String(before.headers.etag);
+
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask', 'hrtime', 'performance'] });
+      try {
+        jest.setSystemTime(handLock.getTime() + 60 * 1000);
+        const after = await poll(contest.id, { ...viewerHeaders, 'if-none-match': etag });
+
+        expect(before.json<{ sportEventId: string }>().sportEventId).toBe(live.event.id);
+        expect(after.statusCode).toBe(200);
+        expect(after.headers.etag).not.toBe(etag);
+        expect(after.json<{ sportEventId: string }>().sportEventId).toBe(next.event.id);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     it('refuses a reader outside the league even with the board\'s tag, never answering 304', async () => {
       const { contest, viewerHeaders } = await liveContest();
       const etag = String((await poll(contest.id, viewerHeaders)).headers.etag);
@@ -945,5 +798,26 @@ describe('Contest leaderboard snapshots (#1435)', () => {
 
       expect(refused.statusCode).toBe(403);
     });
+  });
+});
+
+describe('A live contest\'s board reveals an event\'s picks at its lock, not its start (#3074)', () => {
+  it('answers the board, with every entry\'s picks, once the covered slot\'s lock has passed while its first start is still ahead', async () => {
+    // A golfer tees off in two minutes; the league's profile locks five minutes before a timed
+    // start, so the lock passed three minutes ago and the contest is live.
+    const upcoming = await createEvent('Open', -2 / (24 * 60), SportEventStatus.SCHEDULED);
+    const { contest, viewerHeaders, addEntry } = await golfContest([upcoming]);
+    const golfers = upcoming.field.map((row) => expectDefined(row.id));
+    await addEntry('Eagle Eye', [{ eventId: upcoming.event.id, fieldRowIds: [expectDefined(golfers[0]), expectDefined(golfers[1])] }]);
+    await addEntry('Bogey Club', [{ eventId: upcoming.event.id, fieldRowIds: [expectDefined(golfers[2]), expectDefined(golfers[3])] }]);
+    expect((await eventLocksAt(getPrisma(), upcoming.event.id)).getTime()).toBeLessThan(Date.now());
+    expect(expectDefined(upcoming.event.startDate).getTime()).toBeGreaterThan(Date.now());
+
+    const read = await getApp().inject({ method: 'GET', url: `/api/v1/contests/${contest.id}/leaderboard`, headers: viewerHeaders });
+
+    expect([read.statusCode, read.statusCode === 200 ? null : read.json<{ error: { code: string } }>().error.code]).toEqual([200, null]);
+    const board = okBody(read, ContestLeaderboardResponseSchema);
+    expect(board.sportEventId).toBe(upcoming.event.id);
+    expect(new Map(board.entries.map((entry) => [entry.entryName, entry.picks.length]))).toEqual(new Map([['Bogey Club', 2], ['Eagle Eye', 2]]));
   });
 });

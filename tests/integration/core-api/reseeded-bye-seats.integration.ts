@@ -236,6 +236,6 @@ describe('a bracket pick\'em on a seated NFL playoff whose 1 seeds wait out Wild
     const reader = contestReader();
 
     await expect(reader.findBracketProblem(event.id)).resolves.toBeNull();
-    await expect(reader.findKnockoutProblem(event.id)).resolves.toBeNull();
+    await expect(reader.findKnockoutProblems([event.id])).resolves.toEqual(new Map([[event.id, null]]));
   });
 });

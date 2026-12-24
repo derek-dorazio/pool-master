@@ -88,7 +88,7 @@ completes, so it raises nothing.
 
 A path-filter job called `changes` classifies which areas a change touches,
 and eight jobs read its outputs. Their conditions all begin with `!cancelled() &&
-needs.all-contract-gates.result == 'success'`, which looks redundant and is not
+needs.contract-output.result == 'success'`, which looks redundant and is not
 (#350).
 
 GitHub skips a job whose `needs:` did not succeed **unless** its `if` uses a
@@ -102,7 +102,7 @@ failure rather than a pipeline that did not run.
 Each condition reads `needs.changes.outputs.<area> != 'false'`, not `== 'true'`
 (#778). A `changes` that never finished leaves its outputs empty, so the job runs
 rather than skips: the same fail-toward-running rule the classifier follows. The
-explicit `needs.all-contract-gates.result == 'success'` keeps the contract gates
+explicit `needs.contract-output.result == 'success'` keeps a contract output that did not build
 blocking, so this is deliberately **not** `always()`.
 
 ### Job timeouts
@@ -115,7 +115,7 @@ with a ten-minute floor:
 | Job | Usual | Limit |
 |---|---|---|
 | `service-lint (<pass>)` ×5, `service-typecheck` | lint passes not yet measured apart (the five together took 4.6 to 7.9 min in one job); typecheck 2.4 to 4.2 min, each plus ~2 to 3 min of setup (#3674) | 15 |
-| `changes`, `all-contract-gates`, `service-lint-typecheck` (the aggregate of the jobs above, #3674), `service-unit-tests`, `schema-migration-drift`, `service-build`, `service-mock-provider-build`, health-issue jobs | under 2 min | 10 |
+| `changes`, `contract-output`, `all-contract-gates`, `service-lint-typecheck` (the aggregate of the jobs above, #3674), `service-unit-tests`, `schema-migration-drift`, `service-build`, `service-mock-provider-build`, health-issue jobs | under 2 min | 10 |
 | `poolmaster-unit-tests` | 2 min | 15 |
 | `service-image-smoke` | not yet measured | 15 |
 | `service-integration-tests (1/6)`–`(6/6)` shards | about 13 min projected (#2441; four hash-split shards reached 22 min by 2026-12-03); re-measure after a few runs | 25 |
@@ -306,7 +306,8 @@ gate and takes an architecture review (`rules/architecture-principles.md` §6).
 
 ```mermaid
 flowchart TD
-  T[push to main / PR to main / deploy run] --> CG[all-contract-gates]
+  T[push to main / PR to main / deploy run] --> CG[contract-output]
+  CG --> AG[all-contract-gates]
   T --> CH[changes]
 
   CH --> LT
@@ -361,8 +362,13 @@ flowchart TD
   class DH report
 ```
 
-`all-contract-gates` is the gate. Every other job depends on it, directly or
-through `service-lint-typecheck`, so if it fails nothing else runs.
+`contract-output` builds the contract output once and every other job depends on it, directly
+or through `service-lint-typecheck`, so if it fails nothing else runs; `all-contract-gates` then
+fails in its first step, so the skipped jobs (which a required check counts as passing) cannot let
+a merge through. `all-contract-gates` (`rules:check`, `api:validate`, `test:scripts`) runs beside
+the test jobs rather than ahead of them: on 2026-12-21 to 12-23, 16 PR runs failed in it while it
+still gated everything, skipped every test, and the next push found the test failures. It is
+still a required check, so the merge needs it and the tests alike.
 
 `service-lint-typecheck` is no longer one job's chain of lint then typecheck (#3674). On one
 runner the five ESLint passes and then the three typechecks took 7.7 to 13.1 min (35 runs on
@@ -377,7 +383,7 @@ keeps its name, so it is still the required check in `protect-main` and what the
 need. Locally, `npm run lint:service` still runs the five passes in turn.
 
 The three service test suites run as separate jobs in parallel, each with its own
-Postgres where it needs one, and start as soon as `all-contract-gates` passes —
+Postgres where it needs one, and start as soon as `contract-output` passes —
 they do not wait on `service-lint-typecheck` (#294). Lint and typecheck still
 block the deploy track, because `deploy-publish-images` needs
 `service-lint-typecheck`.
@@ -712,8 +718,8 @@ build today. Their counts are visible in every CI run and are tracked as the
 "size of debt" for the parallel cleanup epics.
 
 The blocking gates exit
-non-zero on any finding and fail the `all-contract-gates` job, which blocks the rest
-of CI and any PR merge. The migrated gates block through `npm run lint` in the
+non-zero on any finding and fail the `all-contract-gates` job, a required check, which
+blocks any PR merge; the tests still run beside it and report. The migrated gates block through `npm run lint` in the
 same job.
 
 ## Detail: the contract output
@@ -753,7 +759,7 @@ rebuilds.
 and `npm ci` end with it through the root `prepare` (`scripts/prepare.mjs`), outside CI and
 image builds.
 
-**In CI.** `all-contract-gates` builds the output once and uploads turbo's cache entry for it
+**In CI.** `contract-output` builds the output once and uploads turbo's cache entry for it
 as the `contract-output` artifact. Every other job that compiles, lints or tests runs
 `.github/actions/contract-output` after `npm ci`: it downloads the entry and runs
 `npm run api:refresh`, which is then a cache hit. A workflow started on its own (`season`,
@@ -851,8 +857,8 @@ merge. It behaves the same way when it cannot read the PR body at all.
 **It blocked until #284.** Two reasons it stopped. First, the check can only
 confirm the marker is *present*; it cannot judge whether the disclosure is
 accurate or complete, so a failure never meant the section was any good. Second,
-and decisively, the step runs inside `all-contract-gates`, which every other job
-in `ci.yml` declares in `needs:` — so a missing prose section did not cost one
+and decisively, the step ran inside `all-contract-gates`, which every other job
+in `ci.yml` then declared in `needs:` — so a missing prose section did not cost one
 check, it withheld all twelve downstream jobs. On #283 an 11-line Terraform
 change got no lint, typecheck, or test verdict at all for that reason.
 
@@ -1233,6 +1239,7 @@ release, the mock contest feed provider has its own suite, and the full-season s
 - **Scope:** a whole season per contest type, through the API: league, email invites, contests from setups, picks, results through the sync, settlement, a correction's re-settle and the championship year's close. Wiring only; the cases stay in unit suites (`rules/testing-rules.md` §2).
 - **Local command:** `npm run test:season` (builds `@poolmaster/shared` first). Takes several minutes of real time: kickoffs and pick locks run on the clock.
 - **CI:** the stability gate (`rules/architecture-principles.md` §5, move A). The **CI** workflow runs it (`season-rows`, calling `.github/workflows/season.yml`) on every pull request and main push whose changed files touch `packages/core-api/`, `packages/shared/` or `tests/season/` (the classifier's `season` output in `scripts/ci-changed-areas.mjs`; a shared build input or an unclassified path runs it too), and its one summary check, `season-suite`, is required on `main`: green when every row passed or when no row had to run. The row files run in shards (`season-rows (i/N)`), split by each file's measured time in `tests/support/test-file-durations.json` through the same duration sequencer as the integration and functional suites; `scripts/season-shards.mjs` picks the fewest shards whose slowest one holds at most about 12 minutes of rows, so a new row file joins on its own and adds a shard only when the others are full, and a failure names its row in Jest's FAIL line. One job per file, as before, made a PR run about 40 jobs, the account's limit of jobs running at once, so PRs queued behind each other. Rows bring kickoffs forward rather than waiting for them, so the gate takes about as long as its slowest shard, about 12 minutes after `npm ci`. `node scripts/update-test-durations.mjs` measures the season files with the other suites. The **Full-season suite** workflow also runs nightly at 07:17 UTC (about 2:17 AM Eastern; GitHub may start a scheduled run late or skip it) and by hand (`workflow_dispatch`). Run one row locally with `npm run test:season -- tests/season/<row>.season.ts`.
+- **Moving to the season suite gate** (Derek 2026-12-23, #3260): the suite will run when a PR is opened and again before merge, not on each review-fix push. Step one adds `.github/workflows/season-gate.yml`, started only by hand (`workflow_dispatch` on a branch), whose `season-suite` job is the same check. It exists first because GitHub starts a dispatched workflow only from the default branch, so the proof that a dispatched run satisfies the required check on a branch's head has to come from the next PR, which also moves the rows out of CI's every-push run. Until then CI keeps reporting `season-suite` on every push. The `changes` job and the gate share one classification step, `.github/actions/changed-areas`.
 - **Coverage:** none.
 
 ### Shards split by recorded duration (#2441)

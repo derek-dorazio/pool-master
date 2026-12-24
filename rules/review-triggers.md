@@ -173,7 +173,7 @@ So reporting is CI-only, by decision rather than by omission.
 **And in October 2026 the CI half stopped blocking (#284).** The sentence that used to close
 this section read "the cost is one CI cycle on the occasions the section is forgotten" — which
 undercounted. The step runs inside `all-contract-gates`, and every other job in `ci.yml`
-declares that job in `needs:`. So a missing marker did not cost one cycle; it withheld all
+then declared that job in `needs:`. So a missing marker did not cost one cycle; it withheld all
 twelve downstream jobs. On #283, an 11-line Terraform change received no lint, typecheck, or
 test verdict at all because a prose section was absent.
 

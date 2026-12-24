@@ -97,7 +97,7 @@ Required implications:
 - **Everything that reads the output runs the step first.** `build` and `typecheck` depend on
   it in `turbo.json`; the root lint, test, `rules:check` and `api:validate` scripts start with
   `npm run api:refresh`; `npm install` ends with it (the root `prepare`). A new root script
-  that compiles, lints or tests does the same. CI builds it once, in `all-contract-gates`, and
+  that compiles, lints or tests does the same. CI builds it once, in the `contract-output` job, and
   every other job restores it (`.github/actions/contract-output`); an image build runs the
   step in its build stage.
 - **What a reviewer reads** is the route schema and DTO diff, which is the contract's source
@@ -361,8 +361,7 @@ holding an event as its write left it passes it in, and no step reads it again.
   Game's lock in its insert (`gameLockOf`, the owner `refreshEventLocks` also uses, #3376), but
   still dates its slots, works out its slot locks and tiebreaker games, and moves the locks of
   Games it re-times, by job (`SPORT_EVENT_BRACKET_WRITTEN`): those are writes per round, which the
-  request budget cannot hold; #2833 owns them. A sync
-  that still commits each write (#3005) derives in a unit of its own. No status is moved by a job:
+  request budget cannot hold; #2833 owns them. No status is moved by a job:
   #3119 dropped the status refresh job types.
 
 ### Status bubbles up in the writer's unit of work
@@ -953,15 +952,15 @@ when it answers and roll back together when it throws, so no failure leaves half
 - **A write outside one throws** `WriteOutsideUnitOfWorkError` (a 500 coded
   `WRITE_OUTSIDE_UNIT_OF_WORK`, logged with the route, the model and the operation): a GET that
   writes, or a timer that forgot its unit of work, fails loudly instead of committing part of
-  something. The named exception is a read that stores what it derived from committed rows (a
-  stale leaderboard it computed again): `storeFromRead(reason, …)`.
+  something. A read keeps what it derived in memory (the leaderboard cache, #3114), never in a
+  row.
 - **Nothing leaves the process inside one.** A provider fetch, a password hash or a signing
   certificate fetch runs before it; a CDN purge, a runner kick and a cache forget run after the
   commit (`afterCommit`), and never after a rollback. Email is queued as rows in the same
-  transaction and sent after it. Work that calls out between its writes commits each write alone
-  until it is split into fetch, then one unit of work: `writesCommitOneByOne(reason, …)`, whose
-  reason names the ticket that splits it; the job types still on that list are
-  `JOB_COMMITS_EACH_WRITE`. Every adapter that leaves the process (the sports data provider, the
+  transaction and sent after it. No job commits each write alone: each one that
+  calls out fetches first, then writes in one unit of work. `writesCommitOneByOne(reason, …)` is
+  left for work that is no job and no route: a batch loop whose every batch is one statement (the
+  nightly cleanup) and the claims and marks around a send (the email sender). Every adapter that leaves the process (the sports data provider, the
   mail provider, SNS, the CDN) wraps its one transport call in `leavingTheProcess(what, …)`
   (`core/outbound.ts`), the one way out: inside a unit of work it throws
   `OutboundCallInUnitOfWorkError` (`OUTBOUND_CALL_IN_UNIT_OF_WORK`) before the call starts. There is
@@ -1075,7 +1074,13 @@ when it answers and roll back together when it throws, so no failure leaves half
   `ScopeLocks` (`FOR NO KEY UPDATE`; several of one kind in one statement in id order), first in its
   unit; `RowLocks` is called for a scope lock only by that port's adapter, and the standing-override
   read for a feed's write takes its lock inside its own adapter through the same adapter (#3501,
-  #3555). A slot's tiebreaker write (the rule's refresh and a root admin's choice) and a bracket
+  #3555). A unit of work remembers the sport event rows it has locked and at what strength
+  (#3731): an entry takes the event's lock before its reads, the writer it calls takes it again
+  for its own proof, and the second request sends no statement. Every caller still makes every
+  lock call its proof needs, in this section's order; the memory is never a reason to drop one,
+  since a writer called from another path is then unlocked. A savepoint rolled back to forgets the
+  locks taken inside it, as Postgres releases them, and a lock that answers a row's columns is
+  never remembered. A slot's tiebreaker write (the rule's refresh and a root admin's choice) and a bracket
   load or added rounds take the event's before they read the slots or the Games, since one writes
   the Game a slot names and the other deletes or adds Games (#3555); the field valuation job and
   the tier and price writes take it before they read the event (#3506); a root admin's entry or

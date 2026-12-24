@@ -40,6 +40,7 @@ import {
 import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { rowLocksOver } from '../../support/lock-code';
+import { expectAtMostStatements, recordStatements } from '../statement-log';
 
 // Formula 1 from the feed (#2045) against real Postgres: a Grand Prix weekend lands on its Season
 // slot with only the sessions its league plays as Rounds, and the feed's race results land on the
@@ -253,12 +254,12 @@ describe('A root admin\'s race result on a synced Formula 1 race (#3284)', () =>
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.IN_PROGRESS } });
     const providerRowId = await providerRowIdOf(SYNCED_PROVIDER_CODE);
     /** One score sync sending the race official, with each driver's place. */
-    const tick = (norrisPlace: number, leclercPlace: number) => viaJobHandler(async () => publishLiveScoreUpdate(
+    const tick = (norrisPlace: number, leclercPlace: number) => viaJobHandler(() => integrationJobUnitOfWork().run(() => publishLiveScoreUpdate(
       { category: 'RACE', externalEventId: 'f1-1108', sessions: [{ providerSessionId: '5503', sessionType: 'Race', startsAt: RACE_START.toISOString(), isOfficial: true, runners: [runner('31', norrisPlace), runner('32', leclercPlace)] }] },
       // The event the scores job names, as the score sync resolves the feed's id for it.
       { sportEventId: event.id },
       { now: () => new Date(), ports: integrationAdapters(prisma), providerCode: SYNCED_PROVIDER_CODE, providerRowId, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() },
-    ));
+    )));
     const admin = await createTestUser({ isRootAdmin: true });
     const enter = (sportEventParticipantId: string, payload: Record<string, unknown>, roundNumber = 1) => getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/rounds/${String(roundNumber)}/race-results/${sportEventParticipantId}`, headers: admin.headers, payload });
     const act = (overrideId: string, action: 'removal' | 'keep') => getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${overrideId}/${action}`, headers: { authorization: `Bearer ${admin.accessToken}` } });
@@ -290,6 +291,19 @@ describe('A root admin\'s race result on a synced Formula 1 race (#3284)', () =>
     await expect(findingsOf(override.id)).resolves.toEqual([{ kind: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, status: ProviderSyncFindingStatus.OPEN }]);
     const same = await enter(norris.id, { status: GameSideStatus.DISQUALIFIED, position: null, note: 'Again.' });
     expect([same.statusCode, same.json<{ error: { code: string } }>().error.code]).toEqual([409, 'ADMIN_OVERRIDE_SAME_AS_FEED']);
+  });
+
+  it('reads a synced race\'s results and settled slots once and takes the event\'s lock once when a root admin enters a driver\'s result, with no read of the results after the write (#3731)', async () => {
+    const { norris, tick, enter } = await syncedRace();
+    await tick(1, 2);
+
+    const { result, statements } = await recordStatements(() => enter(norris.id, { status: GameSideStatus.FINISHED, position: 2, note: 'A time penalty dropped him to second.' }));
+
+    expect(result.statusCode).toBe(200);
+    // The entry's lock, before the reads it protects; the write under it takes no second one.
+    expect(statements.filter(({ sql }) => sql.includes('FROM "sport_events" WHERE id = $1::uuid FOR NO KEY UPDATE'))).toHaveLength(1);
+    // The settled slots are read once, and the side result's id comes back from the write: 89 statements before #3731.
+    expectAtMostStatements(statements, 77);
   });
 
   it('gives the race its new results version with a root admin\'s result, and none for a feed tick that leaves the corrected driver as entered (#3113)', async () => {

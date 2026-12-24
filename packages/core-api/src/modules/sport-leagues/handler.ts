@@ -223,8 +223,12 @@ export function buildSportLeagueHandlers(
     },
 
     createTestSlot: async (request: FastifyRequest<SportLeagueParams & { Body: CreateTestSlotRequest }>, reply: FastifyReply) => {
-      const { startsAt, endsAt, ...input } = request.body;
-      const slot = await sportLeagues.createTestSlot(request.params.sportLeagueId, { ...input, startsAt: new Date(startsAt), endsAt: endsAt === undefined ? null : new Date(endsAt) });
+      const { start, end, ...input } = request.body;
+      const slot = await sportLeagues.createTestSlot(request.params.sportLeagueId, {
+        ...input,
+        start: { at: new Date(start.at), precision: start.precision },
+        end: end === undefined ? null : { at: new Date(end.at), precision: end.precision },
+      });
       return reply.status(201).send({ slot: mapSportLeagueSeasonSlotToDto(slot) } satisfies SportLeagueSeasonSlotResponse);
     },
 

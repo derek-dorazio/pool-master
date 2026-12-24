@@ -5,6 +5,7 @@
 import { testSlotName } from '@poolmaster/shared/display-strings';
 import type { Prisma } from '@prisma/client';
 import type {
+  ContestLeaderboardInputVersions,
   ContestAlreadyRunning,
   ContestSameFormatRunning,
   ContestCreate,
@@ -159,7 +160,7 @@ function contestsRunBySeasonSlotWhere(slot: { id: string; sportLeagueSeasonId: s
  * How many contests match, and how many leagues hold one of them, in two counts: a root admin
  * consequence's `ContestReach` (#3300), by the where the job that does the work reads by.
  */
-export async function contestReachOf(prisma: Pick<RepositoryClient, 'contest' | 'league'>, where: Prisma.ContestWhereInput): Promise<ContestReach> {
+async function contestReachOf(prisma: Pick<RepositoryClient, 'contest' | 'league'>, where: Prisma.ContestWhereInput): Promise<ContestReach> {
   const [contests, leagues] = await Promise.all([
     prisma.contest.count({ where }),
     prisma.league.count({ where: { contests: { some: where } } }),
@@ -170,6 +171,45 @@ export async function contestReachOf(prisma: Pick<RepositoryClient, 'contest' | 
 /** A status filter as a where on a contest's status: empty when it names no status. */
 export class PrismaContestRepository implements ContestRepository {
   constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
+
+  async findLeaderboardInputVersions(contestIds: readonly string[]): Promise<ContestLeaderboardInputVersions[]> {
+    if (contestIds.length === 0) return [];
+    // One statement: joined, not one read per relation, so the key costs the same for every board.
+    const rows = await this.prisma.contest.findMany({
+      relationLoadStrategy: 'join',
+      where: { id: { in: [...contestIds] } },
+      select: {
+        id: true,
+        updatedAt: true,
+        _count: { select: { entries: true } },
+        entries: { select: { updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 1 },
+        entryStandings: { select: { updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 1 },
+        seasonSlots: {
+          select: {
+            entrySlots: { select: { updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 1 },
+            entrySlotStandings: { select: { updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 1 },
+            seasonSlot: { select: { eventSlot: { select: { sportEvent: { select: { id: true, resultsVersion: true, scheduleVersion: true } } } } } },
+          },
+        },
+      },
+    });
+    const latest = (times: readonly Date[]): Date | null => times.reduce<Date | null>((max, at) => (max === null || at > max ? at : max), null);
+    return rows.map((row) => ({
+      contestId: row.id,
+      contestUpdatedAt: row.updatedAt,
+      entryCount: row._count.entries,
+      latestEntryUpdatedAt: row.entries[0]?.updatedAt ?? null,
+      latestEntrySlotUpdatedAt: latest(row.seasonSlots.flatMap(({ entrySlots }) => entrySlots.map(({ updatedAt }) => updatedAt))),
+      latestStandingUpdatedAt: latest([
+        ...row.entryStandings.map(({ updatedAt }) => updatedAt),
+        ...row.seasonSlots.flatMap(({ entrySlotStandings }) => entrySlotStandings.map(({ updatedAt }) => updatedAt)),
+      ]),
+      events: [...new Map(row.seasonSlots.flatMap(({ seasonSlot }) => {
+        const event = seasonSlot.eventSlot?.sportEvent;
+        return event === undefined ? [] : [[event.id, { sportEventId: event.id, resultsVersion: event.resultsVersion, scheduleVersion: event.scheduleVersion }] as const];
+      })).values()],
+    }));
+  }
 
   async findById(id: string): Promise<Contest | null> {
     return memoizedRead(this.prisma, `${ReadMemoKey.contest}${id}`, async () => {
@@ -389,6 +429,10 @@ export class PrismaContestRepository implements ContestRepository {
 
   async countCoveringSeasonSlot(slot: SeasonSlotOfSeason, statuses: readonly ContestStatus[]): Promise<ContestReach> {
     return this.reachOf(contestsRunBySeasonSlotWhere({ id: slot.seasonSlotId, sportLeagueSeasonId: slot.sportLeagueSeasonId }, statuses));
+  }
+
+  async countOnEvent(sportEventId: string, statuses: readonly ContestStatus[]): Promise<ContestReach> {
+    return this.reachOf({ status: { in: [...statuses] }, seasonSlots: { some: { seasonSlot: { eventSlot: { sportEventId } } } } });
   }
 
   async countFinishingWithSeasonSlot(slot: SeasonSlotOfSeason, statuses: readonly ContestStatus[]): Promise<SlotFinishReach> {

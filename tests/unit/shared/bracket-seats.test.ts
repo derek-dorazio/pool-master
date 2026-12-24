@@ -17,6 +17,17 @@ function seat(slotId: string, seedGroupId: string, seed: number, matchNumber: nu
   return { seatId: `${slotId}-${seedGroupId}-${String(seed)}`, slotId, seedGroupId, seed, matchNumber, startingSideNumber, participantId: null, teamSetAt: null };
 }
 
+/** An unseeded seat (#3695): a match place with no seed and no group, whose team each Season's bracket names. */
+function unseeded(slotId: string, matchNumber: number | null, startingSideNumber: number | null): BracketSeat {
+  return { seatId: `${slotId}-unseeded-${String(matchNumber)}-${String(startingSideNumber)}`, slotId, seedGroupId: null, seed: null, matchNumber, startingSideNumber, participantId: null, teamSetAt: null };
+}
+
+function itemOf<T>(items: readonly T[], index: number): T {
+  const item = items[index];
+  if (item === undefined) throw new Error(`No item ${String(index)}.`);
+  return item;
+}
+
 /** A first round of `group` seeded by pairs, match n holding `pairs[n - 1]` (better seed on side 1), from match `first`. */
 function pairs(slotId: string, group: string, seeds: ReadonlyArray<readonly [number, number]>, first = 1): BracketSeat[] {
   return seeds.flatMap(([top, bottom], index) => [seat(slotId, group, top, first + index, 1), seat(slotId, group, bottom, first + index, 2)]);
@@ -25,7 +36,7 @@ function pairs(slotId: string, group: string, seeds: ReadonlyArray<readonly [num
 /** Each match as `slot#n -> slot#n/side` (or `-> final`/`-> unlinked`), with its seeds `group:seed` by side or `_` for a fed side. */
 function described(matches: readonly SeatedBracketMatch[]): string[] {
   return matches.map((match) => {
-    const sides = match.sides.map((side) => (side.seat === null ? '_' : `${side.seat.seedGroupId}:${String(side.seat.seed)}`)).join(' v ');
+    const sides = match.sides.map((side) => (side.seat === null ? '_' : side.seat.seed === null ? 'unseeded' : `${side.seat.seedGroupId}:${String(side.seat.seed)}`)).join(' v ');
     const to = match.advancesTo === null ? 'none' : `${match.advancesTo.slotId}#${String(match.advancesTo.matchNumber)}/${String(match.advancesTo.sideNumber)}`;
     const loserTo = match.loserAdvancesTo === null ? '' : `, loser -> ${match.loserAdvancesTo.slotId}#${String(match.loserAdvancesTo.matchNumber)}/${String(match.loserAdvancesTo.sideNumber)}`;
     return `${match.slotId}#${String(match.matchNumber)} ${sides} -> ${to}${loserTo}`;
@@ -66,6 +77,38 @@ describe('bracketFromSeats', () => {
       'LCS#1 _ v _ -> WS#1/1', 'LCS#2 _ v _ -> WS#1/2',
       'WS#1 _ v _ -> none',
     ]);
+  });
+
+  it('feeds a bye round from a first round of unseeded places, each seed meeting a first-round winner, as a 48-team tournament with 16 seeds plays (#3695)', () => {
+    const slots = [slot('R1', SlotKind.ROUND_OF_64), slot('R2', SlotKind.ROUND_OF_32), slot('R3', SlotKind.ROUND_OF_16), slot('F', SlotKind.FINAL)];
+    const seats = [
+      unseeded('R1', 1, 1), unseeded('R1', 1, 2), unseeded('R1', 2, 1), unseeded('R1', 2, 2),
+      unseeded('R1', 3, 1), unseeded('R1', 3, 2), unseeded('R1', 4, 1), unseeded('R1', 4, 2),
+      seat('R2', 'N', 1, 1, 1), seat('R2', 'N', 4, 2, 1), seat('R2', 'N', 3, 3, 1), seat('R2', 'N', 2, 4, 1),
+    ];
+
+    const { matches, problems } = bracketFromSeats(slots, seats);
+
+    expect(problems).toEqual([]);
+    expect(described(matches)).toEqual([
+      'R1#1 unseeded v unseeded -> R2#1/2', 'R1#2 unseeded v unseeded -> R2#2/2', 'R1#3 unseeded v unseeded -> R2#3/2', 'R1#4 unseeded v unseeded -> R2#4/2',
+      'R2#1 N:1 v _ -> R3#1/1', 'R2#2 N:4 v _ -> R3#1/2', 'R2#3 N:3 v _ -> R3#2/1', 'R2#4 N:2 v _ -> R3#2/2',
+      'R3#1 _ v _ -> F#1/1', 'R3#2 _ v _ -> F#1/2',
+      'F#1 _ v _ -> none',
+    ]);
+  });
+
+  it('sends a play-in winner to an unseeded main-round place opposite a seed, which plays on unseeded (#3695)', () => {
+    const slots = [slot('FR', SlotKind.PLAY_IN), slot('QF', SlotKind.QUARTERFINAL), slot('F', SlotKind.FINAL)];
+    const place = unseeded('QF', 1, 2);
+    const links = [toSeat('FR', 1, PlayInOutcome.WINNER, place.seatId)];
+    const seats = [lineless('FR', 1, 1, 'p1'), lineless('FR', 1, 2, 'p2'), seat('QF', 'N', 1, 1, 1), place, seat('QF', 'N', 2, 2, 1), seat('QF', 'N', 3, 2, 2)];
+
+    const { matches, problems } = bracketFromSeats(slots, seats, links);
+
+    expect(problems).toEqual([]);
+    expect(described(matches)).toEqual(['QF#1 N:1 v unseeded -> F#1/1', 'QF#2 N:2 v N:3 -> F#1/2', 'F#1 _ v _ -> none', 'FR#1 unseeded v unseeded -> QF#1/2']);
+    expect(playInSeedOf(itemOf(seats, 0), seats, links)).toBeNull();
   });
 
   it('leaves a reseeded postseason unlinked, counting the byes that wait out the first round among the next round\'s entrants', () => {
@@ -160,9 +203,27 @@ describe('bracketFromSeats', () => {
       expect(problems).toEqual([{ kind: 'SEAT_WITHOUT_MATCH', slotId: 'R2', matchNumber: null }]);
     });
 
-    it('names a main-round seat with no seed line, which only a play-in slot\'s seats may lack', () => {
-      const seedLess = { ...seat('R1', 'G', 2, 1, 2), seedGroupId: null, seed: null };
-      expect(bracketFromSeats([roundOne], [seat('R1', 'G', 1, 1, 1), seedLess]).problems).toEqual([{ kind: 'SEAT_WITHOUT_SEED_LINE', slotId: 'R1', matchNumber: 1 }]);
+    it('names a main-round seat with a group but no seed: a seat is seeded in its group, or unseeded with neither (#3695)', () => {
+      const groupOnly = { ...seat('R1', 'G', 2, 1, 2), seed: null };
+      expect(bracketFromSeats([roundOne], [seat('R1', 'G', 1, 1, 1), groupOnly]).problems).toEqual([{ kind: 'SEAT_WITHOUT_SEED_LINE', slotId: 'R1', matchNumber: 1 }]);
+    });
+
+    it('refuses an unseeded seat in a round whose winners are reseeded, which pairs them by seed (#3695)', () => {
+      const slots = [slot('R1', SlotKind.QUARTERFINAL, RESEEDED), slot('R2', SlotKind.SEMIFINAL, RESEEDED), slot('F', SlotKind.FINAL)];
+      const { problems } = bracketFromSeats(slots, [seat('R1', 'G', 1, 1, 1), unseeded('R1', 1, 2), ...pairs('R1', 'G', [[2, 7], [3, 6], [4, 5]], 2)]);
+      expect(problems).toEqual([{ kind: 'UNSEEDED_SEAT_IN_RESEEDED_ROUND', slotId: 'R1', matchNumber: 1 }]);
+    });
+
+    it('refuses an unseeded seat in a round a reseeded round leads into, whose pairings are made by seed (#3695)', () => {
+      const slots = [slot('R1', SlotKind.QUARTERFINAL, RESEEDED), slot('R2', SlotKind.SEMIFINAL), slot('F', SlotKind.FINAL)];
+      const { problems } = bracketFromSeats(slots, [...pairs('R1', 'G', [[3, 6], [4, 5]]), unseeded('R2', 1, 1), seat('R2', 'G', 1, 2, 1)]);
+      expect(problems).toEqual([{ kind: 'UNSEEDED_SEAT_IN_RESEEDED_ROUND', slotId: 'R2', matchNumber: 1 }]);
+    });
+
+    it('names an unseeded seat that starts on no match: nothing would place it (#3695)', () => {
+      const slots = [roundOne, slot('R2', SlotKind.SEMIFINAL)];
+      const { problems } = bracketFromSeats(slots, [...pairs('R1', 'G', [[1, 4], [2, 3]]), unseeded('R2', null, null), seat('R2', 'G', 5, 1, 1)]);
+      expect(problems).toEqual([{ kind: 'SEAT_WITHOUT_MATCH', slotId: 'R2', matchNumber: null }]);
     });
 
     it('names a first-round side no seat holds', () => {
@@ -194,14 +255,14 @@ describe('bracketFromSeats with play-in links (10h.2f.2)', () => {
     expect(problems).toEqual([]);
     expect(described(matches)).toEqual([
       'SF#1 ALL:1 v ALL:4 -> F#1/1', 'SF#2 ALL:2 v ALL:3 -> F#1/2', 'F#1 _ v _ -> none',
-      'PI#1 null:null v null:null -> SF#1/2', 'PI#2 null:null v null:null -> SF#2/2',
+      'PI#1 unseeded v unseeded -> SF#1/2', 'PI#2 unseeded v unseeded -> SF#2/2',
     ]);
     // A seat with no seed line names no group, so the play-in match is in none.
     expect(matches.filter((match) => match.slotId === 'PI').map((match) => match.seedGroupIds)).toEqual([[], []]);
   });
 
   it('leaves a play-in match unlinked while no link names it, and adds nothing for a play-in slot with no seats and no links', () => {
-    expect(described(bracketFromSeats(slots, [...firstFour, ...main], firstFourLinks.slice(0, 1)).matches).slice(-1)).toEqual(['PI#2 null:null v null:null -> none']);
+    expect(described(bracketFromSeats(slots, [...firstFour, ...main], firstFourLinks.slice(0, 1)).matches).slice(-1)).toEqual(['PI#2 unseeded v unseeded -> none']);
     expect(bracketFromSeats(slots, main, []).matches.some((match) => match.slotId === 'PI')).toBe(false);
   });
 
@@ -212,7 +273,7 @@ describe('bracketFromSeats with play-in links (10h.2f.2)', () => {
 
     expect(problems).toEqual([]);
     expect(described(matches).slice(3)).toEqual([
-      'PI#1 null:null v null:null -> SF#1/2, loser -> PI#3/2', 'PI#2 null:null v null:null -> PI#3/1', 'PI#3 _ v _ -> SF#2/2',
+      'PI#1 unseeded v unseeded -> SF#1/2, loser -> PI#3/2', 'PI#2 unseeded v unseeded -> PI#3/1', 'PI#3 _ v _ -> SF#2/2',
     ]);
   });
 

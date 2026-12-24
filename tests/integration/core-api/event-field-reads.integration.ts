@@ -28,11 +28,17 @@ import {
   asRootAdminRequest,
   integrationSyncFindings,
   integrationEventDerivations,
+  viaRootAdminWriteRoute,
+  viaScoreSyncUnit,
 } from '../helpers';
 import { recordStatements, statementCounts, statementParams, statementsOn, StatementVerb, type RecordedStatement } from '../statement-log';
 import { freshEventEdition } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
 import { passReadCacheTtl, restoreReadCacheClock } from '../../support/read-cache-clock';
+import { createEventFieldCache } from '../../../packages/core-api/src/modules/events/event-field-cache';
+import { createStrokePlayResultService } from '../../../packages/core-api/src/modules/events/wiring';
+import { TEST_DATA_SOURCE } from '../../support/fed-facts';
+import { calledVia } from '../../support/in-memory-background-jobs';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { linkTestSlot } from '../../support/test-slots';
@@ -174,6 +180,21 @@ describe('An event\'s field', () => {
 
     expect(fieldReads(shared.statements)).toHaveLength(1);
     expect(fieldReads(afterTtl.statements)).toHaveLength(1);
+  });
+
+  it('is read afresh on another task within 30 seconds once a score written there moves the event\'s results version, so the field shows what the board shows', async () => {
+    const { event, ana } = await golfEvent();
+    // Another API task: a cache of its own, which the write below never forgets.
+    const otherTask = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), createEventFieldCache(process.env), integrationSyncFindings());
+    const anaOf = async () => (await otherTask.listCachedEventParticipants(event.id)).find((row) => row.entry.id === ana.id)?.standing;
+
+    expect(await anaOf()).toMatchObject({ scoreToPar: -6, total: 138 });
+    // A root admin's correction of her first round, saved as the score save writes it: the standing
+    // is worked out and the event gets a new results version (#3113).
+    await calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminWriteRoute, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit })
+      .updateRoundScore(event.id, 1, ana.id, { strokes: 66, scoreToPar: -6 }, TEST_DATA_SOURCE);
+
+    expect(await anaOf()).toMatchObject({ scoreToPar: -8, total: 136 });
   });
 
   it('is read afresh as soon as an admin write to the event answers, so the next poll shows the change', async () => {

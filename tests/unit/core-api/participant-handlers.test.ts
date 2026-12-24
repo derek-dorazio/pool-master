@@ -43,30 +43,13 @@ function service(overrides: Partial<ParticipantService> = {}) {
 const handlersOver = (fake: ReturnType<typeof service>) => createParticipantHandlers(stubInstance(ParticipantService, fake));
 
 describe('participant search', () => {
-  it('refuses a list with neither a sport nor a long enough search term with 400 SEARCH_TERM_REQUIRED', async () => {
+  it('lists the named sport league\'s catalog', async () => {
     const fake = service();
 
-    const reply = await callHandler(handlersOver(fake).searchParticipants, stubRequest({ query: { q: 'a' } }));
+    const reply = await callHandler(handlersOver(fake).searchParticipants, stubRequest({ query: { sportLeagueId: 'pga' } }));
 
-    expect(reply).toMatchObject({ statusCode: 400, body: { error: { code: 'SEARCH_TERM_REQUIRED' } } });
-    expect(fake.search).not.toHaveBeenCalled();
-  });
-
-  it('searches a sport\'s catalog by its trimmed term and status', async () => {
-    const fake = service();
-
-    const reply = await callHandler(handlersOver(fake).searchParticipants, stubRequest({ query: { q: '  scottie ', sportLeagueId: 'pga' } }));
-
-    expect(fake.search).toHaveBeenCalledWith({ query: 'scottie', filters: { sportLeagueId: 'pga' } });
+    expect(fake.search).toHaveBeenCalledWith({ sportLeagueId: 'pga' });
     expect(reply.body).toMatchObject({ participants: [{ id: 'p1' }] });
-  });
-
-  it('searches every sport by a long enough term alone', async () => {
-    const fake = service();
-
-    await callHandler(handlersOver(fake).searchParticipants, stubRequest({ query: { q: 'scottie' } }));
-
-    expect(fake.search).toHaveBeenCalledWith({ query: 'scottie', filters: { sportLeagueId: undefined } });
   });
 });
 

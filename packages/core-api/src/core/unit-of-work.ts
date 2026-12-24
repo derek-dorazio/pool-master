@@ -25,6 +25,40 @@ interface UnitOfWorkScope {
   readonly kept: Array<() => Promise<unknown>>;
   /** Savepoints open on the transaction now: more than enclose the running code means two run at once. */
   savepointsOpen: number;
+  /** The row locks the unit holds, by table and row id, at the strongest strength taken (`RowLocks`, #3731). */
+  readonly rowLocksHeld: Map<string, RowLockStrength>;
+}
+
+/**
+ * Postgres's row lock strengths, weakest first: each blocks every lock the ones below it block,
+ * and more. A unit holding a row at one strength holds it at every weaker one.
+ */
+export enum RowLockStrength {
+  KEY_SHARE = 1,
+  SHARE = 2,
+  NO_KEY_UPDATE = 3,
+  UPDATE = 4,
+}
+
+/**
+ * Of `ids` in `table`, the rows the open unit of work does not yet hold at `strength` or stronger,
+ * in the order given (#3731): taking a lock the unit holds is a no-op to the database, so `RowLocks`
+ * skips the round trip. With no unit open, every id: `RowLocks` refuses to lock there anyway.
+ */
+export function rowLocksNotHeld(table: string, ids: readonly string[], strength: RowLockStrength): string[] {
+  const held = scope.getStore()?.rowLocksHeld;
+  if (held === undefined) return [...ids];
+  return ids.filter((id) => (held.get(`${table}:${id}`) ?? 0) < strength);
+}
+
+/** Records that the open unit of work now holds these rows of `table` at `strength`, keeping a stronger lock it held. */
+export function rememberRowLocks(table: string, ids: readonly string[], strength: RowLockStrength): void {
+  const held = scope.getStore()?.rowLocksHeld;
+  if (held === undefined) return;
+  for (const id of ids) {
+    const key = `${table}:${id}`;
+    if ((held.get(key) ?? 0) < strength) held.set(key, strength);
+  }
 }
 
 const scope = new AsyncLocalStorage<UnitOfWorkScope>();
@@ -51,8 +85,8 @@ const savepointDepth = new AsyncLocalStorage<number>();
 
 /**
  * Set inside `writesCommitOneByOne`: work whose writes each commit alone, as every write did before
- * #3005. Each use names its reason: a batch loop whose every batch is one statement, a claim and a
- * mark around an outside call, or work not yet split (naming the ticket that splits it).
+ * #3005. Each use names its reason: a batch loop whose every batch is one statement, or a claim
+ * and a mark around an outside call. No job runs this way: each fetches, then writes in one unit.
  */
 const oneByOne = new AsyncLocalStorage<string>();
 
@@ -199,21 +233,11 @@ export function afterUnitOfWork(hook: () => void): void {
 
 /**
  * Runs `work` with each write committing on its own, as before #3005: for a batch loop whose every
- * batch is one statement, for claims and marks around a call that leaves the process, and for a
- * job not yet split into fetch, then one unit of work. `reason` says which, and names the ticket
- * that splits it where there is one. A unit of work opened inside still holds its own writes.
+ * batch is one statement, and for claims and marks around a call that leaves the process.
+ * `reason` says which. A unit of work opened inside still holds its own writes.
  */
 export function writesCommitOneByOne<T>(reason: string, work: () => T): T {
   return oneByOne.run(reason, () => scope.exit(work));
-}
-
-/**
- * A write a read may make (#3005's named exception): a store of what it derived from committed
- * rows, such as a stale leaderboard it computed again. Inside a unit of work it joins it; in a GET,
- * each of its writes commits alone. `reason` names what it stores.
- */
-export function storeFromRead<T>(reason: string, work: () => T): T {
-  return scope.getStore() ? work() : writesCommitOneByOne(reason, work);
 }
 
 /**
@@ -247,6 +271,8 @@ export async function mayFailOnConstraint<T>(work: () => Promise<T>): Promise<T>
     await outsideQueryUsage(async () => { await open.tx.$executeRaw`SAVEPOINT may_fail_on_constraint`; });
     const hooksBefore = open.afterCommit.length;
     const restoreReads = readMemoMark();
+    // Postgres releases a lock taken inside a savepoint rolled back to, so the unit forgets it too (#3731).
+    const locksBefore = new Map(open.rowLocksHeld);
     try {
       const result = await savepointDepth.run(depth + 1, work);
       await outsideQueryUsage(async () => { await open.tx.$executeRaw`RELEASE SAVEPOINT may_fail_on_constraint`; });
@@ -256,6 +282,8 @@ export async function mayFailOnConstraint<T>(work: () => Promise<T>): Promise<T>
       await outsideQueryUsage(async () => { await open.tx.$executeRaw`ROLLBACK TO SAVEPOINT may_fail_on_constraint`; });
       open.afterCommit.splice(hooksBefore);
       restoreReads();
+      open.rowLocksHeld.clear();
+      for (const [key, strength] of locksBefore) open.rowLocksHeld.set(key, strength);
       throw error;
     }
   } finally {
@@ -300,7 +328,7 @@ export async function unitOfWork<T>(client: PrismaClient, work: () => Promise<T>
         // reads no data, so a request's query count leaves it out. A Prisma query runs when it is
         // awaited, so the await sits inside the uncounted scope.
         await outsideQueryUsage(async () => { await tx.$queryRaw`SELECT set_config('lock_timeout', ${`${limits.lockTimeoutMs}ms`}, true)`; });
-        return scope.run({ tx, afterCommit: hooks, afterEnd: ended, kept, savepointsOpen: 0 }, work);
+        return scope.run({ tx, afterCommit: hooks, afterEnd: ended, kept, savepointsOpen: 0, rowLocksHeld: new Map() }, work);
       },
       { timeout: limits.timeoutMs, maxWait: limits.maxWaitMs },
     );
@@ -380,8 +408,7 @@ export function unitOfWorkClient(base: PrismaClient, writes: 'refuse' | 'allow')
           if (typeof work === 'function') {
             const run = work as (tx: Prisma.TransactionClient) => Promise<unknown>;
             if (open) return run(open.tx);
-            // The route's limits, whoever calls: a job that still commits each write
-            // (`JOB_COMMITS_EACH_WRITE`) gets them too, until #3005 gives it a unit of its own.
+            // The route's limits, whoever calls: no job reaches here, as each runs in its own unit.
             return unitOfWork(target, () => run((scope.getStore() as UnitOfWorkScope).tx), {
               timeoutMs: options?.timeout ?? ROUTE_UNIT_OF_WORK.timeoutMs,
               maxWaitMs: options?.maxWait ?? ROUTE_UNIT_OF_WORK.maxWaitMs,
