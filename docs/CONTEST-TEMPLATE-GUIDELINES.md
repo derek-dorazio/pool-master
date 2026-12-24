@@ -76,7 +76,7 @@ They come from the owner's league-by-league template review of November 2026.
   round win. Each pair says its scope in its name ("1 team each, full tournament, ...",
   "1 team each, knockout, ..."). A third-place play-off scores nothing in either.
 - **A team that is out stays dealt.** In a full-tournament sweepstake a team out in the groups
-  simply stops scoring; its entry shows no pick on the knockout's board.
+  simply stops scoring; its entry shows no pick and no score on the knockout's board.
 - **A slate of one-off postseason games** (bowl games) *(checked)*: Straight up alone, one point
   per win, each game its own final. Never the league's default: its playoff keeps that. A
   regular-season week gets none: weeks are for pick'em and survivor.
