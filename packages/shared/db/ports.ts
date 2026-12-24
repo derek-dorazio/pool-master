@@ -726,6 +726,18 @@ export interface ParticipantRepository {
    * its test participants: best rank first, unranked last, then by name. Never paged.
    */
   findBySportLeague(sportLeagueId: string, testData?: boolean): Promise<Participant[]>;
+  /**
+   * Who a field of an event in this Season may take (#3715): `findBySportLeague`'s participants, in
+   * its order, less each player whose roster row in the Season is at a position no field picks
+   * (`SportLeaguePosition.isFieldEligible`). One read.
+   */
+  findFieldCandidates(input: { sportLeagueId: string; sportLeagueSeasonId: string; testData: boolean }): Promise<Participant[]>;
+  /**
+   * Of these participants, each `findFieldCandidates` leaves out as no field's (#3715): the ones whose
+   * roster row in the Season is at a position no field picks. One read, by the same rule, so the
+   * candidates list and the add-to-field refusal cannot drift.
+   */
+  findNotPickable(input: { sportLeagueSeasonId: string; participantIds: readonly string[] }): Promise<string[]>;
   /** Re-ranks participants of the sport league, all or none. */
   updateRankings(sportLeagueId: string, rankings: readonly ParticipantRanking[]): Promise<void>;
   /** Rostered participants per sport league, test participants left out, for each id asked about (0 where none). */

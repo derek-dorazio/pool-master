@@ -167,8 +167,8 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       tags: TAGS,
       summary: 'Update a sport event',
       description: 'Edits an event\'s details and its automatic lifecycle hold, linked to a provider or not. Its dates are not editable: every event plays Season slots, and its dates are its slots\', which the sync writes (#2004, #2625); a startDate, endDate or tellMembers sent is not part of the request and is ignored. '
-        + 'On an event its league\'s sync keeps, a changed name or venue is a root admin\'s correction of the feed\'s (#3285): an AdminOverride on the event records it with the note, and the events sync holds the feed\'s differing value out until it agrees or the override is removed. A venue the feed sends none of is a fill, which the feed\'s first venue replaces. The name is offered only where the feed sets it (nameSetBy FEED). A name or venue sent as the event holds it is left alone and needs no note. A hand-made test event\'s name and venue are written as sent; a test event loaded as documents takes corrections as a synced event does (#3290). '
-        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED for a change of a synced event\'s name or venue without a note; 409 EVENT_NAME_SET_BY_COMPETITION or EVENT_NAME_SET_BY_SLOT_DEFINITION for a name the model sets; 409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR for a cleared venue of a synced event. Root admin only.',
+        + 'On an event its league\'s sync keeps, a changed name, venue or location is a root admin\'s correction of the feed\'s (#3285, #3710): an AdminOverride on the event records it with the note, and the events sync holds the feed\'s differing value out until it agrees or the override is removed. A venue or location the feed sends none of is a fill, which the feed\'s first one replaces. The name is offered only where the feed sets it (nameSetBy FEED). A name, venue or location sent as the event holds it is left alone and needs no note. A hand-made test event\'s name, venue and location are written as sent; a test event loaded as documents takes corrections as a synced event does (#3290). '
+        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED for a change of a synced event\'s name, venue or location without a note; 409 EVENT_NAME_SET_BY_COMPETITION or EVENT_NAME_SET_BY_SLOT_DEFINITION for a name the model sets; 409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR for a cleared venue or location of a synced event. Root admin only.',
       operationId: 'updateEvent',
       params: EVENT_PARAMS,
       body: schemaRef('UpdateSportEventRequest'),
@@ -321,11 +321,11 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Add participants to a sport event\'s field',
-      description: 'Any participants; ones already on the field are skipped. 422 TEST_PARTICIPANT_NOT_ON_TEST_SLOT for a test participant on an event the sync keeps: one joins only a test slot\'s event. Root admin only.',
+      description: 'Any participants; ones already on the field are skipped. 422 TEST_PARTICIPANT_NOT_ON_TEST_SLOT for a test participant on an event the sync keeps: one joins only a test slot\'s event. 409 FIELD_PARTICIPANT_NOT_PICKABLE for a player the event\'s Season roster holds at a position no field picks (#3715); nothing is added. Root admin only.',
       operationId: 'addEventParticipants',
       params: EVENT_PARAMS,
       body: schemaRef('AddSportEventParticipantsRequest'),
-      response: { 200: schemaRef('AddSportEventParticipantsResponse'), ...errors(401, 403, 404, 422) },
+      response: { 200: schemaRef('AddSportEventParticipantsResponse'), ...errors(401, 403, 404, 409, 422) },
     },
     handler: handler.addEventParticipants,
   });

@@ -553,7 +553,8 @@
     "toBracketLeaderboardSnapshotResponse": "epic #3089: #3115: toBracketLeaderboardReadResponse",
     "toPickEmLeaderboardSnapshotResponse": "epic #3089: #3115: toPickEmLeaderboardReadResponse",
     "toSurvivorLeaderboardSnapshotResponse": "epic #3089: #3115: toSurvivorLeaderboardReadResponse",
-    "rebuildsBoards": "epic #3089: #3687: FieldRowStatusConsequence.boardsShowingIt (boards are computed on read)"
+    "rebuildsBoards": "epic #3089: #3687: FieldRowStatusConsequence.boardsShowingIt (boards are computed on read)",
+    "notEligible": "epic #3715: #3715: RosterSyncCounts.notPlaced"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1107,5 +1108,6 @@
   "toBracketLeaderboardSnapshotResponse": 0,
   "toPickEmLeaderboardSnapshotResponse": 0,
   "toSurvivorLeaderboardSnapshotResponse": 0,
-  "rebuildsBoards": 0
+  "rebuildsBoards": 0,
+  "notEligible": 0
 }

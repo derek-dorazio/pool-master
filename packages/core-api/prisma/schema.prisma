@@ -798,6 +798,7 @@ enum PrismaAdminOverrideFact {
   RACE_RESULT
   FIELD_ROW_PLACE
   GAME_PLAYER_STAT
+  EVENT_LOCATION
 }
 
 /// Whether the admin filled in a value the feed did not state, or corrected one it did (#3281).
@@ -3218,8 +3219,9 @@ model Participant {
 }
 
 /// A player's roster row (#2025, plan §4): one per Season and player, naming their team and their
-/// position in that Season. Written by the roster sync, which keeps only field-eligible
-/// positions and never deletes a player missing from the feed; it updates their team and position
+/// position in that Season. Written by the roster sync for every player whose code names a
+/// position, pickable or not (#3715: `SportLeaguePosition.isFieldEligible` decides only what a
+/// field offers), and which never deletes a player missing from the feed; it updates their team and position
 /// and when the feed last listed them. No trade history is kept. Every key runs through the
 /// sport league, so the player and their position are one league's, and the team through the
 /// Season, so it is one of the row's own Season's teams (#2337).
@@ -4744,8 +4746,9 @@ model SportEvent {
   /// Held by a root admin's override of EVENT_VENUE while one stands (#3285).
   /// Source: FEED (the provider event's venue) | ADMIN (test events, override EVENT_VENUE). Write: SYNCED.
   venue                   String?                        @db.VarChar(500)
-  /// No sync writes it.
-  /// Source: ADMIN (test events, event edit). Write: UPDATED.
+  /// Where the event is played, as its feed states it (a town, a region, a country), one string the
+  /// adapter maps (#3710). Held by a root admin's override of EVENT_LOCATION while one stands.
+  /// Source: FEED (the provider event's location) | ADMIN (test events, override EVENT_LOCATION). Write: SYNCED.
   location                String?                        @db.VarChar(500)
   /// Source: COMPUTED (`eventDatesFromSlots`, from its Season slots' dates). Write: SYNCED.
   startDate               DateTime                       @map("start_date") @db.Timestamptz

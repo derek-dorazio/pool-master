@@ -10,7 +10,7 @@ import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/sr
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
 import { SyncTick } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
-import { zErrorEnvelope, zSportEventResponse } from '@poolmaster/contract/sdk/schemas';
+import { zAdminOverrideResponse, zErrorEnvelope, zSportEventResponse } from '@poolmaster/contract/sdk/schemas';
 import { mapSportEventToDto } from '../../../packages/core-api/src/mappers/sport-events.mapper';
 import { createTestUser, getApp, withoutJsonBodyHeaders, cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices, endJobAnswer, integrationAdapters, integrationEmailOutboxDeps, integrationTiers, integrationPlayerFieldRows, integrationEventFieldCache, integrationEventDerivations, integrationBoxScoreScoring, integrationJobUnitOfWork, integrationSlotResettles, integrationLockTimes } from '../helpers';
 import { heldHere } from '../../support/job-locks';
@@ -84,14 +84,14 @@ function tourEvent(tour: string, year: number, shiftDays = 0, name = `${tour} Op
   const startDate = new Date(Date.UTC(year, 5, 10, 12) + shiftDays * DAY);
   const endDate = new Date(Date.UTC(year, 5, 13, 12) + shiftDays * DAY);
   const externalId = tourEventId(tour, year);
-  return { externalId, idKind: ProviderEventIdKind.EVENT, name, venue: 'Course', startDate, end: { at: endDate, precision: StartPrecision.DATE_TIME }, rounds: 4, providerSlots: [{ place: vendor(externalId), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate, endsAtPrecision: StartPrecision.DATE_TIME }] };
+  return { externalId, idKind: ProviderEventIdKind.EVENT, name, venue: 'Course', location: 'Monterey, California, United States', startDate, end: { at: endDate, precision: StartPrecision.DATE_TIME }, rounds: 4, providerSlots: [{ place: vendor(externalId), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate, endsAtPrecision: StartPrecision.DATE_TIME }] };
 }
 
-function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string | null; dropped?: boolean; format?: CompetitionFormat } = { shiftDays: 0 }, emailConfig = { rescheduleNoticeGapHours: 24 }) {
+function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string | null; location?: string | null; dropped?: boolean; format?: CompetitionFormat } = { shiftDays: 0 }, emailConfig = { rescheduleNoticeGapHours: 24 }) {
   const prisma = getAppPrisma();
   const listSeasonEvents = jest.fn(async (sportLeagueId: string, providerSeasonId: string) => {
     const league = await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId } });
-    const listed = { ...tourEvent(league.name, Number(providerSeasonId), feed.shiftDays, feed.name), ...(feed.venue !== undefined && { venue: feed.venue }), ...(feed.format !== undefined && { format: feed.format }) };
+    const listed = { ...tourEvent(league.name, Number(providerSeasonId), feed.shiftDays, feed.name), ...(feed.venue !== undefined && { venue: feed.venue }), ...(feed.location !== undefined && { location: feed.location }), ...(feed.format !== undefined && { format: feed.format }) };
     // A feed that dropped the tournament lists another in its place, which no slot places.
     return feed.dropped === true ? [{ ...listed, externalId: `${listed.externalId}-other`, name: 'Other Open', providerSlots: [] }] : [listed];
   });
@@ -465,7 +465,7 @@ describe('a root admin\'s correction of a synced event\'s own name and venue mee
   const NOTE = 'The tour renamed it after the feed was cut.';
 
   /** A synced league's first event, released, with the scheduler that syncs it and a root admin. */
-  async function releasedSyncedEvent(feed: { shiftDays: number; name?: string; venue?: string | null }) {
+  async function releasedSyncedEvent(feed: { shiftDays: number; name?: string; venue?: string | null; location?: string | null }) {
     const synced = await golfLeague();
     const { scheduler } = buildScheduler(feed);
     await scheduler.runSweep();
@@ -476,7 +476,7 @@ describe('a root admin\'s correction of a synced event\'s own name and venue mee
     const patch = (payload: Record<string, unknown>) => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}`, headers: admin.headers, payload });
     const remove = (overrideId: string) => getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${overrideId}/removal`, headers: withoutJsonBodyHeaders(admin.headers) });
     const overrides = () => prisma.adminOverride.findMany({ where: { sportEventId: event.id }, select: { id: true, fact: true, kind: true, status: true, closeReason: true, heldFeedValueAt: true }, orderBy: { enteredAt: 'asc' } });
-    const stored = () => prisma.sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { name: true, venue: true } });
+    const stored = () => prisma.sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { name: true, venue: true, location: true } });
     return { synced, scheduler, event, admin, patch, remove, overrides, stored };
   }
 
@@ -541,6 +541,82 @@ describe('a root admin\'s correction of a synced event\'s own name and venue mee
     await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.SYNC_LEAGUE_EVENTS, payload: { path: ['sportLeagueId'], equals: unheld.synced.id } } })).resolves.toBe(queuedBefore + 1);
   });
 
+  it('writes the feed\'s location on the event it creates and on each move of it, and a feed that sends none leaves the stored one (#3710)', async () => {
+    const feed = { shiftDays: 0, location: undefined as string | null | undefined };
+    const { scheduler, stored } = await releasedSyncedEvent(feed);
+
+    expect((await stored()).location).toBe('Monterey, California, United States');
+
+    feed.location = 'Pebble Beach, California, United States';
+    await scheduler.runSweep();
+    expect((await stored()).location).toBe('Pebble Beach, California, United States');
+
+    feed.location = null;
+    await scheduler.runSweep();
+    expect((await stored()).location).toBe('Pebble Beach, California, United States');
+  });
+
+  it('holds a corrected location over the feed\'s moves as an open EVENT_LOCATION correction, and closes it as agreed once the feed sends the admin\'s location (#3710)', async () => {
+    const feed = { shiftDays: 0, location: undefined as string | null | undefined };
+    const { scheduler, patch, overrides, stored } = await releasedSyncedEvent(feed);
+
+    const corrected = await patch({ location: 'Carmel, California, United States', note: NOTE });
+    feed.location = 'Pebble Beach, California, United States';
+    await scheduler.runSweep();
+
+    expect(corrected.statusCode).toBe(200);
+    expect(zSportEventResponse.parse(corrected.json()).event.location).toBe('Carmel, California, United States');
+    expect((await stored()).location).toBe('Carmel, California, United States');
+    expect(await overrides()).toEqual([expect.objectContaining({ fact: AdminOverrideFact.EVENT_LOCATION, kind: AdminOverrideKind.CORRECTION, status: AdminOverrideStatus.OPEN, heldFeedValueAt: expect.any(Date) })]);
+
+    feed.location = 'Carmel, California, United States';
+    await scheduler.runSweep();
+
+    expect(await overrides()).toEqual([expect.objectContaining({ status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.FEED_AGREED })]);
+  });
+
+  it('enters a location the feed sends none for as a fill, which the feed\'s first location replaces, closing it as stated (#3710)', async () => {
+    const feed = { shiftDays: 0, location: null as string | null };
+    const { scheduler, patch, overrides, stored } = await releasedSyncedEvent(feed);
+
+    const filled = await patch({ location: 'Monterey, California', note: NOTE });
+    feed.location = 'Pebble Beach, California, United States';
+    await scheduler.runSweep();
+
+    expect(filled.statusCode).toBe(200);
+    expect(await overrides()).toEqual([expect.objectContaining({ fact: AdminOverrideFact.EVENT_LOCATION, kind: AdminOverrideKind.FILL, status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.FEED_STATED })]);
+    expect((await stored()).location).toBe('Pebble Beach, California, United States');
+  });
+
+  it('offers a location correction\'s removal as writing the feed\'s held location, and writes it back at once on removal (#3710)', async () => {
+    const feed = { shiftDays: 0, location: undefined as string | null | undefined };
+    const { scheduler, patch, overrides, stored, remove, admin } = await releasedSyncedEvent(feed);
+    await patch({ location: 'Carmel, California', note: NOTE });
+    feed.location = 'Pebble Beach, California, United States';
+    await scheduler.runSweep();
+    const [held] = await overrides();
+
+    const read = await getApp().inject({ method: 'GET', url: `/api/v1/admin-overrides/${held.id}`, headers: withoutJsonBodyHeaders(admin.headers) });
+    const removed = await remove(held.id);
+
+    expect(zAdminOverrideResponse.parse(read.json()).adminOverride.actions).toEqual(expect.arrayContaining([expect.objectContaining({ action: 'REMOVE_OVERRIDE', removal: 'WRITES_HELD_FEED_VALUE', feedValue: { fact: AdminOverrideFact.EVENT_LOCATION, location: 'Pebble Beach, California, United States' } })]));
+    expect(removed.statusCode).toBe(200);
+    expect((await stored()).location).toBe('Pebble Beach, California, United States');
+    expect(await overrides()).toEqual([expect.objectContaining({ status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.RELEASED_BY_ADMIN })]);
+  });
+
+  it('refuses a synced event\'s location change without a note with 422 ADMIN_OVERRIDE_NOTE_REQUIRED and a cleared location with 409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR, opening no override (#3710)', async () => {
+    const { patch, overrides, stored } = await releasedSyncedEvent({ shiftDays: 0 });
+
+    const noNote = await patch({ location: 'Carmel, California' });
+    const cleared = await patch({ location: null, note: NOTE });
+
+    expect([noNote.statusCode, zErrorEnvelope.parse(noNote.json()).error.code]).toEqual([422, 'ADMIN_OVERRIDE_NOTE_REQUIRED']);
+    expect([cleared.statusCode, zErrorEnvelope.parse(cleared.json()).error.code]).toEqual([409, 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR']);
+    expect(await overrides()).toEqual([]);
+    expect((await stored()).location).toBe('Monterey, California, United States');
+  });
+
   it('refuses a name its competition gives with 409 EVENT_NAME_SET_BY_COMPETITION and reads it so, a change without a note with 422 and a venue sent as held with 409 ADMIN_OVERRIDE_SAME_AS_FEED, and opens no override', async () => {
     const { synced, patch, overrides, event, admin } = await releasedSyncedEvent({ shiftDays: 0 });
     const prisma = getPrisma();
@@ -585,7 +661,7 @@ describe('the events sync\'s write of a listed league\'s events, in statements (
     }
     const listed = await getPrisma().sportEvent.findMany({ where: { sportLeagueId: league.id }, select: { id: true, name: true, startDate: true, providerMappings: { select: { externalId: true } } }, orderBy: { name: 'asc' } });
     const providerEvents = (venues: ReadonlyMap<number, string> = new Map()) => listed.map((event, index) => ({
-      externalId: expectExternalId(event.providerMappings), idKind: ProviderEventIdKind.EVENT, name: event.name, venue: venues.get(index) ?? null, startDate: event.startDate, end: null, rounds: 4, providerSlots: [],
+      externalId: expectExternalId(event.providerMappings), idKind: ProviderEventIdKind.EVENT, name: event.name, venue: venues.get(index) ?? null, location: null, startDate: event.startDate, end: null, rounds: 4, providerSlots: [],
     }));
     const write = async (venues?: ReadonlyMap<number, string>) => (await recordStatements(() => integrationJobUnitOfWork(getAppPrisma()).run(() => integrationSportEventServices().sportEvents.keepProviderEventsCurrent({ sportLeagueId: league.id, providerCode: ProviderCode.BALLDONTLIE, providerEvents: providerEvents(venues) })))).statements.length;
     expect(events).toHaveLength(count);

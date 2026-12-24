@@ -85,6 +85,7 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
     const slots = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
       where: unfinishedYearSlotsWhere(counted, { id: { in: openSeasonIds } }),
       select: {
+        id: true,
         startsAt: true,
         ...SLOT_END_SELECT,
         isTestData: true,
@@ -100,6 +101,7 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
       unfinishedSlots: slots.map((slot) => {
         const place = slotPlaceOf(slot.definition);
         return {
+          id: slot.id,
           championshipYear: slot.season.championshipYear,
           sportLeagueId: slot.season.sportLeague.id,
           sportLeagueName: slot.season.sportLeague.name,

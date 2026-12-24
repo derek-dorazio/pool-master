@@ -21,7 +21,7 @@
   "testData": true,
   "provenance": {
     "gatheredAt": "2026-12-04",
-    "gatheredBy": "load-sport-data, the 2026 NCAA Division I men's and women's tournaments as played: regions, seeds, pairings and every game's score from Wikipedia's tournament pages, cross-checked game by game against the ESPN tournament scoreboards, which agree on every pairing, seed, region and winner. Two women's scores differ by a point or two and the file takes ESPN's (North Carolina 82-51 Western Illinois, where Wikipedia has 83-51; Duke 69-46 Baylor, where Wikipedia has 69-48). Tip-offs (scheduledAt) are ESPN's. The First Four is the PLAY_IN round: its eight teams start on the play-in seats (game and side), each game's winner is linked to its round-of-64 seat, which holds no team of its own, and its tip-offs and scores are ESPN's, which Wikipedia's women's bracket matches (#2423). First Four losers are ranked 65 to 68 after the field and given made-up odds. Women's first and second round games at a top-16 seed's arena are marked home only where the host is on the bracket's home side; the other 13 are marked neutral. Ranking is seed line, then region. Odds to win are made up by seed. Box scores (#2031): the men's national semifinals' and National Championship's points, rebounds and assists, from ESPN's box scores, cross-checked player by player against CBS Sports, which agree on every line; a player who did not play, or had no point, rebound or assist, has no line. Feed ids: each men's team's and box score player's BALLDONTLIE id, read from the BALLDONTLIE college basketball teams and players endpoints on 2026-12-04 and matched by name and team; three players have since transferred (Dwayne Aristode to Oregon, Eric Reibe to USC, Sven Djopmo to Coppin State) and are matched by name and position on their new team; birth countries from ESPN's athlete records. The women's tournament has no box scores. Women's feed ids: each women's team's BALLDONTLIE id, read from the BALLDONTLIE women's college basketball teams endpoint on 2026-12-05 and matched by name (Missouri State Lady Bears by college, the vendor's Missouri State Bears).",
+    "gatheredBy": "load-sport-data, the 2026 NCAA Division I men's and women's tournaments as played: regions, seeds, pairings and every game's score from Wikipedia's tournament pages, cross-checked game by game against the ESPN tournament scoreboards, which agree on every pairing, seed, region and winner. Two women's scores differ by a point or two and the file takes ESPN's (North Carolina 82-51 Western Illinois, where Wikipedia has 83-51; Duke 69-46 Baylor, where Wikipedia has 69-48). Tip-offs (scheduledAt) are ESPN's. The First Four is the PLAY_IN round: its eight teams start on the play-in seats (game and side), each game's winner is linked to its round-of-64 seat, which holds no team of its own, and its tip-offs and scores are ESPN's, which Wikipedia's women's bracket matches (#2423). First Four losers are ranked 65 to 68 after the field and given made-up odds. Women's first and second round games at a top-16 seed's arena are marked home only where the host is on the bracket's home side; the other 13 are marked neutral. Ranking is seed line, then region. Odds to win are made up by seed. Box scores (#2031): the men's national semifinals' and National Championship's points, rebounds and assists, from ESPN's box scores, cross-checked player by player against CBS Sports, which agree on every line; a player who did not play, or had no point, rebound or assist, has no line. Feed ids: each men's team's and box score player's BALLDONTLIE id, read from the BALLDONTLIE college basketball teams and players endpoints on 2026-12-04 and matched by name and team; three players have since transferred (Dwayne Aristode to Oregon, Eric Reibe to USC, Sven Djopmo to Coppin State) and are matched by name and position on their new team; birth countries from ESPN's athlete records. The women's tournament has no box scores. Women's feed ids: each women's team's BALLDONTLIE id, read from the BALLDONTLIE women's college basketball teams endpoint on 2026-12-05 and matched by name (Missouri State Lady Bears by college, the vendor's Missouri State Bears). Half and quarter scores (#3758): the two National Championships' halves (men's) and quarters (women's), as each side's score at the end of each period but the last, from ESPN's scoreboards of 2026-04-06 (men's) and 2026-04-05 (women's), read on 2026-12-24; each side's periods sum to its final score.",
     "sources": [
       {
         "name": "2026 NCAA Division I men's basketball tournament (Wikipedia)",
@@ -4104,7 +4104,22 @@
                     "score": 69
                   }
                 ]
-              }
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 29
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 33
+                    }
+                  ]
+                }
+              ]
             }
           ],
           "boxScores": [
@@ -8131,7 +8146,48 @@
                     "score": 79
                   }
                 ]
-              }
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 10
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 21
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 23
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 36
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 32
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 61
+                    }
+                  ]
+                }
+              ]
             }
           ]
         }

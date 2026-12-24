@@ -204,15 +204,15 @@ describe('LeagueRosterSync', () => {
     expect(details.writeDiagnostics.rows.filter((row) => row.disposition === SyncWriteDisposition.NOT_MATCHED).map((row) => row.externalId)).toEqual(['33']);
   });
 
-  it('leaves off a player whose position is not eligible for a field, not one of the league\'s, or not sent, and counts them', async () => {
+  it('rosters a player at a position no field picks (#3715), leaves off one whose position is not one of the league\'s or not sent, and counts them', async () => {
     const { run, writes } = build({
       roster: [player('35', { positionCode: 'K' }), player('36', { positionCode: 'LB' }), player('37', { positionCode: null }), player('38')],
     });
 
     const outcome = await run();
 
-    expect(writes[0].newPlayers.map((each) => each.externalId)).toEqual(['38']);
-    expect(outcome.result).toMatchObject({ listed: 4, rostered: 1, notEligible: 3 });
+    expect(writes[0].newPlayers.map((each) => each.externalId)).toEqual(['35', '38']);
+    expect(outcome.result).toMatchObject({ listed: 4, rostered: 2, notPlaced: 2 });
   });
 
   it('leaves off a player on no team, and one whose team is mapped to no team of the league with an unmapped participant finding named for the team as the feed names it, or with no name where the feed sends none', async () => {
@@ -232,7 +232,7 @@ describe('LeagueRosterSync', () => {
       provider: providerRowOfLeague(league),
       participants: [{ externalId: '99', name: 'Buffalo Bills' }, { externalId: '98', name: null }],
     });
-    expect(outcome.result).toMatchObject({ listed: 3, rostered: 0, notEligible: 1, teamUnmapped: 2 });
+    expect(outcome.result).toMatchObject({ listed: 3, rostered: 0, notPlaced: 1, teamUnmapped: 2 });
   });
 
   it('leaves off a player whose team is mapped but has no row in the Season\'s team list, raising a not-in-Season finding on the team instead of an unmapped one', async () => {
@@ -273,7 +273,7 @@ describe('LeagueRosterSync', () => {
     });
   });
 
-  it('leaves off a player the feed lists on several teams without stating which is theirs now, raising one warning naming each whose position can be picked', async () => {
+  it('leaves off a player the feed lists on several teams without stating which is theirs now, raising one warning naming each whose code names a position, pickable or not (#3715)', async () => {
     const { run, writes, findings, league } = build({
       roster: [
         player('60', { teamExternalId: null, teamName: null, teamsUnstated: true, name: 'Corey Perry' }),
@@ -293,8 +293,16 @@ describe('LeagueRosterSync', () => {
       providerId: 'provider-row',
       providerValue: '60',
       providerValueName: 'Corey Perry',
+    }, {
+      kind: ProviderSyncFindingKind.ROSTER_PLAYER_TEAMS_UNSTATED,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId: league.id,
+      sportEventId: null,
+      providerId: 'provider-row',
+      providerValue: '61',
+      providerValueName: 'Player 61',
     }]);
-    expect(outcome.result).toMatchObject({ listed: 3, rostered: 1, notEligible: 1, teamsUnstated: 1 });
+    expect(outcome.result).toMatchObject({ listed: 3, rostered: 1, notPlaced: 0, teamsUnstated: 2 });
   });
 
   it('resolves the league\'s unstated-teams warnings for every player the roster now lists on one team or no longer lists, keeping those still unstated', async () => {

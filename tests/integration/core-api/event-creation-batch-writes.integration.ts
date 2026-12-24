@@ -70,7 +70,7 @@ function providerSlate(count: number, year: number) {
       externalId,
       idKind: ProviderEventIdKind.EVENT,
       name: `Open ${index + 1}`,
-      venue: `Course ${index + 1}`,
+      venue: `Course ${index + 1}`, location: null,
       startDate,
       end: { at: endDate, precision: StartPrecision.DATE_TIME },
       // The feed lists a tournament's rounds (#2355).

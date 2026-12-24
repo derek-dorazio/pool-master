@@ -139,7 +139,7 @@ function tournamentDocuments(providerLeagueCode: string, externalId: string, pla
   const startDate = new Date(Date.now() + 10 * DAY).toISOString();
   const endDate = new Date(Date.now() + 13 * DAY).toISOString();
   const source = { providerCode: 'POOLMASTER', providerLeagueCode } as const;
-  const theOpen = { idKind: 'EVENT' as const, externalId, name: 'The Open', startDate, end: { at: endDate, precision: StartPrecision.DATE_TIME }, rounds: 4, providerSlots: [{ place: vendor(placeCode), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate, endsAtPrecision: StartPrecision.DATE_TIME }] };
+  const theOpen = { idKind: 'EVENT' as const, externalId, name: 'The Open', location: 'St Andrews, Scotland', startDate, end: { at: endDate, precision: StartPrecision.DATE_TIME }, rounds: 4, providerSlots: [{ place: vendor(placeCode), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate, endsAtPrecision: StartPrecision.DATE_TIME }] };
   const round = (participantExternalId: string, strokes: number, scoreToPar: number) => ({ participantExternalId, round: 1, strokes, scoreToPar, thru: 18, status: 'FINISHED' as const });
   const documents = {
     events: { ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.EVENTS, kind: 'EVENTS', providerSeasonId: SEASON_ID, events: [theOpen] },
@@ -413,7 +413,7 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     expect(afterSynced['SLOT_OUTSIDE_SEASON late-open']).toBe(ProviderSyncFindingStatus.OPEN);
   });
 
-  it('make a root admin\'s round entry and venue edit on a test event loaded as documents overrides, as on any fed event, and refuse its whole-round write as fed by documents: each entry needs a note, the next load of the same document is held and warns, and Remove puts the document\'s value back (#3290)', async () => {
+  it('make a root admin\'s round entry and venue edit on a test event loaded as documents overrides, take the events document\'s location (#3710), as on any fed event, and refuse its whole-round write as fed by documents: each entry needs a note, the next load of the same document is held and warns, and Remove puts the document\'s value back (#3290)', async () => {
     const prisma = getPrisma();
     const admin = await createTestUser({ isRootAdmin: true });
     const providerLeague = await documentLeague(admin.headers);
@@ -426,6 +426,8 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     await load(documents.events, admin.headers);
     await load(documents.field, admin.headers);
     const { sportEventId } = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportLeagueSeasonCompetitionSlotId: testSlotId }, select: { sportEventId: true } });
+    // The events document states where the event is played, which the event takes as fed (#3710).
+    expect((await prisma.sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { location: true } })).location).toBe('St Andrews, Scotland');
     await prisma.sportEvent.update({ where: { id: sportEventId }, data: { status: SportEventStatus.SCHEDULED } });
     await load(documents.scores, admin.headers);
     const ada = await prisma.sportEventParticipant.findFirstOrThrow({ where: { sportEventId, participant: { name: 'Ada Stone' } }, select: { id: true } });

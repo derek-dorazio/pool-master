@@ -78,6 +78,7 @@ export function factAt(fact: AdminOverrideFact, place: OverridePlace = {}): Admi
       };
     case AdminOverrideFact.EVENT_NAME:
     case AdminOverrideFact.EVENT_VENUE:
+    case AdminOverrideFact.EVENT_LOCATION:
       return { fact, where: { subject: AdminOverrideSubject.EVENT, sportEventId, sportLeagueId: place.sportLeagueId ?? 'league-1' } };
   }
 }

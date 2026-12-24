@@ -85,7 +85,7 @@ function monaco(sessions = [
     externalId: 'f1-1108',
     idKind: ProviderEventIdKind.EVENT,
     name: 'Monaco Grand Prix',
-    venue: 'Circuit de Monaco',
+    venue: 'Circuit de Monaco', location: null,
     startDate: new Date('2027-05-28T11:30:00Z'),
     end: { at: RACE_START, precision: StartPrecision.DATE_TIME },
     providerSlots: [{ place: vendor('f1-1108'), startsAt: new Date('2027-05-28T11:30:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: RACE_START, endsAtPrecision: StartPrecision.DATE_TIME }],
