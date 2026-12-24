@@ -330,7 +330,7 @@ describe('providerSyncFindingActions for missing rating history', () => {
 });
 
 describe('a finding kind\'s own-row subject columns', () => {
-  it('declares for every kind which of our own rows it names: the rating and roster-team findings their team, the slot findings (the three a Re-settle corrects, the two a FINAL\'s champion raises, the unnamed-event finding, the missing first game, the missing final box score, the undated and conference-less slots, the slots with no start time or no games at their start, the slot finished and not settled, the slot no event plays, the finished slot the feed lists an event for, and the event\'s rounds neither scored nor called off among them) their slot, the cup findings their cup, the unmapped seed group its competition, and the Season schedule not stated complete its Season, and the series whose Games do not fit it its match', () => {
+  it('declares for every kind which of our own rows it names: the rating and roster-team findings their team, the slot findings (the three a Re-settle corrects, the two a FINAL\'s champion raises, the unnamed-event finding, the missing first game, the missing final box score, the undated and conference-less slots, the slots with no start time or no games at their start, the slot finished and not settled, the slot no event plays, the finished slot the feed lists an event for, and the event\'s rounds neither scored nor called off, and the week still waiting on its poll, among them) their slot, the cup findings their cup, the unmapped seed group its competition, and the Season schedule not stated complete its Season, and the series whose Games do not fit it its match', () => {
     // A raise naming none of our rows fits every kind but those that declare one; each of those
     // fits once it names exactly its own columns.
     const columns = ['participantId', 'seasonSlotId', 'cupId', 'adminOverrideId', 'sportLeagueCompetitionId', 'sportLeagueSeasonId', 'sportEventRoundMatchId'] as const;
@@ -369,6 +369,7 @@ describe('a finding kind\'s own-row subject columns', () => {
       ProviderSyncFindingKind.ADMIN_FILL_REPLACED,
       ProviderSyncFindingKind.SEED_GROUP_UNMAPPED,
       ProviderSyncFindingKind.SERIES_GAMES_DO_NOT_FIT,
+      ProviderSyncFindingKind.POLL_MISSING,
     ].sort());
     expect(Object.fromEntries(fitting)).toEqual({
       [ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING]: 'participantId',
@@ -393,6 +394,7 @@ describe('a finding kind\'s own-row subject columns', () => {
       [ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START]: 'seasonSlotId',
       [ProviderSyncFindingKind.SLOT_NOT_SETTLED]: 'seasonSlotId',
       [ProviderSyncFindingKind.SLOT_NOT_PLAYED]: 'seasonSlotId',
+      [ProviderSyncFindingKind.POLL_MISSING]: 'seasonSlotId',
       [ProviderSyncFindingKind.EVENT_LISTED_FOR_FINISHED_SLOT]: 'seasonSlotId',
       [ProviderSyncFindingKind.SEASON_SCHEDULE_NOT_COMPLETE]: 'sportLeagueSeasonId',
       [ProviderSyncFindingKind.EVENT_ROUND_NOT_SCORED]: 'seasonSlotId',
