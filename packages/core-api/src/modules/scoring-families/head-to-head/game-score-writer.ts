@@ -3,7 +3,7 @@
  * provider game is the Game its id is mapped to (`SportEventRoundMatchGameProviderMapping`); the
  * Game holds the provider's score of that game, and the match takes its result from its Games,
  * only once the provider calls them final. Every result goes through
- * `MatchResultService.recordResult`, the admin's own path, so its checks hold for a provider's
+ * `MatchResultService.recordResults`, in one batch for the event (#3800), checked by the admin's own path's checks, so they hold for a provider's
  * result too: both teams known, scores that fit the winner, no tie in a bracket, and a locked
  * result once the next match has one. A result an admin entered stands (#1531): a provider's
  * different final is logged and not written. An admin who clears it hands the match back to the
@@ -447,7 +447,7 @@ async function writeGameScoresOnce(
     updatesPersisted: persisted,
     // What the batch changed in each event it reached, as the domain events above name it: the
     // publisher derives each after the batch (#3111). A result recorded moves its match's status and
-    // decides its game (`MatchResultService.recordResult`).
+    // decides its game (`MatchResultService.recordResults`).
     changed: [
       ...[...placement.gamesChangedEventIds].map((changedEventId) => ({ sportEventId: changedEventId, wrote: [EventWrite.GAMES_CHANGED] })),
       ...[...placement.movedFromEventIds].map((movedFromEventId) => ({ sportEventId: movedFromEventId, wrote: [EventWrite.GAMES_POSTPONED_OR_MOVED] })),
@@ -1029,7 +1029,7 @@ function gameScoreOf(
   decideSides: (sides: readonly WrittenSideScore[]) => WrittenSideScore[],
 ): Omit<SportEventRoundMatchGameScoreWrite, 'id'> & Pick<ScoredGameWrite, 'winnerSideNumber'> | null {
   const status = GAME_STATUS_BY_STATE[game.state];
-  // A single game's Game 1 is its match: its final score is the result's to write (recordResult),
+  // A single game's Game 1 is its match: its final score is the result's to write (recordResults),
   // and a match with a result, or cancelled, takes no live score.
   if (match.slot.seriesGames === 1 && (status === MatchStatus.COMPLETED || (!isMatchUnplayed(match.status) && match.status !== MatchStatus.IN_PROGRESS))) return null;
   const played = status === MatchStatus.IN_PROGRESS || status === MatchStatus.COMPLETED;
@@ -1057,7 +1057,7 @@ function defaultHomeAway(match: SportEventRoundMatch, sideNumber: number): HomeA
  * CANCELLED once the feed calls off a game not decided; the status the feed lists a game the match
  * holds cancelled in, scheduled, postponed or under way, once it no longer calls it off. Null
  * otherwise: every other move is a score's or a live status's, and the feed's final is the result
- * writer's, which takes it on a cancelled game too (`recordResult`).
+ * writer's, which takes it on a cancelled game too (`recordResults`).
  */
 function fedGameStatusOf(game: GameScoreUpdate, match: SportEventRoundMatch): MatchStatus | null {
   if (game.state === ProviderGameState.CANCELLED) return isMatchDecided(match.status) ? null : MatchStatus.CANCELLED;

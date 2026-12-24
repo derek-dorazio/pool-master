@@ -74,7 +74,7 @@ export function rowSideId(match: { sides: readonly { id: string; sideNumber: num
  * One match with its two sides and its Game 1, written as a feed's game is (`addMatches`), then
  * its play as the system records it: an in-progress game's status as the feed sends it
  * (`applyStatuses`) and its periods, and a result through the head-to-head result writer
- * (`MatchResultService.recordResult`), which works out its status, its sides' outcomes and the
+ * (`MatchResultService.recordResults`, through `recordFinal`), which works out its status, its sides' outcomes and the
  * standings. A result needs a released event and both teams.
  */
 export async function createMatchRow(prisma: PrismaClient, input: MatchRowCreate) {

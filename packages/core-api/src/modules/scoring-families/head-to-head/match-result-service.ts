@@ -392,9 +392,9 @@ export class MatchResultService {
   constructor(private readonly deps: MatchResultServiceDeps) {}
 
   /**
-   * A result entered by hand, through the root admin's results route: as `recordResult`, and 409
+   * A result entered by hand, through the root admin's results route: as `recordResults` checks a feed final, and 409
    * MATCH_CANCELLED for a cancelled game, which has no score (#2683). The feed's finals go through
-   * `recordResult`, which takes them on a cancelled game too: the provider is the source of truth
+   * `recordResults`, which takes them on a cancelled game too: the provider is the source of truth
    * (domain-model-concepts §4 *Not in the model*), so a final it sends after cancelling the game reverses the cancellation.
    */
   async enterResult(sportEventId: string, place: MatchPlace, input: MatchResultInput, source: HandFactSource): Promise<SportEventRoundMatch[]> {

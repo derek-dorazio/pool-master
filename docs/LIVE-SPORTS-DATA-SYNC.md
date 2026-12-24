@@ -1253,7 +1253,7 @@ tournament's final call), the slot stays COMPLETED and the event gets one
 
 **Result changed after settlement (18.B).** A result changed in a slot that stays COMPLETED is
 stored, from the feed or a root admin alike, by its family's writer: a score corrected on a final
-Match (24-21 becomes 24-20, `MatchResultService.recordResult`), a golf round's strokes corrected
+Match (24-21 becomes 24-20, `MatchResultService.recordResults`), a golf round's strokes corrected
 (`StrokePlayResultService`), or a race's finishing order changed by the stewards
 (`RaceResultService`, the admin's order and the feed's sessions). The slot's settled standings stay
 as they were, and each writer, before its write, takes the one settled-slot step
@@ -1432,7 +1432,7 @@ The family is the event's sport league's (`scoringFamilyForEvent`).
 |---|---|---|
 | `GOLF` | `StrokePlayResultService` | Each round as the golfer's side result in the round's FIELD Game, and the standings with their totals and ranks, in one write. A tick that changes nothing writes nothing. Stroke play only. |
 | `RACE` | `RaceResultService.persistSessionUpdatesForSportEvent` | Each session the event plays as a Round (*Sessions* below) as its FIELD Game, each runner a side with its place or how it went out (`FINISHED`, `DID_NOT_FINISH`, `DID_NOT_START`); the Game is `COMPLETED` once the provider marks the session final. The standings follow the race's finishing order. A session the event has no Round for, a runner with no mapping or not on the field, and a session that has not changed are skipped. Finish position (racing) only (#2045). |
-| `GAME` | `writeGameScores` | `sport_event_round_match_games`: maps each provider game id to its Game and keeps the Game's status; `sport_event_round_match_game_side_results`: each side's score in that Game and where it played; `sport_event_round_match_game_side_result_period_scores`: each side's points in each period the feed says is over (*Periods* below); `sport_event_round_matches` and `sport_event_round_match_sides`: a match's status and each side's outcome, written for a final of a single game or a series through `MatchResultService.recordResult`. Postponed games are marked `POSTPONED`. |
+| `GAME` | `writeGameScores` | `sport_event_round_match_games`: maps each provider game id to its Game and keeps the Game's status; `sport_event_round_match_game_side_results`: each side's score in that Game and where it played; `sport_event_round_match_game_side_result_period_scores`: each side's points in each period the feed says is over (*Periods* below); `sport_event_round_matches` and `sport_event_round_match_sides`: a match's status and each side's outcome, written for a final of a single game or a series through `MatchResultService.recordResults`. Postponed games are marked `POSTPONED`. |
 
 **Games** (#2007). Every match has its Games: a single game has Game 1, and a best-of series is
 one match whose Games are numbered in the order they start. A provider's game id lives on the
@@ -1724,7 +1724,7 @@ plays only rounds of games (every slot a week of games or a group matchday, `eve
 takes them too (#3278): its pairings are the feed's own games, so its slots follow its Games while
 the event stays a draft. Scores for any other draft, and for a finished event past its correction
 window, are skipped (`liveScore.publish.eventNotInProgress`); the feed's result write
-(`MatchResultService.recordResult`) asks the same rule. An admin's result on a draft is still refused.
+(`MatchResultService.recordResults`) asks the same rule. An admin's result on a draft is still refused.
 `EventLifecycleScheduler` (every 5 minutes) only takes contests live at their cutoffs on the
 clock, and moves an event covering no slot on its start and end dates.
 
