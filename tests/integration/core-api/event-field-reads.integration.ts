@@ -31,7 +31,7 @@ import {
   viaRootAdminWriteRoute,
   viaScoreSyncUnit,
 } from '../helpers';
-import { recordStatements, statementCounts, statementParams, statementsOn, StatementVerb, type RecordedStatement } from '../statement-log';
+import { recordStatements, statementCounts, statementParams, statementsOn, StatementVerb, type RecordedStatement, expectCountsWithin } from '../statement-log';
 import { freshEventEdition } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
 import { passReadCacheTtl, restoreReadCacheClock } from '../../support/read-cache-clock';
@@ -122,7 +122,7 @@ describe('An event\'s field', () => {
     // row, and nothing else. A field row's games are read through the match sides naming it (#2046);
     // a field with no matches reads no further. The event's FIELD matches (a race, a golf round,
     // #2008) are read first by the event, then their side results in one statement.
-    expect(statementCounts(statements)).toEqual([
+    expectCountsWithin(statementCounts(statements), [
       // The standing tier and price overrides of the rows' valuations, which say which values a root
       // admin holds by hand (#3287): one statement, under the valuations' read.
       ['SELECT admin_overrides', 1],

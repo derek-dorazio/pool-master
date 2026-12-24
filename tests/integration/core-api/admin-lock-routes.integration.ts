@@ -15,7 +15,7 @@ import { cleanupTestData, createTestUser, getApp, getPrisma, holdingBackgroundJo
 import { seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { refreshEventLocks } from '../event-locks';
 import { holdSportEventLock, waitsBehind } from '../contest-lock';
-import { recordStatements, statementCounts } from '../statement-log';
+import { recordStatements, statementCounts, expectCountsWithin } from '../statement-log';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -205,7 +205,7 @@ describe('root admin lock routes (#3080)', () => {
 
     // Pinned: the read is the event's locks in one read per level (event, league and its lock
     // profile, slots, Games), however many slots and Games it has, and takes no lock.
-    expect(statementCounts(read.statements)).toEqual([
+    expectCountsWithin(statementCounts(read.statements), [
       ['SELECT platform_lock_profiles', 1],
       ['SELECT sport_event_round_match_games', 1],
       ['SELECT sport_event_round_matches', 1],

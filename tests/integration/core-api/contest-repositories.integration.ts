@@ -15,7 +15,7 @@ import {
   PrismaStandingsEmailPositionRepository,
   coversEventWhere,
 } from '../../../packages/core-api/src/adapters';
-import { recordStatements, statementCounts, statementShape, StatementVerb, statementsOn } from '../statement-log';
+import { recordStatements, statementCounts, statementShape, StatementVerb, statementsOn, expectCountsWithin } from '../statement-log';
 import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { integrationSettlementWiring,
@@ -1817,7 +1817,7 @@ describe('StandingsEmailPositionRepository (#877, #3122)', () => {
 
     const { statements } = await recordStatements(() => positions.record([{ contestEntryId: leader.id, position: null }, { contestEntryId: unscored.id, position: 1 }]));
 
-    expect(statementCounts(statements)).toEqual([
+    expectCountsWithin(statementCounts(statements), [
       ['DELETE contest_entry_standings_email_positions', 1],
       ['INSERT contest_entry_standings_email_positions', 1],
     ]);

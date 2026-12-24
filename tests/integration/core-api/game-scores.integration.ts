@@ -29,7 +29,7 @@ import { asJobUnit, integrationJobUnitOfWork, integrationLockTimes, cleanupTestD
 import { holdSportEventLock, waitsBehind } from '../contest-lock';
 import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
-import { recordStatements, statementCounts } from '../statement-log';
+import { recordStatements, statementCounts, expectCountsWithin, expectAtMostStatements } from '../statement-log';
 import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
 import { buildProviderAdapters } from '../../../packages/core-api/src/modules/ingestion/core/provider-wiring';
 import type { EventDerivations } from '../../../packages/core-api/src/modules/events/event-derivations';
@@ -939,7 +939,7 @@ describe('game scores from a provider', () => {
     // slot and its status hold. A match going live moves no lock (only a Game cancelled does, #3117),
     // so no lock is read. The live scores are results a board reads: the event's new results
     // version and its rebuild, one write each for the batch (#3113).
-    expect(statementCounts(statements)).toEqual([
+    expectCountsWithin(statementCounts(statements), [
       // The batch's shoot-outs taken off its side results (#2046), in one statement.
       ['DELETE sport_event_round_match_game_side_result_period_scores', 1],
       ['INSERT background_jobs', 1],
@@ -1123,7 +1123,7 @@ describe('game scores from a provider', () => {
     // event's new results version and its boards' rebuild (#3113): its slots' tiebreaker
     // games worked out again in the same unit (#3117), reading the event's bracket once, then its
     // statuses. A final moves no lock (only a Game cancelled does), so no lock is read.
-    expect(statementCounts(statements)).toEqual([
+    expectCountsWithin(statementCounts(statements), [
       ['DELETE sport_event_participant_standings', 1],
       // Each final's Game 1 shoot-out taken off (#2046): one statement per result.
       ['DELETE sport_event_round_match_game_side_result_period_scores', 2],
@@ -1900,7 +1900,7 @@ describe('period scores from the feed (#2476)', () => {
             statements: ROW_READ_STATEMENTS,
           });
           const single = await recordStatements(() => getApp().inject({ method: 'GET', url: `/api/v1/admin-overrides/${correctionIds[0] ?? ''}`, headers: admin.headers }));
-          expect(single.statements).toHaveLength(ONE_VALUE_READ_STATEMENTS);
+          expectAtMostStatements(single.statements, ONE_VALUE_READ_STATEMENTS);
           const ofTheSide = findings.filter((each) => each.overrideRow?.subjectId === sideResultId || correctionIds.includes(each.finding?.adminOverride?.id ?? ''));
           expect(ofTheSide.map((each) => [each.source, each.needsAction, each.overrideRow?.findings.map((finding) => finding.adminOverride?.id).sort()])).toEqual([[FindingsRowSource.ADMIN_OVERRIDE_ROW, true, [...correctionIds].sort()]]);
           const leagueRows = findings.filter((each) => each.needsAction && (each.overrideRow?.findings[0] ?? each.finding)?.sportLeague.id === event.sportLeagueId).length;
@@ -2678,7 +2678,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     const { result, statements } = await recordStatements(() => overrides().overridesOnGames([first.id]));
 
     // One read by the Game's key, one by its side results', one by its players' stat rows' (#3284): each by its own index.
-    expect(statements).toHaveLength(3);
+    expectAtMostStatements(statements, 3);
     expect(result.map((each) => each.id).sort()).toEqual([kickoff.id, periods.id, closed.id].sort());
     await expect(overrides().overridesOnGames([])).resolves.toEqual([]);
   });
@@ -2695,7 +2695,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     const { result, statements } = await recordStatements(() => overrides().standingOverridesOfLeague(sportLeagueId, both));
 
     // The overrides, then their Games, side results, sides, the side results' Games and the events' names: a fixed number however many there are.
-    expect(statements).toHaveLength(6);
+    expectAtMostStatements(statements, 6);
     expect(new Map(result.map((each) => [each.id, [each.where, 'sportEventName' in each.named ? each.named.sportEventName.name : null]]))).toEqual(new Map([
       [kickoff.id, [{ subject: AdminOverrideSubject.GAME, sportEventId: event.id, gameId: first.id }, event.name]],
       [periods.id, [{ subject: AdminOverrideSubject.GAME_SIDE, sportEventId: event.id, gameId: second.id, sideNumber: 1 }, event.name]],

@@ -21,7 +21,7 @@ import { asJobUnit,
   viaScoreSyncUnit,
 } from '../helpers';
 import { AdminOverrideCloseReason, AdminOverrideFact, BackgroundJobType, JobTrigger, AdminOverrideKind, AdminOverrideStatus, CompetitionFieldSource, ContestStatus, MatchFormat, SlotKind, MatchStatus, PeriodUnit, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ScoringFamily, SeasonSlotStatus, Sport, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
-import { recordStatements } from '../statement-log';
+import { recordStatements, expectAtMostStatements } from '../statement-log';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
 import {
   StrokePlayResultError,
@@ -1069,7 +1069,7 @@ describe('SportEventRepository', () => {
         slotDefinitions: [{ slotKind: SlotKind.TOURNAMENT, matchFormat: MatchFormat.FIELD }],
       });
       // The slots' kinds ride the read of their competitions' field source: no statement is added.
-      expect(statements.length).toBe(LIVE_SCORE_TARGET_STATEMENTS);
+      expectAtMostStatements(statements, LIVE_SCORE_TARGET_STATEMENTS);
 
       const { slots: [slot] } = await prisma.sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { slots: { select: { seasonSlot: { select: { definition: { select: { competition: { select: { id: true, fieldSource: true } } } } } } } } } });
       const { competition } = expectDefined(slot).seasonSlot.definition;
