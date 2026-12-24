@@ -7,7 +7,7 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { StartPrecision, AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideRemoval, AdminOverrideStatus, AdminOverrideSubject, ProviderCode, ProviderSyncFindingAction, ProviderSyncKind, ParticipantType, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import { StartPrecision, AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideRemoval, AdminOverrideStatus, AdminOverrideSubject, ProviderCode, ProviderSyncFindingAction, ProviderSyncKind, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import type { AdminOverrideActionResponse, AdminOverrideResponse, FieldRowStatusMovesResponse } from '@poolmaster/shared/dto';
 import { asWriteRoute, cleanupTestData, createTestUser, getApp, getPrisma, getProviderRegistry, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
 import { draftGolfEvent } from '../draft-golf-event';
@@ -146,21 +146,14 @@ describe('a root admin\'s field row writes give the event a new results version 
     await expect(moved()).resolves.toEqual([1]);
   });
 
-  it('moves the version once with an added golfer, not when the same golfer is added again, and once more when a row is taken off', async () => {
+  it('moves the version once when a row is taken off the field', async () => {
     const { admin, eventId, entryId } = await syncedField();
-    const { sportLeagueId } = await getPrisma().participant.findFirstOrThrow({ where: { sportEventParticipants: { some: { id: entryId } } }, select: { sportLeagueId: true } });
-    const golfer = await getPrisma().participant.create({ data: { sportLeagueId, participantType: ParticipantType.INDIVIDUAL, name: `Added Golfer ${randomUUID().slice(0, 6)}` }, select: { id: true } });
-    const add = () => getApp().inject({ method: 'POST', url: `/api/v1/events/${eventId}/participants`, headers: admin.headers, payload: { participantIds: [golfer.id] } });
     const moved = await resultsVersionsSince([eventId]);
 
-    const added = await add();
-    expect(added.statusCode).toBe(200);
-    await expect(moved()).resolves.toEqual([1]);
-    await add();
-    await expect(moved()).resolves.toEqual([1]);
     const removed = await getApp().inject({ method: 'DELETE', url: `/api/v1/events/${eventId}/participants/${entryId}`, headers: { authorization: admin.headers['authorization'] } });
+
     expect(removed.statusCode).toBe(204);
-    await expect(moved()).resolves.toEqual([2]);
+    await expect(moved()).resolves.toEqual([1]);
   });
 });
 

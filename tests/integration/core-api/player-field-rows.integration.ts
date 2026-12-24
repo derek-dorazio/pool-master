@@ -270,33 +270,32 @@ describe('a draft\'s field sync writes its players', () => {
   });
 });
 
-describe('a root admin\'s field write on a draft writes its players', () => {
-  /** A draft with two rostered teams, the second taken off its field so the admin adds it back. */
-  async function draftMissingATeam(options: { template?: boolean } = {}) {
+describe('a root admin\'s field row status move on a draft moves its players', () => {
+  /** A draft with two rostered teams, the second withdrawn, so the admin returns it to the field. */
+  async function draftWithAWithdrawnTeam(options: { template?: boolean } = {}) {
     const { sportLeagueId, positions } = await playerLeague(options);
     const { event, teams } = await eventWithRosters(sportLeagueId, positions, { teams: 2, players: 2 });
-    await getPrisma().sportEventParticipant.delete({ where: { id: teams[1].rowId } });
+    await getPrisma().sportEventParticipant.update({ where: { id: teams[1].rowId }, data: { status: SportEventParticipantStatus.WITHDRAWN } });
     return { event, teams, rootAdmin: await createTestUser({ isRootAdmin: true }) };
   }
-  const addTeam = (eventId: string, participantId: string, rootAdmin: { headers: Record<string, string> }) =>
-    getApp().inject({ method: 'POST', url: `/api/v1/events/${eventId}/participants`, headers: rootAdmin.headers, payload: { participantIds: [participantId] } });
+  const returnTeam = (eventId: string, rowId: string, rootAdmin: { headers: Record<string, string> }) =>
+    getApp().inject({ method: 'POST', url: `/api/v1/events/${eventId}/participants/${rowId}/status`, headers: rootAdmin.headers, payload: { toStatus: SportEventParticipantStatus.ACTIVE, note: 'The team is back in the field.' } });
 
   it('gives each field team\'s rostered players a row on their team when the league has an active Clutch Card template, as the field sync does', async () => {
-    const { event, teams, rootAdmin } = await draftMissingATeam();
+    const { event, teams, rootAdmin } = await draftWithAWithdrawnTeam();
 
-    expect((await addTeam(event.id, teams[1].teamId, rootAdmin)).statusCode).toBe(200);
+    expect((await returnTeam(event.id, teams[1].rowId, rootAdmin)).statusCode).toBe(200);
 
-    const added = await getPrisma().sportEventParticipant.findFirstOrThrow({ where: { sportEventId: event.id, participantId: teams[1].teamId }, select: { id: true } });
     const rows = await playerRowsOf(event.id);
-    expect(rows.filter((row) => row.teamSportEventParticipantId === added.id).map((row) => row.participantId).sort((left, right) => left.localeCompare(right))).toEqual([...teams[1].playerIds].sort((left, right) => left.localeCompare(right)));
+    expect(rows.filter((row) => row.teamSportEventParticipantId === teams[1].rowId).map((row) => row.participantId).sort((left, right) => left.localeCompare(right))).toEqual([...teams[1].playerIds].sort((left, right) => left.localeCompare(right)));
     expect(rows).toHaveLength(4);
     expect(rows.every((row) => row.status === SportEventParticipantStatus.ACTIVE)).toBe(true);
   });
 
   it('writes no player row in a league with no player-pick template', async () => {
-    const { event, teams, rootAdmin } = await draftMissingATeam({ template: false });
+    const { event, teams, rootAdmin } = await draftWithAWithdrawnTeam({ template: false });
 
-    expect((await addTeam(event.id, teams[1].teamId, rootAdmin)).statusCode).toBe(200);
+    expect((await returnTeam(event.id, teams[1].rowId, rootAdmin)).statusCode).toBe(200);
 
     expect(await playerRowsOf(event.id)).toEqual([]);
   });
