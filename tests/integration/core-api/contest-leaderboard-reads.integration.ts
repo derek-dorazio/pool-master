@@ -23,6 +23,7 @@ import {
   viaScoreSyncUnit,
 } from '../helpers';
 import { integrationPlanEntitlements } from '../plan-entitlements';
+import { enterGolfRound } from '../golf-rounds';
 import { recordStatements, statementCounts, statementParams, statementsOn, statementTarget, StatementVerb, type RecordedStatement } from '../statement-log';
 import { freshEventEdition } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
@@ -36,7 +37,6 @@ import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { createEventRounds, createSlottedEvent } from '../../support/slotted-events';
 import { createStrokePlayResultService } from '../../../packages/core-api/src/modules/events/wiring';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
-import { recordingDerivations } from '../../support/event-derivations';
 import { rowLocksOver } from '../../support/lock-code';
 import { type SettledPlace, writeSettledSlotStandings, writeSettledStandings } from '../../support/settled-standings';
 import { okBody } from '../list-route-seeds';
@@ -82,19 +82,18 @@ async function createEvent(label: string, daysAgo: number, status: SportEventSta
     field.push(await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id }, include: { participant: { select: { id: true } } } }));
   }
   if (scoresToPar) {
-    // Entered as a root admin's round upload is, which works out each golfer's standing: the
-    // first round carries the event's score to par, the second is level. The event keeps the
-    // status the test gives it, so the upload derives nothing (#3111).
-    const scores = calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), recordingDerivations()), viaRootAdminWriteRoute, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit });
+    // Entered as a root admin's rounds are, which works out each golfer's standing: the first
+    // round carries the event's score to par, the second is level. The event keeps the status the
+    // test gives it, so the entry derives nothing (#3111).
     for (const roundNumber of [1, 2]) {
-      await scores.applyRoundScores(event.id, roundNumber, field.flatMap((row, index) => {
+      await enterGolfRound(event.id, roundNumber, field.flatMap((row, index) => {
         const scoreToPar = scoresToPar.at(index);
         if (scoreToPar === undefined) return [];
         const toPar = roundNumber === 1 ? scoreToPar : 0;
-        return [{ participantId: row.participant.id, strokes: 72 + toPar, scoreToPar: toPar, status: 'FINISHED' as const }];
+        return [{ participantId: row.participant.id, strokes: 72 + toPar, scoreToPar: toPar }];
       }));
     }
-    // The upload queues the event's board rebuild; it runs now, before any contest is on the event.
+    // The entry queues the event's board rebuild; it runs now, before any contest is on the event.
     await drainBackgroundJobs();
   }
   return { event, field };

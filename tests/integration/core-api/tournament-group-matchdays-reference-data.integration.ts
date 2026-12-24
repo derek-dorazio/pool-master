@@ -1,11 +1,12 @@
-import { SlotKind, TemplateCoverageMode, ContestType } from '@poolmaster/shared/domain';
+import { ContestType, EventGrouping, LeaguePhase, SlotKind, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
 // A soccer tournament's group matchdays as Season slots (#2241), as the migrations seed them: the
-// World Cup, Women's World Cup, Euro and Copa America each play their three matchdays in their one
-// competition with the knockout rounds. Every current and later Season holds them, so a matchday
-// pick'em and a whole-tournament sweepstake can cover them; only the fed World Cup places them, by
-// window, and only its 2026 Season has windows yet.
+// World Cup, Women's World Cup, Euro and Copa America each play their three matchdays as their
+// group stage, the league's REGULAR competition, one event a matchday, apart from the knockout
+// rounds' POSTSEASON competition (#2971). Every current and later Season holds them, so a matchday
+// pick'em can cover them; only the fed World Cup places them, by window, and only its 2026 Season
+// has windows yet.
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -57,6 +58,24 @@ describe('Soccer tournaments\' group matchday Season slots (#2241)', () => {
     }
   });
 
+  it.each(TOURNAMENTS)('makes %s\'s matchdays its group stage: the REGULAR competition, named so, one event a matchday, its phase synced, every Season slot of a matchday in its own Season\'s group stage, and no matchday left with the knockout', async (urlSegment) => {
+    const competitions = await getPrisma().sportLeagueCompetition.findMany({
+      where: { sportLeague: { urlSegment } },
+      orderBy: { code: 'asc' },
+      select: { code: true, name: true, eventGrouping: true, phase: { select: { phase: true, isSynced: true } }, slots: { select: { slotKind: true } } },
+    });
+    const groupStage = competitions.find((competition) => competition.code === 'REGULAR');
+    const knockout = competitions.find((competition) => competition.code === 'POSTSEASON');
+
+    expect([groupStage?.name, groupStage?.eventGrouping, groupStage?.phase, groupStage?.slots.map((slot) => slot.slotKind)])
+      .toEqual(['Group stage', EventGrouping.EVENT_PER_SLOT, { phase: LeaguePhase.REGULAR, isSynced: true }, [SlotKind.WEEK, SlotKind.WEEK, SlotKind.WEEK]]);
+    expect([knockout?.eventGrouping, knockout?.slots.some((slot) => slot.slotKind === SlotKind.WEEK)]).toEqual([EventGrouping.ONE_EVENT, false]);
+    const misplaced = await getPrisma().sportLeagueSeasonCompetitionSlot.count({
+      where: { season: { sportLeague: { urlSegment } }, definition: { slotKind: SlotKind.WEEK }, seasonCompetition: { competition: { code: { not: 'REGULAR' } } } },
+    });
+    expect(misplaced).toBe(0);
+  });
+
   it('places the World Cup\'s matchdays by date window under its BALLDONTLIE mapping, and places no feedless tournament\'s matchday at all', async () => {
     const mappings = await getPrisma().sportLeagueCompetitionSlotProviderMapping.findMany({
       where: { slot: { slotKind: SlotKind.WEEK, sportLeague: { urlSegment: { in: [...TOURNAMENTS] } } } },
@@ -89,20 +108,18 @@ describe('Soccer tournaments\' group matchday Season slots (#2241)', () => {
     expect(others).toEqual([]);
   });
 
-  it.each(TOURNAMENTS)('lets every %s random draw cover its group matchdays and its knockout rounds together, and each matchday pick\'em one matchday', async (urlSegment) => {
+  it.each(TOURNAMENTS)('gives %s no random draw over its group matchdays and knockout together, and each matchday pick\'em one matchday', async (urlSegment) => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
       where: { sportLeague: { urlSegment }, contestType: { in: [ContestType.RANDOM_DRAW, ContestType.PICK_EM] } },
       select: { templateKey: true, contestType: true, coverageMode: true, slots: { select: { definition: { select: { slotKind: true } } } } },
     });
 
-    const draws = templates.filter((template) => template.contestType === ContestType.RANDOM_DRAW);
-    expect(draws.length).toBeGreaterThan(0);
-    for (const draw of draws) {
-      expect([draw.templateKey, draw.coverageMode]).toEqual([draw.templateKey, TemplateCoverageMode.ALL_LISTED]);
-      expect(draw.slots.filter((slot) => slot.definition.slotKind === SlotKind.WEEK)).toHaveLength(3);
-      expect(draw.slots.some((slot) => slot.definition.slotKind === SlotKind.FINAL)).toBe(true);
-    }
+    // The draws that listed both went with the group stage's own competition (#2971); a knockout-only
+    // draw comes with its own templates.
+    expect(templates.filter((template) => template.contestType === ContestType.RANDOM_DRAW
+      && template.slots.some((slot) => slot.definition.slotKind === SlotKind.WEEK)).map((template) => template.templateKey)).toEqual([]);
     const pickEms = templates.filter((template) => template.contestType === ContestType.PICK_EM);
+    expect(pickEms.length).toBeGreaterThan(0);
     expect(pickEms.map((template) => [template.templateKey, template.coverageMode, template.slots.every((slot) => slot.definition.slotKind === SlotKind.WEEK)]))
       .toEqual(pickEms.map((template) => [template.templateKey, TemplateCoverageMode.ONE_SLOT, true]));
   });

@@ -506,7 +506,26 @@ export async function pickRoster(member: Member, contestId: string, entryId: str
   return state.tiebreaker;
 }
 
-/** Waits for a job of the type to finish after `since`, as the sync tick queues it on its own. */
+/**
+ * Waits until a finding the sync tick's own findings check raises is open (#3778). The row waits
+ * for the finding rather than for a CHECK_PROVIDER_FINDINGS job row: a check that opens and
+ * resolves nothing leaves no row (#1865), so once the raising run has gone by, often before the
+ * row starts waiting, no later run shows on Activity at all.
+ */
+export async function awaitOpenFinding(admin: Client, matches: (finding: Awaited<ReturnType<typeof openFindings>>[number]) => boolean, what: string, timeoutMs = 240_000): Promise<void> {
+  const started = Date.now();
+  for (;;) {
+    if ((await openFindings(admin)).some(matches)) return;
+    if (Date.now() - started > timeoutMs) throw new Error(`No open finding ${what} after ${String(timeoutMs / 1000)} s`);
+    await sleep(1_000);
+  }
+}
+
+/**
+ * Waits for a job of the type to finish after `since`, as the sync tick queues it on its own. Not
+ * for a job type whose run that changes nothing leaves no row (#1865), such as the findings check:
+ * wait for what that run does instead (`awaitOpenFinding`).
+ */
 export async function awaitJob(admin: Client, type: string, since: Date, timeoutMs = 240_000): Promise<void> {
   const started = Date.now();
   for (;;) {

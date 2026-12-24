@@ -3,6 +3,7 @@
  * no contest moved and no go-live job of its own. The contest goes live by its lock, through the
  * ACTIVATE_EVENT_CONTESTS job its lock time queued; a settle that finds that job lost raises a finding.
  */
+import { recordFinal } from '../../support/match-rows';
 import { TEST_DATA_SOURCE, FED_FACTS } from '../../support/fed-facts';
 import { expect } from '@jest/globals';
 import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ContestType, MatchStatus, SeasonSlotStatus, SportEventStatus, matchPlaceOf, PeriodKind } from '@poolmaster/shared/domain';
@@ -61,7 +62,7 @@ async function seedSquaresPastKickoff(kickoff = new Date(Date.now() - HOUR)) {
 /** The app's Match result writer, its follow-up jobs written to the job table with the write. */
 function matchResults() {
   // A side's quarter score as a root admin enters it (#3284), and a result as the feed's sync job records it.
-  return calledVia(createMatchResultService(integrationAdapters(), testDomainEvents({ queue: integrationBackgroundJobs().queue }), integrationSyncFindings(), integrationEventDerivations(), () => new Date()), { saveSideLine: viaRootAdminWriteRoute, recordResult: viaJobUnit });
+  return calledVia(createMatchResultService(integrationAdapters(), testDomainEvents({ queue: integrationBackgroundJobs().queue }), integrationSyncFindings(), integrationEventDerivations(), () => new Date()), { saveSideLine: viaRootAdminWriteRoute, recordResults: viaJobUnit });
 }
 
 async function contestStatus(contestId: string) {
@@ -89,7 +90,7 @@ describe('a saved result or quarter score takes no contest live; its lock does (
   it('commits a game\'s result with the squares contest still open and no go-live job of its own, and the go-live job its lock queued takes it live (#3078)', async () => {
     const { event, game, contest } = await seedSquaresPastKickoff();
 
-    await matchResults().recordResult(event.id, matchPlaceOf(game), { winnerSideNumber: HOME_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 17 }, { sideNumber: HOME_SIDE, score: 20 }] }, FED_FACTS);
+    await recordFinal(matchResults(), event.id, matchPlaceOf(game), { winnerSideNumber: HOME_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 17 }, { sideNumber: HOME_SIDE, score: 20 }] }, FED_FACTS);
 
     expect(await contestStatus(contest.id)).toBe(ContestStatus.OPEN);
     expect(await activationJobs(event.id)).toEqual([]);
@@ -100,7 +101,7 @@ describe('a saved result or quarter score takes no contest live; its lock does (
 
   it('raises CONTEST_NOT_LIVE_AT_SETTLE and settles the squares contest only after a go-live job took it live, with its "Contest is live" job, when the game\'s settle job finds its go-live job lost (#2927)', async () => {
     const { event, game, contest } = await seedSquaresPastKickoff();
-    await matchResults().recordResult(event.id, matchPlaceOf(game), { winnerSideNumber: HOME_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 17 }, { sideNumber: HOME_SIDE, score: 20 }] }, FED_FACTS);
+    await recordFinal(matchResults(), event.id, matchPlaceOf(game), { winnerSideNumber: HOME_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 17 }, { sideNumber: HOME_SIDE, score: 20 }] }, FED_FACTS);
     // The go-live job is lost: the settle job runs with none waiting.
     await getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS } });
 

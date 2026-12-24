@@ -372,7 +372,6 @@ export const router = createBrowserRouter([
                       },
                       // The sport-wide event and participant lists gave way to each league's page (#1866).
                       { path: 'events', element: <Navigate replace to={SPORTS_PATH} /> },
-                      { path: 'events/new', lazy: () => import('@/features/root-admin/root-admin-sport-event-create-page').then((module) => ({ Component: module.RootAdminSportEventCreatePage })) },
                       {
                         path: 'events/:eventId',
                         lazy: () => import('@/features/root-admin/manage-sport-event-route').then((module) => ({ Component: module.ManageSportEventRoute })),

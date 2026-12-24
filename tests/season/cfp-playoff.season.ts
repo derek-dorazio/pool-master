@@ -22,7 +22,7 @@ import {
   updateIngestionSchedule,
 } from '@poolmaster/contract/sdk';
 import { awaitJobsIdle, must } from './harness';
-import { addSyncedSeason, asksAboutSchedule, awaitJob, awaitPickRoom, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, lateTomorrowUtc, openFindings, pickBySeed, pickRoster, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member, type SeasonSlot } from './journey';
+import { addSyncedSeason, asksAboutSchedule, awaitJob, awaitOpenFinding, awaitPickRoom, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, lateTomorrowUtc, openFindings, pickBySeed, pickRoster, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member, type SeasonSlot } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { NcaafWorld, type NcaafGameRow, type NcaafTeam } from './world/ncaaf-world';
@@ -218,8 +218,7 @@ test('a synced fixed playoff with first-round byes, placed by date windows, is s
   // Every round has now been played and the feed never states the schedule complete, so
   // the findings check's next run asks the root admin whether it is (#2644, #3723). The row waits for that
   // run, so it reads its findings after it every time, not only when a tick happened to come first.
-  const checkedSince = new Date();
-  await awaitJob(active.admin, 'CHECK_PROVIDER_FINDINGS', checkedSince);
+  await awaitOpenFinding(active.admin, asksAboutSchedule(league.seasonId), 'asking whether the Season\'s schedule is complete');
   expect(active.vendor.unscripted).toEqual([]);
   expect(active.vendor.violations).toEqual([]);
   expect(active.vendor.failures).toEqual([]);

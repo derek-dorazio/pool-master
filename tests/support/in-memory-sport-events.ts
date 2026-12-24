@@ -55,7 +55,7 @@ import { EventFactEntries } from '../../packages/core-api/src/modules/events/eve
 import { AdminOverrideEntries } from '../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { factAt } from './standing-overrides';
 import { AdminOverrideStatus, type AdminOverrideFact, type AdminOverrideKey, type AdminOverrideScope, type StandingAdminOverride, isInField } from '@poolmaster/shared/domain';
-import { type CompetitionFormat, type HandEntryState, StartPrecision, sportEventEndsBy, type StartWithPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, isRoundOfMatchesCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { type CompetitionFormat, type HandEntryState, StartPrecision, sportEventEndsBy, type StartWithPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareInPlayOrder, compareSeasonSlots, LeaguePhase, type PlayOrderSlot, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, isRoundOfMatchesCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -264,6 +264,8 @@ export class InMemorySportEvents {
   contestsByEvent = new Map<string, number>();
   /** The Season slots each event covers, as `findSlots` answers them (#2004); a test sets them. */
   slotsByEvent = new Map<string, SportLeagueSeasonSlot[]>();
+  /** The phase of each Season slot a test places outside the regular season, by id; a slot a test leaves out is REGULAR. */
+  slotPhases = new Map<string, LeaguePhase>();
   /** Season slots a test event can be made on (`addTestSlot`), as `seasonRepo().findSlot` reads them. */
   seasonSlots: Array<SportLeagueSeasonSlot & { sportLeagueId: string; sportLeagueSeasonId: string }> = [];
   /** Each Season slot's periods, from its definition (#2047), by its id; a slot a test leaves out keeps no score by period. */
@@ -295,6 +297,12 @@ export class InMemorySportEvents {
    * A Season slot of the league's current Season (#2004): a test slot unless `isTestData` is
    * false, starting `startsAt`. Answers its id.
    */
+  /** A slot as `compareInPlayOrder` reads it: in its phase's one competition (`slotPhases`). */
+  private playPlaceOf(slot: SportLeagueSeasonSlot): PlayOrderSlot {
+    const phase = this.slotPhases.get(slot.id) ?? LeaguePhase.REGULAR;
+    return { ...slot, competitionOrderIndex: 1, phase };
+  }
+
   addTestSlot(sportLeague: Pick<SportLeague, 'id' | 'currentSeasonId'>, startsAt: Date, overrides: Partial<SportLeagueSeasonSlot & { sportLeagueSeasonId: string }> = {}): string {
     const id = this.id('season-slot');
     this.seasonSlots.push({
@@ -830,9 +838,8 @@ export class InMemorySportEvents {
 
   mappingRepo(): ParticipantProviderMappingRepository {
     return {
-      findByParticipant: unexercised('ParticipantProviderMappingRepository.findByParticipant'),
+      findByParticipant: async (participantId) => this.mappings.filter((row) => row.participantId === participantId),
       findFedMappings: unexercised('ParticipantProviderMappingRepository.findFedMappings'),
-      findByParticipantIds: async (participantIds) => this.mappings.filter((row) => participantIds.includes(row.participantId)),
       findByProviderExternalIds: async (providerCode, scope, externalIds) => this.mappings.filter((row) => row.providerId === TEST_PROVIDER_ROWS[providerCode].id
         && externalIds.includes(row.externalId) && this.inScope(row.participantId, scope)),
       findByProviderAndSportLeague: unexercised('ParticipantProviderMappingRepository.findByProviderAndSportLeague'),
@@ -979,7 +986,8 @@ export class InMemorySportEvents {
         .sort((left, right) => left.tierNumber - right.tierNumber)
         .map((tier) => tier.tierNumber)])),
       countContests: async (ids) => count(ids, (id) => this.contestsByEvent.get(id) ?? 0),
-      findSlots: async (ids) => new Map(ids.map((id) => [id, [...(this.slotsByEvent.get(id) ?? [])]])),
+      // As the adapter: in the one play order, each slot placed in its phase's one competition.
+      findSlots: async (ids) => new Map(ids.map((id) => [id, [...(this.slotsByEvent.get(id) ?? [])].sort((left, right) => compareInPlayOrder(this.playPlaceOf(left), this.playPlaceOf(right)))])),
       findSlotStartTiming: async (id) => {
         const event = this.events.find((row) => row.id === id);
         if (event === undefined) return null;
@@ -1563,16 +1571,18 @@ export class InMemorySportEvents {
           sideResults: game.sideResults.map((result) => ({ ...result, homeAway: gameOneHomeAway.find((each) => each.sideNumber === result.sideNumber)?.homeAway ?? result.homeAway })),
         }));
       },
-      applyResult: async ({ result, sideFills, standings, jobs }) => {
+      applyResults: async ({ results, sideFills, standings, jobs }) => {
         this.backgroundJobs.push(...(jobs ?? []));
-        const { id, outcomes, gameOne, completedAt, ...values } = result;
-        const row = requireRow(id);
-        Object.assign(row, values);
-        row.sides = row.sides.map((side) => ({ ...side, outcome: outcomes.find((each) => each.sideNumber === side.sideNumber)?.outcome ?? side.outcome }));
-        if (gameOne !== null) {
-          const game = row.games.find((each) => each.id === gameOne.gameId);
-          if (!game) throw new Error('unknown game');
-          this.putGame(row, withSideScores(row, { ...game, status: values.status, completedAt }, gameOne.scores));
+        // In order, so a match named twice takes its last result (`MatchResultApply`).
+        for (const { id, outcomes, gameOne, completedAt, ...values } of results) {
+          const row = requireRow(id);
+          Object.assign(row, values);
+          row.sides = row.sides.map((side) => ({ ...side, outcome: outcomes.find((each) => each.sideNumber === side.sideNumber)?.outcome ?? side.outcome }));
+          if (gameOne !== null) {
+            const game = row.games.find((each) => each.id === gameOne.gameId);
+            if (!game) throw new Error('unknown game');
+            this.putGame(row, withSideScores(row, { ...game, status: values.status, completedAt }, gameOne.scores));
+          }
         }
         for (const fill of sideFills) setTeams(requireRow(fill.id), [fill]);
         for (const { sportEventParticipantId, ...standing } of standings) {

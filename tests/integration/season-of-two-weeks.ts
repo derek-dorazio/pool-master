@@ -150,7 +150,7 @@ export async function playGames(sportEventId: string, gameIds: readonly string[]
   const matches = integrationAdapters(getAppPrisma()).sportEventRoundMatches;
   const games = (await matches.findBySportEvent(sportEventId)).filter((game) => gameIds.includes(game.id));
   for (const game of games) {
-    await matches.applyResult({ result: singleGameResult(game, { winnerSideNumber: HOME_SIDE, scores: [17, 20], completedAt }), sideFills: [], standings: [] });
+    await matches.applyResults({ results: [singleGameResult(game, { winnerSideNumber: HOME_SIDE, scores: [17, 20], completedAt })], sideFills: [], standings: [] });
   }
 }
 
@@ -201,7 +201,7 @@ export async function seasonPlayed(completedAt = new Date()) {
 /** The app's Match result writer, as the sync's game scores and a root admin's test results reach it. */
 export function matchResults() {
   // A result as the feed's sync job records it; the rest as a root admin's routes call them (#3414).
-  return calledVia(createMatchResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations(), () => new Date()), viaRootAdminWriteRoute, { recordResult: viaJobUnit });
+  return calledVia(createMatchResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations(), () => new Date()), viaRootAdminWriteRoute, { recordResults: viaJobUnit });
 }
 
 /**

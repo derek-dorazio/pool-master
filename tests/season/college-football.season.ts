@@ -7,7 +7,7 @@
  */
 import { getSeasonSlotGames, setSeasonSlotGames } from '@poolmaster/contract/sdk';
 import { must } from './harness';
-import { addSyncedSeason, asksAboutSchedule, awaitJob, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, kickOffNow, openFindings, pickSlot, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean } from './journey';
+import { addSyncedSeason, asksAboutSchedule, awaitOpenFinding, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, kickOffNow, openFindings, pickSlot, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { NcaafWorld, type NcaafGameRow } from './world/ncaaf-world';
@@ -115,8 +115,7 @@ test('college football\'s title games and bowls are confirmed on their slots by 
   // Every slot an event plays has now started and the feed never states the schedule complete, so
   // the findings check's next run asks the root admin whether it is (#2644, #3723). The row waits for that
   // run, so it reads its findings after it every time, not only when a tick happened to come first.
-  const checkedSince = new Date();
-  await awaitJob(active.admin, 'CHECK_PROVIDER_FINDINGS', checkedSince);
+  await awaitOpenFinding(active.admin, asksAboutSchedule(league.seasonId), 'asking whether the Season\'s schedule is complete');
 
   expect(active.vendor.unscripted).toEqual([]);
   expect(active.vendor.violations).toEqual([]);

@@ -19,7 +19,7 @@ export function holdMemberLock(prisma: PrismaClient, userId: string, work: Work 
   let releaseWith!: (last: Work) => void;
   const released = new Promise<Work>((resolve) => { releaseWith = resolve; });
   // The lock joins the unit of work that is open, so the holder's transaction is one.
-  const client = unitOfWorkClient(prisma, 'allow');
+  const client = unitOfWorkClient(prisma);
   const committed = client.$transaction(async (tx) => {
     const [{ pid }] = await tx.$queryRaw<[{ pid: number }]>`SELECT pg_backend_pid() AS pid`;
     await rowLocksOver(client).member(userId);

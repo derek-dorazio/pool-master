@@ -303,7 +303,8 @@ describe('A root admin\'s race result on a synced Formula 1 race (#3284)', () =>
     // The entry's lock, before the reads it protects; the write under it takes no second one.
     expect(statements.filter(({ sql }) => sql.includes('FROM "sport_events" WHERE id = $1::uuid FOR NO KEY UPDATE'))).toHaveLength(1);
     // The settled slots are read once, and the side result's id comes back from the write: 89 statements before #3731.
-    expectAtMostStatements(statements, 77);
+    // The tier-set slot read places each slot in play order by its competition and phase (#2971), two statements more.
+    expectAtMostStatements(statements, 79);
   });
 
   it('gives the race its new results version with a root admin\'s result, and none for a feed tick that leaves the corrected driver as entered (#3113)', async () => {

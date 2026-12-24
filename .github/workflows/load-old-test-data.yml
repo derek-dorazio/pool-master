@@ -29,7 +29,7 @@ on:
       file:
         description: Data file, a path inside packages/core-api/scripts/seed-golf/
         type: string
-        default: golf-2026.json
+        default: american-football-2026-nfl-playoffs-test.json
       mode:
         description: dry-run reports what would change; apply writes it
         type: choice

@@ -45,7 +45,7 @@ const SHORT_ROUTE: UnitOfWorkLimits = { ...ROUTE_UNIT_OF_WORK, lockTimeoutMs: SH
 let refusing: AppDatabase;
 
 beforeAll(() => {
-  refusing = unitOfWorkClient(getPrisma(), 'refuse');
+  refusing = unitOfWorkClient(getPrisma());
 });
 
 afterEach(async () => {
@@ -164,7 +164,7 @@ describe('unit of work lock and connection limits (#3071)', () => {
   it('answers a route that cannot get a pooled connection within its wait with 503 BUSY_TRY_AGAIN', async () => {
     // A pool of one, taken by another unit for the whole request.
     const single = new PrismaClient({ datasourceUrl: `${process.env.DATABASE_URL}${process.env.DATABASE_URL?.includes('?') ? '&' : '?'}connection_limit=1` });
-    const client = unitOfWorkClient(single, 'refuse');
+    const client = unitOfWorkClient(single);
     const app = buildTestFastify();
     app.setErrorHandler(globalErrorHandler);
     await app.register(unitOfWorkRoutes, { unitOfWork: new PrismaUnitOfWork(client, { ...ROUTE_UNIT_OF_WORK, maxWaitMs: 300 }), actors: noSignedInActor });

@@ -79,8 +79,8 @@ describe('PrismaSportEventRoundMatchRepository.replaceBracket', () => {
 describe('PrismaSportEventRoundMatchRepository.applyStatuses', () => {
   it('[leaves-others] moves only the matches named, leaving the other event\'s and a finished one of its own', async () => {
     const { w, mine, other, before } = await twoBrackets();
-    await w.matches.applyResult({
-      result: { id: mine.semiTwo, status: MatchStatus.COMPLETED, ending: MatchEnding.PLAYED, completedAt: at(7.2), outcomes: [], gameOne: null },
+    await w.matches.applyResults({
+      results: [{ id: mine.semiTwo, status: MatchStatus.COMPLETED, ending: MatchEnding.PLAYED, completedAt: at(7.2), outcomes: [], gameOne: null }],
       sideFills: [], standings: [],
     });
     await w.matches.applyStatuses([{ id: mine.semiOne, status: MatchStatus.IN_PROGRESS }, { id: mine.semiTwo, status: MatchStatus.IN_PROGRESS }]);
@@ -100,16 +100,16 @@ describe('PrismaSportEventRoundMatchRepository.placeSides', () => {
   });
 });
 
-describe('PrismaSportEventRoundMatchRepository.applyResult', () => {
+describe('PrismaSportEventRoundMatchRepository.applyResults', () => {
   it('[leaves-others] writes its own match\'s result, scores (writeSideScores), next side and standings (rewriteStandings), leaving the other event\'s rows', async () => {
     const { w, mine, other, before } = await twoBrackets();
     const game = await mine.gameOf(mine.semiOne);
-    await w.matches.applyResult({
-      result: {
+    await w.matches.applyResults({
+      results: [{
         id: mine.semiOne, status: MatchStatus.COMPLETED, ending: MatchEnding.PLAYED, completedAt: at(7.2),
         outcomes: [{ sideNumber: 1, outcome: MatchSideOutcome.WON }, { sideNumber: 2, outcome: MatchSideOutcome.LOST }],
         gameOne: { gameId: game.id, scores: [{ sideNumber: 1, score: 2, shootoutScore: 4 }, { sideNumber: 2, score: 2, shootoutScore: 3 }], enterableFacts: FED_FACTS },
-      },
+      }],
       sideFills: [{ id: mine.final, sideNumber: 1, sportEventParticipantId: mine.rowOf('A'), teamSetAt: at(7.2) }],
       standings: [{ sportEventParticipantId: mine.rowOf('B'), position: 3, displayPosition: 'T3', status: ParticipantStandingStatus.ELIMINATED, asOf: at(7.2) }],
     });

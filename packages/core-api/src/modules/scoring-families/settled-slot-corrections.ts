@@ -101,16 +101,17 @@ export class SettledSlotCorrections {
   }
 
   /**
-   * Each change's settled slots, asked once for many under the event's lock (`settledSlotsOf`: two
-   * reads at most), for the writer of each change to hand back to `raiseIfSettled` (#3766): a
-   * feed batch's results raise by one read of the event's slots, not one read each.
+   * `raiseIfSettled` for many changes at once (#3800): a feed batch's finals, asked by one read of
+   * the changed Games' contests and one of the events' slots (`settledSlotsOf`), raised together,
+   * each slot once. Reads nothing when nothing is named.
    */
-  async askEach<Change extends ResultChange>(changes: readonly Change[]): Promise<{ change: Change; asked: SettledSlotsAsked }[]> {
-    const settledByChange = await settledSlotsOf(this.deps, changes);
-    return changes.map((change, index) => ({
-      change,
-      asked: { sportEventId: change.sportEventId, seasonSlotIds: change.seasonSlotIds, gameIds: change.changedGames.map((game) => game.id), settled: settledByChange[index] ?? [] },
-    }));
+  async raiseEachIfSettled(changes: readonly ResultChange[]): Promise<void> {
+    const byChange = await settledSlotsOf(this.deps, changes);
+    const settled = new Map<string, { sportEventId: string; slot: SlotStatusState }>();
+    changes.forEach((change, index) => {
+      for (const slot of byChange[index] ?? []) settled.set(`${change.sportEventId}:${slot.seasonSlotId}`, { sportEventId: change.sportEventId, slot });
+    });
+    await this.raise([...settled.values()]);
   }
 
   /**
@@ -122,12 +123,17 @@ export class SettledSlotCorrections {
    */
   async raiseIfSettled(sportEventId: string, seasonSlotIds: Iterable<string>, changedGames: readonly ChangedGame[] = [], asked?: SettledSlotsAsked): Promise<void> {
     const settled = await this.settledOf(sportEventId, seasonSlotIds, changedGames, asked);
+    await this.raise(settled.map((slot) => ({ sportEventId, slot })));
+  }
+
+  /** RESULT_CHANGED_AFTER_SETTLEMENT for each settled slot of an event's changed results, for a root admin. */
+  private async raise(settled: readonly { sportEventId: string; slot: SlotStatusState }[]): Promise<void> {
     if (settled.length === 0) return;
     this.deps.logger?.warn(
-      { action: 'results.changedAfterSettlement', sportEventId, seasonSlotIds: settled.map((slot) => slot.seasonSlotId) },
+      { action: 'results.changedAfterSettlement', sportEventId: settled[0]?.sportEventId, seasonSlotIds: settled.map(({ slot }) => slot.seasonSlotId) },
       'A result changed after its slot completed; raised a finding for a root admin',
     );
-    await this.deps.findings.raise(settled.map((slot) => ({
+    await this.deps.findings.raise(settled.map(({ sportEventId, slot }) => ({
       kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT,
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId: slot.sportLeagueId,

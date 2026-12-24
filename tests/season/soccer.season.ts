@@ -4,7 +4,7 @@
  * matches played through the sync and the contests settled. See `season.season.ts` for what the
  * suite proves and `README.md` for how a run is built.
  */
-import { addSyncedSeason, asksAboutSchedule, awaitJob, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, kickOffNow, openFindings, pickSlot, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean } from './journey';
+import { addSyncedSeason, asksAboutSchedule, awaitOpenFinding, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, kickOffNow, openFindings, pickSlot, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { SoccerWorld } from './world/soccer-world';
@@ -86,10 +86,9 @@ test('a synced soccer season\'s matchweek pick\'em and survivor are set up in tw
   for (const match of world.matches) world.finish(match, 2, 1);
   await syncScores(run, released.map((event) => event.id));
   // Every matchweek has now kicked off and the feed never states the schedule complete, so the
-  // findings check's next run asks the root admin whether it is (#2644, #3723). The row waits for that run,
-  // so it reads its findings after it every time, not only when a tick happened to come first.
-  const checkedSince = new Date();
-  await awaitJob(run.admin, 'CHECK_PROVIDER_FINDINGS', checkedSince);
+  // findings check's next run asks the root admin whether it is (#2644, #3723). The row waits until that
+  // finding is open (#3778), so it reads its findings after that run every time.
+  await awaitOpenFinding(run.admin, asksAboutSchedule(league.seasonId), 'asking whether the Season\'s schedule is complete');
 
   expect(run.vendor.unscripted).toEqual([]);
   expect(run.vendor.violations).toEqual([]);

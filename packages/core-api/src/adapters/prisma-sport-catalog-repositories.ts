@@ -92,10 +92,11 @@ import type {
   SportEventTierSlot,
   SportLeague,
   SportLeagueSeasonSlot,
+  PlayOrderSlot,
   SlotPricing,
   SlotTierSettings, CompetitionFormat, ContestStatus, EventNameShape, ProviderCode, SyncKindOffer, CalculatedFactsWrite
 } from '@poolmaster/shared/domain';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, EventGrouping, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, PositionProviderCodeMeaning, previousSeasonIds, ProviderSyncKind, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, soleItem, itemAt, sportEventEndsBy, StartPrecision, STANDING_ADMIN_OVERRIDE_STATUSES, AdminOverrideFact, isRoundOfMatchesCalledOff, IN_FIELD_STATUS, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
+import { ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareInPlayOrder, isTestEvent, EventGrouping, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, PositionProviderCodeMeaning, previousSeasonIds, ProviderSyncKind, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, soleItem, itemAt, sportEventEndsBy, StartPrecision, STANDING_ADMIN_OVERRIDE_STATUSES, AdminOverrideFact, isRoundOfMatchesCalledOff, IN_FIELD_STATUS, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
 import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames } from './slot-placement';
 import { forgettingReads, memoizedRead, memoizedReadGroups, memoizedReadMany, ReadMemoKey, type ReadMemoPrefix } from '../core/request-read-memo';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
@@ -1048,21 +1049,20 @@ export class PrismaSportEventRepository implements SportEventRepository {
   async findSlots(sportEventIds: readonly string[]): Promise<Map<string, SportLeagueSeasonSlot[]>> {
     const onlyId = soleItem(sportEventIds);
     if (onlyId !== undefined) {
-      // One event's slots need no link back to it: two reads, the slots and their definitions.
+      // One event's slots need no link back to it: one joined read of the slots, their definitions and places.
       const slots = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
+        relationLoadStrategy: 'join',
         where: { eventSlot: { sportEventId: onlyId } },
-        select: SEASON_SLOT_SELECT,
+        select: PLACED_SEASON_SLOT_SELECT,
       });
-      return new Map([[onlyId, slots.map(toSeasonSlot).sort(compareSeasonSlots)]]);
+      return new Map([[onlyId, slotsInPlayOrder(slots)]]);
     }
     const rows = await this.prisma.sportEventSlot.findMany({
+      relationLoadStrategy: 'join',
       where: { sportEventId: { in: [...sportEventIds] } },
-      select: { sportEventId: true, seasonSlot: { select: SEASON_SLOT_SELECT } },
+      select: { sportEventId: true, seasonSlot: { select: PLACED_SEASON_SLOT_SELECT } },
     });
-    const slotsByEvent = new Map(sportEventIds.map((id): [string, SportLeagueSeasonSlot[]] => [id, []]));
-    for (const row of rows) slotsByEvent.get(row.sportEventId)?.push(toSeasonSlot(row.seasonSlot));
-    for (const slots of slotsByEvent.values()) slots.sort(compareSeasonSlots);
-    return slotsByEvent;
+    return new Map(sportEventIds.map((id): [string, SportLeagueSeasonSlot[]] => [id, slotsInPlayOrder(rows.filter((row) => row.sportEventId === id).map((row) => row.seasonSlot))]));
   }
 
   async findSlotStartTiming(sportEventId: string): Promise<EventSlotStartTiming | null> {
@@ -1446,11 +1446,31 @@ const SET_READING_CONTEST_TYPES = [...tierSetContestTypes(TierSetKind.FIELD), ..
  * templates of its league that list its definition and pick from a tier set
  * (`tierSetContestTypes`), with their coverage and contest type.
  */
+/** A Season slot with where its definition sits in play (`SLOT_PLACE_SELECT`), so slots are put in the one play order. */
+const PLACED_SEASON_SLOT_SELECT = {
+  ...SEASON_SLOT_SELECT,
+  definition: { select: { ...SEASON_SLOT_SELECT.definition.select, ...SLOT_PLACE_SELECT } },
+} as const satisfies Prisma.SportLeagueSeasonCompetitionSlotSelect;
+
+type PlacedSeasonSlotRow = Prisma.SportLeagueSeasonCompetitionSlotGetPayload<{ select: typeof PLACED_SEASON_SLOT_SELECT }>;
+
+/** A Season slot read with its definition's place, as the slot and its place in the one play order (`compareInPlayOrder`). */
+function placedSeasonSlot(row: PlacedSeasonSlotRow): { seasonSlot: SportLeagueSeasonSlot; place: PlayOrderSlot } {
+  const { definition: { competition, ...definition }, ...slot } = row;
+  const seasonSlot = toSeasonSlot({ ...slot, definition });
+  return { seasonSlot, place: { ...seasonSlot, ...slotPlaceOf({ competition }) } };
+}
+
+function slotsInPlayOrder(rows: readonly PlacedSeasonSlotRow[]): SportLeagueSeasonSlot[] {
+  return rows.map(placedSeasonSlot).sort((a, b) => compareInPlayOrder(a.place, b.place)).map(({ seasonSlot }) => seasonSlot);
+}
+
 const TIER_SET_SEASON_SLOT_SELECT = {
   ...SEASON_SLOT_SELECT,
   definition: {
     select: {
       ...SEASON_SLOT_SELECT.definition.select,
+      ...SLOT_PLACE_SELECT,
       templateSlots: { where: { template: { active: true, contestType: { in: SET_READING_CONTEST_TYPES } } }, select: { template: { select: { id: true, coverageMode: true, contestType: true } } } },
     },
   },
@@ -1911,7 +1931,7 @@ const TIER_SLOT_SELECT = {
 type TierSlotRow = Prisma.SportEventSlotGetPayload<{ select: typeof TIER_SLOT_SELECT }>;
 
 /**
- * One event's slots in play order (`compareSeasonSlots`), each with its Season slot, the active
+ * One event's slots in play order (`compareInPlayOrder`), each with its Season slot, the active
  * tiered or budget templates of its league that list it, and whether a set was built for it (#2226): what
  * `chooseTierSetSlots` picks the slots holding a tier set from, and `chooseTierSetSlot` the event's
  * tier-set slot (#2044).
@@ -1923,15 +1943,17 @@ function inPlayOrder<Row extends { seasonSlot: TierSetSeasonSlotRow; platformTie
   return rows
     .map((row) => {
       const { definition: { templateSlots, ...definition }, ...seasonSlot } = row.seasonSlot;
-      return {
+      const placed = placedSeasonSlot({ ...seasonSlot, definition });
+      return { place: placed.place, entry: {
         row,
-        seasonSlot: toSeasonSlot({ ...seasonSlot, definition }),
+        seasonSlot: placed.seasonSlot,
         tierSetTemplates: listingsOf(templateSlots, TierSetKind.FIELD),
         playerSetTemplates: listingsOf(templateSlots, TierSetKind.PLAYER),
         storesSet: row.platformTierProfileId !== null || row.platformPricingProfileId !== null,
-      };
+      } };
     })
-    .sort((a, b) => compareSeasonSlots(a.seasonSlot, b.seasonSlot));
+    .sort((a, b) => compareInPlayOrder(a.place, b.place))
+    .map(({ entry }) => entry);
 }
 
 function toTierSlot(row: TierSlotRow, seasonSlot: SportLeagueSeasonSlot, set: { holdsTierSet: boolean; isTierSetSlot: boolean; holdsPlayerSet: boolean }): SportEventTierSlot {

@@ -245,7 +245,7 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('SportEventRoundMatchRepository.applyResult', () => {
+    describe('SportEventRoundMatchRepository.applyResults', () => {
       it('writes the result, its Game 1\'s scores, the winner into the next match and every standing', async () => {
         const w = world();
         const league = await w.sportLeague({ sport: Sport.FOOTBALL });
@@ -253,12 +253,12 @@ describeRepositoryContract<SportEventsWorld>(
         const { final, semiOne } = await fourTeamBracket(w, event, rowOf);
         const gameId = (await matchOf(w, event, semiOne)).games[0].id;
         const completedAt = at(7.2);
-        await w.matches.applyResult({
-          result: {
+        await w.matches.applyResults({
+          results: [{
             id: semiOne, status: MatchStatus.COMPLETED, ending: MatchEnding.PLAYED, completedAt,
             outcomes: [{ sideNumber: 1, outcome: MatchSideOutcome.WON }, { sideNumber: 2, outcome: MatchSideOutcome.LOST }],
             gameOne: { gameId, scores: [{ sideNumber: 1, score: 24, shootoutScore: null }, { sideNumber: 2, score: 17, shootoutScore: null }], enterableFacts: FED_FACTS },
-          },
+          }],
           sideFills: [{ id: final, sideNumber: 1, sportEventParticipantId: rowOf('A'), teamSetAt: completedAt }],
           standings: [{ sportEventParticipantId: rowOf('B'), position: 3, displayPosition: 'T3', status: ParticipantStandingStatus.ELIMINATED, asOf: completedAt }],
         });
@@ -279,8 +279,8 @@ describeRepositoryContract<SportEventsWorld>(
         const { event, rowOf } = await h2hEvent(w, league, ['A', 'B', 'C', 'D']);
         const { semiOne, semiTwo } = await fourTeamBracket(w, event, rowOf);
         const gameId = (await matchOf(w, event, semiOne)).games[0].id;
-        await w.matches.applyResult({
-          result: { id: semiOne, status: MatchStatus.COMPLETED, ending: MatchEnding.PLAYED, completedAt: at(7.2), outcomes: [], gameOne: { gameId, scores: [{ sideNumber: 1, score: 1, shootoutScore: 5 }, { sideNumber: 2, score: 1, shootoutScore: 4 }], enterableFacts: FED_FACTS } },
+        await w.matches.applyResults({
+          results: [{ id: semiOne, status: MatchStatus.COMPLETED, ending: MatchEnding.PLAYED, completedAt: at(7.2), outcomes: [], gameOne: { gameId, scores: [{ sideNumber: 1, score: 1, shootoutScore: 5 }, { sideNumber: 2, score: 1, shootoutScore: 4 }], enterableFacts: FED_FACTS } }],
           sideFills: [], standings: [],
         });
         const period = (periodNumber: number, score: number) => ({ kind: PeriodKind.REGULAR, periodNumber, score });
@@ -615,6 +615,31 @@ describeRepositoryContract<SportEventsWorld>(
           { id: free, season: league.seasonId, league: league.id, event: null },
           { id: eventSlot.id, season: league.seasonId, league: league.id, event },
         ].sort((left, right) => byText(left.id, right.id)));
+      });
+    });
+
+    describe('SportEventRepository.findSlots', () => {
+      it('answers an event\'s slots in play order, the earlier start first whatever order the event was made with, asked alone or with others (#2971)', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const event = await w.event(league, { startsAt: at(21), laterSlotsAt: [at(7), at(14)] });
+        const other = await w.event(league, { startsAt: at(28), laterSlotsAt: [at(3)] });
+        const startsOf = (slots: Map<string, readonly { startsAt: Date | null }[]>, id: string) => slots.get(id)?.map((slot) => slot.startsAt);
+
+        expect(startsOf(await w.events.findSlots([event]), event)).toEqual([at(7), at(14), at(21)]);
+        const both = await w.events.findSlots([other, event]);
+        expect([startsOf(both, event), startsOf(both, other)]).toEqual([[at(7), at(14), at(21)], [at(3), at(28)]]);
+      });
+
+      it('answers a regular-season slot before a postseason one though the postseason slot starts first, asked alone or with others (#2971)', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const event = await w.event(league, { startsAt: at(14), postseasonSlotAt: at(7) });
+        const other = await w.event(league, { startsAt: at(21) });
+        const startsOf = (slots: Map<string, readonly { startsAt: Date | null }[]>) => slots.get(event)?.map((slot) => slot.startsAt);
+
+        expect(startsOf(await w.events.findSlots([event]))).toEqual([at(14), at(7)]);
+        expect(startsOf(await w.events.findSlots([other, event]))).toEqual([at(14), at(7)]);
       });
     });
 

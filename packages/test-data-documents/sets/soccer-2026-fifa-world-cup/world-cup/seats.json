@@ -1,0 +1,305 @@
+[
+  {
+    "eventExternalId": "fifa-world-cup-2026",
+    "seats": [
+      {
+        "teamExternalId": "wc-south-africa",
+        "seedGroupCode": "GROUP_A",
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "wc-canada",
+        "seedGroupCode": "GROUP_B",
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "wc-germany",
+        "seedGroupCode": "GROUP_E",
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "wc-paraguay",
+        "seedGroupCode": "GROUP_D",
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": {
+          "slotKey": "ROUND_OF_32",
+          "matchNumber": 1,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "wc-netherlands",
+        "seedGroupCode": "GROUP_F",
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "wc-morocco",
+        "seedGroupCode": "GROUP_C",
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "wc-brazil",
+        "seedGroupCode": "GROUP_C",
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "wc-japan",
+        "seedGroupCode": "GROUP_F",
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "wc-france",
+        "seedGroupCode": "GROUP_I",
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "wc-sweden",
+        "seedGroupCode": "GROUP_F",
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": {
+          "slotKey": "ROUND_OF_32",
+          "matchNumber": 2,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "wc-ivory-coast",
+        "seedGroupCode": "GROUP_E",
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "wc-norway",
+        "seedGroupCode": "GROUP_I",
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "wc-mexico",
+        "seedGroupCode": "GROUP_A",
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "wc-ecuador",
+        "seedGroupCode": "GROUP_E",
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": {
+          "slotKey": "ROUND_OF_32",
+          "matchNumber": 11,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "wc-england",
+        "seedGroupCode": "GROUP_L",
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "wc-dr-congo",
+        "seedGroupCode": "GROUP_K",
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": {
+          "slotKey": "ROUND_OF_32",
+          "matchNumber": 12,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "wc-united-states",
+        "seedGroupCode": "GROUP_D",
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "wc-bosnia-and-herzegovina",
+        "seedGroupCode": "GROUP_B",
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": {
+          "slotKey": "ROUND_OF_32",
+          "matchNumber": 7,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "wc-belgium",
+        "seedGroupCode": "GROUP_G",
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "wc-senegal",
+        "seedGroupCode": "GROUP_I",
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": {
+          "slotKey": "ROUND_OF_32",
+          "matchNumber": 8,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "wc-portugal",
+        "seedGroupCode": "GROUP_K",
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "wc-croatia",
+        "seedGroupCode": "GROUP_L",
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "wc-spain",
+        "seedGroupCode": "GROUP_H",
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "wc-austria",
+        "seedGroupCode": "GROUP_J",
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "wc-switzerland",
+        "seedGroupCode": "GROUP_B",
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "wc-algeria",
+        "seedGroupCode": "GROUP_J",
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": {
+          "slotKey": "ROUND_OF_32",
+          "matchNumber": 15,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "wc-argentina",
+        "seedGroupCode": "GROUP_J",
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "wc-cape-verde",
+        "seedGroupCode": "GROUP_H",
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "wc-colombia",
+        "seedGroupCode": "GROUP_K",
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "wc-ghana",
+        "seedGroupCode": "GROUP_L",
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": {
+          "slotKey": "ROUND_OF_32",
+          "matchNumber": 16,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "wc-australia",
+        "seedGroupCode": "GROUP_D",
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null,
+        "unseeded": null
+      },
+      {
+        "teamExternalId": "wc-egypt",
+        "seedGroupCode": "GROUP_G",
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null,
+        "unseeded": null
+      }
+    ],
+    "seedGroupNames": [],
+    "playInLinks": []
+  }
+]

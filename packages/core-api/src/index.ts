@@ -60,7 +60,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   // Counts each request's queries against its budget (#1244), and loads each relation with its own
   // statement unless a read asks for one joined statement (#2544).
   // Each write route and job runs in one unit of work, and a write outside one throws (#3005).
-  const prisma = unitOfWorkClient(countingQueries(separateRelationLoads(new PrismaClient())), 'refuse');
+  const prisma = unitOfWorkClient(countingQueries(separateRelationLoads(new PrismaClient())));
   // The event fields this task read lately (#1163): one cache for every field reader and writer, and the routes that forget them.
   const eventFieldCache = createEventFieldCache();
   // This task's league membership reads, kept for a short TTL (#1355): every membership adapter reads through it.
