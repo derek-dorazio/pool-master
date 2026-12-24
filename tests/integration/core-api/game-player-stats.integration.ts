@@ -198,6 +198,21 @@ describe('a Game\'s box score', () => {
     expect(changeRowsOf(again)).toEqual([expect.objectContaining({ disposition: SyncWriteDisposition.UNCHANGED })]);
   });
 
+  it('reads the Games a box score writes in the order it is asked for, each with its sides in side number order (#3841)', async () => {
+    const { league, games } = await footballWeek(1);
+    const asked = [...games].reverse().map((game) => game.id);
+
+    const read = await new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findStatGames({ sportLeagueId: league.id, providerCode: ProviderCode.BALLDONTLIE, sportEventRoundMatchGameIds: asked });
+
+    expect(read.map((game) => game.providerGameId)).toEqual(['7002', '7001']);
+    const sides = await getPrisma().sportEventRoundMatchSide.findMany({
+      where: { sportEventRoundMatchId: { in: games.map((game) => game.sportEventRoundMatchId) } },
+      select: { id: true, sportEventRoundMatchId: true }, orderBy: { sideNumber: 'asc' },
+    });
+    expect(read.map((game) => game.sides.map((side) => side.sportEventRoundMatchSideId)))
+      .toEqual(read.map((game) => sides.filter((side) => side.sportEventRoundMatchId === game.sportEventRoundMatchId).map((side) => side.id)));
+  });
+
   it('[leaves-others] PrismaGamePlayerStatRepository.replaceGameStats rewrites its own Games\' stats, leaving another league\'s Games\' stats', async () => {
     const mine = await footballWeek(1);
     const other = await footballWeek(1, ['8001', '8002']);

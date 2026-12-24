@@ -105,15 +105,6 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
     return row !== null;
   }
 
-  async countStandingOnMatch(sportEventRoundMatchId: string): Promise<{ contestCount: number; pickCount: number }> {
-    const standing = { sportEventRoundMatchId, voidedAt: null };
-    const [pickCount, contestCount] = await Promise.all([
-      this.prisma.contestEntryRoundMatchPrediction.count({ where: standing }),
-      this.prisma.contest.count({ where: { entries: { some: { predictions: { some: standing } } } } }),
-    ]);
-    return { contestCount, pickCount };
-  }
-
   async findContestsToVoid(sportEventRoundMatchIds: readonly string[], contestTypes: readonly ContestType[]): Promise<string[]> {
     if (sportEventRoundMatchIds.length === 0) return [];
     const contests = await this.prisma.contest.findMany({
