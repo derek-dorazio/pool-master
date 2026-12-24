@@ -184,7 +184,7 @@ export type ProviderListResponse = z.infer<typeof ProviderListResponseSchema>;
 export const ProviderSyncRunStatusSchema = z.enum(ProviderSyncRunStatus);
 const ProviderSyncRunOutcomeCodeSchema = z.enum(ProviderSyncRunOutcomeCode).describe('Why a run ended as it did, where its status alone does not say (#2095): NOTHING_MAPPED (completed, nothing mapped to read), NO_PLAYER_STATS (completed, the provider\'s plan has no player stats) or INTERRUPTED (failed, an earlier try stopped before it finished).');
 export const ProviderSyncKindSchema = z.enum(ProviderSyncKind).describe('What a sync run syncs: a sport league\'s EVENTS, an event\'s FIELD, or an event\'s SCORES.');
-export const JobTriggerSchema = z.enum(JobTrigger).describe('What started a job or sync run: a SCHEDULE, the provider\'s WEBHOOK, a person acting through a root ADMIN route (Sync now, Release) or a league\'s COMMISSIONER tools, or the SYSTEM (another job, or upkeep such as a stale board\'s rebuild). A person\'s trigger is the role the route requires, not their highest role. A sync run has its job\'s.');
+export const JobTriggerSchema = z.enum(JobTrigger).describe('What started a job or sync run: a SCHEDULE, the provider\'s WEBHOOK, a person acting through a root ADMIN route (Sync now, Release) or a league\'s COMMISSIONER tools, or the SYSTEM (another job, or upkeep a request starts). A person\'s trigger is the role the route requires, not their highest role. A sync run has its job\'s.');
 
 export const ProviderSyncProviderPayloadDtoSchema = z.object({
   rawCaptured: z.boolean().describe('Whether raw provider response JSON was captured for this run.'),
