@@ -578,11 +578,12 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
   });
 });
 
-// The field grid save takes a list of rows: its cost is fixed apart from its named per-row write
-// (testing-rules §9B), which caught one override write per row (#3830).
-describe('write routes that take a list of rows cost the same statements for 2 rows as for 20, beside their per-row write', () => {
+// A write route that declares a query ceiling over the per-request budget shows its cost is fixed
+// apart from its named per-row write (#3830, testing-rules §9B). It caught one override write per row.
+describe('write routes with a query ceiling cost the same statements for 2 rows as for 20, beside their per-row write', () => {
   it("PATCH an event's field grid: one update per saved row, and the same statements besides for 2 rows as for 20 (#1308)", async () => {
     await expectSameStatementCountBesidePerRowWrite({
+      route: 'PATCH /api/v1/events/{eventId}/participants',
       seed: async (golfers) => ({ ...(await seedEventWithField(golfers, { status: SportEventStatus.DRAFT })), rootAdmin: await createTestUser({ isRootAdmin: true }) }),
       call: ({ event, field, rootAdmin }) => getApp().inject({
         method: 'PATCH',
