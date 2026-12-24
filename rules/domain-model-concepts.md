@@ -372,6 +372,15 @@ side n), and a `RESEEDED` round's matches are paired from seeds as the round bef
 - **Whether a postseason is over is the model's, never an adapter's.** A Game's status is fed; a
   Match completes from its Games and the slot's series format, a slot from its Matches, and the
   event from its slots.
+- **How a match of more Games is won is its slot's series format** (#3839), decided in one place
+  (`seriesStandingOf`, over the one count `seriesScoresOf`) for the feed's writer and a root
+  admin's correction alike. A best-of series is won by the side that wins more than half its
+  Games; its score is its Games won. A tie over legs (`AGGREGATE`) is decided only once every leg
+  is final: by goals over the legs (each leg's score is after extra time), and a level aggregate by
+  the last leg's shoot-out, which is never added to the score. It is the only tie-break: a
+  competition that breaks a tie some other way (away goals) needs a column on the slot definition
+  first. A tie with a leg cancelled, or more legs than it has, does not fit its slot and is raised
+  (SERIES_GAMES_DO_NOT_FIT), never left in progress.
 - **Before a bracket can be released:** the format's rows exist, the Season's seats are copied and
   every one holds a team (or is fed by a play-in link), every per-Season group name is set, the
   draft event has a field row for every seated team, and the bracket is built with every match
@@ -563,7 +572,7 @@ not choices (the small-field even split) stay in code, not in a definition.
   `QUARTERFINAL` and so on, one round each), and one golfer's round (their side result in that
   round's FIELD Game, #2008).
 - **Match, game**: a Match is a meeting of sides; a Game is one game played in it. A best-of
-  series is one Match of up to seven Games. On screen both are often "game".
+  series is one Match of up to seven Games, and a tie over two legs one Match of two. On screen both are often "game".
 - **Selection, pick, draft** (#544): **selection** is the picking process (`SelectionStatus`,
   the `selections` module and `/api/v1/selections` routes); the **selection room** is the screen
   where an entry's picks are made. A **pick** is one participant chosen, the `ContestEntryPick`

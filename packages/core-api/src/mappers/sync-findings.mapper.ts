@@ -27,7 +27,7 @@ export function toProviderSyncFindingDto({ finding, actions, kickoffGame, slotSt
     adminOverride: finding.adminOverride === null ? null : { id: finding.adminOverride.id, fact: finding.adminOverride.fact },
     competition: finding.competition === null ? null : { id: finding.competition.id, code: finding.competition.code, name: finding.competition.name },
     sportLeagueSeason: finding.sportLeagueSeason === null ? null : { id: finding.sportLeagueSeason.id, name: finding.sportLeagueSeason.name },
-    seriesMatch: finding.seriesMatch === null ? null : { id: finding.seriesMatch.id, roundNumber: finding.seriesMatch.roundNumber, matchNumber: finding.seriesMatch.matchNumber, seriesGames: finding.seriesMatch.seriesGames },
+    seriesMatch: finding.seriesMatch === null ? null : { id: finding.seriesMatch.id, roundNumber: finding.seriesMatch.roundNumber, matchNumber: finding.seriesMatch.matchNumber, seriesGames: finding.seriesMatch.seriesGames, seriesFormat: finding.seriesMatch.seriesFormat },
     waiveNote: finding.waiveNote,
     firstSeenAt: finding.firstSeenAt.toISOString(),
     lastSeenAt: finding.lastSeenAt.toISOString(),

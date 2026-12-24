@@ -1,5 +1,5 @@
 import { displayString, eventNameLabel, enumLabel, slotLabel } from '@poolmaster/contract/display-strings';
-import { ProviderSyncFindingSeverity, ProviderSyncFindingStatus } from '@poolmaster/contract';
+import { ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeriesFormat } from '@poolmaster/contract';
 import type { StatusBadgeProps } from '@/features/shared/ui';
 import type { ProviderSyncFindingDto } from '@/lib/api';
 import { providerSeasonPlaceLabel } from './provider-season-place-label';
@@ -41,10 +41,7 @@ export function syncFindingSubject(
     return finding.sportEvent === null ? slot : `${slot} · ${eventNameLabel(finding.sportEvent)}`;
   }
   if (finding.seriesMatch !== null) {
-    const { roundNumber, matchNumber, seriesGames } = finding.seriesMatch;
-    const series = finding.reasonCount === null
-      ? displayString('word.seriesMatch', { round: roundNumber, match: matchNumber, games: seriesGames })
-      : displayString('word.seriesMatchGamesWon', { round: roundNumber, match: matchNumber, games: seriesGames, won: finding.reasonCount });
+    const series = seriesMatchLabel(finding.seriesMatch, finding.reasonCount);
     return finding.sportEvent === null ? series : `${series} · ${eventNameLabel(finding.sportEvent)}`;
   }
   return (finding.sportEvent === null ? null : eventNameLabel(finding.sportEvent)) ?? finding.provider?.name ?? null;
@@ -66,4 +63,15 @@ export function syncFindingTitle(finding: ProviderSyncFindingDto): string {
   const subject = syncFindingSubject(finding);
   const kind = enumLabel('ProviderSyncFindingKind', finding.kind);
   return subject === null ? kind : `${kind} · ${subject}`;
+}
+
+/** A series finding's match, worded by how its series is won: Games won in a best-of series, legs played in a tie over legs. */
+function seriesMatchLabel({ roundNumber: round, matchNumber: match, seriesGames: games, seriesFormat }: NonNullable<ProviderSyncFindingDto['seriesMatch']>, won: number | null): string {
+  switch (seriesFormat) {
+    case SeriesFormat.SINGLE_GAME:
+    case SeriesFormat.BEST_OF:
+      return won === null ? displayString('word.seriesMatch', { round, match, games }) : displayString('word.seriesMatchGamesWon', { round, match, games, won });
+    case SeriesFormat.AGGREGATE:
+      return won === null ? displayString('word.seriesTie', { round, match, games }) : displayString('word.seriesTieLegsPlayed', { round, match, games, won });
+  }
 }

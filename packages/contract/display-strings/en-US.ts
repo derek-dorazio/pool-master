@@ -2049,6 +2049,9 @@ export const enUS = {
     // A series match a finding is about (#3656): its round, its number, its length and the Games the feed gives a winner.
     seriesMatch: 'Round {{round}}, match {{match}}, best of {{games}}',
     seriesMatchGamesWon: 'Round {{round}}, match {{match}}, best of {{games}}: {{won}} games won',
+    // A tie over legs a finding is about (#3839): its round, its number, its legs and the legs the feed gives as played.
+    seriesTie: 'Round {{round}}, match {{match}}, over {{games}} legs',
+    seriesTieLegsPlayed: 'Round {{round}}, match {{match}}, over {{games}} legs: {{won}} of them played',
     // A week event's name (#2314): its league's name and its week number, never stored on the event.
     eventWeekName: '{{league}} Week {{n}}',
     weekRange: 'Weeks {{first}}–{{last}}',

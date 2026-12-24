@@ -4,7 +4,7 @@
  * as played in different slots. Test code only.
  */
 import { createHash } from 'node:crypto';
-import { SlotKind, SlotPairing, chooseSlotTiebreakerGame, type SportEventRoundMatch, type SportEventRoundSlot } from '@poolmaster/shared/domain';
+import { SeriesFormat, SlotKind, SlotPairing, chooseSlotTiebreakerGame, type SportEventRoundMatch, type SportEventRoundSlot } from '@poolmaster/shared/domain';
 
 /** A Season slot id for a name, the same each run: a UUID, as the wire's slot id is. */
 function slotIdOf(name: string): string {
@@ -22,6 +22,7 @@ export function roundSlot(slotKind: SlotKind, overrides: Partial<SportEventRound
     slotKind,
     weekNumber: null,
     seriesGames: 1,
+    seriesFormat: SeriesFormat.SINGLE_GAME,
     pairing: SlotPairing.FIXED,
     canEndTied: false,
     isNeutralSite: false,
