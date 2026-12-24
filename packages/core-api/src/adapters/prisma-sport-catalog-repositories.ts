@@ -1359,6 +1359,16 @@ export class PrismaSportEventRoundRepository implements SportEventRoundRepositor
     return rows.map(toSportEventRound);
   }
 
+  async findBySportEvents(sportEventIds: readonly string[]): Promise<SportEventRound[]> {
+    if (sportEventIds.length === 0) return [];
+    const rows = await this.prisma.sportEventRound.findMany({
+      where: { sportEventId: { in: [...new Set(sportEventIds)] } },
+      include: ROUND_SLOT_INCLUDE,
+      orderBy: [{ sportEventId: 'asc' }, { roundNumber: 'asc' }],
+    });
+    return rows.map(toSportEventRound);
+  }
+
   async createMany(rounds: readonly SportEventRoundCreate[]): Promise<void> {
     if (rounds.length === 0) return;
     // Each round's event slot row, found by its event and Season slot: one read for every round.

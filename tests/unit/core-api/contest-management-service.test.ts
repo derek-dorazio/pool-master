@@ -425,7 +425,7 @@ function createSportEventReader(overrides?: Partial<{
   findBracketProblem: jest.Mock;
   isSlotFieldDecided: jest.Mock;
   isPlayerSetBuilt: jest.Mock;
-  findKnockoutProblem: jest.Mock;
+  findKnockoutProblems: jest.Mock;
   findCutoffTimings: jest.Mock;
   findSquaresGameChoices: jest.Mock;
 } {
@@ -442,7 +442,7 @@ function createSportEventReader(overrides?: Partial<{
     findBracketProblem: jest.fn().mockResolvedValue(overrides?.bracketProblem ?? null),
     isSlotFieldDecided: jest.fn().mockResolvedValue(overrides?.slotFieldDecided ?? true),
     isPlayerSetBuilt: jest.fn().mockResolvedValue(overrides?.playerSetBuilt ?? true),
-    findKnockoutProblem: jest.fn().mockResolvedValue(overrides?.knockoutProblem !== undefined ? overrides.knockoutProblem : overrides?.bracketProblem ?? null),
+    findKnockoutProblems: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, overrides?.knockoutProblem !== undefined ? overrides.knockoutProblem : overrides?.bracketProblem ?? null]))),
     // The event's own timing for an ordinary contest; a later round's start would read its games, of which this event has none.
     findCutoffTimings: mockFn<ContestCreateSportEventReader['findCutoffTimings']>(async (sportEvents, cutoff) => sportEvents.map((sportEvent) => cutoffTiming(testSlotsLockedAtStart(cutoff, sportEvent), sportEvent, []))),
     findSquaresGameChoices: jest.fn().mockResolvedValue([]),
@@ -2602,7 +2602,7 @@ describe('ContestManagementService — a contest of several events', () => {
       findBracketProblem: jest.fn().mockResolvedValue(null),
       isSlotFieldDecided: jest.fn().mockResolvedValue(true),
       isPlayerSetBuilt: jest.fn().mockResolvedValue(true),
-      findKnockoutProblem: jest.fn().mockResolvedValue(null),
+      findKnockoutProblems: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, null]))),
       countCoveredRounds: jest.fn().mockResolvedValue(4),
       findCutoffTimings: mockFn<ContestCreateSportEventReader['findCutoffTimings']>(async (sportEvents, cutoff) => sportEvents.map((sportEvent) => cutoffTiming(testSlotsLockedAtStart(cutoff, sportEvent), sportEvent, []))),
       findSquaresGameChoices: jest.fn().mockResolvedValue([]),
@@ -3857,7 +3857,7 @@ describe('createContestSportEventReader field, game and price reads', () => {
       valuations: { findBySlots: async () => (ports.valuations ?? []).map(valuation) },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids.filter((id) => ports.builtPlayerSetSlotIds?.includes(id) ?? true)) },
       matches: { ...store.matchRepo(), findBySportEvent: async () => ports.games ?? [], findBySportEvents: async () => (ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT })) },
-      rounds: { findBySportEvent: async () => [] },
+      rounds: { findBySportEvents: async () => [] },
       seats: NO_EVENT_SEATS,
     });
   }
@@ -3949,7 +3949,7 @@ describe('createContestSportEventReader knockout reads over a tournament with gr
   const THIRD_PLACE_GAME = bracketMatches(EVENT, [{ matchNumber: 6, round: 5, home: null, away: null }], () => roundSlot(SlotKind.THIRD_PLACE));
 
   function readerOver(games: SportEventRoundMatch[], rounds: SportEventRound[] = ROUNDS) {
-    const findRounds = jest.fn(async (_sportEventId: string) => rounds);
+    const findRounds = jest.fn(async (_sportEventIds: readonly string[]) => rounds);
     const store = new InMemorySportEvents();
     const reader = createContestSportEventReader({
       sportEvents: store.sportEventRepo(),
@@ -3958,7 +3958,7 @@ describe('createContestSportEventReader knockout reads over a tournament with gr
       valuations: { findBySlots: async () => [] },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
       matches: { ...store.matchRepo(), findBySportEvent: async () => games, findBySportEvents: async () => games },
-      rounds: { findBySportEvent: findRounds },
+      rounds: { findBySportEvents: findRounds },
       seats: NO_EVENT_SEATS,
     });
     return { reader, findRounds };
@@ -3967,12 +3967,12 @@ describe('createContestSportEventReader knockout reads over a tournament with gr
   it('lets knockout round points take the event with only group games, reading its rounds to see it plays a knockout', async () => {
     const { reader, findRounds } = readerOver(GROUP_GAMES);
 
-    await expect(reader.findKnockoutProblem(EVENT)).resolves.toBeNull();
+    await expect(reader.findKnockoutProblems([EVENT])).resolves.toEqual(new Map([[EVENT, null]]));
     expect(findRounds).toHaveBeenCalledTimes(1);
   });
 
   it('refuses knockout round points on an event whose rounds are all weeks', async () => {
-    await expect(readerOver(GROUP_GAMES, ROUNDS.slice(0, 3)).reader.findKnockoutProblem(EVENT)).resolves.toBe('it plays no knockout round');
+    await expect(readerOver(GROUP_GAMES, ROUNDS.slice(0, 3)).reader.findKnockoutProblems([EVENT])).resolves.toEqual(new Map([[EVENT, 'it plays no knockout round']]));
   });
 
   it('counts a matchday pick\'em\'s games in its covered matchday alone, so the knockout\'s undecided games never stop it, while a contest covering the final counts the final undecided', async () => {
@@ -3987,7 +3987,7 @@ describe('createContestSportEventReader knockout reads over a tournament with gr
   it('judges a placed knockout from its games alone, without reading the rounds, and fills it in as a bracket with the group and third-place games left out', async () => {
     const { reader, findRounds } = readerOver([...GROUP_GAMES, ...KNOCKOUT_GAMES, ...THIRD_PLACE_GAME]);
 
-    await expect(reader.findKnockoutProblem(EVENT)).resolves.toBeNull();
+    await expect(reader.findKnockoutProblems([EVENT])).resolves.toEqual(new Map([[EVENT, null]]));
     await expect(reader.findBracketProblem(EVENT)).resolves.toBeNull();
     expect(findRounds).not.toHaveBeenCalled();
   });
@@ -4019,7 +4019,7 @@ describe('createContestSportEventReader bracket check after a play-in', () => {
       valuations: { findBySlots: async () => [] },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
       matches: { ...store.matchRepo(), findBySportEvent: async () => [PLAY_IN_GAME, ...OPENING] },
-      rounds: { findBySportEvent: async () => [] },
+      rounds: { findBySportEvents: async () => [] },
       seats: { findForEvent, findSeatsForEvent },
     });
     return { reader, findForEvent, findSeatsForEvent };
