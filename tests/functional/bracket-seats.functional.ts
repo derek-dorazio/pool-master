@@ -7,11 +7,12 @@ import {
   loadSeasonSlotProviderSeeds,
   setSeasonSlotBracketSeats,
   setSeasonSlotPlayInLinks,
+  setSeasonTeams,
   updateEventParticipants,
   type Client,
 } from '@poolmaster/contract/sdk';
 import { ProviderSyncFindingKind, ProviderSyncFindingStatus, Sport } from '@poolmaster/shared/domain';
-import { SeasonSeedGroupListResponseSchema, SeasonSlotBracketSeatsResponseSchema } from '@poolmaster/shared/dto';
+import { SeasonSeedGroupListResponseSchema, SeasonSlotBracketSeatsResponseSchema, SeasonTeamListResponseSchema } from '@poolmaster/shared/dto';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
@@ -82,8 +83,8 @@ async function postseasonLeague(label: string, rounds: readonly TestRoundDefinit
 /** A league's four-team postseason with one league-wide seed group: 1 v 4 and 2 v 3 in the semifinal, as a migration seats it. */
 const seatedLeague = (label: string) => postseasonLeague(label, [{ slotKind: 'SEMIFINAL', seats: SEMIFINAL_SEATS }, { slotKind: 'FINAL' }]);
 
-/** How many games each kind of round has in a four-team bracket. */
-const GAMES_OF_ROUND = { PLAY_IN: 1, QUARTERFINAL: 4, SEMIFINAL: 2, FINAL: 1 } as const;
+/** How many games each kind of round these four-team brackets play has. */
+const GAMES_OF_ROUND: Partial<Record<TestRoundDefinition['slotKind'], number>> = { PLAY_IN: 1, SEMIFINAL: 2, FINAL: 1 };
 
 /**
  * Loads the league's Season: a week whose games name `teams` (an even number of them, each in its
@@ -109,7 +110,7 @@ async function loadPostseason(
     startDay: calendar.day(2),
     endDay: calendar.day(2 + rounds.length - 1),
     field: (input.field ?? []).map((name) => ({ externalId: idOf(name) })),
-    matches: rounds.flatMap((round, roundIndex) => Array.from({ length: GAMES_OF_ROUND[round.slotKind] }, (_, index) => {
+    matches: rounds.flatMap((round, roundIndex) => Array.from({ length: expectDefined(GAMES_OF_ROUND[round.slotKind], round.slotKind) }, (_, index) => {
       const [homeTeam = null, awayTeam = null] = pairOf(round.slotKind, index + 1);
       return { slotKey: round.key, games: [{ externalId: `${round.slotKind} game ${String(index + 1)}`, gameNumber: 1, start: { at: calendar.at(2 + roundIndex, 17 + index) }, homeTeam, awayTeam }] };
     })),
@@ -224,6 +225,39 @@ describe('SDK Functional: a Season slot\'s bracket seats', () => {
     expectFunctionalError(
       await loadSeasonSlotProviderSeeds({ throwOnError: false, client: a, path: { seasonSlotId: semifinal.id } }),
       { status: 409, code: 'SPORT_EVENT_BRACKET_LOCKED' },
+    );
+  });
+
+  // The root admin's Season team route, which the old test data loader set a Season's teams by: it and this test go
+  // with that loader (#3290). A loaded league's Season teams are the teams its feed's games name.
+  it('lets a root admin set a Season\'s teams, each in a conference of its league, and refuses a team outside the league, a conference outside it, a team listed twice and a division with no conference', async () => {
+    const db = getFunctionalPrisma();
+    const admin = await buildRegisteredUser({ displayName: 'Season Teams Admin' });
+    await promoteToRootAdmin(admin);
+    const a = admin.client;
+    const seated = await seatedLeague('Teams');
+    const { sportLeagueId, seasonId } = seated.league;
+    const { teamIds } = await loadPostseason(a, seated, { teams: TEAMS.map((name) => ({ name })) });
+    const conference = await db.sportLeagueConference.create({ data: { sportLeagueId, code: 'ALL', name: 'All teams', description: 'Every team of the test league.', displayOrder: 1 } });
+    const seasonTeams = await setSeasonTeams({ client: a, path: { sportLeagueSeasonId: seasonId }, body: { teams: teamIds.map((participantId) => ({ participantId, conferenceId: conference.id, divisionId: null })) } });
+    const byTeam = (left: string, right: string) => left.localeCompare(right);
+    expect(expectMatchesSchema(SeasonTeamListResponseSchema, seasonTeams.data).teams.map((team) => `${team.participantId} ${team.conferenceId}`).sort(byTeam))
+      .toEqual(teamIds.map((participantId) => `${participantId} ${conference.id}`).sort(byTeam));
+    expectFunctionalError(
+      await setSeasonTeams({ throwOnError: false, client: a, path: { sportLeagueSeasonId: seasonId }, body: { teams: [{ participantId: randomUUID(), conferenceId: conference.id, divisionId: null }] } }),
+      { status: 422, code: 'SEASON_TEAM_NOT_IN_LEAGUE' },
+    );
+    expectFunctionalError(
+      await setSeasonTeams({ throwOnError: false, client: a, path: { sportLeagueSeasonId: seasonId }, body: { teams: [{ participantId: teamIds[0], conferenceId: randomUUID(), divisionId: null }] } }),
+      { status: 422, code: 'SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE' },
+    );
+    expectFunctionalError(
+      await setSeasonTeams({ throwOnError: false, client: a, path: { sportLeagueSeasonId: seasonId }, body: { teams: [teamIds[0], teamIds[0]].map((participantId) => ({ participantId, conferenceId: conference.id, divisionId: null })) } }),
+      { status: 422, code: 'SEASON_TEAM_LISTED_TWICE' },
+    );
+    expectFunctionalError(
+      await setSeasonTeams({ throwOnError: false, client: a, path: { sportLeagueSeasonId: seasonId }, body: { teams: [{ participantId: teamIds[0], conferenceId: null, divisionId: randomUUID() }] } }),
+      { status: 422, code: 'SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE' },
     );
   });
 
