@@ -259,6 +259,11 @@ describe('american-football-2026-nfl-playoffs-test.json', () => {
     expect((nfl.rosterPlayers ?? []).every((player) => player.feedIds?.BALLDONTLIE !== undefined)).toBe(true);
     expect(nfl.rosterPlayers?.find((player) => player.key === 'nfl-drake-maye')?.feedIds).toEqual({ BALLDONTLIE: '279866' });
   });
+
+  it('states every box score player\'s birth country as ESPN records it, so a player loads with the nationality the site shows', () => {
+    expect((nfl.rosterPlayers ?? []).filter((player) => player.countryCode === undefined).map((player) => player.key)).toEqual([]);
+    expect(nfl.rosterPlayers?.find((player) => player.name === 'Chuba Hubbard')?.countryCode).toBe('CA');
+  });
 });
 
 type DataLeague = ReturnType<typeof readDataFile>['sportLeagues'][number];
