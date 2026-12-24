@@ -1,0 +1,19 @@
+{
+  "fetchedAt": "2026-12-24T11:32:39.535Z",
+  "results": [
+    {
+      "url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "01-en.wikipedia.org.txt"
+    },
+    {
+      "url": "https://www.mlssoccer.com/news/fifa-world-rankings-every-team-at-the-world-cup",
+      "rendered": true,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "02-mlssoccer.com.txt"
+    }
+  ]
+}
