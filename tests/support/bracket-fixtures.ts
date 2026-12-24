@@ -8,11 +8,12 @@
  */
 import {
   MatchStatus,
+  SlotKind,
   type SportEventRoundMatch,
   type SportEventRoundSlot,
 } from '@poolmaster/shared/domain';
-import { bracketRoundSlots, reseedingBracketRoundSlots, withSlotTiebreakers } from './round-slots';
-import { homeAwayOf, legacyMatch, MatchSide, withHomeAway } from './match-sides';
+import { bracketRoundSlots, reseedingBracketRoundSlots, roundSlot, withSlotTiebreakers } from './round-slots';
+import { homeAwayOf, legacyMatch, MatchSide, sideNumberOfMatchSide, withHomeAway } from './match-sides';
 
 const T0 = new Date('2027-01-01T00:00:00.000Z');
 
@@ -23,6 +24,8 @@ export interface BracketMatchSpec {
   away: string | null;
   region?: string | null;
   advancesTo?: { matchNumber: number; side: MatchSide };
+  /** Where the game's loser goes: a semifinal's, to a side of the third-place game. */
+  loserAdvancesTo?: { matchNumber: number; side: MatchSide };
 }
 
 /**
@@ -42,6 +45,8 @@ export function bracketMatches(sportEventId: string, specs: readonly BracketMatc
     awaySportEventParticipantId: spec.away,
     advancesToMatchId: spec.advancesTo ? `m${spec.advancesTo.matchNumber}` : null,
     advancesToSide: spec.advancesTo?.side ?? null,
+    loserAdvancesToMatchId: spec.loserAdvancesTo ? `m${spec.loserAdvancesTo.matchNumber}` : null,
+    loserAdvancesToSideNumber: spec.loserAdvancesTo ? sideNumberOfMatchSide(spec.loserAdvancesTo.side) : null,
     seedGroupId: spec.region ?? null,
     seedGroupCode: spec.region ?? null,
     seedGroupName: spec.region ?? null,
@@ -56,6 +61,28 @@ const { HOME, AWAY } = MatchSide;
  * Eight seeded teams over three rounds, every game linked to the next: 1v8 and 4v5 feed game 5,
  * 2v7 and 3v6 feed game 6, and games 5 and 6 feed the final, game 7.
  */
+/**
+ * A knockout with a third-place game, as a soccer tournament plays it: quarterfinals 1 to 4,
+ * semifinals 5 and 6, whose losers meet in game 7 (the third-place game) and whose winners meet in
+ * the final, game 8. `quarterfinals` false leaves them out: four teams seated in the semifinals.
+ */
+export function thirdPlaceBracket(quarterfinals = true, sportEventId = 'event-third-place'): SportEventRoundMatch[] {
+  const first = quarterfinals ? 1 : 0;
+  const slotOf = (round: number) => roundSlot(round === first ? SlotKind.QUARTERFINAL : round === first + 1 ? SlotKind.SEMIFINAL : round === first + 2 ? SlotKind.THIRD_PLACE : SlotKind.FINAL);
+  return bracketMatches(sportEventId, [
+    ...(quarterfinals ? [
+      { matchNumber: 1, round: 1, home: 'T1', away: 'T8', advancesTo: { matchNumber: 5, side: HOME } },
+      { matchNumber: 2, round: 1, home: 'T4', away: 'T5', advancesTo: { matchNumber: 5, side: AWAY } },
+      { matchNumber: 3, round: 1, home: 'T2', away: 'T7', advancesTo: { matchNumber: 6, side: HOME } },
+      { matchNumber: 4, round: 1, home: 'T3', away: 'T6', advancesTo: { matchNumber: 6, side: AWAY } },
+    ] : []),
+    { matchNumber: 5, round: first + 1, home: quarterfinals ? null : 'T1', away: quarterfinals ? null : 'T4', advancesTo: { matchNumber: 8, side: HOME }, loserAdvancesTo: { matchNumber: 7, side: HOME } },
+    { matchNumber: 6, round: first + 1, home: quarterfinals ? null : 'T2', away: quarterfinals ? null : 'T3', advancesTo: { matchNumber: 8, side: AWAY }, loserAdvancesTo: { matchNumber: 7, side: AWAY } },
+    { matchNumber: 7, round: first + 2, home: null, away: null },
+    { matchNumber: 8, round: first + 3, home: null, away: null },
+  ], slotOf);
+}
+
 export function eightTeamBracket(sportEventId = 'event-bracket'): SportEventRoundMatch[] {
   return bracketMatches(sportEventId, [
     { matchNumber: 1, round: 1, home: 'T1', away: 'T8', advancesTo: { matchNumber: 5, side: HOME } },
