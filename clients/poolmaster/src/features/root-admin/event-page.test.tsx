@@ -424,11 +424,10 @@ describe('Event page Field tab in a synced league', () => {
     mockLogger.child.mockReturnValue(mockLogger);
   });
 
-  it('offers no add on a test event\'s field either, whose field loads from its test data documents', async () => {
+  it('lets the root admin add players to a test event\'s field in a synced league, since the API says no provider syncs that event', async () => {
     renderEventPage('/manage/sports/golf/events/tour-1/field', { event: tournament({ status: 'DRAFT', tiersLocked: false, isTestData: true, providerMappings: [] }), testEventInSyncedLeague: true });
 
-    expect(await screen.findByTestId('root-admin-tier-auto-tiers', {}, { timeout: 5_000 })).toBeInTheDocument();
-    expect(screen.queryByTestId('root-admin-event-field-add')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('root-admin-event-field-add', {}, { timeout: 5_000 })).toBeInTheDocument();
   });
 
   it('offers no add on the synced league\'s own event, whose field comes from the feed', async () => {
