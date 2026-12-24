@@ -601,19 +601,18 @@ describe('Seeded NCAA basketball leagues and their knockout templates', () => {
 // quarterfinals, and each NCAA tournament at its first round, all naming their own rounds.
 // Each row: name, key prefix, round values, the tiered and budget pick count (null: none, a
 // playoff of eight teams or fewer), whether the field has seeds, and whether the league keeps one
-// template per format (NCAA soccer, low interest: Derek, 2026-11-26), and whether it offers a
-// random draw: a tournament's draws covered its group matchdays too, which are now a competition of
-// their own, so it has none until its knockout-only draws (#2971).
+// template per format (NCAA soccer, low interest: Derek, 2026-11-26). A tournament's random draws
+// cover only its knockout rounds, drawn from the teams seated in them (#2971).
 const SOCCER_COMPETITIONS = [
-  ['FIFA World Cup', 'world-cup', [1, 2, 4, 8, 16], 4, false, false, false],
-  ['FIFA Women\'s World Cup', 'womens-world-cup', [1, 2, 4, 8], 4, false, false, false],
-  ['UEFA European Championship', 'euro', [1, 2, 4, 8], 4, false, false, false],
-  ['Copa América', 'copa-america', [1, 2, 4], null, false, false, false],
-  ['UEFA Champions League', 'champions-league', [1, 2, 4, 8, 16], 4, false, false, true],
-  ['MLS', 'mls', [1, 2, 4, 8, 16], 3, true, false, true],
-  ['NWSL', 'nwsl', [1, 2, 4], null, true, false, true],
-  ['NCAA Men\'s Soccer', 'ncaa-men-soccer', [1, 2, 4, 8, 16, 32], null, true, true, true],
-  ['NCAA Women\'s Soccer', 'ncaa-women-soccer', [1, 2, 4, 8, 16, 32], null, true, true, true],
+  ['FIFA World Cup', 'world-cup', [1, 2, 4, 8, 16], 4, false, false],
+  ['FIFA Women\'s World Cup', 'womens-world-cup', [1, 2, 4, 8], 4, false, false],
+  ['UEFA European Championship', 'euro', [1, 2, 4, 8], 4, false, false],
+  ['Copa América', 'copa-america', [1, 2, 4], null, false, false],
+  ['UEFA Champions League', 'champions-league', [1, 2, 4, 8, 16], 4, false, false],
+  ['MLS', 'mls', [1, 2, 4, 8, 16], 3, true, false],
+  ['NWSL', 'nwsl', [1, 2, 4], null, true, false],
+  ['NCAA Men\'s Soccer', 'ncaa-men-soccer', [1, 2, 4, 8, 16, 32], null, true, true],
+  ['NCAA Women\'s Soccer', 'ncaa-women-soccer', [1, 2, 4, 8, 16, 32], null, true, true],
 ] as const;
 
 describe('Seeded soccer competitions and their knockout templates', () => {
@@ -649,7 +648,7 @@ describe('Seeded soccer competitions and their knockout templates', () => {
     ]);
   });
 
-  it.each(SOCCER_COMPETITIONS)('gives %s its knockout templates (#2164): a tiered and budget pair on a playoff of more than eight teams, Straight up, Escalating and, with seeds, Full random draws and brackets, Full the default where seeded, and no squares', async (name, prefix, roundValues, rosterPicks, seeded, oneEach, draws) => {
+  it.each(SOCCER_COMPETITIONS)('gives %s its knockout templates (#2164): a tiered and budget pair on a playoff of more than eight teams, Straight up, Escalating and, with seeds, Full random draws and brackets, Full the default where seeded, and no squares', async (name, prefix, roundValues, rosterPicks, seeded, oneEach) => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
       where: { sportLeague: { sport: { sport: Sport.SOCCER }, name }, contestType: { notIn: [...PLAYER_PICK_CONTEST_TYPES] }, slots: { some: { definition: { slotKind: { not: SlotKind.WEEK } } } } },
       orderBy: [{ sortOrder: 'asc' }],
@@ -666,10 +665,8 @@ describe('Seeded soccer competitions and their knockout templates', () => {
           [`${prefix}-tiered-pick-${rosterPicks}`, ContestType.TIERED, ALL_LISTED, true],
           [`${prefix}-budget-pick-${rosterPicks}`, ContestType.BUDGET_PICK, ALL_LISTED, true],
         ]),
-        ...(draws ? [
-          [`${prefix}-random-draw-straight-up`, ContestType.RANDOM_DRAW, ALL_LISTED, false],
-          [`${prefix}-random-draw-doubling`, ContestType.RANDOM_DRAW, ALL_LISTED, !seeded],
-        ] : []),
+        [`${prefix}-random-draw-straight-up`, ContestType.RANDOM_DRAW, ALL_LISTED, false],
+        [`${prefix}-random-draw-doubling`, ContestType.RANDOM_DRAW, ALL_LISTED, !seeded],
         ...(seeded ? [[`${prefix}-random-draw-doubling-upset-bonus`, ContestType.RANDOM_DRAW, ALL_LISTED, true]] : []),
         [`${prefix}-bracket-straight-up`, ContestType.BRACKET, ALL_LISTED, false],
         [`${prefix}-bracket-doubling`, ContestType.BRACKET, ALL_LISTED, !seeded],
@@ -1183,7 +1180,7 @@ describe('Every seeded contest template, whatever its sport', () => {
   // Roster presets only: a pick'em contest (#716) is set up without a template, so its selection
   // type, a PREDICTION one, has no ROSTER preset to find. A league played only in weeks (the
   // Premier League, #787) hosts no roster contest, as roster formats are played on a knockout.
-  it('gives each seeded sport league a roster default and a sweepstakes preset, every league but the four soccer tournaments keeping its random draw (#2164, #2971)', async () => {
+  it('gives each seeded sport league a roster default and a sweepstakes preset, every league keeping its random draw (#2164, #2971)', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
       where: { active: true, contestType: { in: ROSTER_CONTEST_TYPES } },
     });
@@ -1204,13 +1201,7 @@ describe('Every seeded contest template, whatever its sport', () => {
     ]);
 
     expect(scopes.map(({ name }) => name)).toEqual(expect.arrayContaining(['IndyCar', "UCI Women's WorldTour", 'World Marathon Majors (women)']));
-    // A tournament's draws covered its group matchdays and knockout together; the group stage is now
-    // a competition of its own, so the four have no draw until their knockout-only draws (#2971), and
-    // Copa América, too small a field for tiered and budget, no roster preset at all.
-    expect(problems.sort()).toEqual([
-      'Copa América: no RANDOM_DRAW preset', 'Copa América: no default preset', 'FIFA Women\'s World Cup: no RANDOM_DRAW preset',
-      'FIFA World Cup: no RANDOM_DRAW preset', 'UEFA European Championship: no RANDOM_DRAW preset',
-    ]);
+    expect(problems).toEqual([]);
   });
 });
 
@@ -1764,8 +1755,8 @@ describe('Seeded knockout round points cover every round a template lists', () =
   });
 
   it('scores a FIFA World Cup champion 1 point in the Round of 32, doubling each round to 16 in the final, under Escalating', async () => {
-    const template = (await bracketTemplates()).find((each) => each.template.templateKey === 'world-cup-bracket-doubling');
-    const { settings, roundValues, rounds } = expectDefined(template, 'the World Cup\'s Escalating bracket');
+    const template = (await bracketTemplates()).find((each) => each.template.templateKey === 'world-cup-random-draw-doubling');
+    const { settings, roundValues, rounds } = expectDefined(template, 'the World Cup\'s Escalating random draw');
     const [champion] = scoreKnockoutField(championRun(rounds), settings, everyRound(rounds));
 
     expect(rounds).toEqual([SlotKind.ROUND_OF_32, SlotKind.ROUND_OF_16, SlotKind.QUARTERFINAL, SlotKind.SEMIFINAL, SlotKind.FINAL]);

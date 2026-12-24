@@ -106,6 +106,16 @@ export function buildValuationLookup(
 }
 
 /**
+ * The field a random draw deals from (#2971): on a seated event, only the rows of the teams its
+ * seats hold (`findSeatedTeams`), so a draw on a bracket whose field is wider than its seats (a
+ * tournament's knockout, whose field keeps every group-stage team) deals no team already out;
+ * on an unseated event (`seatedTeams` null), its whole field.
+ */
+export function randomDrawField<T extends Pick<SportEventParticipant, 'participantId'>>(field: readonly T[], seatedTeams: ReadonlySet<string> | null): readonly T[] {
+  return seatedTeams === null ? field : field.filter((row) => seatedTeams.has(row.participantId));
+}
+
+/**
  * The event's field as the selection room's selection lists show it: each row with its
  * participant's identity and its effective tier and price, in tier order then by name.
  *
