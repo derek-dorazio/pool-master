@@ -1030,6 +1030,16 @@ when it answers and roll back together when it throws, so no failure leaves half
   model write that meets a lock also gives up at the limit but answers a 500, and writes nothing,
   until the client reports the Postgres code (#1308); where that shows up, the unit takes its lock
   with a `RowLocks` read first.
+- **A unit that holds its transaction 3 seconds or longer is reported** (#3739). The unit of work
+  times every unit, from its first statement to its commit or rollback, and logs a warning
+  (`unitOfWork.slow`) for one at or past `SLOW_UNIT_OF_WORK_MS`: one number for every route, job
+  and sweep, set below the 5 seconds a write route waits for a lock, because a unit that holds a
+  row longer than that turns a person's write behind it into `BUSY_TRY_AGAIN`. The warning names
+  the unit by what started it (`namingUnitsOfWork`, called by the write routes' plugin, the job
+  runner and a sweep's run, and by nothing else): the route's method and pattern, the job's type
+  with its part and the job's id, sport league and event, or the sweep's label. It raises no
+  finding and no alarm, and there is no number per job: a unit that shows up is split or made
+  quicker. The query is in `docs/LOGGING-OPERATIONS.md` *Units of work that hold locks too long*.
 - **A value with more than one writer is written under a lock or a guarded write.** Where a route
   and a feed sync, or a job and a route, write the same value, each takes a row lock before its
   read (`RowLocks`), or writes guarded by the value it read, or both go through one owner writer.

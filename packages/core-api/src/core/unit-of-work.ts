@@ -29,19 +29,58 @@ interface UnitOfWorkScope {
 
 const scope = new AsyncLocalStorage<UnitOfWorkScope>();
 
-/** Where a unit of work reports a failure it does not throw: an after-commit hook or a rollback record. */
+/**
+ * Where a unit of work reports what it does not throw: a failed after-commit hook or rollback
+ * record, and a unit that held its transaction too long (`SLOW_UNIT_OF_WORK_MS`).
+ */
 export interface UnitOfWorkFailureLog {
   error(bindings: { action: string; err: unknown }, message: string): void;
+  warn(bindings: { action: string; data: Readonly<Record<string, unknown>> }, message: string): void;
 }
 
-/** Until the app names its logger, a failure not thrown is still reported, as a process warning. */
+/** Until the app names its logger, what a unit reports still goes out, as a process warning. */
 let failureLog: UnitOfWorkFailureLog = {
   error({ action, err }, message) {
     process.emitWarning(`${message} (${action}): ${err instanceof Error ? err.message : String(err)}`);
   },
+  warn({ action, data }, message) {
+    process.emitWarning(`${message} (${action}): ${JSON.stringify(data)}`);
+  },
 };
 
-/** Names the logger that hears of after-commit hooks and kept writes that failed. The app calls it once at startup. */
+/**
+ * What the units of work opened under one entry point are called in the log (#3739): the route,
+ * the job's type with the part of a job in parts, or the sweep, and the ids the entry point
+ * already holds (a job's id, its sport league or event).
+ */
+interface UnitOfWorkName {
+  readonly entry: 'route' | 'job' | 'sweep';
+  readonly name: string;
+  readonly part?: string;
+  readonly ids?: Readonly<Record<string, string | undefined>>;
+}
+
+const names = new AsyncLocalStorage<UnitOfWorkName>();
+
+/**
+ * Runs `work` with every unit of work it opens named `name`. The three entry points call it, each
+ * once around its work: the write routes' plugin, the job runner and a sweep's run. A service or
+ * adapter never does: a unit is named by what started it, not by what runs in it.
+ */
+export function namingUnitsOfWork<T>(name: UnitOfWorkName, work: () => T): T {
+  return names.run(name, work);
+}
+
+/**
+ * Runs `work` with its units of work named as a part of what is running: the job runner calls it
+ * around each part of a job in parts, so a slow part is reported by its own name.
+ */
+export function namingUnitsOfWorkPart<T>(part: string, work: () => T): T {
+  const name = names.getStore();
+  return name === undefined ? work() : names.run({ ...name, part }, work);
+}
+
+/** Names the logger that hears of after-commit hooks and kept writes that failed, and of slow units. The app calls it once at startup. */
 export function logUnitOfWorkFailuresTo(log: UnitOfWorkFailureLog): void {
   failureLog = log;
 }
@@ -86,6 +125,15 @@ export interface UnitOfWorkLimits {
  * rather than hanging to its limit (#3071). `architecture-rules.md` §5 records them.
  */
 export const ROUTE_UNIT_OF_WORK: UnitOfWorkLimits = { timeoutMs: 30_000, maxWaitMs: 10_000, lockTimeoutMs: 5_000 };
+
+/**
+ * How long a unit of work may hold its transaction before it is reported (#3739): one number for
+ * every route, job and sweep, set below the 5 s a write route waits for a lock
+ * (`ROUTE_UNIT_OF_WORK.lockTimeoutMs`), since a unit that holds a row longer than that turns a
+ * person's write behind it into a 503 `BUSY_TRY_AGAIN`. A unit past it still commits; the warning
+ * (`unitOfWork.slow`) says which one to split or speed up before that happens.
+ */
+const SLOW_UNIT_OF_WORK_MS = 3_000;
 
 /**
  * A job's limits: a job that writes a whole season or field in one unit of work. A job longer than
@@ -281,10 +329,23 @@ export async function unitOfWork<T>(client: PrismaClient, work: () => Promise<T>
   };
   let result: T;
   let started = false;
+  // From the transaction's first statement to its commit or rollback: how long its locks were held.
+  let beganAt = 0;
+  const reportIfSlow = (): void => {
+    if (!started) return;
+    const durationMs = Math.round(performance.now() - beganAt);
+    if (durationMs < SLOW_UNIT_OF_WORK_MS) return;
+    const name = names.getStore();
+    failureLog.warn({
+      action: 'unitOfWork.slow',
+      data: { entry: name?.entry ?? 'unnamed', name: name?.name ?? 'unnamed', ...(name?.part !== undefined && { part: name.part }), ...name?.ids, durationMs, slowAfterMs: SLOW_UNIT_OF_WORK_MS },
+    }, 'A unit of work held its transaction long enough to make a write behind it wait');
+  };
   try {
     result = await base.$transaction(
       async (tx) => {
         started = true;
+        beganAt = performance.now();
         // The unit's first statement, for this transaction alone (`is_local`): no other code sets a
         // lock limit, and the next unit on this connection starts from the server's default. It
         // reads no data, so a request's query count leaves it out. A Prisma query runs when it is
@@ -295,10 +356,12 @@ export async function unitOfWork<T>(client: PrismaClient, work: () => Promise<T>
       { timeout: limits.timeoutMs, maxWait: limits.maxWaitMs },
     );
   } catch (error) {
+    reportIfSlow();
     for (const hook of ended) runReporting(hook, 'unitOfWork.afterEnd.failed');
     await writeKept();
     throw isBusy(error, started) ? new ServerBusyError(error) : error;
   }
+  reportIfSlow();
   for (const hook of ended) runReporting(hook, 'unitOfWork.afterEnd.failed');
   // The writes have committed: a hook that fails is reported and the rest still run.
   for (const hook of hooks) runReporting(hook, 'unitOfWork.afterCommit.failed');

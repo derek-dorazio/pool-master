@@ -1604,6 +1604,25 @@ describe('period scores from the feed (#2476)', () => {
       expect(await pointsOf(HOME_SIDE)).toEqual([3]);
     });
 
+    // A unit that holds the event's lock longer than a route waits for one (#3739): the admin is
+    // asked to try again, a refusal the client may repeat, never a 500.
+    it('answers a side\'s line that waits past the route\'s lock limit behind the event\'s lock with 503 BUSY_TRY_AGAIN and Retry-After, and keeps no override', async () => {
+      const { event, enter, overrides } = await gameInPlay();
+      const holder = holdSportEventLock(getPrisma(), event.id);
+      await holder.ready;
+
+      try {
+        const answered = await enter(HOME_SIDE, [9]);
+
+        expect(answered.statusCode).toBe(503);
+        expect(answered.headers['retry-after']).toBe('2');
+        expect(answered.json()).toMatchObject({ error: { code: 'BUSY_TRY_AGAIN' } });
+      } finally {
+        await holder.release();
+      }
+      expect(await overrides()).toEqual([]);
+    });
+
     describe('what the admin then does with the override', () => {
       type OverrideAnswer = AdminOverrideResponse['adminOverride'];
       /** The Game's overrides of a side in a status, oldest first, as their ids. */
