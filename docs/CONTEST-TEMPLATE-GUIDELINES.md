@@ -48,7 +48,7 @@ Their templates stay seeded (the owner, November 2026), so a league comes back w
 
 | League | What is seeded | Being built or waiting |
 |---|---|---|
-| MLS | Playoffs: survivor, bracket, sweepstakes, tiered and budget, Clutch Card | *Being built: regular-season matchweek pick'em and survivor, which switches the league on (the owner, 24 December 2026). Nothing runs from the regular season into the playoffs* |
+| MLS | Playoffs: survivor, bracket, sweepstakes, tiered and budget, Clutch Card | *Being built: regular-season matchweek pick'em and survivor, which switches the league on (#3857). Nothing runs from the regular season into the playoffs* |
 | FIFA Women's World Cup, UEFA European Championship | As the World Cup, without Clutch Cards | *Being built with the World Cup's: full-tournament pick'em and survivor (#2971 slice E), full-tournament tiered and budget (#3075).* Switched on again with #1814 |
 | Copa América | As the World Cup, without tiered, budget and Clutch Cards | *Being built: full-tournament pick'em and survivor (#2971 slice E).* Switched on again with #1814 |
 | UEFA Champions League | League-phase matchday pick'em; knockout survivor, bracket, sweepstakes, tiered and budget; Clutch Cards on the semifinals and final | Deferred (#3854) |
