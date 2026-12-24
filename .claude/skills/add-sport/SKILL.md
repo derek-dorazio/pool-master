@@ -204,10 +204,11 @@ In order:
    sport already there. Then open both pages and read the sport's section
    (`rules/ux-rules.md` §12 *League Pages and Commissioner Tools*, item 12).
 9. **Tests.** The registry conformance suite covers the new definition automatically; make
-   sure it runs. Add the sport's row to the sport x contest-type scenario suite
-   (`tests/functional/sport-selection-scenarios.functional.ts`): one played event from its
-   last-season test seed (step 11), which yields a journey per roster contest type, from
-   preset to settled board. Add integration coverage for any new query (`rules/testing-rules.md` §9
+   sure it runs. Give the season row that plays the sport's committed test data set (step 11)
+   a call to `rosterJourneysOn` (`tests/season/roster-journeys.ts`) before the set plays: it
+   yields a journey per roster contest type, from preset to settled board. A playoff league's
+   set also joins one of the `tests/season/playoff-pools-*.season.ts` rows (a bracket and a
+   playoff survivor pool). Add integration coverage for any new query (`rules/testing-rules.md` §9
    *Integration Test Depth Requirement*), and one end-to-end journey: create event, seed field,
    create contest, enter, score, settle (`rules/testing-rules.md` §6 *Functional and Browser
    E2E Rules*). A slice with no UI yet proves it as an SDK functional journey; once the

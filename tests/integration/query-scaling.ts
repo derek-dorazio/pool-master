@@ -18,6 +18,20 @@ type GetPath = { [Path in keyof paths]: paths[Path] extends { get: object } ? Pa
 /** A GET route as the OpenAPI spec names it, which is how the scanner matches a test to its route. */
 export type ScalingRoute = `GET ${GetPath}`;
 
+/** The API paths that answer `method`. */
+type PathOf<Method extends string> = { [Path in keyof paths]: paths[Path] extends { [Key in Method]: object } ? Path : never }[keyof paths];
+
+/**
+ * A write route as the OpenAPI spec names it: what a route that declares a query ceiling names its
+ * 2-against-20 case by, for the scanner (#3830).
+ */
+export type CeilingRoute = `POST ${PathOf<'post'>}` | `PUT ${PathOf<'put'>}` | `PATCH ${PathOf<'patch'>}` | `DELETE ${PathOf<'delete'>}`;
+
+/** A comparison's optional route: set where the route declares a query ceiling, which then requires the case. */
+interface NamesCeilingRoute {
+  route?: CeilingRoute;
+}
+
 /** The row counts the two runs seed. */
 export const SMALL_SEED = 2;
 export const LARGE_SEED = 20;
@@ -96,12 +110,20 @@ export function describeScalingDifference({ small, large }: QueryScaling): strin
   ].join('\n');
 }
 
-/** Fails unless the read costs the same statements for a seed of 2 as for 20. */
-export async function expectSameStatementCount<Fixture, Result>(scalingCase: QueryScalingCase<Fixture, Result>): Promise<void> {
+/** Fails unless the call costs the same statements for a seed of 2 as for 20. */
+async function expectNoGrowth<Fixture, Result>(scalingCase: QueryScalingCase<Fixture, Result>): Promise<void> {
   const scaling = await measureQueryScaling(scalingCase);
   if (scaling.small.length !== scaling.large.length) {
     throw new Error(`The statement count grows with the rows read.\n${describeScalingDifference(scaling)}`);
   }
+}
+
+/**
+ * Fails unless the read costs the same statements for a seed of 2 as for 20. A write route that
+ * declares a query ceiling names itself as `route`, for the `rules:check:query-scaling` scanner.
+ */
+export async function expectSameStatementCount<Fixture, Result>(scalingCase: QueryScalingCase<Fixture, Result> & NamesCeilingRoute): Promise<void> {
+  await expectNoGrowth(scalingCase);
 }
 
 /**
@@ -111,13 +133,17 @@ export async function expectSameStatementCount<Fixture, Result>(scalingCase: Que
 export interface PerRowWrite {
   /** The table the UPDATE writes, as the statement names it (`sport_event_round_match_game_side_results`). */
   table: string;
-  /** How many of the UPDATEs each seeded row sends: exact, at 2 rows and at 20. */
+  /**
+   * How many more of the UPDATEs each further seeded row sends: exact, from 2 rows to 20. An UPDATE
+   * of the same table the call sends once whatever the rows (a clear of every row before the
+   * per-row writes) is a fixed cost, which must be the same in both runs (#3830).
+   */
   perRow: number;
   /** The #2833 ticket that batches the write (`#2834`), which retires this case to `expectSameStatementCount`. */
   waitsOn: `#${number}`;
 }
 
-/** Whether a statement is the per-row UPDATE `write` names. */
+/** Whether a statement is an UPDATE of the table `write` names. */
 function isPerRowWrite(sql: string, write: PerRowWrite): boolean {
   return sql.startsWith(`UPDATE "public"."${write.table}" SET `);
 }
@@ -126,12 +152,12 @@ function isPerRowWrite(sql: string, write: PerRowWrite): boolean {
  * The one exception to `expectSameStatementCount` (testing-rules §9B *A write that puts a
  * different value on each row*): a route or job holding an UPDATE that puts a different value on
  * each row, waiting on its #2833 ticket. Fails unless every other statement is the same in number
- * for a seed of 2 as for 20, and the named UPDATE is sent exactly `perRow` times per seeded row in
- * both runs. Exact both ways: a new statement that grows fails it, and so does the day the write
+ * for a seed of 2 as for 20, and the named table's UPDATEs grow by exactly `perRow` for each further
+ * seeded row, any more of them a fixed number the same in both runs. Exact both ways: a new statement that grows fails it, and so does the day the write
  * is batched, which sends the case back to `expectSameStatementCount`.
  */
 export async function expectSameStatementCountBesidePerRowWrite<Fixture, Result>(
-  scalingCase: QueryScalingCase<Fixture, Result> & { perRowWrite: PerRowWrite },
+  scalingCase: QueryScalingCase<Fixture, Result> & NamesCeilingRoute & { perRowWrite: PerRowWrite },
 ): Promise<void> {
   const { perRowWrite } = scalingCase;
   const scaling = await measureQueryScaling(scalingCase);
@@ -140,10 +166,11 @@ export async function expectSameStatementCountBesidePerRowWrite<Fixture, Result>
   if (scaling.small.length - smallNamed !== scaling.large.length - largeNamed) {
     throw new Error(`A statement besides the per-row UPDATE of ${perRowWrite.table} grows with the rows read.\n${describeScalingDifference(scaling)}`);
   }
-  if (smallNamed !== perRowWrite.perRow * SMALL_SEED || largeNamed !== perRowWrite.perRow * LARGE_SEED) {
+  const fixed = smallNamed - perRowWrite.perRow * SMALL_SEED;
+  if (fixed < 0 || largeNamed - perRowWrite.perRow * LARGE_SEED !== fixed) {
     throw new Error(
       `The UPDATE of ${perRowWrite.table} was sent ${smallNamed} times for ${SMALL_SEED} rows and ${largeNamed} for ${LARGE_SEED}, `
-        + `not ${perRowWrite.perRow} per row. If ${perRowWrite.waitsOn} has batched it, move this case to expectSameStatementCount.`
+        + `not ${perRowWrite.perRow} per row beside a fixed number. If ${perRowWrite.waitsOn} has batched it, move this case to expectSameStatementCount.`
         + `\n${describeScalingDifference(scaling)}`,
     );
   }
@@ -156,7 +183,7 @@ export async function expectSameStatementCountBesidePerRowWrite<Fixture, Result>
 export async function expectConstantQueries<Fixture, Result>(
   scalingCase: QueryScalingCase<Fixture, Result> & { route: ScalingRoute },
 ): Promise<void> {
-  await expectSameStatementCount(scalingCase);
+  await expectNoGrowth(scalingCase);
 }
 
 /** A read of a list whose length code fixes, and the most statements it may send. */

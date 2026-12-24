@@ -1046,12 +1046,12 @@ lower layers, stop expanding E2E and strengthen the lower-layer tests first.
 - Do not stop at a single generic failure case when the route exposes multiple meaningful denial reasons; cover the distinct error conditions that the frontend or other clients need to handle differently.
 
 **Query budget (#1244):**
-- Every request the functional suite makes must run at most 26 Prisma queries (`REQUEST_QUERY_BUDGET` in `packages/core-api/src/core/request-query-usage.ts`). The server records each request over it, and the test that made it fails after it runs, naming the route and the count.
+- Every request the functional suite makes must run at most its route's limit of Prisma queries: 26 (`REQUEST_QUERY_BUDGET` in `packages/core-api/src/core/request-query-usage.ts`), or the route's own declared `queryCeiling`. The server records each request over its limit, and the test that made it fails after it runs, naming the route, the count and the limit.
 - A read answered by the request read memo is not a query; each statement of a `$transaction([...])` batch is one.
-- An over-budget route is fixed by batching its reads, not by splitting the test. The routes over budget when the check arrived are on `tests/functional/query-budget-allow-list.ts`, each with the ticket that fixes it; the fix PR removes its entry. A new entry needs a ticket and is a review trigger.
-- A full functional run (unsharded, no file or name filter, as `rules/workflow-rules.md` §3 runs it) fails in teardown on any allow-list entry whose route never went over budget, or was never called: its fix has landed, so the entry goes. CI runs the suite in shards and skips this check, so the local full run is where it bites.
+- An over-budget route is fixed by batching its reads, not by splitting the test. A write route whose honest cost is over the budget (derived facts written in the writer's transaction, a write that puts a different value on each row while #2833 waits) declares it on the route, beside its `access`: `queryCeiling: { statements, why }` (#3830). `statements` is the measured count of its costliest case, not a round number with headroom; `why` says what the queries over the budget buy, and the API document carries both (`x-query-ceiling` and a sentence of the description). It is the one limit: the production warning and this check read the same value, and no list names routes. A read route cannot declare one (the app refuses to start), a declaring route has a 2-against-20 scaling case naming it as its `route` (§9B; `rules:check:query-scaling` requires it), and a new or raised ceiling is a review trigger (`review-triggers.md` §5).
+- A full functional run (unsharded, no file or name filter, as `rules/workflow-rules.md` §3 runs it) fails in teardown on any declared ceiling whose route never went over the budget, or was never called: the cost it declared is gone, so the ceiling comes off or comes down. CI runs the suite in shards and skips this check, so the local full run is where it bites.
 - Work a request starts but does not wait for (the email sender's drain, a manual event sync) runs in `outsideRequest` (`packages/core-api/src/core/request-scope.ts`), so its queries are not the request's and it does not share the request's read memo.
-- The same count is on every `request completed` log line as `res.queryCount` and `res.dbMs`, and a request over budget logs `request.queryBudget.exceeded` at `warn` in every environment.
+- The same count is on every `request completed` log line as `res.queryCount` and `res.dbMs`, and a request over its route's limit logs `request.queryBudget.exceeded` at `warn` in every environment, with that limit as its `budget`.
 
 Functional suites should prioritize durable critical-path journeys covering:
 
@@ -1478,7 +1478,9 @@ match of it is no goal (owner's decision, 2026-12-23).
   read sends no recorded statement, since its count would prove nothing. It sends any email the
   seed queued before it starts counting.
 - **Enforced by** `npm run rules:check:query-scaling`, which reads the list routes from the OpenAPI
-  spec. It has no exemption list: every list route has its case.
+  spec. It has no exemption list: every list route has its case. It also reads each write route
+  that declares a query ceiling (`x-query-ceiling`, §6 the query budget) and requires a case naming
+  it as `route` in an `expectSameStatementCount` or `expectSameStatementCountBesidePerRowWrite` call.
 - A count that grows is a defect: fix the read (§3 *Defect Verification Protocol*), never loosen the
   case.
 - **A write that puts a different value on each row.** Prisma cannot send an UPDATE that sets a
@@ -1487,7 +1489,9 @@ match of it is no goal (owner's decision, 2026-12-23).
   takes `expectSameStatementCountBesidePerRowWrite` from `tests/integration/query-scaling.ts`
   instead of `expectSameStatementCount`, naming the write: `perRowWrite: { table, perRow, waitsOn }`.
   It fails unless every other statement is the same in number for 2 rows as for 20, and the named
-  UPDATE is sent exactly `perRow` times per seeded row in both runs. Exact both ways: a new
+  table's UPDATEs grow by exactly `perRow` for each further seeded row (an UPDATE of the same table
+  sent once whatever the rows, such as a clear before the per-row writes, is a fixed cost the same
+  in both runs). Exact both ways: a new
   statement that grows fails it, and so does the day the #2833 ticket batches the write, which
   sends the case back to `expectSameStatementCount`, so it retires itself. Review accepts it only
   for an UPDATE of a different value per row inside one transaction, bounded by one sync, event or

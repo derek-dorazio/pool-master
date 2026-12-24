@@ -39,6 +39,7 @@ import {
   type RouteAccess,
 } from './route-access';
 import { REQUEST_LOGGING_CONTEXT } from './request-logging-context';
+import { queryCeilingSentence } from '../core/request-query-usage';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -140,8 +141,10 @@ function documentAccess(routeOptions: RouteOptions, access: RouteAccess): void {
   // A new schema object, never a write into one: modules share response maps between routes.
   const description = routeOptions.schema?.description;
   // A route kept with no screen says so in the document, from its declaration (#3261).
-  const { noScreen, changesNothing } = routeOptions;
+  const { noScreen, changesNothing, queryCeiling } = routeOptions;
   const kept = noScreen === undefined ? '' : ` ${noScreenSentence(noScreen)}`;
+  // A write route over the query budget says so, from its declaration (#3830).
+  const ceiling = queryCeiling === undefined ? '' : ` ${queryCeilingSentence(queryCeiling)}`;
   const schema = {
     ...routeOptions.schema,
     'x-roles': roles,
@@ -149,7 +152,9 @@ function documentAccess(routeOptions: RouteOptions, access: RouteAccess): void {
     // A POST that changes nothing says so, from its declaration: the unit-of-work plugin runs it
     // with none, so the declaration cannot outlive a write (#3274).
     ...(changesNothing === true ? { 'x-changes-nothing': true } : {}),
-    ...(typeof description === 'string' ? { description: `${description}${kept} Who may call: ${roles.join(', ')}.` } : {}),
+    // The query scaling check reads it to require the route's 2-against-20 case (#3830).
+    ...(queryCeiling === undefined ? {} : { 'x-query-ceiling': queryCeiling }),
+    ...(typeof description === 'string' ? { description: `${description}${kept}${ceiling} Who may call: ${roles.join(', ')}.` } : {}),
   };
   if (admitsWithoutSession(access)) {
     routeOptions.schema = { ...schema, security: readsOptionalSession(access) ? [{}, { BearerAuth: [] }] : [] };
