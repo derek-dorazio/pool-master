@@ -1,13 +1,4 @@
 {
   "$comment": "Known flaky tests: each one a tracked defect with an open ticket and a fix-by date (rules/testing-rules.md §1C *Known flaky tests are tracked, never skipped*). An entry changes nothing about how its test runs. Checked by scripts/check-flaky-tests.mjs. The fix's PR removes its entry.",
-  "tests": [
-    {
-      "file": "tests/season/soccer.season.ts",
-      "test": "a synced soccer season's matchweek pick'em and survivor are set up in two leagues, picked, played and settled through the API",
-      "ticket": 3778,
-      "firstSeen": "2026-12-24",
-      "fixBy": "2027-01-07",
-      "cause": "The row waited its full 4 minutes for a CHECK_PROVIDER_FINDINGS job to finish after its scores sync (the wait from PR 3727). It is not yet known whether no tick ran in that time, or the job was deduplicated against one queued earlier. PR 3757 season shard 4, 2026-12-24; passed on re-run."
-    }
-  ]
+  "tests": []
 }
