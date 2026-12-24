@@ -14,6 +14,7 @@
  */
 import { getContest, getEvent, getEventBracket, getGamePicks, getSurvivorLeaderboard, listEventParticipants, releaseEvent, saveGamePicks, submitGamePicks } from '@poolmaster/contract/sdk';
 import { ContestEntryStatus, ContestStatus, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
+import type { PlayStep } from '@poolmaster/test-data-documents';
 import { weekPlaceOf } from '../functional/survivor-week-place';
 import { dueMomentsOf, loadCommittedSet, playCommittedSet } from './committed-set';
 import { must } from './harness';
@@ -55,11 +56,12 @@ test('takes one pick per round, never the same team twice, puts an entry out aft
     return { sportEventRoundMatchId: game.id, sportEventParticipantId: row };
   };
   /** The set played through `roundNumber`'s games: every moment due by the round's end that an earlier round did not play. */
-  const startedAt = new Date(Date.now() - 60_000);
   const moments = dueMomentsOf(committed);
+  /** The steps the rounds before played: an earlier round's games keep their starts (#3755). */
+  let played: PlayStep[] = [];
   const playRound = async (roundNumber: number) => {
     const from = ROUND_PLAYED_BY[roundNumber - 2] ?? '';
-    await playCommittedSet(a, committed, startedAt, moments.filter((due) => due > from && due < (ROUND_PLAYED_BY[roundNumber - 1] ?? '')));
+    played = await playCommittedSet(a, committed, moments.filter((due) => due > from && due < (ROUND_PLAYED_BY[roundNumber - 1] ?? '')), played);
   };
 
   // --- A survivor contest on the playoffs, entered by four teams -----------------------------------

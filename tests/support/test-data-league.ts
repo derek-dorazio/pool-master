@@ -38,6 +38,7 @@ import {
   type EventSeats,
   type HeadToHeadEvent,
   type HeadToHeadFinal,
+  type PlayStep,
   type HeadToHeadGame,
   type HeadToHeadSeason,
   type SendRow,
@@ -248,6 +249,17 @@ export type TestHeadToHeadSeason = {
   play(client: Client, results: ReadonlyArray<DescribedGame & ({ readonly final: HeadToHeadFinal } | { readonly cancelled: true })>): Promise<SendRow[]>;
 };
 
+/**
+ * Adds a step playing the set on to `through` (a start in last season's dates), its instant taken
+ * now, after the load before it; a moment no later than the last step's adds none, as nothing new
+ * has started (#3755).
+ */
+function playedOnTo(steps: PlayStep[], through: string): void {
+  const last = steps.at(-1);
+  if (last !== undefined && through <= last.through) return;
+  steps.push({ through, startedAt: new Date() });
+}
+
 export function headToHeadSeason(
   league: TestDataLeague,
   calendar: TestDataCalendar,
@@ -267,29 +279,22 @@ export function headToHeadSeason(
     { seats: description.seats, typicalGameMinutes: gameMinutes },
   );
   const settled = (game: HeadToHeadGame) => game.final !== undefined || game.cancelled === true;
-  /** The latest start, in last season's dates, of a game the feed has stated as kicked off; null before any has. */
-  let startedThrough: string | null = null;
+  /**
+   * Each kickoff the feed has stated, in turn: the latest start, in last season's dates, of a game
+   * then kicked off, and the instant just past it was stated at, taken after the load before it, as
+   * a load can have set a game's teams (#3734). A game keeps the start of the kickoff that first
+   * covered it (#3755), and a load that states no new kickoff restates nothing.
+   */
+  const steps: PlayStep[] = [];
   const keyOf = (game: DescribedGame) => JSON.stringify([game.eventExternalId, game.gameExternalId]);
   const startOf = (game: HeadToHeadGame) => ('at' in game.start ? game.start.at : game.start.day);
   /** When a game is over, as the writer dates its score: its minutes after its start, or the end of its day where only the day is stated. */
   const endOf = (game: HeadToHeadGame) => ('at' in game.start ? Date.parse(game.start.at) + gameMinutes * 60_000 : Date.parse(game.start.day) + 86_400_000);
-  /** The instant just past that those games are stated as started at: it moves only when a later game kicks off, so a load that states nothing new restates nothing. */
-  let startedAt = new Date();
   /**
-   * The written set with every game that starts by the latest kicked-off game's start restated as
-   * just past, by the package's one function for it (`playedThrough`): a later game has kicked off
-   * only once every earlier one has.
+   * The written set with every kicked-off game's start restated as just past, by the package's one
+   * function for it (`playedThrough`): a later game has kicked off only once every earlier one has.
    */
-  /** When the helper's last load ended. */
-  let loadedAt = new Date(0);
-  /** The last load before the latest kickoff: no restated start is earlier, as that load can have set a game's teams. */
-  let startedAfter = new Date(0);
-  const sent = async (rows: Promise<SendRow[]>) => {
-    const answer = await rows;
-    loadedAt = new Date();
-    return answer;
-  };
-  const stated = () => (startedThrough === null ? set() : playedThrough(set(), { through: startedThrough, offset: calendar.offset, startedAt, loadedAt: startedAfter }));
+  const stated = () => (steps.length === 0 ? set() : playedThrough(set(), { offset: calendar.offset, steps }));
   /** Rewrites the games named, each through `change`; refuses a game the Season does not describe. */
   const restate = (named: readonly DescribedGame[], change: (game: HeadToHeadGame, at: number) => HeadToHeadGame) => {
     const keys = named.map(keyOf);
@@ -313,17 +318,13 @@ export function headToHeadSeason(
   const startNow = (named: readonly DescribedGame[]) => {
     const starts = events.flatMap((event) => event.matches.flatMap((match) => match.games.filter((game) => named.some((each) => keyOf(each) === keyOf({ eventExternalId: event.externalId, gameExternalId: game.externalId }))).map(startOf)));
     if (starts.length !== named.length) throw new Error('The Season describes no such game to kick off');
-    const through = [...starts, ...(startedThrough === null ? [] : [startedThrough])].sort().at(-1) ?? null;
-    if (through === startedThrough) return;
-    startedThrough = through;
-    startedAt = new Date(Date.now() - 60_000);
-    startedAfter = loadedAt;
+    playedOnTo(steps, [...starts].sort().at(-1) ?? '');
   };
   return {
-    load: (client) => sent(sendTestData(client, set(), calendar)),
+    load: (client) => sendTestData(client, set(), calendar),
     kickOff: (client, games) => {
       startNow(games);
-      return sent(sendTestData(client, stated(), calendar));
+      return sendTestData(client, stated(), calendar);
     },
     play: (client, results) => {
       startNow(results.filter((result) => 'final' in result));
@@ -334,7 +335,7 @@ export function headToHeadSeason(
       });
       // Every game stated so far stands once the last of them is over.
       const lastEnd = Math.max(...events.flatMap((event) => event.matches.flatMap((match) => match.games)).filter(settled).map(endOf));
-      return sent(sendTestData(client, stated(), calendar, new Date(lastEnd).toISOString()));
+      return sendTestData(client, stated(), calendar, new Date(lastEnd).toISOString());
     },
   };
 }
@@ -354,9 +355,8 @@ export type TestStrokePlaySeason = {
 
 export function strokePlaySeason(league: TestDataLeague, calendar: TestDataCalendar, description: { events: readonly StrokePlayEvent[] }): TestStrokePlaySeason {
   const set = () => testDataSetOf(league, strokePlayDocuments({ source: league.source, providerSeasonId: league.providerSeasonId, events: description.events }));
-  /** The latest start, in last season's dates, of an event stated as begun; null before any has. */
-  let startedThrough: string | null = null;
-  let startedAt = new Date();
+  /** Each start the feed has stated, in turn, as `headToHeadSeason` keeps its kickoffs (#3755). */
+  const steps: PlayStep[] = [];
   const eventOf = (externalId: string) => {
     const event = description.events.find((each) => each.externalId === externalId);
     if (event === undefined) throw new Error(`The Season describes no event "${externalId}"`);
@@ -364,33 +364,21 @@ export function strokePlaySeason(league: TestDataLeague, calendar: TestDataCalen
   };
   /** The event has begun, and with it every event that starts no later. */
   const startNow = (externalId: string) => {
-    const start = `${eventOf(externalId).startDay}T00:00:00.000Z`;
-    if (startedThrough !== null && start <= startedThrough) return;
-    startedThrough = start;
-    startedAt = new Date(Date.now() - 60_000);
-    startedAfter = loadedAt;
+    playedOnTo(steps, `${eventOf(externalId).startDay}T00:00:00.000Z`);
   };
-  /** When the helper's last load ended, and the last load before the latest start: no restated start is earlier. */
-  let loadedAt = new Date(0);
-  let startedAfter = new Date(0);
-  const sent = async (rows: Promise<SendRow[]>) => {
-    const answer = await rows;
-    loadedAt = new Date();
-    return answer;
-  };
-  const stated = () => (startedThrough === null ? set() : playedThrough(set(), { through: startedThrough, offset: calendar.offset, startedAt, loadedAt: startedAfter }));
+  const stated = () => (steps.length === 0 ? set() : playedThrough(set(), { offset: calendar.offset, steps }));
   return {
-    load: (client) => sent(sendTestData(client, set(), calendar)),
+    load: (client) => sendTestData(client, set(), calendar),
     start: (client, eventExternalId) => {
       startNow(eventExternalId);
-      return sent(sendTestData(client, stated(), calendar));
+      return sendTestData(client, stated(), calendar);
     },
     playThrough: (client, eventExternalId, round) => {
       const event = eventOf(eventExternalId);
       if (round < 1 || round > event.rounds) throw new Error(`"${eventExternalId}" plays rounds 1 to ${String(event.rounds)}`);
       startNow(eventExternalId);
       const roundDayEnds = new Date(Date.parse(`${event.startDay}T00:00:00.000Z`) + round * DAY_MS).toISOString();
-      return sent(sendTestData(client, stated(), calendar, roundDayEnds));
+      return sendTestData(client, stated(), calendar, roundDayEnds);
     },
   };
 }
