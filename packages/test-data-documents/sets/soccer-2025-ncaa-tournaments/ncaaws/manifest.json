@@ -24,11 +24,11 @@
       "dueAt": "2025-11-15T00:00:00.000Z"
     },
     {
-      "file": "05-field.json",
+      "file": "05-scores.json",
       "dueAt": "2025-11-15T01:00:00.000Z"
     },
     {
-      "file": "06-scores.json",
+      "file": "06-field.json",
       "dueAt": "2025-11-15T01:00:00.000Z"
     },
     {
@@ -36,83 +36,83 @@
       "dueAt": "2025-11-15T01:30:00.000Z"
     },
     {
-      "file": "08-field.json",
+      "file": "08-scores.json",
       "dueAt": "2025-11-15T02:00:00.000Z"
     },
     {
-      "file": "09-scores.json",
+      "file": "09-field.json",
       "dueAt": "2025-11-15T02:00:00.000Z"
     },
     {
-      "file": "10-field.json",
+      "file": "10-scores.json",
       "dueAt": "2025-11-15T03:00:00.000Z"
     },
     {
-      "file": "11-scores.json",
+      "file": "11-field.json",
       "dueAt": "2025-11-15T03:00:00.000Z"
     },
     {
-      "file": "12-field.json",
+      "file": "12-scores.json",
       "dueAt": "2025-11-15T04:00:00.000Z"
     },
     {
-      "file": "13-scores.json",
+      "file": "13-field.json",
       "dueAt": "2025-11-15T04:00:00.000Z"
     },
     {
-      "file": "14-field.json",
+      "file": "14-scores.json",
       "dueAt": "2025-11-15T05:00:00.000Z"
     },
     {
-      "file": "15-scores.json",
+      "file": "15-field.json",
       "dueAt": "2025-11-15T05:00:00.000Z"
     },
     {
-      "file": "16-field.json",
+      "file": "16-scores.json",
       "dueAt": "2025-11-15T21:00:00.000Z"
     },
     {
-      "file": "17-scores.json",
+      "file": "17-field.json",
       "dueAt": "2025-11-15T21:00:00.000Z"
     },
     {
-      "file": "18-field.json",
+      "file": "18-scores.json",
       "dueAt": "2025-11-16T00:00:00.000Z"
     },
     {
-      "file": "19-scores.json",
+      "file": "19-field.json",
       "dueAt": "2025-11-16T00:00:00.000Z"
     },
     {
-      "file": "20-field.json",
+      "file": "20-scores.json",
       "dueAt": "2025-11-16T01:00:00.000Z"
     },
     {
-      "file": "21-scores.json",
+      "file": "21-field.json",
       "dueAt": "2025-11-16T01:00:00.000Z"
     },
     {
-      "file": "22-field.json",
+      "file": "22-scores.json",
       "dueAt": "2025-11-16T01:30:00.000Z"
     },
     {
-      "file": "23-scores.json",
+      "file": "23-field.json",
       "dueAt": "2025-11-16T01:30:00.000Z"
     },
     {
-      "file": "24-field.json",
+      "file": "24-scores.json",
       "dueAt": "2025-11-16T03:00:00.000Z"
     },
     {
-      "file": "25-scores.json",
+      "file": "25-field.json",
       "dueAt": "2025-11-16T03:00:00.000Z"
     },
     {
-      "file": "26-field.json",
+      "file": "26-scores.json",
       "dueAt": "2025-11-16T04:00:00.000Z"
     },
     {
-      "file": "27-scores.json",
+      "file": "27-field.json",
       "dueAt": "2025-11-16T04:00:00.000Z"
     },
     {
@@ -128,27 +128,27 @@
       "dueAt": "2025-11-20T23:00:00.000Z"
     },
     {
-      "file": "31-field.json",
+      "file": "31-scores.json",
       "dueAt": "2025-11-21T00:00:00.000Z"
     },
     {
-      "file": "32-scores.json",
+      "file": "32-field.json",
       "dueAt": "2025-11-21T00:00:00.000Z"
     },
     {
-      "file": "33-field.json",
+      "file": "33-scores.json",
       "dueAt": "2025-11-21T01:00:00.000Z"
     },
     {
-      "file": "34-scores.json",
+      "file": "34-field.json",
       "dueAt": "2025-11-21T01:00:00.000Z"
     },
     {
-      "file": "35-field.json",
+      "file": "35-scores.json",
       "dueAt": "2025-11-21T01:30:00.000Z"
     },
     {
-      "file": "36-scores.json",
+      "file": "36-field.json",
       "dueAt": "2025-11-21T01:30:00.000Z"
     },
     {
@@ -160,27 +160,27 @@
       "dueAt": "2025-11-22T00:00:00.000Z"
     },
     {
-      "file": "39-field.json",
+      "file": "39-scores.json",
       "dueAt": "2025-11-22T02:00:00.000Z"
     },
     {
-      "file": "40-scores.json",
+      "file": "40-field.json",
       "dueAt": "2025-11-22T02:00:00.000Z"
     },
     {
-      "file": "41-field.json",
+      "file": "41-scores.json",
       "dueAt": "2025-11-22T03:54:00.000Z"
     },
     {
-      "file": "42-scores.json",
+      "file": "42-field.json",
       "dueAt": "2025-11-22T03:54:00.000Z"
     },
     {
-      "file": "43-field.json",
+      "file": "43-scores.json",
       "dueAt": "2025-11-22T05:30:00.000Z"
     },
     {
-      "file": "44-scores.json",
+      "file": "44-field.json",
       "dueAt": "2025-11-22T05:30:00.000Z"
     },
     {
@@ -192,11 +192,11 @@
       "dueAt": "2025-11-23T20:00:00.000Z"
     },
     {
-      "file": "47-field.json",
+      "file": "47-scores.json",
       "dueAt": "2025-11-23T21:00:00.000Z"
     },
     {
-      "file": "48-scores.json",
+      "file": "48-field.json",
       "dueAt": "2025-11-23T21:00:00.000Z"
     },
     {
@@ -204,19 +204,19 @@
       "dueAt": "2025-11-24T21:00:00.000Z"
     },
     {
-      "file": "50-field.json",
+      "file": "50-scores.json",
       "dueAt": "2025-11-24T22:00:00.000Z"
     },
     {
-      "file": "51-scores.json",
+      "file": "51-field.json",
       "dueAt": "2025-11-24T22:00:00.000Z"
     },
     {
-      "file": "52-field.json",
+      "file": "52-scores.json",
       "dueAt": "2025-11-24T23:00:00.000Z"
     },
     {
-      "file": "53-scores.json",
+      "file": "53-field.json",
       "dueAt": "2025-11-24T23:00:00.000Z"
     },
     {
@@ -224,19 +224,19 @@
       "dueAt": "2025-11-28T23:00:00.000Z"
     },
     {
-      "file": "55-field.json",
+      "file": "55-scores.json",
       "dueAt": "2025-11-29T00:00:00.000Z"
     },
     {
-      "file": "56-scores.json",
+      "file": "56-field.json",
       "dueAt": "2025-11-29T00:00:00.000Z"
     },
     {
-      "file": "57-field.json",
+      "file": "57-scores.json",
       "dueAt": "2025-11-30T02:30:00.000Z"
     },
     {
-      "file": "58-scores.json",
+      "file": "58-field.json",
       "dueAt": "2025-11-30T02:30:00.000Z"
     },
     {
@@ -244,11 +244,11 @@
       "dueAt": "2025-12-06T01:00:00.000Z"
     },
     {
-      "file": "60-field.json",
+      "file": "60-scores.json",
       "dueAt": "2025-12-06T03:45:00.000Z"
     },
     {
-      "file": "61-scores.json",
+      "file": "61-field.json",
       "dueAt": "2025-12-06T03:45:00.000Z"
     },
     {

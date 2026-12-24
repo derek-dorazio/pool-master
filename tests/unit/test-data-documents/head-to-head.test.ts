@@ -45,12 +45,14 @@ const documentOf = <K extends (typeof written)[number]['document']['kind']>(inde
 };
 
 describe('a head-to-head Season as documents', () => {
-  it('writes the Season\'s EVENTS and ROSTER documents first, the field as soon as its first games\' teams are known, each game\'s scores (and its box scores) once it ends, and the field again when the final\'s teams are decided', () => {
+  it('writes the Season\'s EVENTS and ROSTER documents first, the field as soon as its first games\' teams are known, each game\'s scores (and its box scores) once it ends, and the field again when the final\'s teams are decided, after the scores that decide them (#3715)', () => {
+    // A feed names a round's winners only once their games are final: at one moment, the SCORES that
+    // decide a round come before the FIELD that names its winners.
     expect(written.map(({ document, dueAt }) => [document.kind, dueAt])).toEqual([
       ['EVENTS', null], ['ROSTER', null], ['FIELD', null],
       ['SCORES', '2025-05-01T19:30:00.000Z'], ['BOX_SCORES', '2025-05-01T19:30:00.000Z'],
       ['SCORES', '2025-05-01T22:30:00.000Z'],
-      ['FIELD', '2025-05-02T22:30:00.000Z'], ['SCORES', '2025-05-02T22:30:00.000Z'],
+      ['SCORES', '2025-05-02T22:30:00.000Z'], ['FIELD', '2025-05-02T22:30:00.000Z'],
     ]);
   });
 
@@ -79,13 +81,13 @@ describe('a head-to-head Season as documents', () => {
         { providerGameId: 'sf2-g2', gameNumber: 2, startsAt: { at: '2025-05-02T20:00:00.000Z', precision: 'DATE_TIME' } },
       ]],
     ]);
-    expect(documentOf(6, 'FIELD').event.games?.map((match) => match.teams)).toEqual([
+    expect(documentOf(7, 'FIELD').event.games?.map((match) => match.teams)).toEqual([
       { homeExternalId: 't-1', awayExternalId: 't-4' }, { homeExternalId: 't-2', awayExternalId: 't-3' }, { homeExternalId: 't-1', awayExternalId: 't-3' },
     ]);
   });
 
   it('restates every game played so far in each SCORES document as final, with each regular period\'s points where the game has them', () => {
-    const scores = documentOf(7, 'SCORES').scores;
+    const scores = documentOf(6, 'SCORES').scores;
     if (scores.category !== 'GAME') throw new Error('Not a game SCORES document');
     expect(scores.games.map((game) => [game.providerGameId, game.homeScore, game.awayScore, game.state])).toEqual([
       ['sf1', 30, 20, 'FINAL'], ['sf2-g1', 21, 24, 'FINAL'], ['sf2-g2', 10, 3, 'FINAL'],
