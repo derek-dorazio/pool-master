@@ -12,7 +12,7 @@ import type {
   SportEventParticipant,
   SquadMembership,
 } from '@poolmaster/shared/domain';
-import { DrawPool } from '@poolmaster/shared/db';
+import { RosterPickPool } from '@poolmaster/shared/db';
 import type { ContestEntryPickRepository, ContestEntryPickWithParticipant } from '@poolmaster/shared/db';
 import { fakeLogger } from '../../support/fake-logger';
 import { mockFn } from '../../support/mock-fn';
@@ -1370,7 +1370,7 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
     expect(recordDraw).toHaveBeenCalledWith({
       contestId: CONTEST_ID,
       seed: 'seed-1',
-      pool: DrawPool.EVENT_FIELD,
+      pool: RosterPickPool.EVENT_FIELD,
       fieldOrder: expected.fieldOrder,
       entryOrder: expected.entryOrder,
       drawnByUserId: 'user-commissioner',
@@ -1436,7 +1436,7 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
     await season.service.runDraw(runDraw);
 
     const [[recorded]] = season.recordDraw.mock.calls;
-    expect(recorded.pool).toBe(DrawPool.SEASON_TEAMS);
+    expect(recorded.pool).toBe(RosterPickPool.SEASON_TEAMS);
     expect([...recorded.fieldOrder].sort()).toEqual(['st-1', 'st-2', 'st-3', 'st-4', 'st-5']);
     expect(recorded.entries.map((drawn) => drawn.dealtIds.length)).toEqual([2, 2]);
     expect(recorded.entries.flatMap((drawn) => drawn.dealtIds).every((id) => id.startsWith('st-'))).toBe(true);
@@ -1464,7 +1464,7 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
     await event.service.runDraw(runDraw);
 
     const [[recorded]] = event.recordDraw.mock.calls;
-    expect(recorded.pool).toBe(DrawPool.EVENT_FIELD);
+    expect(recorded.pool).toBe(RosterPickPool.EVENT_FIELD);
     expect(recorded.entries.flatMap((drawn) => drawn.dealtIds).every((id) => id.startsWith('sep-'))).toBe(true);
     expect(event.deps.seasonTeams.findSeasonTeamIds).not.toHaveBeenCalled();
   });

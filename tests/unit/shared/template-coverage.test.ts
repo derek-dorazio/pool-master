@@ -74,13 +74,16 @@ describe('templateCoverageProblem', () => {
     expect(templateCoverageProblem(oneSlot, [regular({ slotKind: SlotKind.WEEK }), slot()])).toBeNull();
   });
 
-  it('accepts SEASON over two competitions for a random draw, as a whole-Season contest crosses from one to the next', () => {
-    const season = { coverageMode: TemplateCoverageMode.SEASON, contestType: ContestType.RANDOM_DRAW };
+  it.each([ContestType.RANDOM_DRAW, ContestType.TIERED, ContestType.BUDGET_PICK])(
+    'accepts SEASON over two competitions for a %s template, as a whole-Season contest crosses from one to the next (#2971, #3075)',
+    (contestType) => {
+      const season = { coverageMode: TemplateCoverageMode.SEASON, contestType };
 
-    expect(templateCoverageProblem(season, [regular({ slotKind: SlotKind.WEEK, weekNumber: 1 }), slot(), slot({ slotKind: SlotKind.FINAL, key: 'FINAL' })])).toBeNull();
-  });
+      expect(templateCoverageProblem(season, [regular({ slotKind: SlotKind.WEEK, weekNumber: 1 }), slot(), slot({ slotKind: SlotKind.FINAL, key: 'FINAL' })])).toBeNull();
+    },
+  );
 
-  it.each([ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.PICK_EM, ContestType.BRACKET, ContestType.SURVIVOR, ContestType.SQUARES, ContestType.CLUTCH_CARD])(
+  it.each([ContestType.PICK_EM, ContestType.BRACKET, ContestType.SURVIVOR, ContestType.SQUARES, ContestType.CLUTCH_CARD])(
     'refuses SEASON for a %s template with SEASON_NOT_ALLOWED, even over one competition',
     (contestType) => {
       expect(templateCoverageProblem({ coverageMode: TemplateCoverageMode.SEASON, contestType }, [slot()])).toBe(TemplateCoverageProblem.SEASON_NOT_ALLOWED);

@@ -75,6 +75,7 @@ import type {
   EventSlotStartTiming,
 } from '@poolmaster/shared/db';
 import type {
+  SeasonTeamSetValue,
   TierSetTemplateListing,
   AutoReleaseCheck,
   BackgroundJobRequest,
@@ -2128,6 +2129,35 @@ export class PrismaSportEventSlotParticipantValuationRepository implements Sport
       orderBy: [{ tier: { tierNumber: 'asc' } }, { tierOrderIndex: 'asc' }],
     });
     return rows.map(toValuation);
+  }
+
+  async findSeasonTeamSetValues(sportEventSlotIds: readonly string[]): Promise<Map<string, SeasonTeamSetValue[]>> {
+    if (sportEventSlotIds.length === 0) return new Map();
+    const slotIds = [...sportEventSlotIds];
+    // Each slot's Season's teams, each with its field rows' team-set valuations in the slots asked
+    // for: one joined statement. A team with no valued row in a slot is answered there as holding neither.
+    const slots = await this.prisma.sportEventSlot.findMany({
+      where: { id: { in: slotIds } },
+      select: {
+        id: true,
+        sportEvent: { select: { sportLeagueSeason: { select: { teams: { select: {
+          participantId: true,
+          team: { select: { sportEventParticipants: {
+            where: { valuations: { some: { sportEventSlotId: { in: slotIds }, setKind: TierSetKind.FIELD } } },
+            select: { valuations: { where: { sportEventSlotId: { in: slotIds }, setKind: TierSetKind.FIELD }, select: { sportEventSlotId: true, sportEventSlotTierId: true, price: true } } },
+          } } },
+        } } } } } },
+      },
+      relationLoadStrategy: 'join',
+    });
+    return new Map(slots.map((slot) => [slot.id, slot.sportEvent.sportLeagueSeason.teams.map((team) => {
+      const values = team.team.sportEventParticipants.flatMap((row) => row.valuations).filter((valuation) => valuation.sportEventSlotId === slot.id);
+      return {
+        participantId: team.participantId,
+        tiered: values.some((valuation) => valuation.sportEventSlotTierId !== null),
+        priced: values.some((valuation) => valuation.price !== null),
+      };
+    })]));
   }
 
   async findTierKeysAndPrices(valuationIds: readonly string[]): Promise<ValuationTierKeyAndPrice[]> {

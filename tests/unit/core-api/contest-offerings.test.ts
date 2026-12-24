@@ -34,6 +34,7 @@ import type { SeasonSlotTeam } from '@poolmaster/shared/db';
 import { toContestOfferingDto } from '../../../packages/core-api/src/mappers/contest-management.mapper';
 import { ContestOfferingsReader } from '../../../packages/core-api/src/modules/contest-management/offerings-reader';
 import type { ContestCreateSportEventState } from '../../../packages/core-api/src/modules/contest-management/service';
+import type { SeasonPoolRequest } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 
 const NOW = new Date('2026-12-01T12:00:00.000Z');
 const LEAGUE = 'league-nfl';
@@ -396,8 +397,27 @@ describe('an offering on the wire', () => {
   });
 });
 
+/**
+ * The pool answer for whole-Season tiered and budget offerings (#3075): valued on every event but
+ * the ones named, as `seasonPoolValues` answers it for the reader.
+ */
+function seasonPoolsOf(unvaluedEventIds: readonly string[]) {
+  const asked: Array<readonly SeasonPoolRequest[]> = [];
+  return {
+    asked,
+    seasonPoolValues: async <Request extends SeasonPoolRequest>(requests: readonly Request[]) => {
+      asked.push(requests);
+      return requests.map((request) => ({
+        request,
+        valued: !unvaluedEventIds.includes(request.sportEventId),
+        unvaluedParticipantIds: unvaluedEventIds.includes(request.sportEventId) ? ['team-unvalued'] : [],
+      }));
+    },
+  };
+}
+
 describe('ContestOfferingsReader', () => {
-  function reader(seasonSlots: OfferableSeasonSlot[], events: OfferableEvent[], now = () => NOW, options: { templates?: ContestConfigTemplate[]; clutchCardLeagueIds?: readonly string[] } = {}) {
+  function reader(seasonSlots: OfferableSeasonSlot[], events: OfferableEvent[], now = () => NOW, options: { templates?: ContestConfigTemplate[]; clutchCardLeagueIds?: readonly string[]; unvaluedEventIds?: readonly string[] } = {}) {
     const pickEm = template('pick-em', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2]);
     const templates = options.templates ?? [pickEm];
     const deps = {
@@ -417,6 +437,7 @@ describe('ContestOfferingsReader', () => {
         findSlots: jest.fn(async () => new Map(events.map((each) => [each.id, seasonSlots.filter((row) => row.sportEventId === each.id).map((row) => row.slot)]))),
       },
       clutchCardOffering: { findOfferingLeagueIds: jest.fn(async (ids: readonly string[]) => new Set(ids.filter((id) => options.clutchCardLeagueIds?.includes(id) ?? true))) },
+      seasonPools: seasonPoolsOf(options.unvaluedEventIds ?? []),
       now,
     };
     return { deps, offerings: new ContestOfferingsReader(deps) };
@@ -456,6 +477,32 @@ describe('ContestOfferingsReader', () => {
     expect(deps.clutchCardOffering.findOfferingLeagueIds).toHaveBeenCalledWith([LEAGUE]);
     expect(read.templates.map((each) => each.id)).toEqual(['pick-em']);
     expect(new Set(read.offerings.map((offering) => offering.templateId))).toEqual(new Set(['pick-em']));
+  });
+
+  it('offers a whole-Season tiered or budget template only on an event whose first covered slot values every Season team, asking once for all of them and not for other templates (#3075)', async () => {
+    const pickEm = template('pick-em', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2]);
+    const tiered = template('tiered-season', ContestType.TIERED, TemplateCoverageMode.SEASON, [WEEK_1, WEEK_2]);
+    const budget = template('budget-season', ContestType.BUDGET_PICK, TemplateCoverageMode.SEASON, [WEEK_1, WEEK_2]);
+    const valued = reader([seasonSlot(WEEK_1, 'event-1'), seasonSlot(WEEK_2, 'event-2')], [event('event-1', 1), event('event-2', 8)], () => NOW, { templates: [pickEm, tiered, budget] });
+    const unvalued = reader([seasonSlot(WEEK_1, 'event-1'), seasonSlot(WEEK_2, 'event-2')], [event('event-1', 1), event('event-2', 8)], () => NOW, { templates: [pickEm, tiered, budget], unvaluedEventIds: ['event-1'] });
+
+    const offered = await valued.offerings.read({ sportLeagueId: LEAGUE, now: NOW });
+    const refused = await unvalued.offerings.read({ sportLeagueId: LEAGUE, now: NOW });
+
+    expect(new Set(offered.offerings.map((offering) => offering.templateId))).toEqual(new Set(['pick-em', 'tiered-season', 'budget-season']));
+    expect(new Set(refused.offerings.map((offering) => offering.templateId))).toEqual(new Set(['pick-em']));
+    expect(valued.deps.seasonPools.asked).toHaveLength(1);
+    expect(valued.deps.seasonPools.asked[0]?.map((request) => [request.sportEventId, request.coveredSlotDefinitionIds, request.contestType])).toEqual(
+      expect.arrayContaining([['event-1', ['week-1', 'week-2'], ContestType.TIERED], ['event-1', ['week-1', 'week-2'], ContestType.BUDGET_PICK]]),
+    );
+  });
+
+  it('asks nothing about Season pools when no offering is a whole-Season tiered or budget one (#3075)', async () => {
+    const { deps, offerings } = reader([seasonSlot(WEEK_1, 'event-1')], [event('event-1', 1)]);
+
+    await offerings.read({ sportLeagueId: LEAGUE, now: NOW });
+
+    expect(deps.seasonPools.asked).toEqual([]);
   });
 
   it('reads no event when no listed slot has one yet, offers nothing, and reads every league\'s templates when none is named', async () => {

@@ -3587,6 +3587,12 @@
       "key": "EVENT_FIELD_CACHE_TTL_MS",
       "now": 0,
       "reason": "retired by #3688"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "DrawPool",
+      "now": 0,
+      "reason": "retired by #3075"
     }
   ]
 }

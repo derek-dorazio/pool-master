@@ -243,3 +243,34 @@ export function duePlayerSetSlots<Slot extends Pick<SportEventTierSlot, 'id' | '
   }
   return due;
 }
+
+/**
+ * A Season team's value in one slot's team set (#3075): whether its field row there holds a tier,
+ * and whether it holds a price. A team with no field row there holds neither.
+ */
+export interface SeasonTeamSetValue {
+  participantId: string;
+  tiered: boolean;
+  priced: boolean;
+}
+
+/**
+ * The Season teams a whole-Season tiered or budget contest could not pick from (#3075): those that
+ * hold no tier (a tiered contest) or no price (a budget contest) in the set of the contest's first
+ * covered slot. The pool of a whole-Season contest is every team of the Season, so the contest
+ * exists only where this is empty; contest creation refuses it otherwise and the offering leaves it
+ * out, both by this one rule. A withdrawn field row keeps its value (#3708), so it counts as valued.
+ */
+export function seasonTeamsWithoutSetValue(teams: readonly SeasonTeamSetValue[], contestType: ContestType): string[] {
+  const picksByTier = contestType === ContestType.TIERED;
+  return teams.filter((team) => !(picksByTier ? team.tiered : team.priced)).map((team) => team.participantId);
+}
+
+/**
+ * Whether a contest picks a valued roster from every team of its Season (#3075): a tiered or
+ * budget contest covering a whole Season. Its pool rule (`seasonTeamsWithoutSetValue`) applies to
+ * these alone; a random draw's pool is every Season team too, but a draw needs no value.
+ */
+export function picksFromSeasonPool(coverageMode: TemplateCoverageMode, contestType: ContestType): boolean {
+  return coverageMode === TemplateCoverageMode.SEASON && (contestType === ContestType.TIERED || contestType === ContestType.BUDGET_PICK);
+}

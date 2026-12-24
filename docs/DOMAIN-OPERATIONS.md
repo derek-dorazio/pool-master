@@ -1083,9 +1083,16 @@ definition ordered by start; from a test slot, only the test slots the contest's
 so a contest on QA never covers another test-data load's test slot of the same definition (#2855);
 `SEASON`, every listed slot of the Season, across its competitions and events (a full-tournament
 sweepstake), made only on the event holding the first of them (422 `SLOT_NOT_COVERABLE` otherwise),
-for the contest types that take it (`allowsSeasonCoverage`: random draw; 422
+for the contest types that take it (`allowsSeasonCoverage`: random draw, tiered and budget; 422
 `CONTEST_CONFIG_TEMPLATE_SEASON_NOT_ALLOWED` otherwise). A whole-Season random draw deals the
-Season's teams (`ContestEntrySeasonTeamPick`), not an event's field rows, and its coverage mode
+Season's teams (`ContestEntrySeasonTeamPick`), not an event's field rows. A whole-Season tiered
+or budget contest (#3075) is picked once, from the tier set or prices of its first covered slot:
+a member picks a team's field row there and the pick is kept as its Season team. It is created,
+and offered, only once every Season team holds a tier or a price in that set, and never for a
+Season holding no teams (`seasonTeamsWithoutSetValue`; 409 `CONTEST_SEASON_TEAMS_NOT_VALUED`
+otherwise). A row added after release holds no tier or price, so every pickable row's team is
+one of the Season's: a pick of one that is not is a fault, not a refusal. Its best N count
+in each covered event and the contest total is their sum, as a draw's. The coverage mode
 cannot change once a contest was made from the template (422
 `CONTEST_CONFIG_TEMPLATE_COVERAGE_MODE_IN_USE`). A bracket lists
 only knockout slots played head to head, never a WEEK slot, in any phase. The rules are

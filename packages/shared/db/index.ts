@@ -25,6 +25,7 @@ export type {
   ContestEntrySlotKey,
   EntryEventUnderLock,
   LockedEntryPick,
+  MemberPickRemoval,
   MemberPickWrite,
   RandomDrawWrite,
   ContestEntrySlotStandingRepository,
@@ -35,7 +36,7 @@ export type {
   ContestEntryStandingWrite,
   ContestWinner,
 } from './contest-management-ports';
-export { DrawPool } from './contest-management-ports';
+export { RosterPickPool, rosterPickPoolOf } from './contest-management-ports';
 export type {
   ContestCreate,
   ContestEntryCreate,

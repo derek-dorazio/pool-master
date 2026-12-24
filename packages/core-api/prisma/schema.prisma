@@ -4766,14 +4766,15 @@ model ContestEntryPick {
 /// holds no row for the team it is read as the Season team itself, scores nothing there, and is
 /// shown as out once that event's field is known whole. An entry holds a Season team at most once. The
 /// service keeps the team one of the contest's Season's, and an entry's picks in one table only:
-/// this one in a SEASON contest, `ContestEntryPick` in every other. Tiered and budget contests
-/// over a Season write it too (#3075).
+/// this one in a SEASON contest, `ContestEntryPick` in every other. A whole-Season random draw
+/// deals it; a whole-Season tiered or budget member picks it (#3075), choosing the team's field row
+/// in the first covered slot's set, which the pick writer turns into its Season team.
 /// Definitive for: a roster pick of one Season team by an entry.
 model ContestEntrySeasonTeamPick {
   id                      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (ContestEntry). Write: ONCE.
   entryId                 String   @map("entry_id") @db.Uuid
-  /// Source: FK (SportLeagueSeasonTeam; the random draw's). Write: ONCE.
+  /// Source: FK (SportLeagueSeasonTeam; the random draw's, or the member's pick, #3075). Write: ONCE.
   sportLeagueSeasonTeamId String   @map("sport_league_season_team_id") @db.Uuid
   /// True for a random draw's picks.
   /// Source: SYSTEM. Write: ONCE.

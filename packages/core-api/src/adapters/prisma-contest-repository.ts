@@ -237,6 +237,8 @@ export class PrismaContestRepository implements ContestRepository {
     const row = await this.prisma.contest.findUnique({
       where: { id },
       select: { configuration: { select: { template: { select: TEMPLATE_COVERAGE_MODE_SELECT } } } },
+      // One statement: a roster room reads it with every pick change (#3075).
+      relationLoadStrategy: 'join',
     });
     return row?.configuration?.template.coverageMode ?? null;
   }

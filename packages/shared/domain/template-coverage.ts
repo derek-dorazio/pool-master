@@ -62,13 +62,15 @@ export function playsBeforeKnockoutRounds(slotKind: SlotKind): boolean {
  * Whether a contest type may cover a whole Season (`SEASON` coverage, #2971): every listed slot of
  * its Season, across competitions, in play order. A fact about our own contest types, stated once
  * for each, so a new type must say. A random draw deals the Season's teams before the first
- * covered slot, and each scores slot by slot until it is out. Survivor and pick'em take it in
- * their own slice, and tiered and budget once a Season holds tiers and prices (#3075). A bracket,
- * squares and a Clutch Card each need one event's bracket, game or player set.
+ * covered slot, and each scores slot by slot until it is out. A tiered or budget roster (#3075) is
+ * picked once, from the set of the first covered slot, where every Season team must hold a tier or
+ * price (`seasonTeamsWithoutSetValue`), and its teams score the same way. Survivor and pick'em take
+ * it in their own slice. A bracket, squares and a Clutch Card each need one event's bracket, game
+ * or player set.
  */
 const ALLOWS_SEASON_COVERAGE_BY_CONTEST_TYPE = {
-  [ContestType.TIERED]: false,
-  [ContestType.BUDGET_PICK]: false,
+  [ContestType.TIERED]: true,
+  [ContestType.BUDGET_PICK]: true,
   [ContestType.RANDOM_DRAW]: true,
   [ContestType.PICK_EM]: false,
   [ContestType.BRACKET]: false,

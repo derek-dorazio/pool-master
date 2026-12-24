@@ -2109,6 +2109,82 @@ describe('ContestManagementService', () => {
   });
 });
 
+describe('ContestManagementService whole-Season tiered and budget pools (#3075)', () => {
+  beforeAll(() => {
+    jest.useFakeTimers().setSystemTime(CONTEST_MANAGEMENT_TEST_NOW);
+  });
+
+  afterAll(() => {
+    jest.useRealTimers();
+  });
+
+  /** The golf tiered setup made to cover a whole Season, with the tier service answering its pool as given. */
+  function seasonService(pool: Array<{ valued: boolean; unvaluedParticipantIds: readonly string[] }>) {
+    const contests = createContestRepo();
+    const templates = createContestConfigTemplateRepo();
+    const seeded = createContestConfigTemplateRepo();
+    jest.mocked(templates.findById).mockImplementation(async (id: string) => {
+      const template = expectDefined(await seeded.findById(id));
+      return { ...template, coverageMode: TemplateCoverageMode.SEASON };
+    });
+    const tiers = createSportEventTierServiceStub();
+    const seasonPoolValues = jest.fn(async <Request,>(requests: readonly Request[]) => pool.map((value, index) => ({ ...value, request: expectDefined(requests[index]) })));
+    Object.assign(tiers, { seasonPoolValues });
+    const logger = fakeLogger();
+    const service = calledVia(new ContestManagementService({
+      now: () => new Date(),
+      domainEvents: testDomainEvents(),
+      clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
+      contests,
+      configTemplates: templates,
+      configurations: createContestConfigurationRepo(),
+      tiers,
+      seasons: coverableSeasons(),
+      sportEventReader: createSportEventReader(),
+      cups: createCupKeeper(),
+      planEntitlements: platinumEntitlements(),
+      championshipYears: noClosedYears,
+      logger,
+    }), COMMISSIONER_ROUTES);
+    const create = () => service.createContest({ leagueId: 'league-1' }, {
+      templateId: templateIdFor('TIERED'),
+      name: 'Full tournament tiers',
+      sportEventIds: ['11111111-1111-1111-1111-111111111111'],
+      contestType: 'TIERED',
+      configuration: { maxEntriesPerSquad: 1, contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
+    });
+    return { contests, create, seasonPoolValues, logger };
+  }
+
+  it('creates a whole-Season tiered contest once every Season team holds a tier in its first covered slot\'s set, asking about its event, covered slots and type', async () => {
+    const { contests, create, seasonPoolValues } = seasonService([{ valued: true, unvaluedParticipantIds: [] }]);
+
+    await expect(create()).resolves.toBe('contest-1');
+
+    expect(seasonPoolValues).toHaveBeenCalledWith([{ sportEventId: '11111111-1111-1111-1111-111111111111', coveredSlotDefinitionIds: [EVENT_SLOT_DEFINITION_ID], contestType: ContestType.TIERED }]);
+    expect(contests.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a whole-Season tiered contest with 409 CONTEST_SEASON_TEAMS_NOT_VALUED when a Season team holds no tier there, logging the teams and writing nothing', async () => {
+    const { contests, create, logger } = seasonService([{ valued: false, unvaluedParticipantIds: ['team-unplaced'] }]);
+
+    await expect(create()).rejects.toMatchObject({ code: 'CONTEST_SEASON_TEAMS_NOT_VALUED', statusCode: 409 });
+
+    expect(contests.create).not.toHaveBeenCalled();
+    expect(logger.warn.mock.calls[0]?.[0]).toMatchObject({ unvaluedParticipantIds: ['team-unplaced'] });
+  });
+
+  it('refuses it the same way when the pool answer holds no value for it, naming no team', async () => {
+    const { contests, create, logger } = seasonService([]);
+
+    await expect(create()).rejects.toMatchObject({ code: 'CONTEST_SEASON_TEAMS_NOT_VALUED' });
+
+    expect(contests.create).not.toHaveBeenCalled();
+    expect(logger.warn.mock.calls[0]?.[0]).toMatchObject({ unvaluedParticipantIds: [] });
+  });
+});
+
 describe('ContestManagementService budget rules (#93)', () => {
   beforeAll(() => {
     jest.useFakeTimers().setSystemTime(CONTEST_MANAGEMENT_TEST_NOW);

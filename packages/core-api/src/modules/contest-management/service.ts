@@ -42,6 +42,7 @@ import {
   CONTEST_CONFIGURATION_REQUIRED,
   CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH,
   CONTEST_EVENT_NOT_PRICED,
+  CONTEST_SEASON_TEAMS_NOT_VALUED,
   CONTEST_EVENT_ALREADY_STARTED,
   CONTEST_EVENT_GAME_UNDECIDED,
   CONTEST_EVENT_NOT_A_BRACKET,
@@ -116,6 +117,8 @@ import {
   TierSetKind,
   PLAYER_PICK_CONTEST_TYPES,
   tierSetKindOf,
+  picksFromSeasonPool,
+  soleItem,
   picksByTier,
   contestTierCounts,
   isPicksByTierRules,
@@ -422,7 +425,7 @@ export class ContestManagementService {
     this.contestOpened = deps.contestOpened;
     this.contestLifecycle = new ContestLifecycle(deps.contests, deps.domainEvents);
     this.now = deps.now;
-    this.offeringsReader = new ContestOfferingsReader({ templates: deps.configTemplates, seasons: deps.seasons, sportEvents: deps.sportEventReader, clutchCardOffering: deps.clutchCardOffering, now: this.now });
+    this.offeringsReader = new ContestOfferingsReader({ templates: deps.configTemplates, seasons: deps.seasons, sportEvents: deps.sportEventReader, clutchCardOffering: deps.clutchCardOffering, seasonPools: deps.tiers, now: this.now });
   }
 
   /**
@@ -569,6 +572,7 @@ export class ContestManagementService {
     // (#2050): so the Game is always in a covered slot.
     const coverable = await this.coverableSlots(template, sportLeagueSeasonId);
     const seasonSlotIds = this.coveredSlotsOrRefuse(template, coverable, sportEvents.map((event) => event.id), squaresGameSlotId ?? input.startingSlotId);
+    await this.assertSeasonPoolValued(template, contestType, sportEvent.id);
     // Its window is its covered slots' (#2639): past it, nothing is made. A squares contest's, its
     // Game's kickoff, was asked before its Game was checked.
     if (input.sportEventRoundMatchGameId === undefined) {
@@ -917,6 +921,7 @@ export class ContestManagementService {
     }
     const coverable = await this.coverableSlots(template, contest.sportLeagueSeasonId);
     const seasonSlotIds = this.coveredSlotsOrRefuse(template, coverable, requestedIds, input.startingSlotId);
+    await this.assertSeasonPoolValued(template, contest.contestType, sportEvent.id);
     // The new coverage's window must still be ahead on every event (#2639), as at create.
     await this.assertBeforeCutoff(sportEvents, contest.contestType, contestCutoff(configuration.rules, {
       coveredSlots: coveredSlotTimings(coverable, seasonSlotIds),
@@ -1607,6 +1612,24 @@ export class ContestManagementService {
         assertCountedScoresFitRoster(rules, sizes.length);
       }
     }
+  }
+
+  /**
+   * A whole-Season tiered or budget contest picks from every team of its Season (#3075), valued in
+   * the set of its first covered slot: refused, with its own code, when any team holds no tier (or
+   * no price) there, by the one answer the offerings read too (`seasonPoolValues`), so a setup is
+   * never offered where this refuses it. Any other contest reads nothing here.
+   */
+  private async assertSeasonPoolValued(template: ContestConfigTemplate, contestType: ContestType, sportEventId: string): Promise<void> {
+    if (!picksFromSeasonPool(template.coverageMode, contestType)) return;
+    const pool = await this.sportEventTierService.seasonPoolValues([{ sportEventId, coveredSlotDefinitionIds: template.slots.map((slot) => slot.id), contestType }]).then(soleItem);
+    if (pool?.valued) return;
+    this.logger.warn({ sportEventId, templateId: template.id, contestType, unvaluedParticipantIds: pool?.unvaluedParticipantIds ?? [] }, 'contest management create contest refused: a Season team holds no value in the first covered slot\'s set');
+    throw new ContestManagementError(
+      'A full-tournament contest picks from every team of the Season, and not every team is placed in a tier or priced for the first round yet.',
+      CONTEST_SEASON_TEAMS_NOT_VALUED,
+      409,
+    );
   }
 
   /**

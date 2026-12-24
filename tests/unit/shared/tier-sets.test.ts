@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import { choosePlayerSetSlots, contestPlayerSetSlot, contestSetChoice, tierSetKindOf, duePlayerSetSlots, chooseTierSetSlot, chooseTierSetSlots, contestTierSetSlot, isSlotSetEditable, isTierSetEditable, SeasonSlotStatus, ContestType, SportEventStatus, TemplateCoverageMode, tierSetContestTypes, TierSetKind, tierSetSlotOf, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { choosePlayerSetSlots, contestPlayerSetSlot, contestSetChoice, tierSetKindOf, duePlayerSetSlots, chooseTierSetSlot, chooseTierSetSlots, contestTierSetSlot, isSlotSetEditable, isTierSetEditable, picksFromSeasonPool, SeasonSlotStatus, seasonTeamsWithoutSetValue, ContestType, SportEventStatus, TemplateCoverageMode, tierSetContestTypes, TierSetKind, tierSetSlotOf, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 
 const oneSlot = { templateId: 'tiered-one-slot', coverageMode: TemplateCoverageMode.ONE_SLOT };
 const allListed = { templateId: 'tiered-whole-playoffs', coverageMode: TemplateCoverageMode.ALL_LISTED };
@@ -241,5 +241,38 @@ describe('contestPlayerSetSlot', () => {
 
   it('picks no slot when no covered slot holds a player set: unlike a team set, there is no fallback', () => {
     expect(contestPlayerSetSlot([playerSlot('wild-card', true), playerSlot('final', false)], ['final'])).toBeUndefined();
+  });
+});
+
+describe('seasonTeamsWithoutSetValue (#3075)', () => {
+  const teams = [
+    { participantId: 'team-tiered-priced', tiered: true, priced: true },
+    { participantId: 'team-tiered-only', tiered: true, priced: false },
+    { participantId: 'team-priced-only', tiered: false, priced: true },
+    { participantId: 'team-no-row', tiered: false, priced: false },
+  ];
+
+  it('names the Season teams holding no tier for a tiered contest, a price alone not counting', () => {
+    expect(seasonTeamsWithoutSetValue(teams, ContestType.TIERED)).toEqual(['team-priced-only', 'team-no-row']);
+  });
+
+  it('names the Season teams holding no price for a budget contest, a tier alone not counting', () => {
+    expect(seasonTeamsWithoutSetValue(teams, ContestType.BUDGET_PICK)).toEqual(['team-tiered-only', 'team-no-row']);
+  });
+
+  it('names none when every Season team holds the value its contest picks by', () => {
+    expect(seasonTeamsWithoutSetValue(teams.slice(0, 1), ContestType.TIERED)).toEqual([]);
+  });
+});
+
+describe('picksFromSeasonPool (#3075)', () => {
+  it.each([ContestType.TIERED, ContestType.BUDGET_PICK])('is true for a %s contest covering a whole Season', (contestType) => {
+    expect(picksFromSeasonPool(TemplateCoverageMode.SEASON, contestType)).toBe(true);
+  });
+
+  it('is false for a whole-Season random draw, whose pool needs no value, and for a tiered contest on one slot', () => {
+    expect(picksFromSeasonPool(TemplateCoverageMode.SEASON, ContestType.RANDOM_DRAW)).toBe(false);
+    expect(picksFromSeasonPool(TemplateCoverageMode.ONE_SLOT, ContestType.TIERED)).toBe(false);
+    expect(picksFromSeasonPool(TemplateCoverageMode.FROM_SLOT, ContestType.BUDGET_PICK)).toBe(false);
   });
 });
