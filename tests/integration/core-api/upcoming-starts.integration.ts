@@ -28,7 +28,7 @@ import {
 import { ProviderSyncFindingListResponseSchema, UpcomingStartsResponseSchema } from '@poolmaster/shared/dto';
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaUpcomingStartsReader } from '../../../packages/core-api/src/adapters/prisma-upcoming-starts-reader';
-import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters } from '../helpers';
+import { cleanupTestData, createTestUser, eachCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters } from '../helpers';
 import { get } from '../list-route-seeds';
 import { refreshEventLocks } from '../event-locks';
 import { expectConstantQueries } from '../query-scaling';
@@ -94,7 +94,7 @@ async function gameOf(event: { id: string; sportEventSlotId: string }, kickoff: 
   const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id, roundNumber: 1 }, select: { id: true } });
   const matchNumber = await prisma.sportEventRoundMatch.count({ where: { sportEventId: event.id } }) + 1;
   // A Match and its Game as the feed's Game sync leaves them.
-  return createFeedGame(getAppPrisma(), {
+  return createFeedGame(getPrisma(), {
     sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: event.sportEventSlotId, matchNumber,
     kickoff: kickoff === null ? null : { scheduledDate: kickoff, scheduledDatePrecision: precision }, status,
   });
@@ -196,7 +196,8 @@ describe('GET /api/v1/ingestion/upcoming-starts: kickoffs a root admin entered (
     const event = await eventStarting(sportLeagueId, at(2 * HOUR, now));
     const prisma = getPrisma();
     const rootAdmin = await createTestUser({ isRootAdmin: true });
-    const overrides = integrationAdapters().adminOverrides;
+    // A root admin enters and releases the kickoff through the write routes (#3697).
+    const overrides = eachCallAsWriteRoute(integrationAdapters().adminOverrides, ['open', 'closeByAdmin']);
     const gameWith = async () => (await gameOf(event, at(2 * HOUR, now))).id;
     const enter = (gameId: string) => overrides.open({ subject: { fact: AdminOverrideFact.GAME_KICKOFF, subjectId: gameId }, kind: AdminOverrideKind.FILL, enteredByUserId: rootAdmin.user.id, enteredAt: now, note: 'The league published it.' });
     const [entered, closed, plain] = [await gameWith(), await gameWith(), await gameWith()];

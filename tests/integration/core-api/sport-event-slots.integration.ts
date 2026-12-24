@@ -1,6 +1,6 @@
 import { Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRoute, cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { createSportEventRow } from '../../support/sport-event-rows';
 import { freshEventEdition } from '../../support/event-edition';
 
@@ -29,13 +29,13 @@ async function seededSeasonSlot() {
 
 /** An event in `championshipYear`'s Season of the league; with no league, in the fixture tour's. */
 async function eventIn(sportLeagueId: string | undefined, championshipYear: number, sport: Sport, name: string) {
-  return createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
+  return asWriteRoute(async () => createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
     ...(await freshEventEdition(getPrisma(), { ...(sportLeagueId !== undefined && { sportLeagueId }), championshipYear, sport })),
     name,
     startDate: new Date(Date.UTC(championshipYear, 5, 1)),
     status: SportEventStatus.SCHEDULED,
     autoLifecycleEnabled: false,
-  });
+  }));
 }
 
 describe('SportEventSlot keys', () => {

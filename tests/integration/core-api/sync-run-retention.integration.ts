@@ -11,7 +11,11 @@ import {
   SyncRunDetailsRetention,
   SyncRunRetention,
 } from '../../../packages/core-api/src/modules/ingestion/persistence/sync-run-retention';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { z } from 'zod';
+import { NightlyCleanupScheduler, type NightlyCleanupStep } from '../../../packages/core-api/src/core/nightly-cleanup';
+import { fakeLogger, loggedEntries } from '../../support/fake-logger';
+import { heldHere } from '../../support/job-locks';
+import { cleanupTestData, eachCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -28,11 +32,28 @@ function daysAgo(days: number): Date {
   return new Date(NOW.getTime() - days * DAY_MS);
 }
 
+/** The nightly clean-up's summary line: each step's count, and the steps that failed. */
+const CleanupSummarySchema = z.object({ deleted: z.record(z.string(), z.number()), failed: z.array(z.string()) });
+
+/**
+ * One night's run of `step` through its starter, the nightly clean-up, whose batches each commit
+ * alone (#3697); answers the rows it purged, as the run's summary line logs them.
+ */
+async function purgedByNightlyCleanup(step: NightlyCleanupStep): Promise<number> {
+  const logger = fakeLogger();
+  await new NightlyCleanupScheduler({ steps: [step], jobLock: heldHere(), logger, now: () => NOW }).run(NOW);
+  const summary = loggedEntries(logger.info).find((entry) => entry.action === 'nightlyCleanup.completed');
+  const { deleted, failed } = CleanupSummarySchema.parse(summary?.data);
+  expect(failed).toEqual([]);
+  return deleted[step.name] ?? 0;
+}
+
 /** Each seeded run's label, by its id. */
 const labelOfRun = new Map<string, string>();
 
 async function seedRun(label: string, createdAt: Date, details: object | null = DETAILS) {
-  const repo = new PrismaProviderSyncRunRepository(getAppPrisma());
+  // A run is created and finished by its job's marks, each in a unit of its own (#3697).
+  const repo = eachCallAsWriteRoute(new PrismaProviderSyncRunRepository(getAppPrisma()), ['create', 'move']);
   const run = await seedSyncRun(repo, {
     ...SCHEDULED_SCORES_RUN,
     providerCode: ProviderCode.BALLDONTLIE,
@@ -63,7 +84,7 @@ describe('sync-run details retention (#1174)', () => {
     await seedRun('submitted-36-days-ago', daysAgo(36));
     await seedRun('submitted-29-days-ago', daysAgo(29));
 
-    const cleared = await new SyncRunDetailsRetention(new PrismaProviderSyncRunRepository(getAppPrisma())).purge(NOW);
+    const cleared = await purgedByNightlyCleanup(new SyncRunDetailsRetention(new PrismaProviderSyncRunRepository(getAppPrisma())));
 
     expect(cleared).toBe(2);
     expect(await detailsByLabel()).toEqual({
@@ -76,7 +97,7 @@ describe('sync-run details retention (#1174)', () => {
   it('still clears runs long past 30 days, so a missed night or a backfilled run is not left holding details', async () => {
     await seedRun('submitted-60-days-ago', daysAgo(60));
 
-    const cleared = await new SyncRunDetailsRetention(new PrismaProviderSyncRunRepository(getAppPrisma())).purge(NOW);
+    const cleared = await purgedByNightlyCleanup(new SyncRunDetailsRetention(new PrismaProviderSyncRunRepository(getAppPrisma())));
 
     expect(cleared).toBe(1);
     expect(await detailsByLabel()).toEqual({
@@ -89,15 +110,15 @@ describe('sync-run details retention (#1174)', () => {
     await seedRun('still-holding-details', daysAgo(32));
 
     const repo = new PrismaProviderSyncRunRepository(getAppPrisma());
-    expect(await new SyncRunDetailsRetention(repo).purge(NOW)).toBe(1);
-    expect(await new SyncRunDetailsRetention(repo).purge(NOW)).toBe(0);
+    await expect(purgedByNightlyCleanup(new SyncRunDetailsRetention(repo))).resolves.toBe(1);
+    await expect(purgedByNightlyCleanup(new SyncRunDetailsRetention(repo))).resolves.toBe(0);
   });
 
   it('clears in bounded batches until a batch comes back short', async () => {
     for (let index = 0; index < 5; index += 1) {
       await seedRun(`batched-${index}`, daysAgo(31 + index / 10));
     }
-    const repo = new PrismaProviderSyncRunRepository(getAppPrisma());
+    const repo = eachCallAsWriteRoute(new PrismaProviderSyncRunRepository(getAppPrisma()), ['clearDetailsBatchSubmittedBefore']);
 
     expect(await repo.clearDetailsBatchSubmittedBefore(daysAgo(30), 2)).toBe(2);
     expect(await repo.clearDetailsBatchSubmittedBefore(daysAgo(30), 2)).toBe(2);
@@ -112,7 +133,7 @@ describe('sync-run retention (#1174)', () => {
     await seedRun('submitted-a-year-and-a-day-ago', new Date('2025-10-28T08:00:00.000Z'), null);
     await seedRun('submitted-11-months-ago', new Date('2025-11-29T08:00:00.000Z'), null);
 
-    const deleted = await new SyncRunRetention(new PrismaProviderSyncRunRepository(getAppPrisma())).purge(NOW);
+    const deleted = await purgedByNightlyCleanup(new SyncRunRetention(new PrismaProviderSyncRunRepository(getAppPrisma())));
 
     expect(deleted).toBe(2);
     expect(Object.keys(await detailsByLabel())).toEqual(['submitted-11-months-ago']);
@@ -121,7 +142,7 @@ describe('sync-run retention (#1174)', () => {
 
 describe('PrismaProviderSyncRunRepository.countFinishedByProvider (#1999)', () => {
   it('counts each Provider\'s runs submitted since the time that finished, and how many failed, leaving out older and unfinished runs', async () => {
-    const repo = new PrismaProviderSyncRunRepository(getAppPrisma());
+    const repo = eachCallAsWriteRoute(new PrismaProviderSyncRunRepository(getAppPrisma()), ['create', 'move']);
     const write = (status: ProviderSyncRunStatus, createdAt: Date) => seedSyncRun(repo, {
       ...SCHEDULED_SCORES_RUN, providerCode: ProviderCode.BALLDONTLIE, status,
       startedAt: null, completedAt: null, ...syncRunOutcome(), createdAt,
@@ -141,7 +162,7 @@ describe('PrismaProviderSyncRunRepository.countFinishedByProvider (#1999)', () =
 
 describe('PrismaProviderSyncRunRepository.move (#3160)', () => {
   it('[leaves-others] PrismaProviderSyncRunRepository.move moves only the named run, and only from a status its move starts from: a finished run stays finished and another run is untouched', async () => {
-    const repo = new PrismaProviderSyncRunRepository(getAppPrisma());
+    const repo = eachCallAsWriteRoute(new PrismaProviderSyncRunRepository(getAppPrisma()), ['create', 'move']);
     const create = (status: ProviderSyncRunStatus) => seedSyncRun(repo, {
       ...SCHEDULED_SCORES_RUN, providerCode: ProviderCode.BALLDONTLIE, status,
       startedAt: null, completedAt: null, ...syncRunOutcome(), createdAt: NOW,
