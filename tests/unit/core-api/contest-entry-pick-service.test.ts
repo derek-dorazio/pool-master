@@ -6,6 +6,7 @@
  */
 import { TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { ContestEntryStatus, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
+import { DrawPool } from '@poolmaster/shared/db';
 import type { ContestEntryPickWriter, EntryEventUnderLock } from '@poolmaster/shared/db';
 import {
   ContestDrawAlreadyRunError,
@@ -21,7 +22,7 @@ const AT = new Date('2026-11-09T18:00:00.000Z');
 const DRAWN_AT = new Date('2026-11-09T18:05:00.000Z');
 
 const heldPick = { id: 'pick-old', sportEventParticipantId: 'sep-old', participantId: 'p-old', lineupSlot: 1 };
-const draftEntry: EntryEventUnderLock = { contestId: 'contest-1', slot: null, picks: [heldPick] };
+const draftEntry: EntryEventUnderLock = { contestId: 'contest-1', slot: null, picks: [heldPick], holdsSeasonTeamPicks: false };
 
 /** A writer whose every call is recorded in `calls`, in order, by method name. */
 function fakeWriter(options: {
@@ -194,10 +195,11 @@ describe('ContestEntryPickService.recordDraw', () => {
     fieldOrder: ['sep-a', 'sep-b', 'sep-c', 'sep-d'],
     entryOrder: ['entry-1', 'entry-2'],
     drawnByUserId: 'user-1',
+    pool: DrawPool.EVENT_FIELD,
     sportEventId: 'event-1',
     entries: [
-      { entryId: 'entry-1', sportEventParticipantIds: ['sep-a', 'sep-c'] },
-      { entryId: 'entry-2', sportEventParticipantIds: ['sep-b', 'sep-d'] },
+      { entryId: 'entry-1', dealtIds: ['sep-a', 'sep-c'] },
+      { entryId: 'entry-2', dealtIds: ['sep-b', 'sep-d'] },
     ],
   };
 
@@ -216,11 +218,12 @@ describe('ContestEntryPickService.recordDraw', () => {
       entryOrder: ['entry-1', 'entry-2'],
       drawnByUserId: 'user-1',
       receiptsPendingContestSeasonSlotId: 'covered-slot-1',
+      pool: DrawPool.EVENT_FIELD,
       picks: [
-        { entryId: 'entry-1', sportEventParticipantId: 'sep-a', lineupSlot: 1, pickSequence: 1 },
-        { entryId: 'entry-1', sportEventParticipantId: 'sep-c', lineupSlot: 2, pickSequence: 3 },
-        { entryId: 'entry-2', sportEventParticipantId: 'sep-b', lineupSlot: 1, pickSequence: 2 },
-        { entryId: 'entry-2', sportEventParticipantId: 'sep-d', lineupSlot: 2, pickSequence: 4 },
+        { entryId: 'entry-1', dealtId: 'sep-a', lineupSlot: 1, pickSequence: 1 },
+        { entryId: 'entry-1', dealtId: 'sep-c', lineupSlot: 2, pickSequence: 3 },
+        { entryId: 'entry-2', dealtId: 'sep-b', lineupSlot: 1, pickSequence: 2 },
+        { entryId: 'entry-2', dealtId: 'sep-d', lineupSlot: 2, pickSequence: 4 },
       ],
     });
     expect(writer.moveDealtEntries).toHaveBeenCalledWith(['entry-1', 'entry-2'], contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED), DRAWN_AT, []);

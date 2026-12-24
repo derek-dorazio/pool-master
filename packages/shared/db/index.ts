@@ -33,6 +33,7 @@ export type {
   ContestEntryStandingWrite,
   ContestWinner,
 } from './contest-management-ports';
+export { DrawPool } from './contest-management-ports';
 export type {
   ContestCreate,
   ContestEntryCreate,

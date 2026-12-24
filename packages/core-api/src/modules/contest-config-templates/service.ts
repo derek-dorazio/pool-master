@@ -7,7 +7,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { ClutchCardOfferingReader, ContestConfigTemplateRepository, ContestConfigTemplateEdit, PollRankReader } from '@poolmaster/shared/db';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { UpdateContestConfigTemplateRequest, ContestConfigTemplateDto, ListContestConfigTemplatesQuery } from '@poolmaster/shared/dto';
-import { contestRulesLimits, contestRulesProblem, isParticipantScoring, isPickEmScoring, offeredTemplates, playerPickLeagueIds, rankedTopNUnavailable, templateCoverageProblem, TemplateCoverageProblem, type ContestConfigTemplate, type ContestRulesRequest, storedContestRules } from '@poolmaster/shared/domain';
+import { keepingUnsentSettings, contestRulesLimits, contestRulesProblem, isParticipantScoring, isPickEmScoring, offeredTemplates, playerPickLeagueIds, rankedTopNUnavailable, templateCoverageProblem, TemplateCoverageProblem, type ContestConfigTemplate, type ContestRulesRequest, storedContestRules } from '@poolmaster/shared/domain';
 import { mapContestConfigTemplateDto } from '../../mappers/contest-management.mapper';
 import { contestRulesProblemRefusal } from '../contest-management/contest-rules-problem';
 
@@ -97,6 +97,8 @@ export class ContestConfigTemplateCoverageError extends Error {
     readonly code:
       | 'CONTEST_CONFIG_TEMPLATE_UNKNOWN_SLOT'
       | 'CONTEST_CONFIG_TEMPLATE_SPANS_COMPETITIONS'
+      | 'CONTEST_CONFIG_TEMPLATE_SEASON_NOT_ALLOWED'
+      | 'CONTEST_CONFIG_TEMPLATE_COVERAGE_MODE_IN_USE'
       | 'CONTEST_CONFIG_TEMPLATE_ALL_LISTED_SPANS_EVENTS'
       | 'CONTEST_CONFIG_TEMPLATE_BRACKET_OUTSIDE_KNOCKOUT',
     message: string,
@@ -109,7 +111,11 @@ export class ContestConfigTemplateCoverageError extends Error {
 const COVERAGE_PROBLEM_ERRORS: Record<TemplateCoverageProblem, { code: ContestConfigTemplateCoverageError['code']; message: string }> = {
   [TemplateCoverageProblem.SPANS_COMPETITIONS]: {
     code: 'CONTEST_CONFIG_TEMPLATE_SPANS_COMPETITIONS',
-    message: 'A template covering more than one slot per contest (ALL_LISTED, FROM_SLOT) must list slots of one competition: no contest crosses competitions.',
+    message: 'A template covering more than one slot per contest (ALL_LISTED, FROM_SLOT) must list slots of one competition: no contest crosses competitions, except a SEASON contest.',
+  },
+  [TemplateCoverageProblem.SEASON_NOT_ALLOWED]: {
+    code: 'CONTEST_CONFIG_TEMPLATE_SEASON_NOT_ALLOWED',
+    message: 'This contest type cannot cover a whole Season: it needs one event\'s bracket, game, player set or tiers.',
   },
   [TemplateCoverageProblem.ALL_LISTED_SPANS_EVENTS]: {
     code: 'CONTEST_CONFIG_TEMPLATE_ALL_LISTED_SPANS_EVENTS',
@@ -235,7 +241,7 @@ export class ContestConfigTemplateService {
       ...(input.sortOrder !== undefined && { sortOrder: input.sortOrder }),
       ...(input.active !== undefined && { active: input.active }),
       ...(input.configuration !== undefined && rulesAndEntryLimit(input.configuration)),
-      ...(scoring !== undefined && { scoring }),
+      ...(scoring !== undefined && { scoring: isParticipantScoring(scoring) ? keepingUnsentSettings(scoring, existing.scoring) : scoring }),
       ...(input.coverageMode !== undefined && { coverageMode: input.coverageMode }),
       ...(input.slotDefinitionIds !== undefined && { slotDefinitionIds: input.slotDefinitionIds }),
       isDefault: nextIsDefault,
@@ -265,6 +271,12 @@ export class ContestConfigTemplateService {
     if (input.slotDefinitionIds !== undefined && slots.length !== new Set(input.slotDefinitionIds).size) {
       this.logger.warn({ templateId: existing.id, asked: input.slotDefinitionIds.length, found: slots.length }, 'contest template admin update refused for a slot not of its sport league');
       throw new ContestConfigTemplateCoverageError('CONTEST_CONFIG_TEMPLATE_UNKNOWN_SLOT', 'Every slot a template lists must be one of its own sport league\'s.');
+    }
+    // A contest reads its coverage through its template (`contestCoverageModeOf`), so a template a
+    // contest was made from keeps its mode (#2971).
+    if (input.coverageMode !== undefined && input.coverageMode !== existing.coverageMode && await this.repository.hasContests(existing.id)) {
+      this.logger.warn({ templateId: existing.id, coverageMode: existing.coverageMode, requested: input.coverageMode }, 'contest template admin update refused: a contest was made from it, so its coverage mode is fixed');
+      throw new ContestConfigTemplateCoverageError('CONTEST_CONFIG_TEMPLATE_COVERAGE_MODE_IN_USE', 'A contest was made from this template, so its coverage mode cannot change.');
     }
     const problem = templateCoverageProblem({
       coverageMode: input.coverageMode ?? existing.coverageMode,

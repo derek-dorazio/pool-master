@@ -58,6 +58,8 @@ export interface ContestConfigTemplateRepository {
    * `isDefault: true` first unsets the default of its sport league and contest type (#2010).
    */
   edit(id: string, edit: ContestConfigTemplateEdit): Promise<ContestConfigTemplate>;
+  /** Whether a contest was made from the template (#2971): its coverage mode is then fixed, since each such contest reads its coverage through it. */
+  hasContests(id: string): Promise<boolean>;
   /** The sport league's slot definitions with these ids, as a template lists them (#2010); another league's are left out. */
   findSlotDefinitions(sportLeagueId: string, ids: readonly string[]): Promise<ContestTemplateSlot[]>;
 }
@@ -125,6 +127,11 @@ export interface EntryEventUnderLock {
   slot: { status: ContestEntryStatus; submittedAt: Date | null } | null;
   /** Its picks in the event, oldest first. */
   picks: readonly LockedEntryPick[];
+  /**
+   * Whether the entry holds a Season-team pick (#2971): its contest covers a whole Season, so its
+   * picks are of Season teams and it takes no pick of a field row.
+   */
+  holdsSeasonTeamPicks: boolean;
 }
 
 /** A member's roster pick (#2630): it has no sequence, and is ordered by when it was made. */
@@ -141,17 +148,30 @@ export interface ContestEntrySlotKey {
   contestSeasonSlotId: string;
 }
 
+/**
+ * What a random draw deals, which is where its picks live (#2971): an event's field rows
+ * (`ContestEntryPick`), or the teams of a Season (`ContestEntrySeasonTeamPick`) in a contest
+ * covering the whole Season. A draw deals one or the other, never both.
+ */
+export const DrawPool = {
+  EVENT_FIELD: 'EVENT_FIELD',
+  SEASON_TEAMS: 'SEASON_TEAMS',
+} as const;
+export type DrawPool = (typeof DrawPool)[keyof typeof DrawPool];
+
 /** A random draw's audit record and every pick it dealt (#601), written together. */
 export interface RandomDrawWrite {
   contestId: string;
   seed: string;
+  /** What `fieldOrder` and each pick's `dealtId` name: field row ids, or Season team ids. */
+  pool: DrawPool;
   fieldOrder: readonly string[];
   entryOrder: readonly string[];
   drawnByUserId: string | null;
   /** The covered slot whose receipts the next receipts sweep sends (#1171, #2014); null when none. */
   receiptsPendingContestSeasonSlotId: string | null;
   /** Each dealt pick: its round of the deal as `lineupSlot`, its place in the deal across the contest as `pickSequence`. */
-  picks: ReadonlyArray<{ entryId: string; sportEventParticipantId: string; lineupSlot: number; pickSequence: number }>;
+  picks: ReadonlyArray<{ entryId: string; dealtId: string; lineupSlot: number; pickSequence: number }>;
 }
 
 /**

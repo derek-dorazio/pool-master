@@ -88,6 +88,7 @@ import {
   ContestOpeningReason,
   isRosterContestType,
   resolveCoveredSeasonSlots,
+  keepingUnsentSettings,
   ContestStatus,
   ContestType,
   canFillBudgetRoster,
@@ -1194,7 +1195,8 @@ export class ContestManagementService {
 
 
   /**
-   * A random draw deals one event's field (#601), so its contest covers exactly one (#713); so does
+   * A random draw is made on one event (#601, #713): the one whose field it deals, or the first event
+   * of a contest covering a whole Season, whose coverage then runs on from it (#2971); so is
    * a bracket, which is one knockout picked to its final (#721), and squares, played on one of its
    * event's games (#711).
    */
@@ -1508,7 +1510,7 @@ export class ContestManagementService {
     if (!isParticipantScoring(requested) || requested.scoringDefinition !== base.scoringDefinition) {
       throw this.scoringDefinitionNotAllowed(sportEvent, requested, base);
     }
-    return requested;
+    return keepingUnsentSettings(requested, base);
   }
   /**
    * A survivor's or squares contest's scoring: its setup's, which takes no settings, so a sent

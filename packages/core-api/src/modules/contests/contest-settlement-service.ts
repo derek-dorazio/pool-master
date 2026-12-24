@@ -26,6 +26,8 @@ import {
   type SportEventRoundMatch,
   type SportEventRoundMatchGame,
   entryOnlySlotOf,
+  firstCoveredSlotOfEvent,
+  picksSlotBySlot,
   isMatchDecided,
   isSlotCounted,
   isSlotStatusSettled,
@@ -53,11 +55,12 @@ import {
   type ParticipantScore,
 } from './contest-leaderboard-calculator';
 import {
-  loadContestLeaderboardEntries,
   loadContestScoringConfiguration,
   loadEventField,
+  loadEventPicks,
   rankContestEvent,
   scoreContestField,
+  submittedLeaderboardEntries,
 } from './contest-leaderboard-reads';
 import { readEventMatchesOnce, readEventsOnce, readOncePerFirstKey, readOncePerKey } from '../events/event-reads';
 import type { ChampionshipService } from '../championship/service';
@@ -181,9 +184,8 @@ interface ContestSettlementRun {
   /** Whether any covered slot counts: one whose every slot was cancelled completes with no standings. */
   anyCounted: boolean;
   /**
-   * The event a contest picked once is scored on: that of its first counted slot played in an
-   * event (a bracket's or a field contest's one event). Null when none was played. A bracket or
-   * field contest covers slots of one event only, so its first played slot names that event.
+   * The event a bracket is scored on: that of its first counted slot played in an event. Null when
+   * none was played. A bracket covers slots of one event only, so its first played slot names it.
    */
   scoredEvent: SportEvent | null;
   /** When the slots finished: what the standings are as of, and when a completed contest ends. */
@@ -382,14 +384,13 @@ export class ContestSettlementService {
       case ContestType.BUDGET_PICK:
       case ContestType.RANDOM_DRAW:
       case ContestType.CLUTCH_CARD:
-        return this.settleWhenAllFinished(run, () => this.settleFieldContest(run));
+        return this.settleFieldContest(run);
     }
   }
 
   /**
-   * A contest scored once over all its slots (a bracket, a field contest) settles when its last
-   * covered slot finishes: before then nothing; with every slot cancelled, it completes with no
-   * standings and no finishes (#743).
+   * A bracket, scored once over all its slots, settles when its last covered slot finishes: before
+   * then nothing; with every slot cancelled, it completes with no standings and no finishes (#743).
    */
   private async settleWhenAllFinished(run: ContestSettlementRun, settle: () => Promise<SlotSettlement>): Promise<SlotSettlement> {
     if (!run.allFinished) return NOTHING_SETTLED;
@@ -397,16 +398,6 @@ export class ContestSettlementService {
       const completed = await this.complete(run.contest, run.settleAt);
       this.logger.info({ contestId: run.contest.id, completed }, 'Completed a contest whose every covered slot was cancelled, with no standings');
       return { ...NOTHING_SETTLED, completed };
-    }
-    // A contest picking players settles on its Games' final box scores (#2670), never on what the
-    // last in-play read caught. A Re-settle corrects a settled contest from its stats as they stand.
-    if (PLAYER_PICK_CONTEST_TYPES.includes(run.contest.contestType) && run.resettled === null) {
-      const counted = run.contest.coveredSlots.filter((slot) => isSlotCounted(slot.status)).map((slot) => slot.seasonSlotId);
-      const waiting = await this.deps.finalBoxScores.waitingOn(counted);
-      if (waiting !== null) {
-        this.logger.info({ contestId: run.contest.id, gamesWaiting: waiting.games, recheckAt: waiting.recheckAt }, 'A contest picking players waits on its Games\' final box scores');
-        return { ...NOTHING_SETTLED, waiting };
-      }
     }
     return settle();
   }
@@ -554,18 +545,42 @@ export class ContestSettlementService {
   }
 
   /**
-   * Settles a field contest (tiered, budget, random draw, Clutch Card), which covers one event
-   * since 2026-11-24, once its last covered slot finishes: each submitted entry ranked by the one
-   * function the live leaderboard ranks an event with (#1435), from the final scores, frozen on its
-   * one entry slot, then summed into its contest standing and the contest COMPLETED. A contest whose
-   * scoring rule is missing or unusable is refused (`cannotSettle`).
+   * Settles a field contest (tiered, budget, random draw, Clutch Card) event by event (#2971), the
+   * one path for every such contest: an event is scored when the last slot the contest covers there
+   * finishes, each submitted entry ranked by the one function the live leaderboard ranks an event
+   * with (#1435), from the final scores, and frozen on the event's first covered slot, where the
+   * board reads a settled event. Once every covered slot is finished the frozen event scores are
+   * summed into the contest standings and the contest is COMPLETED: places and winners are decided
+   * on the total alone. A contest of one event, as most are, freezes it and completes in the same
+   * run. With every slot cancelled it completes with no standings and no finishes (#743). A contest
+   * whose scoring rule is missing or unusable is refused (`cannotSettle`).
    */
   private async settleFieldContest(run: ContestSettlementRun): Promise<SlotSettlement> {
-    const { contest, reads, settleAt, settledAt, scoredEvent: sportEvent } = run;
+    const { contest, reads, settleAt, settledAt } = run;
+    if (run.allFinished && !run.anyCounted) {
+      const completed = await this.complete(contest, settleAt);
+      this.logger.info({ contestId: contest.id, completed }, 'Completed a contest whose every covered slot was cancelled, with no standings');
+      return { ...NOTHING_SETTLED, completed };
+    }
+    // The events to freeze now: each with a slot still to settle, and every slot the contest covers
+    // there finished. Its standings are frozen once; a retry after a failure part way keeps them.
+    const finishedEventIds = [...new Set(run.toSettle.map((slot) => slot.sportEventId))]
+      .filter((sportEventId) => contest.coveredSlots.filter((slot) => slot.sportEventId === sportEventId).every((slot) => isSlotStatusSettled(slot.status)));
+    if (finishedEventIds.length === 0 && !run.allFinished) return NOTHING_SETTLED;
+    // A contest picking players settles on its Games' final box scores (#2670), never on what the
+    // last in-play read caught. A Re-settle corrects a settled contest from its stats as they stand.
+    if (PLAYER_PICK_CONTEST_TYPES.includes(contest.contestType) && run.resettled === null) {
+      const counted = contest.coveredSlots.filter((slot) => isSlotCounted(slot.status)).map((slot) => slot.seasonSlotId);
+      const waiting = await this.deps.finalBoxScores.waitingOn(counted);
+      if (waiting !== null) {
+        this.logger.info({ contestId: contest.id, gamesWaiting: waiting.games, recheckAt: waiting.recheckAt }, 'A contest picking players waits on its Games\' final box scores');
+        return { ...NOTHING_SETTLED, waiting };
+      }
+    }
     const configuration = await loadContestScoringConfiguration(this.deps, contest);
     const countingRule = resolveContestCountingRule(configuration);
     if (!countingRule) {
-      this.logger.error({ contestId: contest.id, sportEventId: sportEvent?.id ?? null }, 'Skipped contest settlement because contest has no counting rule');
+      this.logger.error({ contestId: contest.id, sportEventIds: finishedEventIds }, 'Skipped contest settlement because contest has no counting rule');
       throw cannotSettle(contest, 'its rules have no counting rule');
     }
     const scoring = resolveContestScoringDefinition(configuration);
@@ -577,33 +592,45 @@ export class ContestSettlementService {
       // leaderboard read refuses the same cases with 400, because nothing is paid.
       this.logger.error({
         contestId: contest.id,
-        sportEventId: sportEvent?.id ?? null,
+        sportEventIds: finishedEventIds,
         reason: scoring.reason,
       }, 'Skipped contest settlement because its participant scoring rule is missing, names an unknown scoring definition, or carries invalid settings');
       throw cannotSettle(contest, `its participant scoring cannot be used (${scoring.reason})`);
     }
-    let slotsSettled = 0;
-    // Its slot's standings are frozen once; a retry after a failure part way keeps them.
-    if (sportEvent !== null && run.toSettle.length > 0) {
-      const field = await loadEventField(reads, contest, sportEvent.id);
-      const entries = await loadContestLeaderboardEntries(this.deps, contest, sportEvent.id);
-      const scores = await scoreContestField(reads, { contestId: contest.id, sportEventId: sportEvent.id, field, event: sportEvent, scoring: scoring.scoring, coverage: scoring.coverage });
-      const { rows: rankedEntries, scores: participants } = rankContestEvent({
-        field, scores, countingRule, direction: scoring.definition.direction, submitted: entries,
-        tiebreaker: configuration?.tiebreaker ?? null,
-      });
-      const asOf = resolveContestStandingAsOf(participants, settleAt);
-      slotsSettled = await this.freezeOnlyEntrySlot(run, sportEvent, rankedEntries.map((entry) => ({
-        contestId: contest.id,
-        contestEntryId: entry.entryId,
-        position: entry.position,
-        displayPosition: entry.displayPosition,
-        scoredPickCount: entry.scoredPickCount,
-        asOf,
-        settledAt,
-        totalScore: entry.score,
-      })));
+    if (finishedEventIds.length > 0) {
+      // The entries and their picks in the events to freeze are read once, however many events.
+      const entrySlotId = onlyEntrySlotOf(contest);
+      const entries = await this.deps.entries.findByContestWithSquad(contest.id, { submittedFor: entrySlotId });
+      const picks = await loadEventPicks(this.deps, entries.map((entry) => entry.id), finishedEventIds);
+      const frozen: Parameters<ContestEntrySlotStandingRepository['upsertMany']>[1][number][] = [];
+      for (const sportEventId of finishedEventIds) {
+        const sportEvent = eventOf(run, { sportEventId });
+        const contestSeasonSlotId = firstCoveredSlotOfEvent(contest, sportEventId) ?? entrySlotId;
+        const field = await loadEventField(reads, contest, sportEventId);
+        const scores = await scoreContestField(reads, { contestId: contest.id, sportEventId, field, event: sportEvent, scoring: scoring.scoring, coverage: scoring.coverage });
+        const { rows: rankedEntries, scores: participants } = rankContestEvent({
+          field, scores, countingRule, direction: scoring.definition.direction,
+          submitted: submittedLeaderboardEntries(entries, { sportEventId, entrySlotId }, picks),
+          tiebreaker: configuration?.tiebreaker ?? null,
+        });
+        const asOf = resolveContestStandingAsOf(participants, settleAt);
+        frozen.push(...rankedEntries.map((entry) => ({
+          contestId: contest.id,
+          contestEntryId: entry.entryId,
+          contestSeasonSlotId,
+          position: entry.position,
+          displayPosition: entry.displayPosition,
+          scoredPickCount: entry.scoredPickCount,
+          asOf,
+          settledAt,
+          totalScore: entry.score,
+        })));
+      }
+      // One all-or-none write for the events frozen in this run, with what each sets off (#1973).
+      await this.deps.slotStandings.upsertMany(contest.id, frozen, finishedEventIds.flatMap((sportEventId) => run.frozenFollowUpsOf(sportEventId)));
     }
+    const slotsSettled = finishedEventIds.length;
+    if (!run.allFinished) return { ...NOTHING_SETTLED, slotsSettled };
     const standingsUpserted = await this.settleContestTotals(contest, scoring.definition.direction, { settleAt, settledAt });
     const completed = await this.complete(contest, settleAt);
     return { slotsSettled, standingsUpserted, completed };
@@ -843,11 +870,12 @@ function resolveContestStandingAsOf(
 
 /**
  * The covered slot a finished slot's standings are frozen on (#2016, 18.A0): the slot itself in a
- * contest picked slot by slot, else the contest's one entry slot.
+ * contest picked slot by slot, else the first slot the contest covers in the slot's event, where
+ * an event's standings are kept (#2971). In a contest of one event that is its one entry slot.
  */
-function frozenSlotOf(contest: Contest, slot: Pick<ContestCoveredSlot, 'contestSeasonSlotId'>): string {
-  // A contest picked slot by slot has no one entry slot.
-  return entryOnlySlotOf(contest) ?? slot.contestSeasonSlotId;
+function frozenSlotOf(contest: Contest, slot: Pick<ContestCoveredSlot, 'contestSeasonSlotId' | 'sportEventId'>): string {
+  if (picksSlotBySlot(contest) || slot.sportEventId === null) return slot.contestSeasonSlotId;
+  return firstCoveredSlotOfEvent(contest, slot.sportEventId) ?? slot.contestSeasonSlotId;
 }
 
 /** The one entry slot of a contest picked once, where its settled standings are kept (#2016). */

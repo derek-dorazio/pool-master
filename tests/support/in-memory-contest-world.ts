@@ -492,6 +492,8 @@ export class InMemoryContestWorld {
   contestRepo(): ContestRepository {
     return {
       findById: async (id) => this.contests.get(id) ?? null,
+      // The world's contests are made from no template it keeps, so none covers a whole Season.
+      findCoverageMode: async () => null,
       findHeadById: async (id) => {
         const contest = this.contests.get(id);
         return contest ? { id: contest.id, leagueId: contest.leagueId, updatedAt: contest.updatedAt } : null;

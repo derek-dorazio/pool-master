@@ -20,11 +20,16 @@
  *   bracket pick'em.
  * - A team withdrawn after the draw (#704) and replaced in its place has no match: it scores
  *   nothing and is out, a first-round loss.
- * - Until the bracket has a result, no team is scored: nobody has won or lost yet.
+ * - Where the contest's scoring sets it (`nonKnockoutWinPoints`, #2971), a win in a covered slot
+ *   that plays no knockout round (a week of a season, a group matchday) scores that value; the
+ *   knockout rounds score as ever. A draw or a loss there
+ *   scores nothing and puts nobody out. Without it such a slot scores nothing, as before.
+ * - Until a covered match has a result, no team is scored: nobody has won or lost yet.
  */
 import {
   matchParticipantIds,
   decidedResult,
+  nonKnockoutWinPoints,
   SportEventParticipantStatus,
   coveredRoundNumbers,
   coveredRoundPoints,
@@ -137,7 +142,10 @@ export interface KnockoutTeamNextGame {
 
 /** How a team's knockout score came about: what a leaderboard pick shows beside its points. */
 export interface KnockoutTeamRecord {
-  /** Matches won in covered rounds, with each bye whose skipped round is decided counted as a win. */
+  /**
+   * Matches won in covered rounds, with each bye whose skipped round is decided counted as a win,
+   * and the wins before the knockout rounds where the contest scores them (`nonKnockoutWinPoints`).
+   */
   wins: number;
   /** The part of the score that is upset bonus; 0 with the bonus off. */
   upsetBonusPoints: number;
@@ -252,7 +260,14 @@ export function scoreKnockoutField(
   const covered = bracket.filter((match) => coversMatchRound(coverage, match));
   const coveredRounds = coveredRoundNumbers(coverage, bracket);
   const byes = byeEntries(covered);
-  const anyCoveredResult = [...decided.values()].some((result) => coversMatchRound(coverage, result.match));
+  // A win before the knockout rounds scores only where the contest says what (#2971): a covered
+  // week of a season or group matchday. A draw there is a result too, so the field is scored.
+  const winPointsBefore = nonKnockoutWinPoints(settings);
+  const playedBefore = (row: SportEventParticipantView) => (winPointsBefore === null ? [] : row.matches.filter((match) => (
+    !playsKnockoutRounds(match.slot.slotKind) && coversMatchRound(coverage, match) && match.status === MatchStatus.COMPLETED
+  )));
+  const anyCoveredResult = [...decided.values()].some((result) => coversMatchRound(coverage, result.match))
+    || field.some((row) => playedBefore(row).length > 0);
 
   return field.map((row) => {
     const results = knockoutMatches(row).flatMap((match) => {
@@ -269,10 +284,11 @@ export function scoreKnockoutField(
     const byeRounds = (byes.get(row.entry.id)?.skippedRounds ?? []).filter((roundNumber) => isMatchRoundDecided(covered, roundNumber));
     const roundPoints = [...byeRounds, ...wonCovered.map((result) => result.match.roundNumber)]
       .map((roundNumber) => coveredRoundPoints(settings, coveredRounds, roundNumber));
+    const wonBefore = playedBefore(row).filter((match) => decidedResult(match)?.winner === row.entry.id).length;
     const isAlive = !withdrawn.has(row.entry.id) && !leftOut.has(row.entry.id) && results.length === won.length;
     const { games, next } = teamGamesOf(row.matches, row.entry.id);
     const record: KnockoutTeamRecord = {
-      wins: wonCovered.length + byeRounds.length,
+      wins: wonCovered.length + byeRounds.length + wonBefore,
       upsetBonusPoints,
       isAlive,
       outInRoundNumber: results.find((result) => result.loser === row.entry.id)?.match.roundNumber ?? null,
@@ -282,6 +298,6 @@ export function scoreKnockoutField(
     if (!anyCoveredResult) {
       return { score: null, record };
     }
-    return { score: roundPoints.reduce((total, points) => total + points, 0) + upsetBonusPoints, record };
+    return { score: roundPoints.reduce((total, points) => total + points, 0) + upsetBonusPoints + wonBefore * (winPointsBefore ?? 0), record };
   });
 }

@@ -51,6 +51,8 @@ export interface KnockoutRoundPointsWords {
   pointsPerWin: number;
   roundMultiplier: number;
   upsetBonusPerSeed: number;
+  /** What a win before the knockout rounds scores (#2971); null or left out when it scores nothing. */
+  nonKnockoutPointsPerWin?: number | null;
 }
 
 /**
@@ -275,22 +277,29 @@ export function formatContestRules(
 
 /**
  * How a knockout round-points contest scores, as members read it (#699, #2018): what a win in the
- * first round scores and how it grows each round, that a bye counts as a win (#2170) where the
+ * first round scores and how it grows each round, what a win before the knockout rounds scores
+ * where the contest scores those (#2971), that a bye counts as a win (#2170) where the
  * contest scores the teams an entry holds, as the API says, and the upset bonus.
  */
 export function describeKnockoutRoundPoints(settings: KnockoutRoundPointsWords, byeCountsAsWin: boolean, locale?: string | null) {
   const count = settings.pointsPerWin;
+  // Where wins before the knockout rounds score too, each sentence says which wins it means.
+  const before = settings.nonKnockoutPointsPerWin ?? null;
+  const words = before === null
+    ? { same: 'word.rulesRoundWinSame', doubled: 'word.rulesRoundWinDoubled', multiplied: 'word.rulesRoundWinMultiplied' } as const
+    : { same: 'word.rulesKnockoutWinSame', doubled: 'word.rulesKnockoutWinDoubled', multiplied: 'word.rulesKnockoutWinMultiplied' } as const;
   const perRound = settings.roundMultiplier === 1
-    ? displayString('word.rulesRoundWinSame', { count }, locale)
+    ? displayString(words.same, { count }, locale)
     : settings.roundMultiplier === 2
-      ? displayString('word.rulesRoundWinDoubled', { count }, locale)
-      : displayString('word.rulesRoundWinMultiplied', { count, multiplier: settings.roundMultiplier }, locale);
+      ? displayString(words.doubled, { count }, locale)
+      : displayString(words.multiplied, { count, multiplier: settings.roundMultiplier }, locale);
   const upset = settings.upsetBonusPerSeed === 0
     ? ''
     : settings.upsetBonusPerSeed === 1
       ? displayString('word.rulesUpsetBonus', undefined, locale)
       : displayString('word.rulesUpsetBonusTimes', { bonus: settings.upsetBonusPerSeed }, locale);
   return sentences([
+    before === null ? '' : displayString('word.rulesWinBeforeKnockout', { count: before }, locale),
     perRound,
     byeCountsAsWin ? displayString('word.rulesByeCountsAsWin', undefined, locale) : '',
     upset,

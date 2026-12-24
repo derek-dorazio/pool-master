@@ -345,6 +345,7 @@ function createContestConfigTemplateRepo(scoring: ContestScoringSettings = GOLF_
       updatedAt: new Date('2026-04-07T12:00:01.000Z'),
     })),
     findSlotDefinitions: jest.fn().mockResolvedValue([]),
+    hasContests: jest.fn().mockResolvedValue(false),
   };
 }
 
@@ -2501,7 +2502,8 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
     await service.createContest({ leagueId: 'league-1' }, raceRequest({ name: 'Bowl Sweepstakes', configuration: { ...drawRules, scoring: FLAT_KNOCKOUT } }));
 
     expect(contestCoreRepo.create).toHaveBeenCalled();
-    expect(configurationWrites).toHaveBeenCalledWith(expect.objectContaining({ scoring: FLAT_KNOCKOUT }), null);
+    // The setup's setting a request leaves out is kept: this setup scores no win before the knockout rounds.
+    expect(configurationWrites).toHaveBeenCalledWith(expect.objectContaining({ scoring: { ...FLAT_KNOCKOUT, settings: { ...FLAT_KNOCKOUT.settings, nonKnockoutPointsPerWin: null } } }), null);
   });
 
   it('creates a basketball contest scored by the points per win, round multiplier and upset bonus sent, whatever rounds its event has', async () => {
@@ -2510,7 +2512,7 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
 
     await service.createContest({ leagueId: 'league-1' }, raceRequest({ name: 'Bracket Pool', configuration: { ...drawRules, scoring } }));
 
-    expect(configurationWrites).toHaveBeenCalledWith(expect.objectContaining({ scoring }), null);
+    expect(configurationWrites).toHaveBeenCalledWith(expect.objectContaining({ scoring: { ...scoring, settings: { ...scoring.settings, nonKnockoutPointsPerWin: null } } }), null);
   });
 
   it('creates a basketball contest sent no scoring with its template\'s knockout settings', async () => {

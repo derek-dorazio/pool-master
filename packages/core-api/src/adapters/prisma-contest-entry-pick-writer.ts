@@ -4,6 +4,7 @@
  * order inside the request's or job's unit of work, so a lock taken here holds until it ends.
  */
 
+import { DrawPool } from '@poolmaster/shared/db';
 import type {
   ContestEntryPickWriter,
   ContestEntrySlotKey,
@@ -35,6 +36,7 @@ export class PrismaContestEntryPickWriter implements ContestEntryPickWriter {
       select: {
         contestId: true,
         slots: { where: { contestSeasonSlotId: at.contestSeasonSlotId }, select: { contestSeasonSlotId: true, status: true, submittedAt: true } },
+        seasonTeamPicks: { select: { id: true }, take: 1 },
       },
     });
     if (!entry) return null;
@@ -54,6 +56,7 @@ export class PrismaContestEntryPickWriter implements ContestEntryPickWriter {
         participantId: row.sportEventParticipant.participantId,
         lineupSlot: row.lineupSlot,
       })),
+      holdsSeasonTeamPicks: entry.seasonTeamPicks.length > 0,
     };
   }
 
@@ -119,9 +122,16 @@ export class PrismaContestEntryPickWriter implements ContestEntryPickWriter {
       if (takenKeyOf(error) === UniqueKey.CONTEST_DRAW) return 'alreadyDrawn';
       throw error;
     }
-    await this.prisma.contestEntryPick.createMany({
-      data: draw.picks.map((pick) => ({ ...pick, isAutoPicked: true })),
-    });
+    // The pool says which of a pick's two homes the dealt ids name (#2971).
+    const dealt = draw.picks.map(({ dealtId, ...pick }) => ({ dealtId, row: { ...pick, isAutoPicked: true } }));
+    switch (draw.pool) {
+      case DrawPool.EVENT_FIELD:
+        await this.prisma.contestEntryPick.createMany({ data: dealt.map(({ dealtId, row }) => ({ ...row, sportEventParticipantId: dealtId })) });
+        break;
+      case DrawPool.SEASON_TEAMS:
+        await this.prisma.contestEntrySeasonTeamPick.createMany({ data: dealt.map(({ dealtId, row }) => ({ ...row, sportLeagueSeasonTeamId: dealtId })) });
+        break;
+    }
     return written;
   }
 

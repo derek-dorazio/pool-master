@@ -1,6 +1,6 @@
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportEventSlots } from '../../support/sport-play';
-import { LeagueStatus, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind } from '@poolmaster/shared/domain';
+import { LeagueStatus, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind, type TemplateCoverageMode } from '@poolmaster/shared/domain';
 import type {
   Contest,
   ContestConfiguration,
@@ -12,6 +12,7 @@ import type {
   SportEventParticipant,
   SquadMembership,
 } from '@poolmaster/shared/domain';
+import { DrawPool } from '@poolmaster/shared/db';
 import type { ContestEntryPickRepository, ContestEntryPickWithParticipant } from '@poolmaster/shared/db';
 import { fakeLogger } from '../../support/fake-logger';
 import { mockFn } from '../../support/mock-fn';
@@ -235,6 +236,10 @@ interface SetupOptions {
   playerField?: SportEventParticipant[];
   /** The contest's event as read; one starting long after every test's clock unless a test says otherwise. */
   sportEvent?: SportEvent;
+  /** How the contest covers its Season, as its template says; none unless a test names one. */
+  coverageMode?: TemplateCoverageMode;
+  /** The Season's teams, by Season team id, which a whole-Season contest's draw deals (#2971). */
+  seasonTeamIds?: string[];
 }
 
 function setup(options: SetupOptions = {}) {
@@ -303,7 +308,9 @@ function setup(options: SetupOptions = {}) {
 
   const deps: SelectionServiceDeps = {
     now: () => new Date(),
+    seasonTeams: { findSeasonTeamIds: jest.fn().mockResolvedValue(options.seasonTeamIds ?? []) },
     contests: fakeContestRepo({
+      findCoverageMode: jest.fn().mockResolvedValue(options.coverageMode ?? null),
       // Its test slot locked at the event's start as the test has it now (`testSlotsLockedAtEventStart`).
       findById: jest.fn().mockImplementation(async () => testSlotsLockedAtEventStart(
         options.contest === undefined ? contest() : contest(options.contest),
@@ -1356,13 +1363,14 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
 
     const expected = dealRandomDraw({
       seed: 'seed-1',
-      sportEventParticipantIds: ['sep-a', 'sep-b', 'sep-c', 'sep-d'],
+      poolIds: ['sep-a', 'sep-b', 'sep-c', 'sep-d'],
       entryIds: [ENTRY_ID, OTHER_ENTRY_ID],
       picksPerEntry: 2,
     });
     expect(recordDraw).toHaveBeenCalledWith({
       contestId: CONTEST_ID,
       seed: 'seed-1',
+      pool: DrawPool.EVENT_FIELD,
       fieldOrder: expected.fieldOrder,
       entryOrder: expected.entryOrder,
       drawnByUserId: 'user-commissioner',
@@ -1370,7 +1378,7 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
       entries: expected.entries,
       jobs: [],
     });
-    const dealt = expected.entries.flatMap((drawn) => drawn.sportEventParticipantIds);
+    const dealt = expected.entries.flatMap((drawn) => drawn.dealtIds);
     expect(dealt).toHaveLength(4);
     expect(new Set(dealt).size).toBe(4);
   });
@@ -1562,7 +1570,7 @@ describe('SelectionService.drawWhenDue — the automatic draw deals a Sweepstake
     const [[recorded]] = recordDraw.mock.calls;
     expect(recorded.drawnByUserId).toBeNull();
     expect(recorded.entries.map((dealt) => dealt.entryId).sort()).toEqual([ENTRY_ID, OTHER_ENTRY_ID].sort());
-    expect(recorded.entries.every((dealt) => dealt.sportEventParticipantIds.length === 2)).toBe(true);
+    expect(recorded.entries.every((dealt) => dealt.dealtIds.length === 2)).toBe(true);
   });
 
   it('still deals a Sweepstakes the go-live job took live at its lock before the draw ran, since the two run at the same moment', async () => {

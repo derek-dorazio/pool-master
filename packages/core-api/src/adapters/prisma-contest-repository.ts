@@ -22,7 +22,7 @@ import type {
   ReminderCheck,
   SeasonSlotOfSeason,
 } from '@poolmaster/shared/db';
-import { type LeagueStatus, contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestWithPreset, compareInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SeasonSlotStatus, type SlotKind, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, SquadStatus, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
+import { type LeagueStatus, contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestWithPreset, compareInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SeasonSlotStatus, type SlotKind, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, SquadStatus, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach, type TemplateCoverageMode } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
 import { neverOpeningDraft } from './never-opening-draft';
 import { slotLockedWhere, slotLockingWithinWhere } from './prisma-lock';
@@ -47,6 +47,12 @@ export const COVERED_SLOT_ORDER: Prisma.ContestSeasonSlotOrderByWithRelationInpu
   { seasonSlot: { startsAt: { sort: 'asc', nulls: 'last' } } },
   { sportLeagueSeasonCompetitionSlotId: 'asc' },
 ];
+
+/**
+ * How a contest covers its Season's slots, read from its template (#2971): the one select every
+ * read of a contest's coverage mode joins, so there is one place it is read from.
+ */
+export const TEMPLATE_COVERAGE_MODE_SELECT = { coverageMode: true } as const satisfies Prisma.ContestConfigTemplateSelect;
 
 /**
  * What `inPlayOrder` reads of a covered Season slot: what the one play order reads
@@ -217,6 +223,14 @@ export class PrismaContestRepository implements ContestRepository {
         return event === undefined ? [] : [[event.id, { sportEventId: event.id, resultsVersion: event.resultsVersion, scheduleVersion: event.scheduleVersion }] as const];
       })).values()],
     }));
+  }
+
+  async findCoverageMode(id: string): Promise<TemplateCoverageMode | null> {
+    const row = await this.prisma.contest.findUnique({
+      where: { id },
+      select: { configuration: { select: { template: { select: TEMPLATE_COVERAGE_MODE_SELECT } } } },
+    });
+    return row?.configuration?.template.coverageMode ?? null;
   }
 
   async findById(id: string): Promise<Contest | null> {
@@ -653,6 +667,8 @@ export class PrismaContestRepository implements ContestRepository {
       const removed = [...new Set(contest.coveredSlots.flatMap((slot) => (slot.sportEventId === null ? [] : [slot.sportEventId])))]
         .filter((eventId) => !sportEventIds.includes(eventId));
       if (removed.length > 0) {
+        // A Season-team pick (#2971) is of no one event, and is dealt only once the contest is
+        // past Set up, so none is here to remove.
         await tx.contestEntryPick.deleteMany({
           where: { entry: { contestId: id }, sportEventParticipant: { sportEventId: { in: removed } } },
         });
@@ -701,6 +717,7 @@ export class PrismaContestRepository implements ContestRepository {
     await forgettingReads([ReadMemoKey.contestConfiguration, ReadMemoKey.contest], () => this.prisma.$transaction(async (tx) => {
       await this.locks.contest(id);
       await tx.contestEntryPick.deleteMany({ where: { entry: { contestId: id } } });
+      await tx.contestEntrySeasonTeamPick.deleteMany({ where: { entry: { contestId: id } } });
       await tx.contestEntry.deleteMany({ where: { contestId: id } });
       await deleteContestConfigurations(tx, { contestId: id });
       await tx.contest.delete({ where: { id } });
@@ -724,6 +741,7 @@ export class PrismaContestRepository implements ContestRepository {
       // The same child-first order `delete` takes, for every draft of the batch at once.
       const contestId = { in: drafts.map((draft) => draft.id) };
       await tx.contestEntryPick.deleteMany({ where: { entry: { contestId } } });
+      await tx.contestEntrySeasonTeamPick.deleteMany({ where: { entry: { contestId } } });
       await tx.contestEntry.deleteMany({ where: { contestId } });
       await deleteContestConfigurations(tx, { contestId });
       await tx.contest.deleteMany({ where: { id: contestId } });

@@ -821,6 +821,7 @@ export const TemplateCoverageMode = {
   ONE_SLOT: 'ONE_SLOT',
   ALL_LISTED: 'ALL_LISTED',
   FROM_SLOT: 'FROM_SLOT',
+  SEASON: 'SEASON',
 } as const;
 export type TemplateCoverageMode = (typeof TemplateCoverageMode)[keyof typeof TemplateCoverageMode];
 /** From the narrowest coverage to the widest. */
@@ -828,6 +829,7 @@ export const TemplateCoverageModeOrder = explicitOrder<TemplateCoverageMode>({
   ONE_SLOT: 0,
   ALL_LISTED: 1,
   FROM_SLOT: 2,
+  SEASON: 3,
 });
 
 /**

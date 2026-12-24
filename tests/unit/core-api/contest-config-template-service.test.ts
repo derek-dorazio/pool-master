@@ -56,12 +56,15 @@ function template(overrides: Partial<ContestConfigTemplate>): ContestConfigTempl
  */
 function templateStore(rows: ContestConfigTemplate[], definitions: Record<string, ContestTemplateSlot[]> = {}, clutchCardLeagueIds?: readonly string[], pollRankCounts: Readonly<Record<string, number>> = {}) {
   const store = new Map(rows.map((row) => [row.id, row]));
+  /** The templates a contest was made from, by id: a test adds one to say so. */
+  const templatesWithContests = new Set<string>();
   // No format filter: every template is ROSTER while that enum has one member.
   const listed = (picks: (row: ContestConfigTemplate) => boolean) => [...store.values()]
     .filter(picks)
     .sort((left, right) => left.sortOrder - right.sortOrder || left.name.localeCompare(right.name));
   const repository: ContestConfigTemplateRepository = {
     findById: async (id) => store.get(id) ?? null,
+    hasContests: async (id) => templatesWithContests.has(id),
     findOfferedContestTypes: async () => new Map(),
     findOfLeague: async (sportLeagueId) => listed((row) => row.sportLeagueId === sportLeagueId),
     findActive: async () => listed((row) => row.active),

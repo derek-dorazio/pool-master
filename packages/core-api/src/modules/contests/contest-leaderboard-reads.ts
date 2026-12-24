@@ -11,7 +11,7 @@ import type {
   FieldGameRepository,
   GamePlayerScoreRepository,
 } from '@poolmaster/shared/db';
-import { ContestEntryStatus, PLAYER_PICK_CONTEST_TYPES, ScoringDefinition, contestEntrySlotStatus, eventPlaysField, contestEntrySlotTiebreaker, contestRoundCoverage, entryOnlySlotOf, tiebreakerActual, winningScoreToPar, type Contest, type ContestRoundCoverage, type ContestScoringSettings, type ContestTiebreaker, type ScoreDirection } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, PLAYER_PICK_CONTEST_TYPES, ScoringDefinition, contestEntrySlotStatus, eventPlaysField, contestEntrySlotTiebreaker, contestRoundCoverage, tiebreakerActual, winningScoreToPar, type Contest, type ContestRoundCoverage, type ContestScoringSettings, type ContestTiebreaker, type ScoreDirection } from '@poolmaster/shared/domain';
 import type {
   SportEventParticipantService,
   SportEventParticipantView,
@@ -170,22 +170,6 @@ export function toLeaderboardEntryInput(
     tiebreakerValue: contestEntrySlotTiebreaker(entry, entrySlotId),
     picks,
   };
-}
-
-/**
- * The contest's entries that SUBMITTED one event, in entry order, each with its picks in that
- * event, in pick order (#713, #1162).
- */
-export async function loadContestLeaderboardEntries(
-  deps: Pick<ContestLeaderboardReadDeps, 'entries' | 'picks'>,
-  contest: Pick<Contest, 'id' | 'contestType' | 'coveredSlots'>,
-  sportEventId: string,
-): Promise<ContestLeaderboardEntryInput[]> {
-  const entrySlotId = entryOnlySlotOf(contest);
-  if (entrySlotId === null) return [];
-  const entries = await deps.entries.findByContestWithSquad(contest.id, { submittedFor: entrySlotId });
-  const picks = await loadEventPicks(deps, entries.map((entry) => entry.id), [sportEventId]);
-  return submittedLeaderboardEntries(entries, { sportEventId, entrySlotId }, picks);
 }
 
 /** Each entry's picks in one event, by entry id, in pick order. */
