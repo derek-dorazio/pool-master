@@ -19,7 +19,7 @@
   "testData": true,
   "provenance": {
     "gatheredAt": "2026-10-21",
-    "gatheredBy": "load-sport-data, the UEFA Euro 2024 knockout stage as played: the bracket, every match's score after extra time, its shoot-out and its half-time score (from the goal minutes), and each kickoff from the page's local time and UTC offset. The third-place match is left out (not part of the bracket). Home is the side Wikipedia lists first. Seeds are the knockout teams' order in the FIFA ranking at the start of the knockouts (the 20 June 2024 men's ranking, published during the group stage, as Transfermarkt lists it). Host Germany played at home, still a neutral site here. ESPN's scoreboards agree on every shoot-out and the final. Odds to win are made up by seed.",
+    "gatheredBy": "load-sport-data, the UEFA Euro 2024 knockout stage as played: the bracket, every match's score after extra time, its shoot-out and its half-time score (from the goal minutes), and each kickoff from the page's local time and UTC offset. The third-place match is left out (not part of the bracket). Each team's seat is its group and place, which UEFA's round-of-16 grid fixes (#3693), from the knockout stage page's table of qualified teams; each of the four best third-placed teams takes the seat its group meets this edition (Georgia 1B's, Slovenia 1F's, the Netherlands 1E's, Slovakia 1C's), and each match is in that seat order, the better place on side 1. Rankings are the FIFA ranking at the start of the knockouts (the 20 June 2024 men's ranking, published during the group stage, as Transfermarkt lists it). Host Germany played at home, still a neutral site here. ESPN's scoreboards agree on every shoot-out and the final. Odds to win are made up by seed.",
     "sources": [
       {
         "name": "UEFA Euro 2024 knockout stage (Wikipedia)",
@@ -167,97 +167,133 @@
             {
               "player": "euro-france",
               "ranking": 2,
-              "seed": 1,
+              "seed": 2,
+              "seedGroup": "GROUP_D",
               "oddsToWin": 4.0
             },
             {
               "player": "euro-belgium",
               "ranking": 3,
               "seed": 2,
+              "seedGroup": "GROUP_E",
               "oddsToWin": 6.0
             },
             {
               "player": "euro-england",
               "ranking": 5,
-              "seed": 3,
+              "seed": 1,
+              "seedGroup": "GROUP_C",
               "oddsToWin": 8.0
             },
             {
               "player": "euro-portugal",
               "ranking": 6,
-              "seed": 4,
+              "seed": 1,
+              "seedGroup": "GROUP_F",
               "oddsToWin": 10.0
             },
             {
               "player": "euro-netherlands",
               "ranking": 7,
-              "seed": 5,
+              "seed": 3,
+              "seedGroup": "GROUP_D",
+              "groupSetSeat": {
+                "slotKey": "ROUND_OF_16",
+                "matchNumber": 5,
+                "sideNumber": 2
+              },
               "oddsToWin": 12.0
             },
             {
               "player": "euro-spain",
               "ranking": 8,
-              "seed": 6,
+              "seed": 1,
+              "seedGroup": "GROUP_B",
               "oddsToWin": 14.0
             },
             {
               "player": "euro-italy",
               "ranking": 10,
-              "seed": 7,
+              "seed": 2,
+              "seedGroup": "GROUP_B",
               "oddsToWin": 16.0
             },
             {
               "player": "euro-germany",
               "ranking": 16,
-              "seed": 8,
+              "seed": 1,
+              "seedGroup": "GROUP_A",
               "oddsToWin": 18.0
             },
             {
               "player": "euro-switzerland",
               "ranking": 19,
-              "seed": 9,
+              "seed": 2,
+              "seedGroup": "GROUP_A",
               "oddsToWin": 20.0
             },
             {
               "player": "euro-denmark",
               "ranking": 21,
-              "seed": 10,
+              "seed": 2,
+              "seedGroup": "GROUP_C",
               "oddsToWin": 22.0
             },
             {
               "player": "euro-austria",
               "ranking": 25,
-              "seed": 11,
+              "seed": 1,
+              "seedGroup": "GROUP_D",
               "oddsToWin": 24.0
             },
             {
               "player": "euro-turkey",
               "ranking": 42,
-              "seed": 12,
+              "seed": 2,
+              "seedGroup": "GROUP_F",
               "oddsToWin": 26.0
             },
             {
               "player": "euro-slovakia",
               "ranking": 45,
-              "seed": 13,
+              "seed": 3,
+              "seedGroup": "GROUP_E",
+              "groupSetSeat": {
+                "slotKey": "ROUND_OF_16",
+                "matchNumber": 7,
+                "sideNumber": 2
+              },
               "oddsToWin": 28.0
             },
             {
               "player": "euro-romania",
               "ranking": 47,
-              "seed": 14,
+              "seed": 1,
+              "seedGroup": "GROUP_E",
               "oddsToWin": 30.0
             },
             {
               "player": "euro-slovenia",
               "ranking": 57,
-              "seed": 15,
+              "seed": 3,
+              "seedGroup": "GROUP_C",
+              "groupSetSeat": {
+                "slotKey": "ROUND_OF_16",
+                "matchNumber": 3,
+                "sideNumber": 2
+              },
               "oddsToWin": 32.0
             },
             {
               "player": "euro-georgia",
               "ranking": 74,
-              "seed": 16,
+              "seed": 3,
+              "seedGroup": "GROUP_F",
+              "groupSetSeat": {
+                "slotKey": "ROUND_OF_16",
+                "matchNumber": 1,
+                "sideNumber": 2
+              },
               "oddsToWin": 34.0
             }
           ],
@@ -268,12 +304,12 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "euro-georgia",
+                  "player": "euro-spain",
                   "homeAway": "NONE"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "euro-spain",
+                  "player": "euro-georgia",
                   "homeAway": "NONE"
                 }
               ],
@@ -282,18 +318,18 @@
               "advancesTo": {
                 "roundNumber": 2,
                 "matchNumber": 1,
-                "sideNumber": 2
+                "sideNumber": 1
               },
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 1
+                    "score": 4
                   },
                   {
                     "sideNumber": 2,
-                    "score": 4
+                    "score": 1
                   }
                 ]
               },
@@ -319,12 +355,12 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "euro-denmark",
+                  "player": "euro-germany",
                   "homeAway": "NONE"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "euro-germany",
+                  "player": "euro-denmark",
                   "homeAway": "NONE"
                 }
               ],
@@ -333,18 +369,18 @@
               "advancesTo": {
                 "roundNumber": 2,
                 "matchNumber": 1,
-                "sideNumber": 1
+                "sideNumber": 2
               },
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 0
+                    "score": 2
                   },
                   {
                     "sideNumber": 2,
-                    "score": 2
+                    "score": 0
                   }
                 ]
               },
@@ -370,12 +406,12 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "euro-slovenia",
+                  "player": "euro-portugal",
                   "homeAway": "NONE"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "euro-portugal",
+                  "player": "euro-slovenia",
                   "homeAway": "NONE"
                 }
               ],
@@ -384,20 +420,20 @@
               "advancesTo": {
                 "roundNumber": 2,
                 "matchNumber": 2,
-                "sideNumber": 2
+                "sideNumber": 1
               },
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
                     "score": 0,
-                    "shootoutScore": 0
+                    "shootoutScore": 3
                   },
                   {
                     "sideNumber": 2,
                     "score": 0,
-                    "shootoutScore": 3
+                    "shootoutScore": 0
                   }
                 ]
               },
@@ -423,12 +459,12 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "euro-belgium",
+                  "player": "euro-france",
                   "homeAway": "NONE"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "euro-france",
+                  "player": "euro-belgium",
                   "homeAway": "NONE"
                 }
               ],
@@ -437,18 +473,18 @@
               "advancesTo": {
                 "roundNumber": 2,
                 "matchNumber": 2,
-                "sideNumber": 1
+                "sideNumber": 2
               },
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 0
+                    "score": 1
                   },
                   {
                     "sideNumber": 2,
-                    "score": 1
+                    "score": 0
                   }
                 ]
               },
@@ -474,12 +510,12 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "euro-netherlands",
+                  "player": "euro-romania",
                   "homeAway": "NONE"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "euro-romania",
+                  "player": "euro-netherlands",
                   "homeAway": "NONE"
                 }
               ],
@@ -488,18 +524,18 @@
               "advancesTo": {
                 "roundNumber": 2,
                 "matchNumber": 3,
-                "sideNumber": 2
+                "sideNumber": 1
               },
               "result": {
-                "winnerSideNumber": 1,
+                "winnerSideNumber": 2,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 3
+                    "score": 0
                   },
                   {
                     "sideNumber": 2,
-                    "score": 0
+                    "score": 3
                   }
                 ]
               },
@@ -509,11 +545,11 @@
                   "sides": [
                     {
                       "sideNumber": 1,
-                      "score": 1
+                      "score": 0
                     },
                     {
                       "sideNumber": 2,
-                      "score": 0
+                      "score": 1
                     }
                   ]
                 }
@@ -525,12 +561,12 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "euro-turkey",
+                  "player": "euro-austria",
                   "homeAway": "NONE"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "euro-austria",
+                  "player": "euro-turkey",
                   "homeAway": "NONE"
                 }
               ],
@@ -539,57 +575,6 @@
               "advancesTo": {
                 "roundNumber": 2,
                 "matchNumber": 3,
-                "sideNumber": 1
-              },
-              "result": {
-                "winnerSideNumber": 1,
-                "sides": [
-                  {
-                    "sideNumber": 1,
-                    "score": 2
-                  },
-                  {
-                    "sideNumber": 2,
-                    "score": 1
-                  }
-                ]
-              },
-              "periodScores": [
-                {
-                  "periodNumber": 1,
-                  "sides": [
-                    {
-                      "sideNumber": 1,
-                      "score": 1
-                    },
-                    {
-                      "sideNumber": 2,
-                      "score": 0
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "matchNumber": 7,
-              "roundNumber": 1,
-              "sides": [
-                {
-                  "sideNumber": 1,
-                  "player": "euro-slovakia",
-                  "homeAway": "NONE"
-                },
-                {
-                  "sideNumber": 2,
-                  "player": "euro-england",
-                  "homeAway": "NONE"
-                }
-              ],
-              "isNeutralSite": true,
-              "scheduledAt": "2024-06-30T16:00:00Z",
-              "advancesTo": {
-                "roundNumber": 2,
-                "matchNumber": 4,
                 "sideNumber": 2
               },
               "result": {
@@ -611,48 +596,48 @@
                   "sides": [
                     {
                       "sideNumber": 1,
-                      "score": 1
+                      "score": 0
                     },
                     {
                       "sideNumber": 2,
-                      "score": 0
+                      "score": 1
                     }
                   ]
                 }
               ]
             },
             {
-              "matchNumber": 8,
+              "matchNumber": 7,
               "roundNumber": 1,
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "euro-italy",
+                  "player": "euro-england",
                   "homeAway": "NONE"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "euro-switzerland",
+                  "player": "euro-slovakia",
                   "homeAway": "NONE"
                 }
               ],
               "isNeutralSite": true,
-              "scheduledAt": "2024-06-29T16:00:00Z",
+              "scheduledAt": "2024-06-30T16:00:00Z",
               "advancesTo": {
                 "roundNumber": 2,
                 "matchNumber": 4,
                 "sideNumber": 1
               },
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 0
+                    "score": 2
                   },
                   {
                     "sideNumber": 2,
-                    "score": 2
+                    "score": 1
                   }
                 ]
               },
@@ -667,6 +652,57 @@
                     {
                       "sideNumber": 2,
                       "score": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 8,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "euro-switzerland",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "euro-italy",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2024-06-29T16:00:00Z",
+              "advancesTo": {
+                "roundNumber": 2,
+                "matchNumber": 4,
+                "sideNumber": 2
+              },
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
                     }
                   ]
                 }
@@ -692,18 +728,18 @@
               "advancesTo": {
                 "roundNumber": 3,
                 "matchNumber": 1,
-                "sideNumber": 2
+                "sideNumber": 1
               },
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 1
+                    "score": 2
                   },
                   {
                     "sideNumber": 2,
-                    "score": 2
+                    "score": 1
                   }
                 ]
               },
@@ -743,20 +779,20 @@
               "advancesTo": {
                 "roundNumber": 3,
                 "matchNumber": 1,
-                "sideNumber": 1
+                "sideNumber": 2
               },
               "result": {
-                "winnerSideNumber": 1,
+                "winnerSideNumber": 2,
                 "sides": [
                   {
                     "sideNumber": 1,
                     "score": 0,
-                    "shootoutScore": 5
+                    "shootoutScore": 3
                   },
                   {
                     "sideNumber": 2,
                     "score": 0,
-                    "shootoutScore": 3
+                    "shootoutScore": 5
                   }
                 ]
               },
@@ -796,18 +832,18 @@
               "advancesTo": {
                 "roundNumber": 3,
                 "matchNumber": 2,
-                "sideNumber": 2
+                "sideNumber": 1
               },
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 1
+                    "score": 2
                   },
                   {
                     "sideNumber": 2,
-                    "score": 2
+                    "score": 1
                   }
                 ]
               },
@@ -817,11 +853,11 @@
                   "sides": [
                     {
                       "sideNumber": 1,
-                      "score": 1
+                      "score": 0
                     },
                     {
                       "sideNumber": 2,
-                      "score": 0
+                      "score": 1
                     }
                   ]
                 }
@@ -847,20 +883,20 @@
               "advancesTo": {
                 "roundNumber": 3,
                 "matchNumber": 2,
-                "sideNumber": 1
+                "sideNumber": 2
               },
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
                     "score": 1,
-                    "shootoutScore": 3
+                    "shootoutScore": 5
                   },
                   {
                     "sideNumber": 2,
                     "score": 1,
-                    "shootoutScore": 5
+                    "shootoutScore": 3
                   }
                 ]
               },
@@ -900,18 +936,18 @@
               "advancesTo": {
                 "roundNumber": 4,
                 "matchNumber": 1,
-                "sideNumber": 2
+                "sideNumber": 1
               },
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 1
+                    "score": 2
                   },
                   {
                     "sideNumber": 2,
-                    "score": 2
+                    "score": 1
                   }
                 ]
               },
@@ -921,11 +957,11 @@
                   "sides": [
                     {
                       "sideNumber": 1,
-                      "score": 1
+                      "score": 2
                     },
                     {
                       "sideNumber": 2,
-                      "score": 2
+                      "score": 1
                     }
                   ]
                 }
@@ -951,18 +987,18 @@
               "advancesTo": {
                 "roundNumber": 4,
                 "matchNumber": 1,
-                "sideNumber": 1
+                "sideNumber": 2
               },
               "result": {
-                "winnerSideNumber": 1,
+                "winnerSideNumber": 2,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 2
+                    "score": 1
                   },
                   {
                     "sideNumber": 2,
-                    "score": 1
+                    "score": 2
                   }
                 ]
               },
@@ -1001,15 +1037,15 @@
               "scheduledAt": "2024-07-14T19:00:00Z",
               "advancesTo": null,
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 1
+                    "score": 2
                   },
                   {
                     "sideNumber": 2,
-                    "score": 2
+                    "score": 1
                   }
                 ]
               },
