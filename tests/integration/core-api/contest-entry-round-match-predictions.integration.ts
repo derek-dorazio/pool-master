@@ -27,6 +27,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 import { rowLocksOver } from '../../support/lock-code';
+import { seedSquaresContest } from '../squares-fixture';
 
 // A pick'em entry's game picks against real Postgres (#716): the prediction port's read and its
 // one write (upsert, clear and the week's status, all or none), the database checks the migration
@@ -575,15 +576,29 @@ describe('PrismaContestEntryRoundMatchPredictionRepository — the contests a vo
     await expect(repos().predictions.findContestsToVoid([], [ContestType.PICK_EM])).resolves.toEqual([]);
   });
 
-  it('counts the standing picks on a game and the contests they are in, leaving out voided picks and picks on other games, as a cancellation\'s confirm reads them (#3284)', async () => {
-    const { event, game } = await createWeek('Week 1', AT);
-    const { entry: firstEntry } = await createPickEmEntry([event.id]);
-    const { entry: secondEntry } = await createPickEmEntry([event.id]);
-    const { contest: voided, entry: voidedEntry } = await createPickEmEntry([event.id]);
-    await Promise.all([firstEntry, secondEntry, voidedEntry].map((entry) => pickAll(entry.id, event.id, game)));
-    await repos().predictions.voidOnMatches([{ sportEventRoundMatchId: game(1).id, reason: PredictionVoidReason.GAME_POSTPONED }], [voided.id], AT, () => []);
+  describe('ContestRepository.countCancellationReach (#3284, #3830)', () => {
+    const UNENDED = [ContestStatus.DRAFT, ContestStatus.OPEN, ContestStatus.ACTIVE] as const;
+    const reachOf = (sportEventRoundMatchId: string, gameOneId: string | null, squaresStatuses: readonly ContestStatus[] = UNENDED) =>
+      repos().contests.countCancellationReach({ sportEventRoundMatchId, gameOneId, squaresStatuses });
 
-    await expect(repos().predictions.countStandingOnMatch(game(1).id)).resolves.toEqual({ contestCount: 2, pickCount: 2 });
+    it('[no-game-one] counts the standing picks on a match and the contests they are in, leaving out voided picks and picks on other games', async () => {
+      const { event, game } = await createWeek('Week 1', AT);
+      const { entry: firstEntry } = await createPickEmEntry([event.id]);
+      const { entry: secondEntry } = await createPickEmEntry([event.id]);
+      const { contest: voided, entry: voidedEntry } = await createPickEmEntry([event.id]);
+      await Promise.all([firstEntry, secondEntry, voidedEntry].map((entry) => pickAll(entry.id, event.id, game)));
+      await repos().predictions.voidOnMatches([{ sportEventRoundMatchId: game(1).id, reason: PredictionVoidReason.GAME_POSTPONED }], [voided.id], AT, () => []);
+
+      await expect(reachOf(game(1).id, null)).resolves.toEqual({ pickContestCount: 2, pickCount: 2, squaresContestCount: 0 });
+    });
+
+    it('[with-game-one] counts the squares contests on the match\'s Game 1 in the statuses asked, and none in a status not asked', async () => {
+      const squares = await seedSquaresContest();
+      const { sportEventRoundMatchId } = await getPrisma().sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: squares.gameOneId }, select: { sportEventRoundMatchId: true } });
+
+      await expect(reachOf(sportEventRoundMatchId, squares.gameOneId)).resolves.toEqual({ pickContestCount: 0, pickCount: 0, squaresContestCount: 1 });
+      await expect(reachOf(sportEventRoundMatchId, squares.gameOneId, [ContestStatus.COMPLETED])).resolves.toEqual({ pickContestCount: 0, pickCount: 0, squaresContestCount: 0 });
+    });
   });
 
   it('hands the jobs the contests a void voided in, once each, and writes what it answers with the void', async () => {
