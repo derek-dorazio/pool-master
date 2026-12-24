@@ -352,6 +352,12 @@ side n), and a `RESEEDED` round's matches are paired from seeds as the round bef
   stated round and its two teams are its identity, and it belongs to that round's match of those
   teams whatever its kickoff: the "kicks off after both sides were set" test applies only where the
   feed states no round (#3734).
+  A released event's provider game that no match
+  can hold is the event's own `GAMES_UNPLACED` WARNING, by one answer of which games are unplaced
+  and why (#3737): a game naming no round of a slot that plays several, a ready reseeded round the
+  provider pairs differently from the reseed, or a game no match of a fully set round pairs. The
+  field sync raises it while that answer lists any game and resolves it once it lists none; a
+  round still waiting on the round before is not unplaced.
 - **Where a competition's field comes from** is the competition's `fieldSource`: the feed's teams
   (`FEED`), or the teams a root admin seats (`SEATS`, the CFP), in which case seating a team puts
   it on the field.
