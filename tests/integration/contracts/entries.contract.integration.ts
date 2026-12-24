@@ -40,7 +40,7 @@ import {
 import { expectDefined } from '../../support/expect-defined';
 import { takenKeyOf, UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
-import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, leagueMembershipCache } from '../helpers';
+import { asWriteRoute, asWriteRouteCalls, cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, leagueMembershipCache } from '../helpers';
 import { writeEntryTiebreaker } from '../../../packages/core-api/src/adapters/contest-entry-slot-status';
 import { describeRepositoryContract } from '../repository-contract';
 import { seedContest, seedEvent } from './postgres-rows';
@@ -82,22 +82,22 @@ const tag = () => randomUUID().slice(0, 8);
 async function postgresWorld(): Promise<EntriesWorld> {
   const prisma = getPrisma();
   const app = getAppPrisma();
-  const contests = new PrismaContestRepository(app, rowLocksOver(app));
+  const contests = asWriteRouteCalls(new PrismaContestRepository(app, rowLocksOver(app)));
   return {
-    entries: new PrismaContestEntryRepository(app, rowLocksOver(app)),
-    picks: new PrismaContestEntryPickRepository(app),
-    standings: new PrismaContestEntryStandingRepository(app),
-    slotStandings: new PrismaContestEntrySlotStandingRepository(app),
-    memberships: new PrismaLeagueMembershipRepository(app, leagueMembershipCache, rowLocksOver(app)),
-    squadMemberships: new PrismaSquadMembershipRepository(app, rowLocksOver(app)),
-    leagues: new PrismaLeagueRepository(app, rowLocksOver(app)),
-    users: new PrismaUserRepository(app, rowLocksOver(app)),
+    entries: asWriteRouteCalls(new PrismaContestEntryRepository(app, rowLocksOver(app))),
+    picks: asWriteRouteCalls(new PrismaContestEntryPickRepository(app)),
+    standings: asWriteRouteCalls(new PrismaContestEntryStandingRepository(app)),
+    slotStandings: asWriteRouteCalls(new PrismaContestEntrySlotStandingRepository(app)),
+    memberships: asWriteRouteCalls(new PrismaLeagueMembershipRepository(app, leagueMembershipCache, rowLocksOver(app))),
+    squadMemberships: asWriteRouteCalls(new PrismaSquadMembershipRepository(app, rowLocksOver(app))),
+    leagues: asWriteRouteCalls(new PrismaLeagueRepository(app, rowLocksOver(app))),
+    users: asWriteRouteCalls(new PrismaUserRepository(app, rowLocksOver(app))),
     league: async ({ isActive = true } = {}) => {
       await tick();
       const suffix = tag().toUpperCase();
       const { id } = await prisma.league.create({ data: { cupName: 'Contract Cup', leagueCode: `CEN${suffix}`, name: `Contract Entries ${suffix}` } });
       // Inactivated through its owner's move, as a league is (testing-rules §1B).
-      if (!isActive) await new PrismaLeagueRepository(app, rowLocksOver(app)).inactivate(id);
+      if (!isActive) await asWriteRouteCalls(new PrismaLeagueRepository(app, rowLocksOver(app))).inactivate(id);
       return id;
     },
     user: async (name) => {
@@ -582,7 +582,7 @@ describe('the entry slot tiebreaker writer', () => {
     const mine = await enter(w, contest, squad);
     const other = await enter(w, contest, squad);
 
-    await writeEntryTiebreaker(getAppPrisma(), mine, 42);
+    await asWriteRoute(() => writeEntryTiebreaker(getAppPrisma(), mine, 42));
 
     const rows = await getPrisma().contestEntrySlot.findMany({ where: { contestEntryId: { in: [mine, other] } }, select: { contestEntryId: true, status: true, tiebreakerValue: true } });
     expect(rows.filter((row) => row.contestEntryId === mine).map((row) => [row.status, row.tiebreakerValue])).toEqual(entrySlotIdsOf(contest).map(() => [ContestEntryStatus.DRAFT, 42]));
