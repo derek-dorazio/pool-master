@@ -4,14 +4,16 @@
  * covers only the test slots its own chosen events hold, in the order they start. Before the fix
  * it also covered a stranger's test slot of the same definition, and with no date tie-break
  * between slots of one definition it could start at the later of its own two weeks. Only the
- * fixture rows a test-data load writes are inserted; the contest is made through the route. No
- * mocks of the database.
+ * fixture rows a test-data load writes are inserted; the contest is made through the route. The
+ * same weeks show contest create and open costing one statement count over 2 events and 20 (#3738).
+ * No mocks of the database.
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestType, ParticipantType, Sport, SportEventStatus, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
-import type { ContestResponse, LeagueContextResponse } from '@poolmaster/shared/dto';
+import type { ContestManagementResponse, ContestResponse, LeagueContextResponse } from '@poolmaster/shared/dto';
+import { expectSameStatementCount } from '../query-scaling';
 import { freshEventEdition } from '../../support/event-edition';
 import { LEVEL_TEST_DEFINITION_KEY, testSlotIdIn, withTestDefinition } from '../../support/test-slots';
 import { createEventOnSlots } from '../../support/slotted-events';
@@ -25,10 +27,12 @@ import {
   buildCreateLeaguePayload,
   cleanupTestData,
   createTestUser,
+  deliverQueuedEmailAlone,
   getApp,
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
+  withoutJsonBodyHeaders,
 } from '../helpers';
 
 const YEAR = 2026;
@@ -128,5 +132,56 @@ describe('FROM_SLOT coverage on test slots of one definition (#2855)', () => {
     const earlier = await testWeek(sportLeagueId, 7, later.seasonSlotId);
 
     expect(await coveredBySurvivor(templateId, [later.eventId, earlier.eventId], earlier.seasonSlotId)).toEqual([earlier.seasonSlotId, later.seasonSlotId]);
+  });
+});
+
+describe('Contest create and open over many events (#3738)', () => {
+  /** A commissioner's league and a survivor setup over `weeks` test weeks, a week apart. */
+  async function survivorWeeks(weeks: number) {
+    const { sportLeagueId, templateId } = await survivorLeague();
+    const events: string[] = [];
+    for (let week = 1; week <= weeks; week += 1) events.push((await testWeek(sportLeagueId, 7 * week)).eventId);
+    const commissioner = await createTestUser({ displayName: 'Many Weeks Commissioner' });
+    const league = await getApp().inject({ method: 'POST', url: API_ROUTES.leagues.create, headers: commissioner.headers, payload: buildCreateLeaguePayload(`Many Weeks ${randomUUID().slice(0, 8)}`) });
+    expect(league.statusCode).toBe(201);
+    return { templateId, sportEventIds: events, headers: commissioner.headers, leagueId: league.json<LeagueContextResponse>().league.id };
+  }
+  const createOn = (fixture: Awaited<ReturnType<typeof survivorWeeks>>) => getApp().inject({
+    method: 'POST', url: `/api/v1/leagues/${fixture.leagueId}/contests/`, headers: fixture.headers,
+    payload: { name: 'Survivor', sportEventIds: fixture.sportEventIds, contestType: ContestType.SURVIVOR, templateId: fixture.templateId },
+  });
+
+  it('creates a contest over 20 events with the same statements as over 2: the chosen events are read together, never one at a time', async () => {
+    await expectSameStatementCount({
+      seed: survivorWeeks,
+      call: createOn,
+      rowsShown: (created) => {
+        expect([created.statusCode, created.statusCode === 201 ? '' : created.body]).toEqual([201, '']);
+        return created.json<ContestResponse>().contest.sportEvents.length;
+      },
+    });
+  });
+
+  it('opens a contest over 20 events with the same statements as over 2: the events and their cutoffs are read together', async () => {
+    await expectSameStatementCount({
+      seed: async (weeks) => {
+        const fixture = await survivorWeeks(weeks);
+        const created = await createOn(fixture);
+        expect([created.statusCode, created.statusCode === 201 ? '' : created.body]).toEqual([201, '']);
+        return { ...fixture, contestId: created.json<ContestResponse>().contest.id };
+      },
+      call: async (fixture) => {
+        const opened = await getApp().inject({
+          method: 'POST', url: `${API_ROUTES.contestManagement.detail(fixture.leagueId, fixture.contestId)}/open`, headers: withoutJsonBodyHeaders(fixture.headers),
+        });
+        // The opening's own email is sent in both counts, never in one by the sender's timing.
+        await deliverQueuedEmailAlone();
+        return opened;
+      },
+      rowsShown: (opened) => {
+        expect([opened.statusCode, opened.statusCode === 200 ? '' : opened.body]).toEqual([200, '']);
+        return opened.json<ContestManagementResponse>().contest.sportEvents.length;
+      },
+    });
   });
 });
