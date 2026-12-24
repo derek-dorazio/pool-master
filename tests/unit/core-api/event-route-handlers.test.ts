@@ -273,6 +273,7 @@ function fakes() {
     slotStatuses,
     slotResettles,
     slotGames: { slotGames: notCalledHere, setSlotGames: notCalledHere },
+    unplacedGames: { unplacedGames: notCalledHere },
     slotWindows,
     lockTimes,
     jobs,

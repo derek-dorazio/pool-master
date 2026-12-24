@@ -566,7 +566,7 @@ type FieldFeed = Pick<SportEventDetail, 'providerCode' | 'externalId' | 'partici
  * - an event playing a rest-of-phase slot (a season's bowls, its title games) takes the games a
  *   root admin confirmed in its slots (#2349), and its field is those games' teams.
  */
-function feedOfEvent(
+export function feedOfEvent(
   detail: Pick<SportEventDetail, 'participants' | 'games'>,
   slots: FieldSyncTarget['slots'],
 ): { participants: SportEventDetail['participants']; games: SportEventDetail['games']; fieldFromFeed: boolean; fromPlacedGames: boolean } {
