@@ -560,6 +560,27 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
     expect(resettles).toEqual(slots.map((slot) => ({ payload: expect.objectContaining({ seasonSlotId: slot.sportLeagueSeasonCompetitionSlotId }) })));
   });
 
+  it('raises RESULT_CHANGED_AFTER_SETTLEMENT, with its automatic Re-settle due, when the feed lists a game cancelled when its week completed scheduled again and then sends its final: the week settled without it (#3766)', async () => {
+    // Played an hour ago, so the event still takes its feed's scores once its week completes (its correction window).
+    const { week, feedSays, statusOf, findingKinds } = await completedWithoutTheCancelledGame(new Date(Date.now() - 60 * 60_000));
+    await syncTheWeek(week.event.id);
+    await feedSays(ProviderGameState.SCHEDULED);
+    expect(await findingKinds()).not.toContain(ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT);
+
+    await feedSays(ProviderGameState.FINAL, [24, 17]);
+
+    expect(await statusOf()).toBe(MatchStatus.COMPLETED);
+    expect(await findingKinds()).toContain(ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT);
+    await expectResettlesQueuedFor(week.event.id);
+  });
+
+  /** That an automatic Re-settle is queued for each slot of the event, and no other. */
+  async function expectResettlesQueuedFor(sportEventId: string) {
+    const resettles = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { payload: true } });
+    const slots = await getPrisma().sportEventSlot.findMany({ where: { sportEventId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+    expect(resettles).toEqual(slots.map((slot) => ({ payload: expect.objectContaining({ seasonSlotId: slot.sportLeagueSeasonCompetitionSlotId }) })));
+  }
+
   it('raises no RESULT_CHANGED_AFTER_SETTLEMENT when the feed puts back on the schedule a game cancelled when its week completed: there is no result to re-settle to (#3766)', async () => {
     const { feedSays, findingKinds } = await completedWithoutTheCancelledGame();
 
@@ -581,6 +602,22 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
     };
 
     expect(await eventReads(2)).toEqual(await eventReads(1));
+  });
+
+  it('asks the settled slots once for a sync\'s finals, however many it writes: one or two finals read contests once (#3766)', async () => {
+    const slotReads = async (finals: number) => {
+      const week = await providerWeek(WEEK_1);
+      await syncTheWeek(week.event.id);
+      const games = await Promise.all(week.games.slice(0, finals).map(async (each) => {
+        const game = expectDefined(each);
+        return { providerGameId: await week.providerGameId(game), homeTeamExternalId: week.teamId(game, HOME_SIDE), awayTeamExternalId: week.teamId(game, AWAY_SIDE), state: ProviderGameState.FINAL, homeScore: 24, awayScore: 17 };
+      }));
+      const { statements } = await recordStatements(() => publish(week.event.id, games));
+      // The settled-slot ask is the only read of contests a sync's finals make (the squares contests on their Games).
+      return statementCounts(statements).filter(([statement]) => statement === 'SELECT contests');
+    };
+
+    expect(await slotReads(2)).toEqual(await slotReads(1));
   });
 
   it('keeps a game\'s lock that has passed when the feed cancels the game and then lists it scheduled again: picks on it stay closed (#3748)', async () => {
@@ -606,8 +643,8 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
   });
 
   /** The week with the feed's cancel of its first game, and its slot completed without it. */
-  async function completedWithoutTheCancelledGame() {
-    const cancellable = await cancellableWeek();
+  async function completedWithoutTheCancelledGame(startDate: Date = WEEK_1) {
+    const cancellable = await cancellableWeek(startDate);
     const prisma = getPrisma();
     await cancellable.feedSays(ProviderGameState.CANCELLED);
     const slots = await prisma.sportEventSlot.findMany({ where: { sportEventId: cancellable.week.event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });

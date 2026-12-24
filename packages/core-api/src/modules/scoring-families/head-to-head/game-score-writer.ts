@@ -99,8 +99,8 @@ import { mergeSyncWriteDiagnostics, OVERRIDE_DISPOSITIONS, summarizeSyncWriteRow
 import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
 import { ADMIN_OVERRIDE_FACT_POLICIES, sideFinalScoreOf } from '../../admin-overrides/fact-policies';
 import type { LiveScoreTargetEvent } from '../scoring-family-module';
-import type { SettledSlotCorrections } from '../settled-slot-corrections';
-import { holdsResult, storedResultSides, winnerOfSides, type MatchResultService } from './match-result-service';
+import type { SettledSlotCorrections, SettledSlotsAsked } from '../settled-slot-corrections';
+import { holdsResult, resultChangeOf, storedResultSides, winnerOfSides, type MatchResultService } from './match-result-service';
 import { EventWrite } from '../../events/event-derivations';
 import { standingOverridesToWrite } from '../../admin-overrides/scope-locks';
 
@@ -114,7 +114,7 @@ export interface GameScoreWriterDeps {
   /** The standing overrides of the event's period scores and side scores (#3281, #3284): read once, under the event's lock (#3501), each side's values decided by `decideAutoWrite`. */
   overrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
   /** The step every result writer takes before changing a COMPLETED slot's play (18.B): a decided Game's periods changing. */
-  settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled'>;
+  settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled' | 'askEach'>;
   /** What follows a Game moved out of its event (#2048): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect'>;
   now: Clock;
@@ -316,6 +316,9 @@ async function writeGameScoresOnce(
   // A Game moved out of CANCELLED, which its slot's lock reads: the feed's final on a cancelled game. A live
   // status never moves a cancelled match (`liveStatusOf`, `seriesLiveStatusOf`).
   let cancelMoved = false;
+  // The finals' settled slots, asked once for the batch at its first result to write (#3766): each
+  // result raises by its own answer, so many finals read the event's slots once.
+  let settled: ReadonlyMap<string, SettledSlotsAsked> | null = null;
   for (const final of finals) {
     const { externalId } = final;
     const match = rewritten.get(final.match.id) ?? final.match;
@@ -343,11 +346,13 @@ async function writeGameScoresOnce(
       continue;
     }
     try {
+      settled ??= new Map((await deps.settledSlots.askEach(finals.map((each) => ({ ...resultChangeOf(sportEventId, each.match), matchId: each.match.id }))))
+        .map(({ change, asked }) => [change.matchId, asked]));
       // One at a time: the bracket each result writes is the one the next is read against.
       const bracket = await deps.results.recordResult(sportEventId, matchPlaceOf(match), {
         winnerSideNumber: result.winnerSideNumber,
         sides: result.sides.map(({ sideNumber, score, shootoutScore }) => ({ sideNumber, score, shootoutScore })),
-      }, { source: { kind: 'FEED', providerCode }, at: deps.now(), overrideEffects: decided?.effects ?? [] });
+      }, { source: { kind: 'FEED', providerCode }, at: deps.now(), overrideEffects: decided?.effects ?? [] }, settled.get(match.id));
       for (const each of bracket) rewritten.set(each.id, each);
       resultsRecorded = true;
       matchesDecided.push(match.id);

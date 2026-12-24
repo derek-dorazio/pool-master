@@ -4,7 +4,7 @@ import { ADMIN_SOURCE, TEST_DATA_SOURCE, FED_FACTS } from '../../support/fed-fac
 import { expect, jest } from '@jest/globals';
 import { ProviderCode, StartPrecision, BackgroundJobSubjectKind, BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, isAtPlace, matchCompletedAt, matchPlaceOf, type MatchPlace, MatchEnding, PeriodUnit, type SlotPeriods, MatchSideOutcome, SlotKind, MatchStatus, ParticipantStandingStatus, PeriodKind, Sport, SportEventStatus, type BackgroundJobRequest, type GamePeriodScore, type JobStart } from '@poolmaster/shared/domain';
 import { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
-import { MatchResultService, type MatchResultServiceDeps, describeScoreProblem, gameStandings, sideFinalChangeOf, sidePeriodScoresChangeOf, winnerOfSides } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
+import { MatchResultService, type MatchResultServiceDeps, describeScoreProblem, gameStandings, resultChangeOf, sideFinalChangeOf, sidePeriodScoresChangeOf, winnerOfSides } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { bracketInput, homeAwayOf, homeAwayResult, legacyMatch, MatchSide, placeTeam, type HomeAwayResultRequest } from '../../support/match-sides';
 import { InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_SCOPE_LOCKS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { expectDefined } from '../../support/expect-defined';
@@ -292,17 +292,19 @@ describe('MatchResultService.recordResult', () => {
   it('raises RESULT_CHANGED_AFTER_SETTLEMENT for the match\'s slot when a score is corrected on a final match whose slot has completed, and stores the correction', async () => {
     const { store, event } = await setup();
     const first = expectDefined(store.matchRows.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 })), 'match 1');
+    let slotStatus: SeasonSlotStatus = SeasonSlotStatus.IN_PROGRESS;
     const raised: unknown[] = [];
     const service = new HomeAwayResults({
       domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), now: () => AS_OF,
       settledSlots: new SettledSlotCorrections({
         contests: { findSquaresOnGames: () => Promise.resolve([]) },
-        slots: { findBySportEvents: () => Promise.resolve([{ sportEventId: event.id, seasonSlotId: first.slot.seasonSlotId, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: event.sportLeagueId, status: SeasonSlotStatus.COMPLETED, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED] }]) },
+        slots: { findBySportEvents: () => Promise.resolve([{ sportEventId: event.id, seasonSlotId: first.slot.seasonSlotId, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: event.sportLeagueId, status: slotStatus, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED] }]) },
         findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } },
       }),
     });
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, awayWins);
     expect(raised).toEqual([]);
+    slotStatus = SeasonSlotStatus.COMPLETED;
 
     const bracket = await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, { ...awayWins, awayScore: 81 });
 
@@ -322,7 +324,7 @@ describe('MatchResultService.recordResult', () => {
   it('raises nothing when a final match\'s result is saved again unchanged, or corrected while its slot is still being played', async () => {
     const { store, event } = await setup();
     const first = expectDefined(store.matchRows.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 })), 'match 1');
-    let slotStatus: SeasonSlotStatus = SeasonSlotStatus.COMPLETED;
+    let slotStatus: SeasonSlotStatus = SeasonSlotStatus.IN_PROGRESS;
     const raised: unknown[] = [];
     const service = new HomeAwayResults({
       domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), now: () => AS_OF,
@@ -333,6 +335,7 @@ describe('MatchResultService.recordResult', () => {
       }),
     });
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, awayWins);
+    slotStatus = SeasonSlotStatus.COMPLETED;
 
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, awayWins);
     slotStatus = SeasonSlotStatus.IN_PROGRESS;
@@ -627,7 +630,7 @@ describe('MatchResultService on a series, whose Games no squares contest is play
     .flatMap(([apply]) => apply.jobs ?? [])
     .filter((job) => job.type === BackgroundJobType.SETTLE_GAME_CONTESTS);
 
-  it('writes no squares settling job for a series result, and checks a correction to it against its slot alone, naming no Game', async () => {
+  it('writes no squares settling job for a series result, and checks its result and a correction to it against its slot alone, naming no Game', async () => {
     const { store, event } = await setup();
     for (const match of store.matchRows) match.slot = { ...match.slot, seriesGames: 7 };
     const matches = store.matchRepo();
@@ -643,7 +646,7 @@ describe('MatchResultService on a series, whose Games no squares contest is play
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSide: MatchSide.HOME, homeScore: 4, awayScore: 3 });
 
     expect(settleJobsOf(applyResult)).toEqual([]);
-    expect(checked).toEqual([[event.id, [first.slot.seasonSlotId], []]]);
+    expect(checked).toEqual([[event.id, [first.slot.seasonSlotId], [], undefined], [event.id, [first.slot.seasonSlotId], [], undefined]]);
   });
 
   it('refuses a series game\'s status 422 GAME_STATUS_INVALID and writes nothing: only a single game is called off by hand (#3284)', async () => {
@@ -929,9 +932,14 @@ describe('MatchResultService.enterGameStatus', () => {
   });
 });
 
-// #3766: a result on a cancelled game changes play its slot may have settled without.
-describe('MatchResultService on a final the feed sends for a cancelled game (#3766)', () => {
-  it('checks the result against its settled slot before it writes, naming its Game, as a correction of a final is checked', async () => {
+// #3766: any result that changes play is asked of its slot, whatever the match's status was before.
+describe('MatchResultService on a result in a slot that has settled (#3766)', () => {
+  const slotIn = (event: { id: string; sportLeagueId: string }, seasonSlotId: string, status: SeasonSlotStatus) => ({
+    sportEventId: event.id, seasonSlotId, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: event.sportLeagueId,
+    status, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED],
+  });
+
+  it('checks a final on a cancelled game against its settled slot before it writes, naming its Game, as a correction of a final is checked', async () => {
     const { store, event } = await week();
     const checked: unknown[][] = [];
     const service = new HomeAwayResults({
@@ -943,20 +951,65 @@ describe('MatchResultService on a final the feed sends for a cancelled game (#37
 
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
 
-    expect(checked).toEqual([[event.id, [first.slot.seasonSlotId], [{ id: expectDefined(first.games[0]).id, seasonSlotId: first.slot.seasonSlotId }]]]);
+    expect(checked).toEqual([[event.id, [first.slot.seasonSlotId], [{ id: expectDefined(first.games[0]).id, seasonSlotId: first.slot.seasonSlotId }], undefined]]);
   });
 
-  it('checks no settled slot for a first result on a game still to be played', async () => {
+  it('raises RESULT_CHANGED_AFTER_SETTLEMENT for a first result on a game put back after its slot completed without it, by the feed or a root admin', async () => {
+    for (const enter of [false, true]) {
+      const { store, event } = await week();
+      const first = expectDefined(store.matchRows.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 })), 'match 1');
+      const raised: unknown[] = [];
+      const service = new HomeAwayResults({
+        domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF,
+        settledSlots: new SettledSlotCorrections({
+          contests: { findSquaresOnGames: () => Promise.resolve([]) },
+          slots: { findBySportEvents: () => Promise.resolve([slotIn(event, first.slot.seasonSlotId, SeasonSlotStatus.COMPLETED)]) },
+          findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } },
+        }),
+      });
+      await service.writeFedGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.CANCELLED);
+      await service.writeFedGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.SCHEDULED);
+      expect(raised).toEqual([]);
+
+      if (enter) await service.enterResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
+      else await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
+
+      expect(raised).toMatchObject([{ kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT, seasonSlotId: first.slot.seasonSlotId }]);
+    }
+  });
+
+  it('raises nothing for a first result on a game whose slot is still being played', async () => {
     const { store, event } = await week();
-    const checked: unknown[][] = [];
+    const first = expectDefined(store.matchRows.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 })), 'match 1');
+    const raised: unknown[] = [];
     const service = new HomeAwayResults({
       domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF,
-      settledSlots: { ...NO_SETTLED_SLOTS.settledSlots, raiseIfSettled: (...args) => { checked.push(args); return Promise.resolve(); } },
+      settledSlots: new SettledSlotCorrections({
+        contests: { findSquaresOnGames: () => Promise.resolve([]) },
+        slots: { findBySportEvents: () => Promise.resolve([slotIn(event, first.slot.seasonSlotId, SeasonSlotStatus.IN_PROGRESS)]) },
+        findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } },
+      }),
     });
 
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
 
-    expect(checked).toEqual([]);
+    expect(raised).toEqual([]);
+  });
+
+  it('raises by the settled slots the batch asked, reading no slot again', async () => {
+    const { store, event } = await week();
+    const first = expectDefined(store.matchRows.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 })), 'match 1');
+    const raised: unknown[] = [];
+    const findBySportEvents = jest.fn(() => Promise.resolve([slotIn(event, first.slot.seasonSlotId, SeasonSlotStatus.COMPLETED)]));
+    const settledSlots = new SettledSlotCorrections({ contests: { findSquaresOnGames: () => Promise.resolve([]) }, slots: { findBySportEvents }, findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } } });
+    const service = resultService({ ...NO_SETTLED_SLOTS, games: NO_GAME_SCORE_WRITES, settledSlots, domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF });
+    const [{ asked }] = await settledSlots.askEach([resultChangeOf(event.id, first)]);
+    findBySportEvents.mockClear();
+
+    await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeAwayResult(homeWins), FED_FACTS, asked);
+
+    expect(findBySportEvents).not.toHaveBeenCalled();
+    expect(raised).toMatchObject([{ kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT, seasonSlotId: first.slot.seasonSlotId }]);
   });
 });
 

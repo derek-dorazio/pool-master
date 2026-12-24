@@ -95,7 +95,7 @@ import type { JobsForWrite } from '../../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents, type ReseededRoundReady, type WriterDomainEvent, type ResultChange as EventResultChange } from '../../domain-events';
 import { reseededRounds } from '../../events/bracket-reseed';
 import { formsNoBracket } from '../../events/sport-event-bracket-service';
-import type { ChangedGame, ResultChange, SettledSlotCorrections } from '../settled-slot-corrections';
+import type { ChangedGame, ResultChange, SettledSlotCorrections, SettledSlotsAsked } from '../settled-slot-corrections';
 
 /** One side's part of a result: its score (games won, for a series) and its shoot-out kicks scored. */
 interface SideResultInput {
@@ -171,20 +171,6 @@ function seriesWinsOf(match: SportEventRoundMatch, sideNumber: number): number {
   return match.games.filter((game) => gameWinnerSideNumber(game) === sideNumber).length;
 }
 
-/**
- * Whether the match already holds this result: completed, the same winner, and each side's score
- * (and a single game's shoot-out) the same. A repeated sync writes nothing; a result that differs
- * on a completed match is a correction. A series compares its Game wins, so a Game's score
- * corrected without changing the series' Game wins is no correction. That is deliberate while
- * contests score a series on its wins; one that reads a series' per-Game scores must compare them here.
- */
-/**
- * Whether a result write changes the play a settled slot stood on (18.B), the one rule the result
- * writer raises a settled slot by: a correction of a final result (`corrects`), or a result on a
- * cancelled game, which its slot completed and settled without (#3766), whatever the source. A
- * game put back on the schedule has no result yet, so its move raises none: the slot's status
- * derivation tells a root admin the completed slot changed.
- */
 /** A single game's status the feed states, for its status owner to write (#3748). */
 export interface FedGameStatusMove {
   gameId: string;
@@ -197,10 +183,22 @@ export type FedGameStatusOutcome<Move extends FedGameStatusMove = FedGameStatusM
   | { refused: SportEventError }
 );
 
-function resultChangesSettledPlay(before: MatchStatus, corrects: boolean): boolean {
-  return corrects || before === MatchStatus.CANCELLED;
+/**
+ * The slot and Game a result on this match changes, as the settled-slot rule is asked of it (18.B):
+ * its slot, and a single game's Game 1, which a squares contest is played on.
+ */
+export function resultChangeOf(sportEventId: string, match: SportEventRoundMatch): ResultChange {
+  const gameOne = match.slot.seriesGames === 1 ? gameNumbered(match, 1) : null;
+  return { sportEventId, seasonSlotIds: [match.slot.seasonSlotId], changedGames: gameOne === null ? [] : [{ id: gameOne.id, seasonSlotId: match.slot.seasonSlotId }] };
 }
 
+/**
+ * Whether the match already holds this result: completed, the same winner, and each side's score
+ * (and a single game's shoot-out) the same. A repeated sync writes nothing; a result that differs
+ * on a completed match is a correction. A series compares its Game wins, so a Game's score
+ * corrected without changing the series' Game wins is no correction. That is deliberate while
+ * contests score a series on its wins; one that reads a series' per-Game scores must compare them here.
+ */
 export function holdsResult(match: SportEventRoundMatch, result: ResultSides): boolean {
   if (match.status !== MatchStatus.COMPLETED || winnerSideNumberOf(match) !== result.winnerSideNumber) return false;
   const stored = storedResultSides(match, result);
@@ -385,14 +383,16 @@ export class MatchResultService {
    * It asks the publisher's own rule again at the write (`eventTakesScores`): a draft that plays only
    * rounds of games takes the result (#3278), any other draft answers 409 SPORT_EVENT_NOT_RELEASED, as
    * the admin's entry does, and an event past its correction window 409 SPORT_EVENT_TAKES_NO_SCORES.
+   * `settled` is the match's settled slots as the feed's batch asked them once for all its finals
+   * (`SettledSlotCorrections.askEach`, #3766); without it the write asks them itself.
    */
-  async recordResult(sportEventId: string, place: MatchPlace, input: MatchResultInput, facts: FedFactsWrite): Promise<SportEventRoundMatch[]> {
+  async recordResult(sportEventId: string, place: MatchPlace, input: MatchResultInput, facts: FedFactsWrite, settled?: SettledSlotsAsked): Promise<SportEventRoundMatch[]> {
     // The feed's batch holds the event's lock already (#3501); taken again here, it is the same lock.
     await this.lockEvent(sportEventId);
     const { sportEvent, bracket, match } = await this.loadResultMatch(sportEventId, place, (event) => this.requireTakesScores(event));
     // The match decided is the batch's to raise (#3113): the publisher's derivation records it, with
     // the event's new results version, once for the batch (`writeGameScores` reports it).
-    return (await this.writeResult(sportEvent, bracket, match, place, input, facts)).after;
+    return (await this.writeResult(sportEvent, bracket, match, place, input, facts, settled)).after;
   }
 
   /** The event's lock, before any read a write is decided on (#3113). */
@@ -418,6 +418,7 @@ export class MatchResultService {
     place: MatchPlace,
     input: MatchResultInput,
     facts: EnterableFactsWrite,
+    settled?: SettledSlotsAsked,
   ): Promise<{ after: SportEventRoundMatch[]; decided: EventResultChange[] }> {
     const sportEventId = sportEvent.id;
     if (match.sides.some((side) => side.sportEventParticipantId === null)) {
@@ -443,8 +444,6 @@ export class MatchResultService {
     const winnerChanges = match.status !== MatchStatus.COMPLETED || winnerSideNumberOf(match) !== input.winnerSideNumber;
     // A different result on a final Match is a correction (18.B): stored, and raised when its slot has settled.
     const corrects = match.status === MatchStatus.COMPLETED && (!holdsResult(match, input) || match.ending !== ending);
-    // A final on a cancelled game changes play its slot may have settled without (#3766), raised the same way.
-    const changesSettledPlay = resultChangesSettledPlay(match.status, corrects);
     if (winnerChanges) {
       this.assertNextMatchOpen(sportEventId, bracket, match);
     }
@@ -469,9 +468,12 @@ export class MatchResultService {
     const loserTeam = match.sides.find((side) => side.sideNumber !== input.winnerSideNumber)?.sportEventParticipantId ?? null;
     const sideFills = input.winnerSideNumber === null ? [] : [this.advance(bracket, match, winnerTeam), loserAdvance(match, loserTeam)].flatMap((fill) => (fill === null ? [] : [fill]));
     // Raised before the write (SettledSlotCorrections says why).
-    if (changesSettledPlay) {
-      const changedGames = result.gameOne === null ? [] : [{ id: result.gameOne.gameId, seasonSlotId: match.slot.seasonSlotId }];
-      await this.deps.settledSlots.raiseIfSettled(sportEvent.id, [match.slot.seasonSlotId], changedGames);
+    // Any result that changes play is asked of the slot it is in, whatever the match's status was:
+    // a first result on a game its slot completed and settled without (cancelled, or put back
+    // since, #3766) raises as a correction of a final does. A slot still being played raises none.
+    if (winnerChanges || corrects) {
+      const { seasonSlotIds, changedGames } = resultChangeOf(sportEvent.id, match);
+      await this.deps.settledSlots.raiseIfSettled(sportEvent.id, seasonSlotIds, changedGames, settled);
     }
     // The game is decided: what follows (its squares contests' settling) is written with its
     // result, and the match's being decided (its contests past their cutoff going live, #2914) by
