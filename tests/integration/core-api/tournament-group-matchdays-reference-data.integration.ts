@@ -108,20 +108,18 @@ describe('Soccer tournaments\' group matchday Season slots (#2241)', () => {
     expect(others).toEqual([]);
   });
 
-  it.each(TOURNAMENTS)('lets every %s random draw cover its group matchdays and its knockout rounds together, and each matchday pick\'em one matchday', async (urlSegment) => {
+  it.each(TOURNAMENTS)('gives %s no random draw over its group matchdays and knockout together, and each matchday pick\'em one matchday', async (urlSegment) => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
       where: { sportLeague: { urlSegment }, contestType: { in: [ContestType.RANDOM_DRAW, ContestType.PICK_EM] } },
       select: { templateKey: true, contestType: true, coverageMode: true, slots: { select: { definition: { select: { slotKind: true } } } } },
     });
 
-    const draws = templates.filter((template) => template.contestType === ContestType.RANDOM_DRAW);
-    expect(draws.length).toBeGreaterThan(0);
-    for (const draw of draws) {
-      expect([draw.templateKey, draw.coverageMode]).toEqual([draw.templateKey, TemplateCoverageMode.ALL_LISTED]);
-      expect(draw.slots.filter((slot) => slot.definition.slotKind === SlotKind.WEEK)).toHaveLength(3);
-      expect(draw.slots.some((slot) => slot.definition.slotKind === SlotKind.FINAL)).toBe(true);
-    }
+    // The draws that listed both went with the group stage's own competition (#2971); a knockout-only
+    // draw comes with its own templates.
+    expect(templates.filter((template) => template.contestType === ContestType.RANDOM_DRAW
+      && template.slots.some((slot) => slot.definition.slotKind === SlotKind.WEEK)).map((template) => template.templateKey)).toEqual([]);
     const pickEms = templates.filter((template) => template.contestType === ContestType.PICK_EM);
+    expect(pickEms.length).toBeGreaterThan(0);
     expect(pickEms.map((template) => [template.templateKey, template.coverageMode, template.slots.every((slot) => slot.definition.slotKind === SlotKind.WEEK)]))
       .toEqual(pickEms.map((template) => [template.templateKey, TemplateCoverageMode.ONE_SLOT, true]));
   });

@@ -11,8 +11,8 @@ import {
   getEvent,
   getSeasonSeedGroups,
   getSeasonSlotBracketSeats,
-  listParticipantProviderMappings,
   listSportLeagueConferences,
+  listSportLeagueProviderMappings,
   setSeasonSlotBracketSeats,
   setSeasonSlotPlayInLinks,
   type Client,
@@ -55,7 +55,7 @@ export async function seatEvent(client: Client, options: {
   const namesWritten = await nameSeedGroups(client, name, slots[0]?.seasonSlotId ?? '', options.seats.seedGroupNames);
   if (!slots.every((slot) => slot.editable)) return { event: name, seatsWritten: 0, namesWritten, linksWritten: false };
 
-  const participantOf = await participantsOf(client, options.testDataProviderId, slots);
+  const participantOf = await participantsOf(client, options.testDataProviderId, options.sportLeagueId, slots);
   const { conferences } = await must(listSportLeagueConferences({ client, path: { sportLeagueId: options.sportLeagueId } }), `Read the conferences of ${name}`);
   const conferenceIdOf = new Map(conferences.map((conference) => [conference.code, conference.id]));
   // A seat a play-in link fills takes that match's winner, never a team of its own (the NBA's and MLS's 8 place).
@@ -125,15 +125,14 @@ export async function seatEvent(client: Client, options: {
   return { event: name, seatsWritten: seated.reduce((count, slot) => count + slot.seats.length, 0), namesWritten, linksWritten };
 }
 
-/** Our participant id of each Season team the seats offer, by the test data provider's id for it. */
-async function participantsOf(client: Client, testDataProviderId: string, slots: readonly SeatsOfSlot[]): Promise<Map<string, string>> {
-  const teams = [...new Set(slots.flatMap((slot) => slot.teams.map((team) => team.participantId)))];
-  const byExternalId = new Map<string, string>();
-  for (const participantId of teams) {
-    const { providerMappings } = await must(listParticipantProviderMappings({ client, path: { id: participantId } }), `Read participant ${participantId}'s provider ids`);
-    for (const mapping of providerMappings.filter((each) => each.providerId === testDataProviderId)) byExternalId.set(mapping.externalId, participantId);
-  }
-  return byExternalId;
+/**
+ * Our participant id of each Season team the seats offer, by the test data provider's id for it:
+ * one read of the league's identities at the provider, however many teams the bracket seats.
+ */
+async function participantsOf(client: Client, testDataProviderId: string, sportLeagueId: string, slots: readonly SeatsOfSlot[]): Promise<Map<string, string>> {
+  const teams = new Set(slots.flatMap((slot) => slot.teams.map((team) => team.participantId)));
+  const { providerMappings } = await must(listSportLeagueProviderMappings({ client, query: { providerId: testDataProviderId, sportLeagueId } }), 'Read the league\'s test data provider ids');
+  return new Map(providerMappings.filter((mapping) => teams.has(mapping.participantId)).map((mapping) => [mapping.externalId, mapping.participantId]));
 }
 
 async function nameSeedGroups(client: Client, name: string, seasonSlotId: string, names: EventSeats['seedGroupNames']): Promise<number> {
