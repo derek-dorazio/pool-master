@@ -143,6 +143,18 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
     survivorPicks.push(...kept);
   }
   expect(new Set(survivorPicks.map((pick) => pick.sportEventParticipantId)).size).toBe(PICKED_WEEKS);
+  // Each team once across both competitions, by team and not by field row (#2971 slice E): the round
+  // of 32 lists the three group weeks' teams as used, and picking one of them again there, by its
+  // knockout field row, is refused.
+  const memberRoundOf32Path = { contestId: survivor.id, entryId: memberSurvivor, contestSeasonSlotId: survivorWeeks[3].entrySlotId };
+  const memberRoundOf32 = await must(getGamePicks({ client: member.client, path: memberRoundOf32Path }), 'Read the member\'s round of 32 survivor week');
+  const usedTeams = memberRoundOf32.survivor?.usedTeams ?? [];
+  expect(usedTeams.map((used) => used.contestSeasonSlotId).sort()).toEqual(survivorWeeks.slice(0, 3).map((week) => week.contestSeasonSlotId).sort());
+  const usedInGroups = new Set(usedTeams.map((used) => used.participantId));
+  const reused = memberRoundOf32.games.flatMap((game) => game.sides.flatMap((side) => (side.team !== null && usedInGroups.has(side.team.participantId) ? [{ sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: side.team.sportEventParticipantId }] : []))).at(0);
+  if (reused === undefined) throw new Error('No team the member picked in a group week plays the round of 32');
+  const refusedReuse = await saveGamePicks({ throwOnError: false, client: member.client, path: memberRoundOf32Path, body: { picks: [reused] } });
+  expect([refusedReuse.response?.status, (refusedReuse.error as { error?: { code?: string } } | undefined)?.error?.code]).toEqual([409, 'PREDICTION_TEAM_ALREADY_USED']);
   expect((await pickBySeed(commissioner, survivor.id, commissionerSurvivor, survivorWeeks[0].entrySlotId, 'WORST')).status).toBe('SUBMITTED');
   // The pick'em: side 1 in every game of the same four weeks.
   for (const week of pickEmWeeks.slice(0, PICKED_WEEKS)) {

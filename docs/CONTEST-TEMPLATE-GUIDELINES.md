@@ -29,15 +29,15 @@ spread is seeded but switched off for every league until a feed sends spreads (#
 
 | League | Pick'em | Survivor | Bracket | Sweepstakes | Tiered and budget | Squares | Clutch Card |
 |---|---|---|---|---|---|---|---|
-| NFL | Weekly, straight up and confidence. *Being built: every playoff game, straight up and confidence (#2971 slice E)* | Weekly over weeks 1 to 18; playoffs, one team a round | Playoffs | Playoffs | Playoffs | Any playoff game | Playoffs, conference finals, Super Bowl |
-| NCAA Men's Football | Bowls; conference title games. *Being built: weekly, ranked top 25 (#2165); every CFP game (#2971 slice E)* | CFP. *Being built: weekly (#2165)* | CFP | CFP; bowls | CFP | CFP, bowls and title games | CFP, semifinals, title game |
+| NFL | Weekly, straight up and confidence; every playoff game, straight up and confidence | Weekly over weeks 1 to 18; playoffs, one team a round | Playoffs | Playoffs | Playoffs | Any playoff game | Playoffs, conference finals, Super Bowl |
+| NCAA Men's Football | Bowls; conference title games; every CFP game, straight up and confidence. *Being built: weekly, ranked top 25 (#2165)* | CFP. *Being built: weekly (#2165)* | CFP | CFP; bowls | CFP | CFP, bowls and title games | CFP, semifinals, title game |
 | NCAA Men's Basketball | None | Tournament | Tournament; conference tournaments | Tournament | Tournament | Championship game | Tournament, semifinals, championship |
 | NCAA Women's Basketball | None | Tournament | Tournament | Tournament | Tournament | Championship game | Tournament, semifinals, championship |
 | NBA | None | Playoffs | Playoffs | Playoffs | Playoffs | None | Conference finals, Finals |
 | NHL | None | Playoffs | Playoffs | Playoffs | Playoffs | None | Conference finals, Stanley Cup Final |
 | MLB | None | Playoffs | Playoffs | Playoffs | Playoffs | None | League championship series, World Series |
 | WNBA | None | Playoffs | Playoffs | Playoffs | None (8 teams) | None | Semifinals, Finals |
-| FIFA World Cup | Group matchdays, straight up and confidence. *Being built: full tournament, not the default (#2971 slice E)* | Knockout. *Being built: full tournament, not the default (#2971 slice E)* | Knockout | Full tournament (the default); knockout | Knockout. *Being built: full tournament, as the default (#3075)* | None | Semifinals, final |
+| FIFA World Cup | Group matchdays, straight up and confidence; full tournament, straight up, not the default | Knockout; full tournament, not the default | Knockout | Full tournament (the default); knockout | Knockout. *Being built: full tournament, as the default (#3075)* | None | Semifinals, final |
 | Premier League | Matchweek, straight up and confidence | Matchweeks ("Last Man Standing") | None | None | None | None | None |
 | PGA TOUR | None | None | None | Each tournament | Each tournament | None | None |
 | Formula 1 | None | None | None | Each race | Each race | None | None |
@@ -49,8 +49,8 @@ Their templates stay seeded (the owner, November 2026), so a league comes back w
 | League | What is seeded | Being built or waiting |
 |---|---|---|
 | MLS | Playoffs: survivor, bracket, sweepstakes, tiered and budget, Clutch Card | *Being built: regular-season matchweek pick'em and survivor, which switches the league on (#3857). Nothing runs from the regular season into the playoffs* |
-| FIFA Women's World Cup, UEFA European Championship | As the World Cup, without Clutch Cards | *Being built with the World Cup's: full-tournament pick'em and survivor (#2971 slice E), full-tournament tiered and budget (#3075).* Switched on again with #1814 |
-| Copa América | As the World Cup, without tiered, budget and Clutch Cards | *Being built: full-tournament pick'em and survivor (#2971 slice E).* Switched on again with #1814 |
+| FIFA Women's World Cup, UEFA European Championship | As the World Cup, without Clutch Cards | Full-tournament pick'em and survivor as the World Cup's. *Being built with the World Cup's: full-tournament tiered and budget (#3075).* Switched on again with #1814 |
+| Copa América | As the World Cup, without tiered, budget and Clutch Cards | Full-tournament pick'em and survivor as the World Cup's. Switched on again with #1814 |
 | UEFA Champions League | League-phase matchday pick'em; knockout survivor, bracket, sweepstakes, tiered and budget; Clutch Cards on the semifinals and final | Deferred (#3854) |
 | ATP, WTA, NCAA tennis | Bracket, sweepstakes, tiered and budget on each tournament | NCAA tennis: #1815 |
 | LPGA Tour | As the PGA TOUR | |
