@@ -1,7 +1,6 @@
-import { StartPrecision } from '@poolmaster/shared/domain';
 import { entrySlotPath } from '../support/entry-slots';
 import { randomUUID } from 'node:crypto';
-import {  getEvent, acceptInvitation, addEventParticipants, applyEventRaceResults, autoAssignEventSlotPrices, autoAssignEventSlotTiers, createContest, createEvent, createParticipant, createTestSlot, enterContest, generateInviteLink, getChampionship, getCupProjection, getCupSquadPoints, getHistorySummary, getSquadHistory, getSquadLatestContests, getSquadRecurringContests, getSquadYear, listChampionshipProfiles, listContestConfigTemplates, listContestResults, listCups, listEventParticipants, listPerpetualTrophies, listRecords, listSportLeagues, openContest, releaseEvent, selectContestPick, setSportLeagueSeasonScheduleState, submitContestEntry, updateLeagueCupSettings, type Client , getChampionshipCalendar } from '@poolmaster/contract/sdk';
+import {  getEvent, acceptInvitation, createContest, enterContest, generateInviteLink, getChampionship, getCupProjection, getCupSquadPoints, getHistorySummary, getSquadHistory, getSquadLatestContests, getSquadRecurringContests, getSquadYear, listChampionshipProfiles, listContestResults, listCups, listEventParticipants, listPerpetualTrophies, listRecords, openContest, selectContestPick, setSportLeagueSeasonScheduleState, submitContestEntry, updateLeagueCupSettings, type Client , getChampionshipCalendar } from '@poolmaster/contract/sdk';
 import { ContestResultCount, CupContestCount, SummaryTile, CupStatus, CupTrophy, RecordType, ContestType, SeasonSlotStatus, Sport, TrophyKind } from '@poolmaster/shared/domain';
 import {
   ChampionshipProfilesResponseSchema,
@@ -19,20 +18,19 @@ import {
   SquadRecurringContestsResponseSchema,
   SquadYearResponseSchema,
 } from '@poolmaster/shared/dto';
-import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, rootAdminUserId, inCurrentSeason, setEventSlotsStatus } from './builders';
+import { buildLeagueWithCommissioner, buildRegisteredUser, copyOfSeededTemplate, promoteToRootAdmin, rootAdminUserId, inCurrentSeason, setEventSlotsStatus } from './builders';
+import { releaseRace } from './loaded-race';
+import { raceSeason, type TestRaceSeason } from '../support/test-data-races';
+import { deleteTestDataLeagues, testDataLeague } from '../support/test-data-league';
+import { seasonCupDefinition } from '../support/season-cup-definition';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma, runYearEnd } from './setup';
 import { awaitSentMailMatching } from './mail';
-import { keyedSlotDefinitionId } from '../support/event-edition';
-import { testSlotIdIn, uniqueTestSlotLabel } from '../support/test-slots';
 import { expectDefined } from '../support/expect-defined';
 import { ALL_CONTESTS_PROFILE, CUP_CONTESTS_PROFILE, FIELD_BEATEN_PROFILE, STANDARD_PROFILE, TOP_TEN_PROFILE, placesOf } from '../support/points-profiles';
-import { standardPricingFor } from './standard-pricing';
-import { byParticipantId, setFieldRows } from './field-rows';
-import { tierSetSlotPath } from './tier-set-slot';
 import { setSlotStatusByHand } from '../support/slot-status-by-hand';
 import { refreshSeasonCompetitionAndPhase } from '../support/season-competition-statuses';
 
-// A league's 2099 World Marathon Majors (men) Cup end to end (#841): the cup is made with the
+// A league's 2099 marathon majors (men) Cup end to end (#841): the cup is made with the
 // league's first contest of the season, and two races settled through the real routes rank the
 // two squads on STANDARD points from their entries' frozen places. The member wins the first race
 // and the commissioner the second, so they finish level on points, wins and podiums and share 1st.
@@ -49,9 +47,9 @@ import { refreshSeasonCompetitionAndPhase } from '../support/season-competition-
 // crowned cup row, and its history shelves the championship and the crowned cup.
 
 const RUN = `cups-${Date.now()}`;
-/** The run in a slot definition key, which is upper case words joined by underscores. */
-const RUN_KEY = `CUPS_${Date.now()}`;
 const SEASON = 2099;
+/** The majors' league, of this run's own. */
+const MAJORS = `Majors (men) ${RUN}`;
 
 /** One of the league's cups as its season's Cups page reads it: the season list, found by id. */
 async function seasonCup(client: Client, leagueId: string, cupId: string) {
@@ -62,35 +60,14 @@ const RUNNERS = ['Kiplimo', 'Lemma', 'Kipruto', 'Tola', 'Abdi'];
 const COMMISSIONER_LINEUP = ['Kiplimo', 'Lemma', 'Kipruto', 'Tola'];
 const MEMBER_LINEUP = ['Kiplimo', 'Lemma', 'Kipruto', 'Abdi'];
 
-const created = { sportEventIds: new Set<string>(), participantIds: new Set<string>(), slotDefinitionIds: new Set<string>() };
-
-async function cleanup(): Promise<void> {
-  const db = getFunctionalPrisma();
-  const eventIds = [...created.sportEventIds];
-  if (eventIds.length) {
-    await db.contestEntryPick.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
-    await db.sportEventParticipantStanding.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
-    await db.sportEventSlotParticipantValuation.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
-    // A race is a FIELD match in its event (#2008); its sides hold the field rows.
-    await db.sportEventRoundMatch.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventParticipant.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventRound.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventSlotTier.deleteMany({ where: { slot: { sportEventId: { in: eventIds } } } });
-    await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
-  }
-  if (created.slotDefinitionIds.size) {
-    await db.contestConfigTemplateSlot.deleteMany({ where: { sportLeagueCompetitionSlotId: { in: [...created.slotDefinitionIds] } } });
-    await db.sportLeagueSeasonCompetitionSlot.deleteMany({ where: { sportLeagueCompetitionSlotId: { in: [...created.slotDefinitionIds] } } });
-    await db.sportLeagueCompetitionSlot.deleteMany({ where: { id: { in: [...created.slotDefinitionIds] } } });
-  }
-  if (created.participantIds.size) {
-    await db.participant.deleteMany({ where: { id: { in: [...created.participantIds] } } });
-  }
-}
+/** The sport leagues this run added, whose fields its entries' picks name. */
+const sportLeagueIds: string[] = [];
 
 afterAll(async () => {
   await cleanupFunctionalData();
-  await cleanup();
+  const db = getFunctionalPrisma();
+  await db.contestEntryPick.deleteMany({ where: { sportEventParticipant: { sportEvent: { sportLeagueId: { in: sportLeagueIds } } } } });
+  await deleteTestDataLeagues(db);
   await disconnectFunctionalPrisma();
 });
 
@@ -100,59 +77,38 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     const admin = await buildRegisteredUser({ displayName: 'Cup Director' });
     await promoteToRootAdmin(admin);
     const a = admin.client;
-    const majorsMen = expectDefined(expectDefined((await listSportLeagues({ client: a, query: { sport: Sport.RUNNING } })).data)
-      .sportLeagues.find((league) => league.name === 'World Marathon Majors (men)'));
-    const runnerIds: string[] = [];
-    for (const runner of RUNNERS) {
-      const id = expectDefined((await createParticipant({ client: a, body: { sportLeagueId: majorsMen.id, participantType: 'INDIVIDUAL', name: `${runner} ${RUN}` } })).data).participant.id;
-      created.participantIds.add(id);
-      runnerIds.push(id);
-    }
+    const db = getFunctionalPrisma();
+    // The majors are a league of the test's own, whose races load as test data documents (#3290):
+    // each race in a slot definition of its own, which a perpetual trophy is kept by (#2010), the
+    // five runners on its field ranked in order, and each finish as its result document states it.
+    const majors = await testDataLeague(db, { sport: Sport.RUNNING, name: MAJORS, championshipYear: SEASON });
+    sportLeagueIds.push(majors.sportLeagueId);
+    // Its one cup is its Season Cup, as a migration gives the majors theirs.
+    await seasonCupDefinition(db, majors.sportLeagueId);
+    const runners = RUNNERS.map((runner) => ({ externalId: runner, name: `${runner} ${RUN}` }));
+    const races = await raceSeason(db, majors, [
+      { externalId: 'harbour', name: `Harbour Marathon ${RUN}`, day: 0, field: runners, finish: ['Kiplimo', 'Kipruto', 'Abdi', 'Tola', 'Lemma'] },
+      { externalId: 'valley', name: `Valley Marathon ${RUN}`, day: 2, field: runners, finish: ['Kiplimo', 'Kipruto', 'Tola', 'Abdi', 'Lemma'] },
+      { externalId: 'coast', name: `Coast Marathon ${RUN}`, day: 4, field: runners, finish: ['Abdi', 'Kiplimo', 'Kipruto', 'Lemma', 'Tola'] },
+    ]);
+    await races.load(a);
+    const harbour = await races.eventIdOf(a, 'harbour');
+    const valley = await races.eventIdOf(a, 'valley');
+    const coast = await races.eventIdOf(a, 'coast');
 
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Pacer', leagueName: `Cup Harriers ${RUN}` });
     const member = await buildRegisteredUser({ displayName: 'Split Timer' });
     const invite = await generateInviteLink({ client: commissioner.client, path: { id: league.id }, body: { maxUses: 1 } });
     await acceptInvitation({ client: member.client, body: { inviteCode: expectDefined(invite.data).invitation.inviteCode } });
-    const tieredTemplate = expectDefined(expectDefined((await listContestConfigTemplates({
-      client: commissioner.client,
-      query: { sportLeagueId: majorsMen.id },
-    })).data).templates.find((template) => template.templateKey === 'wmm-men-tiered-top-10'));
-
-    /** A released race with the five runners, tiered one to a tier by ranking. */
-    // Each race is run in a slot of its own definition (#2010), which a perpetual trophy is kept
-    // by: a test slot of that definition in the race's Season, then the race on it (#2004).
-    const releaseRace = async (name: string, slotKey: string, startDate: string, eventYear = SEASON) => {
-      const slotDefinitionId = await keyedSlotDefinitionId(getFunctionalPrisma(), majorsMen.id, `${slotKey}_${RUN_KEY}`, { name: `${name} ${RUN}` });
-      created.slotDefinitionIds.add(slotDefinitionId);
-      // The contests are made from the league's tiered template, which lists the race's own
-      // definition as a migration's template lists the league's (#2014).
-      await getFunctionalPrisma().contestConfigTemplateSlot.createMany({
-        data: [{ sportLeagueId: majorsMen.id, templateId: tieredTemplate.id, sportLeagueCompetitionSlotId: slotDefinitionId }],
-        skipDuplicates: true,
-      });
-      await inCurrentSeason(majorsMen.id, eventYear);
-      const slot = expectDefined((await createTestSlot({
-        client: a,
-        path: { sportLeagueId: majorsMen.id },
-        body: { slotDefinitionId, label: uniqueTestSlotLabel(), start: { at: startDate, precision: StartPrecision.DATE_TIME } },
-      })).data).slot;
-      const eventId = expectDefined((await createEvent({
-        client: a,
-        body: { seasonSlotIds: [slot.id], name: `${name} ${RUN}`, autoLifecycleEnabled: false },
-      })).data).event.id;
-      created.sportEventIds.add(eventId);
-      await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: runnerIds } });
-      await setFieldRows({
-        client: a,
-        path: { eventId },
-        body: { rows: RUNNERS.map((runner, index) => ({ playerName: `${runner} ${RUN}`, ranking: index + 1, seedNumber: index + 1 })) },
-      });
-      await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 1 } });
-      await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) });
-      await releaseEvent({ client: a, path: { eventId } });
-      expect((await getEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
-      return eventId;
+    // The contests are made from the majors' tiered setup, which lists each race's own definition
+    // as a migration's template lists the league's (#2014).
+    const tieredTemplate = await db.contestConfigTemplate.findUniqueOrThrow({ where: { id: await copyOfSeededTemplate([harbour], 'wmm-men-tiered-top-10') }, select: { id: true, name: true } });
+    const listRace = async (slotKey: string) => {
+      const { id } = await db.sportLeagueCompetitionSlot.findUniqueOrThrow({ where: { sportLeagueId_key: { sportLeagueId: majors.sportLeagueId, key: slotKey } }, select: { id: true } });
+      await db.contestConfigTemplateSlot.createMany({ data: [{ sportLeagueId: majors.sportLeagueId, templateId: tieredTemplate.id, sportLeagueCompetitionSlotId: id }], skipDuplicates: true });
     };
+    await listRace(races.slotKeyOf('valley'));
+    await listRace(races.slotKeyOf('coast'));
 
     /** Both squads' entries in an open contest on the race, submitted. */
     const enterSquads = async (eventId: string, contestId: string) => {
@@ -167,18 +123,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       }
     };
 
-    /** The race's official result: `finish` is runner to place. */
-    const applyResults = async (eventId: string, finish: Record<string, number>) => {
-      const rows = await byParticipantId(a, eventId, RUNNERS.map((runner) => ({
-        playerName: `${runner} ${RUN}`,
-        resultStatus: 'FINISHED' as const,
-        finishPosition: expectDefined(finish[runner]),
-        startPosition: null,
-      })));
-      expect((await applyEventRaceResults({ throwOnError: false, client: a, path: { eventId }, body: { isOfficial: true, rows } })).response?.status).toBe(200);
-    };
-
-    /** A contest on the race, both squads entered, settled on `finish` (runner to place). */
+    /** A contest on the race, opened. */
     const openRaceContest = async (eventId: string, name: string) => {
       const contestId = expectDefined((await createContest({
         client: commissioner.client,
@@ -188,32 +133,32 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       await openContest({ client: commissioner.client, path: { id: league.id, contestId } });
       return contestId;
     };
-    const runContest = async (eventId: string, name: string, finish: Record<string, number>) => {
+    /** A contest on the race, both squads entered, settled on the race's result as its documents state it. */
+    const runContest = async (season: TestRaceSeason, externalId: string, eventId: string, name: string) => {
       const contestId = await openRaceContest(eventId, name);
       await enterSquads(eventId, contestId);
       await setEventSlotsStatus(a, eventId, 'IN_PROGRESS');
-      await applyResults(eventId, finish);
+      await season.playThrough(a, externalId);
       expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
       return contestId;
     };
 
     // --- The first race: the member's Abdi 3rd beats the commissioner's Tola 4th ---------------
-    const harbour = await releaseRace('Harbour Marathon', 'HARBOUR', `${SEASON}-04-19T13:30:00.000Z`);
-    const valley = await releaseRace('Valley Marathon', 'VALLEY', `${SEASON}-10-11T13:30:00.000Z`);
+    await releaseRace(a, harbour);
+    await releaseRace(a, valley);
     // The Coast picks open before the first race settles: a year whose contests are all final
     // closes (test slots with no contest on them hold nothing), and a closed year takes no contest.
-    const coast = await releaseRace('Coast Marathon', 'COAST', `${SEASON}-11-01T13:30:00.000Z`);
+    await releaseRace(a, coast);
     const coastContest = await openRaceContest(coast, `Coast Picks ${RUN}`);
-    // The races above are test slots, which a cup never covers: it covers the Season's real slots,
-    // and one with none made is never over (#2622). The Season's one real race was run in March,
-    // its slot, competition and phase finished as the sync and the status service leave them.
-    const db = getFunctionalPrisma();
-    const { currentSeasonId } = await db.sportLeague.findUniqueOrThrow({ where: { id: majorsMen.id }, select: { currentSeasonId: true } });
-    const realSlotId = await testSlotIdIn(db, majorsMen.id, expectDefined(currentSeasonId ?? undefined), new Date(`${SEASON}-03-01T13:30:00.000Z`), new Date(`${SEASON}-03-01T18:00:00.000Z`), false);
-    await setSlotStatusByHand(db, [realSlotId], SeasonSlotStatus.COMPLETED, await rootAdminUserId());
-    const { sportLeagueSeasonCompetitionId } = await db.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: realSlotId }, select: { sportLeagueSeasonCompetitionId: true } });
-    await refreshSeasonCompetitionAndPhase(db, sportLeagueSeasonCompetitionId);
-    const harbourContest = await runContest(harbour, `Harbour Picks ${RUN}`, { Kiplimo: 1, Kipruto: 2, Abdi: 3, Tola: 4, Lemma: 5 });
+    // The races above are test slots, which a cup never covers: it covers the Season's synced
+    // slots, and one with none made is never over (#2622). The Season's synced slots, one for each
+    // race's definition, were run, their slots, competition and phase finished as the sync and the
+    // status service leave them.
+    const synced = await db.sportLeagueSeasonCompetitionSlot.findMany({ where: { sportLeagueSeasonId: majors.seasonId, isTestData: false }, select: { id: true, sportLeagueSeasonCompetitionId: true } });
+    expect(synced).toHaveLength(3);
+    await setSlotStatusByHand(db, synced.map((slot) => slot.id), SeasonSlotStatus.COMPLETED, await rootAdminUserId());
+    for (const competitionId of new Set(synced.map((slot) => slot.sportLeagueSeasonCompetitionId))) await refreshSeasonCompetitionAndPhase(db, competitionId);
+    const harbourContest = await runContest(races, 'harbour', harbour, `Harbour Picks ${RUN}`);
 
     const afterOne = CupListResponseSchema.parse(expectDefined((await listCups({
       client: member.client,
@@ -222,7 +167,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     })).data));
     expect(afterOne.cups).toHaveLength(1);
     const cupId = expectDefined(afterOne.cups[0]).id;
-    expect(afterOne.cups[0]?.name).toBe(`${SEASON} World Marathon Majors (men) Season Cup`);
+    expect(afterOne.cups[0]?.name).toBe(`${SEASON} ${MAJORS} Season Cup`);
     expect(afterOne.cups[0]?.standings.map((row) => [row.displayPosition, row.points, row.wins, row.movement])).toEqual([
       ['1', 1000, 1, null],
       ['2', 800, 0, null],
@@ -242,7 +187,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     expect(expectDefined((await getChampionshipCalendar({ client: member.client, path: { id: league.id } })).data).offeredYears).toEqual([SEASON]);
 
     // --- The second race goes the other way: level on everything, so they share 1st -----------
-    const valleyContest = await runContest(valley, `Valley Picks ${RUN}`, { Kiplimo: 1, Kipruto: 2, Tola: 3, Abdi: 4, Lemma: 5 });
+    const valleyContest = await runContest(races, 'valley', valley, `Valley Picks ${RUN}`);
 
     const cup = await seasonCup(member.client, league.id, cupId);
     expect(cup.standings.map((row) => [row.displayPosition, row.tied, row.points, row.wins, row.podiums, row.contestsCounted])).toEqual([
@@ -266,7 +211,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       path: { id: league.id, cupId, squadId: memberSquadId },
     })).data)).squadPoints;
     expect(breakdown.cupId).toBe(cupId);
-    expect(breakdown.cupName).toBe(`${String(SEASON)} World Marathon Majors (men) Season Cup`);
+    expect(breakdown.cupName).toBe(`${String(SEASON)} ${MAJORS} Season Cup`);
     expect(breakdown.points).toBe(1800);
     expect(breakdown.contests.map((row) => [row.contestId, row.displayPlace, row.points])).toEqual([
       [harbourContest, '1', 1000],
@@ -302,8 +247,8 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       query: { year, ...query },
     })).data)).contests;
     expect((await yearContests({})).map((row) => [row.contestId, row.count, row.winners.length, row.rankedEntryCount, row.sportLeagueName])).toEqual([
-      [valleyContest, ContestResultCount.COUNTED, 1, 2, 'World Marathon Majors (men)'],
-      [harbourContest, ContestResultCount.COUNTED, 1, 2, 'World Marathon Majors (men)'],
+      [valleyContest, ContestResultCount.COUNTED, 1, 2, MAJORS],
+      [harbourContest, ContestResultCount.COUNTED, 1, 2, MAJORS],
     ]);
     expect((await yearContests({ squadId: memberSquadId })).map((row) => [row.contestId, row.squadFinish])).toEqual([
       [valleyContest, { place: 2, tied: false, displayPlace: '2', points: 800 }],
@@ -377,7 +322,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     // ended now: 10 more for the member, 5 for the commissioner, who drops from T1 to 2nd ---
     await enterSquads(coast, coastContest);
     await setEventSlotsStatus(a, coast, 'IN_PROGRESS');
-    await applyResults(coast, { Abdi: 1, Kiplimo: 2, Kipruto: 3, Lemma: 4, Tola: 5 });
+    await races.playThrough(a, 'coast');
     const projection = CupProjectionResponseSchema.parse(expectDefined((await getCupProjection({
       client: member.client,
       path: { id: league.id, cupId },
@@ -415,7 +360,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     await runYearEnd(league.id, SEASON);
     // The close sends the year in review by itself (#2666): no commissioner presses Send.
     const review = await awaitSentMailMatching(member.email, (mail) => mail.subject.endsWith(`${String(SEASON)} in Cup Harriers ${RUN}`));
-    expect(review.text).toContain(`${String(SEASON)} World Marathon Majors (men) Season Cup: 1st of 2, 25 points · Champion`);
+    expect(review.text).toContain(`${String(SEASON)} ${MAJORS} Season Cup: 1st of 2, 25 points · Champion`);
 
     // A crowned cup keeps the profile it was crowned on.
     await updateLeagueCupSettings({
@@ -430,7 +375,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     // --- All years: the 2099 year, over once its year end has run (past its settle date, #2666), its champion beside its crowned cup ---
     const summary = HistorySummaryResponseSchema.parse(expectDefined((await getHistorySummary({ client: member.client, path: { id: league.id } })).data)).summary;
     expect(summary.years.map((row) => [row.year, row.isOver, row.champions.length, row.cups.map((cup) => [cup.name, cup.status, cup.contestsCounted, cup.winners.length])])).toEqual([
-      [SEASON, true, 1, [[`${SEASON} World Marathon Majors (men) Season Cup`, CupStatus.CROWNED, 3, 1]]],
+      [SEASON, true, 1, [[`${SEASON} ${MAJORS} Season Cup`, CupStatus.CROWNED, 3, 1]]],
     ]);
     expect(summary.tiles.map((tile) => [tile.tile, tile.count, tile.squads.length])).toEqual([
       [SummaryTile.MOST_CHAMPIONSHIPS, 1, 1],
@@ -490,7 +435,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       standing: { squadId: memberSquadId, displayPosition: '1', points: 250, movement: null, played: 3 },
     });
     expect(thisYear.cups.map((row) => [row.name, row.status, row.standing.displayPosition, row.squadCount, row.standing.points, row.standing.trophy])).toEqual([
-      [`${SEASON} World Marathon Majors (men) Season Cup`, CupStatus.CROWNED, '1', 2, 250, CupTrophy.CHAMPION],
+      [`${SEASON} ${MAJORS} Season Cup`, CupStatus.CROWNED, '1', 2, 250, CupTrophy.CHAMPION],
     ]);
     const history = SquadHistoryResponseSchema.parse(expectDefined((await getSquadHistory({
       client: member.client,
@@ -501,7 +446,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     // The year's championship and the crowned cup are both on the shelf.
     expect(history.trophies.map((row) => [row.kind, row.year, row.trophy, row.name])).toEqual([
       [TrophyKind.CHAMPIONSHIP, SEASON, CupTrophy.CHAMPION, `${SEASON} Harriers Shield`],
-      [TrophyKind.CUP, SEASON, CupTrophy.CHAMPION, `${SEASON} World Marathon Majors (men) Season Cup`],
+      [TrophyKind.CUP, SEASON, CupTrophy.CHAMPION, `${SEASON} ${MAJORS} Season Cup`],
     ]);
     const unknownSquad = await getSquadYear({ throwOnError: false, client: member.client, path: { id: league.id, squadId: randomUUID() }, query: { year } });
     expect(unknownSquad.response?.status).toBe(404);
@@ -513,13 +458,21 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     const shape = (trophies: Awaited<ReturnType<typeof perpetual>>) => trophies.map((row) => [row.name, row.contestType, row.plates.map((plate) => [plate.seasonName, plate.winners.map((squad) => squad.squadId === memberSquadId)])]);
     // Each race's slot awards no trophy until its definition says so: the reference data's fact, set here.
     expect(await perpetual()).toEqual([]);
-    await getFunctionalPrisma().sportLeagueCompetitionSlot.update({
-      where: { sportLeagueId_key: { sportLeagueId: majorsMen.id, key: `HARBOUR_${RUN_KEY}` } },
+    await db.sportLeagueCompetitionSlot.update({
+      where: { sportLeagueId_key: { sportLeagueId: majors.sportLeagueId, key: races.slotKeyOf('harbour') } },
       data: { awardsTrophy: true },
     });
     expect(shape(await perpetual())).toEqual([[`Harbour Marathon ${RUN} ${tieredTemplate.name}`, ContestType.TIERED, [[String(SEASON), [true]]]]]);
-    const harbourAgain = await releaseRace('Harbour Marathon', 'HARBOUR', `${String(SEASON + 1)}-04-18T13:30:00.000Z`, SEASON + 1);
-    const harbourAgainContest = await runContest(harbourAgain, `Harbour Picks again ${RUN}`, { Kiplimo: 1, Kipruto: 2, Tola: 3, Abdi: 4, Lemma: 5 });
+    // The next Season's Harbour Marathon is run in the same slot definition, as the same race is each year.
+    await inCurrentSeason(majors.sportLeagueId, SEASON + 1);
+    const nextSeasonId = expectDefined((await db.sportLeague.findUniqueOrThrow({ where: { id: majors.sportLeagueId }, select: { currentSeasonId: true } })).currentSeasonId ?? undefined);
+    const nextYear = await raceSeason(db, { ...majors, seasonId: nextSeasonId, providerSeasonId: `${majors.providerSeasonId}-next` }, [
+      { externalId: 'harbour-again', name: `Harbour Marathon ${RUN}`, day: 0, field: runners, finish: ['Kiplimo', 'Kipruto', 'Tola', 'Abdi', 'Lemma'], slotKey: races.slotKeyOf('harbour') },
+    ]);
+    await nextYear.load(a);
+    const harbourAgain = await nextYear.eventIdOf(a, 'harbour-again');
+    await releaseRace(a, harbourAgain);
+    const harbourAgainContest = await runContest(nextYear, 'harbour-again', harbourAgain, `Harbour Picks again ${RUN}`);
     // The commissioner's Tola 3rd wins the second Season; the member won the first.
     expect(shape(await perpetual())).toEqual([[`Harbour Marathon ${RUN} ${tieredTemplate.name}`, ContestType.TIERED, [
       [String(SEASON + 1), [false]],
@@ -532,7 +485,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       path: { id: league.id, squadId: memberSquadId },
     })).data)).sportLeagues;
     expect(recurring.map((row) => [row.sportLeagueId, row.recurringContests.map((contest) => contest.name)])).toEqual([
-      [majorsMen.id, [`Harbour Marathon ${RUN} ${tieredTemplate.name}`]],
+      [majors.sportLeagueId, [`Harbour Marathon ${RUN} ${tieredTemplate.name}`]],
     ]);
     const seasons = expectDefined(expectDefined(recurring[0]).recurringContests[0]).seasons;
     expect(seasons.map((season) => [season.seasonName, season.finishes.map((finish) => finish.contestId)])).toEqual([

@@ -10,7 +10,7 @@
  */
 import type { PrismaClient } from '@prisma/client';
 import type { Client } from '@poolmaster/contract/sdk';
-import { finishPositionDocuments, type FinishPositionEvent, type FinishPositionRunner, type SendRow } from '@poolmaster/test-data-documents';
+import { finishPositionDocuments, playedThrough, type FinishPositionEvent, type FinishPositionRunner, type SendRow } from '@poolmaster/test-data-documents';
 import { unmappedSlotFor } from './sync-slots';
 import { loadedEventId, sendTestData, testDataCalendar, testDataSetOf, type TestDataLeague } from './test-data-league';
 
@@ -20,8 +20,20 @@ const RACE_SESSION = 'Race';
 /** A runner of a described race: the provider's id for them and the name they load with. */
 export type DescribedRunner = { readonly externalId: string; readonly name: string };
 
-/** A race a suite describes: its id in the documents, its name, the day after the Season's first it is run on, and its field in ranking order. */
-export type DescribedRace = { readonly externalId: string; readonly name: string; readonly day: number; readonly field: readonly DescribedRunner[] };
+/**
+ * A race a suite describes: its id in the documents, its name, the day after the Season's first it
+ * is run on, and its field in ranking order. Its runners finish in ranking order unless `finish`
+ * names them (by id) in the order they finish. It is run in a slot definition of its own unless
+ * `slotKey` names one the league has, as the same race is run each year.
+ */
+export type DescribedRace = {
+  readonly externalId: string;
+  readonly name: string;
+  readonly day: number;
+  readonly field: readonly DescribedRunner[];
+  readonly finish?: readonly string[];
+  readonly slotKey?: string;
+};
 
 export type TestRaceSeason = {
   readonly league: TestDataLeague;
@@ -31,6 +43,10 @@ export type TestRaceSeason = {
   eventIdOf(client: Client, externalId: string): Promise<string>;
   /** When the race starts, where the sender moves it to. */
   startsAt(externalId: string): Date;
+  /** The key of the slot definition the race is run in. */
+  slotKeyOf(externalId: string): string;
+  /** Sends the Season as it stands the day after the race: its result, and every earlier race's, loads. */
+  playThrough(client: Client, externalId: string): Promise<SendRow[]>;
   /** Sends the race's field again with `runners` added at its end, the way a feed reports a late entrant. */
   restateField(client: Client, externalId: string, runners: readonly DescribedRunner[]): Promise<SendRow[]>;
 };
@@ -40,11 +56,21 @@ export async function raceSeason(database: PrismaClient, league: TestDataLeague,
   const calendar = testDataCalendar();
   const slotKeys = new Map<string, string>();
   for (const race of races) {
-    const { key } = await unmappedSlotFor(database, { sportLeagueId: league.sportLeagueId, seasonIds: [league.seasonId] });
-    slotKeys.set(race.externalId, key);
+    slotKeys.set(race.externalId, race.slotKey ?? (await unmappedSlotFor(database, { sportLeagueId: league.sportLeagueId, seasonIds: [league.seasonId] })).key);
   }
   const fields = new Map(races.map((race) => [race.externalId, [...race.field]]));
-  const runnerOf = (runner: DescribedRunner, index: number): FinishPositionRunner => ({ externalId: runner.externalId, name: runner.name, ranking: index + 1, result: { status: 'FINISHED', position: index + 1 } });
+  const placeOf = (race: DescribedRace, runner: DescribedRunner, ranking: number) => {
+    if (race.finish === undefined) return ranking;
+    const place = race.finish.indexOf(runner.externalId);
+    if (place === -1) throw new Error(`${race.externalId}: its finish names no place for "${runner.externalId}"`);
+    return place + 1;
+  };
+  const runnerOf = (race: DescribedRace) => (runner: DescribedRunner, index: number): FinishPositionRunner => ({ externalId: runner.externalId, name: runner.name, ranking: index + 1, result: { status: 'FINISHED', position: placeOf(race, runner, index + 1) } });
+  const raceOf = (externalId: string) => {
+    const race = races.find((each) => each.externalId === externalId);
+    if (race === undefined) throw new Error(`The Season describes no race "${externalId}"`);
+    return race;
+  };
   const eventOf = (race: DescribedRace): FinishPositionEvent => ({
     externalId: race.externalId,
     name: race.name,
@@ -52,17 +78,21 @@ export async function raceSeason(database: PrismaClient, league: TestDataLeague,
     startDay: calendar.day(race.day),
     endDay: calendar.day(race.day),
     startsAt: calendar.at(race.day, 18),
-    field: (fields.get(race.externalId) ?? []).map(runnerOf),
+    field: (fields.get(race.externalId) ?? []).map(runnerOf(race)),
   });
   const set = () => testDataSetOf(league, finishPositionDocuments({ source: league.source, providerSeasonId: league.providerSeasonId, sessionType: RACE_SESSION, events: races.map(eventOf) }));
   return {
     league,
     load: (client) => sendTestData(client, set(), calendar),
     eventIdOf: (client, externalId) => loadedEventId(client, league, externalId),
-    startsAt: (externalId) => {
-      const race = races.find((each) => each.externalId === externalId);
-      if (race === undefined) throw new Error(`The Season describes no race "${externalId}"`);
-      return calendar.moved(calendar.at(race.day, 18));
+    startsAt: (externalId) => calendar.moved(calendar.at(raceOf(externalId).day, 18)),
+    slotKeyOf: (externalId) => slotKeys.get(raceOf(externalId).externalId) ?? '',
+    playThrough: (client, externalId) => {
+      // The race has started by the feed's word: every race through it is restated as started a
+      // moment ago, by the package's one function for it, and the sender's clock is the day after.
+      const { day } = raceOf(externalId);
+      const started = playedThrough(set(), { through: calendar.at(day, 18), offset: calendar.offset, startedAt: new Date(Date.now() - 60_000) });
+      return sendTestData(client, started, calendar, calendar.at(day + 1, 12));
     },
     restateField: (client, externalId, runners) => {
       const field = fields.get(externalId);

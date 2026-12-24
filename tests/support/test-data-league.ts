@@ -70,8 +70,8 @@ export type TestDataLeague = {
 const added: TestDataLeague[] = [];
 
 /** A league of the test's own that plays as its sport's leagues do, with a provider league code no other run's league has. */
-export async function testDataLeague(database: PrismaClient, input: { sport: Sport; name: string; timeZone?: string }): Promise<TestDataLeague> {
-  const { id } = await insertTestSportLeague(database, { sport: input.sport, name: input.name, timeZone: input.timeZone ?? 'UTC' });
+export async function testDataLeague(database: PrismaClient, input: { sport: Sport; name: string; timeZone?: string; championshipYear?: number }): Promise<TestDataLeague> {
+  const { id } = await insertTestSportLeague(database, { sport: input.sport, name: input.name, timeZone: input.timeZone ?? 'UTC', ...(input.championshipYear !== undefined && { championshipYear: input.championshipYear }) });
   const { urlSegment, currentSeasonId } = await database.sportLeague.findUniqueOrThrow({ where: { id }, select: { urlSegment: true, currentSeasonId: true } });
   if (currentSeasonId === null) throw new Error(`${input.name} has no current Season`);
   const code = `test-${randomUUID().slice(0, 13)}`;
