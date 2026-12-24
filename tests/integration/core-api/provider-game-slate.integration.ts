@@ -842,6 +842,19 @@ describe('Provider game slate (#1728)', () => {
       expect(await leagueCount()).toBe(before);
     });
 
+    it('raises nothing while the provider lists a ready reseeded round in part, each game it lists paired as the reseed pairs it, and places nothing until it lists the rest', async () => {
+      const { event, externalId, game, wildCard, seedRow, providerGames, divisionalKickoff } = await reseededPlayoff();
+      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [...wildCard, game('d1', 2, 1, 6, divisionalKickoff)] });
+      expect((await matchesOf(event.id)).slice(3, 5)).toEqual([[1, seedRow(1), null, null], [2, null, null, null]]);
+      expect(await unplacedFindings(event.id)).toEqual([]);
+    });
+
+    it('opens the finding for the one game of a ready reseeded round the provider lists in part when that game is paired differently from the reseed', async () => {
+      const { event, externalId, game, wildCard, providerGames, divisionalKickoff } = await reseededPlayoff();
+      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [...wildCard, game('d1', 2, 1, 4, divisionalKickoff)] });
+      expect(await unplacedFindings(event.id)).toEqual([[ProviderSyncFindingStatus.OPEN, ProviderSyncFindingSeverity.WARNING]]);
+    });
+
     it('opens the finding for a game whose teams no match of its round pairs once every match has its teams, and resolves it once the provider corrects the game', async () => {
       const { event, externalId, game, wildCard, providerGames } = await reseededPlayoff();
       const sync = (games: ProviderScheduledGame[]) => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });

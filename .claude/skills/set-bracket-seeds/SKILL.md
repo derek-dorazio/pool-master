@@ -174,8 +174,10 @@ is on the field) and a `reason`. The field sync resolves the finding once that l
 - `RESEED_PAIRED_DIFFERENTLY` or `FITS_NO_MATCH`: the feed pairs the teams differently from the
   bracket. Check the league's published bracket. Where the bracket is wrong, its seats or results
   are, so correct those through their own routes, and the next field sync places the round. Where
-  the feed is wrong, wait for its correction. No route places a fed round by hand, so raise a
-  disagreement that lasts with the owner rather than working around it.
+  the feed is wrong, wait for its correction; on a league whose provider is the loaded test data
+  documents, the correction is a FIELD document that lists the games as they are, loaded through
+  the API. No route places a fed round by hand, so raise a disagreement that lasts with the owner
+  rather than working around it.
 
 ## Traps
 

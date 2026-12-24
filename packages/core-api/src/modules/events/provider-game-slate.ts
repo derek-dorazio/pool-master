@@ -462,8 +462,9 @@ export class ProviderGameSlateService {
    * sport and bracket.
    * - A game whose slot plays several rounds and which names none: ROUND_NOT_STATED (#3653).
    * - Once released: a game of a reseeded round whose round before is final, which the provider
-   *   pairs differently from the reseed: RESEED_PAIRED_DIFFERENTLY. A round the reseed and the
-   *   provider pair alike is not unplaced: the next field sync places it.
+   *   pairs differently from the reseed: RESEED_PAIRED_DIFFERENTLY. A game the reseed pairs alike is
+   *   not unplaced, whether or not the provider lists the rest of its round yet: a sync places the
+   *   round once it lists every game.
    * - Once released: a game of a round whose matches all have their teams, which no match of the
    *   round pairs: FITS_NO_MATCH.
    * A game of a round still waiting on the round before, a draft's (its bracket loads whole), a
@@ -490,12 +491,11 @@ export class ProviderGameSlateService {
       if (!open) unplaced.push(unplacedOf(entry, games, UnplacedProviderGameReason.FITS_NO_MATCH));
       else if (reseeded.has(entry.roundNumber) && roundPlacementBlocker(stored, entry.roundNumber) === null) reseedWaiting.set(entry.roundNumber, [...(reseedWaiting.get(entry.roundNumber) ?? []), entry]);
     }
+    // Only a provider pair the reseed does not make is unplaced: a round the provider lists in part,
+    // each game as the reseed pairs it, waits for the rest of its games, as the slate does.
     for (const [roundNumber, entries] of reseedWaiting) {
-      const round = stored.filter((match) => match.roundNumber === roundNumber);
-      const proposal = await this.deps.bracket.proposeRoundMatchups(event.id, roundNumber);
-      const providerPairs = new Set(slate.filter((entry) => entry.roundNumber === roundNumber).map(pairKey));
-      const pairsAlike = providerPairs.size === round.length && proposal.every((matchup) => providerPairs.has(pairKey(matchup)));
-      if (!pairsAlike) unplaced.push(...entries.map((entry) => unplacedOf(entry, games, UnplacedProviderGameReason.RESEED_PAIRED_DIFFERENTLY)));
+      const proposed = new Set((await this.deps.bracket.proposeRoundMatchups(event.id, roundNumber)).map(pairKey));
+      unplaced.push(...entries.filter((entry) => !proposed.has(pairKey(entry))).map((entry) => unplacedOf(entry, games, UnplacedProviderGameReason.RESEED_PAIRED_DIFFERENTLY)));
     }
     return [...notStated, ...unplaced];
   }
