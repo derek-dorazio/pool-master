@@ -8,7 +8,7 @@ import { StartPrecision } from '@poolmaster/shared/domain';
 import { expect } from '@jest/globals';
 import { bracketFromSeats, PlayInLinkTargetKind, SlotKind, type PlayInLink } from '@poolmaster/shared/domain';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
-import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -118,7 +118,7 @@ describe('postseason bracket seats (migration 034500)', () => {
     const prisma = getPrisma();
     const definition = await prisma.sportLeagueCompetitionSlot.findUniqueOrThrow({ where: { sportLeagueId_key: { sportLeagueId: LEAGUES.mlb, key: 'QUARTERFINAL' } }, select: { id: true } });
     const season = await prisma.sportLeagueSeasonCompetitionSlot.findFirstOrThrow({ where: { sportLeagueCompetitionSlotId: definition.id }, select: { sportLeagueSeasonId: true } });
-    const created = await new PrismaSportLeagueSeasonRepository(prisma).createTestSlot({
+    const created = await new PrismaSportLeagueSeasonRepository(getAppPrisma()).createTestSlot({
       sportLeagueId: LEAGUES.mlb, sportLeagueSeasonId: season.sportLeagueSeasonId, slotDefinitionId: definition.id, label: 'Bracket seats', start: { at: new Date('2026-10-01T00:00:00.000Z'), precision: StartPrecision.DATE_TIME }, end: null,
     });
     if (created.outcome !== 'CREATED') throw new Error(`Expected CREATED, got ${created.outcome}`);

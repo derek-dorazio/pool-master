@@ -1342,10 +1342,58 @@ Integration tests share a single Postgres database and run serially (`maxWorkers
 - **No test depends on today's date.** Build events with start dates relative to the clock the
   test runs on (or a clock it controls), never fixed calendar dates that a later run outlives.
   A seeded season is moved relative to the run day for the same reason.
-- **Two clients.** `getPrisma()` is the tests' own: seeds, reads that check what was written,
-  cleanup. A repository, adapter or service the test builds takes `getAppPrisma()`, the client
-  the app runs on, so the missing-index check plans its statements (`model-change-rules.md`
-  *Indexes Follow The Reads And The Foreign Keys*).
+- **Two clients.** `getPrisma()` is the tests' own: seeds written straight to a table, reads
+  that check what was written, cleanup. A repository, adapter or service the test builds takes
+  the app's client, so the missing-index check plans its statements (`model-change-rules.md`
+  *Indexes Follow The Reads And The Foreign Keys*) and its writes meet the guard the app's meet.
+  The types hold it: an adapter takes `AppDatabase`, which only `unitOfWorkClient` makes
+  (`architecture-rules.md` §5 *What shares a transaction*), so the plain client does not compile
+  there. A test gets one from `getAppPrisma()`; a shared support file that holds a plain client,
+  from `appClientOver(prisma)` or `adaptersOver(prisma)` (`tests/support/adapters-over.ts`); a
+  unit test over a Prisma double, from `asAppClient(double)`.
+
+### A test writes as its real caller does
+
+The app's client refuses a write outside a unit of work, in a test as in the app (#3697). A
+test never switches that off; it gives the write the unit its real caller has.
+
+- **A service or job called directly** runs as the route or job that calls it: `asWriteRoute`,
+  `asWriteRouteCalls(service)` for every method of one, `asJobUnit` for a job's write. A builder
+  in `tests/integration/helpers.ts` wraps what it builds as its real caller does, so a test that
+  takes its service from a builder writes nothing extra.
+- **A repository test** wraps once in its set-up, not at each call:
+  `eachCallAsWriteRoute(repository, [...the methods that write])`.
+- **A shared seed helper** that writes through a repository wraps that write in
+  `seedUnit(prisma, …)`. One that is handed a repository, and so cannot know its client, is
+  wrapped by the caller that built the repository.
+- **Code that starts its own work is tested through its starter.** A sweep runs through
+  `LockedSweep` and its scheduler, a job through the runner or `fetchThenWrite` and `inParts`, a
+  watch through its own start, each given a real `PrismaUnitOfWork` over the app's client. A
+  pass-through unit of work is for fakes only: over the app's client it opens nothing, and the
+  first write is refused.
+- **A second writer in a race stands outside the first writer's unit.** A unit of work is found
+  by the async call chain, not by the client, so a write made from inside another writer's unit
+  joins it. A test that interrupts one writer with another runs the other in
+  `outsideUnitOfWork(…)`.
+- **A unit test over a Prisma double opens its unit over the same double.** The app has one
+  client, so inside a unit every adapter's call runs on that unit's transaction:
+  `asAppClient(withUnitOfWork(double))` for the adapters, and `viaJobUnitOfWorkOver(client)` or
+  `inUnitOfWorkOver(client, …)` for the unit.
+
+### A refused write fails its test
+
+The app's client reports a write it refuses before it throws (`unitOfWork.writeOutside`, to the
+unit of work's one log sink), so a `catch` in the app cannot hide it (#3697). The integration
+suite's shared set-up (`tests/integration/refused-write-collector.ts`, in `setupFilesAfterEnv`)
+listens on that sink, whoever names it, and fails the test during which a write was refused,
+naming the model, the operation and the stack. No file opts in and none can opt out. A refusal
+fired by work that outlives its test (a timer, a queued callback) stays listed until the next
+test ends, which then fails, or until the file ends, which fails the file.
+
+`expectingRefusedWrite({ model, operation }, work)` is for a test of the guard itself, and only
+that: it takes the one refusal named off the list and fails on any other, a second one, or none.
+Using it anywhere else, to get a test past a write that lacks its unit of work, is a review
+rejection: the write is given its caller's unit instead.
 
 ### Cleanup Pattern
 

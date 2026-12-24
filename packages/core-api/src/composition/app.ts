@@ -5,7 +5,6 @@
  * runner and the schedulers; the integration tests call it with their own edges, so the app a test
  * drives is the app that ships.
  */
-import { type PrismaClient } from '@prisma/client';
 
 // Core plugins
 import { healthPlugin } from '../plugins/health';
@@ -17,7 +16,7 @@ import { etagPlugin } from '../plugins/etag-support';
 import { requestLoggingContext } from '../plugins/request-logging-context';
 import { requestReadMemo } from '../plugins/request-read-memo';
 import { unitOfWorkRoutes } from '../plugins/unit-of-work';
-import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, logUnitOfWorkFailuresTo } from '../core/unit-of-work';
+import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, logUnitOfWorkFailuresTo, type AppDatabase } from '../core/unit-of-work';
 import { requestJobStart } from '../plugins/request-job-start';
 import { requestQueryUsage } from '../plugins/request-query-usage';
 import { globalErrorHandler } from '../core/error-handler';
@@ -256,7 +255,7 @@ import type { BackgroundJobHandlers } from '../modules/background-jobs';
  */
 export interface AppEdges {
   /** The app's client, for the services whose own queries #3004's B4 still has to move behind ports. */
-  readonly prisma: PrismaClient;
+  readonly prisma: AppDatabase;
   readonly now: Clock;
   readonly env: NodeJS.ProcessEnv;
   /**

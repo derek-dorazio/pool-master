@@ -23,6 +23,7 @@
  * The locks that answer a row's columns (a league's or a team's status) are not remembered: a
  * skipped one could not answer what the row holds now.
  */
+import type { Guarded } from '../core/unit-of-work';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { UserStatus, type LeaguePlan, type LeagueStatus, type SquadStatus } from '@poolmaster/shared/domain';
 import { inUnitOfWork, rememberRowLocks, RowLockStrength, rowLocksNotHeld } from '../core/unit-of-work';
@@ -31,7 +32,7 @@ import { inUnitOfWork, rememberRowLocks, RowLockStrength, rowLocksNotHeld } from
 const SPORT_EVENTS = 'sport_events';
 
 export class RowLocks {
-  constructor(private readonly client: Pick<PrismaClient, '$queryRaw' | '$executeRaw'>) {}
+  constructor(private readonly client: Pick<PrismaClient, '$queryRaw' | '$executeRaw'> & Guarded) {}
 
   /** The client inside the open unit of work; a lock taken with none open would not be held. */
   private held(): Pick<PrismaClient, '$queryRaw' | '$executeRaw'> {

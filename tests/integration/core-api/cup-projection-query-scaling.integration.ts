@@ -20,7 +20,7 @@ import { PrismaContestEntryRoundMatchPredictionRepository } from '../../../packa
 import { createContestService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { expectDefined } from '../../support/expect-defined';
 import { writePicks } from '../../support/prediction-writes';
-import { cleanupTestData, ensureSeasonCupDefinition, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationTiers, integrationEventFieldCache } from '../helpers';
+import { cleanupTestData, ensureSeasonCupDefinition, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationTiers, integrationEventFieldCache } from '../helpers';
 import { DAY, HOUR, get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { expectConstantQueries } from '../query-scaling';
@@ -31,7 +31,7 @@ import { fixtureSeasonId } from '../../support/event-edition';
 import { newScoringConfigurationId, templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import type { RandomDrawWrite } from '@poolmaster/shared/db';
-import { adaptersOver } from '../../support/adapters-over';
+import { adaptersOver, seedUnit } from '../../support/adapters-over';
 
 // No mocks.
 
@@ -148,10 +148,10 @@ function liveRosterContest(contestType: RosterType, { tied = false }: { tied?: b
     if (contestType === ContestType.RANDOM_DRAW) {
       // A deal in field order, so each team holds the golfers the read expects, recorded through
       // the draw's own writer; the deal itself shuffles.
-      await adaptersOver(prisma).contestEntryPickWriter.recordDraw({
+      await seedUnit(prisma, async () => adaptersOver(prisma).contestEntryPickWriter.recordDraw({
         contestId: contest.id, seed: `scaling-${seeded.suffix}`, fieldOrder: field.map((row) => row.id), entryOrder: entryIds,
         drawnByUserId: null, receiptsPendingContestSeasonSlotId: null, picks: dealt,
-      });
+      }));
     }
     return { contestId: contest.id, ...(await cupOf(event)) };
   };
@@ -240,7 +240,7 @@ const liveBracketContest: LiveContestSeed = async (seeded, index) => {
 /** The entry's submitted picks: the team on side `sideNumber` of each `game` to win it. */
 async function savePicks(contestEntryId: string, event: { id: string; startDate: Date }, picks: readonly { game: MatchRowWithSides; sideNumber: number }[]) {
   const { contestId } = await getPrisma().contestEntry.findUniqueOrThrow({ where: { id: contestEntryId }, select: { contestId: true } });
-  await writePicks(new PrismaContestEntryRoundMatchPredictionRepository(getPrisma()), {
+  await writePicks(new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma()), {
     contestEntryId,
     sportEventId: event.id,
     contestSeasonSlotId: await entrySlotOfEventRow(getPrisma(), contestId, event.id),
@@ -302,7 +302,7 @@ describe('live positions read together (#1315)', () => {
     const contestIds: string[] = [];
     for (const [index, seed] of seeds.entries()) contestIds.push((await seed(seeded, index)).contestId);
     const [leader, trailer] = seeded.squads.map((squad) => squad.id);
-    const contests = createContestService(integrationAdapters(getPrisma()), getApp().log, { fieldCache: integrationEventFieldCache, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
+    const contests = createContestService(integrationAdapters(getAppPrisma()), getApp().log, { fieldCache: integrationEventFieldCache, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
 
     const batched = await contests.livePositionsOfMany(contestIds);
     const each = [];

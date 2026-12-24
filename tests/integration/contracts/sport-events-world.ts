@@ -126,7 +126,7 @@ const providerLeagueIds: string[] = [];
 export async function afterSportEventsWorlds(): Promise<void> {
   await cleanupTestData();
   const prisma = getPrisma();
-  const events = integrationAdapters(prisma).sportEvents;
+  const events = integrationAdapters(getAppPrisma()).sportEvents;
   for (const { id } of await prisma.sportEvent.findMany({ where: { sportLeagueId: { in: sportLeagueIds } }, select: { id: true } })) await events.delete(id);
   await prisma.participant.deleteMany({ where: { sportLeagueId: { in: sportLeagueIds } } });
   await prisma.sportLeagueSyncProvider.deleteMany({ where: { sportLeagueId: { in: sportLeagueIds } } });

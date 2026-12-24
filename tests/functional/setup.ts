@@ -7,7 +7,7 @@ import { createClient, createConfig, type Client } from '@poolmaster/contract/sd
 import { FIXTURE_EDITION_EVENTS } from '../support/event-edition';
 import { automaticResettlesDueNow } from '../support/automatic-resettle';
 import { deleteMatchesAndOverrides } from '../support/override-held-deletes';
-import { adaptersOver } from '../support/adapters-over';
+import { adaptersOver, seedUnit } from '../support/adapters-over';
 import { systemJobRequests } from '../support/failed-jobs';
 import { closeLeagueChampionshipYearJob } from '../../packages/core-api/src/modules/championship/year-close-job-requests';
 import { activateEventContestsJob } from '../../packages/core-api/src/modules/events/event-contests-job-requests';
@@ -188,7 +188,7 @@ export async function awaitEventJobsStopped(sportEventIds: readonly string[]): P
  */
 export async function runYearEnd(leagueId: string, championshipYear: number): Promise<void> {
   const database = getFunctionalPrisma();
-  const { id } = await adaptersOver(database).backgroundJobs.enqueueReturning(closeLeagueChampionshipYearJob(systemJobRequests(database), { leagueId, championshipYear }));
+  const { id } = await seedUnit(database, async () => adaptersOver(database).backgroundJobs.enqueueReturning(closeLeagueChampionshipYearJob(systemJobRequests(database), { leagueId, championshipYear })));
   await awaitJobs(`League ${leagueId}'s ${String(championshipYear)} year end`, { id });
   const closed = await database.leagueChampionshipYear.findUnique({ where: { leagueId_championshipYear: { leagueId, championshipYear } }, select: { id: true } });
   if (closed !== null) return;

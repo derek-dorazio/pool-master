@@ -132,6 +132,20 @@ const oneByOne = new AsyncLocalStorage<string>();
 /** The plain client a `unitOfWorkClient` wraps, for starting a transaction. */
 const BASE = Symbol('unitOfWorkBase');
 
+/** The mark of the app's client. It exists only as a type: nothing can be given it but by `unitOfWorkClient`. */
+declare const GUARDED: unique symbol;
+
+/**
+ * The app's database client (#3697): the one `unitOfWorkClient` makes, which runs each call on the
+ * open unit of work and refuses a write outside one. Everything that holds a database client to
+ * write through holds this type, so a plain `PrismaClient`, which would let a stray write
+ * through, does not compile there. Only `unitOfWorkClient` produces it; nothing casts to it.
+ */
+export type AppDatabase = PrismaClient & { readonly [GUARDED]: true };
+
+/** The mark alone, for a holder of part of the app's client (the row locks' raw statements). */
+export type Guarded = Pick<AppDatabase, typeof GUARDED>;
+
 /** Model delegate methods that write. */
 const WRITE_METHODS = new Set([
   'create', 'createMany', 'createManyAndReturn',
@@ -234,6 +248,19 @@ class WriteOutsideUnitOfWorkError extends Error {
     super('A write ran outside a unit of work. Writes run only inside a write route, a job, or unitOfWork(): see rules/architecture-rules.md §5.');
     this.name = 'WriteOutsideUnitOfWorkError';
   }
+}
+
+/**
+ * Refuses a write made with no unit of work open: reports it, then throws (#3697). The report goes
+ * to the one sink (`logUnitOfWorkFailuresTo`) before the throw, in every environment, so a caller
+ * whose `catch` absorbs the error (a best-effort side effect, a sweep that must keep its timer)
+ * cannot hide it: the app logs it at error with the model, the operation and the stack, and the
+ * integration harness fails the test during which it fired.
+ */
+function refuseWrite(model: string, operation: string): never {
+  const refused = new WriteOutsideUnitOfWorkError(model, operation);
+  failureLog.error({ action: 'unitOfWork.writeOutside', err: refused }, 'A write was refused because no unit of work was open');
+  throw refused;
 }
 
 /** Whether a unit of work is open here. */
@@ -349,9 +376,13 @@ export function outsideUnitOfWork<T>(work: () => T): T {
  * throws; its `afterCommit` hooks run after the commit. Inside an open unit of work it joins it,
  * so a service that opens one can be called from a route or job that already has.
  */
-export async function unitOfWork<T>(client: PrismaClient, work: () => Promise<T>, limits: UnitOfWorkLimits): Promise<T> {
+export function unitOfWork<T>(client: AppDatabase, work: () => Promise<T>, limits: UnitOfWorkLimits): Promise<T> {
+  return unitOfWorkOn(baseOf(client), work, limits);
+}
+
+/** `unitOfWork` on the plain client the app's client wraps. */
+async function unitOfWorkOn<T>(base: PrismaClient, work: () => Promise<T>, limits: UnitOfWorkLimits): Promise<T> {
   if (scope.getStore()) return work();
-  const base = baseOf(client);
   const hooks: Array<() => void> = [];
   const ended: Array<() => void> = [];
   const kept: Array<() => Promise<unknown>> = [];
@@ -359,7 +390,7 @@ export async function unitOfWork<T>(client: PrismaClient, work: () => Promise<T>
     for (const record of kept) {
       // A record that fails is reported; the work's answer or error is still the one that goes out.
       try {
-        await unitOfWork(client, record, limits);
+        await unitOfWorkOn(base, record, limits);
       } catch (recordError) {
         failureLog.error({ action: 'unitOfWork.keptWrite.failed', err: recordError }, 'A write kept whatever the outcome failed');
       }
@@ -441,7 +472,7 @@ function readOnlyDelegate(model: string, delegate: object): object {
   return new Proxy(delegate, {
     get(target, method, receiver): unknown {
       if (typeof method === 'string' && WRITE_METHODS.has(method)) {
-        return () => { throw new WriteOutsideUnitOfWorkError(model, method); };
+        return () => refuseWrite(model, method);
       }
       return Reflect.get(target, method, receiver) as unknown;
     },
@@ -461,7 +492,8 @@ async function inOrder(operations: readonly PromiseLike<unknown>[]): Promise<unk
  * tests that seed and assert through repositories directly). `$transaction(fn)` opens a unit of
  * work, or joins the open one.
  */
-export function unitOfWorkClient(base: PrismaClient, writes: 'refuse' | 'allow'): PrismaClient {
+export function unitOfWorkClient(base: PrismaClient, writes: 'refuse' | 'allow'): AppDatabase {
+  // The one place the mark is given: the proxy below is what the type promises.
   return new Proxy(base, {
     get(target, property, receiver): unknown {
       if (property === BASE) return target;
@@ -472,7 +504,7 @@ export function unitOfWorkClient(base: PrismaClient, writes: 'refuse' | 'allow')
             const run = work as (tx: Prisma.TransactionClient) => Promise<unknown>;
             if (open) return run(open.tx);
             // The route's limits, whoever calls: no job reaches here, as each runs in its own unit.
-            return unitOfWork(target, () => run((scope.getStore() as UnitOfWorkScope).tx), {
+            return unitOfWorkOn(target, () => run((scope.getStore() as UnitOfWorkScope).tx), {
               timeoutMs: options?.timeout ?? ROUTE_UNIT_OF_WORK.timeoutMs,
               maxWaitMs: options?.maxWait ?? ROUTE_UNIT_OF_WORK.maxWaitMs,
               lockTimeoutMs: ROUTE_UNIT_OF_WORK.lockTimeoutMs,
@@ -484,7 +516,7 @@ export function unitOfWorkClient(base: PrismaClient, writes: 'refuse' | 'allow')
       }
       if (typeof property === 'string' && RAW_WRITES.has(property)) {
         if (open) return rawOn(open.tx, property);
-        if (writes === 'refuse' && oneByOne.getStore() === undefined) return () => { throw new WriteOutsideUnitOfWorkError('$raw', property); };
+        if (writes === 'refuse' && oneByOne.getStore() === undefined) return () => refuseWrite('$raw', property);
         return Reflect.get(target, property, receiver) as unknown;
       }
       if (open && (property === '$queryRaw' || property === '$queryRawUnsafe')) {
@@ -495,5 +527,5 @@ export function unitOfWorkClient(base: PrismaClient, writes: 'refuse' | 'allow')
       if (open) return Reflect.get(open.tx, property) as unknown;
       return writes === 'refuse' && oneByOne.getStore() === undefined ? readOnlyDelegate(String(property), value) : value;
     },
-  });
+  }) as AppDatabase;
 }
