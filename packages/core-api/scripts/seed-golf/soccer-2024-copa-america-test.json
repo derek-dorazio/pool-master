@@ -19,7 +19,7 @@
   "testData": true,
   "provenance": {
     "gatheredAt": "2026-10-21",
-    "gatheredBy": "load-sport-data, the 2024 Copa América knockout stage as played: the bracket, every match's score after extra time, its shoot-out and its half-time score (from the goal minutes), and each kickoff from the page's local time and UTC offset. The third-place match is left out (not part of the bracket). Home is the side Wikipedia lists first. Seeds are the knockout teams' order in the FIFA ranking at the start of the knockouts (the 20 June 2024 men's ranking, as Transfermarkt lists it). Quarter-finals level after 90 minutes went straight to penalties, without extra time. The final kicked off 82 minutes late. ESPN's scoreboards agree on every shoot-out and the final. Odds to win are made up by seed.",
+    "gatheredBy": "load-sport-data, the 2024 Copa América knockout stage as played: the bracket, every match's score after extra time, its shoot-out and its half-time score (from the goal minutes), and each kickoff from the page's local time and UTC offset. The third-place match is left out (not part of the bracket). Each team's seat is its group and place (winner or runner-up), which the format's quarterfinal seats fix (1A v 2B, 1B v 2A, 1C v 2D, 1D v 2C, #3693), from the tournament page's group tables; each match is in that seat order, the group winner on side 1. Rankings are the FIFA ranking at the start of the knockouts (the 20 June 2024 men's ranking, as Transfermarkt lists it). Quarter-finals level after 90 minutes went straight to penalties, without extra time. The final kicked off 82 minutes late. ESPN's scoreboards agree on every shoot-out and the final. Odds to win are made up by seed.",
     "sources": [
       {
         "name": "2024 Copa América knockout stage (Wikipedia)",
@@ -120,48 +120,56 @@
               "player": "copa-argentina",
               "ranking": 1,
               "seed": 1,
+              "seedGroup": "GROUP_A",
               "oddsToWin": 4.0
             },
             {
               "player": "copa-brazil",
               "ranking": 4,
               "seed": 2,
+              "seedGroup": "GROUP_D",
               "oddsToWin": 6.0
             },
             {
               "player": "copa-colombia",
               "ranking": 12,
-              "seed": 3,
+              "seed": 1,
+              "seedGroup": "GROUP_D",
               "oddsToWin": 8.0
             },
             {
               "player": "copa-uruguay",
               "ranking": 14,
-              "seed": 4,
+              "seed": 1,
+              "seedGroup": "GROUP_C",
               "oddsToWin": 10.0
             },
             {
               "player": "copa-ecuador",
               "ranking": 30,
-              "seed": 5,
+              "seed": 2,
+              "seedGroup": "GROUP_B",
               "oddsToWin": 12.0
             },
             {
               "player": "copa-panama",
               "ranking": 43,
-              "seed": 6,
+              "seed": 2,
+              "seedGroup": "GROUP_C",
               "oddsToWin": 14.0
             },
             {
               "player": "copa-canada",
               "ranking": 48,
-              "seed": 7,
+              "seed": 2,
+              "seedGroup": "GROUP_A",
               "oddsToWin": 16.0
             },
             {
               "player": "copa-venezuela",
               "ranking": 54,
-              "seed": 8,
+              "seed": 1,
+              "seedGroup": "GROUP_B",
               "oddsToWin": 18.0
             }
           ],
@@ -172,70 +180,17 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "copa-ecuador",
+                  "player": "copa-argentina",
                   "homeAway": "NONE"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "copa-argentina",
+                  "player": "copa-ecuador",
                   "homeAway": "NONE"
                 }
               ],
               "isNeutralSite": true,
               "scheduledAt": "2024-07-05T01:00:00Z",
-              "advancesTo": {
-                "roundNumber": 2,
-                "matchNumber": 1,
-                "sideNumber": 2
-              },
-              "result": {
-                "winnerSideNumber": 2,
-                "sides": [
-                  {
-                    "sideNumber": 1,
-                    "score": 1,
-                    "shootoutScore": 2
-                  },
-                  {
-                    "sideNumber": 2,
-                    "score": 1,
-                    "shootoutScore": 4
-                  }
-                ]
-              },
-              "periodScores": [
-                {
-                  "periodNumber": 1,
-                  "sides": [
-                    {
-                      "sideNumber": 1,
-                      "score": 0
-                    },
-                    {
-                      "sideNumber": 2,
-                      "score": 1
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "matchNumber": 2,
-              "roundNumber": 1,
-              "sides": [
-                {
-                  "sideNumber": 1,
-                  "player": "copa-canada",
-                  "homeAway": "NONE"
-                },
-                {
-                  "sideNumber": 2,
-                  "player": "copa-venezuela",
-                  "homeAway": "NONE"
-                }
-              ],
-              "isNeutralSite": true,
-              "scheduledAt": "2024-07-06T01:00:00Z",
               "advancesTo": {
                 "roundNumber": 2,
                 "matchNumber": 1,
@@ -252,7 +207,7 @@
                   {
                     "sideNumber": 2,
                     "score": 1,
-                    "shootoutScore": 3
+                    "shootoutScore": 2
                   }
                 ]
               },
@@ -273,17 +228,70 @@
               ]
             },
             {
+              "matchNumber": 2,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "copa-venezuela",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "copa-canada",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2024-07-06T01:00:00Z",
+              "advancesTo": {
+                "roundNumber": 2,
+                "matchNumber": 1,
+                "sideNumber": 2
+              },
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 1,
+                    "shootoutScore": 3
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1,
+                    "shootoutScore": 4
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
               "matchNumber": 3,
               "roundNumber": 1,
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "copa-brazil",
+                  "player": "copa-uruguay",
                   "homeAway": "NONE"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "copa-uruguay",
+                  "player": "copa-brazil",
                   "homeAway": "NONE"
                 }
               ],
@@ -292,20 +300,20 @@
               "advancesTo": {
                 "roundNumber": 2,
                 "matchNumber": 2,
-                "sideNumber": 2
+                "sideNumber": 1
               },
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
                     "score": 0,
-                    "shootoutScore": 2
+                    "shootoutScore": 4
                   },
                   {
                     "sideNumber": 2,
                     "score": 0,
-                    "shootoutScore": 4
+                    "shootoutScore": 2
                   }
                 ]
               },
@@ -331,12 +339,12 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "copa-panama",
+                  "player": "copa-colombia",
                   "homeAway": "NONE"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "copa-colombia",
+                  "player": "copa-panama",
                   "homeAway": "NONE"
                 }
               ],
@@ -345,18 +353,18 @@
               "advancesTo": {
                 "roundNumber": 2,
                 "matchNumber": 2,
-                "sideNumber": 1
+                "sideNumber": 2
               },
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 0
+                    "score": 5
                   },
                   {
                     "sideNumber": 2,
-                    "score": 5
+                    "score": 0
                   }
                 ]
               },
@@ -366,11 +374,11 @@
                   "sides": [
                     {
                       "sideNumber": 1,
-                      "score": 0
+                      "score": 3
                     },
                     {
                       "sideNumber": 2,
-                      "score": 3
+                      "score": 0
                     }
                   ]
                 }
@@ -396,18 +404,18 @@
               "advancesTo": {
                 "roundNumber": 3,
                 "matchNumber": 1,
-                "sideNumber": 2
+                "sideNumber": 1
               },
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 0
+                    "score": 2
                   },
                   {
                     "sideNumber": 2,
-                    "score": 2
+                    "score": 0
                   }
                 ]
               },
@@ -417,11 +425,11 @@
                   "sides": [
                     {
                       "sideNumber": 1,
-                      "score": 0
+                      "score": 1
                     },
                     {
                       "sideNumber": 2,
-                      "score": 1
+                      "score": 0
                     }
                   ]
                 }
@@ -447,18 +455,18 @@
               "advancesTo": {
                 "roundNumber": 3,
                 "matchNumber": 1,
-                "sideNumber": 1
+                "sideNumber": 2
               },
               "result": {
-                "winnerSideNumber": 1,
+                "winnerSideNumber": 2,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 1
+                    "score": 0
                   },
                   {
                     "sideNumber": 2,
-                    "score": 0
+                    "score": 1
                   }
                 ]
               },
@@ -468,11 +476,11 @@
                   "sides": [
                     {
                       "sideNumber": 1,
-                      "score": 1
+                      "score": 0
                     },
                     {
                       "sideNumber": 2,
-                      "score": 0
+                      "score": 1
                     }
                   ]
                 }
@@ -497,15 +505,15 @@
               "scheduledAt": "2024-07-15T01:22:00Z",
               "advancesTo": null,
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 0
+                    "score": 1
                   },
                   {
                     "sideNumber": 2,
-                    "score": 1
+                    "score": 0
                   }
                 ]
               },

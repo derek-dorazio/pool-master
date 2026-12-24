@@ -322,9 +322,13 @@ A playoff bracket is held in three layers, and one word belongs to each.
   because reseeding pairs by seed. An unseeded seat may also be filled by a play-in link, where a
   first round of committee-paired teams feeds seeded places (NCAA women's hockey: three first-round
   games, whose winners meet seeds 1, 3 and 2); a team from that play-in then has no seed either.
+  The seats describe the format the league plays now. A past edition played otherwise (the 2023
+  Women's World Cup paired its groups differently from 2027) can't fill them, so a competition
+  whose only test data is such an edition stays unseated until data for the current format
+  exists (#3772).
 - **The Season (copied from the format).** Each Season slot copies its seats, and each Season
   seat records the Season team holding that seed this year. A Season's yearly facts (which
-  team holds a seed, a third-placed World Cup team's group, a March Madness quarter's name, which
+  team holds a seed, a third-placed World Cup or Euro team's group, a March Madness quarter's name, which
   First Four game feeds which seat) are set on the Season rows, never on the definition.
 - **The event (the bracket being played).** Its matches and sides are built from the Season
   seats: each seated team's field row goes on the side its seat names, and every other side is

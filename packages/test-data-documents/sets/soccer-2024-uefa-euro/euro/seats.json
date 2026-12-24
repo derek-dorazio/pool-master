@@ -1,0 +1,169 @@
+[
+  {
+    "eventExternalId": "uefa-euro-2024",
+    "seats": [
+      {
+        "teamExternalId": "euro-france",
+        "seedGroupCode": "GROUP_D",
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": null
+      },
+      {
+        "teamExternalId": "euro-belgium",
+        "seedGroupCode": "GROUP_E",
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": null
+      },
+      {
+        "teamExternalId": "euro-england",
+        "seedGroupCode": "GROUP_C",
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": null
+      },
+      {
+        "teamExternalId": "euro-portugal",
+        "seedGroupCode": "GROUP_F",
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": null
+      },
+      {
+        "teamExternalId": "euro-netherlands",
+        "seedGroupCode": "GROUP_D",
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": {
+          "slotKey": "ROUND_OF_16",
+          "matchNumber": 5,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "euro-spain",
+        "seedGroupCode": "GROUP_B",
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": null
+      },
+      {
+        "teamExternalId": "euro-italy",
+        "seedGroupCode": "GROUP_B",
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": null
+      },
+      {
+        "teamExternalId": "euro-germany",
+        "seedGroupCode": "GROUP_A",
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": null
+      },
+      {
+        "teamExternalId": "euro-switzerland",
+        "seedGroupCode": "GROUP_A",
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": null
+      },
+      {
+        "teamExternalId": "euro-denmark",
+        "seedGroupCode": "GROUP_C",
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": null
+      },
+      {
+        "teamExternalId": "euro-austria",
+        "seedGroupCode": "GROUP_D",
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": null
+      },
+      {
+        "teamExternalId": "euro-turkey",
+        "seedGroupCode": "GROUP_F",
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": null
+      },
+      {
+        "teamExternalId": "euro-slovakia",
+        "seedGroupCode": "GROUP_E",
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": {
+          "slotKey": "ROUND_OF_16",
+          "matchNumber": 7,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "euro-romania",
+        "seedGroupCode": "GROUP_E",
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": null
+      },
+      {
+        "teamExternalId": "euro-slovenia",
+        "seedGroupCode": "GROUP_C",
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": {
+          "slotKey": "ROUND_OF_16",
+          "matchNumber": 3,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "euro-georgia",
+        "seedGroupCode": "GROUP_F",
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null,
+        "unseeded": null,
+        "groupSetSeat": {
+          "slotKey": "ROUND_OF_16",
+          "matchNumber": 1,
+          "sideNumber": 2
+        }
+      }
+    ],
+    "seedGroupNames": [],
+    "playInLinks": []
+  }
+]

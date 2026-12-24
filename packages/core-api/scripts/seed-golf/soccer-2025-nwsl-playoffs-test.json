@@ -19,7 +19,7 @@
   "testData": true,
   "provenance": {
     "gatheredAt": "2026-10-21",
-    "gatheredBy": "load-sport-data, the 2025 NWSL playoffs as played, from Wikipedia's season page: the top eight of the regular season on a fixed bracket, the higher seed hosting each quarterfinal and semifinal, and the championship at a neutral site (PayPal Park, San Jose). Every match's score is after extra time, with its shoot-out, and its half-time score from the goal minutes. Kickoffs are the page's Eastern and Pacific times. Seeds and rankings are the regular-season table. ESPN's scoreboards agree on the quarterfinals of 9 November and on the championship. Odds to win are made up by seed.",
+    "gatheredBy": "load-sport-data, the 2025 NWSL playoffs as played, from Wikipedia's season page: the top eight of the regular season on a fixed bracket, the higher seed hosting each quarterfinal and semifinal, and the championship at a neutral site (PayPal Park, San Jose). Every match's score is after extra time, with its shoot-out, and its half-time score from the goal minutes. Kickoffs are the page's Eastern and Pacific times. Seeds and rankings are the regular-season table, in the league-wide seed group whose seats the league's format fixes (1 v 8 and 4 v 5 in one half, 2 v 7 and 3 v 6 in the other, #3693); each match is in that seat order, the better seed, at home, on side 1. ESPN's scoreboards agree on the quarterfinals of 9 November and on the championship. Odds to win are made up by seed.",
     "sources": [
       {
         "name": "2025 NWSL season (Wikipedia)",
@@ -104,48 +104,56 @@
               "player": "nwsl-kansas-city-current",
               "ranking": 1,
               "seed": 1,
+              "seedGroup": "LEAGUE",
               "oddsToWin": 4.0
             },
             {
               "player": "nwsl-washington-spirit",
               "ranking": 2,
               "seed": 2,
+              "seedGroup": "LEAGUE",
               "oddsToWin": 6.0
             },
             {
               "player": "nwsl-portland-thorns-fc",
               "ranking": 3,
               "seed": 3,
+              "seedGroup": "LEAGUE",
               "oddsToWin": 8.0
             },
             {
               "player": "nwsl-orlando-pride",
               "ranking": 4,
               "seed": 4,
+              "seedGroup": "LEAGUE",
               "oddsToWin": 10.0
             },
             {
               "player": "nwsl-seattle-reign-fc",
               "ranking": 5,
               "seed": 5,
+              "seedGroup": "LEAGUE",
               "oddsToWin": 12.0
             },
             {
               "player": "nwsl-san-diego-wave-fc",
               "ranking": 6,
               "seed": 6,
+              "seedGroup": "LEAGUE",
               "oddsToWin": 14.0
             },
             {
               "player": "nwsl-racing-louisville-fc",
               "ranking": 7,
               "seed": 7,
+              "seedGroup": "LEAGUE",
               "oddsToWin": 16.0
             },
             {
               "player": "nwsl-gotham-fc",
               "ranking": 8,
               "seed": 8,
+              "seedGroup": "LEAGUE",
               "oddsToWin": 18.0
             }
           ],
@@ -156,34 +164,32 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "nwsl-racing-louisville-fc",
-                  "homeAway": "AWAY"
+                  "player": "nwsl-kansas-city-current",
+                  "homeAway": "HOME"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "nwsl-washington-spirit",
-                  "homeAway": "HOME"
+                  "player": "nwsl-gotham-fc",
+                  "homeAway": "AWAY"
                 }
               ],
               "isNeutralSite": false,
-              "scheduledAt": "2025-11-08T17:00:00Z",
+              "scheduledAt": "2025-11-09T17:30:00Z",
               "advancesTo": {
                 "roundNumber": 2,
                 "matchNumber": 1,
-                "sideNumber": 2
+                "sideNumber": 1
               },
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 1,
-                    "shootoutScore": 1
+                    "score": 1
                   },
                   {
                     "sideNumber": 2,
-                    "score": 1,
-                    "shootoutScore": 3
+                    "score": 2
                   }
                 ]
               },
@@ -209,32 +215,32 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "nwsl-san-diego-wave-fc",
-                  "homeAway": "AWAY"
+                  "player": "nwsl-orlando-pride",
+                  "homeAway": "HOME"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "nwsl-portland-thorns-fc",
-                  "homeAway": "HOME"
+                  "player": "nwsl-seattle-reign-fc",
+                  "homeAway": "AWAY"
                 }
               ],
               "isNeutralSite": false,
-              "scheduledAt": "2025-11-09T20:00:00Z",
+              "scheduledAt": "2025-11-08T01:00:00Z",
               "advancesTo": {
                 "roundNumber": 2,
                 "matchNumber": 1,
-                "sideNumber": 1
+                "sideNumber": 2
               },
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 0
+                    "score": 2
                   },
                   {
                     "sideNumber": 2,
-                    "score": 1
+                    "score": 0
                   }
                 ]
               },
@@ -244,7 +250,7 @@
                   "sides": [
                     {
                       "sideNumber": 1,
-                      "score": 0
+                      "score": 1
                     },
                     {
                       "sideNumber": 2,
@@ -260,32 +266,34 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "nwsl-seattle-reign-fc",
-                  "homeAway": "AWAY"
+                  "player": "nwsl-washington-spirit",
+                  "homeAway": "HOME"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "nwsl-orlando-pride",
-                  "homeAway": "HOME"
+                  "player": "nwsl-racing-louisville-fc",
+                  "homeAway": "AWAY"
                 }
               ],
               "isNeutralSite": false,
-              "scheduledAt": "2025-11-08T01:00:00Z",
+              "scheduledAt": "2025-11-08T17:00:00Z",
               "advancesTo": {
                 "roundNumber": 2,
                 "matchNumber": 2,
-                "sideNumber": 2
+                "sideNumber": 1
               },
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 0
+                    "score": 1,
+                    "shootoutScore": 3
                   },
                   {
                     "sideNumber": 2,
-                    "score": 2
+                    "score": 1,
+                    "shootoutScore": 1
                   }
                 ]
               },
@@ -299,7 +307,7 @@
                     },
                     {
                       "sideNumber": 2,
-                      "score": 1
+                      "score": 0
                     }
                   ]
                 }
@@ -311,32 +319,32 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "nwsl-gotham-fc",
-                  "homeAway": "AWAY"
+                  "player": "nwsl-portland-thorns-fc",
+                  "homeAway": "HOME"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "nwsl-kansas-city-current",
-                  "homeAway": "HOME"
+                  "player": "nwsl-san-diego-wave-fc",
+                  "homeAway": "AWAY"
                 }
               ],
               "isNeutralSite": false,
-              "scheduledAt": "2025-11-09T17:30:00Z",
+              "scheduledAt": "2025-11-09T20:00:00Z",
               "advancesTo": {
                 "roundNumber": 2,
                 "matchNumber": 2,
-                "sideNumber": 1
+                "sideNumber": 2
               },
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 2
+                    "score": 1
                   },
                   {
                     "sideNumber": 2,
-                    "score": 1
+                    "score": 0
                   }
                 ]
               },
@@ -358,57 +366,6 @@
             },
             {
               "matchNumber": 1,
-              "roundNumber": 2,
-              "sides": [
-                {
-                  "sideNumber": 1,
-                  "player": null,
-                  "homeAway": "AWAY"
-                },
-                {
-                  "sideNumber": 2,
-                  "player": null,
-                  "homeAway": "HOME"
-                }
-              ],
-              "isNeutralSite": false,
-              "scheduledAt": "2025-11-15T17:00:00Z",
-              "advancesTo": {
-                "roundNumber": 3,
-                "matchNumber": 1,
-                "sideNumber": 2
-              },
-              "result": {
-                "winnerSideNumber": 2,
-                "sides": [
-                  {
-                    "sideNumber": 1,
-                    "score": 0
-                  },
-                  {
-                    "sideNumber": 2,
-                    "score": 2
-                  }
-                ]
-              },
-              "periodScores": [
-                {
-                  "periodNumber": 1,
-                  "sides": [
-                    {
-                      "sideNumber": 1,
-                      "score": 0
-                    },
-                    {
-                      "sideNumber": 2,
-                      "score": 1
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "matchNumber": 2,
               "roundNumber": 2,
               "sides": [
                 {
@@ -449,6 +406,57 @@
                     {
                       "sideNumber": 1,
                       "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 2,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": null,
+                  "homeAway": "HOME"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": null,
+                  "homeAway": "AWAY"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2025-11-15T17:00:00Z",
+              "advancesTo": {
+                "roundNumber": 3,
+                "matchNumber": 1,
+                "sideNumber": 2
+              },
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1
                     },
                     {
                       "sideNumber": 2,

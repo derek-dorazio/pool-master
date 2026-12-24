@@ -8,7 +8,8 @@
         "conferenceCode": null,
         "seed": 1,
         "playIn": null,
-        "unseeded": null
+        "unseeded": null,
+        "groupSetSeat": null
       },
       {
         "teamExternalId": "ncaawh-wisconsin-badgers",
@@ -16,7 +17,8 @@
         "conferenceCode": null,
         "seed": 2,
         "playIn": null,
-        "unseeded": null
+        "unseeded": null,
+        "groupSetSeat": null
       },
       {
         "teamExternalId": "ncaawh-penn-state-nittany-lions",
@@ -24,7 +26,8 @@
         "conferenceCode": null,
         "seed": 3,
         "playIn": null,
-        "unseeded": null
+        "unseeded": null,
+        "groupSetSeat": null
       },
       {
         "teamExternalId": "ncaawh-minnesota-golden-gophers",
@@ -32,7 +35,8 @@
         "conferenceCode": null,
         "seed": 4,
         "playIn": null,
-        "unseeded": null
+        "unseeded": null,
+        "groupSetSeat": null
       },
       {
         "teamExternalId": "ncaawh-northeastern-huskies",
@@ -40,7 +44,8 @@
         "conferenceCode": null,
         "seed": 5,
         "playIn": null,
-        "unseeded": null
+        "unseeded": null,
+        "groupSetSeat": null
       },
       {
         "teamExternalId": "ncaawh-minnesota-duluth-bulldogs",
@@ -51,7 +56,8 @@
           "matchNumber": 1,
           "sideNumber": 1
         },
-        "unseeded": null
+        "unseeded": null,
+        "groupSetSeat": null
       },
       {
         "teamExternalId": "ncaawh-yale-bulldogs",
@@ -62,7 +68,8 @@
           "matchNumber": 1,
           "sideNumber": 2
         },
-        "unseeded": null
+        "unseeded": null,
+        "groupSetSeat": null
       },
       {
         "teamExternalId": "ncaawh-princeton-tigers",
@@ -73,7 +80,8 @@
           "matchNumber": 2,
           "sideNumber": 1
         },
-        "unseeded": null
+        "unseeded": null,
+        "groupSetSeat": null
       },
       {
         "teamExternalId": "ncaawh-uconn-huskies",
@@ -84,7 +92,8 @@
           "matchNumber": 2,
           "sideNumber": 2
         },
-        "unseeded": null
+        "unseeded": null,
+        "groupSetSeat": null
       },
       {
         "teamExternalId": "ncaawh-franklin-pierce-ravens",
@@ -95,7 +104,8 @@
           "matchNumber": 3,
           "sideNumber": 1
         },
-        "unseeded": null
+        "unseeded": null,
+        "groupSetSeat": null
       },
       {
         "teamExternalId": "ncaawh-quinnipiac-bobcats",
@@ -106,7 +116,8 @@
           "matchNumber": 3,
           "sideNumber": 2
         },
-        "unseeded": null
+        "unseeded": null,
+        "groupSetSeat": null
       }
     ],
     "seedGroupNames": [],
