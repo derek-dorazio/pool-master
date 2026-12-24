@@ -1,47 +1,6 @@
--- #3857: MLS is switched on with a BALLDONTLIE regular-season sync and gets the Premier League's
--- regular-season contests on its 34 matchweeks (the owner, 2026-12-24): a matchweek pick'em,
--- straight up and confidence, and a Last Man Standing survivor. No survivor runs into the playoffs;
--- the league's playoff templates stay as they are.
---
--- The vendor serves MLS in the Premier League's shape (/mls/v1, matches numbered by round_number),
--- so its provider league row takes the Premier League row's timing values, and each WEEK slot is
--- the feed's regular-season round of its number, as the Premier League's are. The postseason slots
--- get no feed place here: how the feed numbers MLS playoff matches is not yet recorded, and a match
--- the feed names no place for is raised and confirmed as for any league (GAMES_UNPLACED).
---
--- No sync selection is written: as for every fed league in the reference data, a site's MLS syncs
--- read nothing until a root admin selects a provider, or the test data sender selects its own.
-
-INSERT INTO provider_leagues (id, provider_id, code, name, sport_id, webhook_event_set, quiet_after_minutes, typical_game_minutes, stat_correction_hours, playoff_seeds, is_enabled, poll_rank_count, final_box_score_wait_minutes, created_at, updated_at)
-SELECT gen_random_uuid(), shape.provider_id, 'mls', 'MLS', league.sport_id, shape.webhook_event_set, shape.quiet_after_minutes, shape.typical_game_minutes, shape.stat_correction_hours, 'NOT_SENT', true, NULL, shape.final_box_score_wait_minutes, now(), now()
-FROM sport_leagues league
-JOIN provider_leagues shape ON shape.code = 'epl' AND shape.provider_id = (SELECT id FROM providers WHERE code = 'BALLDONTLIE')
-WHERE league.url_segment = 'mls';
-
-INSERT INTO sport_league_provider_mappings (id, sport_league_id, provider_league_id, created_at, updated_at)
-SELECT gen_random_uuid(), league.id, provider_league.id, now(), now()
-FROM sport_leagues league
-JOIN provider_leagues provider_league ON provider_league.code = 'mls' AND provider_league.provider_id = (SELECT id FROM providers WHERE code = 'BALLDONTLIE')
-WHERE league.url_segment = 'mls';
-
--- Each matchweek is the feed's regular-season round of the same number.
-INSERT INTO sport_league_competition_slot_provider_mappings (id, sport_league_id, sport_league_competition_slot_id, sport_league_provider_mapping_id, match_type, provider_value, provider_season_type, provider_place, created_at, updated_at)
-SELECT gen_random_uuid(), league.id, slot.id, mapping.id, 'SEASON_PLACE', NULL, 'REGULAR_SEASON', slot.week_number, now(), now()
-FROM sport_leagues league
-JOIN sport_league_provider_mappings mapping ON mapping.sport_league_id = league.id
-JOIN provider_leagues provider_league ON provider_league.id = mapping.provider_league_id AND provider_league.code = 'mls'
-JOIN sport_league_competitions competition ON competition.sport_league_id = league.id AND competition.code = 'REGULAR'
-JOIN sport_league_competition_slots slot ON slot.sport_league_competition_id = competition.id AND slot.slot_kind = 'WEEK'
-WHERE league.url_segment = 'mls';
-
--- The vendor names an MLS season by its year, which is the Season's championship year.
-INSERT INTO sport_league_season_provider_mappings (id, sport_league_id, sport_league_season_id, sport_league_provider_mapping_id, provider_season_id, created_at, updated_at)
-SELECT gen_random_uuid(), league.id, season.id, mapping.id, season.championship_year::text, now(), now()
-FROM sport_leagues league
-JOIN sport_league_provider_mappings mapping ON mapping.sport_league_id = league.id
-JOIN provider_leagues provider_league ON provider_league.id = mapping.provider_league_id AND provider_league.code = 'mls'
-JOIN sport_league_seasons season ON season.sport_league_id = league.id
-WHERE league.url_segment = 'mls';
+-- #3857: MLS gets the Premier League's regular-season contests on its 34 matchweeks (the owner,
+-- 2026-12-24): a matchweek pick'em, straight up and confidence, and a Last Man Standing survivor.
+-- No survivor runs into the playoffs; the league's playoff templates stay as they are.
 
 -- A synced league's one-event competition names the event its sync makes (#2442): the playoffs
 -- take the name the league's test data already gives them.
@@ -49,8 +8,6 @@ UPDATE sport_league_competitions competition
 SET name = 'MLS Cup Playoffs', updated_at = now()
 FROM sport_leagues league
 WHERE league.id = competition.sport_league_id AND league.url_segment = 'mls' AND competition.code = 'POSTSEASON';
-
-UPDATE sport_leagues SET is_active = true, updated_at = now() WHERE url_segment = 'mls';
 
 -- The three regular-season templates, each the Premier League's of the same kind with MLS's key
 -- and words. They lead the league's list, as the regular season comes first in its Season.

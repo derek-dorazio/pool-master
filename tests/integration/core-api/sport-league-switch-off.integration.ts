@@ -69,17 +69,17 @@ describe('Sport leagues with no data provider', () => {
 
 /**
  * The active leagues no provider feeds, switched off by id (#2072). The names are for the reader;
- * the rows are found by the ids the baseline reference data gave them. MLS left this list when its
- * BALLDONTLIE feed was mapped (#3857).
+ * the rows are found by the ids the baseline reference data gave them.
  */
 const FEEDLESS_SWITCHED_OFF: Record<string, string> = {
   'c4d2cda5-f6df-4156-8fc2-26bfb5b3352d': 'LPGA Tour',
+  '1d4245e7-27e5-4386-bb2f-fad87ef7b8e5': 'MLS',
   '6fa88e2c-e828-40f4-9ba1-be3302e54d18': 'ATP',
   '89753830-f4b5-4c3e-8f30-8dac2465061b': 'WTA',
   '5e1930aa-989b-4b92-85f0-a3d604f4a546': 'UEFA Champions League',
 };
 describe('Active sport leagues with no feed', () => {
-  it('switches off the LPGA Tour, the ATP, the WTA and the Champions League, which no provider league maps', async () => {
+  it('switches off the LPGA Tour, MLS, the ATP, the WTA and the Champions League, which no provider league maps', async () => {
     const leagues = await getPrisma().sportLeague.findMany({
       where: { id: { in: Object.keys(FEEDLESS_SWITCHED_OFF) } },
       select: { id: true, isActive: true },
