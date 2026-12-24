@@ -3485,6 +3485,84 @@
       "key": "compareSportLeagues",
       "now": 0,
       "reason": "retired by #3222"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "REBUILD_LEADERBOARDS",
+      "now": 0,
+      "reason": "retired by #3115"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "rebuildLeaderboardsJobHandler",
+      "now": 0,
+      "reason": "retired by #3115"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "RebuildLeaderboardsJobPayload",
+      "now": 0,
+      "reason": "retired by #3115"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestLeaderboardSnapshot",
+      "now": 0,
+      "reason": "retired by #3115"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "LeaderboardRebuilds",
+      "now": 0,
+      "reason": "retired by #3115"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "JobLeaderboardRebuilds",
+      "now": 0,
+      "reason": "retired by #3115"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "LeaderboardRebuildSubject",
+      "now": 0,
+      "reason": "retired by #3115"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "LEADERBOARD_BOARD_FORMAT",
+      "now": 0,
+      "reason": "retired by #3115"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "leaderboardSnapshotOf",
+      "now": 0,
+      "reason": "retired by #3115"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toContestLeaderboardSnapshotResponse",
+      "now": 0,
+      "reason": "retired by #3115"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toBracketLeaderboardSnapshotResponse",
+      "now": 0,
+      "reason": "retired by #3115"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toPickEmLeaderboardSnapshotResponse",
+      "now": 0,
+      "reason": "retired by #3115"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toSurvivorLeaderboardSnapshotResponse",
+      "now": 0,
+      "reason": "retired by #3115"
     }
   ]
 }

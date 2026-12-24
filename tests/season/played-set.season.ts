@@ -1,9 +1,11 @@
 /**
- * A loaded head-to-head set plays to its end on a fresh site (test code, #3290, #3291): the NBA
- * playoffs set is sent as the QA load sends it and its event released, then played through its last
+ * A loaded head-to-head set plays to its end on a fresh site (test code, #3290, #3291, #3703): each
+ * set below is sent as the QA load sends it and its event released, then played through its last
  * document by `playedThrough` (each game's start restated as just past) and sent again. Every series
  * is then final, its Game 1 with the rest, from the documents alone: seated next-round games take
- * their scores in the sync that fills their sides, and nothing is read from a vendor.
+ * their scores in the sync that fills their sides, and nothing is read from a vendor. The NBA plays
+ * best-of-seven series after a play-in; MLS plays a wild card game, then best-of-three series whose
+ * drawn games go to a shoot-out, then single games.
  */
 import { join } from 'node:path';
 import { getEventBracket, listEvents, listSportLeagues } from '@poolmaster/contract/sdk';
@@ -12,26 +14,27 @@ import { must } from './harness';
 import { openFindings, SCHEDULE_AHEAD_MS } from './journey';
 import { SeasonRun } from './run';
 
-const SET = join(__dirname, '..', '..', 'packages', 'test-data-documents', 'sets', 'basketball-2026-nba-playoffs', 'nba');
+const SETS = ['basketball-2026-nba-playoffs/nba', 'soccer-2025-mls-cup-playoffs/mls'];
 
 /** What a document may answer once its set is played to the end: each is taken, or the same as one taken. */
 const TAKEN = new Set<string>([SendOutcome.LOADED, SendOutcome.UNCHANGED, SendOutcome.SUPERSEDED, SendOutcome.RELEASED]);
 
 let run: SeasonRun | undefined;
 
-afterAll(async () => {
+afterEach(async () => {
   await run?.stop();
+  run = undefined;
 });
 
-test('a loaded and released NBA playoffs set played through its last document has every series final, Game 1 with the rest, with no finding left open', async () => {
+test.each(SETS)('a loaded and released set played through its last document has every series final, Game 1 with the rest, with no finding left open (%s)', async (set) => {
   const started = await SeasonRun.start([], () => ({}));
   run = started;
-  const committed = readDocumentSet(SET);
+  const committed = readDocumentSet(join(__dirname, '..', '..', 'packages', 'test-data-documents', 'sets', ...set.split('/')));
   await sendDocumentSet(committed, { client: started.admin, now: () => new Date(), firstStartAfterMs: SCHEDULE_AHEAD_MS, release: true });
 
   const offset = await loadedOffsetOf(started.admin, committed);
   const through = committed.documents.reduce((last, { dueAt }) => (dueAt !== null && dueAt > last ? dueAt : last), '');
-  const played = playedThrough(committed, { through, offset, startedAt: new Date(Date.now() - 60_000) });
+  const played = playedThrough(committed, { through, offset, startedAt: new Date(Date.now() - 60_000), loadedAt: new Date() });
   const rows = await sendDocumentSet(played, { client: started.admin, now: () => new Date(Date.parse(through) + offset.weeks * WEEK_MS), firstStartAfterMs: 0, release: true });
   expect(rows.filter((row) => !TAKEN.has(row.outcome)).map((row) => `${row.file} ${row.kind} ${row.outcome} ${row.detail}`)).toEqual([]);
 

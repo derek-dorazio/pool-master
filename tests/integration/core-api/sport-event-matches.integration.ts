@@ -25,7 +25,7 @@ import {
   withBackgroundJobsFailing,
 } from '../helpers';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
-import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
+import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
 import { readMatchById } from '../../support/match-rows';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -772,7 +772,7 @@ describe('PrismaSportEventRoundMatchRepository.applyResult', () => {
  * `state` reads what it changes, so a rolled-back write leaves `state` as it was.
  */
 type JobCarryingWrite = (context: Awaited<ReturnType<typeof createBracketEvent>>) => Promise<{
-  write: (jobs: ReturnType<typeof eventRebuildJob>[]) => Promise<unknown>;
+  write: (jobs: ReturnType<typeof eventLiveStandingsJob>[]) => Promise<unknown>;
   state: () => Promise<unknown>;
 }>;
 
@@ -815,25 +815,25 @@ const JOB_CARRYING_WRITES: ReadonlyArray<[string, JobCarryingWrite]> = [
 
 describe('Bracket and field writes carry the event\'s leaderboard rebuild (#1466)', () => {
   const rebuildJobs = (sportEventId: string) => getPrisma().backgroundJob.findMany({
-    where: { type: BackgroundJobType.REBUILD_LEADERBOARDS, dedupeKey: eventRebuildJob(sportEventId, TEST_JOB_START).dedupeKey },
+    where: { type: BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, dedupeKey: eventLiveStandingsJob(sportEventId, TEST_JOB_START).dedupeKey },
     select: { type: true },
   });
 
-  it.each(JOB_CARRYING_WRITES)('commits the rebuild job with %s', async (_write, prepare) => {
+  it.each(JOB_CARRYING_WRITES)('commits the live standings job with %s', async (_write, prepare) => {
     const context = await createBracketEvent();
     const { write } = await prepare(context);
 
-    await write([eventRebuildJob(context.event.id, TEST_JOB_START)]);
+    await write([eventLiveStandingsJob(context.event.id, TEST_JOB_START)]);
 
-    await expect(rebuildJobs(context.event.id)).resolves.toEqual([{ type: BackgroundJobType.REBUILD_LEADERBOARDS }]);
+    await expect(rebuildJobs(context.event.id)).resolves.toEqual([{ type: BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS }]);
   });
 
-  it.each(JOB_CARRYING_WRITES)('rolls back %s when its rebuild job cannot be written, leaving what it would change as it was', async (_write, prepare) => {
+  it.each(JOB_CARRYING_WRITES)('rolls back %s when its live standings job cannot be written, leaving what it would change as it was', async (_write, prepare) => {
     const context = await createBracketEvent();
     const { write, state } = await prepare(context);
     const before = await state();
 
-    await expect(withBackgroundJobsFailing(BackgroundJobType.REBUILD_LEADERBOARDS, () => write([eventRebuildJob(context.event.id, TEST_JOB_START)]))).rejects.toThrow();
+    await expect(withBackgroundJobsFailing(BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, () => write([eventLiveStandingsJob(context.event.id, TEST_JOB_START)]))).rejects.toThrow();
 
     await expect(state()).resolves.toEqual(before);
     await expect(rebuildJobs(context.event.id)).resolves.toEqual([]);

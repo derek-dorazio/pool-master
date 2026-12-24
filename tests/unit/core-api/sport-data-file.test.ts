@@ -416,6 +416,15 @@ describe('sport data bracket', () => {
     ]);
   });
 
+  it('reads a play-in game whose event states no winner links at all, leaving them to the league\'s definition, which the loader then checks (#3695)', () => {
+    const file = playInFile();
+    const [event] = file.sportLeagues[0].events;
+    delete event.playInLinks;
+
+    const [read] = parseSportDataFile(file).sportLeagues[0].events;
+    expect([read.playInLinks, read.field.filter((entry) => entry.playIn !== undefined).map((entry) => entry.player)]).toEqual([undefined, ['ncaa-texas', 'ncaa-xavier']]);
+  });
+
   it('reads an unseeded place by slot, match and side with no seed line, and refuses one that also carries a seed, a seed group or a play-in game (#3695)', () => {
     const file = bracketFile();
     const [event] = file.sportLeagues[0].events;

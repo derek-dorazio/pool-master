@@ -11,7 +11,7 @@ import { ContestFormat } from '@poolmaster/shared/domain';
 import { sendDocumentSet, SendOutcome, type DocumentSet } from '@poolmaster/test-data-documents';
 import { loadCommittedSet, loadedBoxScoreLines, playCommittedSet, statedBoxScoreLines } from './committed-set';
 import { must } from './harness';
-import { SCHEDULE_AHEAD_MS } from './journey';
+import { openFindings, SCHEDULE_AHEAD_MS } from './journey';
 import { SeasonRun } from './run';
 
 const LIMIT_MS = 20 * 60 * 1000;
@@ -41,6 +41,8 @@ async function loadedPlayoffs(folder: string): Promise<{ committed: DocumentSet;
 /** Plays the set to its last document; each Game then holds exactly the box score lines its documents state (#2031). */
 async function playedToTheEnd(committed: DocumentSet, sportLeagueId: string): Promise<void> {
   await playCommittedSet(started().admin, committed, new Date(Date.now() - 60_000));
+  // The final's document states no half or quarter scores, which its squares slot needs (#3758): the one finding a played set leaves.
+  expect((await openFindings(started().admin)).filter((finding) => finding.sportLeague.id === sportLeagueId).map((finding) => finding.kind)).toEqual(['PERIOD_SCORES_DISAGREE']);
   expect(await loadedBoxScoreLines(sportLeagueId)).toEqual(statedBoxScoreLines(committed));
 }
 

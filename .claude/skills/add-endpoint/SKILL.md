@@ -53,9 +53,6 @@ Contract Documentation Checklist you run before calling the work done.
   certain way because the owner decided it says so in its `description`. The next scan then
   does not report it as dead or wrong (`rules/workflow-rules.md` §1 *Decisions
   are written once, where the thing lives, and logged*).
-- **Changing a leaderboard response without bumping its board format.** Stored boards written
-  before the deploy then lack the new field and answer 500. See `rules/service-rules.md` §4
-  *DTOs, Mappers, and OpenAPI* (*Response Rules*).
 - **Committing generated artifacts.** `packages/contract/generated/` is ignored by git and
   built from the routes. A pull request's contract change is its route schema and DTO diff.
 
