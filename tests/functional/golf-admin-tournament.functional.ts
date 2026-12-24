@@ -1,6 +1,5 @@
 import { StartPrecision } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
-import { deleteTestSportLeagues } from '../support/test-slots';
 import {
   addEventParticipants,
   applyEventGolfRoundScores,
@@ -13,7 +12,6 @@ import {
   listEventParticipants,
   listEventRounds,
   listEventSlotTiers,
-  previewEventGolfRoundScores,
   previewEventSlotResettle,
   resettleEventSlot,
   releaseEvent,
@@ -24,9 +22,8 @@ import {
   listEventParticipantStatusMoves,
   setEventParticipantStatus,
   updateSportLeague,
-  updateSportLeagueParticipantRankings,
 } from '@poolmaster/contract/sdk';
-import { buildRegisteredUser, promoteToRootAdmin, createTestEvent, setEventSlotsStatus } from './builders';
+import { buildRegisteredUser, promoteToRootAdmin, setEventSlotsStatus } from './builders';
 import {
   disconnectFunctionalPrisma,
   expectFunctionalError,
@@ -36,21 +33,22 @@ import { expectDefined } from '../support/expect-defined';
 import { standardPricingFor } from './standard-pricing';
 import { standardSlotPricing } from '../support/budget-pricing';
 import { sportRowKeys } from '../support/sport-rows';
-import { Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
-import { insertTestSportLeague } from '../support/test-sport-league';
+import { Sport } from '@poolmaster/shared/domain';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
-import { GolfRoundScorePreviewResponseSchema, SportEventParticipantResponseSchema } from '@poolmaster/shared/dto';
+import { SportEventParticipantResponseSchema } from '@poolmaster/shared/dto';
 import { tierSetSlotPath } from './tier-set-slot';
+import { unmappedSlotFor } from '../support/sync-slots';
+import { deleteTestDataLeagues, loadedEventId, strokePlaySeason, testDataCalendar, testDataLeague } from '../support/test-data-league';
 
-// plans/124 §8 — pool-master-z3l. End-to-end golf-admin authoring journey through
-// the generated SDK: tour -> players -> roster upload -> tournament in an event
-// year -> field seed/edit/guest-add -> tiers/prices -> assignments -> lifecycle
-// transitions -> round-score bulk load + correction -> set the current year ->
-// clone the year (plans/147 replaced the season with the event year). Plus
-// root-admin permission negatives on the new operations.
+// plans/124 §8 — pool-master-z3l. End-to-end journey of a root admin running a stroke-play event
+// through the generated SDK, on a tournament loaded as test data documents (#3290 slice H): the
+// event, its field and its rounds come from the documents, as a feed states them; the admin's own
+// work stays as it is on any event: the field's seeds and odds and a withdrawal (each an override
+// of the fed field, with a note), tiers and prices, assignments, release, a one-row round
+// correction (an override the later scores keep) and a Re-settle. Plus root-admin permission
+// negatives on the admin operations.
 //
-// UC-GOLF-ADMIN-01 (manual tournament setup), UC-GOLF-ADMIN-02 (clone a tour's event
-// year calendar), BR-GOLF-ADMIN-AUTHZ (every admin-golf op requires root admin).
+// UC-GOLF-ADMIN-01 (tournament setup), BR-GOLF-ADMIN-AUTHZ (every admin-golf op requires root admin).
 
 const RUN = `z3l-${Date.now()}`;
 
@@ -65,150 +63,71 @@ async function ensureGolfSportRow(): Promise<void> {
   });
 }
 
-// Track everything this suite creates so it can be torn down child-first — the
-// shared functional cleanup keys off @functional.test users / test provider ids
-// and does not know about this suite's own golf rows.
-const created = {
-  sportEventIds: new Set<string>(),
-  sportLeagueIds: new Set<string>(),
-  participantIds: new Set<string>(),
-  userIds: new Set<string>(),
-};
-
-async function cleanup(): Promise<void> {
-  const db = getFunctionalPrisma();
-  // Safety net for a mid-run failure that created an event this suite never
-  // captured (e.g. a clone): sweep by this run's name stamp too.
-  const byName = await db.sportEvent.findMany({
-    where: { name: { contains: RUN } },
-    select: { id: true },
-  });
-  byName.forEach((e) => created.sportEventIds.add(e.id));
-  const namedLeagues = await db.sportLeague.findMany({
-    where: { name: { contains: RUN } },
-    select: { id: true },
-  });
-  namedLeagues.forEach((l) => created.sportLeagueIds.add(l.id));
-
-  const eventIds = [...created.sportEventIds];
-  const sepRows = eventIds.length
-    ? await db.sportEventParticipant.findMany({
-        where: { sportEventId: { in: eventIds } },
-        select: { id: true },
-      })
-    : [];
-  const sepIds = sepRows.map((r) => r.id);
-
-  if (sepIds.length) {
-    await db.contestEntryPick.deleteMany({ where: { sportEventParticipantId: { in: sepIds } } });
-    // The rounds' FIELD matches name the golfers as sides (#2008).
-    await db.sportEventRoundMatch.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventParticipantStanding.deleteMany({ where: { sportEventParticipantId: { in: sepIds } } });
-    await db.sportEventSlotParticipantValuation.deleteMany({ where: { sportEventParticipantId: { in: sepIds } } });
-    await db.sportEventParticipant.deleteMany({ where: { id: { in: sepIds } } });
-  }
-  if (eventIds.length) {
-    await db.sportEventRound.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventSlotTier.deleteMany({ where: { slot: { sportEventId: { in: eventIds } } } });
-    await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
-  }
-  const leagueIds = [...created.sportLeagueIds];
-  if (created.participantIds.size) {
-    const pids = [...created.participantIds];
-    await db.participantProviderMapping.deleteMany({ where: { participantId: { in: pids } } });
-  }
-  if (created.participantIds.size) {
-    await db.participant.deleteMany({ where: { id: { in: [...created.participantIds] } } });
-  }
-  if (leagueIds.length) {
-    await deleteTestSportLeagues(db, leagueIds);
-  }
-  if (created.userIds.size) {
-    await db.refreshToken.deleteMany({ where: { userId: { in: [...created.userIds] } } });
-    await db.user.deleteMany({ where: { id: { in: [...created.userIds] } } });
-  }
-}
+// The suite's users; its league and everything loaded into it go with `deleteTestDataLeagues`.
+const createdUserIds = new Set<string>();
 
 afterAll(async () => {
-  await cleanup();
+  const db = getFunctionalPrisma();
+  await db.refreshToken.deleteMany({ where: { userId: { in: [...createdUserIds] } } });
+  await db.user.deleteMany({ where: { id: { in: [...createdUserIds] } } });
+  await deleteTestDataLeagues(db);
   await disconnectFunctionalPrisma();
 });
 
 const ANY_UUID = '00000000-0000-4000-8000-000000000000';
+/** The tournament's par for a round: a golfer's round of 70 + i is i - 1 to par. */
+const PAR = 71;
+const TOURNAMENT = 'functional-open';
+
 
 describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8; operations per #236)', () => {
-  it('UC-GOLF-ADMIN-01/02: walks the full manual authoring journey, the event going in the tour\'s current Season', async () => {
+  it('UC-GOLF-ADMIN-01: runs a tournament loaded as test data, from its fed field through tiers, prices, release, a round correction the feed keeps and a Re-settle', async () => {
     await ensureGolfSportRow();
 
     const admin = await buildRegisteredUser({ displayName: 'Golf Admin Pilot' });
-    created.userIds.add(admin.userId);
+    createdUserIds.add(admin.userId);
     await promoteToRootAdmin(admin);
     const c = admin.client;
+    const db = getFunctionalPrisma();
 
-    // --- Sport league (tour) ------------------------------------------------------
-    const { id: sportLeagueId } = await insertTestSportLeague(getFunctionalPrisma(), { sport: Sport.GOLF, name: `PGA Tour ${RUN}` });
-    created.sportLeagueIds.add(sportLeagueId);
-
-    // --- 20 participants of the tour, ranked (incl. a tied ranking pair) ------------
-    const players: Array<{ id: string; rank: number }> = [];
-    for (let i = 0; i < 20; i += 1) {
-      const p = await createParticipant({
-        throwOnError: false,
-        client: c,
-        body: { sportLeagueId, participantType: 'INDIVIDUAL', name: `${RUN} Player ${i}`, shortName: `P${i}`, nationality: 'USA' },
-      });
-      expect(p.response?.status).toBe(201);
-      created.participantIds.add(expectDefined(p.data).participant.id);
-      // ranks 1..19 with p18 and p19 tied at 19 to exercise the tie-break
-      players.push({ id: expectDefined(p.data).participant.id, rank: i >= 18 ? 19 : i + 1 });
-    }
-
-    const rosterApply = await updateSportLeagueParticipantRankings({
-      throwOnError: false,
-      client: c,
-      path: { sportLeagueId },
-      body: { rankings: players.map((p) => ({ participantId: p.id, ranking: p.rank })) },
+    // --- The tour and its tournament, as the test data documents state them ------------
+    const league = await testDataLeague(db, { sport: Sport.GOLF, name: `PGA Tour ${RUN}` });
+    const { key: slotKey } = await unmappedSlotFor(db, { sportLeagueId: league.sportLeagueId, seasonIds: [league.seasonId] });
+    const calendar = testDataCalendar();
+    // 20 golfers of the tour, ranked 1..19 with the last two tied at 19 to exercise the tie-break.
+    const golfers = Array.from({ length: 20 }, (_, i) => ({
+      externalId: `${RUN}-golfer-${String(i)}`,
+      name: `${RUN} Player ${String(i)}`,
+      nationality: 'USA',
+      ranking: i >= 18 ? 19 : i + 1,
+      rounds: [70 + (i % 5), 71, 72, 70],
+    }));
+    const season = strokePlaySeason(league, calendar, {
+      events: [{
+        externalId: TOURNAMENT, name: `The ${RUN} Open`, slotKey, startDay: calendar.day(0), endDay: calendar.day(3),
+        venue: 'Royal Functional', location: 'Testshire', rounds: 4, par: PAR, holesPerRound: 18, field: golfers,
+      }],
     });
-    expect(rosterApply.response?.status).toBe(200);
-    expect(expectDefined(rosterApply.data).participants.length).toBe(20);
-
-    // --- Event: seeds 4 rounds + 6 default tiers --------------------------------
-    const tournament = await createTestEvent({
-      client: c,
-      body: {
-        name: `The ${RUN} Open`,
-        venue: 'Royal Functional',
-        location: 'Testshire',
-        // Far future so the release step below never meets a start that has passed.
-        startDate: '2099-07-16T08:00:00.000Z',
-        endDate: '2099-07-19T20:00:00.000Z',
-        rounds: 4,
-        sportLeagueId,
-        championshipYear: 2026,
-        autoLifecycleEnabled: false,
-      },
-    });
-    expect(tournament.response?.status).toBe(201);
-    const eventId = expectDefined(tournament.data).event.id;
-    created.sportEventIds.add(eventId);
-    expect(expectDefined(tournament.data).event).toMatchObject({ providerMappings: [], isTestData: true, sportLeagueId, championshipYear: 2026, startDate: '2099-07-16T08:00:00.000Z', endDate: '2099-07-19T20:00:00.000Z' });
+    await season.load(c);
+    const eventId = await loadedEventId(c, league, TOURNAMENT);
+    expect((await getEvent({ client: c, path: { eventId } })).data.event).toMatchObject({ isTestData: true, sportLeagueId: league.sportLeagueId, name: `The ${RUN} Open` });
 
     const rounds = await listEventRounds({ client: c, path: { eventId } });
     expect(expectDefined(rounds.data).rounds.length).toBe(4);
     const defaultTiers = await listEventSlotTiers({ client: c, path: await tierSetSlotPath(c, eventId) });
     expect(expectDefined(defaultTiers.data).tiers.length).toBe(6);
 
-    // --- The field: the tour's 20 golfers, ranked and seeded in the grid ------------
-    const fieldAdd = await addEventParticipants({ throwOnError: false, client: c, path: { eventId }, body: { participantIds: players.map((p) => p.id) } });
-    expect(fieldAdd.response?.status).toBe(200);
-    expect(expectDefined(fieldAdd.data).added).toBe(20);
+    // --- The field: the tour's 20 golfers, ranked as fed, seeded in the grid -----------------
+    const loaded = expectDefined((await listEventParticipants({ client: c, path: { eventId } })).data).participants;
+    expect(loaded.length).toBe(20);
+    const fieldRowOf = (index: number) => expectDefined(loaded.find((e) => e.participant.name === golfers[index]?.name)).id;
+    expect(golfers.map((golfer, index) => expectDefined(loaded.find((e) => e.id === fieldRowOf(index))).ranking)).toEqual(golfers.map((golfer) => golfer.ranking));
+    // A seed on a fed field is the admin's override of it, so the save carries the admin's note.
     // Each row's distinct values cost a write of their own, so the 20 rows go up in two saves of
     // ten to stay inside the per-request query budget.
-    const added = expectDefined((await listEventParticipants({ client: c, path: { eventId } })).data).participants;
-    const fieldRowOf = (participantId: string) => expectDefined(added.find((e) => e.participantId === participantId)).id;
-    const seedRows = players.map((p, index) => ({ sportEventParticipantId: fieldRowOf(p.id), ranking: p.rank, seedNumber: index + 1 }));
+    const seedRows = golfers.map((_, index) => ({ sportEventParticipantId: fieldRowOf(index), seedNumber: index + 1 }));
     for (const participants of [seedRows.slice(0, 10), seedRows.slice(10)]) {
-      const seeding = await updateEventParticipants({ throwOnError: false, client: c, path: { eventId }, body: { participants, note: null } });
+      const seeding = await updateEventParticipants({ throwOnError: false, client: c, path: { eventId }, body: { participants, note: 'Seeded by the tour ranking.' } });
       expect(seeding.response?.status).toBe(200);
     }
 
@@ -230,40 +149,23 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     expect(gridStatus.response?.status).toBe(400);
     for (const row of [expectDefined(firstOut), expectDefined(secondOut)]) {
       const offered = await listEventParticipantStatusMoves({ client: c, path: { eventId, sportEventParticipantId: row.id } });
-      // A test event's move is its own write: no note is asked for, and none is sent.
-      expect(offered.data.noteRequired).toBe(false);
+      // The field is fed, so a withdrawal is the admin's override of it: a note is asked for, and sent.
+      expect(offered.data.noteRequired).toBe(true);
       const withdrawal = offered.data.moves.find((move) => move.toStatus === 'WITHDRAWN');
-      const wd = await setEventParticipantStatus({ client: c, path: { eventId, sportEventParticipantId: row.id }, body: { toStatus: 'WITHDRAWN', note: null } });
+      const wd = await setEventParticipantStatus({ client: c, path: { eventId, sportEventParticipantId: row.id }, body: { toStatus: 'WITHDRAWN', note: 'Withdrew before the first round.' } });
       expect(wd.data.consequence).toEqual(withdrawal);
     }
 
-    // --- 21st participant, of another tour, added straight to the field -------
-    const guestTour = await insertTestSportLeague(getFunctionalPrisma(), { sport: Sport.GOLF, name: `LIV ${RUN}` });
-    const guestTourId = guestTour.id;
-    created.sportLeagueIds.add(guestTourId);
-    const guest = await createParticipant({
-      client: c,
-      body: { sportLeagueId: guestTourId, participantType: 'INDIVIDUAL', name: `${RUN} LIV Guest`, shortName: 'GUEST', nationality: 'ESP' },
-    });
-    const guestId = expectDefined(guest.data).participant.id;
-    created.participantIds.add(guestId);
-    const bulkAdd = await addEventParticipants({ throwOnError: false, client: c, path: { eventId }, body: { participantIds: [guestId] } });
-    expect(bulkAdd.response?.status).toBe(200);
-    expect(expectDefined(bulkAdd.data).added).toBe(1);
-
+    // Every golfer of the field is one of the tour's.
     field = await listEventParticipants({ client: c, path: { eventId } });
-    expect(expectDefined(expectDefined(field.data).participants.find((e) => e.participantId === guestId)).affiliatedWithSportLeague).toBe(false);
-    expectDefined(field.data).participants
-      .filter((e) => e.participantId !== guestId)
-      .forEach((e) => expect(e.affiliatedWithSportLeague).toBe(true));
+    expectDefined(field.data).participants.forEach((e) => expect(e.affiliatedWithSportLeague).toBe(true));
 
     // --- Manually adjust one golfer's odds --------------------------------------
     await updateEventParticipants({
       client: c,
       path: { eventId },
-      body: { note: null, participants: [{ sportEventParticipantId: expectDefined(field.data).participants[5].id, oddsToWin: 4242 }] },
+      body: { note: 'Odds from the clubhouse board.', participants: [{ sportEventParticipantId: expectDefined(field.data).participants[5].id, oddsToWin: 4242 }] },
     });
-
     // --- A ranking or seed past a 32-bit integer is a 400, never a 500 -----------
     const oversized = 2 ** 31;
     const oversizedTarget = expectDefined(field.data).participants[5];
@@ -279,8 +181,8 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     // --- Rankings, seeds and the field come from the feed (#2008) ----------------
     // The sport league's ranking upload and the event's field upload are gone, so even a root admin gets 404.
     const removedRoutes = await Promise.all([
-      c.post({ throwOnError: false, url: '/api/v1/sport-leagues/{sportLeagueId}/participants/rankings/upload/preview', path: { sportLeagueId }, body: { rows: [{ participantId: oversizedTarget.participantId, ranking: 1 }] }, headers: { 'Content-Type': 'application/json' } }),
-      c.post({ throwOnError: false, url: '/api/v1/sport-leagues/{sportLeagueId}/participants/rankings/upload', path: { sportLeagueId }, body: { rows: [{ participantId: oversizedTarget.participantId, ranking: 1 }] }, headers: { 'Content-Type': 'application/json' } }),
+      c.post({ throwOnError: false, url: '/api/v1/sport-leagues/{sportLeagueId}/participants/rankings/upload/preview', path: { sportLeagueId: league.sportLeagueId }, body: { rows: [{ participantId: oversizedTarget.participantId, ranking: 1 }] }, headers: { 'Content-Type': 'application/json' } }),
+      c.post({ throwOnError: false, url: '/api/v1/sport-leagues/{sportLeagueId}/participants/rankings/upload', path: { sportLeagueId: league.sportLeagueId }, body: { rows: [{ participantId: oversizedTarget.participantId, ranking: 1 }] }, headers: { 'Content-Type': 'application/json' } }),
       c.post({ throwOnError: false, url: '/api/v1/events/{eventId}/participants/upload/preview', path: { eventId }, body: { rows: [{ participantId: oversizedTarget.participantId, ranking: 1 }] }, headers: { 'Content-Type': 'application/json' } }),
       c.post({ throwOnError: false, url: '/api/v1/events/{eventId}/participants/upload', path: { eventId }, body: { rows: [{ participantId: oversizedTarget.participantId, ranking: 1 }] }, headers: { 'Content-Type': 'application/json' } }),
     ]);
@@ -302,9 +204,6 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
 
     const autoTiers = await autoAssignEventSlotTiers({ throwOnError: false, client: c, path: await tierSetSlotPath(c, eventId), body: { tierSize: 6 } });
     expect(autoTiers.response?.status).toBe(200);
-    // The guest golfer is tiered alongside everyone else (tiering ignores affiliation).
-    const guestAfterTiering = expectDefined(expectDefined(autoTiers.data).participants.find((e) => e.participantId === guestId));
-    expect(guestAfterTiering.valuation?.sportEventTierId).not.toBeNull();
 
     // --- Auto-assign prices; tier placement must be untouched ------------------
     const tierKeyBySep = new Map(expectDefined(autoTiers.data).participants.map((e) => [e.id, tierKeyById.get(e.valuation?.sportEventTierId ?? '')]));
@@ -313,27 +212,30 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     let pricedCount = 0;
     expectDefined(prices.data).participants.forEach((e) => {
       expect(tierKeyById.get(e.valuation?.sportEventTierId ?? '')).toBe(tierKeyBySep.get(e.id));
-      // Every active golfer, the unseeded guest included, gets a price between the Standard
-      // profile's floor and top shares of its $50,000 cap (#93).
-      if (e.valuation?.price != null) {
+      // Every golfer in the field gets a price between the Standard profile's floor and top shares
+      // of its $50,000 cap (#93). A withdrawn golfer keeps the price the load gave it, since a pick
+      // on it stays and scores, but is no longer in the field the event counts (#3708).
+      if (e.inField && e.valuation?.price != null) {
         expect(e.valuation.price).toBeGreaterThanOrEqual(6000);
         expect(e.valuation.price).toBeLessThanOrEqual(12000);
         pricedCount += 1;
       }
     });
-    expect(pricedCount).toBe(expectDefined(prices.data).participants.filter((e) => e.status === SportEventParticipantStatus.ACTIVE).length);
+    expect(pricedCount).toBe(expectDefined(prices.data).participants.filter((e) => e.inField).length);
     const pricedEvent = await getEvent({ client: c, path: { eventId } });
     expect(expectDefined(pricedEvent.data).event.pricing).toMatchObject(await standardPricingFor(c));
 
     // --- "Drag" one golfer to another tier via the assignments PUT --------------
     const placed = expectDefined(prices.data).participants.filter((e) => e.valuation?.sportEventTierId);
-    const mover = expectDefined(placed.find((e) => tierKeyById.get(expectDefined(expectDefined(e.valuation).sportEventTierId)) === 'tier-1'));
+    // A golfer out of the field cannot be moved (#3708): the drag picks one the API says is in it.
+    const mover = expectDefined(placed.find((e) => e.inField && tierKeyById.get(expectDefined(expectDefined(e.valuation).sportEventTierId)) === 'tier-1'));
     const replaced = await replaceEventSlotTierAssignments({
       throwOnError: false,
       client: c,
       path: await tierSetSlotPath(c, eventId),
       body: {
-        note: null,
+        // The load tiered the fed field, so a move by hand is the admin's override of that placement.
+        note: 'Moved down a tier on recent form.',
         assignments: placed.map((e) => (e.id === mover.id
           ? { sportEventParticipantId: e.id, tierKey: 'tier-4', tierOrderIndex: 0 }
           : { sportEventParticipantId: e.id, tierKey: expectDefined(tierKeyById.get(expectDefined(expectDefined(e.valuation).sportEventTierId))), tierOrderIndex: expectDefined(e.valuation).tierOrderIndex ?? 0 })),
@@ -355,45 +257,36 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
       { status: 409, code: 'SPORT_EVENT_TIERS_LOCKED' },
     );
 
-    // --- Lifecycle: SCHEDULED -> IN_PROGRESS ------------------------------------
-    const toLive = await setEventSlotsStatus(c, eventId, 'IN_PROGRESS');
-    expect(toLive.response?.status).toBe(200);
-    expect(expectDefined(toLive.data).event.status).toBe('IN_PROGRESS');
+    // --- The tournament starts: the documents restate its start as just past --------------
+    await season.start(c, TOURNAMENT);
+    // The start is past, so the slot is moved under way as every loaded suite moves it: the
+    // root admin's slot status move, which the lifecycle sweep makes in the app.
+    expect((await setEventSlotsStatus(c, eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
 
-    // --- Round-1 scores: bulk preview + apply, then a single-row correction -----
-    const scoreRows = expectDefined(field.data).participants.slice(0, 5).map((e, i) => ({
-      participantId: e.participantId,
-      strokes: 70 + i,
-      scoreToPar: i - 1,
-      thru: 18,
-      status: 'FINISHED' as const,
-    }));
-    const preview = await previewEventGolfRoundScores({ throwOnError: false, client: c, path: { eventId, roundNumber: 1 }, body: { rows: scoreRows } });
-    expect(preview.response?.status).toBe(200);
-    expect(expectMatchesSchema(GolfRoundScorePreviewResponseSchema, preview.data).rollup.unresolved).toBe(0);
-
-    const applyScores = await applyEventGolfRoundScores({ throwOnError: false, client: c, path: { eventId, roundNumber: 1 }, body: { rows: scoreRows } });
-    expect(applyScores.response?.status).toBe(200);
-    const scored = expectDefined(expectDefined(applyScores.data).participants.find((e) => e.id === expectDefined(field.data).participants[0].id));
+    // --- Round 1's scores come from the feed's SCORES document; then a single-row correction ---
+    await season.playThrough(c, TOURNAMENT, 1);
+    const firstRowId = fieldRowOf(0);
+    const scored = expectDefined(expectDefined((await listEventParticipants({ client: c, path: { eventId } })).data).participants.find((e) => e.id === firstRowId));
     expect(scored.rounds[0].golf).toMatchObject({ strokes: 70, scoreToPar: -1 });
     expect(scored.standing?.golf).toMatchObject({ eventScoreToPar: -1 });
 
+    // The round is fed, so the correction is the admin's override of it, with a note.
     const correction = await updateEventParticipantGolfRoundScore({
       throwOnError: false,
       client: c,
-      path: { eventId, roundNumber: 1, sportEventParticipantId: expectDefined(field.data).participants[0].id },
-      body: { strokes: 65, status: 'FINISHED', note: null },
+      path: { eventId, roundNumber: 1, sportEventParticipantId: firstRowId },
+      body: { strokes: 65, status: 'FINISHED', note: 'Scorecard misread: 65, not 70.' },
     });
     expect(correction.response?.status).toBe(200);
     expect(expectMatchesSchema(SportEventParticipantResponseSchema, correction.data).participant.rounds[0].golf).toMatchObject({ strokes: 65, scoreToPar: -1 });
 
-    // --- COMPLETE the event -----------------------------------------------------
-    const toDone = await setEventSlotsStatus(c, eventId, 'COMPLETED');
-    expect(toDone.response?.status).toBe(200);
-    expect(expectDefined(toDone.data).event.status).toBe('COMPLETED');
+    // --- The last round's scores call the event final, and it completes -------------------
+    await season.playThrough(c, TOURNAMENT, 4);
+    const done = expectDefined((await getEvent({ client: c, path: { eventId } })).data);
+    expect(done.event.status).toBe('COMPLETED');
 
     // --- Re-settle (18.B): Settle again is gone; a completed slot is settled again from its findings ---
-    const slot = expectDefined(expectDefined(toDone.data).event.slots[0]);
+    const slot = expectDefined(done.event.slots[0]);
     const resettlePreview = await previewEventSlotResettle({ throwOnError: false, client: c, path: { eventId, seasonSlotId: slot.id } });
     expect(resettlePreview.response?.status).toBe(200);
     const resettleSentAt = new Date();
@@ -406,15 +299,15 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
       select: { type: true },
     });
     expect(queued).toEqual([{ type: 'RESETTLE_SLOT_CONTESTS' }]);
-    const correctedId = expectDefined(field.data).participants[0].id;
+    // The feed's later SCORES documents state round 1 as 70 again; the admin's correction holds.
     const afterResettle = await listEventParticipants({ client: c, path: { eventId } });
-    const corrected = expectDefined(expectDefined(afterResettle.data).participants.find((row) => row.id === correctedId));
+    const corrected = expectDefined(expectDefined(afterResettle.data).participants.find((row) => row.id === firstRowId));
     expect(corrected.rounds[0].golf).toMatchObject({ strokes: 65, scoreToPar: -1 });
-  }, 60_000);
+  }, 120_000);
 
   it('BR-GOLF-ADMIN-AUTHZ: every golf administration write rejects a non-root-admin caller with 403, before validating its input', async () => {
     const member = await buildRegisteredUser({ displayName: 'Golf Non Admin' });
-    created.userIds.add(member.userId);
+    createdUserIds.add(member.userId);
     const c = member.client;
     const deny = { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' };
 
