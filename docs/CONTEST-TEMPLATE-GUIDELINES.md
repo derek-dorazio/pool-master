@@ -37,7 +37,7 @@ spread is seeded but switched off for every league until a feed sends spreads (#
 | NHL | None | Playoffs | Playoffs | Playoffs | Playoffs | None | Conference finals, Stanley Cup Final |
 | MLB | None | Playoffs | Playoffs | Playoffs | Playoffs | None | League championship series, World Series |
 | WNBA | None | Playoffs | Playoffs | Playoffs | None (8 teams) | None | Semifinals, Finals |
-| FIFA World Cup | Group matchdays, straight up and confidence. *Being built: full tournament (#2971 slice E)* | Knockout. *Being built: full tournament (#2971 slice E)* | Knockout | Full tournament (the default); knockout | Knockout. *Being built: full tournament, as the default (#3075)* | None | Semifinals, final |
+| FIFA World Cup | Group matchdays, straight up and confidence. *Being built: full tournament, not the default (#2971 slice E)* | Knockout. *Being built: full tournament, not the default (#2971 slice E)* | Knockout | Full tournament (the default); knockout | Knockout. *Being built: full tournament, as the default (#3075)* | None | Semifinals, final |
 | Premier League | Matchweek, straight up and confidence | Matchweeks ("Last Man Standing") | None | None | None | None | None |
 | PGA TOUR | None | None | None | Each tournament | Each tournament | None | None |
 | Formula 1 | None | None | None | Each race | Each race | None | None |
@@ -92,8 +92,10 @@ sport leagues, with pilot leagues and contests, before adding more.
   group stage, a competition of their own (#2971), so a matchday pick'em covers them while
   brackets stay on the knockout. A SEASON template covers every slot it lists across the Season's
   competitions; only the contest types that can take their picks before the first slot allow it
-  (`allowsSeasonCoverage`: random draw today), and its coverage mode cannot change once a contest
-  was made from it.
+  (`allowsSeasonCoverage`: random draw today; #2971 slice E widens it to survivor and pick'em,
+  which are picked slot by slot as each opens, and #3075 to tiered and budget), and its coverage
+  mode cannot change once a contest was made from it. Where it is offered is under
+  *Whole-Season contests* below.
 - **Introduce a new contest type in one sport first** and see how it is taken up before adding
   it everywhere.
 
@@ -156,8 +158,9 @@ sport leagues, with pilot leagues and contests, before adding more.
 
 ## Pick'em and survivor
 
-- **Regular seasons get pick'em and survivor across the weeks**: straight up, against the
-  spread, and confidence.
+- **A regular season that offers weekly contests** (football, and soccer per the bullet below)
+  **gets pick'em and survivor across the weeks**: pick'em straight up, against the spread, and
+  confidence.
 - **A slate of one-off postseason games** (bowl games, conference title games): pick'em straight
   up and against the spread, each slate its own competition, so a bowl pick'em leaves out the
   CFP games.
@@ -186,13 +189,19 @@ A contest that runs from a Season's first slot through its last, across competit
 
 - **Only for a tournament whose group stage leads into its knockout** (the World Cup, the
   Women's World Cup, the Euro, Copa América): the full-tournament sweepstake, and, being built,
-  a full-tournament survivor and pick'em (#2971 slice E) and full-tournament tiered and budget
+  a full-tournament survivor and pick'em (#2971 slice E; neither is a league's default, its
+  matchday pick'em and knockout survivor keep that) and full-tournament tiered and budget
   for the World Cup, the Women's World Cup and the Euro (#3075; the league's default, the
   knockout versions staying).
 - **Not for a league with a regular season and playoffs** (the owner, 24 December 2026): its
   weekly contests and its playoff contests already cover both, so the NFL gets no survivor from
   week 1 to the Super Bowl and MLS none into its playoffs.
+- **A league phase that leads into a knockout** (the Champions League) gets none for now: the
+  owner's choice of 24 December 2026 covers the four tournaments above, and the question comes
+  back when that league is switched on (#3854).
 - The full-tournament survivor leaves out a third-place match; the pick'em lists it.
+- The rule that allows this coverage is the General bullet *A contest stays inside one
+  competition* above.
 
 ## Squares
 
