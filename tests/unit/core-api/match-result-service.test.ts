@@ -261,13 +261,25 @@ async function week() {
 const homeWins = { winnerSide: MatchSide.HOME, homeScore: 80, awayScore: 70 };
 const awayWins = { winnerSide: MatchSide.AWAY, homeScore: 70, awayScore: 80 };
 
-describe('MatchResultService.recordResult past its correction window (#3278)', () => {
+describe('MatchResultService past its correction window: the feed\'s result refused (#3278), a root admin\'s entry taken (#3798)', () => {
   it('refuses (409 SPORT_EVENT_TAKES_NO_SCORES) the feed\'s result on an event that takes no scores now: a cancelled one, or one completed past its window', async () => {
     const cancelled = await setup({ status: SportEventStatus.CANCELLED });
     const completed = await setup({ status: SportEventStatus.COMPLETED });
 
     await expect(cancelled.service.recordResult(cancelled.event.id, { roundNumber: 1, matchNumber: 1 }, homeWins)).rejects.toMatchObject({ code: 'SPORT_EVENT_TAKES_NO_SCORES', statusCode: 409 });
     await expect(completed.service.recordResult(completed.event.id, { roundNumber: 1, matchNumber: 1 }, homeWins)).rejects.toMatchObject({ code: 'SPORT_EVENT_TAKES_NO_SCORES', statusCode: 409 });
+  });
+
+  it('refuses (409 SPORT_EVENT_TAKES_NO_SCORES) a root admin\'s side line on a cancelled event (#3798)', async () => {
+    const { service, event } = await setup({ sport: Sport.FOOTBALL, status: SportEventStatus.CANCELLED });
+
+    await expect(service.saveSideLine(event.id, { roundNumber: 1, matchNumber: 1 }, MatchSide.HOME, { periods: [7] })).rejects.toMatchObject({ code: 'SPORT_EVENT_TAKES_NO_SCORES', statusCode: 409 });
+  });
+
+  it('takes a root admin\'s side line on an event completed past its correction window, which bounds only the feed (#3798)', async () => {
+    const { service, event } = await setup({ sport: Sport.FOOTBALL, status: SportEventStatus.COMPLETED });
+
+    await expect(service.saveSideLine(event.id, { roundNumber: 1, matchNumber: 1 }, MatchSide.HOME, { periods: [7] })).resolves.toBeDefined();
   });
 
   it('writes the feed\'s correction on an event completed within its correction window', async () => {
@@ -942,10 +954,19 @@ describe('MatchResultService.enterGameStatus', () => {
     expect(settlement.decided(event.id, 'game-1')).toHaveLength(1);
   });
 
-  it('refuses (409 SPORT_EVENT_TAKES_NO_SCORES) a game of an event whose scores are not taken, before it writes, but a removal still writes the status back', async () => {
+  it('takes a root admin\'s game status on a completed event past its correction window, which bounds only the feed (#3798)', async () => {
+    const { service, event } = await week();
+    event.status = SportEventStatus.COMPLETED;
+
+    const games = await service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 2 });
+
+    expect(games.find((game) => isAtPlace(game, { roundNumber: 1, matchNumber: 2 }))?.status).toBe(MatchStatus.CANCELLED);
+  });
+
+  it('refuses (409 SPORT_EVENT_TAKES_NO_SCORES) a root admin\'s game status on a cancelled event, before it writes, but a removal still writes the status back', async () => {
     const { service, event } = await week();
     await service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 1 });
-    event.status = SportEventStatus.COMPLETED;
+    event.status = SportEventStatus.CANCELLED;
 
     await expect(service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 2 })).rejects.toMatchObject({ code: 'SPORT_EVENT_TAKES_NO_SCORES', statusCode: 409 });
     const games = await service.writeGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.SCHEDULED);

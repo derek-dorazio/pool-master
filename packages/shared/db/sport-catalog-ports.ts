@@ -894,7 +894,7 @@ export interface SportEventParticipantRepository {
   countDistinctParticipants(sportEventIds: readonly string[]): Promise<number>;
   /**
    * Adds participants to an event's field, all or none. Each of these field writes takes the
-   * background jobs it causes (the event's leaderboard rebuild, #1466) and writes them with it.
+   * background jobs it causes (#1466) and writes them with it.
    */
   createMany(sportEventId: string, rows: readonly SportEventParticipantCreate[], jobs?: readonly BackgroundJobRequest[]): Promise<void>;
   /**

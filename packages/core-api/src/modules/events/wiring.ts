@@ -105,7 +105,7 @@ export interface EventPorts {
   readonly contestConfigurations: ContestConfigurationRepository;
   readonly contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository;
   readonly contests: ContestRepository;
-  /** The contests on an event that have a board, which a field row's status move rebuilds (#3300). */
+  /** The contests on an event that have a board, whose boards show a field row's status move (#3300). */
   readonly emailMessages: EmailMessageRepository;
   readonly fieldGames: FieldGameRepository;
   readonly gamePlayerStats: GamePlayerStatRepository;
@@ -485,7 +485,7 @@ export function createSportEventServices(
   });
   const matchResults = createMatchResultService(ports, domainEvents, findings, derivations, systemClock, logger);
   // The one step every result entry route takes for a settled slot (#3284): refused in a closed year, else answered with its Re-settle.
-  const entryConsequences = new AdminEntryConsequences({ slots: ports.slotStatuses, contests: ports.contests, resettles: entryResettles });
+  const entryConsequences = new AdminEntryConsequences({ slots: ports.slotStatuses, contests: ports.contests, resettles: entryResettles, events: ports.sportEvents, findings });
   // The feed's one box score writer, over the same repository: a test event's box scores (#2031) and a root admin's stats (#3284) go through it.
   const boxScoreWriter = new GamePlayerStatWriter({ stats: ports.gamePlayerStats, ...boxScoreScoring, overrides: ports.adminOverrides, findings });
   const strokePlayResults = createStrokePlayResultService(ports, findings, derivations, logger);
@@ -586,6 +586,7 @@ export function createSportEventServices(
       contests: ports.contests,
       overrides: ports.adminOverrides,
       entries: overrideEntries,
+      consequences: entryConsequences,
       now: systemClock,
       logger,
     }),

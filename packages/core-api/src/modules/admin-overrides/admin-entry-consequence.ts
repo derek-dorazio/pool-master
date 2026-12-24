@@ -8,9 +8,10 @@
  * Which slot a change leaves settled behind is the writer's own rule (`settledSlotsOf`, 18.B); the
  * entry asks it under its lock, before it writes, and reads the queued Re-settle after.
  */
-import type { SlotStatusState } from '@poolmaster/shared/db';
-import { AdminEntryReach, type AutomaticResettle, type ContestReach, type QueuedResettle } from '@poolmaster/shared/domain';
+import type { SlotStatusState, SportEventRepository } from '@poolmaster/shared/db';
+import { AdminEntryReach, ProviderSyncFindingKind, SportEventStatus, type AutomaticResettle, type ContestReach, type QueuedResettle } from '@poolmaster/shared/domain';
 import type { SlotResettleService } from '../events/slot-resettle-service';
+import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { settledSlotsOf, type ResultChange, type SettledSlotCorrectionsDeps, type SettledSlotsAsked } from '../scoring-families/settled-slot-corrections';
 import { AdminOverrideError } from './admin-override-actions';
 
@@ -74,6 +75,10 @@ export type AdminEntryConsequence = SettledResultEntryConsequence | SeasonSchedu
 
 export interface AdminEntryConsequencesDeps extends Pick<SettledSlotCorrectionsDeps, 'slots' | 'contests'> {
   resettles: Pick<SlotResettleService, 'automaticResettleOf' | 'queuedResettleOf'>;
+  /** The event a result was entered on: whether it is completed, and its league (#3798). */
+  events: Pick<SportEventRepository, 'findById'>;
+  /** Where the event's feed correction past its window is resolved once the admin has entered a result (#3798). */
+  findings: Pick<ProviderSyncFindingService, 'resolveOfEvent'>;
 }
 
 /** An entry's change asked before its write: the automatic Re-settle it will be followed by. */
@@ -113,6 +118,20 @@ export class AdminEntryConsequences {
       throw new AdminOverrideError(`The result is in a settled slot whose contests are all in a championship year their league closed: its value is no longer changed.`, 'ADMIN_OVERRIDE_YEAR_CLOSED', 409);
     }
     return { automaticResettle, settled };
+  }
+
+  /**
+   * After a root admin's entry of a result on a synced event (a side's line, a Game's status, a
+   * golfer's round, a runner's place): a completed event's open FEED_CORRECTION_PAST_WINDOW
+   * resolves (#3798). The finding asks the admin to decide on the feed's late result; the entry is
+   * that decision, taken past the window (`eventTakesAdminResults`), so no later batch of the feed
+   * is waited for. A later refused batch that still differs raises it again. Reads the event the
+   * entry already read (one request's memo), and writes one statement, in the entry's unit.
+   */
+  async resolveFeedCorrection(sportEventId: string): Promise<void> {
+    const event = await this.deps.events.findById(sportEventId);
+    if (event === null || event.status !== SportEventStatus.COMPLETED) return;
+    await this.deps.findings.resolveOfEvent({ kind: ProviderSyncFindingKind.FEED_CORRECTION_PAST_WINDOW, sportLeagueId: event.sportLeagueId, sportEventId });
   }
 
   /** After the entry wrote: what it did, with the Re-settle its write left queued. */

@@ -14,7 +14,7 @@ import type { AdminOverrideRepository, ContestEntryRoundMatchPredictionRepositor
 import { ADMIN_ENTERED_GAME_STATUSES, AdminEntryReach, AdminOverrideFact, ContestStatus, gameNumbered, MATCH_INITIAL_STATUS, type MatchStatus, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
-import type { GameCancelledEntryConsequence } from '../admin-overrides/admin-entry-consequence';
+import type { AdminEntryConsequences, GameCancelledEntryConsequence } from '../admin-overrides/admin-entry-consequence';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import type { MatchResultService } from '../scoring-families/head-to-head/match-result-service';
 import { SportEventError } from './errors';
@@ -36,6 +36,8 @@ export interface GameStatusEntryDeps {
   contests: Pick<ContestRepository, 'findSquaresOnGames'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverride'>;
   entries: Pick<AdminOverrideEntries, 'record' | 'lockFor'>;
+  /** Where the entry, a root admin's decision on the event's results, resolves a feed correction the window refused (#3798). */
+  consequences: Pick<AdminEntryConsequences, 'resolveFeedCorrection'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -82,6 +84,8 @@ export class GameStatusEntry {
     const entry = await this.reachOf(match);
     const matches = await this.deps.results.enterGameStatus(sportEventId, gameId, status);
     const override = await this.deps.entries.record(lock, subject, decision, source, this.deps.now());
+    // The admin's entry is their decision on a feed correction the window refused (#3798).
+    await this.deps.consequences.resolveFeedCorrection(sportEventId);
     this.deps.logger?.info({ sportEventId, gameId, status, adminOverrideId: override.id }, 'A root admin entered a synced Game\'s status; the feed leaves it to the admin');
     return { matches, entry };
   }

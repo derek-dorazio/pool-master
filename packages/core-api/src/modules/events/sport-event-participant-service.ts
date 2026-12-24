@@ -523,8 +523,8 @@ export class SportEventParticipantService implements EventFieldReads {
   }
 
   /**
-   * Writes a field row's status by hand through the field rows' one writer, with the rebuild of the
-   * event's boards; a draft's players follow their team. What `setStatus` and an override's actions
+   * Writes a field row's status by hand through the field rows' one writer, moving the event's results
+   * version so its boards show it; a draft's players follow their team. What `setStatus` and an override's actions
    * write a status with (#3286).
    */
   async writeStatus(event: SportEvent, rowId: string, toStatus: SportEventParticipantStatus, source: FactSource, at: Date): Promise<void> {

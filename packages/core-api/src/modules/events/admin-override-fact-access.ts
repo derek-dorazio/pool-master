@@ -250,7 +250,7 @@ async function fieldRowsOf(deps: Pick<AdminOverrideFactReadDeps, 'fieldRows'>, o
   });
 }
 
-/** A field row's fact read from its row, many in one read. A field value settles nothing: contests settle on results, and a withdrawal rebuilds the boards through its own write. */
+/** A field row's fact read from its row, many in one read. A field value settles nothing: contests settle on results, and a withdrawal moves the event's results version through its own write, so the boards read it (#3089). */
 function fieldRowReads<Value>(deps: AdminOverrideFactReadDeps, valueOf: (row: SportEventParticipant) => Value | null): AdminOverrideFactReads<Value, FieldRowFact> {
   return {
     readValues: async (overrides) => new Map((await fieldRowsOf(deps, overrides)).map(({ id, row }) => [id, valueOf(row)] as const)),
@@ -745,7 +745,7 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
       ...reads[AdminOverrideFact.FIELD_ROW_STATUS],
       read: async (override) => {
         const [found] = await fieldRowsOf(deps, [override]);
-        // A status settles nothing again by itself: a withdrawal rebuilds the boards through its own write.
+        // A status settles nothing again by itself: a withdrawal moves the results version through its own write (#3089).
         return { value: found?.row.status ?? null, settledSlot: () => Promise.resolve(null) };
       },
       write: async ({ id, where }, status, source, at) => {

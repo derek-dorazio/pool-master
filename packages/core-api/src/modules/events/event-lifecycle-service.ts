@@ -209,7 +209,7 @@ export class EventLifecycleService {
 
     const now = this.now();
     const endDate = input.toStatus === SportEventStatus.COMPLETED && !before.endDate ? now : undefined;
-    // What follows the change (the contests going live, the cancellation notices, the boards' rebuild) is
+    // What follows the change (the contests going live, the cancellation notices) is
     // written with the status (#1946), so a change that fails or loses a race queues nothing and
     // one that lands always has its jobs.
     const followUps = await this.domainEvents.collect({

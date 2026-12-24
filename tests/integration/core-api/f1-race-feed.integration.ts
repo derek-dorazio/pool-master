@@ -355,6 +355,22 @@ describe('A root admin\'s race result on a synced Formula 1 race (#3284)', () =>
     await expect(resultOf(norris.id)).resolves.toMatchObject({ status: GameSideStatus.FINISHED, position: 1 });
   });
 
+  it('raises one FEED_CORRECTION_PAST_WINDOW warning, counting both drivers whose finish differs, for a feed result past the race\'s correction window, writing nothing, and resolves it when a refused result agrees (#3798)', async () => {
+    const { event, norris, tick, resultOf } = await syncedRace();
+    await tick(1, 2);
+    // The race finished a month ago, so its correction window has closed.
+    await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.COMPLETED, endDate: new Date(Date.now() - 30 * 24 * 60 * 60_000) } });
+    const lateCorrections = () => getPrisma().providerSyncFinding.findMany({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.FEED_CORRECTION_PAST_WINDOW }, select: { status: true, reasonCount: true } });
+
+    await tick(2, 1);
+
+    expect(await lateCorrections()).toEqual([{ status: ProviderSyncFindingStatus.OPEN, reasonCount: 2 }]);
+    await expect(resultOf(norris.id)).resolves.toMatchObject({ status: GameSideStatus.FINISHED, position: 1 });
+
+    await tick(1, 2);
+    expect(await lateCorrections()).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.RESOLVED })]);
+  });
+
   it('refuses a place on a driver that did not finish with 422 RACE_RESULT_ROWS_INVALID and a driver with no result in that round with 404, opening no override', async () => {
     const { norris, leclerc, tick, enter, overridesOf } = await syncedRace();
     await tick(1, 2);
