@@ -470,7 +470,7 @@ describe('IngestionPersistence', () => {
     expect(domainEvents.changedSportEventIds).toEqual(['sport-event-1']);
   });
 
-  it('writes no rebuild job for a field sync that changes no row, since no board can have moved, but still writes the sync\'s follow-up job (#1466, #1952)', async () => {
+  it('writes no live standings job for a field sync that changes no row, since no standing can have moved, but still writes the sync\'s follow-up job (#1466, #1952)', async () => {
     const detail: SportEventDetail = {
       ...buildInProgressEvent(),
       externalId: 'golf-open-2026',

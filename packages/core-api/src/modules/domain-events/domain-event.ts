@@ -39,11 +39,13 @@ export const DomainEventType = {
    */
   GAMES_PLACED_PAST_SCORES_WINDOW: 'GAMES_PLACED_PAST_SCORES_WINDOW',
   /**
-   * A result finished the round before an open reseeded round of a feed-synced event (#3724): the
-   * round is placed only by a field sync once the round before is final, so the event's field is
-   * read again. Said by the match result write, a provider's or an admin's alike.
+   * A results write left a feed-synced event with a match its field sync can now place (#3724,
+   * #3734): the round before an open reseeded round is complete, or a winner set the last open side
+   * of a match whose Game holds no id at the field's provider (`matchesPlaceableAfter`). A match is
+   * linked to a feed game only by a field sync, once both its sides are set, so the event's field
+   * is read again. Said by the match result write, a provider's or an admin's alike.
    */
-  RESEEDED_ROUND_READY: 'RESEEDED_ROUND_READY',
+  MATCHES_PLACEABLE: 'MATCHES_PLACEABLE',
   /**
    * A game of a sport event was decided: its result is in, a period score came after it, or it was
    * cancelled. Said by the match result write, an admin's or a provider's alike.
@@ -182,11 +184,9 @@ export interface SportEventRescheduled {
   membersToldRecently: boolean;
 }
 
-export interface ReseededRoundReady {
-  type: typeof DomainEventType.RESEEDED_ROUND_READY;
+export interface MatchesPlaceable {
+  type: typeof DomainEventType.MATCHES_PLACEABLE;
   sportEventId: string;
-  /** The reseeded round now ready to place. */
-  roundNumber: number;
 }
 
 export interface SportEventResultsChanged {
@@ -460,7 +460,7 @@ export interface LeagueMemberJoined {
 }
 
 /** Every domain event: one member per entity change, discriminated by `type`. */
-export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | ReseededRoundReady | SportEventGamesChanged | SportEventBracketWritten | GamesPlacedPastScoresWindow | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | GamesPostponedOrMoved | ContestLocksMoved | GamePicksVoided | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | ContestEventStandingsFrozen | SettledSlotCorrected | SportLeagueSeasonCreated | SportLeagueLockProfileChanged | SeasonScheduleStateChanged | EntryReminderHoursChanged | LeagueChampionshipYearClosed | LeagueMemberJoined;
+export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | MatchesPlaceable | SportEventGamesChanged | SportEventBracketWritten | GamesPlacedPastScoresWindow | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | GamesPostponedOrMoved | ContestLocksMoved | GamePicksVoided | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | ContestEventStandingsFrozen | SettledSlotCorrected | SportLeagueSeasonCreated | SportLeagueLockProfileChanged | SeasonScheduleStateChanged | EntryReminderHoursChanged | LeagueChampionshipYearClosed | LeagueMemberJoined;
 
 /** The member of `DomainEvent` whose type is `T`. */
 export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;

@@ -348,11 +348,11 @@ describe('the jobs a job\'s answer queues (#3152)', () => {
   const NEXT_RUN = new Date(Date.now() + 60 * MINUTE);
   const queuedFollowers = () => getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SETTLE_CONTEST }, select: { status: true, dedupeKey: true, trigger: true } });
 
-  /** A REBUILD_LEADERBOARDS job (its handler and outcome share one unit of work) whose handler answers one SETTLE_CONTEST job. */
+  /** A RECHECK_ALL_REMINDERS job (its handler and outcome share one unit of work) whose handler answers one SETTLE_CONTEST job. */
   function jobAnsweringOne(end: 'SUCCEEDS' | 'LOSES_ITS_CLAIM') {
     const { queue, runWith } = integrationBackgroundJobs();
     const runner = runWith({
-      REBUILD_LEADERBOARDS: async (_payload, context) => {
+      RECHECK_ALL_REMINDERS: async (_payload, context) => {
         if (end === 'LOSES_ITS_CLAIM') {
           // Another task claims the job after its lease lapsed and finishes it first.
           await getPrisma().backgroundJob.update({ where: { id: context.jobId }, data: { attempts: { increment: 1 } } });
@@ -368,7 +368,7 @@ describe('the jobs a job\'s answer queues (#3152)', () => {
 
   it('writes the answered job with the outcome, started by the job, in the job\'s own unit of work', async () => {
     const { queue, runner } = jobAnsweringOne('SUCCEEDS');
-    const job = await enqueueOneReturning(queue, BackgroundJobType.REBUILD_LEADERBOARDS, {});
+    const job = await enqueueOneReturning(queue, BackgroundJobType.RECHECK_ALL_REMINDERS, {});
 
     await runner.drain();
 
@@ -380,7 +380,7 @@ describe('the jobs a job\'s answer queues (#3152)', () => {
 
   it('writes no answered job for a try that lost its claim: the newer attempt\'s answer stands', async () => {
     const { queue, runner } = jobAnsweringOne('LOSES_ITS_CLAIM');
-    await enqueueOne(queue, BackgroundJobType.REBUILD_LEADERBOARDS, {});
+    await enqueueOne(queue, BackgroundJobType.RECHECK_ALL_REMINDERS, {});
 
     await runner.drain();
 
@@ -577,7 +577,7 @@ describe('Activity reads and job results (#1819)', () => {
     const oldEventSettle = await queuedAt(settle(event.id), at(48));
     await queuedAt(syncLeague(other.sportLeague.id), at(1));
     await queuedAt(settle(other.event.id), at(1));
-    await queuedAt(enqueueOneReturning(queue, BackgroundJobType.REBUILD_LEADERBOARDS, {}, { dedupeKey: null }), at(1));
+    await queuedAt(enqueueOneReturning(queue, BackgroundJobType.RECHECK_ALL_REMINDERS, {}, { dedupeKey: null }), at(1));
     const window = { createdFrom: at(24), createdTo: at(0) };
     const ids = (found: Array<{ id: string }>) => found.map((job) => job.id);
 

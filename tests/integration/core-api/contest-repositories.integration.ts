@@ -58,7 +58,7 @@ import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { participantLeagueId } from '../../support/participant-league';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
-import { eventLiveStandingsJob } from '../../support/recording-leaderboard-rebuilds';
+import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
 import { newScoringConfigurationId, templateScoringConfigurationId } from '../../support/scoring-configuration';
@@ -2427,11 +2427,9 @@ describe('EventLifecycleService — starting an event\'s contests on the ports (
     });
     // Held until the transition has returned, so the contest is seen to go live in the go-live job
     // (#1952), and the good luck emails to come from the job that move writes.
-    // The start also rebuilds the event's boards (#1466), which this test of the emails does not follow.
     const runner = integrationBackgroundJobs().runWith({
       ACTIVATE_EVENT_CONTESTS: (payload) => lifecycle.activateEventContests(payload),
       CONTEST_STARTED_EMAILS: (payload) => emailJobs.contestStarted(payload),
-      REBUILD_LEADERBOARDS: async () => ({ changedCount: 0 }),
     });
 
     await asRootAdminRequest(() => lifecycle.applySportEventStatusTransition({

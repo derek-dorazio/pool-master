@@ -3596,8 +3596,6 @@ export const BackgroundJobType = {
   SETTLE_GAME_CONTESTS: 'SETTLE_GAME_CONTESTS',
   /** Settles one squares contest played on a decided Game: one per contest, queued by SETTLE_GAME_CONTESTS (#2691). */
   SETTLE_GAME_CONTEST: 'SETTLE_GAME_CONTEST',
-  /** Rebuilds the stored live leaderboards of one event's contests, or of one contest (#1463). */
-  REBUILD_LEADERBOARDS: 'REBUILD_LEADERBOARDS',
   /** Syncs one sport league's events from the provider that creates them, for one or more years (#1819). */
   SYNC_LEAGUE_EVENTS: 'SYNC_LEAGUE_EVENTS',
   /** Tries one synced DRAFT event's automatic release: every ready check passing releases it, any failing holds it (#1823). */
@@ -3698,8 +3696,6 @@ export const BackgroundJobKind = {
   SETTLEMENT: 'SETTLEMENT',
   /** An event released for contests, and what its release sets off. */
   RELEASE: 'RELEASE',
-  /** A contest's leaderboard rebuilt after its inputs changed. */
-  LEADERBOARD: 'LEADERBOARD',
   /** Statuses, locks, dates and tiebreakers worked out again after a change: slots, events, phases, contests going live. */
   STATUS: 'STATUS',
   /** Championship years checked and closed, and cups crowned or flagged. */
@@ -3718,12 +3714,11 @@ export const BackgroundJobKindOrder = explicitOrder<BackgroundJobKind>({
   [BackgroundJobKind.EMAIL]: 1,
   [BackgroundJobKind.SETTLEMENT]: 2,
   [BackgroundJobKind.RELEASE]: 3,
-  [BackgroundJobKind.LEADERBOARD]: 4,
-  [BackgroundJobKind.STATUS]: 5,
-  [BackgroundJobKind.CHAMPIONSHIP]: 6,
-  [BackgroundJobKind.PLAYERS]: 7,
-  [BackgroundJobKind.DRAW]: 8,
-  [BackgroundJobKind.PICKS]: 9,
+  [BackgroundJobKind.STATUS]: 4,
+  [BackgroundJobKind.CHAMPIONSHIP]: 5,
+  [BackgroundJobKind.PLAYERS]: 6,
+  [BackgroundJobKind.DRAW]: 7,
+  [BackgroundJobKind.PICKS]: 8,
 });
 
 /**

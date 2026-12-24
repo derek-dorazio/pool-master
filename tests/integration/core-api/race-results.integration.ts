@@ -24,7 +24,7 @@ import {
   integrationEventDerivations,
   viaRootAdminWriteRoute, viaJobUnit } from '../helpers';
 import { freshEventEdition } from '../../support/event-edition';
-import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
+import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
@@ -266,21 +266,21 @@ describe('FieldGameRepository — the race as a FIELD match', () => {
 });
 
 describe('FieldGameRepository — the leaderboard rebuild a result carries (#1466)', () => {
-  it('commits the rebuild job with the result', async () => {
+  it('commits the live standings job with the result', async () => {
     const { prisma, event, arrow } = await seedRace();
     const repo = raceRepository();
 
-    await repo.applyOrder(event.id, { sides: [write(arrow.id, 1)], isOfficial: true, at: AT, standings: [standing(arrow.id, 1)], jobs: [eventRebuildJob(event.id, TEST_JOB_START)] });
+    await repo.applyOrder(event.id, { sides: [write(arrow.id, 1)], isOfficial: true, at: AT, standings: [standing(arrow.id, 1)], jobs: [eventLiveStandingsJob(event.id, TEST_JOB_START)] });
 
-    await expect(prisma.backgroundJob.count({ where: { dedupeKey: eventRebuildJob(event.id, TEST_JOB_START).dedupeKey } })).resolves.toBe(1);
+    await expect(prisma.backgroundJob.count({ where: { dedupeKey: eventLiveStandingsJob(event.id, TEST_JOB_START).dedupeKey } })).resolves.toBe(1);
   });
 
-  it('stores no result and no standing when the rebuild job cannot be written', async () => {
+  it('stores no result and no standing when the live standings job cannot be written', async () => {
     const { prisma, event, arrow } = await seedRace();
     const repo = raceRepository();
 
-    await expect(withBackgroundJobsFailing('REBUILD_LEADERBOARDS', () => repo.applyOrder(event.id, {
-      sides: [write(arrow.id, 1)], isOfficial: true, at: AT, standings: [standing(arrow.id, 1)], jobs: [eventRebuildJob(event.id, TEST_JOB_START)],
+    await expect(withBackgroundJobsFailing('SPORT_EVENT_LIVE_STANDINGS', () => repo.applyOrder(event.id, {
+      sides: [write(arrow.id, 1)], isOfficial: true, at: AT, standings: [standing(arrow.id, 1)], jobs: [eventLiveStandingsJob(event.id, TEST_JOB_START)],
     }))).rejects.toThrow();
 
     await expect(repo.findBySportEvent(event.id)).resolves.toEqual([]);
