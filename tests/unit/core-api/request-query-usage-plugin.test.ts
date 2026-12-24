@@ -37,6 +37,13 @@ beforeEach(async () => {
     }
     return { ok: true };
   });
+  // A write route over the budget declares its own ceiling (#3830).
+  app.put<{ Params: { count: string } }>('/ceiling/:count', { queryCeiling: { statements: REQUEST_QUERY_BUDGET + 4, why: 'It writes each of its rows.' } }, (request) => {
+    for (let i = 0; i < Number(request.params.count); i += 1) {
+      request.queryUsage?.record(1);
+    }
+    return { ok: true };
+  });
   app.get('/uncounted', (request) => {
     request.queryUsage = undefined;
     return { ok: true };
@@ -70,6 +77,29 @@ describe('the request query budget plugin', () => {
 
     expect(response.statusCode).toBe(200);
     expect(budgetWarnings()).toEqual([]);
+  });
+
+  it('holds a write route that declares a query ceiling to that ceiling, warning with it as the budget only once the route runs past it (#3830)', async () => {
+    await app.inject({ method: 'PUT', url: `/ceiling/${REQUEST_QUERY_BUDGET + 4}` });
+    expect(budgetWarnings()).toEqual([]);
+
+    await app.inject({ method: 'PUT', url: `/ceiling/${REQUEST_QUERY_BUDGET + 5}` });
+    expect(budgetWarnings()).toEqual([
+      expect.objectContaining({ data: expect.objectContaining({ queryCount: REQUEST_QUERY_BUDGET + 5, budget: REQUEST_QUERY_BUDGET + 4 }) as unknown }),
+    ]);
+  });
+
+  it.each([
+    ['a read route', 'GET', { statements: REQUEST_QUERY_BUDGET + 4, why: 'It reads a lot.' }, /it reads: fix the read instead/],
+    ['a ceiling at the budget', 'PUT', { statements: REQUEST_QUERY_BUDGET, why: 'It writes.' }, /a whole number over the budget/],
+    ['a ceiling that is not a whole number', 'PUT', { statements: REQUEST_QUERY_BUDGET + 0.5, why: 'It writes.' }, /a whole number over the budget/],
+    ['a ceiling with no reason', 'PUT', { statements: REQUEST_QUERY_BUDGET + 4, why: ' ' }, /no reason/],
+  ] as const)('refuses to start on %s declaring a query ceiling (#3830)', async (_case, method, queryCeiling, refusal) => {
+    const refusing = buildTestFastify();
+    await refusing.register(requestQueryUsage);
+
+    expect(() => refusing.route({ method, url: '/declares', queryCeiling, handler: () => ({ ok: true }) })).toThrow(refusal);
+    await refusing.close();
   });
 
   it('refuses to start, as does the auth guard, in an app that has not registered the request logging context first', async () => {

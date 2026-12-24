@@ -71,12 +71,12 @@ function hasActiveRunStateFiles() {
 }
 
 /**
- * #1244 — the allow-list entries no request went over the query budget for, as an Error, when
- * this run called every functional test: unsharded, and with no file or name filter. A sharded or
- * filtered run sees only part of the routes, so an entry it saw under budget may be over in the
- * part it skipped.
+ * #3830 — the declared query ceilings no request of their route went over the budget for, as an
+ * Error, when this run called every functional test: unsharded, and with no file or name filter. A
+ * sharded or filtered run sees only part of the routes, so a ceiling it saw unneeded may be needed
+ * in the part it skipped.
  */
-async function staleQueryBudgetEntries(globalConfig) {
+async function unneededQueryCeilings(globalConfig) {
   const fullRun = !globalConfig.shard
     && globalConfig.nonFlagArgs.length === 0
     && !globalConfig.testNamePattern;
@@ -84,20 +84,20 @@ async function staleQueryBudgetEntries(globalConfig) {
   if (!fullRun || !queryBudgetUrl) {
     return null;
   }
-  const response = await fetch(`${queryBudgetUrl}/stale`);
+  const response = await fetch(`${queryBudgetUrl}/unneeded`);
   if (!response.ok) {
     return new Error(`Query budget recorder returned ${response.status}`);
   }
-  const { stale, message } = await response.json();
-  return stale.length > 0 ? new Error(message) : null;
+  const { unneeded, message } = await response.json();
+  return unneeded.length > 0 ? new Error(message) : null;
 }
 
 module.exports = async (globalConfig) => {
   // Read before the run's state file goes, and thrown after the daemon is dealt with.
-  const staleEntries = await staleQueryBudgetEntries(globalConfig);
+  const unneededCeilings = await unneededQueryCeilings(globalConfig);
   await stopServer();
-  if (staleEntries) {
-    throw staleEntries;
+  if (unneededCeilings) {
+    throw unneededCeilings;
   }
 };
 

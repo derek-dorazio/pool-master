@@ -755,6 +755,8 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
 
   fastify.put('/season-slots/:seasonSlotId/bracket-seats', {
     ...write,
+    // Measured in the functional suite's largest save (#3830).
+    queryCeiling: { statements: 31, why: 'It writes each seat\'s team as an update of its own, since one update cannot put a different team on each seat; batching it waits on #1308 under #2833.' },
     schema: {
       tags: TAGS,
       summary: 'Set a Season slot\'s bracket seats',
