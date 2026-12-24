@@ -58,6 +58,7 @@ import { SeriesFormat, type ProviderCode,
   winningSide,
   ProviderGameState,
   ProviderSyncFindingKind,
+  ProviderSyncFindingReason,
   type SportEventRoundMatch,
   type SportEventRoundMatchGame,
   matchIsNeutralSite,
@@ -92,13 +93,13 @@ import type {
 } from '@poolmaster/shared/db';
 import { combineJobsForWrite } from '../../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../../domain-events';
-import type { LiveScoreGameFinding, LiveScorePersistenceResult, LiveScoreSeriesFinding } from '../../ingestion/core/score-publisher';
+import type { LiveScoreGameFinding, LiveScorePersistenceResult, LiveScoreRefusedFinal, LiveScoreSeriesFinding } from '../../ingestion/core/score-publisher';
 import { mergeSyncWriteDiagnostics, OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows, type SyncWriteDetailRow } from '../../ingestion/core/sync-write-diagnostics';
 import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
 import { ADMIN_OVERRIDE_FACT_POLICIES, sideFinalScoreOf, sidePeriodScoresOf } from '../../admin-overrides/fact-policies';
 import type { LiveScoreTargetEvent } from '../scoring-family-module';
 import type { SettledSlotCorrections } from '../settled-slot-corrections';
-import { holdsResult, storedResultSides, winnerOfSides, type MatchResultService } from './match-result-service';
+import { holdsResult, storedResultSides, winnerOfSides, type FedFinalRefusalCode, type MatchResultService } from './match-result-service';
 import { EventWrite } from '../../events/event-derivations';
 import { standingOverridesToWrite } from '../../admin-overrides/scope-locks';
 
@@ -311,6 +312,9 @@ async function writeGameScoresOnce(
   let resultsRecorded = false;
   // Each match a final decided, raised by the publisher's derivation with the batch's results (#3113).
   const matchesDecided: string[] = [...fedStatuses.decidedMatchIds];
+  // The matches whose fed final was written or already held, and those whose final was refused (#3833).
+  const appliedFinalMatchIds: string[] = [];
+  const refusedFinals: LiveScoreRefusedFinal[] = [];
   // A Game moved out of CANCELLED, which its slot's lock reads: the feed's final on a cancelled game. A live
   // status never moves a cancelled match (`liveStatusOf`, `seriesLiveStatusOf`).
   let cancelMoved = false;
@@ -343,6 +347,7 @@ async function writeGameScoresOnce(
     }
     const { decided, result, row, holds } = resolved;
     if (holds) {
+      appliedFinalMatchIds.push(match.id);
       rows.push({ ...row, disposition: 'UNCHANGED' });
       if (decided !== null) {
         addOutcomes(finalOverrides, decided);
@@ -374,6 +379,7 @@ async function writeGameScoresOnce(
     if (answer.outcome === 'WRITTEN') {
       resultsRecorded = true;
       matchesDecided.push(match.id);
+      appliedFinalMatchIds.push(match.id);
       if (match.status === MatchStatus.CANCELLED) cancelMoved = true;
       rows.push({ ...row, disposition: 'UPDATED' });
       if (decided !== null) addOutcomes(finalOverrides, decided);
@@ -384,6 +390,9 @@ async function writeGameScoresOnce(
         { action: 'liveScore.game.refused', data: { sportEventId, ...matchPlaceOf(match), providerGameId: finals[index]?.externalId, code: answer.refusal.code } },
         'The match refused a provider\'s final result',
       );
+      // Only a final that would change the stored result is asked to write, so a refused one differs from it.
+      const reason = FED_FINAL_REFUSAL_REASON[answer.refusal.code];
+      if (reason !== null) refusedFinals.push({ sportEventRoundMatchId: match.id, reason });
     }
     // A refused final wrote nothing: the feed's final still holds out on, or closes, its sides'
     // overrides and flags what it disagrees with, so it never stalls silently.
@@ -480,10 +489,32 @@ async function writeGameScoresOnce(
     ],
     seriesFindings: unfitSeries,
     fitSeriesMatchIds,
+    refusedFinals,
+    appliedFinalMatchIds,
     overrideFlags: [...periods.overrideFlags, ...sideScoreOverrides.flags, ...finalOverrides.flags, ...statuses.flags],
     closedOverrideIds: [...periods.overrideEffects, ...sideScoreOverrides.effects, ...finalOverrides.effects, ...statuses.effects].flatMap((effect) => (effect.effect === 'CLOSE' ? [effect.overrideId] : [])),
   } };
 }
+
+/**
+ * The finding reason of each way the feed's batch can refuse a final (#3833), so a refused final is
+ * raised as FEED_RESULT_NOT_APPLIED on its match with why: a new refusal code does not compile until
+ * it is named here. Null raises nothing, for a refusal that is not a fed result standing against a
+ * stored one on a match:
+ * - BRACKET_MATCH_NOT_FOUND: there is no match to hang it on; an unplaced game is GAMES_UNPLACED's.
+ * - SPORT_EVENT_NOT_RELEASED, SPORT_EVENT_TAKES_NO_SCORES: the publisher asks the same rule
+ *   (`eventTakesScores`) before the write, and raises the event's late correction itself where the
+ *   batch is one; the write asks again only for a batch that crosses the window's end while it runs,
+ *   and the next send is decided before the write.
+ */
+const FED_FINAL_REFUSAL_REASON: { readonly [Code in FedFinalRefusalCode]: ProviderSyncFindingReason | null } = {
+  SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED: ProviderSyncFindingReason.RESULT_LOCKED_BY_NEXT_MATCH,
+  MATCH_SIDES_NOT_SET: ProviderSyncFindingReason.MATCH_SIDES_NOT_SET,
+  MATCH_RESULT_INVALID: ProviderSyncFindingReason.MATCH_RESULT_INVALID,
+  BRACKET_MATCH_NOT_FOUND: null,
+  SPORT_EVENT_NOT_RELEASED: null,
+  SPORT_EVENT_TAKES_NO_SCORES: null,
+};
 
 /**
  * Whether a final game's periods fit its Game (#2476): as many periods of play as its slot's

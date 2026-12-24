@@ -235,7 +235,7 @@ describe('a bracket pick\'em on a seated NFL playoff whose 1 seeds wait out Wild
     await integrationSportEventServices().providerGames.syncGames({ sportEventId: event.id, providerCode: SYNCED_PROVIDER_CODE, providerRowId: PROVIDER_ROW_ID, externalId, games: wildCardGames });
     const reader = contestReader();
 
-    await expect(reader.findBracketProblem(event.id)).resolves.toBeNull();
+    await expect(reader.findBracketProblems([event.id])).resolves.toEqual(new Map([[event.id, null]]));
     await expect(reader.findKnockoutProblems([event.id])).resolves.toEqual(new Map([[event.id, null]]));
   });
 });

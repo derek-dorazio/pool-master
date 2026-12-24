@@ -13,6 +13,9 @@ import {
   isRosterContestType,
   slotToLockNext,
   ContestType,
+  ScoringDefinition,
+  nonKnockoutWinPoints,
+  type ContestScoring,
   SportEventStatus,
   TierSetKind,
   tierSetKindOf,
@@ -27,11 +30,13 @@ import type { ContestCreateSportEventReader, ContestCreateSportEventState } from
 /** The setup asked about: how its entries pick, and the Season slot it would start at, when known. */
 export interface ContestOpeningSetup {
   contestType: ContestType;
+  /** How a contest of the setup scores (its template's): knockout round points alone ask for a knockout round (`scoresKnockoutRounds`). */
+  scoring: ContestScoring;
   /** The Season slot a contest of the setup would start at (an event page's next slot), with its definition; omitted, its event's own. */
   startSlot?: { seasonSlotId: string; slotDefinitionId: string };
 }
 
-export interface ContestOpeningReader extends Pick<ContestCreateSportEventReader, 'findById' | 'findSlots' | 'findBracketProblem' | 'isSlotFieldDecided' | 'isPlayerSetBuilt'> {
+export interface ContestOpeningReader extends Pick<ContestCreateSportEventReader, 'findById' | 'findSlots' | 'findBracketProblems' | 'findKnockoutProblems' | 'isSlotFieldDecided' | 'isPlayerSetBuilt'> {
   /**
    * The soonest lock of the event's games that could still take a squares contest (not cancelled,
    * in a round of single games, its lock still ahead, #3078), or null when none is left: when a
@@ -43,7 +48,7 @@ export interface ContestOpeningReader extends Pick<ContestCreateSportEventReader
 /** Whether the setup opens on the event now, why not, and when the cutoff that would close it falls. */
 export interface ContestOpeningWindow {
   opening: ContestOpening;
-  /** Why it is NOT_YET or CLOSED; null when OPEN, or CLOSED because the event no longer exists. */
+  /** Why it is NOT_YET or CLOSED; null when OPEN, or CLOSED because the event no longer exists or never takes the setup. */
   reason: ContestOpeningReason | null;
   /**
    * The setup's lock on the event, ahead of now (#3079): the lock of the slot it starts at, or for
@@ -124,8 +129,11 @@ export function eventOpening(event: EventOpeningState, contestType: ContestType,
   return { contestType, opening: ContestOpening.NOT_YET, tierSetKind: tierSetKindOf(contestType), reason };
 }
 
-/** An event that no longer exists: nothing opens on it, and it has no wait or start to name. */
-const CLOSED_UNKNOWN: ContestOpeningWindow = { opening: ContestOpening.CLOSED, reason: null, closesAt: null };
+/**
+ * Nothing opens, with no wait or start to name: on an event that no longer exists, or for a setup
+ * Create contest never takes on the event (knockout round points on one with no knockout round).
+ */
+const CLOSED_NO_REASON: ContestOpeningWindow = { opening: ContestOpening.CLOSED, reason: null, closesAt: null };
 
 /**
  * Whether a setup on the event can open now. It starts from the event-level rule
@@ -145,7 +153,7 @@ export async function contestOpening(
 ): Promise<ContestOpeningWindow> {
   const sportEvent = await reader.findById(sportEventId);
   if (sportEvent === null) {
-    return CLOSED_UNKNOWN;
+    return CLOSED_NO_REASON;
   }
   // The setup's window is the slot it starts at (#2639); without one, the event's own.
   const startSlot = setup.startSlot === undefined
@@ -155,6 +163,10 @@ export async function contestOpening(
   const eventRow = eventOpening(sportEvent, setup.contestType, now, window);
   if (eventRow.opening === ContestOpening.CLOSED) {
     return { opening: ContestOpening.CLOSED, reason: eventRow.reason, closesAt: null };
+  }
+  // Knockout round points on an event that plays no knockout round never open there (#3836): Create contest refuses them.
+  if (scoresKnockoutRounds(setup.contestType, setup.scoring) && ((await reader.findKnockoutProblems([sportEvent.id])).get(sportEvent.id) ?? null) !== null) {
+    return CLOSED_NO_REASON;
   }
   let closesAt: Date | null;
   if (setup.contestType === ContestType.SQUARES) {
@@ -185,10 +197,38 @@ export async function contestOpening(
     && (setup.startSlot === undefined || !await reader.isPlayerSetBuilt(sportEvent.id, setup.startSlot.seasonSlotId))) {
     return { opening: ContestOpening.NOT_YET, reason: ContestOpeningReason.PICKS_NOT_TIERED, closesAt };
   }
-  if (setup.contestType === ContestType.BRACKET && await reader.findBracketProblem(sportEvent.id) !== null) {
-    return { opening: ContestOpening.NOT_YET, reason: ContestOpeningReason.BRACKET_NOT_SET, closesAt };
-  }
-  return { opening: ContestOpening.OPEN, reason: null, closesAt };
+  const open: ContestOpeningWindow = { opening: ContestOpening.OPEN, reason: null, closesAt };
+  return picksWholeBracket(setup.contestType) ? withBracketProblem(open, setup.contestType, (await reader.findBracketProblems([sportEvent.id])).get(sportEvent.id) ?? null) : open;
+}
+
+/**
+ * Whether a setup's entry picks every game to the final (#721), so Create contest takes it only on
+ * an event whose games fill in as a bracket (`findBracketProblem`): a bracket's.
+ */
+export function picksWholeBracket(contestType: ContestType): boolean {
+  return contestType === ContestType.BRACKET;
+}
+
+/**
+ * Whether a setup scores how far each team goes (#715), so Create contest takes it only on an
+ * event that plays a knockout round (`findKnockoutProblem`): knockout round points on any setup
+ * but a bracket, which asks for its whole bracket instead (`picksWholeBracket`), and that scores
+ * no win before the knockout rounds; one that does (#2971) has a week's or a matchday's wins to
+ * score, so it is asked nothing.
+ */
+export function scoresKnockoutRounds(contestType: ContestType, scoring: ContestScoring): boolean {
+  return scoring.scoringDefinition === ScoringDefinition.KNOCKOUT_ROUND_POINTS && !picksWholeBracket(contestType) && nonKnockoutWinPoints(scoring.settings) === null;
+}
+
+/**
+ * A setup's opening once its event's bracket is asked about (#3836): an open bracket whose event's
+ * games do not fill in as one (`problem`, `findBracketProblem`'s) waits as NOT_YET, BRACKET_NOT_SET,
+ * since Create contest refuses it; any other opening stands. The one answer the offerings and the
+ * event pages give, as Create contest decides it.
+ */
+export function withBracketProblem<Row extends { opening: ContestOpening; reason: ContestOpeningReason | null }>(row: Row, contestType: ContestType, problem: string | null): Row {
+  if (row.opening !== ContestOpening.OPEN || !picksWholeBracket(contestType) || problem === null) return row;
+  return { ...row, opening: ContestOpening.NOT_YET, reason: ContestOpeningReason.BRACKET_NOT_SET };
 }
 
 /** What an event's openings are read from: the event row as the event list has it, with its Season slots in play order, no other read. */
