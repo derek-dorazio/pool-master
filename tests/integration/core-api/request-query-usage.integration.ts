@@ -17,7 +17,8 @@ import { dueRowClaimsOver } from '../../support/lock-code';
 
 // The per-request query budget against Postgres (#1244): each request counts the Prisma queries
 // it makes, its log line carries the count and the database time, and a request over the budget
-// is logged as a warning and fails the functional suite's check.
+// is logged as a warning and fails the functional suite's check. A write route may declare its own
+// ceiling over the budget (#3830), which is then its requests' limit.
 
 const LogLineSchema = z.object({
   level: z.string(),
@@ -28,6 +29,9 @@ const LogLineSchema = z.object({
   res: z.object({ statusCode: z.number(), queryCount: z.number().optional(), dbMs: z.number().optional() }).optional(),
 });
 type LogLine = z.infer<typeof LogLineSchema>;
+
+/** The declared ceiling of the test's one write route over the budget. */
+const CEILING = REQUEST_QUERY_BUDGET + 4;
 
 const prisma = countingQueries(separateRelationLoads(new PrismaClient()));
 let app: FastifyInstance;
@@ -61,6 +65,13 @@ beforeAll(async () => {
     done();
   });
   app.get<{ Params: { count: string } }>('/queries/:count', async (request) => {
+    for (let made = 0; made < Number(request.params.count); made += 1) {
+      await prisma.user.count();
+    }
+    return { ok: true };
+  });
+  // A write route over the budget declares its ceiling (#3830); the request's limit is then its own.
+  app.post<{ Params: { count: string } }>('/ceiling/:count', { queryCeiling: { statements: CEILING, why: 'It writes each of its rows.' } }, async (request) => {
     for (let made = 0; made < Number(request.params.count); made += 1) {
       await prisma.user.count();
     }
@@ -146,7 +157,7 @@ describe('per-request query budget (#1244)', () => {
 
     expect(lastUsage?.queryCount).toBe(REQUEST_QUERY_BUDGET);
     expect(lastUsage?.overBudget).toBe(false);
-    expect(queryBudgetViolation('GET /queries/:count', REQUEST_QUERY_BUDGET, {})).toBeNull();
+    expect(queryBudgetViolation('GET /queries/:count', REQUEST_QUERY_BUDGET, lastUsage?.limit ?? 0)).toBeNull();
     expect(budgetWarnings()).toHaveLength(0);
   });
 
@@ -154,9 +165,10 @@ describe('per-request query budget (#1244)', () => {
     await app.inject({ method: 'GET', url: `/queries/${REQUEST_QUERY_BUDGET + 1}` });
 
     expect(lastUsage?.overBudget).toBe(true);
-    expect(queryBudgetViolation('GET /queries/:count', lastUsage?.queryCount ?? 0, {})).toEqual({
+    expect(queryBudgetViolation('GET /queries/:count', lastUsage?.queryCount ?? 0, lastUsage?.limit ?? 0)).toEqual({
       route: 'GET /queries/:count',
       queryCount: REQUEST_QUERY_BUDGET + 1,
+      limit: REQUEST_QUERY_BUDGET,
     });
     const warnings = budgetWarnings();
     expect(warnings).toHaveLength(1);
@@ -168,8 +180,20 @@ describe('per-request query budget (#1244)', () => {
     expect(typeof warnings[0].data?.dbMs).toBe('number');
   });
 
-  it('lets an allow-listed route over the budget pass the check', () => {
-    expect(queryBudgetViolation('GET /queries/:count', REQUEST_QUERY_BUDGET + 1, { 'GET /queries/:count': { ticket: 1244 } })).toBeNull();
+  it('passes a write route that runs exactly its declared ceiling over the budget, with no warning (#3830)', async () => {
+    await app.inject({ method: 'POST', url: `/ceiling/${CEILING}` });
+
+    expect([lastUsage?.queryCount, lastUsage?.limit, lastUsage?.overBudget]).toEqual([CEILING, CEILING, false]);
+    expect(queryBudgetViolation('POST /ceiling/:count', CEILING, lastUsage?.limit ?? 0)).toBeNull();
+    expect(budgetWarnings()).toHaveLength(0);
+  });
+
+  it('fails a write route that runs one query over its declared ceiling, and logs a warning naming the ceiling as its budget (#3830)', async () => {
+    await app.inject({ method: 'POST', url: `/ceiling/${CEILING + 1}` });
+
+    expect(lastUsage?.overBudget).toBe(true);
+    expect(queryBudgetViolation('POST /ceiling/:count', lastUsage?.queryCount ?? 0, lastUsage?.limit ?? 0)).toEqual({ route: 'POST /ceiling/:count', queryCount: CEILING + 1, limit: CEILING });
+    expect(budgetWarnings()).toMatchObject([{ level: 'WARN', route: '/ceiling/:count', data: { queryCount: CEILING + 1, budget: CEILING } }]);
   });
 
   it('counts a read the request memo answers once, not once per asker', async () => {

@@ -331,6 +331,8 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
 
   fastify.patch('/:eventId/participants', {
     ...write,
+    // #3830: the ceiling only stops the warning; the scaling case holds the growth. It goes when #1308 closes.
+    queryCeiling: { statements: 137, why: 'It grows by one UPDATE per row until #1308; the scaling case holds the growth; this number is the largest field the suite saves.' },
     schema: {
       tags: TAGS,
       summary: 'Update a sport event\'s field',
@@ -755,6 +757,8 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
 
   fastify.put('/season-slots/:seasonSlotId/bracket-seats', {
     ...write,
+    // #3830: the ceiling only stops the warning; the scaling case holds the growth. It goes when #1308 closes.
+    queryCeiling: { statements: 82, why: 'It grows by one UPDATE per seat until #1308; the scaling case holds the growth; this number is the largest bracket the suite saves.' },
     schema: {
       tags: TAGS,
       summary: 'Set a Season slot\'s bracket seats',

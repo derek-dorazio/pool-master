@@ -948,6 +948,23 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     });
   });
 
+  // A survivor week reads the entry's whole season, every covered event's weeks and picks, as a
+  // whole-Season survivor does across its group stage and knockout (#2971 slice E).
+  it("GET a survivor entry's game picks for its last week: the same statements for a season of 2 events as of 20 (#2971)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/selections/{contestId}/entries/{entryId}/slots/{contestSeasonSlotId}/game-picks',
+      seed: async (weeks) => {
+        const seeded = await seedPredictionContest(ContestType.SURVIVOR, { entries: 1, weeks });
+        return { ...seeded, weekSlotId: expectDefined((await entrySlotIdsOfRow(getPrisma(), seeded.contest.id)).at(-1)) };
+      },
+      call: ({ contest, entries, weekSlotId, commissioner }) => get(
+        `/api/v1/selections/${contest.id}/entries/${expectDefined(entries[0]).id}/slots/${weekSlotId}/game-picks`,
+        commissioner,
+      ),
+      rowsShown: (response) => expectDefined(okBody(response, GamePicksResponseSchema).survivor ?? undefined).slotWeeks.length,
+    });
+  });
+
   it('GET a bracket leaderboard: the same statements for 2 entries as for 20 (#1162)', async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/contests/{contestId}/bracket-leaderboard',

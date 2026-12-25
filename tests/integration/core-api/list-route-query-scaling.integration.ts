@@ -8,7 +8,7 @@
 import { randomUUID } from 'crypto';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { ContestStatus, RecordType, ContestType, Sport, SportEventStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
-import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, ensureSeasonCupDefinition } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, ensureSeasonCupDefinition } from '../helpers';
 import {
   ChampionshipProfilesResponseSchema,
   ChampionshipResponseSchema,
@@ -29,7 +29,7 @@ import {
   SquadYearResponseSchema,
   SportLeagueSeasonListResponseSchema,
 } from '@poolmaster/shared/dto';
-import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
+import { expectConstantQueries, expectFixedQueries, expectSameStatementCountBesidePerRowWrite } from '../query-scaling';
 import { competitionFor } from '../../support/competitions';
 import { get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
@@ -574,6 +574,25 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
         commissioner,
       ),
       rowsShown: (response) => okBody(response, SquadYearResponseSchema).squadYear.cups.length,
+    });
+  });
+});
+
+// A write route that declares a query ceiling over the per-request budget shows its cost is fixed
+// apart from its named per-row write (#3830, testing-rules §9B). It caught one override write per row.
+describe('write routes with a query ceiling cost the same statements for 2 rows as for 20, beside their per-row write', () => {
+  it("PATCH an event's field grid: one update per saved row, and the same statements besides for 2 rows as for 20 (#1308)", async () => {
+    await expectSameStatementCountBesidePerRowWrite({
+      route: 'PATCH /api/v1/events/{eventId}/participants',
+      seed: async (golfers) => ({ ...(await seedEventWithField(golfers, { status: SportEventStatus.DRAFT })), rootAdmin: await createTestUser({ isRootAdmin: true }) }),
+      call: ({ event, field, rootAdmin }) => getApp().inject({
+        method: 'PATCH',
+        url: `/api/v1/events/${event.id}/participants`,
+        headers: rootAdmin.headers,
+        payload: { note: 'The tour published its rankings.', participants: field.map((row, index) => ({ sportEventParticipantId: row.id, ranking: index + 1 })) },
+      }),
+      rowsShown: (response) => okBody(response, SportEventParticipantListResponseSchema).participants.filter((row) => row.ranking !== null).length,
+      perRowWrite: { table: 'sport_event_participants', perRow: 1, waitsOn: '#1308' },
     });
   });
 });

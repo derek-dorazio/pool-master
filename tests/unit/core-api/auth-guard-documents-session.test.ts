@@ -18,7 +18,7 @@ const signedIn = { access: { roles: [AccessRole.SIGNED_IN] } } as const;
 
 const ownUnauthorized = { $ref: 'ErrorEnvelope#', description: 'its own' };
 
-async function buildApp(): Promise<{ app: FastifyInstance; responses: (url: string) => Record<string, unknown> | undefined; schemas: (url: string) => { response?: Record<string, unknown>; security?: unknown; description?: string; 'x-roles'?: unknown; 'x-no-screen'?: unknown; 'x-changes-nothing'?: unknown } | undefined; shared: Record<string, unknown> }> {
+async function buildApp(): Promise<{ app: FastifyInstance; responses: (url: string) => Record<string, unknown> | undefined; schemas: (url: string) => { response?: Record<string, unknown>; security?: unknown; description?: string; 'x-roles'?: unknown; 'x-no-screen'?: unknown; 'x-changes-nothing'?: unknown; 'x-query-ceiling'?: unknown } | undefined; shared: Record<string, unknown> }> {
   const app = buildTestFastify();
   const routes = new Map<string, RouteOptions>();
   app.addHook('onRoute', (route) => { if (route.method !== 'HEAD') routes.set(route.url, route); });
@@ -42,9 +42,11 @@ async function buildApp(): Promise<{ app: FastifyInstance; responses: (url: stri
   app.get('/api/v1/kept', { ...signedIn, noScreen: { decision: '#1', why: 'It is the audit.' }, schema: { description: 'Read the audit.' } }, async () => ({}));
   // #3274 — a POST that changes nothing declares it, and the spec says so.
   app.post('/api/v1/preview', { ...signedIn, changesNothing: true, schema: { description: 'Preview the screen.' } }, async () => ({}));
+  // #3830 — a write route over the query budget declares its ceiling, and the spec says so.
+  app.patch('/api/v1/field', { ...signedIn, queryCeiling: { statements: 40, why: 'It writes each row of the field.' }, schema: { description: 'Save the field.' } }, async () => ({}));
   app.put('/api/v1/kept-for-now', { ...signedIn, noScreen: { decision: '#1', why: 'It is the only writer.', until: '#2' }, schema: { description: 'Save the set.' } }, async () => ({}));
   await app.ready();
-  const schemas = (url: string) => routes.get(url)?.schema as { response?: Record<string, unknown>; security?: unknown; description?: string; 'x-roles'?: unknown; 'x-no-screen'?: unknown; 'x-changes-nothing'?: unknown } | undefined;
+  const schemas = (url: string) => routes.get(url)?.schema as { response?: Record<string, unknown>; security?: unknown; description?: string; 'x-roles'?: unknown; 'x-no-screen'?: unknown; 'x-changes-nothing'?: unknown; 'x-query-ceiling'?: unknown } | undefined;
   const responses = (url: string) => schemas(url)?.response;
   return { app, responses, schemas, shared };
 }
@@ -114,6 +116,14 @@ describe('auth guard documents the session it requires', () => {
     const { app, schemas } = await buildApp();
     expect(schemas('/api/v1/kept-for-now')?.['x-no-screen']).toEqual({ decision: '#1', why: 'It is the only writer.', until: '#2' });
     expect(schemas('/api/v1/kept-for-now')?.description).toBe('Save the set. No screen calls this route. Kept on purpose (#1): It is the only writer. Until #2 decides. Who may call: SIGNED_IN.');
+    await app.close();
+  });
+
+  it('writes a write route\'s declared query ceiling into the spec as x-query-ceiling and one generated sentence of its description (#3830)', async () => {
+    const { app, schemas } = await buildApp();
+    expect(schemas('/api/v1/field')?.['x-query-ceiling']).toEqual({ statements: 40, why: 'It writes each row of the field.' });
+    expect(schemas('/api/v1/field')?.description).toBe('Save the field. It may make up to 40 database queries, over the per-request budget of 26: It writes each row of the field. Who may call: SIGNED_IN.');
+    expect(schemas('/api/v1/leagues/:id/contests')).not.toHaveProperty('x-query-ceiling');
     await app.close();
   });
 

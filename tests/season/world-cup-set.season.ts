@@ -12,13 +12,23 @@
  * Season: the draw deals each entry one of the Season's 48 teams before a ball is kicked, and the
  * team scores 1 point for each group win, then 2 for a Round of 32 win, doubling each round to 32
  * for the final. It is scored in each of the four events, and completes after the final.
+ *
+ * The full-tournament survivor and pick'em (#2971 slice E) are made on matchday 1 too, each covered
+ * slot a week across both competitions: a survivor's eight (the third-place play-off left out), a
+ * pick'em's nine. The member picks the three matchdays and the round of 32, whose seats are known
+ * before a ball is kicked; the commissioner's survivor entry picks matchday 1 alone. The group stage
+ * is played first: the commissioner's entry is out, and stays out in the knockout, its round of 32
+ * pick refused. Then the knockout is played, four of its matches settled by shoot-outs, and both
+ * pools complete after the final: the member's survivor run ends at its first pick that did not win,
+ * or at the round of 16, which it left without a pick, and its pick'em scores a point for each game
+ * side 1 won, a shoot-out win included.
  */
-import { getContest, getContestLeaderboard, getEvent, getEventBracket, getPickEmLeaderboard, listEventRounds, releaseEvent, runContestDraw } from '@poolmaster/contract/sdk';
-import { ContestStatus } from '@poolmaster/shared/domain';
+import { getContest, getContestLeaderboard, getEvent, getEventBracket, getGamePicks, getPickEmLeaderboard, getSurvivorLeaderboard, listEventRounds, releaseEvent, runContestDraw, saveGamePicks } from '@poolmaster/contract/sdk';
+import { ContestStatus, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
 import { PrismaClient } from '@prisma/client';
 import { dueMomentsOf, loadCommittedSet, openFindingsLeft, playCommittedSet } from './committed-set';
 import { must, SEASON_DATABASE_URL } from './harness';
-import { contestFromSetup, enter, entrySlotOf, pickSlot, seasonCast } from './journey';
+import { contestFromSetup, coveredSlots, enter, entrySlotOf, pickBySeed, pickSlot, seasonCast } from './journey';
 import { SeasonRun } from './run';
 import { scoreOfText } from '../support/score-text';
 
@@ -110,11 +120,70 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
   const dealtSeason = await must(runContestDraw({ client: commissioner.client, path: { contestId: fullTournament.id } }), 'Run the full-tournament draw');
   expect(dealtSeason.entries.map((entry) => entry.status)).toEqual(['SUBMITTED', 'SUBMITTED']);
 
-  // --- The tournament is played, then the pick'em settles -----------------------------------------
-  // The whole played set is sent once, as the QA load sends it: no World Cup round is reseeded, so
-  // nothing waits on a round before it (#3715), and one send of 112 documents stays well inside the
-  // root admin's request limit, where 92 sends of the set through each due moment do not (#3227).
-  await playCommittedSet(a, committed, dueMomentsOf(committed).slice(-1));
+  // --- The full-tournament survivor and pick'em: made on matchday 1, a week per covered slot --------
+  const survivor = await contestFromSetup(commissioner.client, north.leagueId, sportLeagueId, 'world-cup-full-tournament-survivor', [matchdayId], 'World Cup Survivor');
+  const pickEmAll = await contestFromSetup(commissioner.client, north.leagueId, sportLeagueId, 'world-cup-full-tournament-pick-em-straight-up', [matchdayId], 'World Cup Pick\'em');
+  const survivorWeeks = await coveredSlots(member.client, survivor.id);
+  const pickEmWeeks = await coveredSlots(member.client, pickEmAll.id);
+  const KNOCKOUT_WEEKS = ['ROUND_OF_32', 'ROUND_OF_16', 'QUARTERFINAL', 'SEMIFINAL', 'FINAL'];
+  expect(survivorWeeks.map((week) => week.key)).toEqual(['WEEK_1', 'WEEK_2', 'WEEK_3', ...KNOCKOUT_WEEKS]);
+  expect(pickEmWeeks.map((week) => week.key)).toEqual(['WEEK_1', 'WEEK_2', 'WEEK_3', ...KNOCKOUT_WEEKS.slice(0, -1), 'THIRD_PLACE', 'FINAL']);
+  expect(survivorWeeks.map((week) => week.sportEventId)).toEqual([...MATCHDAYS.map(eventIdOf), ...KNOCKOUT_WEEKS.map(() => knockoutId)]);
+  const memberSurvivor = await enter(member, survivor.id);
+  const commissionerSurvivor = await enter(commissioner, survivor.id);
+  const memberPickEm = await enter(member, pickEmAll.id);
+  // The three matchdays and the round of 32, each a team never picked before; the commissioner matchday 1 alone.
+  const PICKED_WEEKS = 4;
+  const survivorPicks: Array<{ sportEventRoundMatchId: string; sportEventParticipantId: string | null }> = [];
+  for (const week of survivorWeeks.slice(0, PICKED_WEEKS)) {
+    const picked = await pickBySeed(member, survivor.id, memberSurvivor, week.entrySlotId, 'BEST');
+    expect(picked.status).toBe('SUBMITTED');
+    const kept = picked.games.flatMap((game) => (game.pick === null ? [] : [{ sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: game.pick.sportEventParticipantId }]));
+    expect(kept).toHaveLength(1);
+    survivorPicks.push(...kept);
+  }
+  expect(new Set(survivorPicks.map((pick) => pick.sportEventParticipantId)).size).toBe(PICKED_WEEKS);
+  // Each team once across both competitions, by team and not by field row (#2971 slice E): the round
+  // of 32 lists the three group weeks' teams as used, and picking one of them again there, by its
+  // knockout field row, is refused.
+  const memberRoundOf32Path = { contestId: survivor.id, entryId: memberSurvivor, contestSeasonSlotId: survivorWeeks[3].entrySlotId };
+  const memberRoundOf32 = await must(getGamePicks({ client: member.client, path: memberRoundOf32Path }), 'Read the member\'s round of 32 survivor week');
+  const usedTeams = memberRoundOf32.survivor?.usedTeams ?? [];
+  expect(usedTeams.map((used) => used.contestSeasonSlotId).sort()).toEqual(survivorWeeks.slice(0, 3).map((week) => week.contestSeasonSlotId).sort());
+  const usedInGroups = new Set(usedTeams.map((used) => used.participantId));
+  const reused = memberRoundOf32.games.flatMap((game) => game.sides.flatMap((side) => (side.team !== null && usedInGroups.has(side.team.participantId) ? [{ sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: side.team.sportEventParticipantId }] : []))).at(0);
+  if (reused === undefined) throw new Error('No team the member picked in a group week plays the round of 32');
+  const refusedReuse = await saveGamePicks({ throwOnError: false, client: member.client, path: memberRoundOf32Path, body: { picks: [reused] } });
+  expect([refusedReuse.response?.status, (refusedReuse.error as { error?: { code?: string } } | undefined)?.error?.code]).toEqual([409, 'PREDICTION_TEAM_ALREADY_USED']);
+  expect((await pickBySeed(commissioner, survivor.id, commissionerSurvivor, survivorWeeks[0].entrySlotId, 'WORST')).status).toBe('SUBMITTED');
+  // The pick'em: side 1 in every game of the same four weeks.
+  for (const week of pickEmWeeks.slice(0, PICKED_WEEKS)) {
+    const picked = await pickSlot(member, pickEmAll.id, memberPickEm, week.entrySlotId, 'AWAY', true);
+    expect([picked.status, picked.games.every((game) => game.pick?.sideNumber === 1)]).toEqual(['SUBMITTED', true]);
+  }
+
+  // --- The group stage is played, then the knockout --------------------------------------------------
+  // The played set is sent in two parts, the group stage and then the rest: no World Cup round is
+  // reseeded, so nothing waits on a round before it (#3715), and two sends of the set stay well
+  // inside the root admin's request limit, where 92 sends through each due moment do not (#3227).
+  const groupStageEventIds = new Set<string>(MATCHDAYS);
+  const groupStagePlayedBy = committed.documents
+    .filter(({ dueAt, document }) => dueAt !== null && 'eventReadId' in document && groupStageEventIds.has(document.eventReadId))
+    .map(({ dueAt }) => dueAt ?? '').sort().at(-1);
+  if (groupStagePlayedBy === undefined) throw new Error('The set states no group stage result');
+  const groupStage = await playCommittedSet(a, committed, [groupStagePlayedBy]);
+  // Both pools are live into the knockout; the commissioner's survivor entry went out in the groups,
+  // at the latest on matchday 2, which it never picked, and it stays out in the knockout.
+  expect((await must(getContest({ client: member.client, path: { contestId: survivor.id } }), 'Read the survivor')).contest.status).toBe(ContestStatus.ACTIVE);
+  expect((await must(getContest({ client: member.client, path: { contestId: pickEmAll.id } }), 'Read the full-tournament pick\'em')).contest.status).toBe(ContestStatus.ACTIVE);
+  const roundOf32Path = { contestId: survivor.id, entryId: commissionerSurvivor, contestSeasonSlotId: survivorWeeks[3].entrySlotId };
+  const roundOf32 = await must(getGamePicks({ client: commissioner.client, path: roundOf32Path }), 'Read the round of 32 survivor week');
+  const anyTeam = roundOf32.games.flatMap((game) => game.sides.flatMap((side) => (side.team === null ? [] : [{ sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: side.team.sportEventParticipantId }]))).at(0);
+  if (anyTeam === undefined) throw new Error('The round of 32 shows no team to pick');
+  const refused = await saveGamePicks({ throwOnError: false, client: commissioner.client, path: roundOf32Path, body: { picks: [anyTeam] } });
+  expect([refused.response?.status, (refused.error as { error?: { code?: string } } | undefined)?.error?.code]).toEqual([409, 'PREDICTION_ENTRY_ELIMINATED']);
+
+  await playCommittedSet(a, committed, dueMomentsOf(committed).filter((due) => due > groupStagePlayedBy).slice(-1), groupStage);
   // Nothing is left open.
   expect(await openFindingsLeft(a)).toEqual([]);
   expect((await must(getEvent({ client: a, path: { eventId: matchdayId } }), 'Read matchday 1')).event.status).toBe('COMPLETED');
@@ -205,5 +274,39 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
     expect(scoreOfText(entry.totalScoreText)).toBe(scored?.expected);
   }
   expect(new Set([...scoredIn.values()].flatMap((scored) => [...scored.teams])).size).toBe(2);
+
+  // --- The full-tournament survivor and pick'em, settled week by week across both competitions -------
+  // Each match's winner, the side that won after extra time or in a shoot-out: four knockout matches
+  // level after extra time were settled by a shoot-out, each with its winner.
+  const playedMatches = (await Promise.all([...MATCHDAYS.map(eventIdOf), knockoutId].map(async (eventId) => (await must(getEventBracket({ client: a, path: { eventId } }), 'Read a played event')).matches))).flat();
+  const shootOuts = playedMatches.filter((match) => match.games.some((game) => game.sideResults.some((side) => side.shootoutScore !== null)));
+  expect(shootOuts).toHaveLength(4);
+  for (const match of shootOuts) {
+    const [game] = match.games;
+    expect(new Set(game.sideResults.map((side) => side.score)).size).toBe(1);
+    expect(match.sides.filter((side) => side.outcome === 'WON')).toHaveLength(1);
+  }
+  const winnerOf = new Map(playedMatches.map((match) => [match.id, match.sides.find((side) => side.outcome === 'WON') ?? null]));
+  // The member's survivor run: survived while each pick won; out at the first that did not, or at
+  // the round of 16, which it left without a pick.
+  const { SURVIVED: S, ELIMINATED: E } = SurvivorWeekOutcome;
+  const won = survivorPicks.map((pick) => winnerOf.get(pick.sportEventRoundMatchId)?.sportEventParticipantId === pick.sportEventParticipantId);
+  const outAt = won.includes(false) ? won.indexOf(false) : PICKED_WEEKS;
+  const expectedRun = survivorWeeks.map((_, index) => (index < outAt ? S : index === outAt ? E : null));
+  expect((await must(getContest({ client: member.client, path: { contestId: survivor.id } }), 'Read the survivor')).contest.status).toBe(ContestStatus.COMPLETED);
+  const survivorBoard = await must(getSurvivorLeaderboard({ client: member.client, path: { contestId: survivor.id } }), 'Read the survivor board');
+  expect(survivorBoard.weeks.map((week) => week.contestSeasonSlotId)).toEqual(survivorWeeks.map((week) => week.contestSeasonSlotId));
+  const runOf = (entryId: string) => survivorBoard.entries.find((entry) => entry.entryId === entryId);
+  expect(runOf(memberSurvivor)?.weeks.map((week) => week.outcome)).toEqual(expectedRun);
+  expect([runOf(memberSurvivor)?.alive, runOf(memberSurvivor)?.weeksSurvived]).toEqual([false, outAt]);
+  expect(runOf(commissionerSurvivor)?.alive).toBe(false);
+  expect(runOf(commissionerSurvivor)?.weeks.slice(2).every((week) => week.outcome === null)).toBe(true);
+  // The member's pick'em: a point for each game side 1 won in the four weeks it picked, nothing after.
+  const pickedWeekSlots = new Set(pickEmWeeks.slice(0, PICKED_WEEKS).map((week) => week.seasonSlotId));
+  const sideOneWins = playedMatches.filter((match) => pickedWeekSlots.has(match.slot.seasonSlotId) && winnerOf.get(match.id)?.sideNumber === 1).length;
+  expect((await must(getContest({ client: member.client, path: { contestId: pickEmAll.id } }), 'Read the full-tournament pick\'em')).contest.status).toBe(ContestStatus.COMPLETED);
+  const fullPickEmBoard = await must(getPickEmLeaderboard({ client: member.client, path: { contestId: pickEmAll.id } }), 'Read the full-tournament pick\'em board');
+  expect(fullPickEmBoard.weeks.map((week) => week.settled)).toEqual(pickEmWeeks.map(() => true));
+  expect(fullPickEmBoard.entries.map((entry) => [entry.totalPoints, entry.weeks.map((week) => week.submitted)])).toEqual([[sideOneWins, pickEmWeeks.map((_, index) => index < PICKED_WEEKS)]]);
   expect([started.vendor.unscripted, started.vendor.violations, started.vendor.failures]).toEqual([[], [], []]);
 }, 20 * 60 * 1000);

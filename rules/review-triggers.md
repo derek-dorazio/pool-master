@@ -103,8 +103,8 @@ State the trigger and one line of context. If none apply, write `None.`
 - **Blocking work on a request path** — file, network, or crypto operations in a handler.
 - A change to **polling or refetch intervals**, or to cache invalidation behavior.
 - A **new runtime dependency**, with a line on why an existing primitive did not suffice.
-- A **new entry on the query budget allow-list** (`tests/functional/query-budget-allow-list.ts`), with
-  the ticket that brings the route back under budget.
+- A **new or raised `queryCeiling`** on a write route (`testing-rules.md` §6, the query budget),
+  with what the queries over the budget buy and its 2-against-20 scaling case.
 
 ### Process
 
