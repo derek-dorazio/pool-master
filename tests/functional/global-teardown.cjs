@@ -73,23 +73,31 @@ function hasActiveRunStateFiles() {
 /**
  * #3830 — the declared query ceilings no request of their route went over the budget for, as an
  * Error, when this run called every functional test: unsharded, and with no file or name filter. A
- * sharded or filtered run sees only part of the routes, so a ceiling it saw unneeded may be needed
- * in the part it skipped.
+ * filtered run sees only part of the routes, so a ceiling it saw unneeded may be needed in the part
+ * it skipped, and it checks nothing. A shard of an unfiltered run writes its recorder's answer to
+ * QUERY_CEILING_SHARD_DIR, where CI sets it, and the aggregate job fails on a ceiling no shard
+ * needed; with no folder set, a shard checks nothing.
  */
 async function unneededQueryCeilings(globalConfig) {
-  const fullRun = !globalConfig.shard
-    && globalConfig.nonFlagArgs.length === 0
-    && !globalConfig.testNamePattern;
+  const unfiltered = globalConfig.nonFlagArgs.length === 0 && !globalConfig.testNamePattern;
+  const shardFolder = process.env.QUERY_CEILING_SHARD_DIR;
   const queryBudgetUrl = readState(stateFilePath)?.queryBudgetUrl;
-  if (!fullRun || !queryBudgetUrl) {
+  if (!unfiltered || !queryBudgetUrl || (globalConfig.shard && !shardFolder)) {
     return null;
   }
   const response = await fetch(`${queryBudgetUrl}/unneeded`);
   if (!response.ok) {
     return new Error(`Query budget recorder returned ${response.status}`);
   }
-  const { unneeded, message } = await response.json();
-  return unneeded.length > 0 ? new Error(message) : null;
+  const answer = await response.json();
+  if (globalConfig.shard) {
+    // One shard of the run: its answer goes to the folder the aggregate CI job checks every
+    // shard's from (tests/functional/query-ceiling-shards.ts).
+    fs.mkdirSync(shardFolder, { recursive: true });
+    fs.writeFileSync(path.join(shardFolder, `shard-${globalConfig.shard.shardIndex}.json`), JSON.stringify(answer));
+    return null;
+  }
+  return answer.unneeded.length > 0 ? new Error(answer.message) : null;
 }
 
 module.exports = async (globalConfig) => {

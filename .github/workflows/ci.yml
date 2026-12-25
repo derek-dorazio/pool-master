@@ -659,14 +659,26 @@ jobs:
         run: npx prisma migrate deploy --schema=packages/core-api/prisma/schema.prisma
 
       - name: Run service functional API tests
+        # Each shard's teardown writes which declared query ceilings it saw needed (#3830), for
+        # the aggregate job below to check across the whole run.
+        env:
+          QUERY_CEILING_SHARD_DIR: coverage/query-ceilings
         run: npm run test:service:functional-api -- --shard=$(( ${{ strategy.job-index }} + 1 ))/${{ strategy.job-total }}
+
+      - name: Upload the shard's query ceiling answer
+        uses: actions/upload-artifact@v7
+        with:
+          name: query-ceilings-shard-${{ matrix.shard }}
+          path: coverage/query-ceilings/
+          if-no-files-found: error
+          retention-days: 1
 
   # The required check and deploy-publish-images' dependency keep this name, as with
   # service-integration-tests above.
   service-functional-api-tests:
     name: service-functional-api-tests
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     needs: [service-functional-api-test-shards]
     if: ${{ !cancelled() && needs.service-functional-api-test-shards.result != 'skipped' }}
     steps:
@@ -674,6 +686,23 @@ jobs:
         run: |
           echo "Shards: ${{ needs.service-functional-api-test-shards.result }}"
           test "${{ needs.service-functional-api-test-shards.result }}" = success
+      # #3830: a declared query ceiling no shard's request needed fails the run, as an unsharded
+      # run's teardown does. A shard with no answer fails it too, named.
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: 'npm'
+      - run: npm ci
+      - name: Download every shard's query ceiling answer
+        uses: actions/download-artifact@v8
+        with:
+          pattern: query-ceilings-shard-*
+          path: coverage/query-ceilings
+          merge-multiple: true
+      - name: Fail on a declared query ceiling no shard needed
+        # 3 is the shard matrix's size above.
+        run: node --import tsx tests/functional/query-ceiling-shards-cli.ts coverage/query-ceilings 3
 
   # =========================================================================
   # PoolMaster Webapp Unit Tests + Coverage (Vitest)
