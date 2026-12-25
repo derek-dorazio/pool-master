@@ -30,8 +30,13 @@ afterAll(async () => {
   // The provider row is seeded by migration and shared by every suite: put its flag back.
   await getPrisma().provider.updateMany({ where: { code: ProviderCode.BALLDONTLIE }, data: { hasPlayerStats: providerHadPlayerStats } });
   await cleanupTestData();
+  // The provider leagues the roster cases made, once the test leagues mapped to them are gone.
+  await getPrisma().providerLeague.deleteMany({ where: { code: { startsWith: UNLISTED_CODE_PREFIX } } });
   await teardownIntegrationTests();
 });
+
+/** The code every provider league the roster cases make starts with, so the suite removes its own. */
+const UNLISTED_CODE_PREFIX = 'clutch-card-unlisted-';
 beforeEach(() => cleanupTestData());
 
 const setProviderPlayerStats = (hasPlayerStats: boolean) =>
@@ -57,9 +62,9 @@ async function league(input: { synced?: boolean; scoring: boolean; rating?: bool
 }
 
 /**
- * Points a league's roster sync at a football provider league of BALLDONTLIE's own to the test
- * that lists no players (#3878), as a provider league with no roster read is; null turns the
- * roster sync off.
+ * Points a league's roster sync at a football provider league of the test's own that lists no
+ * players (#3878), as a provider league with no roster read is; `off` turns the roster sync off.
+ * The league is the PoolMaster provider's, so no suite listing BALLDONTLIE's seeded leagues sees it.
  */
 async function rosterFromLeagueListingNoPlayers(sportLeagueId: string, { off = false } = {}): Promise<void> {
   const prisma = getPrisma();
@@ -67,11 +72,11 @@ async function rosterFromLeagueListingNoPlayers(sportLeagueId: string, { off = f
     await prisma.sportLeagueSyncProvider.deleteMany({ where: { sportLeagueId, syncKind: ProviderSyncKind.ROSTER } });
     return;
   }
-  const provider = await prisma.provider.findFirstOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
+  const provider = await prisma.provider.findFirstOrThrow({ where: { code: ProviderCode.POOLMASTER }, select: { id: true } });
   const sport = await prisma.sport.findUniqueOrThrow({ where: { sport: Sport.FOOTBALL }, select: { id: true } });
   const unlisted = await prisma.providerLeague.create({
     data: {
-      providerId: provider.id, sportId: sport.id, code: `unlisted-${randomUUID().slice(0, 8)}`, name: 'Lists no players', webhookEventSet: ProviderWebhookEventSet.NONE,
+      providerId: provider.id, sportId: sport.id, code: `${UNLISTED_CODE_PREFIX}${randomUUID().slice(0, 8)}`, name: 'Lists no players', webhookEventSet: ProviderWebhookEventSet.NONE,
       quietAfterMinutes: 90, typicalGameMinutes: 180, statCorrectionHours: 72, playoffSeeds: 'NOT_SENT', listsPlayers: false,
     },
     select: { id: true },
