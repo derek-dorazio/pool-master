@@ -51,6 +51,8 @@ function AdminOverrideValue({ value, sport }: { value: AdminOverrideValueDto; sp
       return <span>{enumLabel('SeasonScheduleState', value.scheduleState)}</span>;
     case AdminOverrideFact.SEASON_SLOT_START:
       return <DateDisplay value={value.startsAt} />;
+    case AdminOverrideFact.WEEK_POLL:
+      return <span>{`${String(value.ranks.length)} teams ranked`}</span>;
     case AdminOverrideFact.PARTICIPANT_NAME:
       return <span>{value.name}</span>;
     case AdminOverrideFact.PARTICIPANT_NATIONALITY:

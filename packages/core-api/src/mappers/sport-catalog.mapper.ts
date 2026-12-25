@@ -58,6 +58,8 @@ import type {
   SyncableProviderLeagueDto,
   SeasonSlotWindowResponse,
   SeasonSlotStartConsequenceDto,
+  WeekPollFillConsequenceDto,
+  WeekPollResponse,
   SeasonSlotStartResponse,
   SyncProviderChangeDto,
   SeasonSlotEventDto,
@@ -66,6 +68,7 @@ import type {
 } from '@poolmaster/shared/dto/sport-catalog.dto';
 import { toAdminOverrideNamedWhereDto, toSeasonScheduleEntryDto } from './admin-overrides.mapper';
 import type { SeasonSlotStartConsequence, SeasonSlotStartEntry } from '../modules/events/season-slot-start-service';
+import type { WeekPollFillConsequence, WeekPollFillEntry } from '../modules/events/week-poll-fill-service';
 import type { SeasonScheduleCompleteEntry, SeasonScheduleStateView } from '../modules/sport-catalog/season-schedule-state-service';
 import type { SportContestTypes, SportLeagueSummary, SyncableProviderLeague, SyncProviderChange } from '../modules/sport-catalog/sport-league-service';
 
@@ -495,6 +498,21 @@ export function toSeasonSlotStartConsequenceDto(consequence: SeasonSlotStartCons
 /** A Season slot's start as a root admin entered it (#3498). */
 export function toSeasonSlotStartResponse(entry: SeasonSlotStartEntry): SeasonSlotStartResponse {
   return { seasonSlotId: entry.seasonSlotId, startsAt: entry.start.at.toISOString(), adminOverrideId: entry.adminOverrideId, consequence: toSeasonSlotStartConsequenceDto(entry.consequence) };
+}
+
+/** What entering a week's poll does (#3898), for its form, its confirm and its answer. */
+export function toWeekPollFillConsequenceDto(consequence: WeekPollFillConsequence): WeekPollFillConsequenceDto {
+  return { pollRankCount: consequence.pollRankCount, contestCount: consequence.contestCount };
+}
+
+/** A week's poll as a root admin entered it (#3898). */
+export function toWeekPollResponse(entry: WeekPollFillEntry): WeekPollResponse {
+  return {
+    seasonSlotId: entry.seasonSlotId,
+    ranks: entry.ranks.map(({ participantId, rank }) => ({ participantId, rank })),
+    adminOverrideId: entry.adminOverrideId,
+    consequence: toWeekPollFillConsequenceDto(entry.consequence),
+  };
 }
 
 export function toSeasonSlotWindowResponse(seasonSlotId: string, window: SlotWindow): SeasonSlotWindowResponse {

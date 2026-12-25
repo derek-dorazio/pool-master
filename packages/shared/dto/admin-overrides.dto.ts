@@ -93,6 +93,13 @@ const AdminOverrideValueDtoSchema = z.discriminatedUnion('fact', [
     precision: z.enum(StartPrecision).describe('Whether the start is a time of day or a day only.'),
   }).describe('A Season slot\'s start where no Game carries it (#3498).'),
   z.object({
+    fact: z.literal(AdminOverrideFact.WEEK_POLL),
+    ranks: z.array(z.object({
+      participantId: z.uuid().describe('The ranked team, by our participant id.'),
+      rank: z.number().int().min(1).describe('Its rank: 1 is best, and teams the poll ties share a rank.'),
+    })).describe('The week\'s poll, best rank first.'),
+  }).describe('A week\'s poll where its feed sent none (#3898).'),
+  z.object({
     fact: z.literal(AdminOverrideFact.PARTICIPANT_NAME),
     name: z.string().describe('The participant\'s name as screens show it.'),
     firstName: z.string().nullable().describe('Its first name, where it is a person who has one.'),

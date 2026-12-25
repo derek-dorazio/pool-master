@@ -44,6 +44,8 @@ function toValueDto(fact: AdminOverrideFact, overrideId: string, stored: AdminOv
       const start = ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId);
       return { fact, startsAt: start.at.toISOString(), precision: start.precision };
     }
+    case AdminOverrideFact.WEEK_POLL:
+      return { fact, ranks: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId).map(({ participantId, rank }) => ({ participantId, rank })) };
     case AdminOverrideFact.PARTICIPANT_NAME: {
       const { name, firstName, lastName } = ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId);
       return { fact, name, firstName, lastName };

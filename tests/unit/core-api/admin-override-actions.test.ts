@@ -35,7 +35,7 @@ import type { ListedStandingAdminOverride, SlotStatusState, SubjectAdminOverride
 import { AdminEntryRefusal, decideAdminEntry } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { AdminOverrideActions, AdminOverrideFeedReturn, storedFactAccesses, type AdminOverrideFactAccess, type AdminOverrideFeedReturnOf } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-actions';
 import { AdminOverrideOffers } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-offers';
-import { ADMIN_OVERRIDE_FACT_POLICIES, AdminOverridePolicy, periodsThatDiffer, type FieldRowPlace, type ParticipantName, type SideFinalScore, type SidePeriodScore, type RaceResult, type StrokePlayRound } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
+import { ADMIN_OVERRIDE_FACT_POLICIES, AdminOverridePolicy, periodsThatDiffer, type FieldRowPlace, type ParticipantName, type SideFinalScore, type SidePeriodScore, type RaceResult, type StrokePlayRound, type WeekPollRank } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
 import { factAt, namedAt, type OverrideFixture } from '../../support/standing-overrides';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 
@@ -159,6 +159,7 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
     [AdminOverrideFact.FIELD_ROW_PLACE]: access<FieldRowPlace, typeof AdminOverrideFact.FIELD_ROW_PLACE>('place', null, bySync([ProviderSyncKind.SCORES])),
     [AdminOverrideFact.SEASON_SCHEDULE_STATE]: access<SeasonScheduleState, typeof AdminOverrideFact.SEASON_SCHEDULE_STATE>('schedule', null, null),
     [AdminOverrideFact.SEASON_SLOT_START]: access<StartWithPrecision, typeof AdminOverrideFact.SEASON_SLOT_START>('slotStart', null, null),
+    [AdminOverrideFact.WEEK_POLL]: access<readonly WeekPollRank[], typeof AdminOverrideFact.WEEK_POLL>('weekPoll', null, null),
     [AdminOverrideFact.PARTICIPANT_NAME]: access<ParticipantName, typeof AdminOverrideFact.PARTICIPANT_NAME>('name', null, byNextWrite()),
     [AdminOverrideFact.PARTICIPANT_NATIONALITY]: access<string, typeof AdminOverrideFact.PARTICIPANT_NATIONALITY>('nationality', null, byNextWrite()),
     [AdminOverrideFact.PARTICIPANT_STATUS]: access<ParticipantStatus, typeof AdminOverrideFact.PARTICIPANT_STATUS>('participant status', null, byNextWrite()),
@@ -561,6 +562,7 @@ describe('AdminOverrideActions', () => {
       [AdminOverrideFact.EVENT_LOCATION]: { fact: AdminOverrideFact.EVENT_LOCATION, where: EVENT_ONE },
       [AdminOverrideFact.GAME_STATUS]: { fact: AdminOverrideFact.GAME_STATUS, where: GAME_ONE },
       [AdminOverrideFact.GAME_PLAYER_STAT]: { fact: AdminOverrideFact.GAME_PLAYER_STAT, where: STAT_ONE },
+      [AdminOverrideFact.WEEK_POLL]: { fact: AdminOverrideFact.WEEK_POLL, where: { ...SEASON_ONE, subject: AdminOverrideSubject.SEASON_SLOT, seasonSlotId: 'slot-1' } },
     };
 
     expect(misplaced.where.subject).toBe(AdminOverrideSubject.GAME);

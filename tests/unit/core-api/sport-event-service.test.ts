@@ -39,6 +39,7 @@ import { StrokePlayResultService } from '../../../packages/core-api/src/modules/
 import { RaceResultService } from '../../../packages/core-api/src/modules/scoring-families/finish-position/race-result-service';
 import { IngestionService } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
 import { MatchResultService } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
+import { WeekPollFillService } from '../../../packages/core-api/src/modules/events/week-poll-fill-service';
 import { SeasonSlotStartService } from '../../../packages/core-api/src/modules/events/season-slot-start-service';
 import { RootAdminKickoffEntry } from '../../../packages/core-api/src/modules/events/root-admin-kickoff-entry';
 import { GameSideLineEntry } from '../../../packages/core-api/src/modules/events/game-side-line-entry';
@@ -1881,6 +1882,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
         sideLineEntries: stubInstance(GameSideLineEntry, {}),
         kickoffEntries: stubInstance(RootAdminKickoffEntry, {}),
         seasonSlotStarts: stubInstance(SeasonSlotStartService, {}),
+        weekPollFills: stubInstance(WeekPollFillService, {}),
         sportLeagues: stubInstance(SportLeagueService, {}),
         providerGames: stubInstance(ProviderGameSlateService, {}),
         golfRoundEntries: stubInstance(GolfRoundEntry, {}),

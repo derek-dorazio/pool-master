@@ -115,6 +115,14 @@ export interface AdminOverrideFactValues {
   [AdminOverrideFact.EVENT_LOCATION]: string;
   /** A Game's status, as far as an admin may enter one (#3284). */
   [AdminOverrideFact.GAME_STATUS]: MatchStatus;
+  /** A week's poll (#3898): each ranked team with its rank, 1 the best. */
+  [AdminOverrideFact.WEEK_POLL]: readonly WeekPollRank[];
+}
+
+/** One team's rank in a week's poll (#3898): the participant, and its rank, 1 the best; teams the poll ties share a rank. */
+export interface WeekPollRank {
+  participantId: string;
+  rank: number;
 }
 
 /** The parts of a participant's name, each compared on its own (#3285). */
@@ -146,6 +154,12 @@ export interface AdminOverrideFactPolicy<Value> {
    * standing overrides in, under that lock.
    */
   lockScope: AdminOverrideLockScope;
+  /**
+   * A fact written once because members pick on what it fixes (#3898; §17 *A fed value and an
+   * admin's override*): a fill of it is held once written, as a correction is, so the feed's
+   * differing value warns and is never written over it. Absent for every other fact.
+   */
+  heldOnceFilled?: true;
   /** Whether the value is a full one: a feed's value that is less (a day with no time) leaves a fill standing. */
   isFull(value: Value): boolean;
   /** The one equality: the feed's value against the stored one, and against the one an admin kept theirs over. */
@@ -420,6 +434,36 @@ const gameStatus: AdminOverrideFactPolicy<MatchStatus> = {
   fromStored: (stored, overrideId) => readStored(z.enum(MatchStatus), AdminOverrideFact.GAME_STATUS, stored, overrideId),
 };
 
+/** A week's poll as an override stores it: each ranked team by its participant id, with its rank. */
+const storedWeekPoll = z.array(z.object({ participantId: z.string().min(1), rank: z.coerce.number().int().min(1) }));
+
+/** A poll's ranks in one order, by rank and then participant id, so two polls compare rank by rank. */
+export function weekPollInOrder(ranks: readonly WeekPollRank[]): WeekPollRank[] {
+  return [...ranks].sort((a, b) => a.rank - b.rank || a.participantId.localeCompare(b.participantId));
+}
+
+/**
+ * A week's poll (#3898): written by the events sync from the feed's poll, and a fill a root admin
+ * enters where the feed sent none. Members pick on the ranked slate it sets, so it is written once
+ * (#2165): a fill is held once written, and the feed's differing poll warns and is never written
+ * over it. Written with the Season's slots, so its lock is the Season's. A poll is a full value:
+ * its size is checked against the provider league's by the entry, as the sync's write cuts it.
+ */
+const weekPoll: AdminOverrideFactPolicy<readonly WeekPollRank[]> = {
+  policy: AdminOverridePolicy.FILL,
+  heldOnceFilled: true,
+  syncKinds: [ProviderSyncKind.EVENTS],
+  lockScope: AdminOverrideLockScope.SEASON,
+  isFull: () => true,
+  equal: (a, b) => {
+    if (a.length !== b.length) return false;
+    const right = weekPollInOrder(b);
+    return weekPollInOrder(a).every((rank, index) => rank.participantId === right[index].participantId && rank.rank === right[index].rank);
+  },
+  toStored: (value) => weekPollInOrder(value).map(({ participantId, rank }) => ({ participantId, rank })),
+  fromStored: (stored, overrideId) => readStored(storedWeekPoll, AdminOverrideFact.WEEK_POLL, stored, overrideId),
+};
+
 /** The one table: every enterable fact, exhaustively. */
 export const ADMIN_OVERRIDE_FACT_POLICIES: { readonly [Fact in AdminOverrideFact]: AdminOverrideFactPolicy<AdminOverrideFactValues[Fact]> } = {
   [AdminOverrideFact.GAME_KICKOFF]: kickoff,
@@ -459,6 +503,7 @@ export const ADMIN_OVERRIDE_FACT_POLICIES: { readonly [Fact in AdminOverrideFact
   [AdminOverrideFact.EVENT_VENUE]: eventText(AdminOverrideFact.EVENT_VENUE),
   [AdminOverrideFact.EVENT_LOCATION]: eventText(AdminOverrideFact.EVENT_LOCATION),
   [AdminOverrideFact.GAME_STATUS]: gameStatus,
+  [AdminOverrideFact.WEEK_POLL]: weekPoll,
 };
 
 /** The facts the syncs of these kinds write: a change of their provider reaches these facts' standing overrides (#3288). */

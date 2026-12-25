@@ -201,6 +201,8 @@ describe('PrismaPollRankReader.findPolledSeasonSlotIds', () => {
   });
 });
 
+const NO_FILLS = { at: new Date('2026-10-01T00:00:00Z'), effects: [] };
+
 describe('PrismaPollRankWriter.writeWeekPolls (#2165)', () => {
   const ranksOf = (seasonSlotId: string) => getPrisma().sportLeagueSeasonCompetitionSlotPollRank.findMany({
     where: { seasonSlotId }, select: { participantId: true, rank: true, createdAt: true }, orderBy: { rank: 'asc' },
@@ -214,7 +216,7 @@ describe('PrismaPollRankWriter.writeWeekPolls (#2165)', () => {
     const stored = await asWriteRoute(() => new PrismaPollRankWriter(getAppPrisma()).writeWeekPolls([
       { seasonSlotId: first.seasonSlotId, ranks: [{ participantId: team(first, 2), rank: 1 }, { participantId: team(first, 0), rank: 2 }] },
       { seasonSlotId: second.seasonSlotId, ranks: [{ participantId: team(second, 1), rank: 1 }] },
-    ]));
+    ], NO_FILLS));
 
     expect(new Set(stored)).toEqual(new Set([first.seasonSlotId, second.seasonSlotId]));
     const rows = await ranksOf(first.seasonSlotId);
@@ -233,7 +235,7 @@ describe('PrismaPollRankWriter.writeWeekPolls (#2165)', () => {
       { seasonSlotId: held.seasonSlotId, ranks: [{ participantId: expectDefined(held.teams[1], 'team').id, rank: 1 }] },
       { seasonSlotId: empty.seasonSlotId, ranks: [] },
       { seasonSlotId: fresh.seasonSlotId, ranks: [{ participantId: expectDefined(fresh.teams[3], 'team').id, rank: 4 }] },
-    ]));
+    ], NO_FILLS));
 
     expect(stored).toEqual([fresh.seasonSlotId]);
     expect(await ranksOf(held.seasonSlotId)).toEqual(before);
@@ -248,14 +250,14 @@ describe('PrismaPollRankWriter.writeWeekPolls (#2165)', () => {
 
     const stored = await asWriteRoute(() => new PrismaPollRankWriter(getAppPrisma()).writeWeekPolls([
       { seasonSlotId: held.seasonSlotId, ranks: [{ participantId: expectDefined(held.teams[2], 'team').id, rank: 1 }] },
-    ]));
+    ], NO_FILLS));
 
     expect(stored).toEqual([]);
     expect(await ranksOf(held.seasonSlotId)).toEqual(before);
   });
 
   it('writes nothing for no polls', async () => {
-    await expect(asWriteRoute(() => new PrismaPollRankWriter(getAppPrisma()).writeWeekPolls([]))).resolves.toEqual([]);
+    await expect(asWriteRoute(() => new PrismaPollRankWriter(getAppPrisma()).writeWeekPolls([], NO_FILLS))).resolves.toEqual([]);
   });
 });
 

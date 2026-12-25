@@ -159,6 +159,8 @@ function setup() {
   const findTierKeysAndPrices = jest.fn(async (ids: readonly string[]): Promise<ValuationTierKeyAndPrice[]> => ids.map((id) => ({ id, tierKey: 'TIER_2', price: 750 })));
   const writeValuationByHand = jest.fn(async () => undefined);
   const recalculateValuation = jest.fn(async () => undefined);
+  const findWeekPolls = jest.fn(async (ids: readonly string[]) => new Map(ids.filter((id) => id === 'slot-1').map((id) => [id, [{ participantId: 'team-a', rank: 1 }, { participantId: 'team-b', rank: 2 }]] as const)));
+  const writeWeekPoll = jest.fn(async () => undefined);
   const accesses = createAdminOverrideFactAccesses({
     derivations: recordingDerivations(),
     matches: { findBySportEvent, findBySportEvents },
@@ -177,6 +179,10 @@ function setup() {
     raceResults: { correctResult },
     seasons: { findScheduleStates, findSlotStartTargets },
     seasonSlotStarts: { writeByAdmin: writeSlotStart },
+    // slot-1 holds a two-team poll, and a ranked contest on slot-entered has been entered.
+    polls: { findWeekPolls: findWeekPolls, findRankedWeeksPastRemoval: jest.fn(async (ids: readonly string[]) => new Set(ids.filter((id) => id === 'slot-entered'))) },
+    weekPollFills: { writeByAdmin: writeWeekPoll },
+    now: () => new Date('2027-01-01T00:00:00Z'),
     seasonSchedule: { writeByAdmin },
     participants: { findByIds: findParticipants },
     participantFacts: { writeFacts },
@@ -239,6 +245,11 @@ function setup() {
     ...base, subjectId: sportLeagueSeasonId, ...overrides, fact: AdminOverrideFact.SEASON_SCHEDULE_STATE,
     where: { subject: AdminOverrideSubject.SEASON, sportLeagueId: 'league-1', sportLeagueSeasonId },
   });
+  /** A poll fill of a week's Season slot (slot-1 unless named, #3898). */
+  const atPoll = (seasonSlotId = 'slot-1', overrides: Partial<Omit<AdminOverrideRecord, 'fact' | 'where'>> = {}): AdminOverrideRecord<typeof AdminOverrideFact.WEEK_POLL> => ({
+    ...base, subjectId: seasonSlotId, ...overrides, fact: AdminOverrideFact.WEEK_POLL,
+    where: { subject: AdminOverrideSubject.SEASON_SLOT, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', seasonSlotId },
+  });
   /** A start fill of a Season slot (slot-1 unless named). */
   const atSlot = (seasonSlotId = 'slot-1', overrides: Partial<Omit<AdminOverrideRecord, 'fact' | 'where'>> = {}): AdminOverrideRecord<typeof AdminOverrideFact.SEASON_SLOT_START> => ({
     ...base, subjectId: seasonSlotId, ...overrides, fact: AdminOverrideFact.SEASON_SLOT_START,
@@ -264,7 +275,7 @@ function setup() {
     ...base, subjectId: 'valuation-1', fact,
     where: { subject: AdminOverrideSubject.SLOT_VALUATION, sportEventId: EVENT_ID, sportEventParticipantId: FIELD_ROW.id, seasonSlotId: 'slot-1', valuationId: 'valuation-1' },
   });
-  return { accesses, atStat, findGameStats, writeStat, boxScoreProviderOf, atGameStatus, writeGameStatus, atSlot, findSlotStartTargets, writeSlotStart, atEvent, ownEvent, findEvents, writeEventFacts, seasonSyncOf, enqueueAll, eventsJob, atParticipant, writeFacts, findParticipants, findStandingsOfRows, findRoundGames, writePlace, atSeason, findScheduleStates, writeByAdmin, atGame, atSide, atSideFinal, atFieldRow, atRound, findResultsOfGames, correctRound, correctResult, match, updateMatch, applySync, saveSidePeriodScores, saveSideFinal, findBySportEvent, findBySportEvents, slotsOf, squaresOn, findByIds, writeNumberValue, writeStatus, requireEvent, event, atValuation, findTierKeysAndPrices, writeValuationByHand, recalculateValuation };
+  return { accesses, atPoll, findWeekPolls, writeWeekPoll, atStat, findGameStats, writeStat, boxScoreProviderOf, atGameStatus, writeGameStatus, atSlot, findSlotStartTargets, writeSlotStart, atEvent, ownEvent, findEvents, writeEventFacts, seasonSyncOf, enqueueAll, eventsJob, atParticipant, writeFacts, findParticipants, findStandingsOfRows, findRoundGames, writePlace, atSeason, findScheduleStates, writeByAdmin, atGame, atSide, atSideFinal, atFieldRow, atRound, findResultsOfGames, correctRound, correctResult, match, updateMatch, applySync, saveSidePeriodScores, saveSideFinal, findBySportEvent, findBySportEvents, slotsOf, squaresOn, findByIds, writeNumberValue, writeStatus, requireEvent, event, atValuation, findTierKeysAndPrices, writeValuationByHand, recalculateValuation };
 }
 
 describe('a Game\'s kickoff, for the override actions', () => {
@@ -822,6 +833,39 @@ describe('a Season\'s stated schedule, for the override actions (#2644)', () => 
     expect(writeByAdmin.mock.calls).toEqual([[where, null, ADMIN, AT], [where, SeasonScheduleState.COMPLETE, ADMIN, AT]]);
     expect([...(await schedule.settledSlotsOf([atSeason()]))]).toEqual([['override-1', null]]);
     expect(schedule.afterRemoval.kind).toBe('CLEARS');
+  });
+});
+
+describe('a week\'s poll, for the override actions (#3898)', () => {
+  it('reads the week\'s poll, null for a week with none, many weeks by override id in one read', async () => {
+    const { accesses, atPoll, findWeekPolls } = setup();
+    const poll = accesses[AdminOverrideFact.WEEK_POLL];
+
+    expect((await poll.read(atPoll())).value).toEqual([{ participantId: 'team-a', rank: 1 }, { participantId: 'team-b', rank: 2 }]);
+    findWeekPolls.mockClear();
+    const values = await poll.readValues([atPoll(), atPoll('slot-2', { id: 'override-2' })]);
+
+    expect([...values].map(([id, value]) => [id, value === null ? null : value.length])).toEqual([['override-1', 2], ['override-2', null]]);
+    expect(findWeekPolls.mock.calls).toEqual([[['slot-1', 'slot-2']]]);
+  });
+
+  it('writes the poll and clears it through the poll fill\'s one admin write, settles nothing, and clears on removal', async () => {
+    const { accesses, atPoll, writeWeekPoll } = setup();
+    const poll = accesses[AdminOverrideFact.WEEK_POLL];
+
+    await poll.write(atPoll(), null, ADMIN, AT);
+
+    expect(writeWeekPoll.mock.calls).toEqual([[atPoll().where, null]]);
+    expect([...(await poll.settledSlotsOf([atPoll()]))]).toEqual([['override-1', null]]);
+    expect(poll.afterRemoval).toEqual({ kind: 'CLEARS' });
+  });
+
+  it('ends a poll fill\'s removal once a ranked contest on its week has locked or been entered, and on no other week', async () => {
+    const { accesses, atPoll } = setup();
+
+    const ended = await accesses[AdminOverrideFact.WEEK_POLL].removalsEndedOf([atPoll(), atPoll('slot-entered', { id: 'override-2' })], new Map());
+
+    expect([...ended]).toEqual(['override-2']);
   });
 });
 

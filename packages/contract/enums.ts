@@ -4513,6 +4513,11 @@ export const AdminOverrideFact = {
   GAME_STATUS: 'GAME_STATUS',
   /** One stat of a player's box score in one Game (#3284): its value. The subject is the player's stat row in the Game. */
   GAME_PLAYER_STAT: 'GAME_PLAYER_STAT',
+  /**
+   * A week's poll: its ranked teams, 1 the best (#3898), where its feed sent none. Written once,
+   * since members pick on the ranked slate it sets (#2165). The subject is the week's Season slot.
+   */
+  WEEK_POLL: 'WEEK_POLL',
 } as const;
 export type AdminOverrideFact = (typeof AdminOverrideFact)[keyof typeof AdminOverrideFact];
 /** The order the values are declared in. */
@@ -4539,6 +4544,7 @@ export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
   [AdminOverrideFact.GAME_STATUS]: 17,
   [AdminOverrideFact.GAME_PLAYER_STAT]: 21,
   [AdminOverrideFact.EVENT_LOCATION]: 22,
+  [AdminOverrideFact.WEEK_POLL]: 23,
 });
 
 /**

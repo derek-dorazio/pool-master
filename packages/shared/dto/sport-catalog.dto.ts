@@ -629,6 +629,31 @@ const SeasonSlotStartResponseSchema = z.object({
 }).describe('A Season slot\'s start after a root admin entered it (#3498).');
 export type SeasonSlotStartResponse = z.infer<typeof SeasonSlotStartResponseSchema>;
 
+const WeekPollFillConsequenceDtoSchema = z.object({
+  pollRankCount: z.number().int().min(1).describe('How many teams the league\'s weekly poll ranks: the poll is entered with ranks 1 to this, and teams it ties share a rank.'),
+  contestCount: z.number().int().min(0).describe('The contests run on the week\'s event, whose ranked games and tiebreaker the poll chooses; 0 while no event plays the week.'),
+}).describe('What entering a week\'s poll does (#3898): the form and its confirm read it before the entry is made.');
+export type WeekPollFillConsequenceDto = z.infer<typeof WeekPollFillConsequenceDtoSchema>;
+
+const WeekPollRankDtoSchema = z.object({
+  participantId: z.uuid().describe('The ranked team, by our participant id; one of the league\'s (422 WEEK_POLL_TEAM_NOT_IN_LEAGUE otherwise).'),
+  rank: z.number().int().min(1).describe('Its rank, 1 best, no more than the poll ranks (400 WEEK_POLL_RANK_OUT_OF_RANGE); teams the poll ties share a rank.'),
+}).describe('One ranked team of a week\'s poll.');
+
+const EnterWeekPollRequestSchema = z.object({
+  ranks: z.array(WeekPollRankDtoSchema).min(1).describe('The week\'s poll as the league published it: at least as many teams as it ranks (400 WEEK_POLL_INCOMPLETE), each once (400 WEEK_POLL_TEAM_TWICE).'),
+  note: z.string().trim().min(1).max(500).describe('Why the admin is entering the poll, such as where it was published.'),
+}).describe('A root admin\'s poll for a week whose feed sent none (#3898).');
+export type EnterWeekPollRequest = z.infer<typeof EnterWeekPollRequestSchema>;
+
+const WeekPollResponseSchema = z.object({
+  seasonSlotId: z.uuid(),
+  ranks: z.array(WeekPollRankDtoSchema).describe('The poll as now stored, best rank first.'),
+  adminOverrideId: z.uuid().describe('The override that records who entered the poll, when and why.'),
+  consequence: WeekPollFillConsequenceDtoSchema,
+}).describe('A week\'s poll after a root admin entered it (#3898).');
+export type WeekPollResponse = z.infer<typeof WeekPollResponseSchema>;
+
 export const SportLeagueSeasonSlotDtoSchema = z.object({
   id: z.uuid(),
   slotDefinitionId: z.uuid().describe('The slot definition it plays (SportLeagueSlotDefinitionDto).'),
@@ -875,6 +900,9 @@ registerSchema('SeasonSlotWindowResponse', SeasonSlotWindowResponseSchema);
 registerSchema('SeasonSlotStartConsequenceDto', SeasonSlotStartConsequenceDtoSchema);
 registerSchema('EnterSeasonSlotStartRequest', EnterSeasonSlotStartRequestSchema);
 registerSchema('SeasonSlotStartResponse', SeasonSlotStartResponseSchema);
+registerSchema('WeekPollFillConsequenceDto', WeekPollFillConsequenceDtoSchema);
+registerSchema('EnterWeekPollRequest', EnterWeekPollRequestSchema);
+registerSchema('WeekPollResponse', WeekPollResponseSchema);
 registerSchema('SportLeagueSeasonSlotDto', SportLeagueSeasonSlotDtoSchema);
 registerSchema('SportLeagueSeasonCompetitionSlotDto', SportLeagueSeasonCompetitionSlotDtoSchema);
 registerSchema('CreateTestSlotRequest', CreateTestSlotRequestSchema);
