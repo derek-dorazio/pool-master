@@ -905,3 +905,46 @@ describe('A live contest\'s board reveals an event\'s picks at its lock, not its
     expect(new Map(board.entries.map((entry) => [entry.entryName, entry.picks.length]))).toEqual(new Map([['Bogey Club', 2], ['Eagle Eye', 2]]));
   });
 });
+
+describe('A kept board is computed again after a name it shows changes (#3914)', () => {
+  const read = (contestId: string, headers: Record<string, string>, etag?: string) =>
+    getApp().inject({ method: 'GET', url: `/api/v1/contests/${contestId}/leaderboard`, headers: { ...headers, ...(etag !== undefined && { 'if-none-match': etag }) } });
+
+  async function heldBoard() {
+    const live = await createEvent('PGA', 1, SportEventStatus.IN_PROGRESS, [-5, -3, -2, 0]);
+    const { contest, viewerHeaders, addEntry } = await golfContest([live]);
+    const golfers = live.field.map((row) => expectDefined(row.id));
+    await addEntry('Entry 1', [{ eventId: live.event.id, fieldRowIds: [expectDefined(golfers[0]), expectDefined(golfers[1])] }]);
+    const first = await read(contest.id, viewerHeaders);
+    const etag = expectDefined(first.headers.etag);
+    // Nothing moved: the reader holds the board, so it is answered 304.
+    expect((await read(contest.id, viewerHeaders, etag)).statusCode).toBe(304);
+    return { live, contest, viewerHeaders, etag, admin: await createTestUser({ isRootAdmin: true }) };
+  }
+
+  it('answers a new board, not a 304, after a root admin renames the sport league whose name words its weeks', async () => {
+    const { live, contest, viewerHeaders, etag, admin } = await heldBoard();
+    const { sportLeagueId } = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: live.event.id }, select: { sportLeagueId: true } });
+
+    const renamed = await getApp().inject({ method: 'PATCH', url: `/api/v1/sport-leagues/${sportLeagueId}`, headers: admin.headers, payload: { name: `Renamed Tour ${randomUUID().slice(0, 6)}` } });
+    const after = await read(contest.id, viewerHeaders, etag);
+
+    expect(renamed.statusCode).toBe(200);
+    expect(after.statusCode).toBe(200);
+    expect(after.headers.etag).not.toBe(etag);
+  });
+
+  it('answers a new board, not a 304, after a root admin renames its event, and moves the event\'s schedule version by one and its results version not at all', async () => {
+    const { live, contest, viewerHeaders, etag, admin } = await heldBoard();
+    const versions = () => getPrisma().sportEvent.findUniqueOrThrow({ where: { id: live.event.id }, select: { scheduleVersion: true, resultsVersion: true } });
+    const before = await versions();
+
+    const renamed = await getApp().inject({ method: 'PATCH', url: `/api/v1/events/${live.event.id}`, headers: admin.headers, payload: { name: `Renamed Open ${randomUUID().slice(0, 6)}`, note: 'The tour renamed it.' } });
+    const after = await read(contest.id, viewerHeaders, etag);
+
+    expect(renamed.statusCode).toBe(200);
+    expect(after.statusCode).toBe(200);
+    expect(after.headers.etag).not.toBe(etag);
+    expect(await versions()).toEqual({ scheduleVersion: before.scheduleVersion + 1, resultsVersion: before.resultsVersion });
+  });
+});
