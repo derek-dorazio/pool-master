@@ -14,7 +14,7 @@ import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import '@poolmaster/shared/dto/errors.dto';
 import '@poolmaster/shared/dto/sport-catalog.dto';
 import '@poolmaster/shared/dto/participants.dto';
-import { schemaComponentsPlugin } from '../../plugins/schema-components';
+import { errorResponses, schemaComponentsPlugin } from '../../plugins/schema-components';
 import type { CdnInvalidator } from '../../core/cdn-invalidator';
 import { PublicReadPath } from '../../core/public-cache';
 import type { ReadCache } from '../../core/read-cache';
@@ -32,10 +32,7 @@ import { AccessRole, PublicReason, type RouteAccess } from '../../plugins/route-
 
 const TAGS = ['Sport leagues'];
 
-function errors(...statuses: number[]) {
-  const envelope = schemaRef('ErrorEnvelope');
-  return Object.fromEntries(statuses.map((status) => [status, envelope]));
-}
+const errors = errorResponses;
 
 const SPORT_LEAGUE_PARAMS = {
   type: 'object',

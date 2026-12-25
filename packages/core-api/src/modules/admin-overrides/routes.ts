@@ -14,7 +14,7 @@ import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { toAdminOverrideActionResponse, toAdminOverrideResponse, toAdminOverrideSubjectRowResponse, toAdminOverrideTogetherResponse, toStandingAdminOverridesResponse } from '../../mappers/admin-overrides.mapper';
 import { requireAuthUser } from '../../plugins/auth-guard';
 import { AccessRole } from '../../plugins/route-access';
-import { schemaComponentsPlugin } from '../../plugins/schema-components';
+import { errorResponses, schemaComponentsPlugin } from '../../plugins/schema-components';
 import type { AdminOverrideActions } from './admin-override-actions';
 
 export interface AdminOverridesModuleOptions {
@@ -49,9 +49,7 @@ const NOT_OFFERED = '404 ADMIN_OVERRIDE_NOT_FOUND. 409 ADMIN_OVERRIDE_ACTION_NOT
 export function adminOverridesModule(fastify: FastifyInstance, opts: AdminOverridesModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const envelope = schemaRef('ErrorEnvelope');
-  const errors = (...statuses: number[]) =>
-    Object.fromEntries([401, 403, 429, ...statuses].map((status) => [status, envelope]));
+  const errors = (...statuses: number[]) => errorResponses(401, 403, 429, ...statuses);
 
   fastify.get('/standing', {
     access: { roles: [AccessRole.ROOT_ADMIN] },
