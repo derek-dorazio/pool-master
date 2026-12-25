@@ -181,9 +181,7 @@ export default tseslint.config(
       // (`${count} entries`). Everything else strict rejects (nullish, boolean, any,
       // objects) stays rejected.
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
-      // Off until #3196: its 48 findings are `return reply.send(x)` inside a Fastify handler's
-      // `try`; each becomes `return x`, once move B has passed through the handler files.
-      '@typescript-eslint/return-await': 'off',
+      '@typescript-eslint/return-await': 'error',
       // Off: all 7 findings delete a key from a real dictionary where deleting is the
       // operation — `process.env`, an OpenAPI schema node rewritten in place, and
       // `Record`-typed React state. The rule's alternative, a `Map`, fits none of them.

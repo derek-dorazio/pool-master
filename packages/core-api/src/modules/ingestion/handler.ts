@@ -140,7 +140,7 @@ export function createIngestionHandlers(
     try {
       const run = await ingestionService.getSyncRun(syncRunId);
       logger.info({ syncRunId, hasDetails: run.details !== null }, 'Read provider sync run');
-      return reply.send(toProviderSyncRunDetailDto(run));
+      return toProviderSyncRunDetailDto(run);
     } catch (err) {
       if (err instanceof ProviderSyncRunNotFoundError) {
         logger.warn({ syncRunId }, 'Provider sync run not found');
