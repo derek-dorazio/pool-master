@@ -1,0 +1,84 @@
+{
+  "provenance": "NCAA Men's Football, 2025: regular-season week 6 (2 to 5 October 2025) as played, 51 FBS games, each a one-game match of the WEEK_6 slot, with the AP Top 25 published on 28 September 2025 before the week's games (#2165). Kickoffs, home teams, quarter scores and finals from ESPN's week 6 FBS scoreboard (groups=80); every game is final and none at a neutral site. A game decided in overtime (3) states no quarter scores, since its quarters do not sum to its final. The poll from ESPN's AP poll for 2025 week 6, its teams by ESPN id; the 8 ranked teams with a bye that week (Oregon, Ole Miss, Indiana, LSU, Tennessee, Georgia Tech, Missouri, Arizona State) named from ESPN's 2025 postseason scoreboard. Team ids and conference codes as in american-football-2025-ncaa-bowls (one FCS team states no conference). No odds: no feed of ours sends them. Sources: https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?dates=2025&seasontype=2&week=6&groups=80&limit=300 (scoreboard), https://sports.core.api.espn.com/v2/sports/football/leagues/college-football/seasons/2025/types/2/weeks/6/rankings/1 (poll), https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?dates=2025&seasontype=3&week=1&groups=80&limit=300 (bye teams' names), fetched 2026-12-24.",
+  "sportLeagueUrlSegment": "ncaamf",
+  "providerLeague": {
+    "code": "test-ncaamf",
+    "name": "NCAA Men's Football test data",
+    "quietAfterMinutes": 110,
+    "typicalGameMinutes": 210,
+    "statCorrectionHours": 48,
+    "pollRankCount": 25
+  },
+  "documents": [
+    {
+      "file": "01-events.json"
+    },
+    {
+      "file": "02-field.json"
+    },
+    {
+      "file": "03-scores.json",
+      "dueAt": "2025-10-03T04:30:00.000Z"
+    },
+    {
+      "file": "04-scores.json",
+      "dueAt": "2025-10-04T02:30:00.000Z"
+    },
+    {
+      "file": "05-scores.json",
+      "dueAt": "2025-10-04T05:30:00.000Z"
+    },
+    {
+      "file": "06-scores.json",
+      "dueAt": "2025-10-04T06:00:00.000Z"
+    },
+    {
+      "file": "07-scores.json",
+      "dueAt": "2025-10-04T19:30:00.000Z"
+    },
+    {
+      "file": "08-scores.json",
+      "dueAt": "2025-10-04T20:30:00.000Z"
+    },
+    {
+      "file": "09-scores.json",
+      "dueAt": "2025-10-04T21:30:00.000Z"
+    },
+    {
+      "file": "10-scores.json",
+      "dueAt": "2025-10-04T22:00:00.000Z"
+    },
+    {
+      "file": "11-scores.json",
+      "dueAt": "2025-10-04T22:30:00.000Z"
+    },
+    {
+      "file": "12-scores.json",
+      "dueAt": "2025-10-04T23:00:00.000Z"
+    },
+    {
+      "file": "13-scores.json",
+      "dueAt": "2025-10-04T23:30:00.000Z"
+    },
+    {
+      "file": "14-scores.json",
+      "dueAt": "2025-10-05T01:30:00.000Z"
+    },
+    {
+      "file": "15-scores.json",
+      "dueAt": "2025-10-05T02:30:00.000Z"
+    },
+    {
+      "file": "16-scores.json",
+      "dueAt": "2025-10-05T03:00:00.000Z"
+    },
+    {
+      "file": "17-scores.json",
+      "dueAt": "2025-10-05T03:30:00.000Z"
+    },
+    {
+      "file": "18-scores.json",
+      "dueAt": "2025-10-05T06:00:00.000Z"
+    }
+  ]
+}
