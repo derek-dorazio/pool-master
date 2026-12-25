@@ -3684,6 +3684,8 @@ export const BackgroundJobType = {
   TELL_SETTLED_EVENT_START: 'TELL_SETTLED_EVENT_START',
   /** Moves every league whose Premium preview period has ended to Free (#986, #3415): queued by the preview notices sweep while any league's has ended, one job waiting at most. */
   MOVE_ENDED_PLANS_TO_FREE: 'MOVE_ENDED_PLANS_TO_FREE',
+  /** Clears the public event pages at the CDN once a change they show has committed (#3884): queued by the event pages' domain event handler, one job waiting at most. */
+  CLEAR_EVENT_PAGES: 'CLEAR_EVENT_PAGES',
 } as const;
 export type BackgroundJobType = (typeof BackgroundJobType)[keyof typeof BackgroundJobType];
 /** No natural order: A to Z by its display strings. */

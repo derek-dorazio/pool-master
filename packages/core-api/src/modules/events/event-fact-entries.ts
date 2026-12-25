@@ -11,7 +11,8 @@
  * override actions write through.
  */
 import type { AdminOverrideRepository, SportEventFactValues, SportEventRepository } from '@poolmaster/shared/db';
-import { AdminOverrideFact, EventNameSetBy, eventNameSourceOf, unheldFactsWriteOf, type EventNameSource, type FactSource, type SportEvent } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, EventNameSetBy, eventNameSourceOf, unheldFactsWriteOf, type EnterableFactsWrite, type EventNameSource, type FactSource, type SportEvent } from '@poolmaster/shared/domain';
+import { DomainEventType, type DomainEvents } from '../domain-events';
 import { decideAdminEntry, editChangesNothing, type AdminEditBeside, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import type { Clock } from '../../core/clock';
@@ -35,6 +36,8 @@ export interface EventFactEntriesDeps {
   sportEvents: Pick<SportEventRepository, 'findById' | 'findNameShape' | 'writeFacts'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverridesOf'>;
   entries: Pick<AdminOverrideEntries, 'lockFor' | 'record'>;
+  /** What follows the facts changing (#3884): an event page shows the event's name. */
+  domainEvents: Pick<DomainEvents, 'collect'>;
   now: Clock;
 }
 
@@ -110,7 +113,26 @@ export class EventFactEntries {
   async writeFacts(sportEventId: string, values: SportEventFactValues, source: FactSource, at: Date): Promise<void> {
     // An entry's own override is recorded after the write, and a feed's value written back meets
     // none: the removal closed it first. So the write itself changes no override.
-    await this.deps.sportEvents.writeFacts({ sportEventId, values, enterableFacts: unheldFactsWriteOf(source, at) });
+    await this.write(sportEventId, values, unheldFactsWriteOf(source, at));
+  }
+
+  /**
+   * Writes the facts the events sync decided against the overrides on them (`decideEventFact`),
+   * with what that did to those overrides, in one write: the feed's half of the one writer.
+   */
+  async writeFedFacts(sportEventId: string, values: SportEventFactValues, enterableFacts: EnterableFactsWrite): Promise<void> {
+    await this.write(sportEventId, values, enterableFacts);
+  }
+
+  /**
+   * The one write of an event's own facts. Each caller writes only the facts it changes, so a write
+   * with any value is a change: SPORT_EVENT_DETAILS_CHANGED is said with it (#3884). One that only
+   * closes or flags an override writes no value and says nothing.
+   */
+  private async write(sportEventId: string, values: SportEventFactValues, enterableFacts: EnterableFactsWrite): Promise<void> {
+    const followUps = Object.keys(values).length === 0 ? null : await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_DETAILS_CHANGED, sportEventId });
+    await this.deps.sportEvents.writeFacts({ sportEventId, values, enterableFacts, jobs: followUps?.jobs ?? [] });
+    followUps?.queued();
   }
 }
 

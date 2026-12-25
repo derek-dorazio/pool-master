@@ -671,6 +671,7 @@ describeRepositoryContract<SportEventsWorld>(
           slotDates: [{ seasonSlotId: free, startsAt: at(15), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at(16), endsAtPrecision: StartPrecision.DATE_TIME }],
           confirmedWindows: [],
           startFills: { at: new Date(), effects: [] },
+          jobs: [],
         });
         const slots = await w.events.findSlots([event, holder]);
         expect(ids(slots.get(event) ?? []).includes(free)).toBe(true);
@@ -690,6 +691,7 @@ describeRepositoryContract<SportEventsWorld>(
           slotDates: [{ seasonSlotId: free, startsAt: day, startsAtPrecision: StartPrecision.DATE, endsAt: at(16), endsAtPrecision: StartPrecision.DATE }],
           confirmedWindows: [],
           startFills: { at: new Date(), effects: [] },
+          jobs: [],
         });
         const written = ((await w.events.findSlots([event])).get(event) ?? []).find((slot) => slot.id === free);
         expect({ startsAt: written?.startsAt, startsAtPrecision: written?.startsAtPrecision }).toEqual({ startsAt: day, startsAtPrecision: StartPrecision.DATE });

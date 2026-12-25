@@ -10,6 +10,7 @@ import { systemClock, type Clock } from '../../core/clock';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import { AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { RootAdminKickoffEntry } from './root-admin-kickoff-entry';
+import { SeasonSlotDatesService } from './season-slot-dates-service';
 import { SeasonSlotStartService } from './season-slot-start-service';
 import { GameStatusEntry } from './game-status-entry';
 import { RoundCallOffEntry } from './round-call-off-entry';
@@ -51,7 +52,6 @@ import { SettledSlotCorrections } from '../scoring-families/settled-slot-correct
 import { BracketSeatService } from './bracket-seat-service';
 import type { SportEventTierService } from './sport-event-tier-service';
 import { PlayerTierSetService } from './player-tier-set-service';
-import type { CdnInvalidator } from '../../core/cdn-invalidator';
 import type {
   BackgroundJobRepository,
   BracketSeatRepository,
@@ -432,8 +432,6 @@ export function createSportEventServices(
   routeUnitOfWork: UnitOfWork,
   /** The app's one lock-time service: what a sport league's new lock profile moves (#3080). */
   lockTimes: Pick<LockTimeService, 'lockProfileChange'>,
-  /** The app's one CDN invalidator: a new edition clears the public event pages . */
-  cdn: CdnInvalidator,
 ): SportEventServices {
   const sports = ports.sports;
   const sportLeagues = ports.sportLeagues;
@@ -455,11 +453,13 @@ export function createSportEventServices(
     logger,
   });
   const overrideEntries = new AdminOverrideEntries({ overrides: ports.adminOverrides, scopeLocks: ports.scopeLocks });
-  const eventFacts = new EventFactEntries({ sportEvents: events, overrides: ports.adminOverrides, entries: overrideEntries, now: systemClock });
+  const eventFacts = new EventFactEntries({ sportEvents: events, overrides: ports.adminOverrides, entries: overrideEntries, domainEvents, now: systemClock });
   const sportEventService = new SportEventService({
     now: systemClock,
     scopeLocks: ports.scopeLocks,
     eventFacts,
+    // The sync's one writer of slot dates (#3884), as the derivations' dates step is.
+    slotDates: new SeasonSlotDatesService({ seasons: ports.sportLeagueSeasons, domainEvents, overrides: ports.adminOverrides, findings, now: systemClock, ...(logger !== undefined && { logger }) }),
     overrides: ports.adminOverrides,
     findings,
     sportEvents: events,
@@ -476,7 +476,6 @@ export function createSportEventServices(
     lifecycle,
     contests: ports.contests,
     rescheduleNotices: new RescheduleNoticeGap({ messages: ports.emailMessages, readConfig: readEmailConfig, now: systemClock }),
-    cdn,
     domainEvents,
     logger,
   });
@@ -616,6 +615,7 @@ export function createSportEventServices(
       entries: overrideEntries,
       scopeLocks: ports.scopeLocks,
       derivations,
+      domainEvents,
       now: systemClock,
       logger,
     }),

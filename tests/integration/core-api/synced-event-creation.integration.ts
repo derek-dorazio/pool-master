@@ -41,6 +41,7 @@ import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 import { linkedProviderEvent } from '../../support/event-edition';
 import { recordStatements } from '../statement-log';
 import { RecordingCdnInvalidator } from '../../support/recording-cdn-invalidator';
+import { clearEventPagesJobHandler } from '../../../packages/core-api/src/modules/event-pages/clear-event-pages-job';
 import { PublicReadPath } from '../../../packages/core-api/src/core/public-cache';
 
 // A synced sport league's events created by the sync tick (domain-model-concepts §1 *The sync owns events*, #1725, #2009) against real
@@ -114,7 +115,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
     createEventLifecycleService(integrationAdapters(prisma), { now: () => new Date(), domainEvents: testDomainEvents({ queue: backgroundJobs.queue, sportEventChanged: notice }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma), goLiveJobs: backgroundJobs.queue }),
     testDomainEvents({ queue: backgroundJobs.queue }), integrationSyncFindings(prisma), () => emailConfig,
     undefined, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), integrationPlayerFieldRows(testDomainEvents({ queue: backgroundJobs.queue }), prisma), integrationEventFieldCache, integrationEventDerivations(prisma), true, integrationBoxScoreScoring(prisma), integrationSlotResettles(prisma),
-    new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK), integrationLockTimes(prisma), cdn,
+    new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK), integrationLockTimes(prisma),
   );
   // One ledger marks the run and records its outcome, as the app wires it.
   const runLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma), () => new Date(), undefined, findings);
@@ -144,6 +145,8 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
     SYNC_EVENT_FIELD: () => Promise.resolve({ changedCount: 0 }),
     // And it checks the provider's findings, which are not this test's either (#2921).
     CHECK_PROVIDER_FINDINGS: () => Promise.resolve(DISCARD_BACKGROUND_JOB),
+    // A change an event page shows clears the pages, as the app's handler runs it (#3884).
+    CLEAR_EVENT_PAGES: clearEventPagesJobHandler(cdn),
   });
   const tick = runnableSweep((sweeps) => new SyncTick({ sweeps,
     unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
@@ -451,7 +454,7 @@ describe('Synced event creation', () => {
       integrationAdapters(appPrisma), undefined, integrationTiers(appPrisma),
       createEventLifecycleService(integrationAdapters(appPrisma), { now: () => new Date(), domainEvents: testDomainEvents({ queue, sportEventChanged: notices }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(appPrisma), goLiveJobs: queue }),
       testDomainEvents({ queue }), integrationSyncFindings(appPrisma), () => ({ rescheduleNoticeGapHours: 24 }),
-      undefined, new ProviderSeasonScheduleReader(integrationAdapters(appPrisma).sportLeagues), integrationPlayerFieldRows(testDomainEvents({ queue }), appPrisma), integrationEventFieldCache, integrationEventDerivations(appPrisma), true, integrationBoxScoreScoring(appPrisma), integrationSlotResettles(appPrisma), new PrismaUnitOfWork(appPrisma, JOB_UNIT_OF_WORK), integrationLockTimes(appPrisma), new RecordingCdnInvalidator());
+      undefined, new ProviderSeasonScheduleReader(integrationAdapters(appPrisma).sportLeagues), integrationPlayerFieldRows(testDomainEvents({ queue }), appPrisma), integrationEventFieldCache, integrationEventDerivations(appPrisma), true, integrationBoxScoreScoring(appPrisma), integrationSlotResettles(appPrisma), new PrismaUnitOfWork(appPrisma, JOB_UNIT_OF_WORK), integrationLockTimes(appPrisma));
     const prisma = getPrisma();
     const [event] = await prisma.sportEvent.findMany({ where: { sportLeagueId: synced.id }, orderBy: { startDate: 'asc' } });
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: 'SCHEDULED' } });
@@ -468,7 +471,8 @@ describe('Synced event creation', () => {
     // Members were last told a start a day before the one the feed settled on.
     await toldMembers(new Date(event.startDate.getTime() - DAY));
 
-    await expect(endJobAnswer(() => sportEvents.tellSettledStart(event.id))).resolves.toEqual({ changedCount: 1 });
+    // Its email job, and the event pages' clear that a told start move queues (#3884).
+    await expect(endJobAnswer(() => sportEvents.tellSettledStart(event.id))).resolves.toEqual({ changedCount: 2 });
     await expectSecondRunWritesNothing(() => endJobAnswer(() => sportEvents.tellSettledStart(event.id)));
     await toldMembers(event.startDate);
     await expect(expectSecondRunWritesNothing(() => endJobAnswer(() => sportEvents.tellSettledStart(event.id)))).resolves.toBe(DISCARD_BACKGROUND_JOB);

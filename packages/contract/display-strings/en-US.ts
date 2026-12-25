@@ -1175,6 +1175,7 @@ export const enUS = {
       CONTEST_STANDINGS_MOMENT: 'Live standings email',
       SPORT_EVENT_STILL_DRAFT_EMAILS: 'Event still in draft emails',
       MOVE_ENDED_PLANS_TO_FREE: 'Ended previews moved to Free',
+      CLEAR_EVENT_PAGES: 'Event pages cleared at the CDN',
     },
     BackgroundJobKind: {
       SYNC: 'Sync',

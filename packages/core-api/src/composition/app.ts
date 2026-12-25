@@ -51,6 +51,7 @@ import { LeagueFeatureSwitchService } from '../modules/leagues/feature-switch-se
 import { LeagueSetupGuideService } from '../modules/leagues/setup-guide-service';
 import { LeaguePlanService } from '../modules/plans/league-plan-service';
 import { moveEndedPlansToFreeJobHandler } from '../modules/plans/move-ended-plans-job';
+import { clearEventPagesJobHandler } from '../modules/event-pages/clear-event-pages-job';
 import { DrawReceiptsSweep } from '../modules/selections/draw-receipts-sweep';
 import { SquadService } from '../modules/squads/service';
 import { SquadOwnerInvitationService } from '../modules/squads/owner-invitation-service';
@@ -377,6 +378,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   const gamePickVoids = predictionService;
   const seasonSlotDates = new SeasonSlotDatesService({
     seasons: adapters.sportLeagueSeasons,
+    domainEvents,
     overrides: adapters.adminOverrides,
     findings: syncFindings,
     now,
@@ -528,12 +530,12 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     jobs: backgroundJobs,
     logger: app.log,
   });
-  // One set of event services for the admin routes, the synced event creation sweep and the draft event notices.
+  // Admin saves, and the clear job of a change an event page shows (#3884), clear the public reads CloudFront keeps (#1181).
   const { cdn } = edges;
-  const sportEventServices = createSportEventServices(adapters, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventFieldCache, eventDerivations, testDataAllowed, { scores: gamePlayerScores, unitOfWork: jobUnitOfWork }, slotResettles, routeUnitOfWork, lockTimes, cdn);
+  // One set of event services for the admin routes, the synced event creation sweep and the draft event notices.
+  const sportEventServices = createSportEventServices(adapters, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventFieldCache, eventDerivations, testDataAllowed, { scores: gamePlayerScores, unitOfWork: jobUnitOfWork }, slotResettles, routeUnitOfWork, lockTimes);
   const memberJoined = createMemberJoinedNotices(adapters, { email, appBaseUrl, logger: app.log });
-  // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
-  const ingestionPersistence = new IngestionPersistence(adapters, domainEvents, now, app.log, eventFieldCache, cdn, syncFindings);
+  const ingestionPersistence = new IngestionPersistence(adapters, domainEvents, now, app.log, eventFieldCache, syncFindings);
   const eventDetailWrite = new EventDetailWrite({ unitOfWork: jobUnitOfWork, persistence: ingestionPersistence, providerGames: sportEventServices.providerGames });
   const { jobLock } = edges;
   const eventLifecycleScheduler = new EventLifecycleScheduler({
@@ -1023,6 +1025,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(drawReceipts),
     LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: planPreviewEndingJobHandler(planPreviewNotices, now),
     MOVE_ENDED_PLANS_TO_FREE: moveEndedPlansToFreeJobHandler(leaguePlanService, now),
+    // A change an event page shows clears the pages at the CDN, awaited, so a failed clear is tried again (#3884).
+    CLEAR_EVENT_PAGES: clearEventPagesJobHandler(cdn),
     LEAGUE_MEMBER_JOINED_EMAILS: memberJoinedNextDayJobHandler(memberJoined),
     LEAGUE_MEMBER_JOINED_EMAIL: memberJoinedAtOnceJobHandler(memberJoined),
     LEAGUE_JOIN_SUCCESS_EMAIL: joinWelcomeJobHandler(invitationService),
@@ -1154,6 +1158,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     unplacedGames: buildUnplacedGamesRead(adapters, { registry, providerGames: sportEventServices.providerGames }),
     lockTimes,
     seasonSlotWindowService: buildSeasonSlotWindowService(adapters, {
+      domainEvents,
       derivations: eventDerivations,
       logger: app.log.child({ module: 'events.slot-window' }),
     }),

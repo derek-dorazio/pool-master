@@ -9,6 +9,12 @@ export class RecordingCdnInvalidator implements CdnInvalidator {
     this.calls.push([...paths]);
   }
 
+  /** The clear job's awaited call (#3884), recorded alike. */
+  invalidateNow(paths: readonly PublicReadPath[]): Promise<void> {
+    this.calls.push([...paths]);
+    return Promise.resolve();
+  }
+
   /** Every path asked for since the last `reset`, once each, sorted. */
   paths(): PublicReadPath[] {
     return [...new Set(this.calls.flat())].sort();
