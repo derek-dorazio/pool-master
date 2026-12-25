@@ -33,6 +33,7 @@ import { contestOnEvents } from '../../support/contest-rows';
 import { recordStatements, statementCounts } from '../statement-log';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { cancelMatches, createMatchRow, decideMatches, readMatchRow, rowSideTeam } from '../../support/match-rows';
+import { feedWrite } from '../../support/feed-bracket-load';
 
 // Status bubbling (#2013) against real Postgres: Matches move their Season slot, and slots move
 // their event through the event lifecycle, each a guarded write carrying the next refresh. No mocks.
@@ -74,14 +75,14 @@ async function week(games: number, status: 'SCHEDULED' | 'DRAFT' = 'SCHEDULED', 
   const row = (index: number) => expectDefined(rows.find((each) => each.participantId === teams[index]?.id), 'field row').id;
   const matches = new PrismaSportEventRoundMatchRepository(getAppPrisma());
   const matchIds = Array.from({ length: games }, () => randomUUID());
-  await asWriteRoute(() => matches.replaceBracket(event.id, matchIds.map((id, index) => ({
+  await asWriteRoute(() => matches.replaceBracket(event.id, feedWrite(matchIds.map((id, index) => ({
     id, roundNumber: 1, matchNumber: index + 1,
     sides: [
       { sideNumber: 1, sportEventParticipantId: row(index * 2 + 1), homeAway: HomeAway.AWAY },
       { sideNumber: 2, sportEventParticipantId: row(index * 2), homeAway: HomeAway.HOME },
     ],
     isNeutralSite: false, scheduledDate: KICKOFF, scheduledDatePrecision: StartPrecision.DATE_TIME, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null,
-  }))));
+  })))));
   // The Games lock from their kickoffs, as the job the bracket's write queues locks them (#3078).
   await refreshEventLockRows(prisma, [event.id]);
   const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });

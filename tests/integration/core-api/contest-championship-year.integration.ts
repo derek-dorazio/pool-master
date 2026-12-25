@@ -98,10 +98,6 @@ async function footballYear(championshipYear = 2025, ends: { divisional?: Date; 
     for (const competition of competitions) {
       await asWriteRoute(() => statuses.refreshCompetition(competition.id));
     }
-    const phases = await prisma.sportLeagueSeasonPhase.findMany({ where: { sportLeagueSeasonId }, select: { id: true } });
-    for (const phase of phases) {
-      await statuses.refreshPhase(phase.id);
-    }
   };
   const finish = async (seasonSlotId: string) => {
     await setSlotStatusByHand(prisma, [seasonSlotId], SeasonSlotStatus.COMPLETED, rootAdmin.user.id);
