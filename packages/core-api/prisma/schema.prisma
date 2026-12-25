@@ -5904,7 +5904,7 @@ model ProviderLeague {
   /// How many teams the provider's weekly poll ranks for this league (the AP Top 25: 25); null when
   /// it sends no poll (#2165). A ranked pick'em is offered only where it is set, and its
   /// `rankedTopN` is at most this.
-  /// Source: MIGRATION. Write: ONCE.
+  /// Source: MIGRATION | ADMIN (root admin adds a loaded-documents provider's league; the test data sender states the real league's count). Write: ONCE.
   pollRankCount            Int?                          @map("poll_rank_count")
   /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
   isEnabled                Boolean                       @default(true) @map("is_enabled")

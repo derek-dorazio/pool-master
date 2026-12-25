@@ -130,6 +130,17 @@ export type HeadToHeadSeason = {
   readonly events: readonly HeadToHeadEvent[];
   readonly roster?: readonly HeadToHeadRosterPlayer[];
   readonly boxScores?: readonly HeadToHeadBoxScoreLine[];
+  /**
+   * Each week's poll as it was published before the week's games (#2165), by the slot key of the
+   * week it is for, its teams by their ids; left out for a league whose feed sends no poll.
+   */
+  readonly weekPolls?: readonly HeadToHeadWeekPoll[];
+};
+
+/** One week's poll: its ranked teams, 1 the best, as the poll published them. */
+export type HeadToHeadWeekPoll = {
+  readonly slotKey: string;
+  readonly ranks: readonly { readonly teamExternalId: string; readonly rank: number }[];
 };
 
 type Written = WrittenDocument<DocumentOf<'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES'>>;
@@ -192,6 +203,10 @@ function eventsDocument(season: HeadToHeadSeason, events: readonly HeadToHeadEve
       ...(team.nationality !== undefined && { nationality: team.nationality }),
       ...(team.conferenceCode !== undefined && { conference: { providerCode: team.conferenceCode } }),
     })),
+    // A week's poll names its week by the place its games are in: the week's slot key.
+    ...(season.weekPolls !== undefined && season.weekPolls.length > 0 && {
+      weekPolls: season.weekPolls.map((poll) => ({ place: { matchType: 'PROVIDER_CODE' as const, code: poll.slotKey }, ranks: poll.ranks.map(({ teamExternalId, rank }) => ({ teamExternalId, rank })) })),
+    }),
   };
 }
 

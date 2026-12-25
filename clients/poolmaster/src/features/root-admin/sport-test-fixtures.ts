@@ -224,6 +224,7 @@ export function providerLeagueFixture(overrides: Partial<ProviderLeagueDto> = {}
     statCorrectionHours: 120,
     loadExpectations: [],
     isEnabled: true,
+    pollRankCount: null,
     ...overrides,
   };
 }
