@@ -1063,7 +1063,9 @@ export const ContestOpeningOrder = explicitOrder<ContestOpening>({
  * behind a NOT_YET or CLOSED `ContestOpening`. NOT_YET: EVENT_NOT_RELEASED (the event is a draft),
  * FIELD_NOT_LOADED (no field yet), FIELD_NOT_DECIDED (a contest picking from the field starts at a
  * slot with a team still to be decided by the matches feeding it, #2015), BRACKET_NOT_SET (the
- * teams of the bracket's games are not all known), PICKS_NOT_TIERED (a contest picking players
+ * teams of the bracket's games are not all known), GAMES_NOT_SET (a contest picked week by week,
+ * survivor or pick'em, starts on an event whose games are not stated yet, #3851), SPREADS_NOT_SET (a
+ * pick'em against the spread starts on an event with a game missing its spread, #3851), PICKS_NOT_TIERED (a contest picking players
  * starts at a slot whose player tier set is not built yet, #2030). CLOSED: EVENT_STARTED (the setup's cutoff on the event has passed), NO_GAME_LEFT (every
  * game a squares contest could be played on has kicked off).
  */
@@ -1072,6 +1074,8 @@ export const ContestOpeningReason = {
   FIELD_NOT_LOADED: 'FIELD_NOT_LOADED',
   FIELD_NOT_DECIDED: 'FIELD_NOT_DECIDED',
   BRACKET_NOT_SET: 'BRACKET_NOT_SET',
+  GAMES_NOT_SET: 'GAMES_NOT_SET',
+  SPREADS_NOT_SET: 'SPREADS_NOT_SET',
   PICKS_NOT_TIERED: 'PICKS_NOT_TIERED',
   EVENT_STARTED: 'EVENT_STARTED',
   NO_GAME_LEFT: 'NO_GAME_LEFT',
@@ -1083,9 +1087,11 @@ export const ContestOpeningReasonOrder = explicitOrder<ContestOpeningReason>({
   [ContestOpeningReason.FIELD_NOT_LOADED]: 1,
   [ContestOpeningReason.FIELD_NOT_DECIDED]: 2,
   [ContestOpeningReason.BRACKET_NOT_SET]: 3,
-  [ContestOpeningReason.PICKS_NOT_TIERED]: 4,
-  [ContestOpeningReason.EVENT_STARTED]: 5,
-  [ContestOpeningReason.NO_GAME_LEFT]: 6,
+  [ContestOpeningReason.GAMES_NOT_SET]: 4,
+  [ContestOpeningReason.SPREADS_NOT_SET]: 5,
+  [ContestOpeningReason.PICKS_NOT_TIERED]: 6,
+  [ContestOpeningReason.EVENT_STARTED]: 7,
+  [ContestOpeningReason.NO_GAME_LEFT]: 8,
 });
 
 /** Where one provider sync run is in its lifecycle. */

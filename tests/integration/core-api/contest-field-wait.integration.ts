@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import {
   ContestOpening,
   ContestOpeningReason,
+  GamePickBasis,
   ProviderSyncFindingKind,
   SeasonSlotStatus,
   ContestType,
@@ -100,12 +101,36 @@ describe('createContestOpeningReader.isSlotFieldDecided against Postgres (#2015)
     const { event, semifinalStart, finalStart } = await knockout();
     const reader = createContestOpeningReader(integrationAdapters());
     const now = new Date();
-    const open = (contestType: ContestType, startSlot: typeof finalStart) => contestOpening(reader, event.id, { contestType, scoring: { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: null }, startSlot }, now);
+    const open = (contestType: ContestType, startSlot: typeof finalStart) => contestOpening(reader, event.id, { contestType, coverage: { slotDefinitionIds: [semifinalStart.slotDefinitionId, finalStart.slotDefinitionId] }, scoring: { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: null }, startSlot }, now);
 
     expect(await open(ContestType.TIERED, finalStart)).toMatchObject({ opening: ContestOpening.NOT_YET, reason: ContestOpeningReason.FIELD_NOT_DECIDED });
     expect(await open(ContestType.PICK_EM, finalStart)).toMatchObject({ opening: ContestOpening.OPEN, reason: null });
     expect(await open(ContestType.BRACKET, finalStart)).not.toMatchObject({ reason: ContestOpeningReason.FIELD_NOT_DECIDED });
     expect(await open(ContestType.TIERED, semifinalStart)).toMatchObject({ opening: ContestOpening.OPEN, reason: null });
+  });
+});
+
+describe('a survivor or pick\'em on an event with its field, against Postgres (#3851)', () => {
+  it('waits with GAMES_NOT_SET while the event has no games, as Create contest refuses it, opens once they are stated, and waits for the spreads of a pick\'em against the spread', async () => {
+    const { event, semifinalStart, finalStart } = await knockout();
+    const reader = createContestOpeningReader(integrationAdapters());
+    const now = new Date();
+    const coverage = { slotDefinitionIds: [semifinalStart.slotDefinitionId, finalStart.slotDefinitionId] };
+    const straightUp = { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 1, pickBasis: GamePickBasis.STRAIGHT_UP } } as const;
+    const againstTheSpread = { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 1, pickBasis: GamePickBasis.AGAINST_THE_SPREAD } } as const;
+    const open = (contestType: ContestType, scoring: typeof straightUp | typeof againstTheSpread = straightUp) => contestOpening(reader, event.id, { contestType, coverage, scoring, startSlot: semifinalStart }, now);
+
+    // Its games are stated, none with a spread yet.
+    expect(await open(ContestType.SURVIVOR)).toMatchObject({ opening: ContestOpening.OPEN, reason: null });
+    expect(await open(ContestType.PICK_EM)).toMatchObject({ opening: ContestOpening.OPEN, reason: null });
+    expect(await open(ContestType.PICK_EM, againstTheSpread)).toMatchObject({ opening: ContestOpening.NOT_YET, reason: ContestOpeningReason.SPREADS_NOT_SET });
+
+    // The same released event with its field, before any game of it is stated.
+    await getPrisma().sportEventRoundMatch.deleteMany({ where: { sportEventId: event.id } });
+    const noGames = createContestOpeningReader(integrationAdapters());
+    for (const contestType of [ContestType.SURVIVOR, ContestType.PICK_EM]) {
+      expect(await contestOpening(noGames, event.id, { contestType, coverage, scoring: straightUp, startSlot: semifinalStart }, now)).toMatchObject({ opening: ContestOpening.NOT_YET, reason: ContestOpeningReason.GAMES_NOT_SET });
+    }
   });
 });
 
