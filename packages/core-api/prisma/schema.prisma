@@ -392,12 +392,6 @@ enum PrismaParticipantStatus {
   SUSPENDED
 }
 
-enum PrismaParticipantFormTrend {
-  RISING
-  STABLE
-  FALLING
-}
-
 enum PrismaSportEventStatus {
   /// Being prepared by an admin; commissioners don't see it. Release moves it to
   /// SCHEDULED, and only release does (#431).
@@ -807,6 +801,7 @@ enum PrismaAdminOverrideFact {
   FIELD_ROW_PLACE
   GAME_PLAYER_STAT
   EVENT_LOCATION
+  WEEK_POLL
 }
 
 /// Whether the admin filled in a value the feed did not state, or corrected one it did (#3281).
@@ -952,7 +947,6 @@ enum PrismaReleaseCheckKey {
   TIERS_FILLED
   PRICES_ASSIGNED
   BRACKET_COMPLETE
-  SEEDS_PRESENT
   SEATS_FILLED
   CONTEST_SETUPS_ON
   FORMAT_SCORED
@@ -5109,10 +5103,9 @@ model SportEventParticipant {
   /// and the feed's first odds for the event replace them.
   /// Source: FEED (the adapter's odds for this event; a feed that sends none leaves the stored ones) | ADMIN (field edit, a fill). Write: SYNCED.
   oddsToWin                   Decimal?                    @map("odds_to_win") @db.Decimal(10, 2)
-  /// An unseated bracket's seed only: a seated event's field rows read theirs from their Season
-  /// seats and hold none here (10h.2c.5).
-  /// PENDING REFACTOR #2182 (after #2350): the column goes once the NCAA tournament has seats, and
-  /// the SEEDS_PRESENT release check with it (SEATS_FILLED is then the one seed check). Do not copy or extend.
+  /// Definitive for: the seed of a team or player in an event whose bracket is not seated, as the
+  /// feed or a root admin's fill states it. Null on a seated event: its field rows read their seeds
+  /// from their Season seats (10h.2c.5).
   /// A root admin's seed is a fill (#3286): an `AdminOverride` (FIELD_ROW_SEED) marks it, and the
   /// feed's first seed replaces it.
   /// Source: FEED (the NCAA tournament adapter's seed; #2350) | ADMIN (field edit: a fill where the feed sent none, or an unseated test event). Write: SYNCED.
@@ -7175,7 +7168,10 @@ model SportLeagueSeasonCompetitionSlot {
 
 /// A team's rank in the poll a feed published for one week (#2165), stored once: the first sync
 /// that reads that week's poll writes every row of it, all or none, and no later poll changes them,
-/// so a ranked pick'em's slate never moves once set. A week Season slot with rows has its poll set;
+/// so a ranked pick'em's slate never moves once set. Where the feed sends no poll, a root admin
+/// fills it the same way (#3898, AdminOverride WEEK_POLL): written once too, so a fed poll never
+/// replaces it, and removed (all rows) only while no ranked contest on the week has locked or been
+/// entered. A week Season slot with rows has its poll set;
 /// one with none is waiting for it. An empty poll is never written (the week stays waiting), and the
 /// poll never writes SportEventParticipant.ranking: the rank has this one home.
 /// Definitive for: a week's poll ranks, as they stood when the week's poll first arrived.
@@ -7186,7 +7182,7 @@ model SportLeagueSeasonCompetitionSlotPollRank {
   /// Source: FK (Participant). Write: ONCE.
   participantId String   @map("participant_id") @db.Uuid
   /// The team's rank in that poll, 1 best; teams the poll ties share a rank. Database check: 1 or more.
-  /// Source: FEED (the provider's weekly poll). Write: ONCE.
+  /// Source: FEED (the provider's weekly poll) | ADMIN (a root admin's fill, #3898). Write: ONCE.
   rank          Int
   /// When the poll was read: the week's slate is set from then.
   /// Source: SYSTEM. Write: ONCE.
@@ -7643,7 +7639,7 @@ model AdminOverride {
   /// The first subject that is in no event.
   /// Source: FK (SportLeagueSeason). Write: ONCE.
   sportLeagueSeasonId                  String?                         @map("sport_league_season_id") @db.Uuid
-  /// The Season slot whose start this is (#3498), where no Game can carry it; set exactly for SEASON_SLOT_START.
+  /// The Season slot whose start this is (#3498), where no Game can carry it, or whose week's poll this is (#3898); set exactly for SEASON_SLOT_START and WEEK_POLL.
   /// In no event, as the events sync writes a slot's start at Season level.
   /// Source: FK (SportLeagueSeasonCompetitionSlot). Write: ONCE.
   seasonSlotId                         String?                         @map("season_slot_id") @db.Uuid

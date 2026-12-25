@@ -1102,6 +1102,12 @@ ticket never asks it again for one field: it reads the fact's policy, or propose
    - A **fill** gives way to the feed's value. If the feed's value differs from the fill, the
      run raises a warning that stays until a root admin acknowledges it or puts the value back
      as a correction.
+   - A **fill of a fact written once because members choose on it** (a week's poll, whose
+     ranked games members pick from) is held as a correction is: the feed's differing value is
+     never written and raises the same warning, and one that agrees closes the fill. The fact's
+     policy row says so with a typed property (`heldOnceFilled`), never a branch on the fact,
+     and its removal is offered only until a contest choosing on it has locked or been entered
+     (#3898).
    - A **correction** is held. While the feed sends a different value, the run raises a warning
      that stays until a root admin removes the override (the feed's value is then written, by
      the feed's next sync where the event can still be synced, else from the feed value the

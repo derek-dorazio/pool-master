@@ -81,7 +81,6 @@ export const ReleaseCheckDtoSchema = z.discriminatedUnion('key', [
   releaseCheck(ReleaseCheckKey.TIERS_FILLED, z.array(z.number().int().min(1)), 'TIERS_FILLED: the numbers of the tiers no active participant is in, in tier order; none passes, since no entry could pick from an empty tier.'),
   releaseCheck(ReleaseCheckKey.PRICES_ASSIGNED, z.number().int().nullable(), 'PRICES_ASSIGNED: how many active field participants have no price, or null while prices have not been assigned; 0 passes.'),
   releaseCheck(ReleaseCheckKey.BRACKET_COMPLETE, z.array(z.string()), 'BRACKET_COMPLETE, only on an event played as matches: what its bracket still lacks, in words; none passes.'),
-  releaseCheck(ReleaseCheckKey.SEEDS_PRESENT, z.number().int(), 'SEEDS_PRESENT, only on an event a slot of which pairs its winners by seed, once its field is loaded: how many active field participants have no seed; 0 passes. It holds every release inside its sport league\'s automatic release window before the next slot to start, and is a warning before then.'),
   releaseCheck(ReleaseCheckKey.SEATS_FILLED, z.object({
     emptySeats: z.number().int().min(0).describe('How many seats hold no team.'),
     unnamedSeedGroups: z.array(z.string()).describe('The seed groups that take a name each Season (a March Madness region) and have none this Season, by the group\'s own name ("Region 1").'),

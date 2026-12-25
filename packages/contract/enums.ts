@@ -566,19 +566,6 @@ export type PeriodUnit = (typeof PeriodUnit)[keyof typeof PeriodUnit];
 /** No natural order: A to Z by its display strings. */
 export const PeriodUnitOrder = alphabeticalOrder('PeriodUnit');
 
-export const FormTrend = {
-  RISING: 'RISING',
-  STABLE: 'STABLE',
-  FALLING: 'FALLING',
-} as const;
-export type FormTrend = (typeof FormTrend)[keyof typeof FormTrend];
-/** The order the values are declared in. */
-export const FormTrendOrder = explicitOrder<FormTrend>({
-  [FormTrend.RISING]: 0,
-  [FormTrend.STABLE]: 1,
-  [FormTrend.FALLING]: 2,
-});
-
 // --- Contest Pool ---
 
 export const PoolType = {
@@ -1287,11 +1274,6 @@ export const ReleaseCheckKey = {
   /** Its bracket is complete. Only an event played as matches has it. Value: what is missing, in words. */
   BRACKET_COMPLETE: 'BRACKET_COMPLETE',
   /**
-   * Every active field participant has a seed, on an event one of whose slots pairs by seed
-   * (`pairingNeedsSeeds`, #2049). Only judged once its field is loaded. Value: how many have none.
-   */
-  SEEDS_PRESENT: 'SEEDS_PRESENT',
-  /**
    * Every seat of its Season's bracket holds a team, on an event whose postseason has seats (#2182).
    * Only judged once its field is loaded. The feed fills a seat where it sends seeds; a root admin
    * fills the rest. Value: how many seats hold no team.
@@ -1314,10 +1296,9 @@ export const ReleaseCheckKeyOrder = explicitOrder<ReleaseCheckKey>({
   [ReleaseCheckKey.TIERS_FILLED]: 3,
   [ReleaseCheckKey.PRICES_ASSIGNED]: 4,
   [ReleaseCheckKey.BRACKET_COMPLETE]: 5,
-  [ReleaseCheckKey.SEEDS_PRESENT]: 6,
-  [ReleaseCheckKey.SEATS_FILLED]: 7,
-  [ReleaseCheckKey.CONTEST_SETUPS_ON]: 8,
-  [ReleaseCheckKey.FORMAT_SCORED]: 9,
+  [ReleaseCheckKey.SEATS_FILLED]: 6,
+  [ReleaseCheckKey.CONTEST_SETUPS_ON]: 7,
+  [ReleaseCheckKey.FORMAT_SCORED]: 8,
 });
 
 /**
@@ -2569,12 +2550,15 @@ export const SyncSwitchOverrideOutcome = {
   FILL_GIVES_WAY_TO_FULL_FEED_VALUE: 'FILL_GIVES_WAY_TO_FULL_FEED_VALUE',
   /** A correction: it stands; a differing value from the new provider is held out and raised for a root admin. */
   CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE: 'CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE',
+  /** A fill of a fact written once (a week's poll, #3898): it stands; a differing value from the new provider is raised for a root admin and never written. */
+  FILL_HELD_OVER_DIFFERING_FEED_VALUE: 'FILL_HELD_OVER_DIFFERING_FEED_VALUE',
 } as const;
 export type SyncSwitchOverrideOutcome = (typeof SyncSwitchOverrideOutcome)[keyof typeof SyncSwitchOverrideOutcome];
 /** The order the values are declared in. */
 export const SyncSwitchOverrideOutcomeOrder = explicitOrder<SyncSwitchOverrideOutcome>({
   [SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE]: 0,
   [SyncSwitchOverrideOutcome.CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE]: 1,
+  [SyncSwitchOverrideOutcome.FILL_HELD_OVER_DIFFERING_FEED_VALUE]: 2,
 });
 
 /**
@@ -4476,7 +4460,11 @@ export const AdminOverrideFact = {
   RACE_RESULT: 'RACE_RESULT',
   /** A field row's ranking in the event (#3286). The subject is the field row. */
   FIELD_ROW_RANKING: 'FIELD_ROW_RANKING',
-  /** A field row's seed in the event (#3286). The subject is the field row. */
+  /**
+   * A field row's seed in an event whose bracket is not seated (`SportEventParticipant.seedNumber`,
+   * #3286), a root admin's fill where the feed states none. A seated event's seeds are its Season
+   * seats'. The subject is the field row.
+   */
   FIELD_ROW_SEED: 'FIELD_ROW_SEED',
   /** A field row's odds to win the event (#3286). The subject is the field row. */
   FIELD_ROW_ODDS_TO_WIN: 'FIELD_ROW_ODDS_TO_WIN',
@@ -4515,6 +4503,11 @@ export const AdminOverrideFact = {
   GAME_STATUS: 'GAME_STATUS',
   /** One stat of a player's box score in one Game (#3284): its value. The subject is the player's stat row in the Game. */
   GAME_PLAYER_STAT: 'GAME_PLAYER_STAT',
+  /**
+   * A week's poll: its ranked teams, 1 the best (#3898), where its feed sent none. Written once,
+   * since members pick on the ranked slate it sets (#2165). The subject is the week's Season slot.
+   */
+  WEEK_POLL: 'WEEK_POLL',
 } as const;
 export type AdminOverrideFact = (typeof AdminOverrideFact)[keyof typeof AdminOverrideFact];
 /** The order the values are declared in. */
@@ -4541,6 +4534,7 @@ export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
   [AdminOverrideFact.GAME_STATUS]: 17,
   [AdminOverrideFact.GAME_PLAYER_STAT]: 21,
   [AdminOverrideFact.EVENT_LOCATION]: 22,
+  [AdminOverrideFact.WEEK_POLL]: 23,
 });
 
 /**

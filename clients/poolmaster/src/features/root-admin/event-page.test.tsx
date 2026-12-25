@@ -589,17 +589,17 @@ describe('Event page Release checks dialog', () => {
     await waitFor(() => expect(releaseEventMock).toHaveBeenCalledWith(expect.objectContaining({ path: { eventId: 'tour-1' } })));
   });
 
-  it('lets an admin release a draft whose only failing check is a seeds warning, and notes the warning', async () => {
+  it('lets an admin release a draft whose only failing check is a seats warning, and notes the warning', async () => {
     releaseEventMock.mockResolvedValue({ data: { eventId: 'tour-1', consequence: releaseConsequenceFixture() } });
     renderEventPage('/manage/sports/golf/events/tour-1/field', {
-      event: draft({ releaseChecks: passingReleaseChecks({ key: 'SEEDS_PRESENT', passed: false, holds: 'NOTHING', value: 2 }) }),
+      event: draft({ releaseChecks: passingReleaseChecks({ key: 'SEATS_FILLED', passed: false, holds: 'NOTHING', value: { emptySeats: 2, unnamedSeedGroups: [] } }) }),
     });
 
     const dialog = await openReleaseChecks();
-    const seeds = within(dialog).getByTestId('root-admin-event-release-check-SEEDS_PRESENT');
-    expect(seeds).toHaveTextContent('Every participant seeded');
-    expect(seeds).toHaveTextContent('2 participants without a seed');
-    expect(seeds).toHaveTextContent('Warning only');
+    const seats = within(dialog).getByTestId('root-admin-event-release-check-SEATS_FILLED');
+    expect(seats).toHaveTextContent('Every bracket seat filled');
+    expect(seats).toHaveTextContent('2 bracket seats empty');
+    expect(seats).toHaveTextContent('Warning only');
     expect(within(dialog).getByTestId('root-admin-sport-event-release')).toBeEnabled();
   });
 
@@ -620,13 +620,13 @@ describe('Event page Release checks dialog', () => {
     expect(releaseEventMock).not.toHaveBeenCalled();
   });
 
-  it('keeps Release now off while the seeds check holds every release inside the window', async () => {
+  it('keeps Release now off while the seats check holds every release inside the window', async () => {
     renderEventPage('/manage/sports/golf/events/tour-1/field', {
-      event: draft({ releaseChecks: passingReleaseChecks({ key: 'SEEDS_PRESENT', passed: false, holds: 'EVERY_RELEASE', value: 1 }), releaseConsequence: null }),
+      event: draft({ releaseChecks: passingReleaseChecks({ key: 'SEATS_FILLED', passed: false, holds: 'EVERY_RELEASE', value: { emptySeats: 1, unnamedSeedGroups: [] } }), releaseConsequence: null }),
     });
 
     const dialog = await openReleaseChecks();
-    expect(within(dialog).getByTestId('root-admin-event-release-check-SEEDS_PRESENT')).not.toHaveTextContent('Warning only');
+    expect(within(dialog).getByTestId('root-admin-event-release-check-SEATS_FILLED')).not.toHaveTextContent('Warning only');
     expect(within(dialog).getByTestId('root-admin-sport-event-release')).toBeDisabled();
   });
 

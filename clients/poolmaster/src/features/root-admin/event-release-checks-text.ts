@@ -19,8 +19,6 @@ export function releaseCheckValueText(check: ReleaseCheckDto): string {
       return check.value === null ? 'Not priced' : `${plural(check.value, 'participant')} without a price`;
     case ReleaseCheckKey.BRACKET_COMPLETE:
       return check.value.length === 0 ? 'Complete' : check.value.join(', ');
-    case ReleaseCheckKey.SEEDS_PRESENT:
-      return `${plural(check.value, 'participant')} without a seed`;
     case ReleaseCheckKey.SEATS_FILLED:
       return [
         `${plural(check.value.emptySeats, 'bracket seat')} empty`,

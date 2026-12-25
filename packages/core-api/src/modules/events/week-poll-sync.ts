@@ -14,9 +14,16 @@
  *
  * A week still with no poll a day before its first game (`isPollOverdue`) raises POLL_MISSING,
  * which resolves when its poll is written or the week stops waiting (started or cancelled).
+ *
+ * A week whose poll a root admin filled (#3898, AdminOverride WEEK_POLL) is asked too while it is
+ * SCHEDULED, and the feed's poll is decided against the fill by `decideAutoWrite`: one that agrees
+ * closes it; one that differs is held out and flagged, never written, since a week's poll is
+ * written once (`heldOnceFilled`).
  */
 
 import {
+  AdminOverrideFact,
+  AdminOverrideSubject,
   ProviderSyncFindingKind,
   ProviderSyncFindingReason,
   ProviderSyncFindingSeverity,
@@ -29,9 +36,14 @@ import {
   type ProviderCode,
   type ProviderRowRef,
   type ProviderWeekPoll,
+  type AdminOverrideSyncEffect,
   type WeekPollAsk,
 } from '@poolmaster/shared/domain';
-import type { ParticipantProviderMappingRepository, PollRankReader, PollRankWriter, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, ParticipantProviderMappingRepository, PollRankReader, PollRankWriter, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import { decideAutoWrite, type AdminOverrideFlagRaise, type AutoWriteDecision } from '../admin-overrides/decide-auto-write';
+import { ADMIN_OVERRIDE_FACT_POLICIES, type WeekPollRank } from '../admin-overrides/fact-policies';
+import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
+import { OVERRIDE_DISPOSITIONS } from '../ingestion/core/sync-write-diagnostics';
 import type { Clock } from '../../core/clock';
 import { EventWrite, type EventDerivations } from './event-derivations';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
@@ -40,11 +52,13 @@ import type { ProviderSeasonScheduleReader } from './provider-season-schedule-re
 
 interface WeekPollSyncOptions {
   seasons: Pick<SportLeagueSeasonRepository, 'findSyncSlots' | 'findTestSyncSlots'>;
-  polls: Pick<PollRankReader, 'findPollRankCountOfSeason' | 'findPolledSeasonSlotIds'>;
+  polls: Pick<PollRankReader, 'findPollRankCountOfSeason' | 'findPolledSeasonSlotIds' | 'findWeekPolls'>;
+  /** The root admins' poll fills (#3898): which weeks hold one, before the unit of work, and each standing one under the Season's lock in it. */
+  overrides: Pick<AdminOverrideRepository, 'standingOverridesOn' | 'standingOverridesToWrite'>;
   schedule: Pick<ProviderSeasonScheduleReader, 'listWeekPolls'>;
   mappings: Pick<ParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
   writer: PollRankWriter;
-  findings: Pick<ProviderSyncFindingService, 'raiseOfProvider' | 'resolveSlotsOfProvider'>;
+  findings: Pick<ProviderSyncFindingService, 'raiseOfProvider' | 'resolveSlotsOfProvider' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
   /** The week's tiebreaker games, derived again in the same unit of work (#3111) once its poll is stored or found missing. */
   derivations: Pick<EventDerivations, 'afterEachWrite'>;
   now: Clock;
@@ -52,6 +66,7 @@ interface WeekPollSyncOptions {
 
 /** What the sync read of a Season's polls before its unit of work: its poll size, its plan, and the provider's answers. */
 export interface WeekPollRead {
+  sportLeagueSeasonId: string;
   pollRankCount: number | null;
   ask: readonly WeekPollAsk[];
   notWaitingSeasonSlotIds: readonly string[];
@@ -59,7 +74,21 @@ export interface WeekPollRead {
 }
 
 /** No poll read: a league whose feed sends none, or a Season with no week waiting. */
-const NO_WEEK_POLL_READ: WeekPollRead = { pollRankCount: null, ask: [], notWaitingSeasonSlotIds: [], answers: [] };
+const noWeekPollRead = (sportLeagueSeasonId: string): WeekPollRead => ({ sportLeagueSeasonId, pollRankCount: null, ask: [], notWaitingSeasonSlotIds: [], answers: [] });
+
+const WEEK_POLL = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.WEEK_POLL];
+
+/** What the feed's polls did to the root admins' poll fills they met (#3898). */
+interface WeekPollFillsDecided {
+  /** What the write does to the fills, in its own transaction. */
+  effects: AdminOverrideSyncEffect[];
+  /** The fills the findings list hears of after the write: those the feed's poll differs from. */
+  flags: AdminOverrideFlagRaise[];
+  /** The fills the feed's poll agreed with, closed by the write: their open findings resolve after it. */
+  closedOverrideIds: string[];
+  /** Each fill met, with the poll it holds, the feed's, and what the write did to it (a sync's change row). */
+  met: Array<{ overrideId: string; seasonSlotId: string; stored: readonly WeekPollRank[] | null; fed: readonly WeekPollRank[]; decision: AutoWriteDecision }>;
+}
 
 /** What the Season's poll write did: a change row per poll stored. */
 interface WeekPollWritten {
@@ -80,16 +109,21 @@ export class WeekPollSync {
     season: { id: string; providerSeasonId: string },
   ): Promise<WeekPollRead> {
     const pollRankCount = await this.options.polls.findPollRankCountOfSeason(season.id);
-    if (pollRankCount === null) return NO_WEEK_POLL_READ;
+    if (pollRankCount === null) return noWeekPollRead(season.id);
     const [slots, testSlots] = await Promise.all([
       this.options.seasons.findSyncSlots(season.id, provider.sportLeagueProviderMappingId),
       this.options.seasons.findTestSyncSlots(season.id, provider.sportLeagueProviderMappingId),
     ]);
     const all = [...slots, ...testSlots];
-    const polled = await this.options.polls.findPolledSeasonSlotIds(all.map((slot) => slot.seasonSlotId));
-    const { ask, notWaitingSeasonSlotIds } = weekPollPlan(all, polled, pollRankCount);
+    const slotIds = all.map((slot) => slot.seasonSlotId);
+    const [polled, fills] = await Promise.all([
+      this.options.polls.findPolledSeasonSlotIds(slotIds),
+      this.options.overrides.standingOverridesOn(AdminOverrideSubject.SEASON_SLOT, slotIds),
+    ]);
+    const filled = new Set(fills.flatMap((fill) => (fill.fact === AdminOverrideFact.WEEK_POLL ? [fill.where.seasonSlotId] : [])));
+    const { ask, notWaitingSeasonSlotIds } = weekPollPlan(all, polled, pollRankCount, filled);
     const answers = await this.answersInStartOrder(sportLeagueId, provider.providerCode, season.providerSeasonId, ask);
-    return { pollRankCount, ask, notWaitingSeasonSlotIds, answers };
+    return { sportLeagueSeasonId: season.id, pollRankCount, ask, notWaitingSeasonSlotIds, answers };
   }
 
   /**
@@ -98,7 +132,10 @@ export class WeekPollSync {
    * week by week, so a later week has none yet, and a run makes one call rather than one per week
    * of the season (#2165). A week whose poll is already missing (`weeksMissingPoll`) stops nothing,
    * so a poll the vendor skipped never holds back the weeks after it. A week left unasked is
-   * answered as not published.
+   * answered as not published. A filled week (#3898) is asked on every run until it starts, so the
+   * feed's poll can close the fill or raise the feed-disagrees flag: while the feed's poll differs,
+   * each run asks it once more, re-raises the flag and records a KEEP change. That is one call per
+   * such week per run, bounded by the weeks of the Season, and accepted.
    */
   private async answersInStartOrder(sportLeagueId: string, providerCode: ProviderCode, providerSeasonId: string, ask: readonly WeekPollAsk[]): Promise<ProviderWeekPoll[]> {
     const answers: ProviderWeekPoll[] = [];
@@ -107,7 +144,8 @@ export class WeekPollSync {
       const answer = await this.options.schedule.listWeekPolls(sportLeagueId, providerCode, providerSeasonId, [week.place]);
       answers.push(...answer);
       const published = answer.some((each) => each.published && samePlace(each.place, week.place));
-      if (!published && weeksMissingPoll([week], this.options.now()).length === 0) break;
+      // A filled week (#3898) stops nothing either: it is asked only to close or flag its fill.
+      if (!published && !week.filled && weeksMissingPoll([week], this.options.now()).length === 0) break;
     }
     return answers;
   }
@@ -145,7 +183,20 @@ export class WeekPollSync {
       });
       return mapped.length === ranks.length ? [{ week, ranks, mapped }] : [];
     });
-    const written = await this.writePolls(whole.map(({ week, mapped }) => ({ week, ranks: mapped })));
+    // A filled week's poll is decided against its fill, never written (#3898); the rest are written once.
+    const fills = await this.decideFills(read, whole.filter(({ week }) => week.filled));
+    const written = await this.writePolls(whole.filter(({ week }) => !week.filled).map(({ week, mapped }) => ({ week, ranks: mapped })), fills.effects);
+    if (fills.flags.length > 0) await this.options.findings.raiseOverrideFlags({ sportLeagueId, sportEventId: null, flags: fills.flags });
+    if (fills.closedOverrideIds.length > 0) await this.options.findings.resolveOfClosedOverrides(fills.closedOverrideIds);
+    const fillRows = fills.met.map((met): SyncWriteDetailRow => ({
+      id: met.overrideId,
+      entityType: SyncWriteSubject.ADMIN_OVERRIDE,
+      providerCode: providerRow.code,
+      internalId: met.seasonSlotId,
+      before: { ranks: met.stored },
+      after: { ranks: met.fed },
+      disposition: OVERRIDE_DISPOSITIONS[met.decision],
+    }));
     const rows = whole.filter(({ week }) => written.has(week.seasonSlotId)).map(({ week, ranks }): SyncWriteDetailRow => ({
       id: week.seasonSlotId,
       entityType: SyncWriteSubject.SEASON_SLOT_POLL,
@@ -178,7 +229,34 @@ export class WeekPollSync {
       ...[...new Set(missingEvents)].map((sportEventId) => ({ sportEventId, wrote: [EventWrite.POLL_MISSING] })),
     ];
     if (changes.length > 0) await this.options.derivations.afterEachWrite(changes);
-    return { rows };
+    return { rows: [...rows, ...fillRows] };
+  }
+
+  /**
+   * The feed's polls for the weeks a root admin filled (#3898), each decided against its standing
+   * fill, read under the Season's lock the unit holds: one that agrees closes it, one that differs is
+   * held out and flagged. One read of the fills, and one of the stored polls, only where a filled
+   * week's poll was published.
+   */
+  private async decideFills(read: WeekPollRead, published: ReadonlyArray<{ week: WeekPollAsk; mapped: readonly WeekPollRank[] }>): Promise<WeekPollFillsDecided> {
+    const decided: WeekPollFillsDecided = { effects: [], flags: [], closedOverrideIds: [], met: [] };
+    if (published.length === 0) return decided;
+    const fills = await standingOverridesToWrite(this.options.overrides, [AdminOverrideFact.WEEK_POLL], { sportLeagueSeasonId: read.sportLeagueSeasonId });
+    const fillOf = new Map(fills.flatMap((fill) => (fill.fact === AdminOverrideFact.WEEK_POLL ? [[fill.where.seasonSlotId, fill] as const] : [])));
+    const met = published.filter(({ week }) => fillOf.has(week.seasonSlotId));
+    if (met.length === 0) return decided;
+    const stored = await this.options.polls.findWeekPolls(met.map(({ week }) => week.seasonSlotId));
+    for (const { week, mapped } of met) {
+      const fill = fillOf.get(week.seasonSlotId);
+      if (fill === undefined) continue;
+      const storedPoll = stored.get(week.seasonSlotId) ?? null;
+      const outcome = decideAutoWrite(WEEK_POLL, fill, storedPoll, mapped);
+      if (outcome.effect !== null) decided.effects.push(outcome.effect);
+      if (outcome.effect?.effect === 'CLOSE') decided.closedOverrideIds.push(fill.id);
+      if (outcome.flag !== null) decided.flags.push({ overrideId: fill.id, flag: outcome.flag });
+      decided.met.push({ overrideId: fill.id, seasonSlotId: week.seasonSlotId, stored: storedPoll, fed: mapped, decision: outcome.decision });
+    }
+    return decided;
   }
 
   /**
@@ -194,8 +272,8 @@ export class WeekPollSync {
   }
 
   /** The whole polls, written in one write; answers the weeks stored. */
-  private async writePolls(polls: readonly { week: WeekPollAsk; ranks: readonly { participantId: string; rank: number }[] }[]): Promise<Set<string>> {
-    if (polls.length === 0) return new Set();
-    return new Set(await this.options.writer.writeWeekPolls(polls.map(({ week, ranks }) => ({ seasonSlotId: week.seasonSlotId, ranks }))));
+  private async writePolls(polls: readonly { week: WeekPollAsk; ranks: readonly { participantId: string; rank: number }[] }[], fillEffects: readonly AdminOverrideSyncEffect[]): Promise<Set<string>> {
+    if (polls.length === 0 && fillEffects.length === 0) return new Set();
+    return new Set(await this.options.writer.writeWeekPolls(polls.map(({ week, ranks }) => ({ seasonSlotId: week.seasonSlotId, ranks })), { at: this.options.now(), effects: fillEffects }));
   }
 }

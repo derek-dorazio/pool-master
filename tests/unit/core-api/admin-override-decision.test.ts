@@ -190,7 +190,7 @@ describe('the first sync from a new provider after a switch (#3288)', () => {
       flag: AutoWriteFlag.FEED_DISAGREES,
     });
     expect(decideAutoWrite(periods, holding, admins, oldProviders)).toEqual({ decision: AutoWriteDecision.KEEP_ENTRY, effect: null, flag: AutoWriteFlag.FEED_DISAGREES });
-    expect(syncSwitchOutcomeOf(holding.kind)).toBe(SyncSwitchOverrideOutcome.CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE);
+    expect(syncSwitchOutcomeOf(holding.kind, AdminOverrideFact.GAME_PERIOD_SCORES)).toBe(SyncSwitchOverrideOutcome.CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE);
   });
 
   it('puts a correction kept over the old provider\'s value back to open, flagged, when the new provider sends a value the admin never ruled on, and leaves it kept when it sends the same', () => {
@@ -203,14 +203,22 @@ describe('the first sync from a new provider after a switch (#3288)', () => {
     expect(decideAutoWrite(periods, kept, admins, oldProviders)).toEqual({ decision: AutoWriteDecision.KEEP_ENTRY, effect: null, flag: null });
   });
 
-  it('tells a fill, of any fact, that it gives way to the new provider\'s first full value, as the run then does', () => {
-    expect(syncSwitchOutcomeOf(AdminOverrideKind.FILL)).toBe(SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE);
+  it('tells a fill of a fact not held once filled that it gives way to the new provider\'s first full value, as the run then does', () => {
+    expect(syncSwitchOutcomeOf(AdminOverrideKind.FILL, AdminOverrideFact.GAME_PERIOD_SCORES)).toBe(SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE);
     expect(decideAutoWrite(periods, standing({ kind: AdminOverrideKind.FILL }), admins, newProviders)).toMatchObject({ decision: AutoWriteDecision.CLOSE_ENTRY_AND_WRITE, flag: AutoWriteFlag.FILL_REPLACED });
   });
 
-  it('names the facts each sync kind writes: kickoffs, a Season\'s stated schedule, a Season slot\'s start and an event\'s own name and venue by the events sync, a side\'s period scores, final score and golf round, race result, a field row\'s stated place and a Game\'s status by the scores sync, a field row\'s ranking, seed, odds and status by the field sync with the tier and price its valuation run writes, a participant\'s name, nationality and status by the events, field and roster syncs, a player\'s box score stat by the box scores sync', () => {
+  it('tells a fill of a week\'s poll, held once filled (#3898), that it stands over a differing value from the new provider, which is raised and never written, as the run then does', () => {
+    const poll = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.WEEK_POLL];
+    const filled = [{ participantId: 'team-a', rank: 1 }];
+    const feeds = [{ participantId: 'team-b', rank: 1 }];
+    expect(syncSwitchOutcomeOf(AdminOverrideKind.FILL, AdminOverrideFact.WEEK_POLL)).toBe(SyncSwitchOverrideOutcome.FILL_HELD_OVER_DIFFERING_FEED_VALUE);
+    expect(decideAutoWrite(poll, standing({ kind: AdminOverrideKind.FILL }), filled, feeds)).toEqual({ decision: AutoWriteDecision.KEEP_ENTRY, effect: null, flag: AutoWriteFlag.FEED_DISAGREES });
+  });
+
+  it('names the facts each sync kind writes: kickoffs, a Season\'s stated schedule, a Season slot\'s start, an event\'s own name and venue and a week\'s poll by the events sync, a side\'s period scores, final score and golf round, race result, a field row\'s stated place and a Game\'s status by the scores sync, a field row\'s ranking, seed, odds and status by the field sync with the tier and price its valuation run writes, a participant\'s name, nationality and status by the events, field and roster syncs, a player\'s box score stat by the box scores sync', () => {
     const participantFacts = [AdminOverrideFact.PARTICIPANT_NAME, AdminOverrideFact.PARTICIPANT_NATIONALITY, AdminOverrideFact.PARTICIPANT_STATUS];
-    expect(adminOverrideFactsWrittenBy([ProviderSyncKind.EVENTS])).toEqual([AdminOverrideFact.GAME_KICKOFF, AdminOverrideFact.SEASON_SCHEDULE_STATE, AdminOverrideFact.SEASON_SLOT_START, ...participantFacts, AdminOverrideFact.EVENT_NAME, AdminOverrideFact.EVENT_VENUE, AdminOverrideFact.EVENT_LOCATION]);
+    expect(adminOverrideFactsWrittenBy([ProviderSyncKind.EVENTS])).toEqual([AdminOverrideFact.GAME_KICKOFF, AdminOverrideFact.SEASON_SCHEDULE_STATE, AdminOverrideFact.SEASON_SLOT_START, ...participantFacts, AdminOverrideFact.EVENT_NAME, AdminOverrideFact.EVENT_VENUE, AdminOverrideFact.EVENT_LOCATION, AdminOverrideFact.WEEK_POLL]);
     expect(adminOverrideFactsWrittenBy([ProviderSyncKind.SCORES])).toEqual([AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE, AdminOverrideFact.STROKE_PLAY_ROUND, AdminOverrideFact.RACE_RESULT, AdminOverrideFact.FIELD_ROW_PLACE, AdminOverrideFact.GAME_STATUS]);
     expect(adminOverrideFactsWrittenBy([ProviderSyncKind.FIELD])).toEqual([
       AdminOverrideFact.FIELD_ROW_RANKING, AdminOverrideFact.FIELD_ROW_SEED, AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, AdminOverrideFact.FIELD_ROW_STATUS, ...participantFacts,
@@ -284,5 +292,32 @@ describe('the period scores fact', () => {
   it('refuses a stored form it never writes with an error naming the override that holds it, never reading it as no periods', () => {
     expect(() => periods.fromStored({ kind: PeriodKind.REGULAR }, 'override-7')).toThrow(/^Admin override override-7 holds a GAME_PERIOD_SCORES value its codec cannot read/);
     expect(() => periods.fromStored([{ kind: 'HALF', periodNumber: 1, score: 3 }], 'override-7')).toThrow(/override-7/);
+  });
+});
+
+describe('a week\'s poll, a fill held once filled (#3898)', () => {
+  const poll = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.WEEK_POLL];
+  const pollFill = () => standing({ fact: AdminOverrideFact.WEEK_POLL, kind: AdminOverrideKind.FILL, subjectId: 'week-6', where: { subject: AdminOverrideSubject.SEASON_SLOT, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', seasonSlotId: 'week-6' } });
+  const entered = [{ participantId: 'team-a', rank: 1 }, { participantId: 'team-b', rank: 2 }];
+
+  it('closes the fill when the feed\'s poll agrees, in any order the feed lists it', () => {
+    const outcome = decideAutoWrite(poll, pollFill(), entered, [entered[1], entered[0]]);
+
+    expect(outcome.decision).toBe(AutoWriteDecision.CLOSE_ENTRY_AGREED);
+    expect(outcome.flag).toBeNull();
+  });
+
+  it('keeps the fill against a feed poll that differs and flags it, recording nothing on the fill (a fill holds no feed value), where another fill would give way', () => {
+    const fed = [{ participantId: 'team-b', rank: 1 }, { participantId: 'team-a', rank: 2 }];
+
+    const outcome = decideAutoWrite(poll, pollFill(), entered, fed);
+
+    expect(outcome.decision).toBe(AutoWriteDecision.KEEP_ENTRY);
+    expect(outcome.effect).toBeNull();
+    expect(outcome.flag).toBe(AutoWriteFlag.FEED_DISAGREES);
+  });
+
+  it('reads back the poll it stored, best rank first', () => {
+    expect(poll.fromStored(poll.toStored([entered[1], entered[0]]), 'override-1')).toEqual(entered);
   });
 });

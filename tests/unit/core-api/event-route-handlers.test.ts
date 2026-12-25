@@ -36,6 +36,7 @@ import { StrokePlayResultService } from '../../../packages/core-api/src/modules/
 import { RaceResultService } from '../../../packages/core-api/src/modules/scoring-families/finish-position/race-result-service';
 import { MatchResultService } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { RootAdminKickoffEntry } from '../../../packages/core-api/src/modules/events/root-admin-kickoff-entry';
+import { WeekPollFillService } from '../../../packages/core-api/src/modules/events/week-poll-fill-service';
 import { SeasonSlotStartService } from '../../../packages/core-api/src/modules/events/season-slot-start-service';
 import { GameSideLineEntry } from '../../../packages/core-api/src/modules/events/game-side-line-entry';
 import { GameStatusEntry } from '../../../packages/core-api/src/modules/events/game-status-entry';
@@ -252,6 +253,7 @@ function fakes() {
     sideLineEntries: stubInstance(GameSideLineEntry, services.sideLineEntries),
     kickoffEntries: stubInstance(RootAdminKickoffEntry, services.kickoffEntries),
     seasonSlotStarts: stubInstance(SeasonSlotStartService, services.seasonSlotStarts),
+    weekPollFills: stubInstance(WeekPollFillService, {}),
     gameStatusEntries: stubInstance(GameStatusEntry, services.gameStatusEntries),
     roundCallOffs: stubInstance(RoundCallOffEntry, services.roundCallOffs),
     roundCallOffOwners: { [ScoringFamily.HEAD_TO_HEAD]: null, [ScoringFamily.STROKE_PLAY]: null, [ScoringFamily.FINISH_POSITION]: null },
