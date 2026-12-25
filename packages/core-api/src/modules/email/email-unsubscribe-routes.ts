@@ -50,7 +50,7 @@ export function emailUnsubscribeModule(fastify: FastifyInstance, opts: EmailUnsu
     const logger = request.contextLogger;
     try {
       const category = await opts.preferences.unsubscribe(request.query.token, logger);
-      return reply.status(200).send({ category });
+      return { category };
     } catch (err) {
       if (err instanceof EmailUnsubscribeLinkInvalidError) {
         return sendError(reply, 400, err.code, err.message);
