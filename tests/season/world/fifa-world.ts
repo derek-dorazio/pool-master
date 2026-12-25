@@ -179,9 +179,14 @@ export class FifaWorld {
     };
   }
 
-  private statRow(player: FifaSquadPlayer, match: FifaMatchRow) {
+  /** The squad player's stat line in any match their nation plays, as the vendor states it. */
+  lineOf(player: FifaSquadPlayer): Readonly<Record<'goals' | 'assists' | 'shots_on_target', number>> {
     const strength = this.strengthOf(player.nation) * player.share;
     const line = LINES[player.code] ?? { goals: 0, assists: 0, shots_on_target: 0 };
+    return { goals: line.goals * strength, assists: line.assists * strength, shots_on_target: line.shots_on_target * strength };
+  }
+
+  private statRow(player: FifaSquadPlayer, match: FifaMatchRow) {
     return {
       // Unique per (match, player): the fake vendor pages by row id.
       id: match.id * 1_000 + (player.id - PLAYER_FIRST_ID),
@@ -190,9 +195,7 @@ export class FifaWorld {
       team_id: player.nation.id,
       is_home: player.nation === match.home,
       minutes_played: 90,
-      goals: line.goals * strength,
-      assists: line.assists * strength,
-      shots_on_target: line.shots_on_target * strength,
+      ...this.lineOf(player),
     };
   }
 

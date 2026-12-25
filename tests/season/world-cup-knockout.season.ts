@@ -9,7 +9,8 @@
  * BEST member picks the best-rated players and a WORST member the worst for the final's Clutch
  * Card, which settles once the final's box scores are read. See `README.md` for how a run is built.
  */
-import { getEvent, getEventBracket, getSeasonSlotBracketSeats, listEventParticipants, setSeasonSlotBracketSeats, updateEventParticipants, updateIngestionSchedule } from '@poolmaster/contract/sdk';
+import { getContestLeaderboard, getEvent, getEventBracket, getSeasonSlotBracketSeats, getSportLeague, listEventParticipants, listPlatformScoringProfiles, setSeasonSlotBracketSeats, updateEventParticipants, updateIngestionSchedule } from '@poolmaster/contract/sdk';
+import { scoreOfText } from '../support/score-text';
 import { awaitJobsIdle, must } from './harness';
 import { asksAboutSchedule, awaitJob, awaitPickRoom, contestFromSetup, enter, entrySlotOf, keysLeaning, kickOffNow, openFindings, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncEvents, syncField, syncReferenceSeason, syncScores, type SeasonSlot, type SyncedLeague } from './journey';
 import { SeasonRun } from './run';
@@ -182,7 +183,55 @@ test('a synced World Cup knockout seated by the root admin is played round by ro
     const winners = await settledWinners(castLeague, EDITION, own, 300_000);
     for (const card of own) expect(winners(card)).toEqual(keysLeaning(castLeague, 'BEST'));
   }
+
+  // One BEST entry's points, traced: each picked player's line in the final as the vendor states
+  // it, weighted by the league's scoring profile, and the entry's total their sum.
+  const [firstLeague] = cast;
+  const best = firstLeague.leans.find(([, lean]) => lean === 'BEST')?.[0];
+  if (!best) throw new Error('The cast has no BEST member');
+  const { sportLeague } = await must(getSportLeague({ client: active.admin, path: { sportLeagueId: league.id } }), 'Read the World Cup');
+  const { platformScoringProfiles } = await must(listPlatformScoringProfiles({ client: active.admin }), 'List the scoring profiles');
+  const weights = platformScoringProfiles.find((profile) => profile.id === sportLeague.platformScoringProfileId)?.weights ?? [];
+  expect(weights.length).toBeGreaterThan(0);
+  const final = fifa.matches.find((match) => match.stage.name === STAGE_NAMES.FINAL);
+  if (!final) throw new Error('The world played no final');
+  const vendorLine = (name: string) => {
+    const player = fifa.players.find((each) => each.name === name);
+    if (!player) throw new Error(`The world has no player named ${name}`);
+    // A player whose nation is not in the final plays no Game the card covers.
+    return player.nation === final.home || player.nation === final.away ? fifa.lineOf(player) : null;
+  };
+  const tracedPoints = (name: string) => {
+    const line = vendorLine(name);
+    if (!line) return null;
+    return weights.reduce((sum, weight) => sum + (line[VENDOR_STAT[weight.stat] ?? unweighted(weight.stat)] / weight.perUnits) * weight.points, 0);
+  };
+  const cardId = cards.find((card) => card.castLeague === firstLeague)?.id ?? '';
+  const board = await must(getContestLeaderboard({ client: best.client, path: { contestId: cardId } }), 'Read the final\'s Clutch Card');
+  const entry = board.entries.find((each) => each.squadId === best.squadId);
+  if (!entry) throw new Error('The BEST member has no entry on the board');
+  const nameOf = (rowId: string) => board.participants.find((row) => row.id === rowId)?.participant.name ?? rowId;
+  const picked = entry.picks.map((pick) => nameOf(pick.sportEventParticipantId));
+  expect(entry.picks.map((pick) => [nameOf(pick.sportEventParticipantId), pick.composite?.points ?? null])).toEqual(picked.map((name) => [name, tracedPoints(name)]));
+  // The card counts its best picks only (its counting rule); the rest are dropped, the lowest first.
+  const traced = picked.map((name) => tracedPoints(name) ?? 0);
+  const counted = [...traced].sort((left, right) => right - left).slice(0, board.countingRule.count);
+  expect(entry.picks.filter((pick) => !pick.isDropped).map((pick) => tracedPoints(nameOf(pick.sportEventParticipantId)) ?? 0).sort((left, right) => left - right)).toEqual([...counted].sort((left, right) => left - right));
+  const total = counted.reduce((sum, points) => sum + points, 0);
+  expect(total).toBeGreaterThan(0);
+  expect(scoreOfText(entry.totalScoreText)).toBe(total);
 });
+
+/** The vendor's field for each stat the soccer scoring profile weights. */
+const VENDOR_STAT: Partial<Record<string, 'goals' | 'assists' | 'shots_on_target'>> = {
+  GOALS: 'goals',
+  ASSISTS: 'assists',
+  SHOTS_ON_TARGET: 'shots_on_target',
+};
+
+function unweighted(stat: string): never {
+  throw new Error(`The World Cup's scoring profile weights ${stat}, which the vendor's player lines do not state`);
+}
 
 /** The bracket's matches of the wave's round still to play whose two nations are known, the stronger first. */
 async function waveMatches(active: SeasonRun, world: FifaWorld, league: SyncedLeague, eventId: string, wave: SeasonSlot['slotKind']): Promise<WaveMatch[]> {
