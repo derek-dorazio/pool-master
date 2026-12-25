@@ -1,4 +1,4 @@
-import { getTieredRosterSize, tieredRosterChoices } from '@poolmaster/shared/domain';
+import { contestTierCounts, getTieredRosterSize, tieredRosterChoices } from '@poolmaster/shared/domain';
 
 // #479 — the event owns its tiers and the contest owns how many picks each tier takes, so a
 // tiered roster is derived, never stored. #2107 — the API hands the form the picks per tier the
@@ -36,5 +36,16 @@ describe('tiered roster arithmetic', () => {
   it('offers no picks per tier while the event has no tiers or one of its tiers is still empty', () => {
     expect(tieredRosterChoices([])).toEqual([]);
     expect(tieredRosterChoices([8, 0, 8])).toEqual([]);
+  });
+});
+
+describe('a contest\'s tier counts', () => {
+  it('makes the roster of every tier at the picks per tier', () => {
+    expect(contestTierCounts(6, 2)).toEqual({ tierCount: 6, rosterSize: 12 });
+  });
+
+  it('has no roster while the set has no tiers, or the contest takes no picks per tier', () => {
+    expect(contestTierCounts(0, 2)).toEqual({ tierCount: 0, rosterSize: null });
+    expect(contestTierCounts(6, null)).toEqual({ tierCount: 6, rosterSize: null });
   });
 });

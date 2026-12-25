@@ -477,6 +477,18 @@ describe('ContestSettlementService.settleContest — a field contest on one even
     expect(w.slotStandings.map((row) => row.asOf)).toEqual([settleAt, settleAt]);
   });
 
+  it('freezes the event\'s standings as of the latest score of any golfer in the field, wherever that golfer is listed', async () => {
+    const w = world();
+    const latest = new Date(T.getTime() + 60 * 60 * 1000);
+    w.fields.set(MASTERS, (w.fields.get(MASTERS) ?? []).map((row, index) => ({ ...row, standing: { ...row.standing, asOf: index === 0 ? T : latest } })));
+    w.finish(SLOT);
+
+    await settle(w, 'majors', new Date('2026-06-02T00:00:00.000Z'));
+
+    expect(w.slotStandings.map((row) => row.asOf)).toEqual([latest, latest]);
+    expect(w.standings.map((row) => row.asOf)).toEqual([latest, latest]);
+  });
+
   it('stamps every standing settled when the settle ran, two hours after the slot finished, keeping the standings as of and the contest ended and settled at the finish, so late settles never reorder contests (#2690)', async () => {
     const finishedAt = new Date('2026-04-13T01:00:00.000Z');
     const ranAt = new Date('2026-04-13T03:00:00.000Z');
@@ -587,6 +599,20 @@ describe('ContestSettlementService.settleContest — a field contest over severa
     expect(summary).toEqual({ contestId: 'majors', slotsSettled: 1, standingsUpserted: 2, completed: true, waiting: null });
   });
 
+  it('writes the contest\'s totals as of the latest frozen event, whichever event was frozen first', async () => {
+    const w = twoEvents();
+    const openAsOf = new Date('2026-07-20T22:00:00.000Z');
+    w.fields.set(OPEN, [golfer('sep-o1', 2), golfer('sep-o2', -4)].map((row) => ({ ...row, standing: { ...row.standing, asOf: openAsOf } })));
+    w.finish(SLOT);
+    await settle(w);
+    w.finish(OPEN_ROUND_ONE.seasonSlotId);
+    w.finish(OPEN_ROUND_TWO.seasonSlotId);
+
+    await settle(w, 'majors', new Date('2026-08-01T00:00:00.000Z'));
+
+    expect(w.standings.map((row) => row.asOf)).toEqual([openAsOf, openAsOf]);
+  });
+
   it('freezes every finished event of one run in one write, when two events finish before the contest is settled', async () => {
     const w = twoEvents();
     for (const slot of [TOURNAMENT, OPEN_ROUND_ONE, OPEN_ROUND_TWO]) w.finish(slot.seasonSlotId);
@@ -685,7 +711,7 @@ describe('ContestSettlementService.settleContest — a cancelled slot counts for
 });
 
 describe('ContestSettlementService.settleContest — contests it leaves alone or cannot score', () => {
-  it('settles nothing of a bracket while one of its covered slots is still to finish, as a bracket is scored once over all of them', async () => {
+  it('settles nothing of a bracket while one of its covered slots is still to finish, as a bracket is scored once over all of them, and wakes nothing', async () => {
     const semifinals = buildCoveredSlot({ seasonSlotId: 'season-slot-semifinals', sportEventId: MASTERS });
     const final = buildCoveredSlot({ seasonSlotId: 'season-slot-final', sportEventId: MASTERS });
     const w = world({ contestType: ContestType.BRACKET, coveredSlots: [semifinals, final] });
@@ -695,6 +721,7 @@ describe('ContestSettlementService.settleContest — contests it leaves alone or
 
     expect(summary).toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null });
     expect([w.slotStandings, w.standings]).toEqual([[], []]);
+    expect(w.wakes).not.toHaveBeenCalled();
     expect(w.contest().status).toBe(ContestStatus.ACTIVE);
   });
 
@@ -709,6 +736,15 @@ describe('ContestSettlementService.settleContest — contests it leaves alone or
 
     await expect(settle(w, contestId)).resolves.toEqual({ contestId, slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null });
     expect(w.slotStandings).toEqual([]);
+  });
+
+  it('re-settles nothing of a DRAFT contest, whatever its finished slot holds', async () => {
+    const w = world();
+    w.contests.set('majors', { ...w.contest(), status: ContestStatus.DRAFT });
+    w.finish(SLOT);
+
+    await expect(w.service.resettleContest('majors', { seasonSlotId: SLOT, settleAt: T })).resolves.toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null });
+    expect([w.slotStandings, w.standings]).toEqual([[], []]);
   });
 
   it('settles and re-settles nothing, writing nothing and leaving the contest as it was, when its league\'s delete took the contest while the settle waited for the league', async () => {

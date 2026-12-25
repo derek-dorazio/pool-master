@@ -32,4 +32,10 @@ describe('championshipYearSettlesAt (#2666)', () => {
     expect(championshipYearSettlesAt([{ slotCount: 0, datedSlotCount: 0, latestEndsAt: null, statCorrectionHours: 48 }])).toBeNull();
     expect(championshipYearSettlesAt([])).toBeNull();
   });
+
+  it('keeps the year open for a Season that counts every slot dated but holds no latest end', () => {
+    expect(championshipYearSettlesAt([
+      { slotCount: 2, datedSlotCount: 2, latestEndsAt: null, statCorrectionHours: 48 },
+    ])).toBeNull();
+  });
 });

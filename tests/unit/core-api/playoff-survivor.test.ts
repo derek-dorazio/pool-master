@@ -377,4 +377,21 @@ describe('Playoff survivor leaderboard and settlement', () => {
     expect(round(3)).toEqual({ 'entry-alice': [1, '1'], 'entry-bob': [0, '2'] });
     expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.COMPLETED);
   });
+
+  it('settles a later round on its own slot after an earlier round of the same event was frozen', async () => {
+    const context = setup();
+    await context.playRound1();
+    // Round 1's slot completes while the playoffs play on.
+    const contest = expectDefined(context.world.contests.get(context.contest.id));
+    context.world.contests.set(contest.id, { ...contest, coveredSlots: contest.coveredSlots.map((slot) => (slot.contestSeasonSlotId === context.roundSlot(1) ? { ...slot, status: SeasonSlotStatus.COMPLETED } : slot)) });
+    await context.settlement.settleContest(context.contest.id, { settleAt: later(ROUND_2, -1) });
+    await playOut(context);
+    context.world.setEventStatus(context.playoffs.id, SportEventStatus.COMPLETED);
+
+    await context.settlement.settleContest(context.contest.id, { settleAt: later(FINAL, 8) });
+
+    const frozenRounds = new Set([...context.world.slotStandings.values()].map((row) => row.contestSeasonSlotId));
+    expect(frozenRounds).toEqual(new Set([1, 2, 3].map((roundNumber) => context.roundSlot(roundNumber))));
+    expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.COMPLETED);
+  });
 });
