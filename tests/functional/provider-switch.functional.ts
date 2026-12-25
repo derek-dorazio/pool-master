@@ -20,6 +20,7 @@ import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalErro
 import { syncLeagueTo, syncMappingIdOf } from '../support/league-sync';
 import { deleteTestSportLeagues } from '../support/test-slots';
 import { insertTestSportLeague } from '../support/test-sport-league';
+import { vendorRemapUnmatchedPlayer } from '../support/unreachable-states';
 
 // A provider switch (#2032, slice 28) through the generated SDK: a root admin maps the league to
 // another provider league, runs re-mapping, sees the switch refused while what it raised is open,
@@ -124,22 +125,10 @@ describe('SDK Functional: Provider switch', () => {
     const database = getFunctionalPrisma();
     const league = await footballLeagueMappedTwice();
     const provider = await database.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
-    const player = await database.sportLeagueParticipant.create({ data: { sportLeagueId: league.id, name: `Pat Kicker ${RUN}`, participantType: 'INDIVIDUAL' }, select: { id: true } });
-    const seen = new Date();
-    const unmatched = await database.providerSyncFinding.create({
-      data: {
-        sportLeagueId: league.id,
-        kind: ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED,
-        severity: ProviderSyncFindingSeverity.WARNING,
-        providerId: provider.id,
-        providerValue: 'ncaaf-player-77',
-        providerValueName: 'Pat Kicker',
-        firstSeenAt: seen,
-        lastSeenAt: seen,
-        statusChangedAt: seen,
-      },
-      select: { id: true },
-    });
+    // The finding no route raises today, with the league's player it maps to (#2517, #3291).
+    const remap = await vendorRemapUnmatchedPlayer(database, { sportLeagueId: league.id, providerId: provider.id, playerName: `Pat Kicker ${RUN}`, providerValue: 'ncaaf-player-77', providerValueName: 'Pat Kicker' });
+    const player = { id: remap.playerId };
+    const unmatched = { id: remap.findingId };
 
     const mapped = await mapProviderSyncFindingParticipant({ throwOnError: false, client: admin.client, path: { findingId: unmatched.id }, body: { participantId: player.id } });
 
