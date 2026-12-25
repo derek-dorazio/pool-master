@@ -266,7 +266,7 @@ async function openedCard(playoff: Playoff, startingSlotId = playoff.semifinalSe
   const { commissioner, leagueId } = await commissionerLeague();
   const rootAdmin = await createTestUser({ isRootAdmin: true });
   const app = getApp();
-  await createPlayerTierSetService(integrationAdapters(), { ...integrationSettlementWiring(), domainEvents: testDomainEvents() }).buildDue(playoff.league.id, null);
+  await calledVia(createPlayerTierSetService(integrationAdapters(), { ...integrationSettlementWiring(), domainEvents: testDomainEvents() }), viaJobHandler).buildDue(playoff.league.id, null);
 
   const created = await createContest(commissioner, leagueId, {
     name: 'Clutch Card', sportEventIds: [playoff.event.id], contestType: ContestType.CLUTCH_CARD, templateId: playoff.templateId, startingSlotId,
@@ -487,7 +487,7 @@ describe('a Clutch Card through the API (#2030)', () => {
 
     const refused = await open();
     expect([refused.statusCode, errorCode(refused)]).toEqual([409, 'CONTEST_PICKS_NOT_TIERED']);
-    await createPlayerTierSetService(integrationAdapters(), { ...integrationSettlementWiring(), domainEvents: testDomainEvents() }).buildDue(playoff.league.id, null);
+    await calledVia(createPlayerTierSetService(integrationAdapters(), { ...integrationSettlementWiring(), domainEvents: testDomainEvents() }), viaJobHandler).buildDue(playoff.league.id, null);
     expect((await open()).statusCode).toBe(200);
   });
 

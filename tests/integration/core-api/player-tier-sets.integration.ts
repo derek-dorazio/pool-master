@@ -24,7 +24,7 @@ import { BuildPlayerTierSetsJobPayloadSchema, buildPlayerTierSetsJobHandler } fr
 import { DISCARD_BACKGROUND_JOB, RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
-import { calledVia, SYSTEM_START } from '../../support/in-memory-background-jobs';
+import { calledVia, SYSTEM_START, viaJobHandler } from '../../support/in-memory-background-jobs';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -383,7 +383,7 @@ describe('The league\'s player tier profile, as seeded (#2030)', () => {
 describe('BUILD_PLAYER_TIER_SETS job', () => {
   it('[run-twice] a second build of the same release builds no slot again and writes no tier or valuation', async () => {
     const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 3 });
-    const handler = buildPlayerTierSetsJobHandler(createPlayerTierSetService(integrationAdapters(), { ...integrationSettlementWiring(), domainEvents: testDomainEvents() }));
+    const handler = buildPlayerTierSetsJobHandler(calledVia(createPlayerTierSetService(integrationAdapters(), { ...integrationSettlementWiring(), domainEvents: testDomainEvents() }), viaJobHandler));
     const payload = { of: 'FIRST_SLOTS' as const, sportLeagueId: playoff.league.id };
 
     await expect(handler(payload)).resolves.toEqual({ changedCount: 1, result: { sportEventSlotIds: [playoff.semifinalSlotId] } });
