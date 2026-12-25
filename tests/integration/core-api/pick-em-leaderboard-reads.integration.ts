@@ -32,7 +32,6 @@ import { refreshEventLocks } from '../event-locks';
 import { expectDefined } from '../../support/expect-defined';
 import { sideLineBody } from '../../support/match-requests';
 import { setEventSlotsStatusByHand } from '../../support/slot-status-by-hand';
-import { linkTestSlot } from '../../support/test-slots';
 import { writePicks } from '../../support/prediction-writes';
 import { asWriteRoute, cleanupTestData, createTestUser, eachCallAsWriteRoute, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationEventFieldCache, integrationTiers, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { recordStatements, statementsOn, StatementVerb } from '../statement-log';
@@ -455,8 +454,6 @@ describe('Pick\'em leaderboards kept by the cache (#1435, #3114)', () => {
   it('shows a final an admin corrects through the events routes on the next boards of the same task, with no leaderboard job queued (#1463)', async () => {
     const season = await midSeason();
     const admin = await createTestUser({ isRootAdmin: true });
-    // A test event's side line is the admin's own write (#3290).
-    await linkTestSlot(getPrisma(), await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: season.liveWeek.event.id } }));
     const service = serviceOn();
     const before = await service.getPickEmLeaderboard(season.contest.id, season.viewerId);
     const gameOneId = expectDefined(expectDefined(season.liveWeek.games[0]).games[0]).id;
@@ -466,7 +463,8 @@ describe('Pick\'em leaderboards kept by the cache (#1435, #3114)', () => {
       method: 'PUT',
       url: `/api/v1/events/${season.liveWeek.event.id}/games/${gameOneId}/sides/${String(AWAY_SIDE)}/line`,
       headers: admin.headers,
-      payload: sideLineBody({ final: { score: 24 } }),
+      // The admin's line is their override, with its note, on every event (#3870).
+      payload: sideLineBody({ final: { score: 24 }, note: 'The league corrected the final.' }),
     });
 
     expect(saved.statusCode).toBe(200);

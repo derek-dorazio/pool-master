@@ -68,7 +68,7 @@ describe('reading BALLDONTLIE webhook notifications (#1498)', () => {
   it('acts on no per-play event, no golf hole, no league without a reader, and no event type it cannot split', () => {
     expect(read(PAYLOADS.nflTouchdown)).toBeNull();
     expect(read(PAYLOADS.pgaHoleCompleted)).toBeNull();
-    expect(read({ event_type: 'mls.game.ended', game: { id: 1 } })).toBeNull();
+    expect(read({ event_type: 'laliga.game.ended', game: { id: 1 } })).toBeNull();
     expect(read({ event_type: 'test' })).toBeNull();
     expect(read({ type: 'test', sport: 'test' })).toBeNull();
     expect(read({ event_type: 'toString.game.ended', game: { id: 1 } })).toBeNull();

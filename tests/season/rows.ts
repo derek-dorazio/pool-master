@@ -36,6 +36,12 @@ export const COVERED: readonly CoveredSetup[] = [
   { league: 'world-cup', contestType: 'BRACKET', row: 'playoff-pools-world-cup.season.ts' },
   { league: 'world-cup', contestType: 'SURVIVOR', row: 'playoff-pools-world-cup.season.ts' },
   { league: 'epl', contestType: 'SURVIVOR', row: 'soccer.season.ts' },
+  { league: 'mls', contestType: 'PICK_EM', row: 'soccer.season.ts' },
+  { league: 'mls', contestType: 'SURVIVOR', row: 'soccer.season.ts' },
+  { league: 'mls', contestType: 'BRACKET', row: 'playoff-pools-knockouts.season.ts' },
+  { league: 'mls', contestType: 'TIERED', row: 'played-set.season.ts' },
+  { league: 'mls', contestType: 'BUDGET_PICK', row: 'played-set.season.ts' },
+  { league: 'mls', contestType: 'RANDOM_DRAW', row: 'played-set.season.ts' },
   { league: 'ncaamf', contestType: 'PICK_EM', row: 'college-football.season.ts' },
   { league: 'ncaamf', contestType: 'BRACKET', row: 'cfp-playoff.season.ts' },
   { league: 'ncaamf', contestType: 'SURVIVOR', row: 'cfp-playoff.season.ts' },
@@ -99,4 +105,7 @@ export interface PendingSetup {
 export const PENDING: readonly PendingSetup[] = [
   // The World Cup's Clutch Card comes with a soccer roster read and box scores (#3878).
   { league: 'world-cup', contestType: 'CLUTCH_CARD', ticket: 3878 },
+  // MLS's Clutch Cards on its conference finals and MLS Cup need box scores its test data set
+  // does not have yet (#3878).
+  { league: 'mls', contestType: 'CLUTCH_CARD', ticket: 3878 },
 ];

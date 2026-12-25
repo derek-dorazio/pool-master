@@ -44,6 +44,7 @@ Recorded on 2026-12-09 with the free key:
 | `mlb/recorded-players.json` | `/mlb/v1/players?per_page=100` (recorded 2026-12-22) | the first 100 players; positions both abbreviated (RP, SS) and spelled out ("Relief Pitcher", "Shortstop") |
 | `nhl/recorded-players.json` | `/nhl/v1/players?per_page=100` (recorded 2026-12-22) | the first 100 players; `position_code` C, L, R, D and G |
 | `epl/recorded-teams-2025.json` | `/epl/v2/teams?season=2025` | 20 teams |
+| `mls/recorded-teams-2025.json` | `/mls/v1/teams?season=2025` (recorded 2026-12-24) | 30 clubs; MLS matches answer 401 on the free plan, so none are recorded yet (#3857) |
 
 Each players recording is one page of 100 players, not the whole league, so
 `roster-position-codes-reference-data.integration.ts` holds the mappings to the spellings that page
@@ -155,7 +156,8 @@ say what moved. A defect a feed response causes saves that response here first
 - `epl/*.json` are written to the EPL document's schemas, which give no response examples: the
   2026 season's matchweek 11 with two finals (one a draw), a live, a scheduled and a postponed
   match, matchweek 12 with a scheduled and an `unknown` match, a match with no round number, and
-  the ten teams playing them. Every one must fit the document (`epl-contract.test.ts`).
+  the ten teams playing them. Every one must fit the document (`soccer-matchweek-contract.test.ts`,
+  which also holds the MLS document to the same fields).
 - `fifa/*.json` are written to the FIFA document's schemas, which give no response examples: the
   2022 edition as a group match, two round of 16 matches (Japan and Croatia level, settled by a
   shoot-out), the third place play-off and the final (3-3, Argentina on penalties); the 2026

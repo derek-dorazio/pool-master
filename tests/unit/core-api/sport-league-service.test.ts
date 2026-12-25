@@ -983,10 +983,10 @@ describe('SportLeagueService — removing a test slot (#2075)', () => {
     slot: testSlot, sportLeagueId: 'sl-pga', sportLeagueSeasonId: 'season-2026', sportEventId: 'event-1', ...overrides,
   });
 
-  it('removes the slot with its event and that field\'s orphaned test participants in one repository write', async () => {
+  it('removes the slot with its event in one repository write', async () => {
     const { service, deps } = buildService({
       seasons: { findSlot: jest.fn().mockResolvedValue(found()) },
-      sportEvents: { countContests: jest.fn().mockResolvedValue(new Map([['event-1', 0]])), deleteTestSlot: jest.fn().mockResolvedValue(2) },
+      sportEvents: { countContests: jest.fn().mockResolvedValue(new Map([['event-1', 0]])), deleteTestSlot: jest.fn().mockResolvedValue(undefined) },
     });
 
     await service.deleteTestSlot('sl-pga', 'slot-1');

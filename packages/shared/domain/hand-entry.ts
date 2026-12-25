@@ -1,21 +1,19 @@
 import { ProviderSyncKind } from '@poolmaster/contract';
 
-/**
- * What says whether a root admin's hand entry on an event is the event's own test data (#3290):
- * whether the event is a test event, and the kinds a provider feeds it by.
- */
+/** Whether the event is a test event, and the kinds a provider feeds it by (#3290). */
 export interface HandEntryState {
   readonly testEvent: boolean;
   readonly fedKinds: readonly ProviderSyncKind[];
 }
 
 /**
- * Whether what the kinds sync is the event's own hand-entered test data: on a test event no provider
- * feeds by any of them. Anywhere else a hand entry is an override of a fed fact, on a test event
- * loaded as documents as on any synced event (#3290). The one answer, read by every hand entry and
- * by who names an event (`eventNameSourceOf`).
+ * Whether a root admin owns the facts the kinds would feed: the event was made by hand (a test
+ * event) and no provider feeds it by any of them, so no feed can ever state them. Read by who names
+ * an event (`eventNameSourceOf`, whose ADMIN answer makes its name, venue and location the admin's
+ * own) and who starts a test slot (`isSlotDatedByHand`). Once a provider feeds the event by one of
+ * the kinds, the facts are fed, and an admin's entry of them is an override as on any event (#3870).
  */
-export function takesHandTestData(state: HandEntryState, kinds: readonly ProviderSyncKind[]): boolean {
+export function ownedByAdmin(state: HandEntryState, kinds: readonly ProviderSyncKind[]): boolean {
   return state.testEvent && !kinds.some((kind) => state.fedKinds.includes(kind));
 }
 

@@ -77,7 +77,7 @@ import {
   AdminOverrideCloseReason,
   AdminOverrideFact,
   FactCalculation,
-  type HandFactSource,
+  type AdminFactSource,
   AdminOverrideLockScope,
   type ContestType,
 } from '@poolmaster/shared/domain';
@@ -86,7 +86,7 @@ import { decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries } 
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
 import type { OverrideFindings } from '../ingestion/findings/override-findings';
-import { handFactSourceOf } from './test-data-source';
+import { handFactSourceOf } from './admin-entry-source';
 import { VALUATION_FACTS, ValuationOverrides } from './valuation-overrides';
 
 /** One field row's place in a tier. */
@@ -687,8 +687,8 @@ export class SportEventTierService {
     const outOfField = new Set(field.filter((entry) => !isInField(entry)).map((entry) => entry.id));
     const movedOut = moved.filter((assignment) => outOfField.has(assignment.sportEventParticipantId)).map((assignment) => assignment.sportEventParticipantId);
     if (movedOut.length > 0) throw notInFieldError(input.sportEventId, movedOut);
-    const source = moved.length === 0 ? null : await this.handSourceOf(input.sportEventId, [AdminOverrideFact.SLOT_VALUATION_TIER], input.admin, 'Moving a participant to another tier needs a note saying why.');
-    const entered = source?.kind === 'ADMIN' ? await this.decideTierEntries(slot, moved, storedKeyOf, valuations) : [];
+    const source = moved.length === 0 ? null : await this.handSourceOf(input.sportEventId, input.admin, 'Moving a participant to another tier needs a note saying why.');
+    const entered = source === null ? [] : await this.decideTierEntries(slot, moved, storedKeyOf, valuations);
 
     await this.deps.valuations.assignTiers(slot, input.assignments.map((assignment) => ({
       sportEventParticipantId: assignment.sportEventParticipantId,
@@ -696,7 +696,7 @@ export class SportEventTierService {
       tierOrderIndex: assignment.tierOrderIndex,
     })));
     await this.fieldVersions.record([slot.sportEventId]);
-    if (source?.kind === 'ADMIN' && entered.length > 0) {
+    if (source !== null && entered.length > 0) {
       // A row placed for the first time has its valuation only now: the overrides are keyed by it.
       const valuationIdOf = new Map((await this.deps.valuations.findBySlot(slot.id, TierSetKind.FIELD)).map((valuation) => [valuation.sportEventParticipantId, valuation.id]));
       await this.deps.entries.recordMany(lock, entered.map(({ sportEventParticipantId, decision }) => ({
@@ -730,9 +730,9 @@ export class SportEventTierService {
     });
   }
 
-  /** Who writes a hand placement: a test event's own write, or the root admin with their note (422 without one). */
-  private handSourceOf(sportEventId: string, facts: readonly AdminOverrideFact[], admin: { userId: string; note: string | null }, noNoteMessage: string): Promise<HandFactSource> {
-    return handFactSourceOf(this.deps.sportEvents, sportEventId, facts, admin, noNoteMessage);
+  /** Who writes a hand placement: the root admin with their note (422 without one), on every event (#3870). */
+  private handSourceOf(sportEventId: string, admin: { userId: string; note: string | null }, noNoteMessage: string): Promise<AdminFactSource> {
+    return handFactSourceOf(this.deps.sportEvents, sportEventId, admin, noNoteMessage);
   }
 
   /**

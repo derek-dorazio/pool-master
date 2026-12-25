@@ -3,7 +3,7 @@
  * off that will not be played. Only a status of `ADMIN_ENTERED_GAME_STATUSES`, declared beside the
  * status moves, is entered; in progress and completed follow from scores. The status is written
  * through its owner (`MatchResultService.enterGameStatus`), the write every other way in uses. On
- * a test event that is all. On a synced event the status is a correctable fact
+ * every event, a test event no provider feeds included (#3870), the status is a correctable fact
  * (rules/domain-model-conventions-rules.md §17 *A fed value and an admin's override*): an
  * `AdminOverride` on the Game records whose it is and why, in the same unit of work. The score sync
  * then leaves the game as entered (`decideAutoWrite`), raising FEED_DISAGREES_WITH_OVERRIDE while
@@ -18,7 +18,7 @@ import type { AdminEntryConsequences, GameCancelledEntryConsequence } from '../a
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import type { MatchResultService } from '../scoring-families/head-to-head/match-result-service';
 import { SportEventError } from './errors';
-import { handFactSourceOf } from './test-data-source';
+import { handFactSourceOf } from './admin-entry-source';
 
 const GAME_STATUS = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_STATUS];
 
@@ -45,29 +45,21 @@ export class GameStatusEntry {
 
   /**
    * Enters the Game's status as `MatchResultService.enterGameStatus` writes it, with its refusals;
-   * on a synced event it is then the admin's (see the file comment), which needs the admin's note.
+   * on every event it is then the admin's (see the file comment), which needs the admin's note.
    * 404 EVENT_NOT_FOUND; 404 BRACKET_MATCH_NOT_FOUND for no such Game; 422 GAME_STATUS_INVALID for
-   * a status a root admin does not enter; 422 ADMIN_OVERRIDE_NOTE_REQUIRED on a synced event with
+   * a status a root admin does not enter; 422 ADMIN_OVERRIDE_NOTE_REQUIRED with
    * no note; 409 ADMIN_OVERRIDE_SAME_AS_FEED for the status the game already holds; 409
    * ADMIN_OVERRIDE_REMOVE_TO_RESTORE for the status a standing correction's removal writes. Returns
-   * the bracket, and what the cancellation reached, counted before the write (null on a test event
-   * whose game already held the status).
+   * the bracket, and what the cancellation reached, counted before the write.
    */
-  async enter(sportEventId: string, gameId: string, status: MatchStatus, admin: { userId: string; note: string | null }): Promise<{ matches: SportEventRoundMatch[]; entry: GameCancelledEntryConsequence | null }> {
+  async enter(sportEventId: string, gameId: string, status: MatchStatus, admin: { userId: string; note: string | null }): Promise<{ matches: SportEventRoundMatch[]; entry: GameCancelledEntryConsequence }> {
     if (!ADMIN_ENTERED_GAME_STATUSES.includes(status)) {
       throw new SportEventError(`A root admin enters a game's status only to call it off: ${status} follows from its scores or the feed.`, 'GAME_STATUS_INVALID', 422);
     }
-    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, [AdminOverrideFact.GAME_STATUS], admin, 'A status entered on a synced game needs a note saying why.');
-    if (source.kind === 'TEST_DATA') {
-      const match = await this.requireMatch(sportEventId, gameId);
-      // A test game already in the status reaches nothing again.
-      const entry = match.status === status ? null : await this.reachOf(match);
-      return { matches: await this.deps.results.enterGameStatus(sportEventId, gameId, status), entry };
-    }
-
+    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A status a root admin enters needs a note saying why.');
     // The event's lock first, before the status is read (#3501): the score sync's write waits for the entry, or the entry for it.
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.GAME_STATUS], { sportEventId });
-    const match = await this.requireMatch(sportEventId, gameId);
+    const { bracket, match } = await this.requireMatch(sportEventId, gameId);
     const subject = { fact: AdminOverrideFact.GAME_STATUS, subjectId: gameId } as const;
     const decision = decideAdminEntry(GAME_STATUS, await this.deps.overrides.standingOverride(subject), match.status, status, MATCH_INITIAL_STATUS);
     if (decision.refused !== null) {
@@ -80,18 +72,22 @@ export class GameStatusEntry {
     }
     // What calling the game off reaches, counted before the write.
     const entry = await this.reachOf(match);
-    const matches = await this.deps.results.enterGameStatus(sportEventId, gameId, status);
-    const override = await this.deps.entries.record(lock, subject, decision, source, this.deps.now());
-    // The admin's entry is their decision on a feed correction the window refused (#3798).
+    // The admin's entry is their decision on a feed correction the window refused (#3798), in the
+    // same unit as the write. Resolved before it, while the event the entry read is still the
+    // request's remembered one: after the write moves the event's status it would be read again.
     await this.deps.consequences.resolveFeedCorrection(sportEventId, match.id);
-    this.deps.logger?.info({ sportEventId, gameId, status, adminOverrideId: override.id }, 'A root admin entered a synced Game\'s status; the feed leaves it to the admin');
+    const matches = await this.deps.results.enterGameStatus(sportEventId, gameId, status, bracket);
+    const override = await this.deps.entries.record(lock, subject, decision, source, this.deps.now());
+    this.deps.logger?.info({ sportEventId, gameId, status, adminOverrideId: override.id }, 'A root admin entered a Game\'s status; the feed leaves it to the admin');
     return { matches, entry };
   }
 
-  private async requireMatch(sportEventId: string, gameId: string): Promise<SportEventRoundMatch> {
-    const match = (await this.deps.matches.findBySportEvent(sportEventId)).find((each) => each.games.some((game) => game.id === gameId));
+  /** The event's matches, read under its lock, and the one holding the Game (404 BRACKET_MATCH_NOT_FOUND otherwise). */
+  private async requireMatch(sportEventId: string, gameId: string): Promise<{ bracket: SportEventRoundMatch[]; match: SportEventRoundMatch }> {
+    const bracket = await this.deps.matches.findBySportEvent(sportEventId);
+    const match = bracket.find((each) => each.games.some((game) => game.id === gameId));
     if (match === undefined) throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
-    return match;
+    return { bracket, match };
   }
 
   /** What cancelling the match reaches: its standing picks and the contests they are in, and the squares contests on its Game 1 not yet ended. Three counts, one read. */

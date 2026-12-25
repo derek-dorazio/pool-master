@@ -67,6 +67,10 @@ const WITHDRAW_CONSEQUENCE: FieldRowStatusConsequence = { toStatus: SportEventPa
 
 /** A round called off (#3700): one Game, and two contests in one league on the event. */
 const ROUND_CALLED_OFF: RoundCalledOffEntryConsequence = { reach: AdminEntryReach.ROUND_CALLED_OFF, gameCount: 1, contests: { contests: 2, leagues: 1 } };
+/** What a result's entry reached when its slot has not settled: every entry answers one (#3870). */
+const SETTLED_RESULT_ENTRY = { reach: AdminEntryReach.SETTLED_RESULT, automaticResettle: null, resettleQueued: null } as const;
+/** What a game's call-off reached when nothing stood on the game. */
+const GAME_CANCELLED_ENTRY = { reach: AdminEntryReach.GAME_CANCELLED, pickContestCount: 0, pickCount: 0, squaresContestCount: 0 } as const;
 
 const CANCEL_CONSEQUENCE: SlotStatusMoveConsequence = {
   toStatus: 'CANCELLED', settles: { contests: 3, leagues: 2 }, finishes: { contests: 1, leagues: 1 }, eventMayStillBeMade: false, eventBecomes: null, undoable: false,
@@ -196,17 +200,17 @@ function fakes() {
     strokePlayResults: { updateRoundScore: fn({ sideResultId: null }) },
     raceResults: { correctResult: fn({ sideResultId: 'side-result-1' }) },
     matchResults: {},
-    sideLineEntries: { enter: fn({ matches: [], entry: null }) },
+    sideLineEntries: { enter: fn({ matches: [], entry: SETTLED_RESULT_ENTRY }) },
     kickoffEntries: { enter: fn([]) },
     seasonSlotStarts: { preview: fn(SLOT_START_CONSEQUENCE), enter: fn({ seasonSlotId: 'slot-1', start: { at: AT, precision: StartPrecision.DATE_TIME }, adminOverrideId: 'override-1', consequence: SLOT_START_CONSEQUENCE }), writeByAdmin: fn(undefined) },
-    gameStatusEntries: { enter: fn({ matches: [], entry: null }) },
+    gameStatusEntries: { enter: fn({ matches: [], entry: GAME_CANCELLED_ENTRY }) },
     roundCallOffs: {
       read: fn({ roundNumber: 4, refusal: null, noteRequired: true, consequence: ROUND_CALLED_OFF }),
       callOff: fn(ROUND_CALLED_OFF),
     },
-    golfRoundEntries: { enter: fn(null) },
-    raceResultEntries: { enter: fn(null) },
-    boxScoreStatEntries: { enter: fn({ entry: null, stats: [{ stat: SportStat.POINTS, value: 31 }] }) },
+    golfRoundEntries: { enter: fn(SETTLED_RESULT_ENTRY) },
+    raceResultEntries: { enter: fn(SETTLED_RESULT_ENTRY) },
+    boxScoreStatEntries: { enter: fn({ entry: SETTLED_RESULT_ENTRY, stats: [{ stat: SportStat.POINTS, value: 31 }] }) },
     placeEntries: {
       offer: fn({ place: { position: 3, displayPosition: 'T3' }, enterable: true, adminOverrideId: null }),
       enter: fn({ place: { position: 2, displayPosition: '2' }, adminOverrideId: 'override-1' }),
@@ -547,7 +551,7 @@ describe('results', () => {
 
     expect(services.golfRoundEntries.enter).toHaveBeenCalledWith(EVENT_ID, 2, 'sep-1', { strokes: 70 }, { userId: admin.userId, note: 'The card was signed for 70.' });
     expect(services.field.getEventParticipant).toHaveBeenCalledWith(EVENT_ID, 'sep-1');
-    expect(reply.body).toMatchObject({ participant: { id: 'sep-1' }, entry: null });
+    expect(reply.body).toMatchObject({ participant: { id: 'sep-1' }, entry: SETTLED_RESULT_ENTRY });
   });
 
   it('enters one player\'s box score stats as the root admin\'s own entry with its note, and answers the player\'s line', async () => {
@@ -556,7 +560,7 @@ describe('results', () => {
     const reply = await callHandler(handlers.enterGamePlayerStats, stubRequest({ params: { eventId: EVENT_ID, gameId: 'game-1', participantId: 'player-1' }, body: { stats: [{ stat: SportStat.POINTS, value: 31 }], note: 'Official scorer changed a basket.' }, authUser: admin }));
 
     expect(services.boxScoreStatEntries.enter).toHaveBeenCalledWith({ sportEventId: EVENT_ID, gameId: 'game-1', participantId: 'player-1' }, [{ stat: SportStat.POINTS, value: 31 }], { userId: admin.userId, note: 'Official scorer changed a basket.' });
-    expect(reply.body).toEqual({ participantId: 'player-1', gameId: 'game-1', stats: [{ stat: SportStat.POINTS, value: 31 }], entry: null });
+    expect(reply.body).toEqual({ participantId: 'player-1', gameId: 'game-1', stats: [{ stat: SportStat.POINTS, value: 31 }], entry: SETTLED_RESULT_ENTRY });
   });
 
   it('answers what a field row\'s place entry offers, naming the row', async () => {
@@ -619,12 +623,12 @@ describe('bracket', () => {
     const lineParams = { eventId: EVENT_ID, gameId: 'game-1', sideNumber: 2 };
     const line = sideLineBody({ periods: [7, 3], final: { score: 17 }, note: 'The scoreboard showed it.' });
 
-    for (const [handler, request] of [
-      [handlers.saveGameSideLine, stubRequest({ params: lineParams, body: line, authUser: admin })],
-      [handlers.enterGameStatus, stubRequest({ params: { eventId: EVENT_ID, gameId: 'game-1' }, body: { status: MatchStatus.CANCELLED, note: 'Called off for weather.' }, authUser: admin })],
+    for (const [handler, request, entry] of [
+      [handlers.saveGameSideLine, stubRequest({ params: lineParams, body: line, authUser: admin }), SETTLED_RESULT_ENTRY],
+      [handlers.enterGameStatus, stubRequest({ params: { eventId: EVENT_ID, gameId: 'game-1' }, body: { status: MatchStatus.CANCELLED, note: 'Called off for weather.' }, authUser: admin }), GAME_CANCELLED_ENTRY],
     ] as const) {
-      // The side's line and the game status answer what the entry did as well: nothing on a test event.
-      expect((await callHandler(handler, request)).body).toEqual({ matches: [], entry: null });
+      // The side's line and the game status answer what the entry did as well, on every event (#3870).
+      expect((await callHandler(handler, request)).body).toEqual({ matches: [], entry });
     }
     // The line reaches the side's line entry as sent, with the root admin and the note: on a
     // synced event each value sent is an override of that side's fact (#3284).

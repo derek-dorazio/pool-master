@@ -267,7 +267,7 @@ describe('Sport and SportLeague repositories', () => {
 
     expect(provider).toMatchObject({ name: 'BALLDONTLIE', baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 5, webhooksEnabled: true, isEnabled: true });
     expect(provider).not.toHaveProperty('priority');
-    expect(provider.leagues.map((league) => league.code)).toEqual(['epl', 'f1', 'mlb', 'nba', 'ncaab', 'ncaaf', 'ncaaw', 'nfl', 'nhl', 'pga', 'wnba', 'worldcup']);
+    expect(provider.leagues.map((league) => league.code)).toEqual(['epl', 'f1', 'mlb', 'mls', 'nba', 'ncaab', 'ncaaf', 'ncaaw', 'nfl', 'nhl', 'pga', 'wnba', 'worldcup']);
     expect(provider.leagues.find((league) => league.code === 'mlb')).toEqual({ code: 'mlb', typicalGameMinutes: 180, quietAfterMinutes: 210 });
   });
 
@@ -788,13 +788,13 @@ describe('PrismaGamePlayerStatRepository.findLeagueParticipantIds', () => {
 });
 
 describe('removing a test slot and an unused sport league', () => {
-  it('[leaves-others] PrismaSportEventRepository.deleteTestSlot removes a test slot with its event (PrismaSportEventRepository.eventDeletes) and the test participants no other field holds, keeping a test participant on another field, a synced one and every row of the other event', async () => {
+  it('[leaves-others] PrismaSportEventRepository.deleteTestSlot removes a test slot with its event (PrismaSportEventRepository.eventDeletes), keeping every participant its field held, on another field or on none, and every row of the other event (#3871)', async () => {
     const prisma = getPrisma();
     const event = await createEvent('test slot', { testSlot: true });
     const other = await createEvent('other field');
     const slotId = event.seasonSlotId;
-    const participant = (name: string, isTestData: boolean) => prisma.participant.create({ data: { sportLeagueId: event.sportLeagueId, name: `${name} ${randomUUID().slice(0, 6)}`, participantType: 'INDIVIDUAL', isTestData } });
-    const [onlyHere, alsoThere, synced] = [await participant('Only here', true), await participant('Also there', true), await participant('Synced', false)];
+    const participant = (name: string) => prisma.participant.create({ data: { sportLeagueId: event.sportLeagueId, name: `${name} ${randomUUID().slice(0, 6)}`, participantType: 'INDIVIDUAL' } });
+    const [onlyHere, alsoThere, synced] = [await participant('Only here'), await participant('Also there'), await participant('Synced')];
     await prisma.sportEventParticipant.createMany({ data: [
       { sportEventId: event.id, participantId: onlyHere.id },
       { sportEventId: event.id, participantId: alsoThere.id },
@@ -803,13 +803,13 @@ describe('removing a test slot and an unused sport league', () => {
     ] });
     const otherBefore = await eventRows(other.id);
 
-    await expect(asWriteRoute(() => new PrismaSportEventRepository(getAppPrisma()).deleteTestSlot(slotId, event.id))).resolves.toBe(1);
+    await expect(asWriteRoute(() => new PrismaSportEventRepository(getAppPrisma()).deleteTestSlot(slotId, event.id))).resolves.toBeUndefined();
     expect(await eventRows(other.id)).toEqual(otherBefore);
 
     await expect(prisma.sportEvent.findUnique({ where: { id: event.id } })).resolves.toBeNull();
     await expect(prisma.sportLeagueSeasonCompetitionSlot.findUnique({ where: { id: slotId } })).resolves.toBeNull();
     const left = await prisma.participant.findMany({ where: { id: { in: [onlyHere.id, alsoThere.id, synced.id] } }, select: { id: true } });
-    expect(left.map((row) => row.id).sort()).toEqual([alsoThere.id, synced.id].sort());
+    expect(left.map((row) => row.id).sort()).toEqual([onlyHere.id, alsoThere.id, synced.id].sort());
   });
 
   it('removes a test slot that has no event, and never a synced slot', async () => {
@@ -820,8 +820,8 @@ describe('removing a test slot and an unused sport league', () => {
     await prisma.sportEventSlot.deleteMany({ where: { sportLeagueSeasonCompetitionSlotId: testSlot } });
     const events = eachCallAsWriteRoute(new PrismaSportEventRepository(getAppPrisma()), ['deleteTestSlot']);
 
-    await expect(events.deleteTestSlot(testSlot, null)).resolves.toBe(0);
-    await expect(events.deleteTestSlot(syncedSlot, null)).resolves.toBe(0);
+    await events.deleteTestSlot(testSlot, null);
+    await events.deleteTestSlot(syncedSlot, null);
 
     const slots = await prisma.sportLeagueSeasonCompetitionSlot.findMany({ where: { id: { in: [testSlot, syncedSlot] } }, select: { id: true } });
     expect(slots).toEqual([{ id: syncedSlot }]);
@@ -863,7 +863,6 @@ describe('ParticipantRepository — reads and writes', () => {
       ranking: 12,
       name: 'Ludvig Aberg',
       participantType: 'INDIVIDUAL',
-      isTestData: false,
       nationality: 'SWE',
       abbreviation: 'ABG',
       status: 'ACTIVE',
@@ -886,7 +885,7 @@ describe('ParticipantRepository — reads and writes', () => {
     const sport = await golfSport();
     const participants = eachCallAsWriteRoute(new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['edit', 'writeFacts']);
     const created = await getPrisma().participant.create({ data: {
-      sportLeagueId: await participantLeagueId(getPrisma(), sport.id), ranking: null, name: 'Old Name', participantType: 'INDIVIDUAL', status: 'ACTIVE', isTestData: false,
+      sportLeagueId: await participantLeagueId(getPrisma(), sport.id), ranking: null, name: 'Old Name', participantType: 'INDIVIDUAL', status: 'ACTIVE',
     } });
 
     await participants.edit(created.id, { shortName: 'N. Name', ranking: 4 });
@@ -908,8 +907,8 @@ describe('ParticipantRepository — reads and writes', () => {
     const sport = await golfSport();
     const participants = eachCallAsWriteRoute(new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['edit', 'writeFacts']);
     const leagueId = await participantLeagueId(getPrisma(), sport.id);
-    const created = await getPrisma().participant.create({ data: { sportLeagueId: leagueId, ranking: null, name: 'Old Name', participantType: 'INDIVIDUAL', status: 'ACTIVE', isTestData: false } });
-    const other = await getPrisma().participant.create({ data: { sportLeagueId: leagueId, ranking: null, name: 'Other Name', participantType: 'INDIVIDUAL', status: 'ACTIVE', isTestData: false } });
+    const created = await getPrisma().participant.create({ data: { sportLeagueId: leagueId, ranking: null, name: 'Old Name', participantType: 'INDIVIDUAL', status: 'ACTIVE' } });
+    const other = await getPrisma().participant.create({ data: { sportLeagueId: leagueId, ranking: null, name: 'Other Name', participantType: 'INDIVIDUAL', status: 'ACTIVE' } });
     const versionOf = async (id: string) => (await getPrisma().participant.findUniqueOrThrow({ where: { id }, select: { version: true } })).version;
 
     await participants.edit(created.id, { shortName: 'N. Name' });

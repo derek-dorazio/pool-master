@@ -1,0 +1,222 @@
+{
+  "recording": {
+    "endpoint": "/mls/v1/teams",
+    "query": "season=2025",
+    "recordedOn": "2026-12-24",
+    "covers": "the 2025 season's thirty clubs"
+  },
+  "response": {
+    "data": [
+      {
+        "id": 497077,
+        "name": "San Diego FC",
+        "short_name": "San Diego",
+        "abbreviation": "SD",
+        "location": "San Diego FC"
+      },
+      {
+        "id": 497074,
+        "name": "Philadelphia Union",
+        "short_name": "Philadelphia",
+        "abbreviation": "PHI",
+        "location": "Philadelphia Union"
+      },
+      {
+        "id": 497083,
+        "name": "Vancouver Whitecaps",
+        "short_name": "Vancouver",
+        "abbreviation": "VAN",
+        "location": "Vancouver Whitecaps"
+      },
+      {
+        "id": 497062,
+        "name": "FC Cincinnati",
+        "short_name": "Cincinnati",
+        "abbreviation": "CIN",
+        "location": "FC Cincinnati"
+      },
+      {
+        "id": 497065,
+        "name": "Inter Miami CF",
+        "short_name": "Miami",
+        "abbreviation": "MIA",
+        "location": "Inter Miami CF"
+      },
+      {
+        "id": 497067,
+        "name": "LAFC",
+        "short_name": "LAFC",
+        "abbreviation": "LAFC",
+        "location": "LAFC"
+      },
+      {
+        "id": 497068,
+        "name": "Minnesota United FC",
+        "short_name": "Minnesota",
+        "abbreviation": "MIN",
+        "location": "Minnesota United FC"
+      },
+      {
+        "id": 497057,
+        "name": "Charlotte FC",
+        "short_name": "Charlotte",
+        "abbreviation": "CLT",
+        "location": "Charlotte FC"
+      },
+      {
+        "id": 497079,
+        "name": "Seattle Sounders FC",
+        "short_name": "Seattle",
+        "abbreviation": "SEA",
+        "location": "Seattle Sounders FC"
+      },
+      {
+        "id": 497071,
+        "name": "New York City FC",
+        "short_name": "NYCFC",
+        "abbreviation": "NYC",
+        "location": "New York City FC"
+      },
+      {
+        "id": 497069,
+        "name": "Nashville SC",
+        "short_name": "Nashville",
+        "abbreviation": "NSH",
+        "location": "Nashville SC"
+      },
+      {
+        "id": 497055,
+        "name": "Austin FC",
+        "short_name": "Austin",
+        "abbreviation": "ATX",
+        "location": "Austin FC"
+      },
+      {
+        "id": 497060,
+        "name": "Columbus Crew",
+        "short_name": "Columbus",
+        "abbreviation": "CLB",
+        "location": "Columbus Crew"
+      },
+      {
+        "id": 497063,
+        "name": "FC Dallas",
+        "short_name": "Dallas",
+        "abbreviation": "DAL",
+        "location": "FC Dallas"
+      },
+      {
+        "id": 497058,
+        "name": "Chicago Fire FC",
+        "short_name": "Chicago",
+        "abbreviation": "CHI",
+        "location": "Chicago Fire FC"
+      },
+      {
+        "id": 497075,
+        "name": "Portland Timbers",
+        "short_name": "Portland",
+        "abbreviation": "POR",
+        "location": "Portland Timbers"
+      },
+      {
+        "id": 497073,
+        "name": "Orlando City SC",
+        "short_name": "Orlando",
+        "abbreviation": "ORL",
+        "location": "Orlando City SC"
+      },
+      {
+        "id": 497076,
+        "name": "Real Salt Lake",
+        "short_name": "Salt Lake",
+        "abbreviation": "RSL",
+        "location": "Real Salt Lake"
+      },
+      {
+        "id": 497078,
+        "name": "San Jose Earthquakes",
+        "short_name": "San Jose",
+        "abbreviation": "SJ",
+        "location": "San Jose Earthquakes"
+      },
+      {
+        "id": 497072,
+        "name": "Red Bull New York",
+        "short_name": "Red Bull NY",
+        "abbreviation": "RBNY",
+        "location": "Red Bull New York"
+      },
+      {
+        "id": 497070,
+        "name": "New England Revolution",
+        "short_name": "New England",
+        "abbreviation": "NE",
+        "location": "New England Revolution"
+      },
+      {
+        "id": 497059,
+        "name": "Colorado Rapids",
+        "short_name": "Colorado",
+        "abbreviation": "COL",
+        "location": "Colorado Rapids"
+      },
+      {
+        "id": 497082,
+        "name": "Toronto FC",
+        "short_name": "Toronto",
+        "abbreviation": "TOR",
+        "location": "Toronto FC"
+      },
+      {
+        "id": 497064,
+        "name": "Houston Dynamo FC",
+        "short_name": "Houston",
+        "abbreviation": "HOU",
+        "location": "Houston Dynamo FC"
+      },
+      {
+        "id": 497081,
+        "name": "St. Louis CITY SC",
+        "short_name": "St. Louis",
+        "abbreviation": "STL",
+        "location": "St. Louis CITY SC"
+      },
+      {
+        "id": 497056,
+        "name": "CF Montréal",
+        "short_name": "CF Montréal",
+        "abbreviation": "MTL",
+        "location": "CF Montréal"
+      },
+      {
+        "id": 497054,
+        "name": "Atlanta United FC",
+        "short_name": "Atlanta",
+        "abbreviation": "ATL",
+        "location": "Atlanta United FC"
+      },
+      {
+        "id": 497066,
+        "name": "LA Galaxy",
+        "short_name": "LA Galaxy",
+        "abbreviation": "LA",
+        "location": "LA Galaxy"
+      },
+      {
+        "id": 497080,
+        "name": "Sporting Kansas City",
+        "short_name": "Kansas City",
+        "abbreviation": "SKC",
+        "location": "Sporting Kansas City"
+      },
+      {
+        "id": 497061,
+        "name": "D.C. United",
+        "short_name": "D.C. United",
+        "abbreviation": "DC",
+        "location": "D.C. United"
+      }
+    ]
+  }
+}

@@ -95,7 +95,8 @@ export function sportEventFixture(overrides: Partial<SportEventDto> = {}): Sport
     adminCounts: { untieredParticipantCount: 0, unpricedParticipantCount: 0, emptyTierNumbers: [], contestCount: 0 },
     releaseChecks: passingReleaseChecks(),
     releaseConsequence: releaseConsequenceFixture(),
-    nameSetBy: EventNameSetBy.FEED,
+    // Made by hand on its test slot and fed by no provider, so its name, venue and location are its admin's (#3870).
+    nameSetBy: EventNameSetBy.ADMIN,
     lastAutoReleaseCheck: null,
     syncKinds: [],
     createdAt: '2026-04-01T10:00:00.000Z',
@@ -223,6 +224,7 @@ export function providerLeagueFixture(overrides: Partial<ProviderLeagueDto> = {}
     statCorrectionHours: 120,
     loadExpectations: [],
     isEnabled: true,
+    pollRankCount: null,
     ...overrides,
   };
 }
