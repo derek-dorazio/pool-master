@@ -1,4 +1,4 @@
-import { feedLoad } from '../../support/feed-bracket-load';
+import { feedLoad, feedWrite } from '../../support/feed-bracket-load';
 import { expect } from '@jest/globals';
 import { FEED_SOURCE } from '../../support/fed-facts';
 import { randomUUID } from 'node:crypto';
@@ -66,14 +66,14 @@ async function week(status: 'SCHEDULED' | 'DRAFT' = 'SCHEDULED') {
   const matches = new PrismaSportEventRoundMatchRepository(getAppPrisma());
   const ids = [randomUUID(), randomUUID(), randomUUID()];
   const kickoffs = [SUNDAY_EARLY, SUNDAY_LATE, MONDAY_NIGHT];
-  await asWriteRoute(() => matches.replaceBracket(event.id, ids.map((id, index) => ({
+  await asWriteRoute(() => matches.replaceBracket(event.id, feedWrite(ids.map((id, index) => ({
     id, roundNumber: 1, matchNumber: index + 1,
     sides: [
       { sideNumber: 1, sportEventParticipantId: row(index * 2 + 1), homeAway: HomeAway.AWAY },
       { sideNumber: 2, sportEventParticipantId: row(index * 2), homeAway: HomeAway.HOME },
     ],
     isNeutralSite: false, scheduledDate: kickoffs[index] ?? null, scheduledDatePrecision: timedPrecisionOf(kickoffs[index] ?? null), advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null,
-  }))));
+  })))));
   const games = await prisma.sportEventRoundMatchGame.findMany({ where: { sportEventId: event.id }, select: { id: true, sportEventRoundMatchId: true } });
   const gameOf = (index: number) => expectDefined(games.find((game) => game.sportEventRoundMatchId === ids[index]), 'game').id;
   const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true, sportLeagueSeasonCompetitionSlotId: true } });

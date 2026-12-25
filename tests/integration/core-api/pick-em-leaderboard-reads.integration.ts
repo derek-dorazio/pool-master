@@ -48,6 +48,7 @@ import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { singleGameResult } from '../../support/match-rows';
 import { PICK_EM_SCORING } from '../../support/scoring-fixtures';
 import { rowLocksOver } from '../../support/lock-code';
+import { feedWrite } from '../../support/feed-bracket-load';
 
 // The pick'em season leaderboard's reads against real Postgres (#762): however many weeks the
 // season has, the games of every week come from one query, and only the week under way loads its
@@ -107,7 +108,7 @@ async function createWeek(label: string, startDate: Date, status: SportEventStat
   const rows = await field.findBySportEvent(event.id);
   const rowOf = (index: number) => expectDefined(rows.find((row) => row.participantId === teams[index]?.id));
   const matchRepo = eachCallAsWriteRoute(new PrismaSportEventRoundMatchRepository(getAppPrisma()), ['replaceBracket']);
-  await matchRepo.replaceBracket(event.id, [1, 2, 3].map((matchNumber) => ({
+  await matchRepo.replaceBracket(event.id, feedWrite([1, 2, 3].map((matchNumber) => ({
     id: randomUUID(),
     roundNumber: 1,
     matchNumber,
@@ -123,7 +124,7 @@ async function createWeek(label: string, startDate: Date, status: SportEventStat
     loserAdvancesToMatchId: null,
     loserAdvancesToSideNumber: null,
     seedGroupId: null, gameOneLock: null,
-  })));
+  }))));
   // The Games and the week lock from their kickoffs, as the lock-time job a Game write queues locks them (#3078).
   await refreshEventLocks([event.id]);
   // The week's last kickoff is its tiebreaker game, as the rule names it (#2048).

@@ -66,6 +66,7 @@ import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import type { ProviderPlace, StartWithPrecision } from '@poolmaster/shared/domain';
 import { RecordingCdnInvalidator } from '../../support/recording-cdn-invalidator';
+import { feedWrite } from '../../support/feed-bracket-load';
 
 /** Before every event's start in this file, so the release cutoff never depends on today. */
 const NOW = new Date('2026-01-15T12:00:00.000Z');
@@ -1468,11 +1469,11 @@ describe('SportEventService.releaseEvent (#431)', () => {
     const { store, service, sportLeague } = setup(Sport.BASKETBALL);
     const event = await draftWithField(store, 2, 2, { sport: Sport.BASKETBALL, sportLeagueId: sportLeague.id });
     const [home, away] = store.field;
-    await store.matchRepo().replaceBracket(event.id, [{
+    await store.matchRepo().replaceBracket(event.id, feedWrite([{
       id: 'final', roundNumber: 1, matchNumber: 1,
       sides: [{ sideNumber: 1, sportEventParticipantId: away.id, homeAway: HomeAway.NONE }, { sideNumber: 2, sportEventParticipantId: home.id, homeAway: HomeAway.NONE }],
       isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null,
-    }]);
+    }]));
 
     await expect(service.releaseEvent(event.id)).resolves.toMatchObject({ consequence: { eventBecomes: SportEventStatus.SCHEDULED } });
   });
