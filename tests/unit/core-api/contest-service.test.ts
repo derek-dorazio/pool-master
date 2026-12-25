@@ -379,6 +379,7 @@ const GOLF_TIEBREAKER_CONFIGURATION: ContestConfiguration = {
   id: 'config-1',
   contestId: 'contest-1',
   templateId: 'template-1',
+  coverageMode: SharedDomainEnums.TemplateCoverageMode.ONE_SLOT,
   tiebreaker: { kind: SharedDomainEnums.TiebreakerKind.WINNING_SCORE_TO_PAR, min: -30, max: 10 },
   scoring: TEST_SCORING,
   rules: { contestType: SharedDomainEnums.ContestType.TIERED, picksPerTier: 1, countedScores: 1 },

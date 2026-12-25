@@ -17,8 +17,8 @@ export const UpdateGolfRoundScoreRequestSchema = z.object({
   thru: z.number().int().min(0).nullable().optional().describe('Holes completed in the round, at most the holes its slot gives a round (18 in golf); more is refused with 422 ROUND_THRU_BEYOND_HOLES. Playoff holes are never scored. Null clears it, for a golfer who has not started.'),
   status: GolfRoundStatusDtoSchema.optional(),
   missedCut: GolfRoundUpdateSchema.shape.missedCut,
-  completedAt: z.iso.datetime().nullable().optional().describe('Kept for a test event\'s admin path: a round\'s completion time is its Game\'s, stamped when its last golfer finished, so it changes nothing that is stored. On a synced event it and `missedCut` come from the feed, and sending either is refused with 422 ROUND_VALUE_FEED_ONLY.'),
-  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is entering the round. Required on a synced event, where the round (strokes, to par, holes thru and status together) stands over the feed\'s (#3284); null on a test event.'),
+  completedAt: z.iso.datetime().nullable().optional().describe('A round\'s completion time is its Game\'s, stamped when its last golfer finished. It and `missedCut` come from the feed on every event, test events included (#3870), and sending either is refused with 422 ROUND_VALUE_FEED_ONLY.'),
+  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is entering the round. Required on every event, test events included: the round (strokes, to par, holes thru and status together) is the admin\'s override, standing over the feed\'s (#3284, #3870). Null is refused with 422 ADMIN_OVERRIDE_NOTE_REQUIRED.'),
 }).describe('A correction to one golfer\'s round. Each value sent is stored exactly as sent and nothing is derived from another: to par is not computed from strokes, and completedAt is not set by a FINISHED status. Omitted values keep what is stored.');
 export type UpdateGolfRoundScoreRequest = z.infer<typeof UpdateGolfRoundScoreRequestSchema>;
 

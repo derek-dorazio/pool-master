@@ -34,7 +34,7 @@ import {
   type Client,
 } from '@poolmaster/contract/sdk';
 import { SportEventStatus } from '@poolmaster/contract';
-import type { DocumentSet } from './document-set';
+import { refuseOtherPollSize, type DocumentSet } from './document-set';
 import { seatEvent, type SeatingRow } from './seats';
 import type { DocumentKind, DocumentOf, TestDataDocument } from './documents';
 import { offsetBetween, shiftedDocument, WEEK_MS, weeksFrom, type WeekOffset } from './shift';
@@ -235,7 +235,10 @@ async function testDataProviderLeague(client: Client, manifest: DocumentSet['man
   const { providerId } = await must(createTestDataProvider({ client }), 'Make the test data provider');
   const settings = (await must(listProviders({ client }), 'List the providers')).providers.map((each) => each.settings).find((each) => each.id === providerId);
   const existing = settings?.leagues.find((each) => each.code === manifest.providerLeague.code);
-  if (existing !== undefined) return { providerId, providerLeagueId: existing.id };
+  if (existing !== undefined) {
+    refuseOtherPollSize(existing, manifest.providerLeague);
+    return { providerId, providerLeagueId: existing.id };
+  }
   const { league } = await must(createProviderLeague({ client, path: { providerId }, body: { ...manifest.providerLeague, sport } }), `Make the test data provider's league ${manifest.providerLeague.code}`);
   return { providerId, providerLeagueId: league.id };
 }
@@ -290,7 +293,7 @@ async function testSlotsOf(client: Client, league: League, events: DocumentOf<'E
 
 /**
  * The document for the league's current Season and its test slots: a Season-wide document names
- * the Season by its id at the provider league, and each event's place by its test slot's id.
+ * the Season by its id at the provider league, and each event's place, and each week's poll's (#2165), by its test slot's id.
  */
 function forLeague(document: TestDataDocument, providerSeasonId: string | null, testSlots: TestSlots | null): TestDataDocument {
   const onTestSlots = <Event extends { externalId: string; providerSlots: DocumentOf<'EVENTS'>['events'][number]['providerSlots'] }>(event: Event): Event => {
@@ -307,9 +310,20 @@ function forLeague(document: TestDataDocument, providerSeasonId: string | null, 
       }),
     };
   };
+  // A week's poll names its week as the week's games do (#2165): by the test slot of each event placed in that week.
+  const onTestSlotPolls = (polls: NonNullable<DocumentOf<'EVENTS'>['weekPolls']>): NonNullable<DocumentOf<'EVENTS'>['weekPolls']> => {
+    if (testSlots === null) return polls;
+    return polls.flatMap((poll) => {
+      if (poll.place.matchType !== 'PROVIDER_CODE') return [poll];
+      const { code } = poll.place;
+      const seasonSlotIds = [...testSlots.values()].flatMap((ofEvent) => { const id = ofEvent.get(code); return id === undefined ? [] : [id]; });
+      if (seasonSlotIds.length === 0) throw new Error(`A week's poll names a place no event of the EVENTS document is placed in: "${code}"`);
+      return seasonSlotIds.map((seasonSlotId) => ({ ...poll, place: { ...poll.place, code: seasonSlotId } }));
+    });
+  };
   switch (document.kind) {
     case 'EVENTS':
-      return { ...document, ...(providerSeasonId !== null && { providerSeasonId }), events: document.events.map(onTestSlots) };
+      return { ...document, ...(providerSeasonId !== null && { providerSeasonId }), events: document.events.map(onTestSlots), ...(document.weekPolls !== undefined && { weekPolls: onTestSlotPolls(document.weekPolls) }) };
     case 'FIELD':
       return { ...document, event: onTestSlots(document.event) };
     case 'ROSTER':

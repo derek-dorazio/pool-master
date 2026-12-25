@@ -14,7 +14,7 @@ the league it is run for is chosen by the calls.
 
 | Step | Call | On screen |
 |---|---|---|
-| The provider league, under the PoolMaster provider | `createProviderLeague` | (API only) |
+| The provider league, under the PoolMaster provider (with `pollRankCount`, the ranks in each week's poll, for a league whose ranked contests read one) | `createProviderLeague` | (API only) |
 | Turn the sport league's syncs on with it | `selectSyncProviders` with the provider league | the Syncs card, Choose provider |
 | Each Season's id at the provider | `addSportLeagueSeasonProviderId` | Structure, Seasons |
 | The mapping rows of its slots, positions, conferences, divisions and seed groups | `writeSportLeagueProviderIdentityMappings` | a Syncs row's Details, Mappings |
@@ -148,6 +148,12 @@ out when the league has not said: the sync then leaves the Season's schedule as 
 admin may state it complete. A document's `COMPLETE` closes a root admin's statement it agrees
 with; its `INCOMPLETE` replaces one, and the Findings page shows `ADMIN_FILL_REPLACED` about it.
 The field is optional, so the shape version stays 2.
+
+`weekPolls` states each week's published poll (#2165), for a league whose provider league has a
+`pollRankCount`: the week by its place, as its games name theirs, and each ranked team by its id with
+its rank, 1 the best. The events sync stores a week's poll once every team in it maps to a
+participant, and never writes an empty one; a week left out waits, and raises `POLL_MISSING` when
+its first game is close. The field is optional, so the shape version stays 4.
 
 ```json
 {

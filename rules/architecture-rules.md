@@ -1056,14 +1056,20 @@ when it answers and roll back together when it throws, so no failure leaves half
   The same holds for a status a write checks before it writes. A read followed by an unconditional
   write is a defect. Where both take locks, they take them in the one order this section states.
 - **Row locks are taken in one order:** provider, sport league, Season, sport event, participant,
-  then league, team, contest, cup. Two rows of one kind go in id order (`RowLocks.contests` sorts them; a write that
+  then league, team, contest, cup, then Season competition and Season phase. Two rows of one kind go in id order (`RowLocks.contests` sorts them; a write that
   needs two teams takes the lower id first). A unit of work that needs a later lock and then an
   earlier one releases neither, so it is a deadlock waiting for its second request: take every
   lock a unit needs in this order, before its reads. A participant's row is the lock of an
   override of its own facts (#3285): a root admin's entry or action takes its one participant, and
   each feed writer of participants (an event's field, a Season's teams, a league's roster) takes
   every existing participant it writes in one statement, in id order (`RowLocks.participantsForOverrides`,
-  `FOR NO KEY UPDATE`), after the event's row where it holds one. A team's row lock is taken inside its seat
+  `FOR NO KEY UPDATE`), after the event's row where it holds one. The Season competition and phase
+  rows are the last locks of their unit (#3888): a unit whose slots moved takes their
+  competitions' rows (`RowLocks.seasonCompetitions`, id order, `FOR NO KEY UPDATE`) before it reads
+  their slots, and the phases of the competitions that moved (`RowLocks.seasonPhases`) before it
+  reads their competitions, so two units finishing slots of one competition, or competitions of
+  one phase, take turns and the second reads the first's move. The status refresh is the last step
+  of its unit that locks, and `RowLocks` refuses any other lock after these. A team's row lock is taken inside its seat
   writers and status moves (`RowLocks.squadForSeats`, `FOR NO KEY UPDATE`, #3024) and by its
   delete (`RowLocks.squadForDelete`, `FOR UPDATE`, #3552), and the league's membership lock inside
   the league membership writers (#3503), so a unit that seats an owner or ends a membership takes

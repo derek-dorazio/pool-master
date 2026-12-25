@@ -9,7 +9,7 @@ import type { PrismaClient } from '@prisma/client';
 import { TierSetKind } from '@poolmaster/shared/domain';
 import { linkTestSlot } from './test-slots';
 import { adaptersOver, seedUnit } from './adapters-over';
-import { TEST_DATA_FIELD_FACTS } from './fed-facts';
+import { ADMIN_FIELD_FACTS } from './fed-facts';
 
 type Db = Parameters<typeof linkTestSlot>[0] & Pick<PrismaClient, 'sportEvent'>;
 
@@ -74,7 +74,7 @@ export interface ValuationByHand {
 export async function valueByHand(prisma: PrismaClient, slot: TierSetSlot, rows: readonly ValuationByHand[]): Promise<void> {
   const tiers = await prisma.sportEventSlotTier.findMany({ where: { sportEventSlotId: slot.id, setKind: TierSetKind.FIELD }, select: { id: true, tierKey: true } });
   const tierIdOf = new Map(tiers.map((tier) => [tier.tierKey, tier.id]));
-  await seedUnit(prisma, async () => adaptersOver(prisma).sportEventParticipants.updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries: rows.map((row) => {
+  await seedUnit(prisma, async () => adaptersOver(prisma).sportEventParticipants.updateMany({ enterableFacts: ADMIN_FIELD_FACTS, entries: rows.map((row) => {
     const tierId = row.tierKey === undefined ? undefined : tierIdOf.get(row.tierKey);
     if (row.tierKey !== undefined && tierId === undefined) throw new Error(`Slot ${slot.id} has no tier ${row.tierKey}.`);
     return {

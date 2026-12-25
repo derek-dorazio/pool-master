@@ -1,7 +1,7 @@
 /**
  * GolfRoundEntry — a root admin's round for one golfer (#3284, epic #3280): its strokes, to par,
- * holes thru and status, through the one route for test and synced events alike. On a test event it
- * is the admin's own result path. On a synced event the round is a correctable fact
+ * holes thru and status, through the one route for every event. On every event, a test event no
+ * provider feeds included (#3870), the round is a correctable fact
  * (rules/domain-model-conventions-rules.md §17 *A fed value and an admin's override*): the four
  * values are one fact (STROKE_PLAY_ROUND), with one `AdminOverride` on the round's side result,
  * opened in the same request as the write with the admin's note. A round the golfer already holds
@@ -16,7 +16,7 @@ import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminOverrideEn
 import type { AdminEntryConsequences, SettledResultEntryConsequence } from '../admin-overrides/admin-entry-consequence';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type StrokePlayRound } from '../admin-overrides/fact-policies';
 import type { GolfRoundScorePatch, StrokePlayResultService } from '../scoring-families/stroke-play/stroke-play-result-service';
-import { handFactSourceOf } from './test-data-source';
+import { handFactSourceOf } from './admin-entry-source';
 import { SportEventError } from './errors';
 
 const STROKE_PLAY_ROUND = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.STROKE_PLAY_ROUND];
@@ -41,27 +41,23 @@ export class GolfRoundEntry {
 
   /**
    * Saves the golfer's round as `StrokePlayResultService.updateRoundScore` does, with its refusals;
-   * on a synced event the round is then the admin's (see the file comment), which needs the admin's
+   * the round is then the admin's (see the file comment), on every event, which needs the admin's
    * note: 422 ADMIN_OVERRIDE_NOTE_REQUIRED without one, 409 ADMIN_OVERRIDE_SAME_AS_FEED when the
    * round sent is the one the golfer holds; 422 ROUND_VALUE_FEED_ONLY for a cut or a finish time,
-   * which are not part of the round's fact and so only the feed writes them on a synced event; 409
+   * which are not part of the round's fact and so only the feed writes them, on any event; 409
    * ADMIN_OVERRIDE_YEAR_CLOSED where the change reaches only contests of a closed championship
    * year (`AdminEntryConsequences`). 404 EVENT_NOT_FOUND for no such event. Answers what the entry
-   * did to a settled slot on a synced event; null on a test event, whose round opens no override.
+   * did to a settled slot; null where it reached none.
    * 422 EVENT_SCORING_FAMILY_MISMATCH on an event whose scoring family keeps no rounds, before any other refusal of the round.
    */
-  async enter(sportEventId: string, roundNumber: number, sportEventParticipantId: string, patch: GolfRoundScorePatch, admin: { userId: string; note: string | null }): Promise<SettledResultEntryConsequence | null> {
-    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, [AdminOverrideFact.STROKE_PLAY_ROUND], admin, 'A round entered on a synced event needs a note saying why.');
-    if (source.kind === 'TEST_DATA') {
-      await this.deps.rounds.updateRoundScore(sportEventId, roundNumber, sportEventParticipantId, patch, source);
-      return null;
-    }
+  async enter(sportEventId: string, roundNumber: number, sportEventParticipantId: string, patch: GolfRoundScorePatch, admin: { userId: string; note: string | null }): Promise<SettledResultEntryConsequence> {
+    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A round a root admin enters needs a note saying why.');
     // A round only goes on an event whose scoring family keeps rounds: refused before anything is read for it.
     await this.deps.rounds.requireGolfScoredEvent(sportEventId);
     // A golfer's cut and finish time are not part of STROKE_PLAY_ROUND: no override would hold
     // them, so the next sync would write over them unseen (§17). Only the feed writes them here.
     if (patch.missedCut !== undefined || patch.completedAt !== undefined) {
-      throw new SportEventError('On a synced event, a golfer\'s cut and finish time come from the feed: send only strokes, to par, holes thru and status.', 'ROUND_VALUE_FEED_ONLY', 422);
+      throw new SportEventError('A golfer\'s cut and finish time come from the feed: send only strokes, to par, holes thru and status.', 'ROUND_VALUE_FEED_ONLY', 422);
     }
 
     // The event's lock first, before the round is read (#3501): the score sync's write waits for the entry, or the entry for it.
@@ -105,7 +101,7 @@ export class GolfRoundEntry {
     // inserted again (only a row an override holds keeps its id), and the write makes one where the golfer had none.
     if (sideResultId === null) throw new Error(`Golfer ${sportEventParticipantId} has no round ${String(roundNumber)} on sport event ${sportEventId} after it was saved.`);
     await this.deps.entries.record(lock, adminOverrideKeyOf({ fact: AdminOverrideFact.STROKE_PLAY_ROUND, subjectId: sideResultId }), decision, source, this.deps.now());
-    this.deps.logger?.info({ sportEventId, roundNumber, sportEventParticipantId }, 'A root admin entered a golfer\'s round on a synced event; the feed leaves it to the admin');
+    this.deps.logger?.info({ sportEventId, roundNumber, sportEventParticipantId }, 'A root admin entered a golfer\'s round; the feed leaves it to the admin');
     // The admin's entry is their decision on a feed correction the window refused (#3798).
     await this.deps.consequences.resolveFeedCorrection(sportEventId, null);
     return this.deps.consequences.afterWrite(prepared);

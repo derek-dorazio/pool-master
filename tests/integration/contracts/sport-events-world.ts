@@ -39,7 +39,7 @@ import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { seedContest, seedLeague } from './postgres-rows';
 import { selectSyncProvider } from '../../support/league-sync';
 import { syncedBy } from '../../support/selected-mapping';
-import { TEST_DATA_FIELD_FACTS } from '../../support/fed-facts';
+import { ADMIN_FIELD_FACTS } from '../../support/fed-facts';
 
 export const YEAR = 2031;
 /** The BALLDONTLIE league each sport a case plays is synced from. */
@@ -210,7 +210,7 @@ export async function postgresSportEvents(): Promise<SportEventsWorld> {
       await asWriteRoute(() => field.createMany(sportEventId, [{ participantId }]));
       const id = await fieldRowOf(field, sportEventId, participantId);
       // A row's values are its feed's or an entry's (#3286): written here as a test event's own save.
-      if (Object.keys(seed).length > 0) await asWriteRoute(() => field.updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries: [{ id, updates: seed }] }));
+      if (Object.keys(seed).length > 0) await asWriteRoute(() => field.updateMany({ enterableFacts: ADMIN_FIELD_FACTS, entries: [{ id, updates: seed }] }));
       return id;
     },
     mapEvent: (sportEventId, externalId) => mapEventToProvider(prisma, sportEventId, { providerCode: SOURCE, externalId }),
@@ -303,7 +303,7 @@ export function inMemorySportEvents(store: InMemorySportEvents): SportEventsWorl
       await asWriteRoute(() => field.createMany(sportEventId, [{ participantId }]));
       const id = await fieldRowOf(field, sportEventId, participantId);
       // A row's values are its feed's or an entry's (#3286): written here as a test event's own save.
-      if (Object.keys(seed).length > 0) await asWriteRoute(() => field.updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries: [{ id, updates: seed }] }));
+      if (Object.keys(seed).length > 0) await asWriteRoute(() => field.updateMany({ enterableFacts: ADMIN_FIELD_FACTS, entries: [{ id, updates: seed }] }));
       return id;
     },
     mapEvent: async (sportEventId, externalId) => {

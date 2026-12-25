@@ -375,6 +375,8 @@ async function cleanupContestArtifacts(
       },
     },
   });
+  // A whole-Season contest's picks are of Season teams (#3075), in their own table.
+  await database.contestEntrySeasonTeamPick.deleteMany({ where: { entry: { contestId: { in: contestIds } } } });
   // The golf extension cascades from the core standing.
   await database.contestEntryStanding.deleteMany({
     where: {

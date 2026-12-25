@@ -83,7 +83,7 @@ const BASEBALL_COLUMNS = {
   stolen_bases: SportStat.STOLEN_BASES,
 } as const satisfies StatColumns;
 
-/** Soccer's columns, the Premier League's and the World Cup's alike. */
+/** Soccer's columns, alike for every soccer league the vendor serves. */
 const SOCCER_COLUMNS = {
   goals: SportStat.GOALS,
   assists: SportStat.ASSISTS,
@@ -173,6 +173,7 @@ export const BOX_SCORE_ENDPOINTS: Readonly<Record<string, BoxScoreEndpoint>> = {
     },
   },
   epl: soccerEndpoint(BALLDONTLIE_PATHS.epl.stats, 'match_ids'),
+  mls: soccerEndpoint(BALLDONTLIE_PATHS.mls.stats, 'match_ids'),
   worldcup: soccerEndpoint(BALLDONTLIE_PATHS.worldcup.stats, 'match_ids[]'),
 };
 

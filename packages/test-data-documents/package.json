@@ -22,6 +22,10 @@
       "types": "./src/part-of-set.ts",
       "default": "./src/part-of-set.ts"
     },
+    "./document-set": {
+      "types": "./src/document-set.ts",
+      "default": "./src/document-set.ts"
+    },
     "./read-set": {
       "types": "./src/read-set.ts",
       "default": "./src/read-set.ts"

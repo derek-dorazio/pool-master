@@ -49,6 +49,24 @@ export function unneededCeilings(
     .filter(({ mostQueries }) => mostQueries === null || mostQueries <= REQUEST_QUERY_BUDGET);
 }
 
+/** What the recorder answers at `GET /unneeded`: the run's unneeded ceilings and their failure message. */
+export const UnneededCeilingsAnswerSchema = z.object({ unneeded: z.array(UnneededCeilingSchema), message: z.string() });
+
+/**
+ * The ceilings no shard of a sharded run needed (#3830), from each shard's recorder answer: a
+ * ceiling one shard needed is needed. The recorder decides what each shard needed; this only
+ * combines them, keeping the most queries any shard saw the route run.
+ */
+export function unneededInEveryShard(shards: ReadonlyArray<readonly UnneededCeiling[]>): UnneededCeiling[] {
+  const [first = [], ...rest] = shards;
+  return first
+    .filter(({ route }) => rest.every((shard) => shard.some((each) => each.route === route)))
+    .map((ceiling) => {
+      const seen = shards.flatMap((shard) => shard.filter((each) => each.route === ceiling.route && each.mostQueries !== null).map((each) => each.mostQueries ?? 0));
+      return { ...ceiling, mostQueries: seen.length === 0 ? null : Math.max(...seen) };
+    });
+}
+
 /** The failure message for `unneeded` ceilings, one route per line. */
 export function describeUnneededCeilings(unneeded: readonly UnneededCeiling[]): string {
   const lines = unneeded.map(({ route, statements, mostQueries }) => (mostQueries === null

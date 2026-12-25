@@ -4,11 +4,13 @@
  * order inside the request's or job's unit of work, so a lock taken here holds until it ends.
  */
 
-import { DrawPool } from '@poolmaster/shared/db';
+import { RosterPickPool } from '@poolmaster/shared/db';
 import type {
   ContestEntryPickWriter,
   ContestEntrySlotKey,
   EntryEventUnderLock,
+  LockedEntryPick,
+  MemberPickRemoval,
   MemberPickWrite,
   RandomDrawWrite,
 } from '@poolmaster/shared/db';
@@ -30,7 +32,7 @@ export class PrismaContestEntryPickWriter implements ContestEntryPickWriter {
     return this.locks.contestEntry(entryId);
   }
 
-  async findEntryEvent(entryId: string, at: { sportEventId: string; contestSeasonSlotId: string }): Promise<EntryEventUnderLock | null> {
+  async findEntryEvent(entryId: string, at: { sportEventId: string; contestSeasonSlotId: string; pool: RosterPickPool }): Promise<EntryEventUnderLock | null> {
     const entry = await this.prisma.contestEntry.findUnique({
       where: { id: entryId },
       select: {
@@ -40,36 +42,91 @@ export class PrismaContestEntryPickWriter implements ContestEntryPickWriter {
       },
     });
     if (!entry) return null;
-    const picks = await this.prisma.contestEntryPick.findMany({
-      where: { entryId, sportEventParticipant: { sportEventId: at.sportEventId } },
-      select: { id: true, sportEventParticipantId: true, lineupSlot: true, sportEventParticipant: { select: { participantId: true } } },
-      orderBy: [{ pickedAt: 'asc' }, { id: 'asc' }],
-    });
+    const picks = await this.findPicksInEvent(entryId, at.sportEventId, at.pool);
     // At most one row: (entry, slot) is unique. Found by its slot, not by its place in the list.
     const slot = entry.slots.find((row) => row.contestSeasonSlotId === at.contestSeasonSlotId);
     return {
       contestId: entry.contestId,
       slot: slot ? { status: slot.status, submittedAt: slot.submittedAt } : null,
-      picks: picks.map((row) => ({
-        id: row.id,
-        sportEventParticipantId: row.sportEventParticipantId,
-        participantId: row.sportEventParticipant.participantId,
-        lineupSlot: row.lineupSlot,
-      })),
+      picks,
       holdsSeasonTeamPicks: entry.seasonTeamPicks.length > 0,
     };
   }
 
-  async removePick(pickId: string): Promise<void> {
-    await this.prisma.contestEntryPick.delete({ where: { id: pickId }, select: { id: true } });
+  /**
+   * The entry's picks in the event from the pool's table, oldest first (#3075): a Season-team pick
+   * as its team's field row in the event, by the participant the resolver joins on, keeping the
+   * pick's own id; a team with no row in the event's field has no pick there.
+   */
+  private async findPicksInEvent(entryId: string, sportEventId: string, pool: RosterPickPool): Promise<LockedEntryPick[]> {
+    switch (pool) {
+      case RosterPickPool.EVENT_FIELD: {
+        const rows = await this.prisma.contestEntryPick.findMany({
+          where: { entryId, sportEventParticipant: { sportEventId } },
+          select: { id: true, sportEventParticipantId: true, lineupSlot: true, sportEventParticipant: { select: { participantId: true } } },
+          orderBy: [{ pickedAt: 'asc' }, { id: 'asc' }],
+        });
+        return rows.map((row) => ({ id: row.id, sportEventParticipantId: row.sportEventParticipantId, participantId: row.sportEventParticipant.participantId, lineupSlot: row.lineupSlot }));
+      }
+      case RosterPickPool.SEASON_TEAMS: {
+        const rows = await this.prisma.contestEntrySeasonTeamPick.findMany({
+          where: { entryId },
+          select: {
+            id: true,
+            lineupSlot: true,
+            seasonTeam: { select: { participantId: true, team: { select: { sportEventParticipants: { where: { sportEventId }, select: { id: true } } } } } },
+          },
+          orderBy: [{ pickedAt: 'asc' }, { id: 'asc' }],
+          relationLoadStrategy: 'join',
+        });
+        return rows.flatMap((row) => row.seasonTeam.team.sportEventParticipants.map((fieldRow) => ({
+          id: row.id,
+          sportEventParticipantId: fieldRow.id,
+          participantId: row.seasonTeam.participantId,
+          lineupSlot: row.lineupSlot,
+        })));
+      }
+    }
+  }
+
+  async removePick(removal: MemberPickRemoval): Promise<void> {
+    switch (removal.pool) {
+      case RosterPickPool.EVENT_FIELD:
+        await this.prisma.contestEntryPick.delete({ where: { id: removal.pickId }, select: { id: true } });
+        return;
+      case RosterPickPool.SEASON_TEAMS:
+        await this.prisma.contestEntrySeasonTeamPick.delete({ where: { id: removal.pickId }, select: { id: true } });
+        return;
+    }
   }
 
   async addMemberPick(pick: MemberPickWrite): Promise<string> {
-    const created = await this.prisma.contestEntryPick.create({
-      data: { entryId: pick.entryId, sportEventParticipantId: pick.sportEventParticipantId, lineupSlot: pick.lineupSlot, isAutoPicked: false },
-      select: { id: true },
-    });
-    return created.id;
+    switch (pick.pool) {
+      case RosterPickPool.EVENT_FIELD: {
+        const created = await this.prisma.contestEntryPick.create({
+          data: { entryId: pick.entryId, sportEventParticipantId: pick.sportEventParticipantId, lineupSlot: pick.lineupSlot, isAutoPicked: false },
+          select: { id: true },
+        });
+        return created.id;
+      }
+      case RosterPickPool.SEASON_TEAMS: {
+        // The chosen field row's team in the row's own Season: the key events sync fills from
+        // every field. Found, never created: a row whose team has none is a fault (the port's note).
+        const seasonTeam = await this.prisma.sportLeagueSeasonTeam.findFirst({
+          where: {
+            team: { sportEventParticipants: { some: { id: pick.sportEventParticipantId } } },
+            season: { sportEvents: { some: { sportEventParticipants: { some: { id: pick.sportEventParticipantId } } } } },
+          },
+          select: { id: true },
+        });
+        if (seasonTeam === null) throw new Error(`SportEventParticipant ${pick.sportEventParticipantId}'s team has no Season team row; a whole-Season pick is of a Season team.`);
+        const created = await this.prisma.contestEntrySeasonTeamPick.create({
+          data: { entryId: pick.entryId, sportLeagueSeasonTeamId: seasonTeam.id, lineupSlot: pick.lineupSlot, isAutoPicked: false },
+          select: { id: true },
+        });
+        return created.id;
+      }
+    }
   }
 
   async moveEntryStatus(
@@ -125,10 +182,10 @@ export class PrismaContestEntryPickWriter implements ContestEntryPickWriter {
     // The pool says which of a pick's two homes the dealt ids name (#2971).
     const dealt = draw.picks.map(({ dealtId, ...pick }) => ({ dealtId, row: { ...pick, isAutoPicked: true } }));
     switch (draw.pool) {
-      case DrawPool.EVENT_FIELD:
+      case RosterPickPool.EVENT_FIELD:
         await this.prisma.contestEntryPick.createMany({ data: dealt.map(({ dealtId, row }) => ({ ...row, sportEventParticipantId: dealtId })) });
         break;
-      case DrawPool.SEASON_TEAMS:
+      case RosterPickPool.SEASON_TEAMS:
         await this.prisma.contestEntrySeasonTeamPick.createMany({ data: dealt.map(({ dealtId, row }) => ({ ...row, sportLeagueSeasonTeamId: dealtId })) });
         break;
     }

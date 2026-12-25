@@ -98,6 +98,9 @@ export type UpdateContestConfigurationRequest = z.infer<typeof UpdateContestConf
 /** Error code for budget rules on an event whose field was never priced (#93). */
 export const CONTEST_EVENT_NOT_PRICED = 'CONTEST_EVENT_NOT_PRICED';
 
+/** Error code for a whole-Season tiered or budget contest whose Season teams are not all valued in its first covered slot's set (#3075). */
+export const CONTEST_SEASON_TEAMS_NOT_VALUED = 'CONTEST_SEASON_TEAMS_NOT_VALUED';
+
 /**
  * Error code for budget rules nobody could enter (#93): the event's cheapest roster of that size
  * costs more than its salary cap, or the event has fewer priced golfers than the roster holds.

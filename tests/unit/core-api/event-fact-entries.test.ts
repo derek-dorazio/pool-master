@@ -100,7 +100,20 @@ describe('a root admin\'s entry of an event\'s own name and venue (#3285)', () =
     await expect(week.eventFacts.nameSourceOf(EVENT_ID)).resolves.toEqual({ setBy: EventNameSetBy.SLOT_DEFINITION, name: null });
   });
 
-  it('writes a test event\'s name and a cleared venue as sent, as no feed\'s, with no note and no override', async () => {
+  it('takes a test event a provider feeds by its events sync as any fed event: its name and venue are corrections with the note, and a change with no note is refused with 422 (#3870)', async () => {
+    const loaded = { handEntry: { testEvent: true, fedKinds: [ProviderSyncKind.EVENTS] }, eventGrouping: EventGrouping.ONE_EVENT, competitionName: null } as const;
+    const { eventFacts, opened } = setup(loaded);
+
+    await expect(eventFacts.enter(EVENT_ID, { venue: 'Royal Portrush' }, { userId: 'admin-1', note: null }, ALONE)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
+    await eventFacts.enter(EVENT_ID, { name: 'The 153rd Open', venue: 'Royal Portrush' }, ADMIN, ALONE);
+
+    expect(opened.map(({ fact, kind, note }) => ({ fact, kind, note }))).toEqual([
+      { fact: AdminOverrideFact.EVENT_NAME, kind: AdminOverrideKind.CORRECTION, note: ADMIN.note },
+      { fact: AdminOverrideFact.EVENT_VENUE, kind: AdminOverrideKind.CORRECTION, note: ADMIN.note },
+    ]);
+  });
+
+  it('writes the name and a cleared venue of a test event no provider feeds as sent, the admin owning them (`ownedByAdmin`), with no note and no override', async () => {
     const { eventFacts, opened, writes } = setup({ handEntry: { testEvent: true, fedKinds: [] }, eventGrouping: EventGrouping.ONE_EVENT, competitionName: 'Ryder Cup' });
 
     await eventFacts.enter(EVENT_ID, { name: 'Test Open', venue: null }, { userId: 'admin-1', note: null }, ALONE);

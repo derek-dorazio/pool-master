@@ -6,7 +6,7 @@
  */
 import { TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { ContestEntryStatus, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
-import { DrawPool } from '@poolmaster/shared/db';
+import { RosterPickPool } from '@poolmaster/shared/db';
 import type { ContestEntryPickWriter, EntryEventUnderLock } from '@poolmaster/shared/db';
 import {
   ContestDrawAlreadyRunError,
@@ -66,6 +66,7 @@ describe('ContestEntryPickService.changeEntryPick', () => {
       entryId: 'entry-1',
       sportEventId: 'event-1',
       contestSeasonSlotId: 'contest-slot-1',
+      pool: RosterPickPool.EVENT_FIELD,
       at: AT,
       decide: () => ({ removePickId: 'pick-old', add: { sportEventParticipantId: 'sep-new', participantId: 'p-new', lineupSlot: 1 } }),
       settle: () => ContestEntryStatus.SUBMITTED,
@@ -85,6 +86,7 @@ describe('ContestEntryPickService.changeEntryPick', () => {
       entryId: 'entry-1',
       sportEventId: 'event-1',
       contestSeasonSlotId: 'contest-slot-1',
+      pool: RosterPickPool.EVENT_FIELD,
       at: AT,
       decide: () => ({ removePickId: 'pick-old', add: { sportEventParticipantId: 'sep-new', participantId: 'p-new', lineupSlot: 1 } }),
       settle,
@@ -94,9 +96,9 @@ describe('ContestEntryPickService.changeEntryPick', () => {
     expect(result).toEqual({ picksChanged: true, status: ContestEntryStatus.SUBMITTED, submittedAt: AT, statusChanged: true });
     // The lock comes first, and every read and write after it.
     expect(calls).toEqual(['lockEntry', 'findEntryEvent', 'removePick', 'addMemberPick', 'moveEntryStatus']);
-    expect(writer.findEntryEvent).toHaveBeenCalledWith('entry-1', { sportEventId: 'event-1', contestSeasonSlotId: 'contest-slot-1' });
-    expect(writer.removePick).toHaveBeenCalledWith('pick-old');
-    expect(writer.addMemberPick).toHaveBeenCalledWith({ entryId: 'entry-1', sportEventParticipantId: 'sep-new', lineupSlot: 1 });
+    expect(writer.findEntryEvent).toHaveBeenCalledWith('entry-1', { sportEventId: 'event-1', contestSeasonSlotId: 'contest-slot-1', pool: RosterPickPool.EVENT_FIELD });
+    expect(writer.removePick).toHaveBeenCalledWith({ pool: RosterPickPool.EVENT_FIELD, pickId: 'pick-old' });
+    expect(writer.addMemberPick).toHaveBeenCalledWith({ pool: RosterPickPool.EVENT_FIELD, entryId: 'entry-1', sportEventParticipantId: 'sep-new', lineupSlot: 1 });
     expect(settle).toHaveBeenCalledWith({
       picks: [{ id: 'pick-new', sportEventParticipantId: 'sep-new', participantId: 'p-new', lineupSlot: 1 }],
       status: ContestEntryStatus.DRAFT,
@@ -123,6 +125,7 @@ describe('ContestEntryPickService.changeEntryPick', () => {
       entryId: 'entry-1',
       sportEventId: 'event-1',
       contestSeasonSlotId: 'contest-slot-1',
+      pool: RosterPickPool.EVENT_FIELD,
       at: AT,
       decide: () => ({ removePickId: 'pick-old', add: null }),
       settle: ({ status }) => status,
@@ -143,6 +146,7 @@ describe('ContestEntryPickService.changeEntryPick', () => {
       entryId: 'entry-1',
       sportEventId: 'event-1',
       contestSeasonSlotId: 'contest-slot-1',
+      pool: RosterPickPool.EVENT_FIELD,
       at: AT,
       decide,
       settle: () => ContestEntryStatus.DRAFT,
@@ -163,6 +167,7 @@ describe('ContestEntryPickService.changeEntryPick', () => {
       entryId: 'entry-1',
       sportEventId: 'event-1',
       contestSeasonSlotId: 'contest-slot-1',
+      pool: RosterPickPool.EVENT_FIELD,
       at: AT,
       decide: () => ({ removePickId: null, add: { sportEventParticipantId: 'sep-new', participantId: 'p-new', lineupSlot: 2 } }),
       settle: () => null,
@@ -176,7 +181,7 @@ describe('ContestEntryPickService.changeEntryPick', () => {
     const { writer } = fakeWriter({ entry: null });
     const { service } = serviceOver(writer);
 
-    await expect(service.changeEntryPick({ entryId: 'entry-gone', sportEventId: 'event-1', contestSeasonSlotId: 'contest-slot-1', at: AT, decide: () => null, settle: () => null }))
+    await expect(service.changeEntryPick({ entryId: 'entry-gone', sportEventId: 'event-1', contestSeasonSlotId: 'contest-slot-1', pool: RosterPickPool.EVENT_FIELD, at: AT, decide: () => null, settle: () => null }))
       .rejects.toBeInstanceOf(ContestEntryPickEntryMissingError);
     expect(writer.removePick).not.toHaveBeenCalled();
   });
@@ -186,7 +191,7 @@ describe('ContestEntryPickService.changeEntryPick', () => {
     writer.moveEntryStatus.mockResolvedValueOnce(null);
     const { service } = serviceOver(writer);
 
-    await expect(service.changeEntryPick({ entryId: 'entry-1', sportEventId: 'event-1', contestSeasonSlotId: 'contest-slot-1', at: AT, decide: () => null, settle: () => ContestEntryStatus.SUBMITTED }))
+    await expect(service.changeEntryPick({ entryId: 'entry-1', sportEventId: 'event-1', contestSeasonSlotId: 'contest-slot-1', pool: RosterPickPool.EVENT_FIELD, at: AT, decide: () => null, settle: () => ContestEntryStatus.SUBMITTED }))
       .rejects.toThrow('Entry entry-1 is not in a status its move to SUBMITTED starts from.');
   });
 });
@@ -197,7 +202,7 @@ describe('ContestEntryPickService.settleEntryEvent', () => {
     const { service } = serviceOver(writer);
     const settle = jest.fn(() => ContestEntryStatus.SUBMITTED);
 
-    const result = await service.settleEntryEvent({ entryId: 'entry-1', sportEventId: 'event-1', contestSeasonSlotId: 'contest-slot-1', at: AT, settle });
+    const result = await service.settleEntryEvent({ entryId: 'entry-1', sportEventId: 'event-1', contestSeasonSlotId: 'contest-slot-1', pool: RosterPickPool.EVENT_FIELD, at: AT, settle });
 
     expect(settle).toHaveBeenCalledWith({ picks: [heldPick], status: ContestEntryStatus.DRAFT });
     expect(result).toEqual({ picksChanged: false, status: ContestEntryStatus.SUBMITTED, submittedAt: AT, statusChanged: true });
@@ -212,7 +217,7 @@ describe('ContestEntryPickService.recordDraw', () => {
     fieldOrder: ['sep-a', 'sep-b', 'sep-c', 'sep-d'],
     entryOrder: ['entry-1', 'entry-2'],
     drawnByUserId: 'user-1',
-    pool: DrawPool.EVENT_FIELD,
+    pool: RosterPickPool.EVENT_FIELD,
     sportEventId: 'event-1',
     entries: [
       { entryId: 'entry-1', dealtIds: ['sep-a', 'sep-c'] },
@@ -235,7 +240,7 @@ describe('ContestEntryPickService.recordDraw', () => {
       entryOrder: ['entry-1', 'entry-2'],
       drawnByUserId: 'user-1',
       receiptsPendingContestSeasonSlotId: 'covered-slot-1',
-      pool: DrawPool.EVENT_FIELD,
+      pool: RosterPickPool.EVENT_FIELD,
       picks: [
         { entryId: 'entry-1', dealtId: 'sep-a', lineupSlot: 1, pickSequence: 1 },
         { entryId: 'entry-1', dealtId: 'sep-c', lineupSlot: 2, pickSequence: 3 },

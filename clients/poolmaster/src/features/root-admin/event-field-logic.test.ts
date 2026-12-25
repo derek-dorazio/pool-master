@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EVENT_FIELD_NUMERIC_VALIDATORS, eventFieldServerValue } from './event-field-patch';
 import { eventFieldColumnsShown, eventFieldRows, fieldValueSetBy } from './event-field-rows';
-import { participantCorrection, participantSchema, participantValuesOf, setsTierOrPrice } from './event-participant-form';
+import { participantCorrection, participantSchema, participantValuesOf } from './event-participant-form';
 import { fieldEntryFixture, participantFixture, tierFixture, valuationFixture } from './sport-test-fixtures';
 
 const TIERS = [tierFixture({ tierNumber: 1 }), tierFixture({ tierNumber: 2 })];
@@ -88,15 +88,5 @@ describe('the participant dialog\'s corrections', () => {
     expect(participantCorrection({ ...current, tierKey: 'TIER_2' }, current, moving, both))
       .toEqual({ sportEventParticipantId: 'a', tierKey: 'TIER_2' });
     expect(participantCorrection({ ...current, tierKey: '' }, current, moving, both)).toBeNull();
-  });
-
-  it('asks why only when a Save sets a tier or a price by hand, which opens an admin override', () => {
-    const row = entry('a', { valuation: valuationFixture({ sportEventTierId: 'tier-1', price: 900 }) });
-    const current = participantValuesOf(row, TIERS);
-
-    expect(setsTierOrPrice({ ...current, tierKey: 'TIER_2' }, current, both)).toBe(true);
-    expect(setsTierOrPrice({ ...current, price: '500' }, current, both)).toBe(true);
-    expect(setsTierOrPrice({ ...current, ranking: '3' }, current, both)).toBe(false);
-    expect(setsTierOrPrice({ ...current, tierKey: 'TIER_2' }, current, { tierAndPrice: false, orderValues: true })).toBe(false);
   });
 });

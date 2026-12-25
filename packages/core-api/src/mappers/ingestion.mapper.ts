@@ -87,6 +87,7 @@ export function toProviderLeagueDto(league: ProviderLeagueSettings): ProviderLea
     statCorrectionHours: league.statCorrectionHours,
     loadExpectations: league.loadExpectations.map(({ syncKind, expectedGapMinutes }) => ({ syncKind, expectedGapMinutes })),
     isEnabled: league.isEnabled,
+    pollRankCount: league.pollRankCount,
   };
 }
 
