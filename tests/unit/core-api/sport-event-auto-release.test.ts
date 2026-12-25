@@ -37,6 +37,7 @@ import { buildProviderMapping } from '../../factories';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { syncedBy } from '../../support/selected-mapping';
+import { RecordingCdnInvalidator } from '../../support/recording-cdn-invalidator';
 
 const NOW = new Date('2026-01-15T12:00:00.000Z');
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -56,7 +57,7 @@ function setup() {
     () => new Date(),
   );
   // The release job releases a draft; a root admin reads it (#3414).
-  const service = calledVia(new SportEventService({ ...eventOwnFacts(sportEvents), domainEvents: testDomainEvents(), derivations: recordingDerivations(), ...UNCONTENDED_SCOPE_LOCKS, unitOfWork: passThroughUnitOfWork,
+  const service = calledVia(new SportEventService({ ...eventOwnFacts(sportEvents), cdn: new RecordingCdnInvalidator(), domainEvents: testDomainEvents(), derivations: recordingDerivations(), ...UNCONTENDED_SCOPE_LOCKS, unitOfWork: passThroughUnitOfWork,
     sportEvents,
     sports: store.sportRepo(),
     templates: { findOfferedContestTypes: async () => new Map() },

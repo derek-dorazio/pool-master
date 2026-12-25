@@ -85,7 +85,7 @@ import {
 import { visitSubscribeUrl } from '../../packages/core-api/src/modules/email/email-events-routes';
 import { emailServiceInto } from '../support/email-service';
 import { snsSigner, TEST_TOPIC_ARN } from '../support/sns-messages';
-import { ProviderCode, SeasonCompetitionStatus } from '@poolmaster/shared/domain';
+import { ProviderCode, SeasonCompetitionStatus, seasonPhaseStatusOf } from '@poolmaster/shared/domain';
 import { TEST_BALLDONTLIE_WEBHOOK_SECRET } from '../support/balldontlie-webhooks';
 import { createContestNotices } from '../../packages/core-api/src/modules/notifications/wiring';
 import { createDueNotificationSweeps, createEntryReceipts, createSlotResettleNotices, DueNotificationKind, type DueNotifications } from '../../packages/core-api/src/modules/notifications';
@@ -672,7 +672,7 @@ export const integrationEmailConfig = (): EmailConfig => EMAIL_SETTINGS.defaults
 /** The event services over `integrationEventLifecycle`, for a test of the services themselves. */
 export function integrationSportEventServices(prisma: AppDatabase = getAppPrisma(), providers?: SportDataProviderLookup): SportEventServices {
   const domainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
-  return fedAsTheSyncJobs(prisma, createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventFieldCache, integrationEventDerivations(prisma, { domainEvents }), true, integrationBoxScoreScoring(prisma, domainEvents), integrationSlotResettles(prisma, { domainEvents }), new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK), integrationAdminLockTimes(prisma, domainEvents)));
+  return fedAsTheSyncJobs(prisma, createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventFieldCache, integrationEventDerivations(prisma, { domainEvents }), true, integrationBoxScoreScoring(prisma, domainEvents), integrationSlotResettles(prisma, { domainEvents }), new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK), integrationAdminLockTimes(prisma, domainEvents), cdn));
 }
 
 /**
@@ -1588,7 +1588,13 @@ async function settleMigrationSeasonStatuses(prisma: PrismaClient): Promise<void
   const statuses = integrationSeasonCompetitionStatuses();
   // Each move is a job's write, so each runs in a job's unit of work.
   for (const { id } of competitions) await asJobUnit(() => statuses.refreshCompetition(id));
-  for (const { id } of await prisma.sportLeagueSeasonPhase.findMany({ where: moved, select: { id: true } })) await asJobUnit(() => statuses.refreshPhase(id));
+  // A phase moves only with a competition of it (#3830): one whose competitions did not move is put
+  // back to the status its played competitions give it, by the owner's rule.
+  for (const phase of await prisma.sportLeagueSeasonPhase.findMany({
+    where: moved, select: { id: true, competitions: { where: { slots: { some: { isTestData: false } } }, select: { status: true } } },
+  })) {
+    await prisma.sportLeagueSeasonPhase.update({ where: { id: phase.id }, data: { status: seasonPhaseStatusOf(phase.competitions.map((competition) => competition.status)) } });
+  }
   await prisma.providerSyncFinding.deleteMany();
   await prisma.backgroundJob.deleteMany();
 }

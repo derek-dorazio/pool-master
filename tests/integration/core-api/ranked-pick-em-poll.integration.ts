@@ -32,6 +32,7 @@ import { cleanupTestData, getAppPrisma, getPrisma, integrationAdapters, integrat
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { rowLocksOver } from '../../support/lock-code';
 import { selectSyncProvider } from '../../support/league-sync';
+import { feedWrite } from '../../support/feed-bracket-load';
 
 // A ranked pick'em's weekly poll (#2165) against real Postgres: the poll size a league's feed
 // gives, a week's stored poll read by its event's field rows, and the week's tiebreaker game
@@ -77,14 +78,14 @@ async function week({ polled }: { polled: boolean }) {
   const fieldRow = (index: number) => expectDefined(rows.find((each) => each.participantId === teams[index]?.id), 'field row').id;
   const ids = [randomUUID(), randomUUID()];
   const kickoffs = [SATURDAY_NOON, SATURDAY_NIGHT];
-  await asWriteRoute(() => new PrismaSportEventRoundMatchRepository(getAppPrisma()).replaceBracket(event.id, ids.map((id, index) => ({
+  await asWriteRoute(() => new PrismaSportEventRoundMatchRepository(getAppPrisma()).replaceBracket(event.id, feedWrite(ids.map((id, index) => ({
     id, roundNumber: 1, matchNumber: index + 1,
     sides: [
       { sideNumber: 1, sportEventParticipantId: fieldRow(index * 2 + 1), homeAway: HomeAway.AWAY },
       { sideNumber: 2, sportEventParticipantId: fieldRow(index * 2), homeAway: HomeAway.HOME },
     ],
     isNeutralSite: false, scheduledDate: kickoffs[index] ?? null, scheduledDatePrecision: timedPrecisionOf(kickoffs[index] ?? null), advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null,
-  }))));
+  })))));
   // The Games and the week lock from their kickoffs, as the lock-time job a Game write queues locks them (#3078).
   await refreshEventLocks([event.id]);
   const games = await prisma.sportEventRoundMatchGame.findMany({ where: { sportEventId: event.id }, select: { id: true, sportEventRoundMatchId: true } });

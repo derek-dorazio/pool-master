@@ -59,6 +59,7 @@ import { enqueueOneReturning } from '../../support/enqueue-one';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 import { selectSyncProvider } from '../../support/league-sync';
 import { CLOSED_ON_DEFAULTS } from '../../support/points-profiles';
+import { feedWrite } from '../../support/feed-bracket-load';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -148,7 +149,7 @@ async function linkedBracket(sportOf: typeof Sport.BASKETBALL | typeof Sport.SOC
     { id: randomUUID(), roundNumber: 1, matchNumber: 2, sides: neutralSides(entryOf('Florida').id, entryOf('Auburn').id), isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: finalId, advancesToSideNumber: AWAY_SIDE, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null },
     { id: finalId, roundNumber: 2, matchNumber: 3, sides: neutralSides(null, null), isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null },
   ];
-  await asWriteRoute(() => matches.replaceBracket(event.id, bracket));
+  await asWriteRoute(() => matches.replaceBracket(event.id, feedWrite(bracket)));
   // Mapped directly here; the sync maps games itself, which the auto-linking test covers.
   if (mapGames) {
     await mapGameOne(event.id, 1, 1, 'g1');
@@ -616,9 +617,9 @@ describe('game scores from a provider', () => {
       await publish(externalId, gamesOf(teamId, [2]));
       const gameOneId = expectDefined((await getPrisma().sportEventRoundMatchGame.findFirst({ where: { sportEventRoundMatchId: semifinalId, gameNumber: 1 }, select: { id: true } })), 'game 1').id;
 
-      await asWriteRoute(() => matches.replaceBracket(event.id, bracket, [], { kept: [{ id: semifinalId, gameOneId, keepsKickoff: false }], droppedOverrideIds: [], droppedTiebreakerSlotIds: [] }));
+      await asWriteRoute(() => matches.replaceBracket(event.id, feedWrite(bracket), [], { kept: [{ id: semifinalId, gameOneId, keepsKickoff: false }], droppedOverrideIds: [], droppedTiebreakerSlotIds: [] }));
       const afterKeep = await seriesFindings(event.id);
-      await asWriteRoute(() => matches.replaceBracket(event.id, bracket));
+      await asWriteRoute(() => matches.replaceBracket(event.id, feedWrite(bracket)));
 
       expect(afterKeep).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.OPEN, sportEventRoundMatchId: semifinalId })]);
       expect(await seriesFindings(event.id)).toEqual([]);
