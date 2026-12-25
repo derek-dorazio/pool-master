@@ -1,6 +1,7 @@
 /**
  * The BALLDONTLIE soccer responses of a league read by matchweek, as far as PoolMaster reads them
- * (#1496, #3857): a season's matches, each numbered by its round, and the season's teams. The
+ * (#1496, #3857): a season's matches, each numbered by its round, the season's teams, and each
+ * team's roster (#3878). The
  * vendor serves every such league in one shape under its own paths, so one schema reads them all.
  *
  * Built the way `nfl-contract.ts` is: each schema names only the fields the adapter uses, with
@@ -50,10 +51,35 @@ export const soccerMatchListSchema = z.object({
   meta: balldontliePaginationSchema.optional(),
 });
 
+/** `SoccerPlayer`, as a roster entry names its player. */
+const soccerPlayerSchema = z.object({
+  id: z.number().int().optional(),
+  first_name: z.string().nullable().optional(),
+  last_name: z.string().nullable().optional(),
+});
+
+/**
+ * `SoccerRoster`, one team's player for a season (#3878): the position code a roster row's
+ * position is mapped from is `position_abbreviation`, and a player the team no longer lists as
+ * active is `is_active` false.
+ */
+const soccerRosterSchema = z.object({
+  team_id: z.number().int().optional(),
+  player: soccerPlayerSchema.optional(),
+  position_abbreviation: z.string().nullable().optional(),
+  is_active: z.boolean().optional(),
+});
+
+/** One team's roster: a single list, with no pages. */
+export const soccerRosterListSchema = z.object({
+  data: z.array(soccerRosterSchema),
+});
+
 /** A matchweek league's row of the endpoint table, as far as the shared reader asks it. */
 export interface SoccerMatchweekPaths {
   readonly games: string;
   readonly teams: string;
+  readonly rosters: string;
 }
 
 /**

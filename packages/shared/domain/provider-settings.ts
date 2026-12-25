@@ -51,6 +51,12 @@ export interface ProviderLeagueSettings {
   /** The expected gap between its loads, one per sync kind that has one, by sync kind (#3282). */
   loadExpectations: readonly ProviderLoadExpectation[];
   isEnabled: boolean;
+  /**
+   * Whether the provider lists the league's players, each with their team and position (#3878):
+   * a roster sync from it can find players. Set by migration for a feed's leagues; true for a
+   * league of a provider whose documents are loaded, which takes ROSTER documents.
+   */
+  listsPlayers: boolean;
   /** How many teams the league's weekly poll ranks (the AP Top 25: 25); null for a league that sends no poll (#2165). */
   pollRankCount: number | null;
 }

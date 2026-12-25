@@ -7,6 +7,8 @@ import type { ErrorDetailsArgs } from '@poolmaster/contract';
 import type { ClutchCardOfferingReader, ProviderSettingsRepository } from '@poolmaster/shared/db';
 import {
   changeTakesClutchCardAway,
+  CLUTCH_CARD_STATS_SYNC,
+  syncProviderOf,
   isConnectedProvider,
   TEST_DATA_PROVIDER,
   type ProviderLeagueSettings,
@@ -117,7 +119,12 @@ export class ProviderSettingsService {
    */
   private async assertNoClutchCardStranded(providerId: string): Promise<void> {
     const leagues = await this.deps.clutchCards.holdLeaguesReadingStatsFrom(providerId);
-    const stranded = leagues.filter((league) => league.unfinishedCount > 0 && changeTakesClutchCardAway(league, { statsProvider: { hasPlayerStats: false } }));
+    const stranded = leagues.filter((league) => {
+      const stats = syncProviderOf(league, CLUTCH_CARD_STATS_SYNC);
+      // Every league held reads its box scores from this provider, whose stats would be off after.
+      const syncs = stats === null ? [] : [{ syncKind: CLUTCH_CARD_STATS_SYNC, mapping: { ...stats, providerHasPlayerStats: false } }];
+      return league.unfinishedCount > 0 && changeTakesClutchCardAway(league, { syncs });
+    });
     if (stranded.length === 0) return;
     // Read once the leagues are held, so the refusal names the contests that held it back.
     const contests = await this.deps.clutchCards.findUnfinishedPlayerPickContests(stranded.map((league) => league.id));

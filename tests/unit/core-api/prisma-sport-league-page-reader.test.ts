@@ -79,7 +79,7 @@ describe('PrismaSportLeaguePageReader.readSyncFacts', () => {
 
     const mapping = {
       id: 'mapping-provider-league-pga', providerLeagueId: 'provider-league-pga', providerLeagueCode: 'pga', providerLeagueName: 'PGA TOUR',
-      providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerIsEnabled: true, providerHasPlayerStats: false, providerSyncStart: 'SCHEDULED', providerLeagueStatCorrectionHours: 120,
+      providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerIsEnabled: true, providerHasPlayerStats: false, providerLeagueListsPlayers: true, providerSyncStart: 'SCHEDULED', providerLeagueStatCorrectionHours: 120,
       syncProvider: { providerId: 'provider-bdl', providerLeagueId: 'provider-league-pga', name: 'BALLDONTLIE', startsOnLoad: false, namesOurKeys: false, loadExpectations: [{ syncKind: ProviderSyncKind.SCORES, expectedGapMinutes: 30 }] },
       syncProviderSwitch: { code: 'BALLDONTLIE', isEnabled: true, webhooksEnabled: false },
     };

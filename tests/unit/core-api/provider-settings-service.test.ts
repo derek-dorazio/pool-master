@@ -36,7 +36,7 @@ function rowsRepository(initial: ProviderSettings[]): ProviderSettingsRepository
       const row = rows.find((each) => each.id === providerId);
       if (row === undefined) return Promise.reject(new Error('The service reads the provider before it adds a league'));
       if (row.leagues.some((each) => each.code === league.code)) return Promise.resolve('CODE_TAKEN' as const);
-      const saved: ProviderLeagueSettings = { ...league, id: `league-${league.code}`, providerId, webhookEventSet: ProviderWebhookEventSet.NONE, loadExpectations: [], isEnabled: true, pollRankCount: league.pollRankCount ?? null };
+      const saved: ProviderLeagueSettings = { ...league, id: `league-${league.code}`, providerId, webhookEventSet: ProviderWebhookEventSet.NONE, loadExpectations: [], isEnabled: true, listsPlayers: true, pollRankCount: league.pollRankCount ?? null };
       rows = rows.map((each) => (each.id === providerId ? { ...each, leagues: [...each.leagues, saved] } : each));
       return Promise.resolve(saved);
     },
@@ -135,7 +135,10 @@ describe('ProviderSettingsService (#1997)', () => {
       platformScoringProfileId: 'scoring-1',
       platformRatingProfileId: 'rating-1',
       playerPlatformTierProfileId: 'tiers-1',
-      syncProviders: [{ syncKind: ProviderSyncKind.BOX_SCORES, mapping: { providerHasPlayerStats: hasPlayerStats } }],
+      syncProviders: [
+        { syncKind: ProviderSyncKind.ROSTER, mapping: { providerHasPlayerStats: hasPlayerStats, providerLeagueListsPlayers: true } },
+        { syncKind: ProviderSyncKind.BOX_SCORES, mapping: { providerHasPlayerStats: hasPlayerStats, providerLeagueListsPlayers: true } },
+      ],
       contests,
     });
     const withStats = () => [balldontlieTestProvider({ webhooksEnabled: false, hasPlayerStats: true })];
