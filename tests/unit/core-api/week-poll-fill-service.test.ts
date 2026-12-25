@@ -8,6 +8,7 @@ import {
   SeasonSlotStatus,
   StartPrecision,
   type AdminOverrideKey,
+  type AdminOverrideLockScope,
   type AdminOverrideScope,
   type AdminOverrideSeasonSlotLocation,
   type FactSource,
@@ -88,6 +89,7 @@ function fill({ slot = target(), pollRankCount = POLL_SIZE, stored = null, stand
     sportEvents: { countContests },
     overrides,
     entries: new AdminOverrideEntries({ overrides, scopeLocks: overrides }),
+    scopeLocks: { lockEach: async (kind: AdminOverrideLockScope, ids: readonly string[]) => { steps.push(`lock ${kind} ${ids.join(',')}`); } },
     findings: { resolveOfSeasonSlot: async (finding: { kind: ProviderSyncFindingKind; seasonSlotId: string }) => { resolved.push(finding); return 1; } },
     derivations,
     now: () => NOW,
@@ -191,16 +193,22 @@ describe('WeekPollFillService', () => {
     expect([none.cleared, none.written.length]).toEqual([[], 1]);
   });
 
-  it('clears a removed fill only after taking the week\'s ranked contests\' locks and reading the week again under them', async () => {
+  it('clears a removed fill only after taking the week\'s event lock, then its ranked contests\' locks, and reading the week again under them', async () => {
     const holding = fill({ stored: pollOf([1, 2, 3]) });
     await holding.service.writeByAdmin(WHERE, null);
-    expect(holding.steps).toEqual([`lock ranked contests of ${SEASON_ID}/${SLOT_ID}`, `read past removal at ${NOW.toISOString()}`, 'clear']);
+    expect(holding.steps).toEqual([`lock SPORT_EVENT ${EVENT_ID}`, `lock ranked contests of ${SEASON_ID}/${SLOT_ID}`, `read past removal at ${NOW.toISOString()}`, 'clear']);
   });
 
   it('refuses a removed fill\'s clear with 409 ADMIN_OVERRIDE_ACTION_NOT_OFFERED, keeping the poll, when an entry or a lock came on the week before its locks were taken', async () => {
     const entered = fill({ stored: pollOf([1, 2, 3]), pastRemoval: true });
     await expect(entered.service.writeByAdmin(WHERE, null)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED', statusCode: 409 });
     expect([entered.cleared, entered.derivations.calls]).toEqual([[], []]);
+  });
+
+  it('takes no event lock before the contests\' when the week has no event yet', async () => {
+    const eventless = fill({ slot: target({ sportEventId: null }), stored: pollOf([1, 2, 3]) });
+    await eventless.service.writeByAdmin(WHERE, null);
+    expect(eventless.steps).toEqual([`lock ranked contests of ${SEASON_ID}/${SLOT_ID}`, `read past removal at ${NOW.toISOString()}`, 'clear']);
   });
 
   it('counts the contests on the week\'s event for its Remove, the count its entry names', async () => {
