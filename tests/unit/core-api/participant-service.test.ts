@@ -97,16 +97,3 @@ describe('ParticipantService delete (#1400)', () => {
     await expect(service.delete('participant-9')).rejects.toMatchObject({ code: 'PARTICIPANT_NOT_FOUND', statusCode: 404 });
   });
 });
-
-describe('ParticipantService.bindProviderMapping on a test participant (#2096)', () => {
-  const SYNC_PROVIDER_ROW_ID = '6f1e9a52-3b7d-4c1a-9e2f-0d5b8a7c4e11';
-
-  it('refuses to bind a feed id to a test participant with 422 TEST_PARTICIPANT_FEED_ID, binding nothing', async () => {
-    const participants = fakeParticipantRepo({ findById: jest.fn().mockResolvedValue({ ...PARTICIPANT, isTestData: true }) });
-    const mappings = fakeParticipantProviderMappingRepo();
-    const service = calledVia(new ParticipantService(participants, mappings, testDomainEvents(), () => new Date(), noFactEntries(), fakeLogger()), ADMIN_ROUTES);
-
-    await expect(service.bindProviderMapping('participant-1', SYNC_PROVIDER_ROW_ID, 'player-41')).rejects.toMatchObject({ code: 'TEST_PARTICIPANT_FEED_ID', statusCode: 422 });
-    expect(mappings.bind).not.toHaveBeenCalled();
-  });
-});

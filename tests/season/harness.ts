@@ -9,7 +9,8 @@ import readline from 'node:readline';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createClient, createConfig, listActivity, loginUser, type Client } from '@poolmaster/contract/sdk';
+import { createClient, createConfig, listActivity, loginUser, type Client, type CreateContestData } from '@poolmaster/contract/sdk';
+import { noteCreatedContest } from './declared-setups';
 import { PrismaClient } from '@prisma/client';
 import { startSmtpSinkServer, type CapturedMail, type SmtpSinkServer } from '../support/smtp-sink';
 import { z } from 'zod';
@@ -157,6 +158,9 @@ export async function must<T>(call: Promise<{ data: T }>, what: string): Promise
   }
 }
 
+/** The create-contest route, as the SDK names it: each contest made there is held to `rows.ts`. */
+const CREATE_CONTEST_URL: CreateContestData['url'] = '/api/v1/leagues/{id}/contests/';
+
 /** How long a sign-in's access token is used before signing in again: under the app's token lifetime. */
 const SESSION_REFRESH_MS = 10 * 60 * 1000;
 
@@ -179,6 +183,10 @@ export async function signIn(baseUrl: string, identifier: string, password: stri
     }
     request.headers.set('Authorization', `Bearer ${session.tokens.accessToken}`);
     return request;
+  });
+  client.interceptors.response.use(async (response: Response, request: Request, options: { url: string; body?: unknown }) => {
+    if (request.method === 'POST' && options.url === CREATE_CONTEST_URL && response.status === 201) await noteCreatedContest(client, options.body);
+    return response;
   });
   return { client, userId: session.user.id };
 }

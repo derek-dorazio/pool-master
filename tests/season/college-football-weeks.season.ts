@@ -2,10 +2,10 @@
  * College football's regular-season weeks (test code, #2165): the vendor sends each week's games at
  * the week counted on across the season and each week's poll, and the events sync stores a week's
  * poll the first time it reads it whole. A ranked pick'em on week 1 takes picks only on the games of
- * the poll's ranked teams, a survivor runs over the last three weeks, and a week whose poll the vendor has
- * not published by its games is raised to the root admin until it arrives, or until the root admin
- * enters it: the vendor never publishes week 1's, and its ranked pick'em plays on the admin's poll
- * (#3898). Every game is played
+ * the poll's ranked teams, and so does a confidence pick'em beside it; a survivor runs over the last
+ * three weeks, and a week whose poll the vendor has not published by its games is raised to the root
+ * admin until it arrives, or until the root admin enters it: the vendor never publishes week 1's, and
+ * its ranked pick'em plays on the admin's poll (#3898). Every game is played
  * through the sync and the contests settle. See `season.season.ts` for what the suite proves and
  * `README.md` for how a run is built.
  */
@@ -129,6 +129,15 @@ test('college football\'s weekly poll is stored by the events sync or, where the
       expect(state.status).toBe('SUBMITTED');
     }
 
+    // A confidence pick'em on the same week, made once the commissioner confirms the straight-up one
+    // on its slots (#3468): the ranked game picked the same way, with its one confidence point.
+    const confidence = await contestFromSetup(commissioner, leagueId, league.id, 'ncaamf-pick-em-confidence', [eventOfWeek(PICK_EM_WEEK)], `${castLeague.name} Top 25 Confidence`, { confirmedSameFormatContestIds: [pickEm.id] });
+    const [confidenceSlot] = await coveredSlots(commissioner, confidence.id);
+    for (const [member, lean] of leans) {
+      const state = await pickSlot(member, confidence.id, await enter(member, confidence.id), confidenceSlot.contestSeasonSlotId, backingOf(lean), true);
+      expect([state.status, state.games.filter((game) => game.inSlate).map((game) => game.pick?.confidence)]).toEqual(['SUBMITTED', [1]]);
+    }
+
     // A survivor over weeks 12 to 14, picked the same way; in North the commissioner makes no pick in the middle week.
     const survivor = await contestFromSetup(commissioner, leagueId, league.id, 'ncaamf-survivor', SURVIVOR_WEEKS.map(eventOfWeek), `${castLeague.name} Survivor`);
     const survivorSlots = await coveredSlots(commissioner, survivor.id);
@@ -137,7 +146,7 @@ test('college football\'s weekly poll is stored by the events sync or, where the
       const entryId = await enter(member, survivor.id);
       for (const slot of survivorSlots.filter((each) => member !== skipper || each.key !== `WEEK_${String(SURVIVOR_WEEKS[1])}`)) await pickSlot(member, survivor.id, entryId, slot.contestSeasonSlotId, backingOf(lean), true);
     }
-    plays.push({ castLeague, pickEm, survivor, skipper });
+    plays.push({ castLeague, pickEm, confidence, survivor, skipper });
   }
 
   // The vendor brings every game forward to kick off now; every home side wins, the scores sync
@@ -151,9 +160,10 @@ test('college football\'s weekly poll is stored by the events sync or, where the
   expect(active.vendor.violations).toEqual([]);
   expect(active.vendor.failures).toEqual([]);
   expect(ofEvents(await openFindings(active.admin), eventIds).filter((finding) => finding.kind !== 'FIELD_HAS_NO_ORDER WARNING')).toEqual([]);
-  for (const { castLeague, pickEm, survivor, skipper } of plays) {
-    const winners = await settledWinners(castLeague, year, [pickEm.id, survivor.id], 60_000);
+  for (const { castLeague, pickEm, confidence, survivor, skipper } of plays) {
+    const winners = await settledWinners(castLeague, year, [pickEm.id, confidence.id, survivor.id], 60_000);
     expect(winners(pickEm.id)).toEqual(keysLeaning(castLeague, 'BEST'));
+    expect(winners(confidence.id)).toEqual(keysLeaning(castLeague, 'BEST'));
     expect(winners(survivor.id)).toEqual(keysLeaning(castLeague, 'BEST').filter((key) => key !== skipper?.key));
   }
 });

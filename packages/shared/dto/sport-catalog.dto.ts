@@ -11,6 +11,8 @@
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import {
+  CompetitionFieldSource,
+  EventGrouping,
   StartPrecision,
   AutoReleaseCheckOutcome,
   LeaguePhase,
@@ -561,6 +563,8 @@ const SportLeagueCompetitionDefinitionDtoSchema = z.object({
   code: z.string().describe('A readable key unique in the league, such as REGULAR or CFP. Screens show it until a display key exists; nothing parses it.'),
   orderIndex: z.number().int().min(1).describe('Its place among its phase\'s competitions, from 1.'),
   conferenceId: z.uuid().nullable().describe('The conference whose teams alone it places, one of the league\'s conferences (`GET /sport-leagues/{sportLeagueId}/conferences`); null for none. Only a POSTSEASON_CONFERENCE competition names one.'),
+  eventGrouping: z.enum(EventGrouping).describe('Whether its Season slots make one sport event (ONE_EVENT: a playoff, a soccer tournament) or one each (EVENT_PER_SLOT: a regular season\'s weeks, a tour\'s tournaments). Decides how many events the season import makes from the feed\'s games, and so what one contest can cover.'),
+  fieldSource: z.enum(CompetitionFieldSource).describe('Where its events\' field comes from. FEED: the feed\'s teams are the field. SEATS: the teams a root admin seats are, so the postseason waits for its seats before it is released (a conference tournament, the College Football Playoff).'),
   slots: z.array(SportLeagueSlotDefinitionDtoSchema).describe('In play order: weeks by number, then the knockout rounds to the final; tournaments by key until a Season dates them.'),
 }).describe('One competition of a phase (#2153): what the phase\'s slots are played as. No contest crosses competitions but a whole-Season one (SEASON coverage).');
 

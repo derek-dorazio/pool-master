@@ -156,7 +156,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
     schema: {
       tags: TAGS,
       summary: 'Remove a test slot',
-      description: 'Removes a test slot (QA only, #2075), all or nothing: the test event on it, the slot, and each test participant on that event\'s field that no other field holds; no other participant of the league. How a browser journey cleans up after itself. '
+      description: 'Removes a test slot (QA only, #2075), all or nothing: the test event on it and the slot; no participant of the league, whatever loaded it (#3871). How a browser journey cleans up after itself. '
         + '404 SEASON_SLOT_NOT_FOUND for a slot that is not the league\'s; 422 SEASON_SLOT_NOT_TEST for a slot the sync keeps; 409 EVENT_HAS_CONTESTS while a contest covers its event. Root admin only.',
       operationId: 'deleteTestSlot',
       params: {
@@ -525,7 +525,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
     schema: {
       tags: TAGS,
       summary: 'List a sport league\'s participants',
-      description: 'Who competes in the sport league (#1853), best rank first, unranked last, then by name. Never paged. A test participant is on no roster: listSportLeagueTestParticipants lists those.',
+      description: 'Who competes in the sport league (#1853), best rank first, unranked last, then by name. Never paged.',
       operationId: 'listSportLeagueParticipants',
       params: SPORT_LEAGUE_PARAMS,
       response: { 200: schemaRef('ParticipantListResponse'), ...errors(404) },

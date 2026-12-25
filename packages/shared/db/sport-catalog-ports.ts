@@ -572,11 +572,10 @@ export interface SportEventRepository {
   delete(id: string): Promise<void>;
   /**
    * Removes a test slot (#2075) in one transaction: its event (`sportEventId`, null when it has
-   * none) as `delete` does, the slot, and each test participant on that event's field that no other
-   * field holds. No other participant is touched. A synced slot is never removed. Returns how many
-   * test participants went.
+   * none) as `delete` does, and the slot. No participant is touched: a participant is the sport
+   * league's, whatever loaded it (#3871). A synced slot is never removed.
    */
-  deleteTestSlot(seasonSlotId: string, sportEventId: string | null): Promise<number>;
+  deleteTestSlot(seasonSlotId: string, sportEventId: string | null): Promise<void>;
   /** Event participants per event, for each id asked about (0 where none). */
   countParticipants(sportEventIds: readonly string[]): Promise<Map<string, number>>;
   /**

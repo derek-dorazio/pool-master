@@ -3665,6 +3665,24 @@
       "key": "unfedOnTestEvent",
       "now": 0,
       "reason": "retired by #3870"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "participant.isTestData",
+      "now": 0,
+      "reason": "retired by #3871"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "TEST_PARTICIPANT_FEED_ID",
+      "now": 0,
+      "reason": "retired by #3871"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "TestParticipantFeedIdError",
+      "now": 0,
+      "reason": "retired by #3871"
     }
   ]
 }

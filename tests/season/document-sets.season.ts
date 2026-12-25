@@ -4,14 +4,15 @@
  * `@poolmaster/test-data-documents`, with no document written here and no vendor. Each set's
  * league takes its syncs from the test data provider's league the set names, its events and fields
  * come in as the set's documents, moved by whole weeks to start ahead, and a run with nothing due
- * sends nothing. The first tournament is released, each cast league enters a contest on it, and
+ * sends nothing. The first tournament is released, each cast league enters a budget roster and a
+ * one-golfer draw on it, and
  * the set is played ahead through its own documents (`playedThrough`): they restate the
  * tournament's start as just past, so each contest goes live by its own lock, and its scores, once
  * due, are loaded and scored through the same sync as a vendor's and settle the contests (#3664). See `season.season.ts` for what the suite proves and
  * `README.md` for how a run is built.
  */
 import { join } from 'node:path';
-import { createProviderLeague, createTestDataProvider, getContest, getContestLeaderboard, listEventParticipants, listEvents, listProviders, releaseEvent, writeSportLeagueProviderIdentityMappings } from '@poolmaster/contract/sdk';
+import { createProviderLeague, createTestDataProvider, getContest, getContestLeaderboard, listEventParticipants, listEvents, listProviders, releaseEvent, runContestDraw, writeSportLeagueProviderIdentityMappings } from '@poolmaster/contract/sdk';
 import { scoreRankOf } from '@poolmaster/shared/domain';
 import { readDocumentSet, sendDocumentSet, SendOutcome, WEEK_MS, type DocumentSet, type SendRow } from '@poolmaster/test-data-documents';
 import { playedThrough } from '@poolmaster/test-data-documents/play';
@@ -22,7 +23,9 @@ import { SeasonRun } from './run';
 
 const SETS = join(__dirname, '..', '..', 'packages', 'test-data-documents', 'sets', 'golf-2026');
 const DAY_MS = 24 * 60 * 60 * 1000;
-const TIERED = 'golf-tiered-pick-6-all-count';
+/** The rosters each cast league plays: a budget roster whose every pick counts, and a one-golfer draw. */
+const BUDGET = 'golf-budget-pick-6-all-count';
+const DRAW = 'golf-random-draw-1';
 /** How long a contest is given to move once the documents say its tournament has started. */
 const LOCK_WAIT_MS = 60_000;
 /** A set spans about nine weeks; its Season covers that, the up to a week the move adds and some room. */
@@ -139,10 +142,14 @@ test('the PGA TOUR\'s committed test data set loads through the sender with its 
     const plays: Array<{ castLeague: CastLeague; contestId: string }> = [];
     for (const castLeague of cast) {
       const { commissioner: { client: commissioner }, leagueId, leans } = castLeague;
-      const contest = await contestFromSetup(commissioner, leagueId, league.id, TIERED, [opening.id], `${castLeague.name} ${set.manifest.providerLeague.code} ${TIERED}`);
+      const contest = await contestFromSetup(commissioner, leagueId, league.id, BUDGET, [opening.id], `${castLeague.name} ${set.manifest.providerLeague.code} ${BUDGET}`);
       const entrySlotId = await entrySlotOf(commissioner, contest.id);
       for (const [member, lean] of leans) await pickRoster(member, contest.id, await enter(member, contest.id), entrySlotId, lean);
       plays.push({ castLeague, contestId: contest.id });
+      const drawn = await contestFromSetup(commissioner, leagueId, league.id, DRAW, [opening.id], `${castLeague.name} ${set.manifest.providerLeague.code} ${DRAW}`);
+      for (const [member] of leans) await enter(member, drawn.id);
+      await must(runContestDraw({ client: commissioner, path: { contestId: drawn.id } }), `Run ${castLeague.name}'s draw`);
+      plays.push({ castLeague, contestId: drawn.id });
     }
     expect(await contestStatuses(plays)).toEqual(plays.map(() => 'OPEN'));
 

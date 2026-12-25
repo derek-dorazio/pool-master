@@ -132,7 +132,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
     const [league, phases, competitions, slots] = await Promise.all([
       this.prisma.sportLeague.findUnique({ where: { id: sportLeagueId }, select: { id: true } }),
       this.prisma.sportLeaguePhase.findMany({ where: { sportLeagueId }, select: { id: true, phase: true, isSynced: true } }),
-      this.prisma.sportLeagueCompetition.findMany({ where: { sportLeagueId }, select: { id: true, sportLeaguePhaseId: true, code: true, orderIndex: true, conferenceId: true } }),
+      this.prisma.sportLeagueCompetition.findMany({ where: { sportLeagueId }, select: { id: true, sportLeaguePhaseId: true, code: true, orderIndex: true, conferenceId: true, eventGrouping: true, fieldSource: true } }),
       this.prisma.sportLeagueCompetitionSlot.findMany({ where: { sportLeagueId }, select: SLOT_SELECT }),
     ]);
     if (league === null) return null;
@@ -295,8 +295,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
     const [league, participants, mappings, rosterRows] = await Promise.all([
       this.prisma.sportLeague.findUnique({ where: { id: sportLeagueId }, select: { id: true } }),
       this.prisma.participant.findMany({
-        // The league's roster: a test participant is on none (#2096).
-        where: { sportLeagueId, isTestData: false },
+        where: { sportLeagueId },
         select: { id: true, name: true, participantType: true, shortName: true, nationality: true, abbreviation: true, ranking: true, createdAt: true },
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
       }),
