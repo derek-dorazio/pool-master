@@ -181,6 +181,22 @@ describe('a Season\'s weekly polls in the events sync', () => {
     expect(written.map((each) => each.seasonSlotId)).toEqual(['week-6', 'week-7']);
   });
 
+  it('asks and writes the poll of a week whose event this run makes, before its games are placed, as a provider that syncs only on load needs, and raises no POLL_MISSING for a week whose games are not placed', async () => {
+    const { written, runOnce } = syncOver({ slots: [slot({ sportEventId: null, datedByGames: false })], answers: published('11') });
+
+    await runOnce();
+
+    expect(written.map((poll) => poll.seasonSlotId)).toEqual(['week-6']);
+  });
+
+  it('raises no POLL_MISSING for a week with no event or no placed games, however near its slot starts', async () => {
+    const { options, runOnce } = syncOver({ slots: [slot({ sportEventId: null, datedByGames: false })], answers: [{ place: WEEK_6, published: false }], now: LATE });
+
+    await runOnce();
+
+    expect(options.findings.raiseOfProvider).not.toHaveBeenCalled();
+  });
+
   it('reads nothing more for a league whose provider league ranks no poll', async () => {
     const { options, runOnce } = syncOver({ pollRankCount: null });
 

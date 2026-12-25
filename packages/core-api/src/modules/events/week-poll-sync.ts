@@ -126,7 +126,7 @@ export class WeekPollSync {
       const ranks = answer?.published === true ? pollRanksToStore(answer.ranks, pollRankCount) : [];
       return ranks.length === 0 ? [] : [{ week, ranks }];
     });
-    const participantOf = await this.participantsOf(providerRow.code, published);
+    const participantOf = await this.participantsOf(providerRow.code, sportLeagueId, published);
     // A poll with a team that maps no participant is held whole: its teams raise their finding.
     const unmapped = [...new Set(published.flatMap(({ ranks }) => ranks.map((rank) => rank.externalId)).filter((externalId) => !participantOf.has(externalId)))];
     if (unmapped.length > 0) await this.options.findings.raiseOfProvider(providerRow, unmapped.map((externalId) => ({
@@ -169,21 +169,23 @@ export class WeekPollSync {
     const notMissing = [...read.notWaitingSeasonSlotIds, ...read.ask.map((week) => week.seasonSlotId).filter((id) => !missingIds.has(id))];
     if (notMissing.length > 0) await this.options.findings.resolveSlotsOfProvider(providerRow, { kind: ProviderSyncFindingKind.POLL_MISSING, sportLeagueId, seasonSlotIds: notMissing });
     // The weeks' tiebreaker games follow the poll, under the Season lock the unit already holds.
-    const pollEvents = whole.filter(({ week }) => written.has(week.seasonSlotId)).map(({ week }) => week.sportEventId);
+    // A week whose event this run makes has no event id here; the event's own write derives its tiebreaker games.
+    const pollEvents = whole.filter(({ week }) => written.has(week.seasonSlotId)).flatMap(({ week }) => (week.sportEventId === null ? [] : [week.sportEventId]));
     if (pollEvents.length > 0) await this.options.derivations.afterWrite([...new Set(pollEvents)], [EventWrite.POLL_WRITTEN]);
-    if (missing.length > 0) await this.options.derivations.afterWrite([...new Set(missing.map((week) => week.sportEventId))], [EventWrite.POLL_MISSING]);
+    const missingEvents = missing.flatMap((week) => (week.sportEventId === null ? [] : [week.sportEventId]));
+    if (missingEvents.length > 0) await this.options.derivations.afterWrite([...new Set(missingEvents)], [EventWrite.POLL_MISSING]);
     return { rows };
   }
 
   /**
    * Our participants of the feed's team ids the published polls rank, in one read: the weeks are
-   * all of one Season, so of one sport league, which any of their events names.
+   * all of one Season, so of one sport league, read by the league since a week's event may be made
+   * by this run.
    */
-  private async participantsOf(providerCode: ProviderCode, published: readonly { week: WeekPollAsk; ranks: readonly { externalId: string }[] }[]): Promise<Map<string, string>> {
-    const [first] = published;
-    if (first === undefined) return new Map();
+  private async participantsOf(providerCode: ProviderCode, sportLeagueId: string, published: readonly { ranks: readonly { externalId: string }[] }[]): Promise<Map<string, string>> {
+    if (published.length === 0) return new Map();
     const externalIds = [...new Set(published.flatMap(({ ranks }) => ranks.map((rank) => rank.externalId)))];
-    const mappings = await this.options.mappings.findByProviderExternalIds(providerCode, { sportEventId: first.week.sportEventId }, externalIds);
+    const mappings = await this.options.mappings.findByProviderExternalIds(providerCode, { sportLeagueId }, externalIds);
     return new Map(mappings.map((mapping) => [mapping.externalId, mapping.participantId]));
   }
 

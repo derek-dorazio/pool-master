@@ -20,10 +20,13 @@ export function slotTakesPoll(slotKind: SlotKind, pollRankCount: number | null):
 /** A week the sync asks its provider for a poll: its Season slot, its event and the place the provider names it by. */
 export interface WeekPollAsk {
   seasonSlotId: string;
-  sportEventId: string;
+  /** The week's event; null while none is made, as on the run that makes it. */
+  sportEventId: string | null;
   place: ProviderPlace;
-  /** The week's first game's start, from its placed Games; null while none has one. */
+  /** The week's Season slot's start, the order weeks are asked in. */
   startsAt: Date | null;
+  /** The week's first game's start, from its placed Games; null while the week has no event or none is placed. */
+  firstGameStart: Date | null;
 }
 
 /** What the sync does about a Season's weeks' polls this run. */
@@ -36,10 +39,12 @@ export interface WeekPollPlan {
 
 /**
  * The weeks of a Season the events sync asks a poll for: those that take one (`slotTakesPoll`),
- * are still SCHEDULED, hold no stored poll (`polledSeasonSlotIds`), and have an event whose Games
- * are placed, by the place the league's provider names them by. A week with no event or no placed
- * Games is asked on a later run, once its games are placed. Any other week that takes a poll is not
- * waiting: it has its poll, or it has started or been cancelled.
+ * are still SCHEDULED and hold no stored poll (`polledSeasonSlotIds`), by the place the league's
+ * provider names them by. A poll is stored by its week's Season slot, so a week is asked before its
+ * event is made or its games are placed: a provider that syncs only when a document loads gives a
+ * week's poll on the one run that makes its event (#2165). Its poll counts as missing only once its
+ * games are placed (`firstGameStart`). Any other week that takes a poll is not waiting: it has its
+ * poll, or it has started or been cancelled.
  */
 export function weekPollPlan(
   slots: ReadonlyArray<Pick<SyncSeasonSlot, 'seasonSlotId' | 'slotKind' | 'status' | 'sportEventId' | 'datedByGames' | 'providerPlace' | 'startsAt'>>,
@@ -55,9 +60,10 @@ export function weekPollPlan(
       notWaitingSeasonSlotIds.push(slot.seasonSlotId);
       continue;
     }
-    if (slot.sportEventId === null || !slot.datedByGames || slot.providerPlace === null || asked.has(slot.seasonSlotId)) continue;
+    if (slot.providerPlace === null || asked.has(slot.seasonSlotId)) continue;
     asked.add(slot.seasonSlotId);
-    ask.push({ seasonSlotId: slot.seasonSlotId, sportEventId: slot.sportEventId, place: slot.providerPlace, startsAt: slot.startsAt });
+    const firstGameStart = slot.sportEventId !== null && slot.datedByGames ? slot.startsAt : null;
+    ask.push({ seasonSlotId: slot.seasonSlotId, sportEventId: slot.sportEventId, place: slot.providerPlace, startsAt: slot.startsAt, firstGameStart });
   }
   // Polls are published week by week, so the weeks are asked in start order (`WeekPollSync.read`).
   ask.sort((left, right) => (left.startsAt?.getTime() ?? Number.POSITIVE_INFINITY) - (right.startsAt?.getTime() ?? Number.POSITIVE_INFINITY));
@@ -66,7 +72,7 @@ export function weekPollPlan(
 
 /** The asked weeks still with no poll after this run whose poll counts as missing (`isPollOverdue`): each raises POLL_MISSING. */
 export function weeksMissingPoll(stillWaiting: readonly WeekPollAsk[], now: Date): WeekPollAsk[] {
-  return stillWaiting.filter((week) => isPollOverdue(week.startsAt, now));
+  return stillWaiting.filter((week) => isPollOverdue(week.firstGameStart, now));
 }
 
 /** A team's rank in a published poll, by the feed's own id for the team. */

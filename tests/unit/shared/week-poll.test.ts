@@ -19,7 +19,7 @@ describe('which weeks the events sync asks a poll for', () => {
   it('asks for a scheduled week with its games placed and no stored poll, by the place its provider names it by', () => {
     const plan = weekPollPlan([week('w6')], new Set(), 25);
 
-    expect(plan.ask).toEqual([{ seasonSlotId: 'w6', sportEventId: 'event-w6', place: weekPlace(6), startsAt: new Date('2025-10-04T16:00:00Z') }]);
+    expect(plan.ask).toEqual([{ seasonSlotId: 'w6', sportEventId: 'event-w6', place: weekPlace(6), startsAt: new Date('2025-10-04T16:00:00Z'), firstGameStart: new Date('2025-10-04T16:00:00Z') }]);
     expect(plan.notWaitingSeasonSlotIds).toEqual([]);
   });
 
@@ -39,10 +39,16 @@ describe('which weeks the events sync asks a poll for', () => {
     expect(weekPollPlan([week('w6', { status })], new Set(), 25)).toEqual({ ask: [], notWaitingSeasonSlotIds: ['w6'] });
   });
 
-  it('waits to ask for a week with no event, or with no Games placed yet, until a later run', () => {
+  it('asks for a week with no event, or with no Games placed yet, giving it no first game start, so its poll is stored by the run that makes its event and is not yet missing (#2165)', () => {
     const plan = weekPollPlan([week('no-event', { sportEventId: null }), week('no-games', { datedByGames: false })], new Set(), 25);
 
-    expect(plan).toEqual({ ask: [], notWaitingSeasonSlotIds: [] });
+    expect(plan.ask.map((each) => [each.seasonSlotId, each.firstGameStart])).toEqual([['no-event', null], ['no-games', null]]);
+  });
+
+  it('asks for the weeks in their Season slots\' start order', () => {
+    const plan = weekPollPlan([week('w7', { startsAt: new Date('2025-10-11T16:00:00Z') }), week('w6')], new Set(), 25);
+
+    expect(plan.ask.map((each) => each.seasonSlotId)).toEqual(['w6', 'w7']);
   });
 
   it('asks for a week once though it is listed twice', () => {
@@ -57,13 +63,13 @@ describe('which weeks the events sync asks a poll for', () => {
 });
 
 describe('which waiting weeks count as missing their poll', () => {
-  const waiting = (startsAt: string | null): WeekPollAsk => ({ seasonSlotId: 'w6', sportEventId: 'e6', place: weekPlace(6), startsAt: startsAt === null ? null : new Date(startsAt) });
+  const waiting = (firstGameStart: string | null): WeekPollAsk => ({ seasonSlotId: 'w6', sportEventId: 'e6', place: weekPlace(6), startsAt: new Date('2025-10-04T16:00:00Z'), firstGameStart: firstGameStart === null ? null : new Date(firstGameStart) });
 
   it('counts a week whose first game is within a day as missing its poll', () => {
     expect(weeksMissingPoll([waiting('2025-10-04T16:00:00Z')], new Date('2025-10-03T17:00:00Z'))).toHaveLength(1);
   });
 
-  it('does not count a week whose first game is more than a day away, or that has no start yet', () => {
+  it('does not count a week whose first game is more than a day away, or that has no game placed yet', () => {
     expect(weeksMissingPoll([waiting('2025-10-04T16:00:00Z'), waiting(null)], new Date('2025-10-03T15:00:00Z'))).toEqual([]);
   });
 });
