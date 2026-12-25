@@ -49,12 +49,12 @@ describe('LeagueEventReleaseDate', () => {
 
   it('opens a held draft\'s latest check, naming each check that failed by its display string', async () => {
     render(<LeagueEventReleaseDate event={event({
-      lastReleaseCheck: { checkedAt: '2027-01-04T18:00:00.000Z', outcome: 'HELD', failedChecks: ['SEEDS_PRESENT', 'CONTEST_SETUPS_ON'] },
+      lastReleaseCheck: { checkedAt: '2027-01-04T18:00:00.000Z', outcome: 'HELD', failedChecks: ['SEATS_FILLED', 'CONTEST_SETUPS_ON'] },
     })} />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Wild Card: latest release check' }));
 
-    expect(await screen.findByText('Every participant seeded, Contest template on failed')).toBeInTheDocument();
+    expect(await screen.findByText('Every bracket seat filled, Contest template on failed')).toBeInTheDocument();
   });
 
   it('says every check passed when the latest try found nothing holding it', async () => {

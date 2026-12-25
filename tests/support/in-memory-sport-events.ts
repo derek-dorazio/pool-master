@@ -1037,9 +1037,6 @@ export class InMemorySportEvents {
         scheduledRoundCount: this.roundRows.filter((round) => round.sportEventId === event.id).length,
         contestSetupCount: this.contestSetupCounts.get(event.sportLeagueId) ?? 1,
         rosterSetupCount: this.rosterSetupCounts.get(event.id) ?? 1,
-        unseededParticipantCount: event.pairsBySeed && !this.emptySeatCounts.has(event.id)
-          ? this.field.filter((row) => row.sportEventId === event.id && row.status === SportEventParticipantStatus.ACTIVE && row.seedNumber == null).length
-          : 0,
         emptySeatCount: this.emptySeatCounts.get(event.id) ?? null,
         unnamedSeedGroups: [],
         formatScored: event.format === null ? null : (this.scoredFormatsByLeague.get(event.sportLeagueId) ?? []).includes(event.format),

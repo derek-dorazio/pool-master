@@ -40,10 +40,6 @@ export interface ReleaseCheckInputs {
    * tiers or under a price cap, so with none (a bowl slate) the tier and price checks are left out.
    */
   rosterSetupCount: number;
-  /** Whether one of the event's slots pairs by seed (`pairingNeedsSeeds`). */
-  pairsBySeed: boolean;
-  /** Active field participants with no seed; read only for an unseated event. */
-  unseededParticipantCount: number;
   /** Seats of its Season's bracket that hold no team; null for an event whose slots have no seats. */
   emptySeatCount: number | null;
   /** Its seed groups that take a Season name and have none this Season (10h.2f), by the group's own name. */
@@ -78,18 +74,10 @@ export function evaluateReleaseChecks(inputs: ReleaseCheckInputs): ReleaseCheck[
   if (inputs.bracketBlockers !== null) {
     checks.push(check(ReleaseCheckKey.BRACKET_COMPLETE, inputs.bracketBlockers.length === 0, [...inputs.bracketBlockers]));
   }
-  // Seeds are judged once the field is known; an empty field is FIELD_LOADED's to report. A seated
-  // event's seeds are its seats' (#2182, 10h.2c.5), so SEATS_FILLED is its one seed check.
-  if (inputs.pairsBySeed && inputs.emptySeatCount === null && inputs.participantCount > 0) {
-    checks.push({
-      key: ReleaseCheckKey.SEEDS_PRESENT,
-      passed: inputs.unseededParticipantCount === 0,
-      value: inputs.unseededParticipantCount,
-      holds: windowedHold(inputs),
-    });
-  }
-  // Seats are judged once the field is known, as seeds are, and with them the Season's names of
-  // the groups that take one (10h.2f): a bracket is not ready while a region is unnamed.
+  // Seats are judged once the field is known (an empty field is FIELD_LOADED's to report), and with
+  // them the Season's names of the groups that take one (10h.2f): a bracket is not ready while a
+  // region is unnamed. A seated event's seeds are its seats' (#2182, 10h.2c.5), so this is the one
+  // seed check: every competition with a slot that pairs by seed has seats (the reference-data test).
   if (inputs.emptySeatCount !== null && inputs.participantCount > 0) {
     checks.push({
       key: ReleaseCheckKey.SEATS_FILLED,
@@ -104,7 +92,7 @@ export function evaluateReleaseChecks(inputs: ReleaseCheckInputs): ReleaseCheck[
 }
 
 /**
- * What missing seeds or empty seats hold (#2049, #2182): every release once the event is inside
+ * What empty seats hold (#2049, #2182): every release once the event is inside
  * its league's automatic release window; before then only a warning. A league with automatic
  * release off has no window, so it is warned only.
  */
@@ -142,8 +130,6 @@ export function describeFailedReleaseCheck(check: ReleaseCheck, participant: Spo
       return check.value === null ? ['its prices have not been assigned'] : [`${check.value} active participant(s) have no price`];
     case ReleaseCheckKey.BRACKET_COMPLETE:
       return check.value;
-    case ReleaseCheckKey.SEEDS_PRESENT:
-      return [`${check.value} active participant(s) have no seed`];
     case ReleaseCheckKey.SEATS_FILLED:
       return [
         ...(check.value.emptySeats > 0 ? [`${check.value.emptySeats} bracket seat(s) have no team`] : []),
