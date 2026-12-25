@@ -46,7 +46,7 @@ interface WeekPollSyncOptions {
   writer: PollRankWriter;
   findings: Pick<ProviderSyncFindingService, 'raiseOfProvider' | 'resolveSlotsOfProvider'>;
   /** The week's tiebreaker games, derived again in the same unit of work (#3111) once its poll is stored or found missing. */
-  derivations: Pick<EventDerivations, 'afterWrite'>;
+  derivations: Pick<EventDerivations, 'afterEachWrite'>;
   now: Clock;
 }
 
@@ -170,10 +170,14 @@ export class WeekPollSync {
     if (notMissing.length > 0) await this.options.findings.resolveSlotsOfProvider(providerRow, { kind: ProviderSyncFindingKind.POLL_MISSING, sportLeagueId, seasonSlotIds: notMissing });
     // The weeks' tiebreaker games follow the poll, under the Season lock the unit already holds.
     // A week whose event this run makes has no event id here, so nothing is derived for it now: its games are placed later (by the field sync), and that write's GAMES_CHANGED derives its tiebreaker games with the poll already stored.
+    // One derivation for both kinds of week: a second would take its events' locks after the first's status locks, last in the order.
     const pollEvents = whole.filter(({ week }) => written.has(week.seasonSlotId)).flatMap(({ week }) => (week.sportEventId === null ? [] : [week.sportEventId]));
-    if (pollEvents.length > 0) await this.options.derivations.afterWrite([...new Set(pollEvents)], [EventWrite.POLL_WRITTEN]);
     const missingEvents = missing.flatMap((week) => (week.sportEventId === null ? [] : [week.sportEventId]));
-    if (missingEvents.length > 0) await this.options.derivations.afterWrite([...new Set(missingEvents)], [EventWrite.POLL_MISSING]);
+    const changes = [
+      ...[...new Set(pollEvents)].map((sportEventId) => ({ sportEventId, wrote: [EventWrite.POLL_WRITTEN] })),
+      ...[...new Set(missingEvents)].map((sportEventId) => ({ sportEventId, wrote: [EventWrite.POLL_MISSING] })),
+    ];
+    if (changes.length > 0) await this.options.derivations.afterEachWrite(changes);
     return { rows };
   }
 
