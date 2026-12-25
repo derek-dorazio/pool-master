@@ -46,6 +46,7 @@ export interface PollRankReader {
    * Which of these Season slots a ranked pick'em (`rankedTopN` set) runs on that has locked by
    * `now` or holds an entry (#3898): a week whose poll its contests have been played or picked on,
    * so a root admin's poll fill there can no longer be removed. One read.
+   * Due: a ranked contest's covered slot lock passes (#3078): the lock is a time no status holds, and the week's poll fill stops being removable then.
    */
   findRankedWeeksPastRemoval(seasonSlotIds: readonly string[], now: Date): Promise<Set<string>>;
 }

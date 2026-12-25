@@ -448,6 +448,10 @@ export function weekPollInOrder(ranks: readonly WeekPollRank[]): WeekPollRank[] 
  * (#2165): a fill is held once written, and the feed's differing poll warns and is never written
  * over it. Written with the Season's slots, so its lock is the Season's. A poll is a full value:
  * its size is checked against the provider league's by the entry, as the sync's write cuts it.
+ * Full means every rank from 1 to the poll size is held, skipping only the ranks a tie takes up as a
+ * published poll does (1, 2, 2, 4): one row per team per week, a rank may repeat, so a tie at the
+ * last rank ranks more teams than the poll size. The committed week 6 set's poll has no tie; the
+ * rule is the AP poll's own ranking.
  */
 const weekPoll: AdminOverrideFactPolicy<readonly WeekPollRank[]> = {
   policy: AdminOverridePolicy.FILL,
@@ -458,7 +462,10 @@ const weekPoll: AdminOverrideFactPolicy<readonly WeekPollRank[]> = {
   equal: (a, b) => {
     if (a.length !== b.length) return false;
     const right = weekPollInOrder(b);
-    return weekPollInOrder(a).every((rank, index) => rank.participantId === right[index].participantId && rank.rank === right[index].rank);
+    return weekPollInOrder(a).every((rank, index) => {
+      const other = right[index];
+      return other !== undefined && rank.participantId === other.participantId && rank.rank === other.rank;
+    });
   },
   toStored: (value) => weekPollInOrder(value).map(({ participantId, rank }) => ({ participantId, rank })),
   fromStored: (stored, overrideId) => readStored(storedWeekPoll, AdminOverrideFact.WEEK_POLL, stored, overrideId),

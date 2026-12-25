@@ -496,7 +496,8 @@ export function createAdminOverrideFactReads(deps: AdminOverrideFactReadDeps): A
       },
       // A week's poll settles nothing: contests settle on results.
       settledSlotsOf: settlesNothing,
-      // A fill's removal ends once a ranked contest on the week has locked or been entered (the #3898 verdict): its poll was played on.
+      // A fill's removal ends once a ranked contest on the week has locked or holds an entry (the #3898 verdict): its poll was played on.
+      // The verdict's "holds a pick" is read as "holds an entry": a ranked week takes no pick until its poll is stored, so an entry is play's first sign.
       removalsEndedOf: async (overrides) => {
         const ended = await deps.polls.findRankedWeeksPastRemoval(overrides.map(({ where }) => where.seasonSlotId), deps.now());
         return new Set(overrides.flatMap(({ id, where }) => (ended.has(where.seasonSlotId) ? [id] : [])));

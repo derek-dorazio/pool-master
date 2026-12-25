@@ -68,7 +68,7 @@ export interface WeekPollFillServiceDeps {
 }
 
 /** A refusal of a poll's own shape, before anything is read: a team twice, or a rank outside the poll. */
-export function weekPollShapeRefusal(ranks: readonly WeekPollRank[], pollRankCount: number): SportEventError | null {
+function weekPollShapeRefusal(ranks: readonly WeekPollRank[], pollRankCount: number): SportEventError | null {
   const teams = new Set(ranks.map((rank) => rank.participantId));
   if (teams.size !== ranks.length) return new SportEventError('The poll ranks a team twice.', 'WEEK_POLL_TEAM_TWICE', 400);
   if (ranks.some((rank) => rank.rank < 1 || rank.rank > pollRankCount)) {
@@ -76,6 +76,15 @@ export function weekPollShapeRefusal(ranks: readonly WeekPollRank[], pollRankCou
   }
   // Teams the poll ties share a rank, so a whole poll ranks at least as many teams as it has ranks.
   if (ranks.length < pollRankCount) return new SportEventError(`The poll ranks ${pollRankCount} teams; ${ranks.length} were given.`, 'WEEK_POLL_INCOMPLETE', 400);
+  // A tie skips the ranks its teams take up, as a published poll ranks them (1, 2, 2, 4): each team's
+  // rank is one more than the teams ranked ahead of it, unless it shares the rank of the team before it.
+  let before: number | null = null;
+  for (const [index, { rank }] of weekPollInOrder(ranks).entries()) {
+    if (rank !== before && rank !== index + 1) {
+      return new SportEventError(`The poll's rank ${rank} follows ${index} teams, so it should be ${index + 1} or a tie.`, 'WEEK_POLL_INCOMPLETE', 400);
+    }
+    before = rank;
+  }
   return null;
 }
 

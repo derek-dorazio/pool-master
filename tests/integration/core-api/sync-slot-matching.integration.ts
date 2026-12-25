@@ -1048,6 +1048,8 @@ describe('The events sync asks for each week\'s poll (#2165)', () => {
       ['a team ranked twice', 400, 'WEEK_POLL_TEAM_TWICE', (ranks: Array<{ participantId: string; rank: number }>) => [...ranks.slice(0, 24), { participantId: ranks[0].participantId, rank: 25 }]],
       ['a rank past the poll\'s 25', 400, 'WEEK_POLL_RANK_OUT_OF_RANGE', (ranks: Array<{ participantId: string; rank: number }>) => [...ranks.slice(0, 24), { participantId: ranks[24].participantId, rank: 26 }]],
       ['fewer teams than the poll ranks', 400, 'WEEK_POLL_INCOMPLETE', (ranks: Array<{ participantId: string; rank: number }>) => ranks.slice(0, 24)],
+      ['a rank no tie takes up left out (1, 2, 4)', 400, 'WEEK_POLL_INCOMPLETE', (ranks: Array<{ participantId: string; rank: number }>) => ranks.map((rank) => (rank.rank === 3 ? { ...rank, rank: 4 } : rank))],
+      ['a tie that does not skip the rank its teams take up (1, 2, 2, 3)', 400, 'WEEK_POLL_INCOMPLETE', (ranks: Array<{ participantId: string; rank: number }>) => ranks.map((rank) => (rank.rank > 2 ? { ...rank, rank: rank.rank - 1 } : rank))],
       ['a team of another league', 422, 'WEEK_POLL_TEAM_NOT_IN_LEAGUE', (ranks: Array<{ participantId: string; rank: number }>) => [...ranks.slice(0, 24), { participantId: randomUUID(), rank: 25 }]],
     ])('refuses a poll with %s, answering %i %s and storing nothing', async (_case, statusCode, code, ranksOf) => {
       const week = await missingPoll();
@@ -1057,6 +1059,41 @@ describe('The events sync asks for each week\'s poll (#2165)', () => {
       expect(refused.statusCode).toBe(statusCode);
       expect(zErrorEnvelope.parse(refused.json()).error.code).toBe(code);
       expect(await week.stored()).toEqual([]);
+    });
+
+    it('refuses a poll for a week once it is under way with 409 WEEK_POLL_NOT_SCHEDULED, storing nothing', async () => {
+      const week = await missingPoll();
+      await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: week.seasonSlotId }, data: { status: SeasonSlotStatus.IN_PROGRESS } });
+
+      const refused = await week.enter();
+
+      expect(refused.statusCode).toBe(409);
+      expect(zErrorEnvelope.parse(refused.json()).error.code).toBe('WEEK_POLL_NOT_SCHEDULED');
+      expect(await week.stored()).toEqual([]);
+    });
+
+    it('refuses to preview or enter a poll for a league whose feed sends no weekly poll, with 422 WEEK_POLL_NOT_SENT', async () => {
+      const { league, slotIdOf } = await footballLeague([{ place: WEEK_1, weekNumber: 1 }]);
+      const admin = await createTestUser({ isRootAdmin: true });
+      const url = `/api/v1/events/season-slots/${expectDefined(slotIdOf(WEEK_1))}/poll`;
+      const team = await getPrisma().participant.create({ data: { sportLeagueId: league.id, name: 'Unpolled', participantType: 'TEAM' } });
+
+      const preview = await getApp().inject({ method: 'GET', url, headers: withoutJsonBodyHeaders(admin.headers) });
+      const entry = await getApp().inject({ method: 'PUT', url, headers: admin.headers, payload: { ranks: [{ participantId: team.id, rank: 1 }], note: 'No poll here.' } });
+
+      for (const refused of [preview, entry]) {
+        expect(refused.statusCode).toBe(422);
+        expect(zErrorEnvelope.parse(refused.json()).error.code).toBe('WEEK_POLL_NOT_SENT');
+      }
+    });
+
+    it('accepts a tie that skips the ranks its teams take up, as a published poll ranks them (1, 2, 2, 4)', async () => {
+      const week = await missingPoll();
+
+      const entered = await week.enter({ ranks: week.ranks.map((rank) => (rank.rank === 3 ? { ...rank, rank: 2 } : rank)) });
+
+      expect(entered.statusCode).toBe(200);
+      expect(await week.stored()).toHaveLength(25);
     });
 
     it('accepts teams the poll ties sharing a rank, so 26 teams rank 1 to 25', async () => {

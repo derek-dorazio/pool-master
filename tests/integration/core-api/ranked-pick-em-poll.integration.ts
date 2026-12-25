@@ -261,6 +261,26 @@ describe('PrismaPollRankWriter.writeWeekPolls (#2165)', () => {
   });
 });
 
+describe('PrismaPollRankWriter.clearWeekPoll (#3898)', () => {
+  const ranksOf = (seasonSlotId: string) => getPrisma().sportLeagueSeasonCompetitionSlotPollRank.findMany({
+    where: { seasonSlotId }, select: { participantId: true, rank: true }, orderBy: [{ rank: 'asc' }, { participantId: 'asc' }],
+  });
+
+  it('[leaves-others] deletes every rank of the week\'s poll and leaves another week\'s poll as it was', async () => {
+    const cleared = await week({ polled: true });
+    const other = await week({ polled: true });
+    await cleared.storePoll([[0, 1], [1, 2], [2, 2]]);
+    await other.storePoll([[0, 1], [1, 2]]);
+    const othersBefore = await ranksOf(other.seasonSlotId);
+
+    await asWriteRoute(() => new PrismaPollRankWriter(getAppPrisma()).clearWeekPoll(cleared.seasonSlotId));
+
+    expect(await ranksOf(cleared.seasonSlotId)).toEqual([]);
+    expect(await ranksOf(other.seasonSlotId)).toEqual(othersBefore);
+    expect(othersBefore).toHaveLength(2);
+  });
+});
+
 describe('a polled week\'s tiebreaker game', () => {
   it('is not chosen while the week\'s poll is awaited, and is then the latest game with a ranked team', async () => {
     const { event, gameOf, slot, storePoll } = await week({ polled: true });

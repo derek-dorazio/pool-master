@@ -6,6 +6,7 @@ import type { UnfinishedRankedContest, PollRankReader, WeekPollWrite } from '@po
 import { kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
 import { ProviderSyncKind, type SeasonSlotPoll, UNFINISHED_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import type { RepositoryClient } from '../core/repository-client';
+import { slotLockedWhere } from './prisma-lock';
 
 export class PrismaPollRankReader implements PollRankReader {
   constructor(private readonly prisma: RepositoryClient) {}
@@ -111,7 +112,7 @@ export class PrismaPollRankReader implements PollRankReader {
       where: {
         sportLeagueSeasonCompetitionSlotId: { in: [...new Set(seasonSlotIds)] },
         contest: { configuration: { is: { rulesConfiguration: { pickEm: { is: { rankedTopN: { not: null } } } } } } },
-        OR: [{ entrySlots: { some: {} } }, { seasonSlot: { locksAt: { lte: now } } }],
+        OR: [{ entrySlots: { some: {} } }, { seasonSlot: slotLockedWhere(now) }],
       },
       select: { sportLeagueSeasonCompetitionSlotId: true },
       distinct: ['sportLeagueSeasonCompetitionSlotId'],
