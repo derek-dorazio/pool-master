@@ -3578,6 +3578,60 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "EplReader",
+      "now": 0,
+      "reason": "retired by #3857"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "EPL_MATCHES_ENDPOINT",
+      "now": 0,
+      "reason": "retired by #3857"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toEplGamesEvent",
+      "now": 0,
+      "reason": "retired by #3857"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toEplSeasonEvents",
+      "now": 0,
+      "reason": "retired by #3857"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toEplTeamParticipant",
+      "now": 0,
+      "reason": "retired by #3857"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toEplFieldParticipants",
+      "now": 0,
+      "reason": "retired by #3857"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toEplScheduledGames",
+      "now": 0,
+      "reason": "retired by #3857"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toEplGameScoreUpdates",
+      "now": 0,
+      "reason": "retired by #3857"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "eplMatchStart",
+      "now": 0,
+      "reason": "retired by #3857"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "DrawPool",
       "now": 0,
       "reason": "retired by #3075"

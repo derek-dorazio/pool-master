@@ -27,7 +27,7 @@ import { documentedPathsOf, feedShapeDifferences, feedShapeOf, newerVersionsOf }
 
 const API = 'https://api.balldontlie.io';
 /** The vendor documents, by the name each is published under. */
-const DOCUMENTS = ['pga', 'nfl', 'ncaaf', 'ncaab', 'ncaaw', 'nba', 'nhl', 'mlb', 'wnba', 'epl', 'fifa', 'f1'] as const;
+const DOCUMENTS = ['pga', 'nfl', 'ncaaf', 'ncaab', 'ncaaw', 'nba', 'nhl', 'mlb', 'wnba', 'epl', 'mls', 'fifa', 'f1'] as const;
 const FIXTURE_DIR = resolve(import.meta.dirname, '../../../tests/fixtures/balldontlie');
 
 const { values } = parseArgs({

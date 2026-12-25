@@ -29,6 +29,8 @@ export const BALLDONTLIE_PATHS = {
   mlb: { games: '/mlb/v1/games', teams: '/mlb/v1/teams', activePlayers: '/mlb/v1/players/active', stats: '/mlb/v1/stats' },
   // poolmaster-allow-league-name: the vendor's Premier League endpoints, under the provider league code
   epl: { games: '/epl/v2/matches', teams: '/epl/v2/teams', stats: '/epl/v2/player_match_stats' },
+  // poolmaster-allow-league-name: the vendor's MLS endpoints, under the provider league code
+  mls: { games: '/mls/v1/matches', teams: '/mls/v1/teams', stats: '/mls/v1/player_match_stats' },
   // poolmaster-allow-league-name: the vendor's World Cup endpoints, under the provider league code
   worldcup: { games: '/fifa/worldcup/v1/matches', teams: '/fifa/worldcup/v1/teams', standings: '/fifa/worldcup/v1/group_standings', stats: '/fifa/worldcup/v1/player_match_stats' },
   // poolmaster-allow-league-name: the vendor's Formula 1 endpoints, under the provider league code
