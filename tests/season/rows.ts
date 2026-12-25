@@ -422,6 +422,8 @@ export const ROWS: Readonly<Record<string, RowPlays>> = {
       { league: 'world-cup', templateKey: 'world-cup-full-tournament-budget-pick-4' },
       { league: 'world-cup', templateKey: 'world-cup-full-tournament-survivor' },
       { league: 'world-cup', templateKey: 'world-cup-full-tournament-tiered-pick-4' },
+      { league: 'world-cup', templateKey: 'world-cup-budget-pick-4' },
+      { league: 'world-cup', templateKey: 'world-cup-tiered-pick-4' },
       { league: 'world-cup', templateKey: 'world-cup-matchday-pick-em-straight-up' },
       { league: 'world-cup', templateKey: 'world-cup-random-draw-doubling' },
     ],
@@ -445,6 +447,8 @@ export interface PendingSetup extends PlayedSetup {
  * shrinks.
  */
 export const PENDING: readonly PendingSetup[] = [
+  // College football's ranked confidence pick'em on its regular-season weeks (#2165): no row plays it yet.
+  { league: 'ncaamf', templateKey: 'ncaamf-pick-em-confidence', ticket: 2165 },
   // A soccer Clutch Card comes with a soccer roster read and box scores (#3878).
   ...['world-cup-clutch-card-final', 'world-cup-clutch-card-semifinals'].map((templateKey) => ({ league: 'world-cup', templateKey, ticket: 3878 })),
 ];
