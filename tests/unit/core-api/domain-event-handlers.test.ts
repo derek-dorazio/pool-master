@@ -6,7 +6,7 @@ import {
   DomainEvents,
   type ContestEntrySlotStatusChanged,
   type ContestStatusChanged,
-  type DomainEvent,
+  type WriterDomainEvent,
   type DomainEventHandler,
   type DomainEventHandlerContext,
   type DomainEventHandlerMap,
@@ -1177,7 +1177,7 @@ describe('what follows a correction to a settled slot (#3060)', () => {
 
 describe('The event pages\' clear, one handler over the changes the pages show (#3884)', () => {
   /** One change of each kind an event page shows, as its writer says it. */
-  const shown: readonly DomainEvent[] = [
+  const shown: readonly WriterDomainEvent[] = [
     { type: DomainEventType.SPORT_EVENTS_CREATED, sportEventIds: ['event-1', 'event-2'] },
     { type: DomainEventType.SPORT_EVENT_DETAILS_CHANGED, sportEventId: 'event-1' },
     rescheduled(SportEventStatus.SCHEDULED),
@@ -1208,11 +1208,11 @@ describe('The event pages\' clear, one handler over the changes the pages show (
     }
   });
 
-  it('queues no clear for a change no page shows, such as a game\'s result', async () => {
+  it('queues no clear for a change no page shows, such as a contest\'s status or an entry\'s week', async () => {
     const { events } = domainEvents();
 
-    expect(clearsOf((await events.collect(resultsChanged)).jobs)).toEqual([]);
-    expect(clearsOf((await events.collect(gameDecided)).jobs)).toEqual([]);
+    expect(clearsOf((await events.collect(contestChanged([ContestStatus.OPEN], ContestStatus.ACTIVE))).jobs)).toEqual([]);
+    expect(clearsOf((await events.collect(weekStatusChanged(ContestEntryStatus.DRAFT, ContestEntryStatus.SUBMITTED))).jobs)).toEqual([]);
   });
 
   it('queues one clear for many changes in one unit of work, as a sync that moves many events and slots does', async () => {

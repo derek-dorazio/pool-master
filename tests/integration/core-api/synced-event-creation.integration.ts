@@ -4,7 +4,7 @@ import { ProviderSeasonScheduleReader } from '../../../packages/core-api/src/mod
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, EventNameSetBy, BackgroundJobType, CompetitionFormat, ContestEventChangeKind, EmailSubjectKind, ProviderCode, ProviderSyncFindingKind, ProviderSyncKind, Sport, ProviderEventIdKind, SyncWriteDisposition, SyncWriteSubject, StartPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, EventNameSetBy, BackgroundJobType, CompetitionFormat, ContestEventChangeKind, EmailSubjectKind, ProviderCode, ProviderSyncFindingKind, ProviderSyncKind, Sport, ProviderEventIdKind, SyncWriteDisposition, SyncWriteSubject, StartPrecision, JobTrigger } from '@poolmaster/shared/domain';
 import { PrismaBackgroundJobRepository, PrismaEmailMessageRepository, PrismaProviderSyncRunRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
@@ -215,6 +215,23 @@ describe('Synced event creation', () => {
     cdn.reset();
     await scheduler.runSweep();
     expect(cdn.paths()).toEqual([]);
+  });
+
+  it('CLEAR_EVENT_PAGES job [run-twice]: a second run of the clear a moved event queued clears the pages again and writes nothing (#3884)', async () => {
+    await golfLeague();
+    const feed = { shiftDays: 0, name: undefined as string | undefined };
+    const { scheduler, cdn } = buildScheduler(feed);
+    await scheduler.runSweep();
+    feed.shiftDays = 7;
+    cdn.reset();
+    await scheduler.runSweep();
+    expect(cdn.paths()).toEqual([PublicReadPath.EVENT_PAGES]);
+    cdn.reset();
+    const handler = clearEventPagesJobHandler(cdn);
+    const again = { jobId: 'clear-event-pages-again', attempt: 2, renewLease: async () => true, trigger: JobTrigger.SYSTEM };
+
+    await expect(expectSecondRunWritesNothing(async () => (await handler.fetch({}, again))())).resolves.toEqual({ changedCount: 1 });
+    expect(cdn.calls).toEqual([[PublicReadPath.EVENT_PAGES]]);
   });
 
   it('clears the public event pages at the CDN on a sweep that moves an event\'s slot dates, and on one that only renames it, and clears nothing on a sweep that changes nothing (#3884)', async () => {

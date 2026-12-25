@@ -259,7 +259,8 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     /** The job, as the runner runs it. */
     const slotDates = () => {
       const prisma = getAppPrisma();
-      return new SeasonSlotDatesService({ seasons: new PrismaSportLeagueSeasonRepository(prisma), domainEvents: testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }), overrides: integrationAdapters(prisma).adminOverrides, findings: integrationSyncFindings(prisma), now: () => new Date() });
+      // The dates job runs it in the app; its moved dates queue the event pages' clear (#3884).
+      return calledVia(new SeasonSlotDatesService({ seasons: new PrismaSportLeagueSeasonRepository(prisma), domainEvents: testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }), overrides: integrationAdapters(prisma).adminOverrides, findings: integrationSyncFindings(prisma), now: () => new Date() }), viaJobUnit);
     };
 
     /** The derivation a write of the event's games runs in its own unit (#3117). */
