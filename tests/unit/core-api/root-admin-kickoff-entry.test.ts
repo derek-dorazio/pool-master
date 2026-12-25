@@ -138,16 +138,22 @@ describe('RootAdminKickoffEntry', () => {
     expect([fed, own].flatMap(({ updateMatch, opened, closed }) => [updateMatch.mock.calls.length, opened.length, closed.length])).toEqual([0, 0, 0, 0, 0, 0]);
   });
 
-  it('refuses a test event with 409 GAME_KICKOFF_TEST_EVENT, no such event with 404 EVENT_NOT_FOUND, and a Game not in the event with 404, writing nothing', async () => {
+  it('opens the same fill on a test event no provider feeds as on a synced one', async () => {
     const test = entry({ isTest: true });
+
+    await test.kickoffEntry.enter(EVENT_ID, test.gameOneId, KICKOFF, ADMIN);
+
+    expect(test.opened).toHaveLength(1);
+  });
+
+  it('refuses no such event with 404 EVENT_NOT_FOUND, and a Game not in the event with 404, writing nothing', async () => {
     const missing = entry({ isTest: null });
     const synced = entry();
 
-    await expect(test.kickoffEntry.enter(EVENT_ID, test.gameOneId, KICKOFF, ADMIN)).rejects.toMatchObject({ code: 'GAME_KICKOFF_TEST_EVENT', statusCode: 409 });
     await expect(missing.kickoffEntry.enter(EVENT_ID, missing.gameOneId, KICKOFF, ADMIN)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
     await expect(synced.kickoffEntry.enter(EVENT_ID, 'no-such-game', KICKOFF, ADMIN)).rejects.toBeInstanceOf(SportEventError);
     await expect(synced.kickoffEntry.enter(EVENT_ID, 'no-such-game', KICKOFF, ADMIN)).rejects.toMatchObject({ code: 'GAME_KICKOFF_GAME_NOT_FOUND', statusCode: 404 });
 
-    expect([test, missing, synced].flatMap(({ updateMatch, applySync, opened }) => [updateMatch.mock.calls.length, applySync.mock.calls.length, opened.length])).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    expect([missing, synced].flatMap(({ updateMatch, applySync, opened }) => [updateMatch.mock.calls.length, applySync.mock.calls.length, opened.length])).toEqual([0, 0, 0, 0, 0, 0]);
   });
 });

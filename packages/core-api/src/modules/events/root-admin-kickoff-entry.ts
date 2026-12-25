@@ -1,5 +1,5 @@
 /**
- * RootAdminKickoffEntry — a root admin's kickoff for a synced Game whose feed has not sent one, or
+ * RootAdminKickoffEntry — a root admin's kickoff for a Game whose feed has not sent one, or
  * has sent its day only (#3066, #3281; rules/domain-model-conventions-rules.md §17 *A fed value and
  * an admin's override*). A kickoff is a fill-only fact: the kickoff is written through its owner
  * (`gameKickoffOf`: the Match for Game 1, the Game itself for a later game of a series), with the
@@ -7,17 +7,17 @@
  * `AdminOverride` on the Game records whose it is and why, in the same unit of work. The sync keeps
  * the admin's kickoff where the feed sends none or a day only; the feed's first timed kickoff
  * replaces it and closes the override (`decideAutoWrite`). A kickoff the feed sent with its time is
- * the feed's, and a test event's kickoffs are set in its bracket, so both are refused.
+ * the feed's, so it is refused. A test event takes the same entry (#3870).
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, SportEventRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
-import { AdminOverrideFact, gameKickoffWithPrecisionOf, StartPrecision, takesHandTestData, type FactSource, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, gameKickoffWithPrecisionOf, StartPrecision, type FactSource, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { writeAdminGameKickoff, type GameKickoffWriterDeps } from './game-kickoff-writer';
 import { SportEventError } from './errors';
-import { handEntryStateOf } from './test-data-source';
+import { handEntryStateOf } from './admin-entry-source';
 
 const KICKOFF = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_KICKOFF];
 
@@ -36,15 +36,12 @@ export class RootAdminKickoffEntry {
   /**
    * Sets the Game's kickoff to `kickoff`, a time of day (DATE_TIME), as the admin's fill. Entering
    * another kickoff replaces the standing entry with a new one. 404 EVENT_NOT_FOUND for no such
-   * event, 404 GAME_KICKOFF_GAME_NOT_FOUND for a Game not in it; 409 GAME_KICKOFF_TEST_EVENT for a
-   * test event no provider feeds; 409 GAME_KICKOFF_FED when the feed sent the Game's kickoff with its time; 409
+   * event, 404 GAME_KICKOFF_GAME_NOT_FOUND for a Game not in it; 409 GAME_KICKOFF_FED when the feed sent the Game's kickoff with its time; 409
    * ADMIN_OVERRIDE_SAME_AS_FEED for the kickoff the Game already has. Returns the bracket.
    */
   async enter(sportEventId: string, gameId: string, kickoff: Date, source: Extract<FactSource, { kind: 'ADMIN' }>): Promise<SportEventRoundMatch[]> {
-    // A test event no provider feeds keeps its own kickoffs, set in its bracket; on every fed event, a test event loaded as documents too, the entry is an override (#3290).
-    if (takesHandTestData(await handEntryStateOf(this.deps.sportEvents, sportEventId), KICKOFF.syncKinds)) {
-      throw new SportEventError(`Sport event ${sportEventId} is a test event no provider feeds: set its kickoffs in its bracket.`, 'GAME_KICKOFF_TEST_EVENT', 409);
-    }
+    // The same entry on every event, a test event loaded as documents too (#3290, #3870).
+    await handEntryStateOf(this.deps.sportEvents, sportEventId);
     // The event's lock first, before the kickoff is read (#3501): the field sync's write waits for the entry, or the entry for it.
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.GAME_KICKOFF], { sportEventId });
     const matches = await this.deps.matches.findBySportEvent(sportEventId);

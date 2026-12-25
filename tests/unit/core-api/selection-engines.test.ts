@@ -1,5 +1,5 @@
 import { TEST_SCORING } from '../../support/scoring-fixtures';
-import { ContestType, isRosterContestType, membersPick, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { ContestType, TemplateCoverageMode, isRosterContestType, membersPick, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type { ContestConfiguration } from '@poolmaster/shared/domain';
 import { budgetPickSelectionEngine } from '../../../packages/core-api/src/modules/selections/selection-engines/budget-pick';
 import { randomDrawSelectionEngine } from '../../../packages/core-api/src/modules/selections/selection-engines/random-draw';
@@ -38,6 +38,7 @@ function configuration(overrides: Partial<ContestConfiguration> = {}): ContestCo
   return {
     id: 'config-1',
     templateId: 'template-1',
+    coverageMode: TemplateCoverageMode.ONE_SLOT,
     tiebreaker: null,
     scoring: TEST_SCORING,
     rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 },

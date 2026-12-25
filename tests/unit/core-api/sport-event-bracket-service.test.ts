@@ -2,7 +2,7 @@ import { feedLoad } from '../../support/feed-bracket-load';
 import { randomUUID } from 'node:crypto';
 import { calledVia, viaAdmin, adminStart } from '../../support/in-memory-background-jobs';
 import { bracketInput, editInput, homeAwayOf, MatchSide, sideNumberOfMatchSide, sideOneSpread, type HomeAwayBracketInput, withHomeAway } from '../../support/match-sides';
-import { TEST_DATA_SOURCE } from '../../support/fed-facts';
+import { ADMIN_SOURCE } from '../../support/fed-facts';
 import { testDomainEvents } from '../../support/domain-events';
 import { expect, jest } from '@jest/globals';
 import type { ContestRepository } from '@poolmaster/shared/db';
@@ -308,7 +308,7 @@ describe('SportEventBracketService.updateMatch', () => {
     context.store.events[0].status = SportEventStatus.SCHEDULED;
     const tipOff = new Date('2027-03-18T19:10:00.000Z');
 
-    const match = await context.service.updateMatch(context.event.id, { roundNumber: 1, matchNumber: 1 }, editInput({ kickoff: { scheduled: { at: tipOff, precision: StartPrecision.DATE_TIME }, source: TEST_DATA_SOURCE }, isNeutralSite: false }));
+    const match = await context.service.updateMatch(context.event.id, { roundNumber: 1, matchNumber: 1 }, editInput({ kickoff: { scheduled: { at: tipOff, precision: StartPrecision.DATE_TIME }, source: ADMIN_SOURCE }, isNeutralSite: false }));
 
     expect([match.scheduledDate, matchIsNeutralSite(match)]).toEqual([tipOff, false]);
     expect(homeAwayOf(match).homeSportEventParticipantId).toBe(context.duke.id);
@@ -321,8 +321,8 @@ describe('SportEventBracketService.updateMatch', () => {
     const tipOff = new Date('2027-03-18T19:10:00.000Z');
 
     await context.service.updateMatch(context.event.id, { roundNumber: 1, matchNumber: 1 }, editInput({ isNeutralSite: false }));
-    await context.service.updateMatch(context.event.id, { roundNumber: 1, matchNumber: 1 }, editInput({ kickoff: { scheduled: { at: tipOff, precision: StartPrecision.DATE_TIME }, source: TEST_DATA_SOURCE } }));
-    await context.service.updateMatch(context.event.id, { roundNumber: 1, matchNumber: 1 }, editInput({ kickoff: { scheduled: { at: tipOff, precision: StartPrecision.DATE_TIME }, source: TEST_DATA_SOURCE } }));
+    await context.service.updateMatch(context.event.id, { roundNumber: 1, matchNumber: 1 }, editInput({ kickoff: { scheduled: { at: tipOff, precision: StartPrecision.DATE_TIME }, source: ADMIN_SOURCE } }));
+    await context.service.updateMatch(context.event.id, { roundNumber: 1, matchNumber: 1 }, editInput({ kickoff: { scheduled: { at: tipOff, precision: StartPrecision.DATE_TIME }, source: ADMIN_SOURCE } }));
 
     expect(context.reminderRechecks.mock.calls).toEqual([[{ sportEventId: context.event.id }, NOW]]);
   });
@@ -397,7 +397,7 @@ describe('SportEventBracketService.updateMatch', () => {
     await expect(context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(-4)))
       .rejects.toMatchObject({ code: 'MATCH_SPREAD_LOCKED', statusCode: 409 });
     const tipOff = new Date('2027-03-18T19:10:00.000Z');
-    const moved = await context.service.updateMatch(context.event.id, { roundNumber: 1, matchNumber: 1 }, editInput({ kickoff: { scheduled: { at: tipOff, precision: StartPrecision.DATE_TIME }, source: TEST_DATA_SOURCE } }));
+    const moved = await context.service.updateMatch(context.event.id, { roundNumber: 1, matchNumber: 1 }, editInput({ kickoff: { scheduled: { at: tipOff, precision: StartPrecision.DATE_TIME }, source: ADMIN_SOURCE } }));
     expect([homeAwayOf(moved).homeSpread, moved.scheduledDate]).toEqual([-3, tipOff]);
   });
 

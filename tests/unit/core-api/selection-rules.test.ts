@@ -1,6 +1,6 @@
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportEventSlots } from '../../support/sport-play';
-import { SelectionStatus, ContestType, Sport, isPredictionContestType, isRosterContestType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { SelectionStatus, ContestType, TemplateCoverageMode, Sport, isPredictionContestType, isRosterContestType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type {
   Contest,
   ContestConfiguration,
@@ -50,6 +50,7 @@ function configuration(overrides: Partial<ContestConfiguration> = {}): ContestCo
   return {
     id: 'config-1',
     templateId: 'template-1',
+    coverageMode: TemplateCoverageMode.ONE_SLOT,
     tiebreaker: null,
     scoring: TEST_SCORING,
     rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 },

@@ -97,6 +97,12 @@ export const ROWS: Readonly<Record<string, RowPlays>> = {
       { league: 'ncaamf', templateKey: 'conference-championships-squares' },
     ],
   },
+  'college-football-weeks.season.ts': {
+    setups: [
+      { league: 'ncaamf', templateKey: 'ncaamf-pick-em-straight-up' },
+      { league: 'ncaamf', templateKey: 'ncaamf-survivor' },
+    ],
+  },
   'conference-tournaments.season.ts': {
     setups: [
       { league: 'ncaamb', templateKey: 'acc-tournament-bracket-doubling' },
@@ -259,7 +265,7 @@ export const ROWS: Readonly<Record<string, RowPlays>> = {
     sets: [
       { folder: 'american-football-2025-cfp/ncaamf' },
       { folder: 'american-football-2026-nfl-playoffs/nfl' },
-      { folder: 'soccer-2025-mls-cup-playoffs/mls' },
+      { folder: 'soccer-2025-mls/mls' },
       { folder: 'soccer-2025-nwsl-playoffs/nwsl' },
     ],
   },
@@ -369,6 +375,8 @@ export const ROWS: Readonly<Record<string, RowPlays>> = {
     setups: [
       { league: 'epl', templateKey: 'premier-league-pick-em-straight-up' },
       { league: 'epl', templateKey: 'premier-league-survivor' },
+      { league: 'mls', templateKey: 'mls-pick-em-straight-up' },
+      { league: 'mls', templateKey: 'mls-survivor' },
     ],
   },
   'split-documents-slate.season.ts': {
@@ -411,7 +419,9 @@ export const ROWS: Readonly<Record<string, RowPlays>> = {
       { league: 'world-cup', templateKey: 'world-cup-full-tournament-pick-em-straight-up' },
       { league: 'world-cup', templateKey: 'world-cup-full-tournament-random-draw-doubling' },
       { league: 'world-cup', templateKey: 'world-cup-full-tournament-random-draw-straight-up' },
+      { league: 'world-cup', templateKey: 'world-cup-full-tournament-budget-pick-4' },
       { league: 'world-cup', templateKey: 'world-cup-full-tournament-survivor' },
+      { league: 'world-cup', templateKey: 'world-cup-full-tournament-tiered-pick-4' },
       { league: 'world-cup', templateKey: 'world-cup-matchday-pick-em-straight-up' },
       { league: 'world-cup', templateKey: 'world-cup-random-draw-doubling' },
     ],
@@ -435,11 +445,7 @@ export interface PendingSetup extends PlayedSetup {
  * shrinks.
  */
 export const PENDING: readonly PendingSetup[] = [
-  // College football's regular-season weeks (#2165): weekly pick'em, ranked, and survivor.
-  ...['ncaamf-pick-em-straight-up', 'ncaamf-pick-em-confidence', 'ncaamf-survivor'].map((templateKey) => ({ league: 'ncaamf', templateKey, ticket: 2165 })),
-  // The World Cup's whole-tournament tiered and budget contests come with their Season-team
-  // valuation (#3075); a soccer Clutch Card with a soccer roster read and box scores (#3878).
-  ...['world-cup-tiered-pick-4', 'world-cup-budget-pick-4'].map((templateKey) => ({ league: 'world-cup', templateKey, ticket: 3075 })),
+  // A soccer Clutch Card comes with a soccer roster read and box scores (#3878).
   ...['world-cup-clutch-card-final', 'world-cup-clutch-card-semifinals'].map((templateKey) => ({ league: 'world-cup', templateKey, ticket: 3878 })),
 ];
 

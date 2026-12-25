@@ -16,7 +16,7 @@
  * result with Zod and persists it through the event's scoring family.
  */
 
-import type { ProviderCode, ProviderDateSpan, ProviderEventScope, ProviderLeagueRow, ProviderLeagueWithProvider, ProviderSeasonType, ProviderTimedStart, SeasonScheduleState, Sport, StartWithPrecision } from '@poolmaster/shared/domain';
+import type { ProviderCode, ProviderDateSpan, ProviderEventScope, ProviderLeagueRow, ProviderLeagueWithProvider, ProviderPlace, ProviderSeasonType, ProviderTimedStart, ProviderWeekPoll, SeasonScheduleState, Sport, StartWithPrecision } from '@poolmaster/shared/domain';
 import type { LiveScoreResult, ProviderEvent, ProviderEventDetail, ProviderParticipant, ProviderPlayerGameStats, ProviderRegularSeasonGame, ProviderRosterPlayer } from '@poolmaster/shared/dto';
 import { JobErrorType } from '@poolmaster/shared/domain';
 
@@ -111,6 +111,15 @@ export interface SportDataProvider {
    * Errors as the events read.
    */
   getTimedStarts?(sport: Sport, codes: readonly string[], options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<ProviderTimedStart[]>;
+
+  /**
+   * The weekly poll the provider has published for some weeks of one provider league's Season
+   * (#2165), by the places it names their Season slots by: one answer per place asked, the poll's
+   * ranks by the feed's own team ids, or `published: false` for a week with none yet. The events
+   * sync decides which weeks to ask for (`weekPollPlan`); the adapter only answers. A failed or
+   * refused read throws, as the events read does, and is never answered as no poll.
+   */
+  getWeekPolls?(sport: Sport, places: readonly ProviderPlace[], options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<ProviderWeekPoll[]>;
 
   getRegularSeasonGames?(sport: Sport, span: ProviderDateSpan, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<ProviderRegularSeasonGame[]>;
 

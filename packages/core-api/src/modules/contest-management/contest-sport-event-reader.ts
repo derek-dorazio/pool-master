@@ -22,6 +22,7 @@ import { ContestCutoffKind, cutoffTiming, isSlotFieldDecided } from '../contests
 import { knockoutSeeds } from '../scoring-families/head-to-head/score-team';
 import { BatchedRead, batchedByIds, batchedByKey, withReads } from '../../core/batched-read';
 import type { ContestOpeningReader } from './contest-opening';
+import type { EventGames, SlotGameCounts } from './event-games';
 import type { ContestCreateSportEventReader, ContestCreateSportEventState } from './service';
 
 /** A game with a team still to be decided. */
@@ -85,6 +86,16 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
    */
   const coveredGames = (games: readonly SportEventRoundMatch[], coverage: ContestRoundCoverage | null) =>
     games.filter((match) => match.status !== MatchStatus.CANCELLED && (coverage === null || coversMatchRound(coverage, match)));
+  /** An event's played games as the week-by-week checks count them (`EventGames`): by slot definition, and its opening round's undecided ones. */
+  const eventGamesOf = (played: readonly SportEventRoundMatch[]): EventGames => {
+    const openingRound = openingRoundNumber(played);
+    const bySlotDefinition = new Map<string, SlotGameCounts>();
+    for (const match of played) {
+      const counts = bySlotDefinition.get(match.slot.slotDefinitionId) ?? { games: 0, withoutSpread: 0 };
+      bySlotDefinition.set(match.slot.slotDefinitionId, { games: counts.games + 1, withoutSpread: counts.withoutSpread + (matchSpread(match) === null ? 1 : 0) });
+    }
+    return { bySlotDefinition, undecidedOpeningRound: played.filter((match) => match.roundNumber === openingRound && isUndecided(match)).length };
+  };
   /** Each event's games, from one read of every event's (#3738); an event with none maps to an empty list. */
   const gamesOfEvents = async (sportEventIds: readonly string[]): Promise<Map<string, SportEventRoundMatch[]>> => {
     const byEvent = new Map<string, SportEventRoundMatch[]>(sportEventIds.map((sportEventId) => [sportEventId, []]));
@@ -137,18 +148,9 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
       }
       return prices;
     },
-    countEventGames: async (sportEventIds, coverage) => {
+    countEventGames: async (sportEventIds) => {
       const gamesOf = await gamesOfEvents(sportEventIds);
-      return new Map(sportEventIds.map((sportEventId) => {
-        const played = coveredGames(gamesOf.get(sportEventId) ?? [], null);
-        const covered = coverage === null ? played : coveredGames(played, coverage);
-        const openingRound = openingRoundNumber(played);
-        return [sportEventId, {
-          games: covered.length,
-          undecidedOpeningRound: played.filter((match) => match.roundNumber === openingRound && isUndecided(match)).length,
-          withoutSpread: covered.filter((match) => matchSpread(match) === null).length,
-        }] as const;
-      }));
+      return new Map(sportEventIds.map((sportEventId) => [sportEventId, eventGamesOf(coveredGames(gamesOf.get(sportEventId) ?? [], null))] as const));
     },
     findBracketProblems: bracketProblemsOf,
     isSlotFieldDecided: async (sportEventId, seasonSlotId) => isSlotFieldDecided(await matches.findBySportEvent(sportEventId), seasonSlotId),
@@ -224,8 +226,15 @@ export function createBatchedContestOpeningReader({ sportEvents, field, tiers, v
     const problems = await reader.findKnockoutProblems([...new Set(sportEventIds)]);
     return sportEventIds.map((sportEventId) => problems.get(sportEventId) ?? null);
   });
+  // The week-by-week setups' game counts, likewise asked one event at a time and read together (#3851).
+  const eventGames = new BatchedRead<string, EventGames | null>(async (sportEventIds) => {
+    const counted = await reader.countEventGames([...new Set(sportEventIds)]);
+    return sportEventIds.map((sportEventId) => counted.get(sportEventId) ?? null);
+  });
   return {
     ...reader,
+    countEventGames: async (sportEventIds) => new Map((await Promise.all(sportEventIds.map(async (sportEventId) => [sportEventId, await eventGames.load(sportEventId)] as const)))
+      .flatMap(([sportEventId, games]) => (games === null ? [] : [[sportEventId, games] as const]))),
     findBracketProblems: async (sportEventIds) => new Map(await Promise.all(sportEventIds.map(async (sportEventId) => [sportEventId, await bracketProblems.load(sportEventId)] as const))),
     findKnockoutProblems: async (sportEventIds) => new Map(await Promise.all(sportEventIds.map(async (sportEventId) => [sportEventId, await knockoutProblems.load(sportEventId)] as const))),
     nextSquaresLock: async (sportEvent, now) => {

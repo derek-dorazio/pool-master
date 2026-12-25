@@ -267,7 +267,7 @@ describe('Sport and SportLeague repositories', () => {
 
     expect(provider).toMatchObject({ name: 'BALLDONTLIE', baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 5, webhooksEnabled: true, isEnabled: true });
     expect(provider).not.toHaveProperty('priority');
-    expect(provider.leagues.map((league) => league.code)).toEqual(['epl', 'f1', 'mlb', 'nba', 'ncaab', 'ncaaf', 'ncaaw', 'nfl', 'nhl', 'pga', 'wnba', 'worldcup']);
+    expect(provider.leagues.map((league) => league.code)).toEqual(['epl', 'f1', 'mlb', 'mls', 'nba', 'ncaab', 'ncaaf', 'ncaaw', 'nfl', 'nhl', 'pga', 'wnba', 'worldcup']);
     expect(provider.leagues.find((league) => league.code === 'mlb')).toEqual({ code: 'mlb', typicalGameMinutes: 180, quietAfterMinutes: 210 });
   });
 
@@ -987,6 +987,20 @@ describe('ParticipantRepository — reads and writes', () => {
       providerId: randomUUID(), participantType: 'INDIVIDUAL', externalId: 'feed-x', participantId: participant.id, sportLeagueId: participant.sportLeagueId, mappedAt: new Date(),
     })).resolves.toBeNull();
     await expect(mappings.findByParticipant(participant.id)).resolves.toEqual([]);
+  });
+
+  it('PrismaParticipantProviderMappingRepository.findByProviderExternalIds: [by-league] by a sport league, finds the provider ids asked for of that league\'s own participants only, though another league has the same feed id (#2165)', async () => {
+    const sport = await golfSport();
+    const mappings = eachCallAsWriteRoute(new PrismaParticipantProviderMappingRepository(getAppPrisma()), ['bind']);
+    const [mine, unasked] = [await createParticipant(sport.id, 'Polled'), await createParticipant(sport.id, 'Not asked')];
+    const other = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: 'Other polled league', championshipYear: 2026 });
+    const elsewhere = await createLeagueParticipant(other.id, 'Polled elsewhere');
+    const mappedAt = new Date('2026-05-01T00:00:00.000Z');
+    await mappings.bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'poll-1', participantId: mine.id, sportLeagueId: mine.sportLeagueId, mappedAt });
+    await mappings.bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'poll-2', participantId: unasked.id, sportLeagueId: unasked.sportLeagueId, mappedAt });
+    await mappings.bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'poll-1', participantId: elsewhere.id, sportLeagueId: other.id, mappedAt });
+
+    await expect(mappings.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportLeagueId: mine.sportLeagueId }, ['poll-1'])).resolves.toEqual([expect.objectContaining({ participantId: mine.id, externalId: 'poll-1' })]);
   });
 
   it('reads no provider identities when asked about no external ids, though the provider has some', async () => {

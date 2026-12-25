@@ -465,6 +465,35 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     expect(await prisma.adminOverride.findMany({ where: { enteredByUserId: admin.user.id, status: 'OPEN' }, select: { fact: true } })).toEqual([{ fact: AdminOverrideFact.EVENT_VENUE }]);
   });
 
+  it('make a root admin\'s round on a test event loaded as documents, entered before any scores document states it, a FILL with the note; the scores document then states the round in full, which replaces the fill as any fed event\'s does, closing it as stated and raising ADMIN_FILL_REPLACED against it (#3870)', async () => {
+    const prisma = getPrisma();
+    const admin = await createTestUser({ isRootAdmin: true });
+    const providerLeague = await documentLeague(admin.headers);
+    const league = await syncedLeague(providerLeague.code, ProviderCode.POOLMASTER);
+    const [syncedSlot] = await syncSlotsFor(prisma, { sportLeagueId: league.sportLeagueId, sportLeagueProviderMappingId: league.sportLeagueProviderMappingId, place: vendor('the-open'), seasonIds: [league.sportLeagueSeasonId] });
+    const { sportLeagueCompetitionSlotId: slotDefinitionId } = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: expectDefined(syncedSlot, 'the synced slot') }, select: { sportLeagueCompetitionSlotId: true } });
+    const made = await post(`/api/v1/sport-leagues/${league.sportLeagueId}/test-slots`, { slotDefinitionId, label: 'Test open', start: { at: new Date(Date.now() + 10 * DAY).toISOString(), precision: 'DATE_TIME' }, end: { at: new Date(Date.now() + 13 * DAY).toISOString(), precision: 'DATE_TIME' } }, admin.headers);
+    const testSlotId = made.json<{ slot: { id: string } }>().slot.id;
+    const documents = tournamentDocuments(providerLeague.code, `open-${randomUUID().slice(0, 8)}`, testSlotId);
+    await load(documents.events, admin.headers);
+    await load(documents.field, admin.headers);
+    const { sportEventId } = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportLeagueSeasonCompetitionSlotId: testSlotId }, select: { sportEventId: true } });
+    await prisma.sportEvent.update({ where: { id: sportEventId }, data: { status: SportEventStatus.SCHEDULED } });
+    const ada = await prisma.sportEventParticipant.findFirstOrThrow({ where: { sportEventId, participant: { name: 'Ada Stone' } }, select: { id: true } });
+    const adaRound = async () => (await leftIn(league.sportLeagueId)).scores.find((row) => row.name === 'Ada Stone')?.score;
+
+    const filled = await runningEveryBackgroundJob(() => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${sportEventId}/rounds/1/golf-scores/${ada.id}`, headers: admin.headers, payload: { strokes: 68, scoreToPar: -4, note: 'The card was signed for 68.' } }));
+    expect(filled.statusCode).toBe(200);
+    const [fill] = await prisma.adminOverride.findMany({ where: { enteredByUserId: admin.user.id }, select: { id: true, fact: true, kind: true, status: true, note: true } });
+    expect(fill).toEqual({ id: expect.any(String), fact: AdminOverrideFact.STROKE_PLAY_ROUND, kind: AdminOverrideKind.FILL, status: 'OPEN', note: 'The card was signed for 68.' });
+
+    // The scores document states Ada's round in full (70): a fill gives way to the feed's first full value (§17).
+    await load(documents.scores, admin.headers);
+    expect(await adaRound()).toBe(70);
+    await expect(prisma.adminOverride.findUniqueOrThrow({ where: { id: expectDefined(fill, 'the fill').id }, select: { status: true, closeReason: true } })).resolves.toEqual({ status: 'CLOSED', closeReason: 'FEED_STATED' });
+    expect(await findingsOf(league.sportLeagueId)).toEqual({ ADMIN_FILL_REPLACED: ProviderSyncFindingStatus.OPEN });
+  });
+
   it('raise the unmapped-value finding for a slot definition with no mapping row and make no event; the identity mapping action writes the row and resolves it, and the next load makes the event', async () => {
     const prisma = getPrisma();
     const admin = await createTestUser({ isRootAdmin: true });

@@ -38,8 +38,9 @@ specified in [`BACKGROUND-JOBS.md`](BACKGROUND-JOBS.md).
   league's event now asks by where the event is in the schedule, its **feed scope**
   (`findFeedScope`): the provider league's code, the Season's provider id, and the provider codes
   of the event's Season slots (`REG:12`), with how its competition groups its slots. An event of
-  a league with a row in the **games endpoint table** (the NFL's
-  and the Premier League's: `NFL_GAMES_ENDPOINT`, `EPL_MATCHES_ENDPOINT`) is read by one generic
+  a league with a row in the **games endpoint table** (the NFL's, `NFL_GAMES_ENDPOINT`, and every
+  soccer league read by matchweek, `soccerMatchweekEndpoint(paths)` built from the league's row of
+  `BALLDONTLIE_PATHS`: the Premier League and MLS share one reader, #3857) is read by one generic
   read (`readSlotGames`). It reads the Season's games from the row's path and keeps those whose
   code is one asked for. `gameSlotCodeOf`, the one builder of a code from a game, builds that code
   from the row's season-type field and spelling and its place field, and compares it whole,
@@ -508,6 +509,29 @@ an end; no slice yet records a game's end, so this stays until one does. An even
 takes its dates from them (`eventDatesFromSlots`), on creation and on every later sync. A code no slot
 maps raises one `SLOT_VALUE_UNMAPPED` INFO finding per league and code; waive it for a code the
 league does not play (the preseason). A page that lists fewer events or games deletes nothing.
+A feed may also send one play per game, each at its week (college football's, #2165): every play
+at one mapped place is one match of that place's slot (`matchProviderSlots`), holding all its
+games and dated from the first to the last, so a week of several games is one event. A week event
+is then read by its slots' places (the adapter's slot reads), never by its whole Season: its games
+are only that week's, each at its week's place, and its field only their teams.
+
+**Weekly polls (#2165).** A league whose selected provider league ranks a weekly poll
+(`ProviderLeague.pollRankCount`, 25 for college football) has ranked pick'ems, which take picks
+only on the games of the poll's ranked teams. The events sync stores each week's poll
+(`WeekPollSync`, in the Season's unit of work): every run asks the provider (`getWeekPolls`, an
+optional read: BALLDONTLIE's `/ncaaf/v1/rankings` by season and week, or a loaded EVENTS
+document's `weekPolls`) for each scheduled week slot that has its event, its games placed and no
+poll stored yet. A poll is stored once, whole, by the one writer (`PollRankWriter`), keeping ranks
+1 to the poll size, and never changed; its earliest row's time is when the week's slate was set.
+While a team in it maps no participant the whole poll is held, an `UNMAPPED_PARTICIPANT` WARNING
+with reason `WEEK_POLL_WAITING` names the team, and the first run after the team is mapped writes
+it. A week still with no poll within a day of its first game (`isPollOverdue`) raises one
+`POLL_MISSING` WARNING on its event and Season slot; it resolves when the poll is written or the
+week stops waiting (started or cancelled), and a root admin may waive it (there is no root admin
+entry of a poll yet). Writing a poll, and raising `POLL_MISSING`, re-derives the week's tiebreaker
+game in the same write (`EventDerivations.afterWrite`, `POLL_WRITTEN` and `POLL_MISSING`): from the
+ranked games once a poll is stored, from every game once it is overdue. A failed read raises
+nothing and is tried on the next run; a provider read never answers a failure as no poll.
 
 **Tournaments matched by name (#2011).** An open phase (golf) has one slot definition per
 recurring tournament, and its Season slots are not created with the Season. A league whose

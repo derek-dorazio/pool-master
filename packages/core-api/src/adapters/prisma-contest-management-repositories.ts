@@ -2,7 +2,7 @@ import { BY_SPORT_LEAGUE_ORDER } from './sport-league-order';
 import type { Prisma } from '@prisma/client';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
-import { updateContest } from './prisma-contest-repository';
+import { TEMPLATE_COVERAGE_MODE_SELECT, updateContest } from './prisma-contest-repository';
 import type {
   ContestConfigTemplateRepository,
   ContestConfigTemplateEdit,
@@ -218,6 +218,7 @@ export class PrismaContestConfigTemplateRepository
 const CONFIGURATION_INCLUDE = {
   scoringConfiguration: { include: SCORING_CONFIGURATION_INCLUDE },
   rulesConfiguration: { include: RULES_CONFIGURATION_INCLUDE },
+  template: { select: TEMPLATE_COVERAGE_MODE_SELECT },
 } as const;
 
 function mapContestConfiguration(row: {
@@ -229,6 +230,7 @@ function mapContestConfiguration(row: {
   totalPrizePoolAmount: number | null;
   scoringConfiguration: ScoringConfigurationRow;
   rulesConfiguration: RulesConfigurationRow;
+  template: { coverageMode: TemplateCoverageMode };
   createdAt: Date;
   updatedAt: Date;
 }): ContestConfiguration {
@@ -236,6 +238,7 @@ function mapContestConfiguration(row: {
     id: row.id,
     contestId: row.contestId,
     templateId: row.templateId,
+    coverageMode: row.template.coverageMode,
     rules: toContestRules(row.rulesConfiguration),
     minimumEntries: row.minimumEntries ?? undefined,
     maxEntriesPerSquad: row.maxEntriesPerSquad ?? undefined,

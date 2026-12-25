@@ -133,6 +133,7 @@ import { SyncTick } from '../modules/ingestion/sync-tick';
 import { ProviderFindingsCheck } from '../modules/ingestion/findings/provider-findings-check';
 import { SeasonFirstGameRead } from '../modules/events/season-first-game-read';
 import { LeagueEventsSync } from '../modules/events/league-events-sync';
+import { WeekPollSync } from '../modules/events/week-poll-sync';
 import { LeagueRosterSync } from '../modules/ingestion/roster/league-roster-sync';
 import { EventBoxScoreSync } from '../modules/ingestion/stats/event-box-score-sync';
 import { FetchingJobRunMarks } from '../modules/ingestion/persistence/provider-sync-run-ledger';
@@ -529,10 +530,10 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     logger: app.log,
   });
   // One set of event services for the admin routes, the synced event creation sweep and the draft event notices.
-  const sportEventServices = createSportEventServices(adapters, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventFieldCache, eventDerivations, testDataAllowed, { scores: gamePlayerScores, unitOfWork: jobUnitOfWork }, slotResettles, routeUnitOfWork, lockTimes);
+  const { cdn } = edges;
+  const sportEventServices = createSportEventServices(adapters, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventFieldCache, eventDerivations, testDataAllowed, { scores: gamePlayerScores, unitOfWork: jobUnitOfWork }, slotResettles, routeUnitOfWork, lockTimes, cdn);
   const memberJoined = createMemberJoinedNotices(adapters, { email, appBaseUrl, logger: app.log });
   // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
-  const { cdn } = edges;
   const ingestionPersistence = new IngestionPersistence(adapters, domainEvents, now, app.log, eventFieldCache, cdn, syncFindings);
   const eventDetailWrite = new EventDetailWrite({ unitOfWork: jobUnitOfWork, persistence: ingestionPersistence, providerGames: sportEventServices.providerGames });
   const { jobLock } = edges;
@@ -859,6 +860,16 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     findings: syncFindings,
     runMarks: new FetchingJobRunMarks(providerSyncRunLedger, jobUnitOfWork),
     runLedger: providerSyncRunLedger,
+    weekPolls: new WeekPollSync({
+      seasons: adapters.sportLeagueSeasons,
+      polls: adapters.pollRanks,
+      schedule: seasonSchedule,
+      mappings: adapters.participantProviderMappings,
+      writer: adapters.pollRankWriter,
+      findings: syncFindings,
+      derivations: eventDerivations,
+      now,
+    }),
     jobs: backgroundJobs,
     logger: app.log,
   });

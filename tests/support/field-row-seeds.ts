@@ -3,7 +3,7 @@
  * its ranking, seed, odds or status is written after as the test event's own hand save.
  */
 import type { SportEventParticipantPatch, SportEventParticipantRepository } from '@poolmaster/shared/db';
-import { TEST_DATA_FIELD_FACTS } from './fed-facts';
+import { ADMIN_FIELD_FACTS } from './fed-facts';
 
 export async function createFieldRows(
   field: Pick<SportEventParticipantRepository, 'createMany' | 'findBySportEvent' | 'updateMany'>,
@@ -17,5 +17,5 @@ export async function createFieldRows(
     if (id === undefined) throw new Error(`Participant ${participantId} was not added to event ${sportEventId}'s field.`);
     return Object.keys(updates).length === 0 ? [] : [{ id, updates }];
   });
-  if (entries.length > 0) await field.updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries });
+  if (entries.length > 0) await field.updateMany({ enterableFacts: ADMIN_FIELD_FACTS, entries });
 }

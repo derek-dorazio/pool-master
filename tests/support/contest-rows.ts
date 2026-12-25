@@ -91,17 +91,19 @@ export async function createContestRow(prisma: Db, contests: Pick<ContestReposit
 /**
  * A template for a fixture contest's configuration (#2014: every contest has one): the league's
  * first of the contest type, else a seeded league's (the first by id). A fixture makes no
- * template, so seeded templates stay the only ones; its rules live on its configuration.
+ * template, so seeded templates stay the only ones; its rules live on its configuration. Never a
+ * whole-Season one (#2971, #3075): a fixture contest covers its events, and its coverage is its
+ * template's, so a whole-Season template would deal or pick from the Season's teams instead.
  */
 export async function fixtureTemplateId(prisma: Db, template: { sportLeagueId: string; contestType: ContestType }): Promise<string> {
   const order = [{ sortOrder: 'asc' as const }, { id: 'asc' as const }];
   const own = await prisma.contestConfigTemplate.findFirst({
-    where: { sportLeagueId: template.sportLeagueId, contestType: template.contestType },
+    where: { sportLeagueId: template.sportLeagueId, contestType: template.contestType, coverageMode: { not: 'SEASON' } },
     orderBy: order,
     select: { id: true },
   });
   const found = own ?? await prisma.contestConfigTemplate.findFirst({
-    where: { contestType: template.contestType, sportLeague: { displayOrder: { not: null } } },
+    where: { contestType: template.contestType, coverageMode: { not: 'SEASON' }, sportLeague: { displayOrder: { not: null } } },
     orderBy: order,
     select: { id: true },
   });

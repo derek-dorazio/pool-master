@@ -44,7 +44,8 @@ async function slotKindsOf(providerLeagueCode: string, games: readonly ProviderS
 
   expect(unmatched).toEqual([]);
   return plays.map((play) => {
-    const found = matched.find((match) => match.play === play);
+    // Several games at one place are one match of its slot, holding each of them (#2165).
+    const found = matched.find((match) => match.games.includes(play));
     return found === undefined ? 'placed nowhere' : kinds.get(found.slot.seasonSlotId);
   });
 }

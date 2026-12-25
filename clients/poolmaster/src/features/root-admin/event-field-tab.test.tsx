@@ -134,10 +134,11 @@ function fieldEntry({
 const TIERS = [tierFixture({ tierNumber: 1 }), tierFixture({ tierNumber: 2 })];
 
 /** The API's answer for a row's status moves: what each status it may take will do (#3300). */
-function statusMoves(sportEventParticipantId: string, toStatuses: readonly string[], contests = 3) {
+function statusMoves(sportEventParticipantId: string, toStatuses: readonly string[], contests = 3, noteRequired = true) {
   return {
     data: {
       sportEventParticipantId,
+      noteRequired,
       moves: toStatuses.map((toStatus) => ({ toStatus, boardsShowingIt: { contests, leagues: contests === 0 ? 0 : 2 }, undoable: true })),
     },
   };
@@ -288,18 +289,19 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     await waitFor(() => expect(screen.getByTestId('root-admin-event-participant-dialog-status-consequence')).toHaveTextContent(
       'It is marked withdrawn and leaves the field. The leaderboards of 3 contests in 2 leagues show the new status. This can be undone.',
     ));
+    await userEvent.type(screen.getByTestId('root-admin-event-participant-dialog-status-note'), 'He withdrew on the tee.');
     await waitFor(() => expect(screen.getByTestId('root-admin-event-participant-dialog-status-confirm')).toBeEnabled());
     await userEvent.click(screen.getByTestId('root-admin-event-participant-dialog-status-confirm'));
 
     await waitFor(() => expect(setEventParticipantStatusMock).toHaveBeenCalledWith(expect.objectContaining({
       path: { eventId: 'evt-1', sportEventParticipantId: 'sep-rory' },
-      body: { toStatus: 'WITHDRAWN', note: null },
+      body: { toStatus: 'WITHDRAWN', note: 'He withdrew on the tee.' },
     })));
     expect(updateEventParticipantsMock).not.toHaveBeenCalled();
   });
 
-  it('asks why before a status move on an event that is not a test event, even one no feed syncs, and sends the note with the move', async () => {
-    seed({ tournament: { isTestData: false } });
+  it('asks why before a status move where the API answers that a note is required, a test event included, and sends the note with the move', async () => {
+    seed();
     setEventParticipantStatusMock.mockResolvedValue({ data: { sportEventParticipantId: 'sep-rory', consequence: null } });
     renderPage();
 
@@ -361,6 +363,24 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     expect(screen.getByTestId('root-admin-event-participant-dialog-status-confirm')).toBeDisabled();
   });
 
+  it('asks no note and sends none where the API answers that the row\'s writes need none, reading the answer rather than the event', async () => {
+    seed();
+    listEventParticipantStatusMovesMock.mockResolvedValue(statusMoves('sep-rory', ['WITHDRAWN'], 3, false));
+    setEventParticipantStatusMock.mockResolvedValue({ data: { sportEventParticipantId: 'sep-rory', consequence: null } });
+    renderPage();
+
+    const row = await screen.findByTestId('root-admin-event-field-row-sep-rory');
+    await userEvent.click(within(row).getByRole('button', { name: /Open details/ }));
+    await userEvent.click(await screen.findByTestId('root-admin-event-participant-dialog-status-WITHDRAWN'));
+    await waitFor(() => expect(screen.getByTestId('root-admin-event-participant-dialog-status-confirm')).toBeEnabled());
+    expect(screen.queryByTestId('root-admin-event-participant-dialog-status-note')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByTestId('root-admin-event-participant-dialog-status-confirm'));
+
+    await waitFor(() => expect(setEventParticipantStatusMock).toHaveBeenCalledWith(expect.objectContaining({
+      body: { toStatus: 'WITHDRAWN', note: null },
+    })));
+  });
+
   it('moves a participant to another tier, and its corrected price, in one field patch so the save stands or falls whole', async () => {
     seed({
       entries: [
@@ -379,11 +399,12 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     const price = screen.getByTestId('root-admin-event-participant-dialog-edit-price');
     await userEvent.clear(price);
     await userEvent.type(price, '8000');
+    await userEvent.type(screen.getByTestId('root-admin-event-participant-dialog-edit-note'), 'Moved up after the draw.');
     await userEvent.click(screen.getByTestId('root-admin-event-participant-dialog-save'));
 
     await waitFor(() => expect(updateEventParticipantsMock).toHaveBeenCalledWith(expect.objectContaining({
       path: { eventId: 'evt-1' },
-      body: { participants: [{ sportEventParticipantId: 'sep-rory', price: 8000, tierKey: 'TIER_2' }], note: null },
+      body: { participants: [{ sportEventParticipantId: 'sep-rory', price: 8000, tierKey: 'TIER_2' }], note: 'Moved up after the draw.' },
     })));
     expect(updateEventParticipantsMock).toHaveBeenCalledTimes(1);
     expect(replaceEventSlotTierAssignmentsMock).not.toHaveBeenCalled();
@@ -525,12 +546,13 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     expect(returnButton).toHaveTextContent('Return to field');
     await userEvent.click(returnButton);
     await waitFor(() => expect(screen.getByTestId('root-admin-event-participant-dialog-status-modal')).toHaveTextContent('It rejoins the field.'));
+    await userEvent.type(screen.getByTestId('root-admin-event-participant-dialog-status-note'), 'He is back for round two.');
     await waitFor(() => expect(screen.getByTestId('root-admin-event-participant-dialog-status-confirm')).toBeEnabled());
     await userEvent.click(screen.getByTestId('root-admin-event-participant-dialog-status-confirm'));
 
     await waitFor(() => expect(setEventParticipantStatusMock).toHaveBeenCalledWith(expect.objectContaining({
       path: { eventId: 'evt-1', sportEventParticipantId: 'sep-out' },
-      body: { toStatus: 'ACTIVE', note: null },
+      body: { toStatus: 'ACTIVE', note: 'He is back for round two.' },
     })));
   });
 
@@ -542,6 +564,7 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     const row = await screen.findByTestId('root-admin-event-field-row-sep-rory');
     await userEvent.click(within(row).getByRole('button', { name: /Open details/ }));
     await userEvent.click(await screen.findByTestId('root-admin-event-participant-dialog-status-WITHDRAWN'));
+    await userEvent.type(screen.getByTestId('root-admin-event-participant-dialog-status-note'), 'He withdrew on the tee.');
     await waitFor(() => expect(screen.getByTestId('root-admin-event-participant-dialog-status-confirm')).toBeEnabled());
     await userEvent.click(screen.getByTestId('root-admin-event-participant-dialog-status-confirm'));
 
@@ -560,6 +583,7 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     const rank = screen.getByTestId('root-admin-event-participant-dialog-edit-rank');
     await userEvent.clear(rank);
     await userEvent.type(rank, '7');
+    await userEvent.type(screen.getByTestId('root-admin-event-participant-dialog-edit-note'), 'The ranking moved this week.');
     await userEvent.click(screen.getByTestId('root-admin-event-participant-dialog-save'));
 
     await waitFor(() => expect(mockLogger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'event.participant.save.failed' }), expect.any(String)));

@@ -14,7 +14,7 @@ export const BALLDONTLIE_PATHS = {
   // poolmaster-allow-league-name: the vendor's NFL endpoints, under the provider league code
   nfl: { games: '/nfl/v1/games', teams: '/nfl/v1/teams', standings: '/nfl/v1/standings', activePlayers: '/nfl/v1/players/active', stats: '/nfl/v1/stats' },
   // poolmaster-allow-league-name: the vendor's college football endpoints, under the provider league code
-  ncaaf: { games: '/ncaaf/v1/games', teams: '/ncaaf/v1/teams', activePlayers: '/ncaaf/v1/players/active', stats: '/ncaaf/v1/player_stats' },
+  ncaaf: { games: '/ncaaf/v1/games', teams: '/ncaaf/v1/teams', activePlayers: '/ncaaf/v1/players/active', stats: '/ncaaf/v1/player_stats', rankings: '/ncaaf/v1/rankings' },
   // poolmaster-allow-league-name: the vendor's men's college basketball endpoints, under the provider league code
   ncaab: { bracket: '/ncaab/v1/bracket', teams: '/ncaab/v1/teams', games: '/ncaab/v1/games', activePlayers: '/ncaab/v1/players/active', stats: '/ncaab/v1/player_stats' },
   // poolmaster-allow-league-name: the vendor's women's college basketball endpoints, under the provider league code
@@ -29,6 +29,8 @@ export const BALLDONTLIE_PATHS = {
   mlb: { games: '/mlb/v1/games', teams: '/mlb/v1/teams', activePlayers: '/mlb/v1/players/active', stats: '/mlb/v1/stats' },
   // poolmaster-allow-league-name: the vendor's Premier League endpoints, under the provider league code
   epl: { games: '/epl/v2/matches', teams: '/epl/v2/teams', stats: '/epl/v2/player_match_stats' },
+  // poolmaster-allow-league-name: the vendor's MLS endpoints, under the provider league code
+  mls: { games: '/mls/v1/matches', teams: '/mls/v1/teams', stats: '/mls/v1/player_match_stats' },
   // poolmaster-allow-league-name: the vendor's World Cup endpoints, under the provider league code
   worldcup: { games: '/fifa/worldcup/v1/matches', teams: '/fifa/worldcup/v1/teams', standings: '/fifa/worldcup/v1/group_standings', stats: '/fifa/worldcup/v1/player_match_stats' },
   // poolmaster-allow-league-name: the vendor's Formula 1 endpoints, under the provider league code

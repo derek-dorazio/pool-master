@@ -6,7 +6,7 @@
  * batch of results, and the other writers, are tested with their own (game scores, player scores,
  * slot tiebreakers, settlement, pick voids, the field sync, test series games, golf and races).
  */
-import { TEST_DATA_SOURCE } from '../../support/fed-facts';
+import { ADMIN_SOURCE } from '../../support/fed-facts';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { BackgroundJobType, MatchStatus, PeriodKind, SportEventStatus } from '@poolmaster/shared/domain';
@@ -53,7 +53,7 @@ async function underWay<T extends { event: { id: string } }>(week: T): Promise<T
 /** A root admin's final for each side of the game's Game 1, each saved as the side's line, in the order given. */
 async function enterFinals(sportEventId: string, game: { games: ReadonlyArray<{ id: string }> }, finals: ReadonlyArray<{ sideNumber: number; score: number }>) {
   const gameId = expectDefined(game.games[0]).id;
-  for (const { sideNumber, score } of finals) await matchResults().saveSideLine(sportEventId, gameId, sideNumber, { final: { score, shootoutScore: null } }, TEST_DATA_SOURCE);
+  for (const { sideNumber, score } of finals) await matchResults().saveSideLine(sportEventId, gameId, sideNumber, { final: { score, shootoutScore: null } }, ADMIN_SOURCE);
 }
 
 /** The home side's win, 20 to 17. */
@@ -111,9 +111,10 @@ describe('a match\'s results writers give its event a new results version (#3113
     const moved = async () => (await since())[0];
 
     const { id: gameOneId } = await getPrisma().sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: game.id, gameNumber: 1 }, select: { id: true } });
-    await matchResults().enterGameStatus(event.id, gameOneId, MatchStatus.CANCELLED);
+    const bracket = () => new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(event.id);
+    await matchResults().enterGameStatus(event.id, gameOneId, MatchStatus.CANCELLED, await bracket());
     const cancelled = await moved();
-    await matchResults().enterGameStatus(event.id, gameOneId, MatchStatus.CANCELLED);
+    await matchResults().enterGameStatus(event.id, gameOneId, MatchStatus.CANCELLED, await bracket());
 
     expect(cancelled).toBeGreaterThan(0);
     expect(await moved()).toBe(cancelled);
@@ -126,8 +127,8 @@ describe('a match\'s results writers give its event a new results version (#3113
     const gameId = expectDefined(game.games[0]).id;
     const line = { periodScores: [{ kind: PeriodKind.REGULAR, periodNumber: 1, score: 7 }] };
 
-    await matchResults().saveSideLine(event.id, gameId, HOME_SIDE, line, TEST_DATA_SOURCE);
-    await matchResults().saveSideLine(event.id, gameId, HOME_SIDE, line, TEST_DATA_SOURCE);
+    await matchResults().saveSideLine(event.id, gameId, HOME_SIDE, line, ADMIN_SOURCE);
+    await matchResults().saveSideLine(event.id, gameId, HOME_SIDE, line, ADMIN_SOURCE);
 
     expect(await moved()).toBe(1);
   });
