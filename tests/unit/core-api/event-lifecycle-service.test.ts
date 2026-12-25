@@ -262,8 +262,8 @@ describe('EventLifecycleService release guard (#431)', () => {
     // Each status change also clears the event pages, which show whether an offer opens (#3884).
     expect(store.backgroundJobs.map((job) => [job.type, job.payload])).toEqual([
       [BackgroundJobType.BUILD_PLAYER_TIER_SETS, { of: 'FIRST_SLOTS' as const, sportLeagueId: event.sportLeagueId }],
-      [BackgroundJobType.CLEAR_EVENT_PAGES, {}],
-      [BackgroundJobType.CLEAR_EVENT_PAGES, {}],
+      [BackgroundJobType.CLEAR_EVENT_PAGES, { round: 'FIRST' }],
+      [BackgroundJobType.CLEAR_EVENT_PAGES, { round: 'FIRST' }],
     ]);
     expect(jobs.queued).toHaveBeenCalledTimes(2);
   });

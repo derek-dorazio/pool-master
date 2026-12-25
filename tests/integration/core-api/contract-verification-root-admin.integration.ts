@@ -118,7 +118,6 @@ import type {
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import { fixtureTourId, freshEventEdition, mapEventToProvider, withCurrentSeason } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
-import { RecordingCdnInvalidator } from '../../support/recording-cdn-invalidator';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { SYNCED_PROVIDER_CODE, syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -411,7 +410,6 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     prefix: '/api/v1/events',
     ingestionService,
     eventFieldCache: integrationEventFieldCache,
-    cdn: new RecordingCdnInvalidator(),
     ...integrationEventsModuleServices(getAppPrisma(), { providerRegistry: registry, webhooks: providerRows.webhooks, domainEvents: testDomainEvents() }),
     slotTiebreakers: new SlotTiebreakerService({ eventResults: integrationEventResults(), now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(getAppPrisma()), scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks, findings: integrationSyncFindings(getAppPrisma()), domainEvents: testDomainEvents() }),
     slotStatuses: integrationAdminSlotStatuses(getAppPrisma()),

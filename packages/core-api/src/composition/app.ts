@@ -1038,8 +1038,9 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(drawReceipts),
     LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: planPreviewEndingJobHandler(planPreviewNotices, now),
     MOVE_ENDED_PLANS_TO_FREE: moveEndedPlansToFreeJobHandler(leaguePlanService, now),
-    // A change an event page shows clears the pages at the CDN, awaited, so a failed clear is tried again (#3884).
-    CLEAR_EVENT_PAGES: clearEventPagesJobHandler(cdn),
+    // A change an event page shows clears the pages at the CDN, awaited, so a failed clear is tried again (#3884),
+    // and again once every task's own copy has run out, as the job's next run (audit E1).
+    CLEAR_EVENT_PAGES: clearEventPagesJobHandler(cdn, backgroundJobs, now),
     RAISE_PARTICIPANT_EVENT_VERSIONS: raiseParticipantEventVersionsJobHandler({ sportEvents: adapters.sportEvents, locks: adapters.scopeLocks }),
     LEAGUE_MEMBER_JOINED_EMAILS: memberJoinedNextDayJobHandler(memberJoined),
     LEAGUE_MEMBER_JOINED_EMAIL: memberJoinedAtOnceJobHandler(memberJoined),
@@ -1160,7 +1161,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     prefix: '/api/v1/events',
     ingestionService,
     eventFieldCache,
-    cdn,
     sportEventServices,
     sportLeaguePageService,
     seasonSlotGamesService: buildSeasonSlotGamesService(adapters, {

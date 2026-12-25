@@ -61,7 +61,8 @@ import {
   isInField,
 } from '@poolmaster/shared/domain';
 import { EventFieldVersions, type EventDerivations } from './event-derivations';
-import { DomainEventType } from '../domain-events';
+import { DomainEventType, type DomainEvents } from '../domain-events';
+import { NO_JOBS_FOR_WRITE, type JobsForWrite } from '../background-jobs/background-job-queue';
 import { notInFieldError, SportEventError } from './errors';
 import type { EventFieldCache } from './event-field-cache';
 import { EventFieldReader, fieldReadEventOf, type EventFieldReads } from './event-field-reader';
@@ -161,6 +162,8 @@ export interface SportEventParticipantServiceDeps {
   derivations: Pick<EventDerivations, 'afterResults'>;
   /** The event's row, taken before a field write's first write (#3113). */
   scopeLocks: Pick<ScopeLocks, 'lock'>;
+  /** What follows a field row changing, written with the change (#3895): an event page's offer reads the field. */
+  domainEvents: Pick<DomainEvents, 'collect'>;
   /**
    * A draft's player rows from its Season's roster (#2025): the field sync's one writer, which a
    * root admin's field write runs too (#2031), so a test event's pick list is built as a synced
@@ -315,14 +318,17 @@ export class SportEventParticipantService implements EventFieldReads {
       const tier = tierMoves.get(sportEventParticipantId);
       return valued !== null && (price !== undefined || tier !== undefined) ? { valuation: { slot: valued, price, tier } } : {};
     };
+    // A save that changes a value or writes a price or tier changes a field row (#3895).
+    const fieldChanged = changed.length > 0 || valued !== null ? await this.fieldChanged(sportEventId) : NO_JOBS_FOR_WRITE;
     if (source === null) {
-      await this.deps.field.updateMany({ enterableFacts: null, entries: updates.map(({ sportEventParticipantId, price }) => ({ id: sportEventParticipantId, updates: {}, ...valuationOf(sportEventParticipantId, price) })) }, []);
+      await this.deps.field.updateMany({ enterableFacts: null, entries: updates.map(({ sportEventParticipantId, price }) => ({ id: sportEventParticipantId, updates: {}, ...valuationOf(sportEventParticipantId, price) })) }, fieldChanged.jobs);
     } else {
       await this.deps.field.updateMany({
         enterableFacts: unheldFactsWriteOf(source, at),
         entries: updates.map(({ sportEventParticipantId, price }) => ({ id: sportEventParticipantId, updates: patchOf(changedOf.get(sportEventParticipantId) ?? []), ...valuationOf(sportEventParticipantId, price) })),
-      }, []);
+      }, fieldChanged.jobs);
     }
+    fieldChanged.queued();
     // A save that changes no value and writes no price or tier changes no board (#3113).
     if (changed.length > 0 || valued !== null) await this.resultsChanged(sportEventId);
     // A price or tier written by hand (its override opened with it) is a new version of the field's valuation (#3688).
@@ -474,7 +480,9 @@ export class SportEventParticipantService implements EventFieldReads {
    */
   async writeStatus(event: SportEvent, rowId: string, toStatus: SportEventParticipantStatus, source: FactSource, at: Date): Promise<void> {
     await this.lockEvent(event.id);
-    await this.deps.field.updateMany({ enterableFacts: unheldFactsWriteOf(source, at), entries: [{ id: rowId, updates: { status: toStatus } }] }, []);
+    const fieldChanged = await this.fieldChanged(event.id);
+    await this.deps.field.updateMany({ enterableFacts: unheldFactsWriteOf(source, at), entries: [{ id: rowId, updates: { status: toStatus } }] }, fieldChanged.jobs);
+    fieldChanged.queued();
     await this.resultsChanged(event.id);
     await this.followRoster(event);
   }
@@ -486,7 +494,9 @@ export class SportEventParticipantService implements EventFieldReads {
    */
   async writeNumberValue(sportEventId: string, rowId: string, column: FieldRowNumberColumn, value: number | null, source: Extract<FactSource, { kind: 'ADMIN' }>, at: Date): Promise<void> {
     await this.lockEvent(sportEventId);
-    await this.deps.field.updateMany({ enterableFacts: unheldFactsWriteOf(source, at), entries: [{ id: rowId, updates: patchOf([{ column, entered: value }]) }] }, []);
+    const fieldChanged = await this.fieldChanged(sportEventId);
+    await this.deps.field.updateMany({ enterableFacts: unheldFactsWriteOf(source, at), entries: [{ id: rowId, updates: patchOf([{ column, entered: value }]) }] }, fieldChanged.jobs);
+    fieldChanged.queued();
     await this.resultsChanged(sportEventId);
   }
 
@@ -605,7 +615,9 @@ export class SportEventParticipantService implements EventFieldReads {
         409,
       );
     }
-    await this.deps.field.delete(sportEventParticipantId, []);
+    const fieldChanged = await this.fieldChanged(sportEventId);
+    await this.deps.field.delete(sportEventParticipantId, fieldChanged.jobs);
+    fieldChanged.queued();
     await this.resultsChanged(sportEventId);
   }
 
@@ -643,8 +655,10 @@ export class SportEventParticipantService implements EventFieldReads {
     const eventOf = async (): Promise<SportEvent> => (event ??= await this.requireEvent(sportEventId));
     if (toAdd.length > 0 || toRemove.length > 0) {
       await this.lockEvent(sportEventId);
-      if (toAdd.length > 0) await this.deps.field.createMany(sportEventId, toAdd.map((participantId) => ({ participantId })), []);
-      if (toRemove.length > 0) await this.deps.field.deleteMany(toRemove.map((entry) => entry.id), []);
+      const fieldChanged = await this.fieldChanged(sportEventId);
+      if (toAdd.length > 0) await this.deps.field.createMany(sportEventId, toAdd.map((participantId) => ({ participantId })), toRemove.length > 0 ? [] : fieldChanged.jobs);
+      if (toRemove.length > 0) await this.deps.field.deleteMany(toRemove.map((entry) => entry.id), fieldChanged.jobs);
+      fieldChanged.queued();
       await this.resultsChanged(sportEventId);
       await this.followRoster(await eventOf());
     }
@@ -678,6 +692,11 @@ export class SportEventParticipantService implements EventFieldReads {
    * The event's row, before a field write's first write (#3113): the write ends by moving the
    * event's results version, and the event sits above its field rows in the lock order.
    */
+  /** A field row's change, said with its write (#3895): what an event page's offer reads of the field. */
+  private fieldChanged(sportEventId: string): Promise<JobsForWrite> {
+    return this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_FIELD_CHANGED, sportEventId });
+  }
+
   private async lockEvent(sportEventId: string): Promise<void> {
     await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
   }

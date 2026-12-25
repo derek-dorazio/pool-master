@@ -124,7 +124,7 @@ const LIVE_STANDINGS = {
   dedupeKey: 'SPORT_EVENT_LIVE_STANDINGS:sport-event-1',
 };
 /** The event pages' one waiting clear (#3884). */
-const EVENT_PAGES_CLEAR: unknown = expect.objectContaining({ type: BackgroundJobType.CLEAR_EVENT_PAGES, payload: {}, dedupeKey: BackgroundJobType.CLEAR_EVENT_PAGES });
+const EVENT_PAGES_CLEAR: unknown = expect.objectContaining({ type: BackgroundJobType.CLEAR_EVENT_PAGES, payload: { round: 'FIRST' }, dedupeKey: BackgroundJobType.CLEAR_EVENT_PAGES });
 
 describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () => {
   it('is pinned: adding, removing or reordering a follow-up changes this list, so it shows in review', () => {
@@ -258,6 +258,9 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       ],
       SEASON_SLOT_SEATS_CHANGED: [
         'clear-event-pages-on-seats-changed',
+      ],
+      SPORT_EVENT_DELETED: [
+        'clear-event-pages-on-event-deleted',
       ],
     });
   });
@@ -558,7 +561,7 @@ describe('Rescheduled slot handlers (#2689)', () => {
     expect((await events.collectAll([moved, moved])).jobs.map((job) => [job.type, job.payload, job.dedupeKey])).toEqual([
       [BackgroundJobType.ACTIVATE_EVENT_CONTESTS, { sportEventId: 'event-1' }, 'ACTIVATE_EVENT_CONTESTS:event-1'],
       [BackgroundJobType.RECHECK_EVENT_REMINDERS, { sportEventId: 'event-1' }, 'RECHECK_EVENT_REMINDERS:event-1'],
-      [BackgroundJobType.CLEAR_EVENT_PAGES, {}, BackgroundJobType.CLEAR_EVENT_PAGES],
+      [BackgroundJobType.CLEAR_EVENT_PAGES, { round: 'FIRST' }, BackgroundJobType.CLEAR_EVENT_PAGES],
     ]);
   });
 
@@ -1015,12 +1018,13 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `SEASON_SLOT_DATES_MOVED` | `clear-event-pages-on-slot-dates-moved` | `CLEAR_EVENT_PAGES` |',
       '| `SPORT_EVENT_FIELD_CHANGED` | `clear-event-pages-on-field-changed` | `CLEAR_EVENT_PAGES` |',
       '| `SEASON_SLOT_SEATS_CHANGED` | `clear-event-pages-on-seats-changed` | `CLEAR_EVENT_PAGES` |',
+      '| `SPORT_EVENT_DELETED` | `clear-event-pages-on-event-deleted` | `CLEAR_EVENT_PAGES` |',
       DOMAIN_EVENT_TABLE_END,
     ].join('\n'));
   });
 
   it('says so on purpose for an event type nothing follows', () => {
-    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], SPORT_EVENT_BRACKET_WRITTEN: [], GAMES_PLACED_PAST_SCORES_WINDOW: [], MATCHES_PLACEABLE: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], PARTICIPANT_NAMES_CHANGED: [], GAMES_POSTPONED_OR_MOVED: [], GAME_PICKS_VOIDED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], CONTEST_LOCKS_MOVED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], CONTEST_EVENT_STANDINGS_FROZEN: [], SETTLED_SLOT_CORRECTED: [], SPORT_LEAGUE_LOCK_PROFILE_CHANGED: [], SPORT_LEAGUE_SEASON_CREATED: [], SEASON_SCHEDULE_STATE_CHANGED: [], ENTRY_REMINDER_HOURS_CHANGED: [], LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: [], LEAGUE_MEMBER_JOINED: [], SPORT_EVENTS_CREATED: [], SPORT_EVENT_DETAILS_CHANGED: [], SEASON_SLOT_DATES_MOVED: [], SPORT_EVENT_FIELD_CHANGED: [], SEASON_SLOT_SEATS_CHANGED: [] };
+    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], SPORT_EVENT_BRACKET_WRITTEN: [], GAMES_PLACED_PAST_SCORES_WINDOW: [], MATCHES_PLACEABLE: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], PARTICIPANT_NAMES_CHANGED: [], GAMES_POSTPONED_OR_MOVED: [], GAME_PICKS_VOIDED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], CONTEST_LOCKS_MOVED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], CONTEST_EVENT_STANDINGS_FROZEN: [], SETTLED_SLOT_CORRECTED: [], SPORT_LEAGUE_LOCK_PROFILE_CHANGED: [], SPORT_LEAGUE_SEASON_CREATED: [], SEASON_SCHEDULE_STATE_CHANGED: [], ENTRY_REMINDER_HOURS_CHANGED: [], LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: [], LEAGUE_MEMBER_JOINED: [], SPORT_EVENTS_CREATED: [], SPORT_EVENT_DETAILS_CHANGED: [], SEASON_SLOT_DATES_MOVED: [], SPORT_EVENT_FIELD_CHANGED: [], SEASON_SLOT_SEATS_CHANGED: [], SPORT_EVENT_DELETED: [] };
 
     expect(renderDomainEventTable(nothingFollows)).toContain('| `SPORT_EVENT_RESCHEDULED` | none | none |');
   });
@@ -1219,6 +1223,7 @@ describe('The event pages\' clear, one handler over the changes the pages show (
     { type: DomainEventType.SPORT_EVENT_GAMES_CHANGED, sportEventId: 'event-1' },
     { type: DomainEventType.GAMES_POSTPONED_OR_MOVED, sportEventId: 'event-1' },
     { type: DomainEventType.SEASON_SLOT_SEATS_CHANGED, seasonSlotId: 'slot-1' },
+    { type: DomainEventType.SPORT_EVENT_DELETED, sportEventId: 'event-1' },
   ];
   /** A decided game, which only the results step says (#3113), shows on the pages too (#3896). */
   const shownByResults = [gameDecided] as const;
@@ -1239,9 +1244,9 @@ describe('The event pages\' clear, one handler over the changes the pages show (
 
     for (const event of shown) {
       const clears = clearsOf((await events.collect(event)).jobs);
-      expect([event.type, clears.map((job) => [job.payload, job.dedupeKey])]).toEqual([event.type, [[{}, BackgroundJobType.CLEAR_EVENT_PAGES]]]);
+      expect([event.type, clears.map((job) => [job.payload, job.dedupeKey])]).toEqual([event.type, [[{ round: 'FIRST' }, BackgroundJobType.CLEAR_EVENT_PAGES]]]);
     }
-    expect(clearsOf((await events.collectResults(shownByResults)).jobs).map((job) => [job.payload, job.dedupeKey])).toEqual([[{}, BackgroundJobType.CLEAR_EVENT_PAGES]]);
+    expect(clearsOf((await events.collectResults(shownByResults)).jobs).map((job) => [job.payload, job.dedupeKey])).toEqual([[{ round: 'FIRST' }, BackgroundJobType.CLEAR_EVENT_PAGES]]);
   });
 
   it('queues no clear for a change no page shows, such as a contest\'s status or an entry\'s week', async () => {

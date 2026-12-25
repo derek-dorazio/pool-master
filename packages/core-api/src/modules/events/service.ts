@@ -1498,7 +1498,9 @@ export class SportEventService {
         409,
       );
     }
-    await this.deps.sportEvents.delete(sportEventId);
+    const deleted = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_DELETED, sportEventId });
+    await this.deps.sportEvents.delete(sportEventId, deleted.jobs);
+    deleted.queued();
     this.deps.logger?.info({ sportEventId }, 'Deleted sport event');
   }
 
