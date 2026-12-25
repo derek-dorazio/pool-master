@@ -74,6 +74,15 @@ export async function fixtureSeasonId(
 }
 
 /**
+ * The Season year every fixture uses when its caller names no Season (#3905): one year for the
+ * whole run, read once, never worked out again from a date. A test dates its events from today,
+ * so a per-call or per-start year splits one contest's events over two Seasons when they fall
+ * either side of New Year, or when the run crosses midnight on 31 December (#3886). A test that
+ * means a particular Season states it, by `championshipYear` or `sportLeagueSeasonId`.
+ */
+export const RUN_SEASON_YEAR = new Date().getUTCFullYear();
+
+/**
  * Makes `championshipYear`'s Season `sportLeagueId`'s current one, made on first use: what the
  * daily recompute does for a migration's league, for a test league that creates events through
  * the API (a new event goes in the current Season).
@@ -81,7 +90,7 @@ export async function fixtureSeasonId(
 export async function withCurrentSeason(
   prisma: PrismaClient,
   sportLeagueId: string,
-  championshipYear = new Date().getUTCFullYear(),
+  championshipYear = RUN_SEASON_YEAR,
 ): Promise<string> {
   const seasonId = await fixtureSeasonId(prisma, sportLeagueId, championshipYear);
   // A Season a migration adds has every phase and competition of its league; one a fixture made is
@@ -115,7 +124,7 @@ export async function freshEventEdition(
     : options.onPgaTour
       ? await prisma.sportLeague.findUniqueOrThrow({ where: { sportId_name: { sportId: sport.id, name: 'PGA TOUR' } } })
       : { id: await fixtureTourId(prisma, sport.sport) };
-  const sportLeagueSeasonId = await fixtureSeasonId(prisma, tour.id, options.championshipYear ?? new Date().getUTCFullYear());
+  const sportLeagueSeasonId = await fixtureSeasonId(prisma, tour.id, options.championshipYear ?? RUN_SEASON_YEAR);
   return { sportLeagueId: tour.id, sportLeagueSeasonId };
 }
 
@@ -351,14 +360,14 @@ export async function linkedProviderEvent(
      */
     asTheSyncMakesIt?: boolean;
   } & (
-    /** The event's sport league, the fixture tour unless named, and its Season, the one named for its start's year unless named: name the league's own to keep a test's events in the Season its syncs read. */
+    /** The event's sport league, the fixture tour unless named, and its Season, the run's (`RUN_SEASON_YEAR`) unless named: name the league's own to keep a test's events in the Season its syncs read. */
     | { sportLeagueId?: string; sportLeagueSeasonId?: undefined }
     | { sportLeagueId: string; sportLeagueSeasonId: string }
   ),
 ) {
   const edition = input.sportLeagueSeasonId !== undefined
     ? { sportLeagueId: input.sportLeagueId, sportLeagueSeasonId: input.sportLeagueSeasonId }
-    : await freshEventEdition(prisma, { championshipYear: input.startDate.getUTCFullYear(), sportLeagueId: input.sportLeagueId });
+    : await freshEventEdition(prisma, { sportLeagueId: input.sportLeagueId });
   // The event's one synced slot, its four rounds played in it (#2006).
   // A Season holds one synced slot per definition, so each linked event plays a definition of its own.
   linkedEventCount += 1;
