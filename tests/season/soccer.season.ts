@@ -1,9 +1,13 @@
 /**
  * A synced soccer league's weekly contests (test code): the Premier League from the fake vendor, a
  * match in every matchweek, a pick'em on one matchweek and a survivor over the last three, the
- * matches played through the sync and the contests settled. See `season.season.ts` for what the
+ * matches played through the sync and the contests settled. The last matchweek's match is drawn,
+ * so every entry still in goes out on it: a survivor pick needs its team to win. See `season.season.ts` for what the
  * suite proves and `README.md` for how a run is built.
  */
+import { getSurvivorLeaderboard } from '@poolmaster/contract/sdk';
+import { must } from './harness';
+import { weekPlaceOf } from '../functional/survivor-week-place';
 import { addSyncedSeason, asksAboutSchedule, awaitOpenFinding, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, kickOffNow, openFindings, pickSlot, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
@@ -29,7 +33,7 @@ function asKinds(findings: Awaited<ReturnType<typeof openFindings>>, eventIds: R
   });
 }
 
-test('a synced soccer season\'s matchweek pick\'em and survivor are set up in two leagues, picked, played and settled through the API', async () => {
+test('a synced soccer season\'s matchweek pick\'em and survivor are set up in two leagues, picked, played and settled through the API, a drawn match putting out every survivor entry that picked it', async () => {
   const world = new SoccerWorld('/epl/v2', 'match_ids', 4);
   run = await SeasonRun.start(['epl'], () => world.routes());
   const year = await championshipYearOfItsOwn(run.admin);
@@ -81,9 +85,14 @@ test('a synced soccer season\'s matchweek pick\'em and survivor are set up in tw
     plays.push({ castLeague, pickEm, survivor, skipper });
   }
 
-  // The vendor brings every match forward to kick off now, then the home side wins every one; the sync reads it.
+  // The vendor brings every match forward to kick off now, then the home side wins every one but
+  // the last matchweek's, which is drawn; the sync reads it.
   await kickOffNow(run, league, released.map((event) => event.id), (to) => world.bringForward(world.matches, to));
-  for (const match of world.matches) world.finish(match, 2, 1);
+  const drawn = world.matches.at(-1);
+  for (const match of world.matches) {
+    if (match === drawn) world.finish(match, 1, 1);
+    else world.finish(match, 2, 1);
+  }
   await syncScores(run, released.map((event) => event.id));
   // Every matchweek has now kicked off and the feed never states the schedule complete, so the
   // findings check's next run asks the root admin whether it is (#2644, #3723). The row waits until that
@@ -100,5 +109,13 @@ test('a synced soccer season\'s matchweek pick\'em and survivor are set up in tw
     const winners = await settledWinners(castLeague, year, [pickEm.id, survivor.id], 60_000);
     expect(winners(pickEm.id)).toEqual(keysLeaning(castLeague, 'BEST'));
     expect(winners(survivor.id)).toEqual(keysLeaning(castLeague, 'BEST').filter((key) => key !== skipper?.key));
+    // Every entry is out: an away side's backers lose the first week, the skipper misses the second
+    // and the home sides' backers draw the third, which puts them out, two weeks survived.
+    const board = await must(getSurvivorLeaderboard({ client: castLeague.commissioner.client, path: { contestId: survivor.id } }), 'Read the survivor board');
+    const keyOf = (squadId: string) => castLeague.members.find((member) => member.squadId === squadId)?.key ?? squadId;
+    const outIn = (key: string) => (keysLeaning(castLeague, 'BEST').includes(key) ? (key === skipper?.key ? [2, 1] : [3, 2]) : [1, 0]);
+    const byKey = (rows: ReadonlyArray<readonly [string, ...unknown[]]>) => [...rows].sort(([left], [right]) => left.localeCompare(right));
+    expect(byKey(board.entries.map((entry) => [keyOf(entry.squadId), entry.alive, weekPlaceOf(board, entry.eliminatedInSlotId), entry.weeksSurvived] as const)))
+      .toEqual(byKey(board.entries.map((entry) => [keyOf(entry.squadId), false, ...outIn(keyOf(entry.squadId))] as const)));
   }
 });
