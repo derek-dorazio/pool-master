@@ -5,7 +5,7 @@
  * and a survivor or pick'em's weeks and board key as a later event appears (slice E).
  */
 import { randomUUID } from 'node:crypto';
-import { DrawPool } from '@poolmaster/shared/db';
+import { RosterPickPool } from '@poolmaster/shared/db';
 import { ContestType, ParticipantType, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import type { ErrorEnvelope } from '@poolmaster/shared/dto';
 import { PrismaContestEntryRepository, PrismaContestRepository, PrismaLeagueRepository, PrismaSquadRepository } from '../../../packages/core-api/src/adapters';
@@ -107,7 +107,7 @@ async function drawSeasonTeams(fixture: SeasonDraw): Promise<void> {
   await integrationPickWrites().recordDraw({
     contestId: fixture.contestId,
     seed: 'season-seed',
-    pool: DrawPool.SEASON_TEAMS,
+    pool: RosterPickPool.SEASON_TEAMS,
     fieldOrder: [inBoth, groupOnly, undealt],
     entryOrder: [first, second],
     drawnByUserId: fixture.userId,
@@ -146,7 +146,7 @@ describe('ContestEntryPickWriter.findEntryEvent on a whole-Season entry (#2971)'
     await drawSeasonTeams(drawn);
     const read = async (fixture: SeasonDraw) => {
       const contestSeasonSlotId = expectDefined((await entrySlotIdsOfRow(getPrisma(), fixture.contestId)).at(0));
-      return asWriteRoute(() => integrationAdapters().contestEntryPickWriter.findEntryEvent(fixture.entryIds[0], { sportEventId: fixture.eventIds[0], contestSeasonSlotId }));
+      return asWriteRoute(() => integrationAdapters().contestEntryPickWriter.findEntryEvent(fixture.entryIds[0], { sportEventId: fixture.eventIds[0], contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD }));
     };
 
     expect((await read(drawn))?.holdsSeasonTeamPicks).toBe(true);
@@ -229,7 +229,7 @@ describe('PrismaContestEntryPickRepository over both pick tables (#2971)', () =>
     const [groupStage] = event.eventIds;
     const rows = event.seasonTeamIds.map((seasonTeamId) => expectDefined(event.fieldRowOf(groupStage, seasonTeamId)));
     await integrationPickWrites().recordDraw({
-      contestId: event.contestId, seed: 'event-seed', pool: DrawPool.EVENT_FIELD, fieldOrder: rows, entryOrder: [...event.entryIds], drawnByUserId: event.userId, sportEventId: groupStage,
+      contestId: event.contestId, seed: 'event-seed', pool: RosterPickPool.EVENT_FIELD, fieldOrder: rows, entryOrder: [...event.entryIds], drawnByUserId: event.userId, sportEventId: groupStage,
       entries: [{ entryId: event.entryIds[0], dealtIds: [rows[0], rows[2]] }, { entryId: event.entryIds[1], dealtIds: [rows[1]] }],
     });
 
@@ -370,16 +370,15 @@ describe('a contest\'s coverage once made (#2971)', () => {
 });
 
 describe('the reads a whole-Season contest adds (#2971)', () => {
-  it('ContestRepository.findCoverageMode reads the mode of the template the contest was made from, and null for a contest with no configuration or no contest', async () => {
+  it('ContestConfigurationRepository.findByContest reads the coverage mode of the template the contest was made from with its configuration, and no configuration for a contest with none', async () => {
     const fixture = await seedSeasonContest();
     const bare = await seedSeasonContest();
-    const contests = integrationAdapters().contests;
+    const configurations = integrationAdapters().contestConfigurations;
     const configuration = await withFixtureConfiguration(getPrisma(), { id: fixture.contestId, contestType: ContestType.RANDOM_DRAW });
     const template = await getPrisma().contestConfigTemplate.findUniqueOrThrow({ where: { id: configuration.templateId }, select: { coverageMode: true } });
 
-    await expect(contests.findCoverageMode(fixture.contestId)).resolves.toBe(template.coverageMode);
-    await expect(contests.findCoverageMode(bare.contestId)).resolves.toBeNull();
-    await expect(contests.findCoverageMode(randomUUID())).resolves.toBeNull();
+    await expect(configurations.findByContest(fixture.contestId)).resolves.toMatchObject({ coverageMode: template.coverageMode });
+    await expect(configurations.findByContest(bare.contestId)).resolves.toBeNull();
   });
 
   it('BracketSeatRepository.findSeasonTeamIds lists the Season\'s teams by id, and none of another Season\'s', async () => {

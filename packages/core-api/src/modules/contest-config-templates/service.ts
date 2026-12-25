@@ -281,7 +281,7 @@ export class ContestConfigTemplateService {
       const { code, message } = COVERAGE_PROBLEM_ERRORS[problem];
       throw new ContestConfigTemplateCoverageError(code, message);
     }
-    // A contest reads its coverage through its template (`ContestRepository.findCoverageMode`), so a template a
+    // A contest reads its coverage through its template (`ContestConfiguration.coverageMode`), so a template a
     // contest was made from keeps its mode (#2971).
     if (input.coverageMode !== undefined && input.coverageMode !== existing.coverageMode && await this.repository.hasContests(existing.id)) {
       this.logger.warn({ templateId: existing.id, coverageMode: existing.coverageMode, requested: input.coverageMode }, 'contest template admin update refused: a contest was made from it, so its coverage mode is fixed');

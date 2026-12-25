@@ -614,6 +614,7 @@ export function buildContestConfiguration(overrides: Partial<ContestConfiguratio
     id: `config-${contestId}`,
     contestId,
     templateId: 'template-1',
+    coverageMode: TemplateCoverageMode.ONE_SLOT,
     rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
     maxEntriesPerSquad: 1,
     scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },

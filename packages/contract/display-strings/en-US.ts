@@ -1552,6 +1552,7 @@ export const enUS = {
     CONTEST_EVENT_NOT_IN_CONTEST: 'That event is not in this contest.',
     CONTEST_SLOT_NOT_IN_CONTEST: 'That week or round is not one this contest picks.',
     CONTEST_EVENT_NOT_PRICED: 'This event has no prices yet.',
+    CONTEST_SEASON_TEAMS_NOT_VALUED: 'A full-tournament contest needs exactly the tournament\'s teams placed in a tier or priced for the first round. They are not yet.',
     CONTEST_EVENT_REQUIRED: 'This contest does not cover an event yet.',
     CONTEST_EVENT_SPREAD_MISSING: 'Every game needs a spread first.',
     CONTEST_EXPANSION_BAND_UNAVAILABLE: 'That size is no longer offered for this contest. Pick another.',

@@ -40,7 +40,6 @@ import type {
   SlotFinishReach,
   ProviderRowRef,
   ContestWithPreset,
-  TemplateCoverageMode,
 } from '../domain';
 
 import type { ParticipantRanking } from './sport-catalog-ports';
@@ -900,12 +899,6 @@ export interface ContestLeaderboardInputVersions {
 
 export interface ContestRepository {
   findById(id: string): Promise<Contest | null>;
-  /**
-   * How the contest covers its Season's slots (#2971): its template's coverage mode, which is fixed
-   * once a contest is made from the template. The one read of a contest's coverage mode; null for
-   * a contest that is gone, or one with no template.
-   */
-  findCoverageMode(id: string): Promise<TemplateCoverageMode | null>;
   /**
    * The active teams of the contest's league with no entry in it that submitted an event (#3437),
    * the rule `ContestEntryRepository.countForContest` counts entered teams by, by name. Each says
