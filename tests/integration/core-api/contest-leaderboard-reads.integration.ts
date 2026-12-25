@@ -469,6 +469,83 @@ describe('A leaderboard read narrowed to My entries or a search (#3173)', () => 
   });
 });
 
+describe('A kept board shows the names its teams and participants hold now (#3910)', () => {
+  const board = (contestId: string, headers: Record<string, string>, query = '') =>
+    getApp().inject({ method: 'GET', url: `/api/v1/contests/${contestId}/leaderboard${query}`, headers }).then((read) => okBody(read, ContestLeaderboardResponseSchema));
+  const squadNames = (read: { entries: readonly { entryName: string; squadName: string }[] }) => read.entries.map((entry) => [entry.entryName, entry.squadName]);
+  const participantNames = (read: { participants: readonly { participant: { id: string; name: string } }[] }) => read.participants.map((row) => row.participant.name);
+
+  /** A member of the contest's league who owns the team of `entry`. */
+  async function teamOwner(leagueId: string, squadId: string) {
+    const member = await createTestUser({ displayName: `Team Owner ${randomUUID().slice(0, 6)}` });
+    await getPrisma().leagueMembership.create({ data: { leagueId, userId: member.user.id, role: 'MEMBER', status: 'ACTIVE', joinedAt: new Date() } });
+    await getPrisma().squadMembership.create({ data: { leagueId, squadId, userId: member.user.id, status: 'ACTIVE', joinedAt: new Date() } });
+    return member;
+  }
+
+  const renameTeam = (leagueId: string, squadId: string, headers: Record<string, string>, name: string) =>
+    getApp().inject({ method: 'PATCH', url: `/api/v1/leagues/${leagueId}/squads/${squadId}`, headers, payload: { name } });
+  const renameParticipant = async (participantId: string, name: string) => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    return getApp().inject({ method: 'PATCH', url: `/api/v1/participants/${participantId}`, headers: admin.headers, payload: { name, note: 'The name the tour uses.' } });
+  };
+
+  async function liveBoard() {
+    const live = await createEvent('PGA', 1, SportEventStatus.IN_PROGRESS, [-5, -3, -2, 0]);
+    const { contest, viewerHeaders, addEntry } = await golfContest([live]);
+    const golfers = live.field.map((row) => expectDefined(row.id));
+    const entry = await addEntry('Entry 1', [{ eventId: live.event.id, fieldRowIds: [expectDefined(golfers[0]), expectDefined(golfers[1])] }]);
+    return { live, contest, viewerHeaders, entry, owner: await teamOwner(contest.leagueId, entry.squadId) };
+  }
+
+  it('shows a team\'s new name on the next board after its owner renames it, and a search finds it by the new name and not the old', async () => {
+    const { contest, viewerHeaders, entry, owner } = await liveBoard();
+    const before = await board(contest.id, viewerHeaders);
+    const newName = `Renamed ${randomUUID().slice(0, 6)}`;
+
+    const renamed = await renameTeam(contest.leagueId, entry.squadId, owner.headers, newName);
+    const after = await board(contest.id, viewerHeaders);
+
+    expect(renamed.statusCode).toBe(200);
+    expect(squadNames(before)).not.toEqual([['Entry 1', newName]]);
+    expect(squadNames(after)).toEqual([['Entry 1', newName]]);
+    expect(squadNames(await board(contest.id, viewerHeaders, `?search=${encodeURIComponent(newName)}`))).toEqual([['Entry 1', newName]]);
+    expect(await board(contest.id, viewerHeaders, `?search=${encodeURIComponent(expectDefined(before.entries[0]).squadName)}`).then(squadNames)).toEqual([]);
+  });
+
+  it('shows a participant\'s corrected name in the board\'s field on the next board after a root admin corrects it', async () => {
+    const { live, contest, viewerHeaders } = await liveBoard();
+    await board(contest.id, viewerHeaders);
+    const participantId = expectDefined(live.field[0]).participant.id;
+
+    const corrected = await renameParticipant(participantId, 'Corrected Golfer');
+    const after = await board(contest.id, viewerHeaders);
+
+    expect(corrected.statusCode).toBe(200);
+    expect(after.participants.find((row) => row.participant.id === participantId)?.participant.name).toBe('Corrected Golfer');
+  });
+
+  it('shows a finished contest\'s renamed team and corrected participant on the next board, though nothing it was scored from moved', async () => {
+    const season = await fourMajors(ContestStatus.COMPLETED, true);
+    const viewer = await createTestUser({ displayName: `Finished Viewer ${randomUUID().slice(0, 6)}` });
+    const squadId = expectDefined(season.entries[0]).squadId;
+    const owner = await teamOwner(season.contest.leagueId, squadId);
+    await getPrisma().leagueMembership.create({ data: { leagueId: season.contest.leagueId, userId: viewer.user.id, role: 'MEMBER', status: 'ACTIVE', joinedAt: new Date() } });
+    const shown = expectDefined(season.majors[3]);
+    const before = await board(season.contest.id, viewer.headers);
+    const participantId = expectDefined(shown.field[0]).participant.id;
+
+    await renameTeam(season.contest.leagueId, squadId, owner.headers, 'Champions Renamed');
+    await renameParticipant(participantId, 'Corrected Champion');
+    const after = await board(season.contest.id, viewer.headers);
+
+    expect(before.sportEventId).toBe(shown.event.id);
+    expect(squadNames(after)[0]).toEqual(['Entry 1', 'Champions Renamed']);
+    expect(participantNames(after)).toContain('Corrected Champion');
+    expect(participantNames(before)).not.toContain('Corrected Champion');
+  });
+});
+
 describe('Roster settlement freezes the last live board (#1435)', () => {
   it('freezes the same entries, totals and places, a shared T1 included, that the live board showed just before the event ended, and nothing for a cancelled event\'s slot', async () => {
     const cancelled = await createEvent('Masters', 200, SportEventStatus.CANCELLED);
