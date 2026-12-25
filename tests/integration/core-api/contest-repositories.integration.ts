@@ -1475,6 +1475,39 @@ describe('ContestConfigTemplateRepository', () => {
   });
 });
 
+describe('ContestEntryRepository — the order entries are read in', () => {
+  const at = (minute: number) => new Date(Date.UTC(2026, 5, 7, 20, minute));
+
+  it('reads a contest\'s entries by entry number, then the earlier created first, whatever order they were stored in, alone and among other contests', async () => {
+    const prisma = getPrisma();
+    const { league, squads: [alpha, bravo], event } = await createLeagueAndEvent();
+    const contest = await createContest(league.id, event.id, 'Entry order');
+    const entry = (squadId: string, entryNumber: number, minute: number) => prisma.contestEntry.create({ data: { contestId: contest.id, squadId, entryNumber, name: `Entry ${minute}`, createdAt: at(minute) } });
+    const alphaFirst = await entry(alpha.id, 1, 3);
+    const bravoFirst = await entry(bravo.id, 1, 1);
+    const alphaSecond = await entry(alpha.id, 2, 2);
+    const bravoSecond = await entry(bravo.id, 2, 4);
+    const expected = [bravoFirst.id, alphaFirst.id, alphaSecond.id, bravoSecond.id];
+
+    expect((await repos().entries.findByContestWithSquad(contest.id)).map((row) => row.id)).toEqual(expected);
+    expect((await repos().entries.findByContestsWithSquad([contest.id])).map((row) => row.id)).toEqual(expected);
+  });
+
+  it('lists a contest\'s entries for its selection room in creation order, entries created at the same moment by id', async () => {
+    const prisma = getPrisma();
+    const { league, squads: [alpha, bravo], event } = await createLeagueAndEvent();
+    const contest = await createContest(league.id, event.id, 'Room order');
+    const [lowId, highId] = [randomUUID(), randomUUID()].sort();
+    const entry = (id: string, squadId: string, entryNumber: number, minute: number) => prisma.contestEntry.create({ data: { id, contestId: contest.id, squadId, entryNumber, name: `Room ${entryNumber} ${minute}`, createdAt: at(minute) } });
+    const late = await entry(randomUUID(), alpha.id, 1, 9);
+    const tiedHigh = await entry(expectDefined(highId), bravo.id, 1, 5);
+    const tiedLow = await entry(expectDefined(lowId), alpha.id, 2, 5);
+    const early = await entry(randomUUID(), bravo.id, 2, 1);
+
+    expect((await repos().entries.findByContest(contest.id)).map((row) => row.id)).toEqual([early.id, tiedLow.id, tiedHigh.id, late.id]);
+  });
+});
+
 describe('ContestEntryRepository', () => {
   it('refuses an entry with contestFull once the contest holds its plan\'s entries per contest, counting drafts, and stores nothing (#947)', async () => {
     const { league, squads, event } = await createLeagueAndEvent();
@@ -2136,6 +2169,22 @@ describe('ContestEntryStandingRepository', () => {
     await expect(prisma.contestEntryStanding.count({ where: { contestId: contest.id } })).resolves.toBe(2);
   });
 
+  it('reads entries sharing a place in entry id order, whatever order they were written in, with unranked entries last', async () => {
+    const prisma = getPrisma();
+    const { contest, ranked, unranked, base } = await twoEntries('Shared place');
+    const third = await prisma.contestEntry.create({ data: { contestId: contest.id, squadId: ranked.squadId, entryNumber: 2, name: 'Also first' } });
+    const [lower, higher] = [ranked.id, third.id].sort();
+    await repos().standings.upsertMany(contest.id, [
+      { ...base, contestEntryId: unranked.id, position: null, displayPosition: null, scoredPickCount: 0, totalScore: null },
+      { ...base, contestEntryId: higher, position: 1, displayPosition: 'T1', scoredPickCount: 1, totalScore: 3 },
+      { ...base, contestEntryId: lower, position: 1, displayPosition: 'T1', scoredPickCount: 1, totalScore: 3 },
+    ]);
+
+    const standings = await repos().standings.findByContest(contest.id);
+
+    expect(standings.map((standing) => standing.contestEntryId)).toEqual([lower, higher, unranked.id]);
+  });
+
   it('leaves a standing that a re-settle does not change unwritten, so its row is not touched', async () => {
     const prisma = getPrisma();
     const { contest, ranked, unranked, base } = await twoEntries('Unchanged');
@@ -2285,6 +2334,24 @@ describe('ContestEntrySlotStandingRepository', () => {
     expect(rows.map((row) => [row.contestSeasonSlotId, row.position, row.totalScore]).sort((left, right) => String(left[0]).localeCompare(String(right[0]))))
       .toEqual([[firstSlot, 1, 12], [secondSlot, 2, 11]].sort((left, right) => String(left[0]).localeCompare(String(right[0]))));
     expect(rows.find((row) => row.contestSeasonSlotId === firstSlot)?.id).toBe(expectDefined(first).id);
+  });
+
+  it('reads a slot\'s standings best place first, entries sharing a place in entry id order, whatever order they were written in', async () => {
+    const prisma = getPrisma();
+    const { league, squads, event } = await createLeagueAndEvent();
+    const contest = await createContest(league.id, event.id, 'Slot order');
+    const entries = await Promise.all([1, 2, 3].map((entryNumber) => prisma.contestEntry.create({ data: { contestId: contest.id, squadId: squads[0].id, entryNumber, name: `Entry ${entryNumber}` } })));
+    const [second, lower, higher] = entries.map((entry) => entry.id).sort();
+    const slot = await standingSlotOfEventRow(prisma, contest.id, event.id);
+    const write = (contestEntryId: string, position: number) => ({
+      contestId: contest.id, contestEntryId, contestSeasonSlotId: slot, position, displayPosition: String(position), scoredPickCount: 1,
+      asOf: new Date('2026-06-07T21:00:00.000Z'), settledAt: new Date('2026-06-07T22:00:00.000Z'), totalScore: 10 - position,
+    });
+    await asWriteRoute(() => repos().slotStandings.upsertMany(contest.id, [write(second, 2), write(higher, 1), write(lower, 1)], []));
+
+    const rows = await repos().slotStandings.findByContests([contest.id]);
+
+    expect(rows.map((row) => [row.contestEntryId, row.position])).toEqual([[lower, 1], [higher, 1], [second, 2]]);
   });
 
   it('drops an entry\'s standing in a slot when a re-settle of that slot leaves the entry out, keeping its standing in another slot', async () => {

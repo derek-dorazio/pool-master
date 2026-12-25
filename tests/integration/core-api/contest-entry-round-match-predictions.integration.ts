@@ -679,7 +679,8 @@ describe('PrismaContestEntryRoundMatchPredictionRepository — several entries a
     const { contest, entry: first } = await createPickEmEntry([week1.event.id, week2.event.id]);
     const second = await secondEntry(contest, 'Second');
     const third = await secondEntry(contest, 'Third');
-    for (const entry of [first, second, third]) {
+    // Saved highest id first, so only the read's own order puts them in id order.
+    for (const entry of [first, second, third].sort((a, b) => (a.id < b.id ? 1 : -1))) {
       await writePicks(repos().predictions, {
         contestEntryId: entry.id, sportEventId: week1.event.id, clearedMatchIds: [], slotStatus: null, at: AT,
         saves: [homePick(week1.game(2)), homePick(week1.game(1))],
