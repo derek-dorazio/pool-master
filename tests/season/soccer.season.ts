@@ -1,9 +1,12 @@
 /**
- * A synced soccer league's weekly contests (test code): the Premier League from the fake vendor, a
- * match in every matchweek, a pick'em on one matchweek and a survivor over the last three, the
- * matches played through the sync and the contests settled. The last matchweek's match is drawn,
- * so every entry still in goes out on it: a survivor pick needs its team to win. See `season.season.ts` for what the
- * suite proves and `README.md` for how a run is built.
+ * A synced soccer league's weekly contests (test code): each league read by matchweek through the
+ * one shared reader, the Premier League and MLS (#3857), from the fake vendor, a match in every
+ * matchweek, a pick'em on one matchweek and a survivor over the last three, the matches played
+ * through the sync and the contests settled. MLS's feed also lists a match in no round, as a
+ * playoff match can be, which the sync raises as unplaced and never puts in a matchweek. The last
+ * matchweek's match is drawn, so every entry still in goes out on it: a survivor pick needs its
+ * team to win. See `season.season.ts` for what the suite proves and `README.md` for how a run is
+ * built.
  */
 import { getSurvivorLeaderboard } from '@poolmaster/contract/sdk';
 import { must } from './harness';
@@ -18,9 +21,16 @@ const EXPECTED_WARNINGS = ['FIELD_HAS_NO_ORDER WARNING'];
 
 let run: SeasonRun | undefined;
 
-afterAll(async () => {
+afterEach(async () => {
   await run?.stop();
+  run = undefined;
 });
+
+/** Each league read by matchweek: its URL segment and provider league code, its vendor path and the keys of its week setups. */
+const LEAGUES = [
+  { name: 'the Premier League', code: 'epl', prefix: '/epl/v2', pickEm: 'premier-league-pick-em-straight-up', survivor: 'premier-league-survivor', listsUnnumbered: false },
+  { name: 'MLS', code: 'mls', prefix: '/mls/v1', pickEm: 'mls-pick-em-straight-up', survivor: 'mls-survivor', listsUnnumbered: true },
+] as const;
 
 /**
  * Open findings, as kind and severity: the one expected warning only on this league's own
@@ -33,26 +43,29 @@ function asKinds(findings: Awaited<ReturnType<typeof openFindings>>, eventIds: R
   });
 }
 
-test('a synced soccer season\'s matchweek pick\'em and survivor are set up in two leagues, picked, played and settled through the API, a drawn match putting out every survivor entry that picked it', async () => {
-  const world = new SoccerWorld('/epl/v2', 'match_ids', 4);
-  run = await SeasonRun.start(['epl'], () => world.routes());
+test.each(LEAGUES)('$name: a synced soccer season\'s matchweek pick\'em and survivor are set up in two leagues, picked, played and settled through the API, a drawn match putting out every survivor entry that picked it', async ({ code, prefix, pickEm: pickEmKey, survivor: survivorKey, listsUnnumbered }) => {
+  const world = new SoccerWorld(prefix, 'match_ids', 4);
+  run = await SeasonRun.start([code], () => world.routes());
   const year = await championshipYearOfItsOwn(run.admin);
-  const league = await addSyncedSeason(run, 'epl', 'epl', year);
+  const league = await addSyncedSeason(run, code, code, year);
 
   // A match in every matchweek, all kicking off together later, a second apart.
   const firstKickoff = Date.now() + SCHEDULE_AHEAD_MS;
   league.slots.forEach((slot, index) => {
     const round = slot.place?.place;
-    if (round === null || round === undefined) throw new Error(`The Premier League's slot ${slot.key} has no feed place`);
+    if (round === null || round === undefined) throw new Error(`${code}'s slot ${slot.key} has no feed place`);
     world.schedule(year, round, world.teams[index % 4], world.teams[(index + 1) % 4], new Date(firstKickoff + index * 1000));
   });
+  // A match the feed numbers in no round, a minute after the last matchweek's: no matchweek takes it.
+  const unnumbered = listsUnnumbered ? world.schedule(year, null, world.teams[0], world.teams[2], new Date(firstKickoff + league.slots.length * 1000 + 60_000)) : undefined;
 
   const events = await syncAndRelease(run, league, runAutoReleaseSweep);
   const eventIds = new Set(events.map((event) => event.id));
   // The warning is raised on this league's events, and nothing else is.
   const raised = asKinds(await openFindings(run.admin), eventIds);
   expect(raised.length).toBeGreaterThan(0);
-  expect(raised.filter((each) => each !== EXPECTED_WARNINGS[0])).toEqual([]);
+  // The match in no round is raised as one of the Season's unplaced games, and is in no matchweek's event.
+  expect(raised.filter((each) => each !== EXPECTED_WARNINGS[0])).toEqual(unnumbered === undefined ? [] : [expect.objectContaining({ kind: 'GAMES_UNPLACED INFO' })]);
   const released = events.filter((event) => event.status !== 'DRAFT');
   const slots = await seasonSlots(run.admin, league);
   const eventOfSlot = (key: string) => {
@@ -69,13 +82,13 @@ test('a synced soccer season\'s matchweek pick\'em and survivor are set up in tw
   for (const castLeague of cast) {
     const { commissioner: { client: commissioner }, leagueId, leans } = castLeague;
     // A pick'em on one matchweek: a BEST member backs the home side, a WORST member the away side.
-    const pickEm = await contestFromSetup(commissioner, leagueId, league.id, 'premier-league-pick-em-straight-up', [eventOfSlot(weekKeys[2])], `${castLeague.name} Pick'em`);
+    const pickEm = await contestFromSetup(commissioner, leagueId, league.id, pickEmKey, [eventOfSlot(weekKeys[2])], `${castLeague.name} Pick'em`);
     const [pickEmSlot] = await coveredSlots(commissioner, pickEm.id);
     for (const [member, lean] of leans) await pickSlot(member, pickEm.id, await enter(member, pickEm.id), pickEmSlot.contestSeasonSlotId, backingOf(lean), true);
 
     // A survivor over the last three matchweeks, picked the same way; in North the commissioner
     // makes no pick in the middle week.
-    const survivor = await contestFromSetup(commissioner, leagueId, league.id, 'premier-league-survivor', survivorWeeks.map(eventOfSlot), `${castLeague.name} Survivor`);
+    const survivor = await contestFromSetup(commissioner, leagueId, league.id, survivorKey, survivorWeeks.map(eventOfSlot), `${castLeague.name} Survivor`);
     const survivorSlots = await coveredSlots(commissioner, survivor.id);
     const skipper = castLeague === cast[0] ? castLeague.commissioner : undefined;
     for (const [member, lean] of leans) {
@@ -87,9 +100,10 @@ test('a synced soccer season\'s matchweek pick\'em and survivor are set up in tw
 
   // The vendor brings every match forward to kick off now, then the home side wins every one but
   // the last matchweek's, which is drawn; the sync reads it.
-  await kickOffNow(run, league, released.map((event) => event.id), (to) => world.bringForward(world.matches, to));
-  const drawn = world.matches.at(-1);
-  for (const match of world.matches) {
+  const weekMatches = world.matches.filter((match) => match !== unnumbered);
+  await kickOffNow(run, league, released.map((event) => event.id), (to) => world.bringForward(weekMatches, to));
+  const drawn = weekMatches.at(-1);
+  for (const match of weekMatches) {
     if (match === drawn) world.finish(match, 1, 1);
     else world.finish(match, 2, 1);
   }
@@ -104,7 +118,7 @@ test('a synced soccer season\'s matchweek pick\'em and survivor are set up in tw
   expect(run.vendor.failures).toEqual([]);
   const findings = await openFindings(run.admin);
   expect(findings.filter(asksAboutSchedule(league.seasonId))).toHaveLength(1);
-  expect(asKinds(findings.filter((finding) => !asksAboutSchedule(league.seasonId)(finding)), eventIds).filter((each) => each !== EXPECTED_WARNINGS[0])).toEqual([]);
+  expect(asKinds(findings.filter((finding) => !asksAboutSchedule(league.seasonId)(finding)), eventIds).filter((each) => each !== EXPECTED_WARNINGS[0])).toEqual(unnumbered === undefined ? [] : [expect.objectContaining({ kind: 'GAMES_UNPLACED INFO' })]);
   for (const { castLeague, pickEm, survivor, skipper } of plays) {
     const winners = await settledWinners(castLeague, year, [pickEm.id, survivor.id], 60_000);
     expect(winners(pickEm.id)).toEqual(keysLeaning(castLeague, 'BEST'));
