@@ -1,6 +1,6 @@
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { NO_STANDING_OVERRIDES, factAt, standingOverrideOn } from '../../support/standing-overrides';
-import { ADMIN_SOURCE as ROOT_ADMIN, TEST_DATA_SOURCE } from '../../support/fed-facts';
+import { ADMIN_SOURCE as ROOT_ADMIN, ADMIN_SOURCE } from '../../support/fed-facts';
 import { calledVia, viaAdmin, viaJobHandler, adminStart } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { sportPlay } from '../../support/sport-play';
@@ -74,7 +74,7 @@ const row = (overrides = {}) => ({ strokes: 70, scoreToPar: -2, thru: 18, status
 async function enterRound(store: InMemorySportEvents, service: Pick<StrokePlayResultService, 'updateRoundScore'>, sportEventId: string, roundNumber: number, rows: ReadonlyArray<{ participantId: string } & GolfRoundScorePatch>): Promise<void> {
   const field = await store.fieldRepo().findBySportEvent(sportEventId);
   for (const { participantId, ...patch } of rows) {
-    await service.updateRoundScore(sportEventId, roundNumber, expectDefined(field.find((entry) => entry.participantId === participantId), `${participantId} on the field`).id, patch, TEST_DATA_SOURCE);
+    await service.updateRoundScore(sportEventId, roundNumber, expectDefined(field.find((entry) => entry.participantId === participantId), `${participantId} on the field`).id, patch, ADMIN_SOURCE);
   }
 }
 
@@ -88,7 +88,7 @@ describe('StrokePlayResultService — events of another scoring family', () => {
     const { store, service, event, anaEntry } = setup({ sport: Sport.HORSE_RACING });
     const mismatch = { code: 'EVENT_SCORING_FAMILY_MISMATCH', statusCode: 422 };
 
-    await expect(service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 70, scoreToPar: -2 }, TEST_DATA_SOURCE)).rejects.toMatchObject(mismatch);
+    await expect(service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 70, scoreToPar: -2 }, ADMIN_SOURCE)).rejects.toMatchObject(mismatch);
     expect(store.fieldSideRows).toEqual([]);
   });
 });
@@ -135,11 +135,11 @@ describe('StrokePlayResultService — the event\'s derivation (#3111)', () => {
     const storedAtDerive: Array<number | null> = [];
     const { service, event, anaEntry, derivations } = setup({}, undefined, (store) => storedAtDerive.push(roundsOf(store, anaEntry.id)[0]?.score ?? null));
 
-    await expect(service.updateRoundScore(event.id, 5, anaEntry.id, { strokes: 70, scoreToPar: -2 }, TEST_DATA_SOURCE)).rejects.toMatchObject({ code: 'ROUND_BEYOND_SCHEDULE' });
+    await expect(service.updateRoundScore(event.id, 5, anaEntry.id, { strokes: 70, scoreToPar: -2 }, ADMIN_SOURCE)).rejects.toMatchObject({ code: 'ROUND_BEYOND_SCHEDULE' });
     expect(derivations.derived).toEqual([]);
 
-    await service.updateRoundScore(event.id, 1, anaEntry.id, row(), TEST_DATA_SOURCE);
-    await service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 73, scoreToPar: 1 }, TEST_DATA_SOURCE);
+    await service.updateRoundScore(event.id, 1, anaEntry.id, row(), ADMIN_SOURCE);
+    await service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 73, scoreToPar: 1 }, ADMIN_SOURCE);
     expect(derivations.derived).toEqual([event.id, event.id]);
     expect(storedAtDerive).toEqual([70, 73]);
     // Each writes the round's Game status, so each derives the event's locks and statuses (#3117).
@@ -162,20 +162,20 @@ describe('StrokePlayResultService — round completion', () => {
 });
 
 describe('StrokePlayResultService — single-cell correction', () => {
-  it('a correction that sends strokes and to par updates the round, the event to-par and the rank', async () => {
+  it('a correction that sends strokes and to par updates the round and the event to-par, and states no place', async () => {
     const { service, store, event, anaEntry, benEntry } = setup();
     await enterRound(store, service, event.id, 1, [
       { participantId: idOf('Ana Park'), ...row({ strokes: 70, scoreToPar: -2 }) },
       { participantId: idOf('Ben Cole'), ...row({ strokes: 71, scoreToPar: -1 }) },
     ]);
 
-    await service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 73, scoreToPar: 1 }, TEST_DATA_SOURCE);
+    await service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 73, scoreToPar: 1 }, ADMIN_SOURCE);
 
     expect(roundsOf(store, anaEntry.id)).toEqual([expect.objectContaining({ status: 'FINISHED', score: 73, scoreToPar: 1, periodsCompleted: 18 })]);
     expect([benEntry.id, anaEntry.id].map((id) => standingOf(store, id)))
       .toEqual([
-        expect.objectContaining({ position: 1, total: 71, scoreToPar: -1 }),
-        expect.objectContaining({ position: 2, total: 73, scoreToPar: 1 }),
+        expect.objectContaining({ position: null, total: 71, scoreToPar: -1 }),
+        expect.objectContaining({ position: null, total: 73, scoreToPar: 1 }),
       ]);
   });
 
@@ -186,7 +186,7 @@ describe('StrokePlayResultService — single-cell correction', () => {
       { participantId: idOf('Ben Cole'), ...row({ status: null, thru: 12 }) },
     ]);
 
-    await service.updateRoundScore(event.id, 1, benEntry.id, { thru: 18, status: 'FINISHED', completedAt: '2026-06-04T18:45:00.000Z' }, TEST_DATA_SOURCE);
+    await service.updateRoundScore(event.id, 1, benEntry.id, { thru: 18, status: 'FINISHED', completedAt: '2026-06-04T18:45:00.000Z' }, ADMIN_SOURCE);
 
     expect(roundsOf(store, anaEntry.id)).toEqual([expect.objectContaining({ gameStatus: 'COMPLETED', gameCompletedAt: new Date('2026-06-04T18:45:00.000Z') })]);
   });
@@ -194,7 +194,7 @@ describe('StrokePlayResultService — single-cell correction', () => {
   it('refuses a field row that is not on this event with 404 EVENT_PARTICIPANT_NOT_FOUND', async () => {
     const { service, event } = setup();
 
-    await expect(service.updateRoundScore(event.id, 1, 'missing', { strokes: 70 }, TEST_DATA_SOURCE))
+    await expect(service.updateRoundScore(event.id, 1, 'missing', { strokes: 70 }, ADMIN_SOURCE))
       .rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND', statusCode: 404 });
   });
 
@@ -208,7 +208,7 @@ describe('StrokePlayResultService — single-cell correction', () => {
   ])('refuses a correction with %s for a golfer with no stored round with 422 ROUND_VALUES_REQUIRED, writing nothing', async (_label, patch) => {
     const { store, service, event, anaEntry } = setup();
 
-    await expect(service.updateRoundScore(event.id, 1, anaEntry.id, patch, TEST_DATA_SOURCE))
+    await expect(service.updateRoundScore(event.id, 1, anaEntry.id, patch, ADMIN_SOURCE))
       .rejects.toMatchObject({ code: 'ROUND_VALUES_REQUIRED', statusCode: 422 });
     expect(store.roundRows).toHaveLength(4);
     expect(store.fieldSideRows).toEqual([]);
@@ -217,7 +217,7 @@ describe('StrokePlayResultService — single-cell correction', () => {
   it('a correction with strokes and to par for a golfer with no stored round creates the round with exactly those values', async () => {
     const { store, service, event, anaEntry } = setup();
 
-    await service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 71, scoreToPar: -1 }, TEST_DATA_SOURCE);
+    await service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 71, scoreToPar: -1 }, ADMIN_SOURCE);
 
     expect(roundsOf(store, anaEntry.id)).toEqual([expect.objectContaining({ status: null, score: 71, scoreToPar: -1, periodsCompleted: null })]);
   });
@@ -234,6 +234,9 @@ describe('StrokePlayResultService — an override\'s round, named by its Game si
       { participantId: idOf('Ana Park'), ...row({ strokes: 70, scoreToPar: -2 }) },
       { participantId: idOf('Ben Cole'), ...row({ strokes: 71, scoreToPar: -1 }) },
     ]);
+    // A golf event's places are stated, by the feed or by a place entry: never worked out from a round entered by hand (#3870).
+    await fixture.service.writePlace(fixture.event.id, fixture.anaEntry.id, { position: 1, displayPosition: '1' }, ADMIN_SOURCE, WHEN);
+    await fixture.service.writePlace(fixture.event.id, fixture.benEntry.id, { position: 2, displayPosition: '2' }, ADMIN_SOURCE, WHEN);
     const side = expectDefined(fixture.store.fieldSideRows.find((each) => each.sportEventParticipantId === fixture.anaEntry.id), 'Ana\'s round 1');
     return { ...fixture, at: { gameId: side.gameId, sideNumber: side.sideNumber } };
   }
@@ -247,15 +250,6 @@ describe('StrokePlayResultService — an override\'s round, named by its Game si
     expect(standingOf(store, anaEntry.id)).toEqual(expect.objectContaining({ total: 73, scoreToPar: 1, position: 1 }));
     expect(standingOf(store, benEntry.id)).toEqual(expect.objectContaining({ position: 2 }));
     expect(roundsOf(store, benEntry.id)).toEqual([expect.objectContaining({ score: 71 })]);
-  });
-
-  it('works the places out again from to par for a test event\'s round, whose places are never fed, telling the event by the write\'s source alone (#3284)', async () => {
-    const { service, store, event, anaEntry, benEntry, at } = await withRoundOne();
-
-    await service.correctRound(event.id, at, { strokes: 73, scoreToPar: 1, thru: 18, status: 'FINISHED' }, TEST_DATA_SOURCE, WHEN);
-
-    expect(standingOf(store, benEntry.id)).toEqual(expect.objectContaining({ position: 1 }));
-    expect(standingOf(store, anaEntry.id)).toEqual(expect.objectContaining({ position: 2, total: 73 }));
   });
 
   it('clears the round for a null round, keeping the side\'s row with no strokes, to par, holes or status', async () => {
@@ -281,7 +275,7 @@ describe('StrokePlayResultService — admin rounds are bounded by the event sche
   it('refuses a single-cell correction for a round beyond the event\'s scheduled rounds with 422 ROUND_BEYOND_SCHEDULE, writing nothing', async () => {
     const { store, service, event, anaEntry } = setup();
 
-    await expect(service.updateRoundScore(event.id, 5, anaEntry.id, { strokes: 70 }, TEST_DATA_SOURCE))
+    await expect(service.updateRoundScore(event.id, 5, anaEntry.id, { strokes: 70 }, ADMIN_SOURCE))
       .rejects.toMatchObject({ code: 'ROUND_BEYOND_SCHEDULE', statusCode: 422 });
     expect(store.roundRows).toHaveLength(4);
     expect(store.fieldSideRows).toEqual([]);
@@ -290,22 +284,22 @@ describe('StrokePlayResultService — admin rounds are bounded by the event sche
   it('refuses holes completed past the round\'s last, its slot\'s 18, with 422 ROUND_THRU_BEYOND_HOLES, writing no score', async () => {
     const { store, service, event, anaEntry } = setup({ holes: 18 });
 
-    await expect(service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 70, scoreToPar: -2, thru: 19 }, TEST_DATA_SOURCE))
+    await expect(service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 70, scoreToPar: -2, thru: 19 }, ADMIN_SOURCE))
       .rejects.toMatchObject({ code: 'ROUND_THRU_BEYOND_HOLES', statusCode: 422 });
     expect(store.fieldSideRows).toEqual([]);
 
-    await service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 70, scoreToPar: -2, thru: 18 }, TEST_DATA_SOURCE);
+    await service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 70, scoreToPar: -2, thru: 18 }, ADMIN_SOURCE);
     expect(roundsOf(store, anaEntry.id).map((round) => round.periodsCompleted)).toEqual([18]);
   });
 
   it('stores a finished round reported with no holes as played through every hole its slot gives a round, and leaves it unknown on a slot with no hole count', async () => {
     const { store, service, event, anaEntry } = setup({ holes: 9 });
 
-    await service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 35, scoreToPar: -1, status: 'FINISHED' }, TEST_DATA_SOURCE);
+    await service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 35, scoreToPar: -1, status: 'FINISHED' }, ADMIN_SOURCE);
     expect(roundsOf(store, anaEntry.id).map((round) => round.periodsCompleted)).toEqual([9]);
 
     const noHoles = setup();
-    await noHoles.service.updateRoundScore(noHoles.event.id, 1, noHoles.anaEntry.id, { strokes: 35, scoreToPar: -1, status: 'FINISHED' }, TEST_DATA_SOURCE);
+    await noHoles.service.updateRoundScore(noHoles.event.id, 1, noHoles.anaEntry.id, { strokes: 35, scoreToPar: -1, status: 'FINISHED' }, ADMIN_SOURCE);
     expect(roundsOf(noHoles.store, noHoles.anaEntry.id).map((round) => round.periodsCompleted)).toEqual([null]);
   });
 
@@ -329,50 +323,6 @@ describe('StrokePlayResultService — admin rounds are bounded by the event sche
 
 // #246 — event-side position: a test event's admin scores carry no feed place (#2352), so every
 // score write re-ranks the whole event from its to-par, once, instead of each reader deriving it.
-describe('StrokePlayResultService — event-side position', () => {
-  const positions = (store: InMemorySportEvents) =>
-    Object.fromEntries(store.standingRows.map((standing) => [standing.sportEventParticipantId, [standing.position, standing.displayPosition]]));
-
-  it('ranks the field lower-is-better with ties shown as "T", and re-ranks everyone when one golfer is corrected', async () => {
-    const { store, service, event, anaEntry, benEntry, sport } = setup();
-    const cara = store.addParticipant(sport.id, 'Cara Diaz', { id: idOf('Cara Diaz') });
-    const caraEntry = store.addToField(event.id, cara.id);
-
-    await enterRound(store, service, event.id, 1, [
-      { participantId: idOf('Ana Park'), ...row({ scoreToPar: -2 }) },
-      { participantId: idOf('Ben Cole'), ...row({ scoreToPar: -2 }) },
-      { participantId: idOf('Cara Diaz'), ...row({ scoreToPar: 1 }) },
-    ]);
-    expect(positions(store)).toEqual({
-      [anaEntry.id]: [1, 'T1'],
-      [benEntry.id]: [1, 'T1'],
-      [caraEntry.id]: [3, '3'],
-    });
-
-    // One golfer's correction moves the others: only Cara's score changes, every rank moves.
-    await service.updateRoundScore(event.id, 1, caraEntry.id, { scoreToPar: -5 }, TEST_DATA_SOURCE);
-    expect(positions(store)).toEqual({
-      [caraEntry.id]: [1, '1'],
-      [anaEntry.id]: [2, 'T2'],
-      [benEntry.id]: [2, 'T2'],
-    });
-  });
-
-  it('leaves a golfer who missed the cut unranked, and ranks the rest without them', async () => {
-    const { store, service, event, anaEntry, benEntry } = setup();
-
-    await enterRound(store, service, event.id, 1, [
-      { participantId: idOf('Ana Park'), ...row({ scoreToPar: 3 }) },
-      { participantId: idOf('Ben Cole'), ...row({ scoreToPar: -4, status: 'FINISHED', missedCut: true }) },
-    ]);
-
-    expect(positions(store)).toEqual({
-      [anaEntry.id]: [1, '1'],
-      [benEntry.id]: [null, null],
-    });
-  });
-});
-
 // #118, #435 — a playoff is not a round. Provider sync writes only the event's own rounds, so a
 // stray round 5 from a feed never becomes a fifth round or moves anyone's 72-hole score.
 describe('StrokePlayResultService — provider sync', () => {
@@ -399,13 +349,40 @@ describe('StrokePlayResultService — provider sync', () => {
       storesGolfRoundScores: eventStoresGolfRoundScores,
       logger,
     }), viaAdmin(), { persistRoundUpdatesForSportEvent: viaJobHandler });
-    return { store, service, event, anaEntry, benEntry, logger, fieldGames, derivations };
+    return { store, service, event, anaEntry, benEntry, logger, fieldGames, derivations, sport };
   }
 
   const update = (participantExternalId: string, round: number, scoreToPar: number) => ({
     participantExternalId, round, strokes: 72 + scoreToPar, scoreToPar, thru: 18, status: 'FINISHED' as const,
   });
   const fourRounds = [1, 2, 3, 4].map((roundNumber) => ({ roundNumber, scheduledDate: SCHEDULED }));
+
+  const positions = (store: InMemorySportEvents) =>
+    Object.fromEntries(store.standingRows.map((standing) => [standing.sportEventParticipantId, [standing.position, standing.displayPosition]]));
+
+  it('ranks the field the feed sends lower-is-better with ties shown as "T", and re-ranks everyone when the feed changes one golfer', async () => {
+    const sync = await syncSetup();
+    await sync.store.addRounds(sync.event.id, fourRounds);
+    const cara = sync.store.addParticipant(sync.sport.id, 'Cara Diaz', { id: idOf('Cara Diaz') });
+    const caraEntry = sync.store.addToField(sync.event.id, cara.id);
+    await sync.store.mappingRepo().bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: 'ext-cara', participantId: cara.id, sportLeagueId: cara.sportLeagueId, participantType: 'INDIVIDUAL', mappedAt: new Date('2026-06-01T12:00:00.000Z') });
+
+    await sync.service.persistRoundUpdatesForSportEvent(sync.event.id, [update('ext-ana', 1, -2), update('ext-ben', 1, -2), update('ext-cara', 1, 1)], ProviderCode.BALLDONTLIE);
+    expect(positions(sync.store)).toEqual({ [sync.anaEntry.id]: [1, 'T1'], [sync.benEntry.id]: [1, 'T1'], [caraEntry.id]: [3, '3'] });
+
+    // One golfer's new round moves the others: only Cara's score changes, every rank moves.
+    await sync.service.persistRoundUpdatesForSportEvent(sync.event.id, [update('ext-cara', 1, -5)], ProviderCode.BALLDONTLIE);
+    expect(positions(sync.store)).toEqual({ [caraEntry.id]: [1, '1'], [sync.anaEntry.id]: [2, 'T2'], [sync.benEntry.id]: [2, 'T2'] });
+  });
+
+  it('leaves a golfer the feed sends as missing the cut unranked, and ranks the rest without them', async () => {
+    const sync = await syncSetup();
+    await sync.store.addRounds(sync.event.id, fourRounds);
+
+    await sync.service.persistRoundUpdatesForSportEvent(sync.event.id, [update('ext-ana', 1, 3), { ...update('ext-ben', 1, -4), missedCut: true }], ProviderCode.BALLDONTLIE);
+
+    expect(positions(sync.store)).toEqual({ [sync.anaEntry.id]: [1, '1'], [sync.benEntry.id]: [null, null] });
+  });
 
   /** A feed's round 1 for Ana, then a root admin's override standing on it with her round as the admin left it (#3284). */
   async function overriddenRoundSetup(kind: AdminOverrideKind, admin: { strokes: number; scoreToPar: number }) {
@@ -1080,7 +1057,7 @@ describe('StrokePlayResultService — leaderboard rebuild (#1466)', () => {
       ...UNCONTENDED_SCOPE_LOCKS,
     }), viaAdmin(), { persistRoundUpdatesForSportEvent: viaJobHandler });
 
-    await expect(failing.updateRoundScore(event.id, 1, anaEntry.id, row(), TEST_DATA_SOURCE)).rejects.toThrow('results write failed');
+    await expect(failing.updateRoundScore(event.id, 1, anaEntry.id, row(), ADMIN_SOURCE)).rejects.toThrow('results write failed');
     expect(domainEvents.handedOutSportEventIds).toEqual([]);
     expect(domainEvents.changedSportEventIds).toEqual([]);
   });
@@ -1098,9 +1075,9 @@ describe('StrokePlayResultService — a round changed after its slot settled (18
     }), viaAdmin(), { persistRoundUpdatesForSportEvent: viaJobHandler });
     const round1Slot = expectDefined((await store.roundRepo().findBySportEvent(event.id)).find((round) => round.roundNumber === 1), 'round 1').slot.seasonSlotId;
 
-    await service.updateRoundScore(event.id, 1, anaEntry.id, row(), TEST_DATA_SOURCE);
-    await service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 70, scoreToPar: -2 }, TEST_DATA_SOURCE);
-    await service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 71, scoreToPar: -1 }, TEST_DATA_SOURCE);
+    await service.updateRoundScore(event.id, 1, anaEntry.id, row(), ADMIN_SOURCE);
+    await service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 70, scoreToPar: -2 }, ADMIN_SOURCE);
+    await service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 71, scoreToPar: -1 }, ADMIN_SOURCE);
 
     expect(named).toEqual([[round1Slot], [], [round1Slot]]);
   });
@@ -1114,7 +1091,7 @@ describe('StrokePlayResultService — a round changed after its slot settled (18
       settledSlots: { raiseIfSettled: () => Promise.reject(new Error('findings write failed')) },
     }), viaAdmin(), { persistRoundUpdatesForSportEvent: viaJobHandler });
 
-    await expect(service.updateRoundScore(event.id, 1, anaEntry.id, row(), TEST_DATA_SOURCE)).rejects.toThrow('findings write failed');
+    await expect(service.updateRoundScore(event.id, 1, anaEntry.id, row(), ADMIN_SOURCE)).rejects.toThrow('findings write failed');
 
     expect(store.fieldSideRows).toEqual([]);
   });

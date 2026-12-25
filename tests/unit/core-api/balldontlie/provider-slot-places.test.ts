@@ -1,10 +1,13 @@
 import { ProviderSeasonType, StartPrecision } from '@poolmaster/shared/domain';
 import { gamePlaceOf, POSTSEASON_FLAG_REQUEST, seasonTypeReads, slotPlaysOf } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/provider-slot-places';
 import { NFL_GAMES_ENDPOINT } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nfl-contract';
-import { EPL_MATCHES_ENDPOINT } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/soccer-contract';
+import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
+import { soccerMatchweekEndpoint } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/soccer-contract';
 import { WORLD_CUP_MATCHES_ENDPOINT } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/fifa-world-cup-contract';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
 import { post, reg } from '../../../support/provider-places';
+
+const SOCCER_MATCHWEEKS = soccerMatchweekEndpoint(BALLDONTLIE_PATHS.epl);
 
 // The adapter's one reduction of a game to the place the vendor puts it in (#2005, #2442), and
 // the reads that ask an endpoint for the season types a league's slot mappings name.
@@ -14,14 +17,14 @@ describe('gamePlaceOf (#2182)', () => {
     const state = CompetitionStatusState.SCHEDULED;
     expect(gamePlaceOf(NFL_GAMES_ENDPOINT, { week: 12, postseason: false, status_state: state })).toEqual(reg(12));
     expect(gamePlaceOf(NFL_GAMES_ENDPOINT, { week: 2, postseason: true, status_state: state })).toEqual(post(2));
-    expect(gamePlaceOf(EPL_MATCHES_ENDPOINT, { round_number: 11, status_state: state })).toEqual(reg(11));
+    expect(gamePlaceOf(SOCCER_MATCHWEEKS, { round_number: 11, status_state: state })).toEqual(reg(11));
   });
 
   it('gives no place to a game that names no place or no season type its row spells, so no slot can take it', () => {
     const state = CompetitionStatusState.SCHEDULED;
     expect(gamePlaceOf(NFL_GAMES_ENDPOINT, { postseason: false, status_state: state })).toBeNull();
     expect(gamePlaceOf(NFL_GAMES_ENDPOINT, { week: 3, status_state: state })).toBeNull();
-    expect(gamePlaceOf(EPL_MATCHES_ENDPOINT, { round_number: null, status_state: state })).toBeNull();
+    expect(gamePlaceOf(SOCCER_MATCHWEEKS, { round_number: null, status_state: state })).toBeNull();
   });
 
   it('reads a place held in a field of the game\'s place object where the row names one (the World Cup\'s stage order, 10h.3a), and gives no place when that object or field is missing', () => {

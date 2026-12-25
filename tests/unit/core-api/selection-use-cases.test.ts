@@ -161,7 +161,6 @@ function buildWorld(options: WorldOptions = {}) {
   }));
   const participants = golfers.map((golfer): Participant => ({
     id: `p-${golfer}`,
-    isTestData: false,
     sportLeagueId: 'league-1',
     ranking: null,
     name: `Golfer ${golfer.toUpperCase()}`,

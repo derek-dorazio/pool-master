@@ -12,8 +12,8 @@ import { NOTHING_SETTLED, recordingEntryConsequences } from '../../support/admin
 import type { AdminEntryConsequences, SettledResultEntryConsequence } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry-consequence';
 import { sideFinalChangeOf, sidePeriodScoresChangeOf } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 
-// A root admin's line for one side of one Game (#3284): on a test event the admin's own result
-// path; on a synced event the same write, after which each value sent (the side's whole set of
+// A root admin's line for one side of one Game (#3284): on every event, a test event included
+// (#3870), the one write, after which each value sent (the side's whole set of
 // periods, its final score) holds its own AdminOverride on the side's Game result, with one note.
 
 const EVENT_ID = 'event-bracket';
@@ -114,13 +114,16 @@ const RESETTLE: SettledResultEntryConsequence = {
 };
 
 describe('GameSideLineEntry', () => {
-  it('saves a test event\'s line as the admin\'s own result path, with no note and no override', async () => {
-    const { enter, written, saveSideLine, opened, gameId } = entry({ isTest: true });
+  it('takes a line entered on a test event no provider feeds as on a synced one: the note is required, and the entry opens the same overrides', async () => {
+    const test = entry({ isTest: true });
+    const synced = entry();
 
-    await expect(enter({ periodScores: PERIODS, final: FINAL }, { userId: 'admin-1', note: null })).resolves.toEqual({ matches: written, entry: null });
+    await expect(test.enter({ periodScores: PERIODS, final: FINAL }, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
+    await test.enter({ periodScores: PERIODS, final: FINAL });
+    await synced.enter({ periodScores: PERIODS, final: FINAL });
 
-    expect(saveSideLine).toHaveBeenCalledWith(EVENT_ID, gameId, SIDE, { periodScores: PERIODS, final: FINAL }, { kind: 'TEST_DATA', userId: 'admin-1' });
-    expect(opened).toEqual([]);
+    expect(test.opened.length).toBeGreaterThan(0);
+    expect(test.opened).toEqual(synced.opened);
   });
 
   it('takes the event\'s lock once, before it reads the side\'s values or the overrides on them, so the score sync\'s write cannot come between (#3501)', async () => {

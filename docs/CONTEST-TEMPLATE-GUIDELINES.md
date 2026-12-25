@@ -39,6 +39,7 @@ spread is seeded but switched off for every league until a feed sends spreads (#
 | WNBA | None | Playoffs | Playoffs | Playoffs | None (8 teams) | None | Semifinals, Finals |
 | FIFA World Cup | Group matchdays, straight up and confidence; full tournament, straight up, not the default | Knockout; full tournament, not the default | Knockout | Full tournament (the default); knockout | Full tournament (the default); knockout | None | Semifinals, final |
 | Premier League | Matchweek, straight up and confidence | Matchweeks ("Last Man Standing") | None | None | None | None | None |
+| MLS | Matchweek, straight up and confidence | Matchweeks over the regular season ("Last Man Standing"); playoffs, one team a round | Playoffs | Playoffs | Playoffs | None | Conference finals, MLS Cup |
 | PGA TOUR | None | None | None | Each tournament | Each tournament | None | None |
 | Formula 1 | None | None | None | Each race | Each race | None | None |
 
@@ -48,7 +49,6 @@ Their templates stay seeded (the owner, November 2026), so a league comes back w
 
 | League | What is seeded | Being built or waiting |
 |---|---|---|
-| MLS | Playoffs: survivor, bracket, sweepstakes, tiered and budget, Clutch Card | *Being built: regular-season matchweek pick'em and survivor, which switches the league on (#3857). Nothing runs from the regular season into the playoffs* |
 | FIFA Women's World Cup, UEFA European Championship | As the World Cup, without Clutch Cards | Full-tournament pick'em and survivor, and full-tournament tiered and budget as the default, as the World Cup's. Switched on again with #1814 |
 | Copa América | As the World Cup, without tiered, budget and Clutch Cards | Full-tournament pick'em and survivor as the World Cup's. Switched on again with #1814 |
 | UEFA Champions League | League-phase matchday pick'em; knockout survivor, bracket, sweepstakes, tiered and budget; Clutch Cards on the semifinals and final | Deferred (#3854) |
@@ -185,6 +185,11 @@ sport leagues, with pilot leagues and contests, before adding more.
   lists, so a team may play several games and a pair may meet twice. No template covers a
   calendar-week slot today; the first one that does must say how its picks read such a week
   (survivor's one team a week, a roster team's week score).
+- **Soccer league seasons read by matchweek** (the Premier League, MLS, #3857): pick'em straight
+  up (the default) and confidence on one matchweek, and a Last Man Standing survivor over the
+  regular season's matchweeks only, never running into a playoff, a team picked again once every
+  club is used. MLS's playoff survivor stays its default survivor. A club can play two matches in
+  an MLS matchweek; a survivor pick is one match, so the entry picks which.
 - **Survivor on a playoff:** one pick per round. Tennis gets no survivor. A bracket is the
   better format there.
 - **Pick'em on a playoff of single games** (the NFL's, the CFP; being built, #2971 slice E):

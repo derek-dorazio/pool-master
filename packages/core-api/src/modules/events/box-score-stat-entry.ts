@@ -1,8 +1,7 @@
 /**
  * BoxScoreStatEntry — a root admin's stats for one player in one Game (#3284, epic #3280): a list
- * of stats with one note, written in one unit, through the one route for test and real events
- * alike. On a test event it is the admin's own box score (#2031). On a real event each stat is a
- * correctable fact (rules/domain-model-conventions-rules.md §17 *A fed value and an admin's
+ * of stats with one note, written in one unit, through the one route for every event. On every
+ * event, a test event no provider feeds included (#3870), each stat is a correctable fact (rules/domain-model-conventions-rules.md §17 *A fed value and an admin's
  * override*), GAME_PLAYER_STAT, with its own `AdminOverride` on its stat row, opened in the same
  * request as the write with the admin's note: a correction of a value the feed sent, a fill of one
  * it never did. A stat the player already holds at that value is refused, so nothing is written.
@@ -21,7 +20,7 @@ import type { AdminEntryConsequences, SettledResultEntryConsequence } from '../a
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
 import type { GamePlayerStatWriter } from '../ingestion/stats/game-player-stat-writer';
-import { handFactSourceOf } from './test-data-source';
+import { handFactSourceOf } from './admin-entry-source';
 import { SportEventError } from './errors';
 
 const GAME_PLAYER_STAT = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_PLAYER_STAT];
@@ -73,17 +72,15 @@ export class BoxScoreStatEntry {
    * player already holds at that value; 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE for the feed's value
    * a standing correction holds out; 409 ADMIN_OVERRIDE_YEAR_CLOSED where the change reaches only
    * contests of a closed championship year. Answers the player's line as stored after, and what the
-   * entry did to a settled slot on a real event (null on a test event, whose stats open no override).
+   * entry did to a settled slot (null where it reached none).
    */
-  async enter(place: Omit<PlayerStatPlace, 'stat'>, stats: ReadonlyArray<{ stat: SportStat; value: number }>, admin: { userId: string; note: string | null }): Promise<{ entry: SettledResultEntryConsequence | null; stats: PlayerStatValue[] }> {
+  async enter(place: Omit<PlayerStatPlace, 'stat'>, stats: ReadonlyArray<{ stat: SportStat; value: number }>, admin: { userId: string; note: string | null }): Promise<{ entry: SettledResultEntryConsequence; stats: PlayerStatValue[] }> {
     const { sportEventId, gameId, participantId } = place;
     if (new Set(stats.map((each) => each.stat)).size !== stats.length) {
       throw new SportEventError('The stats name one stat twice; name each stat once.', 'BAD_REQUEST', 400);
     }
-    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, [AdminOverrideFact.GAME_PLAYER_STAT], admin, 'Stats entered on a real event need a note saying why.');
+    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'Stats entered on a real event need a note saying why.');
     const game = await this.requireGame(place);
-    if (source.kind === 'TEST_DATA') return { entry: null, stats: lineOf(await this.write(game, participantId, stats, source)) };
-
     // The event's lock first, before the stats are read (#3501): the box score sync's write waits for the entry, or the entry for it.
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.GAME_PLAYER_STAT], { sportEventId });
     const [standing, kept] = await Promise.all([

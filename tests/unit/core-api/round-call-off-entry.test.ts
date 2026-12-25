@@ -94,14 +94,14 @@ describe('RoundCallOffEntry.read', () => {
     expect(countOnEvent).toHaveBeenCalledWith(EVENT_ID, ['DRAFT', 'OPEN', 'ACTIVE']);
   });
 
-  it('answers ROUND_CALL_OFF_NOT_SUPPORTED for a family that declares no call-off, the owner\'s own refusal, ADMIN_OVERRIDE_SAME_AS_FEED for a round already called off, and no note on a test event', async () => {
+  it('answers ROUND_CALL_OFF_NOT_SUPPORTED for a family that declares no call-off, the owner\'s own refusal, ADMIN_OVERRIDE_SAME_AS_FEED for a round already called off, and a note required on a test event as on any', async () => {
     const race = await entry({ family: ScoringFamily.FINISH_POSITION }).callOffs.read(EVENT_ID, 1);
     const played = await entry({ plan: { refusal: { code: 'MATCH_ALREADY_PLAYED', status: 409, message: 'Played.' }, games: null } }).callOffs.read(EVENT_ID, 1);
     const calledOff = await entry({ plan: { refusal: null, games: [{ gameId: 'game-1', status: MatchStatus.CANCELLED }] } }).callOffs.read(EVENT_ID, 1);
     const test = await entry({ isTest: true }).callOffs.read(EVENT_ID, 1);
 
     expect([race, played, calledOff].map(({ refusal, consequence }) => [refusal, consequence.gameCount])).toEqual([['ROUND_CALL_OFF_NOT_SUPPORTED', 0], ['MATCH_ALREADY_PLAYED', 0], ['ADMIN_OVERRIDE_SAME_AS_FEED', 0]]);
-    expect([test.refusal, test.noteRequired, test.consequence.gameCount]).toEqual([null, false, 2]);
+    expect([test.refusal, test.noteRequired, test.consequence.gameCount]).toEqual([null, true, 2]);
   });
 
   it('answers ADMIN_OVERRIDE_REMOVE_TO_RESTORE where a Game holds a correction whose removal would call it off, and refuses an unknown event and round with 404', async () => {
@@ -134,13 +134,16 @@ describe('RoundCallOffEntry.callOff', () => {
     expect(opened).toEqual([{ subject: { fact: AdminOverrideFact.GAME_STATUS, subjectId: 'field-game-4' }, kind: AdminOverrideKind.CORRECTION, note: NOTE }]);
   });
 
-  it('writes a test event\'s call-off as test data, taking no lock and opening no override', async () => {
-    const { callOffs, callOffRound, opened, steps } = entry({ isTest: true });
+  it('takes a call-off on a test event no provider feeds as on a synced one: the note is required, and the entry opens the same overrides', async () => {
+    const test = entry({ isTest: true });
+    const synced = entry();
 
-    await callOffs.callOff(EVENT_ID, 1, { userId: 'admin-1', note: null });
+    await expect(test.callOffs.callOff(EVENT_ID, 1, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
+    await test.callOffs.callOff(EVENT_ID, 1, ADMIN);
+    await synced.callOffs.callOff(EVENT_ID, 1, ADMIN);
 
-    expect(callOffRound).toHaveBeenCalledWith(EVENT_ID, 1, { kind: 'TEST_DATA', userId: 'admin-1' }, NOW);
-    expect([steps, opened]).toEqual([['read round', 'write'], []]);
+    expect(test.opened.length).toBeGreaterThan(0);
+    expect(test.opened).toEqual(synced.opened);
   });
 
   it('refuses with the code its read answers, writing nothing: an unsupported family, no note, the owner\'s refusal, a round already called off and a Game whose correction calls it off', async () => {

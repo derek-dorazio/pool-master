@@ -119,20 +119,20 @@ describe('SDK Functional: Participants', () => {
     await expect(getFunctionalPrisma().adminOverride.count({ where: { participantId } })).resolves.toBe(0);
   });
 
-  it('in a provider-synced league, removes a test slot with 204, keeping a test participant on no field', async () => {
+  it('in a provider-synced league, removes a test slot with 204, keeping the league\'s participant on no field', async () => {
     const { id: sportLeagueId } = await insertTestSportLeague(getFunctionalPrisma(), { sport: Sport.GOLF, name: `FAPI Synced Tour ${randomUUID()}` });
     createdSportLeagueIds.push(sportLeagueId);
     await syncLeagueTo(getFunctionalPrisma(), sportLeagueId, 'pga');
     const admin = await buildRegisteredUser({ displayName: 'Synced Participant Root Admin' });
     await promoteToRootAdmin(admin);
-    // A test participant on no field.
-    const test = await getFunctionalPrisma().participant.create({ data: { sportLeagueId, name: `FAPI Test ${randomUUID()}`, participantType: 'INDIVIDUAL', isTestData: true } });
+    // A participant of the league on no field.
+    const test = await getFunctionalPrisma().participant.create({ data: { sportLeagueId, name: `FAPI Test ${randomUUID()}`, participantType: 'INDIVIDUAL' } });
     const slotId = await testSlotId(getFunctionalPrisma(), sportLeagueId, new Date('2087-04-10T12:00:00.000Z'));
     const removed = await deleteTestSlot({ throwOnError: false, client: admin.client, path: { sportLeagueId, seasonSlotId: slotId } });
 
     expect(removed.response?.status).toBe(204);
     await expect(getFunctionalPrisma().sportLeagueSeasonCompetitionSlot.count({ where: { id: slotId } })).resolves.toBe(0);
-    // The removal takes only test participants from the slot's own field; this one was on no field, so it stays.
+    // The removal takes no participant (#3871).
     await expect(getFunctionalPrisma().participant.count({ where: { id: test.id } })).resolves.toBe(1);
   });
 

@@ -295,7 +295,7 @@ function withSideScores(game: SportEventRoundMatchGame, scores: readonly GameSid
  * match that sends its winner on, since a knockout cannot lose a round; a round of series, whose
  * call-off is not supported yet (#3796: nothing fed leaves one to call off); a game played or under way.
  */
-function roundCallOffRefusal(roundNumber: number, round: readonly SportEventRoundMatch[]): RoundCallOffRefusal | null {
+function roundCallOffRefusal(roundNumber: number, round: SportEventRoundMatch[]): RoundCallOffRefusal | null {
   if (round.length === 0) {
     return { code: 'ROUND_HOLDS_NO_GAMES', status: 422, message: `Round ${String(roundNumber)} holds no games, so there is nothing of it to call off.` };
   }
@@ -330,7 +330,7 @@ function resultWrote(from: MatchStatus, to: MatchStatus): EventWrite[] {
  * a week has no winner of its own, and COMPLETE once every game the team plays in the week is played
  * or cancelled, ACTIVE until then (#3265: a team may play several games of a week).
  */
-export function gameStandings(matches: readonly SportEventRoundMatch[], asOf: Date): BracketStandingWrite[] {
+export function gameStandings(matches: SportEventRoundMatch[], asOf: Date): BracketStandingWrite[] {
   const complete = new Map<string, boolean>();
   for (const match of matches) {
     const decided = match.status === MatchStatus.COMPLETED || match.status === MatchStatus.CANCELLED;
@@ -356,7 +356,7 @@ export function gameStandings(matches: readonly SportEventRoundMatch[], asOf: Da
  * a fed draw whose games no link joins is ranked the same way, its final the last of the event's
  * `eventRoundCount` rounds (#3722).
  */
-export function bracketStandings(matches: readonly SportEventRoundMatch[], asOf: Date, eventRoundCount: number): BracketStandingWrite[] {
+export function bracketStandings(matches: SportEventRoundMatch[], asOf: Date, eventRoundCount: number): BracketStandingWrite[] {
   const highestRound = Math.max(0, ...matches.map((match) => match.roundNumber));
   const finalRounds = finalRoundsOfMatches(matches, eventRoundCount);
   const progress = new Map<string, { roundReached: number; lostInRound: number | null; champion: boolean }>();
@@ -483,7 +483,7 @@ export class MatchResultService {
    */
   private async writeResults<Refused extends ApiErrorCode>(
     sportEvent: SportEvent,
-    bracket: readonly SportEventRoundMatch[],
+    bracket: SportEventRoundMatch[],
     finals: readonly MatchResultRecord<EnterableFactsWrite>[],
     refuse: (match: SportEventRoundMatch) => SportEventError<Refused> | null,
   ): Promise<{ after: SportEventRoundMatch[]; recorded: MatchResultRecorded<Refused | ResultRefusalCode | 'BRACKET_MATCH_NOT_FOUND'>[]; decided: EventResultChange[]; wrote: EventWrite[] }> {
@@ -496,7 +496,7 @@ export class MatchResultService {
     const changes: ResultChange[] = [];
     const decided: EventResultChange[] = [];
     const wrote: EventWrite[] = [];
-    const advanced: { before: readonly SportEventRoundMatch[]; match: SportEventRoundMatch; fills: readonly MatchSideFill[] }[] = [];
+    const advanced: { before: SportEventRoundMatch[]; match: SportEventRoundMatch; fills: readonly MatchSideFill[] }[] = [];
     const logged: Record<string, unknown>[] = [];
     for (const { place, resultOn } of finals) {
       const match = current.find((candidate) => isAtPlace(candidate, place));
@@ -579,7 +579,7 @@ export class MatchResultService {
    * Why a result cannot be written on `match` of `bracket` as it stands: 422 MATCH_SIDES_NOT_SET,
    * 422 MATCH_RESULT_INVALID or 409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED; null when it can.
    */
-  private resultRefusal(sportEventId: string, bracket: readonly SportEventRoundMatch[], match: SportEventRoundMatch, place: MatchPlace, input: MatchResultInput): SportEventError<ResultRefusalCode> | null {
+  private resultRefusal(sportEventId: string, bracket: SportEventRoundMatch[], match: SportEventRoundMatch, place: MatchPlace, input: MatchResultInput): SportEventError<ResultRefusalCode> | null {
     if (match.sides.some((side) => side.sportEventParticipantId === null)) {
       this.deps.logger?.warn({ sportEventId, ...place }, 'Refused a result for a match whose teams are not both known');
       return new SportEventError(
@@ -621,13 +621,15 @@ export class MatchResultService {
    * IN_PROGRESS or COMPLETED, which follow from scores; 409 MATCH_ALREADY_PLAYED for a game with a
    * result; 422 MATCH_IN_BRACKET for a game of a bracket (it sends its winner on, takes a team from
    * an earlier game, or sits among games of several rounds), since a bracket cannot lose a game.
+   * `bracket` is the event's matches as the entry read them, under the event's lock, to decide the
+   * entry against the Game's status (#3870): the write reads them no second time.
    */
-  async enterGameStatus(sportEventId: string, gameId: string, status: MatchStatus): Promise<SportEventRoundMatch[]> {
+  async enterGameStatus(sportEventId: string, gameId: string, status: MatchStatus, bracket: SportEventRoundMatch[]): Promise<SportEventRoundMatch[]> {
     await this.lockEvent(sportEventId);
     // A draft's games are edited freely, so only a released event's game is called off.
     const event = await this.requireReleasedBracketEvent(sportEventId);
     this.requireTakesAdminResults(event);
-    return this.writeGameStatusOf(event, gameId, status);
+    return this.writeGameStatusOf(event, gameId, status, bracket);
   }
 
   /**
@@ -734,8 +736,8 @@ export class MatchResultService {
     return { gameIds };
   }
 
-  private async writeGameStatusOf(event: SportEvent, gameId: string, status: MatchStatus): Promise<SportEventRoundMatch[]> {
-    const { after, moved } = await this.moveGameStatus(event, gameId, status, ADMIN_WRITTEN_GAME_STATUSES, null);
+  private async writeGameStatusOf(event: SportEvent, gameId: string, status: MatchStatus, bracket?: SportEventRoundMatch[]): Promise<SportEventRoundMatch[]> {
+    const { after, moved } = await this.moveGameStatus(event, gameId, status, ADMIN_WRITTEN_GAME_STATUSES, null, bracket);
     if (moved !== null) await this.deps.derivations.afterWrite([event.id], resultWrote(moved.from, status), [], moved.cancels ? [matchDecided(event.id, moved.matchId, moved.now)] : []);
     return after;
   }
@@ -743,10 +745,11 @@ export class MatchResultService {
   /**
    * The one write of a single game's status (#3284, #3748): the match and its Game 1 together, the
    * squares job a cancel queues with it. `moved` is null when the match already holds the status.
+   * `read` is the event's matches as its caller read them under the event's lock; read here when not given.
    */
-  private async moveGameStatus(event: SportEvent, gameId: string, status: MatchStatus, writable: readonly MatchStatus[], facts: EnterableFactsWrite | null): Promise<{ after: SportEventRoundMatch[]; moved: { from: MatchStatus; cancels: boolean; matchId: string; now: Date } | null }> {
+  private async moveGameStatus(event: SportEvent, gameId: string, status: MatchStatus, writable: readonly MatchStatus[], facts: EnterableFactsWrite | null, read?: SportEventRoundMatch[]): Promise<{ after: SportEventRoundMatch[]; moved: { from: MatchStatus; cancels: boolean; matchId: string; now: Date } | null }> {
     const sportEventId = event.id;
-    const bracket = await this.deps.matches.findBySportEvent(sportEventId);
+    const bracket = read ?? await this.deps.matches.findBySportEvent(sportEventId);
     const { match } = this.requireGame(sportEventId, bracket, gameId);
     const place = matchPlaceOf(match);
     if (match.slot.seriesGames !== 1 || !writable.includes(status)) {
@@ -950,7 +953,7 @@ export class MatchResultService {
   }
 
   /** The match the Game is in, and the Game, in the event's bracket. */
-  private requireGame(sportEventId: string, bracket: readonly SportEventRoundMatch[], gameId: string): { match: SportEventRoundMatch; game: SportEventRoundMatchGame } {
+  private requireGame(sportEventId: string, bracket: SportEventRoundMatch[], gameId: string): { match: SportEventRoundMatch; game: SportEventRoundMatchGame } {
     for (const match of bracket) {
       const game = match.games.find((each) => each.id === gameId);
       if (game !== undefined) return { match, game };
@@ -962,7 +965,7 @@ export class MatchResultService {
    * The side of the next match the result puts `rowId` on, or empties; null for the final, and for
    * a match before a reseed whose winner is not placed yet.
    */
-  private advance(bracket: readonly SportEventRoundMatch[], match: SportEventRoundMatch, rowId: string | null): MatchSideFill | null {
+  private advance(bracket: SportEventRoundMatch[], match: SportEventRoundMatch, rowId: string | null): MatchSideFill | null {
     if (match.advancesToMatchId !== null && match.advancesToSideNumber !== null) {
       return sideFillOf({ id: match.advancesToMatchId, sideNumber: match.advancesToSideNumber }, match, rowId);
     }
@@ -979,7 +982,7 @@ export class MatchResultService {
    */
   private async placeableAfter(
     event: SportEvent,
-    advanced: readonly { before: readonly SportEventRoundMatch[]; match: SportEventRoundMatch; fills: readonly MatchSideFill[] }[],
+    advanced: readonly { before: SportEventRoundMatch[]; match: SportEventRoundMatch; fills: readonly MatchSideFill[] }[],
   ): Promise<MatchesPlaceable | null> {
     const field = event.kindSyncProviders.find((each) => each.syncKind === ProviderSyncKind.FIELD);
     if (field === undefined) return null;
@@ -1000,7 +1003,7 @@ export class MatchResultService {
   /** Results that fill no later side (a game's status by hand, a round called off), written at once as `writeResults` writes a batch's. */
   private async write(
     sportEvent: Pick<SportEvent, 'id' | 'roundCount'>,
-    bracket: readonly SportEventRoundMatch[],
+    bracket: SportEventRoundMatch[],
     results: readonly MatchResultWrite[],
     jobs: readonly BackgroundJobRequest[],
   ): Promise<SportEventRoundMatch[]> {
@@ -1033,7 +1036,7 @@ export class MatchResultService {
   }
 
   /** 409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED when the match's winner or loser already plays a next match with a result or scores; null when its result can change. */
-  private nextMatchLocked(sportEventId: string, bracket: readonly SportEventRoundMatch[], match: SportEventRoundMatch): SportEventError<'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED'> | null {
+  private nextMatchLocked(sportEventId: string, bracket: SportEventRoundMatch[], match: SportEventRoundMatch): SportEventError<'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED'> | null {
     const winnersNext = bracket.find((candidate) => candidate.id === match.advancesToMatchId) ?? placementOf(bracket, match)?.match;
     // A semifinal's loser plays on in the third-place match (#2353), under the same lock.
     const losersNext = bracket.find((candidate) => candidate.id === match.loserAdvancesToMatchId);
@@ -1134,7 +1137,7 @@ function matchNotFound(sportEventId: string, place: MatchPlace): SportEventError
 }
 
 /** The bracket with `result` written on its match and `fills` on the later matches' sides. */
-function withResultAndFills(bracket: readonly SportEventRoundMatch[], result: MatchResultWrite, fills: readonly MatchSideFill[]): SportEventRoundMatch[] {
+function withResultAndFills(bracket: SportEventRoundMatch[], result: MatchResultWrite, fills: readonly MatchSideFill[]): SportEventRoundMatch[] {
   return bracket.map((candidate) => {
     if (candidate.id === result.id) return withResult(candidate, result);
     const filled = fills.filter((fill) => fill.id === candidate.id);
@@ -1176,7 +1179,7 @@ function sideFillOf(side: Pick<MatchSideFill, 'id' | 'sideNumber'>, from: SportE
  * Where a reseed placed the winner of a match that links nowhere: the next round's match naming it, and
  * the side. Undefined for a match without a result, or a winner not placed yet.
  */
-function placementOf(bracket: readonly SportEventRoundMatch[], match: SportEventRoundMatch): { match: SportEventRoundMatch; sideNumber: number } | undefined {
+function placementOf(bracket: SportEventRoundMatch[], match: SportEventRoundMatch): { match: SportEventRoundMatch; sideNumber: number } | undefined {
   if (match.advancesToMatchId !== null || match.status !== MatchStatus.COMPLETED) return undefined;
   const winnerId = winnerParticipantId(match);
   if (winnerId === null) return undefined;

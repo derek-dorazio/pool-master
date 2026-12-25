@@ -23,6 +23,8 @@ const ManifestSchema = z.object({
     quietAfterMinutes: z.number().int().min(1),
     typicalGameMinutes: z.number().int().min(1),
     statCorrectionHours: z.number().int().min(0),
+    /** How many teams the league's weekly poll ranks, for a set whose EVENTS documents state weekly polls (#2165); left out for a league that sends none. */
+    pollRankCount: z.number().int().min(1).optional(),
   }),
   /** The documents in load order, each by its file name in the set's folder. */
   documents: z.array(z.object({
@@ -58,4 +60,15 @@ export function documentSetOf(manifest: unknown, documentsByFile: ReadonlyMap<st
       return { file, dueAt: dueAt ?? null, document: raw as TestDataDocument };
     }),
   };
+}
+
+/**
+ * Refuses a provider league already made with another weekly poll size than the set states (#2165):
+ * the size is written once, when the league is made, so loading into it would store no week's poll
+ * and leave the week's ranked pick'em waiting with no error.
+ */
+export function refuseOtherPollSize(existing: { readonly pollRankCount: number | null }, stated: DocumentSetManifest['providerLeague']): void {
+  const size = stated.pollRankCount ?? null;
+  if (existing.pollRankCount === size) return;
+  throw new Error(`The test data provider's league ${stated.code} has poll size ${String(existing.pollRankCount)}, but the set states ${String(size)}: a provider league's poll size is set only when it is made, so remove the league and load the set again`);
 }

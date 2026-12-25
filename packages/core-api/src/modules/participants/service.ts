@@ -164,7 +164,6 @@ export class ParticipantService {
     if (!participant) {
       throw new ParticipantNotFoundError(participantId);
     }
-    if (participant.isTestData) throw new TestParticipantFeedIdError();
     const provider = await this.providerMappingRepo.findProvider(providerId);
     if (provider === null) throw this.providerNotFound(participantId, providerId);
     const followUps = await this.domainEvents.collect({
@@ -227,16 +226,5 @@ export class ParticipantInUseError extends Error {
   constructor(participantId: string, fieldEntries: number) {
     super(`Participant ${participantId} is on ${fieldEntries} event ${fieldEntries === 1 ? 'field' : 'fields'}, so they cannot be deleted.`);
     this.name = 'ParticipantInUseError';
-  }
-}
-
-/** 422: a test participant never has a provider mapping (#2096). */
-class TestParticipantFeedIdError extends Error {
-  readonly code: ApiErrorCode = 'TEST_PARTICIPANT_FEED_ID';
-  readonly statusCode = 422;
-
-  constructor() {
-    super('A test participant never has a provider feed id.');
-    this.name = 'TestParticipantFeedIdError';
   }
 }

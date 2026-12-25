@@ -43,6 +43,7 @@ function toProviderLeague(row: ProviderLeagueRow): ProviderLeagueSettings {
     statCorrectionHours: row.statCorrectionHours,
     loadExpectations: row.syncExpectations,
     isEnabled: row.isEnabled,
+    pollRankCount: row.pollRankCount,
   };
 }
 

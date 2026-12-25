@@ -46,15 +46,15 @@ describe('releaseTriesText', () => {
 
 describe('settingsRequestBody', () => {
   const current = { name: 'The Open', venue: 'Royal Liverpool', location: 'Hoylake', note: '' };
-  const testEvent = { isTestData: true, nameSetBy: EventNameSetBy.ADMIN };
-  const fedName = { isTestData: false, nameSetBy: EventNameSetBy.FEED };
-  const competitionName = { isTestData: false, nameSetBy: EventNameSetBy.COMPETITION };
+  const testEvent = { nameSetBy: EventNameSetBy.ADMIN };
+  const fedName = { nameSetBy: EventNameSetBy.FEED };
+  const competitionName = { nameSetBy: EventNameSetBy.COMPETITION };
 
   it('sends nothing when nothing changed', () => {
     expect(settingsRequestBody(current, current, testEvent)).toEqual({});
   });
 
-  it('sends each changed value of a test event, a cleared one as null, with no note', () => {
+  it('sends each changed value of an event its admin owns (made by hand, no provider feeding it), a cleared one as null, with no note', () => {
     expect(settingsRequestBody({ ...current, name: 'The 154th Open', venue: '', location: '' }, current, testEvent))
       .toEqual({ name: 'The 154th Open', venue: null, location: null });
   });
@@ -75,26 +75,26 @@ describe('settingsRequestBody', () => {
 });
 
 describe('editsEventName', () => {
-  it('edits the name of a test event and of one whose feed sets it, and of no other', () => {
-    expect(editsEventName({ isTestData: true, nameSetBy: EventNameSetBy.ADMIN })).toBe(true);
-    expect(editsEventName({ isTestData: false, nameSetBy: EventNameSetBy.FEED })).toBe(true);
-    expect(editsEventName({ isTestData: false, nameSetBy: EventNameSetBy.COMPETITION })).toBe(false);
-    expect(editsEventName({ isTestData: false, nameSetBy: EventNameSetBy.SLOT_DEFINITION })).toBe(false);
-    expect(editsEventName({ isTestData: false, nameSetBy: null })).toBe(false);
+  it('edits the name of an event its admin owns and of one whose feed sets it, and of no other', () => {
+    expect(editsEventName({ nameSetBy: EventNameSetBy.ADMIN })).toBe(true);
+    expect(editsEventName({ nameSetBy: EventNameSetBy.FEED })).toBe(true);
+    expect(editsEventName({ nameSetBy: EventNameSetBy.COMPETITION })).toBe(false);
+    expect(editsEventName({ nameSetBy: EventNameSetBy.SLOT_DEFINITION })).toBe(false);
+    expect(editsEventName({ nameSetBy: null })).toBe(false);
   });
 });
 
 describe('settingsSavable', () => {
   const current = { name: 'The Open', venue: 'Royal Liverpool', location: 'Hoylake', note: '' };
-  const synced = { isTestData: false, nameSetBy: EventNameSetBy.FEED };
+  const synced = { nameSetBy: EventNameSetBy.FEED };
 
   it('holds a synced event\'s correction until it has a note', () => {
     expect(settingsSavable(synced, current, { ...current, venue: 'Royal Troon' })).toBe(false);
     expect(settingsSavable(synced, current, { ...current, venue: 'Royal Troon', note: 'Moved' })).toBe(true);
   });
 
-  it('never clears a synced event\'s venue, and saves a test event\'s cleared venue', () => {
+  it('never clears a fed event\'s venue, and saves the cleared venue of an event its admin owns', () => {
     expect(settingsSavable(synced, current, { ...current, venue: '', note: 'Gone' })).toBe(false);
-    expect(settingsSavable({ isTestData: true, nameSetBy: EventNameSetBy.ADMIN }, current, { ...current, venue: '' })).toBe(true);
+    expect(settingsSavable({ nameSetBy: EventNameSetBy.ADMIN }, current, { ...current, venue: '' })).toBe(true);
   });
 });

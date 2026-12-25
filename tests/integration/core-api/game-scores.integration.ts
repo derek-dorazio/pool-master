@@ -2290,9 +2290,9 @@ describe('period scores from the feed (#2476)', () => {
 
         expect(entered.statusCode).toBe(200);
         const { entry } = zSaveGameSideLineResponse.parse(entered.json());
-        expect(entry?.automaticResettle).toEqual({ seasonSlotId, resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } });
+        expect(entry.automaticResettle).toEqual({ seasonSlotId, resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } });
         const queued = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { runAt: true, payload: true } });
-        expect(queued).toEqual([{ runAt: new Date(expectDefined(entry?.resettleQueued).dueAt), payload: expect.objectContaining({ seasonSlotId }) }]);
+        expect(queued).toEqual([{ runAt: new Date(expectDefined(entry.resettleQueued).dueAt), payload: expect.objectContaining({ seasonSlotId }) }]);
       });
 
       it('takes a side\'s line on a settled Game of an event past its correction window, which bounds only the feed, answered with the automatic Re-settle it is followed by (#3798)', async () => {
@@ -2307,7 +2307,7 @@ describe('period scores from the feed (#2476)', () => {
 
         expect(entered.statusCode).toBe(200);
         const { entry } = zSaveGameSideLineResponse.parse(entered.json());
-        expect(entry?.automaticResettle).toEqual({ seasonSlotId, resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } });
+        expect(entry.automaticResettle).toEqual({ seasonSlotId, resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } });
         expect(await getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: 'QUEUED' } })).toBe(1);
       });
 

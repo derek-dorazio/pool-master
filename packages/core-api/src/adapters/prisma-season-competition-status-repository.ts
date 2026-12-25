@@ -8,15 +8,17 @@ import type {
   SeasonCompetitionMove,
   SeasonCompetitionStatusRepository,
   SeasonCompetitionStatusState,
+  SeasonPhaseStatusState,
 } from '@poolmaster/shared/db';
 import { SlotKind, type SeasonCompetitionStatusMove } from '@poolmaster/shared/domain';
 import { moveSeasonCompetitionStatus, moveSeasonPhaseStatus } from './season-competition-status';
 import type { RepositoryClient } from '../core/repository-client';
+import type { RowLocks } from './row-locks';
 
 const REAL_SLOT = { isTestData: false } as const;
 
 export class PrismaSeasonCompetitionStatusRepository implements SeasonCompetitionStatusRepository {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
 
   async findCompetition(seasonCompetitionId: string): Promise<SeasonCompetitionStatusState | null> {
     const row = await this.prisma.sportLeagueSeasonCompetition.findUnique({
@@ -26,14 +28,7 @@ export class PrismaSeasonCompetitionStatusRepository implements SeasonCompetitio
         sportLeagueId: true,
         status: true,
         championParticipantId: true,
-        seasonPhase: {
-          select: {
-            id: true,
-            sportLeagueSeasonId: true,
-            status: true,
-            competitions: { where: { id: { not: seasonCompetitionId }, slots: { some: REAL_SLOT } }, select: { status: true }, orderBy: { id: 'asc' } },
-          },
-        },
+        seasonPhase: { select: { id: true } },
         slots: {
           where: REAL_SLOT,
           select: {
@@ -63,13 +58,6 @@ export class PrismaSeasonCompetitionStatusRepository implements SeasonCompetitio
       seasonCompetitionId: row.id,
       sportLeagueId: row.sportLeagueId,
       seasonPhaseId: row.seasonPhase.id,
-      phase: {
-        seasonPhaseId: row.seasonPhase.id,
-        sportLeagueId: row.sportLeagueId,
-        sportLeagueSeasonId: row.seasonPhase.sportLeagueSeasonId,
-        status: row.seasonPhase.status,
-        otherPlayedCompetitionStatuses: row.seasonPhase.competitions.map((competition) => competition.status),
-      },
       status: row.status,
       championParticipantId: row.championParticipantId,
       realSlotStatuses: row.slots.map((slot) => slot.status),
@@ -96,6 +84,33 @@ export class PrismaSeasonCompetitionStatusRepository implements SeasonCompetitio
 
   async moveCompetitionStatus(seasonCompetitionId: string, move: SeasonCompetitionMove): Promise<boolean> {
     return moveSeasonCompetitionStatus(this.prisma, seasonCompetitionId, move);
+  }
+
+  async lockCompetitions(seasonCompetitionIds: readonly string[]): Promise<void> {
+    await this.locks.seasonCompetitions(seasonCompetitionIds);
+  }
+
+  async lockPhases(seasonPhaseIds: readonly string[]): Promise<SeasonPhaseStatusState[]> {
+    if (seasonPhaseIds.length === 0) return [];
+    await this.locks.seasonPhases(seasonPhaseIds);
+    const phases = await this.prisma.sportLeagueSeasonPhase.findMany({
+      where: { id: { in: [...seasonPhaseIds] } },
+      select: {
+        id: true,
+        sportLeagueId: true,
+        sportLeagueSeasonId: true,
+        status: true,
+        competitions: { where: { slots: { some: REAL_SLOT } }, select: { status: true }, orderBy: { id: 'asc' } },
+      },
+      orderBy: { id: 'asc' },
+    });
+    return phases.map((phase) => ({
+      seasonPhaseId: phase.id,
+      sportLeagueId: phase.sportLeagueId,
+      sportLeagueSeasonId: phase.sportLeagueSeasonId,
+      status: phase.status,
+      playedCompetitionStatuses: phase.competitions.map((competition) => competition.status),
+    }));
   }
 
   async movePhaseStatus(seasonPhaseId: string, move: SeasonCompetitionStatusMove): Promise<boolean> {

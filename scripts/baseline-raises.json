@@ -3578,6 +3578,60 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "EplReader",
+      "now": 0,
+      "reason": "retired by #3857"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "EPL_MATCHES_ENDPOINT",
+      "now": 0,
+      "reason": "retired by #3857"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toEplGamesEvent",
+      "now": 0,
+      "reason": "retired by #3857"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toEplSeasonEvents",
+      "now": 0,
+      "reason": "retired by #3857"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toEplTeamParticipant",
+      "now": 0,
+      "reason": "retired by #3857"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toEplFieldParticipants",
+      "now": 0,
+      "reason": "retired by #3857"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toEplScheduledGames",
+      "now": 0,
+      "reason": "retired by #3857"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toEplGameScoreUpdates",
+      "now": 0,
+      "reason": "retired by #3857"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "eplMatchStart",
+      "now": 0,
+      "reason": "retired by #3857"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "DrawPool",
       "now": 0,
       "reason": "retired by #3075"
@@ -3587,6 +3641,48 @@
       "key": "findCoverageMode",
       "now": 0,
       "reason": "retired by #3075"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "handEntryNeedsNote",
+      "now": 0,
+      "reason": "retired by #3870"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "takesHandTestData",
+      "now": 0,
+      "reason": "retired by #3870"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "GAME_KICKOFF_TEST_EVENT",
+      "now": 0,
+      "reason": "retired by #3870"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "unfedOnTestEvent",
+      "now": 0,
+      "reason": "retired by #3870"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "participant.isTestData",
+      "now": 0,
+      "reason": "retired by #3871"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "TEST_PARTICIPANT_FEED_ID",
+      "now": 0,
+      "reason": "retired by #3871"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "TestParticipantFeedIdError",
+      "now": 0,
+      "reason": "retired by #3871"
     }
   ]
 }
