@@ -280,7 +280,8 @@ export function offeringsCheckedAgainstEvents(
       bracketProblems.get(offering.sportEventId) ?? null,
     );
     const games = eventGames.get(offering.sportEventId);
-    // The contest covers its template's slots (#2014), as Create contest counts them.
+    // The coverage Create contest counts a new contest's games by: its template's listed slots
+    // (#2014), whichever slot it starts at, so a ONE_SLOT offering is asked what its create is.
     const wait = opening !== ContestOpening.OPEN || template === undefined || games === undefined
       ? null
       : weeklyGamesWait({ contestType: offering.contestType, scoring: template.scoring, coverage: { slotDefinitionIds: template.slots.map((slot) => slot.id) } }, games);

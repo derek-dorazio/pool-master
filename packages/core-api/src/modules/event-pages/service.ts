@@ -223,6 +223,7 @@ async function showOffer(
     const setup: ContestOpeningSetup = {
       contestType: offer.template.contestType,
       scoring: offer.template.scoring,
+      // Create contest counts a new contest's games over its template's listed slots (#2014).
       coverage: { slotDefinitionIds: offer.template.slots.map((slot) => slot.id) },
       ...(slotDefinitionId !== undefined && { startSlot: { seasonSlotId: nextSlot.seasonSlotId, slotDefinitionId } }),
     };
