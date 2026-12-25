@@ -5,7 +5,7 @@
  * for), and what differs between leagues lives in the fake vendor's world and the row table.
  */
 import { acceptInvitation, createContest, createLeague, createLeagueSquad, createSportLeagueSeason, enterContest, getContest, getGamePicks, getSelectionState, getSportLeagueStructure, listActivity, listContestConfigTemplates, listContestResults, listEvents, listLeagueSquads, listProviderSyncFindings, listSportLeagues, listSportLeagueSeasons, openContest, registerUser, saveGamePicks, selectContestPick, sendLeagueInvitations, submitContestEntry, submitEventSync, submitGamePicks, setSeasonSlotStatus, setSportLeagueSeasonScheduleState, syncLeagueEvents, updateContestEntry, type Client, type GamePicksResponse, type ListSportLeagueSeasonsResponse, type SelectionStateResponse, type SportLeagueStructureResponse, selectSyncProviders } from '@poolmaster/contract/sdk';
-import { SquadStatus } from '@poolmaster/contract';
+import { type ContestStatus, SquadStatus } from '@poolmaster/contract';
 import { awaitJobsIdle, awaitMail, moveSeasonToNow, must, sdkClient, signIn, sleep } from './harness';
 import type { SeasonRun } from './run';
 import { runCurrentSeasonRecompute } from './sweeps';
@@ -532,6 +532,21 @@ export async function awaitJob(admin: Client, type: string, since: Date, timeout
     const { jobs } = await must(listActivity({ client: admin, query: { from: since.toISOString(), view: 'ALL' } }), 'Read Activity');
     if (jobs.some((job) => job.type === type && job.status === 'SUCCEEDED')) return;
     if (Date.now() - started > timeoutMs) throw new Error(`No ${type} job finished since ${since.toISOString()}`);
+    await sleep(1_000);
+  }
+}
+
+/**
+ * Waits until a contest reads `status` (#3887). A finished slot's settle fans out one job per
+ * contest, which has no sport league scope, so the sender's wait for the league's jobs does not
+ * cover it: a check of a settled contest waits for the contest itself.
+ */
+export async function awaitContestStatus(client: Client, contestId: string, status: ContestStatus, timeoutMs = 240_000): Promise<void> {
+  const started = Date.now();
+  for (;;) {
+    const { contest } = await must(getContest({ client, path: { contestId } }), 'Read the contest');
+    if (contest.status === status) return;
+    if (Date.now() - started > timeoutMs) throw new Error(`Contest ${contestId} is ${contest.status}, not ${status}, after ${String(timeoutMs)} ms`);
     await sleep(1_000);
   }
 }

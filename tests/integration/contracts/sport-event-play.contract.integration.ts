@@ -29,6 +29,7 @@ import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 import { afterSportEventsWorlds, at, byText, DAY, ids, inMemorySportEvents, NOW, postgresSportEvents, type SeededLeague, type SportEventsWorld } from './sport-events-world';
+import { feedWrite } from '../../support/feed-bracket-load';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -64,7 +65,7 @@ async function fourTeamBracket(w: SportEventsWorld, event: string, rowOf: (name:
   const final = matchWrite(2, 1, [null, null]);
   const semiOne = matchWrite(1, 1, [rowOf('A'), rowOf('B')], { advancesToMatchId: final.id, advancesToSideNumber: 1 });
   const semiTwo = matchWrite(1, 2, [rowOf('C'), rowOf('D')], { advancesToMatchId: final.id, advancesToSideNumber: 2 });
-  await w.matches.replaceBracket(event, [final, semiTwo, semiOne]);
+  await w.matches.replaceBracket(event, feedWrite([final, semiTwo, semiOne]));
   return { final: final.id, semiOne: semiOne.id, semiTwo: semiTwo.id };
 }
 
@@ -172,7 +173,7 @@ describeRepositoryContract<SportEventsWorld>(
         const w = world();
         const league = await w.sportLeague({ sport: Sport.FOOTBALL });
         const { event, rowOf } = await h2hEvent(w, league, ['A', 'B', 'C', 'D']);
-        await w.matches.replaceBracket(event, [matchWrite(1, 1, [rowOf('A'), rowOf('D')])]);
+        await w.matches.replaceBracket(event, feedWrite([matchWrite(1, 1, [rowOf('A'), rowOf('D')])]));
         const { final, semiOne } = await fourTeamBracket(w, event, rowOf);
         const matches = await w.matches.findBySportEvent(event);
         expect(matches.map((match) => [match.roundNumber, match.matchNumber, match.sides.map((each) => each.sportEventParticipantId)])).toEqual([
@@ -181,7 +182,7 @@ describeRepositoryContract<SportEventsWorld>(
         const semi = await matchOf(w, event, semiOne);
         expect({ advancesTo: semi.advancesToMatchId, status: semi.status, games: semi.games.map((game) => ({ number: game.gameNumber, at: game.scheduledDate, homeAway: game.sideResults.map((each) => each.homeAway) })) })
           .toEqual({ advancesTo: final, status: MatchStatus.SCHEDULED, games: [{ number: 1, at: at(7), homeAway: [HomeAway.HOME, HomeAway.AWAY] }] });
-        await expect(w.matches.replaceBracket(event, [matchWrite(5, 1, [null, null])])).rejects.toThrow();
+        await expect(w.matches.replaceBracket(event, feedWrite([matchWrite(5, 1, [null, null])]))).rejects.toThrow();
         expect((await w.matches.findBySportEvent(event)).length).toBe(3);
       });
     });
@@ -193,7 +194,7 @@ describeRepositoryContract<SportEventsWorld>(
         const mine = await h2hEvent(w, league, ['A', 'B', 'C', 'D']);
         const theirs = await h2hEvent(w, league, ['A', 'B'], { startsInDays: 30 });
         await fourTeamBracket(w, mine.event, mine.rowOf);
-        await w.matches.replaceBracket(theirs.event, [matchWrite(1, 1, [theirs.rowOf('A'), theirs.rowOf('B')])]);
+        await w.matches.replaceBracket(theirs.event, feedWrite([matchWrite(1, 1, [theirs.rowOf('A'), theirs.rowOf('B')])]));
         expect((await w.matches.findBySportEvent(mine.event)).map((match) => `${String(match.roundNumber)}.${String(match.matchNumber)}`)).toEqual(['1.1', '1.2', '2.1']);
       });
     });
@@ -203,8 +204,8 @@ describeRepositoryContract<SportEventsWorld>(
         const w = world();
         const league = await w.sportLeague({ sport: Sport.FOOTBALL });
         const { event, rowOf } = await h2hEvent(w, league, ['A', 'B', 'C', 'D']);
-        await w.matches.replaceBracket(event, [matchWrite(1, 1, [rowOf('A'), rowOf('B')])]);
-        await w.matches.addMatches(event, [matchWrite(1, 2, [rowOf('C'), rowOf('D')])]);
+        await w.matches.replaceBracket(event, feedWrite([matchWrite(1, 1, [rowOf('A'), rowOf('B')])]));
+        await w.matches.addMatches(event, feedWrite([matchWrite(1, 2, [rowOf('C'), rowOf('D')])]));
         expect((await w.matches.findBySportEvent(event)).map((match) => match.sides.map((each) => each.sportEventParticipantId))).toEqual([[rowOf('A'), rowOf('B')], [rowOf('C'), rowOf('D')]]);
       });
     });
@@ -301,7 +302,7 @@ describeRepositoryContract<SportEventsWorld>(
         const { event, rowOf } = await h2hEvent(w, league, ['A', 'B', 'C', 'D']);
         const other = await h2hEvent(w, league, ['A', 'B'], { startsInDays: 30 });
         const { semiOne, semiTwo } = await fourTeamBracket(w, event, rowOf);
-        await w.matches.replaceBracket(other.event, [matchWrite(1, 1, [other.rowOf('A'), other.rowOf('B')])]);
+        await w.matches.replaceBracket(other.event, feedWrite([matchWrite(1, 1, [other.rowOf('A'), other.rowOf('B')])]));
         const gameOf = async (matchId: string) => (await matchOf(w, event, matchId)).games[0].id;
         await w.games.applySync({ enterableFacts: FED_FACTS, sportEventId: event, providerCode: ProviderCode.BALLDONTLIE, created: [], mapped: [{ sportEventRoundMatchGameId: await gameOf(semiTwo), externalId: 'G-2' }], moved: [], rescheduled: [], scores: [], periods: [] });
         const games = await w.games.findBySportEvent(event, ProviderCode.BALLDONTLIE);
@@ -320,7 +321,7 @@ describeRepositoryContract<SportEventsWorld>(
         const mine = await h2hEvent(w, league, ['A', 'B', 'C', 'D']);
         const theirs = await h2hEvent(w, otherLeague, ['A', 'B']);
         const { semiOne, semiTwo } = await fourTeamBracket(w, mine.event, mine.rowOf);
-        await w.matches.replaceBracket(theirs.event, [matchWrite(1, 1, [theirs.rowOf('A'), theirs.rowOf('B')])]);
+        await w.matches.replaceBracket(theirs.event, feedWrite([matchWrite(1, 1, [theirs.rowOf('A'), theirs.rowOf('B')])]));
         const gameOf = async (event: string, matchId: string) => (await matchOf(w, event, matchId)).games[0].id;
         const theirMatch = (await w.matches.findBySportEvent(theirs.event))[0].id;
         const map = async (event: string, gameId: string, externalId: string) => w.games.applySync({ enterableFacts: FED_FACTS, sportEventId: event, providerCode: ProviderCode.BALLDONTLIE, created: [], mapped: [{ sportEventRoundMatchGameId: gameId, externalId }], moved: [], rescheduled: [], scores: [], periods: [] });
@@ -376,8 +377,8 @@ describeRepositoryContract<SportEventsWorld>(
           overdue: matchWrite(1, 4, [rowOf('G'), rowOf('H')], { scheduledDate: tooLong }),
           final: matchWrite(1, 5, [rowOf('I'), rowOf('J')], { scheduledDate: new Date(receivedAt.getTime() - HOUR) }),
         };
-        await w.matches.replaceBracket(event, Object.values(matches));
-        await w.matches.replaceBracket(other.event, [matchWrite(1, 1, [other.rowOf('A'), other.rowOf('B')], { scheduledDate: new Date(receivedAt.getTime() - HOUR) })]);
+        await w.matches.replaceBracket(event, feedWrite(Object.values(matches)));
+        await w.matches.replaceBracket(other.event, feedWrite([matchWrite(1, 1, [other.rowOf('A'), other.rowOf('B')], { scheduledDate: new Date(receivedAt.getTime() - HOUR) })]));
         const gameOf = async (id: string) => (await matchOf(w, event, id)).games[0].id;
         const status = async (id: string, gameStatus: MatchStatus) => w.games.applySync({ enterableFacts: FED_FACTS,
           sportEventId: event, providerCode: null, created: [], mapped: [], moved: [], rescheduled: [], periods: [],

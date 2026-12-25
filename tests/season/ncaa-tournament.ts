@@ -7,7 +7,10 @@
  * included), a tournament survivor, team rosters, a random draw, a second survivor started at the
  * round of 32 once the round of 64 has begun, squares on the championship game, and Clutch Cards on
  * the semifinals and the championship, each once its round's teams are known and its players rated
- * on the rounds before (#2930), which make each league's Clutch Cup. The better seed
+ * on the rounds before (#2930), which make each league's Clutch Cup; where the dialect names one, a
+ * Clutch Card over the whole tournament too, set up once the First Four is decided and settled to
+ * the entries its board places first (only the First Four's players are rated then, so its tiers
+ * do not follow the seeds). The better seed
  * wins every game (the bracket's first team of a First Four game, whose seeds are level). The
  * vendor then corrects the championship's score, and the root admin re-settles it. See
  * `season.season.ts` for what the suite proves and `README.md` for how a run is built. One row file
@@ -16,6 +19,7 @@
 import {
   claimSquaresBox,
   drawSquaresNumbers,
+  getContestLeaderboard,
   getEventBracket,
   getSeasonSlotBracketSeats,
   getSquaresBoard,
@@ -31,6 +35,7 @@ import {
 import { automaticResettleDueNow, awaitJobsIdle, must } from './harness';
 import { addSyncedSeason, awaitJob, awaitPickRoom, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, openFindings, pickBySeed, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member, type SeasonSlot } from './journey';
 import { SeasonRun } from './run';
+import { scoreOfText } from '../support/score-text';
 import { runAutoReleaseSweep } from './sweeps';
 import { NCAAB_VENDOR, NCAAW_VENDOR, NcaaTournamentWorld, type NcaaGameRow, type NcaaRegion, type NcaaTeam, type NcaaVendorDialect } from './world/ncaa-tournament-world';
 
@@ -56,6 +61,12 @@ export interface NcaaTournamentDialect {
    * are decided and its tier set is built from the players' ratings in the rounds before (#2930).
    */
   clutchCards: Partial<Record<SeasonSlot['slotKind'], string>>;
+  /**
+   * Its Clutch Card over the whole tournament, from the round of 64 on, if the row plays it: set up
+   * once the First Four is decided, from a tier set built on the First Four's box scores, which
+   * tiers every team's players at once. One league plays it; the other's shape is the same.
+   */
+  wholeTournamentCard?: string;
 }
 
 export const NCAA_MEN: NcaaTournamentDialect = {
@@ -63,6 +74,7 @@ export const NCAA_MEN: NcaaTournamentDialect = {
   league: 'ncaamb',
   setups: { bracket: 'ncaa-men-bracket-straight-up', survivor: 'ncaa-men-playoff-survivor', rosters: ['ncaa-men-tiered-pick-4', 'ncaa-men-budget-pick-4'], draw: 'ncaa-men-random-draw-straight-up', squares: 'ncaa-men-squares' },
   clutchCards: { SEMIFINAL: 'ncaamb-clutch-card-semifinals', FINAL: 'ncaamb-clutch-card-championship' },
+  wholeTournamentCard: 'ncaamb-clutch-card-tournament',
 };
 
 export const NCAA_WOMEN: NcaaTournamentDialect = {
@@ -74,7 +86,7 @@ export const NCAA_WOMEN: NcaaTournamentDialect = {
 /** The slot kinds the tournament plays, in its order: a wave is one kind's games. */
 const ROUND_ORDER: readonly SeasonSlot['slotKind'][] = ['PLAY_IN', 'ROUND_OF_64', 'ROUND_OF_32', 'ROUND_OF_16', 'QUARTERFINAL', 'SEMIFINAL', 'FINAL'];
 /** The reference Seasons' opening nights: the first-game read dates their calendar weeks from them. */
-const REFERENCE_OPENERS: ReadonlyArray<readonly [number, string]> = [[2025, '2025-11-03T23:00:00Z'], [2026, '2026-11-02T23:00:00Z']];
+export const REFERENCE_OPENERS: ReadonlyArray<readonly [number, string]> = [[2025, '2025-11-03T23:00:00Z'], [2026, '2026-11-02T23:00:00Z']];
 
 type Seats = SeasonSlotBracketSeatsResponse['slot'];
 
@@ -104,6 +116,8 @@ interface LeaguePlay {
   squares?: { id: string; name: string };
   /** Its Clutch Cards, each on its round. */
   cards: Array<{ id: string; name: string }>;
+  /** The Clutch Card over the whole tournament, when the league offers one. */
+  wholeCard?: { id: string; name: string };
   /** Each survivor, with its entries and the slots picked so far. */
   survivors: Array<{ id: string; entries: Map<Member, string>; picked: Set<string> }>;
 }
@@ -169,7 +183,8 @@ export async function playNcaaTournament(dialect: NcaaTournamentDialect, started
     // A Clutch Card on a round picks from a tier set built once the round before has completed, its
     // Games' final box scores are read and its players rated again: until then a card on it cannot
     // open (CONTEST_PICKS_NOT_TIERED). The wave is scheduled once the set is built.
-    if (clutchCard !== undefined && eventId !== undefined) await awaitJob(active.admin, 'BUILD_PLAYER_TIER_SETS', scoredAt);
+    const wholeCard = kind === 'ROUND_OF_64' ? dialect.wholeTournamentCard : undefined;
+    if ((clutchCard !== undefined || wholeCard !== undefined) && eventId !== undefined) await awaitJob(active.admin, 'BUILD_PLAYER_TIER_SETS', scoredAt);
     const tipOff = new Date(Date.now() + SCHEDULE_AHEAD_MS);
     const round = roundOf(slotOfKind(kind));
     // A game the vendor already lists (the round of 64, listed with the First Four) is played as listed.
@@ -226,6 +241,18 @@ export async function playNcaaTournament(dialect: NcaaTournamentDialect, started
         for (const member of castLeague.members) await enter(member, drawn.id);
         await must(runContestDraw({ client: commissioner, path: { contestId: drawn.id } }), 'Run the draw');
         own.drawn = drawn;
+        if (wholeCard !== undefined) {
+          // The Clutch Card over the whole tournament, its tiers built from the ratings as of the First
+          // Four (only its teams' players have a rating yet), so the row reads who it goes to from its board.
+          const card = await contestFromSetup(commissioner, castLeague.leagueId, league.id, wholeCard, [eventId], `${castLeague.name} ${wholeCard}`);
+          const entrySlotId = await entrySlotOf(commissioner, card.id);
+          for (const [member, lean] of castLeague.leans) {
+            const entryId = await enter(member, card.id);
+            await awaitPickRoom(member, card.id, entryId);
+            await pickRoster(member, card.id, entryId, entrySlotId, lean);
+          }
+          own.wholeCard = card;
+        }
       }
       if (kind === 'ROUND_OF_32') {
         // A survivor set up after the round of 64 has begun, starting at the round of 32: a
@@ -289,12 +316,21 @@ export async function playNcaaTournament(dialect: NcaaTournamentDialect, started
   expect(unexpected(await openFindings(active.admin), tournament)).toEqual([]);
 
   const check = async () => {
-    for (const { castLeague, bracket, decided, drawn, squares, survivors, cards } of plays) {
+    for (const { castLeague, bracket, decided, drawn, squares, survivors, cards, wholeCard } of plays) {
       if (!bracket || !drawn || !squares) throw new Error(`${castLeague.name} never set every contest up`);
       expect(cards.length).toBe(Object.keys(dialect.clutchCards).length);
       const survivorIds = survivors.map((survivor) => survivor.id);
       // A Clutch Card settles only once its Games' final box scores are read, a minute or two after the last game.
-      const winners = await settledWinners(castLeague, year, [bracket.id, ...survivorIds, ...decided.map((contest) => contest.id), ...cards.map((card) => card.id), drawn.id, squares.id], 300_000);
+      const winners = await settledWinners(castLeague, year, [bracket.id, ...survivorIds, ...decided.map((contest) => contest.id), ...cards.map((card) => card.id), ...(wholeCard ? [wholeCard.id] : []), drawn.id, squares.id], 300_000);
+      if (dialect.wholeTournamentCard !== undefined) {
+        // The whole tournament's card settles once its last Game's box score is read: every entry
+        // scores, and it goes to the entries its board places first.
+        if (!wholeCard) throw new Error(`${castLeague.name} never set the whole tournament's Clutch Card up`);
+        const { entries } = await must(getContestLeaderboard({ client: castLeague.commissioner.client, path: { contestId: wholeCard.id } }), `Read ${wholeCard.name}'s board`);
+        expect(entries.map((entry) => (scoreOfText(entry.totalScoreText) ?? 0) > 0)).toEqual(castLeague.leans.map(() => true));
+        const leaders = entries.filter((entry) => entry.position === 1).map((entry) => castLeague.members.find((member) => member.squadId === entry.squadId)?.key ?? entry.squadId);
+        expect(winners(wholeCard.id)).toEqual([...new Set(leaders)].sort());
+      }
       // The bracket goes to the BEST member alone: North's two BEST members tie on points, and the
       // commissioner's exact guess of the championship's total breaks it.
       expect(winners(bracket.id)).toEqual(castLeague.tieBreaker ? [castLeague.tieBreaker.key] : keysLeaning(castLeague, 'BEST'));
