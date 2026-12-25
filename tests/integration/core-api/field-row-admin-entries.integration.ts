@@ -7,10 +7,12 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { StartPrecision, AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideRemoval, AdminOverrideStatus, AdminOverrideSubject, ProviderCode, ProviderSyncFindingAction, ProviderSyncKind, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
-import type { AdminOverrideActionResponse, AdminOverrideResponse, FieldRowStatusMovesResponse } from '@poolmaster/shared/dto';
-import { asWriteRoute, cleanupTestData, createTestUser, getApp, getPrisma, getProviderRegistry, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
+import { StartPrecision, LeagueRole, AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideRemoval, AdminOverrideStatus, AdminOverrideSubject, ProviderCode, ProviderSyncFindingAction, ProviderSyncKind, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import type { AdminOverrideActionResponse, AdminOverrideResponse, FieldRowAdminActionsResponse } from '@poolmaster/shared/dto';
+import { zErrorEnvelope, zSportEventResponse } from '@poolmaster/contract/sdk/schemas';
+import { asWriteRoute, cleanupTestData, createTestUser, getApp, withoutJsonBodyHeaders, getPrisma, getProviderRegistry, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
 import { draftGolfEvent } from '../draft-golf-event';
+import { addMember, createLeague } from '../league-fixture';
 import { holdSportEventLock, waitsBehind } from '../contest-lock';
 import { resultsVersionsSince } from '../results-version';
 import { recordStatements } from '../statement-log';
@@ -108,8 +110,8 @@ describe('a root admin\'s entry of an Event Field row\'s fact on a synced event 
   it('offers a synced event\'s status moves as needing a note, then moves a row\'s status with a CORRECTION override, both in the one move, holding no feed value until the feed states one', async () => {
     const { admin, eventId, entryId, overrides, row } = await syncedField();
 
-    const offered = await getApp().inject({ method: 'GET', url: `/api/v1/events/${eventId}/participants/${entryId}/status-moves`, headers: admin.headers });
-    expect(offered.json<FieldRowStatusMovesResponse>().noteRequired).toBe(true);
+    const offered = await getApp().inject({ method: 'GET', url: `/api/v1/events/${eventId}/participants/${entryId}/admin-actions`, headers: admin.headers });
+    expect(offered.json<FieldRowAdminActionsResponse>().noteRequired).toBe(true);
     const moved = await getApp().inject({
       method: 'POST', url: `/api/v1/events/${eventId}/participants/${entryId}/status`, headers: admin.headers, payload: { toStatus: SportEventParticipantStatus.WITHDRAWN, note: 'He withdrew before the first round.' },
     });
@@ -119,6 +121,67 @@ describe('a root admin\'s entry of an Event Field row\'s fact on a synced event 
     await expect(overrides()).resolves.toEqual([{
       fact: AdminOverrideFact.FIELD_ROW_STATUS, kind: AdminOverrideKind.CORRECTION, status: AdminOverrideStatus.OPEN, closeReason: null, enteredByUserId: admin.user.id, note: 'He withdrew before the first round.', heldFeedValue: null,
     }]);
+  });
+});
+
+describe('what a root admin\'s entry of a field row\'s and an event\'s own facts may do, read before any value (#3894)', () => {
+  const adminActions = (admin: TestUserResult, eventId: string, entryId: string) => getApp().inject({ method: 'GET', url: `/api/v1/events/${eventId}/participants/${entryId}/admin-actions`, headers: withoutJsonBodyHeaders(admin.headers) });
+  const codeOf = (response: { statusCode: number; json: () => unknown }) => (response.statusCode === 200 ? null : zErrorEnvelope.parse(response.json()).error.code);
+
+  it('offers a synced row\'s odds the feed has not stated and refuses its fed ranking and seed with the code the save answers each with, the row\'s one note answer requiring a note and no entry a clear', async () => {
+    const { admin, eventId, entryId, saveOdds } = await syncedField();
+
+    const { noteRequired, entries } = (await adminActions(admin, eventId, entryId)).json<FieldRowAdminActionsResponse>();
+    const ranking = await saveRows(admin, eventId, 'The tour ranks him second.', [{ sportEventParticipantId: entryId, ranking: 2 }]);
+    const seed = await saveRows(admin, eventId, 'The tour seeds him second.', [{ sportEventParticipantId: entryId, seedNumber: 2 }]);
+    const cleared = await saveRows(admin, eventId, 'Not ranked yet.', [{ sportEventParticipantId: entryId, ranking: null }]);
+    const noNote = await getApp().inject({ method: 'PATCH', url: `/api/v1/events/${eventId}/participants`, headers: admin.headers, payload: { note: null, participants: [{ sportEventParticipantId: entryId, oddsToWin: 25 }] } });
+    const odds = await saveOdds(25, 'The tour published his odds.');
+
+    expect(entries).toEqual({
+      ranking: { refusal: 'FIELD_ROW_VALUE_FROM_FEED', clearable: false },
+      seedNumber: { refusal: 'FIELD_ROW_VALUE_FROM_FEED', clearable: false },
+      oddsToWin: { refusal: null, clearable: false },
+    });
+    expect(noteRequired).toBe(true);
+    expect([codeOf(ranking), codeOf(seed), codeOf(odds)]).toEqual([entries.ranking.refusal, entries.seedNumber.refusal, entries.oddsToWin.refusal]);
+    expect([codeOf(noNote), codeOf(cleared)]).toEqual(['ADMIN_OVERRIDE_NOTE_REQUIRED', 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR']);
+  });
+
+  it('answers a row\'s admin actions to a root admin only, refusing a member and a league commissioner with 403', async () => {
+    const { eventId, entryId } = await syncedField();
+    const member = await createTestUser();
+    const commissioner = await createTestUser();
+    const { league } = await createLeague('Field row actions');
+    await addMember(league.id, commissioner.user.id, LeagueRole.COMMISSIONER);
+
+    expect([(await adminActions(member, eventId, entryId)).statusCode, (await adminActions(commissioner, eventId, entryId)).statusCode]).toEqual([403, 403]);
+  });
+
+  it('keeps offering a value a root admin\'s fill stands on, as the save takes a newer entry over it', async () => {
+    const { admin, eventId, entryId, saveOdds } = await syncedField();
+    await saveOdds(25, 'The tour published his odds.');
+
+    const { entries } = (await adminActions(admin, eventId, entryId)).json<FieldRowAdminActionsResponse>();
+    const newer = await saveOdds(30, 'The tour moved his odds.');
+
+    expect([entries.oddsToWin.refusal, codeOf(newer)]).toEqual([null, null]);
+  });
+
+  it('offers a hand-made test event\'s own name, venue and location with no note and a clear of its venue, as its edit writes them', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const { event } = await draftGolfEvent(admin);
+
+    const read = await getApp().inject({ method: 'GET', url: `/api/v1/events/${event.id}`, headers: withoutJsonBodyHeaders(admin.headers) });
+    const edited = await getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}`, headers: admin.headers, payload: { name: 'The Hand Open', venue: null } });
+
+    expect(zSportEventResponse.parse(read.json()).event.factEntries).toEqual({
+      name: { refusal: null, noteRequired: false, clearable: false },
+      venue: { refusal: null, noteRequired: false, clearable: true },
+      location: { refusal: null, noteRequired: false, clearable: true },
+    });
+    expect(edited.statusCode).toBe(200);
+    expect(await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { name: true, venue: true } })).toEqual({ name: 'The Hand Open', venue: null });
   });
 });
 

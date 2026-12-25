@@ -299,24 +299,25 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     handler: handler.refreshEventParticipants,
   });
 
-  fastify.get('/:eventId/participants/:sportEventParticipantId/status-moves', {
+  fastify.get('/:eventId/participants/:sportEventParticipantId/admin-actions', {
     ...write,
     schema: {
       tags: TAGS,
-      summary: 'List a field row\'s status moves, each with what it will do',
+      summary: 'List a field row\'s status moves and value entries, each with what it will do',
       description: 'The statuses a root admin may move one row of the event\'s field to (setEventParticipantStatus), each with its consequence, for the confirm (#3300): '
         + 'the contests on the event whose next board shows the row\'s new status (boardsShowingIt) and the leagues they are in, and whether it can be undone. '
         + 'One per status the row\'s status may move to. setEventParticipantStatus answers the same consequence for the move it made, worked out by the same function. Counts only, two reads however many contests are on the event. Changes nothing. '
-        + '404 EVENT_PARTICIPANT_NOT_FOUND for a row not on the event\'s field, an unknown event included (the row is checked against the event id; the event is not read first). Root admin only.',
-      operationId: 'listEventParticipantStatusMoves',
+        + 'Also what an entry of each of the row\'s ranking, seed and odds may do (entries, #3894), decided by updateEventParticipants\'s own rule: whether it is refused before any value (and with which code), whether it needs a note, and whether it may be cleared. The row\'s standing overrides of every fact are one read. '
+        + '404 EVENT_PARTICIPANT_NOT_FOUND for a row not on the event\'s field, an unknown event included (the row is checked against the event id before the event is read). Root admin only.',
+      operationId: 'listEventParticipantAdminActions',
       params: {
         type: 'object',
         required: ['eventId', 'sportEventParticipantId'],
         properties: { eventId: uuid, sportEventParticipantId: uuid },
       },
-      response: { 200: schemaRef('FieldRowStatusMovesResponse'), ...errors(400, 401, 403, 404) },
+      response: { 200: schemaRef('FieldRowAdminActionsResponse'), ...errors(400, 401, 403, 404) },
     },
-    handler: handler.listEventParticipantStatusMoves,
+    handler: handler.listEventParticipantAdminActions,
   });
 
   fastify.post('/:eventId/participants/:sportEventParticipantId/status', {
@@ -326,7 +327,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       summary: 'Set a field row\'s status',
       description: 'A root admin moves one row of the event\'s field to a status by hand (#3300): withdraws it, returns it to the field, or marks it eliminated or disqualified. '
         + 'The event\'s contests\' boards show the new status from their next read (boards are computed on read); on a draft, a team\'s player rows follow it. On every event, test events included (#3870), the move is a root admin\'s correction (#3286): an AdminOverride on the row holds the feed\'s differing status out until the feed agrees or the override is removed (removeAdminOverride); it needs a note (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one). While a correction stands, a move to the status removing it would write (the feed\'s status it holds out, else a row\'s unstated status) is refused 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE: the way back is removeAdminOverride (#3510). '
-        + 'The answer is what the move did, the consequence listEventParticipantStatusMoves offered for it; null when the row already has the status, which changes nothing. The field as it stands after is read through listEventParticipants. '
+        + 'The answer is what the move did, the consequence listEventParticipantAdminActions offered for it; null when the row already has the status, which changes nothing. The field as it stands after is read through listEventParticipants. '
         + '404 EVENT_PARTICIPANT_NOT_FOUND for a row not on the event\'s field, an unknown event included (the row is checked against the event id; the event is not read first). Root admin only.',
       operationId: 'setEventParticipantStatus',
       params: {

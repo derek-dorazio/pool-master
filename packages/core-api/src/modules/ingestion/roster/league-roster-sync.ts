@@ -259,7 +259,7 @@ export class LeagueRosterSync {
     const rows: SyncWriteDetailRow[] = [];
     const providerRow = (player: ProviderRosterPlayer) => ({ providerCode: league.providerCode, externalId: player.externalId, name: player.name });
     // A player whose team, or who, nothing of ours holds: the provider's row, left out.
-    const notMatched = (player: ProviderRosterPlayer) => rows.push({ id: `roster-player:${player.externalId}`, entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_PARTICIPANT_TEAM, disposition: SyncWriteDisposition.NOT_MATCHED, ...providerRow(player) });
+    const notMatched = (player: ProviderRosterPlayer) => rows.push({ entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_PARTICIPANT_TEAM, disposition: SyncWriteDisposition.NOT_MATCHED, ...providerRow(player) });
     for (const { player, teamExternalId, sportLeaguePositionId } of placed) {
       // The roster writes no team and no Season team row (#2337): a team id no team is mapped from
       // is unmapped, and a mapped team the Season does not list is raised on that team (#2422).
@@ -283,7 +283,7 @@ export class LeagueRosterSync {
         continue;
       }
       const participantId = known?.participantId ?? randomUUID();
-      const participantRow = { id: `participant:${participantId}`, entityType: SyncWriteSubject.PARTICIPANT, internalId: participantId, ...providerRow(player) };
+      const participantRow = { entityType: SyncWriteSubject.PARTICIPANT, internalId: participantId, ...providerRow(player) };
       if (known === undefined) {
         newPlayers.push({ participantId, externalId: player.externalId, name: player.name });
         rows.push({ ...participantRow, disposition: SyncWriteDisposition.CREATED, after: { name: player.name } });
@@ -297,7 +297,7 @@ export class LeagueRosterSync {
         }
       }
       const row = ids.rowByPlayerId.get(participantId);
-      const rosterRow = { id: `season-roster-row:${participantId}`, entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_PARTICIPANT_TEAM, internalId: participantId, ...providerRow(player), after: { seasonTeamId, sportLeaguePositionId } };
+      const rosterRow = { entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_PARTICIPANT_TEAM, internalId: participantId, ...providerRow(player), after: { seasonTeamId, sportLeaguePositionId } };
       if (row === undefined) {
         newRows.push({ participantId, seasonTeamId, sportLeaguePositionId });
         rows.push({ ...rosterRow, disposition: SyncWriteDisposition.CREATED });

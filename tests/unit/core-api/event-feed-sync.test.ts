@@ -202,7 +202,6 @@ describe('EventFeedSync', () => {
         },
         rows: [
           {
-            id: 'sport-event-participant:evt-1:player-1',
             entityType: 'SportEventParticipant',
             disposition: 'CREATED',
             providerCode: ProviderCode.BALLDONTLIE,
@@ -210,7 +209,6 @@ describe('EventFeedSync', () => {
             name: 'Player One',
           },
           {
-            id: 'sport-event-participant:evt-1:player-2',
             entityType: 'SportEventParticipant',
             disposition: 'UNCHANGED',
             providerCode: ProviderCode.BALLDONTLIE,

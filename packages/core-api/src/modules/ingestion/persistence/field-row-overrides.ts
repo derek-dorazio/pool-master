@@ -76,7 +76,7 @@ export class FieldRowOverrides {
     if (standing !== null && outcome.flag !== null) this.flags.push({ overrideId: standing.id, flag: outcome.flag });
     if (standing !== null) {
       this.rows.push({
-        id: standing.id,
+        adminOverrideId: standing.id,
         entityType: SyncWriteSubject.ADMIN_OVERRIDE,
         providerCode: this.feed.providerCode,
         externalId: this.feed.externalId,

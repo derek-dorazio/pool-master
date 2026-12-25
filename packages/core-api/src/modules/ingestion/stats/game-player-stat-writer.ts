@@ -263,7 +263,6 @@ export class GamePlayerStatWriter {
       writeDiagnostics: mergeSyncWriteDiagnostics([summarizeSyncWriteRows(written.overrideRows), summarizeSyncWriteRows([
         ...input.games.flatMap((game) => (game.providerGameId !== null && sentFor.has(game.providerGameId) ? [gameStatRow(input.providerCode, game, written.rowCounts.get(game.sportEventRoundMatchGameId))] : [])),
         ...[...unmapped.values()].map((player): SyncWriteDetailRow => ({
-          id: `box-score-player:${player.externalId}`,
           entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_PLAYER_STAT,
           disposition: SyncWriteDisposition.NOT_MATCHED,
           providerCode: input.providerCode,
@@ -456,7 +455,7 @@ function decideHeldStats(
     }
     if (outcome.flag !== null) met.flags.push({ overrideId: override.id, flag: outcome.flag });
     met.rows.push({
-      id: override.id,
+      adminOverrideId: override.id,
       entityType: SyncWriteSubject.ADMIN_OVERRIDE,
       internalId: stored.id,
       before: { value: stored.value },
@@ -480,7 +479,6 @@ function enterableFactsOf(writer: StatLinesWriter, effects: readonly AdminOverri
  */
 function gameStatRow(providerCode: ProviderCode, game: StatGame, counts: { before: number; after: number } | undefined): SyncWriteDetailRow {
   const row = {
-    id: `game-player-stats:${game.sportEventRoundMatchGameId}`,
     entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_PLAYER_STAT,
     providerCode,
     ...(game.providerGameId !== null && { externalId: game.providerGameId }),

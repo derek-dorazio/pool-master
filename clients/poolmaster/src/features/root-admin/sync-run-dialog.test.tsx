@@ -122,7 +122,6 @@ describe('SyncRunDialog', () => {
         summary: { total: 2, unchanged: 0, created: 1, updated: 1, deleted: 0 },
         rows: [
           {
-            id: 'sport-event-participant:TEST_DATA:masters-2026:golfer-1',
             entityType: 'SportEventParticipant',
             disposition: 'UPDATED',
             providerCode: 'TEST_DATA',
@@ -134,7 +133,6 @@ describe('SyncRunDialog', () => {
             after: { seedNumber: 3, oddsToWin: 12, ranking: 3 },
           },
           {
-            id: 'sport-event-participant:TEST_DATA:masters-2026:golfer-2',
             entityType: 'SportEventParticipant',
             disposition: 'CREATED',
             providerCode: 'TEST_DATA',

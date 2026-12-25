@@ -182,8 +182,8 @@ describe('LeagueRosterSync', () => {
     const participantId = write.newPlayers[0].participantId;
     const details = syncRuns.move.mock.calls.at(-1)?.[1].details as { writeDiagnostics: { rows: unknown[] } };
     expect(details.writeDiagnostics.rows).toEqual([
-      { id: `participant:${participantId}`, entityType: SyncWriteSubject.PARTICIPANT, disposition: SyncWriteDisposition.CREATED, internalId: participantId, providerCode: ProviderCode.BALLDONTLIE, externalId: '33', name: 'Patrick Mahomes', after: { name: 'Patrick Mahomes' } },
-      { id: `season-roster-row:${participantId}`, entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_PARTICIPANT_TEAM, disposition: SyncWriteDisposition.CREATED, internalId: participantId, providerCode: ProviderCode.BALLDONTLIE, externalId: '33', name: 'Patrick Mahomes', after: { seasonTeamId: KC, sportLeaguePositionId: QB } },
+      { entityType: SyncWriteSubject.PARTICIPANT, disposition: SyncWriteDisposition.CREATED, internalId: participantId, providerCode: ProviderCode.BALLDONTLIE, externalId: '33', name: 'Patrick Mahomes', after: { name: 'Patrick Mahomes' } },
+      { entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_PARTICIPANT_TEAM, disposition: SyncWriteDisposition.CREATED, internalId: participantId, providerCode: ProviderCode.BALLDONTLIE, externalId: '33', name: 'Patrick Mahomes', after: { seasonTeamId: KC, sportLeaguePositionId: QB } },
     ]);
   });
 

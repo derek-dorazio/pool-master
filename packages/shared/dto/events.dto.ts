@@ -25,7 +25,7 @@ import {
   TierSetKind,
   ValuationSource,
 } from '@poolmaster/shared/domain';
-import { SettledResultEntryConsequenceDtoSchema, EventReleaseConsequenceDtoSchema } from './admin-consequence.dto';
+import { SettledResultEntryConsequenceDtoSchema, EventFactEntryOffersDtoSchema, EventReleaseConsequenceDtoSchema } from './admin-consequence.dto';
 import { SportEventRoundSlotDtoSchema } from './bracket.dto';
 import { DateTimeSchema, EventSyncKindSchema, EVENT_NAME_FIELDS } from './common.dto';
 import { ParticipantDtoSchema } from './participants.dto';
@@ -176,6 +176,7 @@ export const SportEventDtoSchema = z.object({
   releaseChecks: z.array(ReleaseCheckDtoSchema).nullable().describe('A DRAFT event\'s ready checks, every one judged now, in a fixed order; a check that does not apply to the event is left out. The automatic release passes only when every check passes; a root admin\'s release is refused only by the checks other than ROUNDS_SCHEDULED and CONTEST_SETUPS_ON. Filled on a root admin\'s read of the one event; null on lists, on an admin action\'s answer, for anyone but a root admin, and once the event is released.'),
   releaseConsequence: EventReleaseConsequenceDtoSchema.nullable().describe('What a root admin\'s release of the event does (#3300), for the Release confirm: non-null exactly when the release is allowed now, a DRAFT whose checks that hold every release all pass. Filled on a root admin\'s read of the one event, beside releaseChecks; null on lists, on an admin action\'s answer, for anyone but a root admin, and once the event is released.'),
   nameSetBy: z.enum(EventNameSetBy).nullable().describe(`Who sets the event's own name (#3285): FEED where its league's events sync takes it from the feed, and only there a root admin may correct it (updateEvent with a note); ADMIN for a test event, named by hand; COMPETITION or SLOT_DEFINITION where the model names it, changed there. Filled on a root admin's read of the one event; null on lists, on an admin action's answer and for anyone but a root admin. ${ADMIN_ONLY}`),
+  factEntries: EventFactEntryOffersDtoSchema.nullable().describe(`What a root admin's entry of each of the event's own name, venue and location may do (#3894), by updateEvent's own rule: on an event no feed states (nameSetBy ADMIN) each is offered with no note and a venue or location may be cleared; elsewhere each is a correction, with a note and no clear, and the name is refused where its competition or slot definition names it. A name is never cleared. Filled on a root admin's read of the one event, beside nameSetBy; null where nameSetBy is. ${ADMIN_ONLY}`),
   lastAutoReleaseCheck: SportEventAutoReleaseCheckDtoSchema.nullable().describe(`The latest automatic release try, as the sweep stored it, so a page shows the last try without judging the checks again. Null until the first try, and once a root admin releases the event by hand. The checks as they stand now are releaseChecks. ${ADMIN_ONLY}`),
   adminCounts: SportEventAdminCountsDtoSchema.nullable().describe('The root admin\'s counts: release readiness and the contest count across every league. Null for anyone but a root admin, whose reads alone count them.'),
   syncKinds: z.array(EventSyncKindSchema).describe(`The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled or in play, and once completed only within its league's correction window (#2357); and its SCORES while it takes them: scheduled, in play, completed within that window, and a draft that plays only rounds of games (#3278). Empty for an event its league's provider has no id for, such as a test event. ${ADMIN_ONLY}`),
@@ -446,7 +447,7 @@ export const UpdateSportEventParticipantsRequestSchema = z.object({
 export type UpdateSportEventParticipantsRequest = z.infer<typeof UpdateSportEventParticipantsRequestSchema>;
 
 const SetFieldRowStatusRequestSchema = z.object({
-  toStatus: SportEventParticipantStatusDtoSchema.describe('The status to move the row to: one of the moves listEventParticipantStatusMoves offers.'),
+  toStatus: SportEventParticipantStatusDtoSchema.describe('The status to move the row to: one of the moves listEventParticipantAdminActions offers.'),
   note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is moving it. Required on every event, test events included (#3870), where the move is a correction that holds the feed\'s differing status out until it agrees or the override is removed (#3286).'),
 }).describe('A root admin moves one field row\'s status by hand (#3300).');
 export type SetFieldRowStatusRequest = z.infer<typeof SetFieldRowStatusRequestSchema>;

@@ -97,6 +97,12 @@ export function sportEventFixture(overrides: Partial<SportEventDto> = {}): Sport
     releaseConsequence: releaseConsequenceFixture(),
     // Made by hand on its test slot and fed by no provider, so its name, venue and location are its admin's (#3870).
     nameSetBy: EventNameSetBy.ADMIN,
+    // A hand-made test event's own facts are the admin's alone: no note, and a venue or location may be cleared.
+    factEntries: {
+      name: { refusal: null, noteRequired: false, clearable: false },
+      venue: { refusal: null, noteRequired: false, clearable: true },
+      location: { refusal: null, noteRequired: false, clearable: true },
+    },
     lastAutoReleaseCheck: null,
     syncKinds: [],
     createdAt: '2026-04-01T10:00:00.000Z',

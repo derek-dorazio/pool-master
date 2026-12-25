@@ -6,7 +6,7 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import type { FieldRowStatusConsequenceDto, FieldRowStatusMovesResponse, SetFieldRowStatusResponse } from '@poolmaster/shared/dto';
+import type { FieldRowStatusConsequenceDto, FieldRowAdminActionsResponse, SetFieldRowStatusResponse } from '@poolmaster/shared/dto';
 import { ContestStatus, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import { expectDefined } from '../../support/expect-defined';
 import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
@@ -24,7 +24,7 @@ beforeEach(() => cleanupTestData());
 
 type Season = Awaited<ReturnType<typeof seedSeasonOfTwoWeeks>>;
 
-const movesUrl = (eventId: string, rowId: string) => `/api/v1/events/${eventId}/participants/${rowId}/status-moves`;
+const movesUrl = (eventId: string, rowId: string) => `/api/v1/events/${eventId}/participants/${rowId}/admin-actions`;
 
 /** One of the event's field rows. */
 async function fieldRowOf(season: Season): Promise<string> {
@@ -48,7 +48,7 @@ async function liveBoardFor(season: Season) {
 async function offered(admin: TestUserResult, eventId: string, rowId: string): Promise<FieldRowStatusConsequenceDto[]> {
   const res = await get(movesUrl(eventId, rowId), admin);
   expect(res.statusCode).toBe(200);
-  const body = res.json<FieldRowStatusMovesResponse>();
+  const body = res.json<FieldRowAdminActionsResponse>();
   expect(body.sportEventParticipantId).toBe(rowId);
   return body.moves;
 }
@@ -120,23 +120,24 @@ describe('a root admin is told what a field row\'s status move will do before ma
     expect(memberMove.statusCode).toBe(403);
   });
 
-  it('reads a row\'s moves in 5 statements whatever the number of moves offered, whether a move needs a note one of them', async () => {
+  // 6 since #3894: the row's value entries read the event (its seeds locked or not) and its seats (taken from them or not), and its overrides of every fact in the one read the status's took.
+  it('reads a row\'s moves and value entries in 6 statements whatever the number of moves offered, whether a move needs a note one of them', async () => {
     const season = await seedSeasonOfTwoWeeks();
     const admin = await createTestUser({ displayName: 'Field Row Scaling Admin', isRootAdmin: true });
     const rowId = await fieldRowOf(season);
     await liveBoardFor(season);
 
     await expectFixedQueries({
-      route: 'GET /api/v1/events/{eventId}/participants/{sportEventParticipantId}/status-moves',
+      route: 'GET /api/v1/events/{eventId}/participants/{sportEventParticipantId}/admin-actions',
       fixedBy: 'the statuses a field row may move to (SPORT_EVENT_PARTICIPANT_STATUS_MOVES)',
       call: () => get(movesUrl(season.event.id, rowId), admin),
       rowsShown: (response) => {
         expect(response.statusCode).toBe(200);
-        const { moves } = response.json<FieldRowStatusMovesResponse>();
+        const { moves } = response.json<FieldRowAdminActionsResponse>();
         expect(moves.every((each) => each.boardsShowingIt.contests === 1)).toBe(true);
         return moves.length;
       },
-      statements: 5,
+      statements: 6,
     });
   });
 });

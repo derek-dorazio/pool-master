@@ -40,7 +40,8 @@ const DISPOSITION_TONES = {
 
 /** One row a sync wrote (or left alone), with the JSON behind it. */
 export type SyncRunEvidenceRow = {
-  id: string;
+  /** The row's place in the run's list: the list is the run's stored snapshot, shown as stored, so the place names it on screen and nothing else. */
+  position: number;
   disposition: WriteDisposition;
   entityType: SyncWriteSubject;
   identifier: string;
@@ -114,7 +115,7 @@ export function SyncRunDetail({
             <div className="divide-y divide-border rounded-lg border border-border" data-testid="root-admin-sync-detail-rows">
               {evidenceRows.map((row) => (
                 <ExpandableRow
-                  key={row.id}
+                  key={row.position}
                   label={`JSON for ${enumLabel('SyncWriteDisposition', row.disposition)} ${enumLabel('SyncWriteSubject', row.entityType)} ${row.name}`}
                   summary={(
                     <span className="flex flex-wrap items-center gap-2">
@@ -124,7 +125,6 @@ export function SyncRunDetail({
                       <Text variant="meta">{row.identifier}</Text>
                     </span>
                   )}
-                  testId={`root-admin-sync-detail-row-${row.id}`}
                 >
                   <JsonBlock value={row.detailsPayload} />
                 </ExpandableRow>

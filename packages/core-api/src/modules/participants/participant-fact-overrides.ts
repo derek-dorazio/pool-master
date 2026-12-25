@@ -106,7 +106,7 @@ export class ParticipantOverrides {
     if (standing === null) return;
     if (outcome.flag !== null) this.flags.push({ overrideId: standing.id, flag: outcome.flag });
     this.rows.push({
-      id: standing.id,
+      adminOverrideId: standing.id,
       entityType: SyncWriteSubject.ADMIN_OVERRIDE,
       providerCode: this.providerCode,
       externalId,

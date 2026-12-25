@@ -189,7 +189,7 @@ export class WeekPollSync {
     if (fills.flags.length > 0) await this.options.findings.raiseOverrideFlags({ sportLeagueId, sportEventId: null, flags: fills.flags });
     if (fills.closedOverrideIds.length > 0) await this.options.findings.resolveOfClosedOverrides(fills.closedOverrideIds);
     const fillRows = fills.met.map((met): SyncWriteDetailRow => ({
-      id: met.overrideId,
+      adminOverrideId: met.overrideId,
       entityType: SyncWriteSubject.ADMIN_OVERRIDE,
       providerCode: providerRow.code,
       internalId: met.seasonSlotId,
@@ -198,7 +198,6 @@ export class WeekPollSync {
       disposition: OVERRIDE_DISPOSITIONS[met.decision],
     }));
     const rows = whole.filter(({ week }) => written.has(week.seasonSlotId)).map(({ week, ranks }): SyncWriteDetailRow => ({
-      id: week.seasonSlotId,
       entityType: SyncWriteSubject.SEASON_SLOT_POLL,
       disposition: SyncWriteDisposition.CREATED,
       providerCode: providerRow.code,

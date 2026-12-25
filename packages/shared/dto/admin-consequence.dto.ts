@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { AdminEntryReach, LockSource, SeasonSlotStatus, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/contract';
 import { registerSchema } from './schema-registry';
 import { LOCK_ADJUST_REFUSALS, LOCK_CLEAR_REFUSALS } from '../domain/lock-time';
+import { ADMIN_FACT_ENTRY_REFUSALS } from '../domain/admin-fact-entry-offer';
 
 /** Shared part: the contests an action reaches and the leagues they are in. */
 const ConsequenceContestReachDtoSchema = z.object({
@@ -184,16 +185,38 @@ const FieldRowStatusConsequenceDtoSchema = z.object({
 }).describe('What moving one field row to a status by hand does.');
 export type FieldRowStatusConsequenceDto = z.infer<typeof FieldRowStatusConsequenceDtoSchema>;
 
-const FieldRowStatusMovesResponseSchema = z.object({
+const AdminFactEntryOfferDtoSchema = z.object({
+  refusal: z.enum(ADMIN_FACT_ENTRY_REFUSALS).nullable().describe('Why no entry of the fact can be made now, whatever value is typed: the code the entry\'s write refuses with. FIELD_ROW_VALUE_FROM_FEED where the field row\'s feed states the value and no root admin\'s entry stands on it; SPORT_EVENT_SEEDS_FROM_SEATS for a seed on a seated event, whose seeds come only from its Season seats; SPORT_EVENT_SEEDS_LOCKED for a seed on a bracket event released for contests; EVENT_NAME_SET_BY_COMPETITION or EVENT_NAME_SET_BY_SLOT_DEFINITION for a name the model sets. Null when the entry can be made: only then is it offered. '
+    + 'The refusals one value decides (the value the fact already holds, 409 ADMIN_OVERRIDE_SAME_AS_FEED; the one removing its override restores, 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE) are the write\'s alone and are never named here.'),
+  noteRequired: z.boolean().describe('Whether the entry must carry a note saying why, by the rule the write refuses one without a note by (422 ADMIN_OVERRIDE_NOTE_REQUIRED).'),
+  clearable: z.boolean().describe('Whether an entry may clear the value. Where false, an entry that clears it is refused with 409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR: a value the feed sends or an admin entered is cleared by removing its override.'),
+}).describe('What a root admin\'s entry of one fact may do before any value is typed (#3894), worked out by the same rule its write applies. It is not an action on a standing override (each override\'s actions are its own offers, AdminOverrideConsequenceDto): it says whether an entry can be made at all and what it needs.');
+
+const FieldRowEntryOfferDtoSchema = AdminFactEntryOfferDtoSchema.omit({ noteRequired: true }).describe('What a root admin\'s entry of one of a field row\'s ranking, seed and odds may do before any value is typed (#3894), worked out by the same rule updateEventParticipants applies. It carries no note answer: the save takes one note for every value it writes, so FieldRowAdminActionsResponse.noteRequired is the one answer.');
+
+const FieldRowEntryOffersDtoSchema = z.object({
+  ranking: FieldRowEntryOfferDtoSchema.describe('An entry of the row\'s ranking (SportEventParticipantDto.ranking).'),
+  seedNumber: FieldRowEntryOfferDtoSchema.describe('An entry of the row\'s seed (SportEventParticipantDto.seedNumber).'),
+  oddsToWin: FieldRowEntryOfferDtoSchema.describe('An entry of the row\'s odds (SportEventParticipantDto.oddsToWin).'),
+}).describe('What a root admin\'s entry of each of a field row\'s ranking, seed and odds may do, by updateEventParticipants\'s own rule.');
+
+export const EventFactEntryOffersDtoSchema = z.object({
+  name: AdminFactEntryOfferDtoSchema.describe('An entry of the event\'s own name (SportEventDto.name).'),
+  venue: AdminFactEntryOfferDtoSchema.describe('An entry of the event\'s venue (SportEventDto.venue).'),
+  location: AdminFactEntryOfferDtoSchema.describe('An entry of the event\'s location (SportEventDto.location).'),
+}).describe('What a root admin\'s entry of each of an event\'s own name, venue and location may do, by updateEvent\'s own rule.');
+
+const FieldRowAdminActionsResponseSchema = z.object({
   sportEventParticipantId: z.uuid().describe('The field row (SportEventParticipantDto.id).'),
-  noteRequired: z.boolean().describe('Whether a root admin\'s write of the row must carry a note saying why, a status move (setEventParticipantStatus) and a value set by hand (updateEventParticipants) alike: true on every event, test events included, where each is a root admin\'s override (#3870). Either refuses one without a note with 422 ADMIN_OVERRIDE_NOTE_REQUIRED.'),
+  noteRequired: z.boolean().describe('The one answer to whether a root admin\'s write of the row must carry a note saying why, for a status move (setEventParticipantStatus) and a save of its values by hand (updateEventParticipants, one note for every value it writes) alike: true on every event, test events included, where each is a root admin\'s override (#3870). Either refuses one without a note with 422 ADMIN_OVERRIDE_NOTE_REQUIRED. The moves and entries carry no note answer of their own.'),
   moves: z.array(FieldRowStatusConsequenceDtoSchema).describe('One per status the row\'s status may move to, each with what the move does.'),
-}).describe('The status moves a root admin may make of a field row, for its confirm.');
-export type FieldRowStatusMovesResponse = z.infer<typeof FieldRowStatusMovesResponseSchema>;
+  entries: FieldRowEntryOffersDtoSchema.describe('What an entry of each of the row\'s ranking, seed and odds may do (#3894): the row\'s dialog offers each value exactly as this says.'),
+}).describe('What a root admin may do with a field row: the status moves for its confirm, and its values\' entries by hand.');
+export type FieldRowAdminActionsResponse = z.infer<typeof FieldRowAdminActionsResponseSchema>;
 
 const SetFieldRowStatusResponseSchema = z.object({
   sportEventParticipantId: z.uuid().describe('The field row (SportEventParticipantDto.id).'),
-  consequence: FieldRowStatusConsequenceDtoSchema.nullable().describe('What the move did, worked out as listEventParticipantStatusMoves offered it; null when the row already had that status, which writes nothing.'),
+  consequence: FieldRowStatusConsequenceDtoSchema.nullable().describe('What the move did, worked out as listEventParticipantAdminActions offered it; null when the row already had that status, which writes nothing.'),
 }).describe('What a root admin\'s move of a field row\'s status did. The field as it stands after is read through listEventParticipants.');
 export type SetFieldRowStatusResponse = z.infer<typeof SetFieldRowStatusResponseSchema>;
 
@@ -202,6 +225,9 @@ registerSchema('SeasonScheduleCompleteConsequenceDto', SeasonScheduleCompleteCon
 registerSchema('SettledResultEntryConsequenceDto', SettledResultEntryConsequenceDtoSchema);
 registerSchema('SeasonScheduleEntryConsequenceDto', SeasonScheduleEntryConsequenceDtoSchema);
 registerSchema('AdminEntryConsequenceDto', AdminEntryConsequenceDtoSchema);
+registerSchema('AdminFactEntryOfferDto', AdminFactEntryOfferDtoSchema);
+registerSchema('FieldRowEntryOffersDto', FieldRowEntryOffersDtoSchema);
+registerSchema('EventFactEntryOffersDto', EventFactEntryOffersDtoSchema);
 
 /** A root admin's lock move (#3080): set by hand, or a hand-set lock cleared. */
 
@@ -253,7 +279,7 @@ registerSchema('SlotResettleResponse', SlotResettleResponseSchema);
 registerSchema('EventReleaseConsequenceDto', EventReleaseConsequenceDtoSchema);
 registerSchema('ReleaseEventResponse', ReleaseEventResponseSchema);
 registerSchema('FieldRowStatusConsequenceDto', FieldRowStatusConsequenceDtoSchema);
-registerSchema('FieldRowStatusMovesResponse', FieldRowStatusMovesResponseSchema);
+registerSchema('FieldRowAdminActionsResponse', FieldRowAdminActionsResponseSchema);
 registerSchema('SetFieldRowStatusResponse', SetFieldRowStatusResponseSchema);
 registerSchema('AdminLockConsequenceDto', AdminLockConsequenceDtoSchema);
 registerSchema('LockProfileChangeConsequenceDto', LockProfileChangeConsequenceDtoSchema);

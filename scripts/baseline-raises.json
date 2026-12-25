@@ -3719,6 +3719,24 @@
       "key": "PAIRING_NEEDS_SEEDS",
       "now": 0,
       "reason": "retired by #3919"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "listEventParticipantStatusMoves",
+      "now": 0,
+      "reason": "retired by #3894"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "FieldRowStatusMovesResponse",
+      "now": 0,
+      "reason": "retired by #3894"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "useEventParticipantStatusMovesQuery",
+      "now": 0,
+      "reason": "retired by #3894"
     }
   ]
 }

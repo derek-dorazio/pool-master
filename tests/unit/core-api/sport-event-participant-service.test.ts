@@ -444,6 +444,8 @@ describe('SportEventParticipantService — seeds on a released bracket', () => {
     const { store, service, sport, event } = setup(Sport.BASKETBALL, SportEventStatus.SCHEDULED);
     const duke = store.addToField(event.id, store.addParticipant(sport.id, 'Duke').id, { seedNumber: 1, ranking: 1 });
 
+    // The row's read offers no seed entry, with the code the save refuses with (#3894).
+    expect((await service.adminActions(event.id, duke.id)).entries.seedNumber.refusal).toBe('SPORT_EVENT_SEEDS_LOCKED');
     await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: duke.id, seedNumber: 2, ranking: 3 }], ADMIN))
       .rejects.toMatchObject({ code: 'SPORT_EVENT_SEEDS_LOCKED', statusCode: 409 });
     expect(duke).toMatchObject({ seedNumber: 1, ranking: 1 });
@@ -463,6 +465,9 @@ describe('SportEventParticipantService — seeds on a released bracket', () => {
     store.emptySeatCounts.set(event.id, 0);
     const duke = store.addToField(event.id, store.addParticipant(sport.id, 'Duke').id);
 
+    // Seated is checked before anything else of the seed, as the save checks it (#3894); its ranking is still offered.
+    const { entries } = await service.adminActions(event.id, duke.id);
+    expect([entries.seedNumber.refusal, entries.ranking.refusal]).toEqual(['SPORT_EVENT_SEEDS_FROM_SEATS', null]);
     await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: duke.id, seedNumber: 2 }], ADMIN))
       .rejects.toMatchObject({ code: 'SPORT_EVENT_SEEDS_FROM_SEATS', statusCode: 409 });
     expect(duke.seedNumber).toBeUndefined();
@@ -533,7 +538,7 @@ describe('SportEventParticipantService status moves (#3300)', () => {
     const { store, service, sport, event } = setup(Sport.GOLF, SportEventStatus.SCHEDULED);
     const entry = store.addToField(event.id, store.addParticipant(sport.id, 'A').id);
 
-    const { noteRequired, moves } = await service.statusMoves(event.id, entry.id);
+    const { noteRequired, moves } = await service.adminActions(event.id, entry.id);
     expect(noteRequired).toBe(true);
     expect(moves.map((move) => move.toStatus)).toEqual([SportEventParticipantStatus.WITHDRAWN, SportEventParticipantStatus.ELIMINATED, SportEventParticipantStatus.DISQUALIFIED]);
     const offered = moves.find((move) => move.toStatus === SportEventParticipantStatus.WITHDRAWN);
@@ -547,7 +552,7 @@ describe('SportEventParticipantService status moves (#3300)', () => {
     const { store, service, sport, event, domainEvents } = setup(Sport.GOLF, SportEventStatus.SCHEDULED);
     const entry = store.addToField(event.id, store.addParticipant(sport.id, 'A').id, { status: SportEventParticipantStatus.WITHDRAWN });
 
-    const back = (await service.statusMoves(event.id, entry.id)).moves.find((move) => move.toStatus === SportEventParticipantStatus.ACTIVE);
+    const back = (await service.adminActions(event.id, entry.id)).moves.find((move) => move.toStatus === SportEventParticipantStatus.ACTIVE);
     await expect(service.setStatus(event.id, entry.id, SportEventParticipantStatus.ACTIVE, ADMIN)).resolves.toEqual(back);
 
     expect(entry.status).toBe(SportEventParticipantStatus.ACTIVE);
@@ -579,7 +584,7 @@ describe('SportEventParticipantService status moves (#3300)', () => {
     const other = store.addSlottedEvent({ sportLeagueId: sportLeague.id, sport: Sport.GOLF, status: SportEventStatus.SCHEDULED });
     const entry = store.addToField(other.id, store.addParticipant(sport.id, 'A').id);
 
-    await expect(service.statusMoves(event.id, entry.id)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND', statusCode: 404 });
+    await expect(service.adminActions(event.id, entry.id)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND', statusCode: 404 });
     await expect(service.setStatus(event.id, entry.id, SportEventParticipantStatus.WITHDRAWN, ADMIN)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND', statusCode: 404 });
     expect(entry.status).toBe(SportEventParticipantStatus.ACTIVE);
   });

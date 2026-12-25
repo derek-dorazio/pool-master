@@ -73,12 +73,30 @@ export function decideAdminEntry<Value>(fact: AdminOverrideFactPolicy<Value>, st
   if (stored !== null && fact.equal(entered, stored)) return { refused: AdminEntryRefusal.SAME_VALUE };
   const restored = standing === null ? null : valueRemovalWrites(fact, standing, unstated);
   if (restored !== null && fact.equal(entered, restored)) return { refused: AdminEntryRefusal.REMOVE_TO_RESTORE };
-  const replaced = stored === null ? null : fact.toStored(stored);
-  // A newer entry on a fact an admin already holds keeps its kind: what the feed states has not changed.
-  if (standing !== null) return { refused: null, kind: standing.kind, supersedes: standing, replaced };
+  const offer = entryOfferOf(fact, standing, stored);
+  if (offer.refused !== null) return { refused: offer.refused };
+  return { refused: null, kind: offer.kind, supersedes: standing, replaced: stored === null ? null : fact.toStored(stored) };
+}
+
+/** Whether an entry of the fact can be made at all, before any value is entered, and the kind it would be (#3894). */
+export type AdminEntryOffer =
+  | { refused: typeof AdminEntryRefusal.FEED_STATES_IT }
+  | { refused: null; kind: AdminOverrideKind };
+
+/**
+ * Whether a root admin may enter the fact now, whatever value they enter (#3894): the part of
+ * `decideAdminEntry` no value decides, which it calls, so what a read offers and what the write
+ * refuses are one answer. A newer entry on a fact an admin already holds keeps its kind; with
+ * none standing, a fact the feed states in full is a correction, or refused where an admin may
+ * only fill it in or never write it. The refusals of one value (the same value, the one Remove
+ * restores) are the write's alone.
+ */
+export function entryOfferOf<Value>(fact: Pick<AdminOverrideFactPolicy<Value>, 'policy' | 'isFull'>, standing: Pick<StandingAdminOverride, 'kind'> | null, stored: Value | null): AdminEntryOffer {
+  // What the feed states has not changed since the standing override was entered.
+  if (standing !== null) return { refused: null, kind: standing.kind };
   const fedInFull = stored !== null && fact.isFull(stored);
   if (fact.policy === AdminOverridePolicy.FEED_ONLY || (fedInFull && fact.policy === AdminOverridePolicy.FILL)) return { refused: AdminEntryRefusal.FEED_STATES_IT };
-  return { refused: null, kind: fedInFull ? AdminOverrideKind.CORRECTION : AdminOverrideKind.FILL, supersedes: null, replaced };
+  return { refused: null, kind: fedInFull ? AdminOverrideKind.CORRECTION : AdminOverrideKind.FILL };
 }
 
 /**

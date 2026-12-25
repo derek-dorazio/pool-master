@@ -324,8 +324,8 @@ describe('LeagueEventsSync', () => {
 
       expect(findings.raiseOverrideFlags.mock.calls).toEqual([[{ sportLeagueId: league.id, sportEventId: null, flags: [{ overrideId: 'replaced', flag: 'FILL_REPLACED' }] }]]);
       expect(findings.resolveOfClosedOverrides.mock.calls).toEqual([[['replaced']], [['agreed']]]);
-      const details = syncRuns.move.mock.calls.at(-1)?.[1].details as { writeDiagnostics: { rows: Array<{ id: string; entityType: string; disposition: string; internalId?: string; before?: unknown; after?: unknown }> } };
-      expect(details.writeDiagnostics.rows.filter((row) => row.entityType === SyncWriteSubject.ADMIN_OVERRIDE).map(({ id, disposition, internalId, before, after }) => [id, disposition, internalId, before, after])).toEqual([
+      const details = syncRuns.move.mock.calls.at(-1)?.[1].details as { writeDiagnostics: { rows: Array<{ adminOverrideId?: string; entityType: string; disposition: string; internalId?: string; before?: unknown; after?: unknown }> } };
+      expect(details.writeDiagnostics.rows.filter((row) => row.entityType === SyncWriteSubject.ADMIN_OVERRIDE).map(({ adminOverrideId, disposition, internalId, before, after }) => [adminOverrideId, disposition, internalId, before, after])).toEqual([
         ['replaced', SyncWriteDisposition.ENTRY_REPLACED, own.current.id, { scheduleState: SeasonScheduleState.COMPLETE }, { scheduleState: SeasonScheduleState.INCOMPLETE }],
         ['agreed', SyncWriteDisposition.ENTRY_AGREED, own.next.id, { scheduleState: SeasonScheduleState.INCOMPLETE }, { scheduleState: SeasonScheduleState.INCOMPLETE }],
       ]);
