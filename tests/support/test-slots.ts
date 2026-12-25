@@ -186,9 +186,9 @@ export async function dateSyncedSlot(
   seasonSlotId: string,
   dates: { startsAt: Date; endsAt: Date; startsAtPrecision?: StartPrecision; endsAtPrecision?: StartPrecision },
 ): Promise<void> {
-  await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId, isTestData: false }, select: { id: true } });
+  const read = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId, isTestData: false }, select: { startsAt: true, startsAtPrecision: true } });
   if (!('$transaction' in prisma)) throw new Error('A synced slot is dated on the client, not in a transaction.');
-  await seedUnit(prisma, async () => adaptersOver(prisma).sportLeagueSeasons.recordSyncedSlots({ eventSlots: [], slotDates: [{ seasonSlotId, startsAtPrecision: StartPrecision.DATE_TIME, endsAtPrecision: StartPrecision.DATE_TIME, ...dates }], confirmedWindows: [], startFills: { at: new Date(), effects: [] }, jobs: [] }));
+  await seedUnit(prisma, async () => adaptersOver(prisma).sportLeagueSeasons.recordSyncedSlots({ eventSlots: [], slotDates: [{ seasonSlotId, startsAtPrecision: StartPrecision.DATE_TIME, endsAtPrecision: StartPrecision.DATE_TIME, ...dates, read }], confirmedWindows: [], startFills: { at: new Date(), effects: [] }, jobs: [] }));
   // Its lock follows its start, as the lock-time job the sync's write queues locks it (#3078).
   await refreshSlotLockRows(prisma, seasonSlotId);
 }

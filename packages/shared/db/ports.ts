@@ -708,6 +708,8 @@ export interface ParticipantFactsWrite {
   participantId: string;
   values: ParticipantFactValues;
   enterableFacts: EnterableFactsWrite;
+  /** What follows the facts changing (#3910): a new name moves the boards that show it. */
+  jobs: readonly BackgroundJobRequest[];
 }
 
 /** A provider's id for a participant: the Provider row and the feed's own id (#2096). */
@@ -728,8 +730,11 @@ export interface ParticipantRepository {
   updateRankings(sportLeagueId: string, rankings: readonly ParticipantRanking[]): Promise<void>;
   /** Participants per sport league, for each id asked about (0 where none). */
   countBySportLeagues(sportLeagueIds: readonly string[]): Promise<Map<string, number>>;
-  /** The root admin's edit of a participant's columns no feed writes: each given field is written, an omitted one kept. */
-  edit(id: string, edit: ParticipantEdit): Promise<Participant>;
+  /**
+   * The root admin's edit of a participant's columns no feed writes: each given field is written, an
+   * omitted one kept, with what follows the edit (#3910: a new short name moves the boards showing it).
+   */
+  edit(id: string, edit: ParticipantEdit, jobs: readonly BackgroundJobRequest[]): Promise<Participant>;
   /**
    * Writes a participant's own facts as their source says (#3285), with what a feed's write did to
    * the standing overrides it met, in the caller's unit of work: a root admin's entry or the
@@ -778,6 +783,8 @@ export interface FedParticipantsRefresh {
   enterableFacts: FedFactsWrite;
   seenMappingIds: readonly string[];
   seenAt: Date;
+  /** What follows the changed values (#3910): a new name moves the boards that show it. */
+  jobs: readonly BackgroundJobRequest[];
 }
 
 /** `ParticipantRepository.addFedParticipants`'s write. */
@@ -891,10 +898,20 @@ export interface ContestLeaderboardInputVersions {
   /** The latest `updatedAt` of the standings settlement froze, by slot or for the contest; null while none. */
   latestStandingUpdatedAt: Date | null;
   /**
-   * The events its covered slots are played in, each with its results version and its schedule
-   * version (#3114: a kickoff, start or lock that moved, which can move when picks are revealed).
+   * The latest `updatedAt` of the teams entered in it (#3910): a board shows each entry's team
+   * name, and a rename moves the team's row alone. Read over the teams of its league entered in any
+   * contest the read asks for, so a read of several contests of one league can see a team entered
+   * in another of them: that only computes a board again, never keeps a stale one. Null while none.
    */
-  events: { sportEventId: string; resultsVersion: number; scheduleVersion: number }[];
+  latestTeamUpdatedAt: Date | null;
+  /**
+   * The events its covered slots are played in, each with its results version, its schedule
+   * version (#3114: a kickoff, start or lock that moved, which can move when picks are revealed; and
+   * since #3910 a name a board shows of the event or a participant on its field, raised by the
+   * RAISE_PARTICIPANT_EVENT_VERSIONS job), and its field version (#3910: a tier or price, #3688).
+   * No participant is read: the read is one row per event however big its field.
+   */
+  events: { sportEventId: string; resultsVersion: number; scheduleVersion: number; fieldVersion: number }[];
 }
 
 export interface ContestRepository {

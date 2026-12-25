@@ -19,7 +19,7 @@ import { adaptersOver, seedUnit } from './adapters-over';
 export async function moveEventStart(prisma: PrismaClient, sportEventId: string, startsAt: Date): Promise<{ startDate: Date; end: StartWithPrecision | null }> {
   const slots = await prisma.sportLeagueSeasonCompetitionSlot.findMany({
     where: { eventSlot: { sportEventId } },
-    select: { id: true, startsAt: true, endsAt: true, endsAtPrecision: true },
+    select: { id: true, startsAt: true, startsAtPrecision: true, endsAt: true, endsAtPrecision: true },
   });
   const before = eventDatesFromSlots(slots);
   if (before === null) throw new Error(`Sport event ${sportEventId} has no dated slot to move.`);
@@ -32,7 +32,7 @@ export async function moveEventStart(prisma: PrismaClient, sportEventId: string,
   const slotDates = slots.flatMap((slot) => {
     if (slot.startsAt === null) return [];
     const startsAt = new Date(slot.startsAt.getTime() + shift);
-    return [{ seasonSlotId: slot.id, startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: moved(slot.endsAt) ?? startsAt, endsAtPrecision: StartPrecision.DATE_TIME }];
+    return [{ seasonSlotId: slot.id, startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: moved(slot.endsAt) ?? startsAt, endsAtPrecision: StartPrecision.DATE_TIME, read: { startsAt: slot.startsAt, startsAtPrecision: slot.startsAtPrecision } }];
   });
   await seedUnit(prisma, async () => adaptersOver(prisma).sportLeagueSeasons.recordSyncedSlots({ eventSlots: [], confirmedWindows: [], slotDates, startFills: { at: new Date(), effects: [] }, jobs: [] }));
   const ends = new Map(slotDates.map((dates) => [dates.seasonSlotId, dates.endsAt]));

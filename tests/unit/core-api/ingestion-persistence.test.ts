@@ -451,8 +451,10 @@ describe('IngestionPersistence', () => {
 
     await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
+    // The feed renames the stored participant: the boards showing them are told with the participants' write (#3910).
     // The changed row is one an event page's offer reads: its clear rides in the field's write (#3884).
     expect(prisma.backgroundJob.createMany.mock.calls.map(([{ data }]) => data.map((job) => job.type))).toEqual([
+      [BackgroundJobType.RAISE_PARTICIPANT_EVENT_VERSIONS],
       [BackgroundJobType.VALUE_SYNCED_FIELD, BackgroundJobType.CLEAR_EVENT_PAGES],
       [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS],
     ]);
@@ -483,10 +485,11 @@ describe('IngestionPersistence', () => {
     const result = await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
     expect(result.writeDiagnostics.rows.filter((row) => row.entityType === 'SportEventParticipant').map((row) => row.disposition)).toEqual(['UNCHANGED']);
-    expect(prisma.backgroundJob.createMany).toHaveBeenCalledTimes(1);
-    expect(prisma.backgroundJob.createMany).toHaveBeenCalledWith(expect.objectContaining({
-      data: [expect.objectContaining({ type: BackgroundJobType.VALUE_SYNCED_FIELD })],
-    }));
+    // The feed renames the stored participant (#3910), and the field's write carries its follow-up.
+    expect(prisma.backgroundJob.createMany.mock.calls.map(([{ data }]) => data.map((job) => job.type))).toEqual([
+      [BackgroundJobType.RAISE_PARTICIPANT_EVENT_VERSIONS],
+      [BackgroundJobType.VALUE_SYNCED_FIELD],
+    ]);
     expect(domainEvents.handedOutSportEventIds).toEqual([]);
   });
 

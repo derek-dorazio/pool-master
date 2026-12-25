@@ -10,6 +10,7 @@ import {
   AdminOverrideKind,
   AdminOverrideStatus,
   AdminOverrideSubject,
+  HomeAway,
   ProviderCode,
   SeasonSlotStatus,
   Sport,
@@ -18,6 +19,9 @@ import {
 } from '@poolmaster/shared/domain';
 import { zStandingAdminOverridesResponse, zAdminOverrideActionResponse, zErrorEnvelope, zSeasonSlotStartConsequenceDto, zSeasonSlotStartResponse } from '@poolmaster/contract/sdk/schemas';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
+import { SeasonSlotDatesService } from '../../../packages/core-api/src/modules/events/season-slot-dates-service';
+import { testDomainEvents } from '../../support/domain-events';
+import { feedWrite } from '../../support/feed-bracket-load';
 import { seedFootballWeek } from '../list-route-seeds';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { testSlotIdIn } from '../../support/test-slots';
@@ -32,8 +36,10 @@ import {
   getAppPrisma,
   getPrisma,
   integrationAdapters,
+  integrationSyncFindings,
   setupIntegrationTests,
   teardownIntegrationTests,
+  viaJobUnit,
   withoutJsonBodyHeaders,
 } from '../helpers';
 
@@ -219,15 +225,109 @@ describe('PrismaSportLeagueSeasonRepository.recordSyncedSlots with a start fill 
 
     await new PrismaSportLeagueSeasonRepository(getAppPrisma()).recordSyncedSlots({
       eventSlots: [],
-      slotDates: [{ seasonSlotId, startsAt: fed, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(Date.UTC(2027, 3, 11)), endsAtPrecision: StartPrecision.DATE }],
+      slotDates: [{ seasonSlotId, startsAt: fed, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(Date.UTC(2027, 3, 11)), endsAtPrecision: StartPrecision.DATE, read: { startsAt: TEE_TIME, startsAtPrecision: StartPrecision.DATE_TIME } }],
       confirmedWindows: [],
-      startFills: { at, effects: [{ overrideId: adminOverrideId, effect: 'CLOSE', reason: AdminOverrideCloseReason.FEED_STATED, closedValue: { at: TEE_TIME.toISOString(), precision: StartPrecision.DATE_TIME } }] },
+      startFills: { at, effects: [{ seasonSlotId, overrideId: adminOverrideId, effect: 'CLOSE', reason: AdminOverrideCloseReason.FEED_STATED, closedValue: { at: TEE_TIME.toISOString(), precision: StartPrecision.DATE_TIME } }] },
       jobs: [],
     });
 
     await expect(slotStart(seasonSlotId)).resolves.toMatchObject({ startsAt: fed, startsAtPrecision: StartPrecision.DATE_TIME });
     await expect(getPrisma().adminOverride.findUniqueOrThrow({ where: { id: adminOverrideId }, select: { status: true, closeReason: true } }))
       .resolves.toEqual({ status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.FEED_STATED });
+  });
+});
+
+describe('A slot dated from its Games and a root admin\'s start entered at the same moment (#3909)', () => {
+  const WEEK_DAY = new Date(Date.UTC(2027, 8, 12));
+  const KICKOFF = new Date(Date.UTC(2027, 8, 12, 17));
+  const ENTERED = new Date(Date.UTC(2027, 8, 12, 16, 25));
+
+  /** A synced football week whose slot the feed dated by its day only, no Game placed yet, and a root admin. */
+  async function weekWithNoGame() {
+    const prisma = getPrisma();
+    const { event } = await seedFootballWeek({ games: 0, startDate: KICKOFF, status: SportEventStatus.SCHEDULED, championshipYear: 2027 });
+    const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } }, select: { id: true, sportEventSlotId: true } });
+    const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await prisma.sportEventSlot.findUniqueOrThrow({ where: { id: round.sportEventSlotId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { startsAt: WEEK_DAY, startsAtPrecision: StartPrecision.DATE, endsAt: WEEK_DAY, endsAtPrecision: StartPrecision.DATE } });
+    const admin = await createTestUser({ isRootAdmin: true });
+    // The slot's first Game, written as the feed's game is, in the unit of work open around it.
+    const placeGame = () => integrationAdapters().sportEventRoundMatches.addMatches(event.id, feedWrite([{
+      id: randomUUID(), roundNumber: 1, matchNumber: 1,
+      sides: [{ sideNumber: 1, sportEventParticipantId: null, homeAway: HomeAway.AWAY }, { sideNumber: 2, sportEventParticipantId: null, homeAway: HomeAway.HOME }],
+      isNeutralSite: false, scheduledDate: KICKOFF, scheduledDatePrecision: StartPrecision.DATE_TIME,
+      advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null,
+    }]));
+    return { sportEventId: event.id, seasonSlotId, admin, url: `/api/v1/events/season-slots/${seasonSlotId}/start`, placeGame };
+  }
+
+  /** The derivation's dating of the slots, as the job runs it, with its fill read handed to `afterFillsRead`. */
+  function slotDates(afterFillsRead: () => Promise<void> = async () => undefined) {
+    const prisma = getAppPrisma();
+    const { adminOverrides } = integrationAdapters(prisma);
+    return new SeasonSlotDatesService({
+      seasons: new PrismaSportLeagueSeasonRepository(prisma),
+      overrides: { standingOverridesOn: async (subject, ids) => { const fills = await adminOverrides.standingOverridesOn(subject, ids); await afterFillsRead(); return fills; } },
+      domainEvents: testDomainEvents(),
+      findings: integrationSyncFindings(prisma),
+      now: () => new Date(),
+    });
+  }
+  const fillOf = (seasonSlotId: string) => getPrisma().adminOverride.findFirstOrThrow({ where: { seasonSlotId }, select: { status: true, closeReason: true } });
+
+  it('keeps a start a root admin enters between the derivation\'s read of the slot\'s fills and its write, skipping the slot, and the next derivation replaces the fill with the Game\'s kickoff', async () => {
+    const { sportEventId, seasonSlotId, admin, url, placeGame } = await weekWithNoGame();
+    let fillsRead = (): void => undefined;
+    const read = new Promise<void>((resolve) => { fillsRead = resolve; });
+    let entryDone = (): void => undefined;
+    const entered = new Promise<void>((resolve) => { entryDone = resolve; });
+
+    // The sync places the slot's first Game and derives its dates in one unit; the Game is not yet committed when the admin's entry reads the slot.
+    const derived = viaJobUnit(async () => {
+      await placeGame();
+      return slotDates(async () => { fillsRead(); await entered; }).refreshFromGames([sportEventId]);
+    });
+    await read;
+    const entry = await enter(url, admin.headers, ENTERED);
+    entryDone();
+
+    expect(entry.statusCode).toBe(200);
+    await expect(derived).resolves.toEqual({ changedCount: 0 });
+    await expect(slotStart(seasonSlotId)).resolves.toMatchObject({ startsAt: ENTERED, startsAtPrecision: StartPrecision.DATE_TIME });
+    await expect(fillOf(seasonSlotId)).resolves.toEqual({ status: AdminOverrideStatus.OPEN, closeReason: null });
+
+    // The next derivation reads the fill, and the Game's timed kickoff replaces it.
+    await expect(viaJobUnit(() => slotDates().refreshFromGames([sportEventId]))).resolves.toEqual({ changedCount: 1 });
+    await expect(slotStart(seasonSlotId)).resolves.toMatchObject({ startsAt: KICKOFF, startsAtPrecision: StartPrecision.DATE_TIME });
+    await expect(fillOf(seasonSlotId)).resolves.toEqual({ status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.FEED_STATED });
+  });
+
+  it('heals the other order, an entry decided on "no Game placed" landing after the derivation committed, on the next derivation: the Game\'s kickoff replaces the fill', async () => {
+    const { sportEventId, seasonSlotId, admin, url, placeGame } = await weekWithNoGame();
+    // What that order leaves: a Game placed in the slot and the admin's start standing over it.
+    expect((await enter(url, admin.headers, ENTERED)).statusCode).toBe(200);
+    await viaJobUnit(placeGame);
+
+    await expect(viaJobUnit(() => slotDates().refreshFromGames([sportEventId]))).resolves.toEqual({ changedCount: 1 });
+
+    await expect(slotStart(seasonSlotId)).resolves.toMatchObject({ startsAt: KICKOFF, startsAtPrecision: StartPrecision.DATE_TIME });
+    await expect(fillOf(seasonSlotId)).resolves.toEqual({ status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.FEED_STATED });
+  });
+});
+
+describe('PrismaSportLeagueSeasonRepository.writeSlotStart (#3498)', () => {
+  it('writes a root admin\'s start and end on the slot, clears both when given none, and leaves another slot\'s dates alone', async () => {
+    const { seasonSlotId } = await dayOnlySlot();
+    const other = await dayOnlySlot();
+    const otherBefore = await slotStart(other.seasonSlotId);
+    const ends = new Date(Date.UTC(2027, 3, 11));
+    const seasons = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+
+    await asWriteRoute(() => seasons.writeSlotStart({ seasonSlotId, start: { at: TEE_TIME, precision: StartPrecision.DATE_TIME }, end: { at: ends, precision: StartPrecision.DATE }, jobs: [] }));
+    await expect(slotStart(seasonSlotId)).resolves.toEqual({ startsAt: TEE_TIME, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: ends, endsAtPrecision: StartPrecision.DATE });
+
+    await asWriteRoute(() => seasons.writeSlotStart({ seasonSlotId, start: null, end: null, jobs: [] }));
+    await expect(slotStart(seasonSlotId)).resolves.toEqual({ startsAt: null, startsAtPrecision: null, endsAt: null, endsAtPrecision: null });
+    await expect(slotStart(other.seasonSlotId)).resolves.toEqual(otherBefore);
   });
 });
 

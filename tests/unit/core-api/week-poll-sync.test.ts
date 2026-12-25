@@ -62,7 +62,7 @@ function syncOver(input: { slots?: SyncSeasonSlot[]; polled?: string[]; answers?
       return stored.map((poll) => poll.seasonSlotId);
     }) },
     findings: { raiseOfProvider: jest.fn(async () => undefined), resolveSlotsOfProvider: jest.fn(async () => 0), raiseOverrideFlags: jest.fn(async () => undefined), resolveOfClosedOverrides: jest.fn(async () => 0) },
-    derivations: { afterWrite: jest.fn(async () => ({ changedCount: 0, dates: 0, locks: 0, tiebreakers: 0, slotStatuses: 0, eventStatus: 0, competitions: 0, results: 0 })) },
+    derivations: { afterEachWrite: jest.fn(async () => ({ changedCount: 0, dates: 0, locks: 0, tiebreakers: 0, slotStatuses: 0, eventStatus: 0, competitions: 0, results: 0 })) },
     now: () => input.now ?? EARLY,
   };
   const sync = new WeekPollSync(options);
@@ -80,7 +80,7 @@ describe('a Season\'s weekly polls in the events sync', () => {
 
     expect(written).toEqual([{ seasonSlotId: 'week-6', ranks: [{ participantId: 'participant-11', rank: 1 }, { participantId: 'participant-12', rank: 2 }] }]);
     expect(rows).toHaveLength(1);
-    expect(options.derivations.afterWrite).toHaveBeenCalledWith(['event-6'], [EventWrite.POLL_WRITTEN]);
+    expect(options.derivations.afterEachWrite).toHaveBeenCalledWith([{ sportEventId: 'event-6', wrote: [EventWrite.POLL_WRITTEN] }]);
     expect(options.findings.resolveSlotsOfProvider).toHaveBeenCalledWith(PROVIDER, { kind: ProviderSyncFindingKind.POLL_MISSING, sportLeagueId: LEAGUE, seasonSlotIds: ['week-6'] });
   });
 
@@ -104,7 +104,7 @@ describe('a Season\'s weekly polls in the events sync', () => {
     expect(options.findings.raiseOfProvider).toHaveBeenCalledWith(PROVIDER, [expect.objectContaining({
       kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, providerValue: '99', reason: ProviderSyncFindingReason.WEEK_POLL_WAITING, sportEventId: null,
     })]);
-    expect(options.derivations.afterWrite).not.toHaveBeenCalled();
+    expect(options.derivations.afterEachWrite).not.toHaveBeenCalled();
 
     mapped.push('99');
     await runOnce();
@@ -134,8 +134,22 @@ describe('a Season\'s weekly polls in the events sync', () => {
     await runOnce();
 
     expect(options.findings.raiseOfProvider).toHaveBeenCalledWith(PROVIDER, [expect.objectContaining({ kind: ProviderSyncFindingKind.POLL_MISSING, sportEventId: 'event-6', seasonSlotId: 'week-6' })]);
-    expect(options.derivations.afterWrite).toHaveBeenCalledWith(['event-6'], [EventWrite.POLL_MISSING]);
+    expect(options.derivations.afterEachWrite).toHaveBeenCalledWith([{ sportEventId: 'event-6', wrote: [EventWrite.POLL_MISSING] }]);
     expect(options.findings.resolveSlotsOfProvider).not.toHaveBeenCalled();
+  });
+
+  it('derives a week whose poll it wrote and a week whose poll is missing in one derivation, so no event lock follows the status refresh\'s', async () => {
+    const week7: ProviderPlace = { ...WEEK_6, place: 7 };
+    const slots = [slot(), slot({ seasonSlotId: 'week-7', slotDefinitionId: 'def-7', key: 'WEEK_7', providerPlace: week7, sportEventId: 'event-7' })];
+    const { options, runOnce } = syncOver({ slots, answers: published('11'), now: LATE });
+
+    await runOnce();
+
+    expect(options.derivations.afterEachWrite).toHaveBeenCalledTimes(1);
+    expect(options.derivations.afterEachWrite).toHaveBeenCalledWith([
+      { sportEventId: 'event-6', wrote: [EventWrite.POLL_WRITTEN] },
+      { sportEventId: 'event-7', wrote: [EventWrite.POLL_MISSING] },
+    ]);
   });
 
   it('raises no POLL_MISSING while the week\'s first game is more than a day away, and resolves any it had', async () => {

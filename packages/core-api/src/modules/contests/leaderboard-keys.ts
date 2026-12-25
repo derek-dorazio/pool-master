@@ -3,10 +3,15 @@
  * versions, in one statement however many boards (`ContestRepository.findLeaderboardInputVersions`).
  *
  * - **Structural** (a prior board is wrong): the contest's own row, its entries (how many, and the
- *   latest change to one or to a week it submitted), the set of events its slots are played in, and
+ *   latest change to one or to a week it submitted), the latest change to a team entered in it (a
+ *   board shows each entry's team name, #3910), the set of events its slots are played in, and
  *   the sum of their schedule versions: a kickoff, start or lock that moved can move when the board
  *   reveals picks, which its `validUntil` was worked out from. A change to the set is structural,
- *   so a sum of versions over another set is never compared.
+ *   so a sum of versions over another set is never compared. A participant's new name moves the
+ *   schedule versions too: its writer queues RAISE_PARTICIPANT_EVENT_VERSIONS, which raises the
+ *   version of every event whose field holds them, seconds later (#3910), so the key reads no
+ *   participant. With them, the sum of the field versions (a tier or price, #3688). A renamed team
+ *   or participant is never shown late once its write and that job have committed.
  * - **Results** (a prior board is only late): the sum of those events' results versions, and the
  *   latest standing settlement froze for the contest.
  *
@@ -37,8 +42,10 @@ export function keyOf(row: ContestLeaderboardInputVersions): LeaderboardKey {
     row.entryCount,
     timeOf(row.latestEntryUpdatedAt),
     timeOf(row.latestEntrySlotUpdatedAt),
+    timeOf(row.latestTeamUpdatedAt),
     createHash('sha256').update(eventIds.join(',')).digest('base64url'),
     row.events.reduce((total, event) => total + event.scheduleVersion, 0),
+    row.events.reduce((total, event) => total + event.fieldVersion, 0),
   ]);
   const results = JSON.stringify([
     row.events.reduce((total, event) => total + event.resultsVersion, 0),

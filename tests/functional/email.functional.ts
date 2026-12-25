@@ -17,7 +17,7 @@ import {
   updateContestEntry,
   updateUserEmailPreference,
 } from '@poolmaster/contract/sdk';
-import { ContestFormat, ParticipantType, ContestType } from '@poolmaster/shared/domain';
+import { ContestFormat, ContestType } from '@poolmaster/shared/domain';
 import {
   buildLeagueWithCommissioner,
   buildRegisteredUser,
@@ -29,18 +29,17 @@ import {
 import { awaitEmailMessagesFinal, awaitSentMailTo, linksIn, sentMailTo, sentMailWithSubject } from './mail';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma, getSdkClient } from './setup';
 import { FUNCTIONAL_APP_BASE_URL } from './state';
-import { freshEventEdition } from '../support/event-edition';
 import { seededSportLeagueId } from '../support/contest-setups';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
-import { participantLeagueId } from '../support/participant-league';
-import { defineTiersByHand, valueByHand, tierSetSlot } from '../support/event-tier-sets';
-import { createSlottedEvent } from '../support/slotted-events';
+import { deleteTestDataLeagues } from '../support/test-data-league';
+import { copyOfDefaultTemplate, loadedGolfTournament, releaseTournament, tierByHand } from './loaded-golf';
 
 // #442 — every system email the app sends, proven end to end: the functional server sends
 // through a local SMTP sink that records each message, and these tests read it back. Each one
 // asserts the email went once, to the right person, with the right subject and link.
 
-const createdParticipantIds: string[] = [];
+// The suite's events are loaded into tours of the run's own (#3291): `deleteTestDataLeagues` takes
+// them with their fields, once the contests and picks on them have gone.
 const createdSportEventIds: string[] = [];
 const createdSportEventParticipantIds: string[] = [];
 
@@ -49,50 +48,31 @@ async function cleanupEventFixtures(): Promise<void> {
   await prisma.contestEntryPick.deleteMany({
     where: { sportEventParticipantId: { in: createdSportEventParticipantIds } },
   });
-  await prisma.sportEventSlotParticipantValuation.deleteMany({
-    where: { sportEventParticipantId: { in: createdSportEventParticipantIds } },
-  });
-  await prisma.sportEventParticipant.deleteMany({ where: { id: { in: createdSportEventParticipantIds } } });
-  await prisma.sportEventSlotTier.deleteMany({ where: { slot: { sportEventId: { in: createdSportEventIds } } } });
-  await prisma.sportEventRound.deleteMany({ where: { sportEventId: { in: createdSportEventIds } } });
   await unlinkContestsFromSportEvents(prisma, createdSportEventIds);
-  await prisma.sportEvent.deleteMany({ where: { id: { in: createdSportEventIds } } });
-  await prisma.participant.deleteMany({ where: { id: { in: createdParticipantIds } } });
   createdSportEventParticipantIds.length = 0;
   createdSportEventIds.length = 0;
-  createdParticipantIds.length = 0;
 }
 
-/** A scheduled, released golf event with a one-golfer field in one tier: enough for a one-pick contest. */
+/**
+ * A golf tournament loaded as test data documents (#3291), starting a few days out, with a
+ * one-golfer field in one tier: enough for a one-pick contest. Its tour takes a copy of the PGA
+ * TOUR's default tiered setup, as a migration seeds one.
+ */
 async function seedScheduledGolfEvent(eventName: string): Promise<{
   sportEventId: string;
+  sportLeagueId: string;
   sportEventParticipantId: string;
 }> {
-  const prisma = getFunctionalPrisma();
-  const now = Date.now();
-  const day = 24 * 60 * 60 * 1000;
-  const edition = await freshEventEdition(prisma, { onPgaTour: true });
-  const sportEvent = await createSlottedEvent(prisma, { ...edition, name: eventName, status: 'SCHEDULED', slots: [{ startsAt: new Date(now + 2 * day) }] });
-  createdSportEventIds.push(sportEvent.id);
+  const tournament = await loadedGolfTournament({ eventName, golferNames: [`Email Golfer ${randomUUID().slice(0, 8)}`] });
+  createdSportEventIds.push(tournament.sportEventId);
+  await copyOfDefaultTemplate(tournament, await seededSportLeagueId(getFunctionalPrisma(), 'GOLF', 'PGA TOUR'), ContestType.TIERED);
+  const [golfer] = tournament.participants;
+  createdSportEventParticipantIds.push(golfer.sportEventParticipantId);
+  await tierByHand(tournament, [{ tierKey: 'A', tierNumber: 1 }], [{ sportEventParticipantId: golfer.sportEventParticipantId, tierKey: 'A', tierOrderIndex: 1 }]);
+  // A contest is created only on a released event.
+  await releaseTournament(tournament);
 
-  const slot = await tierSetSlot(prisma, sportEvent.id);
-  await defineTiersByHand(prisma, slot, [{ tierKey: 'A', tierNumber: 1 }]);
-  const golf = await prisma.sport.findUniqueOrThrow({ where: { sport: 'GOLF' } });
-  const participant = await prisma.participant.create({
-    data: {
-      sportLeagueId: await participantLeagueId(prisma, golf.id),
-      name: `Email Golfer ${randomUUID().slice(0, 8)}`,
-      participantType: ParticipantType.INDIVIDUAL,
-    },
-  });
-  createdParticipantIds.push(participant.id);
-  const sportEventParticipant = await prisma.sportEventParticipant.create({
-    data: { sportEventId: sportEvent.id, participantId: participant.id },
-  });
-  createdSportEventParticipantIds.push(sportEventParticipant.id);
-  await valueByHand(prisma, slot, [{ sportEventParticipantId: sportEventParticipant.id, tierKey: 'A', tierOrderIndex: 1 }]);
-
-  return { sportEventId: sportEvent.id, sportEventParticipantId: sportEventParticipant.id };
+  return { sportEventId: tournament.sportEventId, sportLeagueId: tournament.sportLeagueId, sportEventParticipantId: golfer.sportEventParticipantId };
 }
 
 /** Invites `invitee` to the league by email and has them accept; returns the invite code. */
@@ -141,7 +121,7 @@ async function enteredContest() {
   const event = await seedScheduledGolfEvent(`Email Open ${randomUUID().slice(0, 6)}`);
   const templates = await listContestConfigTemplates({
     client: commissioner.client,
-    query: { sportLeagueId: await seededSportLeagueId(getFunctionalPrisma(), 'GOLF', 'PGA TOUR') },
+    query: { sportLeagueId: event.sportLeagueId },
   });
   const template = templates.data.templates.find((candidate) => candidate.contestFormat === ContestFormat.ROSTER && candidate.isDefault);
   expect(template).toBeDefined();
@@ -209,6 +189,7 @@ function oneClickToken(listUnsubscribe: string | undefined): string {
 afterEach(async () => {
   await cleanupEventFixtures();
   await cleanupFunctionalData();
+  await deleteTestDataLeagues(getFunctionalPrisma());
 });
 
 afterAll(async () => {

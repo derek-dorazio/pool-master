@@ -52,6 +52,7 @@ import { LeagueSetupGuideService } from '../modules/leagues/setup-guide-service'
 import { LeaguePlanService } from '../modules/plans/league-plan-service';
 import { moveEndedPlansToFreeJobHandler } from '../modules/plans/move-ended-plans-job';
 import { clearEventPagesJobHandler } from '../modules/event-pages/clear-event-pages-job';
+import { raiseParticipantEventVersionsJobHandler } from '../modules/events/participant-event-versions-job';
 import { DrawReceiptsSweep } from '../modules/selections/draw-receipts-sweep';
 import { SquadService } from '../modules/squads/service';
 import { SquadOwnerInvitationService } from '../modules/squads/owner-invitation-service';
@@ -341,7 +342,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   // The one participant service (#3004): the participants routes and the sync findings' resolution.
   const participantService = buildParticipantService(adapters, { domainEvents, now, logger: app.log.child({ module: 'participants.service' }) });
   // A participant's name, nationality and status: their one writer, which the override actions write through (#3285).
-  const participantFactEntries = buildParticipantFactEntries(adapters, now);
+  const participantFactEntries = buildParticipantFactEntries(adapters, domainEvents, now);
   // Which actions a root admin override offers now (#3349): one rule for the override's read and its Findings rows.
   const adminOverrideOffers = buildAdminOverrideOffers(adapters, now);
   // The one list of problems the sync found (#1999); the sync raises them, Findings lists them.
@@ -1040,6 +1041,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     // A change an event page shows clears the pages at the CDN, awaited, so a failed clear is tried again (#3884),
     // and again once every task's own copy has run out, as the job's next run (audit E1).
     CLEAR_EVENT_PAGES: clearEventPagesJobHandler(cdn, backgroundJobs, now),
+    RAISE_PARTICIPANT_EVENT_VERSIONS: raiseParticipantEventVersionsJobHandler({ sportEvents: adapters.sportEvents, locks: adapters.scopeLocks }),
     LEAGUE_MEMBER_JOINED_EMAILS: memberJoinedNextDayJobHandler(memberJoined),
     LEAGUE_MEMBER_JOINED_EMAIL: memberJoinedAtOnceJobHandler(memberJoined),
     LEAGUE_JOIN_SUCCESS_EMAIL: joinWelcomeJobHandler(invitationService),

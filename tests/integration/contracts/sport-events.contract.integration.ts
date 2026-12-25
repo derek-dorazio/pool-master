@@ -291,6 +291,26 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('SportEventRepository.findIdsFielding', () => {
+      it('answers each event whose field holds any participant named, once each in id order, leaving out an event whose field holds none of them and answering none for none', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const first = await w.event(league, { startsAt: at(5) });
+        const second = await w.event(league, { startsAt: at(12) });
+        const other = await w.event(league, { startsAt: at(19) });
+        const ana = await w.participant(league.id, 'Ana Player');
+        const bea = await w.participant(league.id, 'Bea Player');
+        const cal = await w.participant(league.id, 'Cal Player');
+        await w.enter(first, ana);
+        await w.enter(first, bea);
+        await w.enter(second, bea);
+        await w.enter(other, cal);
+
+        expect(await w.events.findIdsFielding([ana, bea, randomUUID()])).toEqual([first, second].sort(byText));
+        expect(await w.events.findIdsFielding([])).toEqual([]);
+      });
+    });
+
     describe('SportEventRepository.findByProviderRefs', () => {
       it('answers the league\'s events the provider knows by the ids named, not another league\'s event with the same id', async () => {
         const w = world();
