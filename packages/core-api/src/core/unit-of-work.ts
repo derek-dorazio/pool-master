@@ -27,6 +27,8 @@ interface UnitOfWorkScope {
   savepointsOpen: number;
   /** The row locks the unit holds, by table and row id, at the strongest strength taken (`RowLocks`, #3731). */
   readonly rowLocksHeld: Map<string, RowLockStrength>;
+  /** Whether the unit has taken a Season competition's or phase's row, the last locks of the order (#3888). */
+  statusLocksTaken: boolean;
 }
 
 /**
@@ -59,6 +61,17 @@ export function rememberRowLocks(table: string, ids: readonly string[], strength
     const key = `${table}:${id}`;
     if ((held.get(key) ?? 0) < strength) held.set(key, strength);
   }
+}
+
+/** Records that the open unit of work took a Season competition's or phase's row lock (#3888). */
+export function rememberStatusLocks(): void {
+  const open = scope.getStore();
+  if (open !== undefined) open.statusLocksTaken = true;
+}
+
+/** Whether the open unit of work took a Season competition's or phase's row lock, after which no other lock may come. */
+export function statusLocksTaken(): boolean {
+  return scope.getStore()?.statusLocksTaken ?? false;
 }
 
 const scope = new AsyncLocalStorage<UnitOfWorkScope>();
@@ -420,7 +433,7 @@ async function unitOfWorkOn<T>(base: PrismaClient, work: () => Promise<T>, limit
         // reads no data, so a request's query count leaves it out. A Prisma query runs when it is
         // awaited, so the await sits inside the uncounted scope.
         await outsideQueryUsage(async () => { await tx.$queryRaw`SELECT set_config('lock_timeout', ${`${limits.lockTimeoutMs}ms`}, true)`; });
-        return scope.run({ tx, afterCommit: hooks, afterEnd: ended, kept, savepointsOpen: 0, rowLocksHeld: new Map() }, work);
+        return scope.run({ tx, afterCommit: hooks, afterEnd: ended, kept, savepointsOpen: 0, rowLocksHeld: new Map(), statusLocksTaken: false }, work);
       },
       { timeout: limits.timeoutMs, maxWait: limits.maxWaitMs },
     );

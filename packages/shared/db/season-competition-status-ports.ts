@@ -49,11 +49,18 @@ export interface SeasonCompetitionStatusRepository {
   /** The one write of a competition's status and champion: false when the row had moved on. Its phase follows in the writer's unit of work (#3111). */
   moveCompetitionStatus(seasonCompetitionId: string, move: SeasonCompetitionMove): Promise<boolean>;
   /**
-   * A phase as it stands once its row's lock is taken, for the unit of work that just moved one of
-   * its competitions (#3888): the lock makes two competitions moving at once take turns, and the
-   * read after it sees what the other committed, so the last of them moves the phase.
+   * Takes the rows of competitions whose real slots just moved, in id order, before they are read
+   * (#3888): two units moving slots of one competition at once take turns, and the second reads
+   * the first's slot. With the phases' below, the last row locks of their unit of work.
    */
-  lockPhase(seasonPhaseId: string): Promise<SeasonPhaseStatusState>;
+  lockCompetitions(seasonCompetitionIds: readonly string[]): Promise<void>;
+  /**
+   * The phases as they stand once their rows' locks are taken, in id order, for the unit of work
+   * that just moved a competition of each (#3888): two competitions of one phase moving at once
+   * take turns, and the read after the lock sees what the other committed. Each with the statuses
+   * of its competitions that have a real slot. The last row locks of their unit of work.
+   */
+  lockPhases(seasonPhaseIds: readonly string[]): Promise<SeasonPhaseStatusState[]>;
   /** The one write of a phase's status: a declared move; false when the row had moved on. Nothing follows from it (#2666). */
   movePhaseStatus(seasonPhaseId: string, move: SeasonCompetitionStatusMove): Promise<boolean>;
 }

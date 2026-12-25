@@ -86,24 +86,31 @@ export class PrismaSeasonCompetitionStatusRepository implements SeasonCompetitio
     return moveSeasonCompetitionStatus(this.prisma, seasonCompetitionId, move);
   }
 
-  async lockPhase(seasonPhaseId: string): Promise<SeasonPhaseStatusState> {
-    await this.locks.seasonPhase(seasonPhaseId);
-    const phase = await this.prisma.sportLeagueSeasonPhase.findUniqueOrThrow({
-      where: { id: seasonPhaseId },
+  async lockCompetitions(seasonCompetitionIds: readonly string[]): Promise<void> {
+    await this.locks.seasonCompetitions(seasonCompetitionIds);
+  }
+
+  async lockPhases(seasonPhaseIds: readonly string[]): Promise<SeasonPhaseStatusState[]> {
+    if (seasonPhaseIds.length === 0) return [];
+    await this.locks.seasonPhases(seasonPhaseIds);
+    const phases = await this.prisma.sportLeagueSeasonPhase.findMany({
+      where: { id: { in: [...seasonPhaseIds] } },
       select: {
+        id: true,
         sportLeagueId: true,
         sportLeagueSeasonId: true,
         status: true,
         competitions: { where: { slots: { some: REAL_SLOT } }, select: { status: true }, orderBy: { id: 'asc' } },
       },
+      orderBy: { id: 'asc' },
     });
-    return {
-      seasonPhaseId,
+    return phases.map((phase) => ({
+      seasonPhaseId: phase.id,
       sportLeagueId: phase.sportLeagueId,
       sportLeagueSeasonId: phase.sportLeagueSeasonId,
       status: phase.status,
       playedCompetitionStatuses: phase.competitions.map((competition) => competition.status),
-    };
+    }));
   }
 
   async movePhaseStatus(seasonPhaseId: string, move: SeasonCompetitionStatusMove): Promise<boolean> {

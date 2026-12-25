@@ -18,15 +18,18 @@
  * second request for one it holds as strongly sends no statement, and a stronger one is taken. The
  * memory lives with the unit, so a new unit starts with none, and a savepoint rolled back to forgets
  * what was taken inside it, as Postgres releases those locks (`mayFailOnConstraint`, the one
- * savepoint a unit opens). No lock order is asserted at run time; the order is the callers', who
- * still make every call their proof needs (`rules/architecture-rules.md` §5 *What shares a transaction*).
+ * savepoint a unit opens). The lock order (`rules/architecture-rules.md` §5: provider, sport
+ * league, Season, sport event, participant, league, team, contest, cup, then Season competition
+ * and Season phase) is the callers', who still make every call their proof needs (*What shares a
+ * transaction*); one part of it is asserted at run time: a unit that has taken a Season
+ * competition or phase takes no other lock of this class after it (#3888).
  * The locks that answer a row's columns (a league's or a team's status) are not remembered: a
  * skipped one could not answer what the row holds now.
  */
 import type { Guarded } from '../core/unit-of-work';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { UserStatus, type LeaguePlan, type LeagueStatus, type SquadStatus } from '@poolmaster/shared/domain';
-import { inUnitOfWork, rememberRowLocks, RowLockStrength, rowLocksNotHeld } from '../core/unit-of-work';
+import { inUnitOfWork, rememberRowLocks, rememberStatusLocks, RowLockStrength, rowLocksNotHeld, statusLocksTaken } from '../core/unit-of-work';
 
 /** The sport events' table, as the unit of work remembers its row locks by (#3731). */
 const SPORT_EVENTS = 'sport_events';
@@ -37,6 +40,15 @@ export class RowLocks {
   /** The client inside the open unit of work; a lock taken with none open would not be held. */
   private held(): Pick<PrismaClient, '$queryRaw' | '$executeRaw'> {
     if (!inUnitOfWork()) throw new Error('A row lock was taken outside a unit of work, where it is released at once. Take it inside the transaction it protects.');
+    // Season competitions and phases are last in the lock order (#3888): nothing locks after them.
+    if (statusLocksTaken()) throw new Error('A row lock was taken after the unit took a Season competition or phase, which are last in the lock order (architecture-rules.md §5). Run the status refresh as the last step of its unit that locks.');
+    return this.client;
+  }
+
+  /** The client for the last locks of a unit, a Season competition's or phase's: after them `held` refuses any other. */
+  private tail(): Pick<PrismaClient, '$queryRaw' | '$executeRaw'> {
+    if (!inUnitOfWork()) throw new Error('A row lock was taken outside a unit of work, where it is released at once. Take it inside the transaction it protects.');
+    rememberStatusLocks();
     return this.client;
   }
 
@@ -290,14 +302,26 @@ export class RowLocks {
   }
 
   /**
-   * A Season phase's row, `FOR NO KEY UPDATE` (#3888): taken by a unit of work that moved one of
-   * its competitions, before it reads the phase's competitions, so two competitions of one phase
-   * moving at once take turns and the second reads the first's move. Taken after the sport event
-   * and Season the move came from, before any participant, league, team or contest row
-   * (`architecture-rules.md` §5).
+   * Season competitions' rows in one statement, in id order, `FOR NO KEY UPDATE` (#3888): taken by a
+   * unit that moved real slots of each, before it reads their slots, so two units finishing slots
+   * of one competition take turns and the second reads the first's slot. Last in the lock order,
+   * with `seasonPhases` after them (`architecture-rules.md` §5): the status refresh is the last
+   * step of its unit that locks, so no other lock comes after them; `held` refuses one that does.
    */
-  async seasonPhase(seasonPhaseId: string): Promise<void> {
-    await this.held().$queryRaw`SELECT id FROM "sport_league_season_phases" WHERE id = ${seasonPhaseId}::uuid FOR NO KEY UPDATE`;
+  async seasonCompetitions(seasonCompetitionIds: readonly string[]): Promise<void> {
+    if (seasonCompetitionIds.length === 0) return;
+    await this.tail().$queryRaw`SELECT id FROM "sport_league_season_competitions" WHERE id = ANY(${[...new Set(seasonCompetitionIds)]}::uuid[]) ORDER BY id FOR NO KEY UPDATE`;
+  }
+
+  /**
+   * Season phases' rows in one statement, in id order, `FOR NO KEY UPDATE` (#3888): taken by a unit
+   * that moved a competition of each, before it reads their competitions, so two competitions of
+   * one phase finishing at once take turns and the second reads the first's move. Last in the lock
+   * order, after the competitions (`architecture-rules.md` §5).
+   */
+  async seasonPhases(seasonPhaseIds: readonly string[]): Promise<void> {
+    if (seasonPhaseIds.length === 0) return;
+    await this.tail().$queryRaw`SELECT id FROM "sport_league_season_phases" WHERE id = ANY(${[...new Set(seasonPhaseIds)]}::uuid[]) ORDER BY id FOR NO KEY UPDATE`;
   }
 
   /**

@@ -52,31 +52,55 @@ export class SeasonCompetitionStatusService {
   async refreshOfEvents(events: ReadonlyArray<Pick<SportEvent, 'id' | 'slotDefinitions'>>, movedCompetitionIds: readonly string[]): Promise<StatusRefreshResult> {
     const playingFinals = events.filter((event) => event.slotDefinitions.some((definition) => definition.slotKind === SlotKind.FINAL)).map((event) => event.id);
     const finals = await this.deps.statuses.findCompetitionIdsOfEventFinals(playingFinals);
-    const ids = new Set([...movedCompetitionIds, ...finals]);
-    let changedCount = 0;
-    for (const id of ids) {
-      // Each distinct competition the events reach once, each bounded by its own slots: a
-      // derivation of many events in one competition reads it once.
-      changedCount += (await this.refreshCompetition(id)).changedCount;
-    }
-    return { changedCount };
+    return this.refresh(movedCompetitionIds, finals);
   }
 
   /**
-   * Moves one Season competition to the status its real slots give it, with the champion its FINAL
-   * gives a COMPLETED one; when its status moved, its phase then follows in the same unit of work.
-   * Nothing else waits on the move, so it raises no domain event (#3119). A champion's change alone raises no status event
-   * and moves no phase: a phase does not follow the champion.
+   * Moves one Season competition whose real slot just moved to the status its real slots give it,
+   * with the champion its FINAL gives a COMPLETED one; when its status moved, its phase then
+   * follows in the same unit of work. Nothing else waits on the move, so it raises no domain event
+   * (#3119). A champion's change alone raises no status event and moves no phase: a phase does not
+   * follow the champion.
    */
   async refreshCompetition(seasonCompetitionId: string): Promise<StatusRefreshResult> {
+    return this.refresh([seasonCompetitionId], []);
+  }
+
+  /**
+   * The competitions whose real slots moved are read under their rows' locks, so two units
+   * finishing slots of one competition at once take turns and the second reads the first's slot
+   * (#3888); a competition reached only by its FINAL's result is read without one, as no slot of
+   * it moved. Each distinct competition is refreshed once, in id order, and the phases of those
+   * whose status moved follow, read under their rows' locks for the same reason. These are the last
+   * locks of the unit (`architecture-rules.md` §5).
+   */
+  private async refresh(slotsMovedIn: readonly string[], finalsOf: readonly string[]): Promise<StatusRefreshResult> {
+    const locked = [...new Set(slotsMovedIn)].sort();
+    const ids = [...new Set([...locked, ...finalsOf])].sort();
+    if (ids.length === 0) return { changedCount: 0 };
+    await this.deps.statuses.lockCompetitions(locked);
+    let changedCount = 0;
+    const movedPhaseIds = new Set<string>();
+    for (const id of ids) {
+      const moved = await this.moveCompetition(id);
+      changedCount += moved.changedCount;
+      if (moved.statusMovedIn !== null) movedPhaseIds.add(moved.statusMovedIn);
+    }
+    for (const phase of await this.deps.statuses.lockPhases([...movedPhaseIds].sort())) await this.movePhase(phase);
+    return { changedCount };
+  }
+
+  /** One competition's move, answering the phase it moved in when its status moved, for the phase to follow. */
+  private async moveCompetition(seasonCompetitionId: string): Promise<StatusRefreshResult & { statusMovedIn: string | null }> {
+    const unchanged = { changedCount: 0, statusMovedIn: null };
     const state = await this.deps.statuses.findCompetition(seasonCompetitionId);
-    if (state === null) return { changedCount: 0 };
+    if (state === null) return unchanged;
     const status = seasonCompetitionStatusOf(state.realSlotStatuses);
     const champion = status === SeasonCompetitionStatus.COMPLETED ? seasonChampionOf(state.finalSlots) : { kind: 'NONE' as const };
     const championParticipantId = champion.kind === 'CHAMPION' ? champion.participantId : null;
     if (champion.kind === 'UNDETERMINED') await this.raiseUndetermined(state, champion.seasonSlotIds);
     else await this.resolveUndetermined(state);
-    if (status === state.status && championParticipantId === state.championParticipantId) return { changedCount: 0 };
+    if (status === state.status && championParticipantId === state.championParticipantId) return unchanged;
 
     const move = declaredStatusMove(SEASON_COMPETITION_STATUS_MOVES, state.status, status);
     const moved = await this.deps.statuses.moveCompetitionStatus(
@@ -85,20 +109,17 @@ export class SeasonCompetitionStatusService {
     );
     if (!moved) {
       this.deps.logger?.info({ seasonCompetitionId, from: state.status, to: status }, 'Skipped a Season competition status change because it had already moved on');
-      return { changedCount: 0 };
+      return unchanged;
     }
     this.deps.logger?.info(
       { action: 'events.seasonCompetition.statusMoved', data: { seasonCompetitionId, from: state.status, to: status, championParticipantId } },
       'Moved a Season competition status',
     );
-    // The phase follows, read under its lock (#3888): two of its competitions moving at once take
-    // turns there, and the second reads the first's committed move, so the phase is never left behind.
-    if (status !== state.status) await this.movePhase(await this.deps.statuses.lockPhase(state.seasonPhaseId));
     // A champion the feed corrected after the competition was decided is told to a root admin.
     if (champion.kind === 'CHAMPION' && state.championParticipantId !== null && state.championParticipantId !== championParticipantId) {
       await this.deps.findings.raise([this.findingOf(ProviderSyncFindingKind.CHAMPION_CHANGED, ProviderSyncFindingSeverity.INFO, state, champion.seasonSlotId)]);
     }
-    return { changedCount: 1 };
+    return { changedCount: 1, statusMovedIn: status !== state.status ? state.seasonPhaseId : null };
   }
 
   /** Moves a phase, read under its lock, to the status its played competitions give it; nothing follows from the move. */

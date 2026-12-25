@@ -19,7 +19,7 @@ import {
   PrismaSportEventRoundMatchRepository,
   PrismaSportEventRoundRepository,
 } from '../../../packages/core-api/src/adapters';
-import type { SeasonCompetitionStatusRepository } from '@poolmaster/shared/db';
+import { RowLocks } from '../../../packages/core-api/src/adapters/row-locks';
 import { SeasonCompetitionStatusService } from '../../../packages/core-api/src/modules/events/season-competition-status-service';
 import { moveMatchStatus } from '../../../packages/core-api/src/adapters/match-status';
 import { moveSeasonCompetitionStatus, moveSeasonPhaseStatus, updateSeasonCompetitionsWhere } from '../../../packages/core-api/src/adapters/season-competition-status';
@@ -121,6 +121,29 @@ async function season() {
     })).id;
   };
   return { sportLeagueId, sportLeagueSeasonId, playoffs: playoffs.id, bowls, regular, slot, phaseOf: (competitionId: string) => phaseIdOf(competitionId) };
+}
+
+/**
+ * The status service as the app wires it, each call run as a write route, whose read of a
+ * competition waits until a second unit's read of another has come too (#3888): neither has
+ * committed when the other reads, so under READ COMMITTED each sees only its own moves unless a
+ * later lock makes them take turns.
+ */
+function racingStatuses() {
+  const bothRead = twoPartyBarrier();
+  const prisma = getAppPrisma();
+  const repository = integrationAdapters(prisma).seasonCompetitionStatuses;
+  const heldAfterRead = new Proxy(repository, {
+    get(target, name, receiver): unknown {
+      if (name !== 'findCompetition') return Reflect.get(target, name, receiver);
+      return async (seasonCompetitionId: string) => {
+        const state = await target.findCompetition(seasonCompetitionId);
+        await bothRead();
+        return state;
+      };
+    },
+  });
+  return asWriteRouteCalls(new SeasonCompetitionStatusService({ statuses: heldAfterRead, findings: integrationSyncFindings(prisma) }));
 }
 
 /** Resolves each caller once two have called: each waits for the other. */
@@ -281,28 +304,38 @@ describe('a Season competition\'s and phase\'s status (#2158)', () => {
 
     await setSlot(playoffsFinal, SeasonSlotStatus.COMPLETED);
     await setSlot(bowlGame, SeasonSlotStatus.COMPLETED);
-    // Each unit's read of its competition waits until the other's has read too, so neither has
-    // committed when the other reads: under READ COMMITTED each sees the other competition unfinished.
-    const bothRead = twoPartyBarrier();
-    const prisma = getAppPrisma();
-    const repository = integrationAdapters(prisma).seasonCompetitionStatuses;
-    const heldAfterRead: SeasonCompetitionStatusRepository = {
-      findCompetition: async (seasonCompetitionId) => {
-        const state = await repository.findCompetition(seasonCompetitionId);
-        await bothRead();
-        return state;
-      },
-      findCompetitionIdsOfEventFinals: (sportEventIds) => repository.findCompetitionIdsOfEventFinals(sportEventIds),
-      moveCompetitionStatus: (seasonCompetitionId, move) => repository.moveCompetitionStatus(seasonCompetitionId, move),
-      lockPhase: (seasonPhaseId) => repository.lockPhase(seasonPhaseId),
-      movePhaseStatus: (seasonPhaseId, move) => repository.movePhaseStatus(seasonPhaseId, move),
-    };
-    const racing = () => asWriteRouteCalls(new SeasonCompetitionStatusService({ statuses: heldAfterRead, findings: integrationSyncFindings(prisma) }));
-
-    await Promise.all([racing().refreshCompetition(fixture.playoffs), racing().refreshCompetition(fixture.bowls.id)]);
+    const racing = racingStatuses();
+    await Promise.all([racing.refreshCompetition(fixture.playoffs), racing.refreshCompetition(fixture.bowls.id)]);
 
     expect((await competitionRow(fixture.playoffs)).status).toBe(SeasonCompetitionStatus.COMPLETED);
     expect((await competitionRow(fixture.bowls.id)).status).toBe(SeasonCompetitionStatus.COMPLETED);
+    expect(await phaseStatus(phaseId)).toBe(SeasonCompetitionStatus.COMPLETED);
+  });
+  it('completes the competition when two of its slots, in different events, finish at the same moment, each in its own unit, both read before either commits (#3888)', async () => {
+    const fixture = await season();
+    const semi = await fixture.slot(SlotKind.SEMIFINAL);
+    const final = await fixture.slot(SlotKind.FINAL);
+    const phaseId = await fixture.phaseOf(fixture.playoffs);
+    await setSlot(semi, SeasonSlotStatus.IN_PROGRESS);
+    await setSlot(final, SeasonSlotStatus.IN_PROGRESS);
+    await statuses().refreshCompetition(fixture.playoffs);
+    expect((await competitionRow(fixture.playoffs)).status).toBe(SeasonCompetitionStatus.IN_PROGRESS);
+    rootAdminId ??= (await createTestUser({ isRootAdmin: true })).user.id;
+    const admin = rootAdminId;
+
+    // Each unit finishes its own slot, as an event's derivation does, and refreshes the competition
+    // only once the other has finished its slot too: neither has committed when either reads.
+    const bothFinished = twoPartyBarrier();
+    const refreshing = integrationSeasonCompetitionStatuses(getAppPrisma());
+    const finish = (seasonSlotId: string) => asWriteRoute(async () => {
+      await setSlotStatusByHand(getAppPrisma(), [seasonSlotId], SeasonSlotStatus.COMPLETED, admin);
+      await bothFinished();
+      await refreshing.refreshCompetition(fixture.playoffs);
+    });
+    await Promise.all([finish(semi), finish(final)]);
+
+    expect((await competitionRow(fixture.playoffs)).status).toBe(SeasonCompetitionStatus.COMPLETED);
+    // BOWLS has no slot, so PLAYOFFS completing completes the phase.
     expect(await phaseStatus(phaseId)).toBe(SeasonCompetitionStatus.COMPLETED);
   });
 });
@@ -326,14 +359,32 @@ describe('the Season competition status reads and writes (#2158)', () => {
     expect(read?.finalSlots).toEqual([{ seasonSlotId: unplaced, sportEventId: event.id, matches: [{ sides: [{ outcome: MatchSideOutcome.PENDING, participantId: expect.any(String) }, { outcome: MatchSideOutcome.PENDING, participantId: null }] }] }]);
   });
 
-  it('reads a phase under its lock with the statuses of its played competitions only: a competition of the phase with no real slot is left out (#3888)', async () => {
+  it('reads phases under their locks, in id order, with the statuses of their played competitions only: a competition of the phase with no real slot is left out (#3888)', async () => {
     const fixture = await season();
     await fixture.slot(SlotKind.FINAL);
-    const phaseId = await fixture.phaseOf(fixture.playoffs);
+    await fixture.slot(SlotKind.WEEK, { in: fixture.regular });
+    const phaseIds = [await fixture.phaseOf(fixture.playoffs), await fixture.phaseOf(fixture.regular.id)].sort();
 
-    await expect(asWriteRoute(() => repository().lockPhase(phaseId))).resolves.toEqual({
-      seasonPhaseId: phaseId, sportLeagueId: fixture.sportLeagueId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, status: SeasonCompetitionStatus.SCHEDULED, playedCompetitionStatuses: [SeasonCompetitionStatus.SCHEDULED],
-    });
+    const phases = await asWriteRoute(() => repository().lockPhases(phaseIds));
+
+    expect(phases).toEqual(phaseIds.map((seasonPhaseId) => ({
+      seasonPhaseId, sportLeagueId: fixture.sportLeagueId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, status: SeasonCompetitionStatus.SCHEDULED, playedCompetitionStatuses: [SeasonCompetitionStatus.SCHEDULED],
+    })));
+  });
+
+  it('refuses any other row lock in a unit of work once it has taken a Season competition or phase, the last locks of the order (#3888)', async () => {
+    const fixture = await season();
+    const locks = new RowLocks(getAppPrisma());
+
+    await expect(asWriteRoute(async () => {
+      await repository().lockCompetitions([fixture.playoffs]);
+      await locks.sportLeagueSeason(fixture.sportLeagueSeasonId);
+    })).rejects.toThrow('last in the lock order');
+    await expect(asWriteRoute(async () => {
+      await locks.sportLeagueSeason(fixture.sportLeagueSeasonId);
+      await repository().lockCompetitions([fixture.playoffs]);
+      await repository().lockPhases([await fixture.phaseOf(fixture.playoffs)]);
+    })).resolves.toBeUndefined();
   });
 
   it('writes nothing when another writer moved the phase between the read and the write', async () => {

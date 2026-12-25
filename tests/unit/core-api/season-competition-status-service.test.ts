@@ -45,12 +45,13 @@ function store(competitions: StoredCompetition[], phases: SeasonPhaseStatusState
       return row === undefined ? null : structuredClone(row);
     },
     // The phase as it stands, with its played competitions' statuses (this one's move included), as the adapter reads it under the lock.
-    lockPhase: async (id) => {
+    lockCompetitions: async () => undefined,
+    lockPhases: async (ids) => ids.map((id) => {
       const phase = phases.find((each) => each.seasonPhaseId === id)
         ?? { seasonPhaseId: id, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', status: SeasonCompetitionStatus.SCHEDULED };
       const played = competitions.filter((each) => each.seasonPhaseId === id && each.realSlotStatuses.length > 0);
       return { seasonPhaseId: phase.seasonPhaseId, sportLeagueId: phase.sportLeagueId, sportLeagueSeasonId: phase.sportLeagueSeasonId, status: phase.status, playedCompetitionStatuses: played.map((each) => each.status) };
-    },
+    }),
     findCompetitionIdsOfEventFinals: async (sportEventIds) => competitions.filter((each) => each.finalSlots.some((slot) => slot.sportEventId !== null && sportEventIds.includes(slot.sportEventId))).map((each) => each.seasonCompetitionId),
     // Guarded by the move's statuses and the champion it was read with, as the adapter is.
     moveCompetitionStatus: async (id, move) => {
