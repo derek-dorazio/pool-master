@@ -321,7 +321,7 @@ export const ReplaceSportEventTierAssignmentsRequestSchema = z.object({
     tierKey: z.string(),
     tierOrderIndex: z.number().int(),
   })).min(1).describe('The full desired placement, applied all or none.'),
-  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is placing participants by hand (#3287). Required when the save moves a participant to another tier, on every event, test events included (#3870): each move is then a hand placement the tiering calculation holds to until the override is removed (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one). Null on a test event, and for a save that only reorders within tiers.'),
+  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is placing participants by hand (#3287). Required when the save moves a participant to another tier, on every event, test events included (#3870): each move is then a hand placement the tiering calculation holds to until the override is removed (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one). Null for a save that only reorders within tiers.'),
 }).describe('The drag-and-drop tier save.');
 export type ReplaceSportEventTierAssignmentsRequest = z.infer<typeof ReplaceSportEventTierAssignmentsRequestSchema>;
 
