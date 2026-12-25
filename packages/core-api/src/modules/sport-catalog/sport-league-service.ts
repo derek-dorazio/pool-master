@@ -353,8 +353,8 @@ export class SportLeagueService {
         throw new SportCatalogError(`The test slot's event has ${contests} contest(s); remove them first.`, 'EVENT_HAS_CONTESTS', 409);
       }
     }
-    const testParticipants = await this.deps.sportEvents.deleteTestSlot(seasonSlotId, found.sportEventId);
-    this.deps.logger?.info({ sportLeagueId, seasonSlotId, sportEventId: found.sportEventId, testParticipants }, 'Removed test slot');
+    await this.deps.sportEvents.deleteTestSlot(seasonSlotId, found.sportEventId);
+    this.deps.logger?.info({ sportLeagueId, seasonSlotId, sportEventId: found.sportEventId }, 'Removed test slot');
   }
 
   /**
@@ -814,7 +814,7 @@ export class SportLeagueService {
     }
   }
 
-  /** The league's roster, best rank first: no test participant is on it (#2096). 404 SPORT_LEAGUE_NOT_FOUND for an unknown sport league. */
+  /** The league's participants, best rank first. 404 SPORT_LEAGUE_NOT_FOUND for an unknown sport league. */
   async listParticipants(sportLeagueId: string): Promise<Participant[]> {
     await this.requireSportLeague(sportLeagueId);
     return this.deps.participants.findBySportLeague(sportLeagueId);

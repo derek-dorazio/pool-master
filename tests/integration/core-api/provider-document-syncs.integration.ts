@@ -4,7 +4,7 @@ import { readDocumentSet, shiftedDocument, weeksFrom, type TestDataDocument } fr
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, GameSideStatus, MatchStatus, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, SeasonScheduleState, SeasonSlotStatus, Sport, SportEventStatus, StartPrecision, ValuationSource } from '@poolmaster/shared/domain';
-import { ProviderDocumentSchema, ProviderLeagueResponseSchema, ProviderSyncRunDetailDtoSchema, SportEventOverviewResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, SyncProvidersResponseSchema, type ProviderDocumentWire, type RoundCallOffResponse, type ProviderIdentityMappingsResponse, PROVIDER_DOCUMENT_SHAPE_VERSIONS } from '@poolmaster/shared/dto';
+import { ParticipantListResponseSchema, ProviderDocumentSchema, ProviderLeagueResponseSchema, ProviderSyncRunDetailDtoSchema, SportEventOverviewResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, SyncProvidersResponseSchema, type ProviderDocumentWire, type RoundCallOffResponse, type ProviderIdentityMappingsResponse, PROVIDER_DOCUMENT_SHAPE_VERSIONS } from '@poolmaster/shared/dto';
 import { zProviderDocumentLoadResponse } from '@poolmaster/contract/sdk/schemas';
 import { zErrorEnvelope, zSyncProviderChangeDto } from '@poolmaster/contract/sdk/schemas';
 import { PrismaProviderSettingsRepository } from '../../../packages/core-api/src/adapters/prisma-provider-settings-repository';
@@ -242,7 +242,7 @@ async function leftIn(sportLeagueId: string) {
 }
 
 describe('the syncs a loaded provider document starts (#3282)', () => {
-  it('leave the same events, field, scores, sync runs, findings and jobs as the same events, field and scores answered by a vendor\'s adapter', async () => {
+  it('leave the same events, field, scores, sync runs, findings and jobs as the same events, field and scores answered by a vendor\'s adapter, and list the same participants on each league\'s participants read, while each league\'s syncs read names its provider: the push provider on load for the documents league, the vendor for the other (#3871)', async () => {
     const prisma = getPrisma();
     const admin = await createTestUser({ isRootAdmin: true });
     const providerLeague = await documentLeague(admin.headers);
@@ -292,6 +292,28 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     expect(documentsLeft.scores.map((row) => [row.name, row.score, row.scoreToPar])).toEqual([['Ada Stone', 70, -2], ['Bea Lake', 72, 0]]);
     expect(documentsLeft.runs.map((run) => [run.kind, run.status])).toEqual([['EVENTS', 'COMPLETED'], ['FIELD', 'COMPLETED'], ['SCORES', 'COMPLETED']]);
     expect(documentsLeft.findings).toEqual([]);
+    // A participant is its league's, whatever loaded it (#3871): both reads answer the same rows.
+    const listed = async (sportLeagueId: string) => {
+      const res = await getApp().inject({ method: 'GET', url: `/api/v1/sport-leagues/${sportLeagueId}/participants`, headers: admin.headers });
+      expect(res.statusCode).toBe(200);
+      return ParticipantListResponseSchema.parse(res.json()).participants.map(({ id: _id, sportLeagueId: _league, createdAt: _created, updatedAt: _updated, ...rest }) => rest);
+    };
+    const [vendorListed, documentsListed] = [await listed(fromVendor.sportLeagueId), await listed(fromDocuments.sportLeagueId)];
+    expect(documentsListed).toEqual(vendorListed);
+    expect(documentsListed.map((row) => row.name)).toEqual(expect.arrayContaining([...GOLFERS]));
+    // Whether a league's participants came from loaded documents is its provider's read, not the participant's (#3871).
+    const syncsOf = async (sportLeagueId: string) => {
+      const res = await getApp().inject({ method: 'GET', url: `/api/v1/sport-leagues/${sportLeagueId}/syncs`, headers: withoutJsonBodyHeaders(admin.headers) });
+      expect(res.statusCode).toBe(200);
+      const { provider, syncs } = SportLeagueSyncListResponseSchema.parse(res.json());
+      return { providerId: provider?.providerId ?? null, onLoad: syncs.filter((sync) => sync.mode === 'ON_LOAD').map((sync) => sync.kind).sort() };
+    };
+    const [vendorSyncs, documentsSyncs] = [await syncsOf(fromVendor.sportLeagueId), await syncsOf(fromDocuments.sportLeagueId)];
+    expect(documentsSyncs.providerId).toBe(providerLeague.providerId);
+    expect(documentsSyncs.onLoad).toEqual(expect.arrayContaining([ProviderSyncKind.EVENTS, ProviderSyncKind.FIELD, ProviderSyncKind.SCORES]));
+    expect(vendorSyncs.providerId).not.toBeNull();
+    expect(vendorSyncs.providerId).not.toBe(providerLeague.providerId);
+    expect(vendorSyncs.onLoad).toEqual([]);
   });
 
   it('fail with a SYNC_FAILED finding and write no field when the stored document no longer reads as its kind, and the next load of a readable one resolves it', async () => {

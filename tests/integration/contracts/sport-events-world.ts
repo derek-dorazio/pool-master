@@ -110,7 +110,7 @@ export interface SportEventsWorld {
   providerMapping(league: SeededLeague, provider: { namesOurKeys: boolean }): Promise<string>;
   roundsOn(sportEventId: string, rounds: number): Promise<void>;
   /** A participant of the league: active, unranked and on its roster unless `options` say otherwise. */
-  participant(sportLeagueId: string, name: string, options?: { ranking?: number; isTestData?: boolean }): Promise<string>;
+  participant(sportLeagueId: string, name: string, options?: { ranking?: number }): Promise<string>;
   enter(sportEventId: string, participantId: string, seed?: FieldSeed): Promise<string>;
   mapEvent(sportEventId: string, externalId: string): Promise<void>;
   /** A pick of the field row by an entry of a contest on its event. */

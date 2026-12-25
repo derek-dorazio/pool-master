@@ -443,7 +443,6 @@ export function buildParticipant(overrides: Partial<Participant> = {}): Particip
     name: 'Participant',
     participantType: ParticipantType.INDIVIDUAL,
     status: ParticipantStatus.ACTIVE,
-    isTestData: false,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
     ...overrides,
