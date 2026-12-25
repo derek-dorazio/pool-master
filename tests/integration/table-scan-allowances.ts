@@ -14,32 +14,6 @@ export interface TableScanAllowance {
 
 export const TABLE_SCAN_ALLOWANCES: readonly TableScanAllowance[] = [
   {
-    table: 'championship_years',
-    sqlIncludes: 'FROM "public"."championship_years" WHERE "public"."championship_years"."status" = ',
-    reason: 'The hourly championship year check reads the OPEN years (#2666). The table holds one row per calendar year a Season names, a handful '
-      + 'that grows by one a year, so a whole read is the cheapest plan and an index on status would never be used.',
-  },
-  {
-    table: 'championship_years',
-    sqlIncludes: 'FROM "public"."championship_years" WHERE 1=1 ORDER BY "public"."championship_years"."id" DESC',
-    reason: "The root admin's Championship years page (#2666) lists every year, newest first. The table holds one row per calendar year a Season names, "
-      + 'a handful that grows by one a year, so the whole read is the plan any index would give.',
-  },
-  {
-    table: 'sport_league_competition_play_in_links',
-    sqlIncludes: 'WHERE ("public"."sport_league_competition_play_in_links"."slot_id" IN (',
-    reason: "Copying a league's play-in links into a Season (#2369) reads the links from or into any of the slots being made. Adding a whole Season (#1995) names "
-      + "every slot definition of the league, so the planner walks this table: definition rows set by migration, a handful per bracketed league (8 for March "
-      + 'Madness), never growing with Seasons or contests. Read once per Season added or synced slot made.',
-  },
-  {
-    table: 'sport_league_competition_slot_bracket_seats',
-    sqlIncludes: 'WHERE ("public"."sport_league_competition_play_in_links"."slot_id" IN (',
-    reason: "The same play-in link read (#2369, #1995) joins each link to the definition seat it feeds, to find links into the slots being made; with every "
-      + "slot definition of the league named, the planner walks this table too. It holds definition rows set by migration (156 seats for March Madness), "
-      + 'never growing with Seasons or contests.',
-  },
-  {
     table: 'leagues',
     sqlIncludes: 'FROM "public"."leagues" WHERE "public"."leagues"."status" = CAST($?::text AS "public"."PrismaLeagueStatus") ORDER BY',
     reason: 'The commissioner notices tell every active league of a due event, so they read every active league, and only when an event email is due; '

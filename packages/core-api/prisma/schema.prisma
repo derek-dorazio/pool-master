@@ -2613,6 +2613,7 @@ model SquadOwnerInvitation {
 
 /// One built sport (golf, football).
 /// Definitive for: a sport, its address segment and its listing order.
+/// Bounded: one row a built sport, added by migration (about ten).
 model Sport {
   id           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Which sport this row is (#603). One row per built sport, seeded by the
@@ -2643,6 +2644,7 @@ model Sport {
 /// because League is already the PoolMaster office-pool model. See plans/124
 /// §4.2 design note.
 /// Definitive for: a real-world sport league, its settings, its profiles and the provider mapping its sync reads.
+/// Bounded: one row a sport league, added by migration or a root admin (a few dozen).
 model SportLeague {
   id                          String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (Sport). Write: ONCE.
@@ -2817,6 +2819,7 @@ enum PrismaTierProfileType {
 /// On EQUAL_GROUPS, a field too small to reach the last tier is split evenly over the tiers, a
 /// rule fixed in code.
 /// Definitive for: how an event's field is split into tiers (a tier profile).
+/// Bounded: one row a tier profile, set by migration or a root admin (a handful).
 model PlatformTierProfile {
   id          String                             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// The profile's key (#2000): migrations, seed scripts and test data find a profile by it, never
@@ -2903,6 +2906,7 @@ model PlatformTierProfileRange {
 /// names one, which prices its events' fields after a sync. Replaced the Budget pricing app
 /// settings list.
 /// Definitive for: how an event's field is priced for budget contests (a pricing profile).
+/// Bounded: one row a pricing profile, set by migration or a root admin (a handful).
 model PlatformPricingProfile {
   id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// The profile's key (#2000): migrations, seed scripts and test data find a profile by it, never
@@ -3000,6 +3004,7 @@ model PlatformPointsProfilePlace {
 /// Seeded by migration and select-only; a league picks one, and a closed year freezes it by id. It
 /// governs the championship only: medals, records and the Hall of Lame count every finish.
 /// Definitive for: which finishes count in a league championship (a championship profile).
+/// Bounded: one row a championship profile, set by migration or a root admin (a handful).
 model PlatformChampionshipProfile {
   id        String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// The profile's key: migrations and display strings (`championshipProfile.<CODE>`) find it by this.
@@ -3019,6 +3024,7 @@ model PlatformChampionshipProfile {
 /// close, which Poolmaster owns apart from the feed's start. Platform-level rows seeded by migration;
 /// each sport league names one, so leagues with different weekly rhythms lock differently.
 /// Definitive for: the rule a sport league's lock times follow (a lock profile).
+/// Bounded: one row a lock profile, set by migration or a root admin (a handful).
 model PlatformLockProfile {
   id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// The profile's key: migrations, test data and display strings find it by this, never by a
@@ -3052,6 +3058,7 @@ model PlatformLockProfile {
 /// A platform rating profile (#2028, plan §5): the numbers of a player's rating, which player tiers
 /// and prices order by. One is seeded; each sport league that rates players picks one.
 /// Definitive for: the numbers a player rating is worked out with (a rating profile).
+/// Bounded: one row a rating profile, set by migration or a root admin (a handful).
 model PlatformRatingProfile {
   id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// The profile's key: migrations, test data and display strings (`ratingProfile.<CODE>`) find it
@@ -3086,6 +3093,7 @@ model PlatformRatingProfile {
 /// per stat. Platform-level definition rows, seeded by migration and never edited in the app:
 /// a weight change would change what every past score means. Each sport league picks one.
 /// Definitive for: a composite that scores a player's Game from a box score (a scoring profile).
+/// Bounded: one row a scoring profile, set by migration or a root admin (a few dozen).
 model PlatformScoringProfile {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// The profile's key: migrations, test data and display strings (`scoringProfile.<CODE>`) find
@@ -3111,6 +3119,7 @@ model PlatformScoringProfile {
 /// touchdown", "1 point per 10 yards"). A Game's score is the sum over its weights, rounded down
 /// to a whole number.
 /// Definitive for: one stat's weight in a scoring profile.
+/// Bounded: each scoring profile's weights (a few hundred at most).
 model PlatformScoringProfileWeight {
   id                       String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (PlatformScoringProfile). Write: ONCE.
@@ -3685,6 +3694,7 @@ model ContestSquadFinish {
 /// counts toward a year holds it by FK rather than as a bare number. Added by the migration or the
 /// root admin action that adds a Season naming a year with no row yet.
 /// Definitive for: that a championship year exists.
+/// Bounded: one row a calendar year a Season names, growing by one a year.
 model ChampionshipYear {
   /// The year itself, e.g. 2026.
   /// Source: MIGRATION | ADMIN (with the first Season that names it, #1995). Write: ONCE.
@@ -3839,6 +3849,7 @@ model ContestConfiguration {
 
 /// A contest setup a commissioner starts from, one sport league's.
 /// Definitive for: a contest setup (template) and the rules it starts a contest with.
+/// Bounded: the contest types each league offers, set by migration (a few hundred at most).
 model ContestConfigTemplate {
   id                     String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// The sport league whose events this template is offered for. Every setup belongs to one
@@ -3931,6 +3942,7 @@ model ContestConfigTemplateSlot {
 /// name the contest setups it starts, each on its own sport league's series. Reference data,
 /// seeded by migrations like contest templates, so every environment has the same pages.
 /// Definitive for: a public event page and the slot it shows.
+/// Bounded: one row an event page, set by migration (a few dozen).
 model EventPage {
   id                           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// The page's URL name after its sport's: lower case letters and digits in words joined by
@@ -3977,6 +3989,7 @@ model EventPage {
 /// One way to play on an event page (#1007): a contest setup on one sport league's series. The
 /// page shows it with the series' next edition, the one under way or else the soonest upcoming.
 /// Definitive for: a contest setup offered on an event page.
+/// Bounded: the contest types each event page offers, set by migration (a few hundred at most).
 model EventPageOffer {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// The page it is offered on, which names the slot definition every offer on it is shown with
@@ -5797,6 +5810,7 @@ enum PrismaProviderPlayoffSeeds {
 /// Manager. Provider and ProviderLeague are the provider's own lists, so they are the stated
 /// exception to the rule that provider codes live only in *ProviderMapping tables.
 /// Definitive for: a data provider and its environment settings (rate, webhooks, plan).
+/// Bounded: one row a data provider, set by migration (a handful).
 model Provider {
   id                      String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: MIGRATION. Write: ONCE.
@@ -5857,6 +5871,7 @@ model Provider {
 /// and how its webhooks behave. Seeded by migration with the provider; SportLeagueProviderMapping
 /// links a sport league to one.
 /// Definitive for: one of a provider's own leagues and how its feed behaves.
+/// Bounded: each provider's leagues, set by migration (a few dozen).
 model ProviderLeague {
   id                       String                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (Provider). Write: ONCE.
@@ -5960,6 +5975,7 @@ model SportLeagueSyncProvider {
 /// Links a sport league to one provider's league (#1997): a league may be mapped to more than
 /// one provider, and `SportLeagueSyncProvider` picks the one each of its sync kinds reads (#3288).
 /// Definitive for: none, a link between a SportLeague and a ProviderLeague.
+/// Bounded: about one row a sport league and provider league, written by a root admin (a few dozen); its reads go by its unique key or its index.
 model SportLeagueProviderMapping {
   id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (SportLeague). Write: ONCE.
@@ -6615,6 +6631,7 @@ model SportLeagueCompetitionSeedGroupProviderMapping {
 /// match takes the semifinal losers, semifinal n's to side n, #2353). A bye is a seed seat on a later
 /// slot opposite a fed side. Set by migration.
 /// Definitive for: where each seed starts in a postseason slot's bracket, timeless.
+/// Bounded: definition seats set by migration (156 for March Madness), never growing with Seasons or contests.
 model SportLeagueCompetitionSlotBracketSeat {
   id                           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (SportLeagueCompetition). Write: ONCE.
@@ -7302,6 +7319,7 @@ model SportLeagueSeasonCompetitionSlotBracketSeat {
 /// NCAA's First Four) has none here: a root admin links each Season. Exactly one target, a database
 /// check: a main-round definition seat (a WINNER only) or a side of another match of the same slot.
 /// Definitive for: where a play-in match's winner or loser goes, timeless.
+/// Bounded: definition rows set by migration, a handful per bracketed league (8 for March Madness), never growing with Seasons or contests.
 model SportLeagueCompetitionPlayInLink {
   id                       String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Carried so both keys below go through one competition (#2335: the scoped form, no data of its own).
@@ -7926,6 +7944,7 @@ model ProviderSyncFinding {
 /// One platform setting a root admin saves from the platform settings screen (#450), keyed by
 /// the setting's key in code.
 /// Definitive for: a platform runtime setting's current value.
+/// Bounded: one row a platform setting, set by migration (a few dozen).
 model PlatformRuntimeConfig {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: SYSTEM (the setting's key in code). Write: ONCE.
@@ -8035,6 +8054,7 @@ model BackgroundJob {
 
 /// One saved change to a platform_runtime_configs row (#450). Append-only.
 /// Definitive for: none, a log of PlatformRuntimeConfig changes.
+/// Bounded: each root admin's change to a platform setting (a few hundred over years).
 model PlatformRuntimeConfigHistory {
   id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: COPY (PlatformRuntimeConfig.configKey). Write: ONCE.

@@ -1,6 +1,6 @@
 /**
- * #1243 — an app query that no index can serve fails the integration run, on any table but
- * reference data.
+ * #1243 — an app query that no index can serve fails the integration run, on any table but one
+ * its model declares bounded (`/// Bounded:`, `bounded-tables.ts`).
  *
  * With test data a table scan is as fast as an index lookup, so a missing index never shows in a
  * timing. Postgres's plan does: with `enable_seqscan = off` the planner still reads a table whole
@@ -12,7 +12,7 @@
  * sends reaches `indexCheck.receive`; the tests' seeds, reads and cleanup use another client, so
  * they are never planned. When a test file ends, `describeUnindexedScans` plans each distinct
  * statement generically (`plan_cache_mode = force_generic_plan`, so no bound value shapes the
- * plan) and reports a whole read of a table outside `REFERENCE_TABLES` that `TABLE_SCAN_ALLOWANCES`
+ * plan) and reports a whole read of a table its model does not declare `Bounded:` (`bounded-tables.ts`) that `TABLE_SCAN_ALLOWANCES`
  * does not list.
  *
  * It plans on the plan database (`index-plan-database.ts`, #3070), never on the test database:
@@ -25,10 +25,10 @@ import { randomUUID } from 'crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import { statementShape } from './statement-log';
-import { getPlanPrisma, REFERENCE_TABLES } from './index-plan-database';
+import { getPlanPrisma } from './index-plan-database';
+import { BOUNDED_TABLES } from './bounded-tables';
 import { TABLE_SCAN_ALLOWANCES, type TableScanAllowance } from './table-scan-allowances';
 
-export { REFERENCE_TABLES };
 
 /** An app statement as the check keeps it: its SQL and the first test that sent it. */
 export interface Statement {
@@ -389,7 +389,7 @@ export async function findUnindexedScans(
   const findings: ScanFinding[] = [];
   for (const statement of sent) {
     for (const scan of await planWholeScans(prisma, statement.sql, indexes)) {
-      if (REFERENCE_TABLES.has(scan.table)) continue;
+      if (BOUNDED_TABLES.has(scan.table)) continue;
       const shape = statementShape(statement.sql);
       if (allowances.some((allowance) => allowance.table === scan.table && shape.includes(allowance.sqlIncludes))) continue;
       findings.push({ ...scan, sql: statement.sql, test: statement.test });

@@ -9,6 +9,7 @@
  * serve a read the planner walked is also tested on fixed plans, which state the plan outright.
  */
 import type { Prisma } from '@prisma/client';
+import { BOUNDED_TABLES } from '../bounded-tables';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import {
   describeUnindexedScans,
@@ -17,7 +18,6 @@ import {
   indexCheck,
   planWholeScans,
   readIndexLeads,
-  REFERENCE_TABLES,
   stopsEarly,
   type IndexLead,
   type PlanNode,
@@ -102,18 +102,20 @@ describe('missing-index check', () => {
     expect(scans.every((scan) => scan.table === 'sports')).toBe(true);
   });
 
-  it('does not report a whole read of a reference table, which stays a handful of rows', async () => {
+  it('does not report a whole read of a table its model declares bounded, which stays a handful of rows', async () => {
     const indexes = await readIndexLeads(getPlanPrisma());
     expect(await planWholeScans(getPlanPrisma(), SPORTS_BY_CREATION, indexes)).toEqual([{ table: 'sports', how: 'a sequential scan' }]);
     expect(await findUnindexedScans([sent(SPORTS_BY_CREATION)])).toEqual([]);
   });
 
-  it('lists only reference tables the schema has, so a renamed one cannot linger', async () => {
+  it('reads as bounded only tables the database has, each from its model\'s Bounded line, so a renamed model keeps its bound', async () => {
     const tables = await getPrisma().$queryRaw<Array<{ relname: string }>>`
       SELECT pg_class.relname FROM pg_class JOIN pg_namespace ON pg_namespace.oid = pg_class.relnamespace
       WHERE pg_namespace.nspname = 'public' AND pg_class.relkind = 'r'`;
     const names = new Set(tables.map((table) => table.relname));
-    expect([...REFERENCE_TABLES].filter((table) => !names.has(table))).toEqual([]);
+    expect([...BOUNDED_TABLES].filter((table) => !names.has(table))).toEqual([]);
+    expect(BOUNDED_TABLES.has('sports')).toBe(true);
+    expect(BOUNDED_TABLES.has('users')).toBe(false);
   });
 
   it('does not report a read an allowance covers by its table and a fragment of its SQL', async () => {

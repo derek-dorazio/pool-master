@@ -309,9 +309,11 @@ it names, and every read by that column, scans the referencing table (#1177).
   the filter compares by an operator that index serves (`ILIKE` needs a trigram index, and
   `lower(col)` none can), or on the join column, when another table of the query is filtered by
   a bound value an index on it could look up. The file fails naming the table, the SQL and the
-  test. Add the index. Every table is checked except the reference tables listed in
-  `REFERENCE_TABLES` (`tests/integration/index-plan-database.ts`); a new table that stays a handful of
-  rows goes on that list. A whole read that is right on purpose goes in
+  test. Add the index. Every table is checked except one whose model says its rows are bounded by
+  design: a `/// Bounded: <why, about how many>` line in the model's comment block (definition
+  rows a migration writes, a root admin's profiles, one row a year). The bound is a fact about the
+  table, so it lives on its model and nowhere else (`tests/integration/bounded-tables.ts` reads
+  it); a table that grows with customers or Seasons never carries one. A whole read that is right on purpose goes in
   `tests/integration/table-scan-allowances.ts` with its reason, or the ticket that adds the
   index. The tests' own seeds, checks and cleanup run on `getPrisma()` and are not planned. A
   repository, adapter or service a test builds itself takes `getAppPrisma()`, so its statements

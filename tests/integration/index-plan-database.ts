@@ -19,6 +19,7 @@
  * (`migrated-database.ts`) filled here, and kept between local runs while the migrations and this
  * file are unchanged.
  */
+import { createHash } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
 import {
   markDatabase,
@@ -30,22 +31,7 @@ import {
   scratchDatabaseUrl,
   testDatabaseUrl,
 } from './migrated-database';
-
-/**
- * Reference data: tables a migration or a root admin writes a handful of rows into, which stay
- * small however many leagues sign up. Every other table grows with customer data or with each
- * season's sport data, so a new table is checked unless it is listed here.
- *
- * `sport_league_provider_mappings` (#1997) is listed although it joins two tables: a root admin
- * writes it, about one row per sport league and provider league, so it stays as small as
- * `sport_leagues`; and its reads are by `sport_league_id` or `provider_league_id`, which its
- * unique key and its index serve.
- */
-export const REFERENCE_TABLES = new Set([
-  '_prisma_migrations', 'sports', 'sport_leagues', 'contest_config_templates',
-  'event_pages', 'event_page_offers', 'platform_runtime_configs', 'platform_runtime_config_history',
-  'platform_tier_profiles', 'platform_lock_profiles', 'platform_pricing_profiles', 'platform_scoring_profiles', 'platform_scoring_profile_weights', 'platform_rating_profiles', 'platform_championship_profiles', 'providers', 'provider_leagues', 'sport_league_provider_mappings',
-]);
+import { BOUNDED_TABLES } from './bounded-tables';
 
 /**
  * How many rows each growing table holds, the migrations' own rows included. A table not listed
@@ -117,7 +103,9 @@ export function planDatabaseUrl(testUrl: string): string {
 
 /** Changes when a migration, this file or the migrated database's file does, so a kept plan database is rebuilt. */
 function buildKey(): string {
-  return `${migrationsKey('index-plan', __filename)} ${migratedDatabaseKey()}`;
+  // The tables the model declares bounded stay at their migrations' rows: a change to the set is a new database.
+  const bounded = createHash('sha256').update([...BOUNDED_TABLES].sort().join(',')).digest('hex').slice(0, 8);
+  return `${migrationsKey('index-plan', __filename)} ${migratedDatabaseKey()} bounded ${bounded}`;
 }
 
 interface Column {
@@ -229,7 +217,7 @@ async function fill(plan: PrismaClient): Promise<string[]> {
     JOIN pg_attribute child_column ON child_column.attrelid = child.oid AND child_column.attnum = pair.child_number
     JOIN pg_attribute parent_column ON parent_column.attrelid = parent.oid AND parent_column.attnum = pair.parent_number
     WHERE pg_constraint.contype = 'f' AND pg_constraint.connamespace = 'public'::regnamespace`);
-  const tables = [...new Set(columns.map((column) => column.table_name))].filter((table) => !REFERENCE_TABLES.has(table));
+  const tables = [...new Set(columns.map((column) => column.table_name))].filter((table) => !BOUNDED_TABLES.has(table));
   const enums = new Set((await plan.$queryRawUnsafe<Array<{ name: string }>>("SELECT typname AS name FROM pg_type WHERE typtype = 'e'")).map((row) => row.name));
   const short: string[] = [];
 
