@@ -111,3 +111,31 @@ export async function strangerOnReleasedField(prisma: Db, data: { sportLeagueId:
   const stranger = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: data.sportLeagueId, participantType: 'TEAM', name: data.name, status: 'ACTIVE' } });
   return prisma.sportEventParticipant.create({ data: { sportEventId: data.sportEventId, participantId: stranger.id } });
 }
+
+/**
+ * Guarded: a vendor re-map's unmatched player, the REMAP_PLAYER_UNMATCHED finding a re-map onto
+ * another network provider raises for a player that provider's roster sends and none of the
+ * league's matches, beside the league's own player a root admin maps it to. No route raises it
+ * today: a re-map reads a roster only when it moves to another network provider, and BALLDONTLIE is
+ * the only one (#2517). A test data document can't stand in for a vendor's roster, as a league
+ * takes its feed or test data, never both. The finding offers "map to" (MAP_PARTICIPANT).
+ */
+export async function vendorRemapUnmatchedPlayer(prisma: Db, data: { sportLeagueId: string; providerId: string; playerName: string; providerValue: string; providerValueName: string }) {
+  const player = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: data.sportLeagueId, name: data.playerName, participantType: 'INDIVIDUAL' }, select: { id: true } });
+  const seen = new Date();
+  const finding = await prisma.providerSyncFinding.create({
+    data: {
+      sportLeagueId: data.sportLeagueId,
+      kind: 'REMAP_PLAYER_UNMATCHED',
+      severity: 'WARNING',
+      providerId: data.providerId,
+      providerValue: data.providerValue,
+      providerValueName: data.providerValueName,
+      firstSeenAt: seen,
+      lastSeenAt: seen,
+      statusChangedAt: seen,
+    },
+    select: { id: true },
+  });
+  return { playerId: player.id, findingId: finding.id };
+}
