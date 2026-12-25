@@ -15,6 +15,7 @@ import { requireAuthUser } from '../../../plugins/auth-guard';
 import { schemaComponentsPlugin } from '../../../plugins/schema-components';
 import { type ProviderSyncFindingService } from './provider-sync-finding-service';
 import type { FindingsService } from './findings-service';
+import { SYNC_FINDINGS_READ_WHOLE } from './findings-reads-whole';
 import { AccessRole } from '../../../plugins/route-access';
 import type { JobStarter } from '../../background-jobs/background-job-queue';
 
@@ -42,7 +43,7 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
 
   fastify.get('/', {
     access: { roles: [AccessRole.ROOT_ADMIN] },
-    readsWhole: { table: 'provider_sync_findings', why: 'the Findings grid loads every finding kept and filters in the browser, with no server paging or search (Derek, 2026-11-18; decisions log #3260); a resolved finding is deleted 90 days after it was resolved.' },
+    readsWhole: SYNC_FINDINGS_READ_WHOLE,
     schema: {
       tags: ['Ingestion'],
       summary: 'List sync findings',

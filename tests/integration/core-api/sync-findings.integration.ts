@@ -49,6 +49,8 @@ import { ProviderSyncFindingService } from '../../../packages/core-api/src/modul
 import { NightlyCleanupScheduler } from '../../../packages/core-api/src/core/nightly-cleanup';
 import { heldHere } from '../../support/job-locks';
 import { SyncFindingRetention } from '../../../packages/core-api/src/modules/ingestion/findings/sync-finding-retention';
+import { indexCheck } from '../index-check';
+import { SYNC_FINDINGS_READ_WHOLE } from '../../../packages/core-api/src/modules/ingestion/findings/findings-reads-whole';
 import { asJobUnit, asWriteRoute, asWriteRouteCalls, cleanupTestData, createTestUser, eachCallAsWriteRoute, getApp, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationOverrideOffers, integrationParticipantService } from '../helpers';
 import { BACKGROUND_JOB_MAX_ATTEMPTS } from '../../../packages/core-api/src/modules/background-jobs';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -425,11 +427,9 @@ describe('the sync findings table', () => {
       { participantId: kept.id, providerValue: null, status: ProviderSyncFindingStatus.OPEN },
       { participantId: cleared.id, providerValue: null, status: ProviderSyncFindingStatus.RESOLVED },
     ]));
-    // Read as the Findings grid reads it, through its route.
-    const rootAdmin = await createTestUser({ isRootAdmin: true });
-    const listed = await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/sync-findings', headers: rootAdmin.headers });
-    const found = ProviderSyncFindingListResponseSchema.parse(listed.json()).findings.find((finding) => finding.participant?.id === kept.id);
-    expect(found?.participant).toMatchObject({ id: kept.id, name: 'Kept Team' });
+    // The Findings grid's whole read, run under its route's own declaration (#2825).
+    const found = (await indexCheck.readingWholeAs(SYNC_FINDINGS_READ_WHOLE, () => repository().findAll())).find((finding) => finding.participant?.id === kept.id);
+    expect(found?.participant).toEqual({ id: kept.id, name: 'Kept Team' });
   });
 
   it('[leaves-others] PrismaProviderSyncFindingRepository.resolveOpenOfLeagues resolves the OPEN findings of the kind of any of several sport leagues in one statement, leaving another league\'s and another kind\'s open', async () => {

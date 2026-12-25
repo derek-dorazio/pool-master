@@ -11,6 +11,7 @@ import type { FindingsListResponse } from '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { toFindingsRowDto } from '../../../mappers/sync-findings.mapper';
 import { schemaComponentsPlugin } from '../../../plugins/schema-components';
+import { FINDINGS_PAGE_READ_WHOLE } from './findings-reads-whole';
 import { AccessRole } from '../../../plugins/route-access';
 import type { FindingsService } from './findings-service';
 
@@ -25,7 +26,7 @@ export function findingsModule(fastify: FastifyInstance, opts: FindingsModuleOpt
 
   fastify.get('/', {
     access: { roles: [AccessRole.ROOT_ADMIN] },
-    readsWhole: { table: 'provider_sync_findings', why: 'the Findings page loads every finding kept and filters in the browser, with no server paging or search (Derek, 2026-11-18; decisions log #3260); a resolved finding is deleted 90 days after it was resolved.' },
+    readsWhole: FINDINGS_PAGE_READ_WHOLE,
     schema: {
       tags: ['Ingestion'],
       summary: 'List Findings',
