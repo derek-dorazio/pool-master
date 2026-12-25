@@ -1158,6 +1158,11 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
 
   fastify.put('/:eventId/games/:gameId/status', {
     ...write,
+    queryCeiling: {
+      statements: 33,
+      why: 'Calling off a synced week\'s last game writes the Game, the match and its standings, then moves the Season slot, the event slot and the event in the same unit of work, '
+        + 'with the override, its findings and the follow-up jobs (#3830): a fixed number of statements whatever the week\'s size, held by the scaling case; this number is the week the suite calls off.',
+    },
     schema: {
       tags: TAGS,
       summary: 'Enter a game\'s status: call it off',

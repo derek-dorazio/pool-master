@@ -65,6 +65,8 @@ import { post, reg, vendor } from '../../support/provider-places';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import type { ProviderPlace, StartWithPrecision } from '@poolmaster/shared/domain';
+import { RecordingCdnInvalidator } from '../../support/recording-cdn-invalidator';
+import { feedWrite } from '../../support/feed-bracket-load';
 
 /** Before every event's start in this file, so the release cutoff never depends on today. */
 const NOW = new Date('2026-01-15T12:00:00.000Z');
@@ -103,7 +105,9 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
   // The edits' result changes reach the results step (#3113), which writes their jobs to the store.
   const results = testEventResults(domainEvents ?? testDomainEvents({ sportEventChanged }), sportEvents);
   const derivations = recordingDerivations(undefined, { results });
+  const cdn = new RecordingCdnInvalidator();
   const service = calledVia(new SportEventService({ ...eventOwnFacts(sportEvents),
+    cdn,
     derivations,
     ...UNCONTENDED_SCOPE_LOCKS,
     unitOfWork: passThroughUnitOfWork,
@@ -131,7 +135,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     logger,
     now: () => NOW,
   }), viaAdmin(), { importProviderSeason: viaJobHandler, keepProviderEventsCurrent: viaJobHandler, tellSettledStart: viaJobHandler, autoReleaseEvent: viaJobHandler });
-  return { store, service, sportLeague, lifecycle, sportEvents, reminderRechecks, toldRecently, lastToldStarts, derivations };
+  return { store, service, sportLeague, lifecycle, sportEvents, reminderRechecks, toldRecently, lastToldStarts, derivations, cdn };
 }
 
 const MANUAL_INPUT = {
@@ -1465,11 +1469,11 @@ describe('SportEventService.releaseEvent (#431)', () => {
     const { store, service, sportLeague } = setup(Sport.BASKETBALL);
     const event = await draftWithField(store, 2, 2, { sport: Sport.BASKETBALL, sportLeagueId: sportLeague.id });
     const [home, away] = store.field;
-    await store.matchRepo().replaceBracket(event.id, [{
+    await store.matchRepo().replaceBracket(event.id, feedWrite([{
       id: 'final', roundNumber: 1, matchNumber: 1,
       sides: [{ sideNumber: 1, sportEventParticipantId: away.id, homeAway: HomeAway.NONE }, { sideNumber: 2, sportEventParticipantId: home.id, homeAway: HomeAway.NONE }],
       isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null,
-    }]);
+    }]));
 
     await expect(service.releaseEvent(event.id)).resolves.toMatchObject({ consequence: { eventBecomes: SportEventStatus.SCHEDULED } });
   });

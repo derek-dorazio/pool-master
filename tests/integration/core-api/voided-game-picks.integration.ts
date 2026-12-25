@@ -1,4 +1,4 @@
-import { recordStatements, statementCounts } from '../statement-log';
+import { expectCountsWithin, recordStatements, statementCounts } from '../statement-log';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 /**
  * Picks on a game that will not be played in its week are voided (#2016), end to end against real
@@ -59,7 +59,7 @@ import { asJobUnit,
   integrationSyncFindings,
   setupIntegrationTests,
   teardownIntegrationTests, integrationAdapters, integrationPredictionService,
-  integrationEventDerivations, providerRowIdOf, createTestUser, getApp, getProviderRegistry } from '../helpers';
+  integrationEventDerivations, holdingBackgroundJobs, providerRowIdOf, createTestUser, getApp, getProviderRegistry } from '../helpers';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { selectSyncProvider } from '../../support/league-sync';
@@ -93,9 +93,9 @@ type Week = Awaited<ReturnType<typeof seedFootballWeek>>;
 type Game = Week['games'][number];
 
 /** A two-game NFL week of a season still to come, whose teams the provider knows by id, as a synced week's are. */
-async function providerWeek(startDate: Date, { undatedRound = false }: { undatedRound?: boolean } = {}) {
+async function providerWeek(startDate: Date, { undatedRound = false, games = 2 }: { undatedRound?: boolean; games?: number } = {}) {
   const prisma = getPrisma();
-  const week = await seedFootballWeek({ games: 2, startDate, status: SportEventStatus.SCHEDULED, undatedRound });
+  const week = await seedFootballWeek({ games, startDate, status: SportEventStatus.SCHEDULED, undatedRound });
   const field = await prisma.sportEventParticipant.findMany({ where: { sportEventId: week.event.id }, select: { id: true, participantId: true } });
   const { sportLeagueId } = await prisma.sportEvent.findUniqueOrThrow({ where: { id: week.event.id }, select: { sportLeagueId: true } });
   await prisma.participantProviderMapping.createMany({
@@ -477,6 +477,188 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
     const onlyOverrideId = async () => (await getPrisma().adminOverride.findFirstOrThrow({ where: { sportEventRoundMatchGameId: gameId }, select: { id: true }, orderBy: { enteredAt: 'desc' } })).id;
     return { week, played: expectDefined(played), contest, admin, gameId, cancelledMatchId: expectDefined(cancelled).id, enter, feedSays, statusOf, overrides, findings, onlyOverrideId };
   }
+
+  /** A synced week of `games` games with a pick'em pool on it, and a root admin's call-off of each game by number. */
+  async function callOffWeek(games: number) {
+    const week = await providerWeek(WEEK_1, { games });
+    await enteredContest(ContestType.PICK_EM, [week]);
+    const admin = await createTestUser({ isRootAdmin: true });
+    const gameIds = await Promise.all(week.games.map(async (match) => (await getPrisma().sportEventRoundMatchGame.findFirstOrThrow({
+      where: { sportEventRoundMatchId: expectDefined(match).id, gameNumber: 1 }, select: { id: true },
+    })).id));
+    const callOff = (gameId: string) => getApp().inject({
+      method: 'PUT', url: `/api/v1/events/${week.event.id}/games/${gameId}/status`, headers: admin.headers, payload: { status: MatchStatus.CANCELLED, note: NOTE },
+    });
+    return { week, gameIds, callOff };
+  }
+
+  // The route declares a query ceiling over the per-request budget (#3830): calling off a week's
+  // last game moves its Season slot and the week in the same unit of work, and none of it grows
+  // with the week's games.
+  it('calls off the last game of a synced week of 2 games and of 20 in the same statements, though the call-off moves the week\'s slot and the week itself', async () => {
+    await expectSameStatementCount({
+      route: 'PUT /api/v1/events/{eventId}/games/{gameId}/status',
+      seed: async (rows) => {
+        const { gameIds, callOff } = await callOffWeek(rows);
+        for (const gameId of gameIds.slice(0, -1)) expect((await callOff(gameId)).statusCode).toBe(200);
+        return { last: expectDefined(gameIds.at(-1)), callOff };
+      },
+      call: ({ last, callOff }) => callOff(last),
+      rowsShown: (response) => response.json<EnterGameStatusResponse>().matches.filter((match) => match.status === MatchStatus.CANCELLED).length,
+    });
+  });
+
+  // The three levels a call-off reaches, each pinned per table (#3830). These count SQL statements,
+  // a relation load being one of its own, while the route's queryCeiling counts Prisma operations
+  // (one per repository call, its relation loads included): different units, so the totals here
+  // (84, 98, 120) and the ceiling (33) are not meant to match, and neither is "fixed" to the other.
+  it('sends a fixed set of statements per table at each level a synced week\'s call-off reaches: only its Game; the slot and its competition starting; the slot, the week and the competition ending', async () => {
+    const { week, gameIds, callOff } = await callOffWeek(3);
+    const measure = (gameId: string | undefined) => holdingBackgroundJobs(() => recordStatements(() => callOff(expectDefined(gameId))));
+
+    const starts = await measure(gameIds[0]);
+    const gameOnly = await measure(gameIds[1]);
+    const ends = await measure(gameIds[2]);
+
+    expect([starts.result.statusCode, gameOnly.result.statusCode, ends.result.statusCode]).toEqual([200, 200, 200]);
+    expect((await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: week.event.id }, select: { status: true } })).status).toBe(SportEventStatus.CANCELLED);
+    // Nothing above the Game moves: no competition or phase is read or written.
+    expectCountsWithin(statementCounts(gameOnly.statements), [
+      ['DELETE sport_event_participant_standings', 1],
+      ['INSERT admin_overrides', 1],
+      ['INSERT background_jobs', 3],
+      ['INSERT sport_event_participant_standings', 1],
+      ['SELECT admin_overrides', 2],
+      ['SELECT contest_configurations', 1],
+      ['SELECT contest_draws', 1],
+      ['SELECT contest_season_slots', 1],
+      ['SELECT contest_squares_draws', 1],
+      ['SELECT contest_squares_games', 1],
+      ['SELECT contests', 2],
+      ['SELECT leagues', 1],
+      ['SELECT platform_lock_profiles', 1],
+      ['SELECT sport_event_participant_standings', 1],
+      ['SELECT sport_event_participants', 1],
+      ['SELECT sport_event_round_match_game_side_result_period_scores', 2],
+      ['SELECT sport_event_round_match_game_side_results', 2],
+      ['SELECT sport_event_round_match_games', 7],
+      ['SELECT sport_event_round_match_sides', 5],
+      ['SELECT sport_event_round_matches', 5],
+      ['SELECT sport_event_rounds', 4],
+      ['SELECT sport_event_slots', 6],
+      ['SELECT sport_events', 3],
+      ['SELECT sport_league_competition_slots', 4],
+      ['SELECT sport_league_competitions', 1],
+      ['SELECT sport_league_phases', 1],
+      ['SELECT sport_league_season_competition_slot_poll_ranks', 1],
+      ['SELECT sport_league_season_competition_slots', 6],
+      ['SELECT sport_league_seasons', 2],
+      ['SELECT sport_league_sync_providers', 1],
+      ['SELECT sport_leagues', 3],
+      ['SELECT sports', 1],
+      ['SELECT users', 1],
+      ['UPDATE provider_sync_findings', 1],
+      ['UPDATE sport_event_round_match_games', 1],
+      ['UPDATE sport_event_round_match_sides', 1],
+      ['UPDATE sport_event_round_matches', 1],
+      ['UPDATE sport_events', 2],
+      ['UPDATE sport_league_season_competition_slots', 1],
+    ]);
+    // The first call-off starts the week's Season slot, its competition and the competition's phase.
+    expectCountsWithin(statementCounts(starts.statements), [
+      ['INSERT admin_overrides', 1],
+      ['INSERT background_jobs', 3],
+      ['INSERT sport_event_participant_standings', 1],
+      ['SELECT admin_overrides', 2],
+      ['SELECT contest_configurations', 1],
+      ['SELECT contest_draws', 1],
+      ['SELECT contest_season_slots', 1],
+      ['SELECT contest_squares_draws', 1],
+      ['SELECT contest_squares_games', 1],
+      ['SELECT contests', 2],
+      ['SELECT leagues', 1],
+      ['SELECT platform_lock_profiles', 1],
+      ['SELECT sport_event_participant_standings', 1],
+      ['SELECT sport_event_participants', 2],
+      ['SELECT sport_event_round_match_game_side_result_period_scores', 2],
+      ['SELECT sport_event_round_match_game_side_results', 2],
+      ['SELECT sport_event_round_match_games', 7],
+      ['SELECT sport_event_round_match_sides', 6],
+      ['SELECT sport_event_round_matches', 6],
+      ['SELECT sport_event_rounds', 5],
+      ['SELECT sport_event_slots', 7],
+      ['SELECT sport_events', 4],
+      ['SELECT sport_league_competition_slots', 5],
+      ['SELECT sport_league_competitions', 1],
+      ['SELECT sport_league_phases', 1],
+      ['SELECT sport_league_season_competition_slot_poll_ranks', 1],
+      ['SELECT sport_league_season_competition_slots', 7],
+      ['SELECT sport_league_season_competitions', 2],
+      ['SELECT sport_league_season_phases', 1],
+      ['SELECT sport_league_seasons', 2],
+      ['SELECT sport_league_sync_providers', 1],
+      ['SELECT sport_leagues', 3],
+      ['SELECT sports', 1],
+      ['SELECT users', 1],
+      ['UPDATE provider_sync_findings', 1],
+      ['UPDATE sport_event_round_match_games', 1],
+      ['UPDATE sport_event_round_match_sides', 1],
+      ['UPDATE sport_event_round_matches', 1],
+      ['UPDATE sport_events', 3],
+      ['UPDATE sport_league_season_competition_slots', 2],
+      ['UPDATE sport_league_season_competitions', 1],
+      ['UPDATE sport_league_season_phases', 1],
+    ]);
+    // The last ends the slot and the week, raising the week's finding, and ends the competition and its phase.
+    expectCountsWithin(statementCounts(ends.statements), [
+      ['DELETE sport_event_participant_standings', 1],
+      ['INSERT admin_overrides', 1],
+      ['INSERT background_jobs', 4],
+      ['INSERT provider_sync_findings', 1],
+      ['INSERT sport_event_participant_standings', 1],
+      ['SELECT admin_overrides', 2],
+      ['SELECT contest_configurations', 1],
+      ['SELECT contest_draws', 2],
+      ['SELECT contest_season_slots', 2],
+      ['SELECT contest_squares_draws', 2],
+      ['SELECT contest_squares_games', 2],
+      ['SELECT contests', 3],
+      ['SELECT leagues', 2],
+      ['SELECT platform_lock_profiles', 1],
+      ['SELECT provider_sync_findings', 1],
+      ['SELECT sport_event_participant_standings', 1],
+      ['SELECT sport_event_participants', 2],
+      ['SELECT sport_event_round_match_game_side_result_period_scores', 2],
+      ['SELECT sport_event_round_match_game_side_results', 2],
+      ['SELECT sport_event_round_match_games', 7],
+      ['SELECT sport_event_round_match_sides', 6],
+      ['SELECT sport_event_round_matches', 6],
+      ['SELECT sport_event_rounds', 5],
+      ['SELECT sport_event_slots', 8],
+      ['SELECT sport_events', 4],
+      ['SELECT sport_league_competition_slots', 6],
+      ['SELECT sport_league_competitions', 2],
+      ['SELECT sport_league_phases', 2],
+      ['SELECT sport_league_season_competition_slot_poll_ranks', 1],
+      ['SELECT sport_league_season_competition_slots', 8],
+      ['SELECT sport_league_season_competitions', 2],
+      ['SELECT sport_league_season_phases', 1],
+      ['SELECT sport_league_seasons', 3],
+      ['SELECT sport_league_sync_providers', 1],
+      ['SELECT sport_leagues', 4],
+      ['SELECT sports', 2],
+      ['SELECT users', 1],
+      ['UPDATE provider_sync_findings', 2],
+      ['UPDATE sport_event_round_match_games', 1],
+      ['UPDATE sport_event_round_match_sides', 1],
+      ['UPDATE sport_event_round_matches', 1],
+      ['UPDATE sport_event_slots', 1],
+      ['UPDATE sport_events', 3],
+      ['UPDATE sport_league_season_competition_slots', 2],
+      ['UPDATE sport_league_season_competitions', 1],
+      ['UPDATE sport_league_season_phases', 1],
+    ]);
+  });
 
   it('cancels the game as the root admin\'s CORRECTION with the note, answering the pool and pick it reaches; the same status again is refused 409, a played status 422, and no note 422', async () => {
     const { enter, statusOf, overrides } = await cancellableWeek();

@@ -63,6 +63,9 @@ async function cleanup(): Promise<void> {
     .map((row) => row.participantId);
   if (eventIds.length) {
     await unlinkContestsFromSportEvents(db, eventIds);
+    // A synced game's call-off is a root admin's override on it, which its Game's delete refuses
+    // to lose silently (RESTRICT): the overrides go first, their findings with them.
+    await db.adminOverride.deleteMany({ where: { OR: [{ sportEventId: { in: eventIds } }, { game: { sportEventId: { in: eventIds } } }] } });
     await db.sportEventRoundMatch.deleteMany({ where: { sportEventId: { in: eventIds } } });
     await db.sportEventParticipantStanding.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
     await db.sportEventSlotParticipantValuation.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
@@ -222,6 +225,33 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
     }
     expect(expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId } })).data).matches.map((match) => match.status))
       .toEqual([MatchStatus.CANCELLED, MatchStatus.CANCELLED, MatchStatus.CANCELLED, MatchStatus.CANCELLED]);
+  });
+
+  it('calls off every game of the NFL\'s 2025 week 1 one by one on its own lifecycle, the last ending its Season slot and the week, each within the route\'s query ceiling (#3830)', async () => {
+    const admin = await buildRegisteredUser({ displayName: 'Week Off Caller' });
+    await promoteToRootAdmin(admin);
+    const a = admin.client;
+    const { league, set } = await committedEventLeague(getFunctionalPrisma(), {
+      setFolder: 'american-football-2025-nfl-weeks/nfl', eventExternalId: 'nfl-2025-week-1', slotKeys: ['WEEK_1'], name: `NFL Off ${RUN}`,
+    });
+    await sendCommittedSet(a, set, 'BEFORE_PLAY');
+    const eventId = await loadedEventId(a, league, 'nfl-2025-week-1');
+    created.sportEventIds.add(eventId);
+    await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, eventId), body: {} });
+    await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) });
+    expect((await releaseEvent({ throwOnError: false, client: a, path: { eventId } })).error).toBeUndefined();
+    const games = expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId } })).data).matches;
+    expect(games).toHaveLength(16);
+
+    // The event keeps its own lifecycle, so the last call-off moves the Season slot and the week in
+    // the same request: the route's costliest path the suite walks, which its query ceiling is
+    // measured on. The suite's per-request check against that ceiling is the assertion.
+    for (const match of [...games].sort((left, right) => left.matchNumber - right.matchNumber)) {
+      const gameId = expectDefined(match.games.find((each) => each.gameNumber === 1), `game ${String(match.matchNumber)}'s Game 1`).id;
+      const called = await enterGameStatus({ throwOnError: false, client: a, path: { eventId, gameId }, body: { status: MatchStatus.CANCELLED, note: 'Called off for this week.' } });
+      expect([called.error, called.response?.status]).toEqual([undefined, 200]);
+    }
+    expect((await getEvent({ client: a, path: { eventId } })).data.event.status).toBe('CANCELLED');
   });
 
   it('loads week 1 of the NFL\'s 2025 season from its test data documents, released with its sixteen games played, and completes it', async () => {

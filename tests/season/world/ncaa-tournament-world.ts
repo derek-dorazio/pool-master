@@ -119,11 +119,14 @@ export class NcaaTournamentWorld {
   /** How strong each team plays, by team id: each of its players' stat lines scale with it. */
   private readonly strengths = new Map<number, number>();
 
-  /** `count` teams, in conferences of eight, served as its vendor `dialect` serves its league. */
-  constructor(count: number, private readonly dialect: NcaaVendorDialect = NCAAB_VENDOR) {
+  /**
+   * `count` teams, served as its vendor `dialect` serves its league, each in the vendor conference
+   * `conferenceOf` gives by its place in the list: by default, conferences of eight.
+   */
+  constructor(count: number, private readonly dialect: NcaaVendorDialect = NCAAB_VENDOR, conferenceOf: (index: number) => number = (index) => 1 + Math.floor(index / 8)) {
     this.teams = Array.from({ length: count }, (_, index) => ({
       id: 4001 + index,
-      conference_id: 1 + Math.floor(index / 8),
+      conference_id: conferenceOf(index),
       name: `Hoopers ${String(index + 1)}`,
       full_name: `College ${String(index + 1)} Hoopers`,
       abbreviation: `CH${String(index + 1)}`,
@@ -152,8 +155,8 @@ export class NcaaTournamentWorld {
     return team;
   }
 
-  /** Adds a bracket game of the round, its sides as the bracket stands (a side still to be decided names no team). */
-  schedule(season: number, round: number, region: NcaaRegion | null, home: NcaaSide, away: NcaaSide, at: Date): NcaaGameRow {
+  /** Adds a bracket game of the round, its sides as the bracket stands (a side still to be decided names no team); a game of no round (a conference tournament's) the games list alone holds. */
+  schedule(season: number, round: number | null, region: NcaaRegion | null, home: NcaaSide, away: NcaaSide, at: Date): NcaaGameRow {
     const game: NcaaGameRow = { id: this.nextGameId++, season, round, region, at, home, away, state: 'scheduled', homeScore: 0, awayScore: 0 };
     this.games.push(game);
     return game;

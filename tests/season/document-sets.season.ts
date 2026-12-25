@@ -1,6 +1,6 @@
 /**
- * Golf fed by the committed test data sets (test code, #3291 S1): the PGA TOUR's and the LPGA
- * Tour's last-season document sets, sent as they are by the sender in
+ * Golf fed by a committed test data set (test code, #3291 S1): the PGA TOUR's last-season document
+ * set (the LPGA Tour's is the same shape, loaded by `every-set.season.ts`, #3864), sent as it is by the sender in
  * `@poolmaster/test-data-documents`, with no document written here and no vendor. Each set's
  * league takes its syncs from the test data provider's league the set names, its events and fields
  * come in as the set's documents, moved by whole weeks to start ahead, and a run with nothing due
@@ -95,11 +95,11 @@ async function leagueFor(set: DocumentSet, year: number): Promise<SyncedLeague> 
   return league;
 }
 
-test('the PGA TOUR\'s and the LPGA Tour\'s committed test data sets load through the sender with their dates moved by whole weeks, a run with nothing due sends nothing, and contests on the first tournament go live by their own lock once its documents say it has started and settle from its scores', async () => {
+test('the PGA TOUR\'s committed test data set loads through the sender with its dates moved by whole weeks, a run with nothing due sends nothing, and contests on the first tournament go live by their own lock once its documents say it has started and settle from its scores', async () => {
   const started = await SeasonRun.start([], () => ({}));
   run = started;
   const year = await championshipYearOfItsOwn(started.admin);
-  const sets = ['pga', 'lpga'].map((folder) => readDocumentSet(join(SETS, folder)));
+  const sets = ['pga'].map((folder) => readDocumentSet(join(SETS, folder)));
   const cast = await seasonCast(started, 'Season Suite Test Data Sets');
   const startedAt = Date.now();
   const sendAt = (set: DocumentSet, at: number) => sendDocumentSet(set, { client: started.admin, now: () => new Date(at), firstStartAfterMs: SCHEDULE_AHEAD_MS });
@@ -180,6 +180,6 @@ test('the PGA TOUR\'s and the LPGA Tour\'s committed test data sets load through
     expect(await openFindings(run.admin)).toEqual([]);
   }
 
-  // Nothing was read from a vendor: every fact of both leagues came in as a document.
+  // Nothing was read from a vendor: every fact of the league came in as a document.
   expect([run.vendor.unscripted, run.vendor.violations, run.vendor.failures]).toEqual([[], [], []]);
 });
