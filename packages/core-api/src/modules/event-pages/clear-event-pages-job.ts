@@ -10,26 +10,36 @@
  * The job is written with the change's unit of work, so a change that commits always has its clear,
  * and its one dedupe key holds one job waiting at most, so a sync that changes 300 events queues
  * one. It runs as a fetch with no unit of work open (the call leaves the process) and awaits the
- * CDN's answer to both of its rounds, the second once every API task's own page copy has run out
- * (audit E1): a refused or lost clear throws, and the runner tries it again. A clear run twice
+ * CDN's answer: a refused or lost clear throws, and the runner tries it again. A clear run twice
  * clears the pages twice and changes nothing else.
+ *
+ * It clears in two rounds (audit E1). Each API task keeps its own copy of a page's reads for
+ * `PUBLIC_READ_CACHE_TTL_MS`, so a visitor's refill after the first round can be served from a copy
+ * made before the change, and the CDN would keep that for the hour. So the first round's run answers
+ * the settled round as its own next run, queued `CDN_INVALIDATION_SETTLE_MS` later with the first
+ * round's outcome: no job worker waits out the settle. The settled round has no dedupe key, so a
+ * later first round always gets a settled round of its own after it, and a settled round queues
+ * nothing more.
  */
 
 import { z } from 'zod';
 import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import type { CdnInvalidator } from '../../core/cdn-invalidator';
+import { CDN_INVALIDATION_SETTLE_MS, type CdnInvalidator } from '../../core/cdn-invalidator';
+import type { Clock } from '../../core/clock';
 import { PublicReadPath } from '../../core/public-cache';
+import { QueuesJobs } from '../background-jobs/background-job-outcome';
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { FetchThenWrite } from '../background-jobs/background-job-runner';
 import { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 
-export const ClearEventPagesJobPayloadSchema = z.object({});
+/** Which round of the clear a run is: a change queues the first; the settled one is its next run (audit E1). */
+export const ClearEventPagesJobPayloadSchema = z.object({ round: z.enum(['FIRST', 'SETTLED']) });
 type ClearEventPagesJobPayload = z.infer<typeof ClearEventPagesJobPayloadSchema>;
 
 /** The one clear: every page, so its key holds one waiting however many changes asked for it. */
 function clearEventPagesJob(jobs: JobRequests): BackgroundJobRequest {
-  return jobs.request(BackgroundJobType.CLEAR_EVENT_PAGES, {}, { dedupeKey: BackgroundJobType.CLEAR_EVENT_PAGES });
+  return jobs.request(BackgroundJobType.CLEAR_EVENT_PAGES, { round: 'FIRST' }, { dedupeKey: BackgroundJobType.CLEAR_EVENT_PAGES });
 }
 
 /**
@@ -77,12 +87,24 @@ export const CLEAR_EVENT_PAGES_ON = {
   [DomainEventType.SPORT_EVENT_DELETED]: clearEventPagesOn('clear-event-pages-on-event-deleted'),
 } as const satisfies { [T in EventPagesRead]: DomainEventHandler<T> };
 
-/** The job's handler: one awaited clear of the pages, then nothing to write. */
-export function clearEventPagesJobHandler(cdn: Pick<CdnInvalidator, 'invalidateNow'>): FetchThenWrite<ClearEventPagesJobPayload> {
+/**
+ * The job's handler: one awaited clear of the pages, then nothing to write but, after the first
+ * round, the settled round queued for once every task's own copy has run out.
+ */
+export function clearEventPagesJobHandler(
+  cdn: Pick<CdnInvalidator, 'invalidateNow'>,
+  jobs: JobRequests,
+  now: Clock,
+): FetchThenWrite<ClearEventPagesJobPayload> {
   return {
-    fetch: async () => {
+    fetch: async ({ round }) => {
       await cdn.invalidateNow([PublicReadPath.EVENT_PAGES]);
-      return () => Promise.resolve({ changedCount: 1 });
+      if (round === 'SETTLED') return () => Promise.resolve({ changedCount: 1 });
+      const settled = jobs.request(BackgroundJobType.CLEAR_EVENT_PAGES, { round: 'SETTLED' }, {
+        runAt: new Date(now().getTime() + CDN_INVALIDATION_SETTLE_MS),
+        dedupeKey: null,
+      });
+      return () => Promise.resolve(new QueuesJobs([settled], () => ({ changedCount: 1 })));
     },
   };
 }

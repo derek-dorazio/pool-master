@@ -29,10 +29,9 @@ export interface CdnInvalidator {
   /** Clears these public reads at the CDN, soon; returns at once. */
   invalidate(paths: readonly PublicReadPath[]): void;
   /**
-   * Clears these public reads at the CDN now, and again once every API task's own copy has run
-   * out, and answers once the CDN has taken both; throws when it refuses either or cannot be
-   * reached, so the job that asked (`CLEAR_EVENT_PAGES`, #3884) is tried again. Made with no unit of
-   * work open.
+   * Clears these public reads at the CDN now, and answers once the CDN has taken it; throws when it
+   * refuses or cannot be reached, so the job that asked (`CLEAR_EVENT_PAGES`, #3884) is tried again.
+   * Made with no unit of work open. The job asks again once every API task's own copy has run out.
    */
   invalidateNow(paths: readonly PublicReadPath[]): Promise<void>;
 }
@@ -112,20 +111,13 @@ export class CloudFrontInvalidator implements CdnInvalidator {
   }
 
   /**
-   * Two CreateInvalidations, each awaited (#3884): one now, and the settled one `settleMs` later. Each
-   * API task keeps its own copy of a public read for `PUBLIC_READ_CACHE_TTL_MS` (the event pages'
-   * read caches among them), so a visitor's refill after the first round can be served from a copy
-   * made before the change, and the CDN would keep it for the hour; the settled round clears that
-   * refill (audit E1). A refusal or a lost call of either throws for the job to retry, and the
-   * job's lease outlasts the wait.
+   * One CreateInvalidation, awaited (#3884): a refusal or a lost call throws for the job to retry.
+   * Its settled round is the job's own next run, queued `CDN_INVALIDATION_SETTLE_MS` later, so no
+   * job worker waits out the settle (audit E1).
    */
   async invalidateNow(paths: readonly PublicReadPath[]): Promise<void> {
-    const sorted = [...paths].sort();
-    await this.createInvalidation(sorted);
-    this.options.logger.info({ action: 'cdn.invalidate.sent', data: { paths, round: 'now' } }, 'Invalidated public reads at CloudFront');
-    await new Promise<void>((settled) => { setTimeout(settled, this.settleMs).unref(); });
-    await this.createInvalidation(sorted);
-    this.options.logger.info({ action: 'cdn.invalidate.sent', data: { paths, round: 'settled' } }, 'Invalidated public reads at CloudFront');
+    await this.createInvalidation([...paths].sort());
+    this.options.logger.info({ action: 'cdn.invalidate.sent', data: { paths } }, 'Invalidated public reads at CloudFront');
   }
 
   private createInvalidation(paths: string[]): Promise<unknown> {

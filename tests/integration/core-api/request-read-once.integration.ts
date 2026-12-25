@@ -585,7 +585,7 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
       // The completed slot can be the last one a cup waits on (#2036).
       { type: 'CROWN_DUE_CUPS', payload: { of: 'SEASON_SLOT', sportLeagueId: expect.any(String), seasonSlotId: expect.any(String) } },
       // The slot's and the event's status moves each queue the event pages' clear, one waiting by its key (#3884).
-      { type: 'CLEAR_EVENT_PAGES', payload: {} },
+      { type: 'CLEAR_EVENT_PAGES', payload: { round: 'FIRST' } },
     ]);
 
     const { statements: jobStatements } = await recordStatements(() => drainBackgroundJobs());

@@ -124,7 +124,7 @@ const LIVE_STANDINGS = {
   dedupeKey: 'SPORT_EVENT_LIVE_STANDINGS:sport-event-1',
 };
 /** The event pages' one waiting clear (#3884). */
-const EVENT_PAGES_CLEAR: unknown = expect.objectContaining({ type: BackgroundJobType.CLEAR_EVENT_PAGES, payload: {}, dedupeKey: BackgroundJobType.CLEAR_EVENT_PAGES });
+const EVENT_PAGES_CLEAR: unknown = expect.objectContaining({ type: BackgroundJobType.CLEAR_EVENT_PAGES, payload: { round: 'FIRST' }, dedupeKey: BackgroundJobType.CLEAR_EVENT_PAGES });
 
 describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () => {
   it('is pinned: adding, removing or reordering a follow-up changes this list, so it shows in review', () => {
@@ -544,7 +544,7 @@ describe('Rescheduled slot handlers (#2689)', () => {
     expect((await events.collectAll([moved, moved])).jobs.map((job) => [job.type, job.payload, job.dedupeKey])).toEqual([
       [BackgroundJobType.ACTIVATE_EVENT_CONTESTS, { sportEventId: 'event-1' }, 'ACTIVATE_EVENT_CONTESTS:event-1'],
       [BackgroundJobType.RECHECK_EVENT_REMINDERS, { sportEventId: 'event-1' }, 'RECHECK_EVENT_REMINDERS:event-1'],
-      [BackgroundJobType.CLEAR_EVENT_PAGES, {}, BackgroundJobType.CLEAR_EVENT_PAGES],
+      [BackgroundJobType.CLEAR_EVENT_PAGES, { round: 'FIRST' }, BackgroundJobType.CLEAR_EVENT_PAGES],
     ]);
   });
 
@@ -1226,9 +1226,9 @@ describe('The event pages\' clear, one handler over the changes the pages show (
 
     for (const event of shown) {
       const clears = clearsOf((await events.collect(event)).jobs);
-      expect([event.type, clears.map((job) => [job.payload, job.dedupeKey])]).toEqual([event.type, [[{}, BackgroundJobType.CLEAR_EVENT_PAGES]]]);
+      expect([event.type, clears.map((job) => [job.payload, job.dedupeKey])]).toEqual([event.type, [[{ round: 'FIRST' }, BackgroundJobType.CLEAR_EVENT_PAGES]]]);
     }
-    expect(clearsOf((await events.collectResults(shownByResults)).jobs).map((job) => [job.payload, job.dedupeKey])).toEqual([[{}, BackgroundJobType.CLEAR_EVENT_PAGES]]);
+    expect(clearsOf((await events.collectResults(shownByResults)).jobs).map((job) => [job.payload, job.dedupeKey])).toEqual([[{ round: 'FIRST' }, BackgroundJobType.CLEAR_EVENT_PAGES]]);
   });
 
   it('queues no clear for a change no page shows, such as a contest\'s status or an entry\'s week', async () => {

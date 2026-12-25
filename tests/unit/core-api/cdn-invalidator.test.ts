@@ -191,33 +191,14 @@ describe('CloudFrontInvalidator', () => {
 });
 
 describe('CloudFrontInvalidator.invalidateNow, the event pages\' clear job\'s awaited call (#3884)', () => {
-  it('sends the invalidation at once with no batching wait, sends it again once every API task\'s own copy has run out, and resolves only after CloudFront took both (audit E1)', async () => {
+  it('sends the invalidation at once with no batching wait and no settle wait, and resolves once CloudFront took it: the job queues its settled round itself (audit E1)', async () => {
     const client = new RecordingCloudFront();
-    const cdn = invalidator(client);
-    let answered = false;
 
-    const cleared = cdn.invalidateNow([PublicReadPath.EVENT_PAGES]).then(() => { answered = true; });
-    await jest.advanceTimersByTimeAsync(0);
-    // The first round goes out with no wait; a task may still hold a copy made before the change.
-    expect([client.paths(), answered]).toEqual([[[PublicReadPath.EVENT_PAGES]], false]);
+    await invalidator(client).invalidateNow([PublicReadPath.EVENT_PAGES]);
+
+    expect(client.paths()).toEqual([[PublicReadPath.EVENT_PAGES]]);
     await jest.advanceTimersByTimeAsync(35_000);
-    await cleared;
-
-    // A refill a task served from its old copy in the meantime is cleared by the settled round.
-    expect([client.paths(), answered]).toEqual([[[PublicReadPath.EVENT_PAGES], [PublicReadPath.EVENT_PAGES]], true]);
-  });
-
-  it('rejects when CloudFront refuses the settled round, so the job is tried again', async () => {
-    const client = new RecordingCloudFront();
-    const cdn = invalidator(client);
-
-    const cleared = cdn.invalidateNow([PublicReadPath.EVENT_PAGES]);
-    const refused = expect(cleared).rejects.toThrow('too many invalidations');
-    await jest.advanceTimersByTimeAsync(0);
-    client.failWith = tooManyInProgress();
-    await jest.advanceTimersByTimeAsync(35_000);
-
-    await refused;
+    expect(client.paths()).toEqual([[PublicReadPath.EVENT_PAGES]]);
   });
 
   it('rejects when CloudFront refuses the invalidation, so the job that asked fails and its runner tries it again', async () => {
