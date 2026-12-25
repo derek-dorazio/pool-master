@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import { CLUTCH_CARD_ROSTER_SYNC, CLUTCH_CARD_STATS_SYNC, ContestType, changeTakesClutchCardAway, offeredTemplates, offersClutchCard, playerPickLeagueIds } from '@poolmaster/shared/domain';
+import { CLUTCH_CARD_STATS_SYNC, ContestType, ProviderSyncKind, changeTakesClutchCardAway, offeredTemplates, offersClutchCard, playerPickLeagueIds } from '@poolmaster/shared/domain';
 
 // Which leagues offer the Clutch Card (#2030, #3878), and which templates the create flow and the
 // template list offer for it.
@@ -13,7 +13,7 @@ function leagueOf(profiles: Profiles, { listsPlayers = true, hasPlayerStats = tr
   return {
     ...profiles,
     syncProviders: [
-      ...(listsPlayers === null ? [] : [{ syncKind: CLUTCH_CARD_ROSTER_SYNC, mapping: { providerHasPlayerStats: true, providerLeagueListsPlayers: listsPlayers } }]),
+      ...(listsPlayers === null ? [] : [{ syncKind: ProviderSyncKind.ROSTER, mapping: { providerHasPlayerStats: true, providerLeagueListsPlayers: listsPlayers } }]),
       ...(hasPlayerStats === null ? [] : [{ syncKind: CLUTCH_CARD_STATS_SYNC, mapping: { providerHasPlayerStats: hasPlayerStats, providerLeagueListsPlayers: true } }]),
     ],
   };
@@ -68,7 +68,7 @@ describe('changeTakesClutchCardAway (#3520, #3536)', () => {
 
 describe('changeTakesClutchCardAway, by the providers its syncs read (#3536, #3878)', () => {
   const stats = (providerHasPlayerStats: boolean) => ({ syncKind: CLUTCH_CARD_STATS_SYNC, mapping: { providerHasPlayerStats, providerLeagueListsPlayers: true } });
-  const roster = (providerLeagueListsPlayers: boolean) => ({ syncKind: CLUTCH_CARD_ROSTER_SYNC, mapping: { providerHasPlayerStats: true, providerLeagueListsPlayers } });
+  const roster = (providerLeagueListsPlayers: boolean) => ({ syncKind: ProviderSyncKind.ROSTER, mapping: { providerHasPlayerStats: true, providerLeagueListsPlayers } });
 
   it('takes it away when the box scores provider after the change sends no player stats, or there is none', () => {
     expect([
@@ -80,7 +80,7 @@ describe('changeTakesClutchCardAway, by the providers its syncs read (#3536, #38
   it('takes it away when the roster sync after the change reads a provider league that lists no players, or none', () => {
     expect([
       changeTakesClutchCardAway(leagueOf(OFFERING), { syncs: [roster(false)] }),
-      changeTakesClutchCardAway(leagueOf(OFFERING), { syncs: [{ syncKind: CLUTCH_CARD_ROSTER_SYNC, mapping: null }] }),
+      changeTakesClutchCardAway(leagueOf(OFFERING), { syncs: [{ syncKind: ProviderSyncKind.ROSTER, mapping: null }] }),
     ]).toEqual([true, true]);
   });
 

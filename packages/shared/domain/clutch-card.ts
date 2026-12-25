@@ -7,7 +7,7 @@ import { syncProviderOf, type SportLeague, type SportLeagueProviderMapping, type
 export const CLUTCH_CARD_STATS_SYNC = ProviderSyncKind.BOX_SCORES;
 
 /** The sync whose provider lists the players a Clutch Card picks from (`offersClutchCard`, #3878): the league's roster. */
-export const CLUTCH_CARD_ROSTER_SYNC = ProviderSyncKind.ROSTER;
+const CLUTCH_CARD_ROSTER_SYNC = ProviderSyncKind.ROSTER;
 
 /** The syncs `offersClutchCard` reads: a change of either's provider can take the card away. */
 export const CLUTCH_CARD_SYNCS: readonly ProviderSyncKind[] = [CLUTCH_CARD_ROSTER_SYNC, CLUTCH_CARD_STATS_SYNC];
@@ -49,7 +49,7 @@ export function offersClutchCard(league: ClutchCardLeague): boolean {
 }
 
 /** A change of the provider one of a league's syncs reads: the mapping it reads after (null: none). */
-export interface ClutchCardSyncChange {
+interface ClutchCardSyncChange {
   syncKind: ProviderSyncKind;
   mapping: ClutchCardSyncMapping | null;
 }

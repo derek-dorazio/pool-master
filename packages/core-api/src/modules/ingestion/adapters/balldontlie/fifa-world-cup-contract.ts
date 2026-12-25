@@ -37,7 +37,7 @@ export const fifaTeamListSchema = z.object({
  * `FIFARoster`, one squad entry of an edition (#3878): the player, the nation they play for, and
  * the position code a roster row's position is mapped from, the entry's `position`.
  */
-export const fifaRosterSchema = z.object({
+const fifaRosterSchema = z.object({
   team_id: z.number().int().optional(),
   position: z.string().nullable().optional(),
   player: z.object({
@@ -45,7 +45,6 @@ export const fifaRosterSchema = z.object({
     name: z.string().optional(),
   }).optional(),
 });
-export type FifaRoster = z.infer<typeof fifaRosterSchema>;
 
 export const fifaRosterListSchema = z.object({
   data: z.array(fifaRosterSchema),

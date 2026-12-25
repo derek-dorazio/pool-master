@@ -5,7 +5,6 @@ import {
   soccerMatchListSchema,
   soccerMatchSchema,
   soccerRosterListSchema,
-  soccerRosterSchema,
   soccerTeamListSchema,
   soccerTeamSchema,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/soccer-contract';
@@ -63,7 +62,7 @@ describe('BALLDONTLIE contract of the soccer leagues read by matchweek', () => {
     it.each([
       ['SoccerMatch', soccerMatchSchema],
       ['SoccerTeam', soccerTeamSchema],
-      ['SoccerRoster', soccerRosterSchema],
+      ['SoccerRoster', soccerRosterListSchema.shape.data.element],
       ['Pagination', balldontliePaginationSchema],
     ])('documents every field read from %s with a type, nullability and value set the adapter accepts', (component, adapterSchema) => {
       const ours = z.toJSONSchema(adapterSchema, { io: 'input' }) as Record<string, unknown>;
@@ -88,7 +87,7 @@ describe('BALLDONTLIE contract of the soccer leagues read by matchweek', () => {
   it.each([
     ['SoccerMatch', soccerMatchSchema],
     ['SoccerTeam', soccerTeamSchema],
-    ['SoccerRoster', soccerRosterSchema],
+    ['SoccerRoster', soccerRosterListSchema.shape.data.element],
   ])('finds the Premier League and MLS documents describing every field the shared reader reads from %s the same way', (component, adapterSchema) => {
     expect(readFields('mls', component, adapterSchema)).toEqual(readFields('epl', component, adapterSchema));
   });

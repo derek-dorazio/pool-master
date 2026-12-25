@@ -5,13 +5,13 @@ import {
   fifaMatchListSchema,
   fifaMatchSchema,
   fifaMatchTeamSourceSchema,
+  fifaRosterListSchema,
   fifaSeasonSchema,
   fifaStageSchema,
   fifaStandingListSchema,
   fifaStandingSchema,
   fifaTeamListSchema,
   fifaTeamSchema,
-  fifaRosterSchema,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/fifa-world-cup-contract';
 import { contractGapsAgainst } from '../../../support/balldontlie-contract-gaps';
 import { describeErrors, loadVendorSpec, readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
@@ -53,7 +53,7 @@ describe('BALLDONTLIE FIFA World Cup contract', () => {
   it.each([
     ['FIFAMatch', fifaMatchSchema],
     ['FIFATeam', fifaTeamSchema],
-    ['FIFARoster', fifaRosterSchema],
+    ['FIFARoster', fifaRosterListSchema.shape.data.element],
     ['FIFASeason', fifaSeasonSchema],
     ['FIFAGroup', fifaGroupSchema],
     ['FIFAStage', fifaStageSchema],

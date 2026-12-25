@@ -63,13 +63,12 @@ const soccerPlayerSchema = z.object({
  * position is mapped from is `position_abbreviation`, and a player the team no longer lists as
  * active is `is_active` false.
  */
-export const soccerRosterSchema = z.object({
+const soccerRosterSchema = z.object({
   team_id: z.number().int().optional(),
   player: soccerPlayerSchema.optional(),
   position_abbreviation: z.string().nullable().optional(),
   is_active: z.boolean().optional(),
 });
-export type SoccerRoster = z.infer<typeof soccerRosterSchema>;
 
 /** One team's roster: a single list, with no pages. */
 export const soccerRosterListSchema = z.object({

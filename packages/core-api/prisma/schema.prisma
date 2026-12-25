@@ -5911,9 +5911,10 @@ model ProviderLeague {
   /// documents are loaded, which takes ROSTER documents. Definitive for whether a roster sync
   /// from it can find players: a Clutch Card is offered only where the league's roster sync reads
   /// a provider league that lists players (`offersClutchCard`). Selecting a provider league for
-  /// the roster sync does not make it list players.
-  /// Source: MIGRATION (feed leagues; a test over the adapter's league table keeps it true) |
-  /// API (a league added to a provider whose documents are loaded). Write: ONCE.
+  /// the roster sync does not make it list players. A feed's leagues are set by migration, and a
+  /// test over the adapter's league table keeps them true; a league added to a provider whose
+  /// documents are loaded is made listing them.
+  /// Source: MIGRATION | ADMIN (Providers page, a league added). Write: ONCE.
   listsPlayers             Boolean                       @default(false) @map("lists_players")
   /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
   isEnabled                Boolean                       @default(true) @map("is_enabled")
