@@ -5,6 +5,7 @@
  */
 import { listEvents, listSportLeagues, type Client } from '@poolmaster/contract/sdk';
 import { loadedOffsetOf, playedThrough, readCommittedSet, sendDocumentSet, SendOutcome, WEEK_MS, type DocumentSet, type PlayStep } from '@poolmaster/test-data-documents';
+import { oneEventOfSet } from '@poolmaster/test-data-documents/part-of-set';
 import { SportEventStatus } from '@poolmaster/contract';
 import { zProviderDocument } from '@poolmaster/contract/sdk/schemas';
 import { PrismaClient } from '@prisma/client';
@@ -18,14 +19,17 @@ const TAKEN = new Set<string>([SendOutcome.LOADED, SendOutcome.UNCHANGED, SendOu
 /**
  * Sends the committed set in `folder` as the QA load sends it, its events starting ahead: each is a
  * draft with its field. Answers the set, its sport league's id, the ids of the league's events and
- * the id of each event by the id its documents name it.
+ * the id of each event by the id its documents name it. With `onlyEvent`, the set narrowed to that
+ * one event (`oneEventOfSet`) is sent instead: a part of a set, which another row plays to its end,
+ * so playing it is not checked as the set's end.
  */
-export async function loadCommittedSet(admin: Client, folder: string): Promise<{ committed: DocumentSet; sportLeagueId: string; eventIds: string[]; eventIdOf: (externalId: string) => string }> {
-  const committed = readCommittedSet(folder);
+export async function loadCommittedSet(admin: Client, folder: string, { onlyEvent }: { onlyEvent?: string } = {}): Promise<{ committed: DocumentSet; sportLeagueId: string; eventIds: string[]; eventIdOf: (externalId: string) => string }> {
+  const whole = readCommittedSet(folder);
+  const committed = onlyEvent === undefined ? whole : oneEventOfSet(whole, onlyEvent);
   const { sportLeagues } = await must(listSportLeagues({ client: admin }), 'List the sport leagues');
   const league = sportLeagues.find((each) => each.urlSegment === committed.manifest.sportLeagueUrlSegment);
   if (league === undefined) throw new Error(`The reference data has no league at ${committed.manifest.sportLeagueUrlSegment}`);
-  loaded.set(committed, { folder, sportLeagueId: league.id });
+  if (onlyEvent === undefined) loaded.set(committed, { folder, sportLeagueId: league.id });
   await sendDocumentSet(committed, { client: admin, now: () => new Date(), firstStartAfterMs: SCHEDULE_AHEAD_MS });
   const { events } = await must(listEvents({ client: admin, query: { sportLeagueId: league.id } }), 'List the league\'s events');
   return {

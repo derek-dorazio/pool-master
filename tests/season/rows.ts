@@ -237,6 +237,10 @@ export const ROWS: Readonly<Record<string, RowPlays>> = {
       { league: 'mls', templateKey: 'mls-random-draw-straight-up' },
       { league: 'mls', templateKey: 'mls-tiered-pick-3' },
     ],
+    sets: [
+      { folder: 'basketball-2026-nba-playoffs/nba' },
+      { folder: 'soccer-2025-mls/mls' },
+    ],
   },
   'playoff-pools-college-basketball.season.ts': {
     setups: [
@@ -274,7 +278,6 @@ export const ROWS: Readonly<Record<string, RowPlays>> = {
     sets: [
       { folder: 'american-football-2025-cfp/ncaamf' },
       { folder: 'american-football-2026-nfl-playoffs/nfl' },
-      { folder: 'soccer-2025-mls/mls' },
       { folder: 'soccer-2025-nwsl-playoffs/nwsl' },
     ],
   },
