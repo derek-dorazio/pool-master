@@ -45,7 +45,14 @@ afterAll(async () => {
 });
 beforeEach(() => cleanupTestData());
 
-const KICKOFF = new Date('2027-01-10T18:00:00.000Z');
+// The week kicks off a month from the run at 18:00 UTC, so its start is still ahead whatever the
+// date, and every other moment here is told from it.
+const KICKOFF = (() => {
+  const day = new Date(Date.now() + 30 * 24 * 60 * 60_000);
+  return new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), 18));
+})();
+/** `minutes` after the kickoff (before it, when negative). */
+const afterKickoff = (minutes: number) => new Date(KICKOFF.getTime() + minutes * 60_000);
 
 /** A football week of `games` single games in one slot, scheduled unless `status` says otherwise, its lifecycle automatic. */
 async function week(games: number, status: 'SCHEDULED' | 'DRAFT' = 'SCHEDULED', options: { testSlot?: boolean } = {}) {
@@ -60,7 +67,7 @@ async function week(games: number, status: 'SCHEDULED' | 'DRAFT' = 'SCHEDULED', 
   });
   const event = await asWriteRoute(async () => createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
     sportLeagueId: sportLeague.id,
-    sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2027),
+    sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, KICKOFF.getUTCFullYear()),
     name: 'Week 18',
     startDate: KICKOFF,
     status,
@@ -262,7 +269,7 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     const { id: nextWeek } = await prisma.sportLeagueCompetitionSlot.create({ data: { ...definition, key: `UNPLAYED_${randomUUID().replaceAll('-', '_').toUpperCase()}` }, select: { id: true } });
     const { id: unplayed, startsAt } = await prisma.sportLeagueSeasonCompetitionSlot.create({ data: { ...row, sportLeagueCompetitionSlotId: nextWeek, isTestData: true, label: uniqueTestSlotLabel() }, select: { id: true, startsAt: true } });
 
-    const moved = await new PrismaSlotStatusRepository(getAppPrisma()).moveStatus(unplayed, { from: [SeasonSlotStatus.SCHEDULED], to: SeasonSlotStatus.IN_PROGRESS, movedAt: new Date('2027-01-01T00:00:00.000Z'), startsNow: new Date('2027-01-01T00:00:00.000Z') }, []);
+    const moved = await new PrismaSlotStatusRepository(getAppPrisma()).moveStatus(unplayed, { from: [SeasonSlotStatus.SCHEDULED], to: SeasonSlotStatus.IN_PROGRESS, movedAt: afterKickoff(-(9 * 24 + 18) * 60), startsNow: afterKickoff(-(9 * 24 + 18) * 60) }, []);
 
     expect(moved).toBe(true);
     expect(await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: unplayed }, select: { status: true, startsAt: true } })).toEqual({ status: SeasonSlotStatus.IN_PROGRESS, startsAt });
@@ -373,7 +380,7 @@ describe('the one writer of each slot, Match and Game status (#3160)', () => {
       const mine = await week(1);
       const other = await week(1);
       const [mineFinding, otherFinding] = [await openNotSettled(mine), await openNotSettled(other)];
-      const movedAt = new Date('2027-01-11T02:00:00.000Z');
+      const movedAt = afterKickoff(8 * 60);
 
       await getAppPrisma().$transaction((tx) => moveSeasonSlotStatus(tx, [mine.seasonSlotId], complete, movedAt));
 
@@ -455,7 +462,7 @@ describe('the one writer of each slot, Match and Game status (#3160)', () => {
   it('[leaves-others] moveGameStatus moves its own Game with its completion time, keeping the time when none is given, leaving the event\'s other Game', async () => {
     const { matchIds } = await week(2);
     const [mine, neighbour] = (await gamesOf(matchIds)).map((game) => game.id);
-    const completedAt = new Date('2027-01-10T21:00:00.000Z');
+    const completedAt = afterKickoff(3 * 60);
     const mineId = expectDefined(mine, 'game');
 
     await getAppPrisma().$transaction((tx) => moveGameStatus(tx, [mineId], { from: [MatchStatus.SCHEDULED], to: MatchStatus.COMPLETED }, null, completedAt));
@@ -470,25 +477,25 @@ describe('the one writer of each slot, Match and Game status (#3160)', () => {
     const { matchIds } = await week(2);
     const [mine, neighbour] = (await gamesOf(matchIds)).map((game) => game.id);
     const gameId = expectDefined(mine, 'game');
-    const started = new Date('2027-01-10T20:00:00.000Z');
+    const started = afterKickoff(2 * 60);
     const move = (to: MatchStatus, at: Date | null, completedAt?: Date | null) => getAppPrisma().$transaction((tx) => moveGameStatus(tx, [gameId], matchStatusMoveTo(to), at, completedAt));
     const playStartedAt = async () => (await getPrisma().sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: gameId }, select: { playStartedAt: true } })).playStartedAt;
     const seen: Array<Date | null> = [];
 
     await move(MatchStatus.IN_PROGRESS, started);
     seen.push(await playStartedAt());
-    await move(MatchStatus.IN_PROGRESS, new Date('2027-01-10T20:05:00.000Z'));
+    await move(MatchStatus.IN_PROGRESS, afterKickoff(2 * 60 + 5));
     seen.push(await playStartedAt());
-    await move(MatchStatus.COMPLETED, null, new Date('2027-01-10T23:00:00.000Z'));
+    await move(MatchStatus.COMPLETED, null, afterKickoff(5 * 60));
     seen.push(await playStartedAt());
     await move(MatchStatus.SCHEDULED, null, null);
     seen.push(await playStartedAt());
-    await move(MatchStatus.IN_PROGRESS, new Date('2027-01-11T01:00:00.000Z'));
+    await move(MatchStatus.IN_PROGRESS, afterKickoff(7 * 60));
     seen.push(await playStartedAt());
     await move(MatchStatus.POSTPONED, null);
     seen.push(await playStartedAt());
 
-    expect(seen).toEqual([started, started, started, null, new Date('2027-01-11T01:00:00.000Z'), null]);
+    expect(seen).toEqual([started, started, started, null, afterKickoff(7 * 60), null]);
     expect((await getPrisma().sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: expectDefined(neighbour, 'game') }, select: { status: true, playStartedAt: true } }))).toEqual({ status: MatchStatus.SCHEDULED, playStartedAt: null });
   });
 
@@ -526,7 +533,7 @@ describe('the one writer of each slot, Match and Game status (#3160)', () => {
   });
 
   // #3223: a tabled model's other columns are written only through its owner's column writers.
-  const LATER = new Date('2027-01-11T18:00:00.000Z');
+  const LATER = afterKickoff(24 * 60);
 
   it('[leaves-others] updateMatchesWhere writes the other columns of every Match its filter matches, leaving their status and another event\'s Matches', async () => {
     const mine = await week(2);
