@@ -77,7 +77,7 @@ export async function playCommittedSet(admin: Client, committed: DocumentSet, mo
     if (unfinished.length > 0) throw new Error(`Playing ${set.folder} to its end left events unfinished: ${unfinished.map((event) => `${event.name ?? event.id} ${event.status}`).join(', ')}`);
     const allowed = leftOpenBy(set.folder);
     const left = (await openFindings(admin)).filter((finding) => finding.sportLeague.id === set.sportLeagueId && finding.kind !== allowed);
-    if (left.length > 0) throw new Error(`Playing ${set.folder} to its end left findings open: ${left.map((finding) => finding.kind).join(', ')}`);
+    if (left.length > 0) throw new Error(`Playing ${set.folder} to its end left findings open: ${left.map((finding) => `${finding.kind} (${finding.providerValue ?? finding.sportEvent?.name ?? 'league'})`).join(', ')}`);
     notePlayedToEnd(set.folder);
   }
   return steps;
