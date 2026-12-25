@@ -10,7 +10,6 @@ import { MatchResultService, type MatchResultServiceDeps, describeScoreProblem, 
 import { bracketInput, homeAwayOf, homeAwayResult, legacyMatch, MatchSide, placeTeam, type HomeAwayResultRequest } from '../../support/match-sides';
 import { InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_SCOPE_LOCKS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { expectDefined } from '../../support/expect-defined';
-import { eventPagesClearJob } from '../../support/event-pages-jobs';
 import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
 import { eventContestsActivationJob, remindersRecheckJob } from '../../support/slot-tiebreaker-jobs';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
@@ -91,6 +90,11 @@ class HomeAwayResults {
 
   async recordResult(sportEventId: string, place: MatchPlace, result: HomeAwayResultRequest) {
     return (await recordFinal(this.service, sportEventId, place, homeAwayResult(result), FED_FACTS)).map(homeAwayOf);
+  }
+
+  /** What the feed's result reports writing, for the score publisher's derivation (#3913). */
+  async resultWrote(sportEventId: string, place: MatchPlace, result: HomeAwayResultRequest) {
+    return (await this.service.recordResults(sportEventId, [{ place, resultOn: () => ({ input: homeAwayResult(result), facts: FED_FACTS }) }])).wrote;
   }
 
   /** A root admin's status of the match's Game 1 (#3284): cancelled unless another is named. */
@@ -298,6 +302,22 @@ describe('MatchResultService.recordResult', () => {
 
     expect(bracket.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 }))).toMatchObject({ status: MatchStatus.COMPLETED, winnerSide: MatchSide.AWAY, homeScore: 70, awayScore: 80 });
     expect(bracket.find((match) => isAtPlace(match, { roundNumber: 2, matchNumber: 1 }))).toMatchObject({ homeSportEventParticipantId: vermont.id, awaySportEventParticipantId: null });
+  });
+
+  it('reports a later side filled for a result that sends its winner on, none for the same result again, and none for a final that sends nobody on (#3913)', async () => {
+    const { service, event } = await setup();
+    const semifinal = { roundNumber: 1, matchNumber: 1 };
+
+    const first = await service.resultWrote(event.id, semifinal, awayWins);
+    const again = await service.resultWrote(event.id, semifinal, awayWins);
+    await service.recordResult(event.id, { roundNumber: 1, matchNumber: 2 }, awayWins);
+    const final = await service.resultWrote(event.id, { roundNumber: 2, matchNumber: 1 }, awayWins);
+
+    expect([first, again, final]).toEqual([
+      [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, EventWrite.SIDES_CHANGED],
+      [],
+      [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED],
+    ]);
   });
 
   it('sets the winner\'s side of the next match at the later of its match\'s two sides\' times, never the time of the result, so a past season loaded today keeps its bracket\'s time', async () => {
@@ -890,7 +910,8 @@ describe('MatchResultService.enterGameStatus', () => {
 
     expect(settlement.decided(event.id, 'game-1')).toHaveLength(1);
     expect(applyResult).toHaveBeenCalledWith(expect.objectContaining({ results: [expect.objectContaining({ status: MatchStatus.CANCELLED })], jobs: [settleGameJob(event.id, 'game-1', ADMIN)] }));
-    expect(settlement.eventResults.jobs).toEqual([[ remindersRecheckJob(event.id, ADMIN), eventLiveStandingsJob(event.id, ADMIN), eventPagesClearJob(ADMIN)]]);
+    // The event pages' clear for the cancellation is the derivations' to say (GAMES_CANCELLED, #3913), not the writer's.
+    expect(settlement.eventResults.jobs).toEqual([[ remindersRecheckJob(event.id, ADMIN), eventLiveStandingsJob(event.id, ADMIN)]]);
     expect(settlement.queued).toHaveBeenCalledTimes(2);
   });
 
@@ -1317,7 +1338,8 @@ describe('MatchResultService.saveSideLine', () => {
     // Decided again by the periods saved after its result (the fed result's decision is its batch's to raise, #3113).
     expect(settlement.decided(event.id, 'game-1')).toHaveLength(1);
     expect(saveGamePeriodScores).toHaveBeenLastCalledWith({ ...sidePeriods(2, [7, 3, 7]), source: ADMIN_SOURCE }, [settleGameJob(event.id, 'game-1', ADMIN)]);
-    expect(settlement.eventResults.jobs.at(-1)).toEqual([ remindersRecheckJob(event.id, ADMIN), eventLiveStandingsJob(event.id, ADMIN), eventPagesClearJob(ADMIN)]);
+    // A period saved after the result changes nothing an event page shows: no clear (#3913).
+    expect(settlement.eventResults.jobs.at(-1)).toEqual([ remindersRecheckJob(event.id, ADMIN), eventLiveStandingsJob(event.id, ADMIN)]);
     expect(settlement.queued).toHaveBeenCalledTimes(2);
   });
 
@@ -1786,7 +1808,8 @@ describe('MatchResultService — leaderboard rebuild (#1466)', () => {
     // The result and the cancellation decide their games, so each also settles the game's squares contests.
     expect(context.store.backgroundJobs).toEqual([settleGameJob(context.event.id, 'match-1', FED)]);
     expect(domainEvents.changedSportEventIds).toEqual([]);
-    expect(games.store.backgroundJobs).toEqual([settleGameJob(games.event.id, 'game-1', ADMIN), remindersRecheckJob(games.event.id, ADMIN), eventLiveStandingsJob(games.event.id, ADMIN), eventPagesClearJob(ADMIN)]);
+    // The event pages' clear for the cancellation is the derivations' to say (GAMES_CANCELLED, #3913), not the writer's.
+    expect(games.store.backgroundJobs).toEqual([settleGameJob(games.event.id, 'game-1', ADMIN), remindersRecheckJob(games.event.id, ADMIN), eventLiveStandingsJob(games.event.id, ADMIN)]);
     expect(weekly.domainEvents.changedSportEventIds).toEqual([games.event.id]);
   });
 
