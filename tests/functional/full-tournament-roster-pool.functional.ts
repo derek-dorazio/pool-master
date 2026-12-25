@@ -1,10 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import {
-  addEventParticipants,
   autoAssignEventSlotPrices,
   autoAssignEventSlotTiers,
   createContest,
-  createParticipant,
   enterContest,
   listContestOfferings,
   listEventParticipants,
@@ -175,9 +173,10 @@ describe('SDK Functional: Full-tournament tiered pool', () => {
     const contestId = expectDefined(made.data).contest.id;
     expect((await openContest({ client: c, path: { id: league.id, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
 
-    // A root admin adds a test team the Season does not hold to the released opener's field.
-    const stranger = await createParticipant({ client: pool.admin, body: { sportLeagueId: pool.conference.sportLeagueId, participantType: 'TEAM', name: `Stranger ${RUN}`, isTestData: true } });
-    expect((await addEventParticipants({ client: pool.admin, path: { eventId: pool.eventId }, body: { participantIds: [expectDefined(stranger.data).participant.id] } })).data.added).toBe(1);
+    // A team the Season does not hold joins the released opener's field (set up in the database:
+    // no route adds a row once the field is loaded), so it holds no tier there.
+    const stranger = await db.participant.create({ data: { sportLeagueId: pool.conference.sportLeagueId, participantType: 'TEAM', name: `Stranger ${RUN}`, status: 'ACTIVE', isTestData: true } });
+    await db.sportEventParticipant.create({ data: { sportEventId: pool.eventId, participantId: stranger.id } });
     const field = expectDefined((await listEventParticipants({ client: pool.admin, path: { eventId: pool.eventId } })).data).participants;
     const rowOf = (name: string) => expectDefined(field.find((row) => row.participant.name === `${name} ${RUN}`)).id;
 
