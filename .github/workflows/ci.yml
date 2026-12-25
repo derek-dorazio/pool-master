@@ -1937,6 +1937,9 @@ jobs:
           exit 1
       - run: npm ci
       - uses: ./.github/actions/contract-output
+      # The e2e specs import @poolmaster/contract/sdk, which resolves to the contract's built dist;
+      # shared's project references build it.
+      - run: npm run build --workspace @poolmaster/shared
       # #470: the browser download is cached per Playwright version, and the install script
       # bounds each attempt and retries, so a stalled apt mirror costs minutes, not the job.
       - name: Resolve the Playwright version
