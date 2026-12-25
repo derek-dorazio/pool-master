@@ -3,7 +3,9 @@
  * bracket seats (#2182): SEATS_FILLED is the one seed check a release makes, and no release check
  * counts field rows without a seed. Against the migrated reference data in real Postgres, every
  * competition with a reseeded slot has seat definitions, so no event of one is released without
- * its seeds judged. No mocks.
+ * its seeds judged. No mocks. Only migrations write a slot's pairing and its seat definitions, and
+ * nothing in production works this fact out, so the test states it. If a route ever writes either,
+ * the rule moves into that service's validation in the same PR, and this test calls it.
  */
 import { expect } from '@jest/globals';
 import { SlotPairing } from '@poolmaster/shared/domain';
