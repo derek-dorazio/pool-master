@@ -315,6 +315,8 @@ export const enUS = {
       FIELD_NOT_LOADED: 'Waiting for the field',
       FIELD_NOT_DECIDED: 'Waiting for the games before it to decide its teams',
       BRACKET_NOT_SET: 'Waiting for every team of the bracket',
+      GAMES_NOT_SET: 'Waiting for the games to be set',
+      SPREADS_NOT_SET: 'Waiting for every game\'s spread',
       PICKS_NOT_TIERED: 'Waiting for the players to be put in tiers',
       EVENT_STARTED: 'Already started',
       NO_GAME_LEFT: 'Every game has kicked off',
