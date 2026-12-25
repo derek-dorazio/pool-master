@@ -11,7 +11,7 @@ import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/
 import { SeasonSlotBracketSeatsResponseSchema } from '@poolmaster/shared/dto';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asRootAdminRequest, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { okBody } from '../list-route-seeds';
 import { selectSyncProvider } from '../../support/league-sync';
 
@@ -196,18 +196,18 @@ describe('a root admin seating a World Cup third (10h.3a)', () => {
     await expect(seats.setSeasonSlotSeats(slot.id, [{ seatId: first.id, participantId: third, seedGroupId: null }], 'root-admin'))
       .rejects.toMatchObject({ code: 'BRACKET_SEAT_GROUP_REQUIRED', statusCode: 422 });
 
-    await seats.setSeasonSlotSeats(slot.id, [{ seatId: first.id, participantId: third, seedGroupId: groupId('GROUP_C') }], 'root-admin');
+    await asRootAdminRequest(() => seats.setSeasonSlotSeats(slot.id, [{ seatId: first.id, participantId: third, seedGroupId: groupId('GROUP_C') }], 'root-admin'));
     const view = await seats.seasonSlotSeats(slot.id);
     expect(view.seats.find((seat) => seat.id === first.id)).toMatchObject({ participantId: third, seedGroupId: groupId('GROUP_C'), groupSetPerSeason: true });
 
     await expect(seats.setSeasonSlotSeats(slot.id, [{ seatId: second.id, participantId: other, seedGroupId: groupId('GROUP_C') }], 'root-admin'))
       .rejects.toMatchObject({ code: 'BRACKET_SEAT_GROUP_SEED_TAKEN', statusCode: 422 });
 
-    await seats.setSeasonSlotSeats(slot.id, [{ seatId: winnerSeat.id, participantId: winner, seedGroupId: null }], 'root-admin');
+    await asRootAdminRequest(() => seats.setSeasonSlotSeats(slot.id, [{ seatId: winnerSeat.id, participantId: winner, seedGroupId: null }], 'root-admin'));
     await expect(seats.setSeasonSlotSeats(slot.id, [{ seatId: second.id, participantId: winner, seedGroupId: groupId('GROUP_A') }], 'root-admin'))
       .rejects.toMatchObject({ code: 'BRACKET_SEAT_TEAM_TAKEN', statusCode: 422 });
 
-    await seats.setSeasonSlotSeats(slot.id, [{ seatId: first.id, participantId: third, seedGroupId: groupId('GROUP_E') }], 'root-admin');
+    await asRootAdminRequest(() => seats.setSeasonSlotSeats(slot.id, [{ seatId: first.id, participantId: third, seedGroupId: groupId('GROUP_E') }], 'root-admin'));
     const stored = await getPrisma().sportLeagueSeasonCompetitionSlotBracketSeat.findUniqueOrThrow({ where: { id: first.id }, select: { seedGroupId: true, seed: true } });
     expect(stored).toEqual({ seedGroupId: groupId('GROUP_E'), seed: 3 });
   });

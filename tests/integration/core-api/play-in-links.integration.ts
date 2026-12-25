@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import { PlayInOutcome, ProviderSyncFindingKind, ProviderSyncFindingStatus, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, PlayInOutcome, ProviderSyncFindingKind, ProviderSyncFindingStatus, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
 import { PrismaSportEventParticipantRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import type { ErrorEnvelope } from '@poolmaster/shared/dto';
 import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests, providerRowIdOf, asRootAdminRequest } from '../helpers';
@@ -165,6 +165,24 @@ describe('play-in links (10h.2f.2)', () => {
 
     expect((await bracketOf(mine.event.id)).slice(0, 2).map((match) => match.to)).toEqual(['2#2/2', '2#1/2']);
     expect({ links: await linksOf(other.playIn.id), bracket: await bracketOf(other.event.id) }).toEqual(before);
+  });
+
+  it('writes the event pages\' clear with changed links and changed seats, and none with the same links again (#3896)', async () => {
+    const fixture = await playInPlayoff();
+    const { seats } = integrationSportEventServices();
+    const clears = () => getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.CLEAR_EVENT_PAGES, status: BackgroundJobStatus.QUEUED } });
+    const cleared = () => getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.CLEAR_EVENT_PAGES } });
+    await cleared();
+
+    await asRootAdminRequest(() => seats.setPlayInLinks(fixture.playIn.id, [toSeat(1, fixture.seedSeat[4])], 'root-admin'));
+    const afterLinks = await clears();
+    await cleared();
+    await asRootAdminRequest(() => seats.setPlayInLinks(fixture.playIn.id, [toSeat(1, fixture.seedSeat[4])], 'root-admin'));
+    const afterSameLinks = await clears();
+    await asRootAdminRequest(() => seats.setSeasonSlotSeats(fixture.semifinal.id, [{ seatId: fixture.seedSeat[1], participantId: null, seedGroupId: null }], 'root-admin'));
+    const afterSeats = await clears();
+
+    expect([afterLinks.length, afterSameLinks.length, afterSeats.length]).toEqual([1, 0, 1]);
   });
 
   it('refuses a team keyed onto a seat a play-in link fills', async () => {

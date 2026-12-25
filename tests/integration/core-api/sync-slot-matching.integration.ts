@@ -16,7 +16,7 @@ import { ProviderSeasonScheduleReader, type ProviderEventDetailSummary } from '.
 import { BalldontlieAdapter } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import { BALLDONTLIE_TEST_PROVIDER_ID, balldontlieLeague } from '../../support/balldontlie-provider-rows';
-import { asJobUnit, asWriteRoute, cleanupTestData, createTestUser, eachCallAsWriteRoute, endJobAnswer, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationEventDetailWrite, integrationEventSyncJobs, integrationSportEventServices, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, viaJobUnit, providerRowIdOf, viaFieldSyncUnit, integrationJobUnitOfWork } from '../helpers';
+import { asJobUnit, asRootAdminRequest, asWriteRoute, cleanupTestData, createTestUser, eachCallAsWriteRoute, endJobAnswer, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationEventDetailWrite, integrationEventSyncJobs, integrationSportEventServices, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, viaJobUnit, providerRowIdOf, viaFieldSyncUnit, integrationJobUnitOfWork } from '../helpers';
 import { inParts } from '../../support/fetch-then-write';
 import { whileTableRefuses } from '../refused-writes';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -1862,7 +1862,7 @@ describe('The events sync places a series playoffs\' games by the bracket match 
     const open = await seats.seasonSlotSeats(firstRoundId);
     expect(open.editable).toBe(true);
     expect(new Set(open.teams.map((team) => team.participantId))).toEqual(new Set([league.participantOf.get('1'), league.participantOf.get('2')]));
-    await seats.setSeasonSlotSeats(firstRoundId, open.seats.map((each) => ({ seatId: each.id, participantId: league.participantOf.get(String(each.seed)) ?? null, seedGroupId: null })), 'root-admin');
+    await asRootAdminRequest(() => seats.setSeasonSlotSeats(firstRoundId, open.seats.map((each) => ({ seatId: each.id, participantId: league.participantOf.get(String(each.seed)) ?? null, seedGroupId: null })), 'root-admin'));
     await runSync(sync, league.sportLeagueId);
     expect(await eventSlots(league.sportLeagueId)).toContain(league.slotIdOf(post(1)));
   });

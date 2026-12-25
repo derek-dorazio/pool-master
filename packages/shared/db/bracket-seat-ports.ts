@@ -2,7 +2,7 @@
  * The port for a postseason event's bracket seats (#2182): what the bracket is built from, and
  * what setting a seat's team writes. Seats belong to the event's Season slots.
  */
-import type { BracketSeat, CompetitionFieldSource, PlayInLink, ProviderCode, ProviderPlayoffSeeds, ProviderRowRef, SlotKind, SlotPairing } from '../domain';
+import type { BackgroundJobRequest, BracketSeat, CompetitionFieldSource, PlayInLink, ProviderCode, ProviderPlayoffSeeds, ProviderRowRef, SlotKind, SlotPairing } from '../domain';
 
 /** One round of the event, the Season slot it is played in, and how that slot's winners pair next. */
 export interface EventBracketRound {
@@ -185,9 +185,10 @@ export interface BracketSeatRepository {
   findSeatsForEvent(sportEventId: string): Promise<Pick<EventBracketSeats, 'rounds' | 'seats'> | null>;
   /**
    * Sets each seat's team and its time, and each Season-set group (10h.3a), all or none. A seated
-   * event's field reads its seeds from the seats (10h.2c.5).
+   * event's field reads its seeds from the seats (10h.2c.5). `jobs`, what follows the seats
+   * changing (#3896), are written in the same transaction.
    */
-  setTeams(teams: readonly BracketSeatTeam[], groups: readonly SeasonSeatGroup[]): Promise<void>;
+  setTeams(teams: readonly BracketSeatTeam[], groups: readonly SeasonSeatGroup[], jobs: readonly BackgroundJobRequest[]): Promise<void>;
   /**
    * Each match of these Season slots (of the one Season) whose two teams are known, with their feed ids at the
    * provider the league's selected provider mapping names: the seats of a match both filled, and every stored match of an event on one of the
@@ -238,6 +239,8 @@ export interface BracketSeatRepository {
     links: readonly PlayInLink[],
     advances: readonly PlayInMatchAdvances[],
     seatPickVoids: PlayInSeatPickVoids | null,
+    /** What follows the links changing (#3896), written in the same transaction. */
+    jobs: readonly BackgroundJobRequest[],
   ): Promise<number>;
 }
 

@@ -31,7 +31,8 @@ import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventB
 import { AdminOverrideLockScope, BracketShapeProblemKind, CompetitionFieldSource, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingSeverity, seatsHoldingRelease, seatsRefedBy, type PlayInLink, type SportEvent } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { SportEventError } from './errors';
-import { DomainEventType } from '../domain-events';
+import { DomainEventType, type DomainEvents } from '../domain-events';
+import { NO_JOBS_FOR_WRITE } from '../background-jobs/background-job-queue';
 import type { EventDerivations } from './event-derivations';
 import { changedPlayInMatches, playInAdvancesOf, playInLinkOf, playInLinkProblem, type PlayInLinkInput } from './play-in-links';
 import { providerSeedChanges, seasonSeatChangeProblem, seatChoicesOf, seededBracketOf, withSeatGroups, withSeatTeams, type ProviderSeed, type SeasonSeatChange } from './seeded-bracket';
@@ -58,6 +59,8 @@ export interface BracketSeatServiceDeps {
   /** The jobs a link correction's voided seat picks set off (10h.2f.2). */
   /** A play-in correction's voided picks' new results version (#3113). */
   derivations: Pick<EventDerivations, 'afterResults'>;
+  /** What follows the seats changing (#3896): an event page's offer reads them. */
+  domainEvents: Pick<DomainEvents, 'collect'>;
   /** The event's row, taken before a correction voids its picks (#3113). */
   scopeLocks: Pick<ScopeLocks, 'lock'>;
   now: Clock;
@@ -327,7 +330,10 @@ export class BracketSeatService {
     const voids = event === null || refed.length === 0 ? null : { seasonSeatIds: refed, at: this.deps.now() };
     // A void ends by moving the event's results version, and the event sits above its picks in the lock order (#3113).
     if (event !== null && voids !== null) await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: event.id });
-    const voided = await this.deps.seats.setPlayInLinks({ seasonSlotId, sportLeagueSeasonCompetitionId: data.sportLeagueSeasonCompetitionId }, links, advances, voids);
+    // Links that send a match's teams elsewhere are seats an offer's bracket checks read (#3896).
+    const changed = changedPlayInMatches(seasonSlotId, data.playInLinks, links).size > 0 ? await this.deps.domainEvents.collect({ type: DomainEventType.SEASON_SLOT_SEATS_CHANGED, seasonSlotId }) : NO_JOBS_FOR_WRITE;
+    const voided = await this.deps.seats.setPlayInLinks({ seasonSlotId, sportLeagueSeasonCompetitionId: data.sportLeagueSeasonCompetitionId }, links, advances, voids, changed.jobs);
+    changed.queued();
     // Voided picks score nothing, so the event's boards read a new version of its results; none voided, none.
     if (event !== null && voided > 0) await this.deps.derivations.afterResults([{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: event.id }]);
     this.deps.logger?.info({ action: 'events.playInLinks.set', seasonSlotId, sportEventId: event?.id ?? null, userId, links, reapplied: advances.length, repointedSeatIds: refed }, 'A root admin set Season play-in links');
@@ -377,7 +383,10 @@ export class BracketSeatService {
       .map((change) => ({ seatId: change.seatId, seedGroupId: change.seedGroupId }));
     const seats = withSeatGroups(withSeatTeams(data.seats, teams), data.seasonGroupSeatIds, groups);
     const event = data.event;
-    await this.deps.seats.setTeams(teams, groups);
+    // Changed seats are what an offer's bracket checks read (#3896), said with their write.
+    const changed = teams.length > 0 || groups.length > 0 ? await this.deps.domainEvents.collect({ type: DomainEventType.SEASON_SLOT_SEATS_CHANGED, seasonSlotId: data.seasonSlotId }) : NO_JOBS_FOR_WRITE;
+    await this.deps.seats.setTeams(teams, groups, changed.jobs);
+    changed.queued();
     if (event !== null) {
       const eventSeats = await this.deps.seats.findForEvent(event.id);
       if (eventSeats?.fieldSource === CompetitionFieldSource.SEATS) {

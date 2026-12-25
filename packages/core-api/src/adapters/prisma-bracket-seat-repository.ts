@@ -10,9 +10,10 @@ import { randomUUID } from 'node:crypto';
 import { type Prisma, PrismaParticipantType, PrismaPredictionVoidReason } from '@prisma/client';
 import { updateMatch, updateMatchesWhere } from './match-status';
 import type { BracketMatchHolder, BracketSeatRepository, ConferenceCodes, BracketSeatTeam, EventBracketSeats, PlayInMatchAdvances, PlayInSeatPickVoids, SeasonSeatGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow } from '@poolmaster/shared/db';
-import { CompetitionFieldSource, PlayInLinkTargetKind, ProviderPlayoffSeeds, ProviderSyncKind, SlotKind, SportEventStatus, type BracketSeat, type PlayInLink, type ProviderCode } from '@poolmaster/shared/domain';
+import { CompetitionFieldSource, PlayInLinkTargetKind, ProviderPlayoffSeeds, ProviderSyncKind, SlotKind, SportEventStatus, type BackgroundJobRequest, type BracketSeat, type PlayInLink, type ProviderCode } from '@poolmaster/shared/domain';
 import { kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
+import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
 /** A Season seat as the bracket reads it: its team read through the Season team it holds. */
@@ -138,8 +139,8 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
     }));
   }
 
-  async setTeams(teams: readonly BracketSeatTeam[], groups: readonly SeasonSeatGroup[]): Promise<void> {
-    if (teams.length === 0 && groups.length === 0) return;
+  async setTeams(teams: readonly BracketSeatTeam[], groups: readonly SeasonSeatGroup[], jobs: readonly BackgroundJobRequest[]): Promise<void> {
+    if (teams.length === 0 && groups.length === 0 && jobs.length === 0) return;
     const seasonTeamIdOf = await this.seasonTeamIds(teams);
     // A seat's team, and its (group, seed), are unique on its Season slot, so a swap clears both seats before setting either.
     await forgettingReads(ReadMemoKey.sportEventSeatSeeds, () => this.prisma.$transaction([
@@ -150,6 +151,7 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
       ...teams.flatMap((team) => (team.participantId === null ? [] : [this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.update({ where: { id: team.seatId }, data: { seasonTeamId: seasonTeamIdOf(team), teamSetAt: team.teamSetAt } })])),
       // poolmaster-allow-query-in-loop: one update per Season-set group, eight at most (a World Cup's thirds)
       ...groups.flatMap((group) => (group.seedGroupId === null ? [] : [this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.update({ where: { id: group.seatId }, data: { seedGroupId: group.seedGroupId } })])),
+      ...(jobs.length === 0 ? [] : [backgroundJobsInsert(this.prisma, jobs)]),
     ]));
   }
 
@@ -384,9 +386,11 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
     links: readonly PlayInLink[],
     advances: readonly PlayInMatchAdvances[],
     seatPickVoids: PlayInSeatPickVoids | null,
+    jobs: readonly BackgroundJobRequest[],
   ): Promise<number> {
     return this.prisma.$transaction(async (tx) => {
       await writePlayInLinks(tx, target, links, advances);
+      await insertBackgroundJobs(tx, jobs);
       if (seatPickVoids === null || seatPickVoids.seasonSeatIds.length === 0) return 0;
       // A re-pointed seat's picks were made for other teams: voided, as a postponed game's are (#2016).
       const voided = await tx.contestEntryRoundMatchPrediction.updateMany({
