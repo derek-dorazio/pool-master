@@ -43,7 +43,7 @@ import {
   submitGamePicks,
   type Client,
 } from '@poolmaster/contract/sdk';
-import { ContestEntryStatus, ContestStatus, ContestType, knockoutRoundPoints, ScoringDefinition, type KnockoutRoundPointsSettings } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType, ScoringDefinition, type KnockoutRoundPointsSettings } from '@poolmaster/shared/domain';
 import {
   BracketLeaderboardResponseSchema,
   GamePicksResponseSchema,
@@ -64,6 +64,16 @@ import { dueMomentsOf, loadCommittedSet, playCommittedSet } from './committed-se
 import { must, SEASON_DATABASE_URL } from './harness';
 import { enter, seasonCast, type Member } from './journey';
 import { SeasonRun } from './run';
+
+
+/**
+ * A knockout round's points as the setup states them, written out here rather than read from the
+ * scoring code it checks: the first round's points per win, times the round multiplier for each
+ * round after.
+ */
+function roundPoints(settings: KnockoutRoundPointsSettings, roundNumber: number): number {
+  return settings.pointsPerWin * settings.roundMultiplier ** (roundNumber - 1);
+}
 
 /** A playoff league's committed set and the id its documents give the postseason event. */
 export interface PlayoffSet {
@@ -315,7 +325,7 @@ export function describePlayoffPools(label: string, sets: readonly PlayoffSet[])
         // play-in feeds is picked as its seat, whose candidates are the play-in game's teams (10h.2f.2).
         const coveredRounds = [...new Set((await view(perfect)).games.map((game) => game.roundNumber))].sort((left, right) => left - right);
         /** What a win in the round scores before any upset bonus: the setup's points, growing by its multiplier each covered round. */
-        const valueOf = (roundNumber: number) => knockoutRoundPoints(scoring, coveredRounds.indexOf(roundNumber) + 1);
+        const valueOf = (roundNumber: number) => roundPoints(scoring, coveredRounds.indexOf(roundNumber) + 1);
         // An unseeded team counts as the field's worst seed.
         const worstSeed = Math.max(...field.map((row) => row.seedNumber ?? 0));
         const upsetSeedOf = (rowId: string) => field.find((each) => each.id === rowId)?.seedNumber ?? worstSeed;
@@ -469,10 +479,10 @@ export function describePlayoffPools(label: string, sets: readonly PlayoffSet[])
               const playedIn = roundNumbers.filter((roundNumber) => won(roundNumber, rowId) || [...(results().beatenBy.get(roundNumber)?.values() ?? [])].includes(rowId));
               const firstGame = Math.min(...playedIn);
               return roundNumbers.reduce((sum, roundNumber) => {
-                if (roundNumber < firstGame) return sum + (byeCountsAsWin ? knockoutRoundPoints(scoring, roundNumber) : 0);
+                if (roundNumber < firstGame) return sum + (byeCountsAsWin ? roundPoints(scoring, roundNumber) : 0);
                 if (!won(roundNumber, rowId)) return sum;
                 const beaten = expectDefined(results().beatenBy.get(roundNumber)?.get(rowId), `the team row ${rowId} beat in round ${String(roundNumber)}`);
-                return sum + knockoutRoundPoints(scoring, roundNumber) + Math.max(0, upsetSeedOf(rowId) - upsetSeedOf(beaten)) * scoring.upsetBonusPerSeed;
+                return sum + roundPoints(scoring, roundNumber) + Math.max(0, upsetSeedOf(rowId) - upsetSeedOf(beaten)) * scoring.upsetBonusPerSeed;
               }, 0);
             };
             const board = await must(getContestLeaderboard({ client: northRival.client, path: { contestId: sweepstake.id } }), 'Read the sweepstake board');
