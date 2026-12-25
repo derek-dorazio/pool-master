@@ -583,3 +583,29 @@ describe('draft event notices, a job per draft (#2917)', () => {
     await expect(getPrisma().emailMessage.count({ where: { templateKey: 'EVENT_STILL_DRAFT', recipientUserId: rootAdmin.user.id } })).resolves.toBe(1);
   });
 });
+
+describe('commissioner notices, a page of leagues at a time (#2825)', () => {
+  it('COMMISSIONER_NOTICES_PAGE [run-twice]: a page run again at the sweep\'s moment queues the same league jobs and writes nothing itself', async () => {
+    const { league } = await seedLeagueWithTeams(0);
+    // A golf event in 8.5 days with a default setup offered on its slot, so every league is due C1.
+    const comingUp = await seedEventWithField(2, { startsInDays: 8.5, ownSportLeague: true });
+    await offerDefaultSetup(comingUp.event);
+    const prisma = getAppPrisma();
+    const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
+    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements: integrationPlanEntitlements(prisma), env: process.env, logger: fakeLogger(), wakesSender: false });
+    // Called as its job handler calls it, so the jobs it asks for know what started them.
+    const notices = calledVia(createCommissionerNotices(integrationAdapters(prisma), {
+      offerings: integrationOfferings(), email, jobs: integrationBackgroundJobs(prisma).queue, readConfig, appBaseUrl: 'https://app.example.test', logger: fakeLogger(), eventPages: integrationEventPages(prisma),
+    }), viaJobHandler);
+    // The page starts at this league: the one before it in id order is the page before's last.
+    const before = await getPrisma().league.findFirst({ where: { id: { lt: league.id } }, orderBy: { id: 'desc' }, select: { id: true } });
+    const page = { at: new Date().toISOString(), afterLeagueId: before?.id ?? '00000000-0000-0000-0000-000000000000' };
+    const jobsOf = (answer: unknown) => (answer instanceof QueuesJobs ? answer.jobs : []);
+
+    const first = await notices.noticePage(page);
+    const second = await expectSecondRunWritesNothing(() => notices.noticePage(page));
+
+    expect(jobsOf(first).filter((job) => job.type === 'LEAGUE_COMMISSIONER_NOTICES').map((job) => job.payload)).toContainEqual({ leagueId: league.id });
+    expect(jobsOf(second)).toEqual(jobsOf(first));
+  });
+});

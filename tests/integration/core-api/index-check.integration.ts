@@ -26,7 +26,7 @@ import {
   type Statement,
 } from '../index-check';
 import { getPlanPrisma } from '../index-plan-database';
-import { CUSTOMER_USERS_READ_WHOLE } from '../../../packages/core-api/src/modules/customers/routes';
+import { CUSTOMER_USERS_READ_WHOLE } from '../../../packages/core-api/src/modules/customers/customer-reads-whole';
 
 // No mocks.
 

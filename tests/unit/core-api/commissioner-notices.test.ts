@@ -34,7 +34,7 @@ import type { ContestOfferingsRead } from '../../../packages/core-api/src/module
 import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB, PermanentBackgroundJobError, QueuesJobs, type BackgroundJobAnswer } from '../../../packages/core-api/src/modules/background-jobs';
 import { CommissionerNoticeJobPayloadSchema, CommissionerNoticeOf, CommissionerNoticesJobPayloadSchema, CommissionerNoticesPageJobPayloadSchema, type CommissionerNoticeJobPayload } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job';
 import { commissionerNoticeJobHandler, commissionerNoticesJobHandler, commissionerNoticesPageJobHandler } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job-handler';
-import { COMMISSIONER_NOTICES_PAGE_SIZE } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-due';
+import { COMMISSIONER_NOTICES_PAGE_SIZE } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job';
 import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, testJobStarts, calledVia, viaJobHandler, viaSweep } from '../../support/in-memory-background-jobs';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
 import { CommissionerNotices, CommissionerNoticesSweep, type CommissionerNoticeDeps } from '../../../packages/core-api/src/modules/notifications';

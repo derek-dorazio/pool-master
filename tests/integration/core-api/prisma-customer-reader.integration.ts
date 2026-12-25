@@ -14,7 +14,7 @@ import { ContestStatus, LeagueMembershipStatus, LeagueRole } from '@poolmaster/s
 import { PrismaCustomerReader } from '../../../packages/core-api/src/adapters/prisma-customer-reader';
 import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { indexCheck } from '../index-check';
-import { CUSTOMER_LEAGUES_READ_WHOLE, CUSTOMER_USERS_READ_WHOLE } from '../../../packages/core-api/src/modules/customers/routes';
+import { CUSTOMER_LEAGUES_READ_WHOLE, CUSTOMER_USERS_READ_WHOLE } from '../../../packages/core-api/src/modules/customers/customer-reads-whole';
 import { anySeasonId } from '../../support/contest-rows';
 
 beforeAll(() => setupIntegrationTests());

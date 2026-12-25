@@ -38,6 +38,7 @@ import type { ContestOffering } from '../contest-management/offerings';
 import { slotSetKey } from '../contest-management/slot-set';
 import type { ContestOfferingsRead, ContestOfferingsReader } from '../contest-management/offerings-reader';
 import { closesOnAGame, contestClosesAtGiven } from './contest-summary';
+import { COMMISSIONER_NOTICES_PAGE_SIZE } from './commissioner-notices-job';
 
 const HOUR_MS = 60 * 60_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -196,14 +197,6 @@ export interface DueRun {
   /** The leagues the run read, active or not, if it has read them. */
   leaguesRead: () => Promise<League[]> | undefined;
 }
-
-/**
- * The most leagues one sweep page reads, active or not (#2825): each page is one unit and one job,
- * and its C1, C2 and digest reads are a fixed handful of statements over at most this many leagues,
- * so a sweep's unit never grows with the number of leagues. 200 keeps each page's told reads small
- * while a platform of a few thousand leagues needs only a few pages.
- */
-export const COMMISSIONER_NOTICES_PAGE_SIZE = 200;
 
 /** One sweep page's answer: the leagues on it due a notice, and the id the next page starts after, or null when it was the last. */
 export interface NoticesPageDue {
