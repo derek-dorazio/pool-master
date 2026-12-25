@@ -245,7 +245,7 @@ describe('A slot dated from its Games and a root admin\'s start entered at the s
   /** A synced football week whose slot the feed dated by its day only, no Game placed yet, and a root admin. */
   async function weekWithNoGame() {
     const prisma = getPrisma();
-    const { event } = await seedFootballWeek({ games: 0, startDate: KICKOFF, status: SportEventStatus.SCHEDULED });
+    const { event } = await seedFootballWeek({ games: 0, startDate: KICKOFF, status: SportEventStatus.SCHEDULED, championshipYear: 2027 });
     const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } }, select: { id: true, sportEventSlotId: true } });
     const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await prisma.sportEventSlot.findUniqueOrThrow({ where: { id: round.sportEventSlotId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
     await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { startsAt: WEEK_DAY, startsAtPrecision: StartPrecision.DATE, endsAt: WEEK_DAY, endsAtPrecision: StartPrecision.DATE } });
