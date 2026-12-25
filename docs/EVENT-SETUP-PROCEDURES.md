@@ -15,10 +15,9 @@ every sport.
   see [`RACE-SETUP-PROCEDURES.md`](RACE-SETUP-PROCEDURES.md).
 - **Knockouts** (basketball, American football) are resulted game by game on the event's Bracket
   tab: *Knockout brackets* below.
-- **Loading instead of typing.** Events, fields and brackets can come from a data file, and
-  ready-made test seeds hold real past events to try contests on without any of this setup,
-  their results entered and the events completed by a later run once their game times pass: see
-  [`SPORT-DATA-LOADING.md`](SPORT-DATA-LOADING.md).
+- **Loading instead of typing.** Committed test data sets hold real past events to try contests
+  on without any of this setup, loaded as provider documents with their results: see
+  [`PROVIDER-DOCUMENT-LOADING.md`](PROVIDER-DOCUMENT-LOADING.md) *Loading the committed sets*.
 
 Every step is a root-admin screen under `/manage` unless it says otherwise.
 
@@ -205,9 +204,8 @@ from the provider's feed, and nothing on the Event page enters or corrects them 
 and the Tools tabs are gone. The Rounds and matches tab shows each game's score, winner and where
 the result came from. A wrong result is fixed by the feed: a correction after its slot completed
 raises a finding, and a root admin re-settles the slot from it (*Re-settle* on Findings, 18.B).
-Test data still loads through a sport data file ([`SPORT-DATA-LOADING.md`](SPORT-DATA-LOADING.md)
-*Loading sport data*, *Brackets*), which writes through the admin result routes
-([`DOMAIN-OPERATIONS.md`](DOMAIN-OPERATIONS.md), *SportEventRoundMatch*).
+Test data loads as documents of the `TEST_DATA` provider, through the same writers as a feed
+([`PROVIDER-DOCUMENT-LOADING.md`](PROVIDER-DOCUMENT-LOADING.md) *Test data as documents*).
 
 - **An NCAA men's or women's tournament's bracket is its Season seats'** (10h.2f.1b): on
   Selection Sunday a root admin seats each region's sixteen seeds and names the four regions
@@ -313,8 +311,7 @@ before it, and names only its byes. The NFL's Wild Card and Divisional games bot
 so the Divisional round and the conference championships are each placed by seed; the
 conference winners link to the Super Bowl. Release lets those rounds wait. Once every game of
 the round before has a result, the feed places each such round: in each conference the best seed
-left hosts the worst. Test data sets a round through `proposeEventRoundMatchups` and
-`setEventRoundMatchups`, which set every game of the round at once; the Bracket tab's *Reseeded
+left hosts the worst. Test data places it the same way, from its loaded documents; the Bracket tab's *Reseeded
 rounds* card is gone (#2074).
 
 ## Cancelling an event or a game

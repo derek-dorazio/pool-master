@@ -1,3 +1,4 @@
+import { feedLoad } from '../../support/feed-bracket-load';
 import { expect } from '@jest/globals';
 import { FEED_SOURCE } from '../../support/fed-facts';
 import { randomUUID } from 'node:crypto';
@@ -414,11 +415,11 @@ describe('a slot tiebreaker write and a bracket write of one event', () => {
 
     // The real load, paused after its writes and before its commit, still holding what it took.
     const loaded = asRootAdminRequest(() => asWriteRoute(async () => {
-      await integrationSportEventServices().bracket.loadBracket(event.id, stored.map((match) => ({
+      await integrationSportEventServices().bracket.loadBracket(event.id, feedLoad(stored.map((match) => ({
         roundNumber: 1, matchNumber: match.matchNumber,
         sides: [sideOf(match.sides, 1), sideOf(match.sides, 2)],
         isNeutralSite: false, scheduledDate: SUNDAY_LATE, advancesTo: null,
-      })));
+      }))));
       wrote(await getAppPrisma().$transaction(async (tx) => {
         const [{ pid }] = await tx.$queryRaw<[{ pid: number }]>`SELECT pg_backend_pid() AS pid`;
         const games = await tx.sportEventRoundMatchGame.findMany({ where: { sportEventId: event.id }, select: { id: true } });
@@ -447,11 +448,11 @@ describe('a slot tiebreaker write and a bracket write of one event', () => {
     const pid = await write.ready;
 
     const stored = await getPrisma().sportEventRoundMatch.findMany({ where: { id: { in: matchIds } }, include: { sides: true } });
-    const reloaded = asRootAdminRequest(() => asWriteRoute(() => integrationSportEventServices().bracket.loadBracket(event.id, stored.map((match) => ({
+    const reloaded = asRootAdminRequest(() => asWriteRoute(() => integrationSportEventServices().bracket.loadBracket(event.id, feedLoad(stored.map((match) => ({
       roundNumber: 1, matchNumber: match.matchNumber,
       sides: [sideOf(match.sides, 1), sideOf(match.sides, 2)],
       isNeutralSite: false, scheduledDate: SUNDAY_LATE, advancesTo: null,
-    })))));
+    }))))));
     const waited = await waitedFor(pid, reloaded);
     await write.release();
 

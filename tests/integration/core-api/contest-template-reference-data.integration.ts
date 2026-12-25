@@ -7,7 +7,6 @@ import {
   MatchStatus,
   SlotKind,
   TemplateCoverageMode,
-  SUPPORTED_SPORTS,
   ContestType,
   ScoringFamily,
   Sport,
@@ -71,7 +70,7 @@ async function knockoutDefinitions(sportLeagueName: string): Promise<Array<[stri
 // included, against the rules contest creation holds them to. No mocks.
 
 // Every sport can host a contest, so every sport is owed presets.
-const SCORED_SPORTS = SUPPORTED_SPORTS;
+const SCORED_SPORTS = Object.values(Sport);
 
 /** Each template's scoring (#2018), read once the suite starts: the seeded templates do not change. */
 let templateScorings = new Map<string, ContestScoring>();

@@ -7,7 +7,7 @@ import { expect } from '@jest/globals';
 import { ParticipantStatus, ParticipantType, type ParticipantProviderMapping } from '@poolmaster/shared/domain';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { createParticipantHandlers } from '../../../packages/core-api/src/modules/participants/handler';
-import { ParticipantNotFoundError, ProviderNotFoundError, ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
+import { ParticipantNotFoundError, ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { ParticipantFactEntryError } from '../../../packages/core-api/src/modules/participants/participant-fact-entries';
 import { buildParticipant } from '../../factories';
@@ -29,29 +29,15 @@ const mapping: ParticipantProviderMapping = { id: 'm1', participantId: 'p1', spo
 
 function service(overrides: Partial<ParticipantService> = {}) {
   const defaults = {
-    search: jest.fn((..._args: unknown[]) => Promise.resolve([participant])),
     findById: jest.fn((id: string) => Promise.resolve(id === 'p1' ? participant : null)),
     getProviderMappings: jest.fn((..._args: unknown[]) => Promise.resolve([mapping])),
     listSportLeagueProviderMappings: jest.fn((..._args: unknown[]) => Promise.resolve([mapping])),
     delete: jest.fn((..._args: unknown[]) => Promise.resolve()),
-    bindProviderMapping: jest.fn((..._args: unknown[]) => Promise.resolve(mapping)),
-    create: jest.fn((..._args: unknown[]) => Promise.resolve(participant)),
     update: jest.fn((..._args: unknown[]) => Promise.resolve(participant)),
   } satisfies Partial<ParticipantService>;
   return Object.assign(defaults, overrides);
 }
 const handlersOver = (fake: ReturnType<typeof service>) => createParticipantHandlers(stubInstance(ParticipantService, fake));
-
-describe('participant search', () => {
-  it('lists the named sport league\'s catalog', async () => {
-    const fake = service();
-
-    const reply = await callHandler(handlersOver(fake).searchParticipants, stubRequest({ query: { sportLeagueId: 'pga' } }));
-
-    expect(fake.search).toHaveBeenCalledWith({ sportLeagueId: 'pga' });
-    expect(reply.body).toMatchObject({ participants: [{ id: 'p1' }] });
-  });
-});
 
 describe('participant provider mappings', () => {
   it('lists a participant\'s mappings, and answers a missing participant with 404 PARTICIPANT_NOT_FOUND', async () => {
@@ -73,34 +59,9 @@ describe('participant provider mappings', () => {
     expect(reply.body).toMatchObject({ providerMappings: [{ participantId: 'p1', providerId: PROVIDER_ROW_ID, externalId: 'x1' }] });
   });
 
-  it('binds a mapping to a Provider row, answering with the mapping and its provider\'s name', async () => {
-    const fake = service();
-
-    const reply = await callHandler(handlersOver(fake).bindProviderMapping, stubRequest({ params: { id: 'p1' }, body: { providerId: PROVIDER_ROW_ID, externalId: 'x1' } }));
-
-    expect(fake.bindProviderMapping).toHaveBeenCalledWith('p1', PROVIDER_ROW_ID, 'x1');
-    expect(reply.body).toMatchObject({ providerMapping: { providerId: PROVIDER_ROW_ID, providerName: 'BALLDONTLIE', participantType: 'INDIVIDUAL' } });
-  });
-
-  it('answers a mapping to an id that names no Provider row with 404 PROVIDER_NOT_FOUND', async () => {
-    const fake = service({ bindProviderMapping: jest.fn(() => Promise.reject(new ProviderNotFoundError('gone'))) });
-
-    const reply = await callHandler(handlersOver(fake).bindProviderMapping, stubRequest({ params: { id: 'p1' }, body: { providerId: 'gone', externalId: 'x1' } }));
-
-    expect(reply).toMatchObject({ statusCode: 404, body: { error: { code: 'PROVIDER_NOT_FOUND' } } });
-  });
-
-  it('answers binding to a missing participant with 404, and passes any other failure on', async () => {
-    const request = () => stubRequest({ params: { id: 'p1' }, body: { providerId: PROVIDER_ROW_ID, externalId: 'x1' } });
-    const missing = handlersOver(service({ bindProviderMapping: () => Promise.reject(new ParticipantNotFoundError('p1')) }));
-    const broken = handlersOver(service({ bindProviderMapping: () => Promise.reject(boom) }));
-
-    expect(await callHandler(missing.bindProviderMapping, request())).toMatchObject({ statusCode: 404, body: { error: { code: 'PARTICIPANT_NOT_FOUND' } } });
-    await expect(callHandler(broken.bindProviderMapping, request())).rejects.toBe(boom);
-  });
 });
 
-describe('participant detail, create, update and delete', () => {
+describe('participant detail, update and delete', () => {
   it('answers a participant, and a missing one with 404 PARTICIPANT_NOT_FOUND', async () => {
     const handlers = handlersOver(service());
 
@@ -115,22 +76,6 @@ describe('participant detail, create, update and delete', () => {
     const handlers = handlersOver(service({ findById: () => Promise.reject(boom) }));
 
     await expect(callHandler(handlers.getParticipant, stubRequest({ params: { id: 'p1' } }))).rejects.toBe(boom);
-  });
-
-  it('creates a participant from the body\'s fields with 201', async () => {
-    const fake = service();
-    const body = { sportLeagueId: 'pga', name: 'Scottie Scheffler', participantType: 'INDIVIDUAL', firstName: 'Scottie' };
-
-    const reply = await callHandler(handlersOver(fake).createParticipant, stubRequest({ body }));
-
-    expect(fake.create).toHaveBeenCalledWith(expect.objectContaining({ sportLeagueId: 'pga', name: 'Scottie Scheffler', firstName: 'Scottie' }));
-    expect(reply).toMatchObject({ statusCode: 201, body: { participant: { id: 'p1' } } });
-  });
-
-  it('passes a failure creating a participant on to the global error handler', async () => {
-    const handlers = handlersOver(service({ create: () => Promise.reject(boom) }));
-
-    await expect(callHandler(handlers.createParticipant, stubRequest({ body: { sportLeagueId: 'pga', name: 'X', participantType: 'INDIVIDUAL' } }))).rejects.toBe(boom);
   });
 
   it('updates a participant, and answers a missing one with 404 PARTICIPANT_NOT_FOUND', async () => {

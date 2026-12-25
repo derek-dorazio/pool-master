@@ -7,12 +7,11 @@ import {
   loadSeasonSlotProviderSeeds,
   setSeasonSlotBracketSeats,
   setSeasonSlotPlayInLinks,
-  setSeasonTeams,
   updateEventParticipants,
   type Client,
 } from '@poolmaster/contract/sdk';
 import { ProviderSyncFindingKind, ProviderSyncFindingStatus, Sport } from '@poolmaster/shared/domain';
-import { SeasonSeedGroupListResponseSchema, SeasonSlotBracketSeatsResponseSchema, SeasonTeamListResponseSchema } from '@poolmaster/shared/dto';
+import { SeasonSeedGroupListResponseSchema, SeasonSlotBracketSeatsResponseSchema } from '@poolmaster/shared/dto';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
@@ -230,36 +229,6 @@ describe('SDK Functional: a Season slot\'s bracket seats', () => {
 
   // The root admin's Season team route, which the old test data loader set a Season's teams by: it and this test go
   // with that loader (#3290). A loaded league's Season teams are the teams its feed's games name.
-  it('lets a root admin set a Season\'s teams, each in a conference of its league, and refuses a team outside the league, a conference outside it, a team listed twice and a division with no conference', async () => {
-    const db = getFunctionalPrisma();
-    const admin = await buildRegisteredUser({ displayName: 'Season Teams Admin' });
-    await promoteToRootAdmin(admin);
-    const a = admin.client;
-    const seated = await seatedLeague('Teams');
-    const { sportLeagueId, seasonId } = seated.league;
-    const { teamIds } = await loadPostseason(a, seated, { teams: TEAMS.map((name) => ({ name })) });
-    const conference = await db.sportLeagueConference.create({ data: { sportLeagueId, code: 'ALL', name: 'All teams', description: 'Every team of the test league.', displayOrder: 1 } });
-    const seasonTeams = await setSeasonTeams({ client: a, path: { sportLeagueSeasonId: seasonId }, body: { teams: teamIds.map((participantId) => ({ participantId, conferenceId: conference.id, divisionId: null })) } });
-    const byTeam = (left: string, right: string) => left.localeCompare(right);
-    expect(expectMatchesSchema(SeasonTeamListResponseSchema, seasonTeams.data).teams.map((team) => `${team.participantId} ${team.conferenceId}`).sort(byTeam))
-      .toEqual(teamIds.map((participantId) => `${participantId} ${conference.id}`).sort(byTeam));
-    expectFunctionalError(
-      await setSeasonTeams({ throwOnError: false, client: a, path: { sportLeagueSeasonId: seasonId }, body: { teams: [{ participantId: randomUUID(), conferenceId: conference.id, divisionId: null }] } }),
-      { status: 422, code: 'SEASON_TEAM_NOT_IN_LEAGUE' },
-    );
-    expectFunctionalError(
-      await setSeasonTeams({ throwOnError: false, client: a, path: { sportLeagueSeasonId: seasonId }, body: { teams: [{ participantId: teamIds[0], conferenceId: randomUUID(), divisionId: null }] } }),
-      { status: 422, code: 'SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE' },
-    );
-    expectFunctionalError(
-      await setSeasonTeams({ throwOnError: false, client: a, path: { sportLeagueSeasonId: seasonId }, body: { teams: [teamIds[0], teamIds[0]].map((participantId) => ({ participantId, conferenceId: conference.id, divisionId: null })) } }),
-      { status: 422, code: 'SEASON_TEAM_LISTED_TWICE' },
-    );
-    expectFunctionalError(
-      await setSeasonTeams({ throwOnError: false, client: a, path: { sportLeagueSeasonId: seasonId }, body: { teams: [{ participantId: teamIds[0], conferenceId: null, divisionId: randomUUID() }] } }),
-      { status: 422, code: 'SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE' },
-    );
-  });
 
   it('lets a root admin name a seed group for the Season, shows that name on the seats read, corrects it after release, and refuses a group listed twice, one of another competition and one not named each Season', async () => {
     const db = getFunctionalPrisma();

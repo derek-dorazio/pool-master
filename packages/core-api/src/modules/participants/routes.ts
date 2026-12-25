@@ -32,27 +32,7 @@ export function participantsModule(fastify: FastifyInstance, opts: ParticipantsM
     return payload;
   });
 
-  // --- Search / List ---
-
-  fastify.get('/', {
-    access: { roles: [AccessRole.ROOT_ADMIN] },
-    schema: {
-      tags: ['Participants'],
-      summary: 'List participants',
-      description:
-        'One sport league\'s participant catalog, by name and never paged. `sportLeagueId` is required, so the list never reads every sport league\'s catalog. '
-        + 'It includes test participants (#2096), which no roster lists: the test-data loader finds its earlier ones here by name. '
-        + 'Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise): a league reads an event\'s field by the event, never the catalog (#1348).',
-      operationId: 'listParticipants',
-      querystring: schemaRef('ParticipantListQuery'),
-      response: {
-        200: schemaRef('ParticipantListResponse'),
-        400: schemaRef('ErrorEnvelope'),
-        403: schemaRef('ErrorEnvelope'),
-      },
-    },
-    handler: handler.searchParticipants,
-  });
+  // --- List ---
 
   fastify.get('/provider-mappings', {
     access: { roles: [AccessRole.ROOT_ADMIN] },
@@ -86,27 +66,6 @@ export function participantsModule(fastify: FastifyInstance, opts: ParticipantsM
       },
     },
     handler: handler.getParticipant,
-  });
-
-  fastify.post('/', {
-    access: { roles: [AccessRole.ROOT_ADMIN] },
-    schema: {
-      tags: ['Participants'],
-      summary: 'Create a participant',
-      description:
-        'Creates a participant of a sport league. A provider-synced league takes one with its sync provider\'s feed id, written with its provider mapping in one transaction, or a test participant (isTestData) for a test event\'s field; anything else is 409 PARTICIPANT_FEED_ID_REQUIRED, since the sync would make a second participant beside an unmapped one. A league with no feed takes one without a feed id. '
-        + '404 SPORT_LEAGUE_NOT_FOUND; 409 PARTICIPANT_FEED_ID_TAKEN; 422 TEST_PARTICIPANT_FEED_ID for a test participant given a feed id, SPORT_LEAGUE_NOT_SYNCED for a feed id in a league with no feed. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise).',
-      operationId: 'createParticipant',
-      body: schemaRef('CreateParticipantRequest'),
-      response: {
-        201: schemaRef('ParticipantResponse'),
-        403: schemaRef('ErrorEnvelope'),
-        404: schemaRef('ErrorEnvelope'),
-        409: schemaRef('ErrorEnvelope'),
-        422: schemaRef('ErrorEnvelope'),
-      },
-    },
-    handler: handler.createParticipant,
   });
 
   fastify.patch('/:id', {
@@ -166,25 +125,5 @@ export function participantsModule(fastify: FastifyInstance, opts: ParticipantsM
       },
     },
     handler: handler.listProviderMappings,
-  });
-
-  fastify.post('/:id/provider-mappings', {
-    access: { roles: [AccessRole.ROOT_ADMIN] },
-    schema: {
-      tags: ['Participants'],
-      summary: 'Bind a provider identity to a participant',
-      description: 'How a competitor the provider could not match (listUnmappedProviderParticipants) gets their synced data: binds the provider\'s identifier to this participant with MANUAL confidence. An identity already bound to another participant moves here. 422 TEST_PARTICIPANT_FEED_ID for a test participant, which never has one. Root admin only.',
-      operationId: 'bindParticipantProviderMapping',
-      params: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
-      body: schemaRef('BindParticipantProviderMappingRequest'),
-      response: {
-        200: schemaRef('ParticipantProviderMappingResponse'),
-        401: schemaRef('ErrorEnvelope'),
-        403: schemaRef('ErrorEnvelope'),
-        404: schemaRef('ErrorEnvelope'),
-        422: schemaRef('ErrorEnvelope'),
-      },
-    },
-    handler: handler.bindProviderMapping,
   });
 }

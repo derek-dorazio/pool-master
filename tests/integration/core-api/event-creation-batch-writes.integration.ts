@@ -1,14 +1,15 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { EventGrouping, ProviderCode, Sport, ProviderEventIdKind, type ProviderPlace, StartPrecision } from '@poolmaster/shared/domain';
+import { EventGrouping, ProviderCode, Sport, SportEventStatus, ProviderEventIdKind, type ProviderPlace, StartPrecision } from '@poolmaster/shared/domain';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices, asWriteRoute } from '../helpers';
-import { expectCountsWithin, recordStatements, statementCounts } from '../statement-log';
+import { recordStatements, statementCounts } from '../statement-log';
 import { expectDefined } from '../../support/expect-defined';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId, withCurrentSeason } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 import { testSlotId } from '../../support/test-slots';
+import { createEventOnSlots } from '../../support/slotted-events';
 import { syncLeagueTo } from '../../support/league-sync';
 import { nameSlotDefinitionFor, syncSlotsFor } from '../../support/sync-slots';
 import { vendor } from '../../support/provider-places';
@@ -32,6 +33,13 @@ const DAY = 24 * 60 * 60 * 1000;
  * A golf tour of its own synced from BALLDONTLIE's PGA TOUR, with no events, whose current Season
  * is 2087's: a new event goes in it (#2003).
  */
+/** A draft test event of the tour on a test slot of its current Season starting `startsAt`, as a test events document makes one. */
+async function testEvent(sportLeagueId: string, startsAt: Date, name: string) {
+  const prisma = getPrisma();
+  const { currentSeasonId } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId }, select: { currentSeasonId: true } });
+  return createEventOnSlots(prisma, { sportLeagueId, sportLeagueSeasonId: expectDefined(currentSeasonId), seasonSlotIds: [await testSlotId(prisma, sportLeagueId, startsAt)], name, status: SportEventStatus.DRAFT });
+}
+
 async function golfTour() {
   const prisma = getPrisma();
   const sport = await prisma.sport.upsert({
@@ -195,71 +203,12 @@ describe('Importing a provider\'s Season of events (#1253, #2003)', () => {
     const sportLeagueSeasonId = await fixtureSeasonId(getPrisma(), tour.id, 2087);
     await slotsFor(tour, sportLeagueSeasonId, [expectDefined(linked), expectDefined(fresh)]);
     await sportEvents.importProviderSeason({ sportLeagueId: tour.id, sportLeagueSeasonId, providerCode: PROVIDER_ID, sportLeagueProviderMappingId: tour.sportLeagueProviderMappingId, providerEvents: [expectDefined(linked)] });
-    await asWriteRoute(async () => sportEvents.createEvent({ seasonSlotIds: [await testSlotId(getPrisma(), tour.id, expectDefined(fresh).startDate)], name: expectDefined(fresh).name }));
+    await testEvent(tour.id, expectDefined(fresh).startDate, expectDefined(fresh).name);
 
     const result = await sportEvents.importProviderSeason({ sportLeagueId: tour.id, sportLeagueSeasonId, providerCode: PROVIDER_ID, sportLeagueProviderMappingId: tour.sportLeagueProviderMappingId, providerEvents: [expectDefined(linked), expectDefined(fresh)] });
 
     expect(result.created.map(({ event }) => event.providerMappings.map((mapping) => mapping.externalId))).toEqual([[expectDefined(fresh).externalId]]);
     expect(result.skipped).toEqual([{ externalId: expectDefined(linked).externalId, name: expectDefined(linked).name, reason: 'ALREADY_LINKED' }]);
-  });
-});
-
-describe('Creating one event (#1253)', () => {
-  it('creates a test event on its test slot with the rounds asked for and its default tiers in one insert per table, answering the summary a read of it gives', async () => {
-    const tour = await golfTour();
-    const { sportEvents } = integrationSportEventServices();
-
-    const seasonSlotId = await testSlotId(getPrisma(), tour.id, new Date('2087-05-06T12:00:00.000Z'));
-
-    const { result: created, statements } = await asWriteRoute(() => recordStatements(
-      () => sportEvents.createEvent({ seasonSlotIds: [seasonSlotId], name: 'The Batch Classic', rounds: 4 }),
-    ));
-
-    // One insert per table: the four rounds and the default tiers go in together, not one at a time; and
-    // every read is pinned too, so an added read shows. The league's tier profile is one read (#1844),
-    // with its sources and its ranges one read each (#2160).
-    // The tour is synced: its selected mapping is read with the league and again with the event
-    // read back, its provider league and provider joined to it each time (#3366), beside the event's own provider ids (#2004). The
-    // test slot is read once with its definition and any event on it, and linked in one insert. The
-    // event read back carries the slot definitions it covers (#2010), a second slot read #2089
-    // folds into the summary's; the definitions' competitions and phases once each (#2153). No
-    // series is found or created (#2010). The rounds go in the event's slot, whose event slot row is
-    // read once for every round, and the slots are read once together, with their events (#2006). The
-    // default tiers go in the event's tier-set slot's set, and the summary reads its tier slots, with
-    // whether a tiered or budget template lists each (#2044). The read counts the event's Round rows
-    // by event id (#2008), and every read of the event joins its provider ids, slots, Season, league
-    // and sport into its own statement (#3290). The summary reads the contest types its league's
-    // templates offer once (#2020).
-    // Its tier slots' read takes their event's status, one read of sport_events more (#2248).
-    // Then the event's derivation, in the same unit of work (#3117): its locks (the event's row lock,
-    // taken first so a root admin's lock write waits (#3080), the league's lock profile, the event's slots and Games, one update of its slot's lock, whose move writes its
-    // follow-up job), and its statuses' reads; and, its slot's lock having moved, one read of its
-    // slots so the answer carries the lock as a read gives it.
-    expectCountsWithin(statementCounts(statements), [
-      ['INSERT background_jobs', 1], ['INSERT sport_event_rounds', 1], ['INSERT sport_event_slot_tiers', 1], ['INSERT sport_event_slots', 1], ['INSERT sport_events', 1],
-      ['SELECT contest_config_template_slots', 1], ['SELECT contest_config_templates', 1], ['SELECT platform_lock_profiles', 1], ['SELECT platform_tier_profile_ranges', 1],
-      ['SELECT platform_tier_profile_sources', 1], ['SELECT platform_tier_profiles', 1], ['SELECT provider_leagues', 1], ['SELECT providers', 1],
-      ['SELECT sport_event_round_match_games', 1], ['SELECT sport_event_round_matches', 1], ['SELECT sport_event_rounds', 1],
-      ['SELECT sport_event_slots', 5], ['SELECT sport_events', 5], ['SELECT sport_league_competition_slots', 4],
-      // The tier slot's place in the one play order (#2971): its competition and phase.
-      ['SELECT sport_league_competitions', 1], ['SELECT sport_league_phases', 1],
-      ['SELECT sport_league_provider_mappings', 1], ['SELECT sport_league_season_competition_slots', 6],
-      ['SELECT sport_league_sync_providers', 1], ['SELECT sport_leagues', 2], ['SELECT sports', 1],
-      ['UPDATE sport_league_season_competition_slots', 1],
-    ]);
-    expect(created).toEqual(await sportEvents.requireAdminSummary(created.event.id));
-    expect(await getPrisma().sportEventRound.count({ where: { sportEventId: created.event.id } })).toBe(4);
-  });
-
-  it('creates a second event of the same name in a Season: nothing refuses a name twice, as no event is identified by its name', async () => {
-    const tour = await golfTour();
-    const { sportEvents } = integrationSportEventServices();
-    const first = await asWriteRoute(async () => sportEvents.createEvent({ seasonSlotIds: [await testSlotId(getPrisma(), tour.id, new Date('2087-05-06T12:00:00.000Z'))], name: 'The Batch Classic' }));
-
-    const second = await asWriteRoute(async () => sportEvents.createEvent({ seasonSlotIds: [await testSlotId(getPrisma(), tour.id, new Date('2087-05-13T12:00:00.000Z'))], name: 'The Batch Classic' }));
-
-    expect(second.event.id).not.toBe(first.event.id);
-    expect(second.event.sportLeagueSeasonId).toBe(first.event.sportLeagueSeasonId);
   });
 });
 
@@ -270,15 +219,16 @@ describe('Editing an event\'s tiers (#1253)', () => {
 
   it('saves a tier list in the same number of queries however many tiers stay as they were', async () => {
     const tour = await golfTour();
-    const { sportEvents, tiers } = integrationSportEventServices();
-    const six = await asWriteRoute(async () => sportEvents.createEvent({ seasonSlotIds: [await testSlotId(getPrisma(), tour.id, new Date('2087-05-06T12:00:00.000Z'))], name: 'Six Tier Open' }));
-    const two = await asWriteRoute(async () => sportEvents.createEvent({ seasonSlotIds: [await testSlotId(getPrisma(), tour.id, new Date('2087-05-13T12:00:00.000Z'))], name: 'Two Tier Open' }));
-    await asWriteRoute(() => tiers.replaceTiers({ sportEventId: two.event.id, admin: ADMIN, tiers: [tier(1), tier(2)] }));
+    const { tiers } = integrationSportEventServices();
+    const six = await testEvent(tour.id, new Date('2087-05-06T12:00:00.000Z'), 'Six Tier Open');
+    const two = await testEvent(tour.id, new Date('2087-05-13T12:00:00.000Z'), 'Two Tier Open');
+    await asWriteRoute(() => tiers.replaceTiers({ sportEventId: six.id, admin: ADMIN, tiers: [1, 2, 3, 4, 5, 6].map(tier) }));
+    await asWriteRoute(() => tiers.replaceTiers({ sportEventId: two.id, admin: ADMIN, tiers: [tier(1), tier(2)] }));
 
     const counts = [];
     for (const [event, size] of [[two, 2], [six, 6]] as const) {
       const { statements } = await recordStatements(() => asWriteRoute(() => integrationSportEventServices().tiers.replaceTiers({
-        sportEventId: event.event.id,
+        sportEventId: event.id,
         admin: ADMIN,
         tiers: [...Array.from({ length: size }, (_, index) => tier(index + 1)), tier(size + 1)],
       })));
@@ -290,13 +240,14 @@ describe('Editing an event\'s tiers (#1253)', () => {
 
   it('reverses, removes and adds tiers in one save, a new tier taking a removed one\'s number and kept tiers keeping their rows', async () => {
     const tour = await golfTour();
-    const { sportEvents, tiers } = integrationSportEventServices();
-    const created = await asWriteRoute(async () => sportEvents.createEvent({ seasonSlotIds: [await testSlotId(getPrisma(), tour.id, new Date('2087-05-06T12:00:00.000Z'))], name: 'Shuffle Open' }));
-    const before = await getPrisma().sportEventSlotTier.findMany({ where: { slot: { sportEventId: created.event.id } } });
+    const { tiers } = integrationSportEventServices();
+    const created = await testEvent(tour.id, new Date('2087-05-06T12:00:00.000Z'), 'Shuffle Open');
+    await asWriteRoute(() => tiers.replaceTiers({ sportEventId: created.id, admin: ADMIN, tiers: [1, 2, 3, 4, 5, 6].map(tier) }));
+    const before = await getPrisma().sportEventSlotTier.findMany({ where: { slot: { sportEventId: created.id } } });
     const idByKey = new Map(before.map((row) => [row.tierKey, row.id]));
 
     await asWriteRoute(() => tiers.replaceTiers({
-      sportEventId: created.event.id,
+      sportEventId: created.id,
       admin: ADMIN,
       tiers: [
         ...[1, 2, 3, 4, 5].map((index) => ({ ...tier(index), tierNumber: 6 - index })),
@@ -304,7 +255,7 @@ describe('Editing an event\'s tiers (#1253)', () => {
       ],
     }));
 
-    const after = await getPrisma().sportEventSlotTier.findMany({ where: { slot: { sportEventId: created.event.id } }, orderBy: { tierNumber: 'asc' } });
+    const after = await getPrisma().sportEventSlotTier.findMany({ where: { slot: { sportEventId: created.id } }, orderBy: { tierNumber: 'asc' } });
     expect(after.map((row) => [row.tierKey, row.tierNumber])).toEqual([
       ['tier-5', 1], ['tier-4', 2], ['tier-3', 3], ['tier-2', 4], ['tier-1', 5], ['tier-new', 6],
     ]);

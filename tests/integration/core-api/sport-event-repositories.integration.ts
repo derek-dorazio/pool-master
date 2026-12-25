@@ -208,19 +208,6 @@ describe('SportEventRepository — writes', () => {
     await expect(getPrisma().sportEvent.update({ where: { id: event.id }, data: { endDate: null } })).rejects.toThrow(/sport_events_end_date_precision_check/);
   });
 
-  it("lists one Season's events through an index that leads on the Season, not by reading every event", async () => {
-    const { events } = repos();
-    const thisSeason = await createEvent('Season Open', 2031);
-    await createEvent('Last Season Open', 2030);
-
-    const { result, statements } = await recordStatements(() => events.findBySeason(thisSeason.sportLeagueSeasonId));
-
-    expect(result.map((row) => row.id)).toEqual([thisSeason.id]);
-    expect(statements.map((statement) => statementShape(statement.sql)).join('\n'))
-      .toMatch(/"(public"\."sport_events|t0)"\."sport_league_season_id" = \$\?/);
-    await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'findAll by Season' })))).resolves.toEqual([]);
-  });
-
   it('deletes an event that has rounds, tiers and a scored, valued field — which a bare event delete could not', async () => {
     const { events } = repos();
     const { event } = await createPopulatedEvent();

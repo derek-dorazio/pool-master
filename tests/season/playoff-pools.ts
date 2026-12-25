@@ -43,7 +43,7 @@ import {
   submitGamePicks,
   type Client,
 } from '@poolmaster/contract/sdk';
-import { ContestEntryStatus, ContestStatus, ContestType, ScoringDefinition, type KnockoutRoundPointsSettings } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType, ScoringDefinition, SlotKind, type KnockoutRoundPointsSettings } from '@poolmaster/shared/domain';
 import {
   BracketLeaderboardResponseSchema,
   GamePicksResponseSchema,
@@ -324,8 +324,14 @@ export function describePlayoffPools(label: string, sets: readonly PlayoffSet[])
         // A bracket covers its knockout rounds; a play-in round is no round of it (#2014), and a side a
         // play-in feeds is picked as its seat, whose candidates are the play-in game's teams (10h.2f.2).
         const coveredRounds = [...new Set((await view(perfect)).games.map((game) => game.roundNumber))].sort((left, right) => left - right);
-        /** What a win in the round scores before any upset bonus: the setup's points, growing by its multiplier each covered round. */
-        const valueOf = (roundNumber: number) => roundPoints(scoring, coveredRounds.indexOf(roundNumber) + 1);
+        // A third-place game is picked like any game and is no round (#3862): the rounds grow by the
+        // multiplier without it, and its pick is worth what the round before it, whose losers play it, is worth.
+        const thirdPlaceRounds = new Set((await bracketOf(a, eventId)).filter((match) => match.slot.slotKind === SlotKind.THIRD_PLACE).map((match) => match.roundNumber));
+        const knockoutRounds = coveredRounds.filter((roundNumber) => !thirdPlaceRounds.has(roundNumber));
+        /** What a win in the round scores before any upset bonus: the setup's points, growing by its multiplier each knockout round. */
+        const valueOf = (roundNumber: number) => roundPoints(scoring, thirdPlaceRounds.has(roundNumber)
+          ? knockoutRounds.filter((knockoutRound) => knockoutRound < roundNumber).length
+          : knockoutRounds.indexOf(roundNumber) + 1);
         // An unseeded team counts as the field's worst seed.
         const worstSeed = Math.max(...field.map((row) => row.seedNumber ?? 0));
         const upsetSeedOf = (rowId: string) => field.find((each) => each.id === rowId)?.seedNumber ?? worstSeed;

@@ -18,7 +18,7 @@ import { get } from '../list-route-seeds';
 import { expectConstantQueries, expectSameStatementCount } from '../query-scaling';
 import { ResettleOf } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
 import { expectAtMostStatements, recordStatements } from '../statement-log';
-import { correctResult, GAMES_PER_WEEK, seasonPlayed, seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
+import { correctResult, GAMES_PER_WEEK, playGames, seasonPlayed, seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
 import { CLOSED_ON_DEFAULTS } from '../../support/points-profiles';
 import { whileTableRefuses } from '../refused-writes';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
@@ -384,8 +384,7 @@ describe('a correction to a settled slot re-settles it by itself (#3060)', () =>
     await expect(queuedResettles()).resolves.toBe(1);
 
     // The late game is played, and the slot's games complete it again.
-    const late = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(corrected.event.id)).find((match) => match.id === lateId));
-    await correctResult(corrected.event.id, matchPlaceOf(late), { winnerSideNumber: HOME_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 10 }, { sideNumber: HOME_SIDE, score: 13 }] });
+    await playGames(corrected.event.id, [lateId]);
     await expect(automaticResettlesDueNow(prisma, { sportEventId: corrected.event.id })).resolves.toBe(1);
     await drainWithCloseJob();
 
