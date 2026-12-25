@@ -1217,6 +1217,8 @@ export const SyncWriteSubject = {
   SPORT_EVENT_ROUND_MATCH_GAME_PLAYER_STAT: 'SportEventRoundMatchGamePlayerStat',
   /** A root admin's override the sync's write met (#3281). */
   ADMIN_OVERRIDE: 'AdminOverride',
+  /** A week's poll the events sync stored (#2165): one change row per week, with its ranks. */
+  SEASON_SLOT_POLL: 'SportLeagueSeasonCompetitionSlotPollRank',
 } as const;
 export type SyncWriteSubject = (typeof SyncWriteSubject)[keyof typeof SyncWriteSubject];
 /** The order the values are declared in. */
@@ -1232,6 +1234,7 @@ export const SyncWriteSubjectOrder = explicitOrder<SyncWriteSubject>({
   [SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_SIDE_RESULT]: 8,
   [SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_PLAYER_STAT]: 9,
   [SyncWriteSubject.ADMIN_OVERRIDE]: 10,
+  [SyncWriteSubject.SEASON_SLOT_POLL]: 11,
 });
 
 /**
@@ -1447,6 +1450,12 @@ export const ProviderSyncFindingReason = {
   MATCH_SIDES_NOT_SET: 'MATCH_SIDES_NOT_SET',
   /** A fed final refused because its scores cannot be saved for the match, such as a tie where the match cannot end level (#3833). */
   MATCH_RESULT_INVALID: 'MATCH_RESULT_INVALID',
+  /**
+   * A feed team in a week's published poll that maps no participant of the league (#2165), on an
+   * UNMAPPED_PARTICIPANT finding: the whole poll is held, never written without it, and is written
+   * by the first events sync after the team is mapped.
+   */
+  WEEK_POLL_WAITING: 'WEEK_POLL_WAITING',
 } as const;
 export type ProviderSyncFindingReason = (typeof ProviderSyncFindingReason)[keyof typeof ProviderSyncFindingReason];
 /** The order the reasons are listed in. */
@@ -1473,6 +1482,7 @@ export const ProviderSyncFindingReasonOrder = explicitOrder<ProviderSyncFindingR
   [ProviderSyncFindingReason.RESULT_LOCKED_BY_NEXT_MATCH]: 19,
   [ProviderSyncFindingReason.MATCH_SIDES_NOT_SET]: 20,
   [ProviderSyncFindingReason.MATCH_RESULT_INVALID]: 21,
+  [ProviderSyncFindingReason.WEEK_POLL_WAITING]: 22,
 });
 
 /**
@@ -2076,6 +2086,18 @@ export const ProviderSyncFindingKind = {
    * stored result waives it.
    */
   FEED_RESULT_NOT_APPLIED: 'FEED_RESULT_NOT_APPLIED',
+  /**
+   * A week whose ranked contests wait on its league's weekly poll, still with none stored within a
+   * day of its first game (#2165, `isPollOverdue`): the feed has not sent it, or a team in it maps no
+   * participant (the UNMAPPED_PARTICIPANT finding with reason WEEK_POLL_WAITING says which). Until a
+   * poll is stored the week's ranked pick'ems take no pick (their slate waits on it), and from now on
+   * the week's tiebreaker game is chosen from every game rather than the ranked ones. WARNING, one
+   * per week. Raised by the league's events sync, which asks the feed for the poll each run while the
+   * week waits. Subject: the league, the week's event and its Season slot, and the Provider. It
+   * resolves when the poll is written, and when the week is no longer waiting (it has started or is
+   * cancelled). No root admin entry of a poll exists yet; a root admin can waive it.
+   */
+  POLL_MISSING: 'POLL_MISSING',
   /**
    * A final game whose periods the feed sends do not fit it (#2476): their count of periods of play
    * is not its slot's, or its periods do not add up to its final score. The game's score is

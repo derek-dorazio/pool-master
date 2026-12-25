@@ -34,4 +34,25 @@ export interface PollRankReader {
    * slot with no poll yet has no entry. One read however many events.
    */
   findForEvents(sportEventIds: readonly string[]): Promise<SeasonSlotPoll[]>;
+  /** Which of these Season slots hold a stored poll: the weeks the events sync no longer asks for one. One read. */
+  findPolledSeasonSlotIds(seasonSlotIds: readonly string[]): Promise<Set<string>>;
+}
+
+/** A week's poll to store (#2165): each ranked team, by our participant, with its rank (1 best). */
+export interface WeekPollWrite {
+  seasonSlotId: string;
+  ranks: readonly { participantId: string; rank: number }[];
+}
+
+/**
+ * The one writer of a week's poll (#2165), the events sync's, in its unit of work under the
+ * Season's lock. A poll is written once, whole, and never changed or added to.
+ */
+export interface PollRankWriter {
+  /**
+   * Stores each week's poll whose slot holds none, every rank of every poll in one statement;
+   * answers the Season slots stored. A poll with no rank, or for a slot that already holds one, is
+   * not written. The database's one-row-per-slot-and-team key holds a second write of the same team out.
+   */
+  writeWeekPolls(polls: readonly WeekPollWrite[]): Promise<string[]>;
 }

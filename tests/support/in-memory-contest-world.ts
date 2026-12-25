@@ -58,6 +58,7 @@ import { LeagueStatus, isActiveLeague,
   LeagueRole,
   SeasonSlotStatus,
   ContestType,
+  TemplateCoverageMode,
   Sport,
   SportEventStatus,
   SquadMembershipStatus,
@@ -320,6 +321,7 @@ export class InMemoryContestWorld {
       id: this.nextId('configuration'),
       contestId,
       templateId: 'template-tiered',
+      coverageMode: TemplateCoverageMode.ONE_SLOT,
       // A managed tiered configuration stores picks per tier, never a roster size (#479).
       rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
       maxEntriesPerSquad: null,
@@ -493,7 +495,6 @@ export class InMemoryContestWorld {
     return {
       findById: async (id) => this.contests.get(id) ?? null,
       // The world's contests are made from no template it keeps, so none covers a whole Season.
-      findCoverageMode: async () => null,
       findHeadById: async (id) => {
         const contest = this.contests.get(id);
         return contest ? { id: contest.id, leagueId: contest.leagueId, updatedAt: contest.updatedAt } : null;

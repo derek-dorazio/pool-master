@@ -40,6 +40,7 @@ import { expectSecondRunWritesNothing } from '../run-twice';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 import { linkedProviderEvent } from '../../support/event-edition';
 import { recordStatements } from '../statement-log';
+import { NO_WEEK_POLLS } from '../../support/poll-ranks';
 import { RecordingCdnInvalidator } from '../../support/recording-cdn-invalidator';
 import { PublicReadPath } from '../../../packages/core-api/src/core/public-cache';
 
@@ -133,6 +134,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
     findings,
     sportEvents,
     runLedger,
+    weekPolls: NO_WEEK_POLLS,
     jobs: backgroundJobs.queue,
     now: clock,
   });

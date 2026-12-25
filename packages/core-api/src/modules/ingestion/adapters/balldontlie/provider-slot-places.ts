@@ -62,9 +62,15 @@ export interface GamesEndpoint<Row> {
   seasonTypeRequest?: SeasonTypeRequest;
   /**
    * The field giving a game's season type and how each of its values is spelled in a code; absent
-   * for a league whose games are all regular season.
+   * for a league whose games all fall in one season type, `placeSeasonType`.
    */
   seasonType?: { field: keyof Row; spellings: ReadonlyArray<{ value: unknown; seasonType: ProviderSeasonType }> };
+  /**
+   * The season type of every game's place where no field gives one (`seasonType` absent): the
+   * regular season unless the row says otherwise, as college football's weeks numbered on across
+   * the whole season do (WHOLE_SEASON, #2165).
+   */
+  placeSeasonType?: ProviderSeasonType;
   /** The field giving the vendor's own week or round for a game. */
   place: keyof Row;
   /**
@@ -91,7 +97,7 @@ export function gamePlaceOf<Row>(endpoint: GamesEndpoint<Row>, game: Row): Provi
   if (typeof place !== 'number') return null;
   const spelled = endpoint.seasonType;
   const seasonType = spelled === undefined
-    ? ProviderSeasonType.REGULAR_SEASON
+    ? endpoint.placeSeasonType ?? ProviderSeasonType.REGULAR_SEASON
     : spelled.spellings.find((spelling) => spelling.value === game[spelled.field])?.seasonType;
   return seasonType === undefined ? null : seasonPlace(seasonType, place);
 }
