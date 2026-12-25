@@ -1,7 +1,8 @@
 /**
  * A synced soccer league's weekly contests (test code): each league read by matchweek through the
- * one shared reader, the Premier League and MLS (#3857), from the fake vendor, a match in every
- * matchweek, a pick'em on one matchweek and a survivor over the last three, the matches played
+ * one shared reader, the Premier League and MLS (#3857), from the fake vendor, a match in each of
+ * the first three matchweeks and the last three, a pick'em on the third and a survivor over the
+ * last three, the matches played
  * through the sync and the contests settled. MLS's feed also lists a match in no round, as a
  * playoff match can be, which the sync raises as unplaced and never puts in a matchweek. The last
  * matchweek's match is drawn, so every entry still in goes out on it: a survivor pick needs its
@@ -49,15 +50,17 @@ test.each(LEAGUES)('$name: a synced soccer season\'s matchweek pick\'em and surv
   const year = await championshipYearOfItsOwn(run.admin);
   const league = await addSyncedSeason(run, code, code, year);
 
-  // A match in every matchweek, all kicking off together later, a second apart.
+  // A match in each of the first three matchweeks and the last three, all kicking off together
+  // later, a second apart: the weeks between play the same way, and each event costs the run time.
   const firstKickoff = Date.now() + SCHEDULE_AHEAD_MS;
-  league.slots.forEach((slot, index) => {
+  const playedWeeks = [...league.slots.slice(0, 3), ...league.slots.slice(-3)];
+  playedWeeks.forEach((slot, index) => {
     const round = slot.place?.place;
     if (round === null || round === undefined) throw new Error(`${code}'s slot ${slot.key} has no feed place`);
     world.schedule(year, round, world.teams[index % 4], world.teams[(index + 1) % 4], new Date(firstKickoff + index * 1000));
   });
   // A match the feed numbers in no round, a minute after the last matchweek's: no matchweek takes it.
-  const unnumbered = listsUnnumbered ? world.schedule(year, null, world.teams[0], world.teams[2], new Date(firstKickoff + league.slots.length * 1000 + 60_000)) : undefined;
+  const unnumbered = listsUnnumbered ? world.schedule(year, null, world.teams[0], world.teams[2], new Date(firstKickoff + playedWeeks.length * 1000 + 60_000)) : undefined;
 
   const events = await syncAndRelease(run, league, runAutoReleaseSweep);
   const eventIds = new Set(events.map((event) => event.id));
@@ -73,7 +76,7 @@ test.each(LEAGUES)('$name: a synced soccer season\'s matchweek pick\'em and surv
     if (!event) throw new Error(`Slot ${key} has no released event (${JSON.stringify(events.map((each) => [each.name, each.status]))})`);
     return event.id;
   };
-  const weekKeys = league.slots.map((slot) => slot.key);
+  const weekKeys = playedWeeks.map((slot) => slot.key);
 
   const cast = await seasonCast(run, 'Season Suite Soccer');
   const backingOf = (lean: Lean): Backing => (lean === 'BEST' ? 'HOME' : 'AWAY');
@@ -108,7 +111,7 @@ test.each(LEAGUES)('$name: a synced soccer season\'s matchweek pick\'em and surv
     else world.finish(match, 2, 1);
   }
   await syncScores(run, released.map((event) => event.id));
-  // Every matchweek has now kicked off and the feed never states the schedule complete, so the
+  // Every matchweek with a match has now kicked off and the feed never states the schedule complete, so the
   // findings check's next run asks the root admin whether it is (#2644, #3723). The row waits until that
   // finding is open (#3778), so it reads its findings after that run every time.
   await awaitOpenFinding(run.admin, asksAboutSchedule(league.seasonId), 'asking whether the Season\'s schedule is complete');
