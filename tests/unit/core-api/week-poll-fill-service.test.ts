@@ -45,9 +45,10 @@ function target(overrides: Partial<SeasonSlotStartTarget> = {}): SeasonSlotStart
 }
 
 /** The poll entry over one week: its slot, the poll size its feed sends, the poll it holds, and the league's teams. */
-interface FillOptions { slot?: SeasonSlotStartTarget | null; pollRankCount?: number | null; stored?: WeekPollWrite['ranks'] | null; standing?: boolean; teams?: number; contests?: number }
+interface FillOptions { slot?: SeasonSlotStartTarget | null; pollRankCount?: number | null; stored?: WeekPollWrite['ranks'] | null; standing?: boolean; teams?: number; contests?: number; pastRemoval?: boolean }
 
-function fill({ slot = target(), pollRankCount = POLL_SIZE, stored = null, standing = false, teams = 4, contests = 2 }: FillOptions = {}) {
+function fill({ slot = target(), pollRankCount = POLL_SIZE, stored = null, standing = false, teams = 4, contests = 2, pastRemoval = false }: FillOptions = {}) {
+  const steps: string[] = [];
   const written: Array<{ polls: readonly WeekPollWrite[]; fills: WeekPollFillEffects }> = [];
   const cleared: string[] = [];
   const opened: Array<{ subject: AdminOverrideKey; kind: AdminOverrideKind; note: string }> = [];
@@ -70,10 +71,15 @@ function fill({ slot = target(), pollRankCount = POLL_SIZE, stored = null, stand
     polls: {
       findPollRankCountOfSeason: async () => pollRankCount,
       findWeekPolls: async (ids: readonly string[]) => new Map(stored === null ? [] : ids.map((id) => [id, stored] as const)),
+      findRankedWeeksPastRemoval: async (weeks: ReadonlyArray<{ seasonSlotId: string }>, now: Date) => {
+        steps.push(`read past removal at ${now.toISOString()}`);
+        return new Set(pastRemoval ? weeks.map((week) => week.seasonSlotId) : []);
+      },
     },
     writer: {
       writeWeekPolls: async (polls: readonly WeekPollWrite[], fills: WeekPollFillEffects) => { written.push({ polls, fills }); return polls.map((poll) => poll.seasonSlotId); },
-      clearWeekPoll: async (seasonSlotId: string) => { cleared.push(seasonSlotId); },
+      lockRankedContestsOfWeek: async (week: { sportLeagueSeasonId: string; seasonSlotId: string }) => { steps.push(`lock ranked contests of ${week.sportLeagueSeasonId}/${week.seasonSlotId}`); },
+      clearWeekPoll: async (seasonSlotId: string) => { steps.push('clear'); cleared.push(seasonSlotId); },
     },
     participants: {
       // The league's teams are team-1 to team-<teams>; any other is another league's.
@@ -86,7 +92,7 @@ function fill({ slot = target(), pollRankCount = POLL_SIZE, stored = null, stand
     derivations,
     now: () => NOW,
   }), viaAdmin());
-  return { service, written, cleared, opened, resolved, locked, derivations, countContests };
+  return { service, written, cleared, opened, resolved, locked, derivations, countContests, steps };
 }
 
 describe('WeekPollFillService', () => {
@@ -183,6 +189,18 @@ describe('WeekPollFillService', () => {
     const none = fill();
     await none.service.writeByAdmin(WHERE, pollOf([1, 2, 3]));
     expect([none.cleared, none.written.length]).toEqual([[], 1]);
+  });
+
+  it('clears a removed fill only after taking the week\'s ranked contests\' locks and reading the week again under them', async () => {
+    const holding = fill({ stored: pollOf([1, 2, 3]) });
+    await holding.service.writeByAdmin(WHERE, null);
+    expect(holding.steps).toEqual([`lock ranked contests of ${SEASON_ID}/${SLOT_ID}`, `read past removal at ${NOW.toISOString()}`, 'clear']);
+  });
+
+  it('refuses a removed fill\'s clear with 409 ADMIN_OVERRIDE_ACTION_NOT_OFFERED, keeping the poll, when an entry or a lock came on the week before its locks were taken', async () => {
+    const entered = fill({ stored: pollOf([1, 2, 3]), pastRemoval: true });
+    await expect(entered.service.writeByAdmin(WHERE, null)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED', statusCode: 409 });
+    expect([entered.cleared, entered.derivations.calls]).toEqual([[], []]);
   });
 
   it('counts the contests on the week\'s event for its Remove, the count its entry names', async () => {

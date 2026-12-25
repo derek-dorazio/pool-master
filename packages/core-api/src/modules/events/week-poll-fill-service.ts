@@ -27,6 +27,7 @@ import {
 } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { decideAdminEntry, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
+import { AdminOverrideError } from '../admin-overrides/admin-override-actions';
 import { ADMIN_OVERRIDE_FACT_POLICIES, weekPollInOrder, type WeekPollRank } from '../admin-overrides/fact-policies';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { SportEventError } from './errors';
@@ -54,8 +55,8 @@ export interface WeekPollFillEntry {
 
 export interface WeekPollFillServiceDeps {
   seasons: Pick<SportLeagueSeasonRepository, 'findSlotStartTargets'>;
-  polls: Pick<PollRankReader, 'findPollRankCountOfSeason' | 'findWeekPolls'>;
-  writer: Pick<PollRankWriter, 'writeWeekPolls' | 'clearWeekPoll'>;
+  polls: Pick<PollRankReader, 'findPollRankCountOfSeason' | 'findWeekPolls' | 'findRankedWeeksPastRemoval'>;
+  writer: Pick<PollRankWriter, 'writeWeekPolls' | 'lockRankedContestsOfWeek' | 'clearWeekPoll'>;
   participants: Pick<ParticipantRepository, 'findByIds'>;
   sportEvents: Pick<SportEventRepository, 'countContests'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverride'>;
@@ -135,12 +136,21 @@ export class WeekPollFillService {
    * Writes the week's poll in a root admin's name, null clearing it: what an override's actions
    * write it with. A removed fill clears it, leaving the week waiting for its feed's poll again,
    * and the week's tiebreaker games follow. The override is the caller's, as is its Season's lock.
+   * 409 ADMIN_OVERRIDE_ACTION_NOT_OFFERED when, under the week's ranked contests' locks, one of
+   * them has locked or holds an entry: the removal was offered before an entry came (#3908).
    */
   async writeByAdmin(where: AdminOverrideSeasonSlotLocation, value: readonly WeekPollRank[] | null): Promise<void> {
     const target = await this.require(where.seasonSlotId);
     const stored = (await this.deps.polls.findWeekPolls([where.seasonSlotId])).get(where.seasonSlotId) ?? null;
     if (value === null) {
       if (stored === null) return;
+      // A new entry holds its contest's lock until it commits, so the clear waits for any entry
+      // made meanwhile and reads the week again under these locks: one that came ends the removal,
+      // and one that comes later finds the week waiting for its poll (#3908).
+      await this.deps.writer.lockRankedContestsOfWeek(where);
+      if ((await this.deps.polls.findRankedWeeksPastRemoval([where], this.deps.now())).has(where.seasonSlotId)) {
+        throw new AdminOverrideError(`A ranked contest on week ${where.seasonSlotId} has locked or holds an entry, so its poll fill can no longer be removed.`, 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED', 409);
+      }
       await this.deps.writer.clearWeekPoll(where.seasonSlotId);
       if (target.sportEventId !== null) await this.deps.derivations.afterWrite([target.sportEventId], [EventWrite.POLL_WRITTEN]);
       return;

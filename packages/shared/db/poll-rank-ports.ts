@@ -77,6 +77,12 @@ export interface PollRankWriter {
    * one-row-per-slot-and-team key holds a second write of the same team out.
    */
   writeWeekPolls(polls: readonly WeekPollWrite[], fills: WeekPollFillEffects): Promise<string[]>;
+  /**
+   * Takes the rows of the ranked pick'ems (`rankedTopN` set) the week runs on, in id order (#3908):
+   * the lock a new entry takes on its contest, so a removed fill's clear and a first entry on the
+   * week wait for each other. Taken after the Season's, in the lock order (`architecture-rules.md` §5).
+   */
+  lockRankedContestsOfWeek(week: { sportLeagueSeasonId: string; seasonSlotId: string }): Promise<void>;
   /** Deletes the week's poll, every rank of it (#3898): a root admin's removed fill, which leaves the week waiting again. */
   clearWeekPoll(seasonSlotId: string): Promise<void>;
 }
