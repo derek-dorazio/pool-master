@@ -43,7 +43,7 @@ import type {
   HandEntryState,
   FedFactsWrite,
   CalculatedFactsWrite,
-  Participant,
+  SportLeagueParticipant,
   ParticipantType,
   ProviderSyncKind,
   ProviderSyncRunOutcomeCode,
@@ -825,7 +825,7 @@ export interface FieldGameResultView {
 /** One field row, as every reader of an event's participants sees it (#236). */
 export interface SportEventParticipantView {
   entry: SportEventParticipant;
-  participant: Participant;
+  participant: SportLeagueParticipant;
   /**
    * The row's valuation in its event's first slot's set (#2044: today's only starting point, and
    * the set every field read shows); null when it has none there.

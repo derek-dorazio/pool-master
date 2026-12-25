@@ -279,7 +279,7 @@ not tell what was being asked, and each answer moved further from the settled de
 
 | Kind | It says | Example |
 |---|---|---|
-| **Model** | A table, column, key or enum is wrong or missing | "The Season seat points at the league-wide `Participant`; it should point at the Season's team row." |
+| **Model** | A table, column, key or enum is wrong or missing | "The Season seat points at the league-wide `SportLeagueParticipant`; it should point at the Season's team row." |
 | **Logic/API** | The model is right; code or a route does the wrong thing with it | "The seat route lists the event's field instead of the Season's teams." |
 | **Feed** | The provider does not send a fact the model holds | "The feed sends no MLB seeds, so a root admin enters them." |
 | **Timing** | The data exists in the model but is filled too late, or in the wrong order, for its reader | "The Season's teams are written only by the event field sync, which runs after the admin must set seeds." |

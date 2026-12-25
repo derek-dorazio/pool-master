@@ -349,8 +349,8 @@ export const enUS = {
     SyncWriteSubject: {
       SportEvent: 'Event',
       SportLeagueSeasonTeam: 'Season team',
-      Participant: 'Participant',
-      SportLeagueSeasonParticipantTeam: 'Roster row',
+      SportLeagueParticipant: 'Participant',
+      SportLeagueSeasonTeamRosterPlayer: 'Roster row',
       SportEventParticipant: 'Field row',
       SportEventParticipantStanding: 'Standing',
       SportEventRoundMatch: 'Match',

@@ -23,7 +23,7 @@ const PlayerGameStatsRequestSchema = z.object({
 export type PlayerGameStatsRequest = z.infer<typeof PlayerGameStatsRequestSchema>;
 
 const PlayerGameStatsResponseSchema = z.object({
-  participantId: z.uuid().describe('The player (ParticipantDto id).'),
+  participantId: z.uuid().describe('The player (SportLeagueParticipantDto id).'),
   gameId: z.uuid().describe('The Game.'),
   stats: z.array(GameBoxScoreStatSchema).describe('Every stat of the player\'s line in the Game, as stored after the entry, in stat order.'),
   entry: SettledResultEntryConsequenceDtoSchema.describe('What the entry did to a settled slot of the event, on every event, test events included (#3870).'),

@@ -161,7 +161,7 @@ function adminOverrideWhereSchema<Event extends z.ZodRawShape, Season extends z.
       subject: z.literal(AdminOverrideSubject.GAME_PLAYER_STAT),
       ...event,
       gameId: z.uuid().describe('The Game whose box score it is in.'),
-      participantId: z.uuid().describe('The player (ParticipantDto id) whose stat it is.'),
+      participantId: z.uuid().describe('The player (SportLeagueParticipantDto id) whose stat it is.'),
       stat: z.enum(SportStat).describe('Which stat of the player\'s box score line.'),
     }).describe('One stat of a player\'s box score in a Game (#3284).'),
     z.object({
@@ -211,7 +211,7 @@ const AdminOverrideWhereDtoSchema = adminOverrideWhereSchema(
     sportLeagueSeasonId: z.uuid().describe('The slot\'s Season (SportLeagueSeasonDto id).'),
     seasonSlotId: z.uuid().describe('The Season slot whose fact it is.'),
   },
-  { participantId: z.uuid().describe('The participant (ParticipantDto id) whose fact it is.') },
+  { participantId: z.uuid().describe('The participant (SportLeagueParticipantDto id) whose fact it is.') },
 );
 
 /** Where an override's value is, with its event's shown name: what a list of overrides links out by. */
@@ -227,7 +227,7 @@ export const AdminOverrideNamedWhereDtoSchema = adminOverrideWhereSchema(
       weekNumber: z.number().int().nullable().describe('For a WEEK slot, its week; null otherwise.'),
     }).describe('The Season slot whose fact it is, with its name: where its value is seen and changed.'),
   },
-  { participant: z.object({ id: z.uuid().describe('The participant (ParticipantDto id).'), name: z.string().describe('The participant\'s name as screens show it.') }).describe('The participant whose fact it is, with its name: where its value is seen and changed.') },
+  { participant: z.object({ id: z.uuid().describe('The participant (SportLeagueParticipantDto id).'), name: z.string().describe('The participant\'s name as screens show it.') }).describe('The participant whose fact it is, with its name: where its value is seen and changed.') },
 );
 export type AdminOverrideNamedWhereDto = z.infer<typeof AdminOverrideNamedWhereDtoSchema>;
 export type AdminOverrideWhereDto = z.infer<typeof AdminOverrideWhereDtoSchema>;

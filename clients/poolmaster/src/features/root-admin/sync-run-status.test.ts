@@ -67,8 +67,8 @@ describe('buildRunEvidenceRows', () => {
         summary: { total: 3, unchanged: 0, created: 3, updated: 0, deleted: 0 },
         rows: [
           { entityType: 'SportEvent', disposition: 'CREATED', externalId: 'masters-2026' },
-          { entityType: 'Participant', disposition: 'CREATED', participantExternalId: 'golfer-2' },
-          { entityType: 'Participant', disposition: 'CREATED' },
+          { entityType: 'SportLeagueParticipant', disposition: 'CREATED', participantExternalId: 'golfer-2' },
+          { entityType: 'SportLeagueParticipant', disposition: 'CREATED' },
         ],
       },
     };

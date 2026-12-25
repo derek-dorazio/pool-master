@@ -233,7 +233,7 @@ export interface SportConfig extends DomainEntity {
 
 
 /** Normalized participant record imported from one or more data providers. */
-export interface Participant extends DomainEntity {
+export interface SportLeagueParticipant extends DomainEntity {
   /** The one sport league the participant competes in (#1853); the sport is the league's. */
   sportLeagueId: string;
   /** Current rank in the sport league; 1 is best. Null when unranked. */
@@ -255,7 +255,7 @@ export interface Participant extends DomainEntity {
  * A provider's id for a participant (#2040): the only place a participant's feed id is kept. Unique
  * per provider, sport league and kind of participant, so `externalId` is the provider's raw id.
  */
-export interface ParticipantProviderMapping extends DomainEntity {
+export interface SportLeagueParticipantProviderMapping extends DomainEntity {
   participantId: string;
   /** The participant's sport league: a feed id names one participant per sport league (#1853). */
   sportLeagueId: string;

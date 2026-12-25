@@ -499,7 +499,7 @@ Read every added or changed line for these, and report each one found:
     (`['OPEN', 'DRAFT'].includes(status)`) or a value passed as a bare string, so the reviewer
     still reads for those.
 11. **A reference past its scope or its key** — a Season-scoped table (its name holds
-    `Season`) whose foreign key names a thing through the league-wide row (`Participant`, a
+    `Season`) whose foreign key names a thing through the league-wide row (`SportLeagueParticipant`, a
     definition row other than the one it copies, an event row) when the Season has its own
     row for it; a relation whose referenced columns do not include the target's `id` (a
     natural key such as (season, team)); a plain column copying a fact from the referenced

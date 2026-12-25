@@ -14,7 +14,7 @@ const ParticipantStatusDtoSchema = z.enum(ParticipantStatus);
 
 // --- Response Sub-schemas ---
 
-export const ParticipantDtoSchema = z.object({
+export const SportLeagueParticipantDtoSchema = z.object({
   id: z.string().describe('Participant identifier.'),
   sportLeagueId: z.uuid().describe('The one sport league the participant competes in; the sport is the league\'s.'),
   ranking: z.number().int().nullable().describe('Current rank in the sport league; 1 is best. Null when unranked.'),
@@ -32,17 +32,17 @@ export const ParticipantDtoSchema = z.object({
   createdAt: DateTimeSchema.describe('When the participant record was created.'),
   updatedAt: DateTimeSchema.describe('When the participant record was last updated.'),
 }).describe('Participant summary returned by participant-search and detail APIs.');
-export type ParticipantDto = z.infer<typeof ParticipantDtoSchema>;
+export type SportLeagueParticipantDto = z.infer<typeof SportLeagueParticipantDtoSchema>;
 
 // --- Responses ---
 
-export const ParticipantListResponseSchema = z.object({
-  participants: z.array(ParticipantDtoSchema).describe('Every participant matching the filters, ordered by name.'),
+export const SportLeagueParticipantListResponseSchema = z.object({
+  participants: z.array(SportLeagueParticipantDtoSchema).describe('Every participant matching the filters, ordered by name.'),
 }).describe('Participant-list response.');
-export type ParticipantListResponse = z.infer<typeof ParticipantListResponseSchema>;
+export type SportLeagueParticipantListResponse = z.infer<typeof SportLeagueParticipantListResponseSchema>;
 
-export const ParticipantResponseSchema = z.object({
-  participant: ParticipantDtoSchema,
+export const SportLeagueParticipantResponseSchema = z.object({
+  participant: SportLeagueParticipantDtoSchema,
 }).describe('Single-participant detail response.');
 
 // --- Requests ---
@@ -59,7 +59,7 @@ const UpdateParticipantRequestSchema = z.object({
 }).describe('Fields to change on a participant. Omitted fields keep their current values. A name, nationality or status sent is a root admin\'s correction (an AdminOverride) of what the feed writes, with the note saying why.');
 export type UpdateParticipantRequest = z.infer<typeof UpdateParticipantRequestSchema>;
 
-export const ParticipantProviderMappingDtoSchema = z.object({
+export const SportLeagueParticipantProviderMappingDtoSchema = z.object({
   id: z.uuid(),
   participantId: z.uuid(),
   sportLeagueId: z.uuid().describe('The participant\'s sport league: a feed id names one participant per sport league.'),
@@ -69,12 +69,12 @@ export const ParticipantProviderMappingDtoSchema = z.object({
   externalId: z.string().describe('The provider\'s own id for the participant, never prefixed.'),
   mappedAt: DateTimeSchema,
 }).describe('A provider\'s identifier for a participant — how synced data finds them.');
-export type ParticipantProviderMappingDto = z.infer<typeof ParticipantProviderMappingDtoSchema>;
+export type SportLeagueParticipantProviderMappingDto = z.infer<typeof SportLeagueParticipantProviderMappingDtoSchema>;
 
-export const ParticipantProviderMappingListResponseSchema = z.object({
-  providerMappings: z.array(ParticipantProviderMappingDtoSchema),
+export const SportLeagueParticipantProviderMappingListResponseSchema = z.object({
+  providerMappings: z.array(SportLeagueParticipantProviderMappingDtoSchema),
 }).describe('A participant\'s provider identities.');
-export type ParticipantProviderMappingListResponse = z.infer<typeof ParticipantProviderMappingListResponseSchema>;
+export type SportLeagueParticipantProviderMappingListResponse = z.infer<typeof SportLeagueParticipantProviderMappingListResponseSchema>;
 
 export const SportLeagueProviderMappingListQuerySchema = z.object({
   providerId: z.uuid().describe('The Provider whose identities to list.'),
@@ -83,10 +83,10 @@ export const SportLeagueProviderMappingListQuerySchema = z.object({
 export type SportLeagueProviderMappingListQuery = z.infer<typeof SportLeagueProviderMappingListQuerySchema>;
 
 // --- Published contract (#192) -------------------------------------------------
-registerSchema('ParticipantProviderMappingDto', ParticipantProviderMappingDtoSchema);
-registerSchema('ParticipantProviderMappingListResponse', ParticipantProviderMappingListResponseSchema);
+registerSchema('SportLeagueParticipantProviderMappingDto', SportLeagueParticipantProviderMappingDtoSchema);
+registerSchema('SportLeagueParticipantProviderMappingListResponse', SportLeagueParticipantProviderMappingListResponseSchema);
 registerSchema('SportLeagueProviderMappingListQuery', SportLeagueProviderMappingListQuerySchema);
-registerSchema('ParticipantDto', ParticipantDtoSchema);
-registerSchema('ParticipantListResponse', ParticipantListResponseSchema);
-registerSchema('ParticipantResponse', ParticipantResponseSchema);
+registerSchema('SportLeagueParticipantDto', SportLeagueParticipantDtoSchema);
+registerSchema('SportLeagueParticipantListResponse', SportLeagueParticipantListResponseSchema);
+registerSchema('SportLeagueParticipantResponse', SportLeagueParticipantResponseSchema);
 registerSchema('UpdateParticipantRequest', UpdateParticipantRequestSchema);
