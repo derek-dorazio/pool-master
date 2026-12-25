@@ -470,8 +470,8 @@ export function applySettledContestTotals<Total extends ContestEntryTotal>(
 }
 
 /**
- * Picks in display order: scored picks best first, then unscored picks by roster slot and pick
- * time. Not a merit rule for the unscored ones — only a stable order.
+ * Picks in display order: scored picks best first, then unscored picks by pick time, then pick
+ * id. Not a merit rule for the unscored ones — only a stable order.
  */
 function compareScoredContestEntryPicks(
   direction: ScoreDirection,

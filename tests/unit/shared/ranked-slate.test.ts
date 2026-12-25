@@ -1,4 +1,4 @@
-import { pollRankOf, pollsBySeasonSlot, rankedSlate, type SeasonSlotPoll, type SlateGame } from '@poolmaster/shared/domain';
+import { isPollOverdue, pollRankOf, pollsBySeasonSlot, rankedSlate, type SeasonSlotPoll, type SlateGame } from '@poolmaster/shared/domain';
 
 const WEEK_3 = 'slot-week-3';
 const WEEK_4 = 'slot-week-4';
@@ -40,10 +40,35 @@ describe('ranked pick\'em slate', () => {
     expect(rankedSlate([topTen, game('g-next', WEEK_4, 'kent', 'akron')], twoWeeks, 25).setAt).toEqual(new Date('2026-09-20T16:00:00Z'));
   });
 
+  it('is set from the latest poll whichever week\'s game is listed first', () => {
+    const twoWeeks = pollsBySeasonSlot([poll(WEEK_3, '2026-09-13T16:00:00Z', { alabama: 4 }), poll(WEEK_4, '2026-09-20T16:00:00Z', { kent: 20 })]);
+    expect(rankedSlate([game('g-next', WEEK_4, 'kent', 'akron'), topTen], twoWeeks, 25).setAt).toEqual(new Date('2026-09-20T16:00:00Z'));
+  });
+
+  it('takes a game whose best side is ranked exactly N', () => {
+    expect(rankedSlate([twentyFour], polls, 24).games).toEqual([twentyFour]);
+  });
+
   it('reads a side\'s rank from its own week\'s poll, and null for an unranked, unknown or open side', () => {
     expect(pollRankOf(polls, topTen, 'alabama')).toBe(4);
     expect(pollRankOf(polls, topTen, 'auburn')).toBeNull();
     expect(pollRankOf(polls, tbd, null)).toBeNull();
     expect(pollRankOf(polls, game('g-next', WEEK_4, 'alabama'), 'alabama')).toBeNull();
+  });
+});
+
+describe('whether a polled week\'s poll is overdue', () => {
+  const firstGame = new Date('2027-09-18T16:00:00.000Z');
+  const hour = 60 * 60 * 1000;
+
+  it('is overdue from exactly a day before the week\'s first game, and after it', () => {
+    expect(isPollOverdue(firstGame, new Date(firstGame.getTime() - 24 * hour))).toBe(true);
+    expect(isPollOverdue(firstGame, new Date(firstGame.getTime() - hour))).toBe(true);
+    expect(isPollOverdue(firstGame, new Date(firstGame.getTime() + hour))).toBe(true);
+  });
+
+  it('is not overdue more than a day before the first game, or for a week with no start yet', () => {
+    expect(isPollOverdue(firstGame, new Date(firstGame.getTime() - 24 * hour - 1))).toBe(false);
+    expect(isPollOverdue(null, firstGame)).toBe(false);
   });
 });

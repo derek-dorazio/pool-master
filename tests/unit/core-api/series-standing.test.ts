@@ -24,6 +24,28 @@ describe('seriesStandingOf (#1545, #3284 F5)', () => {
     expect(seriesStandingOf(BEST_OF_SEVEN, [{ id: 'g1', gameNumber: 1, status: MatchStatus.SCHEDULED, winnerSideNumber: null, sides: [] }])?.started).toBe(false);
   });
 
+  it('decides a best of seven that went the full seven Games, as seven decided Games fit it', () => {
+    expect(seriesStandingOf(BEST_OF_SEVEN, won(1, 2, 1, 2, 1, 2, 1))?.winnerSideNumber).toBe(1);
+  });
+
+  it('counts a Game completed level, or postponed, as no decided Game, so a best of three won 2-1 beside it still fits', () => {
+    const bestOfThree: SeriesMatch = { ...BEST_OF_SEVEN, slot: { seriesGames: 3, seriesFormat: SeriesFormat.BEST_OF } };
+    const games: SeriesGameState[] = [
+      ...won(1, 2),
+      { id: 'g-level', gameNumber: 3, status: MatchStatus.COMPLETED, winnerSideNumber: null, sides: [] },
+      { id: 'g-postponed', gameNumber: 4, status: MatchStatus.POSTPONED, winnerSideNumber: null, sides: [] },
+      { id: 'g-replay', gameNumber: 5, status: MatchStatus.COMPLETED, winnerSideNumber: 1, sides: [] },
+    ];
+
+    expect(seriesStandingOf(bestOfThree, games)?.winnerSideNumber).toBe(1);
+  });
+
+  it('has started once its first Game is under way, or once a Game is completed with more still to play', () => {
+    const scheduled = (gameNumber: number): SeriesGameState => ({ id: `g${String(gameNumber)}`, gameNumber, status: MatchStatus.SCHEDULED, winnerSideNumber: null, sides: [] });
+    expect(seriesStandingOf(BEST_OF_SEVEN, [{ ...scheduled(1), status: MatchStatus.IN_PROGRESS }, scheduled(2)])?.started).toBe(true);
+    expect(seriesStandingOf(BEST_OF_SEVEN, [...won(1), scheduled(2)])?.started).toBe(true);
+  });
+
   it('answers null for more decided Games than the series can have: a side past four wins, or more than seven decided', () => {
     expect(seriesStandingOf(BEST_OF_SEVEN, won(1, 1, 1, 1, 1))).toBeNull();
     expect(seriesStandingOf(BEST_OF_SEVEN, won(1, 2, 1, 2, 1, 2, 1, 2))).toBeNull();

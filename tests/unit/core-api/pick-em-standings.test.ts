@@ -11,7 +11,8 @@
 import { calledVia, viaJobHandler, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
 import { homeAwayOf, MatchSide, withHomeAway } from '../../support/match-sides';
-import { expect } from '@jest/globals';
+import { expect, jest } from '@jest/globals';
+import type { PollRankReader } from '@poolmaster/shared/db';
 import {
   ContestEntryStatus,
   PredictionVoidReason,
@@ -26,7 +27,7 @@ import {
   firstCoveredSlotOfEvent,
   TiebreakerKind,
 } from '@poolmaster/shared/domain';
-import { loadPickEmWeekStandings } from '../../../packages/core-api/src/modules/contests/pick-em-standings';
+import { loadPickEmPolls, loadPickEmScoring, loadPickEmWeekStandings, PickEmRulesMissingError } from '../../../packages/core-api/src/modules/contests/pick-em-standings';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { ContestOperationError, ContestService } from '../../../packages/core-api/src/modules/contests/service';
 import { expectDefined } from '../../support/expect-defined';
@@ -310,6 +311,61 @@ describe('loadPickEmWeekStandings — an entry with no picks', () => {
     }), context.contest, context.week1Slot(), expectDefined(context.world.sportEvents.get(context.week1.id)), { mode: PickEmMode.STRAIGHT_UP, pickBasis: GamePickBasis.STRAIGHT_UP, pointsPerWin: 1, tiebreaker: GAME_TOTAL_TIEBREAKER, rankedTopN: null });
 
     expect(week.entries.at(-1)).toMatchObject({ entry: { name: 'Blank' }, score: { points: 0, maxPossiblePoints: 0 }, displayPosition: '4' });
+  });
+});
+
+describe('loadPickEmWeekStandings — entries sharing a place', () => {
+  it('lists entries sharing a place by entry number, then name, whatever order they were read in', async () => {
+    const context = setup();
+    for (const [id, entryNumber, name] of [['entry-zoe-1', 1, 'Zoe'], ['entry-abe-2', 2, 'Abe'], ['entry-abe-1', 1, 'Abe']] as const) {
+      context.world.entries.set(id, {
+        id, contestId: context.contest.id, squadId: `squad-${id}`, entryNumber, name,
+        slots: [{ contestSeasonSlotId: context.slotOf(context.week1.id), status: ContestEntryStatus.SUBMITTED }], createdAt: T0, updatedAt: T0,
+      });
+    }
+    context.playWeek1();
+
+    const week = await loadPickEmWeekStandings(context.world.contestServiceDeps({
+      predictions: context.games.predictionRepo(),
+      matches: context.games.matchRepo(),
+    }), context.contest, context.week1Slot(), expectDefined(context.world.sportEvents.get(context.week1.id)), { mode: PickEmMode.STRAIGHT_UP, pickBasis: GamePickBasis.STRAIGHT_UP, pointsPerWin: 1, tiebreaker: GAME_TOTAL_TIEBREAKER, rankedTopN: null });
+
+    expect(week.entries.slice(3).map((standing) => [standing.entry.name, standing.entry.entryNumber, standing.displayPosition])).toEqual([
+      ['Abe', 1, 'T4'],
+      ['Zoe', 1, 'T4'],
+      ['Abe', 2, 'T4'],
+    ]);
+  });
+});
+
+describe('a pick\'em contest\'s scoring and polls', () => {
+  it('reads a pick\'em contest\'s mode, basis, points per win, tiebreaker and top N from its configuration', async () => {
+    const context = setup();
+
+    await expect(loadPickEmScoring(context.world.contestServiceDeps(), context.contest.id)).resolves.toMatchObject({
+      mode: PickEmMode.STRAIGHT_UP, pickBasis: GamePickBasis.STRAIGHT_UP, pointsPerWin: 1, tiebreaker: GAME_TOTAL_TIEBREAKER, rankedTopN: null,
+    });
+  });
+
+  it('refuses a contest with no configuration, or one whose rules are another format\'s, as carrying no pick\'em rules', async () => {
+    const context = setup();
+    const bracket = context.world.addContest(context.contest.leagueId, { name: 'Office bracket', status: ContestStatus.ACTIVE, contestType: ContestType.BRACKET, sportEventIds: [context.week1.id] });
+    context.world.addConfiguration(bracket.id, { rules: { contestType: ContestType.BRACKET } });
+    const deps = context.world.contestServiceDeps();
+
+    await expect(loadPickEmScoring(deps, 'contest-with-no-configuration')).rejects.toThrow(PickEmRulesMissingError);
+    await expect(loadPickEmScoring(deps, bracket.id)).rejects.toThrow(PickEmRulesMissingError);
+  });
+
+  it('reads no polls for a pick\'em with no top N, and the events\' polls for a ranked one', async () => {
+    const findForEvents = jest.fn<PollRankReader['findForEvents']>(async () => []);
+    const polls = { ...pollRanksOf(), findForEvents };
+
+    await expect(loadPickEmPolls({ polls }, { rankedTopN: null }, ['week-1'])).resolves.toEqual(new Map());
+    expect(findForEvents).not.toHaveBeenCalled();
+
+    await loadPickEmPolls({ polls }, { rankedTopN: 25 }, ['week-1']);
+    expect(findForEvents).toHaveBeenCalledWith(['week-1']);
   });
 });
 

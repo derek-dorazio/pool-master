@@ -153,6 +153,23 @@ describe('loadBracketStandings', () => {
     expect(standings).toMatchObject({ finalTotalPoints: null, gameCount: 7 });
   });
 
+  it('lists entries sharing a place by entry number, then name, whatever order they were entered in', async () => {
+    const context = setup();
+    context.world.entries.delete('entry-cara');
+    for (const [id, entryNumber, name] of [['entry-zed-1', 1, 'Zed'], ['entry-abe-2', 2, 'Abe'], ['entry-abe-1', 1, 'Abe']] as const) {
+      context.world.entries.set(id, {
+        id, contestId: context.contest.id, squadId: `squad-${id}`, entryNumber, name,
+        slots: [{ contestSeasonSlotId: context.entrySlotId, status: ContestEntryStatus.SUBMITTED }], createdAt: T0, updatedAt: T0,
+      });
+    }
+
+    const standings = await loadBracketStandings(context.deps, context.contest, context.sportEvent);
+
+    expect(standings.entries.map((standing) => [standing.entry.name, standing.entry.entryNumber, standing.displayPosition])).toEqual([
+      ['Abe', 1, 'T1'], ['Alice', 1, 'T1'], ['Bob', 1, 'T1'], ['Zed', 1, 'T1'], ['Abe', 2, 'T1'],
+    ]);
+  });
+
   it('lists no entry for an event the contest does not cover, since no entry has a row to submit it on', async () => {
     const context = setup();
     context.play(ROUND_ONE_CHALK);

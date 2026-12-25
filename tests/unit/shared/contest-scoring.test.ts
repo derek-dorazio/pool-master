@@ -1,5 +1,6 @@
 import {
   compareScores,
+  compareTieOrders,
   CONTEST_SCORING_BOUNDS,
   ContestRulesRequestSchema,
   ContestScoringSettingsSchema,
@@ -70,6 +71,20 @@ describe('compareScores', () => {
 
     expect([...scores].sort((l, r) => compareScores('LOWER_IS_BETTER', l, r))).toEqual([1, 3, null]);
     expect([...scores].sort((l, r) => compareScores('HIGHER_IS_BETTER', l, r))).toEqual([3, 1, null]);
+  });
+
+  it('puts a scored value ahead of an unscored one whichever side each is on, and holds two unscored values equal', () => {
+    expect(compareScores('LOWER_IS_BETTER', 3, null)).toBe(-1);
+    expect(compareScores('LOWER_IS_BETTER', null, 3)).toBe(1);
+    expect(compareScores('HIGHER_IS_BETTER', null, null)).toBe(0);
+  });
+});
+
+describe('compareTieOrders', () => {
+  it('puts the lower tie order first whichever side it is on, and holds equal ones equal', () => {
+    expect(compareTieOrders(1, 2)).toBe(-1);
+    expect(compareTieOrders(2, 1)).toBe(1);
+    expect(compareTieOrders(2, 2)).toBe(0);
   });
 });
 
