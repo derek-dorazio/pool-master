@@ -374,9 +374,8 @@ For the same reason `.` (every set) is refused while two sets name one league, a
 **Rebuilding QA after a reset.** Reset QA (only on the owner's word), deploy, turn on each fed
 league's syncs, then run *Load test data* with `send` for the leagues that take test data. The run
 makes the same calls the set-up table above lists, so a reset league is meant to need nothing done
-by hand first. Until the test slot step handles a fresh site, two cases stop it: a tournament
-league's migrated Season with no Season slots yet (golf, races, tennis), and a one-game round whose
-slot ends at its start (#3290 P1b). The `load-test-data` skill is the same routine for an agent.
+by hand first: every set loads on a fresh site, a tournament league's Season with no slots yet and
+a one-game round included (#3290 P1b, #3692). The `load-test-data` skill is the same routine for an agent.
 
 **The QA smoke's tournament.** The QA smoke (the golden journey's acts 1-3, run after each deploy)
 plays one loaded golf tournament, named by the repository variable `POOLMASTER_E2E_GOLDEN_EVENT`

@@ -7,8 +7,6 @@ import { holdContestLocks, waitsBehind } from '../contest-lock';
 import { testSlotIdIn, undatedSyncedSlotIdIn } from '../../support/test-slots';
 import { createEventOnSlots } from '../../support/slotted-events';
 import { BackgroundJobType, EventGrouping, ProviderCode, ProviderEventIdKind, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, Sport, SportEventStatus, ProviderSeasonType, samePlace, seasonPlace, SlotProviderMatchType, type ProviderPlace, StartPrecision } from '@poolmaster/shared/domain';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { PrismaProviderSyncRunRepository, PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { readMappedSeasonTypes, readSeasonDateWindow } from '../../../packages/core-api/src/adapters/prisma-slot-provider-place';
@@ -101,14 +99,6 @@ const feedSlate = ({ name: _slateNamesNone, ...slate }: SlateEvent) => ({ ...sla
  * A football league synced from BALLDONTLIE's NFL (or the provider league `providerLeagueCode` names), with its 2027 Season current, and a slot for
  * each place in `slots`: listed by a template unless `covered` is false.
  */
-const LOCK_BACKFILL = join(__dirname, '../../../packages/core-api/prisma/migrations/20271219009900_lock_times_backfill/migration.sql');
-
-/** The lock times backfill migration's one statement, run again over the rows a test writes. */
-async function runLockBackfill(): Promise<void> {
-  const statement = readFileSync(LOCK_BACKFILL, 'utf8').split('\n').filter((line) => !line.startsWith('--')).join('\n').trim().replace(/;$/, '');
-  await getPrisma().$executeRawUnsafe(statement);
-}
-
 async function footballLeague(slots: ReadonlyArray<{ place: ProviderPlace; covered?: boolean; competitionCode?: string; weekNumber?: number }>, providerLeagueCode = 'nfl') {
   const prisma = getPrisma();
   const sport = await prisma.sport.upsert({
@@ -555,28 +545,9 @@ describe('The events sync matches games to Season slots by provider code (#2005)
       expect(await locksOf(slotId, gameId)).toEqual({ slot: timed, game: timed });
     });
 
-    it('[run-twice] the lock times backfill migration queues one lock refresh for an event with a slot still to finish, none for an event whose slots have all finished, and a second run queues nothing', async () => {
-      const open = await weekWithGame('2027-10-07T00:15:00Z');
-      const finished = await weekWithGame('2027-10-14T00:15:00Z');
-      await setSlotStatusByHand(getPrisma(), [finished.slotId], SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
-      const events = [open.sportEventId, finished.sportEventId];
-      await getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.REFRESH_EVENT_LOCKS, sportEventId: { in: events } } });
-      const queued = async () => (await getPrisma().backgroundJob.findMany({
-        where: { type: BackgroundJobType.REFRESH_EVENT_LOCKS, sportEventId: { in: events } },
-        select: { sportEventId: true, payload: true, dedupeKey: true, trigger: true },
-      }));
-
-      await runLockBackfill();
-      const once = await queued();
-      expect(once).toEqual([{ sportEventId: open.sportEventId, payload: { sportEventId: open.sportEventId }, dedupeKey: `REFRESH_EVENT_LOCKS:${open.sportEventId}`, trigger: JobTrigger.SYSTEM }]);
-
-      await runLockBackfill();
-      await expect(queued()).resolves.toEqual(once);
-    });
-
-    it('the lock times migration gave every sports league a lock profile, early-start for golf, cycling and running, and the database refuses a lock time without its source', async () => {
-      const [{ finished_at: migratedAt }] = await getPrisma().$queryRawUnsafe<Array<{ finished_at: Date }>>(`SELECT "finished_at" FROM "_prisma_migrations" WHERE "migration_name" = '20271219009800_lock_times'`);
-      // The leagues the migration found: later ones are each test's own, given a profile by the test.
+    it('the reference data gives every sports league a lock profile, early-start for golf, cycling and running, and the database refuses a lock time without its source', async () => {
+      const [{ finished_at: migratedAt }] = await getPrisma().$queryRawUnsafe<Array<{ finished_at: Date }>>(`SELECT "finished_at" FROM "_prisma_migrations" WHERE "migration_name" = '20271220000100_baseline_reference_data'`);
+      // The leagues the reference data holds: later ones are each test's own, given a profile by the test.
       const leagues = await getPrisma().sportLeague.findMany({ where: { createdAt: { lte: migratedAt } }, select: { sport: { select: { sport: true } }, platformLockProfile: { select: { code: true } } } });
       expect(leagues.length).toBeGreaterThan(0);
       for (const league of leagues) {
