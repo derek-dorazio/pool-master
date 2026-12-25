@@ -1,5 +1,5 @@
 /**
- * The lock readers migration (20271219010300, #3078) against the migrated database: the retired
+ * The migrated database after #3078's lock readers (folded into the baseline by the 12-25 squash): the retired
  * REOPEN_EVENT_CONTESTS job type is gone with its rows, every other job type is kept, and the
  * lock sweeps' reads of `locks_at` have their indexes.
  */
@@ -13,7 +13,7 @@ afterAll(async () => {
   await teardownIntegrationTests();
 });
 
-describe('the lock readers migration (#3078)', () => {
+describe('the migrated job types and lock indexes (#3078)', () => {
   it('leaves the job type enum every job type but the retired REOPEN_EVENT_CONTESTS, so the database refuses a job of that type', async () => {
     const values = (await getPrisma().$queryRawUnsafe<Array<{ value: string }>>(
       `SELECT "enumlabel" AS "value" FROM "pg_enum" JOIN "pg_type" ON "pg_type"."oid" = "pg_enum"."enumtypid" WHERE "pg_type"."typname" = 'PrismaBackgroundJobType'`,

@@ -664,7 +664,7 @@ event that shares the provider's id. An event made for a competition with a name
 as "Bowl Games", "NFL Playoffs") takes that name, and the sync that keeps events current keeps it.
 A Season's slate carries no name at all (#2442): the port's `SportEvent` is discriminated on
 `idKind`, and only an `EVENT` (a golf tournament, a Grand Prix weekend) carries the feed's own
-name. Every `ONE_EVENT` competition of a slate-read league is named by migration (044500, checked
+name. Every `ONE_EVENT` competition of a slate-read league is named by its reference data (checked
 by a reference-data test). An `EVENT_PER_SLOT` event of a WEEK slot stores no name at all (#2314):
 it is read as its league's name and its slot's week number (`eventNameOf`, sent as `weekName`), and
 screens and emails word it ("NFL Week 5") through the display strings, so no adapter builds a

@@ -1,6 +1,6 @@
 /**
- * The status refresh jobs migration (20271219011700, #3119) against the migrated database: the
- * four retired status refresh job types are gone with their rows, and every job type the app still
+ * The migrated database after #3119 retired the status refresh jobs (folded into the baseline by
+ * the 12-25 squash): the four retired status refresh job types are gone with their rows, and every job type the app still
  * queues is kept, the three slot fact jobs of a bracket write among them.
  */
 import { expect } from '@jest/globals';
@@ -15,7 +15,7 @@ afterAll(async () => {
   await teardownIntegrationTests();
 });
 
-describe('the status refresh jobs migration (#3119)', () => {
+describe('the migrated job types without the status refreshes (#3119)', () => {
   it('leaves the job type enum every job type the app queues and none of the four status refreshes, so the database refuses a job of each', async () => {
     const values = (await getPrisma().$queryRawUnsafe<Array<{ value: string }>>(
       `SELECT "enumlabel" AS "value" FROM "pg_enum" JOIN "pg_type" ON "pg_type"."oid" = "pg_enum"."enumtypid" WHERE "pg_type"."typname" = 'PrismaBackgroundJobType'`,
