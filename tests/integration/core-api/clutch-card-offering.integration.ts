@@ -232,11 +232,11 @@ describe('a running Clutch Card and an edit of its league\'s profiles (#3520)', 
   it('lets a Clutch Card being created read its league while a feed\'s write holds one of the league\'s participants, without waiting on it (#3285)', async () => {
     await setProviderPlayerStats(true);
     const own = await league({ scoring: true, playerTiers: true });
-    const player = await getPrisma().participant.create({ data: { sportLeagueId: own, name: 'Held Player', participantType: 'INDIVIDUAL' }, select: { id: true } });
+    const player = await getPrisma().sportLeagueParticipant.create({ data: { sportLeagueId: own, name: 'Held Player', participantType: 'INDIVIDUAL' }, select: { id: true } });
     // The field sync's write step, holding the participant's row as it does and renaming it, in a transaction still open.
     const feedWrite = holdTransaction(getAppPrisma(), async (tx) => {
-      await tx.$queryRaw`SELECT id FROM "participants" WHERE id = ${player.id}::uuid FOR NO KEY UPDATE`;
-      await tx.participant.update({ where: { id: player.id }, data: { name: 'Renamed Player' } });
+      await tx.$queryRaw`SELECT id FROM "sport_league_participants" WHERE id = ${player.id}::uuid FOR NO KEY UPDATE`;
+      await tx.sportLeagueParticipant.update({ where: { id: player.id }, data: { name: 'Renamed Player' } });
     });
     await feedWrite.ready;
 

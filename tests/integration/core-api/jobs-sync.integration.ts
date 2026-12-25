@@ -51,8 +51,8 @@ describe('SYNC_LEAGUE_ROSTER job', () => {
     const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true, code: true } });
     const position = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: league.id, code: 'QB', displayOrder: 1, isFieldEligible: true } });
     await prisma.sportLeaguePositionProviderMapping.create({ data: { sportLeagueId: league.id, meaning: PositionProviderCodeMeaning.NAMES_POSITION, sportLeaguePositionId: position.id, sportLeagueProviderMappingId: mappingId, providerCode: 'QB' } });
-    const chiefs = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Kansas City Chiefs', participantType: ParticipantType.TEAM } });
-    await prisma.participantProviderMapping.create({ data: { participantId: chiefs.id, sportLeagueId: league.id, participantType: ParticipantType.TEAM, providerId: provider.id, externalId: '17' } });
+    const chiefs = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: league.id, name: 'Kansas City Chiefs', participantType: ParticipantType.TEAM } });
+    await prisma.sportLeagueParticipantProviderMapping.create({ data: { participantId: chiefs.id, sportLeagueId: league.id, participantType: ParticipantType.TEAM, providerId: provider.id, externalId: '17' } });
     await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, participantId: chiefs.id } });
     return { league, seasonId };
   }
@@ -85,8 +85,8 @@ describe('SYNC_LEAGUE_ROSTER job', () => {
 
   /** What a roster run leaves: the league's players, their roster rows, the mapped-player jobs, and its runs' statuses. */
   const leftBy = async (sportLeagueId: string, sportLeagueSeasonId: string) => ({
-    players: await getPrisma().participant.count({ where: { sportLeagueId, participantType: ParticipantType.INDIVIDUAL } }),
-    rosterRows: await getPrisma().sportLeagueSeasonParticipantTeam.count({ where: { sportLeagueSeasonId } }),
+    players: await getPrisma().sportLeagueParticipant.count({ where: { sportLeagueId, participantType: ParticipantType.INDIVIDUAL } }),
+    rosterRows: await getPrisma().sportLeagueSeasonTeamRosterPlayer.count({ where: { sportLeagueSeasonId } }),
     mappedPlayerJobs: await getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS, sportLeagueId } }),
     runs: (await getPrisma().providerSyncRun.findMany({ where: { sportLeagueId }, select: { status: true } })).map((run) => run.status),
   });
@@ -113,14 +113,14 @@ describe('SYNC_LEAGUE_ROSTER job', () => {
 
     const first = await runJob();
     expect(first.result).toMatchObject({ written: { created: 4, updated: 0 } });
-    await expect(getPrisma().sportLeagueSeasonParticipantTeam.count({ where: { sportLeagueSeasonId: seasonId } })).resolves.toBe(2);
+    await expect(getPrisma().sportLeagueSeasonTeamRosterPlayer.count({ where: { sportLeagueSeasonId: seasonId } })).resolves.toBe(2);
     await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS, sportLeagueId: league.id } })).resolves.toBe(1);
 
     const second = await expectSecondRunWritesNothing(runJob, {
       addsOnly: SYNC_RUN_PER_TRY,
       ignoreColumns: {
-        sport_league_season_participant_teams: LAST_LISTED,
-        participant_provider_mappings: LAST_LISTED,
+        sport_league_season_team_roster_players: LAST_LISTED,
+        sport_league_participant_provider_mappings: LAST_LISTED,
       },
     });
     expect(second.result).toMatchObject({ written: { created: 0, updated: 0 } });

@@ -84,14 +84,14 @@ async function seedContestFixture(): Promise<FixtureContext> {
     update: {},
   });
   const sportEvent = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: `Partial Uniques Event ${suffix}`, status: 'SCHEDULED', slots: [{ startsAt: new Date('2030-01-01T12:00:00.000Z') }] });
-  const participantA = await prisma.participant.create({
+  const participantA = await prisma.sportLeagueParticipant.create({
     data: {
       sportLeagueId: await participantLeagueId(prisma, sport.id),
       name: `Participant A ${suffix}`,
       participantType: ParticipantType.INDIVIDUAL,
     },
   });
-  const participantB = await prisma.participant.create({
+  const participantB = await prisma.sportLeagueParticipant.create({
     data: {
       sportLeagueId: await participantLeagueId(prisma, sport.id),
       name: `Participant B ${suffix}`,

@@ -125,7 +125,7 @@ async function testWeek(sportLeagueId: string, days: number, idAbove?: string, {
     seasonSlotId = await testSlotIdIn(prisma, sportLeagueId, edition.sportLeagueSeasonId, startDate);
   }
   const event = await createEventOnSlots(prisma, { ...edition, name: `Test week ${randomUUID().slice(0, 8)}`, status: SportEventStatus.SCHEDULED, seasonSlotIds: [seasonSlotId], rounds: 1 });
-  const teams = await prisma.participant.createManyAndReturn({
+  const teams = await prisma.sportLeagueParticipant.createManyAndReturn({
     data: ['Home', 'Away'].map((name) => ({ sportLeagueId, name: `${name} ${randomUUID().slice(0, 8)}`, participantType: ParticipantType.TEAM })),
     select: { id: true },
   });
@@ -272,7 +272,7 @@ describe('Contest create and open over many events (#3738)', () => {
           const edition = await freshEventEdition(prisma, { sport: Sport.RUNNING, sportLeagueId, championshipYear: YEAR });
           const seasonSlotId = await testSlotIdIn(prisma, sportLeagueId, edition.sportLeagueSeasonId, new Date(Date.now() + 7 * week * DAY));
           const { id: eventId } = await createEventOnSlots(prisma, { ...edition, name: `Test race ${randomUUID().slice(0, 8)}`, status: SportEventStatus.SCHEDULED, seasonSlotIds: [seasonSlotId], rounds: 1 });
-          const runners = await prisma.participant.createManyAndReturn({
+          const runners = await prisma.sportLeagueParticipant.createManyAndReturn({
             data: ['North', 'South', 'East', 'West'].map((name) => ({ sportLeagueId, name: `${name} ${randomUUID().slice(0, 8)}`, participantType: ParticipantType.INDIVIDUAL })),
             select: { id: true },
           });

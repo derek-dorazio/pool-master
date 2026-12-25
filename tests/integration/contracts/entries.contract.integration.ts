@@ -124,7 +124,7 @@ async function postgresWorld(): Promise<EntriesWorld> {
     },
     pick: async (entryId, sportEventId) => {
       const event = await prisma.sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { sportLeagueSeason: { select: { sportLeagueId: true } } } });
-      const participant = await prisma.participant.create({ data: { sportLeagueId: event.sportLeagueSeason.sportLeagueId, name: `Contract Golfer ${tag()}`, participantType: 'INDIVIDUAL' } });
+      const participant = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: event.sportLeagueSeason.sportLeagueId, name: `Contract Golfer ${tag()}`, participantType: 'INDIVIDUAL' } });
       const fieldRow = await prisma.sportEventParticipant.create({ data: { sportEventId, participantId: participant.id } });
       await tick();
       return (await prisma.contestEntryPick.create({ data: { entryId, sportEventParticipantId: fieldRow.id } })).id;

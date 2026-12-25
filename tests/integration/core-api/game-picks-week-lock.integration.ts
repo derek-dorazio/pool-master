@@ -23,7 +23,7 @@ import {
   PrismaContestEntryRoundMatchPredictionRepository,
   PrismaContestEntryRepository,
   PrismaContestRepository,
-  PrismaParticipantRepository,
+  PrismaSportLeagueParticipantRepository,
   PrismaSportEventRoundMatchRepository,
   PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
@@ -88,7 +88,7 @@ function predictionService(before: () => Promise<void> = async () => {}) {
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
     matches: new PrismaSportEventRoundMatchRepository(getAppPrisma()),
     field: new PrismaSportEventParticipantRepository(getAppPrisma()),
-    participants: new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    participants: new PrismaSportLeagueParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     predictions,
   }), viaMemberRequest);
 }

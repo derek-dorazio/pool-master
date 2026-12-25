@@ -53,7 +53,7 @@ describeRepositoryContract<World>(
       const league = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `Override Contract ${randomUUID().slice(0, 8)}` });
       const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: `override-contract-${randomUUID()}`, name: 'Override Open', startDate: ENTERED_AT, sportLeagueId: league.id });
       const rowOf = async () => {
-        const participant = await prisma.participant.create({ data: { sportLeagueId: league.id, name: `Golfer ${randomUUID().slice(0, 8)}`, participantType: 'INDIVIDUAL' } });
+        const participant = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: league.id, name: `Golfer ${randomUUID().slice(0, 8)}`, participantType: 'INDIVIDUAL' } });
         return (await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id }, select: { id: true } })).id;
       };
       const admin = (await createTestUser({ isRootAdmin: true })).user;

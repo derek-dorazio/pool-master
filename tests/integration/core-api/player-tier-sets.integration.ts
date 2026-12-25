@@ -65,13 +65,13 @@ async function clutchPlayoff(input: { teams: number; playersPerTeam: number; onB
   const semifinalRound = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } } });
 
   const teamCount = input.teams + (input.onBye ? 1 : 0);
-  const teams = await prisma.participant.createManyAndReturn({
+  const teams = await prisma.sportLeagueParticipant.createManyAndReturn({
     data: Array.from({ length: teamCount }, (_, index) => ({ sportLeagueId: league.id, name: `Team ${String(index)}`, participantType: ParticipantType.TEAM })),
     select: { id: true },
   });
   const teamRows = await prisma.sportEventParticipant.createManyAndReturn({ data: teams.map((team) => ({ sportEventId: event.id, participantId: team.id })), select: { id: true, participantId: true } });
   const teamRowOf = (index: number) => teamRows.find((row) => row.participantId === teams[index]?.id)?.id ?? '';
-  const players = await prisma.participant.createManyAndReturn({
+  const players = await prisma.sportLeagueParticipant.createManyAndReturn({
     data: teams.flatMap((_team, teamIndex) => Array.from({ length: input.playersPerTeam }, (_, index) => ({
       sportLeagueId: league.id, name: `Player ${String(teamIndex)}-${String(index)}`, participantType: ParticipantType.INDIVIDUAL,
     }))),
@@ -87,7 +87,7 @@ async function clutchPlayoff(input: { teams: number; playersPerTeam: number; onB
     select: { id: true, participantId: true },
   });
   const position = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: league.id, code: 'WR', displayOrder: 1, isFieldEligible: true, baselineRating: 10 } });
-  await prisma.sportLeagueSeasonParticipantTeam.createMany({
+  await prisma.sportLeagueSeasonTeamRosterPlayer.createMany({
     data: players.map((player, index) => ({
       sportLeagueId: league.id, sportLeagueSeasonId: edition.sportLeagueSeasonId, participantId: player.id,
       seasonTeamId: seasonTeams.find((row) => row.participantId === teams[teamIndexOf(index)]?.id)?.id ?? '',
@@ -192,7 +192,7 @@ describe('Player tier sets (#2030)', () => {
     await service.buildDue(playoff.league.id, null);
     const before = await playerSetOf(playoff.semifinalSlotId);
     // A ratings run writes every roster row a new rating, to show the built set keeps its players.
-    const rosterRows = await getPrisma().sportLeagueSeasonParticipantTeam.findMany({ where: { sportLeagueId: playoff.league.id }, select: { id: true } });
+    const rosterRows = await getPrisma().sportLeagueSeasonTeamRosterPlayer.findMany({ where: { sportLeagueId: playoff.league.id }, select: { id: true } });
     await seedUnit(getPrisma(), async () => adaptersOver(getPrisma()).playerRatings.writeRatings({ writes: rosterRows.map((row) => ({ rosterRowId: row.id, rating: 5 })), ratingAsOfSeasonSlotId: null, ratedAt: new Date(), jobs: [] }));
 
     expect(await service.buildDue(playoff.league.id, null)).toMatchObject({ sportEventSlotIds: [] });

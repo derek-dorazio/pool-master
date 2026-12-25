@@ -99,7 +99,7 @@ async function createWeek(label: string, startDate: Date, status: SportEventStat
   // The week is its Season slot (18.A0): the slot stands where its games' results would have moved it.
   // These games carry no results, so a root admin moves the slot where its results would have.
   await setEventSlotsStatusByHand(prisma, event.id, SEASON_SLOT_STATUS_OF_WEEK[status], (await createTestUser({ isRootAdmin: true })).user.id);
-  const teams = await Promise.all(['Bills', 'Jets', 'Chiefs', 'Raiders', 'Eagles', 'Giants'].map((name) => prisma.participant.create({
+  const teams = await Promise.all(['Bills', 'Jets', 'Chiefs', 'Raiders', 'Eagles', 'Giants'].map((name) => prisma.sportLeagueParticipant.create({
     data: { sportLeagueId: sportLeague.id, name: `${name} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' },
   })));
   const field = eachCallAsWriteRoute(new PrismaSportEventParticipantRepository(getAppPrisma()), ['createMany']);

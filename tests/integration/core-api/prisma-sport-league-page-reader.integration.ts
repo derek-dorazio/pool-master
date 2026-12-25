@@ -25,14 +25,14 @@ beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
   const prisma = getPrisma();
   await prisma.eventPage.deleteMany({ where: { sportLeagueId: { in: leagues } } });
-  await prisma.participantProviderMapping.deleteMany({ where: { sportLeagueId: { in: leagues } } });
+  await prisma.sportLeagueParticipantProviderMapping.deleteMany({ where: { sportLeagueId: { in: leagues } } });
   await prisma.providerSyncRun.deleteMany({ where: { sportLeagueId: { in: leagues } } });
-  await prisma.sportLeagueSeasonParticipantTeam.deleteMany({ where: { sportLeagueId: { in: leagues } } });
+  await prisma.sportLeagueSeasonTeamRosterPlayer.deleteMany({ where: { sportLeagueId: { in: leagues } } });
   await prisma.sportLeagueSeasonTeam.deleteMany({ where: { sportLeagueId: { in: leagues } } });
   await prisma.sportEventSlot.deleteMany({ where: { sportEvent: { sportLeagueId: { in: leagues } } } });
   await prisma.sportEventParticipant.deleteMany({ where: { sportEvent: { sportLeagueId: { in: leagues } } } });
   await prisma.sportEvent.deleteMany({ where: { sportLeagueId: { in: leagues } } });
-  await prisma.participant.deleteMany({ where: { sportLeagueId: { in: leagues } } });
+  await prisma.sportLeagueParticipant.deleteMany({ where: { sportLeagueId: { in: leagues } } });
   await deleteTestSportLeagues(prisma, leagues);
   await cleanupTestData();
   await teardownIntegrationTests();
@@ -67,7 +67,7 @@ async function event(sportLeagueId: string, startsAt: Date) {
 }
 
 async function participant(sportLeagueId: string, name: string, overrides: { participantType?: ParticipantType } = {}) {
-  return getPrisma().participant.create({ data: { sportLeagueId, name, participantType: overrides.participantType ?? ParticipantType.INDIVIDUAL } });
+  return getPrisma().sportLeagueParticipant.create({ data: { sportLeagueId, name, participantType: overrides.participantType ?? ParticipantType.INDIVIDUAL } });
 }
 
 describe('PrismaSportLeaguePageReader.readSyncFacts', () => {
@@ -156,12 +156,12 @@ describe('PrismaSportLeaguePageReader.readParticipants', () => {
     const team = await participant(league.id, 'Bravo Team', { participantType: ParticipantType.TEAM });
     const player = await participant(league.id, 'Alpha Player');
     await participant(other.id, 'Other Player');
-    await prisma.participantProviderMapping.create({
+    await prisma.sportLeagueParticipantProviderMapping.create({
       data: { participantId: player.id, sportLeagueId: league.id, participantType: ParticipantType.INDIVIDUAL, providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: 'feed-7' },
     });
     const position = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: league.id, code: 'G', displayOrder: 1, isFieldEligible: true } });
     const seasonTeam = await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, participantId: team.id } });
-    await prisma.sportLeagueSeasonParticipantTeam.create({
+    await prisma.sportLeagueSeasonTeamRosterPlayer.create({
       data: { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, participantId: player.id, seasonTeamId: seasonTeam.id, sportLeaguePositionId: position.id, lastSeenAt: at('2026-04-01T00:00:00Z') },
     });
 
@@ -232,7 +232,7 @@ describe('PrismaSportLeaguePageReader.readEventPageFacts', () => {
     const elsewhere = await participant(league.id, 'Other Event Golfer');
     await prisma.sportEventParticipant.create({ data: { sportEventId: shown.id, participantId: golfer.id, seedNumber: 3 } });
     await prisma.sportEventParticipant.create({ data: { sportEventId: otherEvent.id, participantId: elsewhere.id } });
-    await prisma.participantProviderMapping.create({
+    await prisma.sportLeagueParticipantProviderMapping.create({
       data: { participantId: golfer.id, sportLeagueId: league.id, participantType: ParticipantType.INDIVIDUAL, providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: 'golfer-1' },
     });
     await run({ kind: ProviderSyncKind.FIELD, createdAt: at('2026-05-30T00:00:00Z'), sportLeagueId: league.id, sportEventId: shown.id });

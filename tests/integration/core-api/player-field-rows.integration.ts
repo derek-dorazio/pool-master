@@ -63,13 +63,13 @@ async function eventWithRosters(sportLeagueId: string, positions: { qb: string; 
   const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { sportLeagueId, championshipYear: 2027 })), name: `Divisional ${randomUUID().slice(0, 8)}`, status: SportEventStatus.DRAFT, slots: [{ startsAt: SEEN }] });
   const teamRows: Array<{ teamId: string; seasonTeamId: string; rowId: string; playerIds: string[] }> = [];
   for (let team = 0; team < teams; team += 1) {
-    const teamParticipant = await prisma.participant.create({ data: { sportLeagueId, name: `Team ${String(team + 1)}`, participantType: ParticipantType.TEAM } });
+    const teamParticipant = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId, name: `Team ${String(team + 1)}`, participantType: ParticipantType.TEAM } });
     const row = await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: teamParticipant.id } });
     const seasonTeamId = await seasonTeamIdOf(prisma, { sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId, participantId: teamParticipant.id });
     const playerIds: string[] = [];
     for (let player = 0; player < players; player += 1) {
-      const playerParticipant = await prisma.participant.create({ data: { sportLeagueId, name: `Player ${String(team + 1)}-${String(player + 1)}`, participantType: ParticipantType.INDIVIDUAL } });
-      await prisma.sportLeagueSeasonParticipantTeam.create({
+      const playerParticipant = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId, name: `Player ${String(team + 1)}-${String(player + 1)}`, participantType: ParticipantType.INDIVIDUAL } });
+      await prisma.sportLeagueSeasonTeamRosterPlayer.create({
         data: {
           sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId, participantId: playerParticipant.id, seasonTeamId,
           sportLeaguePositionId: player === 0 ? positions.qb : positions.wr, lastSeenAt: SEEN,
@@ -187,8 +187,8 @@ describe('the player rows write', () => {
     const [traded, dropped] = teams[0].playerIds;
     const bystanders = async () => (await playerRowsOf(event.id)).filter((row) => row.participantId !== traded && row.participantId !== dropped);
     const bystandersBefore = await bystanders();
-    await prisma.sportLeagueSeasonParticipantTeam.updateMany({ where: { participantId: traded }, data: { seasonTeamId: teams[1].seasonTeamId } });
-    await prisma.sportLeagueSeasonParticipantTeam.deleteMany({ where: { participantId: dropped } });
+    await prisma.sportLeagueSeasonTeamRosterPlayer.updateMany({ where: { participantId: traded }, data: { seasonTeamId: teams[1].seasonTeamId } });
+    await prisma.sportLeagueSeasonTeamRosterPlayer.deleteMany({ where: { participantId: dropped } });
 
     await expect(write(event)).resolves.toEqual({ created: 0, moved: 1, withdrawn: 1 });
     await expect(write(event)).resolves.toEqual({ created: 0, moved: 0, withdrawn: 0 });
@@ -206,10 +206,10 @@ describe('the player rows write', () => {
     const { event, teams } = await eventWithRosters(sportLeagueId, positions);
     await write(event);
     const [player] = teams[0].playerIds;
-    const roster = await prisma.sportLeagueSeasonParticipantTeam.findFirstOrThrow({ where: { participantId: player } });
-    await prisma.sportLeagueSeasonParticipantTeam.delete({ where: { id: roster.id } });
+    const roster = await prisma.sportLeagueSeasonTeamRosterPlayer.findFirstOrThrow({ where: { participantId: player } });
+    await prisma.sportLeagueSeasonTeamRosterPlayer.delete({ where: { id: roster.id } });
     await write(event);
-    await prisma.sportLeagueSeasonParticipantTeam.create({
+    await prisma.sportLeagueSeasonTeamRosterPlayer.create({
       data: {
         sportLeagueId: roster.sportLeagueId, sportLeagueSeasonId: roster.sportLeagueSeasonId, participantId: roster.participantId,
         seasonTeamId: roster.seasonTeamId, sportLeaguePositionId: roster.sportLeaguePositionId, lastSeenAt: roster.lastSeenAt,
@@ -257,8 +257,8 @@ describe('a draft\'s field sync writes its players', () => {
     await persistence.persistEventDetailWithDiagnostics(detail, await feedScopeOf(prisma, detail));
     const teamRows = await prisma.sportEventParticipant.findMany({ where: { sportEventId: event.id }, select: { id: true, participantId: true } });
     expect(teamRows).toHaveLength(2);
-    const player = await prisma.participant.create({ data: { sportLeagueId, name: 'Rostered Player', participantType: ParticipantType.INDIVIDUAL } });
-    await prisma.sportLeagueSeasonParticipantTeam.create({
+    const player = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId, name: 'Rostered Player', participantType: ParticipantType.INDIVIDUAL } });
+    await prisma.sportLeagueSeasonTeamRosterPlayer.create({
       data: { sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId, participantId: player.id, seasonTeamId: await seasonTeamIdOf(prisma, { sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId, participantId: teamRows[0].participantId }), sportLeaguePositionId: positions.qb, lastSeenAt: SEEN },
     });
 

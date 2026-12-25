@@ -121,7 +121,7 @@ async function postgresWorld(): Promise<PicksWorld> {
         autoLifecycleEnabled: true,
       });
       await createRoundRows(prisma, asWriteRouteCalls(new PrismaSportEventRoundRepository(app)), event, [{ roundNumber: 1, scheduledDate: startDate }]);
-      const teams = await Promise.all([1, 2, 3, 4, 5, 6].map((index) => prisma.participant.create({
+      const teams = await Promise.all([1, 2, 3, 4, 5, 6].map((index) => prisma.sportLeagueParticipant.create({
         data: { sportLeagueId: sportLeague.id, name: `Contract Team ${String(index)} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' },
       })));
       await field.createMany(event.id, teams.map((team) => ({ participantId: team.id })));

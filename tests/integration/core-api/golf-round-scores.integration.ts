@@ -78,7 +78,7 @@ async function createField(suffix: string, rounds = 1, isTestData = true) {
   await mapEventToProvider(prisma, event.id, { providerCode: ProviderCode.BALLDONTLIE, externalId: event.externalId });
   const round1 = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } } });
   const golfers = await Promise.all(['Rory McIlroy', 'Jordan Spieth'].map(async (name) => {
-    const participant = await prisma.participant.create({
+    const participant = await prisma.sportLeagueParticipant.create({
       data: { sportLeagueId: await fixtureTourId(prisma), name, participantType: 'INDIVIDUAL' },
     });
     const sep = await prisma.sportEventParticipant.create({
@@ -300,7 +300,7 @@ describe('Golf round scores — bounded by the event\'s scheduled rounds', () =>
     await prisma.sportEventRound.createMany({
       data: [2, 3, 4].map((roundNumber) => ({ sportEventId: event.id, sportEventSlotId, roundNumber, scheduledDate: new Date('2026-05-07T12:00:00.000Z') })),
     });
-    await prisma.participantProviderMapping.createMany({
+    await prisma.sportLeagueParticipantProviderMapping.createMany({
       data: [
         { providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'ext-rory', participantId: rory.participant.id, sportLeagueId: rory.participant.sportLeagueId },
         { providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'ext-jordan', participantId: jordan.participant.id, sportLeagueId: jordan.participant.sportLeagueId },
@@ -352,7 +352,7 @@ describe('Golf round scores — a root admin\'s round on a synced event (#3284)'
   it('opens a correction on the golfer\'s round with the note, which the score sync keeps while the feed differs, raising FEED_DISAGREES_WITH_OVERRIDE, and refuses a round with no note with 422', async () => {
     const { event, rory } = await createField('synced-round', 1, false);
     const prisma = getPrisma();
-    await prisma.participantProviderMapping.create({
+    await prisma.sportLeagueParticipantProviderMapping.create({
       data: { providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'ext-rory', participantId: rory.participant.id, sportLeagueId: rory.participant.sportLeagueId },
     });
     const tick = () => publishLinked({
@@ -384,7 +384,7 @@ describe('Golf round scores — a root admin\'s round on a synced event (#3284)'
   async function syncedRound(name: string, rounds = 1) {
     const { event, rory } = await createField(name, rounds, false);
     const prisma = getPrisma();
-    await prisma.participantProviderMapping.create({
+    await prisma.sportLeagueParticipantProviderMapping.create({
       data: { providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'ext-rory', participantId: rory.participant.id, sportLeagueId: rory.participant.sportLeagueId },
     });
     /** One score sync sending Rory's finished round 1, and any later rounds given. */
@@ -617,7 +617,7 @@ describe('Golf round scores — a root admin\'s place on a synced event (#3284)'
   async function syncedPlace(name: string, isTestData = false) {
     const { event, rory } = await createField(name, 1, isTestData);
     const prisma = getPrisma();
-    await prisma.participantProviderMapping.create({
+    await prisma.sportLeagueParticipantProviderMapping.create({
       data: { providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'ext-rory', participantId: rory.participant.id, sportLeagueId: rory.participant.sportLeagueId },
     });
     /** One score sync sending Rory's finished round 1 with the place the feed states for him. */
@@ -781,7 +781,7 @@ describe('Golf round scores — a live sync writes only what changed', () => {
   it('a repeated tick leaves every round and standing row untouched, and a changed golfer\'s rows are rewritten while the rest are only re-ranked', async () => {
     const { event, rory, jordan } = await createField('unchanged-sync');
     const prisma = getPrisma();
-    await prisma.participantProviderMapping.createMany({
+    await prisma.sportLeagueParticipantProviderMapping.createMany({
       data: [
         { providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'ext-rory', participantId: rory.participant.id, sportLeagueId: rory.participant.sportLeagueId },
         { providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'ext-jordan', participantId: jordan.participant.id, sportLeagueId: jordan.participant.sportLeagueId },
@@ -844,7 +844,7 @@ describe('Golf round scores — the results version boards read (#1466, #3114)',
   it('gives the event a new results version with a live tick\'s rounds', async () => {
     const { event, rory } = await createField('live-rebuild');
     const prisma = getPrisma();
-    await prisma.participantProviderMapping.create({ data: { providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'ext-rory-live', participantId: rory.participant.id, sportLeagueId: rory.participant.sportLeagueId } });
+    await prisma.sportLeagueParticipantProviderMapping.create({ data: { providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'ext-rory-live', participantId: rory.participant.id, sportLeagueId: rory.participant.sportLeagueId } });
     const before = await resultsVersion(event.id);
 
     await publishLinked({

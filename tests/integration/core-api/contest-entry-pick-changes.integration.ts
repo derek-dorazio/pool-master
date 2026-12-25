@@ -96,7 +96,7 @@ async function seedFixture(): Promise<FormatFixture> {
   const sportEvent = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: `Invariant Event ${suffix}`, status: 'SCHEDULED', slots: [{ startsAt: new Date('2030-01-01T12:00:00.000Z') }] });
   const fieldIds: [string, string] = ['', ''];
   for (const [index, name] of (['One', 'Two'] as const).entries()) {
-    const participant = await prisma.participant.create({
+    const participant = await prisma.sportLeagueParticipant.create({
       data: {
         sportLeagueId: await participantLeagueId(prisma, sport.id),
         name: `Invariant Participant ${name} ${suffix}`,

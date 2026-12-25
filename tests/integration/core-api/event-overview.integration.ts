@@ -61,7 +61,7 @@ async function seedSyncedEvent(golfers: number) {
   const seenAt = new Date(Date.now() - 60 * 60 * 1000);
   for (const [index, row] of field.entries()) {
     await prisma.sportEventParticipant.update({ where: { id: row.id }, data: { oddsToWin: 10 + index } });
-    await prisma.participantProviderMapping.create({
+    await prisma.sportLeagueParticipantProviderMapping.create({
       data: { participantId: row.participantId, sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: `bdl-${randomUUID().slice(0, 8)}`, lastSeenAt: seenAt },
     });
   }
