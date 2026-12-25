@@ -142,6 +142,7 @@ function providerLeagueOf(league: { code: string; sport: Sport; name: string }):
       typicalGameMinutes: 1,
       statCorrectionHours: 1,
       isEnabled: true,
+      pollRankCount: null,
     },
   };
 }
