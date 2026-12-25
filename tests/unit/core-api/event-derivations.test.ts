@@ -80,18 +80,19 @@ describe('EventDerivations.afterWrite', () => {
   // One row per change: the steps its handlers queued as jobs before #3117, then the statuses,
   // which read the event's FINAL competitions for their champion only after a result, and last
   // the results step (#3113) for a change to a result a board reads, which gives the event a new
-  // results version.
+  // results version, saying the result changes the report says by itself (#3913).
   it.each([
-    [EventWrite.GAMES_CHANGED, ['dates', 'locks', 'tiebreakers'], false, false],
-    [EventWrite.SLOTS_RESCHEDULED, ['locks', 'tiebreakers'], false, false],
-    [EventWrite.GAMES_POSTPONED_OR_MOVED, ['locks'], false, false],
-    [EventWrite.SLOT_WINDOW_SET, ['locks'], false, false],
-    [EventWrite.GAME_DECIDED, ['tiebreakers'], true, false],
-    [EventWrite.MATCH_STATUS_MOVED, [], true, false],
-    [EventWrite.GAMES_CANCELLED, ['locks'], true, false],
-    [EventWrite.LIFECYCLE_RESUMED, [], false, false],
-    [EventWrite.EVENT_START_MOVED, [], false, true],
-  ])('a write that reports %s runs exactly %j before the statuses, after the event\'s row lock when a lock or tiebreaker step runs and the write is no result (a writer of results holds it already), and reads its FINAL competitions\' champion and gives the event a new results version: %s; a new schedule version: %s', async (wrote, before, result, schedule) => {
+    [EventWrite.GAMES_CHANGED, ['dates', 'locks', 'tiebreakers'], false, false, []],
+    [EventWrite.SLOTS_RESCHEDULED, ['locks', 'tiebreakers'], false, false, []],
+    [EventWrite.GAMES_POSTPONED_OR_MOVED, ['locks'], false, false, []],
+    [EventWrite.SLOT_WINDOW_SET, ['locks'], false, false, []],
+    [EventWrite.GAME_DECIDED, ['tiebreakers'], true, false, []],
+    [EventWrite.MATCH_STATUS_MOVED, [], true, false, []],
+    [EventWrite.GAMES_CANCELLED, ['locks'], true, false, ['GAMES_CANCELLED']],
+    [EventWrite.SIDES_FILLED, [], false, false, ['MATCH_SIDES_FILLED']],
+    [EventWrite.LIFECYCLE_RESUMED, [], false, false, []],
+    [EventWrite.EVENT_START_MOVED, [], false, true, []],
+  ])('a write that reports %s runs exactly %j before the statuses, after the event\'s row lock when a lock or tiebreaker step runs and the write is no result (a writer of results holds it already), and reads its FINAL competitions\' champion and gives the event a new results version: %s; a new schedule version: %s; and says the result changes %j', async (wrote, before, result, schedule, says) => {
     const { service, steps } = derivations();
 
     await service.afterWrite(['event-1'], [wrote]);
@@ -102,8 +103,21 @@ describe('EventDerivations.afterWrite', () => {
       ...before.map((name) => `${name}(["event-1"])`),
       ...statuses(result),
       ...(schedule ? ['schedule(["event-1"])'] : []),
-      ...(result ? ['results(["event-1"], [])'] : []),
+      // A change said by the report alone reaches its event through the change, not as a result write.
+      ...(result || says.length > 0 ? [`results(${JSON.stringify(result ? ['event-1'] : [])}, ${JSON.stringify(says)})`] : []),
     ]);
+  });
+
+  it('says each result change a report holds once per event, however many writes of the event report it, and none for a plain final (#3913)', async () => {
+    const { service, steps } = derivations();
+
+    await service.afterEachWrite([
+      { sportEventId: 'event-1', wrote: [EventWrite.GAME_DECIDED, EventWrite.SIDES_FILLED] },
+      { sportEventId: 'event-1', wrote: [EventWrite.SIDES_FILLED, EventWrite.GAMES_CANCELLED] },
+      { sportEventId: 'event-2', wrote: [EventWrite.GAME_DECIDED] },
+    ]);
+
+    expect(steps.at(-1)).toBe('results(["event-1","event-2"], ["MATCH_SIDES_FILLED","GAMES_CANCELLED"])');
   });
 
   it('hands the lock step the events a write created, so their first locks give them no schedule version, and the events it only moved without them (#3114)', async () => {

@@ -73,7 +73,7 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.GAMES_PLACED_PAST_SCORES_WINDOW]: [syncScoresOfLatePlacedGamesHandler],
   // A result that finishes the round before an open reseeded round reads the event's field again (#3724).
   [DomainEventType.MATCHES_PLACEABLE]: [syncFieldOfPlaceableMatchesHandler],
-  [DomainEventType.GAME_DECIDED]: [recheckRemindersOnGameDecidedHandler, tellLiveStandingsOnGameDecidedHandler, CLEAR_EVENT_PAGES_ON.GAME_DECIDED],
+  [DomainEventType.GAME_DECIDED]: [recheckRemindersOnGameDecidedHandler, tellLiveStandingsOnGameDecidedHandler],
   // A Game decided settles the squares contests played on it (#2019), a Saturday Wild Card game while its round plays on.
   [DomainEventType.MATCH_GAME_DECIDED]: [settleDecidedGameContestsHandler],
   // A week submitted or sent back to draft is in its contest's leaderboard key (#3114): nothing follows it.
@@ -149,4 +149,6 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.SPORT_EVENT_DELETED]: [CLEAR_EVENT_PAGES_ON.SPORT_EVENT_DELETED],
   // A player set built: a tiered or budget offer opens on it (#3921).
   [DomainEventType.PLAYER_TIER_SET_BUILT]: [CLEAR_EVENT_PAGES_ON.PLAYER_TIER_SET_BUILT],
+  [DomainEventType.MATCH_SIDES_FILLED]: [CLEAR_EVENT_PAGES_ON.MATCH_SIDES_FILLED],
+  [DomainEventType.GAMES_CANCELLED]: [CLEAR_EVENT_PAGES_ON.GAMES_CANCELLED],
 } as const satisfies DomainEventHandlerMap;

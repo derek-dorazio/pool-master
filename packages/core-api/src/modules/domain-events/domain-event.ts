@@ -53,6 +53,19 @@ export const DomainEventType = {
    */
   GAME_DECIDED: 'GAME_DECIDED',
   /**
+   * A result filled a later match's side of a sport event (#3913): its winner, or its loser where
+   * a loser plays on, now holds a side it did not hold. Raised by the derivations' results step
+   * from the match result write's own report (`EventWrite.SIDES_FILLED`), an admin's or a
+   * provider's alike, so a final that sends nobody on says nothing.
+   */
+  MATCH_SIDES_FILLED: 'MATCH_SIDES_FILLED',
+  /**
+   * A game of a sport event moved to CANCELLED, or out of it (#3913). Raised by the derivations'
+   * results step from its writer's own report (`EventWrite.GAMES_CANCELLED`): a result, a status
+   * entered or fed, a round called off.
+   */
+  GAMES_CANCELLED: 'GAMES_CANCELLED',
+  /**
    * One Game of a match was decided (#2019): it was completed or cancelled, or a score came after it
    * was completed. Said by the match result write, an admin's or a provider's alike, for a single
    * game's one Game, by its id, so what follows (the squares contests on it settling) never finds
@@ -269,6 +282,16 @@ export interface GameDecided {
   sportEventRoundMatchId: string;
   /** When it was decided. */
   decidedAt: Date;
+}
+
+export interface MatchSidesFilled {
+  type: typeof DomainEventType.MATCH_SIDES_FILLED;
+  sportEventId: string;
+}
+
+export interface GamesCancelled {
+  type: typeof DomainEventType.GAMES_CANCELLED;
+  sportEventId: string;
 }
 
 export interface MatchGameDecided {
@@ -555,7 +578,7 @@ export interface LeagueMemberJoined {
 }
 
 /** Every domain event: one member per entity change, discriminated by `type`. */
-export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | MatchesPlaceable | SportEventGamesChanged | SportEventBracketWritten | GamesPlacedPastScoresWindow | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | ParticipantNamesChanged | GamesPostponedOrMoved | ContestLocksMoved | GamePicksVoided | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | ContestEventStandingsFrozen | SettledSlotCorrected | SportLeagueSeasonCreated | SportLeagueLockProfileChanged | SeasonScheduleStateChanged | EntryReminderHoursChanged | LeagueChampionshipYearClosed | LeagueMemberJoined | SportEventsCreated | SportEventDetailsChanged | SeasonSlotDatesMoved | SportEventFieldChanged | SeasonSlotSeatsChanged | SportEventDeleted | PlayerTierSetBuilt;
+export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | MatchesPlaceable | SportEventGamesChanged | SportEventBracketWritten | GamesPlacedPastScoresWindow | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | ParticipantNamesChanged | GamesPostponedOrMoved | ContestLocksMoved | GamePicksVoided | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | ContestEventStandingsFrozen | SettledSlotCorrected | SportLeagueSeasonCreated | SportLeagueLockProfileChanged | SeasonScheduleStateChanged | EntryReminderHoursChanged | LeagueChampionshipYearClosed | LeagueMemberJoined | SportEventsCreated | SportEventDetailsChanged | SeasonSlotDatesMoved | SportEventFieldChanged | SeasonSlotSeatsChanged | SportEventDeleted | PlayerTierSetBuilt | MatchSidesFilled | GamesCancelled;
 
 /** The member of `DomainEvent` whose type is `T`. */
 export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;
@@ -566,7 +589,7 @@ export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { ty
  * writer cannot raise one without the version moving, or move the version without raising it. A
  * writer reports it to `afterWrite`; `DomainEvents.collect` does not take it.
  */
-export type ResultChange = GameDecided | SportEventResultsChanged | GamePlayerScoresWritten;
+export type ResultChange = GameDecided | SportEventResultsChanged | GamePlayerScoresWritten | MatchSidesFilled | GamesCancelled;
 
 /** Every domain event a writer raises itself: all but a `ResultChange`. */
 export type WriterDomainEvent = Exclude<DomainEvent, ResultChange>;

@@ -164,3 +164,17 @@ describe('an event\'s own writes give it a new results version (#3113)', () => {
   });
 
 });
+
+describe('a cancelled game clears the event pages (#3913)', () => {
+  it('queues one clear for a root admin\'s cancelled game, which a pick\'em or survivor offer counts, in a week the cancellation does not finish', async () => {
+    // Three games, so the cancellation finishes no slot, whose status a page shows too.
+    const { event } = await underWay(await seedFootballWeek({ games: 3, startDate: new Date(Date.now() - 60 * 60 * 1000), status: SportEventStatus.IN_PROGRESS }));
+    const bracket = () => new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(event.id);
+    const gameOne = expectDefined(expectDefined((await bracket())[0]).games[0]).id;
+    await getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.CLEAR_EVENT_PAGES } });
+
+    await matchResults().enterGameStatus(event.id, gameOne, MatchStatus.CANCELLED, await bracket());
+
+    expect(await getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.CLEAR_EVENT_PAGES } })).toBe(1);
+  });
+});

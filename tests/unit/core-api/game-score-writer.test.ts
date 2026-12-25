@@ -102,6 +102,8 @@ function writer(matches: SportEventRoundMatch[], unmappedTeams: readonly string[
   // match as the results before it in the batch answered it. A SportEventError a test queues
   // refuses that final, as the service answers it; any other error fails the batch.
   const recordResult = jest.fn<Promise<SportEventRoundMatch[]>, [string, MatchPlace, MatchResultInput, FedFactsWrite]>().mockResolvedValue([]);
+  // What the batch's results report writing, beyond the result itself: a test sets a filled side (#3913).
+  const resultsWrote: EventWrite[] = [];
   const recordResults: GameScoreWriterDeps['results']['recordResults'] = async (sportEventId, finals) => {
     const current = new Map(matches.map((match) => [match.id, match]));
     const recorded: MatchResultRecorded[] = [];
@@ -120,7 +122,7 @@ function writer(matches: SportEventRoundMatch[], unmappedTeams: readonly string[
         recorded.push({ outcome: 'REFUSED', refusal: new SportEventError(error.message, error.code, error.statusCode) });
       }
     }
-    return { bracket: [...current.values()], recorded };
+    return { bracket: [...current.values()], recorded, wrote: [...resultsWrote] };
   };
   // The single game's status owner as the sync calls it (#3748): each move's match moved, with what a status move writes,
   // unless a test queues another answer (`fed.answers`) or a failure (`fed.failures`) for the next call.
@@ -171,7 +173,7 @@ function writer(matches: SportEventRoundMatch[], unmappedTeams: readonly string[
     now: () => NOW,
     logger,
   };
-  return { deps, recordResult, fed, fedStatusCalls, findByIds, findByProviderExternalIds, applySync, applyStatuses, statusJobs, logger, standingOverridesToWrite, raiseIfSettled };
+  return { deps, recordResult, resultsWrote, fed, fedStatusCalls, findByIds, findByProviderExternalIds, applySync, applyStatuses, statusJobs, logger, standingOverridesToWrite, raiseIfSettled };
 }
 
 const NOW = new Date('2027-01-10T20:00:00.000Z');
@@ -431,6 +433,20 @@ describe('writeGameScores', () => {
     const result = await writeGameScores(deps, EVENT, [game('g2', 'PHI', 'DAL', 31, 20)]);
 
     expect(result.changed).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED], results: [{ type: DomainEventType.GAME_DECIDED, sportEventId: EVENT_ID, sportEventRoundMatchId: 'm2', decidedAt: NOW }] }]);
+  });
+
+  it('reports a later side filled when the results it recorded say so, so the event pages are cleared for it, and none when they fill none (#3913)', async () => {
+    const filling = writer(bracket());
+    filling.resultsWrote.push(EventWrite.SIDES_FILLED);
+    const plain = writer(bracket());
+
+    const filled = await writeGameScores(filling.deps, EVENT, [game('g2', 'PHI', 'DAL', 31, 20)]);
+    const notFilled = await writeGameScores(plain.deps, EVENT, [game('g2', 'PHI', 'DAL', 31, 20)]);
+
+    expect([filled.changed.at(-1)?.wrote, notFilled.changed.at(-1)?.wrote]).toEqual([
+      [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, EventWrite.SIDES_FILLED],
+      [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED],
+    ]);
   });
 
   it('links a game no match is linked to yet to the match its two teams play, in either order, and records its final or live score', async () => {

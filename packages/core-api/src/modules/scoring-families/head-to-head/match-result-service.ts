@@ -173,6 +173,8 @@ export type MatchResultRecorded<Code extends ApiErrorCode = FedFinalRefusalCode>
 interface RecordedResults {
   bracket: SportEventRoundMatch[];
   recorded: MatchResultRecorded[];
+  /** What the batch's results wrote, for its caller's derivation: a filled later side among them (#3913). */
+  wrote: EventWrite[];
 }
 
 export interface MatchResultServiceDeps {
@@ -456,8 +458,8 @@ export class MatchResultService {
     // so each final is still read off its match (a final the match already holds is no refusal).
     const takesNone = this.takesScoresRefusal(event);
     const bracket = await this.deps.matches.findBySportEvent(sportEventId);
-    const { after, recorded } = await this.writeResults(event, bracket, finals, () => takesNone);
-    return { bracket: after, recorded };
+    const { after, recorded, wrote } = await this.writeResults(event, bracket, finals, () => takesNone);
+    return { bracket: after, recorded, wrote };
   }
 
   /** The event's lock, before any read a write is decided on (#3113). */
@@ -549,6 +551,8 @@ export class MatchResultService {
       }
       // A result that leaves a match the field sync can now place has the event's field read again (#3724, #3734).
       if (winnerChanges) advanced.push({ before: current, match, fills });
+      // A new winner sent on fills a later side, which an event page's checks read (#3913).
+      if (winnerChanges && fills.length > 0) wrote.push(EventWrite.SIDES_FILLED);
       results.push(result);
       sideFills.push(...fills);
       current = withResultAndFills(current, result, fills);

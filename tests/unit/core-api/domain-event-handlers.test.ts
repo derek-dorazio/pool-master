@@ -161,7 +161,6 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       GAME_DECIDED: [
         'recheck-event-reminders-for-decided-game',
         'tell-live-standings-for-decided-game',
-        'clear-event-pages-on-game-decided',
       ],
       MATCH_GAME_DECIDED: [
         'settle-decided-game-contests',
@@ -264,6 +263,12 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       ],
       PLAYER_TIER_SET_BUILT: [
         'clear-event-pages-on-player-set-built',
+      ],
+      MATCH_SIDES_FILLED: [
+        'clear-event-pages-on-sides-filled',
+      ],
+      GAMES_CANCELLED: [
+        'clear-event-pages-on-games-cancelled',
       ],
     });
   });
@@ -684,10 +689,10 @@ describe('SPORT_EVENT_RESULTS_CHANGED handlers', () => {
 });
 
 describe('GAME_DECIDED handlers', () => {
-  it('looks again at its contests\' reminders and tells its live contests their standings, and takes no contest live nor settles a squares contest, whoever decided the match', async () => {
+  it('looks again at its contests\' reminders and tells its live contests their standings, and takes no contest live nor settles a squares contest nor clears the event pages, whoever decided the match (#3913)', async () => {
     const { events } = domainEvents();
 
-    expect((await events.collectResults([gameDecided])).jobs).toEqual([REMINDERS_RECHECK, LIVE_STANDINGS, EVENT_PAGES_CLEAR]);
+    expect((await events.collectResults([gameDecided])).jobs).toEqual([REMINDERS_RECHECK, LIVE_STANDINGS]);
   });
 });
 
@@ -978,7 +983,6 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `MATCHES_PLACEABLE` | `sync-field-of-placeable-matches` | `SYNC_EVENT_FIELD` |',
       '| `GAME_DECIDED` | `recheck-event-reminders-for-decided-game` | `RECHECK_EVENT_REMINDERS` |',
       '| `GAME_DECIDED` | `tell-live-standings-for-decided-game` | `SPORT_EVENT_LIVE_STANDINGS` |',
-      '| `GAME_DECIDED` | `clear-event-pages-on-game-decided` | `CLEAR_EVENT_PAGES` |',
       '| `MATCH_GAME_DECIDED` | `settle-decided-game-contests` | `SETTLE_GAME_CONTESTS` |',
       '| `CONTEST_ENTRY_SLOT_STATUS_CHANGED` | none | none |',
       '| `CONTEST_STATUS_CHANGED` | `tell-league-contest-started` | `CONTEST_STARTED_EMAILS` |',
@@ -1023,12 +1027,14 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `SEASON_SLOT_SEATS_CHANGED` | `clear-event-pages-on-seats-changed` | `CLEAR_EVENT_PAGES` |',
       '| `SPORT_EVENT_DELETED` | `clear-event-pages-on-event-deleted` | `CLEAR_EVENT_PAGES` |',
       '| `PLAYER_TIER_SET_BUILT` | `clear-event-pages-on-player-set-built` | `CLEAR_EVENT_PAGES` |',
+      '| `MATCH_SIDES_FILLED` | `clear-event-pages-on-sides-filled` | `CLEAR_EVENT_PAGES` |',
+      '| `GAMES_CANCELLED` | `clear-event-pages-on-games-cancelled` | `CLEAR_EVENT_PAGES` |',
       DOMAIN_EVENT_TABLE_END,
     ].join('\n'));
   });
 
   it('says so on purpose for an event type nothing follows', () => {
-    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], SPORT_EVENT_BRACKET_WRITTEN: [], GAMES_PLACED_PAST_SCORES_WINDOW: [], MATCHES_PLACEABLE: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], PARTICIPANT_NAMES_CHANGED: [], GAMES_POSTPONED_OR_MOVED: [], GAME_PICKS_VOIDED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], CONTEST_LOCKS_MOVED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], CONTEST_EVENT_STANDINGS_FROZEN: [], SETTLED_SLOT_CORRECTED: [], SPORT_LEAGUE_LOCK_PROFILE_CHANGED: [], SPORT_LEAGUE_SEASON_CREATED: [], SEASON_SCHEDULE_STATE_CHANGED: [], ENTRY_REMINDER_HOURS_CHANGED: [], LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: [], LEAGUE_MEMBER_JOINED: [], SPORT_EVENTS_CREATED: [], SPORT_EVENT_DETAILS_CHANGED: [], SEASON_SLOT_DATES_MOVED: [], SPORT_EVENT_FIELD_CHANGED: [], SEASON_SLOT_SEATS_CHANGED: [], SPORT_EVENT_DELETED: [], PLAYER_TIER_SET_BUILT: [] };
+    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], SPORT_EVENT_BRACKET_WRITTEN: [], GAMES_PLACED_PAST_SCORES_WINDOW: [], MATCHES_PLACEABLE: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], PARTICIPANT_NAMES_CHANGED: [], GAMES_POSTPONED_OR_MOVED: [], GAME_PICKS_VOIDED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], CONTEST_LOCKS_MOVED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], CONTEST_EVENT_STANDINGS_FROZEN: [], SETTLED_SLOT_CORRECTED: [], SPORT_LEAGUE_LOCK_PROFILE_CHANGED: [], SPORT_LEAGUE_SEASON_CREATED: [], SEASON_SCHEDULE_STATE_CHANGED: [], ENTRY_REMINDER_HOURS_CHANGED: [], LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: [], LEAGUE_MEMBER_JOINED: [], SPORT_EVENTS_CREATED: [], SPORT_EVENT_DETAILS_CHANGED: [], SEASON_SLOT_DATES_MOVED: [], SPORT_EVENT_FIELD_CHANGED: [], SEASON_SLOT_SEATS_CHANGED: [], SPORT_EVENT_DELETED: [], PLAYER_TIER_SET_BUILT: [], MATCH_SIDES_FILLED: [], GAMES_CANCELLED: [] };
 
     expect(renderDomainEventTable(nothingFollows)).toContain('| `SPORT_EVENT_RESCHEDULED` | none | none |');
   });
@@ -1230,8 +1236,14 @@ describe('The event pages\' clear, one handler over the changes the pages show (
     { type: DomainEventType.SPORT_EVENT_DELETED, sportEventId: 'event-1' },
     { type: DomainEventType.PLAYER_TIER_SET_BUILT, sportEventId: 'event-1', sportEventSlotId: 'event-slot-1' },
   ];
-  /** A decided game, which only the results step says (#3113), shows on the pages too (#3896). */
-  const shownByResults = [gameDecided] as const;
+  /**
+   * What only the results step says (#3113) that the pages show: a later side filled and a game
+   * cancelled or put back (#3913). A decided game alone is not among them.
+   */
+  const shownByResults = [
+    { type: DomainEventType.MATCH_SIDES_FILLED, sportEventId: 'event-1' },
+    { type: DomainEventType.GAMES_CANCELLED, sportEventId: 'event-1' },
+  ] as const;
   const read = Object.keys(CLEAR_EVENT_PAGES_ON) as (keyof typeof CLEAR_EVENT_PAGES_ON)[];
   const clearsOf = (jobs: readonly BackgroundJobRequest[]) => jobs.filter((job) => job.type === BackgroundJobType.CLEAR_EVENT_PAGES);
 
@@ -1251,7 +1263,12 @@ describe('The event pages\' clear, one handler over the changes the pages show (
       const clears = clearsOf((await events.collect(event)).jobs);
       expect([event.type, clears.map((job) => [job.payload, job.dedupeKey])]).toEqual([event.type, [[{ round: 'FIRST' }, BackgroundJobType.CLEAR_EVENT_PAGES]]]);
     }
-    expect(clearsOf((await events.collectResults(shownByResults)).jobs).map((job) => [job.payload, job.dedupeKey])).toEqual([[{ round: 'FIRST' }, BackgroundJobType.CLEAR_EVENT_PAGES]]);
+    for (const event of shownByResults) {
+      const clears = clearsOf((await events.collectResults([event])).jobs);
+      expect([event.type, clears.map((job) => [job.payload, job.dedupeKey])]).toEqual([event.type, [[{ round: 'FIRST' }, BackgroundJobType.CLEAR_EVENT_PAGES]]]);
+    }
+    // A decided game alone changes nothing a page shows (#3913).
+    expect(clearsOf((await events.collectResults([gameDecided])).jobs)).toEqual([]);
   });
 
   it('queues no clear for a change no page shows, such as a contest\'s status or an entry\'s week', async () => {
