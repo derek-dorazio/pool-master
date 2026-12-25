@@ -1500,8 +1500,7 @@ export class InMemorySportEvents {
       });
     };
     // A feed's write gives each Game 1 its provider id with the match (#3265), as the Prisma adapter does.
-    const mapGameOnes = (write: readonly SportEventRoundMatchWrite[] | FeedBracketWrite) => {
-      if (!('providerCode' in write)) return;
+    const mapGameOnes = (write: FeedBracketWrite) => {
       this.gameMappings.push(...write.matches.flatMap((match) => (match.gameOneExternalId === null ? [] : [{ sportEventRoundMatchGameId: `${match.id}-g1`, providerCode: write.providerCode, externalId: match.gameOneExternalId }])));
     };
     const matchRowsOf = (sportEventId: string, matches: readonly SportEventRoundMatchWrite[]) => {
@@ -1540,7 +1539,7 @@ export class InMemorySportEvents {
       findBySportEvents,
       replaceBracket: async (sportEventId, write, jobs) => {
         this.backgroundJobs.push(...(jobs ?? []));
-        const added = matchRowsOf(sportEventId, 'providerCode' in write ? write.matches : write);
+        const added = matchRowsOf(sportEventId, write.matches);
         // As the Prisma adapter does: the event's Games go with its matches.
         const goneGames = new Set(this.gameRows.filter((game) => game.sportEventId === sportEventId).map((game) => game.id));
         this.gameMappings = this.gameMappings.filter((mapping) => !goneGames.has(mapping.sportEventRoundMatchGameId));
@@ -1549,7 +1548,7 @@ export class InMemorySportEvents {
       },
       addMatches: async (sportEventId, write, jobs) => {
         this.backgroundJobs.push(...(jobs ?? []));
-        this.matchRows = [...this.matchRows, ...matchRowsOf(sportEventId, 'providerCode' in write ? write.matches : write)];
+        this.matchRows = [...this.matchRows, ...matchRowsOf(sportEventId, write.matches)];
         mapGameOnes(write);
       },
       applyStatuses: unexercised('SportEventRoundMatchRepository.applyStatuses'),

@@ -28,6 +28,7 @@ import { fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 import { rowLocksOver } from '../../support/lock-code';
 import { seedSquaresContest } from '../squares-fixture';
+import { feedWrite } from '../../support/feed-bracket-load';
 
 // A pick'em entry's game picks against real Postgres (#716): the prediction port's read and its
 // one write (upsert, clear and the week's status, all or none), the database checks the migration
@@ -84,7 +85,7 @@ async function createWeek(label: string, startDate: Date) {
   const rowOf = (index: number) => expectDefined(rows.find((row) => row.participantId === teams[index]?.id));
   const matchRepo = asWriteRouteCalls(new PrismaSportEventRoundMatchRepository(getAppPrisma()));
   // Written out of order so the read's match-number order is the repository's, not insertion's.
-  await matchRepo.replaceBracket(event.id, [3, 1, 2].map((matchNumber) => ({
+  await matchRepo.replaceBracket(event.id, feedWrite([3, 1, 2].map((matchNumber) => ({
     id: randomUUID(),
     roundNumber: 1,
     matchNumber,
@@ -100,7 +101,7 @@ async function createWeek(label: string, startDate: Date) {
     loserAdvancesToMatchId: null,
     loserAdvancesToSideNumber: null,
     seedGroupId: null, gameOneLock: null,
-  })));
+  }))));
   const games = await matchRepo.findBySportEvent(event.id);
   const game = (matchNumber: number) => expectDefined(games.find((match) => match.matchNumber === matchNumber));
   return { event, game };

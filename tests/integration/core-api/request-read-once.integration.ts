@@ -738,7 +738,9 @@ const PINNED_CANCEL_COUNTS: Array<[string, number]> = [
   ['SELECT sport_league_phases', 1], // one more: the contests' covered slots' phases, their place in play (#2287)
   ['SELECT sport_league_season_competition_slots', 3], // the event reads' and the contests' Season slots
   // The cancelled slot's competition and its phase, read in the request (#3111); neither moves here.
-  ['SELECT sport_league_season_competitions', 1],
+  // One read of the competition with its phase and the phase's other played competitions (#3830):
+  // one Prisma operation, sent as a statement for the competition and one for the phase's others.
+  ['SELECT sport_league_season_competitions', 2],
   ['SELECT sport_league_season_phases', 1],
   // The contests' sport through their Season and league (#2042, #2004).
   ['SELECT sport_league_seasons', 1],
