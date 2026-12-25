@@ -173,11 +173,6 @@ export const enUS = {
       INNING: 'Innings',
       HOLE: 'Holes',
     },
-    FormTrend: {
-      RISING: 'Rising',
-      STABLE: 'Stable',
-      FALLING: 'Falling',
-    },
     PoolType: {
       EVENT_FIELD: 'Event field',
       CUSTOM: 'Custom',
@@ -380,7 +375,6 @@ export const enUS = {
       TIERS_FILLED: 'No empty tier',
       PRICES_ASSIGNED: 'Prices made',
       BRACKET_COMPLETE: 'Bracket complete',
-      SEEDS_PRESENT: 'Every participant seeded',
       SEATS_FILLED: 'Every bracket seat filled',
       CONTEST_SETUPS_ON: 'Contest template on',
       FORMAT_SCORED: 'Format scored',

@@ -392,12 +392,6 @@ enum PrismaParticipantStatus {
   SUSPENDED
 }
 
-enum PrismaParticipantFormTrend {
-  RISING
-  STABLE
-  FALLING
-}
-
 enum PrismaSportEventStatus {
   /// Being prepared by an admin; commissioners don't see it. Release moves it to
   /// SCHEDULED, and only release does (#431).
@@ -952,7 +946,6 @@ enum PrismaReleaseCheckKey {
   TIERS_FILLED
   PRICES_ASSIGNED
   BRACKET_COMPLETE
-  SEEDS_PRESENT
   SEATS_FILLED
   CONTEST_SETUPS_ON
   FORMAT_SCORED
@@ -5109,10 +5102,9 @@ model SportEventParticipant {
   /// and the feed's first odds for the event replace them.
   /// Source: FEED (the adapter's odds for this event; a feed that sends none leaves the stored ones) | ADMIN (field edit, a fill). Write: SYNCED.
   oddsToWin                   Decimal?                    @map("odds_to_win") @db.Decimal(10, 2)
-  /// An unseated bracket's seed only: a seated event's field rows read theirs from their Season
-  /// seats and hold none here (10h.2c.5).
-  /// PENDING REFACTOR #2182 (after #2350): the column goes once the NCAA tournament has seats, and
-  /// the SEEDS_PRESENT release check with it (SEATS_FILLED is then the one seed check). Do not copy or extend.
+  /// Definitive for: the seed of a team or player in an event whose bracket is not seated, as the
+  /// feed or a root admin's fill states it. Null on a seated event: its field rows read their seeds
+  /// from their Season seats (10h.2c.5).
   /// A root admin's seed is a fill (#3286): an `AdminOverride` (FIELD_ROW_SEED) marks it, and the
   /// feed's first seed replaces it.
   /// Source: FEED (the NCAA tournament adapter's seed; #2350) | ADMIN (field edit: a fill where the feed sent none, or an unseated test event). Write: SYNCED.
