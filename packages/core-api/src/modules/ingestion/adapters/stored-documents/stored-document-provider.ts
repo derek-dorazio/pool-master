@@ -24,6 +24,8 @@ import {
   type ProviderEventScope,
   type ProviderLeagueRow,
   type ProviderLeagueWithProvider,
+  type ProviderPlace,
+  type ProviderWeekPoll,
   type SeasonScheduleState,
   type Sport,
 } from '@poolmaster/shared/domain';
@@ -119,6 +121,22 @@ export class StoredDocumentProvider implements SportDataProvider {
     enabledLeagueOf(sport, options.providerLeague);
     const document = await this.seasonDocument(options.providerLeague, ProviderSyncKind.EVENTS, options.providerSeasonId);
     return document.scheduleState ?? null;
+  }
+
+  /**
+   * The polls of the weeks asked for (#2165), as the Season's EVENTS document states them: a week
+   * the document names gets its poll, any other none published; a document loaded without polls
+   * publishes none. No document loaded for the Season throws, as every read does.
+   */
+  async getWeekPolls(sport: Sport, places: readonly ProviderPlace[], options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<ProviderWeekPoll[]> {
+    enabledLeagueOf(sport, options.providerLeague);
+    const document = await this.seasonDocument(options.providerLeague, ProviderSyncKind.EVENTS, options.providerSeasonId);
+    return places.map((place): ProviderWeekPoll => {
+      const poll = (document.weekPolls ?? []).find((stated) => samePlace(stated.place, place));
+      return poll === undefined
+        ? { place, published: false }
+        : { place, published: true, ranks: poll.ranks.map(({ teamExternalId, rank }) => ({ externalId: teamExternalId, rank })) };
+    });
   }
 
   /** The Season's regular-season games starting in the span, as its EVENTS document states them; none when it was loaded without them. */

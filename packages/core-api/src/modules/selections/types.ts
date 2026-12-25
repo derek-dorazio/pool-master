@@ -16,7 +16,7 @@ import type {
   SquadMembership,
   SportEventParticipantStatus,
 } from '@poolmaster/shared/domain';
-import type { ContestEntryWithSquad } from '@poolmaster/shared/db';
+import type { ContestEntryWithSquad, RosterPickPool } from '@poolmaster/shared/db';
 import type { ParticipantValuationView } from '../events/sport-event-tier-service';
 import type { EventTiming } from '../contests/entry-window';
 
@@ -63,6 +63,8 @@ export interface SelectionContext {
   contest: Contest;
   /** The contest's type: the room serves roster contests only (#716). */
   contestType: RosterContestType;
+  /** Which table holds its entries' picks (`rosterPickPoolOf`, #3075): read once, with the contest. */
+  pool: RosterPickPool;
   /**
    * The contest event the operation is about (#713): its field, tiers and prices are the ones
    * below, and only its picks count. A contest of one event always has that one.

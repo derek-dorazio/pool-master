@@ -306,6 +306,21 @@ export function matchProviderSlots<Slot extends SyncSeasonSlot>(
     if (own !== null) placed.games.push(own);
     byWindow.set(found.slot, placed);
   };
+  /**
+   * A game at its slot's mapped place: the slot's one match holds every such game, its play from the
+   * first to the last at that place. A feed that lists each game at its week (#2165) sends a week of
+   * several games; the slot still has one event.
+   */
+  const matchAtPlace = (slot: Slot, play: ProviderSlotPlay) => {
+    const held = matches.matched.find((each) => each.slot === slot);
+    if (held === undefined) {
+      matches.matched.push({ slot, play, fromGames: true, games: [play] });
+      return;
+    }
+    held.games.push(play);
+    const span = spanOf(held.games);
+    if (span !== null) held.play = { ...span, place: play.place };
+  };
   for (const play of plays) {
     const slot = play.place === null ? undefined : slotAt(play.place);
     // A feed week no mapping names, from a feed that names no season type (#2165), is placed below as
@@ -316,7 +331,7 @@ export function matchProviderSlots<Slot extends SyncSeasonSlot>(
       if (week !== undefined) placeIn({ slot: week, window: null }, play);
       else if (slot === undefined) matches.unmatched.push({ ...play, place: play.place });
       else if (play.teams !== undefined && !inConference(slot, play.teams)) matches.unplaced.push(play);
-      else matches.matched.push({ slot, play, fromGames: true, games: [play] });
+      else matchAtPlace(slot, play);
       continue;
     }
     const dated = byDate.find(holding(play));

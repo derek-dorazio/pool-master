@@ -87,6 +87,7 @@ export * from './sport-league-seasons';
 export * from './sport-league-setup-checks';
 export * from './slot-matching';
 export * from './ranked-slate';
+export * from './week-poll';
 export * from './provider-sessions';
 export {
   compareScores,

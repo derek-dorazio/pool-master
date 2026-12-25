@@ -140,6 +140,7 @@ import { adaptersOver, seedUnit } from '../../support/adapters-over';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 import { requestJobStart } from '../../../packages/core-api/src/plugins/request-job-start';
 import { testJobStarts } from '../../support/in-memory-background-jobs';
+import { NO_WEEK_POLLS } from '../../support/poll-ranks';
 
 function emptyLiveScorePersistenceResult() {
   return {
@@ -352,6 +353,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     runMarks: new FetchingJobRunMarks(runLedger, integrationJobUnitOfWork(getAppPrisma())),
     sportEvents: integrationSportEventServices(getAppPrisma(), providerRows.providers).sportEvents,
     runLedger,
+    weekPolls: NO_WEEK_POLLS,
     jobs: backgroundJobs.queue,
     seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()),
     findings: integrationSyncFindings(getAppPrisma(), providerRows.rows),

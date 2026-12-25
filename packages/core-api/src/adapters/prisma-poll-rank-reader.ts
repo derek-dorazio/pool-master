@@ -82,4 +82,14 @@ export class PrismaPollRankReader implements PollRankReader {
     }
     return [...polls.values()];
   }
+
+  async findPolledSeasonSlotIds(seasonSlotIds: readonly string[]): Promise<Set<string>> {
+    if (seasonSlotIds.length === 0) return new Set();
+    const rows = await this.prisma.sportLeagueSeasonCompetitionSlotPollRank.findMany({
+      where: { seasonSlotId: { in: [...new Set(seasonSlotIds)] } },
+      select: { seasonSlotId: true },
+      distinct: ['seasonSlotId'],
+    });
+    return new Set(rows.map((row) => row.seasonSlotId));
+  }
 }
