@@ -9,8 +9,8 @@ import { NOTHING_SETTLED, recordingEntryConsequences, settledAskedOf } from '../
 import type { SettledResultEntryConsequence } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry-consequence';
 import { SeriesFormat, SlotKind, SlotPairing, type SportEventRound } from '@poolmaster/shared/domain';
 
-// A root admin's round for one golfer (#3284): on a test event the admin's own result, with no
-// note; on a synced event a correction over the feed, or a fill where it sent none, with one
+// A root admin's round for one golfer (#3284): on every event, a test event included (#3870), a
+// correction over the feed, or a fill where it sent none, with one
 // STROKE_PLAY_ROUND override on the round's side result opened with the write.
 
 const EVENT_ID = 'event-golf';

@@ -1,8 +1,7 @@
 /**
  * BoxScoreStatEntry — a root admin's stats for one player in one Game (#3284, epic #3280): a list
- * of stats with one note, written in one unit, through the one route for test and real events
- * alike. On a test event it is the admin's own box score (#2031). On a real event each stat is a
- * correctable fact (rules/domain-model-conventions-rules.md §17 *A fed value and an admin's
+ * of stats with one note, written in one unit, through the one route for every event. On every
+ * event, a test event no provider feeds included (#3870), each stat is a correctable fact (rules/domain-model-conventions-rules.md §17 *A fed value and an admin's
  * override*), GAME_PLAYER_STAT, with its own `AdminOverride` on its stat row, opened in the same
  * request as the write with the admin's note: a correction of a value the feed sent, a fill of one
  * it never did. A stat the player already holds at that value is refused, so nothing is written.
@@ -73,7 +72,7 @@ export class BoxScoreStatEntry {
    * player already holds at that value; 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE for the feed's value
    * a standing correction holds out; 409 ADMIN_OVERRIDE_YEAR_CLOSED where the change reaches only
    * contests of a closed championship year. Answers the player's line as stored after, and what the
-   * entry did to a settled slot on a real event (null on a test event, whose stats open no override).
+   * entry did to a settled slot (null where it reached none).
    */
   async enter(place: Omit<PlayerStatPlace, 'stat'>, stats: ReadonlyArray<{ stat: SportStat; value: number }>, admin: { userId: string; note: string | null }): Promise<{ entry: SettledResultEntryConsequence | null; stats: PlayerStatValue[] }> {
     const { sportEventId, gameId, participantId } = place;

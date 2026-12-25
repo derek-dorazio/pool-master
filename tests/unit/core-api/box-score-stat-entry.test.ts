@@ -8,8 +8,8 @@ import { NOTHING_SETTLED, recordingEntryConsequences } from '../../support/admin
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 import { buildProviderMapping, buildSportEvent, buildSportLeague } from '../../factories';
 
-// A root admin's box score stats for one player in one Game (#3284): on a test event the admin's
-// own box score, with no note; on a synced event each stat a correction over the feed, or a fill
+// A root admin's box score stats for one player in one Game (#3284): on every event, a test event
+// included (#3870), each stat a correction over the feed, or a fill
 // where it sent none, with one GAME_PLAYER_STAT override on its stat row opened with the write.
 
 const EVENT_ID = 'event-1';
@@ -158,7 +158,7 @@ describe('BoxScoreStatEntry.enter', () => {
 
   it.each([
     ['a stat named twice', {}, [{ stat: SportStat.RUSHING_YARDS, value: 121 }, { stat: SportStat.RUSHING_YARDS, value: 122 }], ADMIN, 'BAD_REQUEST', 400],
-    ['no note on a synced event', {}, [{ stat: SportStat.RUSHING_YARDS, value: 121 }], { userId: 'admin-1', note: null }, 'ADMIN_OVERRIDE_NOTE_REQUIRED', 422],
+    ['no note', {}, [{ stat: SportStat.RUSHING_YARDS, value: 121 }], { userId: 'admin-1', note: null }, 'ADMIN_OVERRIDE_NOTE_REQUIRED', 422],
     ['no such event', { missing: 'event' as const }, [{ stat: SportStat.RUSHING_YARDS, value: 121 }], ADMIN, 'EVENT_NOT_FOUND', 404],
     ['a Game not in the event', { missing: 'game' as const }, [{ stat: SportStat.RUSHING_YARDS, value: 121 }], ADMIN, 'BOX_SCORE_GAME_NOT_FOUND', 404],
     ['a player not of the event\'s league', { missing: 'player' as const }, [{ stat: SportStat.RUSHING_YARDS, value: 121 }], ADMIN, 'BOX_SCORE_PLAYER_NOT_IN_LEAGUE', 422],

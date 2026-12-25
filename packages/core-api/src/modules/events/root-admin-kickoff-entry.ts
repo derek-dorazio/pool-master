@@ -1,5 +1,5 @@
 /**
- * RootAdminKickoffEntry — a root admin's kickoff for a synced Game whose feed has not sent one, or
+ * RootAdminKickoffEntry — a root admin's kickoff for a Game whose feed has not sent one, or
  * has sent its day only (#3066, #3281; rules/domain-model-conventions-rules.md §17 *A fed value and
  * an admin's override*). A kickoff is a fill-only fact: the kickoff is written through its owner
  * (`gameKickoffOf`: the Match for Game 1, the Game itself for a later game of a series), with the
@@ -7,7 +7,7 @@
  * `AdminOverride` on the Game records whose it is and why, in the same unit of work. The sync keeps
  * the admin's kickoff where the feed sends none or a day only; the feed's first timed kickoff
  * replaces it and closes the override (`decideAutoWrite`). A kickoff the feed sent with its time is
- * the feed's, and a test event's kickoffs are set in its bracket, so both are refused.
+ * the feed's, so it is refused. A test event takes the same entry (#3870).
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, SportEventRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';

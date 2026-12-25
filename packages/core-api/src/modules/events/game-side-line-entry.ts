@@ -1,7 +1,7 @@
 /**
  * GameSideLineEntry — a root admin's line for one side of one Game (#3284, epic #3280): its
- * periods of play, its final score, or both, in one request with one note. On a test event it is
- * the admin's own result path. On a synced event each value is a correctable fact
+ * periods of play, its final score, or both, in one request with one note. On every event, a test
+ * event no provider feeds included (#3870), each value is a correctable fact
  * (rules/domain-model-conventions-rules.md §17 *A fed value and an admin's override*): the side's
  * whole set of periods is one fact (GAME_PERIOD_SCORES) and its final is another (GAME_SIDE_SCORE),
  * each with its own `AdminOverride` on the Game side result, opened in the same unit of work as
@@ -50,8 +50,8 @@ export class GameSideLineEntry {
    * sent is the one the side holds. 404 EVENT_NOT_FOUND for no such event; 404
    * BRACKET_MATCH_NOT_FOUND for no such Game; 400 BAD_REQUEST for a line that sends neither value;
    * 409 ADMIN_OVERRIDE_YEAR_CLOSED where the change reaches only contests of a closed championship
-   * year (`AdminEntryConsequences`). Returns the bracket, and on a synced event what the entry did
-   * to a settled slot (null on a test event, whose line opens no override).
+   * year (`AdminEntryConsequences`). Returns the bracket, and what the entry did to a settled slot
+   * (null where it reached none).
    */
   async enter(sportEventId: string, gameId: string, sideNumber: number, line: SideLineWrite, admin: { userId: string; note: string | null }): Promise<{ matches: SportEventRoundMatch[]; entry: SettledResultEntryConsequence | null }> {
     if (line.periodScores === undefined && line.final === undefined) throw new SportEventError('A side\'s line sends its periods, its final score or both.', 'BAD_REQUEST', 400);

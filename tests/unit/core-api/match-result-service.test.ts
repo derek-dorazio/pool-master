@@ -94,7 +94,8 @@ class HomeAwayResults {
 
   /** A root admin's status of the match's Game 1 (#3284): cancelled unless another is named. */
   async enterGameStatus(sportEventId: string, place: MatchPlace, status: MatchStatus = MatchStatus.CANCELLED) {
-    return (await this.service.enterGameStatus(sportEventId, await this.gameOneOf(sportEventId, place), status)).map(homeAwayOf);
+    const gameId = await this.gameOneOf(sportEventId, place);
+    return (await this.service.enterGameStatus(sportEventId, gameId, status, await this.matches.findBySportEvent(sportEventId))).map(homeAwayOf);
   }
 
   /** The status a removal of the root admin's status writes back, past the entry's own gates. */

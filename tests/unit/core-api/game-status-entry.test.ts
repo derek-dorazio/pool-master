@@ -23,7 +23,7 @@ import { recordingEntryConsequences } from '../../support/admin-entry-consequenc
 import { standingOverrideOn } from '../../support/standing-overrides';
 
 // A root admin calls a single game off (#3284): written through the status owner's move, with an
-// AdminOverride on the Game on a synced event, answering what the cancellation reaches.
+// AdminOverride on the Game on every event, a test event included (#3870), answering what the cancellation reaches.
 
 const EVENT_ID = 'event-bracket';
 const NOW = new Date('2027-01-10T12:00:00.000Z');
@@ -79,13 +79,14 @@ describe('GameStatusEntry', () => {
     expect(locked).toEqual([{ scope: { kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: EVENT_ID }, readsBefore: 0 }]);
   });
 
-  it('cancels a synced game through the status owner, opens a CORRECTION on the Game with the note, resolves the event\'s feed correction past the window (#3798), and answers the picks and contests the cancellation reaches', async () => {
+  it('cancels a game through the status owner, on the matches the entry read, opens a CORRECTION on the Game with the note, resolves the event\'s feed correction past the window (#3798), and answers the picks and contests the cancellation reaches', async () => {
     const { statusEntry, bracket, match, gameOneId, enterGameStatus, countCancellationReach, opened, feedCorrectionsResolved } = entry();
 
     const answer = await statusEntry.enter(EVENT_ID, gameOneId, MatchStatus.CANCELLED, ADMIN);
 
     expect(answer).toEqual({ matches: bracket, entry: CANCELLED_REACH });
-    expect(enterGameStatus).toHaveBeenCalledWith(EVENT_ID, gameOneId, MatchStatus.CANCELLED);
+    // The write takes the matches the entry read under the event's lock, reading them no second time (#3870).
+    expect(enterGameStatus).toHaveBeenCalledWith(EVENT_ID, gameOneId, MatchStatus.CANCELLED, bracket);
     // One read of the reach: the match's picks, and only the squares contests on its Game 1 not yet ended.
     expect(countCancellationReach).toHaveBeenCalledWith({ sportEventRoundMatchId: match.id, gameOneId, squaresStatuses: [ContestStatus.DRAFT, ContestStatus.OPEN, ContestStatus.ACTIVE] });
     expect(opened).toEqual([{ subject: { fact: AdminOverrideFact.GAME_STATUS, subjectId: gameOneId }, kind: AdminOverrideKind.CORRECTION, note: ADMIN.note }]);

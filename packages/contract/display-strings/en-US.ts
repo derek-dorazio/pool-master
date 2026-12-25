@@ -1754,7 +1754,7 @@ export const enUS = {
     ROUND_NOT_FOUND: 'Round not found.',
     ROUND_THRU_BEYOND_HOLES: 'Holes completed cannot be more than the round has. Playoff holes are not part of a round.',
     ROUND_VALUES_REQUIRED: 'A new round needs both its strokes and its score to par.',
-    ROUND_VALUE_FEED_ONLY: 'On a synced event, a golfer\'s cut and finish time come from the feed and cannot be entered.',
+    ROUND_VALUE_FEED_ONLY: 'A golfer\'s cut and finish time come from the feed and cannot be entered.',
     SEASON_SCHEDULE_STATE_FED: 'The feed says more of this Season\'s schedule is to come, so it is changed through the feed\'s document.',
     SEASON_SLOT_GAME_NOT_IN_FEED: 'That game is not one of the Season\'s games without a place.',
     SEASON_SLOT_HAS_EVENT: 'An event plays this slot. Set its status from the event.',

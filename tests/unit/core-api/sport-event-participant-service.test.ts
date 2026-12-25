@@ -26,7 +26,7 @@ const CONTESTS = { countOnEvent: async () => ({ contests: 2, leagues: 1 }) };
 /** A field service that raises no override warning: what tests of other writes build it with. */
 const NO_FINDINGS = { raiseOverrideFlags: async () => undefined };
 
-/** A root admin's hand save: on a synced event an entry needs the note saying why (#3286). */
+/** A root admin's hand save: on every event an entry needs the note saying why (#3286, #3870). */
 const ADMIN = { userId: 'admin-1', note: 'The league published it.' };
 
 /** The overrides a store's field rows hold, and the entries that record them. */

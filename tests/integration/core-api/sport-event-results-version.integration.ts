@@ -111,9 +111,10 @@ describe('a match\'s results writers give its event a new results version (#3113
     const moved = async () => (await since())[0];
 
     const { id: gameOneId } = await getPrisma().sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: game.id, gameNumber: 1 }, select: { id: true } });
-    await matchResults().enterGameStatus(event.id, gameOneId, MatchStatus.CANCELLED);
+    const bracket = () => new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(event.id);
+    await matchResults().enterGameStatus(event.id, gameOneId, MatchStatus.CANCELLED, await bracket());
     const cancelled = await moved();
-    await matchResults().enterGameStatus(event.id, gameOneId, MatchStatus.CANCELLED);
+    await matchResults().enterGameStatus(event.id, gameOneId, MatchStatus.CANCELLED, await bracket());
 
     expect(cancelled).toBeGreaterThan(0);
     expect(await moved()).toBe(cancelled);

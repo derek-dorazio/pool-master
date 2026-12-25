@@ -55,7 +55,8 @@ import {
   onlyOne,
   unheldFactsWriteOf,
   AdminOverrideLockScope,
-  type HandFactSource,
+  type AdminFactSource,
+  type StandingAdminOverride,
   ContestStatus,
   isInField,
 } from '@poolmaster/shared/domain';
@@ -134,9 +135,6 @@ function patchOf(entries: readonly Pick<FieldValueEntry, 'column' | 'entered'>[]
 }
 
 const STATUS = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_STATUS];
-
-/** Who writes by hand: a root admin with a note on a synced event, or a test event's own write. */
-type HandSource = HandFactSource;
 
 export interface SportEventParticipantServiceDeps {
   sportEvents: SportEventRepository;
@@ -308,8 +306,8 @@ export class SportEventParticipantService implements EventFieldReads {
     });
     if (placedOut.length > 0) throw notInFieldError(sportEventId, placedOut);
     const source = changed.length === 0 && valuationChanges.length === 0 ? null : await this.handSourceOf(sportEventId, admin);
-    const entered = source?.kind === 'ADMIN' ? await this.decideEntries(changed) : [];
-    const enteredValuations = source?.kind === 'ADMIN' ? await this.decideValuationEntries(valuationChanges) : [];
+    const entered = source === null ? [] : await this.decideEntries(changed);
+    const enteredValuations = source === null ? [] : await this.decideValuationEntries(valuationChanges);
     const tierMoves = valued === null ? new Map<string, TierMove>() : await this.tierMoves(sportEventId, valued, updates);
     await this.lockEvent(sportEventId);
     const at = this.deps.now();
@@ -329,7 +327,7 @@ export class SportEventParticipantService implements EventFieldReads {
     if (changed.length > 0 || valued !== null) await this.resultsChanged(sportEventId);
     // A price or tier written by hand (its override opened with it) is a new version of the field's valuation (#3688).
     if (valued !== null) await this.fieldVersions.record([sportEventId]);
-    if (source?.kind === 'ADMIN') {
+    if (source !== null) {
       // One save's fills open together, however many rows it enters (#3830).
       if (entered.length > 0) await this.deps.entries.recordMany(lock, entered.map(({ entry, decision }) => ({ subject: { fact: FIELD_ROW_NUMBER_FACTS[entry.column], subjectId: entry.rowId }, decision })), source, at);
       if (valued !== null && enteredValuations.length > 0) {
@@ -346,8 +344,8 @@ export class SportEventParticipantService implements EventFieldReads {
    * Who writes a hand edit of the event's field: the root admin with their note (422
    * ADMIN_OVERRIDE_NOTE_REQUIRED without one), on every event (#3870).
    */
-  private async handSourceOf(sportEventId: string, admin: FieldRowAdmin): Promise<HandSource> {
-    return handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A field value entered on a synced event needs a note saying why.');
+  private async handSourceOf(sportEventId: string, admin: FieldRowAdmin): Promise<AdminFactSource> {
+    return handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A field value a root admin enters needs a note saying why.');
   }
 
   /**
@@ -426,8 +424,12 @@ export class SportEventParticipantService implements EventFieldReads {
    */
   async statusMoves(sportEventId: string, sportEventParticipantId: string): Promise<{ noteRequired: boolean; moves: FieldRowStatusConsequence[] }> {
     const row = await this.requireFieldRow(sportEventId, sportEventParticipantId);
+    // A move the entry would refuse is not offered: the move back to the status removing the row's
+    // standing override writes is that removal's (#3510), decided by the entry's own decision.
+    const standing = await this.deps.overrides.standingOverride({ fact: AdminOverrideFact.FIELD_ROW_STATUS, subjectId: row.id });
+    const offered = SPORT_EVENT_PARTICIPANT_STATUS_MOVES[row.status].filter((toStatus) => statusDecision(standing, row.status, toStatus).refused === null);
     // Every root admin's move says why (#3510, #3870), answered so the confirm never works it out.
-    return { noteRequired: true, moves: await this.consequencesOf(sportEventId, SPORT_EVENT_PARTICIPANT_STATUS_MOVES[row.status]) };
+    return { noteRequired: true, moves: await this.consequencesOf(sportEventId, offered) };
   }
 
   /**
@@ -447,8 +449,8 @@ export class SportEventParticipantService implements EventFieldReads {
     const event = await this.requireEvent(sportEventId);
     const source = await this.handSourceOf(sportEventId, admin);
     const subject = { fact: AdminOverrideFact.FIELD_ROW_STATUS, subjectId: row.id } as const;
-    const decision = source.kind === 'ADMIN' ? decideAdminEntry(STATUS, await this.deps.overrides.standingOverride(subject), row.status, toStatus, SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS) : null;
-    if (decision !== null && decision.refused !== null) {
+    const decision = statusDecision(await this.deps.overrides.standingOverride(subject), row.status, toStatus);
+    if (decision.refused !== null) {
       throw refusalError(decision.refused, {
         // A move back to what removing the standing correction writes is that removal's (#3510).
         [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => removeToRestore(`Field row ${row.id}'s status`),
@@ -460,7 +462,7 @@ export class SportEventParticipantService implements EventFieldReads {
     const consequence = onlyOne(await this.consequencesOf(sportEventId, [toStatus]), 'field row status consequence');
     const at = this.deps.now();
     await this.writeStatus(event, row.id, toStatus, source, at);
-    if (decision !== null && source.kind === 'ADMIN') await this.deps.entries.record(lock, subject, decision, source, at);
+    await this.deps.entries.record(lock, subject, decision, source, at);
     this.deps.logger?.info({ action: 'events.fieldRow.statusSet', data: { sportEventId, sportEventParticipantId, fromStatus: row.status, toStatus } }, 'A root admin moved a field row\'s status');
     return consequence;
   }
@@ -695,6 +697,11 @@ export class SportEventParticipantService implements EventFieldReads {
 }
 
 /** 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE: the value entered is the one removing the standing override writes (#3510). */
+/** A field row's status move decided as an admin's entry against the override standing on the row: the one decision `statusMoves` offers by and `setStatus` takes by. */
+function statusDecision(standing: StandingAdminOverride | null, fromStatus: SportEventParticipantStatus, toStatus: SportEventParticipantStatus): AdminEntryDecision {
+  return decideAdminEntry(STATUS, standing, fromStatus, toStatus, SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS);
+}
+
 function removeToRestore(what: string): SportEventError {
   return new SportEventError(`${what} entered is what removing its standing override writes: remove the override instead.`, 'ADMIN_OVERRIDE_REMOVE_TO_RESTORE', 409);
 }

@@ -6,7 +6,7 @@
  * audit. A test event loaded as documents is one such event: nothing here asks whether it is a test.
  */
 import type { SportEventHandEntryState, SportEventRepository } from '@poolmaster/shared/db';
-import type { FactSource } from '@poolmaster/shared/domain';
+import type { AdminFactSource } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 
 /** The event's hand-entry state; 404 EVENT_NOT_FOUND for no such event. */
@@ -26,7 +26,7 @@ export async function handFactSourceOf(
   sportEventId: string,
   admin: { userId: string; note: string | null },
   noNoteMessage: string,
-): Promise<Extract<FactSource, { kind: 'ADMIN' }>> {
+): Promise<AdminFactSource> {
   await handEntryStateOf(sportEvents, sportEventId);
   if (admin.note === null) throw new SportEventError(noNoteMessage, 'ADMIN_OVERRIDE_NOTE_REQUIRED', 422);
   return { kind: 'ADMIN', userId: admin.userId, note: admin.note };

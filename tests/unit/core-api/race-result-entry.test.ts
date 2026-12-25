@@ -10,8 +10,8 @@ import { NOTHING_SETTLED, recordingEntryConsequences, settledAskedOf } from '../
 import type { SettledSlotsAsked } from '../../../packages/core-api/src/modules/scoring-families/settled-slot-corrections';
 import type { SettledResultEntryConsequence } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry-consequence';
 
-// A root admin's result for one runner in one session of a race (#3284): on a test event the
-// admin's own result, with no note; on a synced event a correction over the feed, or a fill where
+// A root admin's result for one runner in one session of a race (#3284): on every event, a test
+// event included (#3870), a correction over the feed, or a fill where
 // the runner's side holds none yet, with one RACE_RESULT override on the side result.
 
 const EVENT_ID = 'event-race';

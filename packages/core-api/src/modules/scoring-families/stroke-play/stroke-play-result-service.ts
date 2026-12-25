@@ -22,7 +22,6 @@
 
 import { AdminOverrideLockScope, type ProviderCode,
   AdminOverrideFact,
-  ScoringFamily,
   type StandingAdminOverride,
   compareScores,
   GameSideStatus,
@@ -68,7 +67,6 @@ import { emptySyncWriteDiagnostics, mergeSyncWriteDiagnostics, OVERRIDE_DISPOSIT
 import type { ScoringFamilyEvent } from '../scoring-family-module';
 import type { SettledSlotCorrections, SettledSlotsAsked } from '../settled-slot-corrections';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type FieldRowPlace, type StrokePlayRound } from '../../admin-overrides/fact-policies';
-import { eventPlaceIsFed } from '../event-place-source';
 import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
 import { standingOverridesToWrite } from '../../admin-overrides/scope-locks';
 import { DomainEventType, type ResultChange } from '../../domain-events';
@@ -388,9 +386,8 @@ export class StrokePlayResultService {
     // Where the event's place is fed (`eventPlaceIsFed`), the places root admins' overrides stand on
     // are read in the same read: no write moves them but the feed's own stated place, decided
     // against each (#3284).
-    const placeFed = eventPlaceIsFed(STROKE_PLAY_EVENT);
-    const factsHeld = [...(feed === undefined ? [] : [AdminOverrideFact.STROKE_PLAY_ROUND, AdminOverrideFact.GAME_STATUS]), ...(placeFed ? [AdminOverrideFact.FIELD_ROW_PLACE] : [])];
-    const standingOverrides = factsHeld.length === 0 ? [] : await standingOverridesToWrite(this.deps.overrides, factsHeld, { sportEventId });
+    const factsHeld = [...(feed === undefined ? [] : [AdminOverrideFact.STROKE_PLAY_ROUND, AdminOverrideFact.GAME_STATUS]), AdminOverrideFact.FIELD_ROW_PLACE];
+    const standingOverrides = await standingOverridesToWrite(this.deps.overrides, factsHeld, { sportEventId });
     const standingRounds = standingOverrides.filter((override) => override.fact === AdminOverrideFact.STROKE_PLAY_ROUND);
     const standingPlaces = standingOverrides.filter((override) => override.fact === AdminOverrideFact.FIELD_ROW_PLACE);
     const [stored, standings] = await Promise.all([
@@ -451,9 +448,9 @@ export class StrokePlayResultService {
     const callOffMoved = [...calledOff].some((roundNumber) => !calledOffBefore.has(roundNumber)) || [...calledOffBefore].some((roundNumber) => !calledOff.has(roundNumber));
 
     // A write that is not the feed's (a root admin's round, a removed correction's held round) states
-    // no place: on an event whose places are fed it keeps every place the feed stated, rather than
-    // working the field's places out from to-par over them.
-    const keepPlaces = placeFed && feed === undefined;
+    // no place: a stroke play event's places are fed (`eventPlaceIsFed`), so it keeps every place
+    // the feed stated, rather than working the field's places out from to-par over them.
+    const keepPlaces = feed === undefined;
     const held = holdPlaces(standingWritesOf(writes, [...merged.values()], standings, asOf, { calledOff, everyGolfer: callOffMoved, keepPlaces }), standings, standingPlaces, writes, feed);
     const standingWrites = held.standings;
     const decided = mergeOverridesMet(mergeOverridesMet(decidedRounds, decidedStatuses), held.met);
@@ -1003,8 +1000,6 @@ function mergeOverridesMet(a: OverridesMet, b: OverridesMet): OverridesMet {
   return { heldOut: new Set([...a.heldOut, ...b.heldOut]), effects: [...a.effects, ...b.effects], flags: [...a.flags, ...b.flags], rows: [...a.rows, ...b.rows] };
 }
 
-/** The events this service writes: every one is scored by stroke play. */
-const STROKE_PLAY_EVENT = { scoringFamily: ScoringFamily.STROKE_PLAY } as const;
 
 const FIELD_ROW_PLACE = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_PLACE];
 

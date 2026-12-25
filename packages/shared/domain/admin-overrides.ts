@@ -371,6 +371,9 @@ export type EnterableFactsWrite =
 /** A feed's source: the provider whose value is written. */
 export type FeedFactSource = Extract<FactSource, { kind: 'FEED' }>;
 
+/** A root admin's source: who entered the value, and their note (#3870: every hand entry, on every event). */
+export type AdminFactSource = Extract<FactSource, { kind: 'ADMIN' }>;
+
 /** A calculation's source: which calculation wrote the value (#3287). */
 export type SystemFactSource = Extract<FactSource, { kind: 'SYSTEM' }>;
 

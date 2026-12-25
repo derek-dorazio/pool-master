@@ -5,7 +5,7 @@
  * override*): one `AdminOverride` (FIELD_ROW_PLACE) on the field row, opened in the same request as
  * the write with the admin's note. The score sync then leaves the place as entered until the feed
  * states the same place or the admin removes the override (`decideAutoWrite`). A place worked out
- * from results (a race, a bracket, a test event) is never entered: the fix is the result it is
+ * from results (a race, a bracket) is never entered: the fix is the result it is
  * worked out from. The offer and the entry answer by the same function, so an offered entry is
  * never refused for where the place comes from.
  */

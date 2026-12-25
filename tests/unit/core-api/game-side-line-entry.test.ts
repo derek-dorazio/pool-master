@@ -12,8 +12,8 @@ import { NOTHING_SETTLED, recordingEntryConsequences } from '../../support/admin
 import type { AdminEntryConsequences, SettledResultEntryConsequence } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry-consequence';
 import { sideFinalChangeOf, sidePeriodScoresChangeOf } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 
-// A root admin's line for one side of one Game (#3284): on a test event the admin's own result
-// path; on a synced event the same write, after which each value sent (the side's whole set of
+// A root admin's line for one side of one Game (#3284): on every event, a test event included
+// (#3870), the one write, after which each value sent (the side's whole set of
 // periods, its final score) holds its own AdminOverride on the side's Game result, with one note.
 
 const EVENT_ID = 'event-bracket';
