@@ -74,6 +74,8 @@ import { toWorldCupGameScoreUpdates } from './fifa-world-cup-mapping';
 import { WorldCupReader } from './fifa-world-cup-reader';
 import { toGameScoreUpdates } from './nfl-mapping';
 import { NFL_GAMES_ENDPOINT } from './nfl-contract';
+import { NCAAF_GAMES_ENDPOINT } from './ncaaf-contract';
+import { toCfpGameScoreUpdates } from './ncaaf-mapping';
 import { toEplGameScoreUpdates } from './epl-mapping';
 import { EPL_MATCHES_ENDPOINT } from './soccer-contract';
 import { readSlotGames, type GamesEndpoint } from './provider-slot-places';
@@ -298,7 +300,10 @@ function leagueReaders(client: BalldontlieClient, now: () => number): LeagueRead
         roster: () => reader.roster(),
         weekPolls: (season, places) => reader.weekPolls(season, places),
         // A week event is read by its week places (#2165); the CFP, title games and bowls map none, so by the Season.
-        slotReads: (_eventId, season, places) => reader.weekPlaceReads(season, places),
+        slotReads: slotGameReads(client, NCAAF_GAMES_ENDPOINT, {
+          details: (_eventId, season, games) => Promise.resolve(reader.slotDetails(season, games)),
+          scores: (games) => toCfpGameScoreUpdates(games, NCAAF_GAMES_ENDPOINT.path),
+        }),
         seasonReads: (_eventId, season) => ({ details: () => reader.eventDetails(season), liveScores: () => reader.liveScores() }),
       };
     },

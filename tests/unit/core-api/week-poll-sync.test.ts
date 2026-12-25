@@ -1,4 +1,4 @@
-import { EventGrouping, MatchFormat, ParticipantType, ProviderCode, StartPrecision, ProviderSeasonType, ProviderSyncFindingKind, ProviderSyncFindingReason, SeasonSlotStatus, SlotKind, SlotProviderMatchType, type ParticipantProviderMapping, type ProviderPlace, type ProviderWeekPoll, type SyncSeasonSlot } from '@poolmaster/shared/domain';
+import { EventGrouping, MatchFormat, ParticipantType, ProviderCode, StartPrecision, ProviderSeasonType, ProviderSyncFindingKind, ProviderSyncFindingReason, SeasonSlotStatus, SlotKind, SlotProviderMatchType, type ParticipantProviderMapping, type ProviderPlace, type ProviderWeekPoll, samePlace, type SyncSeasonSlot } from '@poolmaster/shared/domain';
 import { WeekPollSync } from '../../../packages/core-api/src/modules/events/week-poll-sync';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 
@@ -44,7 +44,11 @@ function syncOver(input: { slots?: SyncSeasonSlot[]; polled?: string[]; answers?
   const options: WeekPollSyncOptions = {
     seasons: { findSyncSlots: jest.fn(async () => input.slots ?? [slot()]), findTestSyncSlots: jest.fn(async () => []) },
     polls: { findPollRankCountOfSeason: jest.fn(async () => (input.pollRankCount === undefined ? 25 : input.pollRankCount)), findPolledSeasonSlotIds: jest.fn(async () => polled) },
-    schedule: { listWeekPolls: jest.fn(async () => { if (input.answers instanceof Error) throw input.answers; return input.answers ?? []; }) },
+    schedule: { listWeekPolls: jest.fn(async (_league: string, _provider: ProviderCode, _season: string, places: readonly ProviderPlace[]): Promise<ProviderWeekPoll[]> => {
+      const { answers } = input;
+      if (answers instanceof Error) throw answers;
+      return places.map((place) => answers?.find((answer) => samePlace(answer.place, place)) ?? { place, published: false });
+    }) },
     mappings: { findByProviderExternalIds: jest.fn(async (_code: ProviderCode, _scope: unknown, ids: readonly string[]) => ids.filter((id) => (input.mapped ?? ids).includes(id)).map(mapping)) },
     writer: { writeWeekPolls: jest.fn(async (polls: readonly { seasonSlotId: string; ranks: readonly { participantId: string; rank: number }[] }[]) => {
       const stored = polls.filter((poll) => !polled.has(poll.seasonSlotId));
@@ -81,7 +85,7 @@ describe('a Season\'s weekly polls in the events sync', () => {
     await runOnce();
 
     expect(written).toHaveLength(1);
-    expect(options.schedule.listWeekPolls).toHaveBeenLastCalledWith(LEAGUE, ProviderCode.BALLDONTLIE, '2026', []);
+    expect(options.schedule.listWeekPolls).toHaveBeenCalledTimes(1);
   });
 
   it('holds a poll with a team that maps no participant whole, raises that team\'s unmapped finding saying a poll waits on it, and writes it on the run after the team is mapped', async () => {
@@ -142,8 +146,39 @@ describe('a Season\'s weekly polls in the events sync', () => {
 
     await runOnce();
 
-    expect(options.schedule.listWeekPolls).toHaveBeenCalledWith(LEAGUE, ProviderCode.BALLDONTLIE, '2026', []);
+    expect(options.schedule.listWeekPolls).not.toHaveBeenCalled();
     expect(options.findings.resolveSlotsOfProvider).toHaveBeenCalledWith(PROVIDER, { kind: ProviderSyncFindingKind.POLL_MISSING, sportLeagueId: LEAGUE, seasonSlotIds: ['week-6'] });
+  });
+
+  it('asks the waiting weeks one at a time in play order and no further than the first with no poll published, so a later week is not asked', async () => {
+    const week = (place: number, day: string) => slot({ seasonSlotId: `week-${String(place)}`, sportEventId: `event-${String(place)}`, providerPlace: { ...WEEK_6, place }, startsAt: new Date(`${day}T16:00:00Z`) });
+    const { options, written, runOnce } = syncOver({ slots: [week(8, '2026-10-17'), week(6, '2026-10-03'), week(7, '2026-10-10')], answers: published('11') });
+
+    await runOnce();
+
+    expect(jest.mocked(options.schedule.listWeekPolls).mock.calls.map((call) => call[3])).toEqual([[WEEK_6], [{ ...WEEK_6, place: 7 }]]);
+    expect(written.map((poll) => poll.seasonSlotId)).toEqual(['week-6']);
+  });
+
+  it('asks on past a week whose poll is already missing, so a poll the vendor skipped holds back none after it, and raises POLL_MISSING on that week only', async () => {
+    const week = (place: number, day: string) => slot({ seasonSlotId: `week-${String(place)}`, sportEventId: `event-${String(place)}`, providerPlace: { ...WEEK_6, place }, startsAt: new Date(`${day}T16:00:00Z`) });
+    const poll = (place: number): ProviderWeekPoll => ({ place: { ...WEEK_6, place }, published: true, ranks: [{ externalId: '11', rank: 1 }] });
+    const { options, written, runOnce } = syncOver({ slots: [week(6, '2026-10-03'), week(7, '2026-10-10')], answers: [poll(7)], now: LATE });
+
+    await runOnce();
+
+    expect(written.map((each) => each.seasonSlotId)).toEqual(['week-7']);
+    expect(options.findings.raiseOfProvider).toHaveBeenCalledWith(PROVIDER, [expect.objectContaining({ kind: ProviderSyncFindingKind.POLL_MISSING, seasonSlotId: 'week-6' })]);
+  });
+
+  it('asks and writes every waiting week in one run while each answers a published poll, as a loaded document does', async () => {
+    const week = (place: number, day: string) => slot({ seasonSlotId: `week-${String(place)}`, sportEventId: `event-${String(place)}`, providerPlace: { ...WEEK_6, place }, startsAt: new Date(`${day}T16:00:00Z`) });
+    const poll = (place: number): ProviderWeekPoll => ({ place: { ...WEEK_6, place }, published: true, ranks: [{ externalId: '11', rank: 1 }] });
+    const { written, runOnce } = syncOver({ slots: [week(6, '2026-10-03'), week(7, '2026-10-10')], answers: [poll(6), poll(7)] });
+
+    await runOnce();
+
+    expect(written.map((each) => each.seasonSlotId)).toEqual(['week-6', 'week-7']);
   });
 
   it('reads nothing more for a league whose provider league ranks no poll', async () => {

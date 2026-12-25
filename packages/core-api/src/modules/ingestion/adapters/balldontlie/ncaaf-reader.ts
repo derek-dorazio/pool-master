@@ -5,7 +5,7 @@
  * built for it. The games and teams endpoints name no paid tier in the vendor's document.
  */
 
-import { ProviderSeasonType, samePlace, SlotProviderMatchType, type ProviderPlace, type ProviderWeekPoll, type Sport } from '@poolmaster/shared/domain';
+import { ProviderSeasonType, SlotProviderMatchType, type ProviderPlace, type ProviderWeekPoll, type Sport } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
@@ -13,7 +13,6 @@ import { ncaafGameListSchema, ncaafPlayerListSchema, ncaafRankingListSchema, nca
 import { participantFeedId } from './participant-feed-id';
 import { readRoster } from './roster-read';
 import {
-  ncaafWeekPlace,
   teamsOfGames,
   toCfpGameScoreUpdates,
   toNcaafScheduledGames,
@@ -66,24 +65,12 @@ export class NcaafReader {
   }
 
   /**
-   * A week event's read (#2165): the season's games at the week places its slots map, each in its
-   * week's round, with their teams as its field, and the scores of those games; null details when the
-   * vendor lists none of them yet. The vendor's games carry their week, so a week event never reads
-   * another week's games.
+   * A week event's detail (#2165) from the games the shared slot-places read kept for its week
+   * places (`readSlotGames` through `NCAAF_GAMES_ENDPOINT`): each game in its week's round, with
+   * their teams as its field.
    */
-  weekPlaceReads(season: number, places: readonly ProviderPlace[]): { details: () => Promise<SportEventDetail | null>; liveScores: () => Promise<LiveScoreResult> } {
-    const gamesAt = async () => (await this.gamesOf(season)).filter((game) => {
-      const place = ncaafWeekPlace(game);
-      return place !== null && places.some((each) => samePlace(each, place));
-    });
-    return {
-      details: async () => {
-        const games = await gamesAt();
-        if (games.length === 0) return null;
-        return { ...toNcaafSeasonEvent(this.sport, season, games, this.paths.games), participants: teamsOfGames(this.sport, games, this.paths.games), games: toNcaafWeekGames(games, this.paths.games) };
-      },
-      liveScores: async () => ({ category: 'GAME', games: toCfpGameScoreUpdates(await gamesAt(), this.paths.games) }),
-    };
+  slotDetails(season: number, games: readonly NcaafGame[]): SportEventDetail {
+    return { ...toNcaafSeasonEvent(this.sport, season, games, this.paths.games), participants: teamsOfGames(this.sport, games, this.paths.games), games: toNcaafWeekGames(games, this.paths.games) };
   }
 
   /** Every college football team the vendor lists. */
