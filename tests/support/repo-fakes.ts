@@ -28,7 +28,7 @@
  *
  * **Each default is chosen from the method's declared RETURN TYPE, not its name.** Three of
  * these were wrong in the first draft because they were guessed from the name:
- * `LeagueInvitationRepository.findByEmail`, `ParticipantProviderMappingRepository
+ * `LeagueInvitationRepository.findByEmail`, `SportLeagueParticipantProviderMappingRepository
  * .findByProvider` and a `findByContestConfiguration` on a since-deleted port all return a
  * single row despite reading like collections. The first of those made every
  * email look like an existing invitation and turned bulk member import into a silent
@@ -65,8 +65,8 @@ import type {
   LeagueInvitationRepository,
   LeagueMembershipRepository,
   LeagueRepository,
-  ParticipantProviderMappingRepository,
-  ParticipantRepository,
+  SportLeagueParticipantProviderMappingRepository,
+  SportLeagueParticipantRepository,
   SportEventParticipantRepository,
   SportEventRepository,
   SportLeagueRepository,
@@ -510,8 +510,8 @@ export function fakeSportEventParticipantRepo(
 }
 
 export function fakeParticipantRepo(
-  overrides: Partial<ParticipantRepository> = {},
-): ParticipantRepository {
+  overrides: Partial<SportLeagueParticipantRepository> = {},
+): SportLeagueParticipantRepository {
   return {
     findById: one(),
     findByIds: many(),
@@ -528,8 +528,8 @@ export function fakeParticipantRepo(
 }
 
 export function fakeParticipantProviderMappingRepo(
-  overrides: Partial<ParticipantProviderMappingRepository> = {},
-): ParticipantProviderMappingRepository {
+  overrides: Partial<SportLeagueParticipantProviderMappingRepository> = {},
+): SportLeagueParticipantProviderMappingRepository {
   return {
     // findByProvider is a single row per the port; findByParticipant is a collection.
     findByParticipant: many(),

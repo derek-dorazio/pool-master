@@ -34,12 +34,12 @@ import type {
   SetSeasonScheduleStateRequest,
   SetSeasonScheduleStateResponse,
 } from '@poolmaster/shared/dto/sport-catalog.dto';
-import type { ParticipantListResponse } from '@poolmaster/shared/dto/participants.dto';
+import type { SportLeagueParticipantListResponse } from '@poolmaster/shared/dto/participants.dto';
 import { sendError } from '../../core/error-handler';
 import { requireAuthUser } from '../../plugins/auth-guard';
 import type { ReadCache } from '../../core/read-cache';
 import {
-  mapParticipantToDto,
+  mapSportLeagueParticipantToDto,
   mapSportLeagueEventOverviewToDto,
   mapSportLeagueOverviewToDto,
   mapSportLeagueParticipantOverviewToDto,
@@ -257,16 +257,16 @@ export function buildSportLeagueHandlers(
       return reply.status(204).send();
     },
 
-    listParticipants: async (request: FastifyRequest<SportLeagueParams>): Promise<ParticipantListResponse> => {
+    listParticipants: async (request: FastifyRequest<SportLeagueParams>): Promise<SportLeagueParticipantListResponse> => {
       const participants = await sportLeagues.listParticipants(request.params.sportLeagueId);
-      return { participants: participants.map(mapParticipantToDto) };
+      return { participants: participants.map(mapSportLeagueParticipantToDto) };
     },
 
     updateParticipantRankings: async (
       request: FastifyRequest<SportLeagueParams & { Body: SportLeagueParticipantRankingsRequest }>,
-    ): Promise<ParticipantListResponse> => {
+    ): Promise<SportLeagueParticipantListResponse> => {
       const participants = await sportLeagues.updateRankings(request.params.sportLeagueId, request.body.rankings);
-      return { participants: participants.map(mapParticipantToDto) };
+      return { participants: participants.map(mapSportLeagueParticipantToDto) };
     },
 
   };

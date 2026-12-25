@@ -16,7 +16,7 @@ import {
   isInField,
   type Contest,
   type ContestEntry,
-  type Participant,
+  type SportLeagueParticipant,
   type SportEvent,
   type SportEventParticipant,
   type SquadMembership,
@@ -125,7 +125,7 @@ export function randomDrawField<T extends Pick<SportEventParticipant, 'participa
  */
 export function buildSelectionParticipants(input: {
   field: readonly SportEventParticipant[];
-  participantsById: ReadonlyMap<string, Participant>;
+  participantsById: ReadonlyMap<string, SportLeagueParticipant>;
   valuationBySportEventParticipantId: ReadonlyMap<string, ParticipantValuation>;
   /**
    * The event, whose bracket seeds the room shows (#701). A golf or race field carries a seed

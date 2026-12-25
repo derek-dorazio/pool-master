@@ -21,7 +21,7 @@ export class PrismaProviderDefinitionMappingRepository implements ProviderDefini
   constructor(private readonly prisma: Pick<RepositoryClient,
     | 'sportLeague' | 'sportLeagueCompetitionSlotProviderMapping' | 'sportLeaguePositionProviderMapping' | 'sportLeagueConferenceProviderMapping'
     | 'sportLeagueConferenceDivisionProviderMapping' | 'sportLeagueCompetitionSeedGroupProviderMapping' | 'sportEventProviderMapping'
-    | 'sportEventRoundMatchGame' | 'participantProviderMapping' | 'sportEventRoundMatchGameProviderMapping' | 'sportLeagueSeasonProviderMapping'>) {}
+    | 'sportEventRoundMatchGame' | 'sportLeagueParticipantProviderMapping' | 'sportEventRoundMatchGameProviderMapping' | 'sportLeagueSeasonProviderMapping'>) {}
 
   async findDefinitions(sportLeagueId: string): Promise<LeagueMappingDefinitions | null> {
     const [league, games] = await Promise.all([this.prisma.sportLeague.findUnique({
@@ -97,7 +97,7 @@ export class PrismaProviderDefinitionMappingRepository implements ProviderDefini
       skipDuplicates: true,
     });
     // A participant holds an id at each provider it was made or mapped at: one already held there is left as it is.
-    const participants = await this.prisma.participantProviderMapping.createMany({
+    const participants = await this.prisma.sportLeagueParticipantProviderMapping.createMany({
       data: targets.flatMap(({ providerRowId }) => rows.participants
         .filter((row) => !row.heldAtProviderIds.includes(providerRowId))
         .map((row) => ({ participantId: row.participantId, sportLeagueId, participantType: row.participantType, providerId: providerRowId, externalId: row.externalId }))),

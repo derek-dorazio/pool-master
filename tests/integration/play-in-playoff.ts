@@ -66,8 +66,8 @@ export async function playInPlayoff() {
   });
   /** One team of the Season, on the field. */
   const team = async (name: string) => {
-    const participant = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `${name} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
-    await prisma.participantProviderMapping.create({ data: { participantId: participant.id, sportLeagueId: sportLeague.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: `${externalId}-${name}` } });
+    const participant = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: sportLeague.id, name: `${name} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
+    await prisma.sportLeagueParticipantProviderMapping.create({ data: { participantId: participant.id, sportLeagueId: sportLeague.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: `${externalId}-${name}` } });
     const seasonTeam = await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId: sportLeague.id, sportLeagueSeasonId, participantId: participant.id, conferenceId: conference.id } });
     const row = await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id } });
     return { participantId: participant.id, seasonTeamId: seasonTeam.id, rowId: row.id };

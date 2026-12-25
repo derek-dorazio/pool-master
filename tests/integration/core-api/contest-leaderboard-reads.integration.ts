@@ -76,7 +76,7 @@ async function createEvent(label: string, daysAgo: number, status: SportEventSta
   if (scoresToPar) await createEventRounds(prisma, event.id, 2);
   const field = [];
   for (let golfer = 1; golfer <= PICKS_PER_EVENT; golfer++) {
-    const participant = await prisma.participant.create({
+    const participant = await prisma.sportLeagueParticipant.create({
       data: { sportLeagueId: await participantLeagueId(prisma, sport.id), name: `Golfer ${golfer} ${randomUUID().slice(0, 6)}`, participantType: 'INDIVIDUAL', status: 'ACTIVE' },
     });
     field.push(await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id }, include: { participant: { select: { id: true } } } }));

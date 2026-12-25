@@ -69,7 +69,7 @@ async function seedRace(status: 'SCHEDULED' | 'COMPLETED' = 'COMPLETED') {
   await asWriteRoute(() => createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: event.startDate }]));
   const field = [];
   for (const [index, name] of RUNNERS.entries()) {
-    const participant = await prisma.participant.create({
+    const participant = await prisma.sportLeagueParticipant.create({
       data: { sportLeagueId: await participantLeagueId(prisma, sport.id), name: `${name} ${suffix}`, participantType: 'INDIVIDUAL' },
     });
     field.push(await prisma.sportEventParticipant.create({
@@ -315,7 +315,7 @@ async function feedOrder(
     select: { id: true },
   });
   await selectSyncProvider(prisma, event.sportLeagueId, mapping.id, [ProviderSyncKind.SCORES]);
-  await prisma.participantProviderMapping.createMany({
+  await prisma.sportLeagueParticipantProviderMapping.createMany({
     data: order.rows.map((row) => ({ providerId: providerLeague.providerId, participantType: 'INDIVIDUAL' as const, externalId: row.participantId, participantId: row.participantId, sportLeagueId: event.sportLeagueId })),
     skipDuplicates: true,
   });

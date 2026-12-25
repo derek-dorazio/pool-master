@@ -17,7 +17,7 @@
  * polls together, so the entry waits for it, or it for the entry.
  */
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, ParticipantRepository, PollRankReader, PollRankWriter, ScopeLocks, SeasonSlotStartTarget, SportEventRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, SportLeagueParticipantRepository, PollRankReader, PollRankWriter, ScopeLocks, SeasonSlotStartTarget, SportEventRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import {
   AdminOverrideFact,
   AdminOverrideLockScope,
@@ -58,7 +58,7 @@ export interface WeekPollFillServiceDeps {
   seasons: Pick<SportLeagueSeasonRepository, 'findSlotStartTargets'>;
   polls: Pick<PollRankReader, 'findPollRankCountOfSeason' | 'findWeekPolls' | 'findRankedWeeksPastRemoval'>;
   writer: Pick<PollRankWriter, 'writeWeekPolls' | 'lockRankedContestsOfWeek' | 'clearWeekPoll'>;
-  participants: Pick<ParticipantRepository, 'findByIds'>;
+  participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   sportEvents: Pick<SportEventRepository, 'countContests'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverride'>;
   entries: Pick<AdminOverrideEntries, 'lockFor' | 'record'>;

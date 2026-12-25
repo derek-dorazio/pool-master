@@ -36,8 +36,8 @@ async function golferInTwoFields() {
     slots: [{ startsAt: new Date(Date.now() + daysAhead * DAY), endsAt: new Date(Date.now() + (daysAhead + 3) * DAY) }],
   });
   const [first, second, other] = [await event(5), await event(12), await event(19)];
-  const golfer = await prisma.participant.create({ data: { sportLeagueId, name: `Golfer ${randomUUID().slice(0, 6)}`, participantType: 'INDIVIDUAL', status: 'ACTIVE' } });
-  const someoneElse = await prisma.participant.create({ data: { sportLeagueId, name: `Golfer ${randomUUID().slice(0, 6)}`, participantType: 'INDIVIDUAL', status: 'ACTIVE' } });
+  const golfer = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId, name: `Golfer ${randomUUID().slice(0, 6)}`, participantType: 'INDIVIDUAL', status: 'ACTIVE' } });
+  const someoneElse = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId, name: `Golfer ${randomUUID().slice(0, 6)}`, participantType: 'INDIVIDUAL', status: 'ACTIVE' } });
   await prisma.sportEventParticipant.createMany({ data: [
     { sportEventId: first.id, participantId: golfer.id },
     { sportEventId: second.id, participantId: golfer.id },

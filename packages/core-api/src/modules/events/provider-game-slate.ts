@@ -3,7 +3,7 @@ import { EventWrite, type EventDerivations } from './event-derivations';
 import { randomUUID } from 'node:crypto';
 import type {
   AdminOverrideRepository,
-  ParticipantProviderMappingRepository,
+  SportLeagueParticipantProviderMappingRepository,
   ProviderMappedGame,
   SportEventRoundMatchGameCreate,
   SportEventRoundMatchGameRepository,
@@ -188,7 +188,7 @@ export interface ProviderGameSlateDeps {
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   games: Pick<SportEventRoundMatchGameRepository, 'findBySportEvent' | 'findByProviderExternalIds' | 'applySync'>;
   field: Pick<SportEventParticipantRepository, 'findBySportEvent'>;
-  mappings: Pick<ParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
+  mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
   /** A postseason event's Season seats (#2182), which its bracket is built from. */
   seats: Pick<BracketSeatService, 'seatedBracket' | 'followLoadedBracket' | 'isSeatsFed'>;
   bracket: Pick<SportEventBracketService, 'loadBracket' | 'addRoundMatches' | 'updateMatch' | 'setSpread' | 'proposeRoundMatchups' | 'setRoundMatchups'>;

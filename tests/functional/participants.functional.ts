@@ -1,6 +1,6 @@
 import { deleteTestSportLeagues, testSlotId } from '../support/test-slots';
 import { randomUUID } from 'node:crypto';
-import { ParticipantResponseSchema } from '@poolmaster/shared/dto';
+import { SportLeagueParticipantResponseSchema } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { deleteTestSlot, listEventParticipants, updateParticipant, type Client, type UpdateParticipantResponses } from '@poolmaster/contract/sdk';
 import { expectDefined } from '../support/expect-defined';
@@ -35,8 +35,8 @@ afterEach(async () => {
   const database = getFunctionalPrisma();
   // A participant's overrides of its own facts restrict its delete (#3285): they go first.
   await database.adminOverride.deleteMany({ where: { participant: { OR: [{ id: { in: createdParticipantIds } }, { sportLeagueId: { in: createdSportLeagueIds } }] } } });
-  await database.participantProviderMapping.deleteMany({ where: { sportLeagueId: { in: createdSportLeagueIds } } });
-  await database.participant.deleteMany({ where: { OR: [{ id: { in: createdParticipantIds.splice(0) } }, { sportLeagueId: { in: createdSportLeagueIds } }] } });
+  await database.sportLeagueParticipantProviderMapping.deleteMany({ where: { sportLeagueId: { in: createdSportLeagueIds } } });
+  await database.sportLeagueParticipant.deleteMany({ where: { OR: [{ id: { in: createdParticipantIds.splice(0) } }, { sportLeagueId: { in: createdSportLeagueIds } }] } });
   await deleteTestSportLeagues(database, createdSportLeagueIds.splice(0));
   await cleanupFunctionalData();
 });
@@ -62,7 +62,7 @@ describe('SDK Functional: Participants', () => {
     });
     expectFunctionalError(updated, { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
 
-    const unchanged = await getFunctionalPrisma().participant.findUniqueOrThrow({ where: { id: existing.id } });
+    const unchanged = await getFunctionalPrisma().sportLeagueParticipant.findUniqueOrThrow({ where: { id: existing.id } });
     expect(unchanged.name).toBe(existing.name);
   });
 
@@ -78,7 +78,7 @@ describe('SDK Functional: Participants', () => {
       body: { name: `${name} (renamed)`, note: 'The tour spells it so.' },
     });
     expect(updated.response?.status).toBe(200);
-    expect(expectMatchesSchema(ParticipantResponseSchema, updated.data).participant.name).toBe(`${name} (renamed)`);
+    expect(expectMatchesSchema(SportLeagueParticipantResponseSchema, updated.data).participant.name).toBe(`${name} (renamed)`);
     await expect(getFunctionalPrisma().adminOverride.findMany({ where: { participantId }, select: { fact: true, kind: true, status: true, enteredByUserId: true, note: true } })).resolves.toEqual([
       { fact: 'PARTICIPANT_NAME', kind: 'CORRECTION', status: 'OPEN', enteredByUserId: admin.userId, note: 'The tour spells it so.' },
     ]);
@@ -95,7 +95,7 @@ describe('SDK Functional: Participants', () => {
     // A held name beside another field's change is left out: the short name is written, needing no note.
     const beside = await update({ name, shortName: 'Short' });
     expect([beside.response?.status, beside.data?.participant.shortName]).toEqual([200, 'Short']);
-    await expect(getFunctionalPrisma().participant.findUniqueOrThrow({ where: { id: participantId }, select: { name: true, nationality: true, status: true } })).resolves.toEqual({ name, nationality: null, status: 'ACTIVE' });
+    await expect(getFunctionalPrisma().sportLeagueParticipant.findUniqueOrThrow({ where: { id: participantId }, select: { name: true, nationality: true, status: true } })).resolves.toEqual({ name, nationality: null, status: 'ACTIVE' });
     await expect(getFunctionalPrisma().adminOverride.count({ where: { participantId } })).resolves.toBe(0);
   });
 
@@ -105,14 +105,14 @@ describe('SDK Functional: Participants', () => {
     // A driver the feed loaded into a series of the test's own, which syncs from the test data provider.
     const { participantId } = await loadedDriver(admin.client, 'Slot');
     const test = { id: participantId };
-    const { sportLeagueId } = await getFunctionalPrisma().participant.findUniqueOrThrow({ where: { id: participantId }, select: { sportLeagueId: true } });
+    const { sportLeagueId } = await getFunctionalPrisma().sportLeagueParticipant.findUniqueOrThrow({ where: { id: participantId }, select: { sportLeagueId: true } });
     const slotId = await testSlotId(getFunctionalPrisma(), sportLeagueId, new Date('2087-04-10T12:00:00.000Z'));
     const removed = await deleteTestSlot({ throwOnError: false, client: admin.client, path: { sportLeagueId, seasonSlotId: slotId } });
 
     expect(removed.response?.status).toBe(204);
     await expect(getFunctionalPrisma().sportLeagueSeasonCompetitionSlot.count({ where: { id: slotId } })).resolves.toBe(0);
     // The removal takes no participant (#3871).
-    await expect(getFunctionalPrisma().participant.count({ where: { id: test.id } })).resolves.toBe(1);
+    await expect(getFunctionalPrisma().sportLeagueParticipant.count({ where: { id: test.id } })).resolves.toBe(1);
   });
 
   it('ignores an injury status a client still sends on a participant update, saving the rest and answering no injury status', async () => {

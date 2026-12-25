@@ -48,7 +48,7 @@ async function footballEvent({ rounds }: { rounds: 1 | 2 }) {
   const { sportLeagueCompetitionSlotId } = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId }, select: { sportLeagueCompetitionSlotId: true } });
   await prisma.sportLeagueCompetitionSlot.update({ where: { id: sportLeagueCompetitionSlotId }, data: { periodUnit: PeriodUnit.QUARTER, periodCount: 4 } });
   const sportEventSlotId = (await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true } })).id;
-  const teams = await prisma.participant.createManyAndReturn({
+  const teams = await prisma.sportLeagueParticipant.createManyAndReturn({
     data: ['Bears', 'Lions', 'Packers', 'Vikings'].map((name) => ({ sportLeagueId: league.id, name: `${name} ${randomUUID().slice(0, 4)}`, participantType: ParticipantType.TEAM })),
     select: { id: true },
   });

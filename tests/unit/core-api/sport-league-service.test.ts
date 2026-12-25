@@ -3,7 +3,7 @@ import { namedAt } from '../../support/standing-overrides';
 import { expect } from '@jest/globals';
 import type { SportLeagueSeasonRepository, SportLeagueSyncProvidersWrite, UnfinishedPlayerPickContests } from '@poolmaster/shared/db';
 import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, BackgroundJobStatus, BackgroundJobType, JobTrigger, type AdminOverrideLocation, ContestType, FieldOrderBasis, ProviderCode, ProviderSyncFindingSeverity, ProviderSyncKind, Sport, ProviderSyncStart, SyncProviderChangeBlocker, SyncProviderChangeState, SyncSwitchNewProviderValue, SyncSwitchOverrideOutcome, StartPrecision } from '@poolmaster/shared/domain';
-import type { Participant, SportLeague, SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
+import type { SportLeagueParticipant, SportLeague, SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 import { buildSportConfig } from '../../factories';
 import { SportLeagueService, sportContestTypesOf, type SportDataProviderLookup, type SportLeagueSummary } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import {
@@ -86,8 +86,8 @@ const SYNCED_TO_PGA = {
   providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerIsEnabled: true, providerHasPlayerStats: false, providerLeagueListsPlayers: false, providerSyncStart: ProviderSyncStart.SCHEDULED, providerLeagueStatCorrectionHours: 72,
 };
 
-function participant(id: string, name: string): Participant {
-  return { id, name } as Participant;
+function participant(id: string, name: string): SportLeagueParticipant {
+  return { id, name } as SportLeagueParticipant;
 }
 
 /** A lock profile with no lead before a start, as the seeded EARLY_START. */

@@ -121,7 +121,7 @@ async function clutchPlayoff({ offered = true, coverageMode = TemplateCoverageMo
     data: eventSlots.map((slot) => ({ sportLeagueId: league.id, templateId: template.id, sportLeagueCompetitionSlotId: slot.seasonSlot.sportLeagueCompetitionSlotId })),
   });
 
-  const teams = await prisma.participant.createManyAndReturn({
+  const teams = await prisma.sportLeagueParticipant.createManyAndReturn({
     data: Array.from({ length: TEAMS }, (_, index) => ({ sportLeagueId: league.id, name: `Team ${String(index)}`, participantType: ParticipantType.TEAM })),
     select: { id: true },
   });
@@ -132,17 +132,17 @@ async function clutchPlayoff({ offered = true, coverageMode = TemplateCoverageMo
   const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
   const teamFeedIdOf = (index: number) => `${feedTag}-team-${String(index)}`;
   const playerFeedIdOf = (team: number, index: number) => `${feedTag}-player-${String(team)}-${String(index)}`;
-  await prisma.participantProviderMapping.createMany({
+  await prisma.sportLeagueParticipantProviderMapping.createMany({
     data: teams.map((team, index) => ({ participantId: team.id, sportLeagueId: league.id, participantType: ParticipantType.TEAM, providerId: provider.id, externalId: teamFeedIdOf(index) })),
   });
-  const players = await prisma.participant.createManyAndReturn({
+  const players = await prisma.sportLeagueParticipant.createManyAndReturn({
     data: teams.flatMap((_team, teamIndex) => Array.from({ length: PLAYERS_PER_TEAM }, (_, index) => ({
       sportLeagueId: league.id, name: `Player ${String(teamIndex)}-${String(index)}`, participantType: ParticipantType.INDIVIDUAL,
     }))),
     select: { id: true, name: true },
   });
   const teamIndexOf = (playerIndex: number) => Math.floor(playerIndex / PLAYERS_PER_TEAM);
-  await prisma.participantProviderMapping.createMany({
+  await prisma.sportLeagueParticipantProviderMapping.createMany({
     data: players.map((player, index) => ({
       participantId: player.id, sportLeagueId: league.id, participantType: ParticipantType.INDIVIDUAL, providerId: provider.id,
       externalId: playerFeedIdOf(teamIndexOf(index), index % PLAYERS_PER_TEAM),
@@ -157,7 +157,7 @@ async function clutchPlayoff({ offered = true, coverageMode = TemplateCoverageMo
     select: { id: true, participantId: true },
   });
   const position = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: league.id, code: 'WR', displayOrder: 1, isFieldEligible: true, baselineRating: 10 } });
-  await prisma.sportLeagueSeasonParticipantTeam.createMany({
+  await prisma.sportLeagueSeasonTeamRosterPlayer.createMany({
     data: players.map((player, index) => ({
       sportLeagueId: league.id, sportLeagueSeasonId: edition.sportLeagueSeasonId, participantId: player.id,
       seasonTeamId: expectDefined(seasonTeams.find((row) => row.participantId === teams[teamIndexOf(index)]?.id)).id,
@@ -377,7 +377,7 @@ describe('a Clutch Card through the API (#2030)', () => {
     const card = await openedCard(playoff);
     // A player rostered after the semifinal's set was built, tiered only in the final's player set.
     const prisma = getPrisma();
-    const late = await prisma.participant.create({ data: { sportLeagueId: playoff.league.id, name: 'Late Signing', participantType: ParticipantType.INDIVIDUAL }, select: { id: true } });
+    const late = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: playoff.league.id, name: 'Late Signing', participantType: ParticipantType.INDIVIDUAL }, select: { id: true } });
     // The late signing joins team 0's field as the player field sync adds a rostered player, and the
     // final's player set is written as its build writes one (the build itself waits on the
     // semifinals' final box scores, a run this pick refusal does not make): the late signing alone, in its first tier.
@@ -534,7 +534,7 @@ describe('a Clutch Card through the API (#2030)', () => {
     const playoff = await clutchPlayoff();
     const prisma = getPrisma();
     const other = await createSlottedEvent(prisma, { ...await freshEventEdition(prisma, { sport: Sport.FOOTBALL, sportLeagueId: playoff.league.id, championshipYear: YEAR }), name: `Other ${randomUUID().slice(0, 8)}`, status: SportEventStatus.SCHEDULED, slots: [{ startsAt: playoff.event.startDate }] });
-    const team = await prisma.participant.create({ data: { sportLeagueId: playoff.league.id, name: 'Other Team', participantType: ParticipantType.TEAM } });
+    const team = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: playoff.league.id, name: 'Other Team', participantType: ParticipantType.TEAM } });
     await prisma.sportEventParticipant.create({ data: { sportEventId: other.id, participantId: team.id } });
     const { commissioner, leagueId } = await commissionerLeague();
 

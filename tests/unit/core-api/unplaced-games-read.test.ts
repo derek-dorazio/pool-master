@@ -1,5 +1,5 @@
 import { describe, expect, it, jest } from '@jest/globals';
-import { CompetitionFieldSource, MatchFormat, ParticipantType, ProviderCode, ProviderEventIdKind, Sport, SportEventStatus, UnplacedProviderGameReason, type ParticipantProviderMapping, type SportEvent } from '@poolmaster/shared/domain';
+import { CompetitionFieldSource, MatchFormat, ParticipantType, ProviderCode, ProviderEventIdKind, Sport, SportEventStatus, UnplacedProviderGameReason, type SportLeagueParticipantProviderMapping, type SportEvent } from '@poolmaster/shared/domain';
 import type { FieldSyncTarget } from '@poolmaster/shared/db';
 import { buildParticipant, buildSportEvent, buildSportEventParticipant, eventSyncedBy } from '../../factories';
 import { feedScope } from '../../support/balldontlie-feed-scope';
@@ -16,7 +16,7 @@ const PROVIDER = ProviderCode.BALLDONTLIE;
 const EVENT = buildSportEvent({ id: EVENT_ID, sport: Sport.FOOTBALL, syncProviderCode: PROVIDER, providerMappings: [{ providerCode: PROVIDER, providerName: 'BALLDONTLIE', externalId: 'ext-1' }] });
 const SCOPE = feedScope('NFL', null);
 const TARGET: FieldSyncTarget = { id: EVENT_ID, status: SportEventStatus.SCHEDULED, sportLeagueSeasonId: 'season-2026', sportLeague: { id: 'sport-league-1', participantType: ParticipantType.TEAM }, slots: [{ matchFormat: MatchFormat.HEAD_TO_HEAD, fieldSource: CompetitionFieldSource.FEED, placesByConfirmedGames: false, placedGameIds: [] }] };
-const mapping = (externalId: string, participantId: string): ParticipantProviderMapping => ({ id: `m-${externalId}`, participantId, sportLeagueId: 'sport-league-1', participantType: ParticipantType.TEAM, providerId: 'provider-1', providerName: 'BALLDONTLIE', externalId, mappedAt: new Date('2027-01-01'), createdAt: new Date('2027-01-01'), updatedAt: new Date('2027-01-01') });
+const mapping = (externalId: string, participantId: string): SportLeagueParticipantProviderMapping => ({ id: `m-${externalId}`, participantId, sportLeagueId: 'sport-league-1', participantType: ParticipantType.TEAM, providerId: 'provider-1', providerName: 'BALLDONTLIE', externalId, mappedAt: new Date('2027-01-01'), createdAt: new Date('2027-01-01'), updatedAt: new Date('2027-01-01') });
 const DETAIL: SportEventDetail = { providerCode: PROVIDER, externalId: 'ext-1', sport: Sport.FOOTBALL, idKind: ProviderEventIdKind.EVENT, name: 'Playoffs', startDate: new Date('2027-01-10T18:00:00Z'), providerSlots: [], participants: [], games: [] };
 
 function read({ event = EVENT, provider = fakeSportDataProvider({ getEventDetails: () => Promise.resolve(DETAIL) }), unplaced = [] }: { event?: SportEvent | null; provider?: SportDataProvider | null; unplaced?: UnplacedProviderGame[] } = {}) {

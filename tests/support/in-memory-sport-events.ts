@@ -16,9 +16,9 @@ import { movedToSlotsOf } from './moved-to-slots';
 import { previousEditionIdsAmong } from './sport-event-rows';
 import type {
   CoveredProviderEvent,
-  ParticipantProviderMappingRepository,
+  SportLeagueParticipantProviderMappingRepository,
   ProviderMappingScope,
-  ParticipantRepository,
+  SportLeagueParticipantRepository,
   SportEventCreate,
   SportEventParticipantCreate,
   SportEventParticipantPatch,
@@ -63,8 +63,8 @@ import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
   BackgroundJobRequest,
-  Participant,
-  ParticipantProviderMapping,
+  SportLeagueParticipant,
+  SportLeagueParticipantProviderMapping,
   SportConfig,
   SportEvent,
   SportEventRoundMatch,
@@ -250,10 +250,10 @@ export class InMemorySportEvents {
   /** The profiles sport leagues name (#1844): golf's six tiers of ten, and Standard pricing. */
   platformTierProfiles: PlatformTierProfile[] = [stamp({ id: IN_MEMORY_PLATFORM_TIER_PROFILE_ID, code: 'TIERS_6_OF_10', name: '6 tiers of 10', description: 'A profile for this test.', sources: [...ODDS_FIRST], type: TierProfileType.EQUAL_GROUPS, tierCount: 6, tierSize: 10, lastTier: 'ALL_REMAINING' as const, lastTierMax: null })];
   platformPricingProfiles: PlatformPricingProfile[] = [stamp({ id: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, code: 'STANDARD', name: 'Standard', description: 'A profile for this test.', sources: [...ODDS_FIRST], salaryCap: 50_000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 })];
-  participants: Participant[] = [];
+  participants: SportLeagueParticipant[] = [];
   /** Participants a Season roster holds at a position no field picks (#3715): this world keeps no roster rows, so a test names them. */
   notPickable = new Set<string>();
-  mappings: ParticipantProviderMapping[] = [];
+  mappings: SportLeagueParticipantProviderMapping[] = [];
   events: SportEvent[] = [];
   /** Each event's latest automatic release check (#1847); absent when none is stored. */
   autoReleaseChecks = new Map<string, AutoReleaseCheck>();
@@ -587,9 +587,9 @@ export class InMemorySportEvents {
    * A participant of the sport's first league. `externalId` also maps it to that BALLDONTLIE feed
    * id (#2040: a feed id lives only on the participant's provider mapping).
    */
-  addParticipant(sportId: string, name: string, { externalId, ...overrides }: Partial<Participant> & { externalId?: string } = {}): Participant {
+  addParticipant(sportId: string, name: string, { externalId, ...overrides }: Partial<SportLeagueParticipant> & { externalId?: string } = {}): SportLeagueParticipant {
     const sportLeagueId = this.sportLeagues.find((league) => league.sportId === sportId)?.id ?? UNPLACED_SPORT_LEAGUE_ID;
-    const participant: Participant = stamp({
+    const participant: SportLeagueParticipant = stamp({
       id: this.id('participant'), sportLeagueId, name, participantType: 'INDIVIDUAL', status: 'ACTIVE',
       ranking: null, ...overrides,
     });
@@ -605,12 +605,12 @@ export class InMemorySportEvents {
 
   /** The sport league a participant belongs to, for binding a provider mapping in that league. */
   leagueOf(participantId: string): string {
-    return (this.participants.find((row) => row.id === participantId) as Participant).sportLeagueId;
+    return (this.participants.find((row) => row.id === participantId) as SportLeagueParticipant).sportLeagueId;
   }
 
   /** Moves a participant into a sport league, with a ranking there. */
   affiliate(sportLeagueId: string, participantId: string, ranking: number | null = null): void {
-    Object.assign(this.participants.find((row) => row.id === participantId) as Participant, { sportLeagueId, ranking });
+    Object.assign(this.participants.find((row) => row.id === participantId) as SportLeagueParticipant, { sportLeagueId, ranking });
   }
 
   /**
@@ -818,19 +818,19 @@ export class InMemorySportEvents {
     };
   }
 
-  participantRepo(): ParticipantRepository {
+  participantRepo(): SportLeagueParticipantRepository {
     return {
-      findById: unexercised('ParticipantRepository.findById'),
-      refreshFedParticipants: unexercised('ParticipantRepository.refreshFedParticipants'),
-      writeFacts: unexercised('ParticipantRepository.writeFacts'),
-      addFedParticipants: unexercised('ParticipantRepository.addFedParticipants'),
+      findById: unexercised('SportLeagueParticipantRepository.findById'),
+      refreshFedParticipants: unexercised('SportLeagueParticipantRepository.refreshFedParticipants'),
+      writeFacts: unexercised('SportLeagueParticipantRepository.writeFacts'),
+      addFedParticipants: unexercised('SportLeagueParticipantRepository.addFedParticipants'),
       findByIds: async (ids) => this.participants.filter((row) => ids.includes(row.id)).sort((left, right) => compareText(left.name, right.name)),
       // Best rank first, unranked last by name, as the adapter orders them.
       findBySportLeague: async (sportLeagueId) => this.participants
         .filter((row) => row.sportLeagueId === sportLeagueId)
         .sort((left, right) => (left.ranking ?? Number.POSITIVE_INFINITY) - (right.ranking ?? Number.POSITIVE_INFINITY) || compareText(left.name, right.name)),
       updateRankings: async () => undefined,
-      countBySportLeagues: unexercised('ParticipantRepository.countBySportLeagues'),
+      countBySportLeagues: unexercised('SportLeagueParticipantRepository.countBySportLeagues'),
       edit: async () => { throw new Error('not used'); },
       deleteUnlessOnAField: async () => { throw new Error('not used'); },
     };
@@ -844,13 +844,13 @@ export class InMemorySportEvents {
     return sportLeagueId === participant.sportLeagueId;
   }
 
-  mappingRepo(): ParticipantProviderMappingRepository {
+  mappingRepo(): SportLeagueParticipantProviderMappingRepository {
     return {
       findByParticipant: async (participantId) => this.mappings.filter((row) => row.participantId === participantId),
-      findFedMappings: unexercised('ParticipantProviderMappingRepository.findFedMappings'),
+      findFedMappings: unexercised('SportLeagueParticipantProviderMappingRepository.findFedMappings'),
       findByProviderExternalIds: async (providerCode, scope, externalIds) => this.mappings.filter((row) => row.providerId === TEST_PROVIDER_ROWS[providerCode].id
         && externalIds.includes(row.externalId) && this.inScope(row.participantId, scope)),
-      findByProviderAndSportLeague: unexercised('ParticipantProviderMappingRepository.findByProviderAndSportLeague'),
+      findByProviderAndSportLeague: unexercised('SportLeagueParticipantProviderMappingRepository.findByProviderAndSportLeague'),
       findProvider: async (providerId) => {
         const code = Object.values(ProviderCode).find((candidate) => TEST_PROVIDER_ROWS[candidate].id === providerId);
         return code === undefined ? null : { id: providerId, code };
@@ -1370,7 +1370,7 @@ export class InMemorySportEvents {
     const valuation = this.valuationRows.find((row) => row.sportEventSlotId === tierSetSlotId && row.sportEventParticipantId === entry.id);
     return {
       entry: { ...entry },
-      participant: { ...(this.participants.find((participant) => participant.id === entry.participantId) as Participant) },
+      participant: { ...(this.participants.find((participant) => participant.id === entry.participantId) as SportLeagueParticipant) },
       valuation: valuation ? { ...valuation } : null,
       // The fake holds no admin overrides.
       handValues: { tierOverrideId: null, priceOverrideId: null },

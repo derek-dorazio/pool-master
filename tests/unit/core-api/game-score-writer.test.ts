@@ -2,7 +2,7 @@ import type { FedFinalRefusalCode, FedGameStatusMove, FedGameStatusOutcome, Matc
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { viaJobHandler, SYSTEM_START } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
-import { BackgroundJobType, CompetitionFieldSource, ProviderSyncFindingKind, ProviderSyncFindingReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, AdminOverrideSubject, HomeAway, MatchStatus, PeriodKind, ProviderCode, ProviderGameState, ParticipantType, SeriesFormat, SyncWriteSubject, type AdminOverrideScope, type BackgroundJobRequest, type ParticipantProviderMapping, type SportEventRoundMatch, type StandingAdminOverride, type MatchPlace, type FedFactsWrite } from '@poolmaster/shared/domain';
+import { BackgroundJobType, CompetitionFieldSource, ProviderSyncFindingKind, ProviderSyncFindingReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, AdminOverrideSubject, HomeAway, MatchStatus, PeriodKind, ProviderCode, ProviderGameState, ParticipantType, SeriesFormat, SyncWriteSubject, type AdminOverrideScope, type BackgroundJobRequest, type SportLeagueParticipantProviderMapping, type SportEventRoundMatch, type StandingAdminOverride, type MatchPlace, type FedFactsWrite } from '@poolmaster/shared/domain';
 import type { GamePeriodScoreUpdate, GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { GameIdScope, MatchStatusWrite, ProviderMappedGame, ProviderMappingScope, SportEventRoundMatchGameScoreWrite, SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
 import { countGameResultsDiffering, writeGameScores as writeScores, type GameScoreWriterDeps } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/game-score-writer';
@@ -141,7 +141,7 @@ function writer(matches: SportEventRoundMatch[], unmappedTeams: readonly string[
   const findByIds = jest.fn(async (ids: readonly string[]) => ids.map((id) => buildSportEventParticipant({ id, sportEventId: EVENT_ID, participantId: id.replace('sep-', 'p-') })));
   const findByProviderExternalIds = jest.fn(async (providerCode: ProviderCode, _scope: ProviderMappingScope, ids: readonly string[]) => ids
     .filter((id) => !unmappedTeams.includes(id))
-    .map((externalId): ParticipantProviderMapping => ({
+    .map((externalId): SportLeagueParticipantProviderMapping => ({
       id: `map-${externalId}`, participantId: externalId.replace('bdl-', 'p-'), sportLeagueId: 'league-nfl', participantType: ParticipantType.TEAM,
       providerId: 'provider-bdl', providerName: providerCode, externalId, mappedAt: NOW, createdAt: NOW, updatedAt: NOW,
     })));

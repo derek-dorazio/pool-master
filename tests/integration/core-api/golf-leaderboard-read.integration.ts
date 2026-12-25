@@ -266,7 +266,7 @@ async function createGolfLeaderboardParticipant(input: {
   thru?: number;
 }) {
   const prisma = getPrisma();
-  const participant = await prisma.participant.create({
+  const participant = await prisma.sportLeagueParticipant.create({
     data: {
       sportLeagueId: await participantLeagueId(prisma, input.sportId),
       name: input.name,

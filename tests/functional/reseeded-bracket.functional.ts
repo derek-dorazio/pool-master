@@ -58,7 +58,7 @@ async function cleanup(): Promise<void> {
     await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
   }
   if (created.participantIds.size) {
-    await db.participant.deleteMany({ where: { id: { in: [...created.participantIds] } } });
+    await db.sportLeagueParticipant.deleteMany({ where: { id: { in: [...created.participantIds] } } });
   }
   if (created.sportLeagueIds.size) {
     await deleteTestSportLeagues(db, [...created.sportLeagueIds]);

@@ -294,19 +294,19 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
   async readParticipants(sportLeagueId: string): Promise<SportLeaguePageParticipant[] | null> {
     const [league, participants, mappings, rosterRows] = await Promise.all([
       this.prisma.sportLeague.findUnique({ where: { id: sportLeagueId }, select: { id: true } }),
-      this.prisma.participant.findMany({
+      this.prisma.sportLeagueParticipant.findMany({
         where: { sportLeagueId },
         select: { id: true, name: true, participantType: true, shortName: true, nationality: true, abbreviation: true, ranking: true, createdAt: true },
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
       }),
-      this.prisma.participantProviderMapping.findMany({
+      this.prisma.sportLeagueParticipantProviderMapping.findMany({
         where: { sportLeagueId },
         select: { participantId: true, externalId: true, lastSeenAt: true, mappedAt: true },
         // Of two providers' mappings, the latest made names the participant's feed id.
         orderBy: [{ mappedAt: 'desc' }, { id: 'asc' }],
       }),
       // The players' roster rows in the league's current Season (#2025).
-      this.prisma.sportLeagueSeasonParticipantTeam.findMany({
+      this.prisma.sportLeagueSeasonTeamRosterPlayer.findMany({
         where: { sportLeagueId, season: { currentOf: { is: { id: sportLeagueId } } } },
         select: {
           participantId: true,
@@ -476,7 +476,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
     const participantIds = field.map((row) => row.participantId);
     const [runRows, mappings] = await Promise.all([
       keys.length === 0 ? [] : this.prisma.providerSyncRun.findMany({ where: { OR: keys }, select: RUN_SELECT, orderBy: { id: 'asc' } }),
-      participantIds.length === 0 ? [] : this.prisma.participantProviderMapping.findMany({
+      participantIds.length === 0 ? [] : this.prisma.sportLeagueParticipantProviderMapping.findMany({
         where: { sportLeagueId, participantId: { in: participantIds } },
         select: { participantId: true, externalId: true, lastSeenAt: true },
         // Of two providers' mappings, the latest made names the participant's feed id, as on the League page.

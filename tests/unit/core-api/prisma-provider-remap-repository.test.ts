@@ -36,7 +36,7 @@ describe('PrismaProviderRemapRepository data check', () => {
       sportLeagueCompetitionSeedGroupProviderMapping: { findMany: jest.fn().mockResolvedValue(rows.seedGroups ?? []) },
       sportLeagueProviderMappingScoredFormat: { findMany: jest.fn().mockResolvedValue(rows.formats ?? []) },
       sportLeagueProviderSessionTypeMapping: { findMany: jest.fn().mockResolvedValue(rows.sessionTypes ?? []) },
-      participantProviderMapping: { findMany: jest.fn().mockResolvedValue(rows.teams ?? []) },
+      sportLeagueParticipantProviderMapping: { findMany: jest.fn().mockResolvedValue(rows.teams ?? []) },
     });
   }
 
@@ -130,7 +130,7 @@ describe('PrismaProviderRemapRepository players to re-map', () => {
   it('reads each player\'s team at the new provider through his current Season roster row, and whether an open or live contest counts him', async () => {
     const prisma = asAppClient({
       sportLeague: { findUniqueOrThrow: jest.fn().mockResolvedValue({ currentSeason: { id: 's-2026', providerMappings: [{ providerSeasonId: '2026' }] } }) },
-      participantProviderMapping: { findMany: jest.fn()
+      sportLeagueParticipantProviderMapping: { findMany: jest.fn()
         .mockResolvedValueOnce([
           { externalId: '33', participant: { id: 'p-33', name: 'Pat', rosterRows: [{ seasonTeam: { team: { providerMappings: [{ externalId: 'kc' }] } } }], sportEventParticipants: [{ id: 'ep-1' }] } },
           { externalId: '34', participant: { id: 'p-34', name: 'Sam', rosterRows: [], sportEventParticipants: [] } },
@@ -153,7 +153,7 @@ describe('PrismaProviderRemapRepository players to re-map', () => {
   it('reads no Season id at the new provider for a league with no current Season', async () => {
     const prisma = asAppClient({
       sportLeague: { findUniqueOrThrow: jest.fn().mockResolvedValue({ currentSeason: null }) },
-      participantProviderMapping: { findMany: none() },
+      sportLeagueParticipantProviderMapping: { findMany: none() },
     });
 
     await expect(new PrismaProviderRemapRepository(prisma).findPlayersToRemap(FROM, TO)).resolves.toEqual({ providerSeasonIdAtTarget: null, players: [], externalIdsMappedAtTarget: [] });

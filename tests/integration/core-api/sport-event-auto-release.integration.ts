@@ -119,7 +119,7 @@ async function draftIn(league: League, daysAhead: number, { ready, testEvent = f
 async function setUp(league: League, event: { id: string; startDate: Date; seasonSlotId: string }, { tierCount }: { tierCount: number }) {
   const prisma = getPrisma();
   await createEventRounds(prisma, event.id, 1);
-  const golfer = await prisma.participant.create({ data: { sportLeagueId: league.id, name: `Golfer ${randomUUID().slice(0, 8)}`, participantType: ParticipantType.INDIVIDUAL }, select: { id: true } });
+  const golfer = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: league.id, name: `Golfer ${randomUUID().slice(0, 8)}`, participantType: ParticipantType.INDIVIDUAL }, select: { id: true } });
   await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: golfer.id, ranking: 1 } });
   const admin = await createTestUser({ isRootAdmin: true });
   const tiers = await getApp().inject({

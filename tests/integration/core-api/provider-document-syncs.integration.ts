@@ -4,7 +4,7 @@ import { readDocumentSet, shiftedDocument, weeksFrom, type TestDataDocument } fr
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, GameSideStatus, MatchStatus, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, SeasonScheduleState, SeasonSlotStatus, Sport, SportEventStatus, StartPrecision, ValuationSource } from '@poolmaster/shared/domain';
-import { ParticipantListResponseSchema, ProviderDocumentSchema, ProviderLeagueResponseSchema, ProviderSyncRunDetailDtoSchema, SportEventOverviewResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, SyncProvidersResponseSchema, type FieldRowAdminActionsResponse, type ProviderDocumentWire, type RoundCallOffResponse, type ProviderIdentityMappingsResponse, PROVIDER_DOCUMENT_SHAPE_VERSIONS } from '@poolmaster/shared/dto';
+import { SportLeagueParticipantListResponseSchema, ProviderDocumentSchema, ProviderLeagueResponseSchema, ProviderSyncRunDetailDtoSchema, SportEventOverviewResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, SyncProvidersResponseSchema, type FieldRowAdminActionsResponse, type ProviderDocumentWire, type RoundCallOffResponse, type ProviderIdentityMappingsResponse, PROVIDER_DOCUMENT_SHAPE_VERSIONS } from '@poolmaster/shared/dto';
 import { zProviderDocumentLoadResponse } from '@poolmaster/contract/sdk/schemas';
 import { zErrorEnvelope, zSportEventResponse, zSyncProviderChangeDto } from '@poolmaster/contract/sdk/schemas';
 import { PrismaProviderSettingsRepository } from '../../../packages/core-api/src/adapters/prisma-provider-settings-repository';
@@ -85,8 +85,8 @@ afterEach(async () => {
   // An event's own name and venue overrides (#3285) hang from the event.
   await prisma.adminOverride.deleteMany({ where: { sportEvent: { sportLeagueId: { in: leagueIds } } } });
   await prisma.sportEvent.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
-  await prisma.participantProviderMapping.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
-  await prisma.participant.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
+  await prisma.sportLeagueParticipantProviderMapping.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
+  await prisma.sportLeagueParticipant.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
   await prisma.contestEntry.deleteMany({ where: { contest: { sportLeagueSeason: { sportLeagueId: { in: leagueIds } } } } });
   await deleteTestSportLeagues(prisma, leagueIds);
   const madeProviderIds = providerIds.splice(0);
@@ -296,7 +296,7 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     const listed = async (sportLeagueId: string) => {
       const res = await getApp().inject({ method: 'GET', url: `/api/v1/sport-leagues/${sportLeagueId}/participants`, headers: admin.headers });
       expect(res.statusCode).toBe(200);
-      return ParticipantListResponseSchema.parse(res.json()).participants.map(({ id: _id, sportLeagueId: _league, createdAt: _created, updatedAt: _updated, ...rest }) => rest);
+      return SportLeagueParticipantListResponseSchema.parse(res.json()).participants.map(({ id: _id, sportLeagueId: _league, createdAt: _created, updatedAt: _updated, ...rest }) => rest);
     };
     const [vendorListed, documentsListed] = [await listed(fromVendor.sportLeagueId), await listed(fromDocuments.sportLeagueId)];
     expect(documentsListed).toEqual(vendorListed);
@@ -1511,7 +1511,7 @@ describe('a field league whose scores are loaded as documents while its events a
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
     // Scores from loaded documents, events and field from the vendor, as the switch writes it once ready.
     await new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).setSyncProviders(league.sportLeagueId, { syncKinds: [ProviderSyncKind.SCORES], providerLeagueId: documents.id });
-    const idOf = async (name: string) => (await prisma.participant.findFirstOrThrow({ where: { sportLeagueId: league.sportLeagueId, name }, select: { id: true } })).id;
+    const idOf = async (name: string) => (await prisma.sportLeagueParticipant.findFirstOrThrow({ where: { sportLeagueId: league.sportLeagueId, name }, select: { id: true } })).id;
     const round = (participantExternalId: string, strokes: number) => ({ participantExternalId, round: 1, strokes, scoreToPar: strokes - 72, thru: 18, status: 'FINISHED' as const });
     const scoresNaming = async (names: readonly string[]): Promise<ProviderDocumentWire> => ({
       ...tournament.scores, eventReadId: event.id,
@@ -1556,8 +1556,8 @@ async function vendorSlateLeague() {
   })();
   const vendorRow = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
   const team = async (name: string) => {
-    const made = await prisma.participant.create({ data: { sportLeagueId, name, participantType: 'TEAM' }, select: { id: true } });
-    await prisma.participantProviderMapping.create({ data: { participantId: made.id, sportLeagueId, participantType: 'TEAM', providerId: vendorRow.id, externalId: `bdl-${name}` } });
+    const made = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId, name, participantType: 'TEAM' }, select: { id: true } });
+    await prisma.sportLeagueParticipantProviderMapping.create({ data: { participantId: made.id, sportLeagueId, participantType: 'TEAM', providerId: vendorRow.id, externalId: `bdl-${name}` } });
     return made;
   };
   const [away, home] = [await team('Harbor Gulls'), await team('Ridge Elks')];

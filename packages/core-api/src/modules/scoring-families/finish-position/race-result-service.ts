@@ -45,7 +45,7 @@ import type {
   SportEventRepository,
   SportEventRoundRepository,
   SportLeagueSeasonRepository,
-  ParticipantProviderMappingRepository,
+  SportLeagueParticipantProviderMappingRepository,
 } from '@poolmaster/shared/db';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { RaceSessionUpdate } from '@poolmaster/shared/dto';
@@ -89,7 +89,7 @@ export interface RaceResultServiceDeps {
   events: Pick<SportEventRepository, 'findById'>;
   field: Pick<SportEventParticipantRepository, 'findBySportEvent'>;
   /** The participants' provider mappings, which the feed's runners resolve through (#2045). */
-  mappings: Pick<ParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
+  mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
   /** The event's Rounds, which the feed's sessions are written to (#2045). */
   rounds: Pick<SportEventRoundRepository, 'findBySportEvent'>;
   /** The session types the event's league plays as Rounds: its session type provider mappings. */

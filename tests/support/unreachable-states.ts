@@ -108,7 +108,7 @@ export function eventOnNoSlot(prisma: Db, data: Prisma.SportEventUncheckedCreate
  * refused for holding no tier (TIER_MISSING).
  */
 export async function strangerOnReleasedField(prisma: Db, data: { sportLeagueId: string; sportEventId: string; name: string }) {
-  const stranger = await prisma.participant.create({ data: { sportLeagueId: data.sportLeagueId, participantType: 'TEAM', name: data.name, status: 'ACTIVE' } });
+  const stranger = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: data.sportLeagueId, participantType: 'TEAM', name: data.name, status: 'ACTIVE' } });
   return prisma.sportEventParticipant.create({ data: { sportEventId: data.sportEventId, participantId: stranger.id } });
 }
 
@@ -121,7 +121,7 @@ export async function strangerOnReleasedField(prisma: Db, data: { sportLeagueId:
  * takes its feed or test data, never both. The finding offers "map to" (MAP_PARTICIPANT).
  */
 export async function vendorRemapUnmatchedPlayer(prisma: Db, data: { sportLeagueId: string; providerId: string; playerName: string; providerValue: string; providerValueName: string }) {
-  const player = await prisma.participant.create({ data: { sportLeagueId: data.sportLeagueId, name: data.playerName, participantType: 'INDIVIDUAL' }, select: { id: true } });
+  const player = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: data.sportLeagueId, name: data.playerName, participantType: 'INDIVIDUAL' }, select: { id: true } });
   const seen = new Date();
   const finding = await prisma.providerSyncFinding.create({
     data: {

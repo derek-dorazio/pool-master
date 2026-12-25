@@ -63,7 +63,7 @@ describe('events routes', () => {
     const { id: eligibleEventId } = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: 'Eligible Golf Event', status: 'SCHEDULED', slots });
     const { id: filteredOutEventId } = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: 'Filtered Out Event', status: 'COMPLETED', slots });
 
-    await prisma.participant.create({
+    await prisma.sportLeagueParticipant.create({
       data: {
         id: participantId,
         sportLeagueId: await participantLeagueIdForSport(prisma, Sport.GOLF),
@@ -106,7 +106,7 @@ describe('events routes', () => {
       await prisma.sportEventParticipant.deleteMany({
         where: { sportEventId: eligibleEventId },
       });
-      await prisma.participant.deleteMany({ where: { id: participantId } });
+      await prisma.sportLeagueParticipant.deleteMany({ where: { id: participantId } });
       await prisma.sportEvent.deleteMany({
         where: { id: { in: [eligibleEventId, filteredOutEventId] } },
       });
@@ -133,7 +133,7 @@ describe('events routes', () => {
     // Released, but its start time has passed: the contest cutoff.
     const { id: lockedEventId } = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: 'Started Event', status: 'SCHEDULED', slots: [{ startsAt: new Date('2000-04-20T15:00:00.000Z') }] });
 
-    await prisma.participant.create({
+    await prisma.sportLeagueParticipant.create({
       data: {
         id: participantId,
         sportLeagueId: await participantLeagueIdForSport(prisma, Sport.GOLF),
@@ -192,7 +192,7 @@ describe('events routes', () => {
       await prisma.sportEventParticipant.deleteMany({
         where: { sportEventId: lockedEventId },
       });
-      await prisma.participant.deleteMany({ where: { id: participantId } });
+      await prisma.sportLeagueParticipant.deleteMany({ where: { id: participantId } });
       await prisma.sportEvent.deleteMany({
         where: { id: { in: [notReleasedEventId, lockedEventId] } },
       });
@@ -210,7 +210,7 @@ describe('events routes', () => {
       const { id: eventId } = await createSlottedEvent(prisma, {
         ...(await freshEventEdition(prisma, { onPgaTour: true })), name: 'Release Route Open', status: 'DRAFT', slots: [{ startsAt: new Date('2099-04-20T15:00:00.000Z') }], isTestData: true,
       });
-      await prisma.participant.create({
+      await prisma.sportLeagueParticipant.create({
         data: {
           id: participantId,
           sportLeagueId: await participantLeagueIdForSport(prisma, Sport.GOLF),
@@ -499,7 +499,7 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
         select: { id: true },
       })).id);
     }
-    const participant = await prisma.participant.create({
+    const participant = await prisma.sportLeagueParticipant.create({
       data: { id: randomUUID(), sportLeagueId: await participantLeagueIdForSport(prisma, Sport.GOLF), participantType: 'INDIVIDUAL', name: 'Slot Tier Golfer' },
     });
     await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id, ranking: 1 } });
@@ -574,7 +574,7 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
       return id;
     };
     for (const [index, name] of names.entries()) {
-      const participant = await prisma.participant.create({ data: { sportLeagueId: participantLeagueId, participantType: 'TEAM', name: `Still In ${name}` } });
+      const participant = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: participantLeagueId, participantType: 'TEAM', name: `Still In ${name}` } });
       rows.set(name, (await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id, ranking: index + 1 } })).id);
     }
     const first = slots.find((slot) => slot.id === roundOf64SlotId);
@@ -634,7 +634,7 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
           const pairs: Array<[string, string]> = [];
           for (let game = 0; game < losers; game += 1) {
             pairs.push(await Promise.all([2 * game + 1, 2 * game + 2].map(async (ranking) => {
-              const participant = await prisma.participant.create({ data: { sportLeagueId: participantLeagueId, participantType: 'TEAM', name: `Still In Scaling ${String(ranking)}` } });
+              const participant = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: participantLeagueId, participantType: 'TEAM', name: `Still In Scaling ${String(ranking)}` } });
               return (await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id, ranking } })).id;
             })) as [string, string]);
           }

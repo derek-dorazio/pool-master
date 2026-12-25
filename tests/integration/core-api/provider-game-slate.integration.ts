@@ -80,8 +80,8 @@ async function syncedWeek() {
   });
   const field = { Bears: '', Lions: '', Packers: '', Vikings: '' };
   for (const name of ['Bears', 'Lions', 'Packers', 'Vikings'] as const) {
-    const team = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `${name} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
-    await prisma.participantProviderMapping.create({ data: { participantId: team.id, sportLeagueId: team.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: `${externalId}-${name}` } });
+    const team = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: sportLeague.id, name: `${name} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
+    await prisma.sportLeagueParticipantProviderMapping.create({ data: { participantId: team.id, sportLeagueId: team.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: `${externalId}-${name}` } });
     const row = await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: team.id } });
     field[name] = row.id;
   }
@@ -160,8 +160,8 @@ async function seatedPlayoff(seated: ReadonlySet<number> = new Set([1, 2, 3, 4])
       const definitionSeat = await prisma.sportLeagueCompetitionSlotBracketSeat.create({
         data: { sportLeagueCompetitionId: competitionId, sportLeagueCompetitionSlotId: semifinal.sportLeagueCompetitionSlotId, seedGroupId: group.id, seed, matchNumber: Math.ceil(seed / 2), startingSideNumber: 2 - (seed % 2) },
       });
-      const participant = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `Seed ${String(seed)} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
-      await prisma.participantProviderMapping.create({ data: { participantId: participant.id, sportLeagueId: participant.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: team(seed) } });
+      const participant = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: sportLeague.id, name: `Seed ${String(seed)} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
+      await prisma.sportLeagueParticipantProviderMapping.create({ data: { participantId: participant.id, sportLeagueId: participant.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: team(seed) } });
       const seasonTeam = await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId: sportLeague.id, sportLeagueSeasonId, participantId: participant.id, conferenceId: conference.id } });
       await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.create({
         data: {
@@ -205,8 +205,8 @@ async function codedRound(games: number, { seasonSlate = false }: { seasonSlate?
     data: { sportLeagueId: sportLeague.id, sportLeagueCompetitionSlotId: seasonSlot.sportLeagueCompetitionSlotId, sportLeagueProviderMappingId, matchType: 'SEASON_PLACE', providerSeasonType: 'POSTSEASON', providerPlace: 1 },
   });
   const teams = Array.from({ length: (games + 1) * 2 }, (_, index) => `${externalId}-team-${String(index)}`);
-  const participants = await prisma.participant.createManyAndReturn({ data: teams.map((name) => ({ sportLeagueId: sportLeague.id, name, participantType: 'TEAM' as const })) });
-  await prisma.participantProviderMapping.createMany({ data: participants.map((participant) => ({ participantId: participant.id, sportLeagueId: sportLeague.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM' as const, externalId: participant.name })) });
+  const participants = await prisma.sportLeagueParticipant.createManyAndReturn({ data: teams.map((name) => ({ sportLeagueId: sportLeague.id, name, participantType: 'TEAM' as const })) });
+  await prisma.sportLeagueParticipantProviderMapping.createMany({ data: participants.map((participant) => ({ participantId: participant.id, sportLeagueId: sportLeague.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM' as const, externalId: participant.name })) });
   await prisma.sportEventParticipant.createMany({ data: participants.map((participant) => ({ sportEventId: event.id, participantId: participant.id })) });
   // The games kick off in two windows, as a slate's games share a few kickoff times: the load's
   // derivation writes one lock update per distinct kickoff (`writeLocks`, batching per-row values
@@ -269,8 +269,8 @@ async function windowedTournament() {
   // The windows confirmed, as the events sync confirms a window its provider's games fall in.
   await eachCallAsWriteRoute(new PrismaSportLeagueSeasonRepository(getAppPrisma()), ['setSlotWindow']).recordSyncedSlots({ eventSlots: [], slotDates: [], confirmedWindows: WINDOWS.map((_, index) => seasonSlots[index].id), startFills: { at: new Date(), effects: [] }, jobs: [] });
   const teams = ['Argentina', 'Brazil', 'France', 'Japan'].map((name) => `${externalId}-${name}`);
-  const participants = await prisma.participant.createManyAndReturn({ data: teams.map((name) => ({ sportLeagueId: sportLeague.id, name, participantType: 'TEAM' as const })) });
-  await prisma.participantProviderMapping.createMany({ data: participants.map((participant) => ({ participantId: participant.id, sportLeagueId: sportLeague.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM' as const, externalId: participant.name })) });
+  const participants = await prisma.sportLeagueParticipant.createManyAndReturn({ data: teams.map((name) => ({ sportLeagueId: sportLeague.id, name, participantType: 'TEAM' as const })) });
+  await prisma.sportLeagueParticipantProviderMapping.createMany({ data: participants.map((participant) => ({ participantId: participant.id, sportLeagueId: sportLeague.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM' as const, externalId: participant.name })) });
   const rows = await prisma.sportEventParticipant.createManyAndReturn({ data: participants.map((participant) => ({ sportEventId: event.id, participantId: participant.id })) });
   const rowOf = (name: string) => rows.find((row) => row.participantId === participants.find((participant) => participant.name === `${externalId}-${name}`)?.id)?.id ?? null;
   const match = (id: string, home: string, away: string, kickoff: string, slotPlace?: ProviderPlace): ProviderScheduledGame => ({
@@ -331,8 +331,8 @@ async function reseededPlayoff() {
   const team = (seed: number) => `${externalId}-seed-${seed}`;
   const row = new Map<number, string>();
   for (const seed of [1, 2, 3, 4, 5, 6, 7]) {
-    const participant = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `Seed ${seed} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
-    await prisma.participantProviderMapping.create({ data: { participantId: participant.id, sportLeagueId: participant.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: team(seed) } });
+    const participant = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: sportLeague.id, name: `Seed ${seed} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
+    await prisma.sportLeagueParticipantProviderMapping.create({ data: { participantId: participant.id, sportLeagueId: participant.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: team(seed) } });
     row.set(seed, (await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id, seedNumber: seed } })).id);
   }
   const seedRow = (seed: number) => row.get(seed) ?? null;
@@ -883,7 +883,7 @@ describe('Provider game slate (#1728)', () => {
         const divisional = [game('d1', 2, 1, 4, divisionalKickoff), game('d2', 2, 2, 6, divisionalKickoff)];
         await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [...wildCard, ...divisional] });
         listed.set(externalId, [...wildCard, ...divisional]);
-        const names = new Map((await getPrisma().participantProviderMapping.findMany({ where: { externalId: { startsWith: externalId } }, select: { externalId: true, participant: { select: { name: true } } } })).map((row) => [row.externalId, row.participant.name]));
+        const names = new Map((await getPrisma().sportLeagueParticipantProviderMapping.findMany({ where: { externalId: { startsWith: externalId } }, select: { externalId: true, participant: { select: { name: true } } } })).map((row) => [row.externalId, row.participant.name]));
         const team = (seed: number) => ({ feedId: `${externalId}-seed-${seed}`, name: names.get(`${externalId}-seed-${seed}`) ?? null });
         const findingsBefore = await unplacedFindings(event.id);
 
@@ -982,8 +982,8 @@ describe('Provider game slate (#1728)', () => {
     const team = (code: string, seed: number) => `${externalId}-${code}-${String(seed)}`;
     const row = new Map<string, string>();
     for (const [code, seed] of [['AFC', 1], ['AFC', 3], ['NFC', 1], ['NFC', 3]] as const) {
-      const participant = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `${code} ${String(seed)} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
-      await prisma.participantProviderMapping.create({ data: { participantId: participant.id, sportLeagueId: participant.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: team(code, seed) } });
+      const participant = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: sportLeague.id, name: `${code} ${String(seed)} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
+      await prisma.sportLeagueParticipantProviderMapping.create({ data: { participantId: participant.id, sportLeagueId: participant.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: team(code, seed) } });
       row.set(team(code, seed), (await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id, seedNumber: seed } })).id);
     }
     const rowOf = (code: string, seed: number) => row.get(team(code, seed)) ?? null;

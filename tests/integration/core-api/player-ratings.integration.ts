@@ -88,11 +88,11 @@ async function ratedLeague(input: { teams: number; playersPerTeam: number; weeks
   await prisma.sportLeague.update({ where: { id: league.id }, data: { platformScoringProfileId: composite, platformRatingProfileId: standard.id } });
   const edition = await freshEventEdition(prisma, { sport: Sport.FOOTBALL, sportLeagueId: league.id, championshipYear: YEAR });
   const position = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: league.id, code: 'WR', displayOrder: 1, isFieldEligible: true, baselineRating: 10 } });
-  const teams = await prisma.participant.createManyAndReturn({
+  const teams = await prisma.sportLeagueParticipant.createManyAndReturn({
     data: Array.from({ length: input.teams }, (_, index) => ({ sportLeagueId: league.id, name: `Team ${String(index)}`, participantType: ParticipantType.TEAM })),
     select: { id: true, name: true },
   });
-  const players = await prisma.participant.createManyAndReturn({
+  const players = await prisma.sportLeagueParticipant.createManyAndReturn({
     data: teams.flatMap((_team, teamIndex) => Array.from({ length: input.playersPerTeam }, (_, index) => ({
       sportLeagueId: league.id, name: `Player ${String(teamIndex)}-${String(index)}`, participantType: ParticipantType.INDIVIDUAL,
     }))),
@@ -105,7 +105,7 @@ async function ratedLeague(input: { teams: number; playersPerTeam: number; weeks
     select: { id: true, participantId: true },
   });
   const seasonTeamOf = new Map(seasonTeams.map((row) => [row.participantId, row.id]));
-  await prisma.sportLeagueSeasonParticipantTeam.createMany({
+  await prisma.sportLeagueSeasonTeamRosterPlayer.createMany({
     data: players.map((player) => ({
       sportLeagueId: league.id, sportLeagueSeasonId: edition.sportLeagueSeasonId, participantId: player.id,
       seasonTeamId: seasonTeamOf.get(teamOfPlayer.get(player.id) ?? '') ?? '', sportLeaguePositionId: position.id, lastSeenAt: new Date(),
@@ -174,7 +174,7 @@ function service() {
   return calledVia(new PlayerRatingService({ now: () => new Date(), ratings: new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), domainEvents: testDomainEvents(), findings: integrationSyncFindings() }), viaJobUnit);
 }
 
-const ratingsOf = async (sportLeagueId: string) => (await getPrisma().sportLeagueSeasonParticipantTeam.findMany({
+const ratingsOf = async (sportLeagueId: string) => (await getPrisma().sportLeagueSeasonTeamRosterPlayer.findMany({
   where: { sportLeagueId },
   select: { player: { select: { name: true } }, rating: true, ratingAsOfSeasonSlotId: true, ratedAt: true },
   orderBy: { player: { name: 'asc' } },
@@ -386,12 +386,12 @@ describe('the rating store\'s empty answers', () => {
   it('writes ratings with no job alongside, keeping each row\'s rating, as-of slot and rating time', async () => {
     const ratings = new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
     const fixture = await ratedLeague({ teams: 1, playersPerTeam: 2, weeks: 1 });
-    const rows = await getPrisma().sportLeagueSeasonParticipantTeam.findMany({ where: { sportLeagueId: fixture.league.id }, select: { id: true }, orderBy: { id: 'asc' } });
+    const rows = await getPrisma().sportLeagueSeasonTeamRosterPlayer.findMany({ where: { sportLeagueId: fixture.league.id }, select: { id: true }, orderBy: { id: 'asc' } });
     const ratedAt = new Date('2026-12-01T12:00:00.000Z');
 
     await asJobUnit(() => ratings.writeRatings({ writes: rows.map((row, index) => ({ rosterRowId: row.id, rating: index + 4.5 })), ratingAsOfSeasonSlotId: null, ratedAt, jobs: [] }));
 
-    const written = await getPrisma().sportLeagueSeasonParticipantTeam.findMany({ where: { sportLeagueId: fixture.league.id }, select: { rating: true, ratingAsOfSeasonSlotId: true, ratedAt: true }, orderBy: { id: 'asc' } });
+    const written = await getPrisma().sportLeagueSeasonTeamRosterPlayer.findMany({ where: { sportLeagueId: fixture.league.id }, select: { rating: true, ratingAsOfSeasonSlotId: true, ratedAt: true }, orderBy: { id: 'asc' } });
     expect(written).toEqual([
       { rating: 4.5, ratingAsOfSeasonSlotId: null, ratedAt },
       { rating: 5.5, ratingAsOfSeasonSlotId: null, ratedAt },
@@ -490,7 +490,7 @@ async function chainedBackfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>
   const run = await backfillOf(fixture);
   const teamFeedId = (index: number) => `T${String(index)}`;
   const playerFeedId = (index: number) => `P${String(index)}`;
-  await prisma.participantProviderMapping.createMany({
+  await prisma.sportLeagueParticipantProviderMapping.createMany({
     data: [
       ...fixture.teams.map((team, index) => ({ participantId: team.id, sportLeagueId: fixture.league.id, participantType: ParticipantType.TEAM, providerId: run.providerId, externalId: teamFeedId(index) })),
       ...fixture.players.map((player, index) => ({ participantId: player.id, sportLeagueId: fixture.league.id, participantType: ParticipantType.INDIVIDUAL, providerId: run.providerId, externalId: playerFeedId(index) })),

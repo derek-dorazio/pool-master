@@ -532,7 +532,7 @@ export default tseslint.config(
           CHAMPIONSHIP_YEAR_STATUS_MOVES: { model: 'championshipYear', column: 'status', file: 'packages/core-api/src/adapters/prisma-championship-year-repository.ts' },
           CUP_STATUS_MOVES: { model: 'cup', column: 'status', file: 'packages/core-api/src/adapters/prisma-cup-repository.ts' },
           SLOT_WINDOW_STATUS_MOVES: { model: 'sportLeagueSeasonCompetitionSlot', column: 'windowStatus', file: 'packages/core-api/src/adapters/season-slot-status.ts' },
-          PARTICIPANT_STATUS_MOVES: { model: 'participant', column: 'status', file: 'packages/core-api/src/adapters/prisma-participant-repository.ts' },
+          PARTICIPANT_STATUS_MOVES: { model: 'sportLeagueParticipant', column: 'status', file: 'packages/core-api/src/adapters/prisma-sport-league-participant-repository.ts' },
           SPORT_EVENT_PARTICIPANT_STATUS_MOVES: { model: 'sportEventParticipant', column: 'status', file: 'packages/core-api/src/adapters/sport-event-participant-status.ts' },
           GAME_SIDE_STATUS_MOVES: { model: 'sportEventRoundMatchGameSideResult', column: 'status', file: 'packages/core-api/src/adapters/match-status.ts' },
           PARTICIPANT_STANDING_STATUS_MOVES: { model: 'sportEventParticipantStanding', column: 'status', file: 'packages/core-api/src/adapters/prisma-standing-rewrite.ts' },

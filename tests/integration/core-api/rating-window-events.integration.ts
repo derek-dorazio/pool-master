@@ -132,8 +132,8 @@ async function eventOnSlot(seasonSlotId: string) {
 /** The week's teams on the event's field, each mapped to its provider id, as the field load writes them before the games. */
 async function fieldTeams(sportLeagueId: string, sportEventId: string, teamIds: readonly string[]): Promise<void> {
   for (const teamId of [...new Set(teamIds)]) {
-    const team = await getPrisma().participant.create({ data: { sportLeagueId, name: `Team ${teamId} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
-    await getPrisma().participantProviderMapping.create({ data: { participantId: team.id, sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: teamId } });
+    const team = await getPrisma().sportLeagueParticipant.create({ data: { sportLeagueId, name: `Team ${teamId} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
+    await getPrisma().sportLeagueParticipantProviderMapping.create({ data: { participantId: team.id, sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: teamId } });
     await getPrisma().sportEventParticipant.create({ data: { sportEventId, participantId: team.id } });
   }
 }
@@ -297,8 +297,8 @@ describe('the events sync\'s rating-window events', () => {
     const sportEventId = made?.id ?? '';
     // The field load writes the week's teams before its games; here they are written as it would.
     for (const teamId of games.flatMap((game) => game.teams)) {
-      const team = await getPrisma().participant.create({ data: { sportLeagueId: league.id, name: `Team ${teamId} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
-      await getPrisma().participantProviderMapping.create({ data: { participantId: team.id, sportLeagueId: league.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: teamId } });
+      const team = await getPrisma().sportLeagueParticipant.create({ data: { sportLeagueId: league.id, name: `Team ${teamId} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
+      await getPrisma().sportLeagueParticipantProviderMapping.create({ data: { participantId: team.id, sportLeagueId: league.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: teamId } });
       await getPrisma().sportEventParticipant.create({ data: { sportEventId, participantId: team.id } });
     }
     const slate: ProviderScheduledGame[] = games.map((game) => ({ games: [{ providerGameId: game.providerGameId, gameNumber: 1 }], teams: { homeExternalId: game.teams[0], awayExternalId: game.teams[1] }, scheduledAt: timed(game.startsAt) }));
@@ -430,7 +430,7 @@ describe('the events sync\'s rating-window events', () => {
     const weekOneSlotId = weeks[2027].get(1) ?? '';
     await runSync(buildSync({ seasonSlotId: weekOneSlotId, sportLeagueSeasonId: current, week: weekOne, event: null }, [firstListed]).sync, league.id);
     const fromEventId = (await eventOnSlot(weekOneSlotId)).event?.id ?? '';
-    const teams = await prisma.participant.findMany({ where: { sportLeagueId: league.id, providerMappings: { some: { externalId: { in: [...firstListed.teams] } } } }, select: { id: true } });
+    const teams = await prisma.sportLeagueParticipant.findMany({ where: { sportLeagueId: league.id, providerMappings: { some: { externalId: { in: [...firstListed.teams] } } } }, select: { id: true } });
     await prisma.sportEventParticipant.createMany({ data: teams.map((team) => ({ sportEventId: fromEventId, participantId: team.id })) });
     await sync(fromEventId, [firstListed]);
     const moved = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId: fromEventId, providerMappings: { some: { externalId: '801' } } }, select: { id: true } });

@@ -38,7 +38,7 @@ import { participantNamesChangedOf } from '../../participants/participant-names-
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, ParticipantRepository, RosterRowWrite, SportLeagueRepository, SportLeagueRosterRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, SportLeagueParticipantRepository, RosterRowWrite, SportLeagueRepository, SportLeagueRosterRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import { ParticipantOverrides, participantFactsToWrite } from '../../participants/participant-fact-overrides';
 import {
   syncProviderOf,
@@ -72,7 +72,7 @@ export interface LeagueRosterSyncOptions {
   rosterSource: Pick<ProviderSeasonScheduleReader, 'listSeasonRoster'>;
   rosters: SportLeagueRosterRepository;
   /** The listed players' own facts, read under their rows' lock with their standing overrides (#3285). */
-  participants: Pick<ParticipantRepository, 'findByIds'>;
+  participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   adminOverrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeague' | 'resolveOfProviderExceptValues' | 'raiseUnmappedParticipants' | 'playersHeldForMapping' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
   /** Starts the job's run and fails it (#2617, #1828): the run's own marks, each committed at once, apart from the job's writes. */
@@ -259,7 +259,7 @@ export class LeagueRosterSync {
     const rows: SyncWriteDetailRow[] = [];
     const providerRow = (player: ProviderRosterPlayer) => ({ providerCode: league.providerCode, externalId: player.externalId, name: player.name });
     // A player whose team, or who, nothing of ours holds: the provider's row, left out.
-    const notMatched = (player: ProviderRosterPlayer) => rows.push({ entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_PARTICIPANT_TEAM, disposition: SyncWriteDisposition.NOT_MATCHED, ...providerRow(player) });
+    const notMatched = (player: ProviderRosterPlayer) => rows.push({ entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_TEAM_ROSTER_PLAYER, disposition: SyncWriteDisposition.NOT_MATCHED, ...providerRow(player) });
     for (const { player, teamExternalId, sportLeaguePositionId } of placed) {
       // The roster writes no team and no Season team row (#2337): a team id no team is mapped from
       // is unmapped, and a mapped team the Season does not list is raised on that team (#2422).
@@ -283,7 +283,7 @@ export class LeagueRosterSync {
         continue;
       }
       const participantId = known?.participantId ?? randomUUID();
-      const participantRow = { entityType: SyncWriteSubject.PARTICIPANT, internalId: participantId, ...providerRow(player) };
+      const participantRow = { entityType: SyncWriteSubject.SPORT_LEAGUE_PARTICIPANT, internalId: participantId, ...providerRow(player) };
       if (known === undefined) {
         newPlayers.push({ participantId, externalId: player.externalId, name: player.name });
         rows.push({ ...participantRow, disposition: SyncWriteDisposition.CREATED, after: { name: player.name } });
@@ -297,7 +297,7 @@ export class LeagueRosterSync {
         }
       }
       const row = ids.rowByPlayerId.get(participantId);
-      const rosterRow = { entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_PARTICIPANT_TEAM, internalId: participantId, ...providerRow(player), after: { seasonTeamId, sportLeaguePositionId } };
+      const rosterRow = { entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_TEAM_ROSTER_PLAYER, internalId: participantId, ...providerRow(player), after: { seasonTeamId, sportLeaguePositionId } };
       if (row === undefined) {
         newRows.push({ participantId, seasonTeamId, sportLeaguePositionId });
         rows.push({ ...rosterRow, disposition: SyncWriteDisposition.CREATED });

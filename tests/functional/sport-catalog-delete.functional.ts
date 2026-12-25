@@ -126,7 +126,7 @@ describe('SDK Functional: a root admin deletes a sport league or a participant n
     expect((await getSportLeague({ throwOnError: false, client, path: { sportLeagueId } })).response?.status).toBe(200);
     expect((await getParticipant({ throwOnError: false, client, path: { id: participantId } })).response?.status).toBe(200);
     // With its drivers deleted, nothing holds it back.
-    for (const { id } of await getFunctionalPrisma().participant.findMany({ where: { sportLeagueId }, select: { id: true } })) {
+    for (const { id } of await getFunctionalPrisma().sportLeagueParticipant.findMany({ where: { sportLeagueId }, select: { id: true } })) {
       expect((await deleteParticipant({ throwOnError: false, client, path: { id } })).response?.status).toBe(204);
     }
     expect((await deleteSportLeague({ throwOnError: false, client, path: { sportLeagueId } })).response?.status).toBe(204);
@@ -180,13 +180,13 @@ describe('SDK Functional: a root admin deletes a sport league or a participant n
     const { sportLeagueId, participantId } = await fieldlessDriver(client, 'Roster Series');
     const db = getFunctionalPrisma();
     // The feed's identity for the driver, which the load wrote.
-    expect(await db.participantProviderMapping.count({ where: { participantId } })).toBe(1);
+    expect(await db.sportLeagueParticipantProviderMapping.count({ where: { participantId } })).toBe(1);
 
     const deleted = await deleteParticipant({ throwOnError: false, client, path: { id: participantId } });
 
     expect(deleted.response?.status).toBe(204);
     expectFunctionalError(await getParticipant({ throwOnError: false, client, path: { id: participantId } }), { status: 404, code: 'PARTICIPANT_NOT_FOUND' });
-    expect(await db.participantProviderMapping.count({ where: { participantId } })).toBe(0);
+    expect(await db.sportLeagueParticipantProviderMapping.count({ where: { participantId } })).toBe(0);
     expect((await getSportLeague({ throwOnError: false, client, path: { sportLeagueId } })).response?.status).toBe(200);
   });
 

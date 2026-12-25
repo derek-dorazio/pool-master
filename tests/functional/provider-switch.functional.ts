@@ -35,8 +35,8 @@ const sportLeagueIds: string[] = [];
 afterEach(async () => {
   const database = getFunctionalPrisma();
   await database.providerSyncFinding.deleteMany({ where: { sportLeagueId: { in: sportLeagueIds } } });
-  await database.participantProviderMapping.deleteMany({ where: { sportLeagueId: { in: sportLeagueIds } } });
-  await database.participant.deleteMany({ where: { sportLeagueId: { in: sportLeagueIds } } });
+  await database.sportLeagueParticipantProviderMapping.deleteMany({ where: { sportLeagueId: { in: sportLeagueIds } } });
+  await database.sportLeagueParticipant.deleteMany({ where: { sportLeagueId: { in: sportLeagueIds } } });
   await deleteTestSportLeagues(database, sportLeagueIds.splice(0));
   await cleanupFunctionalData();
 });
@@ -133,7 +133,7 @@ describe('SDK Functional: Provider switch', () => {
     const mapped = await mapProviderSyncFindingParticipant({ throwOnError: false, client: admin.client, path: { findingId: unmatched.id }, body: { participantId: player.id } });
 
     expect(mapped.response?.status).toBe(200);
-    expect(await database.participantProviderMapping.findMany({ where: { participantId: player.id }, select: { providerId: true, externalId: true } }))
+    expect(await database.sportLeagueParticipantProviderMapping.findMany({ where: { participantId: player.id }, select: { providerId: true, externalId: true } }))
       .toEqual([{ providerId: provider.id, externalId: 'ncaaf-player-77' }]);
     expect(await database.providerSyncFinding.findUniqueOrThrow({ where: { id: unmatched.id }, select: { status: true } }))
       .toEqual({ status: ProviderSyncFindingStatus.RESOLVED });

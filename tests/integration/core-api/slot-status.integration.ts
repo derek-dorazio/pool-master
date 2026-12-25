@@ -75,7 +75,7 @@ async function week(games: number, status: 'SCHEDULED' | 'DRAFT' = 'SCHEDULED', 
   }));
   if (options.testSlot === true) await linkTestSlot(prisma, event);
   await asWriteRoute(() => createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: KICKOFF }]));
-  const teams = await Promise.all(Array.from({ length: games * 2 }, (_, index) => prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `Team ${index}`, participantType: 'TEAM' } })));
+  const teams = await Promise.all(Array.from({ length: games * 2 }, (_, index) => prisma.sportLeagueParticipant.create({ data: { sportLeagueId: sportLeague.id, name: `Team ${index}`, participantType: 'TEAM' } })));
   const field = new PrismaSportEventParticipantRepository(getAppPrisma());
   await asWriteRoute(() => field.createMany(event.id, teams.map((team) => ({ participantId: team.id }))));
   const rows = await field.findBySportEvent(event.id);

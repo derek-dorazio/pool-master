@@ -98,7 +98,7 @@ async function providerWeek(startDate: Date, { undatedRound = false, games = 2 }
   const week = await seedFootballWeek({ games, startDate, status: SportEventStatus.SCHEDULED, undatedRound, championshipYear: startDate.getUTCFullYear() });
   const field = await prisma.sportEventParticipant.findMany({ where: { sportEventId: week.event.id }, select: { id: true, participantId: true } });
   const { sportLeagueId } = await prisma.sportEvent.findUniqueOrThrow({ where: { id: week.event.id }, select: { sportLeagueId: true } });
-  await prisma.participantProviderMapping.createMany({
+  await prisma.sportLeagueParticipantProviderMapping.createMany({
     data: field.map((row) => ({ participantId: row.participantId, sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: `team-${row.participantId}` })),
   });
   const participantOf = (sportEventParticipantId: string | null) => expectDefined(field.find((row) => row.id === sportEventParticipantId), 'field row').participantId;

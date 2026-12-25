@@ -124,7 +124,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
     it('rejects a malformed LiveScoreResult before any persistence', async () => {
       const prisma = {
         sportEvent: buildSportEventStub(),
-        participantProviderMapping: { findMany: jest.fn() },
+        sportLeagueParticipantProviderMapping: { findMany: jest.fn() },
         sportEventParticipant: { findMany: jest.fn() },
         sportEventParticipantRound: { upsert: jest.fn(), findMany: jest.fn() },
         sportEventParticipantStanding: { upsert: jest.fn(), findMany: jest.fn() },
@@ -151,7 +151,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
         sportEventRound: {
           findMany: jest.fn().mockResolvedValue([{ id: 'ser-1', roundNumber: 1, eventSlot: eventSlotRowStub() }]),
         },
-        participantProviderMapping: {
+        sportLeagueParticipantProviderMapping: {
           findMany: jest.fn().mockResolvedValue([
             { externalId: 'rory', participantId: 'pp-rory', participantType: 'INDIVIDUAL', sportLeague: { participantType: 'INDIVIDUAL' }, provider: { name: 'BALLDONTLIE' } },
           ]),
@@ -217,7 +217,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
     it('warns and writes nothing when the event the scores job is about is no longer stored', async () => {
       const prisma = {
         sportEvent: { findUnique: jest.fn().mockResolvedValue(storedEvent(null)) },
-        participantProviderMapping: { findMany: jest.fn() },
+        sportLeagueParticipantProviderMapping: { findMany: jest.fn() },
         sportEventParticipant: { findMany: jest.fn() },
         sportEventParticipantRound: { upsert: jest.fn(), findMany: jest.fn() },
         sportEventParticipantStanding: { upsert: jest.fn(), findMany: jest.fn() },
@@ -258,7 +258,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
         const prisma = {
           sportEvent: { findUnique: jest.fn().mockResolvedValue(storedEvent({ id: 'evt-1', status, sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'STROKE_PLAY', sport: { sport: 'GOLF' }, syncProviders: syncProviderRowsOf(null)} } })) },
           sportEventRound: { findMany: jest.fn().mockResolvedValue([{ id: 'ser-1', roundNumber: 1 }]) },
-          participantProviderMapping: { findMany: jest.fn().mockResolvedValue([{ externalId: 'rory', participantId: 'pp-rory', participantType: 'INDIVIDUAL', sportLeague: { participantType: 'INDIVIDUAL' }, provider: { name: 'BALLDONTLIE' } }]) },
+          sportLeagueParticipantProviderMapping: { findMany: jest.fn().mockResolvedValue([{ externalId: 'rory', participantId: 'pp-rory', participantType: 'INDIVIDUAL', sportLeague: { participantType: 'INDIVIDUAL' }, provider: { name: 'BALLDONTLIE' } }]) },
           sportEventParticipant: { findMany: jest.fn().mockResolvedValue([{ id: 'sep-rory', participantId: 'pp-rory' }]) },
           sportEventParticipantRound: { upsert: jest.fn(), findMany: jest.fn() },
           sportEventParticipantStanding: { upsert: jest.fn(), findMany: jest.fn() },
@@ -385,7 +385,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       const prisma = {
         sportEvent: { findUnique: jest.fn().mockResolvedValue(storedEvent({ id: 'evt-1', status: 'IN_PROGRESS', sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'STROKE_PLAY', sport: { sport: 'GOLF' }, syncProviders: syncProviderRowsOf(null)} } })) },
         sportEventRound: { findMany: jest.fn() },
-        participantProviderMapping: { findMany: jest.fn() },
+        sportLeagueParticipantProviderMapping: { findMany: jest.fn() },
         sportEventParticipant: { findMany: jest.fn() },
         sportEventParticipantRound: { upsert: jest.fn(), findMany: jest.fn() },
         sportEventParticipantStanding: { upsert: jest.fn(), findMany: jest.fn() },

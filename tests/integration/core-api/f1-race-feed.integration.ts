@@ -130,8 +130,8 @@ async function gridOf(sportEventId: string, sportLeagueId: string, feedIds: read
   const prisma = getPrisma();
   const entries = [];
   for (const feedId of feedIds) {
-    const participant = await prisma.participant.create({ data: { sportLeagueId, name: `Driver ${feedId}`, participantType: 'INDIVIDUAL' } });
-    await prisma.participantProviderMapping.create({ data: { providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: feedId, participantId: participant.id, sportLeagueId } });
+    const participant = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId, name: `Driver ${feedId}`, participantType: 'INDIVIDUAL' } });
+    await prisma.sportLeagueParticipantProviderMapping.create({ data: { providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: feedId, participantId: participant.id, sportLeagueId } });
     entries.push(await prisma.sportEventParticipant.create({ data: { sportEventId, participantId: participant.id } }));
   }
   return entries;

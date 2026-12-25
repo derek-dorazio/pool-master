@@ -1,6 +1,6 @@
 /**
  * What the roster sync reads and writes (#2025): a sport league's roster rows for its current
- * Season, each naming a player's team and position by id (`SportLeagueSeasonParticipantTeam`).
+ * Season, each naming a player's team and position by id (`SportLeagueSeasonTeamRosterPlayer`).
  */
 
 import type { PositionProviderCodeMeaning } from '@poolmaster/contract';

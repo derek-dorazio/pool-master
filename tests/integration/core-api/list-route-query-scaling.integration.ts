@@ -232,7 +232,7 @@ async function seedSportLeagueWithSeasons(years: number) {
   for (let offset = 0; offset < years; offset += 1) {
     const year = LAST_SEEDED_YEAR - offset;
     const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeague.id, year);
-    const [champion, runnerUp] = await Promise.all(['Champion', 'Runner-up'].map((role) => prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `${role} ${suffix} ${String(year)}`, participantType: 'TEAM' } })));
+    const [champion, runnerUp] = await Promise.all(['Champion', 'Runner-up'].map((role) => prisma.sportLeagueParticipant.create({ data: { sportLeagueId: sportLeague.id, name: `${role} ${suffix} ${String(year)}`, participantType: 'TEAM' } })));
     const competitionId = await crownSeasonCompetition(prisma, {
       sportLeagueId: sportLeague.id, sportLeagueSeasonId, finalDefinitionId, startsAt: new Date(`${String(year)}-06-11T12:00:00.000Z`),
       eventName: `Scaling Seasons Open ${suffix} ${String(year)}`, champion: expectDefined(champion).id, runnerUp: expectDefined(runnerUp).id, actorUserId: rootAdmin.id,

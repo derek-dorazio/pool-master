@@ -1,4 +1,4 @@
-import { EventGrouping, MatchFormat, ParticipantType, ProviderCode, StartPrecision, ProviderSeasonType, ProviderSyncFindingKind, ProviderSyncFindingReason, SeasonSlotStatus, SlotKind, SlotProviderMatchType, type ParticipantProviderMapping, type ProviderPlace, type ProviderWeekPoll, samePlace, type SyncSeasonSlot } from '@poolmaster/shared/domain';
+import { EventGrouping, MatchFormat, ParticipantType, ProviderCode, StartPrecision, ProviderSeasonType, ProviderSyncFindingKind, ProviderSyncFindingReason, SeasonSlotStatus, SlotKind, SlotProviderMatchType, type SportLeagueParticipantProviderMapping, type ProviderPlace, type ProviderWeekPoll, samePlace, type SyncSeasonSlot } from '@poolmaster/shared/domain';
 import { WeekPollSync } from '../../../packages/core-api/src/modules/events/week-poll-sync';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { AdminOverrideFact, AdminOverrideKind, type StandingAdminOverride } from '@poolmaster/shared/domain';
@@ -32,7 +32,7 @@ function slot(overrides: Partial<SyncSeasonSlot> = {}): SyncSeasonSlot {
   };
 }
 
-function mapping(externalId: string): ParticipantProviderMapping {
+function mapping(externalId: string): SportLeagueParticipantProviderMapping {
   return {
     id: `mapping-${externalId}`, createdAt: MAPPED_AT, updatedAt: MAPPED_AT, mappedAt: MAPPED_AT,
     participantId: `participant-${externalId}`, sportLeagueId: LEAGUE, participantType: ParticipantType.TEAM,

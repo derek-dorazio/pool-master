@@ -364,7 +364,7 @@ borderline object is tenant-scoped until the repo owner says otherwise.
 
 | | Objects |
 |---|---|
-| **Global** | `Sport`, `SportLeague`, `SportEvent`, `SportEventRound`, `SportEventSlotTier`, `Participant`, `ParticipantProviderMapping`, `SportEventParticipant` and its standing, round and valuation rows, `ContestConfigTemplate`, `EventPage` and its offers |
+| **Global** | `Sport`, `SportLeague`, `SportEvent`, `SportEventRound`, `SportEventSlotTier`, `SportLeagueParticipant`, `SportLeagueParticipantProviderMapping`, `SportEventParticipant` and its standing, round and valuation rows, `ContestConfigTemplate`, `EventPage` and its offers |
 | **Tenant-scoped** | `User`, `League`, `LeagueMembership`, `Squad`, `SquadMembership`, both invitation objects, `Contest` and everything under it — configuration, scoring configuration, entries, picks, prizes |
 
 The boundary is where the two halves meet: `SportEventParticipant` is global (a golfer in a
@@ -637,8 +637,8 @@ link with `maxUses` / `currentUses`.
 
 Cluster: `Sport`, `SportLeague`, `SportEvent`, `SportEventRound`,
 `SportEventParticipant`, `SportEventParticipantStanding`,
-`SportEventSlotTier`, `SportEventSlotParticipantValuation`, `SportEventRoundMatch`, `Participant`,
-`ParticipantProviderMapping`. A `Participant` belongs to one `SportLeague` (#1853).
+`SportEventSlotTier`, `SportEventSlotParticipantValuation`, `SportEventRoundMatch`, `SportLeagueParticipant`,
+`SportLeagueParticipantProviderMapping`. A `SportLeagueParticipant` belongs to one `SportLeague` (#1853).
 The tree is `SportLeague → SportLeagueSeason → SportEvent`: an event sits in one of its
 league's Seasons (#2003), and plays the Season slots its event slots name (#2010; the series
 an event was once an edition of went in #2010).
@@ -833,7 +833,7 @@ or `DISQUALIFIED` once it is out (#2184).
 
 | Operation | Role | Notes |
 |---|---|---|
-| List for an event | `authenticated` | `listEventParticipants`. The field's competitors: a player row (#2025) is never listed. Embeds the canonical `Participant`, the valuation, the standing and each round, with their golf rows, and a race's result (`race`). One read serves the Event page's Field grid and the score corrections. The field is one repository call (`findFieldForEvent`, #1163): every row with all its relations, whatever the event's scoring family. Each API task keeps the field it read, keyed by event and kept at the field's versions with no time limit (#3688): each read first reads the event's results and field versions and the sum of its field's participants' versions (one statement, `findFieldKey`), so a write on any task to a result, a valuation (tier, price, rating), a hand value (an admin's tier or price) or a participant's own fact (name, nationality, status) gets every task's next read afresh. A task keeps at most 500 fields, the least recently read dropped first. A contest's leaderboard reads its fields afresh, batched; a non-GET request to an `/events/{eventId}` route, and ingestion's writes to an event, forget the event's field in that task, and a write to a participant (`/participants`) or a sport league's ranks (`/sport-leagues`) forgets every event's field in that task, since it reaches every event the participant or league is on; other tasks catch up on what moves no version within 30 seconds. Settlement, the emails and every write's answer read the field afresh. A write to one row (a golf score correction) answers with that row alone |
+| List for an event | `authenticated` | `listEventParticipants`. The field's competitors: a player row (#2025) is never listed. Embeds the canonical `SportLeagueParticipant`, the valuation, the standing and each round, with their golf rows, and a race's result (`race`). One read serves the Event page's Field grid and the score corrections. The field is one repository call (`findFieldForEvent`, #1163): every row with all its relations, whatever the event's scoring family. Each API task keeps the field it read, keyed by event and kept at the field's versions with no time limit (#3688): each read first reads the event's results and field versions and the sum of its field's participants' versions (one statement, `findFieldKey`), so a write on any task to a result, a valuation (tier, price, rating), a hand value (an admin's tier or price) or a participant's own fact (name, nationality, status) gets every task's next read afresh. A task keeps at most 500 fields, the least recently read dropped first. A contest's leaderboard reads its fields afresh, batched; a non-GET request to an `/events/{eventId}` route, and ingestion's writes to an event, forget the event's field in that task, and a write to a participant (`/participants`) or a sport league's ranks (`/sport-leagues`) forgets every event's field in that task, since it reaches every event the participant or league is on; other tasks catch up on what moves no version within 30 seconds. Settlement, the emails and every write's answer read the field afresh. A write to one row (a golf score correction) answers with that row alone |
 | List player rows | `rootAdmin` | `listEventPlayerField`, `GET /events/:eventId/player-field` (#2025): the players of the field teams, active and withdrawn, each with its team row, the team's name and the player's position code in the event's Season (from the roster row; null when the roster no longer lists them), by team name then player name, never paged. The Field tab's Players view. A fixed number of reads. 404 `EVENT_NOT_FOUND` |
 | Edit, remove | `rootAdmin` | `updateEventParticipants` (price and `tierKey` included, until release: a `tierKey` moves the row last into that tier as a manual tier, after the highest place held there, in the same transaction as the rest of the save, 422 `UNKNOWN_TIER_KEY` for a tier the event lacks; 409 `SPORT_EVENT_TIERS_LOCKED` after; on a released bracket event a changed seed is 409 `SPORT_EVENT_SEEDS_LOCKED`, and a provider sync keeps the stored seed), `removeEventParticipant` — 409 `EVENT_PARTICIPANT_HAS_PICKS` once a contest entry picked it, 409 `EVENT_PARTICIPANT_IN_BRACKET` while a match names it. The grid's save sets no status: one that sends a `status` is refused with 400. A row's status is set through its own route (#3300): `listEventParticipantAdminActions`, `GET /events/:eventId/participants/:sportEventParticipantId/admin-actions`, answers every root admin action on the row: one `noteRequired` for both of its writes, what an entry of its ranking, seed and odds may do (`entries`, #3894, by the save's own refusals), and each status the row may move to (`SPORT_EVENT_PARTICIPANT_STATUS_MOVES`) with what the move will do (`toStatus`, `boardsShowingIt`: the active and final contests on the event and their leagues, whose next board shows the move (`ContestRepository.countOnEvent`, #3114), `undoable`), and `setEventParticipantStatus`, `POST …/:sportEventParticipantId/status` with `{ toStatus, note }`, writes it through the field row's status owner and answers `{ sportEventParticipantId, consequence }`, the same object, or a null consequence when the row already had that status. 404 `EVENT_PARTICIPANT_NOT_FOUND` for a row not on the event. Both write routes take a `note` (#3286), required on every event, test events included (422 `ADMIN_OVERRIDE_NOTE_REQUIRED`, #3870): a status move is an admin override CORRECTION the feed's sync holds its differing status against, and a ranking, seed or odds the feed does not state is a FILL its first value replaces (409 `FIELD_ROW_VALUE_FROM_FEED` for one it states, 409 `ADMIN_OVERRIDE_REMOVE_TO_CLEAR` to clear one). The status moves offered leave out the move back to the status that removing the row's standing override writes, which is that removal's (409 `ADMIN_OVERRIDE_REMOVE_TO_RESTORE` if sent). On a draft, a status change or a change of a seated event's teams also writes the field's player rows from the event Season's roster (`writePlayerFieldRows`, #2031), as the field sync does, when the league has an active player-pick template |
 | No upload | — | The field upload and the league's ranking upload are gone (#2008): rankings, seeds and odds come from the feed, and a hand correction goes through the grid save. Rows never match a participant by name (#2114). In the grid save, `ranking` and `seedNumber` are whole numbers from 1 to 2,147,483,647 (the 32-bit columns' limit); anything else is a 400 validation error (#437) |
@@ -1017,14 +1017,14 @@ one every reader sees.
 | Create, update | `rootAdmin` | **A10** · 403 `ROOT_ADMIN_ACCESS_REQUIRED` from the claim. Before #235 any signed-in user could create or rename a catalog participant |
 | Delete | `rootAdmin` | `deleteParticipant` (#1400) deletes a participant no event field holds, with their provider identities. 409 `PARTICIPANT_IN_USE` while any event's field, in any year, has them: the field row is what picks and scores hang from. The participant row is locked `FOR UPDATE` before the count, in the delete's transaction |
 
-### ParticipantProviderMapping
+### SportLeagueParticipantProviderMapping
 
 Provider plumbing. Written by sync; read and repaired by `rootAdmin`. #236 adds one read,
 `listParticipantProviderMappings` (`rootAdmin` since #1348; it was `authenticated`), for the admin player
 page — the mapping count the golf player list carried is gone. #205 added the repair, a
 provider's identifier bound to the participant (moving it if another participant held it); since
 #3290 a root admin does it only from an unmapped participant finding's fix. Since #2040 a participant's feed ids
-live only here: `Participant` has no `externalId` or `externalIds`. A mapping names its `Provider`
+live only here: `SportLeagueParticipant` has no `externalId` or `externalIds`. A mapping names its `Provider`
 row (`providerId` is that row's id, and the response adds its `providerName`), the participant's
 sport league and participant type, and the provider's raw feed id, never prefixed; it is unique on
 (provider, feed id, sport league, participant type), so a team and a player with the same raw id
@@ -1032,7 +1032,7 @@ in one league stay apart. Mappings carry no confidence. It
 replaced `adminMapParticipant`, which took both ids in the body under `/admin/providers`.
 
 `ParticipantRankingSnapshot` and the `PARTICIPANTRANKINGS` feed that wrote it were retired in
-#125. A golfer's current ranking is `Participant.ranking`, its rank in its sport league (#1853),, owned by the root
+#125. A golfer's current ranking is `SportLeagueParticipant.ranking`, its rank in its sport league (#1853),, owned by the root
 admin; an event participant's ranking comes from the provider's field (#384), and a field that
 carries none leaves the ranking already on the row.
 

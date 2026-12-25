@@ -121,7 +121,7 @@ describe('GET /api/v1/sport-leagues/{sportLeagueId}/events/overview', () => {
     const draft = await event(tour.id, { startDate: fromNow(10 * DAY_MS), status: 'DRAFT' });
     const releasedAt = fromNow(-HOUR_MS);
     await asWriteRoute(() => new PrismaSportEventRepository(getAppPrisma()).moveStatus([released.id], { from: [SportEventStatus.DRAFT], to: SportEventStatus.SCHEDULED, release: { releasedAt, autoReleaseCheck: null } }));
-    const golfer = await getPrisma().participant.create({ data: { sportLeagueId: tour.id, name: `Page Golfer ${randomUUID().slice(0, 8)}`, participantType: 'INDIVIDUAL' } });
+    const golfer = await getPrisma().sportLeagueParticipant.create({ data: { sportLeagueId: tour.id, name: `Page Golfer ${randomUUID().slice(0, 8)}`, participantType: 'INDIVIDUAL' } });
     await getPrisma().sportEventParticipant.create({ data: { sportEventId: released.id, participantId: golfer.id } });
     const synced = fromNow(-2 * HOUR_MS);
     await getPrisma().providerSyncRun.create({
@@ -154,10 +154,10 @@ describe('GET /api/v1/sport-leagues/{sportLeagueId}/participants/overview', () =
   it('names a mapped participant\'s feed id and when a sync last saw it as added by the feed, and an unmapped one as added by an admin', async () => {
     const tour = await sportLeague('Roster Page Tour');
     const prisma = getPrisma();
-    const fed = await prisma.participant.create({ data: { sportLeagueId: tour.id, name: 'Alpha Golfer', participantType: 'INDIVIDUAL', ranking: 1 } });
-    const typed = await prisma.participant.create({ data: { sportLeagueId: tour.id, name: 'Beta Golfer', participantType: 'INDIVIDUAL' } });
+    const fed = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: tour.id, name: 'Alpha Golfer', participantType: 'INDIVIDUAL', ranking: 1 } });
+    const typed = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: tour.id, name: 'Beta Golfer', participantType: 'INDIVIDUAL' } });
     const seenAt = fromNow(-HOUR_MS);
-    await prisma.participantProviderMapping.create({ data: { participantId: fed.id, sportLeagueId: tour.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'bdl-7', lastSeenAt: seenAt } });
+    await prisma.sportLeagueParticipantProviderMapping.create({ data: { participantId: fed.id, sportLeagueId: tour.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'bdl-7', lastSeenAt: seenAt } });
 
     const response = await get(`/api/v1/sport-leagues/${tour.id}/participants/overview`);
 
@@ -174,13 +174,13 @@ describe('GET /api/v1/sport-leagues/{sportLeagueId}/participants/overview', () =
     const { currentSeasonId } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: league.id }, select: { currentSeasonId: true } });
     if (currentSeasonId === null) throw new Error('A test sport league starts with a current Season.');
     const earlierSeasonId = await fixtureSeasonId(prisma, league.id, 2025);
-    const chiefs = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Kansas City Chiefs', participantType: 'TEAM' } });
+    const chiefs = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: league.id, name: 'Kansas City Chiefs', participantType: 'TEAM' } });
     const qb = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: league.id, code: 'QB', displayOrder: 1, isFieldEligible: true } });
-    const mahomes = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Patrick Mahomes', participantType: 'INDIVIDUAL' } });
-    const retired = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Retired Passer', participantType: 'INDIVIDUAL' } });
+    const mahomes = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: league.id, name: 'Patrick Mahomes', participantType: 'INDIVIDUAL' } });
+    const retired = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: league.id, name: 'Retired Passer', participantType: 'INDIVIDUAL' } });
     const seenAt = fromNow(-HOUR_MS);
     const [chiefsNow, chiefsEarlier] = await Promise.all([currentSeasonId, earlierSeasonId].map((sportLeagueSeasonId) => seasonTeamIdOf(prisma, { sportLeagueId: league.id, sportLeagueSeasonId, participantId: chiefs.id })));
-    await prisma.sportLeagueSeasonParticipantTeam.createMany({
+    await prisma.sportLeagueSeasonTeamRosterPlayer.createMany({
       data: [
         { sportLeagueId: league.id, sportLeagueSeasonId: currentSeasonId, participantId: mahomes.id, seasonTeamId: chiefsNow, sportLeaguePositionId: qb.id, lastSeenAt: seenAt },
         { sportLeagueId: league.id, sportLeagueSeasonId: earlierSeasonId, participantId: retired.id, seasonTeamId: chiefsEarlier, sportLeaguePositionId: qb.id, lastSeenAt: seenAt },

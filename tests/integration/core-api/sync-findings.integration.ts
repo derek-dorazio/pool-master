@@ -297,7 +297,7 @@ describe('the sync findings table', () => {
     const prisma = getPrisma();
     const provider = await balldontlie();
     const { id: sportEventId, sportLeagueId } = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: 'Box Score Week', slots: [{ startsAt: NOW }] });
-    const [chiefs, ravens] = await Promise.all(['Chiefs', 'Ravens'].map((name) => prisma.participant.create({ data: { sportLeagueId, name, participantType: 'TEAM' }, select: { id: true } })));
+    const [chiefs, ravens] = await Promise.all(['Chiefs', 'Ravens'].map((name) => prisma.sportLeagueParticipant.create({ data: { sportLeagueId, name, participantType: 'TEAM' }, select: { id: true } })));
     const notInGame = (player: string, participantId: string | null): ProviderSyncFindingRaise => ({
       kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId, sportEventId,
       providerId: provider.id, providerValue: player, providerValueName: null, participantId,
@@ -410,7 +410,7 @@ describe('the sync findings table', () => {
   it('raises a rating finding naming its team as its participant, and resolves every team\'s but those a check still finds', async () => {
     const prisma = getPrisma();
     const league = await golfLeague();
-    const [kept, cleared] = await Promise.all(['Kept Team', 'Cleared Team'].map((name) => prisma.participant.create({ data: { sportLeagueId: league.id, name, participantType: 'TEAM' }, select: { id: true } })));
+    const [kept, cleared] = await Promise.all(['Kept Team', 'Cleared Team'].map((name) => prisma.sportLeagueParticipant.create({ data: { sportLeagueId: league.id, name, participantType: 'TEAM' }, select: { id: true } })));
     const missing = (participantId: string): ProviderSyncFindingRaise => ({
       kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: league.id, sportEventId: null,
       providerId: null, providerValue: null, providerValueName: null, participantId,
@@ -453,7 +453,7 @@ describe('the sync findings table', () => {
   it('refuses, in the database, a finding naming a team or a Season slot of another league than its own', async () => {
     const prisma = getPrisma();
     const [own, other] = [await golfLeague(), await golfLeague()];
-    const team = await prisma.participant.create({ data: { sportLeagueId: other.id, name: 'Other League Team', participantType: 'TEAM' }, select: { id: true } });
+    const team = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: other.id, name: 'Other League Team', participantType: 'TEAM' }, select: { id: true } });
     const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: 'Other League Slot', slots: [{ startsAt: NOW }], isTestData: true });
     const slot = await oneEventSlotId(prisma, event.id);
     const data = { severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: own.id, firstSeenAt: NOW, lastSeenAt: NOW, statusChangedAt: NOW };
@@ -948,14 +948,14 @@ describe('the sync findings routes (contract)', () => {
     const rootAdmin = await createTestUser({ isRootAdmin: true });
     const { league, findingId } = await seedUnmappedFinding();
     const prisma = getPrisma();
-    const participant = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Rowan Hale', participantType: 'INDIVIDUAL' } });
+    const participant = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: league.id, name: 'Rowan Hale', participantType: 'INDIVIDUAL' } });
 
     const mapRes = await whileTableRefuses(prisma, 'provider_sync_findings', 'UPDATE', () => getApp().inject({
       method: 'POST', url: `/api/v1/ingestion/sync-findings/${findingId}/participant-mapping`, headers: rootAdmin.headers, payload: { participantId: participant.id },
     }));
 
     expect(mapRes.statusCode).toBe(500);
-    expect(await prisma.participantProviderMapping.findMany({ where: { participantId: participant.id } })).toEqual([]);
+    expect(await prisma.sportLeagueParticipantProviderMapping.findMany({ where: { participantId: participant.id } })).toEqual([]);
   });
 
   it('maps an unmapped participant finding to a participant of its league, which binds the feed id and resolves it; a participant of another league is 422', async () => {
@@ -963,8 +963,8 @@ describe('the sync findings routes (contract)', () => {
     const { league, provider, findingId } = await seedUnmappedFinding();
     const other = await golfLeague();
     const prisma = getPrisma();
-    const participant = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Avery Hart', participantType: 'INDIVIDUAL' } });
-    const stranger = await prisma.participant.create({ data: { sportLeagueId: other.id, name: 'Avery Hart', participantType: 'INDIVIDUAL' } });
+    const participant = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: league.id, name: 'Avery Hart', participantType: 'INDIVIDUAL' } });
+    const stranger = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: other.id, name: 'Avery Hart', participantType: 'INDIVIDUAL' } });
     const map = (participantId: string) => getApp().inject({ method: 'POST', url: `/api/v1/ingestion/sync-findings/${findingId}/participant-mapping`, headers: rootAdmin.headers, payload: { participantId } });
 
     const otherLeagueRes = await map(stranger.id);
@@ -978,7 +978,7 @@ describe('the sync findings routes (contract)', () => {
     expect(zErrorEnvelope.parse(missingRes.json()).error.code).toBe('PARTICIPANT_NOT_FOUND');
     expect(ProviderSyncFindingResponseSchema.parse(mappedRes.json()).finding).toMatchObject({ status: ProviderSyncFindingStatus.RESOLVED, actions: [ProviderSyncFindingAction.REOPEN] });
     const finding = await prisma.providerSyncFinding.findUniqueOrThrow({ where: { id: findingId } });
-    expect(await prisma.participantProviderMapping.findMany({ where: { participantId: participant.id }, select: { providerId: true, externalId: true } }))
+    expect(await prisma.sportLeagueParticipantProviderMapping.findMany({ where: { participantId: participant.id }, select: { providerId: true, externalId: true } }))
       .toEqual([{ providerId: provider.id, externalId: finding.providerValue }]);
     expect(againRes.statusCode).toBe(409);
   });

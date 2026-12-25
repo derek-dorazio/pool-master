@@ -29,7 +29,7 @@ import {
   RESOLVED_SYNC_FINDING_RETENTION_DAYS,
   SlotKind,
   Sport,
-  type Participant,
+  type SportLeagueParticipant,
   type ProviderSyncFinding,
   type BackgroundJobRequest,
   type ProviderSyncFindingRaise,
@@ -88,7 +88,7 @@ function finding(overrides: Partial<ProviderSyncFinding> = {}): ProviderSyncFind
   };
 }
 
-function participant(overrides: Partial<Participant> = {}): Participant {
+function participant(overrides: Partial<SportLeagueParticipant> = {}): SportLeagueParticipant {
   return {
     id: 'participant-1', createdAt: NOW, updatedAt: NOW, sportLeagueId: LEAGUE.id, ranking: null, name: 'Avery Hart',
     participantType: ParticipantType.INDIVIDUAL, status: ParticipantStatus.ACTIVE,

@@ -24,8 +24,8 @@ import type {
   LeagueMembership,
   LeagueMembershipStatus,
   LeagueRole,
-  Participant,
-  ParticipantProviderMapping,
+  SportLeagueParticipant,
+  SportLeagueParticipantProviderMapping,
   ParticipantStatus,
   ParticipantType,
   Sport,
@@ -687,7 +687,7 @@ export interface LeagueInvitationRepository {
 // --- Sport & Participant ---
 
 /** What the root admin's participant edit may change that no feed writes: a write of its own, never decided against an override. */
-export type ParticipantEdit = Partial<Pick<Participant, 'shortName' | 'ranking'>>;
+export type ParticipantEdit = Partial<Pick<SportLeagueParticipant, 'shortName' | 'ranking'>>;
 
 /**
  * A participant's own facts a feed writes and a root admin may correct (#3285): its name with its
@@ -718,14 +718,14 @@ export interface ParticipantFeedId {
   externalId: string;
 }
 
-export interface ParticipantRepository {
-  findById(id: string): Promise<Participant | null>;
-  findByIds(ids: readonly string[]): Promise<Participant[]>;
+export interface SportLeagueParticipantRepository {
+  findById(id: string): Promise<SportLeagueParticipant | null>;
+  findByIds(ids: readonly string[]): Promise<SportLeagueParticipant[]>;
   /**
    * A sport league's participants (#1853), loaded test data alike (#3871): best rank first,
    * unranked last, then by name. Never paged.
    */
-  findBySportLeague(sportLeagueId: string): Promise<Participant[]>;
+  findBySportLeague(sportLeagueId: string): Promise<SportLeagueParticipant[]>;
   /** Re-ranks participants of the sport league, all or none. */
   updateRankings(sportLeagueId: string, rankings: readonly ParticipantRanking[]): Promise<void>;
   /** Participants per sport league, for each id asked about (0 where none). */
@@ -734,7 +734,7 @@ export interface ParticipantRepository {
    * The root admin's edit of a participant's columns no feed writes: each given field is written, an
    * omitted one kept, with what follows the edit (#3910: a new short name moves the boards showing it).
    */
-  edit(id: string, edit: ParticipantEdit, jobs: readonly BackgroundJobRequest[]): Promise<Participant>;
+  edit(id: string, edit: ParticipantEdit, jobs: readonly BackgroundJobRequest[]): Promise<SportLeagueParticipant>;
   /**
    * Writes a participant's own facts as their source says (#3285), with what a feed's write did to
    * the standing overrides it met, in the caller's unit of work: a root admin's entry or the
@@ -776,7 +776,7 @@ export interface FedParticipantValues {
 /** The columns of a participant one feed write changes: only those that differ and that no standing override holds out (#3285). */
 export type FedParticipantChange = Partial<Pick<FedParticipantValues, 'name' | 'firstName' | 'lastName' | 'nationality' | 'abbreviation' | 'status'>>;
 
-/** `ParticipantRepository.refreshFedParticipants`'s write. */
+/** `SportLeagueParticipantRepository.refreshFedParticipants`'s write. */
 export interface FedParticipantsRefresh {
   changed: ReadonlyArray<{ participantId: string; values: FedParticipantChange }>;
   /** The feed's write of participants' own facts, and what it did to their standing overrides (#3285). */
@@ -787,7 +787,7 @@ export interface FedParticipantsRefresh {
   jobs: readonly BackgroundJobRequest[];
 }
 
-/** `ParticipantRepository.addFedParticipants`'s write. */
+/** `SportLeagueParticipantRepository.addFedParticipants`'s write. */
 export interface FedParticipantsAdd {
   sportLeague: { id: string; participantType: ParticipantType };
   participants: ReadonlyArray<{ participantId: string; providerRowId: string; externalId: string; values: FedParticipantValues }>;
@@ -810,8 +810,8 @@ export interface FedParticipantMapping {
  */
 export type ProviderMappingScope = { sportEventId: string } | { sportLeagueId: string };
 
-export interface ParticipantProviderMappingRepository {
-  findByParticipant(participantId: string): Promise<ParticipantProviderMapping[]>;
+export interface SportLeagueParticipantProviderMappingRepository {
+  findByParticipant(participantId: string): Promise<SportLeagueParticipantProviderMapping[]>;
   /**
    * Every mapping a provider has for these of its identifiers in the sport league of the event
    * being synced (#1853): a feed id names one participant per sport league. The provider is named
@@ -822,9 +822,9 @@ export interface ParticipantProviderMappingRepository {
    * - by-event: the mappings in the sport league of the event being synced
    * - by-league: the mappings in the sport league named, for a read of a whole Season's, such as a week's poll (#2165)
    */
-  findByProviderExternalIds(providerCode: ProviderCode, scope: ProviderMappingScope, externalIds: readonly string[]): Promise<ParticipantProviderMapping[]>;
+  findByProviderExternalIds(providerCode: ProviderCode, scope: ProviderMappingScope, externalIds: readonly string[]): Promise<SportLeagueParticipantProviderMapping[]>;
   /** Every mapping a provider has for the participants of one sport league, in one read. Never paged. */
-  findByProviderAndSportLeague(providerId: string, sportLeagueId: string): Promise<ParticipantProviderMapping[]>;
+  findByProviderAndSportLeague(providerId: string, sportLeagueId: string): Promise<SportLeagueParticipantProviderMapping[]>;
   /** The Provider row of this id (#3421), null for none: what a root admin's bind names. One read. */
   findProvider(providerId: string): Promise<ProviderRowRef | null>;
   /**
@@ -833,7 +833,7 @@ export interface ParticipantProviderMappingRepository {
    * moves here. Null when `providerId` names no Provider row. `jobs`, the mapping's follow-ups
    * (#2069), are written in the same transaction.
    */
-  bind(mapping: Omit<ParticipantProviderMapping, 'id' | 'createdAt' | 'updatedAt' | 'providerName'>, jobs?: readonly BackgroundJobRequest[]): Promise<ParticipantProviderMapping | null>;
+  bind(mapping: Omit<SportLeagueParticipantProviderMapping, 'id' | 'createdAt' | 'updatedAt' | 'providerName'>, jobs?: readonly BackgroundJobRequest[]): Promise<SportLeagueParticipantProviderMapping | null>;
   /**
    * The sport league's mappings of these feed ids, by the Provider code that names each (#2040),
    * of the league's participant type only (a team league's rostered players carry feed ids too,

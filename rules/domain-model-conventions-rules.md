@@ -535,9 +535,9 @@ copies or belongs to.
 
 - **Example:** the Season copy of a bracket seat records which team holds it this year. It
   points at the Season's team row (one row per Season and team, with its own `id`), not at
-  the league-wide `Participant`. A team that is in the league but not in that Season cannot
+  the league-wide `SportLeagueParticipant`. A team that is in the league but not in that Season cannot
   then be seated, and the team's conference that Season comes with the row.
-- **Smell:** a table whose name holds `Season` with a foreign key to `Participant`, a
+- **Smell:** a table whose name holds `Season` with a foreign key to `SportLeagueParticipant`, a
   league-wide definition row, or an event row, for a fact that belongs to one Season.
 - **Allowed:** a Season row's link to the definition it is a copy of (a Season slot's
   definition slot, a Season seat's definition seat). That link says what the row copies, not
@@ -552,7 +552,7 @@ copies or belongs to.
 
 No bare noun is reused across the domain for two distinct concepts.
 
-If `Participant` exists as a real-world entity (e.g., a golfer in a
+If `SportLeagueParticipant` exists as a real-world entity (e.g., a golfer in a
 tournament), the pool-app side uses a different word (`Pick`) for the
 analogous concept. Disambiguate at the entity-name level, not via context.
 
@@ -567,7 +567,7 @@ longer-prefixed name wins:
 
 This is **not** a rule to prefix every entity. It's a rule to disambiguate
 where there's collision risk. Bare names that have only one referent in the
-domain (`Participant` is fine if no other "participant" concept exists) stay
+domain (`SportLeagueParticipant` is fine if no other "participant" concept exists) stay
 unprefixed.
 
 ### Full-path names
@@ -896,7 +896,7 @@ a retention policy, not a page parameter.
   Use an entity-named array — `{ users: [...] }`, `{ leagues: [...] }`, `{ squads: [...] }`
   — matching `LeagueListResponse` and `SquadListResponse`.
 - Repository ports that take paging arguments or return `{ items, total }`. A port is not
-  a place to hide a page either: `ParticipantRepository.search` takes a term and filters,
+  a place to hide a page either: `SportLeagueParticipantRepository.search` takes a term and filters,
   and returns `Participant[]`.
 
 **Append-only history is bounded by a window, not a page.** The background job history grows

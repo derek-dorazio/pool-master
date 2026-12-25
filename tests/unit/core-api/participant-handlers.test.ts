@@ -4,7 +4,7 @@
  * handler does not own reaches the global error handler unchanged.
  */
 import { expect } from '@jest/globals';
-import { ParticipantStatus, ParticipantType, type ParticipantProviderMapping } from '@poolmaster/shared/domain';
+import { ParticipantStatus, ParticipantType, type SportLeagueParticipantProviderMapping } from '@poolmaster/shared/domain';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { createParticipantHandlers } from '../../../packages/core-api/src/modules/participants/handler';
 import { ParticipantNotFoundError, ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
@@ -25,7 +25,7 @@ const participant = buildParticipant({
   updatedAt: AT,
 });
 const PROVIDER_ROW_ID = BALLDONTLIE_TEST_PROVIDER_ID;
-const mapping: ParticipantProviderMapping = { id: 'm1', participantId: 'p1', sportLeagueId: 'pga', participantType: ParticipantType.INDIVIDUAL, providerId: PROVIDER_ROW_ID, providerName: 'BALLDONTLIE', externalId: 'x1', mappedAt: AT, createdAt: AT, updatedAt: AT };
+const mapping: SportLeagueParticipantProviderMapping = { id: 'm1', participantId: 'p1', sportLeagueId: 'pga', participantType: ParticipantType.INDIVIDUAL, providerId: PROVIDER_ROW_ID, providerName: 'BALLDONTLIE', externalId: 'x1', mappedAt: AT, createdAt: AT, updatedAt: AT };
 
 function service(overrides: Partial<ParticipantService> = {}) {
   const defaults = {

@@ -120,8 +120,8 @@ export async function deleteTestDataLeagues(database: PrismaClient): Promise<voi
   await database.sportEvent.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
   // A seated team's seat keeps its Season team from going with its participant: the seats are freed first.
   await database.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { sportLeagueId: { in: leagueIds } }, data: { seasonTeamId: null } });
-  await database.participantProviderMapping.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
-  await database.participant.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
+  await database.sportLeagueParticipantProviderMapping.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
+  await database.sportLeagueParticipant.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
   await deleteTestSportLeagues(database, leagueIds);
   const codes = leagues.map((league) => league.source.providerLeagueCode);
   await database.providerDocument.deleteMany({ where: { providerLeague: { code: { in: codes } } } });

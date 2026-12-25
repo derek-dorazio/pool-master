@@ -1490,11 +1490,11 @@ ruleTester.run('no-name-match', noNameMatch, {
   valid: [
     // Lookups by id or code.
     'const league = leagues.find((row) => row.id === leagueId);',
-    "await prisma.participant.findFirst({ where: { code: { equals: code } } });",
+    "await prisma.sportLeagueParticipant.findFirst({ where: { code: { equals: code } } });",
     // Free-text search and writes.
-    "await prisma.participant.findMany({ where: { name: { contains: term, mode: 'insensitive' } } });",
-    "await prisma.participant.findMany({ where: { name: { startsWith: term } } });",
-    "await prisma.participant.update({ where: { id }, data: { name: newName } });",
+    "await prisma.sportLeagueParticipant.findMany({ where: { name: { contains: term, mode: 'insensitive' } } });",
+    "await prisma.sportLeagueParticipant.findMany({ where: { name: { startsWith: term } } });",
+    "await prisma.sportLeagueParticipant.update({ where: { id }, data: { name: newName } });",
     // An error's name, a DOM target's name, and a presence check.
     "if (error.name === 'AbortError') return;",
     "const isAbort = errors.some((err) => err.name === 'AbortError');",
@@ -1504,7 +1504,7 @@ ruleTester.run('no-name-match', noNameMatch, {
     "// poolmaster-allow-name-match: the sync compares the feed's name with the stored one to update it\nconst changed = providerEvent.name !== event.name;",
   ],
   invalid: [
-    { code: "await prisma.participant.findFirst({ where: { name: { equals: name, mode: 'insensitive' } } });", errors: [{ messageId: 'nameMatch' }] },
+    { code: "await prisma.sportLeagueParticipant.findFirst({ where: { name: { equals: name, mode: 'insensitive' } } });", errors: [{ messageId: 'nameMatch' }] },
     // The plain Prisma lookup: shorthand, a value, and inside a nested relation filter.
     { code: 'await prisma.sportLeague.findFirst({ where: { name } });', errors: [{ messageId: 'nameMatch' }] },
     { code: 'await prisma.sportLeague.findFirst({ where: { name: leagueName } });', errors: [{ messageId: 'nameMatch' }] },

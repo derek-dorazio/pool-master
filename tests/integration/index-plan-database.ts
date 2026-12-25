@@ -94,7 +94,7 @@ const ROWS: Readonly<Record<string, number>> = {
   sport_event_round_match_game_player_scores: 30_000,
   sport_event_round_match_game_player_stats: 30_000,
   participants: 15_000,
-  participant_provider_mappings: 15_000,
+  sport_league_participant_provider_mappings: 15_000,
   sport_event_participants: 30_000,
   sport_event_participant_standings: 30_000,
   provider_sync_runs: 30_000,

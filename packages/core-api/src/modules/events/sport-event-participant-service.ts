@@ -26,7 +26,7 @@ import type { Clock } from '../../core/clock';
 import type {
   AdminOverrideRepository,
   ContestRepository,
-  ParticipantRepository,
+  SportLeagueParticipantRepository,
   SportEventParticipantPatch,
   SportEventRoundMatchRepository,
   SportEventParticipantRepository,
@@ -149,7 +149,7 @@ export interface SportEventParticipantServiceDeps {
   /** Records the override of each value an edit enters on a synced event, in the edit's unit of work. */
   entries: Pick<AdminOverrideEntries, 'record' | 'recordMany' | 'lockFor'>;
   field: SportEventParticipantRepository;
-  participants: ParticipantRepository;
+  participants: SportLeagueParticipantRepository;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   /**
    * The event's tier-set slot, whose set a price or tier in a save goes into (#2044), and that set's

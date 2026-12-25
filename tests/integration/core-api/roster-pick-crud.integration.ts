@@ -66,7 +66,7 @@ describe('RosterPick CRUD integration', () => {
       update: {},
     });
 
-    const participant = await prisma.participant.create({
+    const participant = await prisma.sportLeagueParticipant.create({
       data: {
         sportLeagueId: await participantLeagueId(prisma, sport.id),
         name: `Tiger Roster Pick CRUD ${randomUUID().slice(0, 8)}`,

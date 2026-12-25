@@ -64,8 +64,8 @@ import type {
   EmailMessageRepository,
   FieldGameRepository,
   GamePlayerStatRepository,
-  ParticipantProviderMappingRepository,
-  ParticipantRepository,
+  SportLeagueParticipantProviderMappingRepository,
+  SportLeagueParticipantRepository,
   PlatformPricingProfileRepository,
   PlatformRatingProfileRepository,
   PlatformLockProfileRepository,
@@ -110,8 +110,8 @@ export interface EventPorts {
   readonly emailMessages: EmailMessageRepository;
   readonly fieldGames: FieldGameRepository;
   readonly gamePlayerStats: GamePlayerStatRepository;
-  readonly participantProviderMappings: ParticipantProviderMappingRepository;
-  readonly participants: ParticipantRepository;
+  readonly participantProviderMappings: SportLeagueParticipantProviderMappingRepository;
+  readonly participants: SportLeagueParticipantRepository;
   readonly platformPricingProfiles: PlatformPricingProfileRepository;
   readonly platformRatingProfiles: PlatformRatingProfileRepository;
   readonly platformLockProfiles: PlatformLockProfileRepository;

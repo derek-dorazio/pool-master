@@ -10,8 +10,8 @@
  * Built once, in the composition root.
  */
 import type { RoundCallOffOwner, RoundCallOffOwners } from '../scoring-families/round-call-off';
-import type { FieldGameRepository, FieldSideResult, GamePlayerStatRepository, ParticipantRepository, PollRankReader, SlotStatusState, SportEventParticipantRepository, SportEventFactValues, SportEventRepository, SportEventRoundMatchRepository, SportLeagueRepository, SportLeagueSeasonRepository, SportEventSlotParticipantValuationRepository, ValuationTierKeyAndPrice } from '@poolmaster/shared/db';
-import { AdminOverrideFact, ContestStatus, gameKickoffWithPrecisionOf, ProviderSyncKind, MATCH_INITIAL_STATUS, SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS, syncProviderOf, type StartWithPrecision, type AdminOverrideFactsOf, type AdminOverrideRecord, type AdminOverrideSubject, type FactSource, type MatchStatus, type Participant, type SportEvent, type SportEventParticipant, type SportEventRoundMatch, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
+import type { FieldGameRepository, FieldSideResult, GamePlayerStatRepository, SportLeagueParticipantRepository, PollRankReader, SlotStatusState, SportEventParticipantRepository, SportEventFactValues, SportEventRepository, SportEventRoundMatchRepository, SportLeagueRepository, SportLeagueSeasonRepository, SportEventSlotParticipantValuationRepository, ValuationTierKeyAndPrice } from '@poolmaster/shared/db';
+import { AdminOverrideFact, ContestStatus, gameKickoffWithPrecisionOf, ProviderSyncKind, MATCH_INITIAL_STATUS, SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS, syncProviderOf, type StartWithPrecision, type AdminOverrideFactsOf, type AdminOverrideRecord, type AdminOverrideSubject, type FactSource, type MatchStatus, type SportLeagueParticipant, type SportEvent, type SportEventParticipant, type SportEventRoundMatch, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
 import { AdminOverrideFeedReturn, type AdminOverrideFactAccess, type AdminOverrideFactAccesses, type AdminOverrideFactReads, type AdminOverrideFactReadsByFact, type AdminOverrideWhere } from '../admin-overrides/admin-override-actions';
 import type { SportEventParticipantService } from './sport-event-participant-service';
 import type { SportEventTierService, ValuationFact } from './sport-event-tier-service';
@@ -49,7 +49,7 @@ export interface AdminOverrideFactReadDeps extends Pick<SettledSlotCorrectionsDe
   /** A Season's own facts (whether its schedule is complete, #2644) are read from its row, many in one read. */
   seasons: Pick<SportLeagueSeasonRepository, 'findScheduleStates' | 'findSlotStartTargets'>;
   /** A participant's own facts (its name, nationality and status, #3285) are read from its row, many in one read. */
-  participants: Pick<ParticipantRepository, 'findByIds'>;
+  participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   /** A tier's and a price's are read from the row's valuation, many in one read (#3287). */
   valuations: Pick<SportEventSlotParticipantValuationRepository, 'findTierKeysAndPrices'>;
   /** An event's own facts (its name, venue and location, #3285, #3710) are read from its row, many in one read. */
@@ -272,7 +272,7 @@ type ParticipantFact = AdminOverrideFactsOf<typeof AdminOverrideSubject.PARTICIP
 type ParticipantWhere = AdminOverrideWhere<ParticipantFact>;
 
 /** The overrides' participants in one read. An override's participant goes only with the override, so a miss is a broken read. */
-async function participantsOf(deps: Pick<AdminOverrideFactReadDeps, 'participants'>, overrides: readonly ParticipantWhere[]): Promise<{ id: string; participant: Participant }[]> {
+async function participantsOf(deps: Pick<AdminOverrideFactReadDeps, 'participants'>, overrides: readonly ParticipantWhere[]): Promise<{ id: string; participant: SportLeagueParticipant }[]> {
   if (overrides.length === 0) return [];
   const found = new Map((await deps.participants.findByIds(overrides.map(({ where }) => where.participantId))).map((participant) => [participant.id, participant]));
   return overrides.map(({ id, where }) => {
@@ -283,7 +283,7 @@ async function participantsOf(deps: Pick<AdminOverrideFactReadDeps, 'participant
 }
 
 /** A participant's own fact read from its row, many in one read. A participant's facts settle nothing: contests settle on results. */
-function participantReads<Value>(deps: AdminOverrideFactReadDeps, valueOf: (participant: Participant) => Value | null): AdminOverrideFactReads<Value, ParticipantFact> {
+function participantReads<Value>(deps: AdminOverrideFactReadDeps, valueOf: (participant: SportLeagueParticipant) => Value | null): AdminOverrideFactReads<Value, ParticipantFact> {
   return {
     readValues: async (overrides) => new Map((await participantsOf(deps, overrides)).map(({ id, participant }) => [id, valueOf(participant)] as const)),
     settledSlotsOf: settlesNothing,
@@ -319,8 +319,8 @@ const eventNameOfRow = (event: SportEvent): string | null => event.name;
 const eventVenueOf = (event: SportEvent): string | null => event.venue ?? null;
 const eventLocationOf = (event: SportEvent): string | null => event.location ?? null;
 
-const participantNationalityOf = (participant: Participant): string | null => participant.nationality ?? null;
-const participantStatusOf = (participant: Participant) => participant.status;
+const participantNationalityOf = (participant: SportLeagueParticipant): string | null => participant.nationality ?? null;
+const participantStatusOf = (participant: SportLeagueParticipant) => participant.status;
 
 /** The value of a field row's number column; null where the row has none. */
 const numberOf = (column: FieldRowNumberColumn) => (row: SportEventParticipant): number | null => row[column] ?? null;
@@ -572,7 +572,7 @@ function eventAccess(deps: AdminOverrideFactAccessDeps, valueOf: (event: SportEv
  * A participant's own fact (#3285): read from its row, written through the participants' one
  * writer of them. A correction: its removal brings the feed's value back as the fact's feed access says.
  */
-function participantAccess<Value>(deps: AdminOverrideFactAccessDeps, valueOf: (participant: Participant) => Value | null, columnsOf: (override: { id: string }, value: Value | null) => Parameters<ParticipantFactEntries['writeFacts']>[1]): AdminOverrideFactAccess<Value, ParticipantFact> {
+function participantAccess<Value>(deps: AdminOverrideFactAccessDeps, valueOf: (participant: SportLeagueParticipant) => Value | null, columnsOf: (override: { id: string }, value: Value | null) => Parameters<ParticipantFactEntries['writeFacts']>[1]): AdminOverrideFactAccess<Value, ParticipantFact> {
   return {
     ...participantReads(deps, valueOf),
     read: async (override) => {

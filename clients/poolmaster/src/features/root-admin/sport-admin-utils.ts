@@ -1,5 +1,5 @@
 import { enumLabel } from '@poolmaster/contract/display-strings';
-import type { ParticipantDto, SportEventDto } from '@/lib/api';
+import type { SportLeagueParticipantDto, SportEventDto } from '@/lib/api';
 import { SportEventStatus, type AssertTrue } from '@poolmaster/contract';
 
 /**
@@ -40,7 +40,7 @@ export function sportEventStatusTone(status: SportEventDtoStatus): BadgeTone {
 
 // --- Player status (Participant.status) ---
 
-export type ManagedParticipantStatus = ParticipantDto['status'];
+export type ManagedParticipantStatus = SportLeagueParticipantDto['status'];
 
 export const PARTICIPANT_STATUSES = [
   'ACTIVE',

@@ -117,7 +117,7 @@ async function createLeagueAndEvent() {
   const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { championshipYear: 2026 })), name: `Contest Repo Open ${suffix}`, status: 'SCHEDULED', slots: [{ startsAt: new Date('2026-06-04T12:00:00.000Z'), endsAt: new Date('2026-06-07T12:00:00.000Z') }] });
   const field = [];
   for (const name of ['Golfer One', 'Golfer Two', 'Golfer Three']) {
-    const participant = await prisma.participant.create({
+    const participant = await prisma.sportLeagueParticipant.create({
       data: { sportLeagueId: await participantLeagueId(prisma, sport.id), name: `${name} ${suffix}`, participantType: 'INDIVIDUAL', status: 'ACTIVE' },
     });
     field.push(await prisma.sportEventParticipant.create({
@@ -134,7 +134,7 @@ async function createLaterEvent(suffix: string, startDate = new Date('2026-07-16
   const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { championshipYear: startDate.getUTCFullYear() })), name: `Contest Repo Later Open ${suffix}`, status: 'SCHEDULED', slots: [{ startsAt: startDate }] });
   const field = [];
   for (const name of ['Later One', 'Later Two']) {
-    const participant = await prisma.participant.create({
+    const participant = await prisma.sportLeagueParticipant.create({
       data: { sportLeagueId: await participantLeagueId(prisma, sport.id), name: `${name} ${suffix}`, participantType: 'INDIVIDUAL', status: 'ACTIVE' },
     });
     field.push(await prisma.sportEventParticipant.create({

@@ -76,7 +76,7 @@ async function createWeek(label: string, startDate: Date) {
     autoLifecycleEnabled: true,
   });
   await createRoundRows(getPrisma(), asWriteRouteCalls(new PrismaSportEventRoundRepository(getAppPrisma())), event, [{ roundNumber: 1, scheduledDate: startDate }]);
-  const teams = await Promise.all(['Bills', 'Jets', 'Chiefs', 'Raiders', 'Eagles', 'Giants'].map((name) => prisma.participant.create({
+  const teams = await Promise.all(['Bills', 'Jets', 'Chiefs', 'Raiders', 'Eagles', 'Giants'].map((name) => prisma.sportLeagueParticipant.create({
     data: { sportLeagueId: sportLeague.id, name: `${name} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' },
   })));
   const field = asWriteRouteCalls(new PrismaSportEventParticipantRepository(getAppPrisma()));

@@ -8,8 +8,8 @@ import { randomUUID } from 'node:crypto';
 import { createSportEventRow } from '../../support/sport-event-rows';
 import type {
   FieldGameRepository,
-  ParticipantProviderMappingRepository,
-  ParticipantRepository,
+  SportLeagueParticipantProviderMappingRepository,
+  SportLeagueParticipantRepository,
   PlatformPricingProfileRepository,
   PlatformTierProfileRepository,
   SportEventParticipantRepository,
@@ -88,8 +88,8 @@ export interface FieldSeed {
 export interface SportEventsWorld {
   sports: SportRepository;
   sportLeagues: SportLeagueRepository;
-  participants: ParticipantRepository;
-  mappings: ParticipantProviderMappingRepository;
+  participants: SportLeagueParticipantRepository;
+  mappings: SportLeagueParticipantProviderMappingRepository;
   events: SportEventRepository;
   field: SportEventParticipantRepository;
   rounds: SportEventRoundRepository;
@@ -131,7 +131,7 @@ export async function afterSportEventsWorlds(): Promise<void> {
   const prisma = getPrisma();
   const events = asWriteRouteCalls(integrationAdapters(getAppPrisma()).sportEvents);
   for (const { id } of await prisma.sportEvent.findMany({ where: { sportLeagueId: { in: sportLeagueIds } }, select: { id: true } })) await events.delete(id, []);
-  await prisma.participant.deleteMany({ where: { sportLeagueId: { in: sportLeagueIds } } });
+  await prisma.sportLeagueParticipant.deleteMany({ where: { sportLeagueId: { in: sportLeagueIds } } });
   await prisma.sportLeagueSyncProvider.deleteMany({ where: { sportLeagueId: { in: sportLeagueIds } } });
   await prisma.sportLeagueProviderMapping.deleteMany({ where: { sportLeagueId: { in: sportLeagueIds } } });
   await prisma.providerLeague.deleteMany({ where: { id: { in: providerLeagueIds.splice(0) } } });
@@ -204,7 +204,7 @@ export async function postgresSportEvents(): Promise<SportEventsWorld> {
     roundsOn: async (sportEventId, rounds) => { await createEventRounds(prisma, sportEventId, rounds); },
     participant: async (sportLeagueId, name, options = {}) => {
       const { participantType } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId }, select: { participantType: true } });
-      return (await prisma.participant.create({ data: { sportLeagueId, name, participantType, status: 'ACTIVE', ...options }, select: { id: true } })).id;
+      return (await prisma.sportLeagueParticipant.create({ data: { sportLeagueId, name, participantType, status: 'ACTIVE', ...options }, select: { id: true } })).id;
     },
     enter: async (sportEventId, participantId, seed = {}) => {
       await asWriteRoute(() => field.createMany(sportEventId, [{ participantId }]));

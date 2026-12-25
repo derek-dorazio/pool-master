@@ -9,7 +9,7 @@ import { zAdminOverrideActionResponse, zAdminOverrideResponse, zErrorEnvelope } 
 import { randomUUID } from 'node:crypto';
 import { type BackgroundJobOutcome, AdminOverrideFact, AdminOverrideKind, JobTrigger, ParticipantType, eventDatesFromSlots, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport, SyncWriteDisposition, SyncWriteSubject, PositionProviderCodeMeaning } from '@poolmaster/shared/domain';
 import type { SyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
-import { PrismaParticipantProviderMappingRepository } from '../../../packages/core-api/src/adapters/prisma-participant-provider-mapping-repository';
+import { PrismaSportLeagueParticipantProviderMappingRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-participant-provider-mapping-repository';
 import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import { PrismaSportLeagueRosterRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-roster-repository';
 import { PrismaPlayerRatingRepository } from '../../../packages/core-api/src/adapters/prisma-player-rating-repository';
@@ -53,8 +53,8 @@ async function rosteredLeague() {
     const position = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: league.id, code, displayOrder, isFieldEligible } });
     await prisma.sportLeaguePositionProviderMapping.create({ data: { sportLeagueId: league.id, meaning: PositionProviderCodeMeaning.NAMES_POSITION, sportLeaguePositionId: position.id, sportLeagueProviderMappingId: mappingId, providerCode: code } });
   }
-  const chiefs = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Kansas City Chiefs', participantType: ParticipantType.TEAM } });
-  await prisma.participantProviderMapping.create({
+  const chiefs = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: league.id, name: 'Kansas City Chiefs', participantType: ParticipantType.TEAM } });
+  await prisma.sportLeagueParticipantProviderMapping.create({
     data: { participantId: chiefs.id, sportLeagueId: league.id, participantType: ParticipantType.TEAM, providerId: provider.id, externalId: '17' },
   });
   await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, participantId: chiefs.id } });
@@ -93,7 +93,7 @@ function rosterSync(roster: () => ProviderRosterPlayer[]) {
   return { run: (sportLeagueId: string) => fetchThenWrite(sync.fetch({ sportLeagueId }, { jobId: randomUUID(), attempt: 1, trigger: JobTrigger.SCHEDULE }), jobUnit) as Promise<BackgroundJobOutcome>, findings, syncRuns };
 }
 
-const rowsOf = async (sportLeagueSeasonId: string) => (await getPrisma().sportLeagueSeasonParticipantTeam.findMany({
+const rowsOf = async (sportLeagueSeasonId: string) => (await getPrisma().sportLeagueSeasonTeamRosterPlayer.findMany({
   where: { sportLeagueSeasonId },
   select: { player: { select: { name: true, participantType: true } }, seasonTeam: { select: { sportLeagueSeasonId: true, team: { select: { name: true } } } }, position: { select: { code: true } }, lastSeenAt: true },
   orderBy: { player: { name: 'asc' } },
@@ -121,7 +121,7 @@ describe('the roster sync', () => {
       { player: { name: 'Harrison Butker', participantType: ParticipantType.INDIVIDUAL }, team: { name: 'Kansas City Chiefs' }, position: { code: 'K' }, lastSeenAt: expect.any(Date) },
       { player: { name: 'Patrick Mahomes', participantType: ParticipantType.INDIVIDUAL }, team: { name: 'Kansas City Chiefs' }, position: { code: 'QB' }, lastSeenAt: expect.any(Date) },
     ]);
-    await expect(getPrisma().participantProviderMapping.count({ where: { sportLeagueId: league.id, participantType: ParticipantType.INDIVIDUAL } })).resolves.toBe(2);
+    await expect(getPrisma().sportLeagueParticipantProviderMapping.count({ where: { sportLeagueId: league.id, participantType: ParticipantType.INDIVIDUAL } })).resolves.toBe(2);
   });
 
   it('offers a player the roster holds at a position no field picks to no field: not in an event\'s player rows and not rated (#3715)', async () => {
@@ -134,7 +134,7 @@ describe('the roster sync', () => {
     await run(league.id);
     const app = getAppPrisma();
     const locks = rowLocksOver(app);
-    const names = async (ids: readonly string[]) => (await prisma.participant.findMany({ where: { id: { in: [...ids] } }, select: { name: true } })).map((row) => row.name);
+    const names = async (ids: readonly string[]) => (await prisma.sportLeagueParticipant.findMany({ where: { id: { in: [...ids] } }, select: { name: true } })).map((row) => row.name);
 
     const fieldRows = await new PrismaSportLeagueRosterRepository(app, locks).findPlayersOfTeams({ sportLeagueId: league.id, sportLeagueSeasonId: seasonId, teamIds: [chiefs.id] });
     const rated = await new PrismaPlayerRatingRepository(app, locks).findRosterRows(seasonId);
@@ -204,7 +204,7 @@ describe('the roster sync', () => {
     expect(rows.map((row) => row.player.name)).toEqual(['Carson Wentz', 'Patrick Mahomes II']);
     expect(rows[0].lastSeenAt).toEqual(wentz.lastSeenAt);
     expect(rows[1].lastSeenAt.getTime()).toBeGreaterThanOrEqual(wentz.lastSeenAt.getTime());
-    await expect(getPrisma().participant.count({ where: { sportLeagueId: league.id, participantType: ParticipantType.INDIVIDUAL } })).resolves.toBe(2);
+    await expect(getPrisma().sportLeagueParticipant.count({ where: { sportLeagueId: league.id, participantType: ParticipantType.INDIVIDUAL } })).resolves.toBe(2);
   });
 
   describe('a root admin\'s correction of a player\'s name meets the roster sync (#3285)', () => {
@@ -215,13 +215,13 @@ describe('the roster sync', () => {
       const { run } = rosterSync(() => roster);
       await run(league.id);
       const prisma = getPrisma();
-      const player = await prisma.participant.findFirstOrThrow({ where: { sportLeagueId: league.id, participantType: ParticipantType.INDIVIDUAL }, select: { id: true } });
+      const player = await prisma.sportLeagueParticipant.findFirstOrThrow({ where: { sportLeagueId: league.id, participantType: ParticipantType.INDIVIDUAL }, select: { id: true } });
       const rootAdmin = await createTestUser({ isRootAdmin: true });
       const admin = rootAdmin.user;
-      await prisma.participant.update({ where: { id: player.id }, data: { name: 'Patrick Mahomes II', firstName: 'Patrick', lastName: 'Mahomes' } });
+      await prisma.sportLeagueParticipant.update({ where: { id: player.id }, data: { name: 'Patrick Mahomes II', firstName: 'Patrick', lastName: 'Mahomes' } });
       const override = await prisma.adminOverride.create({ data: { fact: AdminOverrideFact.PARTICIPANT_NAME, participantId: player.id, kind: AdminOverrideKind.CORRECTION, enteredByUserId: admin.id, enteredAt: new Date('2026-10-01T12:00:00.000Z'), note: 'His full name.' }, select: { id: true } });
       const listing = (name: string) => { roster = [{ ...roster[0], name }]; };
-      const nameOf = () => prisma.participant.findUniqueOrThrow({ where: { id: player.id }, select: { name: true, firstName: true, lastName: true } });
+      const nameOf = () => prisma.sportLeagueParticipant.findUniqueOrThrow({ where: { id: player.id }, select: { name: true, firstName: true, lastName: true } });
       const overrideOf = () => prisma.adminOverride.findUniqueOrThrow({ where: { id: override.id }, select: { status: true, closeReason: true, heldFeedValue: true } });
       const flagged = () => prisma.providerSyncFinding.count({ where: { adminOverrideId: override.id, kind: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, status: ProviderSyncFindingStatus.OPEN } });
       const remove = () => getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${override.id}/removal`, headers: rootAdmin.headers, payload: {} });
@@ -258,7 +258,7 @@ describe('the roster sync', () => {
     it('[by-admin] offers no Remove for a correction of a participant in a league no sync of participants reads a provider for, holding no feed value, and refuses it 409', async () => {
       const prisma = getPrisma();
       const league = await insertTestSportLeague(prisma, { sport: Sport.FOOTBALL, name: `Unsynced ${randomUUID().slice(0, 8)}`, championshipYear: 2025 });
-      const team = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Hand Team', participantType: ParticipantType.TEAM }, select: { id: true } });
+      const team = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: league.id, name: 'Hand Team', participantType: ParticipantType.TEAM }, select: { id: true } });
       const rootAdmin = await createTestUser({ isRootAdmin: true });
       const override = await prisma.adminOverride.create({ data: { fact: AdminOverrideFact.PARTICIPANT_NAME, participantId: team.id, kind: AdminOverrideKind.CORRECTION, enteredByUserId: rootAdmin.user.id, enteredAt: new Date('2026-10-01T12:00:00.000Z'), note: 'Its own name.' }, select: { id: true } });
 
@@ -304,8 +304,8 @@ describe('the roster sync', () => {
 
     await run(league.id);
     expect(changeRowsOfLastRun()).toEqual([
-      expect.objectContaining({ entityType: SyncWriteSubject.PARTICIPANT, disposition: SyncWriteDisposition.CREATED, externalId: '33' }),
-      expect.objectContaining({ entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_PARTICIPANT_TEAM, disposition: SyncWriteDisposition.CREATED, externalId: '33' }),
+      expect.objectContaining({ entityType: SyncWriteSubject.SPORT_LEAGUE_PARTICIPANT, disposition: SyncWriteDisposition.CREATED, externalId: '33' }),
+      expect.objectContaining({ entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_TEAM_ROSTER_PLAYER, disposition: SyncWriteDisposition.CREATED, externalId: '33' }),
     ]);
 
     roster = [
@@ -314,8 +314,8 @@ describe('the roster sync', () => {
     ];
     const second = await run(league.id);
     expect(changeRowsOfLastRun()).toEqual([
-      { entityType: SyncWriteSubject.PARTICIPANT, disposition: SyncWriteDisposition.UPDATED, externalId: '33', before: { name: 'Patrick Mahomes' }, after: { name: 'Patrick Mahomes II' } },
-      { entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_PARTICIPANT_TEAM, disposition: SyncWriteDisposition.NOT_MATCHED, externalId: '90', before: undefined, after: undefined },
+      { entityType: SyncWriteSubject.SPORT_LEAGUE_PARTICIPANT, disposition: SyncWriteDisposition.UPDATED, externalId: '33', before: { name: 'Patrick Mahomes' }, after: { name: 'Patrick Mahomes II' } },
+      { entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_TEAM_ROSTER_PLAYER, disposition: SyncWriteDisposition.NOT_MATCHED, externalId: '90', before: undefined, after: undefined },
     ]);
     expect(second.changedCount).toBe(1);
   });
@@ -323,8 +323,8 @@ describe('the roster sync', () => {
   it('leaves off a player whose team id is mapped to a player rather than a team, and raises an unmapped participant finding for it', async () => {
     const { league, seasonId, providerId } = await rosteredLeague();
     const prisma = getPrisma();
-    const notATeam = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Someone', participantType: ParticipantType.INDIVIDUAL } });
-    await prisma.participantProviderMapping.create({
+    const notATeam = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: league.id, name: 'Someone', participantType: ParticipantType.INDIVIDUAL } });
+    await prisma.sportLeagueParticipantProviderMapping.create({
       data: { participantId: notATeam.id, sportLeagueId: league.id, participantType: ParticipantType.INDIVIDUAL, providerId, externalId: '50' },
     });
     const { run, findings } = rosterSync(() => [{ externalId: '51', name: 'Pat Doe', teamExternalId: '50', teamName: null, positionCode: 'QB' }]);
@@ -526,8 +526,8 @@ describe('the roster sync', () => {
     for (const [code, isFieldEligible, displayOrder] of [['QB', true, 1], ['CB', false, 2]] as const) {
       await prisma.sportLeaguePosition.create({ data: { sportLeagueId: league.id, code, displayOrder, isFieldEligible } });
     }
-    const chiefs = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Kansas City Chiefs', participantType: ParticipantType.TEAM } });
-    await prisma.participantProviderMapping.create({ data: { participantId: chiefs.id, sportLeagueId: league.id, participantType: ParticipantType.TEAM, providerId: provider.id, externalId: '17' } });
+    const chiefs = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: league.id, name: 'Kansas City Chiefs', participantType: ParticipantType.TEAM } });
+    await prisma.sportLeagueParticipantProviderMapping.create({ data: { participantId: chiefs.id, sportLeagueId: league.id, participantType: ParticipantType.TEAM, providerId: provider.id, externalId: '17' } });
     await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId: league.id, sportLeagueSeasonId: expectDefined(seasonId), participantId: chiefs.id } });
     const { run } = rosterSync(() => [
       { externalId: '33', name: 'Patrick Mahomes', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' },
@@ -561,7 +561,7 @@ describe('the roster sync', () => {
     const prisma = getPrisma();
     const earlierSeasonId = await fixtureSeasonId(prisma, league.id, 2020);
     const earlierChiefs = await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId: league.id, sportLeagueSeasonId: earlierSeasonId, participantId: chiefs.id }, select: { id: true } });
-    const player = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Pat Doe', participantType: ParticipantType.INDIVIDUAL } });
+    const player = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: league.id, name: 'Pat Doe', participantType: ParticipantType.INDIVIDUAL } });
     const position = await prisma.sportLeaguePosition.findFirstOrThrow({ where: { sportLeagueId: league.id, code: 'QB' } });
 
     await expect(asJobUnit(() => new PrismaSportLeagueRosterRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).applyRoster({
@@ -575,7 +575,7 @@ describe('the roster sync', () => {
       seenPlayerIds: [player.id],
       seenAt: new Date(),
       jobs: [],
-    }))).rejects.toThrow(/sport_league_season_participant_teams_season_team_fkey|Foreign key constraint/);
+    }))).rejects.toThrow(/sport_league_season_team_roster_players_season_team_fkey|Foreign key constraint/);
     expect(await rowsOf(seasonId)).toEqual([]);
   });
 
@@ -595,7 +595,7 @@ describe('the roster sync', () => {
     await run(league.id);
     const event = await getPrisma().sportEvent.create({ data: { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, name: 'Week 1', startDate: expectDefined(eventDatesFromSlots([{ startsAt: new Date('2026-09-10T00:00:00.000Z'), endsAt: null, endsAtPrecision: null }])).startDate } });
 
-    const mappings = await new PrismaParticipantProviderMappingRepository(getAppPrisma())
+    const mappings = await new PrismaSportLeagueParticipantProviderMappingRepository(getAppPrisma())
       .findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportEventId: event.id }, ['17']);
 
     expect(mappings.map((mapping) => mapping.participantId)).toEqual([chiefs.id]);

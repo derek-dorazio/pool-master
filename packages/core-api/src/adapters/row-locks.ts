@@ -394,13 +394,13 @@ export class RowLocks {
    */
   async participantsForOverrides(participantIds: readonly string[]): Promise<string[]> {
     if (participantIds.length === 0) return [];
-    const rows = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "participants" WHERE id = ANY(${[...new Set(participantIds)]}::uuid[]) ORDER BY id FOR NO KEY UPDATE`;
+    const rows = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "sport_league_participants" WHERE id = ANY(${[...new Set(participantIds)]}::uuid[]) ORDER BY id FOR NO KEY UPDATE`;
     return rows.map((row) => row.id);
   }
 
   /** The participant's row, `FOR UPDATE`; false when there is no such participant. */
   async participant(participantId: string): Promise<boolean> {
-    const locked = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "participants" WHERE id = ${participantId}::uuid FOR UPDATE`;
+    const locked = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "sport_league_participants" WHERE id = ${participantId}::uuid FOR UPDATE`;
     return locked.length > 0;
   }
 
@@ -417,12 +417,12 @@ export class RowLocks {
    * for each other instead of each holding a row the other needs.
    */
   seasonRosterRowsOfPlayers(sportLeagueSeasonId: string, participantIds: readonly string[]): Prisma.PrismaPromise<unknown> {
-    return this.client.$queryRaw`SELECT id FROM "sport_league_season_participant_teams" WHERE sport_league_season_id = ${sportLeagueSeasonId}::uuid AND participant_id = ANY(${[...participantIds]}::uuid[]) ORDER BY id FOR UPDATE`;
+    return this.client.$queryRaw`SELECT id FROM "sport_league_season_team_roster_players" WHERE sport_league_season_id = ${sportLeagueSeasonId}::uuid AND participant_id = ANY(${[...participantIds]}::uuid[]) ORDER BY id FOR UPDATE`;
   }
 
   /** The roster rows `rosterRowIds`, in id order (#3302), as an unsent statement for the caller's batch transaction. */
   rosterRows(rosterRowIds: readonly string[]): Prisma.PrismaPromise<unknown> {
-    return this.client.$queryRaw`SELECT id FROM "sport_league_season_participant_teams" WHERE id = ANY(${[...rosterRowIds]}::uuid[]) ORDER BY id FOR UPDATE`;
+    return this.client.$queryRaw`SELECT id FROM "sport_league_season_team_roster_players" WHERE id = ANY(${[...rosterRowIds]}::uuid[]) ORDER BY id FOR UPDATE`;
   }
 
   /**

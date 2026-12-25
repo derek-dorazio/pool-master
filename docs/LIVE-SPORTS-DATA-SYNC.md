@@ -776,7 +776,7 @@ warned of nothing leaves no row.
 | Table | Written |
 |---|---|
 | `participants` | One per feed id per sport league. A feed id no participant of the event's league is mapped to creates a new participant in that league, whatever the site already holds by that name. |
-| `participant_provider_mappings` | The only home of a participant's feed ids (#2040). `provider_id` is the `providers` row. Unique on `(provider_id, external_id, sport_league_id, participant_type)`. Written by the sync, bound by hand, or loaded with test data; no confidence. `last_seen_at` is set on every mapping a field sync matches. |
+| `sport_league_participant_provider_mappings` | The only home of a participant's feed ids (#2040). `provider_id` is the `providers` row. Unique on `(provider_id, external_id, sport_league_id, participant_type)`. Written by the sync, bound by hand, or loaded with test data; no confidence. `last_seen_at` is set on every mapping a field sync matches. |
 | `sport_event_participants` | The field row: active, ranking, odds, and an unseated bracket's seed (kept once released). A seated event's rows hold no seed: they are read with their Season seats' seeds (#2182). |
 | `sport_league_season_teams` | The Season's team list (#2052, #2182): one row per Season and team, with its conference and division where its conference has them. Each events sync that reads the current Season writes that Season's list from the league's own team list (`getLeagueParticipants`), with no event needed; the provider's list has no Season, so a past or next Season is never written from it, so a bracket's seats can be set from it; a field sync writes its teams' rows too. Only a team a game of that Season names gets a row (#2907, `seasonTeamIdsOfGames`): the list also holds folded franchises (the WNBA's Comets, still given a conference), the NBA's defunct teams and all-star sides. The events sync reads the slate first and takes the teams its games name (each provider event carries its games' team ids, `teams`); while the Season has no rows and the slate names no listed team (a series league before its playoffs), or the Season has not started, it reads the Season's regular-season games over the Season's own dates once (`listRegularSeasonGames`, logged as `events.leagueSync.seasonTeamsRead`; slow on the free key: minutes for MLB and NCAA basketball). Until the Season starts, that regular-season read runs again on every events sync of the league (every run reads the whole schedule posted so far, so an off-season partial schedule cannot settle the list on a subset of the teams); on the free key each such run spends that read's minutes inside the events-sync job, and on the paid plan far less. A started league with neither source raises `SEASON_TEAMS_UNSOURCED` (WARNING, per league, Provider and Season; before the start it is only logged, as `events.leagueSync.seasonTeamsNotYetSourced`), resolved once a game names its teams; `season-team-source-reference-data.integration.ts` holds every seeded team league to having one. A field sync passes its detail's games' teams, never its participants. Its conference and division come from the codes the feed sends with the team, read through the league's `sport_league_conference_provider_mappings` and `sport_league_division_provider_mappings` (a division code is read within its team's conference: the NFL's `EAST`). A moved team's row is updated; nothing is deleted. A league whose mappings name no conference codes (soccer, golf, racing) writes none. The college leagues' conferences have no divisions; basketball's feeds code a conference by its list id, which differs between the men's and women's lists, and football's by its numeric conference id (#2843). NCAA basketball's field comes from the bracket, which names no conference, so its field sync writes no rows yet. |
 
@@ -870,7 +870,7 @@ replace a multi-round event's bracket; a draft only takes their kickoffs.
 ### Rosters
 
 The Roster sync (#2025, `modules/ingestion/roster/league-roster-sync.ts`) writes the league's
-current Season's roster rows (`SportLeagueSeasonParticipantTeam`): one per player, naming the
+current Season's roster rows (`SportLeagueSeasonTeamRosterPlayer`): one per player, naming the
 player's team and position. It runs only for a league whose selected provider mapping names
 position codes (`SportLeaguePositionProviderMapping`); the League page lists the Rosters sync only
 for those leagues. It reads the provider's roster for the current Season's provider id
@@ -1707,7 +1707,7 @@ league removes the slots' overrides first, as a named step.
 
 **A participant's own facts (#3285).** A participant's name (`PARTICIPANT_NAME`, one value of its
 name with its first and last names), its nationality (`PARTICIPANT_NATIONALITY`) and its status
-(`PARTICIPANT_STATUS`, `Participant.status`, not a field row's) take a correction only; each is
+(`PARTICIPANT_STATUS`, `SportLeagueParticipant.status`, not a field row's) take a correction only; each is
 keyed by the participant (`participantId`, subject `PARTICIPANT`), so its `where` names the league
 and the participant and no event. Three syncs write them, each at its own scope: the field sync
 (an event's field), the events sync (a Season's teams, `persistSeasonTeams`) and the roster sync

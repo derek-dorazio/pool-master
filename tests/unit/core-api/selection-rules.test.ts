@@ -5,7 +5,7 @@ import type {
   Contest,
   ContestConfiguration,
   ContestEntry,
-  Participant,
+  SportLeagueParticipant,
   SportEventParticipant,
   SquadMembership,
 } from '@poolmaster/shared/domain';
@@ -99,7 +99,7 @@ function fieldRow(overrides: Partial<SportEventParticipant> & { id: string }): S
   };
 }
 
-function participant(id: string, overrides: Partial<Participant> = {}): Participant {
+function participant(id: string, overrides: Partial<SportLeagueParticipant> = {}): SportLeagueParticipant {
   return {
     id,
     sportLeagueId: 'league-1',

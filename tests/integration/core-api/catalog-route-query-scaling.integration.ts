@@ -11,7 +11,7 @@
 import { randomUUID } from 'crypto';
 import { AdminOverrideFact, AdminOverrideKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import {
-  ParticipantListResponseSchema,
+  SportLeagueParticipantListResponseSchema,
   SportEventBracketResponseSchema,
   SportEventListResponseSchema,
   SportEventResponseSchema,
@@ -78,7 +78,7 @@ async function seedSportLeague(participants: number) {
   const sportLeague = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Scaling Catalog Tour ${suffix}` } });
   await createSlottedEvent(prisma, { sportLeagueId: sportLeague.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, new Date().getUTCFullYear()), name: `Scaling Catalog Open ${suffix}`, isTestData: true, slots: [{ startsAt: new Date(Date.now() + 30 * DAY) }] });
   for (let index = 0; index < participants; index += 1) {
-    await prisma.participant.create({
+    await prisma.sportLeagueParticipant.create({
       data: { sportLeagueId: sportLeague.id, ranking: index + 1, name: `League Golfer ${suffix} ${String(index)}`, participantType: 'INDIVIDUAL', status: 'ACTIVE' },
     });
   }
@@ -105,7 +105,7 @@ async function seedSportLeagueEvents(events: number) {
     const event = await createSlottedEvent(prisma, { sportLeagueId: sportLeague.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, startDate.getUTCFullYear()), name: `${sportLeague.name} Event ${String(index)}`, isTestData: true, slots: [{ startsAt: startDate }] });
     const field = [];
     for (let golfer = 0; golfer < 2; golfer += 1) {
-      const participant = await prisma.participant.create({
+      const participant = await prisma.sportLeagueParticipant.create({
         data: { sportLeagueId: sportLeague.id, name: `Event Golfer ${randomUUID().slice(0, 8)}`, participantType: 'INDIVIDUAL', status: 'ACTIVE' },
       });
       field.push(await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id } }));
@@ -156,7 +156,7 @@ async function seedReseededRound(matchups: number) {
   let matchNumber = 0;
   for (let game = 0; game < firstRoundGames; game += 1) {
     const team = async (seedNumber: number) => {
-      const participant = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `Seed ${String(seedNumber)} ${suffix}`, participantType: 'TEAM' } });
+      const participant = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: sportLeague.id, name: `Seed ${String(seedNumber)} ${suffix}`, participantType: 'TEAM' } });
       return prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id, seedNumber } });
     };
     // The better seeds host and win: game N is seed N + 1 against seed 2 x games - N.
@@ -199,7 +199,7 @@ describe('sport catalog reads cost the same statements for 2 rows as for 20', ()
       route: 'GET /api/v1/sport-leagues/{sportLeagueId}/participants',
       seed: async (participants) => ({ sportLeague: await seedSportLeague(participants), rootAdmin: await createTestUser({ isRootAdmin: true }) }),
       call: ({ sportLeague, rootAdmin }) => get(`/api/v1/sport-leagues/${sportLeague.id}/participants`, rootAdmin),
-      rowsShown: (response) => okBody(response, ParticipantListResponseSchema).participants.length,
+      rowsShown: (response) => okBody(response, SportLeagueParticipantListResponseSchema).participants.length,
     });
   });
 

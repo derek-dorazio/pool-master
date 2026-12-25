@@ -67,7 +67,7 @@ describe('pool-master-eux.2: Golf participant standing persistence', () => {
       },
       update: {},
     });
-    const participant = await prisma.participant.create({
+    const participant = await prisma.sportLeagueParticipant.create({
       data: {
         sportLeagueId: await fixtureTourId(prisma),
         name: 'Golf Standing Player',
@@ -75,7 +75,7 @@ describe('pool-master-eux.2: Golf participant standing persistence', () => {
         status: 'ACTIVE',
       },
     });
-    await prisma.participantProviderMapping.create({
+    await prisma.sportLeagueParticipantProviderMapping.create({
       data: {
         participantId: participant.id,
         sportLeagueId: participant.sportLeagueId,
@@ -177,10 +177,10 @@ describe('Golf live-score persistence', () => {
     const otherSepByKey = new Map<string, string>();
     for (const key of golferKeys) {
       const externalId = `${suffix}-${key}`;
-      const participant = await prisma.participant.create({
+      const participant = await prisma.sportLeagueParticipant.create({
         data: { sportLeagueId: await fixtureTourId(prisma), name: `Golfer ${externalId}`, participantType: 'INDIVIDUAL' },
       });
-      await prisma.participantProviderMapping.create({
+      await prisma.sportLeagueParticipantProviderMapping.create({
         data: { participantId: participant.id, sportLeagueId: participant.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId },
       });
       // The same golfer is also in a second event, so scoping to the named event is observable.

@@ -91,12 +91,12 @@ async function footballWeek(players: number, gameIds: readonly string[] = ['7001
   const edition = await freshEventEdition(prisma, { sport: Sport.FOOTBALL, sportLeagueId: league.id, championshipYear: YEAR });
   const event = await createSlottedEvent(prisma, { ...edition, name: `Week 12 ${randomUUID().slice(0, 8)}`, status: 'SCHEDULED', slots: [{ startsAt: new Date('2026-11-22T18:00:00Z') }] });
   const [round] = await createEventRounds(prisma, event.id, 1);
-  const teams = await prisma.participant.createManyAndReturn({
+  const teams = await prisma.sportLeagueParticipant.createManyAndReturn({
     data: ['Chiefs', 'Bills', 'Ravens', 'Steelers'].map((name) => ({ sportLeagueId: league.id, name, participantType: ParticipantType.TEAM })),
   });
   const [chiefs, bills, ravens, steelers] = teams;
   // Each team's feed id, which a box score line names the player's team by (#2340).
-  await prisma.participantProviderMapping.createMany({
+  await prisma.sportLeagueParticipantProviderMapping.createMany({
     data: teams.map((team, index) => ({ participantId: team.id, sportLeagueId: league.id, participantType: ParticipantType.TEAM, providerId: provider.id, externalId: TEAM_FEED_IDS[index] })),
   });
   const field = await prisma.sportEventParticipant.createManyAndReturn({ data: teams.map((team) => ({ sportEventId: event.id, participantId: team.id })) });
@@ -112,14 +112,14 @@ async function footballWeek(players: number, gameIds: readonly string[] = ['7001
     games.push(await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id }, select: { id: true, sportEventRoundMatchId: true } }));
   }
   const position = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: league.id, code: 'QB', displayOrder: 1, isFieldEligible: true } });
-  const roster = await prisma.participant.createManyAndReturn({
+  const roster = await prisma.sportLeagueParticipant.createManyAndReturn({
     data: Array.from({ length: players }, (_, index) => ({ sportLeagueId: league.id, name: `Chief ${String(index)}`, participantType: ParticipantType.INDIVIDUAL })),
   });
-  await prisma.participantProviderMapping.createMany({
+  await prisma.sportLeagueParticipantProviderMapping.createMany({
     data: roster.map((player, index) => ({ participantId: player.id, sportLeagueId: league.id, participantType: ParticipantType.INDIVIDUAL, providerId: provider.id, externalId: String(100 + index) })),
   });
   const chiefsSeasonTeamId = await seasonTeamIdOf(prisma, { sportLeagueId: league.id, sportLeagueSeasonId: edition.sportLeagueSeasonId, participantId: chiefs.id });
-  await prisma.sportLeagueSeasonParticipantTeam.createMany({
+  await prisma.sportLeagueSeasonTeamRosterPlayer.createMany({
     data: roster.map((player) => ({ sportLeagueId: league.id, sportLeagueSeasonId: edition.sportLeagueSeasonId, participantId: player.id, seasonTeamId: chiefsSeasonTeamId, sportLeaguePositionId: position.id, lastSeenAt: new Date() })),
   });
   return { league, event, games, chiefs, bills, roster };
@@ -328,7 +328,7 @@ describe('a Game\'s box score', () => {
     const prisma = getPrisma();
     const repo = new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
     const ask = { sportLeagueId: league.id, providerCode: ProviderCode.BALLDONTLIE };
-    await prisma.sportLeagueSeasonParticipantTeam.deleteMany({ where: { participantId: roster[0].id } });
+    await prisma.sportLeagueSeasonTeamRosterPlayer.deleteMany({ where: { participantId: roster[0].id } });
     await prisma.sportEventRoundMatchGameProviderMapping.deleteMany({ where: { sportEventRoundMatchGameId: games[1].id } });
 
     expect(await repo.findStatPlayers({ ...ask, playerExternalIds: ['999'] })).toEqual(new Map());
@@ -346,9 +346,9 @@ describe('a Game\'s box score', () => {
     const { sync, findings } = boxScoreSync(() => [line]);
     await sync.syncGames(league.id, EVENT_ID, games.map((game) => game.id));
     // Traded to the Bills after the Game: the roster and the feed's line now name the Bills, the other side.
-    const rosterRow = await getPrisma().sportLeagueSeasonParticipantTeam.findFirstOrThrow({ where: { participantId: roster[0].id }, select: { sportLeagueSeasonId: true } });
+    const rosterRow = await getPrisma().sportLeagueSeasonTeamRosterPlayer.findFirstOrThrow({ where: { participantId: roster[0].id }, select: { sportLeagueSeasonId: true } });
     const billsSeasonTeamId = await seasonTeamIdOf(getPrisma(), { sportLeagueId: league.id, sportLeagueSeasonId: rosterRow.sportLeagueSeasonId, participantId: bills.id });
-    await getPrisma().sportLeagueSeasonParticipantTeam.updateMany({ where: { participantId: roster[0].id }, data: { seasonTeamId: billsSeasonTeamId } });
+    await getPrisma().sportLeagueSeasonTeamRosterPlayer.updateMany({ where: { participantId: roster[0].id }, data: { seasonTeamId: billsSeasonTeamId } });
     findings.raiseOfProvider.mockClear();
     line = { ...line, teamExternalId: TEAM_FEED_IDS[1], stats: [{ stat: SportStat.PASSING_YARDS, value: 301 }, { stat: SportStat.PASSING_TOUCHDOWNS, value: 1 }] };
 
@@ -669,13 +669,13 @@ const scoreRows = (sportLeagueId: string) => getPrisma().sportEventRoundMatchGam
 /** A Ravens player rostered in the league's Season, mapped from `externalId`. */
 async function rosterRaven(sportLeagueId: string, externalId: string) {
   const prisma = getPrisma();
-  const ravens = await prisma.participant.findFirstOrThrow({ where: { sportLeagueId, name: 'Ravens' }, select: { id: true } });
+  const ravens = await prisma.sportLeagueParticipant.findFirstOrThrow({ where: { sportLeagueId, name: 'Ravens' }, select: { id: true } });
   const season = await prisma.sportLeagueSeason.findFirstOrThrow({ where: { sportLeagueId }, select: { id: true } });
   const position = await prisma.sportLeaguePosition.findFirstOrThrow({ where: { sportLeagueId }, select: { id: true } });
   const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
-  const player = await prisma.participant.create({ data: { sportLeagueId, name: 'Raven 0', participantType: ParticipantType.INDIVIDUAL } });
-  await prisma.participantProviderMapping.create({ data: { participantId: player.id, sportLeagueId, participantType: ParticipantType.INDIVIDUAL, providerId: provider.id, externalId } });
-  await prisma.sportLeagueSeasonParticipantTeam.create({ data: { sportLeagueId, sportLeagueSeasonId: season.id, participantId: player.id, seasonTeamId: await seasonTeamIdOf(prisma, { sportLeagueId, sportLeagueSeasonId: season.id, participantId: ravens.id }), sportLeaguePositionId: position.id, lastSeenAt: new Date() } });
+  const player = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId, name: 'Raven 0', participantType: ParticipantType.INDIVIDUAL } });
+  await prisma.sportLeagueParticipantProviderMapping.create({ data: { participantId: player.id, sportLeagueId, participantType: ParticipantType.INDIVIDUAL, providerId: provider.id, externalId } });
+  await prisma.sportLeagueSeasonTeamRosterPlayer.create({ data: { sportLeagueId, sportLeagueSeasonId: season.id, participantId: player.id, seasonTeamId: await seasonTeamIdOf(prisma, { sportLeagueId, sportLeagueSeasonId: season.id, participantId: ravens.id }), sportLeaguePositionId: position.id, lastSeenAt: new Date() } });
 }
 
 /** A league for the week's contest, with a squad's commissioner, as the contest's home. */
@@ -1210,7 +1210,7 @@ describe('a player\'s box score stat a root admin enters on a real event (#3284)
   it('refuses stats without a note, the value the player already holds, and a player with no rows in the Game who is not a side of it, writing nothing', async () => {
     const { enter, overrides, values, event, game, roster, league } = await enteredWeek();
     const admin = await createTestUser({ isRootAdmin: true });
-    const stranger = await getPrisma().participant.create({ data: { sportLeagueId: league.id, name: 'Free agent', participantType: ParticipantType.INDIVIDUAL } });
+    const stranger = await getPrisma().sportLeagueParticipant.create({ data: { sportLeagueId: league.id, name: 'Free agent', participantType: ParticipantType.INDIVIDUAL } });
 
     const noNote = await enter([{ stat: SportStat.PASSING_TOUCHDOWNS, value: 4 }], null);
     const same = await enter([{ stat: SportStat.PASSING_TOUCHDOWNS, value: 3 }]);

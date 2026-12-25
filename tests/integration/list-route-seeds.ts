@@ -96,7 +96,7 @@ export async function seedEventWithField(golfers: number, { startsInDays = 30, s
   });
   const field = [];
   for (let index = 0; index < golfers; index += 1) {
-    const participant = await prisma.participant.create({
+    const participant = await prisma.sportLeagueParticipant.create({
       data: { sportLeagueId, name: `Golfer ${suffix} ${index}`, participantType: 'INDIVIDUAL', status: 'ACTIVE' },
     });
     field.push(await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id } }));
@@ -181,7 +181,7 @@ export async function seedFootballWeek({ games, startDate, status, played = 0, r
   const matches = [];
   for (let matchNumber = 1; matchNumber <= games; matchNumber += 1) {
     const team = async (side: string) => {
-      const participant = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `${side} ${suffix} ${matchNumber}`, participantType: 'TEAM' } });
+      const participant = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: sportLeague.id, name: `${side} ${suffix} ${matchNumber}`, participantType: 'TEAM' } });
       return prisma.sportEventParticipant.create({ data: { sportEventId: created.id, participantId: participant.id } });
     };
     const [home, away] = await Promise.all([team('Home'), team('Away')]);
@@ -213,7 +213,7 @@ async function undatedRoundGame(prisma: PrismaClient, input: { sportLeagueId: st
   const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: input.sportEventId, eventSlot: { sportLeagueSeasonCompetitionSlotId: input.seasonSlotId } } });
   const teams = [];
   for (const side of ['Away', 'Home']) {
-    const participant = await prisma.participant.create({ data: { sportLeagueId: input.sportLeagueId, name: `${side} ${input.suffix} later`, participantType: 'TEAM' } });
+    const participant = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: input.sportLeagueId, name: `${side} ${input.suffix} later`, participantType: 'TEAM' } });
     teams.push((await prisma.sportEventParticipant.create({ data: { sportEventId: input.sportEventId, participantId: participant.id } })).id);
   }
   const game = await createMatchRow(prisma, {

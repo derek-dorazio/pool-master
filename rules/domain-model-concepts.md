@@ -77,7 +77,7 @@ SportLeagueSeason ─→ SportLeagueSeasonPhase (status)
  │                          └─→ SportLeagueSeasonCompetitionSlot (dates, window, status, series format; or a labelled test slot)
  │                                └─→ SportLeagueSeasonCompetitionSlotBracketSeat (the team holding each seed this Season)
  ├─→ SportLeagueSeasonTeam             (the Season's team list: its conference, and division if any)
- └─→ SportLeagueSeasonParticipantTeam  (roster row: one per Season and player; team, position, rating)
+ └─→ SportLeagueSeasonTeamRosterPlayer  (roster row: one per Season and player; team, position, rating)
 
 Sport side, events (what the feed reports)
 
@@ -111,7 +111,7 @@ Two readings of this chain have both been held at once, so it is worth stating p
   contest entries; each entry holds its own picks. Nothing about golfers lives on the squad.
 - **An entry belongs to the Squad, not to a user.** Every owner of the squad acts on its
   entries as their own (co-owners included).
-- **A roster pick points at a `SportEventParticipant`, not a `Participant`.** It picks a golfer
+- **A roster pick points at a `SportEventParticipant`, not a `SportLeagueParticipant`.** It picks a golfer
   *in this event's field* (a golfer, a horse, a team, a player), with that event's rank, tier and
   status. A game pick points at a match side and names the team on it. The one other roster pick
   is a whole-Season contest's (#2971): a team dealt before any knockout field exists is no one
@@ -467,7 +467,7 @@ a Team On Screen*. "Not shown" means the word never appears on screen; "squad" a
 | `User` | account, owner | A person who can sign in. Global; belongs to no league | A league member — that is the `LeagueMembership` edge |
 | `League` | league | A private office pool: a group of people who run contests together. Has a short `leagueCode` used in URLs | `SportLeague`, a real-world league or tour |
 | `LeagueMembership` | member, commissioner | A user's place in one league, with `role` `COMMISSIONER` or `MEMBER`. **Commissioner is a role on this edge**, not a separate kind of user | Root admin, which is `User.isRootAdmin` and spans every league |
-| `Squad` | team, "My team", or its name | A user's entrant vehicle in one league: a name, an icon and its owners. It enters contests | A sports team (a `Participant`), which shares the word on screen |
+| `Squad` | team, "My team", or its name | A user's entrant vehicle in one league: a name, an icon and its owners. It enters contests | A sports team (a `SportLeagueParticipant`), which shares the word on screen |
 | `SquadMembership` | owner, co-owner | A user owning one squad. Every member of a squad is an owner; there is no primary owner | `LeagueMembership`, which carries the role |
 | `LeagueInvitation` | invite, invite link | An email invite or a reusable link into a league | `SquadOwnerInvitation` |
 | `SquadOwnerInvitation` | co-owner invite | An invite to become a co-owner of one squad, optionally replacing an owner | A league invite: it does not create a squad |
@@ -498,9 +498,9 @@ Timeless, one set per sport league, set by migration (the `add-sport` skill).
 | `SportLeagueSeasonCompetitionSlot` | not shown: week 14, the semifinals | A Season slot: a slot definition played in one Season, with its dates, window and status (`SCHEDULED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`), or a labelled test slot (test data, §4 *load test data*). A COMPLETED or CANCELLED slot is final, and takes no event the feed lists for it later (#3505) | The definition, which every Season shares |
 | `locksAt`, `lockSource` on `SportLeagueSeasonCompetitionSlot` and `SportEventRoundMatchGame`; `PlatformLockProfile` | the lock time, "picks lock" (#3074) | When entries and picks for a slot or Game close: Poolmaster's own time, kept apart from the feed's start. Seeded from the start by the sports league's lock profile (`leadMinutes` before a known start time; with no start, `fallbackDaysBefore` days before the window's first day at `fallbackMinuteOfDay` in the sports league's `timeZone`), written only by `LockTimeService`. Once passed it never moves, even if the game is postponed or moved; before that it follows the start both ways, and a stronger source (`LockSource` order: WINDOW, START_DATE, START_TIME, ADMIN) is never replaced by a weaker one, except that an earlier fed start wins over a root admin's lock, and a timed lock outside where a start on the day now fed as a day only would lock (that day in the sports league's `timeZone`, less the profile's lead; earlier or later) gives way to that day's lock, since the start it was worked out from no longer holds; inside that day the feed only dropped the time, and the timed lock stays (#3694). A root admin may set a slot's or Game's lock by hand (ADMIN, #3080) while it has not passed, to a time still ahead and no later than the lock its fed start gives, and may clear it back to the computed lock; a slot dated only by its window may be set later than its window's fallback, and a refresh keeps it, since the window is the weakest source (a golf week whose fallback falls before its first tee time). Every reader of whether entries and picks are closed reads it (#3078) | The game's start (`startsAt`, a Game's kickoff) and status, which stay the feed's facts |
 | `SportLeagueSeasonCompetitionSlotBracketSeat` | seed, "16 South" | The team holding each seed this Season: from the feed's seed where it sends one, else entered by a root admin or the `set-bracket-seeds` skill from the published bracket; never derived | The definition seat |
-| `SportLeagueSeasonTeam` | a team's conference and division | One of a Season's teams, with its conference and division (#2052). The first write stands; a later sync never changes it | The `Participant`, the team itself |
-| `SportLeagueSeasonParticipantTeam` | roster, a player's team and position | A player's roster row (#2025): one per Season and player, naming their team and position in that Season, their rating, and when the roster sync last saw them. No trade history: a move overwrites the row | A `Squad`'s list of owners, and an event's field |
-| `Participant` | golfer, horse, team, player (the sport's word) | A real competitor in one sport league (#1853): a golfer on the PGA Tour, a team, or a team's player (`participantType` `INDIVIDUAL` or `TEAM`). Its `ranking` is its rank there. A provider's feed id names one participant per sport league. Its name, nationality and status are fed; a root admin corrects them as overrides of the feed (#3285), its short name and ranking are plain edits | A league member (a person in the pool), and a `SportEventParticipant` |
+| `SportLeagueSeasonTeam` | a team's conference and division | One of a Season's teams, with its conference and division (#2052). The first write stands; a later sync never changes it | The `SportLeagueParticipant`, the team itself |
+| `SportLeagueSeasonTeamRosterPlayer` | roster, a player's team and position | A player's roster row (#2025): one per Season and player, naming their team and position in that Season, their rating, and when the roster sync last saw them. No trade history: a move overwrites the row | A `Squad`'s list of owners, and an event's field |
+| `SportLeagueParticipant` | golfer, horse, team, player (the sport's word) | A real competitor in one sport league (#1853): a golfer on the PGA Tour, a team, or a team's player (`participantType` `INDIVIDUAL` or `TEAM`). Its `ranking` is its rank there. A provider's feed id names one participant per sport league. Its name, nationality and status are fed; a root admin corrects them as overrides of the feed (#3285), its short name and ranking are plain edits | A league member (a person in the pool), and a `SportEventParticipant` |
 
 ### The sport side: events
 
@@ -508,7 +508,7 @@ Timeless, one set per sport league, set by migration (the `add-sport` skill).
 |---|---|---|---|
 | `SportEvent` | tournament, event, the event page's name | A real-world event in one Season, covering one or more of its slots: a week of games, a tournament, a whole postseason. Made by the events sync, or by a root admin on test slots. Its status follows its slots (§4 *status bubbles up*) | `Contest`, the pool's game played on it; and a Slot, since an event can span several |
 | `SportEventSlot` | not shown | One Season slot an event covers; a slot belongs to at most one event. It holds the slot's tiebreaker game (#2048) and how its sets were last tiered and priced (#2044) | The Season slot itself |
-| `SportEventParticipant` | the field, a field member | A participant entered in one event, with that event's rank, odds and active, withdrawn or cut state. A **player row** (#2025) points at its team's row in the same event; the field sync writes one per rostered, field-eligible player of each field team, in a league offering Clutch Cards. The field, its size, checks, tiers and prices are the rows with no team row. A seated event reads each seed from the team's Season seat and leaves the field row's seed empty, which covers most leagues' playoffs (#2182); an event with no bracket seats (a Grand Slam singles draw) holds the seed on the field row (`seedNumber`), as the feed or a root admin's fill states it | The global `Participant` |
+| `SportEventParticipant` | the field, a field member | A participant entered in one event, with that event's rank, odds and active, withdrawn or cut state. A **player row** (#2025) points at its team's row in the same event; the field sync writes one per rostered, field-eligible player of each field team, in a league offering Clutch Cards. The field, its size, checks, tiers and prices are the rows with no team row. A seated event reads each seed from the team's Season seat and leaves the field row's seed empty, which covers most leagues' playoffs (#2182); an event with no bracket seats (a Grand Slam singles draw) holds the seed on the field row (`seedNumber`), as the feed or a root admin's fill states it | The global `SportLeagueParticipant` |
 | `SportEventSlotTier`, `SportEventSlotParticipantValuation` | tier, price | An event slot's tier sets (#2044, #2030): a **FIELD** set of its field rows (teams, or golfers and drivers), for every contest starting at that slot, and a **PLAYER** set of its teams' player rows, for a Clutch Card (`TierSetKind`; a slot holds at most one of each). The valuation puts one row in one tier of its set, with a price. A set is shared by every contest starting there | A contest-level setting: there is no per-contest tier override |
 | `SportEventRound` | round | A scoring unit of an event, on one of its slots, with its own dates: a golf tournament's four rounds are all on one slot; a bracket event has a round per slot. Its round count is the count of its rows, never stored (#2008) | A slot; and a golfer's round, which is their side result in that round's FIELD Game |
 | `SportEventRoundMatch` | match, game, series, race | Any meeting of two or more sides in a round (#698, #2046): two teams, two players or a whole field (a golf round, a race: one FIELD match, every competitor a side). A best-of series is one Match. In a bracket it names the match and side its winner (and a semifinal's or play-in's loser) goes to, and its seed group | A Game |
@@ -568,7 +568,7 @@ not choices (the small-field even split) stay in code, not in a definition.
 
 ### Words that mean more than one thing
 
-- **Team**: on screen, a `Squad` ("My team") and also a `Participant` whose `participantType`
+- **Team**: on screen, a `Squad` ("My team") and also a `SportLeagueParticipant` whose `participantType`
   is `TEAM` (the sport vocabulary's word). Copy keeps the two apart by context, and rewords a
   sentence that could mean either. In code and contracts, the user's group is always a
   `Squad`, never a team.
@@ -604,22 +604,22 @@ not choices (the small-field even split) stay in code, not in a definition.
   there are no such leagues, and a card covers the parent league's slots (#1917).
 - **Member**: a league member (`LeagueMembership`) or a squad member, which is the same as a
   squad owner (`SquadMembership`).
-- **Player / golfer**: a `Participant`, never a league member.
-- **Horse, runner**: a horse racing `Participant`, and on a race's field a
+- **Player / golfer**: a `SportLeagueParticipant`, never a league member.
+- **Horse, runner**: a horse racing `SportLeagueParticipant`, and on a race's field a
   `SportEventParticipant`. The jockey is not stored: neither a participant nor part of the result
   (#2008).
-- **Driver**: an auto racing `Participant`, one per person in each series they race in. An
+- **Driver**: an auto racing `SportLeagueParticipant`, one per person in each series they race in. An
   auto racing result names only the driver.
 - **Series**: what auto racing calls a `SportLeague` (NASCAR Cup Series, IndyCar, Formula 1),
   and running too (World Marathon Majors (men), World Marathon Majors (women)); and in team
   sports a best-of Match.
-- **Rider (cycling)**: a cycling `Participant`, not horse racing's jockey: a cycling result
+- **Rider (cycling)**: a cycling `SportLeagueParticipant`, not horse racing's jockey: a cycling result
   names only the rider. A rider who abandons mid-race is a `DID_NOT_FINISH` result, not a
   withdrawal.
 - **Tour (cycling)**: what cycling calls a `SportLeague` (UCI WorldTour, UCI Women's WorldTour).
   A Grand Tour (the Tour de France) is one `SportEvent` with one round; its result is the final
   overall classification, and its stages are not rounds.
-- **Runner (running)**: a running `Participant`, one of a marathon's elite field. Horse racing
+- **Runner (running)**: a running `SportLeagueParticipant`, one of a marathon's elite field. Horse racing
   also says "runner" for a horse in a race; the word is the sport's vocabulary, not a model. A
   running result names only the runner, and a runner who drops out is a `DID_NOT_FINISH`
   result, not a withdrawal. A marathon is one `SportEvent` with one round.

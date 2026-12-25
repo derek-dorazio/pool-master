@@ -130,7 +130,7 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
 
   async findLeagueParticipantIds(input: { sportLeagueId: string; participantIds: readonly string[] }): Promise<Set<string>> {
     if (input.participantIds.length === 0) return new Set();
-    const rows = await this.prisma.participant.findMany({ where: { sportLeagueId: input.sportLeagueId, id: { in: [...new Set(input.participantIds)] } }, select: { id: true } });
+    const rows = await this.prisma.sportLeagueParticipant.findMany({ where: { sportLeagueId: input.sportLeagueId, id: { in: [...new Set(input.participantIds)] } }, select: { id: true } });
     return new Set(rows.map((row) => row.id));
   }
 
@@ -146,7 +146,7 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
 
   private async findMappings(sportLeagueId: string, providerCode: ProviderCode, participantType: ParticipantType, externalIds: readonly string[]): Promise<Array<{ externalId: string; participantId: string }>> {
     if (externalIds.length === 0) return [];
-    return this.prisma.participantProviderMapping.findMany({
+    return this.prisma.sportLeagueParticipantProviderMapping.findMany({
       where: { sportLeagueId, provider: { code: providerCode }, participantType, externalId: { in: [...new Set(externalIds)] } },
       select: { externalId: true, participantId: true },
     });

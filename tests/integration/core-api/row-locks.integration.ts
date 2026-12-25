@@ -45,7 +45,7 @@ async function seedRows(plan: LeaguePlan, planRenewsAt: Date) {
   });
   const entry = await prisma.contestEntry.create({ data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: `Row Lock Entry ${suffix}` } });
   const sportLeague = await prisma.sportLeague.findFirstOrThrow({ select: { id: true } });
-  const participant = await prisma.participant.create({
+  const participant = await prisma.sportLeagueParticipant.create({
     data: { sportLeagueId: sportLeague.id, name: `Row Lock Player ${suffix}`, participantType: ParticipantType.INDIVIDUAL },
     select: { id: true },
   });
@@ -82,8 +82,8 @@ const probes = {
     keyShare: (rows: Rows) => getPrisma().$queryRaw`SELECT id FROM "sport_leagues" WHERE id = ${rows.sportLeagueId}::uuid FOR KEY SHARE NOWAIT`,
   },
   participant: {
-    update: (rows: Rows) => getPrisma().$queryRaw`SELECT id FROM "participants" WHERE id = ${rows.participantId}::uuid FOR UPDATE NOWAIT`,
-    keyShare: (rows: Rows) => getPrisma().$queryRaw`SELECT id FROM "participants" WHERE id = ${rows.participantId}::uuid FOR KEY SHARE NOWAIT`,
+    update: (rows: Rows) => getPrisma().$queryRaw`SELECT id FROM "sport_league_participants" WHERE id = ${rows.participantId}::uuid FOR UPDATE NOWAIT`,
+    keyShare: (rows: Rows) => getPrisma().$queryRaw`SELECT id FROM "sport_league_participants" WHERE id = ${rows.participantId}::uuid FOR KEY SHARE NOWAIT`,
   },
   config: {
     update: (rows: Rows) => getPrisma().$queryRaw`SELECT id FROM "platform_runtime_configs" WHERE "config_key" = ${rows.configKey} FOR UPDATE NOWAIT`,
@@ -242,8 +242,8 @@ describe('RowLocks', () => {
   it('participantsForOverrides holds each participant named against another writer, answers the ids it locked in id order, leaves another participant of the league alone, and takes nothing for no ids (#3285)', async () => {
     const rows = await paidLeague();
     const prisma = getPrisma();
-    const [second, other] = await Promise.all(['Second', 'Other'].map((name) => prisma.participant.create({ data: { sportLeagueId: rows.sportLeagueId, name: `${name} ${randomUUID()}`, participantType: ParticipantType.INDIVIDUAL }, select: { id: true } })));
-    const probe = (id: string) => prisma.$queryRaw`SELECT id FROM "participants" WHERE id = ${id}::uuid FOR NO KEY UPDATE NOWAIT`;
+    const [second, other] = await Promise.all(['Second', 'Other'].map((name) => prisma.sportLeagueParticipant.create({ data: { sportLeagueId: rows.sportLeagueId, name: `${name} ${randomUUID()}`, participantType: ParticipantType.INDIVIDUAL }, select: { id: true } })));
+    const probe = (id: string) => prisma.$queryRaw`SELECT id FROM "sport_league_participants" WHERE id = ${id}::uuid FOR NO KEY UPDATE NOWAIT`;
 
     await getAppPrisma().$transaction(async () => {
       await expect(locks().participantsForOverrides([])).resolves.toEqual([]);
