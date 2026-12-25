@@ -241,6 +241,19 @@ describe('PrismaPollRankWriter.writeWeekPolls (#2165)', () => {
     expect((await ranksOf(fresh.seasonSlotId)).map((row) => row.rank)).toEqual([4]);
   });
 
+  it('[leaves-others] writes nothing and answers no week when every week given already holds its poll', async () => {
+    const held = await week({ polled: true });
+    await held.storePoll([[0, 1]]);
+    const before = await ranksOf(held.seasonSlotId);
+
+    const stored = await asWriteRoute(() => new PrismaPollRankWriter(getAppPrisma()).writeWeekPolls([
+      { seasonSlotId: held.seasonSlotId, ranks: [{ participantId: expectDefined(held.teams[2], 'team').id, rank: 1 }] },
+    ]));
+
+    expect(stored).toEqual([]);
+    expect(await ranksOf(held.seasonSlotId)).toEqual(before);
+  });
+
   it('writes nothing for no polls', async () => {
     await expect(asWriteRoute(() => new PrismaPollRankWriter(getAppPrisma()).writeWeekPolls([]))).resolves.toEqual([]);
   });
