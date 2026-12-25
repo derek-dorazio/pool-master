@@ -3683,6 +3683,30 @@
       "key": "TestParticipantFeedIdError",
       "now": 0,
       "reason": "retired by #3871"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SEEDS_PRESENT",
+      "now": 0,
+      "reason": "retired by #3912"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "unseededParticipantCount",
+      "now": 0,
+      "reason": "retired by #3912"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PrismaParticipantFormTrend",
+      "now": 0,
+      "reason": "retired by #3912"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "FormTrend",
+      "now": 0,
+      "reason": "retired by #3912"
     }
   ]
 }

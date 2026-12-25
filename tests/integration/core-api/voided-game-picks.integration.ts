@@ -95,7 +95,7 @@ type Game = Week['games'][number];
 /** A two-game NFL week of a season still to come, whose teams the provider knows by id, as a synced week's are. */
 async function providerWeek(startDate: Date, { undatedRound = false, games = 2 }: { undatedRound?: boolean; games?: number } = {}) {
   const prisma = getPrisma();
-  const week = await seedFootballWeek({ games, startDate, status: SportEventStatus.SCHEDULED, undatedRound });
+  const week = await seedFootballWeek({ games, startDate, status: SportEventStatus.SCHEDULED, undatedRound, championshipYear: startDate.getUTCFullYear() });
   const field = await prisma.sportEventParticipant.findMany({ where: { sportEventId: week.event.id }, select: { id: true, participantId: true } });
   const { sportLeagueId } = await prisma.sportEvent.findUniqueOrThrow({ where: { id: week.event.id }, select: { sportLeagueId: true } });
   await prisma.participantProviderMapping.createMany({
@@ -259,8 +259,8 @@ describe('the slot a moved game went to, read for voided picks (#2016)', () => {
     const matches = new PrismaSportEventRoundMatchRepository(getAppPrisma());
     await expectSameStatementCount({
       seed: async (rows) => {
-        const from = await seedFootballWeek({ games: rows, startDate: WEEK_1, status: SportEventStatus.SCHEDULED });
-        const to = await seedFootballWeek({ games: rows, startDate: WEEK_2, status: SportEventStatus.SCHEDULED });
+        const from = await seedFootballWeek({ games: rows, startDate: WEEK_1, status: SportEventStatus.SCHEDULED, championshipYear: WEEK_1.getUTCFullYear() });
+        const to = await seedFootballWeek({ games: rows, startDate: WEEK_2, status: SportEventStatus.SCHEDULED, championshipYear: WEEK_2.getUTCFullYear() });
         const targets = await prisma.sportEventRoundMatchGame.findMany({ where: { sportEventId: to.event.id }, select: { id: true } });
         const sources = await prisma.sportEventRoundMatchGame.findMany({ where: { sportEventId: from.event.id }, select: { id: true } });
         await Promise.all(sources.map((game, index) => prisma.sportEventRoundMatchGame.update({ where: { id: game.id }, data: { movedToGameId: expectDefined(targets[index]).id } })));
