@@ -208,8 +208,8 @@ describeRepositoryContract<SportEventsWorld>(
         const written = await w.event(league, { name: 'The Open', startsAt: at(5) });
         const other = await w.event(league, { name: 'The Other Open', startsAt: at(12) });
         const enterableFacts = unheldFactsWriteOf({ kind: 'UNFED', userId: 'admin-1' }, NOW);
-        await w.events.writeFacts({ sportEventId: written, values: { name: 'The 153rd Open', venue: 'Royal Troon' }, enterableFacts });
-        await w.events.writeFacts({ sportEventId: written, values: { venue: null }, enterableFacts });
+        await w.events.writeFacts({ sportEventId: written, values: { name: 'The 153rd Open', venue: 'Royal Troon' }, enterableFacts, jobs: [] });
+        await w.events.writeFacts({ sportEventId: written, values: { venue: null }, enterableFacts, jobs: [] });
         const [after, untouched] = [await w.events.findById(written), await w.events.findById(other)];
         expect([after?.name, after?.venue ?? null, untouched?.name]).toEqual(['The 153rd Open', null, 'The Other Open']);
       });

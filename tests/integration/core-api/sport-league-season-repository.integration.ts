@@ -325,7 +325,7 @@ describe('PrismaSportLeaguePageReader.readSeasons', () => {
       await expect(repository.findSlotWindowTarget(randomUUID())).resolves.toBeNull();
 
       const window = { startsAt: new Date('2027-12-18T10:00:00Z'), endsAt: new Date('2027-12-21T12:00:00Z'), status: 'CONFIRMED' as const };
-      await repository.setSlotWindow(windowed.id, window);
+      await repository.setSlotWindow(windowed.id, window, []);
 
       await expect(prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: windowed.id }, select: { windowStartsAt: true, windowEndsAt: true, windowStatus: true } }))
         .resolves.toEqual({ windowStartsAt: window.startsAt, windowEndsAt: window.endsAt, windowStatus: 'CONFIRMED' });
@@ -622,7 +622,7 @@ describe('PrismaSportLeagueSeasonRepository Season slots', () => {
       data: { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, name: `Synced slot event ${randomUUID()}`, startDate: expectDefined(eventDatesFromSlots([{ startsAt: new Date('2028-03-01T00:00:00.000Z'), endsAt: null, endsAtPrecision: null }])).startDate },
     });
     const repository = seasonRepository();
-    const record = () => repository.recordSyncedSlots({ eventSlots: [{ sportEventId: event.id, sportLeagueSeasonId: seasonId, seasonSlotId: slotOf(definitions.week) }], slotDates: [], confirmedWindows: [], startFills: { at: new Date(), effects: [] } });
+    const record = () => repository.recordSyncedSlots({ eventSlots: [{ sportEventId: event.id, sportLeagueSeasonId: seasonId, seasonSlotId: slotOf(definitions.week) }], slotDates: [], confirmedWindows: [], startFills: { at: new Date(), effects: [] }, jobs: [] });
 
     await record();
     await record();

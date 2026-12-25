@@ -295,6 +295,7 @@ enum PrismaBackgroundJobType {
   MOVE_ENDED_PLANS_TO_FREE
   CONTEST_STANDINGS_MOMENT
   LEAGUE_COMMISSIONER_NOTICE
+  CLEAR_EVENT_PAGES
 }
 
 enum PrismaBackgroundJobStatus {

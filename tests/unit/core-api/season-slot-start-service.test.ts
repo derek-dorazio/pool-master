@@ -4,6 +4,7 @@ import {
   AdminOverrideFact,
   AdminOverrideKind,
   AdminOverrideLockScope,
+  BackgroundJobType,
   SeasonSlotStatus,
   StartPrecision,
   type AdminOverrideKey,
@@ -15,6 +16,8 @@ import {
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { AutoWriteDecision, AutoWriteFlag } from '../../../packages/core-api/src/modules/admin-overrides/decide-auto-write';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
+import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
+import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { fedSlotStarts, SeasonSlotStartService } from '../../../packages/core-api/src/modules/events/season-slot-start-service';
 import { recordingDerivations } from '../../support/event-derivations';
 import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
@@ -52,7 +55,9 @@ function eventLocks(): EventLocks {
 
 /** The entry over one slot, `standing` holding a root admin's start already. */
 function entry({ slot = target(), standing = false, contests = 3 }: { slot?: SeasonSlotStartTarget | null; standing?: boolean; contests?: number } = {}) {
-  const writes: SeasonSlotStartWrite[] = [];
+  const writes: Omit<SeasonSlotStartWrite, 'jobs'>[] = [];
+  const writtenJobs: BackgroundJobType[][] = [];
+  const domainEvents = new RecordingDomainEvents();
   const opened: Array<{ subject: AdminOverrideKey; kind: AdminOverrideKind; note: string }> = [];
   const closed: Array<{ id: string; reason: string; closedValue: AdminOverrideStoredValue | null }> = [];
   // Each lock taken, and how many slot reads came before it: the entry reads under the locks.
@@ -72,7 +77,7 @@ function entry({ slot = target(), standing = false, contests = 3 }: { slot?: Sea
   const service = calledVia(new SeasonSlotStartService({
     seasons: {
       findSlotStartTargets: async () => { reads += 1; return slot === null ? [] : [slot]; },
-      writeSlotStart: async (write) => { writes.push(write); },
+      writeSlotStart: async ({ jobs, ...write }) => { writes.push(write); writtenJobs.push(jobs.map((job) => job.type)); },
       findEventLocks: async () => [eventLocks()],
     },
     sportEvents: { countContests },
@@ -80,9 +85,10 @@ function entry({ slot = target(), standing = false, contests = 3 }: { slot?: Sea
     entries: new AdminOverrideEntries({ overrides, scopeLocks: overrides }),
     scopeLocks: overrides,
     derivations,
+    domainEvents,
     now: () => NOW,
   }), viaAdmin());
-  return { service, writes, opened, closed, locked, derivations, countContests };
+  return { service, writes, writtenJobs, domainEvents, opened, closed, locked, derivations, countContests };
 }
 
 describe('SeasonSlotStartService', () => {
@@ -95,6 +101,19 @@ describe('SeasonSlotStartService', () => {
     expect(opened).toEqual([{ subject: { fact: AdminOverrideFact.SEASON_SLOT_START, subjectId: SLOT_ID }, kind: AdminOverrideKind.FILL, note: ADMIN.note }]);
     expect(derivations.calls).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.SLOTS_RESCHEDULED] }]);
     expect([entered.start, entered.adminOverrideId, entered.consequence.contestCount]).toEqual([timed(TEE_TIME), 'opened', 3]);
+  });
+
+  it('says the slot\'s dates moved with the start it writes, which clears the event pages once it commits, and says nothing when a removal finds the start already that (#3884)', async () => {
+    const entered = entry();
+    await entered.service.enter(SLOT_ID, TEE_TIME, ADMIN);
+    expect(entered.domainEvents.committed).toEqual([{ type: DomainEventType.SEASON_SLOT_DATES_MOVED, seasonSlotIds: [SLOT_ID] }]);
+    expect(entered.writtenJobs).toEqual([[BackgroundJobType.CLEAR_EVENT_PAGES]]);
+
+    const unfilled = entry({ slot: target({ start: null }) });
+    const where = factAt(AdminOverrideFact.SEASON_SLOT_START, { seasonSlotId: SLOT_ID }).where;
+    if (where.subject !== 'SEASON_SLOT') throw new Error('a slot location');
+    await unfilled.service.writeByAdmin(where, null, ADMIN, NOW);
+    expect(unfilled.domainEvents.collected).toEqual([]);
   });
 
   it('takes the Season\'s lock and then the slot\'s event\'s, both before it reads the slot it decides on, so the events sync and a Game\'s placing cannot come between', async () => {

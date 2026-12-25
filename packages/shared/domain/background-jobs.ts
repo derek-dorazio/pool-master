@@ -176,6 +176,8 @@ export const BACKGROUND_JOB_KINDS = {
   [BackgroundJobType.CONTEST_STANDINGS_MOMENT]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: BackgroundJobKind.STATUS,
+  // What the public event pages show was worked out again: their kept copies at the CDN go (#3884).
+  [BackgroundJobType.CLEAR_EVENT_PAGES]: BackgroundJobKind.STATUS,
 } as const satisfies Record<BackgroundJobType, BackgroundJobKind>;
 
 /**
@@ -239,6 +241,7 @@ export const BACKGROUND_JOB_RECORDS_SYNC_RUNS = {
   [BackgroundJobType.CONTEST_STANDINGS_MOMENT]: false,
   [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: false,
   [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: false,
+  [BackgroundJobType.CLEAR_EVENT_PAGES]: false,
 } as const satisfies Record<BackgroundJobType, boolean>;
 
 /**
@@ -318,6 +321,9 @@ export const BACKGROUND_JOB_FINAL_FAILURE = {
   // today, so it queues the event again that day, and the next day's warning tells the same draft.
   [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
   [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+  // A clear that fails for good leaves the pages' copies until they age out, within the hour
+  // `PUBLIC_CACHE_CONTROL` gives them, or the next change's clear goes first (#3884).
+  [BackgroundJobType.CLEAR_EVENT_PAGES]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
   // The MEMBER_JOINED_NOTICES sweep's next-day email lists every join of the day not told at once,
   // so a join whose at-once email failed for good is told the next morning.
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAIL]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,

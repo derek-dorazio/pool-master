@@ -706,7 +706,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
     return [...new Set(slots.flatMap((slot) => (slot.eventSlot === null ? [] : [slot.eventSlot.sportEventId])))].sort();
   }
 
-  async createMany(inputs: readonly SportEventCreate[], written: { ids: readonly string[] }): Promise<SportEvent[]> {
+  async createMany(inputs: readonly SportEventCreate[], written: { ids: readonly string[]; jobs: readonly BackgroundJobRequest[] }): Promise<SportEvent[]> {
     if (inputs.length === 0) return [];
     if (written.ids.length !== inputs.length) throw new Error(`Sport events to create: ${String(inputs.length)}, ids given: ${String(written.ids.length)}.`);
     // The caller names each event's id, so the rows read back can be put back in the order given.
@@ -741,6 +741,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
       // joined statement, so the copy only writes, and only for an event with a link to copy.
       const created = await tx.sportEvent.findMany({ relationLoadStrategy: 'join', where: { id: { in: [...ids] } }, include: CREATED_SPORT_EVENT_INCLUDE });
       await writeEventPlayInLinks(tx, created);
+      if (written.jobs.length > 0) await insertBackgroundJobs(tx, written.jobs);
       return created;
     });
     const rowById = new Map(rows.map((row) => [row.id, row]));
@@ -1016,7 +1017,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
     return { handEntry, eventGrouping: competition.eventGrouping, slotKind: slot.seasonSlot.definition.slotKind, slotName: slot.seasonSlot.definition.name };
   }
 
-  async writeFacts({ sportEventId, values, enterableFacts }: SportEventFactsWrite): Promise<void> {
+  async writeFacts({ sportEventId, values, enterableFacts, jobs }: SportEventFactsWrite): Promise<void> {
     await forgettingReads(ReadMemoKey.sportEvent, async () => {
       await this.prisma.sportEvent.update({
         where: { id: sportEventId },
@@ -1028,6 +1029,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
         select: { id: true },
       });
       await applyAdminOverrideSyncEffects(this.prisma, enterableFacts.overrideEffects, enterableFacts.at);
+      if (jobs.length > 0) await insertBackgroundJobs(this.prisma, jobs);
     });
   }
 

@@ -58,7 +58,6 @@ import { runnableSweep } from '../../support/runnable-sweep';
 import { rowLocksOver } from '../../support/lock-code';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
-import { RecordingCdnInvalidator } from '../../support/recording-cdn-invalidator';
 
 let jobLock: PostgresJobLock;
 
@@ -187,7 +186,7 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
     email,
     appBaseUrl,
     logger,
-    releaseReadiness: createSportEventServices(integrationAdapters(prisma), logger, integrationTiers(prisma), eventLifecycleService, domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, undefined, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), integrationPlayerFieldRows(domainEvents, prisma), integrationEventFieldCache, integrationEventDerivations(prisma), true, integrationBoxScoreScoring(prisma), integrationSlotResettles(prisma), passThroughUnitOfWork, integrationLockTimes(prisma), new RecordingCdnInvalidator()).sportEvents,
+    releaseReadiness: createSportEventServices(integrationAdapters(prisma), logger, integrationTiers(prisma), eventLifecycleService, domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, undefined, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), integrationPlayerFieldRows(domainEvents, prisma), integrationEventFieldCache, integrationEventDerivations(prisma), true, integrationBoxScoreScoring(prisma), integrationSlotResettles(prisma), passThroughUnitOfWork, integrationLockTimes(prisma)).sportEvents,
   });
   // Each clock-driven email on its own sweep and lock, as index.ts wires them: each sweep from its
   // due reads and the job starter only, apart from the handlers above (#3415).

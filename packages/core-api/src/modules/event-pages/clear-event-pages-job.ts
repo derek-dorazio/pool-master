@@ -1,0 +1,74 @@
+/**
+ * The CLEAR_EVENT_PAGES job (#3884): the public event pages' kept copies at the CDN are cleared once
+ * a change they show has committed. Its payload, its request, the domain event handlers that queue
+ * it, and its handler.
+ *
+ * Which changes an event page shows is said once, here: `EventPagesRead` is the list of domain
+ * events the pages read, and each is mapped to this job in the one handler map. A writer raises its
+ * change on a real change and knows nothing of pages; the handler compares nothing again.
+ *
+ * The job is written with the change's unit of work, so a change that commits always has its clear,
+ * and its one dedupe key holds one job waiting at most, so a sync that changes 300 events queues
+ * one. It runs as a fetch with no unit of work open (the call leaves the process) and awaits the
+ * CDN's answer: a refused or lost clear throws, and the runner tries it again. A clear run twice
+ * clears the pages twice and changes nothing else.
+ */
+
+import { z } from 'zod';
+import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import type { CdnInvalidator } from '../../core/cdn-invalidator';
+import { PublicReadPath } from '../../core/public-cache';
+import type { JobRequests } from '../background-jobs/background-job-queue';
+import type { FetchThenWrite } from '../background-jobs/background-job-runner';
+import { DomainEventType } from '../domain-events/domain-event';
+import type { DomainEventHandler } from '../domain-events/domain-event-handler';
+
+export const ClearEventPagesJobPayloadSchema = z.object({});
+type ClearEventPagesJobPayload = z.infer<typeof ClearEventPagesJobPayloadSchema>;
+
+/** The one clear: every page, so its key holds one waiting however many changes asked for it. */
+function clearEventPagesJob(jobs: JobRequests): BackgroundJobRequest {
+  return jobs.request(BackgroundJobType.CLEAR_EVENT_PAGES, {}, { dedupeKey: BackgroundJobType.CLEAR_EVENT_PAGES });
+}
+
+/**
+ * The changes an event page shows (`EventPageService`): its offer's event and slot (an event made,
+ * its name, a slot's dates, whether it started), whether the offer opens now (the event's status, a
+ * slot's status) and when it closes (its lock), and the field an offer's bracket checks read: a
+ * field sync that changed a row, not every field sync.
+ */
+type EventPagesRead =
+  | typeof DomainEventType.SPORT_EVENTS_CREATED
+  | typeof DomainEventType.SPORT_EVENT_DETAILS_CHANGED
+  | typeof DomainEventType.SPORT_EVENT_RESCHEDULED
+  | typeof DomainEventType.SEASON_SLOT_DATES_MOVED
+  | typeof DomainEventType.SPORT_EVENT_STATUS_CHANGED
+  | typeof DomainEventType.SEASON_SLOT_STATUS_CHANGED
+  | typeof DomainEventType.CONTEST_LOCKS_MOVED
+  | typeof DomainEventType.SPORT_EVENT_FIELD_CHANGED;
+
+function clearEventPagesOn<T extends EventPagesRead>(key: string): DomainEventHandler<T> {
+  return { key, queues: [BackgroundJobType.CLEAR_EVENT_PAGES], jobs: (_event, { queue }) => [clearEventPagesJob(queue)] };
+}
+
+/** The handler of each change the pages read, by its event type: what the handler map takes. */
+export const CLEAR_EVENT_PAGES_ON = {
+  [DomainEventType.SPORT_EVENTS_CREATED]: clearEventPagesOn('clear-event-pages-on-events-created'),
+  [DomainEventType.SPORT_EVENT_DETAILS_CHANGED]: clearEventPagesOn('clear-event-pages-on-details-changed'),
+  [DomainEventType.SPORT_EVENT_RESCHEDULED]: clearEventPagesOn('clear-event-pages-on-rescheduled'),
+  [DomainEventType.SEASON_SLOT_DATES_MOVED]: clearEventPagesOn('clear-event-pages-on-slot-dates-moved'),
+  [DomainEventType.SPORT_EVENT_STATUS_CHANGED]: clearEventPagesOn('clear-event-pages-on-event-status'),
+  [DomainEventType.SEASON_SLOT_STATUS_CHANGED]: clearEventPagesOn('clear-event-pages-on-slot-status'),
+  [DomainEventType.CONTEST_LOCKS_MOVED]: clearEventPagesOn('clear-event-pages-on-locks-moved'),
+  [DomainEventType.SPORT_EVENT_FIELD_CHANGED]: clearEventPagesOn('clear-event-pages-on-field-changed'),
+} as const satisfies { [T in EventPagesRead]: DomainEventHandler<T> };
+
+/** The job's handler: one awaited clear of the pages, then nothing to write. */
+export function clearEventPagesJobHandler(cdn: Pick<CdnInvalidator, 'invalidateNow'>): FetchThenWrite<ClearEventPagesJobPayload> {
+  return {
+    fetch: async () => {
+      await cdn.invalidateNow([PublicReadPath.EVENT_PAGES]);
+      return () => Promise.resolve({ changedCount: 1 });
+    },
+  };
+}

@@ -17,8 +17,6 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import type { CdnInvalidator } from '../../core/cdn-invalidator';
-import { PublicReadPath } from '../../core/public-cache';
 import type {
   AdminOverrideRepository,
   ContestConfigTemplateRepository,
@@ -109,6 +107,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 import type { EventFactAdmin, EventFactEntries } from './event-fact-entries';
+import type { SeasonSlotDatesService } from './season-slot-dates-service';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
 import { fedSlotStarts, type FedSlotStart, type FedSlotStarts } from './season-slot-start-service';
@@ -122,7 +121,7 @@ import type { SportEventBracketService } from './sport-event-bracket-service';
 import { dailyRoundSchedule, roundsInSlots, slotRoundSchedule, statedRoundCountOf, statedRoundsFitSlots, type SportEventRoundService } from './sport-event-round-service';
 import type { SportEventTierService } from './sport-event-tier-service';
 import type { RescheduleNoticeGap } from './reschedule-notice-gap';
-import { DISCARD_BACKGROUND_JOB, NO_JOBS_FOR_WRITE, QueuesJobs, type BackgroundJobAnswer } from '../background-jobs';
+import { DISCARD_BACKGROUND_JOB, NO_JOBS_FOR_WRITE, QueuesJobs, combineJobsForWrite, type BackgroundJobAnswer } from '../background-jobs';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 
 /**
@@ -457,7 +456,9 @@ export interface SportEventServiceDeps {
    */
   scopeLocks: Pick<ScopeLocks, 'lockEach' | 'lock'>;
   /** A root admin's edit of an event's own name and venue, through their one entry (#3285). */
-  eventFacts: Pick<EventFactEntries, 'enter' | 'nameSourceOf'>;
+  eventFacts: Pick<EventFactEntries, 'enter' | 'nameSourceOf' | 'writeFedFacts'>;
+  /** The sync's one writer of Season slots' dates, with the event slots and windows beside them (#3884). */
+  slotDates: Pick<SeasonSlotDatesService, 'record'>;
   /**
    * The standing overrides the events sync meets: the events' own name and venue (#3285), and the
    * root admins' start fills of the Season's slots, read under the Season's lock (#3498).
@@ -478,7 +479,7 @@ export interface SportEventServiceDeps {
   /** The contest types each event's sport league offers: its active templates' (#2020). */
   templates: Pick<ContestConfigTemplateRepository, 'findOfferedContestTypes'>;
   /** The Season slot a test event is made on (#2004). */
-  seasons: Pick<SportLeagueSeasonRepository, 'findSlotsByIds' | 'findSyncSlots' | 'findTestSyncSlots' | 'findSlotNamePatterns' | 'findPlayedSessions' | 'findScoredFormats' | 'linkNameMatchedSlots' | 'recordSyncedSlots' | 'findSlotStartTargets'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'findSlotsByIds' | 'findSyncSlots' | 'findTestSyncSlots' | 'findSlotNamePatterns' | 'findPlayedSessions' | 'findScoredFormats' | 'linkNameMatchedSlots' | 'findSlotStartTargets'>;
   rounds: SportEventRoundService;
   tiers: SportEventTierService;
   bracket: Pick<SportEventBracketService, 'releaseBlockers'>;
@@ -489,8 +490,6 @@ export interface SportEventServiceDeps {
   contests: Pick<ContestRepository, 'recheckReminders'>;
   /** Whether members were told of a synced event's move recently, so the feed's next one waits (#1735). */
   rescheduleNotices: Pick<RescheduleNoticeGap, 'toldRecently' | 'lastToldStarts'>;
-  /** The app's one CDN invalidator: a new edition can be what an event page offers, so its write clears the public event pages. */
-  cdn: CdnInvalidator;
   /** What follows each results, field or game change it writes (#1946): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect'>;
   logger?: FastifyBaseLogger;
@@ -859,7 +858,7 @@ export class SportEventService {
       editionsWritten.forEach(({ event }, index) => {
         if ((editionSlotIds[index] ?? []).some((seasonSlotId) => datedSlotIds.has(seasonSlotId))) rescheduledEvents.add(event.id);
       });
-      await this.deps.seasons.recordSyncedSlots({
+      await this.deps.slotDates.record({
         eventSlots,
         slotDates: slotDatesWritten,
         confirmedWindows: [...confirmedWindows],
@@ -1205,7 +1204,7 @@ export class SportEventService {
     const values: SportEventFactValues = Object.fromEntries(decided.flatMap(({ column, writes }) => (writes === null ? [] : [[column, writes] as const])));
     const effects = decided.flatMap(({ outcome }) => (outcome.effect === null ? [] : [outcome.effect]));
     if (Object.keys(values).length > 0 || effects.length > 0) {
-      await this.deps.sportEvents.writeFacts({ sportEventId: event.id, values, enterableFacts: { source: { kind: 'FEED', providerCode }, at: this.now(), overrideEffects: effects } });
+      await this.deps.eventFacts.writeFedFacts(event.id, values, { source: { kind: 'FEED', providerCode }, at: this.now(), overrideEffects: effects });
     }
     const flags = decided.flatMap(({ override, outcome }) => (override === null || outcome.flag === null ? [] : [{ overrideId: override.id, flag: outcome.flag }]));
     if (flags.length > 0) await this.deps.findings.raiseOverrideFlags({ sportLeagueId: event.sportLeagueId, sportEventId: event.id, flags });
@@ -1313,7 +1312,13 @@ export class SportEventService {
     const told = shiftMs !== 0
       ? await this.deps.lifecycle.sportEventRescheduledJobs({ id: sportEventId, startDate, status }, { membersToldRecently: options.membersToldRecently })
       : NO_JOBS_FOR_WRITE;
-    const written = told;
+    // The name its competition or slot gives it, written here rather than through its facts' entry,
+    // is one of its details too (#3884): the sync sends it only when it changed (`changed` above),
+    // and the admin's name goes through the entry, so a name here is a new one.
+    const renamed = updates.name !== undefined
+      ? await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_DETAILS_CHANGED, sportEventId })
+      : NO_JOBS_FOR_WRITE;
+    const written = combineJobsForWrite(told, renamed);
     // The event and its jobs are one write; the rounds and reminders follow it, not in its
     // transaction: a failure after it leaves the rounds behind the event's new dates. The round
     // writes only reject a round the event lacks, and they read the event's rounds first, so in
@@ -1607,10 +1612,10 @@ export class SportEventService {
     if (editions.length === 0) return [];
     // Each new event's slots and Games lock once its creator derives it (`EventWrite.EVENT_CREATED`, #3078, #3111).
     const ids = editions.map(() => randomUUID());
-    const events = await this.deps.sportEvents.createMany(editions.map((edition) => edition.event), { ids });
-    // A new edition can be the one an event page offers, whichever write made it (a sync or a
-    // document load): the public event pages are cleared once its unit of work commits (#1181, #3874).
-    this.deps.cdn.invalidate([PublicReadPath.EVENT_PAGES]);
+    // What follows new events (an event page can offer one, #3874) is written with them (#3884).
+    const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENTS_CREATED, sportEventIds: ids });
+    const events = await this.deps.sportEvents.createMany(editions.map((edition) => edition.event), { ids, jobs: followUps.jobs });
+    followUps.queued();
     // Each event's rounds are played in its slots, read back in play order (#2006): one read for them all.
     const slotsByEvent = await this.deps.sportEvents.findSlots(events.map((event) => event.id));
     const schedules = events.map((event, index) => ({

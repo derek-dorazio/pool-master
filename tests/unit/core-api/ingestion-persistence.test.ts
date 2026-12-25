@@ -19,8 +19,6 @@ import { buildAdapters } from '../../../packages/core-api/src/composition/adapte
 import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import type { SportEventParticipantView } from '@poolmaster/shared/db';
-import { PublicReadPath } from '../../../packages/core-api/src/core/public-cache';
-import { RecordingCdnInvalidator } from '../../support/recording-cdn-invalidator';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { z } from 'zod';
 import { expectDefined } from '../../support/expect-defined';
@@ -352,15 +350,6 @@ describe('IngestionPersistence', () => {
       expect(await readsAfresh(fieldCache)).toBe(true);
     });
 
-    it('clears the public event pages at the CDN once sync writes a field, since a loaded field can open an offer (#1181)', async () => {
-      const cdn = new RecordingCdnInvalidator();
-      const prisma = syncedEvent(jest.fn().mockResolvedValue([{ id: 'sport-event-participant-1', participantId: 'participant-1' }]));
-
-      await persistenceOver(prisma, testDomainEvents(), () => new Date(), fakeLogger(), undefined, cdn).persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
-
-      expect(cdn.calls).toEqual([[PublicReadPath.EVENT_PAGES]]);
-    });
-
     it('writes the whole feed\'s field and hands its games sync every feed game for an event of a feed-fielded competition, though its matchday slots are placed by date window (#2241)', async () => {
       const createField = jest.fn().mockResolvedValue([{ id: 'sport-event-participant-1', participantId: 'participant-1' }]);
       const domainEvents = new RecordingDomainEvents();
@@ -462,8 +451,9 @@ describe('IngestionPersistence', () => {
 
     await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
+    // The changed row is one an event page's offer reads: its clear rides in the field's write (#3884).
     expect(prisma.backgroundJob.createMany.mock.calls.map(([{ data }]) => data.map((job) => job.type))).toEqual([
-      [BackgroundJobType.VALUE_SYNCED_FIELD],
+      [BackgroundJobType.VALUE_SYNCED_FIELD, BackgroundJobType.CLEAR_EVENT_PAGES],
       [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS],
     ]);
     expect(prisma.sportEvent.updateMany).toHaveBeenCalledWith({ where: { id: { in: ['sport-event-1'] } }, data: { resultsVersion: { increment: 1 } } });
@@ -709,7 +699,7 @@ describe('IngestionPersistence: a Season\'s team list from the league\'s teams',
   }
 
   const persistence = (prisma: ReturnType<typeof seasonPrisma>, findings = { checkEventParticipantsOfProvider: jest.fn(), raiseOfProvider: jest.fn(async (_provider: ProviderRowRef, _rows: readonly unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (_provider: ProviderRowRef, _input: unknown) => 0), raiseOverrideFlags: jest.fn(async (..._input: unknown[]) => undefined), resolveOfClosedOverrides: jest.fn(async (..._input: unknown[]) => 0) }) =>
-    persistenceOver(prisma, testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings);
+    persistenceOver(prisma, testDomainEvents(), () => new Date(), undefined, undefined, findings);
 
   it('writes each team as the league\'s participant and gives it its Season row in its conference, with a CREATED change row for that row, raises a code the league has no row for, and settles the unmapped finding of a code it placed', async () => {
     const prisma = seasonPrisma('TEAM');

@@ -34,10 +34,8 @@ import type {
 import type { SyncWriteDetailRow, SyncWriteDiagnostics } from '../core/sync-write-diagnostics';
 import { emptySyncWriteDiagnostics, summarizeSyncWriteRows } from '../core/sync-write-diagnostics';
 import type { EventFieldCache } from '../../events/event-field-cache';
-import type { CdnInvalidator } from '../../../core/cdn-invalidator';
-import type { JobsForWrite } from '../../background-jobs/background-job-queue';
+import { combineJobsForWrite, type JobsForWrite } from '../../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../../domain-events';
-import { PublicReadPath } from '../../../core/public-cache';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import { seasonTeamIdsOfGames, writeSeasonTeams, type SeasonTeamPorts, type SeasonTeamWrite } from './season-teams';
 import { writePlayerFieldRows, type PlayerFieldRowPorts } from './player-field-rows';
@@ -70,9 +68,9 @@ interface PersistenceDiagnosticsResult<T> {
 export class IngestionPersistence {
   /**
    * `fieldCache`: the event fields this container read lately, an event's forgotten once its field
-   * is written (#1163). `cdn`: clears the public event pages once a field is written, since a
-   * loaded field is what turns an offer from NOT_YET to OPEN (#1181). `domainEvents`: what follows
-   * a field sync, written with the field (#1946): the event's games and then its tiers and prices
+   * is written (#1163). `domainEvents`: what follows a field sync, written with the field (#1946):
+   * the public event pages cleared, since a loaded field is what turns an offer from NOT_YET to
+   * OPEN (#1181, #3884), the event's games and then its tiers and prices
    * (#1952), and, when a row changed, the event's contests' stored leaderboards computed again
    * (#1435, #1466).
    */
@@ -82,7 +80,6 @@ export class IngestionPersistence {
     private readonly now: Clock,
     private readonly logger?: FastifyBaseLogger,
     private readonly fieldCache?: Pick<EventFieldCache, 'forget'>,
-    private readonly cdn?: CdnInvalidator,
     /**
      * A released rest-of-phase event's teams with no game left in its slots are a finding (#2223),
      * and so is a team's conference or division code the league has no row for (#2052).
@@ -378,7 +375,6 @@ export class IngestionPersistence {
       }
     } finally {
       this.fieldCache?.forget(persistedEvent.id);
-      this.cdn?.invalidate([PublicReadPath.EVENT_PAGES]);
     }
     followUps.queued();
 
@@ -486,13 +482,16 @@ export class IngestionPersistence {
     const enterableFacts = { source: { kind: 'FEED', providerCode: detail.providerCode }, at: this.now(), overrideEffects: overrides.effects } as const;
     let createdIdByParticipantId: ReadonlyMap<string, string>;
     if (toCreate.length > 0 || toUpdate.length > 0 || unlisted.length > 0) {
+      // A changed field is one an event page's offer reads (#3884), said with the write it rides in.
+      const changed = await this.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_FIELD_CHANGED, sportEventId });
       createdIdByParticipantId = await this.ports.sportEventParticipants.writeFedField({
         sportEventId,
         enterableFacts,
         created: toCreate.map((plan) => ({ participantId: plan.participantId, values: plan.data })),
         updated: toUpdate.map((plan) => ({ id: (plan.existing as FedFieldRow).id, values: plan.data })),
         withdrawn: unlisted,
-      }, followUps.jobs);
+      }, combineJobsForWrite(followUps, changed).jobs);
+      changed.queued();
       // The field changed, so the event's boards read a new version of its results (#1466, #3113).
       await this.eventResults.record([], [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
     } else {

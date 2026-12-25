@@ -294,6 +294,8 @@ export interface SportEventFactsWrite {
   sportEventId: string;
   values: SportEventFactValues;
   enterableFacts: EnterableFactsWrite;
+  /** What follows the facts changing (#3884), written with them. */
+  jobs: readonly BackgroundJobRequest[];
 }
 
 /**
@@ -553,9 +555,10 @@ export interface SportEventRepository {
    * provider names by an id of its own) also gets its id at every other provider some sync of its
    * league reads that names our own keys (`Provider.namesOurKeys`, #3288): the event's own id, so
    * that provider's documents can name it the moment it exists. An event with no ref is one of a
-   * Season's slate, read by its Season's id at every provider (#2338), and gets none.
+   * Season's slate, read by its Season's id at every provider (#2338), and gets none. `jobs`, what
+   * follows the events being made (#3884), are written in the same transaction.
    */
-  createMany(inputs: readonly SportEventCreate[], written: { ids: readonly string[] }): Promise<SportEvent[]>;
+  createMany(inputs: readonly SportEventCreate[], written: { ids: readonly string[]; jobs: readonly BackgroundJobRequest[] }): Promise<SportEvent[]>;
   /**
    * `jobs`, when given, are written in the same transaction as the edit, such as a moved start's
    * "event changed" email jobs (#1464): an edit that fails queues nothing.
@@ -1763,9 +1766,9 @@ export interface SportLeagueSeasonRepository {
   /**
    * A root admin's date window for a Season slot (#2149): its three columns written together, as the
    * database check holds them. Its locks follow in the writer's unit of work (#3111). The next
-   * events sync places by it.
+   * events sync places by it. `jobs`, what follows the slot's dates moving (#3884), are written with it.
    */
-  setSlotWindow(seasonSlotId: string, window: SlotWindow): Promise<void>;
+  setSlotWindow(seasonSlotId: string, window: SlotWindow, jobs: readonly BackgroundJobRequest[]): Promise<void>;
   /**
    * The Season slots as a root admin's start entry reads them (#3498): each with its league, Season,
    * start and end, status, event and whether a Game is placed on it. Slots not found are left out.
@@ -1802,6 +1805,8 @@ export interface SeasonSlotStartWrite {
   seasonSlotId: string;
   start: StartWithPrecision | null;
   end: StartWithPrecision | null;
+  /** What follows the slot's dates moving (#3884), written with them. */
+  jobs: readonly BackgroundJobRequest[];
 }
 
 /**
@@ -1950,6 +1955,8 @@ export interface SyncedSlotsRecord {
    * same transaction: a fill a timed start replaced or agreed with closes. None where no fill stood.
    */
   startFills: { at: Date; effects: readonly AdminOverrideSyncEffect[] };
+  /** What follows the slots' dates moving (#3884), written in the same transaction. */
+  jobs: readonly BackgroundJobRequest[];
 }
 
 /** What adding a test slot did: the slot, or why there is none. */

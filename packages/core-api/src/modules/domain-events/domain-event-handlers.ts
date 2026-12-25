@@ -46,17 +46,20 @@ import { tellMemberJoinedHandler } from '../notifications/member-joined-job';
 import { welcomeJoinerHandler } from '../leagues/join-welcome-job';
 import { resettleCorrectedSlotHandler } from '../events/slot-resettle-job-requests';
 import { syncFieldOfPlaceableMatchesHandler, syncScoresOfLatePlacedGamesHandler } from '../ingestion/event-sync-job-requests';
+import { CLEAR_EVENT_PAGES_ON } from '../event-pages/clear-event-pages-job';
 import { DomainEventType } from './domain-event';
 import type { DomainEventHandlerMap } from './domain-event-handler';
 
 export const DOMAIN_EVENT_HANDLERS = {
   // An event's status takes no contest live: contests go live at their locks (#3078).
+  // An event page shows whether its offers open, which the event's status moves (#3884).
   [DomainEventType.SPORT_EVENT_STATUS_CHANGED]: [
     tellLeaguesEventCancelledHandler,
     // A released event's first slot gets its player tier set (#2030).
     buildPlayerTierSetsOnReleaseHandler,
+    CLEAR_EVENT_PAGES_ON.SPORT_EVENT_STATUS_CHANGED,
   ],
-  [DomainEventType.SPORT_EVENT_RESCHEDULED]: [tellLeaguesEventRescheduledHandler],
+  [DomainEventType.SPORT_EVENT_RESCHEDULED]: [tellLeaguesEventRescheduledHandler, CLEAR_EVENT_PAGES_ON.SPORT_EVENT_RESCHEDULED],
   // A results write can finish a round: its live contests hear their standings (#2849). Its boards
   // need nothing: the event's results version moved, so their next read computes them (#3114).
   [DomainEventType.SPORT_EVENT_RESULTS_CHANGED]: [tellLiveStandingsOnResultsChangedHandler],
@@ -83,6 +86,7 @@ export const DOMAIN_EVENT_HANDLERS = {
     crownContestCupsHandler,
     timeOpenedContestGoLiveHandler,
   ],
+  // A field an offer's bracket checks read was written: the event pages are cleared (#3884).
   [DomainEventType.SPORT_EVENT_FIELD_SYNCED]: [valueSyncedFieldHandler],
   [DomainEventType.PARTICIPANT_PROVIDER_MAPPED]: [resolveMappedParticipantFindingsHandler],
   // A postponed or moved Game voids the picks on it (#2016); its locks are derived by its writer (#3111).
@@ -96,9 +100,11 @@ export const DOMAIN_EVENT_HANDLERS = {
   // Its event and its Season competition (#2158) follow in the writer's unit of work (#3111). A
   // finished slot can crown the cups that cover it (#2036). A championship year closes after its
   // settle date, by the hourly year check (#2666), never on an event.
-  [DomainEventType.SEASON_SLOT_STATUS_CHANGED]: [settleFinishedSlotContestsHandler, rateLeagueOnSlotCompletedHandler, crownSlotCupsHandler],
+  // An event page shows whether its slot has started (#3884).
+  [DomainEventType.SEASON_SLOT_STATUS_CHANGED]: [settleFinishedSlotContestsHandler, rateLeagueOnSlotCompletedHandler, crownSlotCupsHandler, CLEAR_EVENT_PAGES_ON.SEASON_SLOT_STATUS_CHANGED],
   // Locks set or moved: contests go live and are reminded by them (#3078).
-  [DomainEventType.CONTEST_LOCKS_MOVED]: [timeMovedLocksGoLiveHandler, recheckRemindersOnLocksMovedHandler, tellContestsLockMovedHandler],
+  // ...and an event page's offer closes at its lock (#3884).
+  [DomainEventType.CONTEST_LOCKS_MOVED]: [timeMovedLocksGoLiveHandler, recheckRemindersOnLocksMovedHandler, tellContestsLockMovedHandler, CLEAR_EVENT_PAGES_ON.CONTEST_LOCKS_MOVED],
   // A Game's new box score rescores its players' composites (#2027).
   // Scores of a completed slot's Games, and a player field built, rate the league's players again
   // (#2028); scores a running contest reads move its event's results version (#2681, #3113).
@@ -127,4 +133,10 @@ export const DOMAIN_EVENT_HANDLERS = {
   // A join's commissioners hear of it at once, if it is one of the day's first three (#3446).
   // ...and a joiner by a league invitation is sent its welcome (#3646).
   [DomainEventType.LEAGUE_MEMBER_JOINED]: [tellMemberJoinedHandler, welcomeJoinerHandler],
+  // New events, an event's name, a slot's dates, a synced field's changed rows: what an event page
+  // shows of its offers. Its kept copies at the CDN are cleared once the change commits (#3884).
+  [DomainEventType.SPORT_EVENTS_CREATED]: [CLEAR_EVENT_PAGES_ON.SPORT_EVENTS_CREATED],
+  [DomainEventType.SPORT_EVENT_DETAILS_CHANGED]: [CLEAR_EVENT_PAGES_ON.SPORT_EVENT_DETAILS_CHANGED],
+  [DomainEventType.SEASON_SLOT_DATES_MOVED]: [CLEAR_EVENT_PAGES_ON.SEASON_SLOT_DATES_MOVED],
+  [DomainEventType.SPORT_EVENT_FIELD_CHANGED]: [CLEAR_EVENT_PAGES_ON.SPORT_EVENT_FIELD_CHANGED],
 } as const satisfies DomainEventHandlerMap;

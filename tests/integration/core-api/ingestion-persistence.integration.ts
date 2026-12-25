@@ -472,7 +472,7 @@ describe('IngestionPersistence', () => {
       const prisma = getPrisma();
       const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
       const findings = integrationSyncFindings(getAppPrisma(), providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]));
-      const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaFieldSyncUnit);
+      const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, findings), viaFieldSyncUnit);
       const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId, name: 'Bowl Games', startDate: new Date('2026-12-20T12:00:00.000Z') });
       await prisma.sportEvent.update({ where: { id: event.id }, data: { status: 'DRAFT' } });
       const { sportLeagueProviderMappingId } = await prisma.sportEventProviderMapping.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueProviderMappingId: true } });
@@ -867,7 +867,7 @@ describe('IngestionPersistence', () => {
       const prisma = getPrisma();
       const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
       const findings = integrationSyncFindings(getAppPrisma(), providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]));
-      const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaFieldSyncUnit);
+      const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, findings), viaFieldSyncUnit);
       const golfers = Array.from({ length: count }, (_, index) => `ingestion-${externalId}-${String(index)}`);
       const unranked = rankedFieldDetail(externalId, golfers.map((golfer) => rankedGolfer(golfer)));
       await linkedProviderEvent(prisma, { providerCode: unranked.providerCode, externalId, name: ownEventName(unranked), startDate: unranked.startDate });
@@ -929,7 +929,7 @@ describe('IngestionPersistence', () => {
       const prisma = getPrisma();
       const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
       const findings = integrationSyncFindings(getAppPrisma(), providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]));
-      const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaFieldSyncUnit);
+      const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, findings), viaFieldSyncUnit);
       const golfer = `ingestion-${externalId}-0`;
       const detail = rankedFieldDetail(externalId, [rankedGolfer(golfer)]);
       await linkedProviderEvent(prisma, { providerCode: detail.providerCode, externalId, name: ownEventName(detail), startDate: detail.startDate });
@@ -1011,7 +1011,7 @@ describe('IngestionPersistence', () => {
       const prisma = getPrisma();
       const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
       const findings = integrationSyncFindings(getAppPrisma(), providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]));
-      const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaFieldSyncUnit);
+      const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, findings), viaFieldSyncUnit);
       const names = Array.from({ length: golfers }, (_, index) => `ingestion-${externalId}-${String(index)}`);
       const detail = rankedFieldDetail(externalId, names.map((golfer) => rankedGolfer(golfer)));
       await linkedProviderEvent(prisma, { providerCode: detail.providerCode, externalId, name: ownEventName(detail), startDate: detail.startDate });

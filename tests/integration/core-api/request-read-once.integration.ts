@@ -76,9 +76,10 @@ const TIER_KEYS = ['A', 'B', 'C', 'D', 'E', 'F'];
  * however many contests the event holds.
  */
 const PINNED_TRANSITION_COUNTS: Array<[string, number]> = [
-  // The slot's follow-ups, written with it. Boards read the event's results version, so the
-  // status writes no rebuild of its own (#3114).
-  ['INSERT background_jobs', 1],
+  // The slot's follow-ups, written with it, and the event's status change's, written with that: the
+  // event pages' clear each one queues (#3884), under its one key. Boards read the event's results
+  // version, so the status writes no rebuild of its own (#3114).
+  ['INSERT background_jobs', 2],
   // The answer's consequence (#3300): the contests the slot settles and those that finish with it,
   // and the leagues of each, four bounded counts whatever the slot covers.
   ['SELECT contests', 2],
@@ -583,6 +584,8 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
       { type: 'SETTLE_SLOT_CONTESTS', payload: { seasonSlotId: expect.any(String), sportEventId: eventId, settleAt: expect.any(String) } },
       // The completed slot can be the last one a cup waits on (#2036).
       { type: 'CROWN_DUE_CUPS', payload: { of: 'SEASON_SLOT', sportLeagueId: expect.any(String), seasonSlotId: expect.any(String) } },
+      // The slot's and the event's status moves each queue the event pages' clear, one waiting by its key (#3884).
+      { type: 'CLEAR_EVENT_PAGES', payload: {} },
     ]);
 
     const { statements: jobStatements } = await recordStatements(() => drainBackgroundJobs());
@@ -603,6 +606,8 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
       // The completed slot and the contest gone final each look for a cup due to crown (#2036). No
       // open cup covers the slot, so its run queues no cup's run and leaves no row (#2915).
       { type: 'CROWN_DUE_CUPS', status: 'SUCCEEDED' },
+      // This app's drain runs no CDN clear either, so the event pages' clear waits.
+      { type: 'CLEAR_EVENT_PAGES', status: 'QUEUED' },
     ]);
     await expect(contestEmails(contestId)).resolves.toEqual([{ templateKey: 'CONTEST_RESULTS', recipientUserId: commissionerId }]);
   });

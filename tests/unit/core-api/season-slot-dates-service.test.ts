@@ -4,7 +4,10 @@
  */
 import { expect } from '@jest/globals';
 import type { EventSlotKickoffs, SyncedSlotsRecord } from '@poolmaster/shared/db';
-import { AdminOverrideFact, AdminOverrideKind, SeasonSlotStatus, StartPrecision, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, BackgroundJobType, SeasonSlotStatus, StartPrecision, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
+import { RecordingDomainEvents } from '../../support/recording-domain-events';
+import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { AutoWriteFlag } from '../../../packages/core-api/src/modules/admin-overrides/decide-auto-write';
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 import { SeasonSlotDatesService } from '../../../packages/core-api/src/modules/events/season-slot-dates-service';
@@ -25,10 +28,12 @@ function startFill(seasonSlotId = 'slot-week-14'): StandingAdminOverride {
 }
 
 function serviceOver(slots: EventSlotKickoffs[], fills: StandingAdminOverride[] = []) {
+  const domainEvents = new RecordingDomainEvents();
   const written: SyncedSlotsRecord[] = [];
   const raised: unknown[] = [];
   const resolved: string[][] = [];
-  const service = new SeasonSlotDatesService({
+  // The dates job runs it in the app (#3152); a slot's moved dates queue the event pages' clear.
+  const service = calledVia(new SeasonSlotDatesService({
     seasons: {
       findEventSlotKickoffs: async () => slots,
       recordSyncedSlots: async (record) => { written.push(record); },
@@ -38,32 +43,44 @@ function serviceOver(slots: EventSlotKickoffs[], fills: StandingAdminOverride[] 
       raiseOverrideFlags: async (input) => { raised.push(input); },
       resolveOfClosedOverrides: async (ids) => { resolved.push([...ids]); return ids.length; },
     },
+    domainEvents,
     now: () => at(12),
-  });
-  return { service, written, raised, resolved };
+  }), viaJobHandler);
+  return { service, written, raised, resolved, domainEvents };
 }
 
 
 describe('SeasonSlotDatesService.refreshFromGames', () => {
-  it('moves a slot to its Games\' earliest and latest kickoff when a kickoff moved later, and queues nothing: its event\'s derivation works out its locks and tiebreaker games next (#3111)', async () => {
+  it('moves a slot to its Games\' earliest and latest kickoff when a kickoff moved later, and queues no lock or tiebreaker job: its event\'s derivation works out its locks and tiebreaker games next (#3111)', async () => {
     const { service, written } = serviceOver([slot({ kickoffs: [timed(20), null, timed(23)] })]);
 
     await expect(service.refreshFromGames(['event-week-14'])).resolves.toEqual({ changedCount: 1 });
     expect(written.map((record) => record.slotDates)).toEqual([[{ seasonSlotId: 'slot-week-14', startsAt: at(20), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at(23), endsAtPrecision: StartPrecision.DATE_TIME }]]);
   });
 
-  it('moves a slot\'s posted start later with its earliest kickoff though that start has passed, the feed\'s start being honest, and queues nothing for its lock, which its event\'s derivation works out next (#3078, #3111)', async () => {
+  it('moves a slot\'s posted start later with its earliest kickoff though that start has passed, the feed\'s start being honest, and queues no job for its lock, which its event\'s derivation works out next (#3078, #3111)', async () => {
     const { service, written } = serviceOver([slot({ kickoffs: [timed(20), timed(23)] })]);
 
     await expect(service.refreshFromGames(['event-week-14'])).resolves.toEqual({ changedCount: 1 });
     expect(written.map((record) => record.slotDates)).toEqual([[{ seasonSlotId: 'slot-week-14', startsAt: at(20), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at(23), endsAtPrecision: StartPrecision.DATE_TIME }]]);
   });
 
-  it('moves a slot whose kickoff came earlier, queueing nothing: its event\'s derivation refreshes its tiebreakers and locks next (#3111)', async () => {
+  it('moves a slot whose kickoff came earlier, queueing no lock or tiebreaker job: its event\'s derivation refreshes its tiebreakers and locks next (#3111)', async () => {
     const { service, written } = serviceOver([slot({ kickoffs: [timed(16), timed(21)] })]);
 
     await expect(service.refreshFromGames(['event-week-14'])).resolves.toEqual({ changedCount: 1 });
     expect(written.map((record) => record.slotDates)).toEqual([[{ seasonSlotId: 'slot-week-14', startsAt: at(16), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at(21), endsAtPrecision: StartPrecision.DATE_TIME }]]);
+  });
+
+  it('says the moved slots\' dates moved, once for the write, with the event pages\' clear written beside the dates, and says nothing when no slot moved (#3884)', async () => {
+    const moved = serviceOver([slot({ kickoffs: [timed(20), timed(23)] }), slot({ seasonSlotId: 'slot-week-15', kickoffs: [timed(16), timed(19)] })]);
+    await moved.service.refreshFromGames(['event-week-14']);
+    expect(moved.domainEvents.committed).toEqual([{ type: DomainEventType.SEASON_SLOT_DATES_MOVED, seasonSlotIds: ['slot-week-14', 'slot-week-15'] }]);
+    expect(moved.written.map((record) => record.jobs.map((job) => job.type))).toEqual([[BackgroundJobType.CLEAR_EVENT_PAGES]]);
+
+    const unmoved = serviceOver([slot()]);
+    await unmoved.service.refreshFromGames(['event-week-14']);
+    expect(unmoved.domainEvents.collected).toEqual([]);
   });
 
   it('writes nothing when every slot already has its Games\' dates, has no kickoff yet, or is completed', async () => {
@@ -77,7 +94,7 @@ describe('SeasonSlotDatesService.refreshFromGames', () => {
     expect(written).toEqual([]);
   });
 
-  it('dates a slot that had no dates yet from its first placed Game, queueing nothing either', async () => {
+  it('dates a slot that had no dates yet from its first placed Game, queueing no lock or tiebreaker job either', async () => {
     const { service, written } = serviceOver([slot({ startsAt: null, startsAtPrecision: null, endsAt: null, endsAtPrecision: null, kickoffs: [timed(18)] })]);
 
     await expect(service.refreshFromGames(['event-week-14'])).resolves.toEqual({ changedCount: 1 });
