@@ -4,7 +4,7 @@
  * sweep and the event read alike; each check carries the value it was judged on, so a held
  * release can say what held it and the log can show it later.
  */
-import { type CompetitionFormat, ReleaseCheckHold, ReleaseCheckKey, SeasonSlotStatus, SlotPairing, type StartPrecision } from '@poolmaster/contract';
+import { type CompetitionFormat, ReleaseCheckHold, ReleaseCheckKey, SeasonSlotStatus, type StartPrecision } from '@poolmaster/contract';
 import { isSeasonSlotDue, seasonSlotDueAt, type SeasonSlotStartTiming, type SlotEventTiming } from './sport-event-status';
 
 /**
@@ -24,17 +24,6 @@ export type WindowedReleaseCheckKey = typeof ReleaseCheckKey.SEATS_FILLED;
 /** Which releases a failing check of this key holds, for every key but the seats check, whose hold depends on the window. */
 export function releaseCheckHoldOf(key: Exclude<ReleaseCheckKey, WindowedReleaseCheckKey>): ReleaseCheckHold {
   return AUTOMATIC_RELEASE_ONLY_CHECKS.has(key) ? ReleaseCheckHold.AUTOMATIC_RELEASE : ReleaseCheckHold.EVERY_RELEASE;
-}
-
-/** Whether a slot paired this way needs its field's seeds (#2049): a reseeded slot pairs its winners by seed. */
-const PAIRING_NEEDS_SEEDS: Readonly<Record<SlotPairing, boolean>> = {
-  [SlotPairing.FIXED]: false,
-  [SlotPairing.RESEEDED]: true,
-};
-
-/** Whether a slot pairing needs seeds to be set before release. */
-export function pairingNeedsSeeds(pairing: SlotPairing): boolean {
-  return PAIRING_NEEDS_SEEDS[pairing];
 }
 
 /**
