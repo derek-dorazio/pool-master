@@ -111,7 +111,17 @@ import { testDomainEvents } from '../../support/domain-events';
 import { stubInstance } from '../../support/stub-instance';
 import { instanceOf, codeOf } from '../../support/narrow';
 import { gamesOnEverySlot } from '../../support/event-games';
-import { gamesCovered } from '../../../packages/core-api/src/modules/contest-management/event-games';
+import type { EventGames, SlotGameCounts } from '../../../packages/core-api/src/modules/contest-management/event-games';
+
+/** What the reader's answer holds over the slot definitions a contest covers (every one for null), each counted once. */
+function countedOver(eventGames: EventGames | undefined, coverage: { slotDefinitionIds: readonly string[] } | null) {
+  const slots = [...(eventGames?.bySlotDefinition ?? new Map<string, SlotGameCounts>()).entries()].filter(([slotDefinitionId]) => coverage === null || coverage.slotDefinitionIds.includes(slotDefinitionId)).map(([, counts]) => counts);
+  return {
+    games: slots.reduce((sum, counts) => sum + counts.games, 0),
+    undecidedOpeningRound: eventGames?.undecidedOpeningRound ?? 0,
+    withoutSpread: slots.reduce((sum, counts) => sum + counts.withoutSpread, 0),
+  };
+}
 
 /** Events with no bracket seats, as the contest reader reads them all at once. */
 const NO_EVENT_SEATS = { ...NO_BRACKET_SEATS.seats, findForEvents: async () => new Map() };
@@ -3972,7 +3982,7 @@ describe('createContestSportEventReader field, game and price reads', () => {
 
     await expect(reader.countEventGames([])).resolves.toEqual(new Map());
     const counts = await reader.countEventGames([EVENT]);
-    expect(gamesCovered(expectDefined(counts.get(EVENT)), null)).toEqual({ games: 0, undecidedOpeningRound: 0, withoutSpread: 0 });
+    expect(counts.get(EVENT)).toEqual({ bySlotDefinition: new Map(), undecidedOpeningRound: 0 });
   });
 
   it('times a squares cutoff by its Game\'s kickoff from the event\'s games, and a first-covered-game cutoff by the event without reading games (#3738)', async () => {
@@ -3998,7 +4008,7 @@ describe('createContestSportEventReader field, game and price reads', () => {
     const reader = readerOver({ games });
     const everyRound = { slotDefinitionIds: games.map((game) => game.slot.slotDefinitionId) };
 
-    await expect(reader.countEventGames([EVENT]).then((counts) => gamesCovered(expectDefined(counts.get(EVENT)), everyRound).withoutSpread)).resolves.toBe(1);
+    await expect(reader.countEventGames([EVENT]).then((counts) => countedOver(counts.get(EVENT), everyRound).withoutSpread)).resolves.toBe(1);
     // The open two locked at one moment are offered by round; the one with no lock is not.
     await expect(reader.findSquaresGameChoices(EVENT, new Date('2026-01-01T00:00:00.000Z')).then((choices) => choices.map(({ game }) => game.id))).resolves.toEqual(['g1-g1', 'g2-g1']);
   });
@@ -4055,8 +4065,8 @@ describe('createContestSportEventReader knockout reads over a tournament with gr
     const matchday1 = { slotDefinitionIds: [weekRoundSlot(1).slotDefinitionId] };
     const final = { slotDefinitionIds: [roundSlot(SlotKind.FINAL).slotDefinitionId] };
 
-    await expect(reader.countEventGames([EVENT]).then((counts) => gamesCovered(expectDefined(counts.get(EVENT)), matchday1))).resolves.toMatchObject({ games: 1, undecidedOpeningRound: 0, withoutSpread: 1 });
-    await expect(reader.countEventGames([EVENT]).then((counts) => gamesCovered(expectDefined(counts.get(EVENT)), final))).resolves.toMatchObject({ games: 1, undecidedOpeningRound: 0 });
+    await expect(reader.countEventGames([EVENT]).then((counts) => countedOver(counts.get(EVENT), matchday1))).resolves.toMatchObject({ games: 1, undecidedOpeningRound: 0, withoutSpread: 1 });
+    await expect(reader.countEventGames([EVENT]).then((counts) => countedOver(counts.get(EVENT), final))).resolves.toMatchObject({ games: 1, undecidedOpeningRound: 0 });
   });
 
   it('judges a placed knockout from its games alone, without reading the rounds, and fills it in as a bracket with the group and third-place games left out', async () => {
@@ -4177,7 +4187,7 @@ describe('createContestSportEventReader event and game counts', () => {
     const reader = readerOn(store);
     const everyRound = { slotDefinitionIds: (await store.matchRepo().findBySportEvent(event.id)).map((match) => match.slot.slotDefinitionId) };
 
-    await expect(reader.countEventGames([event.id]).then((counts) => gamesCovered(expectDefined(counts.get(event.id)), everyRound))).resolves.toEqual({ games: 3, undecidedOpeningRound: 1, withoutSpread: 3 });
+    await expect(reader.countEventGames([event.id]).then((counts) => countedOver(counts.get(event.id), everyRound))).resolves.toEqual({ games: 3, undecidedOpeningRound: 1, withoutSpread: 3 });
   });
 });
 

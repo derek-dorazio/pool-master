@@ -34,12 +34,12 @@ export interface EventGames {
 }
 
 /** What a contest covering `coverage` counts of the event's games. */
-export interface EventGameCounts extends SlotGameCounts {
+interface EventGameCounts extends SlotGameCounts {
   undecidedOpeningRound: number;
 }
 
 /** The event's games a contest covers (#2241): those of its covered slot definitions, or every game for a null coverage. */
-export function gamesCovered(eventGames: EventGames, coverage: ContestRoundCoverage | null): EventGameCounts {
+function gamesCovered(eventGames: EventGames, coverage: ContestRoundCoverage | null): EventGameCounts {
   const counted = coverage === null
     ? [...eventGames.bySlotDefinition.values()]
     : [...new Set(coverage.slotDefinitionIds)].flatMap((slotDefinitionId) => {
