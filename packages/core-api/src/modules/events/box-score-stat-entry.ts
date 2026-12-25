@@ -74,7 +74,7 @@ export class BoxScoreStatEntry {
    * contests of a closed championship year. Answers the player's line as stored after, and what the
    * entry did to a settled slot (null where it reached none).
    */
-  async enter(place: Omit<PlayerStatPlace, 'stat'>, stats: ReadonlyArray<{ stat: SportStat; value: number }>, admin: { userId: string; note: string | null }): Promise<{ entry: SettledResultEntryConsequence | null; stats: PlayerStatValue[] }> {
+  async enter(place: Omit<PlayerStatPlace, 'stat'>, stats: ReadonlyArray<{ stat: SportStat; value: number }>, admin: { userId: string; note: string | null }): Promise<{ entry: SettledResultEntryConsequence; stats: PlayerStatValue[] }> {
     const { sportEventId, gameId, participantId } = place;
     if (new Set(stats.map((each) => each.stat)).size !== stats.length) {
       throw new SportEventError('The stats name one stat twice; name each stat once.', 'BAD_REQUEST', 400);

@@ -292,7 +292,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       summary: 'Update a sport event\'s field',
       description: 'Patches field rows, their manual prices and their moves into another tier, all or none. Root admin only. A row\'s status is not set here: setEventParticipantStatus moves it, one row at a time, and answers what the move does (#3300); a save that sends it is refused with 400. 409 SPORT_EVENT_TIERS_LOCKED when a released event\'s price or tier would change: its tiers and prices are locked. '
         + '409 SPORT_EVENT_SEEDS_LOCKED when a released bracket event\'s seed would change: the upset bonus reads the seeds as they stood at release. '
-        + 'On a synced event a ranking, seed or odds entered is a root admin\'s fill (#3286): an AdminOverride on the row records it, and the feed\'s first value replaces it. It needs a note (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one); 409 FIELD_ROW_VALUE_FROM_FEED when the feed states the value; 409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR for an empty value (remove the override instead). '
+        + 'On every event, test events included (#3870), a ranking, seed or odds entered is a root admin\'s fill (#3286): an AdminOverride on the row records it, and the feed\'s first value replaces it. It needs a note (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one); 409 FIELD_ROW_VALUE_FROM_FEED when the feed states the value; 409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR for an empty value (remove the override instead). '
         + '409 SPORT_EVENT_SEEDS_FROM_SEATS when a seated event\'s seed would change: its seeds come only from its Season bracket seats (10h.2c.5). '
         + '409 FIELD_ROW_NOT_IN_FIELD when the save sets a price or moves a tier for a row out of the field (inField false): it keeps the tier and price it held when it left, which picks on it were bought at, and there is nothing to place (#3708). '
         + '422 UNKNOWN_TIER_KEY for a tierKey the event has no tier for.',
@@ -343,7 +343,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       tags: TAGS,
       summary: 'Set a field row\'s status',
       description: 'A root admin moves one row of the event\'s field to a status by hand (#3300): withdraws it, returns it to the field, or marks it eliminated or disqualified. '
-        + 'The event\'s contests\' boards show the new status from their next read (boards are computed on read); on a draft, a team\'s player rows follow it. On a synced event the move is a root admin\'s correction (#3286): an AdminOverride on the row holds the feed\'s differing status out until the feed agrees or the override is removed (removeAdminOverride); it needs a note (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one). While a correction stands, a move to the status removing it would write (the feed\'s status it holds out, else a row\'s unstated status) is refused 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE: the way back is removeAdminOverride (#3510). '
+        + 'The event\'s contests\' boards show the new status from their next read (boards are computed on read); on a draft, a team\'s player rows follow it. On every event, test events included (#3870), the move is a root admin\'s correction (#3286): an AdminOverride on the row holds the feed\'s differing status out until the feed agrees or the override is removed (removeAdminOverride); it needs a note (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one). While a correction stands, a move to the status removing it would write (the feed\'s status it holds out, else a row\'s unstated status) is refused 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE: the way back is removeAdminOverride (#3510). '
         + 'The answer is what the move did, the consequence listEventParticipantStatusMoves offered for it; null when the row already has the status, which changes nothing. The field as it stands after is read through listEventParticipants. '
         + '404 EVENT_PARTICIPANT_NOT_FOUND for a row not on the event\'s field, an unknown event included (the row is checked against the event id; the event is not read first). Root admin only.',
       operationId: 'setEventParticipantStatus',
@@ -498,7 +498,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Replace a sport event slot\'s tier assignments',
-      description: `Saves the slot's whole set of tier assignments, all or none. Each participant it moves to another tier is placed by hand (#3287): a root admin override, with the save's note, holds it against the tiering calculation until it agrees or the override is removed. 422 ADMIN_OVERRIDE_NOTE_REQUIRED for a save that moves a participant on an event that is not a test event with no note. 409 FIELD_ROW_NOT_IN_FIELD for a save that moves a row out of the field (inField false) to another tier: it keeps the tier it held when it left (#3708); a row listed in the tier it holds is skipped. Returns the field with the slot's valuations. ${SLOT_LOCK} Root admin only.`,
+      description: `Saves the slot's whole set of tier assignments, all or none. Each participant it moves to another tier is placed by hand (#3287): a root admin override, with the save's note, holds it against the tiering calculation until it agrees or the override is removed. 422 ADMIN_OVERRIDE_NOTE_REQUIRED for a save that moves a participant with no note, on every event, test events included (#3870). 409 FIELD_ROW_NOT_IN_FIELD for a save that moves a row out of the field (inField false) to another tier: it keeps the tier it held when it left (#3708); a row listed in the tier it holds is skipped. Returns the field with the slot's valuations. ${SLOT_LOCK} Root admin only.`,
       operationId: 'replaceEventSlotTierAssignments',
       params: SLOT_PARAMS,
       body: schemaRef('ReplaceSportEventTierAssignmentsRequest'),
@@ -543,9 +543,9 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       tags: TAGS,
       summary: 'Correct one golfer\'s round',
       description: 'One golfer\'s round on a test or a synced event alike (#3284). Stores each value exactly as sent and derives none from another; omitted values keep what is stored. '
-        + 'On a test event it is the admin\'s own result path, and `note` is null. On a synced event the round (strokes, to par, holes thru and status together) is a correction over the feed, or a fill where the feed sent none, which needs a `note` saying why: '
+        + 'On every event, test events included (#3870), the round (strokes, to par, holes thru and status together) is a correction over the feed, or a fill where the feed sent none, which needs a `note` saying why: '
         + 'one override on the golfer\'s round, opened with the write. The score sync leaves the round standing, raising FEED_DISAGREES_WITH_OVERRIDE while the feed differs, until the feed agrees or the admin removes the override. '
-        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED for a synced event\'s round without a note; 409 ADMIN_OVERRIDE_SAME_AS_FEED for the round the golfer already holds. 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE for the feed\'s round a standing correction holds out: removing the correction writes it. 422 ROUND_VALUE_FEED_ONLY for `missedCut` or `completedAt` on a synced event: the feed states both. A round changed in a slot whose contests settled answers, in `entry`, the automatic Re-settle it is followed by and the one it left queued; 409 ADMIN_OVERRIDE_YEAR_CLOSED where every contest of that slot is in a championship year its league closed, writing nothing. 422 ROUND_THRU_BEYOND_HOLES when thru is more than the round\'s holes (its slot\'s period count). 422 ROUND_BEYOND_SCHEDULE when the round is beyond the event\'s scheduled rounds. 422 ROUND_VALUES_REQUIRED when the golfer has no stored round and the body omits strokes or scoreToPar; the server fills in neither. 422 EVENT_SCORING_FAMILY_MISMATCH when the event\'s sport is not scored by golf rounds (its scoring family is not stroke play). Refreshes standings. Root admin only.',
+        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED for a round without a note; 409 ADMIN_OVERRIDE_SAME_AS_FEED for the round the golfer already holds. 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE for the feed\'s round a standing correction holds out: removing the correction writes it. 422 ROUND_VALUE_FEED_ONLY for `missedCut` or `completedAt` on a synced event: the feed states both. A round changed in a slot whose contests settled answers, in `entry`, the automatic Re-settle it is followed by and the one it left queued; 409 ADMIN_OVERRIDE_YEAR_CLOSED where every contest of that slot is in a championship year its league closed, writing nothing. 422 ROUND_THRU_BEYOND_HOLES when thru is more than the round\'s holes (its slot\'s period count). 422 ROUND_BEYOND_SCHEDULE when the round is beyond the event\'s scheduled rounds. 422 ROUND_VALUES_REQUIRED when the golfer has no stored round and the body omits strokes or scoreToPar; the server fills in neither. 422 EVENT_SCORING_FAMILY_MISMATCH when the event\'s sport is not scored by golf rounds (its scoring family is not stroke play). Refreshes standings. Root admin only.',
       operationId: 'updateEventParticipantGolfRoundScore',
       params: {
         type: 'object',
@@ -566,10 +566,10 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       tags: TAGS,
       summary: 'Enter one runner\'s race result',
       description: 'One runner\'s result in the session played as the event\'s round (#3284): how its race ended and its place, entered whole and stored exactly as sent, on a test or a synced event alike. '
-        + 'On a test event it is the admin\'s own result path, and `note` is null. On a synced event the result is a correction over the feed, or a fill where the feed has not placed the runner, which needs a `note` saying why: '
+        + 'On every event, test events included (#3870), the result is a correction over the feed, or a fill where the feed has not placed the runner, which needs a `note` saying why: '
         + 'one override on the runner\'s result, opened with the write. The score sync leaves the result standing, raising FEED_DISAGREES_WITH_OVERRIDE while the feed differs, until the feed agrees or the admin removes the override. '
         + 'One runner at a time: no entry checks the whole finishing order, so a swap of two places is two entries. The race\'s official state is its Game\'s and is left as it stands. '
-        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED for a synced event\'s result without a note; 409 ADMIN_OVERRIDE_SAME_AS_FEED for the result the runner already holds; 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE for the feed\'s result a standing correction holds out: removing the correction writes it. '
+        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED for a result without a note; 409 ADMIN_OVERRIDE_SAME_AS_FEED for the result the runner already holds; 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE for the feed\'s result a standing correction holds out: removing the correction writes it. '
         + 'A result changed in a slot whose contests settled answers, in `entry`, the automatic Re-settle it is followed by and the one it left queued; 409 ADMIN_OVERRIDE_YEAR_CLOSED where every contest of that slot is in a championship year its league closed, writing nothing. '
         + '422 RACE_RESULT_ROWS_INVALID for a place on a runner that did not finish. 404 EVENT_PARTICIPANT_NOT_FOUND for a runner with no result in that round. 422 EVENT_SCORING_FAMILY_MISMATCH when the event\'s sport is not scored by finishing place. Refreshes standings. Root admin only.',
       operationId: 'enterEventRaceResult',
@@ -590,10 +590,10 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       tags: TAGS,
       summary: 'Enter a player\'s box score stats in a Game',
       description: 'A root admin\'s stats for one player in one Game, on a test or a real event alike (#3284): a list of stats with one note, written together through the one box score writer, and the Game\'s players scored again once. Each stat named takes the value sent; every other stat of the player\'s line keeps what is stored. '
-        + 'On a test event they are the admin\'s own box score, and `note` is null. On a real event each stat is its own correction over the feed, or a fill of one the feed never sent, which needs a `note` saying why: one override per stat, opened with the write. '
+        + 'On every event, test events included (#3870), each stat is its own correction over the feed, or a fill of one the feed never sent, which needs a `note` saying why: one override per stat, opened with the write. '
         + 'The box score sync leaves each stat standing, raising FEED_DISAGREES_WITH_OVERRIDE while the feed differs, until the feed agrees or the admin removes the override, while the player\'s other stats follow the feed. '
         + 'The line goes on the side its player plays, else the side the player\'s rows in the Game are already on: 422 BOX_SCORE_PLAYER_NOT_IN_GAME for a player with no rows in the Game who is not a side of it, as the request names no team. '
-        + '400 BAD_REQUEST for a stat named twice. 404 BOX_SCORE_GAME_NOT_FOUND for a Game not in the event. 422 BOX_SCORE_PLAYER_NOT_IN_LEAGUE for a player not in the event\'s league. 422 ADMIN_OVERRIDE_NOTE_REQUIRED for a real event\'s stats without a note; 409 ADMIN_OVERRIDE_SAME_AS_FEED for a stat the player already holds at that value; 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE for the feed\'s value a standing correction holds out: removing the correction writes it. '
+        + '400 BAD_REQUEST for a stat named twice. 404 BOX_SCORE_GAME_NOT_FOUND for a Game not in the event. 422 BOX_SCORE_PLAYER_NOT_IN_LEAGUE for a player not in the event\'s league. 422 ADMIN_OVERRIDE_NOTE_REQUIRED for stats without a note; 409 ADMIN_OVERRIDE_SAME_AS_FEED for a stat the player already holds at that value; 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE for the feed\'s value a standing correction holds out: removing the correction writes it. '
         + 'A change in a slot whose contests settled answers, in `entry`, the automatic Re-settle it is followed by and the one it left queued; 409 ADMIN_OVERRIDE_YEAR_CLOSED where every contest of that slot is in a championship year its league closed, writing nothing. Root admin only.',
       operationId: 'enterEventGamePlayerStats',
       params: { type: 'object', required: ['eventId', 'gameId', 'participantId'], properties: { eventId: uuid, gameId: uuid, participantId: uuid } },
@@ -1012,8 +1012,8 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       summary: 'Save one side\'s line in a game: its periods, its final score, or both',
       description: 'One side\'s periods of play and final score in one Game (#3284), saved together with one note, each left out keeping what is stored. The periods are the side\'s own points in each period, '
         + 'and replace the side\'s whole set; the final goes where the feed\'s goes (a decided single game\'s through its result, with every check of a result, the winner the one its scores name). '
-        + 'Nothing is worked out from another value: a final the periods do not add up to is saved as sent. On a test event it is the admin\'s own result path, and `note` is null. '
-        + 'On a synced event each value sent is a correction over the feed (or a fill where the feed sent none), which needs a `note` saying why: the side\'s set of periods and its final each take their own override on the side, '
+        + 'Nothing is worked out from another value: a final the periods do not add up to is saved as sent. '
+        + 'On every event, test events included (#3870), each value sent is a correction over the feed (or a fill where the feed sent none), which needs a `note` saying why: the side\'s set of periods and its final each take their own override on the side, '
         + 'opened with the values in one unit of work. The scores sync leaves each value standing, raising FEED_DISAGREES_WITH_OVERRIDE while the feed differs, until the feed agrees or the admin removes the override. '
         + 'A change to a decided Game whose slot has settled raises RESULT_CHANGED_AFTER_SETTLEMENT, as the feed\'s does. '
         + '400 BAD_REQUEST for a line that sends neither value. 404 EVENT_NOT_FOUND. 409 SPORT_EVENT_NOT_RELEASED for a draft that plays a bracket (a draft of rounds of games takes it, as it takes the feed\'s). 409 SPORT_EVENT_TAKES_NO_SCORES for a cancelled event; a completed event takes it past its correction window too, since that window bounds the feed, not a root admin (#3798). 404 BRACKET_MATCH_NOT_FOUND for a Game not in the event, or a side it does not have. '
@@ -1021,9 +1021,9 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
         + 'a period of regulation past the slot\'s count, or a period sent twice. 409 GAME_NOT_UNDER_WAY for a final on a Game not yet played. 422 MATCH_RESULT_INVALID for a decided single game\'s final its result refuses, or a series Game\'s final that leaves the series more decided games than it can have. '
         + 'A series Game\'s final counts the series again: a series it decides, or whose winner it changes, takes that result in the same write; 409 SERIES_RESULT_REOPENS where a decided series would be left with no winner. '
         + '409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED for a final that changes the winner once the next match has a result or a period score. '
-        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED on a synced event with no note. 409 ADMIN_OVERRIDE_SAME_AS_FEED when a value sent is the one the side already holds, and nothing is written. '
+        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED with no note. 409 ADMIN_OVERRIDE_SAME_AS_FEED when a value sent is the one the side already holds, and nothing is written. '
         + '409 ADMIN_OVERRIDE_YEAR_CLOSED where the Game\'s settled slot reaches only contests of a championship year their league closed, writing nothing. '
-        + `422 ${BRACKET_NOT_A_BRACKET} Returns the bracket, and in \`entry\` the automatic Re-settle the change is followed by and the one it left queued (null on a test event). Root admin only.`,
+        + `422 ${BRACKET_NOT_A_BRACKET} Returns the bracket, and in \`entry\` the automatic Re-settle the change is followed by and the one it left queued. Root admin only.`,
       operationId: 'saveGameSideLine',
       params: {
         type: 'object',
@@ -1163,13 +1163,13 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       summary: 'Enter a game\'s status: call it off',
       description: 'A root admin\'s status for one single game (#3284): CANCELLED, the one status a root admin enters, for a game that will not be played, such as a postponed regular-season game. '
         + 'A cancelled game counts for no pick and no standing: a pick on it counts for nothing while it stays cancelled, and a squares contest on it ends Final with no scores. It is added to the week it moves to while that week is a draft. '
-        + 'On a test event it is the admin\'s own path, and `note` is null. On a synced event it is a correction over the feed, which needs a `note` saying why, with an override on the Game opened in the same unit of work: '
+        + 'On every event, test events included (#3870), it is a correction over the feed, which needs a `note` saying why, with an override on the Game opened in the same unit of work: '
         + 'the scores sync leaves the game cancelled, raising FEED_DISAGREES_WITH_OVERRIDE while the feed differs, until the feed also cancels it (closing the override) or the admin removes the override, which puts the game back on the schedule. '
-        + 'Remove is no longer offered once the game\'s slot settled. Entering the status the game holds writes nothing on a test event. '
+        + 'Remove is no longer offered once the game\'s slot settled. '
         + '404 EVENT_NOT_FOUND. 422 SPORT_EVENT_NOT_BRACKET. 409 SPORT_EVENT_NOT_RELEASED for a draft, whose games are edited freely. 409 SPORT_EVENT_TAKES_NO_SCORES for a cancelled event; a completed event takes it past its correction window too, since that window bounds the feed, not a root admin (#3798). 404 BRACKET_MATCH_NOT_FOUND for a Game not in the event. '
         + '422 GAME_STATUS_INVALID for any other status, or a Game of a series. 409 MATCH_ALREADY_PLAYED for a game with a result. 422 MATCH_IN_BRACKET for a game of a bracket, which cannot lose one. '
-        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED on a synced event with no note. 409 ADMIN_OVERRIDE_SAME_AS_FEED for the status the game already holds on a synced event. '
-        + 'Returns the bracket, and in `entry` the standing picks and contests the cancellation reached, counted before it was written (null when nothing was written). Root admin only.',
+        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED with no note. 409 ADMIN_OVERRIDE_SAME_AS_FEED for the status the game already holds. '
+        + 'Returns the bracket, and in `entry` the standing picks and contests the cancellation reached, counted before it was written. Root admin only.',
       operationId: 'enterGameStatus',
       params: { type: 'object', required: ['eventId', 'gameId'], properties: { eventId: uuid, gameId: uuid } },
       body: schemaRef('EnterGameStatusRequest'),
@@ -1203,11 +1203,11 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       summary: 'Call off a round',
       description: 'A root admin calls off one round of the event (#3700): the round the feed states no more of, which a count of rounds cannot name. Each Game of the round not yet cancelled is cancelled, through the write the feed\'s own call-off of a round takes, '
         + 'so contest scoring and the event\'s standing leave the round out, and the next events sync counts it called off (EVENT_ROUNDS_MISMATCH resolves). A head-to-head round\'s Games are cancelled together in one write. '
-        + 'On a test event no provider feeds it is the admin\'s own path, and `note` is null. On a synced event it is a correction over the feed, which needs a `note` saying why, with one override on each Game cancelled, opened together in the same unit of work: '
+        + 'On every event, test events included (#3870), it is a correction over the feed, which needs a `note` saying why, with one override on each Game cancelled, opened together in the same unit of work: '
         + 'the scores sync leaves the Games cancelled, raising FEED_DISAGREES_WITH_OVERRIDE while the feed differs, until the feed also calls them off (closing each override) or the admin removes an override, which puts that Game back as the feed holds it. '
         + ROUND_CALL_OFF_ERRORS
         + '422 ROUND_HOLDS_NO_GAMES for a head-to-head round with no Games, which has nothing to call off. 422 MATCH_IN_BRACKET when a match of the round sends its winner on: a knockout cannot lose a round. 422 ROUND_CALL_OFF_NOT_SUPPORTED for a round of series, whose call-off is not supported yet. 409 MATCH_ALREADY_PLAYED while a game of it is played or under way. '
-        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED on a synced event with no note. 409 ADMIN_OVERRIDE_SAME_AS_FEED for a round already called off. 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE when a Game\'s standing correction is the one its removal calls off. '
+        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED with no note. 409 ADMIN_OVERRIDE_SAME_AS_FEED for a round already called off. 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE when a Game\'s standing correction is the one its removal calls off. '
         + 'Returns what the call-off reached, counted before it was written, as getEventRoundCallOff offered it. Root admin only.',
       operationId: 'callOffEventRound',
       params: ROUND_PARAMS,

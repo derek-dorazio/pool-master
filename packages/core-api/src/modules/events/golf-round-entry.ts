@@ -50,7 +50,7 @@ export class GolfRoundEntry {
    * did to a settled slot; null where it reached none.
    * 422 EVENT_SCORING_FAMILY_MISMATCH on an event whose scoring family keeps no rounds, before any other refusal of the round.
    */
-  async enter(sportEventId: string, roundNumber: number, sportEventParticipantId: string, patch: GolfRoundScorePatch, admin: { userId: string; note: string | null }): Promise<SettledResultEntryConsequence | null> {
+  async enter(sportEventId: string, roundNumber: number, sportEventParticipantId: string, patch: GolfRoundScorePatch, admin: { userId: string; note: string | null }): Promise<SettledResultEntryConsequence> {
     const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A round a root admin enters needs a note saying why.');
     // A round only goes on an event whose scoring family keeps rounds: refused before anything is read for it.
     await this.deps.rounds.requireGolfScoredEvent(sportEventId);

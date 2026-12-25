@@ -52,7 +52,7 @@ export class RaceResultEntry {
    * EVENT_PARTICIPANT_NOT_FOUND for a runner with no side in that session. 404 EVENT_NOT_FOUND for
    * no such event. Answers what the entry did to a settled slot; null where it reached none.
    */
-  async enter(sportEventId: string, roundNumber: number, sportEventParticipantId: string, entered: RaceResult, admin: { userId: string; note: string | null }): Promise<SettledResultEntryConsequence | null> {
+  async enter(sportEventId: string, roundNumber: number, sportEventParticipantId: string, entered: RaceResult, admin: { userId: string; note: string | null }): Promise<SettledResultEntryConsequence> {
     const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A race result a root admin enters needs a note saying why.');
     // A result only goes on an event whose scoring family keeps race results: refused before anything is read for it.
     await this.deps.results.requireRaceScoredEvent(sportEventId);

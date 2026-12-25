@@ -52,7 +52,7 @@ export class GameStatusEntry {
    * ADMIN_OVERRIDE_REMOVE_TO_RESTORE for the status a standing correction's removal writes. Returns
    * the bracket, and what the cancellation reached, counted before the write.
    */
-  async enter(sportEventId: string, gameId: string, status: MatchStatus, admin: { userId: string; note: string | null }): Promise<{ matches: SportEventRoundMatch[]; entry: GameCancelledEntryConsequence | null }> {
+  async enter(sportEventId: string, gameId: string, status: MatchStatus, admin: { userId: string; note: string | null }): Promise<{ matches: SportEventRoundMatch[]; entry: GameCancelledEntryConsequence }> {
     if (!ADMIN_ENTERED_GAME_STATUSES.includes(status)) {
       throw new SportEventError(`A root admin enters a game's status only to call it off: ${status} follows from its scores or the feed.`, 'GAME_STATUS_INVALID', 422);
     }

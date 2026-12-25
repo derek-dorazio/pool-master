@@ -136,12 +136,12 @@ export const SaveGameSideLineRequestSchema = z.object({
     score: z.number().int().min(0).describe('The side\'s final score in the Game.'),
     shootoutScore: z.number().int().min(0).nullable().describe('The kicks the side scored in the shoot-out that settled a level Game; null where none did.'),
   }).optional().describe('The side\'s final score. Left out keeps what is stored.'),
-  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is entering the line. Required on a synced event, where each value sent stands over the feed\'s; null on a test event.'),
+  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is entering the line. Required on every event, test events included, where each value sent is the admin\'s override over the feed\'s (#3870): 422 ADMIN_OVERRIDE_NOTE_REQUIRED without one.'),
 }).describe('One side\'s line in one Game (#3284): its periods of play, its final score, or both, saved together with one note. Nothing is worked out from another value: a final the periods do not add up to is saved as sent.');
 export type SaveGameSideLineRequest = z.infer<typeof SaveGameSideLineRequestSchema>;
 
 const SaveGameSideLineResponseSchema = SportEventBracketResponseSchema.extend({
-  entry: SettledResultEntryConsequenceDtoSchema.nullable().describe('What the entry did to a settled slot on a synced event; null on a test event, whose line opens no override.'),
+  entry: SettledResultEntryConsequenceDtoSchema.describe('What the entry did to a settled slot of the event, on every event, test events included (#3870).'),
 }).describe('The event\'s bracket after a side\'s line was saved, with what the entry did.');
 export type SaveGameSideLineResponse = z.infer<typeof SaveGameSideLineResponseSchema>;
 
@@ -153,12 +153,12 @@ export type EnterGameKickoffRequest = z.infer<typeof EnterGameKickoffRequestSche
 
 const EnterGameStatusRequestSchema = z.object({
   status: MatchStatusDtoSchema.describe('The status to enter: CANCELLED, the one a root admin may enter (a game called off that will not be played). Any other is refused with 422 GAME_STATUS_INVALID: in progress and completed follow from scores.'),
-  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is entering the status, such as where the league announced it. Required on a synced event, where the status stands over the feed\'s; null on a test event.'),
+  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is entering the status, such as where the league announced it. Required on every event, test events included, where the status is the admin\'s override over the feed\'s (#3870): 422 ADMIN_OVERRIDE_NOTE_REQUIRED without one.'),
 }).describe('A root admin\'s status for one single game (#3284): calling it off.');
 export type EnterGameStatusRequest = z.infer<typeof EnterGameStatusRequestSchema>;
 
 const EnterGameStatusResponseSchema = SportEventBracketResponseSchema.extend({
-  entry: GameCancelledEntryConsequenceDtoSchema.nullable().describe('What cancelling the game reached; null when the game already held the status, and nothing was written.'),
+  entry: GameCancelledEntryConsequenceDtoSchema.describe('What cancelling the game reached. A status the game already holds is refused (409 ADMIN_OVERRIDE_SAME_AS_FEED), so there is always one (#3870).'),
 }).describe('The event\'s bracket after a root admin entered a game\'s status, with what the entry reached.');
 export type EnterGameStatusResponse = z.infer<typeof EnterGameStatusResponseSchema>;
 

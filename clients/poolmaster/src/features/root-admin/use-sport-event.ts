@@ -14,7 +14,6 @@ import {
   previewEventSlotPricesQueryKey,
   type GetSeasonSlotBracketSeatsResponse,
   type GetSeasonSlotGamesResponse,
-  type ListEventParticipantStatusMovesResponse,
   type ListEventPlayerFieldResponse,
   type ListEventSlotStatusMovesResponse,
   type ListEventSlotTiebreakersResponse,
@@ -139,7 +138,6 @@ export function useEventSlotStatusMovesQuery(eventId: string, seasonSlotId: stri
 export function useEventParticipantStatusMovesQuery(eventId: string, sportEventParticipantId: string) {
   return useQuery({
     ...listEventParticipantStatusMovesOptions({ path: { eventId, sportEventParticipantId } }),
-    select: (answer: ListEventParticipantStatusMovesResponse) => answer.moves,
     staleTime: 0,
     gcTime: 0,
     retry: false,
