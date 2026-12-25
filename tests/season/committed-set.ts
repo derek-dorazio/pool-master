@@ -5,9 +5,12 @@
  */
 import { listEvents, listSportLeagues, type Client } from '@poolmaster/contract/sdk';
 import { loadedOffsetOf, playedThrough, readCommittedSet, sendDocumentSet, SendOutcome, WEEK_MS, type DocumentSet, type PlayStep } from '@poolmaster/test-data-documents';
+import { oneEventOfSet } from '@poolmaster/test-data-documents/part-of-set';
+import { SportEventStatus } from '@poolmaster/contract';
 import { zProviderDocument } from '@poolmaster/contract/sdk/schemas';
 import { PrismaClient } from '@prisma/client';
 import { awaitJobsIdle, must, SEASON_DATABASE_URL } from './harness';
+import { leftOpenBy, notePlayedToEnd } from './declared-setups';
 import { openFindings, SCHEDULE_AHEAD_MS } from './journey';
 
 /** What a document may answer once its moment is played: taken, the same as one taken, or not due yet. */
@@ -16,14 +19,18 @@ const TAKEN = new Set<string>([SendOutcome.LOADED, SendOutcome.UNCHANGED, SendOu
 /**
  * Sends the committed set in `folder` as the QA load sends it, its events starting ahead: each is a
  * draft with its field. Answers the set, its sport league's id, the ids of the league's events and
- * the id of each event by the id its documents name it.
+ * the id of each event by the id its documents name it. With `onlyEvent`, the set narrowed to that
+ * one event (`oneEventOfSet`) is sent instead: a part of a set, which another row plays to its end,
+ * so playing it is not checked as the set's end.
  */
-export async function loadCommittedSet(admin: Client, folder: string): Promise<{ committed: DocumentSet; sportLeagueId: string; eventIds: string[]; eventIdOf: (externalId: string) => string }> {
-  const committed = readCommittedSet(folder);
-  await sendDocumentSet(committed, { client: admin, now: () => new Date(), firstStartAfterMs: SCHEDULE_AHEAD_MS });
+export async function loadCommittedSet(admin: Client, folder: string, { onlyEvent }: { onlyEvent?: string } = {}): Promise<{ committed: DocumentSet; sportLeagueId: string; eventIds: string[]; eventIdOf: (externalId: string) => string }> {
+  const whole = readCommittedSet(folder);
+  const committed = onlyEvent === undefined ? whole : oneEventOfSet(whole, onlyEvent);
   const { sportLeagues } = await must(listSportLeagues({ client: admin }), 'List the sport leagues');
   const league = sportLeagues.find((each) => each.urlSegment === committed.manifest.sportLeagueUrlSegment);
   if (league === undefined) throw new Error(`The reference data has no league at ${committed.manifest.sportLeagueUrlSegment}`);
+  if (onlyEvent === undefined) loaded.set(committed, { folder, sportLeagueId: league.id });
+  await sendDocumentSet(committed, { client: admin, now: () => new Date(), firstStartAfterMs: SCHEDULE_AHEAD_MS });
   const { events } = await must(listEvents({ client: admin, query: { sportLeagueId: league.id } }), 'List the league\'s events');
   return {
     committed,
@@ -36,6 +43,9 @@ export async function loadCommittedSet(admin: Client, folder: string): Promise<{
     },
   };
 }
+
+/** The folder and league of each set `loadCommittedSet` loaded, so a play to its end is checked and noted against it. */
+const loaded = new WeakMap<DocumentSet, { folder: string; sportLeagueId: string }>();
 
 /** Each moment a document of the set is due, in order. */
 export function dueMomentsOf(committed: DocumentSet): string[] {
@@ -62,6 +72,18 @@ export async function playCommittedSet(admin: Client, committed: DocumentSet, mo
     if (refused.length > 0) throw new Error(`Playing the set through ${due} left documents untaken: ${refused.join('; ')}`);
   }
   await awaitJobsIdle(admin, since);
+  const set = loaded.get(committed);
+  if (set !== undefined && moments.length > 0 && moments.at(-1) === dueMomentsOf(committed).at(-1)) {
+    // Played to its end: every event of its league is final, and no finding of its league is
+    // left open but the one kind its row declares.
+    const { events } = await must(listEvents({ client: admin, query: { sportLeagueId: set.sportLeagueId } }), 'List the league\'s events');
+    const unfinished = events.filter((event) => event.status !== SportEventStatus.COMPLETED);
+    if (unfinished.length > 0) throw new Error(`Playing ${set.folder} to its end left events unfinished: ${unfinished.map((event) => `${event.name ?? event.id} ${event.status}`).join(', ')}`);
+    const allowed = leftOpenBy(set.folder);
+    const left = (await openFindings(admin)).filter((finding) => finding.sportLeague.id === set.sportLeagueId && finding.kind !== allowed);
+    if (left.length > 0) throw new Error(`Playing ${set.folder} to its end left findings open: ${left.map((finding) => `${finding.kind} (${finding.providerValue ?? finding.sportEvent?.name ?? 'league'})`).join(', ')}`);
+    notePlayedToEnd(set.folder);
+  }
   return steps;
 }
 

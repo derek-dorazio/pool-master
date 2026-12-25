@@ -1,12 +1,36 @@
 /**
  * Which sport leagues offer the Clutch Card (#2030): reads each league's scoring, rating and player
- * tier profiles and its synced provider's player stats flag, and judges them by `offersClutchCard`,
- * the one rule.
+ * tier profiles and the mappings its roster and box scores syncs read (whether the roster's provider
+ * league lists players, #3878, and whether the box scores' provider sends player stats), and judges
+ * them by `offersClutchCard`, the one rule.
  */
 import type { ClutchCardOfferingReader, StatsReadingLeague, UnfinishedPlayerPickContests } from '@poolmaster/shared/db';
-import { CLUTCH_CARD_STATS_SYNC, PLAYER_PICK_CONTEST_TYPES, STRANDED_CLUTCH_CARDS_NAMED, UNFINISHED_CONTEST_STATUSES, offersClutchCard } from '@poolmaster/shared/domain';
+import { CLUTCH_CARD_STATS_SYNC, CLUTCH_CARD_SYNCS, PLAYER_PICK_CONTEST_TYPES, STRANDED_CLUTCH_CARDS_NAMED, UNFINISHED_CONTEST_STATUSES, offersClutchCard } from '@poolmaster/shared/domain';
 import type { RepositoryClient } from '../core/repository-client';
-import { kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
+import type { ProviderSyncKind } from '@poolmaster/contract';
+import type { ClutchCardSyncMapping, SportLeagueSyncKindProvider } from '@poolmaster/shared/domain';
+
+/** Select on a sport league's `syncProviders` the mappings its Clutch Card syncs read, as `offersClutchCard` judges them. */
+const CLUTCH_CARD_SYNCS_SELECT = {
+  where: { syncKind: { in: [...CLUTCH_CARD_SYNCS] } },
+  select: {
+    syncKind: true,
+    sportLeagueProviderMapping: { select: { providerLeague: { select: { listsPlayers: true, provider: { select: { hasPlayerStats: true } } } } } },
+  },
+};
+
+type ClutchCardSyncRow = {
+  syncKind: ProviderSyncKind;
+  sportLeagueProviderMapping: { providerLeague: { listsPlayers: boolean; provider: { hasPlayerStats: boolean } } };
+};
+
+/** The rows `CLUTCH_CARD_SYNCS_SELECT` read, as the domain reads them. */
+function toClutchCardSyncs(rows: readonly ClutchCardSyncRow[]): SportLeagueSyncKindProvider<ClutchCardSyncMapping>[] {
+  return rows.map(({ syncKind, sportLeagueProviderMapping: { providerLeague } }) => ({
+    syncKind,
+    mapping: { providerHasPlayerStats: providerLeague.provider.hasPlayerStats, providerLeagueListsPlayers: providerLeague.listsPlayers },
+  }));
+}
 import type { RowLocks } from './row-locks';
 
 export class PrismaClutchCardOfferingReader implements ClutchCardOfferingReader {
@@ -66,7 +90,7 @@ export class PrismaClutchCardOfferingReader implements ClutchCardOfferingReader 
           platformScoringProfileId: true,
           platformRatingProfileId: true,
           playerPlatformTierProfileId: true,
-          syncProviders: kindSyncSelect(CLUTCH_CARD_STATS_SYNC, { providerLeague: { select: { provider: { select: { hasPlayerStats: true } } } } }),
+          syncProviders: CLUTCH_CARD_SYNCS_SELECT,
         },
         orderBy: { id: 'asc' },
       }),
@@ -81,14 +105,7 @@ export class PrismaClutchCardOfferingReader implements ClutchCardOfferingReader 
     const unfinishedCountOf = (sportLeagueId: string) => counts
       .filter((season) => season.sportLeagueId === sportLeagueId)
       .reduce((sum, season) => sum + season._count.contests, 0);
-    return leagues.map(({ syncProviders, ...league }) => {
-      const mapping = kindMappingOf(syncProviders);
-      return {
-        ...league,
-        syncProviders: mapping === null ? [] : [{ syncKind: CLUTCH_CARD_STATS_SYNC, mapping: { providerHasPlayerStats: mapping.providerLeague.provider.hasPlayerStats } }],
-        unfinishedCount: unfinishedCountOf(league.id),
-      };
-    });
+    return leagues.map(({ syncProviders, ...league }) => ({ ...league, syncProviders: toClutchCardSyncs(syncProviders), unfinishedCount: unfinishedCountOf(league.id) }));
   }
 
   async findOfferingLeagueIds(sportLeagueIds: readonly string[]): Promise<Set<string>> {
@@ -105,12 +122,12 @@ export class PrismaClutchCardOfferingReader implements ClutchCardOfferingReader 
         platformScoringProfileId: true,
         platformRatingProfileId: true,
         playerPlatformTierProfileId: true,
-        syncProviders: kindSyncSelect(CLUTCH_CARD_STATS_SYNC, { providerLeague: { select: { provider: { select: { hasPlayerStats: true } } } } }),
+        syncProviders: CLUTCH_CARD_SYNCS_SELECT,
       },
     });
     return new Map(leagues.flatMap((league) => (
       // An offering league names its scoring profile (`offersClutchCard`), so the check narrows it.
-      offersClutchCard(league, kindMappingOf(league.syncProviders)?.providerLeague.provider ?? null) && league.platformScoringProfileId !== null
+      offersClutchCard({ ...league, syncProviders: toClutchCardSyncs(league.syncProviders) }) && league.platformScoringProfileId !== null
         ? [[league.id, league.platformScoringProfileId] as const]
         : []
     )));

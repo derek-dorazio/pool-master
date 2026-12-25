@@ -32,9 +32,12 @@ export const TEST_PROVIDER_ROWS: Readonly<Record<ProviderCode, { id: string; nam
   [ProviderCode.TEST_DATA]: { id: TEST_DATA_TEST_PROVIDER_ID, name: 'Test data' },
 };
 
+/** The leagues whose feed lists no team rosters, as the reference data says (#3878). */
+const LEAGUES_LISTING_NO_PLAYERS = ['pga', 'f1'];
+
 function league(code: string, name: string, sport: Sport, webhookEventSet: ProviderWebhookEventSet, quietAfterMinutes: number, typicalGameMinutes: number, pollRankCount: number | null = null): ProviderLeagueSettings {
   // Each league's own id, from its code's bytes, so no two leagues share one.
-  return { id: `00000000-0000-4000-8000-${Buffer.from(code).toString('hex').padStart(12, '0').slice(-12)}`, providerId: PROVIDER_ID, code, name, sport, webhookEventSet, quietAfterMinutes, typicalGameMinutes, statCorrectionHours: 120, loadExpectations: [], isEnabled: true, pollRankCount };
+  return { id: `00000000-0000-4000-8000-${Buffer.from(code).toString('hex').padStart(12, '0').slice(-12)}`, providerId: PROVIDER_ID, code, name, sport, webhookEventSet, quietAfterMinutes, typicalGameMinutes, statCorrectionHours: 120, loadExpectations: [], isEnabled: true, listsPlayers: !LEAGUES_LISTING_NO_PLAYERS.includes(code), pollRankCount };
 }
 
 /** Every BALLDONTLIE league, enabled. */

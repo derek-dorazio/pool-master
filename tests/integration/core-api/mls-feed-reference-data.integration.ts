@@ -25,6 +25,7 @@ async function mls() {
         select: {
           providerLeague: { select: { code: true, playoffSeeds: true } },
           slotMappings: { select: { sportLeagueCompetitionSlotId: true, matchType: true, providerSeasonType: true, providerPlace: true } },
+          positionCodes: { select: { providerCode: true, meaning: true, position: { select: { code: true } } } },
         },
       },
     },
@@ -49,6 +50,17 @@ describe('MLS and its BALLDONTLIE feed', () => {
     expect(weeks.every((week) => week.slotKind === SlotKind.WEEK)).toBe(true);
     expect(weeks.map((week) => placeOf.get(week.id))).toEqual(weeks.map((week) => ['SEASON_PLACE', 'REGULAR_SEASON', week.weekNumber]));
     expect(mapping.slotMappings).toHaveLength(34);
+  });
+
+  it('maps each position code the feed\'s rosters send to a position of MLS, the goalkeeper\'s G to GK, so a roster sync gives its Clutch Cards players (#3878)', async () => {
+    const [mapping] = (await mls()).sportLeagueProviderMappings;
+
+    expect(Object.fromEntries(mapping.positionCodes.map((code) => [code.providerCode, [code.meaning, code.position?.code ?? null]]))).toEqual({
+      D: ['NAMES_POSITION', 'D'],
+      M: ['NAMES_POSITION', 'M'],
+      F: ['NAMES_POSITION', 'F'],
+      G: ['NAMES_POSITION', 'GK'],
+    });
   });
 
   it('names each Season to the feed by its championship year and names its one-event playoffs MLS Cup Playoffs', async () => {

@@ -92,6 +92,12 @@ export interface PlayoffSet {
    * stands for every league whose default sweepstakes scores so.
    */
   sweepstake?: true;
+  /**
+   * The postseason is sent and played as its one event (`oneEventOfSet`): the set seats it itself,
+   * and the set's other events (a regular season) are played to its end by the row its `rows.ts`
+   * entry names. A set whose earlier events feed the postseason (a group stage) plays whole.
+   */
+  postseasonAlone?: true;
 }
 
 type PoolType = typeof ContestType.BRACKET | typeof ContestType.SURVIVOR;
@@ -188,9 +194,10 @@ async function playedMeetingsOf(sets: readonly PlayoffSet[]): Promise<Map<string
   try {
     const meetings = new Map<string, Meetings>();
     for (const set of sets) {
-      const { committed, sportLeagueId, eventIdOf } = await loadCommittedSet(run.admin, set.folder);
+      const { committed, sportLeagueId, eventIds, eventIdOf } = await loadCommittedSet(run.admin, set.folder, { onlyEvent: set.postseasonAlone ? set.eventExternalId : undefined });
       const eventId = eventIdOf(set.eventExternalId);
-      await must(releaseEvent({ client: run.admin, path: { eventId } }), `Release ${set.folder}'s postseason`);
+      // Every event the set makes is released, as the QA load's root admin releases each: a draft takes no scores, so it would never finish.
+      for (const each of eventIds) await must(releaseEvent({ client: run.admin, path: { eventId: each } }), `Release ${set.folder}'s event ${each}`);
       await playCommittedSet(run.admin, committed, dueMomentsOf(committed).slice(-1));
       const idOf = await testDataIdsOf(run.admin, sportLeagueId, eventId);
       const matches = (await bracketOf(run.admin, eventId)).sort((left, right) => left.roundNumber - right.roundNumber);
@@ -290,9 +297,11 @@ export function describePlayoffPools(label: string, sets: readonly PlayoffSet[])
       const pools = set.pools ?? [ContestType.BRACKET, ContestType.SURVIVOR];
       const started = expectDefined(run, 'the run');
       const a = started.admin;
-      const { committed, sportLeagueId, eventIdOf } = await loadCommittedSet(a, set.folder);
+      const { committed, sportLeagueId, eventIds, eventIdOf } = await loadCommittedSet(a, set.folder, { onlyEvent: set.postseasonAlone ? set.eventExternalId : undefined });
       const eventId = eventIdOf(set.eventExternalId);
       await must(releaseEvent({ client: a, path: { eventId } }), 'Release the postseason');
+      // The set's other events (a group stage) are released too, as the QA load's root admin releases each, so the set plays to its end.
+      for (const each of eventIds.filter((id) => id !== eventId)) await must(releaseEvent({ client: a, path: { eventId: each } }), `Release ${set.folder}'s event ${each}`);
       // A postseason the set's earlier events feed (a group stage's places seat its knockout) opens
       // its pools once they are played: every document due before it starts is sent first.
       const startsAt = startDateOf(committed, set.eventExternalId);

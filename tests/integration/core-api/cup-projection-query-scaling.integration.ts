@@ -66,10 +66,10 @@ async function seedLiveCup(contests: number, seedContest: LiveContestSeed) {
   return { ...seeded, cup };
 }
 
-/** The season and sports league an event counts in. */
-async function cupOf(event: { sportLeagueId: string; startDate: Date }): Promise<Omit<LiveContest, 'contestId'>> {
-  const { sportLeagueId } = event;
-  return { sportLeagueId, championshipYear: event.startDate.getUTCFullYear() };
+/** The season and sports league an event counts in: its own Season's year, never its start's. */
+async function cupOf(event: { sportLeagueId: string; sportLeagueSeasonId: string }): Promise<Omit<LiveContest, 'contestId'>> {
+  const { championshipYear } = await getPrisma().sportLeagueSeason.findUniqueOrThrow({ where: { id: event.sportLeagueSeasonId }, select: { championshipYear: true } });
+  return { sportLeagueId: event.sportLeagueId, championshipYear };
 }
 
 type RosterType = typeof ContestType.TIERED | typeof ContestType.BUDGET_PICK | typeof ContestType.RANDOM_DRAW;

@@ -107,6 +107,16 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
   expect(picked.games).toHaveLength(24);
   expect(picked.games.every((game) => game.pick !== null)).toBe(true);
 
+  // --- The knockout's own tiered and budget contests: four of the 32 seated teams, picked before play --
+  const knockoutRosters = [];
+  for (const [templateKey, name] of [['world-cup-tiered-pick-4', 'Knockout Tiers'], ['world-cup-budget-pick-4', 'Knockout Budget']] as const) {
+    const contest = await contestFromSetup(commissioner.client, north.leagueId, sportLeagueId, templateKey, [knockoutId], name);
+    expect(contest.status).toBe(ContestStatus.OPEN);
+    const entrySlotId = await entrySlotOf(member.client, contest.id);
+    for (const [entrant, lean] of [[commissioner, 'BEST'], [member, 'WORST']] as const) await pickRoster(entrant, contest.id, await enter(entrant, contest.id), entrySlotId, lean);
+    knockoutRosters.push(contest);
+  }
+
   // --- The knockout sweepstake: the draw deals each entry one of the 32 seated teams -----------------
   const sweepstake = await contestFromSetup(commissioner.client, north.leagueId, sportLeagueId, 'world-cup-random-draw-doubling', [knockoutId], 'Knockout Sweepstake');
   expect(sweepstake.status).toBe(ContestStatus.OPEN);
@@ -125,6 +135,11 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
   await enter(member, fullTournament.id);
   const dealtSeason = await must(runContestDraw({ client: commissioner.client, path: { contestId: fullTournament.id } }), 'Run the full-tournament draw');
   expect(dealtSeason.entries.map((entry) => entry.status)).toEqual(['SUBMITTED', 'SUBMITTED']);
+  // Its straight-up twin, beside it in the same league once the commissioner confirms a second of the format: every win scores alike.
+  const straightUp = await contestFromSetup(commissioner.client, north.leagueId, sportLeagueId, 'world-cup-full-tournament-random-draw-straight-up', [matchdayId], 'World Cup Sweepstake Straight Up', { confirmedSameFormatContestIds: [fullTournament.id] });
+  await enter(commissioner, straightUp.id);
+  await enter(member, straightUp.id);
+  expect((await must(runContestDraw({ client: commissioner.client, path: { contestId: straightUp.id } }), 'Run the straight-up draw')).entries.map((entry) => entry.status)).toEqual(['SUBMITTED', 'SUBMITTED']);
 
   // --- The full-tournament survivor and pick'em: made on matchday 1, a week per covered slot --------
   const survivor = await contestFromSetup(commissioner.client, north.leagueId, sportLeagueId, 'world-cup-full-tournament-survivor', [matchdayId], 'World Cup Survivor');
@@ -254,6 +269,7 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
 
   // --- The full-tournament sweepstake: each entry's one team, scored in every event ------------------
   expect((await must(getContest({ client: member.client, path: { contestId: fullTournament.id } }), 'Read the full-tournament sweepstake')).contest.status).toBe(ContestStatus.COMPLETED);
+  expect((await must(getContest({ client: member.client, path: { contestId: straightUp.id } }), 'Read the straight-up sweepstake')).contest.status).toBe(ContestStatus.COMPLETED);
   const champion = [...pointsOf].find(([, points]) => points === 31)?.[0];
   /** Each entry's score in each event, and the team it holds there, by entry. */
   const scoredIn = new Map<string, { teams: Set<string>; expected: number }>();
@@ -342,6 +358,18 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
   const fullPickEmBoard = await must(getPickEmLeaderboard({ client: member.client, path: { contestId: pickEmAll.id } }), 'Read the full-tournament pick\'em board');
   expect(fullPickEmBoard.weeks.map((week) => week.settled)).toEqual(pickEmWeeks.map(() => true));
   expect(fullPickEmBoard.entries.map((entry) => [entry.totalPoints, entry.weeks.map((week) => week.submitted)])).toEqual([[sideOneWins, pickEmWeeks.map((_, index) => index < PICKED_WEEKS)]]);
+
+  // --- The knockout's tiered and budget contests: each entry's total is its counted picks' knockout points --
+  for (const contest of knockoutRosters) {
+    expect((await must(getContest({ client: member.client, path: { contestId: contest.id } }), `Read ${contest.name}`)).contest.status).toBe(ContestStatus.COMPLETED);
+    const board = await must(getContestLeaderboard({ client: member.client, path: { contestId: contest.id } }), `Read ${contest.name}'s leaderboard`);
+    expect(board.entries).toHaveLength(2);
+    for (const entry of board.entries) {
+      const counted = entry.picks.map((pick) => pick.knockout?.points ?? 0).sort((left, right) => right - left).slice(0, board.countingRule.count);
+      expect(scoreOfText(entry.totalScoreText)).toBe(counted.reduce((sum, points) => sum + points, 0));
+    }
+    expect(board.entries.some((entry) => scoreOfText(entry.totalScoreText) !== 0)).toBe(true);
+  }
 
   // --- The full-tournament tiered and budget contests: four teams, all counting in each event --------
   for (const contest of rosterContests) {

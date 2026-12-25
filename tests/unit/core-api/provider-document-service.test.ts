@@ -50,6 +50,7 @@ const LEAGUE: ProviderLeagueSettings = {
   statCorrectionHours: 120,
   loadExpectations: [],
   isEnabled: true,
+  listsPlayers: true,
 };
 
 const POOLMASTER: ProviderSettings = {

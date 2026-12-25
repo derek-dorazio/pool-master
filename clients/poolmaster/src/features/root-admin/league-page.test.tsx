@@ -285,10 +285,10 @@ const STRUCTURE_SLOT: Omit<SportLeaguePhaseDefinitionDto['competitions'][number]
   matchFormat: 'HEAD_TO_HEAD', canEndTied: false, periodUnit: 'QUARTER', periodCount: 4, providerMappings: [],
 };
 const STRUCTURE: SportLeaguePhaseDefinitionDto[] = [
-  { id: '00000000-0000-4000-8000-00000000c001', phase: 'PRESEASON', isSynced: false, competitions: [{ id: '00000000-0000-4000-8000-00000000a101', code: 'PRESEASON', orderIndex: 1, conferenceId: null, slots: [] }] },
+  { id: '00000000-0000-4000-8000-00000000c001', phase: 'PRESEASON', isSynced: false, competitions: [{ id: '00000000-0000-4000-8000-00000000a101', code: 'PRESEASON', orderIndex: 1, conferenceId: null, eventGrouping: 'ONE_EVENT', fieldSource: 'FEED', slots: [] }] },
   {
     id: '00000000-0000-4000-8000-00000000c002', phase: 'REGULAR', isSynced: true, competitions: [{
-      id: '00000000-0000-4000-8000-00000000a102', code: 'REGULAR', orderIndex: 1, conferenceId: null, slots: [{
+      id: '00000000-0000-4000-8000-00000000a102', code: 'REGULAR', orderIndex: 1, conferenceId: null, eventGrouping: 'EVENT_PER_SLOT', fieldSource: 'FEED', slots: [{
         ...STRUCTURE_SLOT, id: '00000000-0000-4000-8000-00000000d001', key: 'WEEK_1', slotKind: 'WEEK', weekNumber: 1, squaresEligible: true,
         providerMappings: [{ ...STRUCTURE_MAPPING, id: '00000000-0000-4000-8000-00000000e001', matchType: 'CALENDAR_WEEK', providerValue: null, providerSeasonPlace: null }],
       }],
@@ -296,7 +296,7 @@ const STRUCTURE: SportLeaguePhaseDefinitionDto[] = [
   },
   {
     id: '00000000-0000-4000-8000-00000000c003', phase: 'POSTSEASON', isSynced: true, competitions: [{
-      id: '00000000-0000-4000-8000-00000000a103', code: 'PLAYOFFS', orderIndex: 1, conferenceId: null, slots: [
+      id: '00000000-0000-4000-8000-00000000a103', code: 'PLAYOFFS', orderIndex: 1, conferenceId: null, eventGrouping: 'ONE_EVENT', fieldSource: 'FEED', slots: [
         { ...STRUCTURE_SLOT, id: '00000000-0000-4000-8000-00000000d002', key: 'SEMIFINAL', slotKind: 'SEMIFINAL', seriesFormat: 'BEST_OF', seriesGames: 7, isNeutralSite: true },
         {
           ...STRUCTURE_SLOT, id: '00000000-0000-4000-8000-00000000d003', key: 'FINAL', slotKind: 'FINAL', name: 'NBA Finals', awardsTrophy: true, seriesFormat: 'BEST_OF', seriesGames: 7,
@@ -987,7 +987,7 @@ describe('League page', () => {
   it('shows each slot\'s match format, whether its games can end tied and its periods, in the grid and its dialog', async () => {
     const phases: SportLeaguePhaseDefinitionDto[] = [{
       id: '00000000-0000-4000-8000-00000000c010', phase: 'REGULAR', isSynced: true, competitions: [{
-        id: '00000000-0000-4000-8000-00000000a110', code: 'REGULAR', orderIndex: 1, conferenceId: null, slots: [
+        id: '00000000-0000-4000-8000-00000000a110', code: 'REGULAR', orderIndex: 1, conferenceId: null, eventGrouping: 'EVENT_PER_SLOT', fieldSource: 'FEED', slots: [
           { ...STRUCTURE_SLOT, id: '00000000-0000-4000-8000-00000000d010', key: 'WEEK_1', slotKind: 'WEEK', weekNumber: 1, canEndTied: true, periodUnit: 'HALF', periodCount: 2 },
           { ...STRUCTURE_SLOT, id: '00000000-0000-4000-8000-00000000d011', key: 'MONACO', slotKind: 'TOURNAMENT', name: 'Monaco Grand Prix', matchFormat: 'FIELD', periodUnit: null, periodCount: null },
         ],

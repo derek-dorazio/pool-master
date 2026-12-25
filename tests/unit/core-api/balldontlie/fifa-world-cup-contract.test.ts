@@ -5,6 +5,7 @@ import {
   fifaMatchListSchema,
   fifaMatchSchema,
   fifaMatchTeamSourceSchema,
+  fifaRosterListSchema,
   fifaSeasonSchema,
   fifaStageSchema,
   fifaStandingListSchema,
@@ -52,6 +53,7 @@ describe('BALLDONTLIE FIFA World Cup contract', () => {
   it.each([
     ['FIFAMatch', fifaMatchSchema],
     ['FIFATeam', fifaTeamSchema],
+    ['FIFARoster', fifaRosterListSchema.shape.data.element],
     ['FIFASeason', fifaSeasonSchema],
     ['FIFAGroup', fifaGroupSchema],
     ['FIFAStage', fifaStageSchema],

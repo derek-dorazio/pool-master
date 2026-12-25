@@ -20,7 +20,7 @@ import { pgaPlayerListSchema, pgaTournamentListSchema } from '../src/modules/ing
 import { ncaafPlayerListSchema, ncaafTeamListSchema } from '../src/modules/ingestion/adapters/balldontlie/ncaaf-contract';
 import { ncaaPlayerListSchema } from '../src/modules/ingestion/adapters/balldontlie/ncaa-tournament-contract';
 import { nhlPlayerListSchema } from '../src/modules/ingestion/adapters/balldontlie/nhl-contract';
-import { soccerTeamListSchema } from '../src/modules/ingestion/adapters/balldontlie/soccer-contract';
+import { soccerRosterListSchema, soccerTeamListSchema } from '../src/modules/ingestion/adapters/balldontlie/soccer-contract';
 
 /** One recorded response: where it is kept, how it was asked for, and how a sync reads it. */
 export interface BalldontlieRecording {
@@ -222,6 +222,22 @@ export const BALLDONTLIE_RECORDINGS: readonly BalldontlieRecording[] = [
     schema: soccerTeamListSchema,
     codes: [],
     covers: 'the 2025 season\'s thirty clubs',
+  },
+  {
+    file: 'mls/recorded-rosters-2025.json',
+    path: BALLDONTLIE_PATHS.mls.rosters,
+    query: { team_id: 497077, season: 2025 },
+    schema: soccerRosterListSchema,
+    codes: ['position_abbreviation'],
+    covers: 'San Diego FC\'s 2025 roster, every position code the endpoint sends',
+  },
+  {
+    file: 'epl/recorded-rosters-2025.json',
+    path: BALLDONTLIE_PATHS.epl.rosters,
+    query: { team_id: 2, season: 2025 },
+    schema: soccerRosterListSchema,
+    codes: ['position_abbreviation'],
+    covers: 'Arsenal\'s 2025 roster, with a player no longer active',
   },
 ];
 

@@ -106,6 +106,7 @@ gets a shard to itself, so keep a new row well under it; see docs/CI-AND-QUALITY
 | `world-cup-set.season.ts` | FIFA World Cup (no world: the committed 2026 World Cup test data set) | The group stage as three matchday events of the REGULAR competition and the knockout as one POSTSEASON event, its round of 32 seated before a ball is kicked, third-placed teams included (#2971 slice B); the matchday pick'em straight up on matchday 1, a point for each game side 1 won and nothing for a draw. The knockout stays unreleased, refused as not ready: nothing orders its tiers (no odds or ranking fed), so its one open finding is FIELD_HAS_NO_ORDER. |
 | `fed-draw-pools.season.ts` | UEFA Champions League (no world: the committed 2025-26 test data set) | A fed draw whose later round has entrants of its own (#3837): the knockout's top eight enter at the Round of 16, in the field and on no match before play, and the event releases before its first round all the same. A knockout survivor pool made before play and picked a round at a time, a Round of 16 entrant among the picks, settled once the final is played; and a random draw dealt from the whole field, in which an entrant scores from its first Game. Each two-legged tie is decided on goals over both legs, a level tie by the last leg's penalties (#3839); the set leaves no open finding. |
 | `box-score-sets.season.ts` | MLB and NHL (no world: the committed postseason test data sets) | A set's box scores (#2031, #3290 slice H): played to its last document, every Game holds exactly the lines its BOX_SCORES documents state, each on the participant of the id the set's roster gives them. A row that plays another set to its end makes the same check A set played to its end leaves no finding open. |
+| `sets-played.season.ts` | Each switched-on league whose set no sport's own row plays to its end (no world: the committed sets) | Each set it declares in `rows.ts` sent on a fresh site of its own, every event it makes released by the root admin, and played through its last due moment: every event of the league final and no finding of it open (#3864). What the documents mean for contests is each sport's own row's |
 | `soccer.season.ts` | Premier League (`world/soccer-world.ts`) | A match in every matchweek; a matchweek pick'em and a survivor over the last three matchweeks, settled from the full-time scores |
 | `college-football.season.ts` | NCAA football (`world/ncaaf-world.ts`) | The conference title games and two bowls, which the feed sends with no place of their own: a root admin confirms each slot's games from the feed's list, the events sync places exactly those, and a pick'em on each slot (some games at neutral sites, picked by the feed's home and away sides) is picked, played and settled from the finals |
 | `college-football-weeks.season.ts` | NCAA football (`world/ncaaf-world.ts`) | Regular-season weeks of two games each, sent one play per game at its week, with each week's poll (`/ncaaf/v1/rankings`): the events sync stores a week's poll, a week whose poll comes late raises `POLL_MISSING` until it is stored, a ranked pick'em on week 1 takes picks only on the poll's game, and a survivor over the last three weeks is picked, played and settled from the finals |
@@ -158,13 +159,27 @@ fan-out, and a model call in the second table gets a `RowLocks` read at the star
 
 ## Coverage
 
-`coverage.season.ts` reads every contest type the feed leagues' setups offer, through the API from
-a fresh environment, against `rows.ts`, the list of what each row plays. It prints the setups no
-row plays (and writes them to the CI job's summary). It fails on an offered setup no row plays
-unless `PENDING` in `rows.ts` holds it against the open ticket that blocks it (today the World
-Cup's contests, whose event can't release before its group stage, #2971), and only while that issue is open; on a pending entry
-whose issue is closed, that a row now plays or that nothing offers, so the list only shrinks; and
-when `rows.ts` names a setup nothing offers. The issues are read with the workflow's
-`GITHUB_TOKEN` (`issues: read`); a local run without a token skips that check and says so, and a
-CI run without one fails. A new row adds its league
-and contest types to `rows.ts`, and a row that stops playing a type takes it out, in the same PR.
+Coverage is by situation, not by league (#3864; the rule is `rules/testing-rules.md`'s
+*Season coverage is by situation, not by league*). `rows.ts` declares, for each row file, the
+setups it creates (league and template key) and the committed sets it plays to their end, and
+three checks hold the declaration to what runs:
+
+- **Each row file.** The harness sees every contest a row creates and refuses one its file does
+  not declare; after the file, every declared setup must have been created and every declared set
+  played to its last due moment (`declared-setups.ts`, run by `declared-setups-check.ts`).
+  `playCommittedSet` refuses a set the file does not declare, and at a set's end checks every
+  event of its league is final and no finding of it is open, apart from a kind the row declares
+  with its reason (`leavesOpen`).
+- **Situations and variants.** `coverage.season.ts` reads every switched-on league's structure
+  and active setups through the API, keys each setup by its situation (the sport, scoring family
+  and participant type; the contest type, coverage and slot count; each slot's phase, kind,
+  grouping, field source, series, pairing, match format and tie rule) and its variant (the
+  scoring rules a setup can choose), as `situations.ts` builds them, and fails on a key no
+  declared setup holds unless `PENDING` holds a setup of it against its open ticket.
+- **Sets.** Every switched-on league's committed set must be declared by some row, unless
+  `PENDING_SETS` holds it against its open ticket.
+
+A pending entry whose issue is closed, that a row now plays, or that nothing offers fails the run,
+so the lists only shrink. The issues are read with the workflow's `GITHUB_TOKEN` (`issues:
+read`); a local run without a token skips that check and says so, and a CI run without one fails.
+A row that adds or drops a setup or a set changes its `rows.ts` entry in the same PR.

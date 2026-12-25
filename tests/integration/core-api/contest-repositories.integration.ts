@@ -114,7 +114,7 @@ async function createLeagueAndEvent() {
     create: { sport: Sport.GOLF, ...sportRowKeys(Sport.GOLF) },
     update: {},
   });
-  const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: `Contest Repo Open ${suffix}`, status: 'SCHEDULED', slots: [{ startsAt: new Date('2026-06-04T12:00:00.000Z'), endsAt: new Date('2026-06-07T12:00:00.000Z') }] });
+  const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { championshipYear: 2026 })), name: `Contest Repo Open ${suffix}`, status: 'SCHEDULED', slots: [{ startsAt: new Date('2026-06-04T12:00:00.000Z'), endsAt: new Date('2026-06-07T12:00:00.000Z') }] });
   const field = [];
   for (const name of ['Golfer One', 'Golfer Two', 'Golfer Three']) {
     const participant = await prisma.participant.create({
@@ -131,7 +131,7 @@ async function createLeagueAndEvent() {
 async function createLaterEvent(suffix: string, startDate = new Date('2026-07-16T12:00:00.000Z')) {
   const prisma = getPrisma();
   const sport = await prisma.sport.findUniqueOrThrow({ where: { sport: Sport.GOLF } });
-  const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: `Contest Repo Later Open ${suffix}`, status: 'SCHEDULED', slots: [{ startsAt: startDate }] });
+  const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { championshipYear: startDate.getUTCFullYear() })), name: `Contest Repo Later Open ${suffix}`, status: 'SCHEDULED', slots: [{ startsAt: startDate }] });
   const field = [];
   for (const name of ['Later One', 'Later Two']) {
     const participant = await prisma.participant.create({
@@ -576,7 +576,7 @@ describe('ContestRepository', () => {
     expect(await currentIds()).toContain(cancelledDraft.id);
 
     // A root admin's test slot, still scheduled, locks by its start the same way.
-    const onTestSlot = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: `Contest Repo Test Slot Open ${suffix}`, status: 'IN_PROGRESS', isTestData: true, slots: [{ startsAt: new Date('2026-06-04T12:00:00.000Z'), endsAt: new Date('2026-06-07T12:00:00.000Z') }] });
+    const onTestSlot = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { championshipYear: 2026 })), name: `Contest Repo Test Slot Open ${suffix}`, status: 'IN_PROGRESS', isTestData: true, slots: [{ startsAt: new Date('2026-06-04T12:00:00.000Z'), endsAt: new Date('2026-06-07T12:00:00.000Z') }] });
     const scheduledDraft = await createContest(league.id, onTestSlot.id, 'Draft On A Test Slot', ContestStatus.DRAFT);
     expect(await currentIds()).not.toContain(scheduledDraft.id);
   });
