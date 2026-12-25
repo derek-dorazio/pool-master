@@ -61,3 +61,14 @@ export function documentSetOf(manifest: unknown, documentsByFile: ReadonlyMap<st
     }),
   };
 }
+
+/**
+ * Refuses a provider league already made with another weekly poll size than the set states (#2165):
+ * the size is written once, when the league is made, so loading into it would store no week's poll
+ * and leave the week's ranked pick'em waiting with no error.
+ */
+export function refuseOtherPollSize(existing: { readonly pollRankCount: number | null }, stated: DocumentSetManifest['providerLeague']): void {
+  const size = stated.pollRankCount ?? null;
+  if (existing.pollRankCount === size) return;
+  throw new Error(`The test data provider's league ${stated.code} has poll size ${String(existing.pollRankCount)}, but the set states ${String(size)}: a provider league's poll size is set only when it is made, so remove the league and load the set again`);
+}

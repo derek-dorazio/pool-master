@@ -58,7 +58,9 @@ sender share it and neither can reach the database through it.
 Each event lands on a test slot of its own, so the sender names each event's place, and each week's
 poll in the EVENTS document (`weekPolls`, #2165), by that test slot's id: a week's poll goes to the
 test slot of every event placed in that week. A manifest's `providerLeague.pollRankCount` is the
-real league's poll size, stated when the sender makes the provider league.
+real league's poll size, stated when the sender makes the provider league. The size is set only then,
+so the sender refuses a set whose provider league already exists with another size, naming both,
+rather than load weeks whose polls would never be stored.
 
 A run is safe to repeat and to resume after a run that stopped half way: what was loaded is not
 sent again. The events sync makes no event that has already started, so a set's EVENTS and FIELD

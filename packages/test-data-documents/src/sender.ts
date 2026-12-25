@@ -34,7 +34,7 @@ import {
   type Client,
 } from '@poolmaster/contract/sdk';
 import { SportEventStatus } from '@poolmaster/contract';
-import type { DocumentSet } from './document-set';
+import { refuseOtherPollSize, type DocumentSet } from './document-set';
 import { seatEvent, type SeatingRow } from './seats';
 import type { DocumentKind, DocumentOf, TestDataDocument } from './documents';
 import { offsetBetween, shiftedDocument, WEEK_MS, weeksFrom, type WeekOffset } from './shift';
@@ -235,7 +235,10 @@ async function testDataProviderLeague(client: Client, manifest: DocumentSet['man
   const { providerId } = await must(createTestDataProvider({ client }), 'Make the test data provider');
   const settings = (await must(listProviders({ client }), 'List the providers')).providers.map((each) => each.settings).find((each) => each.id === providerId);
   const existing = settings?.leagues.find((each) => each.code === manifest.providerLeague.code);
-  if (existing !== undefined) return { providerId, providerLeagueId: existing.id };
+  if (existing !== undefined) {
+    refuseOtherPollSize(existing, manifest.providerLeague);
+    return { providerId, providerLeagueId: existing.id };
+  }
   const { league } = await must(createProviderLeague({ client, path: { providerId }, body: { ...manifest.providerLeague, sport } }), `Make the test data provider's league ${manifest.providerLeague.code}`);
   return { providerId, providerLeagueId: league.id };
 }
