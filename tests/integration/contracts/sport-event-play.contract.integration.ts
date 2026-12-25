@@ -668,7 +668,7 @@ describeRepositoryContract<SportEventsWorld>(
         const [held] = (await w.events.findSlots([holder])).get(holder) ?? [];
         await w.seasonSlots.recordSyncedSlots({
           eventSlots: [{ sportEventId: event, sportLeagueSeasonId: league.seasonId, seasonSlotId: free }, { sportEventId: event, sportLeagueSeasonId: league.seasonId, seasonSlotId: held.id }],
-          slotDates: [{ seasonSlotId: free, startsAt: at(15), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at(16), endsAtPrecision: StartPrecision.DATE_TIME }],
+          slotDates: [{ seasonSlotId: free, startsAt: at(15), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at(16), endsAtPrecision: StartPrecision.DATE_TIME, read: { startsAt: at(14), startsAtPrecision: StartPrecision.DATE_TIME } }],
           confirmedWindows: [],
           startFills: { at: new Date(), effects: [] },
           jobs: [],
@@ -688,13 +688,37 @@ describeRepositoryContract<SportEventsWorld>(
         const day = new Date(Date.UTC(at(15).getUTCFullYear(), at(15).getUTCMonth(), at(15).getUTCDate()));
         await w.seasonSlots.recordSyncedSlots({
           eventSlots: [{ sportEventId: event, sportLeagueSeasonId: league.seasonId, seasonSlotId: free }],
-          slotDates: [{ seasonSlotId: free, startsAt: day, startsAtPrecision: StartPrecision.DATE, endsAt: at(16), endsAtPrecision: StartPrecision.DATE }],
+          slotDates: [{ seasonSlotId: free, startsAt: day, startsAtPrecision: StartPrecision.DATE, endsAt: at(16), endsAtPrecision: StartPrecision.DATE, read: { startsAt: at(14), startsAtPrecision: StartPrecision.DATE_TIME } }],
           confirmedWindows: [],
           startFills: { at: new Date(), effects: [] },
           jobs: [],
         });
         const written = ((await w.events.findSlots([event])).get(event) ?? []).find((slot) => slot.id === free);
         expect({ startsAt: written?.startsAt, startsAtPrecision: written?.startsAtPrecision }).toEqual({ startsAt: day, startsAtPrecision: StartPrecision.DATE });
+      });
+
+      it('[leaves-others] leaves a slot whose start is no longer the one the writer read and answers it skipped, writing the other slot\'s dates (#3909)', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const event = await w.event(league, { startsAt: at(7) });
+        const moved = await w.slot(league, at(14));
+        const kept = await w.slot(league, at(21));
+        const read = (startsAt: Date) => ({ startsAt, startsAtPrecision: StartPrecision.DATE_TIME });
+        const written = await w.seasonSlots.recordSyncedSlots({
+          eventSlots: [{ sportEventId: event, sportLeagueSeasonId: league.seasonId, seasonSlotId: moved }, { sportEventId: event, sportLeagueSeasonId: league.seasonId, seasonSlotId: kept }],
+          slotDates: [
+            // Read before a root admin's start moved it from at(13).
+            { seasonSlotId: moved, startsAt: at(15), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at(16), endsAtPrecision: StartPrecision.DATE_TIME, read: read(at(13)) },
+            { seasonSlotId: kept, startsAt: at(22), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at(23), endsAtPrecision: StartPrecision.DATE_TIME, read: read(at(21)) },
+          ],
+          confirmedWindows: [],
+          startFills: { at: new Date(), effects: [] },
+          jobs: [],
+        });
+        const slots = (await w.events.findSlots([event])).get(event) ?? [];
+        expect(written).toEqual({ skippedSeasonSlotIds: [moved] });
+        expect(slots.find((slot) => slot.id === moved)?.startsAt).toEqual(at(14));
+        expect(slots.find((slot) => slot.id === kept)?.startsAt).toEqual(at(22));
       });
     });
   },

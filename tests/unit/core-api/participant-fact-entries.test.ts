@@ -49,6 +49,7 @@ function setup(options: { standing?: StandingAdminOverride[]; stored?: typeof FE
     mappings: { findByParticipant: jest.fn(async () => (options.byHand === true ? [] : [FEED_MAPPING])) },
     overrides: { standingOverridesOf },
     entries,
+    domainEvents: { collect: async () => ({ jobs: [], queued: () => undefined }) },
     now: () => AT,
   });
   return { service, locked, opened, closed, writeFacts, standingOverridesOf };

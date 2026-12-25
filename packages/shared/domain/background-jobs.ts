@@ -178,6 +178,8 @@ export const BACKGROUND_JOB_KINDS = {
   [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: BackgroundJobKind.STATUS,
   // What the public event pages show was worked out again: their kept copies at the CDN go (#3884).
   [BackgroundJobType.CLEAR_EVENT_PAGES]: BackgroundJobKind.STATUS,
+  // A participant's shown name moved: the events showing them get a new schedule version (#3910).
+  [BackgroundJobType.RAISE_PARTICIPANT_EVENT_VERSIONS]: BackgroundJobKind.STATUS,
 } as const satisfies Record<BackgroundJobType, BackgroundJobKind>;
 
 /**
@@ -242,6 +244,7 @@ export const BACKGROUND_JOB_RECORDS_SYNC_RUNS = {
   [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: false,
   [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: false,
   [BackgroundJobType.CLEAR_EVENT_PAGES]: false,
+  [BackgroundJobType.RAISE_PARTICIPANT_EVENT_VERSIONS]: false,
 } as const satisfies Record<BackgroundJobType, boolean>;
 
 /**
@@ -324,6 +327,9 @@ export const BACKGROUND_JOB_FINAL_FAILURE = {
   // A clear that fails for good leaves the pages' copies until they age out, within the hour
   // `PUBLIC_CACHE_CONTROL` gives them, or the next change's clear goes first (#3884).
   [BackgroundJobType.CLEAR_EVENT_PAGES]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+  // No later run raises the same events: a job failed for good leaves the boards showing the old
+  // name until another of their inputs moves, so a root admin runs it again (#3910).
+  [BackgroundJobType.RAISE_PARTICIPANT_EVENT_VERSIONS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
   // The MEMBER_JOINED_NOTICES sweep's next-day email lists every join of the day not told at once,
   // so a join whose at-once email failed for good is told the next morning.
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAIL]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,

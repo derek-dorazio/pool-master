@@ -361,6 +361,7 @@ export async function mayFailOnConstraint<T>(work: () => Promise<T>): Promise<T>
     const restoreReads = readMemoMark();
     // Postgres releases a lock taken inside a savepoint rolled back to, so the unit forgets it too (#3731).
     const locksBefore = new Map(open.rowLocksHeld);
+    const statusLocksBefore = open.statusLocksTaken;
     try {
       const result = await savepointDepth.run(depth + 1, work);
       await outsideQueryUsage(async () => { await open.tx.$executeRaw`RELEASE SAVEPOINT may_fail_on_constraint`; });
@@ -372,6 +373,8 @@ export async function mayFailOnConstraint<T>(work: () => Promise<T>): Promise<T>
       restoreReads();
       open.rowLocksHeld.clear();
       for (const [key, strength] of locksBefore) open.rowLocksHeld.set(key, strength);
+      // A Season competition or phase lock taken inside the step went with it, so later locks are allowed again.
+      open.statusLocksTaken = statusLocksBefore;
       throw error;
     }
   } finally {

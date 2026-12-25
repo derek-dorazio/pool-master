@@ -2,6 +2,7 @@
  * ParticipantService — participant CRUD and search.
  */
 
+import { participantNamesChangedOf } from './participant-names-changed';
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
@@ -82,7 +83,11 @@ export class ParticipantService {
     try {
       const { shortName, ranking, ...facts } = input;
       await this.factEntries.enter(id, facts, admin, { sendsOtherFields: shortName !== undefined || ranking !== undefined });
-      const participant = await this.participantRepo.edit(id, { ...(shortName !== undefined && { shortName }), ...(ranking !== undefined && { ranking }) });
+      // A new short name moves the boards that show it (#3910); a ranking moves none.
+      const namesChanged = participantNamesChangedOf([{ participantId: id, values: { ...(shortName !== undefined && shortName !== (existing.shortName ?? null) && { shortName }) } }]);
+      const followUps = namesChanged === null ? null : await this.domainEvents.collect(namesChanged);
+      const participant = await this.participantRepo.edit(id, { ...(shortName !== undefined && { shortName }), ...(ranking !== undefined && { ranking }) }, followUps?.jobs ?? []);
+      followUps?.queued();
       this.logger?.info(
         {
           action: 'participants.update.success',

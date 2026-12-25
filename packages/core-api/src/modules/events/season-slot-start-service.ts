@@ -20,7 +20,7 @@
  * is seen and the entry refused.
  */
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, ScopeLocks, SeasonSlotStartTarget, SportEventRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, ScopeLocks, SeasonSlotStartTarget, SlotStartFillEffect, SportEventRepository, SportLeagueSeasonRepository, SyncedSlotsWritten } from '@poolmaster/shared/db';
 import {
   AdminOverrideFact,
   AdminOverrideLockScope,
@@ -29,7 +29,6 @@ import {
   SlotStartEntryRefusal,
   StartPrecision,
   type AdminOverrideSeasonSlotLocation,
-  type AdminOverrideSyncEffect,
   type FactSource,
   type ProviderSlotPlay,
   type StandingAdminOverride,
@@ -194,8 +193,8 @@ export interface FedSlotStart<Play> {
 
 /** What the feed's new starts do to the standing start fills they meet (#3498). */
 export interface FedSlotStarts<Play> {
-  /** What the write does to the fills, in its own transaction. */
-  effects: AdminOverrideSyncEffect[];
+  /** What the write does to the fills, in its own transaction, each named by its slot. */
+  effects: SlotStartFillEffect[];
   /** The replaced fills the findings list hears of after the write. */
   flags: AdminOverrideFlagRaise[];
   /** The fills the write closes: their open findings resolve after it. */
@@ -216,6 +215,23 @@ export interface FedSlotStarts<Play> {
  * only leaves it standing, and the slot keeps the fill's start with an end no earlier
  * (`playKeepingFilledStart`). A slot with no fill is not met, and writes its play as it came. Pure.
  */
+/**
+ * The fills decided as they were written: a slot whose start moved under the writer was skipped
+ * (`recordSyncedSlots`, #3909), so the fills met on it are neither replaced nor closed, and the
+ * findings list hears of neither.
+ */
+export function fedSlotStartsWritten<Play>(decided: FedSlotStarts<Play>, written: SyncedSlotsWritten): FedSlotStarts<Play> {
+  if (written.skippedSeasonSlotIds.length === 0) return decided;
+  const skipped = new Set(written.skippedSeasonSlotIds);
+  const skippedFills = new Set(decided.met.flatMap((met) => (skipped.has(met.seasonSlotId) ? [met.overrideId] : [])));
+  return {
+    effects: decided.effects.filter((effect) => !skipped.has(effect.seasonSlotId)),
+    flags: decided.flags.filter(({ overrideId }) => !skippedFills.has(overrideId)),
+    closedOverrideIds: decided.closedOverrideIds.filter((overrideId) => !skippedFills.has(overrideId)),
+    met: decided.met.filter((met) => !skipped.has(met.seasonSlotId)),
+  };
+}
+
 export function fedSlotStarts<Play extends Pick<ProviderSlotPlay, 'startsAt' | 'startsAtPrecision' | 'endsAt' | 'endsAtPrecision'>>(
   fills: readonly StandingAdminOverride[],
   starts: readonly FedSlotStart<Play>[],
@@ -227,7 +243,7 @@ export function fedSlotStarts<Play extends Pick<ProviderSlotPlay, 'startsAt' | '
     if (fill === undefined) continue;
     const fed = { at: play.startsAt, precision: play.startsAtPrecision };
     const outcome = decideAutoWrite(SLOT_START, fill, stored, fed);
-    if (outcome.effect !== null) decided.effects.push(outcome.effect);
+    if (outcome.effect !== null) decided.effects.push({ ...outcome.effect, seasonSlotId });
     if (outcome.effect?.effect === 'CLOSE') decided.closedOverrideIds.push(fill.id);
     if (outcome.flag !== null) decided.flags.push({ overrideId: fill.id, flag: outcome.flag });
     const kept = outcome.decision === AutoWriteDecision.KEEP_ENTRY && stored !== null ? playKeepingFilledStart(play, stored.at) : play;

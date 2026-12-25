@@ -260,6 +260,16 @@ export class EventDerivations {
     return this.derive(sportEventIds.map((sportEventId) => ({ sportEventId, wrote })), held, [], results);
   }
 
+  /**
+   * Derives several events' writes of different kinds as one derivation: a writer whose events
+   * changed in different ways derives them all at once, never one kind after another, since the
+   * status refresh takes the unit's last locks and a second derivation's event locks would come
+   * after them (`architecture-rules.md` §5).
+   */
+  async afterEachWrite(changes: readonly { sportEventId: string; wrote: readonly EventWrite[] }[]): Promise<EventDerivation> {
+    return this.derive(changes);
+  }
+
   /** The result changes of a write that moves nothing else an event derives (#3113): the results step alone. */
   async afterResults(results: readonly ResultChange[]): Promise<EventDerivation> {
     return this.derive([], [], [], results);

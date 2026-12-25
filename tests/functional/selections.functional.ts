@@ -22,105 +22,21 @@ import { randomUUID } from 'node:crypto';
 import { expectDefined } from '../support/expect-defined';
 import { SelectionPickResponseSchema } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
-import { freshEventEdition } from '../support/event-edition';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
-import { participantLeagueId } from '../support/participant-league';
-import { sportRowKeys } from '../support/sport-rows';
-import { defineTiersByHand, valueByHand, tierSetSlot } from '../support/event-tier-sets';
-import { priceTierSetIn, standardPricingIn } from '../support/budget-pricing';
-import { createSlottedEvent } from '../support/slotted-events';
+import { deleteTestDataLeagues } from '../support/test-data-league';
+import { loadedGolfTournament, priceByHand, releaseTournament, tierByHand } from './loaded-golf';
 
-const createdParticipantIds: string[] = [];
+// The suite's events are loaded into tours of the run's own (#3291): `deleteTestDataLeagues` takes
+// them with their fields, once the contests and picks on them have gone.
 const createdSportEventIds: string[] = [];
-const createdSportEventParticipantIds: string[] = [];
 
 async function cleanupDraftArtifacts(): Promise<void> {
   const prisma = getFunctionalPrisma();
-
   if (createdSportEventIds.length > 0) {
-    const eventParticipants = await prisma.sportEventParticipant.findMany({
-      where: {
-        sportEventId: {
-          in: createdSportEventIds,
-        },
-      },
-      select: {
-        id: true,
-      },
-    });
-    const eventParticipantIds = eventParticipants.map((row) => row.id);
-
-    if (eventParticipantIds.length > 0) {
-      await prisma.contestEntryPick.deleteMany({
-        where: {
-          sportEventParticipantId: {
-            in: eventParticipantIds,
-          },
-        },
-      });
-      await prisma.sportEventParticipantStanding.deleteMany({
-        where: {
-          sportEventParticipantId: {
-            in: eventParticipantIds,
-          },
-        },
-      });
-      await prisma.sportEventSlotParticipantValuation.deleteMany({
-        where: {
-          sportEventParticipantId: {
-            in: eventParticipantIds,
-          },
-        },
-      });
-      await prisma.sportEventParticipant.deleteMany({
-        where: {
-          id: {
-            in: eventParticipantIds,
-          },
-        },
-      });
-    }
-
-    createdSportEventParticipantIds.length = 0;
-
-    // SportEventTier and SportEventRound both have RESTRICT FKs to
-    // SportEvent, so they must clear before the SportEvent delete below.
-    await prisma.sportEventSlotTier.deleteMany({
-      where: {
-        slot: { sportEventId: {
-          in: createdSportEventIds,
-        } },
-      },
-    });
-    await prisma.sportEventRound.deleteMany({
-      where: {
-        sportEventId: {
-          in: createdSportEventIds,
-        },
-      },
-    });
+    await prisma.contestEntryPick.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: createdSportEventIds } } } });
     await unlinkContestsFromSportEvents(prisma, createdSportEventIds);
-    await prisma.sportEvent.deleteMany({
-      where: {
-        id: {
-          in: createdSportEventIds,
-        },
-      },
-    });
     createdSportEventIds.length = 0;
   }
-
-  if (createdParticipantIds.length > 0) {
-    await prisma.participant.deleteMany({
-      where: {
-        id: {
-          in: createdParticipantIds,
-        },
-      },
-    });
-    createdParticipantIds.length = 0;
-  }
-
 }
 
 /**
@@ -241,54 +157,15 @@ async function seedBudgetPickFixture(options: { rosterSize?: number; salaryCap?:
     },
   });
 
-  const prisma = getFunctionalPrisma();
-  const sport = await prisma.sport.upsert({
-    where: { sport: 'GOLF' },
-    create: { sport: 'GOLF', ...sportRowKeys('GOLF') },
-    update: {},
-  });
-
-  const firstParticipant = await prisma.participant.create({
-    data: {
-      sportLeagueId: await participantLeagueId(prisma, sport.id),
-      name: `Draft Budget Player ${randomUUID().slice(0, 8)}`,
-      participantType: 'INDIVIDUAL',
-    },
-  });
-  createdParticipantIds.push(firstParticipant.id);
-
-  const secondParticipant = await prisma.participant.create({
-    data: {
-      sportLeagueId: await participantLeagueId(prisma, sport.id),
-      name: `Draft Budget Player ${randomUUID().slice(0, 8)}`,
-      participantType: 'INDIVIDUAL',
-    },
-  });
-  createdParticipantIds.push(secondParticipant.id);
-
-  const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: 'Budget Functional Event', status: 'SCHEDULED', slots: [{ startsAt: new Date('2099-04-20T12:00:00.000Z') }] });
+  // The event and its two golfers are loaded as test data documents (#3291), then priced by hand.
+  const tournament = await loadedGolfTournament({ eventName: 'Budget Functional Event', golferNames: [`Draft Budget Player ${randomUUID().slice(0, 8)}`, `Draft Budget Player ${randomUUID().slice(0, 8)}`] });
+  const event = { id: tournament.sportEventId };
   createdSportEventIds.push(event.id);
-
-  const firstEventParticipant = await prisma.sportEventParticipant.create({
-    data: {
-      sportEventId: event.id,
-      participantId: firstParticipant.id,
-    },
-  });
-  createdSportEventParticipantIds.push(firstEventParticipant.id);
+  const [firstGolfer, secondGolfer] = tournament.participants;
+  const firstEventParticipant = { id: firstGolfer.sportEventParticipantId };
+  const secondEventParticipant = { id: secondGolfer.sportEventParticipantId };
   // The cap is the event's slot's pricing, which the contest reads there (#2050).
-  const pricedSlot = await tierSetSlot(prisma, event.id);
-  await priceTierSetIn(prisma, pricedSlot.id, { ...await standardPricingIn(prisma), salaryCap: options.salaryCap ?? 8000 });
-  await valueByHand(prisma, pricedSlot, [{ sportEventParticipantId: firstEventParticipant.id, price: 3200 }]);
-
-  const secondEventParticipant = await prisma.sportEventParticipant.create({
-    data: {
-      sportEventId: event.id,
-      participantId: secondParticipant.id,
-    },
-  });
-  createdSportEventParticipantIds.push(secondEventParticipant.id);
-  await valueByHand(prisma, pricedSlot, [{ sportEventParticipantId: secondEventParticipant.id, price: 5100 }]);
+  await priceByHand(tournament, options.salaryCap ?? 8000, [{ sportEventParticipantId: firstEventParticipant.id, price: 3200 }, { sportEventParticipantId: secondEventParticipant.id, price: 5100 }]);
 
   await attachContestEvent(contestId, event.id);
 
@@ -331,42 +208,14 @@ async function seedTieredDraftFixture(options: {
     },
   });
 
-  const prisma = getFunctionalPrisma();
-  const sport = await prisma.sport.upsert({
-    where: { sport: 'GOLF' },
-    create: { sport: 'GOLF', ...sportRowKeys('GOLF') },
-    update: {},
-  });
-
-  const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: 'Tiered Functional Event', status: 'SCHEDULED', slots: [{ startsAt: new Date('2099-04-20T12:00:00.000Z') }] });
+  // The event and its field are loaded as test data documents (#3291), then tiered by hand:
+  // the selection room resolves selectionGroups through SportEventTierService, so every golfer
+  // needs a real tier placement (plans/124 §4.5/§4.6b).
+  const tournament = await loadedGolfTournament({ eventName: 'Tiered Functional Event', golferNames: Array.from({ length: participantCount }, (_, index) => `Draft Tiered Player ${index + 1} ${randomUUID().slice(0, 8)}`) });
+  const event = { id: tournament.sportEventId };
   createdSportEventIds.push(event.id);
-
-  // Tiers are event-owned (plans/124 §4.5/§4.6b): the selection room resolves selectionGroups
-  // through SportEventTierService, so a real SportEventTier + valuation row is required per golfer.
-  const slot = await tierSetSlot(prisma, event.id);
-  await defineTiersByHand(prisma, slot, [{ tierKey: 'tier-1', tierNumber: 1 }]);
-
-  const eventParticipantIds: string[] = [];
-  for (let index = 0; index < participantCount; index += 1) {
-    const participant = await prisma.participant.create({
-      data: {
-        sportLeagueId: await participantLeagueId(prisma, sport.id),
-        name: `Draft Tiered Player ${index + 1} ${randomUUID().slice(0, 8)}`,
-        participantType: 'INDIVIDUAL',
-      },
-    });
-    createdParticipantIds.push(participant.id);
-
-    const eventParticipant = await prisma.sportEventParticipant.create({
-      data: {
-        sportEventId: event.id,
-        participantId: participant.id,
-      },
-    });
-    createdSportEventParticipantIds.push(eventParticipant.id);
-    eventParticipantIds.push(eventParticipant.id);
-    await valueByHand(prisma, slot, [{ sportEventParticipantId: eventParticipant.id, tierKey: 'tier-1', tierOrderIndex: index + 1, price: 1200 + index }]);
-  }
+  const eventParticipantIds = tournament.participants.map((golfer) => golfer.sportEventParticipantId);
+  await tierByHand(tournament, [{ tierKey: 'tier-1', tierNumber: 1 }], eventParticipantIds.map((sportEventParticipantId, index) => ({ sportEventParticipantId, tierKey: 'tier-1', tierOrderIndex: index + 1 })));
 
   await attachContestEvent(contestId, event.id);
 
@@ -384,47 +233,28 @@ async function seedTieredDraftFixture(options: {
  * contest made through the one managed create. Returns each tier's field-row ids in tier order.
  */
 async function seedMultiTierGolfEvent(options: { tierCount: number; golfersPerTier: number }) {
-  const prisma = getFunctionalPrisma();
-  const sport = await prisma.sport.upsert({
-    where: { sport: 'GOLF' },
-    create: { sport: 'GOLF', ...sportRowKeys('GOLF') },
-    update: {},
-  });
-
-  const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: 'Multi Tier Functional Event', status: 'SCHEDULED', slots: [{ startsAt: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000) }] });
-  createdSportEventIds.push(event.id);
-
-  const tierFieldRowIds: string[][] = [];
-  const slot = await tierSetSlot(prisma, event.id);
+  // The event and its field are loaded as test data documents (#3291), then tiered by hand.
+  const names = Array.from({ length: options.tierCount }, (_, tierIndex) => Array.from({ length: options.golfersPerTier }, (_unused, golferIndex) => `Multi Tier Golfer ${tierIndex + 1}-${golferIndex + 1} ${randomUUID().slice(0, 8)}`));
+  const tournament = await loadedGolfTournament({ eventName: 'Multi Tier Functional Event', golferNames: names.flat() });
+  createdSportEventIds.push(tournament.sportEventId);
   const tierKeyOf = (tierIndex: number) => `tier-${tierIndex + 1}`;
-  await defineTiersByHand(prisma, slot, Array.from({ length: options.tierCount }, (_, tierIndex) => ({ tierKey: tierKeyOf(tierIndex), tierNumber: tierIndex + 1 })));
-  for (let tierIndex = 0; tierIndex < options.tierCount; tierIndex += 1) {
-    const fieldRowIds: string[] = [];
-    for (let golferIndex = 0; golferIndex < options.golfersPerTier; golferIndex += 1) {
-      const participant = await prisma.participant.create({
-        data: {
-          sportLeagueId: await participantLeagueId(prisma, sport.id),
-          name: `Multi Tier Golfer ${tierIndex + 1}-${golferIndex + 1} ${randomUUID().slice(0, 8)}`,
-          participantType: 'INDIVIDUAL',
-        },
-      });
-      createdParticipantIds.push(participant.id);
-      const fieldRow = await prisma.sportEventParticipant.create({
-        data: { sportEventId: event.id, participantId: participant.id },
-      });
-      createdSportEventParticipantIds.push(fieldRow.id);
-      await valueByHand(prisma, slot, [{ sportEventParticipantId: fieldRow.id, tierKey: tierKeyOf(tierIndex), tierOrderIndex: golferIndex + 1 }]);
-      fieldRowIds.push(fieldRow.id);
-    }
-    tierFieldRowIds.push(fieldRowIds);
-  }
+  const rowOf = (name: string) => expectDefined(tournament.participants.find((golfer) => golfer.participantName === name)).sportEventParticipantId;
+  const tierFieldRowIds = names.map((tier) => tier.map(rowOf));
+  await tierByHand(
+    tournament,
+    Array.from({ length: options.tierCount }, (_, tierIndex) => ({ tierKey: tierKeyOf(tierIndex), tierNumber: tierIndex + 1 })),
+    tierFieldRowIds.flatMap((tier, tierIndex) => tier.map((sportEventParticipantId, golferIndex) => ({ sportEventParticipantId, tierKey: tierKeyOf(tierIndex), tierOrderIndex: golferIndex + 1 }))),
+  );
+  // A contest is created only on a released event.
+  await releaseTournament(tournament);
 
-  return { sportEventId: event.id, tierFieldRowIds };
+  return { sportEventId: tournament.sportEventId, tierFieldRowIds };
 }
 
 afterEach(async () => {
   await cleanupDraftArtifacts();
   await cleanupFunctionalData();
+  await deleteTestDataLeagues(getFunctionalPrisma());
 });
 
 afterAll(async () => {

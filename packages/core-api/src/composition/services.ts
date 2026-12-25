@@ -227,12 +227,12 @@ export function buildAccountServices(adapters: Adapters, deps: {
 }
 
 export function buildParticipantService(adapters: Adapters, deps: { domainEvents: Pick<DomainEvents, 'collect'>; now: Clock; logger?: FastifyBaseLogger }): ParticipantService {
-  return new ParticipantService(adapters.participants, adapters.participantProviderMappings, deps.domainEvents, deps.now, buildParticipantFactEntries(adapters, deps.now), deps.logger);
+  return new ParticipantService(adapters.participants, adapters.participantProviderMappings, deps.domainEvents, deps.now, buildParticipantFactEntries(adapters, deps.domainEvents, deps.now), deps.logger);
 }
 
 /** The one writer of a participant's own facts and a root admin's entry of them (#3285). */
-export function buildParticipantFactEntries(adapters: Adapters, now: Clock): ParticipantFactEntries {
-  return new ParticipantFactEntries({ participants: adapters.participants, mappings: adapters.participantProviderMappings, overrides: adapters.adminOverrides, entries: new AdminOverrideEntries({ overrides: adapters.adminOverrides, scopeLocks: adapters.scopeLocks }), now });
+export function buildParticipantFactEntries(adapters: Adapters, domainEvents: Pick<DomainEvents, 'collect'>, now: Clock): ParticipantFactEntries {
+  return new ParticipantFactEntries({ participants: adapters.participants, mappings: adapters.participantProviderMappings, overrides: adapters.adminOverrides, entries: new AdminOverrideEntries({ overrides: adapters.adminOverrides, scopeLocks: adapters.scopeLocks }), domainEvents, now });
 }
 
 export function buildLockTimeService(adapters: Adapters, deps: Omit<LockTimeServiceDeps, 'seasons' | 'schedule' | 'locks'>): LockTimeService {

@@ -1,3 +1,4 @@
+import { BackgroundJobType } from '@poolmaster/shared/domain';
 import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 import { testDomainEvents } from '../../support/domain-events';
 import { expect } from '@jest/globals';
@@ -55,8 +56,22 @@ describe('ParticipantService writes', () => {
     const admin = { userId: 'admin-1', note: 'Feed misspells it' };
 
     await expect(service.update('participant-1', { name: 'S. Scheffler', shortName: 'Scheffler', ranking: 1 }, admin)).resolves.toMatchObject({ shortName: 'Scheffler' });
-    expect(participants.edit).toHaveBeenCalledWith('participant-1', { shortName: 'Scheffler', ranking: 1 });
+    expect(participants.edit).toHaveBeenCalledWith('participant-1', { shortName: 'Scheffler', ranking: 1 }, [expect.objectContaining({ type: BackgroundJobType.RAISE_PARTICIPANT_EVENT_VERSIONS, payload: { participantIds: ['participant-1'] } })]);
     expect(factEntries.enter).toHaveBeenCalledWith('participant-1', { name: 'S. Scheffler' }, admin, { sendsOtherFields: true });
+  });
+
+  it('queues nothing for the boards when an edit moves only the ranking, or sends the short name the participant holds, since no board shows a new name (#3910)', async () => {
+    const participants = fakeParticipantRepo({
+      findById: jest.fn().mockResolvedValue({ ...PARTICIPANT, shortName: 'Scheffler' }),
+      edit: jest.fn().mockResolvedValue({ ...PARTICIPANT, shortName: 'Scheffler' }),
+    });
+    const service = calledVia(new ParticipantService(participants, fakeParticipantProviderMappingRepo(), testDomainEvents(), () => new Date(), noFactEntries(), fakeLogger()), ADMIN_ROUTES);
+
+    await service.update('participant-1', { ranking: 2 }, ADMIN);
+    await service.update('participant-1', { shortName: 'Scheffler' }, ADMIN);
+
+    expect(participants.edit).toHaveBeenNthCalledWith(1, 'participant-1', { ranking: 2 }, []);
+    expect(participants.edit).toHaveBeenNthCalledWith(2, 'participant-1', { shortName: 'Scheffler' }, []);
   });
 
   it('logs and rethrows a store failure on update rather than reporting success', async () => {

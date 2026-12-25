@@ -6,7 +6,7 @@
 import {
   type AppDatabase,
   afterCommit, afterUnitOfWork, inUnitOfWork, JOB_UNIT_OF_WORK, keepWhateverTheOutcome, logUnitOfWorkFailuresTo, mayFailOnConstraint,
-  namingUnitsOfWork, namingUnitsOfWorkPart, outsideUnitOfWork, unitOfWork, unitOfWorkClient, writesCommitOneByOne,
+  namingUnitsOfWork, namingUnitsOfWorkPart, outsideUnitOfWork, rememberStatusLocks, statusLocksTaken, unitOfWork, unitOfWorkClient, writesCommitOneByOne,
   type UnitOfWorkFailureLog,
 } from '../../../packages/core-api/src/core/unit-of-work';
 import { asAppClient } from '../../support/prisma-double';
@@ -209,6 +209,24 @@ describe('a write that may fail on a constraint', () => {
       'begin', 'tx SAVEPOINT may_fail_on_constraint', 'tx ROLLBACK TO SAVEPOINT', 'tx SAVEPOINT may_fail_on_constraint', 'tx RELEASE SAVEPOINT may_fail_on_constraint',
       'commit', 'hook before', 'hook inside a kept step',
     ]);
+  });
+
+  it('forgets a Season competition or phase lock taken inside a step that rolls back, which Postgres released, and keeps one taken before it or in a kept step', async () => {
+    const { client } = standInClient();
+
+    await run(client, async () => {
+      await expect(mayFailOnConstraint(async () => {
+        rememberStatusLocks();
+        throw new Error('the key is taken');
+      })).rejects.toThrow('the key is taken');
+      expect(statusLocksTaken()).toBe(false);
+
+      await mayFailOnConstraint(async () => { rememberStatusLocks(); });
+      expect(statusLocksTaken()).toBe(true);
+
+      await expect(mayFailOnConstraint(async () => { throw new Error('the key is taken'); })).rejects.toThrow('the key is taken');
+      expect(statusLocksTaken()).toBe(true);
+    });
   });
 
   it('just runs with no unit of work open, and refuses to run beside another on the same unit', async () => {

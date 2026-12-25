@@ -1332,7 +1332,11 @@ one; a claim the docs make and no test checks is how a second email or a double 
   type and carries `[run-twice]`, e.g. `describe('SETTLE_CONTEST job') > it('[run-twice] a second
   run settles nothing more and queues no second results email')`. `npm run
   rules:check:job-repeat-tests` (`scripts/check-job-repeat-tests.mjs`, in `rules:check`) fails a type
-  with none, and no list lets one wait (#2825). A new job type lands with its run-twice test.
+  with none, and no list lets one wait (#2825). A new job type lands with its run-twice test. A job
+  whose only write is raising an invalidation counter (a version a cache key reads, such as
+  `SportEvent.scheduleVersion`) may raise it again on a second run, which only computes the kept
+  copies once more; its run-twice test asserts that nothing else is written and nothing is queued,
+  and its title says so (#3910).
 - **Late data.** A job that reads what another job or a feed writes (a box score after a Game's
   final, a settlement an hour after the slot finished, a poll after its week's games) has a test
   where that data arrives late: the job runs before it, then again after it, and the outcome is

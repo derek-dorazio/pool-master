@@ -84,7 +84,7 @@ export class PrismaParticipantRepository implements ParticipantRepository {
 
 
   /** A root admin's edit of the columns no feed writes. */
-  async edit(id: string, edit: ParticipantEdit): Promise<Participant> {
+  async edit(id: string, edit: ParticipantEdit, jobs: readonly BackgroundJobRequest[]): Promise<Participant> {
     const row = await this.prisma.participant.update({
       where: { id },
       data: participantFactsData({
@@ -92,6 +92,7 @@ export class PrismaParticipantRepository implements ParticipantRepository {
         ...(edit.ranking !== undefined && { ranking: edit.ranking }),
       }),
     });
+    await insertBackgroundJobs(this.prisma, jobs);
     return mapToParticipant(row);
   }
 
@@ -100,7 +101,7 @@ export class PrismaParticipantRepository implements ParticipantRepository {
    * (`PARTICIPANT_STATUS_MOVES`), so it is written whatever it was. A feed's write records what it
    * did to the standing overrides it met in the same unit of work.
    */
-  async writeFacts({ participantId, values, enterableFacts }: ParticipantFactsWrite): Promise<void> {
+  async writeFacts({ participantId, values, enterableFacts, jobs }: ParticipantFactsWrite): Promise<void> {
     await this.prisma.participant.update({
       where: { id: participantId },
       data: participantFactsData({
@@ -112,6 +113,7 @@ export class PrismaParticipantRepository implements ParticipantRepository {
       }),
     });
     await applyAdminOverrideSyncEffects(this.prisma, enterableFacts.overrideEffects, enterableFacts.at);
+    await insertBackgroundJobs(this.prisma, jobs);
   }
 
   async deleteUnlessOnAField(id: string): Promise<number | null> {
@@ -139,6 +141,7 @@ export class PrismaParticipantRepository implements ParticipantRepository {
     }
     // What the values did to the standing overrides of the participants' own facts (#3285), with them.
     await applyAdminOverrideSyncEffects(this.prisma, refresh.enterableFacts.overrideEffects, refresh.enterableFacts.at);
+    await insertBackgroundJobs(this.prisma, refresh.jobs);
     // Every mapped participant the feed listed was seen now (#1865), in one statement for the whole field.
     if (refresh.seenMappingIds.length > 0) {
       await this.prisma.participantProviderMapping.updateMany({
