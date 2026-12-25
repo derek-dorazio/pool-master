@@ -143,7 +143,7 @@ const RESULT_WRITES: ReadonlySet<DerivedWrite> = new Set<DerivedWrite>([EventWri
  * follows (the event pages' clear) rides on that write. The writer names only what it wrote; this
  * is the one place each becomes its change.
  */
-export function resultChangesOfWrites(changes: readonly { sportEventId: string; wrote: readonly DerivedWrite[] }[]): ResultChange[] {
+function resultChangesOfWrites(changes: readonly { sportEventId: string; wrote: readonly DerivedWrite[] }[]): ResultChange[] {
   const wroteBy = new Map<string, Set<DerivedWrite>>();
   for (const { sportEventId, wrote } of changes) wroteBy.set(sportEventId, new Set([...(wroteBy.get(sportEventId) ?? []), ...wrote]));
   return [...wroteBy].flatMap(([sportEventId, wrote]) => [

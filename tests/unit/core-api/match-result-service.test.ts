@@ -10,7 +10,6 @@ import { MatchResultService, type MatchResultServiceDeps, describeScoreProblem, 
 import { bracketInput, homeAwayOf, homeAwayResult, legacyMatch, MatchSide, placeTeam, type HomeAwayResultRequest } from '../../support/match-sides';
 import { InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_SCOPE_LOCKS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { expectDefined } from '../../support/expect-defined';
-import { eventPagesClearJob } from '../../support/event-pages-jobs';
 import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
 import { eventContestsActivationJob, remindersRecheckJob } from '../../support/slot-tiebreaker-jobs';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
@@ -911,7 +910,8 @@ describe('MatchResultService.enterGameStatus', () => {
 
     expect(settlement.decided(event.id, 'game-1')).toHaveLength(1);
     expect(applyResult).toHaveBeenCalledWith(expect.objectContaining({ results: [expect.objectContaining({ status: MatchStatus.CANCELLED })], jobs: [settleGameJob(event.id, 'game-1', ADMIN)] }));
-    expect(settlement.eventResults.jobs).toEqual([[ remindersRecheckJob(event.id, ADMIN), eventLiveStandingsJob(event.id, ADMIN), eventPagesClearJob(ADMIN)]]);
+    // The event pages' clear for the cancellation is the derivations' to say (GAMES_CANCELLED, #3913), not the writer's.
+    expect(settlement.eventResults.jobs).toEqual([[ remindersRecheckJob(event.id, ADMIN), eventLiveStandingsJob(event.id, ADMIN)]]);
     expect(settlement.queued).toHaveBeenCalledTimes(2);
   });
 
@@ -1808,7 +1808,8 @@ describe('MatchResultService — leaderboard rebuild (#1466)', () => {
     // The result and the cancellation decide their games, so each also settles the game's squares contests.
     expect(context.store.backgroundJobs).toEqual([settleGameJob(context.event.id, 'match-1', FED)]);
     expect(domainEvents.changedSportEventIds).toEqual([]);
-    expect(games.store.backgroundJobs).toEqual([settleGameJob(games.event.id, 'game-1', ADMIN), remindersRecheckJob(games.event.id, ADMIN), eventLiveStandingsJob(games.event.id, ADMIN), eventPagesClearJob(ADMIN)]);
+    // The event pages' clear for the cancellation is the derivations' to say (GAMES_CANCELLED, #3913), not the writer's.
+    expect(games.store.backgroundJobs).toEqual([settleGameJob(games.event.id, 'game-1', ADMIN), remindersRecheckJob(games.event.id, ADMIN), eventLiveStandingsJob(games.event.id, ADMIN)]);
     expect(weekly.domainEvents.changedSportEventIds).toEqual([games.event.id]);
   });
 

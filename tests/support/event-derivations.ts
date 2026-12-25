@@ -4,7 +4,7 @@
  * real ones (`integrationEventDerivations`).
  */
 import type { ResultChange } from '../../packages/core-api/src/modules/domain-events';
-import { resultChangesOfWrites, type EventDerivation, type EventDerivations, type EventResults, type EventWrite } from '../../packages/core-api/src/modules/events/event-derivations';
+import type { EventDerivation, EventDerivations, EventResults, EventWrite } from '../../packages/core-api/src/modules/events/event-derivations';
 
 const NOTHING_MOVED: EventDerivation = { changedCount: 0, dates: 0, locks: 0, tiebreakers: 0, slotStatuses: 0, eventStatus: 0, competitions: 0, results: 0 };
 
@@ -22,9 +22,7 @@ export interface RecordingDerivations extends Pick<EventDerivations, 'afterWrite
 /**
  * `onDerive` runs as each derivation would, for a test to see what the write had stored by then.
  * `results`, when given, is handed each write's result changes as the results step would be
- * (`testEventResults` over a test's recording domain events, so the test reads what they raised),
- * with the changes the write's report says by itself (`resultChangesOfWrites`, #3913). `results`
- * on the answer lists only those the writer handed.
+ * (`testEventResults` over a test's recording domain events, so the test reads what they raised).
  */
 export function recordingDerivations(onDerive?: (sportEventId: string) => unknown, { results: step }: { results?: Pick<EventResults, 'record'> } = {}): RecordingDerivations {
   const derived: string[] = [];
@@ -49,7 +47,7 @@ export function recordingDerivations(onDerive?: (sportEventId: string) => unknow
       const changes = written ?? [];
       results.push(...changes);
       const derivation = await derive(sportEventIds.map((sportEventId) => ({ sportEventId, wrote })));
-      await step?.record([], [...changes, ...resultChangesOfWrites(sportEventIds.map((sportEventId) => ({ sportEventId, wrote })))]);
+      await step?.record([], changes);
       return derivation;
     },
     afterResults: async (changes) => {
@@ -64,7 +62,7 @@ export function recordingDerivations(onDerive?: (sportEventId: string) => unknow
       for (const { sportEventId, wrote, results: changes } of written.changed) {
         byEvent.set(sportEventId, [...(byEvent.get(sportEventId) ?? []), ...wrote]);
         results.push(...(changes ?? []));
-        await step?.record([], [...(changes ?? []), ...resultChangesOfWrites([{ sportEventId, wrote }])]);
+        await step?.record([], changes ?? []);
       }
       await derive([...byEvent].filter(([, wrote]) => wrote.length > 0).map(([sportEventId, wrote]) => ({ sportEventId, wrote })));
       return written;
