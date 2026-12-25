@@ -1082,7 +1082,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
     return numbers;
   }
 
-  async findReleaseFacts(event: { id: string; sportLeagueId: string; pairsBySeed: boolean; format: CompetitionFormat | null }): Promise<SportEventReleaseFacts> {
+  async findReleaseFacts(event: { id: string; sportLeagueId: string; format: CompetitionFormat | null }): Promise<SportEventReleaseFacts> {
     const [scheduledRoundCount, setups, seats, scoredFormatRows] = await Promise.all([
       this.prisma.sportEventRound.count({ where: { sportEventId: event.id } }),
       // The setups a commissioner could make a contest on the event from: every setup belongs to one
@@ -1124,12 +1124,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
       orderBy: { orderIndex: 'asc' },
       select: { name: true },
     });
-    // Field seeds are counted only for an unseated event one of whose slots pairs by them (#2049):
-    // a seated event's seeds are its seats' (#2182, 10h.2c.5), which emptySeatCount counts.
-    const unseededParticipantCount = event.pairsBySeed && emptySeatCount === null
-      ? await this.prisma.sportEventParticipant.count({ where: { sportEventId: event.id, status: IN_FIELD_STATUS, seedNumber: null, ...FIELD_ROWS } })
-      : 0;
-    return { scheduledRoundCount, contestSetupCount, rosterSetupCount, unseededParticipantCount, emptySeatCount, unnamedSeedGroups: unnamedSeedGroups.map((group) => group.name), formatScored: scoredFormatRows === null ? null : scoredFormatRows > 0 };
+    return { scheduledRoundCount, contestSetupCount, rosterSetupCount, emptySeatCount, unnamedSeedGroups: unnamedSeedGroups.map((group) => group.name), formatScored: scoredFormatRows === null ? null : scoredFormatRows > 0 };
   }
 
   async findAutoReleaseCandidates(now: Date, horizon: Date): Promise<SportEventAutoReleaseCandidate[]> {

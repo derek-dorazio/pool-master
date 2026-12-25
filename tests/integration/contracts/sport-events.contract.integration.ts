@@ -478,22 +478,18 @@ describeRepositoryContract<SportEventsWorld>(
     });
 
     describe('SportEventRepository.findReleaseFacts', () => {
-      it('counts the event\'s scheduled rounds and, for an event that pairs by seed, its active field rows with no seed', async () => {
+      it('counts the event\'s scheduled rounds, and reads no seats for an event whose slots have none', async () => {
         const w = world();
         const league = await w.sportLeague();
         const event = await w.event(league, { startsAt: at(5) });
         const other = await w.event(league, { startsAt: at(12) });
         await w.roundsOn(event, 3);
         await w.roundsOn(other, 1);
-        await w.enter(event, await w.participant(league.id, 'Seeded'), { seedNumber: 1 });
-        await w.enter(event, await w.participant(league.id, 'Unseeded'));
-        await w.enter(event, await w.participant(league.id, 'Withdrawn'), { status: SportEventParticipantStatus.WITHDRAWN });
+        await w.enter(event, await w.participant(league.id, 'Entered'));
         await w.enter(other, await w.participant(league.id, 'Elsewhere'));
-        const bySeed = await w.events.findReleaseFacts({ id: event, sportLeagueId: league.id, pairsBySeed: true, format: null });
-        expect({ rounds: bySeed.scheduledRoundCount, unseeded: bySeed.unseededParticipantCount, seats: bySeed.emptySeatCount, formatScored: bySeed.formatScored })
-          .toEqual({ rounds: 3, unseeded: 1, seats: null, formatScored: null });
-        const unpaired = await w.events.findReleaseFacts({ id: event, sportLeagueId: league.id, pairsBySeed: false, format: null });
-        expect(unpaired.unseededParticipantCount).toBe(0);
+        const facts = await w.events.findReleaseFacts({ id: event, sportLeagueId: league.id, format: null });
+        expect({ rounds: facts.scheduledRoundCount, seats: facts.emptySeatCount, formatScored: facts.formatScored })
+          .toEqual({ rounds: 3, seats: null, formatScored: null });
       });
     });
 

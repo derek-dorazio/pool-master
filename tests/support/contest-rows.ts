@@ -4,7 +4,7 @@ import { entrySlotIdsOf, entrySlotOfCoveredSlot, firstCoveredSlotOfEvent, type C
 import { rulesConfigurationCreate } from '../../packages/core-api/src/adapters/contest-rules-rows';
 import { scoringConfigurationCreate } from '../../packages/core-api/src/adapters/contest-scoring-rows';
 import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder } from '../../packages/core-api/src/adapters/prisma-contest-repository';
-import { fixtureSeasonId, fixtureTourId, putEventInSlot } from './event-edition';
+import { fixtureSeasonId, fixtureTourId, putEventInSlot, RUN_SEASON_YEAR } from './event-edition';
 import { seasonCompetitionFor } from './competitions';
 import { linkTestSlot } from './test-slots';
 import { adaptersOver } from './adapters-over';
@@ -17,12 +17,12 @@ type Db = PrismaClient | Prisma.TransactionClient;
  * What a fixture contest on these events covers (#2014): their Season and every Season slot of
  * theirs, as a contest made before covered slots covered its events whole. An event with no slot
  * yet is given the one `createRoundRows` would give it, so its rounds are placed in that slot. No
- * events at all puts the contest in a Season of this year (`anySeasonId`), covering nothing.
+ * events at all puts the contest in a Season of the run's year (`anySeasonId`, `RUN_SEASON_YEAR`), covering nothing.
  */
 export async function coverageOfEvents(prisma: Db, sportEventIds: readonly string[]): Promise<{ sportLeagueSeasonId: string; championshipYear: number; seasonSlotIds: string[] }> {
   // A draft on no event yet still sits in a Season, as the commissioner's form leaves one.
   if (sportEventIds.length === 0) {
-    const championshipYear = new Date().getUTCFullYear();
+    const championshipYear = RUN_SEASON_YEAR;
     return { sportLeagueSeasonId: await anySeasonId(prisma, championshipYear), championshipYear, seasonSlotIds: [] };
   }
   const events = await prisma.sportEvent.findMany({

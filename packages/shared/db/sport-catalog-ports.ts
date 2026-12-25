@@ -355,8 +355,6 @@ export interface SportEventReleaseFacts {
   contestSetupCount: number;
   /** The active tiered and budget setups covering one of the event's slots: those the field's tiers and prices serve. */
   rosterSetupCount: number;
-  /** Active field participants with no seed; 0 unless asked for an unseated event that pairs by seed (#2049, #2182). */
-  unseededParticipantCount: number;
   /** Seats of the event's Season bracket holding no team; null when none of its slots has a seat (#2182). */
   emptySeatCount: number | null;
   /**
@@ -668,7 +666,7 @@ export interface SportEventRepository {
    * What only a release's ready checks read of one event (#1823), each a count: its scheduled
    * rounds, and the active contest setups its sport league offers.
    */
-  findReleaseFacts(event: { id: string; sportLeagueId: string; pairsBySeed: boolean; format: CompetitionFormat | null }): Promise<SportEventReleaseFacts>;
+  findReleaseFacts(event: { id: string; sportLeagueId: string; format: CompetitionFormat | null }): Promise<SportEventReleaseFacts>;
   /**
    * The automatic release sweep's candidates (#1823): DRAFT events with a slot starting after
    * `now` and by `horizon` (#2049), each with its next slot's start, of an active sport league whose event sync names a provider and whose automatic

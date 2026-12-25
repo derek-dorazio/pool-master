@@ -227,7 +227,7 @@ describe('SportEventRepository — writes', () => {
   it('reads who names an event from its one competition in one joined statement: a nameless competition\'s event as the feed\'s, and a named one\'s by the competition, and none for no event (#3285)', async () => {
     const { events } = repos();
     const prisma = getPrisma();
-    const linked = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: `shape-${randomUUID()}`, name: 'Shape Open', startDate: new Date('2026-06-04T12:00:00.000Z') });
+    const linked = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: `shape-${randomUUID()}`, name: 'Shape Open', startDate: new Date('2026-06-04T12:00:00.000Z'), championshipYear: 2026 });
 
     const { result: fed, statements } = await recordStatements(() => events.findNameShape(linked.id));
     const { slots } = await prisma.sportEvent.findUniqueOrThrow({ where: { id: linked.id }, select: { slots: { select: { seasonSlot: { select: { seasonCompetition: { select: { competition: { select: { id: true } } } } } } } } } });
@@ -1179,26 +1179,6 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     expect(result).toEqual([lateRelease.id, earlyFeed.id].sort().map(candidate));
   });
 
-  it('counts an event\'s active participants with no seed only when asked for an event that pairs by seed, in one more statement', async () => {
-    const league = await syncedLeague(true);
-    const event = await draftIn(league.id, 3);
-    const participants = await Promise.all(['Seeded', 'Unseeded', 'Withdrawn'].map((name) => getPrisma().participant.create({ data: { sportLeagueId: league.id, name, participantType: 'INDIVIDUAL' } })));
-    await getPrisma().sportEventParticipant.createMany({
-      data: [
-        { sportEventId: event.id, participantId: participants[0].id, seedNumber: 1 },
-        { sportEventId: event.id, participantId: participants[1].id },
-        { sportEventId: event.id, participantId: participants[2].id, status: SportEventParticipantStatus.WITHDRAWN },
-      ],
-    });
-
-    const fixed = await recordStatements(() => repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, pairsBySeed: false, format: null }));
-    const reseeded = await recordStatements(() => repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, pairsBySeed: true, format: null }));
-
-    expect(fixed.result.unseededParticipantCount).toBe(0);
-    expect(reseeded.result.unseededParticipantCount).toBe(1);
-    expect(reseeded.statements).toHaveLength(fixed.statements.length + 1);
-  });
-
   it('says whether the league\'s selected provider scores the format asked about, in one more statement, and asks nothing with no format (#2430)', async () => {
     const league = await syncedLeague(true);
     const event = await draftIn(league.id, 3);
@@ -1206,7 +1186,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     await getPrisma().sportLeagueProviderMappingScoredFormat.create({
       data: { sportLeagueId: league.id, sportLeagueProviderMappingId: expectDefined(eventsMappingId ?? undefined, 'the league\'s selected mapping'), format: CompetitionFormat.INDIVIDUAL_SCORE },
     });
-    const facts = (format: CompetitionFormat | null) => recordStatements(() => repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, pairsBySeed: false, format }));
+    const facts = (format: CompetitionFormat | null) => recordStatements(() => repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, format }));
 
     const none = await facts(null);
     const scored = await facts(CompetitionFormat.INDIVIDUAL_SCORE);
@@ -1271,7 +1251,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
       ],
     });
 
-    const { result, statements } = await recordStatements(() => repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, pairsBySeed: false, format: null }));
+    const { result, statements } = await recordStatements(() => repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, format: null }));
 
     expect(result.scheduledRoundCount).toBe(2);
     // Its own active setup; the retired one is not counted.
@@ -1290,14 +1270,14 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     await getPrisma().contestConfigTemplateSlot.createMany({
       data: [covering.id, pickEm.id].map((templateId) => ({ sportLeagueId: league.id, templateId, sportLeagueCompetitionSlotId: seasonSlot.sportLeagueCompetitionSlotId })),
     });
-    expect((await repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, pairsBySeed: false, format: null })).rosterSetupCount).toBe(1);
+    expect((await repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, format: null })).rosterSetupCount).toBe(1);
   });
 
   it('names a seated event\'s groups that take a name each Season and have none in its Season, in two more statements (the seed group names and the play-in links), and none once named (10h.2f)', async () => {
     const prisma = getPrisma();
     const league = await syncedLeague(true);
     const event = await draftIn(league.id, 3);
-    const unseated = await recordStatements(() => repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, pairsBySeed: false, format: null }));
+    const unseated = await recordStatements(() => repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, format: null }));
     const slot = await prisma.sportLeagueSeasonCompetitionSlot.findFirstOrThrow({
       where: { eventSlot: { sportEventId: event.id } },
       select: { id: true, sportLeagueSeasonId: true, sportLeagueCompetitionSlotId: true, sportLeagueSeasonCompetitionId: true, isTestData: true, definition: { select: { sportLeagueCompetitionId: true } } },
@@ -1320,16 +1300,16 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
       });
     }
 
-    const seated = await recordStatements(() => repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, pairsBySeed: false, format: null }));
+    const seated = await recordStatements(() => repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, format: null }));
     expect(unseated.result.unnamedSeedGroups).toEqual([]);
     expect([seated.result.emptySeatCount, seated.result.unnamedSeedGroups]).toEqual([3, ['Region 1', 'Region 2']]);
     // A seated event reads its Season seed group names and its play-in links (10h.2f.2): two more statements.
     expect(seated.statements).toHaveLength(unseated.statements.length + 2);
 
     await prisma.sportLeagueSeasonCompetitionSeedGroup.create({ data: { sportLeagueSeasonCompetitionId: slot.sportLeagueSeasonCompetitionId, sportLeagueCompetitionId, seedGroupId: first.id, name: 'South' } });
-    expect((await repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, pairsBySeed: false, format: null })).unnamedSeedGroups).toEqual(['Region 2']);
+    expect((await repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, format: null })).unnamedSeedGroups).toEqual(['Region 2']);
     await prisma.sportLeagueSeasonCompetitionSeedGroup.create({ data: { sportLeagueSeasonCompetitionId: slot.sportLeagueSeasonCompetitionId, sportLeagueCompetitionId, seedGroupId: second.id, name: 'East' } });
-    expect((await repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, pairsBySeed: false, format: null })).unnamedSeedGroups).toEqual([]);
+    expect((await repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, format: null })).unnamedSeedGroups).toEqual([]);
   });
 
   it('sweeps 20 events in its window in the same statements as 2: one candidates read and one insert of every job', async () => {

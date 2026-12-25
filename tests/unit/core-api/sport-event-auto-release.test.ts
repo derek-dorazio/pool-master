@@ -14,7 +14,6 @@ import {
   ReleaseCheckHold,
   ReleaseCheckKey,
   SlotKind,
-  SlotPairing,
   Sport,
   SportEventStatus,
   type ReleaseAttemptResult,
@@ -281,19 +280,6 @@ describe('SportEventService ready checks on a root admin\'s read (#1823)', () =>
     const event = await readySyncedDraft(store, sportLeague.id, -1);
 
     await expect(service.releaseEvent(event.id)).resolves.toMatchObject({ consequence: { eventBecomes: SportEventStatus.SCHEDULED } });
-  });
-
-  it('refuses a manual release while a reseeded slot lacks seeds inside the window, and allows it with only a warning before the window (#2049)', async () => {
-    const { store, service, sportLeague } = setup();
-    const inWindow = await readySyncedDraft(store, sportLeague.id, 3);
-    store.eventSlotOf(inWindow.id).pairing = SlotPairing.RESEEDED;
-    const early = await readySyncedDraft(store, sportLeague.id, 20);
-    store.eventSlotOf(early.id).pairing = SlotPairing.RESEEDED;
-
-    await expect(service.releaseEvent(inWindow.id)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_READY', statusCode: 422, message: expect.stringContaining('3 active participant(s) have no seed') });
-    const earlyChecks = (await service.requireAdminSummaryWithReleaseChecks(early.id)).releaseChecks;
-    expect(earlyChecks).toContainEqual({ key: ReleaseCheckKey.SEEDS_PRESENT, passed: false, holds: ReleaseCheckHold.NOTHING, value: 3 });
-    await expect(service.releaseEvent(early.id)).resolves.toMatchObject({ consequence: { eventBecomes: SportEventStatus.SCHEDULED } });
   });
 });
 

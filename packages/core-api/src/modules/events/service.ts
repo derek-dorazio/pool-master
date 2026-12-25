@@ -1523,7 +1523,6 @@ export class SportEventService {
       this.deps.sportEvents.findReleaseFacts({
         id: event.id,
         sportLeagueId: event.sportLeagueId,
-        pairsBySeed,
         format: event.format ?? null,
       }),
       eventPlaysMatches(event) ? this.deps.bracket.releaseBlockers(event) : Promise.resolve(null),
@@ -1534,8 +1533,6 @@ export class SportEventService {
       now,
       nextSlotStart: sportLeague === null ? null : nextSlotToStart(slots, event, sportLeague.timeZone, now),
       autoReleaseDays: pairsBySeed && sportLeague?.isActive === true ? sportLeague.autoReleaseDaysBeforeStart : null,
-      pairsBySeed,
-      unseededParticipantCount: facts.unseededParticipantCount,
       emptySeatCount: facts.emptySeatCount,
       unnamedSeedGroups: facts.unnamedSeedGroups,
       scheduledRoundCount: facts.scheduledRoundCount,
