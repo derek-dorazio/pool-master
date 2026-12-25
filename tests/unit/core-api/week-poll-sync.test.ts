@@ -1,6 +1,9 @@
 import { EventGrouping, MatchFormat, ParticipantType, ProviderCode, StartPrecision, ProviderSeasonType, ProviderSyncFindingKind, ProviderSyncFindingReason, SeasonSlotStatus, SlotKind, SlotProviderMatchType, type ParticipantProviderMapping, type ProviderPlace, type ProviderWeekPoll, samePlace, type SyncSeasonSlot } from '@poolmaster/shared/domain';
 import { WeekPollSync } from '../../../packages/core-api/src/modules/events/week-poll-sync';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
+import { AdminOverrideFact, AdminOverrideKind, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { AutoWriteFlag } from '../../../packages/core-api/src/modules/admin-overrides/decide-auto-write';
+import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 
 /** The sync's options, as its constructor takes them. */
 type WeekPollSyncOptions = ConstructorParameters<typeof WeekPollSync>[0];
@@ -38,24 +41,27 @@ function mapping(externalId: string): ParticipantProviderMapping {
 }
 
 /** A sync over the slots, polls stored, feed answers and team mappings given, recording what it writes. */
-function syncOver(input: { slots?: SyncSeasonSlot[]; polled?: string[]; answers?: ProviderWeekPoll[] | Error; mapped?: string[]; pollRankCount?: number | null; now?: Date }) {
+function syncOver(input: { slots?: SyncSeasonSlot[]; polled?: string[]; answers?: ProviderWeekPoll[] | Error; mapped?: string[]; pollRankCount?: number | null; now?: Date; fills?: Array<{ override: StandingAdminOverride; ranks: Array<{ participantId: string; rank: number }> }> }) {
   const written: Array<{ seasonSlotId: string; ranks: readonly { participantId: string; rank: number }[] }> = [];
-  const polled = new Set(input.polled ?? []);
+  const fills = input.fills ?? [];
+  const polled = new Set([...(input.polled ?? []), ...fills.map(({ override }) => override.subjectId)]);
   const options: WeekPollSyncOptions = {
     seasons: { findSyncSlots: jest.fn(async () => input.slots ?? [slot()]), findTestSyncSlots: jest.fn(async () => []) },
-    polls: { findPollRankCountOfSeason: jest.fn(async () => (input.pollRankCount === undefined ? 25 : input.pollRankCount)), findPolledSeasonSlotIds: jest.fn(async () => polled) },
+    polls: { findPollRankCountOfSeason: jest.fn(async () => (input.pollRankCount === undefined ? 25 : input.pollRankCount)), findPolledSeasonSlotIds: jest.fn(async () => polled),
+      findWeekPolls: jest.fn(async () => new Map(fills.map(({ override, ranks }) => [override.subjectId, ranks] as const))) },
+    overrides: { standingOverridesOn: jest.fn(async () => fills.map(({ override }) => override)), standingOverridesToWrite: jest.fn(async () => fills.map(({ override }) => override)) },
     schedule: { listWeekPolls: jest.fn(async (_league: string, _provider: ProviderCode, _season: string, places: readonly ProviderPlace[]): Promise<ProviderWeekPoll[]> => {
       const { answers } = input;
       if (answers instanceof Error) throw answers;
       return places.map((place) => answers?.find((answer) => samePlace(answer.place, place)) ?? { place, published: false });
     }) },
     mappings: { findByProviderExternalIds: jest.fn(async (_code: ProviderCode, _scope: unknown, ids: readonly string[]) => ids.filter((id) => (input.mapped ?? ids).includes(id)).map(mapping)) },
-    writer: { writeWeekPolls: jest.fn(async (polls: readonly { seasonSlotId: string; ranks: readonly { participantId: string; rank: number }[] }[]) => {
+    writer: { clearWeekPoll: jest.fn(async () => undefined), writeWeekPolls: jest.fn(async (polls: readonly { seasonSlotId: string; ranks: readonly { participantId: string; rank: number }[] }[]) => {
       const stored = polls.filter((poll) => !polled.has(poll.seasonSlotId));
       for (const poll of stored) { written.push(poll); polled.add(poll.seasonSlotId); }
       return stored.map((poll) => poll.seasonSlotId);
     }) },
-    findings: { raiseOfProvider: jest.fn(async () => undefined), resolveSlotsOfProvider: jest.fn(async () => 0) },
+    findings: { raiseOfProvider: jest.fn(async () => undefined), resolveSlotsOfProvider: jest.fn(async () => 0), raiseOverrideFlags: jest.fn(async () => undefined), resolveOfClosedOverrides: jest.fn(async () => 0) },
     derivations: { afterWrite: jest.fn(async () => ({ changedCount: 0, dates: 0, locks: 0, tiebreakers: 0, slotStatuses: 0, eventStatus: 0, competitions: 0, results: 0 })) },
     now: () => input.now ?? EARLY,
   };
@@ -204,4 +210,42 @@ describe('a Season\'s weekly polls in the events sync', () => {
     expect(options.seasons.findSyncSlots).not.toHaveBeenCalled();
     expect(options.schedule.listWeekPolls).not.toHaveBeenCalled();
   });
+
+  describe('a week whose poll a root admin filled (#3898)', () => {
+    const fill = (): StandingAdminOverride => standingOverrideOn('week-6', { id: 'fill-6', subjectId: 'week-6', kind: AdminOverrideKind.FILL, ...factAt(AdminOverrideFact.WEEK_POLL, { seasonSlotId: 'week-6' }) });
+    const filledRanks = [{ participantId: 'participant-11', rank: 1 }, { participantId: 'participant-12', rank: 2 }];
+
+    it('closes the fill when the feed\'s poll agrees, writing no rank row and raising no flag', async () => {
+      const { options, written, runOnce } = syncOver({ answers: published('11', '12'), fills: [{ override: fill(), ranks: filledRanks }] });
+
+      await runOnce();
+
+      expect(written).toEqual([]);
+      expect(options.writer.writeWeekPolls).toHaveBeenCalledWith([], { at: EARLY, effects: [expect.objectContaining({ overrideId: 'fill-6', effect: 'CLOSE' })] });
+      expect(options.findings.resolveOfClosedOverrides).toHaveBeenCalledWith(['fill-6']);
+      expect(options.findings.raiseOverrideFlags).not.toHaveBeenCalled();
+    });
+
+    it('keeps the fill against a feed poll that differs: nothing is written and the feed-disagrees flag is raised', async () => {
+      const { options, written, runOnce } = syncOver({ answers: published('12', '11'), fills: [{ override: fill(), ranks: filledRanks }] });
+
+      const { rows } = await runOnce();
+
+      expect(written).toEqual([]);
+      expect(options.writer.writeWeekPolls).not.toHaveBeenCalled();
+      expect(options.findings.raiseOverrideFlags).toHaveBeenCalledWith({ sportLeagueId: LEAGUE, sportEventId: null, flags: [{ overrideId: 'fill-6', flag: AutoWriteFlag.FEED_DISAGREES }] });
+      expect(options.findings.resolveOfClosedOverrides).not.toHaveBeenCalled();
+      expect(rows).toHaveLength(1);
+    });
+
+    it('raises no POLL_MISSING for a filled week whose feed has not published, though its first game is within a day', async () => {
+      const { options, runOnce } = syncOver({ now: LATE, fills: [{ override: fill(), ranks: filledRanks }] });
+
+      await runOnce();
+
+      expect(options.findings.raiseOfProvider).not.toHaveBeenCalledWith(PROVIDER, expect.arrayContaining([expect.objectContaining({ kind: ProviderSyncFindingKind.POLL_MISSING })]));
+      expect(options.writer.writeWeekPolls).not.toHaveBeenCalled();
+    });
+  });
 });
+
