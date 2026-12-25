@@ -52,7 +52,7 @@ export function createParticipantHandlers(participantService: ParticipantService
   async function getParticipant(
     request: FastifyRequest<{ Params: { id: string } }>,
     reply: FastifyReply,
-  ): Promise<void> {
+  ) {
     const logger = request.contextLogger;
 
     logger.debug(
@@ -65,33 +65,7 @@ export function createParticipantHandlers(participantService: ParticipantService
       'Handling participant detail request',
     );
 
-    try {
-      const participant = await participantService.findById(request.params.id);
-      if (!participant) {
-        logger.warn(
-          {
-            action: 'participants.route.detail.not_found',
-            data: {
-              participantId: request.params.id,
-            },
-          },
-          'Participant detail target not found',
-        );
-        return sendError(reply, 404, 'PARTICIPANT_NOT_FOUND', 'Participant not found');
-      }
-
-      logger.info(
-        {
-          action: 'participants.route.detail.success',
-          data: {
-            participantId: request.params.id,
-          },
-        },
-        'Participant detail succeeded',
-      );
-
-      return reply.send({ participant: mapSportLeagueParticipantToDto(participant) });
-    } catch (error) {
+    const participant = await participantService.findById(request.params.id).catch((error: unknown) => {
       logger.error(
         {
           action: 'participants.route.detail.failed',
@@ -103,7 +77,31 @@ export function createParticipantHandlers(participantService: ParticipantService
         'Participant detail request failed',
       );
       throw error;
+    });
+    if (!participant) {
+      logger.warn(
+        {
+          action: 'participants.route.detail.not_found',
+          data: {
+            participantId: request.params.id,
+          },
+        },
+        'Participant detail target not found',
+      );
+      return sendError(reply, 404, 'PARTICIPANT_NOT_FOUND', 'Participant not found');
     }
+
+    logger.info(
+      {
+        action: 'participants.route.detail.success',
+        data: {
+          participantId: request.params.id,
+        },
+      },
+      'Participant detail succeeded',
+    );
+
+    return { participant: mapSportLeagueParticipantToDto(participant) };
   }
 
   async function updateParticipant(
@@ -138,7 +136,7 @@ export function createParticipantHandlers(participantService: ParticipantService
         },
         'Participant update succeeded',
       );
-      return reply.send({ participant: mapSportLeagueParticipantToDto(participant) });
+      return { participant: mapSportLeagueParticipantToDto(participant) };
     } catch (err) {
       if (err instanceof ParticipantFactEntryError) {
         logger.warn({ action: 'participants.route.update.refused', data: { participantId: request.params.id, code: err.code } }, 'A participant correction was refused');
