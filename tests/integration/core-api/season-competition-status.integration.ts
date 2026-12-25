@@ -19,7 +19,8 @@ import {
   PrismaSportEventRoundMatchRepository,
   PrismaSportEventRoundRepository,
 } from '../../../packages/core-api/src/adapters';
-import { PrismaSeasonCompetitionStatusRepository } from '../../../packages/core-api/src/adapters/prisma-season-competition-status-repository';
+import { RowLocks } from '../../../packages/core-api/src/adapters/row-locks';
+import { SeasonCompetitionStatusService } from '../../../packages/core-api/src/modules/events/season-competition-status-service';
 import { moveMatchStatus } from '../../../packages/core-api/src/adapters/match-status';
 import { moveSeasonCompetitionStatus, moveSeasonPhaseStatus, updateSeasonCompetitionsWhere } from '../../../packages/core-api/src/adapters/season-competition-status';
 import { competitionFor, seasonCompetitionFor } from '../../support/competitions';
@@ -41,6 +42,8 @@ import {
   getPrisma,
   integrationEventDerivations,
   integrationSeasonCompetitionStatuses,
+  integrationSyncFindings,
+  integrationAdapters,
   setupIntegrationTests,
   teardownIntegrationTests,
   asWriteRoute,
@@ -83,7 +86,7 @@ async function season() {
     return { definition, id: await seasonCompetitionFor(prisma, { sportLeagueId, sportLeagueSeasonId, competition: definition }) };
   };
   const playoffs = await competition('POSTSEASON', 'PLAYOFFS');
-  await competition('POSTSEASON', 'BOWLS', 2);
+  const bowls = await competition('POSTSEASON', 'BOWLS', 2);
   const regular = await competition('REGULAR', 'REGULAR');
   // A competition holds one definition per knockout kind, so slots of one kind share it (a test
   // slot beside its synced one); weeks each get a definition of their own.
@@ -117,7 +120,42 @@ async function season() {
       select: { id: true },
     })).id;
   };
-  return { sportLeagueId, sportLeagueSeasonId, playoffs: playoffs.id, regular, slot, phaseOf: (competitionId: string) => phaseIdOf(competitionId) };
+  return { sportLeagueId, sportLeagueSeasonId, playoffs: playoffs.id, bowls, regular, slot, phaseOf: (competitionId: string) => phaseIdOf(competitionId) };
+}
+
+/**
+ * The status service as the app wires it, each call run as a write route, whose read of a
+ * competition waits until a second unit's read of another has come too (#3888): neither has
+ * committed when the other reads, so under READ COMMITTED each sees only its own moves unless a
+ * later lock makes them take turns.
+ */
+function racingStatuses() {
+  const bothRead = twoPartyBarrier();
+  const prisma = getAppPrisma();
+  const repository = integrationAdapters(prisma).seasonCompetitionStatuses;
+  const heldAfterRead = new Proxy(repository, {
+    get(target, name, receiver): unknown {
+      if (name !== 'findCompetition') return Reflect.get(target, name, receiver);
+      return async (seasonCompetitionId: string) => {
+        const state = await target.findCompetition(seasonCompetitionId);
+        await bothRead();
+        return state;
+      };
+    },
+  });
+  return asWriteRouteCalls(new SeasonCompetitionStatusService({ statuses: heldAfterRead, findings: integrationSyncFindings(prisma) }));
+}
+
+/** Resolves each caller once two have called: each waits for the other. */
+function twoPartyBarrier(): () => Promise<void> {
+  let arrived = 0;
+  let release: () => void = () => undefined;
+  const bothHere = new Promise<void>((resolve) => { release = resolve; });
+  return async () => {
+    arrived += 1;
+    if (arrived === 2) release();
+    await bothHere;
+  };
 }
 
 async function phaseIdOf(seasonCompetitionId: string): Promise<string> {
@@ -200,7 +238,7 @@ describe('a Season competition\'s and phase\'s status (#2158)', () => {
     const semi = await fixture.slot(SlotKind.SEMIFINAL);
     await setSlot(semi, SeasonSlotStatus.IN_PROGRESS);
 
-    const moved = await asWriteRoute(() => new PrismaSeasonCompetitionStatusRepository(getAppPrisma()).moveCompetitionStatus(
+    const moved = await asWriteRoute(() => integrationAdapters(getAppPrisma()).seasonCompetitionStatuses.moveCompetitionStatus(
       fixture.playoffs,
       { status: { from: [SeasonCompetitionStatus.IN_PROGRESS], to: SeasonCompetitionStatus.COMPLETED }, champion: { from: null, to: null } },
     ));
@@ -252,10 +290,58 @@ describe('a Season competition\'s and phase\'s status (#2158)', () => {
     expect(await phaseStatus(phaseId)).toBe(SeasonCompetitionStatus.IN_PROGRESS);
   });
 
+
+  it('completes the phase when two of its competitions finish at the same moment, each in its own unit, both read before either commits (#3888)', async () => {
+    const fixture = await season();
+    const playoffsFinal = await fixture.slot(SlotKind.FINAL);
+    const bowlGame = await fixture.slot(SlotKind.FINAL, { in: fixture.bowls });
+    const phaseId = await fixture.phaseOf(fixture.playoffs);
+    await setSlot(playoffsFinal, SeasonSlotStatus.IN_PROGRESS);
+    await setSlot(bowlGame, SeasonSlotStatus.IN_PROGRESS);
+    await statuses().refreshCompetition(fixture.playoffs);
+    await statuses().refreshCompetition(fixture.bowls.id);
+    expect(await phaseStatus(phaseId)).toBe(SeasonCompetitionStatus.IN_PROGRESS);
+
+    await setSlot(playoffsFinal, SeasonSlotStatus.COMPLETED);
+    await setSlot(bowlGame, SeasonSlotStatus.COMPLETED);
+    const racing = racingStatuses();
+    await Promise.all([racing.refreshCompetition(fixture.playoffs), racing.refreshCompetition(fixture.bowls.id)]);
+
+    expect((await competitionRow(fixture.playoffs)).status).toBe(SeasonCompetitionStatus.COMPLETED);
+    expect((await competitionRow(fixture.bowls.id)).status).toBe(SeasonCompetitionStatus.COMPLETED);
+    expect(await phaseStatus(phaseId)).toBe(SeasonCompetitionStatus.COMPLETED);
+  });
+  it('completes the competition when two of its slots, in different events, finish at the same moment, each in its own unit, both read before either commits (#3888)', async () => {
+    const fixture = await season();
+    const semi = await fixture.slot(SlotKind.SEMIFINAL);
+    const final = await fixture.slot(SlotKind.FINAL);
+    const phaseId = await fixture.phaseOf(fixture.playoffs);
+    await setSlot(semi, SeasonSlotStatus.IN_PROGRESS);
+    await setSlot(final, SeasonSlotStatus.IN_PROGRESS);
+    await statuses().refreshCompetition(fixture.playoffs);
+    expect((await competitionRow(fixture.playoffs)).status).toBe(SeasonCompetitionStatus.IN_PROGRESS);
+    rootAdminId ??= (await createTestUser({ isRootAdmin: true })).user.id;
+    const admin = rootAdminId;
+
+    // Each unit finishes its own slot, as an event's derivation does, and refreshes the competition
+    // only once the other has finished its slot too: neither has committed when either reads.
+    const bothFinished = twoPartyBarrier();
+    const refreshing = integrationSeasonCompetitionStatuses(getAppPrisma());
+    const finish = (seasonSlotId: string) => asWriteRoute(async () => {
+      await setSlotStatusByHand(getAppPrisma(), [seasonSlotId], SeasonSlotStatus.COMPLETED, admin);
+      await bothFinished();
+      await refreshing.refreshCompetition(fixture.playoffs);
+    });
+    await Promise.all([finish(semi), finish(final)]);
+
+    expect((await competitionRow(fixture.playoffs)).status).toBe(SeasonCompetitionStatus.COMPLETED);
+    // BOWLS has no slot, so PLAYOFFS completing completes the phase.
+    expect(await phaseStatus(phaseId)).toBe(SeasonCompetitionStatus.COMPLETED);
+  });
 });
 
 describe('the Season competition status reads and writes (#2158)', () => {
-  const repository = () => eachCallAsWriteRoute(new PrismaSeasonCompetitionStatusRepository(getAppPrisma()), ['moveCompetitionStatus', 'movePhaseStatus']);
+  const repository = () => eachCallAsWriteRoute(integrationAdapters(getAppPrisma()).seasonCompetitionStatuses, ['moveCompetitionStatus', 'movePhaseStatus']);
 
   it('reads no competition for an id that has none', async () => {
     await expect(repository().findCompetition(randomUUID())).resolves.toBeNull();
@@ -273,14 +359,32 @@ describe('the Season competition status reads and writes (#2158)', () => {
     expect(read?.finalSlots).toEqual([{ seasonSlotId: unplaced, sportEventId: event.id, matches: [{ sides: [{ outcome: MatchSideOutcome.PENDING, participantId: expect.any(String) }, { outcome: MatchSideOutcome.PENDING, participantId: null }] }] }]);
   });
 
-  it('reads a competition with its phase in the same read, its other played competitions only: a competition of the phase with no real slot is left out (#3830)', async () => {
+  it('reads phases under their locks, in id order, with the statuses of their played competitions only: a competition of the phase with no real slot is left out (#3888)', async () => {
     const fixture = await season();
     await fixture.slot(SlotKind.FINAL);
-    const phaseId = await fixture.phaseOf(fixture.playoffs);
+    await fixture.slot(SlotKind.WEEK, { in: fixture.regular });
+    const phaseIds = [await fixture.phaseOf(fixture.playoffs), await fixture.phaseOf(fixture.regular.id)].sort();
 
-    await expect(repository().findCompetition(fixture.playoffs)).resolves.toMatchObject({
-      phase: { seasonPhaseId: phaseId, sportLeagueId: fixture.sportLeagueId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, status: SeasonCompetitionStatus.SCHEDULED, otherPlayedCompetitionStatuses: [] },
-    });
+    const phases = await asWriteRoute(() => repository().lockPhases(phaseIds));
+
+    expect(phases).toEqual(phaseIds.map((seasonPhaseId) => ({
+      seasonPhaseId, sportLeagueId: fixture.sportLeagueId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, status: SeasonCompetitionStatus.SCHEDULED, playedCompetitionStatuses: [SeasonCompetitionStatus.SCHEDULED],
+    })));
+  });
+
+  it('refuses any other row lock in a unit of work once it has taken a Season competition or phase, the last locks of the order (#3888)', async () => {
+    const fixture = await season();
+    const locks = new RowLocks(getAppPrisma());
+
+    await expect(asWriteRoute(async () => {
+      await repository().lockCompetitions([fixture.playoffs]);
+      await locks.sportLeagueSeason(fixture.sportLeagueSeasonId);
+    })).rejects.toThrow('last in the lock order');
+    await expect(asWriteRoute(async () => {
+      await locks.sportLeagueSeason(fixture.sportLeagueSeasonId);
+      await repository().lockCompetitions([fixture.playoffs]);
+      await repository().lockPhases([await fixture.phaseOf(fixture.playoffs)]);
+    })).resolves.toBeUndefined();
   });
 
   it('writes nothing when another writer moved the phase between the read and the write', async () => {
@@ -465,7 +569,7 @@ describe('a Season competition\'s champion (#2158)', () => {
     const final = await fixture.slot(SlotKind.FINAL);
     const semiEvent = (await bracketEvent(fixture, [semi])).event;
     const finalEvent = (await bracketEvent(fixture, [final])).event;
-    const repository = new PrismaSeasonCompetitionStatusRepository(getAppPrisma());
+    const repository = integrationAdapters(getAppPrisma()).seasonCompetitionStatuses;
 
     const { result, statements } = await recordStatements(() => repository.findCompetitionIdsOfEventFinals([semiEvent.id, finalEvent.id]));
 

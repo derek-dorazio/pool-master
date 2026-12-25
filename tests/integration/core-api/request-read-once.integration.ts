@@ -96,9 +96,11 @@ const PINNED_TRANSITION_COUNTS: Array<[string, number]> = [
   ['SELECT sport_events', 3],
   ['SELECT sport_league_competition_slots', 1], // the slot route's read of the slot's definition (#2006)
   ['SELECT sport_league_season_competition_slots', 2], // the event reads' (#2006); the event plays no FINAL, so none is looked for (#3111)
-  // The slot's competition, read once by the competition step and once by its phase's read of its competitions (#3111).
-  ['SELECT sport_league_season_competitions', 2],
-  ['SELECT sport_league_season_phases', 2],
+  // The slot's competition: its lock, as its slot moved (#3888), its read by the competition step,
+  // and its phase's read of its competitions (#3111).
+  ['SELECT sport_league_season_competitions', 3],
+  // The competition's phase id, then, as the competition moves, the phase's lock and its read under it (#3888).
+  ['SELECT sport_league_season_phases', 3],
   // The settle resolves the slot's own SLOT_NOT_SETTLED finding in its transaction (#3301): one guarded write, none open here.
   ['SELECT users', 1], // the unit of work's hold on its actor's account, its first lock (#3580)
   ['UPDATE provider_sync_findings', 1],
@@ -737,9 +739,8 @@ const PINNED_CANCEL_COUNTS: Array<[string, number]> = [
   ['SELECT sport_league_competitions', 1],
   ['SELECT sport_league_phases', 1], // one more: the contests' covered slots' phases, their place in play (#2287)
   ['SELECT sport_league_season_competition_slots', 3], // the event reads' and the contests' Season slots
-  // The cancelled slot's competition and its phase, read in the request (#3111); neither moves here.
-  // One read of the competition with its phase and the phase's other played competitions (#3830):
-  // one Prisma operation, sent as a statement for the competition and one for the phase's others.
+  // The cancelled slot's competition, locked as its slot moved (#3888) and read in the request
+  // (#3111) with its phase's id; it does not move here, so its phase is not locked or read again.
   ['SELECT sport_league_season_competitions', 2],
   ['SELECT sport_league_season_phases', 1],
   // The contests' sport through their Season and league (#2042, #2004).
