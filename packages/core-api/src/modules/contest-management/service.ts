@@ -123,6 +123,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { toEffectiveTierDtoList, withScoringOfType } from '../../mappers/contest-management.mapper';
 import { eventOpening, scoresKnockoutRounds, type EventOpeningReason } from './contest-opening';
+import { gamesCovered, type EventGameCounts, type EventGames } from './event-games';
 import { ContestCutoffKind, contestCutoff, slotWaitsForFeedingGames, type ContestCutoff, type CoveredSlotTiming, type EventTiming } from '../contests/entry-window';
 import { errorMessage } from '../../core/error-message';
 import { contestRulesProblemRefusal } from './contest-rules-problem';
@@ -154,20 +155,6 @@ export interface ContestCreateSportEventState {
   scoringFamily: ScoringFamily;
 }
 
-/** What contest setup asks of an event's games (#716, #719, #720, #785), cancelled games left out. */
-export interface EventGameCounts {
-  /** The games in the covered rounds. */
-  games: number;
-  /**
-   * The games of the event's opening round, whatever the contest covers, with a team still to be
-   * decided: a pool picked round by round (survivor, pick'em) needs only its first round's teams
-   * known, the later rounds' come from the results (#785, #2971).
-   */
-  undecidedOpeningRound: number;
-  /** The covered games with no spread yet (#720). */
-  withoutSpread: number;
-}
-
 export interface ContestCreateSportEventReader {
   findById(
     sportEventId: string,
@@ -185,12 +172,12 @@ export interface ContestCreateSportEventReader {
    */
   findActiveFieldPrices(sportEventIds: readonly string[]): Promise<Map<string, number[]>>;
   /**
-   * Each event's game counts (`EventGameCounts`), read together whatever the number of events
-   * (#3738), cancelled games left out. `coverage` is the rounds the contest covers (#716, #2241):
-   * a tournament's matchday pick'em picks that matchday's games alone; null covers every round's.
-   * Every event asked about has an entry, all zeros for one with no games.
+   * Each event's games as the week-by-week checks count them (`EventGames`), read together whatever
+   * the number of events (#3738), cancelled games left out: by slot definition, so each contest
+   * counts the rounds it covers (`gamesCovered`, #716, #2241) from one read, whatever each covers
+   * (#3851). Every event asked about has an entry, empty for one with no games.
    */
-  countEventGames(sportEventIds: readonly string[], coverage: ContestRoundCoverage | null): Promise<Map<string, EventGameCounts>>;
+  countEventGames(sportEventIds: readonly string[]): Promise<Map<string, EventGames>>;
   /**
    * Why each event's games cannot be filled in as a bracket, or null when they can (#721), read
    * together whatever the number of events (#3836): what Create contest refuses a bracket on, and
@@ -220,11 +207,11 @@ export interface ContestCreateSportEventReader {
   findCutoffTimings(sportEvents: readonly ContestCreateSportEventState[], cutoff: ContestCutoff): Promise<EventTiming[]>;
 }
 
-/** The event's entry in `countEventGames`'s answer, which holds one for every event asked about. */
-function gameCountsOf(counts: ReadonlyMap<string, EventGameCounts>, sportEventId: string): EventGameCounts {
+/** The event's games a contest covering `coverage` counts, from `countEventGames`'s answer, which holds an entry for every event asked about. */
+function gameCountsOf(counts: ReadonlyMap<string, EventGames>, sportEventId: string, coverage: ContestRoundCoverage | null): EventGameCounts {
   const found = counts.get(sportEventId);
   if (found === undefined) throw new Error(`countEventGames answered nothing for event ${sportEventId}.`);
-  return found;
+  return gamesCovered(found, coverage);
 }
 
 function createNoopLogger(): LifecycleLogger {
@@ -1327,9 +1314,9 @@ export class ContestManagementService {
       }
       // A pick'em entry picks the winner of each game, so every event must have games (#716).
       // Every event's games are counted in one read, however many events (#3738).
-      const counts = await this.sportEventReader.countEventGames(sportEvents.map((each) => each.id), coverage);
+      const counts = await this.sportEventReader.countEventGames(sportEvents.map((each) => each.id));
       for (const each of startEvents) {
-        const games = gameCountsOf(counts, each.id);
+        const games = gameCountsOf(counts, each.id, coverage);
         this.assertEventHasGames(each.id, games);
         // Its opening round is picked first, so both teams of each of its games must be known; a
         // playoff's later rounds' come from the results, as a playoff survivor's do (#785).
@@ -1337,7 +1324,7 @@ export class ContestManagementService {
       }
       // Picks against the spread need every game's spread before the week joins the contest (#720).
       if (againstTheSpread) {
-        for (const each of sportEvents) this.assertEventGamesSpread(each.id, gameCountsOf(counts, each.id));
+        for (const each of sportEvents) this.assertEventGamesSpread(each.id, gameCountsOf(counts, each.id, coverage));
       }
       // A ranked pick'em (#2165) only where the league's feed sends a weekly poll, at most its size.
       const pollRankCount = (await this.polls.findPollRankCounts([sportEvent.sportLeagueId])).get(sportEvent.sportLeagueId) ?? null;
@@ -1363,9 +1350,9 @@ export class ContestManagementService {
       // The event's opening round, whatever the contest covers: a playoff whose first covered
       // round waits on its play-in (the NCAA tournament's First Four) is still picked round by round.
       // Every event's games are counted in one read, however many events (#3738).
-      const counts = await this.sportEventReader.countEventGames(startEvents.map((each) => each.id), null);
+      const counts = await this.sportEventReader.countEventGames(startEvents.map((each) => each.id));
       for (const each of startEvents) {
-        const games = gameCountsOf(counts, each.id);
+        const games = gameCountsOf(counts, each.id, null);
         this.assertEventHasGames(each.id, games);
         // A survivor playoff's opening round is picked first, so both teams of each of its games must be known (#785).
         this.assertOpeningRoundDecided(each.id, games.undecidedOpeningRound);

@@ -15,6 +15,7 @@ import {
   ContestType,
   ScoringDefinition,
   nonKnockoutWinPoints,
+  type ContestRoundCoverage,
   type ContestScoring,
   SportEventStatus,
   TierSetKind,
@@ -26,17 +27,20 @@ import {
 import { evaluateEventOperationalState } from '../events/operational-timing';
 import { ContestCutoffKind, cutoffTiming, slotWaitsForFeedingGames, type EventTiming } from '../contests/entry-window';
 import type { ContestCreateSportEventReader, ContestCreateSportEventState } from './service';
+import { picksWeekByWeek, weeklyGamesWait } from './event-games';
 
 /** The setup asked about: how its entries pick, and the Season slot it would start at, when known. */
 export interface ContestOpeningSetup {
   contestType: ContestType;
   /** How a contest of the setup scores (its template's): knockout round points alone ask for a knockout round (`scoresKnockoutRounds`). */
   scoring: ContestScoring;
+  /** What a contest of the setup covers (its template's slots, #2014): a pick'em counts the games of these rounds (`weeklyGamesWait`). */
+  coverage: ContestRoundCoverage;
   /** The Season slot a contest of the setup would start at (an event page's next slot), with its definition; omitted, its event's own. */
   startSlot?: { seasonSlotId: string; slotDefinitionId: string };
 }
 
-export interface ContestOpeningReader extends Pick<ContestCreateSportEventReader, 'findById' | 'findSlots' | 'findBracketProblems' | 'findKnockoutProblems' | 'isSlotFieldDecided' | 'isPlayerSetBuilt'> {
+export interface ContestOpeningReader extends Pick<ContestCreateSportEventReader, 'findById' | 'findSlots' | 'findBracketProblems' | 'findKnockoutProblems' | 'countEventGames' | 'isSlotFieldDecided' | 'isPlayerSetBuilt'> {
   /**
    * The soonest lock of the event's games that could still take a squares contest (not cancelled,
    * in a round of single games, its lock still ahead, #3078), or null when none is left: when a
@@ -138,7 +142,7 @@ const CLOSED_NO_REASON: ContestOpeningWindow = { opening: ContestOpening.CLOSED,
 /**
  * Whether a setup on the event can open now. It starts from the event-level rule
  * (`eventOpening`) and only narrows it: a setup's own cutoff (the event's start, or for squares the
- * next game's kickoff), the teams of the slot a field contest starts at, and a bracket's teams. A CLOSED or NOT_YET event row stays so.
+ * next game's kickoff), the games a survivor or pick'em starts on, the teams of the slot a field contest starts at, and a bracket's teams. A CLOSED or NOT_YET event row stays so.
  *
  * Create contest refuses exactly when this is not OPEN, with one exception: FIELD_NOT_DECIDED. A
  * commissioner may set up a field contest as a draft before its first slot's teams are known, and
@@ -183,6 +187,12 @@ export async function contestOpening(
   }
   if (eventRow.opening === ContestOpening.NOT_YET) {
     return { opening: ContestOpening.NOT_YET, reason: eventRow.reason, closesAt };
+  }
+  // A survivor or pick'em waits for the games of the event it starts on, and a pick'em against the spread for their spreads (#3851), as Create contest refuses it until then.
+  if (picksWeekByWeek(setup.contestType)) {
+    const games = (await reader.countEventGames([sportEvent.id])).get(sportEvent.id);
+    const wait = games === undefined ? null : weeklyGamesWait(setup, games);
+    if (wait !== null) return { opening: ContestOpening.NOT_YET, reason: wait, closesAt };
   }
   // A contest picking from the field waits for every team of the slot it starts at (#2015);
   // brackets and pick'em pick sides, which can be "winner of", so they open earlier.

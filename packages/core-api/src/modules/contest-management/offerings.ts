@@ -14,6 +14,7 @@ import {
   compareSlotStarts,
   resolveCoveredSeasonSlots,
   type ContestConfigTemplate,
+  type ContestOpeningReason,
   type ContestType,
   type CoverableSeasonSlot,
   type SportLeagueSeasonSlot,
@@ -25,7 +26,8 @@ import {
 } from '@poolmaster/shared/domain';
 import type { SeasonSlotTeam } from '@poolmaster/shared/db';
 import { displayString, testSlotName } from '@poolmaster/shared/display-strings';
-import { eventOpening, picksWholeBracket, scoresKnockoutRounds, slotsWindow, withBracketProblem, type EventContestOpening, type EventOpeningState } from './contest-opening';
+import { picksWeekByWeek, weeklyGamesWait, type EventGames } from './event-games';
+import { eventOpening, picksWholeBracket, scoresKnockoutRounds, slotsWindow, withBracketProblem, type EventOpeningState } from './contest-opening';
 
 /** A Season slot of a league's current Season, as offerings read it. */
 export interface OfferableSeasonSlot {
@@ -62,9 +64,9 @@ export interface ContestOffering {
   /** The covered slots' earliest start and latest end; null until a slot has its games. */
   startsAt: Date | null;
   endsAt: Date | null;
-  /** Whether a contest of it can start now (`eventOpening`), and why not. */
+  /** Whether a contest of it can start now (`eventOpening`, then the checks Create contest makes of its event), and why not. */
   opening: typeof ContestOpening.OPEN | typeof ContestOpening.NOT_YET;
-  openingReason: EventContestOpening['reason'];
+  openingReason: ContestOpeningReason | null;
   /** The teams seated in its covered slots' games, each once, in play order; empty until one is seated. */
   teams: SeasonSlotTeam[];
 }
@@ -234,9 +236,11 @@ export interface OfferingEventChecks {
   bracketEventIds: string[];
   /** Events of offerings scored by knockout rounds (`scoresKnockoutRounds`). */
   knockoutEventIds: string[];
+  /** Events of open offerings picked week by week (`picksWeekByWeek`), whose games `weeklyGamesWait` asks about (#3851). */
+  gamesEventIds: string[];
 }
 
-/** The events to ask the bracket and knockout checks of, for the offerings of the templates. */
+/** The events to ask the bracket, knockout and week-by-week games checks of, for the offerings of the templates. */
 export function offeringEventChecks(offerings: readonly ContestOffering[], templates: readonly ContestConfigTemplate[]): OfferingEventChecks {
   const scoringOf = new Map(templates.map((template) => [template.id, template.scoring]));
   const eventsWhere = (asks: (offering: ContestOffering) => boolean) => [...new Set(offerings.filter(asks).map((offering) => offering.sportEventId))];
@@ -246,6 +250,7 @@ export function offeringEventChecks(offerings: readonly ContestOffering[], templ
       const scoring = scoringOf.get(offering.templateId);
       return scoring !== undefined && scoresKnockoutRounds(offering.contestType, scoring);
     }),
+    gamesEventIds: eventsWhere((offering) => offering.opening === ContestOpening.OPEN && picksWeekByWeek(offering.contestType)),
   };
 }
 
@@ -253,25 +258,33 @@ export function offeringEventChecks(offerings: readonly ContestOffering[], templ
  * The offerings as Create contest would take them on their events (#3836), so an offering never
  * names a setup its create refuses: one scored by knockout rounds on an event that plays none is
  * left out, since it can never open there, and an open bracket whose event's games do not fill in
- * as one waits as NOT_YET (`withBracketProblem`, the event pages' answer too). `bracketProblems`
- * and `knockoutProblems` are the reader's answers for `offeringEventChecks`' events.
+ * as one waits as NOT_YET (`withBracketProblem`, the event pages' answer too), and so does an open
+ * survivor or pick'em whose event's games Create contest refuses it on (`weeklyGamesWait`, #3851).
+ * `bracketProblems`, `knockoutProblems` and `eventGames` are the reader's answers for
+ * `offeringEventChecks`' events.
  */
 export function offeringsCheckedAgainstEvents(
   offerings: readonly ContestOffering[],
   templates: readonly ContestConfigTemplate[],
   bracketProblems: ReadonlyMap<string, string | null>,
   knockoutProblems: ReadonlyMap<string, string | null>,
+  eventGames: ReadonlyMap<string, EventGames>,
 ): ContestOffering[] {
-  const scoringOf = new Map(templates.map((template) => [template.id, template.scoring]));
+  const templateOf = new Map(templates.map((template) => [template.id, template]));
   return offerings.flatMap((offering) => {
-    const scoring = scoringOf.get(offering.templateId);
-    if (scoring !== undefined && scoresKnockoutRounds(offering.contestType, scoring) && (knockoutProblems.get(offering.sportEventId) ?? null) !== null) return [];
+    const template = templateOf.get(offering.templateId);
+    if (template !== undefined && scoresKnockoutRounds(offering.contestType, template.scoring) && (knockoutProblems.get(offering.sportEventId) ?? null) !== null) return [];
     const { opening, reason } = withBracketProblem(
       { opening: offering.opening, reason: offering.openingReason },
       offering.contestType,
       bracketProblems.get(offering.sportEventId) ?? null,
     );
-    return [{ ...offering, opening, openingReason: reason }];
+    const games = eventGames.get(offering.sportEventId);
+    // The contest covers its template's slots (#2014), as Create contest counts them.
+    const wait = opening !== ContestOpening.OPEN || template === undefined || games === undefined
+      ? null
+      : weeklyGamesWait({ contestType: offering.contestType, scoring: template.scoring, coverage: { slotDefinitionIds: template.slots.map((slot) => slot.id) } }, games);
+    return [wait === null ? { ...offering, opening, openingReason: reason } : { ...offering, opening: ContestOpening.NOT_YET, openingReason: wait }];
   });
 }
 
