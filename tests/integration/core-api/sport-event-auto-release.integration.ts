@@ -9,7 +9,7 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AutoReleaseCheckOutcome, BackgroundJobType, CompetitionFormat, ContestType, MatchFormat, ParticipantType, ReleaseCheckKey, SlotPairing, Sport, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
+import { AutoReleaseCheckOutcome, BackgroundJobType, CompetitionFormat, ContestType, MatchFormat, ParticipantType, ReleaseCheckKey, Sport, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
 import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { SportEventAutoReleaseScheduler } from '../../../packages/core-api/src/modules/events/sport-event-auto-release-scheduler';
 import { fixtureSeasonId } from '../../support/event-edition';
@@ -220,7 +220,7 @@ describe('the automatic release of a synced draft (#1823)', () => {
   });
 
   /** A set-up draft changed so exactly one check fails, as the feed or the setup could leave it. */
-  const breakOne: Record<'ROUNDS_SCHEDULED' | 'BRACKET_COMPLETE' | 'SEEDS_PRESENT' | 'FORMAT_SCORED', (draft: { id: string; seasonSlotId: string }) => Promise<unknown>> = {
+  const breakOne: Record<'ROUNDS_SCHEDULED' | 'BRACKET_COMPLETE' | 'FORMAT_SCORED', (draft: { id: string; seasonSlotId: string }) => Promise<unknown>> = {
     // The feed has scheduled no round yet.
     ROUNDS_SCHEDULED: (draft) => getPrisma().sportEventRound.deleteMany({ where: { sportEventId: draft.id } }),
     // The slot is played in head-to-head matches, and no bracket is loaded.
@@ -228,8 +228,6 @@ describe('the automatic release of a synced draft (#1823)', () => {
       const { sportLeagueCompetitionSlotId } = await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: draft.seasonSlotId }, select: { sportLeagueCompetitionSlotId: true } });
       return getPrisma().sportLeagueCompetitionSlot.update({ where: { id: sportLeagueCompetitionSlotId }, data: { matchFormat: MatchFormat.HEAD_TO_HEAD } });
     },
-    // The slot reseeds its winners, and its golfer has no seed.
-    SEEDS_PRESENT: (draft) => getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: draft.seasonSlotId }, data: { pairing: SlotPairing.RESEEDED } }),
     // The feed names a format the league's provider does not score.
     FORMAT_SCORED: (draft) => getPrisma().sportEvent.update({ where: { id: draft.id }, data: { format: CompetitionFormat.OTHER } }),
   };

@@ -161,7 +161,6 @@ function orderBeside(declared: Record<string, unknown>, name: string) {
 
 /** A shared enum's name in schema.prisma, where it differs from both `X` and `PrismaX`. */
 const PRISMA_NAME: Readonly<Record<string, string>> = {
-  FormTrend: 'PrismaParticipantFormTrend',
   InvitationStatus: 'PrismaLeagueInvitationStatus',
   InviteType: 'PrismaLeagueInviteType',
   TeamIconKey: 'PrismaSquadIconKey',
