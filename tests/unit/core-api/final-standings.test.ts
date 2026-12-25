@@ -1,7 +1,7 @@
-import { type Contest } from '@poolmaster/shared/domain';
+import { ContestType, type Contest } from '@poolmaster/shared/domain';
 import type { ContestEntryStandingResult, ContestEntryWithSquad } from '@poolmaster/shared/db';
 import { readFinalStandings, type FinalStandingsReadDeps } from '../../../packages/core-api/src/modules/contests/final-standings';
-import { buildContest } from '../../factories';
+import { buildContest, buildContestConfiguration } from '../../factories';
 import { fakeContestConfigurationRepo } from '../../support/repo-fakes';
 
 // A settled contest's final places (#845 F1, #863): the order the championship and the final
@@ -20,15 +20,17 @@ function standing(contestEntryId: string, position: number | null): ContestEntry
   };
 }
 
-function deps(standings: ContestEntryStandingResult[], entries: ContestEntryWithSquad[]): FinalStandingsReadDeps {
+function deps(standings: ContestEntryStandingResult[], entries: ContestEntryWithSquad[], configurations = fakeContestConfigurationRepo()): FinalStandingsReadDeps {
   return {
     standings: { findByContest: async () => standings },
     entries: { findByContestWithSquad: async () => entries },
-    configurations: fakeContestConfigurationRepo(),
+    configurations,
   };
 }
 
-const squares: Contest = buildContest({ id: 'pool' });
+const squares: Contest = buildContest({ id: 'pool', contestType: ContestType.SQUARES });
+const tiered: Contest = buildContest({ id: 'pool', contestType: ContestType.TIERED });
+const strokePlay = buildContestConfiguration({ contestId: 'pool' });
 
 describe('readFinalStandings', () => {
   it('orders places best first, entries sharing a place by entry number then name, and unplaced entries last', async () => {
@@ -45,5 +47,31 @@ describe('readFinalStandings', () => {
     const final = await readFinalStandings(deps([standing('gone', 1), standing('a', 2)], [entry('a', 1, 'Alpha')]), squares);
 
     expect(final.entries.map((row) => row.entryId)).toEqual(['a']);
+  });
+
+  it('names a roster contest\'s scoring definition, which writes its totals', async () => {
+    const final = await readFinalStandings(deps([standing('a', 1)], [entry('a', 1, 'Alpha')], fakeContestConfigurationRepo({ findByContest: async () => strokePlay })), tiered);
+
+    expect(final.scoringDefinitionId).toBe('STROKES_TO_PAR_TOTAL');
+  });
+
+  it('names no scoring definition for a count contest, even where its configuration holds one', async () => {
+    const final = await readFinalStandings(deps([standing('a', 1)], [entry('a', 1, 'Alpha')], fakeContestConfigurationRepo({ findByContest: async () => strokePlay })), squares);
+
+    expect(final.scoringDefinitionId).toBeNull();
+  });
+
+  it('reads no configuration for a roster contest that ended with no standings, and names no scoring definition', async () => {
+    const findByContest = jest.fn(async () => strokePlay);
+    const final = await readFinalStandings(deps([], [entry('a', 1, 'Alpha')], fakeContestConfigurationRepo({ findByContest })), tiered);
+
+    expect(final).toEqual({ scoringDefinitionId: null, entries: [] });
+    expect(findByContest).not.toHaveBeenCalled();
+  });
+
+  it('names no scoring definition for a roster contest whose configuration is gone', async () => {
+    const final = await readFinalStandings(deps([standing('a', 1)], [entry('a', 1, 'Alpha')]), tiered);
+
+    expect(final.scoringDefinitionId).toBeNull();
   });
 });

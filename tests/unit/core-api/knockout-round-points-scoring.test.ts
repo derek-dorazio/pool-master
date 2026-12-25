@@ -16,7 +16,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { participantScoreDetailFor } from '../../../packages/core-api/src/modules/contests/contest-leaderboard-calculator';
 import { getScoringFamilyModule } from '../../../packages/core-api/src/modules/scoring-families';
-import { isOutWithNoFieldRow, upsetBonusFor } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/score-team';
+import { byeEntries, isOutWithNoFieldRow, knockoutSeeds, upsetBonusFor } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/score-team';
 import type { FieldScoringEvent } from '../../../packages/core-api/src/modules/scoring-families/scoring-family-module';
 import type { SportEventParticipantView } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
@@ -244,6 +244,13 @@ describe('knockout round points — only the rounds the contest covers count', (
       Houston: { outInRoundNumber: 3 },
       Duke: { outInRoundNumber: null, isAlive: true, nextGame: null },
     });
+  });
+
+  it('lists a team\'s decided games in round order however the field\'s matches are listed', () => {
+    const field = bracketField(PLAY_IN_FIELD, [...PLAY_IN_BRACKET].reverse());
+    const iowa = expectDefined(family.scoreField(field, TOURNAMENT, knockout(), coveringRounds(field, [2, 3])).find((row) => row.name === 'Iowa'));
+
+    expect(participantScoreDetailFor(ScoringFamily.HEAD_TO_HEAD, iowa.detail).games.map((game) => game.roundNumber)).toEqual([1, 2]);
   });
 
   it('names a team\'s next game, its round and opponent, only while the team is alive', () => {
@@ -695,9 +702,30 @@ describe('knockout round points — a seated knockout whose field holds teams wi
     expect(isOutWithNoFieldRow(knockoutField(true, null), { status: SportEventStatus.SCHEDULED })).toBe(false);
   });
 
+  it('says no team without a row is out of a seated event whose rows hold no knockout game yet, however their week games are drawn', () => {
+    const weekGamesOnly = knockoutField(true).map((row) => ({ ...row, matches: row.matches.map((match) => ({ ...match, slot: { ...match.slot, slotKind: SlotKind.WEEK } })) }));
+
+    expect(isOutWithNoFieldRow(weekGamesOnly, { status: SportEventStatus.SCHEDULED })).toBe(false);
+    expect(isOutWithNoFieldRow(knockoutField(true).map((row) => ({ ...row, matches: [] })), { status: SportEventStatus.SCHEDULED })).toBe(false);
+  });
+
   it('says a team with no row in the field of an event with no seats is out once the event is released, and not while it is a draft', () => {
     expect(isOutWithNoFieldRow(knockoutField(null), { status: SportEventStatus.SCHEDULED })).toBe(true);
     expect(isOutWithNoFieldRow(knockoutField(null), { status: SportEventStatus.DRAFT })).toBe(false);
     expect(isOutWithNoFieldRow([], { status: SportEventStatus.DRAFT })).toBe(false);
+  });
+});
+
+describe('a knockout field\'s byes and seeds', () => {
+  const match = (id: string, roundNumber: number, away: string, home: string) => legacyMatch({ id, sportEventId: 'knockout', roundNumber, awaySportEventParticipantId: away, homeSportEventParticipantId: home });
+
+  it('names each team entering after the first round with the rounds it skipped, earliest first, however the bracket is listed, and no team that plays the first round', () => {
+    const byes = byeEntries([match('final', 3, 'A', 'D'), match('semi', 2, 'A', 'C'), match('opener', 1, 'A', 'B')]);
+
+    expect(byes).toEqual(new Map([['C', { entersAtRound: 2, skippedRounds: [1] }], ['D', { entersAtRound: 3, skippedRounds: [1, 2] }]]));
+  });
+
+  it('gives every team a null seed in a field with no seeds', () => {
+    expect(knockoutSeeds([{ id: 'A' }, { id: 'B' }])).toEqual(new Map([['A', null], ['B', null]]));
   });
 });

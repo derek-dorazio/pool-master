@@ -27,6 +27,7 @@ import {
   predictedOn,
   predictedSideOf,
   rankPredictionStandings,
+  realSides,
   resolveBracketPicks,
   scoreBracketPicks,
   type FedSeat,
@@ -809,10 +810,26 @@ describe('the fed seats of an event and the team a pick means (10h.2f.2)', () =>
     ] }, matches)).toEqual([]);
   });
 
+  it('finds none for a seat whose match number is stored only on another slot, or a seat with a match but no starting side', () => {
+    const onPlayInSlot = { id: 'pi-m3', matchNumber: 3, slot: { seasonSlotId: 'PI' } } as Pick<SportEventRoundMatch, 'id' | 'matchNumber' | 'slot'>;
+
+    expect(fedSeatsOf({ seats: [...seats, seat('r1-no-side', 'R1', 1, null)], playInLinks: [link(1, toSeat('r1-14')), link(2, toSeat('r1-no-side'))] }, [...matches, onPlayInSlot])).toEqual([]);
+  });
+
   it('reads a pick naming a seat as that seat, one naming a team as that team, and refuses one naming neither', () => {
     expect(holderOf({ sportEventParticipantId: null, fedSeasonSeatId: 'r1-16' })).toEqual({ kind: PickHolderKind.FED_SEAT, seasonSeatId: 'r1-16' });
     expect(holderOf({ sportEventParticipantId: 'T1', fedSeasonSeatId: null })).toEqual({ kind: PickHolderKind.TEAM, participantId: 'T1' });
     expect(() => holderOf({ sportEventParticipantId: null, fedSeasonSeatId: null })).toThrow('neither a team nor a fed seat');
+  });
+
+  it('means the team on its own seat\'s side, among several fed seats', () => {
+    const came = withHomeAway(eightTeamBracket()[0], { homeSportEventParticipantId: 'T1', awaySportEventParticipantId: 'T8' });
+    const fed: FedSeat[] = [
+      { seasonSeatId: 'r1-15', sportEventRoundMatchId: 'm2', sideNumber: AWAY_SIDE, seed: 15, seedGroupId: null, candidateParticipantIds: [] },
+      { seasonSeatId: 'r1-16', sportEventRoundMatchId: came.id, sideNumber: AWAY_SIDE, seed: 16, seedGroupId: null, candidateParticipantIds: [] },
+    ];
+
+    expect(pickedTeamOf({ kind: PickHolderKind.FED_SEAT, seasonSeatId: 'r1-16' }, [came], fed)).toBe('T8');
   });
 
   it('means no team yet for a seat that is no fed seat of the bracket, or whose match is not in it', () => {
@@ -820,5 +837,47 @@ describe('the fed seats of an event and the team a pick means (10h.2f.2)', () =>
 
     expect(pickedTeamOf({ kind: PickHolderKind.FED_SEAT, seasonSeatId: 'other' }, eightTeamBracket(), fed)).toBeNull();
     expect(pickedTeamOf({ kind: PickHolderKind.FED_SEAT, seasonSeatId: 'r1-16' }, eightTeamBracket(), fed)).toBeNull();
+  });
+});
+
+describe('a game\'s real teams as predicted sides', () => {
+  it('holds each side\'s team, and nothing on a side with no team yet', () => {
+    const game = withHomeAway(eightTeamBracket()[0], { homeSportEventParticipantId: 'T1', awaySportEventParticipantId: null });
+
+    expect(homeAndAwayOf(realSides(game))).toEqual({ home: 'T1', away: null });
+  });
+});
+
+describe('a bracket\'s games read in any order', () => {
+  const SETTINGS: KnockoutRoundPointsSettings = { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 };
+  const outcomes = (score: ReturnType<typeof scoreBracketPicks>) => Object.fromEntries([...score.picks].sort(([left], [right]) => left.localeCompare(right)));
+  const resolvedAs = (resolved: ReturnType<typeof resolveBracketPicks>) => ({
+    kept: ids(resolved.kept).sort(),
+    stranded: ids(resolved.stranded).sort(),
+    sides: [...resolved.sides.keys()].sort().map((matchId) => [matchId, homeAndAwayOf(resolved.sides.get(matchId))]),
+  });
+
+  it('resolves a fixed-link bracket\'s picks the same when its games are listed last round first', () => {
+    const picks = [pick(1, 'T1'), pick(2, 'T5'), pick(3, 'T2'), pick(4, 'T3'), pick(5, 'T1'), pick(6, 'T2'), pick(7, 'T2')];
+
+    expect(resolvedAs(resolveBracketPicks([...eightTeamBracket()].reverse(), picks, EIGHT_SEEDS))).toEqual(resolvedAs(resolveBracketPicks(eightTeamBracket(), picks, EIGHT_SEEDS)));
+  });
+
+  it('pairs a reseeded round the same when the playoff\'s games are listed last round first', () => {
+    const wildCard = [pick(1, 'AFC-7'), pick(2, 'AFC-3'), pick(3, 'AFC-5'), pick(4, 'NFC-2'), pick(5, 'NFC-3'), pick(6, 'NFC-4')];
+
+    expect(resolvedAs(resolveBracketPicks([...nflPlayoff()].reverse(), wildCard, NFL_SEEDS))).toEqual(resolvedAs(resolveBracketPicks(nflPlayoff(), wildCard, NFL_SEEDS)));
+  });
+
+  it('scores a bracket with a third-place game the same when its games are listed last round first', () => {
+    const picks = [pick(1, 'T1'), pick(2, 'T5'), pick(3, 'T2'), pick(4, 'T6'), pick(5, 'T5'), pick(6, 'T2'), pick(7, 'T1'), pick(8, 'T2')];
+    const played = withResults(thirdPlaceBracket(), new Map<number, GameResult>([
+      [1, { winner: HOME }], [2, { winner: AWAY }], [3, { winner: HOME }], [4, { winner: AWAY }],
+      [5, { home: 'T1', away: 'T5', winner: AWAY }], [6, { home: 'T2', away: 'T6', winner: HOME }],
+      [7, { home: 'T1', away: 'T6', winner: HOME }],
+    ]));
+
+    expect(outcomes(scoreBracketPicks([...played].reverse(), picks, EIGHT_SEEDS, SETTINGS))).toEqual(outcomes(scoreBracketPicks(played, picks, EIGHT_SEEDS, SETTINGS)));
+    expect(scoreBracketPicks([...played].reverse(), picks, EIGHT_SEEDS, SETTINGS).picks.get('m7')).toEqual({ outcome: PickOutcome.CORRECT, points: 2 });
   });
 });

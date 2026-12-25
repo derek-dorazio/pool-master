@@ -55,6 +55,23 @@ describe('chooseSlotTiebreakerGame', () => {
     expect(chooseSlotTiebreakerGame([game('a0000000-0000-4000-8000-000000000001', null, { status: MatchStatus.CANCELLED })])).toBeNull();
     expect(chooseSlotTiebreakerGame([])).toBeNull();
   });
+
+  it('ranks a scheduled game ahead of one with no start yet, whichever of the two is listed first', () => {
+    const scheduled = game('b0000000-0000-4000-8000-000000000002', '2027-01-10T13:00:00Z');
+    const unscheduled = game('a0000000-0000-4000-8000-000000000001', null, { roundNumber: 4 });
+    expect(chooseSlotTiebreakerGame([unscheduled, scheduled])).toBe(scheduled);
+    expect(chooseSlotTiebreakerGame([scheduled, unscheduled])).toBe(scheduled);
+  });
+
+  it('breaks a tie on the same start by the lower Game id even where the other game plays a later round', () => {
+    const lower = game('a0000000-0000-4000-8000-000000000001', '2027-01-10T21:25:00Z', { roundNumber: 1 });
+    expect(chooseSlotTiebreakerGame([lower, game('b0000000-0000-4000-8000-000000000002', '2027-01-10T21:25:00Z', { roundNumber: 2 })])).toBe(lower);
+  });
+
+  it('keeps the lower Game id on a tied start when it is listed first, so a later game of the tie does not replace it', () => {
+    const lower = game('a0000000-0000-4000-8000-000000000001', '2027-01-10T21:25:00Z');
+    expect(chooseSlotTiebreakerGame([lower, game('f0000000-0000-4000-8000-000000000009', '2027-01-10T21:25:00Z')])).toBe(lower);
+  });
 });
 
 describe('hasTiebreakerGameStarted', () => {
@@ -75,6 +92,10 @@ describe('hasTiebreakerGameStarted', () => {
 
   it('is false for a game with no start yet that has not been played', () => {
     expect(hasTiebreakerGameStarted(game('a', null), now)).toBe(false);
+  });
+
+  it('is true at the very moment of its scheduled start', () => {
+    expect(hasTiebreakerGameStarted(game('a', '2027-01-10T20:00:00Z'), now)).toBe(true);
   });
 
   it('is true for a postponed game whose first start has passed, until its new start is written, and false once it is', () => {
@@ -102,6 +123,15 @@ describe('slotTiebreakerCandidates', () => {
     expect(slotTiebreakerCandidates(SlotPollStatus.AWAITED, [ranked, unranked], new Date(leadBefore.getTime() - 60_000))).toEqual([]);
     expect(slotTiebreakerCandidates(SlotPollStatus.AWAITED, [ranked, unranked], leadBefore)).toEqual([ranked, unranked]);
     expect(slotTiebreakerCandidates(SlotPollStatus.AWAITED, [{ ...ranked, scheduledDate: null }], leadBefore)).toEqual([]);
+  });
+
+  it('counts the poll-missing lead from the week\'s earliest start, wherever that game is listed and past games with no start', () => {
+    const noStart = { id: 'no-start', ranked: false, scheduledDate: null };
+    const earliest = { id: 'earliest', ranked: false, scheduledDate: new Date('2027-09-18T16:00:00.000Z') };
+    const later = { id: 'later', ranked: true, scheduledDate: new Date('2027-09-20T16:00:00.000Z') };
+    // A day before the earliest start, the wait is over; it would not be, a day before the later one.
+    expect(slotTiebreakerCandidates(SlotPollStatus.AWAITED, [later, earliest, noStart], new Date('2027-09-17T16:00:00.000Z'))).toEqual([later, earliest, noStart]);
+    expect(slotTiebreakerCandidates(SlotPollStatus.AWAITED, [noStart, earliest, later], new Date('2027-09-17T16:00:00.000Z'))).toEqual([noStart, earliest, later]);
   });
 
   it('offers only games with a ranked team once the week\'s poll is set', () => {

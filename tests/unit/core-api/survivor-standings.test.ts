@@ -1,4 +1,4 @@
-import { legacyMatch } from '../../support/match-sides';
+import { legacyMatch, MatchSide, withHomeAway } from '../../support/match-sides';
 import { buildCoveredSlot } from '../../factories';
 import { expectDefined } from '../../support/expect-defined';
 import {
@@ -6,6 +6,7 @@ import {
   MatchStatus,
   ContestType,
   PredictionVoidReason,
+  SeasonSlotStatus,
   SportEventStatus,
   type SportEvent,
   type SportEventRoundMatch,
@@ -14,6 +15,8 @@ import type { ContestEntrySeasonPrediction, ContestEntryWithSquad } from '@poolm
 import {
   loadSurvivorSeason,
   loadSurvivorWeeks,
+  survivorWeeksOf,
+  type SurvivorSeasonPick,
   type SurvivorStandingsReadDeps,
 } from '../../../packages/core-api/src/modules/contests/survivor-standings';
 
@@ -104,6 +107,29 @@ describe('loadSurvivorWeeks', () => {
     expect(weeks.map((each) => [each.roundNumber, each.started])).toEqual([[1, true], [2, false]]);
   });
 
+  it('marks the week of a cancelled covered slot cancelled, and leaves the others counting', async () => {
+    const contest = survivorContest(['week-a', 'week-b']);
+    const weeks = await loadSurvivorWeeks(
+      deps([week('week-a', NOW), week('week-b', NOW)], [game('g1', 'week-a'), game('g2', 'week-b')]),
+      { ...contest, coveredSlots: contest.coveredSlots.map((slot) => (slot.sportEventId === 'week-a' ? { ...slot, status: SeasonSlotStatus.CANCELLED } : slot)) },
+      NOW,
+    );
+
+    expect(weeks.map((each) => [each.name, each.cancelled])).toEqual([['week-a', true], ['week-b', false]]);
+  });
+
+  it('reads nothing more when the caller already holds the contest\'s only event and its matches', async () => {
+    const findByIds = jest.fn(async () => []);
+    const findBySportEvents = jest.fn(async () => []);
+    const loaded = { sportEvent: week('week-a', NOW), matches: [game('g1', 'week-a')] };
+
+    const weeks = await loadSurvivorWeeks({ sportEvents: { findByIds }, matches: { findBySportEvents } }, survivorContest(['week-a']), NOW, loaded);
+
+    expect(weeks.map((each) => [each.name, each.games.length])).toEqual([['week-a', 1]]);
+    expect(findByIds).not.toHaveBeenCalled();
+    expect(findBySportEvents).not.toHaveBeenCalled();
+  });
+
   it('does not start a week whose slot has no lock yet, and starts every week of a finished event', async () => {
     const noLock = { ...survivorContest(['playoffs']), coveredSlots: [buildCoveredSlot({ seasonSlotId: 'season-slot-playoffs', sportEventId: 'playoffs', locksAt: null })] };
 
@@ -165,5 +191,53 @@ describe('loadSurvivorSeason', () => {
     );
 
     expect([...expectDefined(season.entries[0]).picks.values()].map((pick) => pick.participantId)).toEqual(['played-team']);
+  });
+
+  it('ranks an entry still standing ahead of one knocked out, whatever order they are read in, and leaves out an entry that submitted no week', async () => {
+    const played = week('week-1', new Date('2026-09-13T17:00:00.000Z'), { status: SportEventStatus.COMPLETED });
+    const final = withHomeAway(game('g1', 'week-1'), { status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 21, awayScore: 10 });
+    const picks = [
+      seasonPick({ id: 'p-loser', contestEntryId: 'loser', sportEventRoundMatchId: 'g1', sportEventId: 'week-1', sportEventParticipantId: 'g1-away', participantId: 'away-team' }),
+      seasonPick({ id: 'p-winner', contestEntryId: 'winner', sportEventRoundMatchId: 'g1', sportEventId: 'week-1', sportEventParticipantId: 'g1-home', participantId: 'home-team' }),
+    ];
+
+    const season = await loadSurvivorSeason(
+      deps([played], [final], [entry('loser', 1, ['week-1']), entry('drafter', 1, []), entry('winner', 2, ['week-1'])], picks),
+      survivorContest(['week-1']),
+      NOW,
+      1,
+    );
+
+    expect(season.entries.map((standing) => [standing.entry.id, standing.displayPosition])).toEqual([['winner', '1'], ['loser', '2']]);
+  });
+  it('lists entries that share a place by entry number, then by name, whatever order they are read in', async () => {
+    const started = week('week-1', new Date('2026-09-13T17:00:00.000Z'), { status: SportEventStatus.IN_PROGRESS });
+
+    const season = await loadSurvivorSeason(
+      deps([started], [game('g1', 'week-1')], [entry('zed', 1, ['week-1']), entry('amy', 2, ['week-1']), entry('abe', 1, ['week-1'])]),
+      survivorContest(['week-1']),
+      NOW,
+      1,
+    );
+
+    expect(season.entries.map((standing) => [standing.entry.id, standing.displayPosition])).toEqual([['abe', 'T1'], ['zed', 'T1'], ['amy', 'T1']]);
+  });
+});
+
+describe('an entry\'s survivor weeks', () => {
+  it('leaves a voided pick\'s team unused, and a standing pick\'s team used', async () => {
+    const weeks = await loadSurvivorWeeks(deps([week('week-1', NOW), week('week-2', NOW)], [game('g1', 'week-1'), game('g2', 'week-2')]), survivorContest(['week-1', 'week-2']), NOW);
+    const pick = (id: string, weekId: string, voided: boolean): SurvivorSeasonPick => ({
+      ...seasonPick({ id, contestEntryId: 'picker', sportEventRoundMatchId: `g-${weekId}`, sportEventId: weekId, sportEventParticipantId: `${weekId}-home`, participantId: `team-${weekId}` }),
+      sportEventParticipantId: `${weekId}-home`,
+      participantId: `team-${weekId}`,
+      void: voided ? { at: NOW, reason: PredictionVoidReason.GAME_POSTPONED } : null,
+    });
+    const picks = new Map([[slotOfWeek('week-1'), pick('voided', 'week-1', true)], [slotOfWeek('week-2'), pick('standing', 'week-2', false)]]);
+
+    expect(survivorWeeksOf(entry('picker', 1, ['week-1', 'week-2']), weeks, picks).map((each) => [each.sportEventId, each.pickedParticipantId])).toEqual([
+      ['week-1', null],
+      ['week-2', 'team-week-2'],
+    ]);
   });
 });

@@ -9,6 +9,7 @@ import { rankPredictionStandings } from '../../../packages/core-api/src/modules/
 import {
   gameTotalPoints,
   scoreGamePicks,
+  slotTiebreakerGame,
   type GamePick,
 } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/game-picks';
 import { weekRoundSlot } from '../../support/round-slots';
@@ -185,6 +186,17 @@ describe('scoreGamePicks — a week against the spread', () => {
     ]);
   });
 
+  it('pushes a played game missing either team\'s score, since its margin cannot be measured', () => {
+    const noHomeScore = game(1, { status: MatchStatus.COMPLETED, winnerSide: MatchSide.AWAY, homeScore: null, awayScore: 14, homeSpread: 6.5 });
+    const noAwayScore = game(2, { status: MatchStatus.COMPLETED, winnerSide: MatchSide.AWAY, homeScore: 10, awayScore: null, homeSpread: 6.5 });
+    const score = scoreGamePicks([noHomeScore, noAwayScore], [pick(1, 'home'), pick(2, 'away')], { mode: PickEmMode.STRAIGHT_UP, pickBasis: GamePickBasis.AGAINST_THE_SPREAD, pointsPerWin: 1 });
+
+    expect([...score.picks.values()]).toEqual([
+      { outcome: PickOutcome.PUSH, points: 0 },
+      { outcome: PickOutcome.PUSH, points: 0 },
+    ]);
+  });
+
   // #825: a game ended early has no real final score to measure, so its named winner covers.
   it('scores the winner of a walkover as covering, though the game has no score', () => {
     const walkover = (matchNumber: number) => game(matchNumber, { status: MatchStatus.COMPLETED, winnerSide: MatchSide.AWAY, homeSpread: -7, ending: MatchEnding.WALKOVER });
@@ -212,6 +224,29 @@ describe('scoreGamePicks — a week against the spread', () => {
     const score = scoreGamePicks(ATS_WEEK, [pick(1, 'home'), pick(3, 'home')], { mode: PickEmMode.STRAIGHT_UP, pickBasis: GamePickBasis.STRAIGHT_UP, pointsPerWin: 1 });
 
     expect(score).toMatchObject({ points: 2, correctPickCount: 2 });
+  });
+});
+
+describe('scoreGamePicks — a pick naming no team', () => {
+  it('never comes true straight up, even on a game that ended level with no winner', () => {
+    const seatPick: GamePick = { sportEventRoundMatchId: 'game-3', sportEventParticipantId: null, confidence: null };
+    const score = scoreGamePicks([played(3, null, 20, 20)], [seatPick], { mode: PickEmMode.STRAIGHT_UP, pickBasis: GamePickBasis.STRAIGHT_UP, pointsPerWin: 1 });
+
+    expect(score).toMatchObject({ points: 0, correctPickCount: 0 });
+  });
+});
+
+describe('slotTiebreakerGame', () => {
+  const naming = (matchNumber: number, tiebreakerMatchId: string | null, seasonSlotId = 'slot-week-1') =>
+    game(matchNumber, { slot: { ...weekRoundSlot(), seasonSlotId, tiebreakerMatchId } });
+
+  it('takes the one game its slot names as the slot\'s tiebreaker', () => {
+    expect(slotTiebreakerGame([naming(1, 'game-2'), naming(2, 'game-2'), naming(3, 'game-2')])?.id).toBe('game-2');
+  });
+
+  it('has none while no game\'s slot names it, or when games of two slots each name one', () => {
+    expect(slotTiebreakerGame([naming(1, null), naming(2, null)])).toBeNull();
+    expect(slotTiebreakerGame([naming(1, 'game-1', 'slot-week-1'), naming(2, 'game-2', 'slot-week-2')])).toBeNull();
   });
 });
 

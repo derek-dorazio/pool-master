@@ -1015,6 +1015,54 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     expect(context.contestStatus()).toBe(ContestStatus.COMPLETED);
   });
 
+  it('freezes each entry\'s boxes held as its scored pick count, beside the moments it won', async () => {
+    const context = setup({ status: ContestStatus.ACTIVE });
+    context.squares.addBox(context.contest.id, context.alice.id, 0, 7);
+    context.squares.addBox(context.contest.id, context.alice.id, 9, 9);
+    context.squares.addBox(context.contest.id, context.bob.id, 3, 4);
+    context.drawInOrder();
+    context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 27, awayScore: 20, periodScores: [period(1, 7, 0), period(2, 14, 3), period(3, 21, 13), period(4, 24, 20)] });
+
+    await settleGame(context.settlement, context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) });
+
+    const standings = [...context.world.standings.values()].map((standing) => [standing.contestEntryId, standing.scoredPickCount]);
+    expect(standings).toEqual(expect.arrayContaining([[context.alice.id, 2], [context.bob.id, 1]]));
+  });
+
+  it('names a decided Game\'s squares contests, and says whether the Game was cancelled', async () => {
+    const context = setup({ status: ContestStatus.ACTIVE });
+    context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 27, awayScore: 20, periodScores: [period(1, 7, 0), period(2, 14, 3), period(3, 21, 13), period(4, 24, 20)] });
+    await expect(context.settlement.squaresContestsToSettleOnGame(context.gameId)).resolves.toEqual({ contestIds: [context.contest.id], gameCancelled: false });
+
+    context.updateGame({ status: MatchStatus.CANCELLED, homeScore: null, awayScore: null, periodScores: [] });
+    await expect(context.settlement.squaresContestsToSettleOnGame(context.gameId)).resolves.toEqual({ contestIds: [context.contest.id], gameCancelled: true });
+  });
+
+  it('settles nothing on a decided Game for a contest that is no longer squares, or whose event can no longer be read, leaving it ACTIVE', async () => {
+    const context = setup({ status: ContestStatus.ACTIVE });
+    context.squares.addBox(context.contest.id, context.alice.id, 0, 7);
+    context.drawInOrder();
+    context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 27, awayScore: 20, periodScores: [period(1, 7, 0), period(2, 14, 3), period(3, 21, 13), period(4, 24, 20)] });
+    const job = { contestId: context.contest.id, sportEventId: context.superBowl.id, sportEventRoundMatchGameId: context.gameId, completedAt: later(KICKOFF, 4) };
+
+    await expect(context.settlement.settleGameContest({ ...job, sportEventId: 'no-such-event' })).resolves.toBe(false);
+    context.world.contests.set(context.contest.id, { ...expectDefined(context.world.contests.get(context.contest.id)), contestType: ContestType.PICK_EM });
+    await expect(context.settlement.settleGameContest(job)).resolves.toBe(false);
+    expect(context.contestStatus()).toBe(ContestStatus.ACTIVE);
+    expect(context.squares.winners.has(context.contest.id)).toBe(false);
+  });
+
+  it('settles a DRAFT squares contest again on nothing, whatever its Game holds (18.B)', async () => {
+    const context = setup({ status: ContestStatus.DRAFT });
+    context.squares.addBox(context.contest.id, context.alice.id, 0, 7);
+    context.drawInOrder();
+    context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 27, awayScore: 20, periodScores: [period(1, 7, 0), period(2, 14, 3), period(3, 21, 13), period(4, 24, 20)] });
+
+    await expect(context.settlement.resettleContest(context.contest.id, { seasonSlotId: 'any-slot', settleAt: later(KICKOFF, 30) })).resolves.toMatchObject({ slotsSettled: 0, standingsUpserted: 0 });
+    expect(context.contestStatus()).toBe(ContestStatus.DRAFT);
+    expect(context.squares.winners.has(context.contest.id)).toBe(false);
+  });
+
   it('fails the settle of a squares contest that covers no slot to keep its standings on, leaving it ACTIVE', async () => {
     const context = setup({ status: ContestStatus.ACTIVE });
     context.squares.addBox(context.contest.id, context.alice.id, 0, 7);
