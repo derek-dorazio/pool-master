@@ -10,7 +10,7 @@ import { ProviderCode, Sport, SportEventStatus } from '@poolmaster/shared/domain
 import type { Response } from 'light-my-request';
 import type { z } from 'zod';
 import { createTestUser, getApp, getPrisma, type TestUserResult } from './helpers';
-import { freshEventEdition, fixtureSeasonId } from '../support/event-edition';
+import { freshEventEdition, fixtureSeasonId, RUN_SEASON_YEAR } from '../support/event-edition';
 import { sportLeagueRowDefaults } from '../support/league-profiles';
 import { sportRowKeys } from '../support/sport-rows';
 import { sportPlay } from '../support/sport-play';
@@ -63,8 +63,9 @@ interface EventOptions {
   /** Its series in a golf sports league of its own instead of the shared fixture tour, so a read per sports league scales too. */
   ownSportLeague?: boolean;
   /**
-   * The Season it is in: the run's year by default, whatever `startsInDays` gives, so the events a
-   * test dates from today stay in one Season across New Year as a contest's events must (#2014).
+   * The Season it is in: the run's (`RUN_SEASON_YEAR`) by default, whatever `startsInDays` gives,
+   * so the events a test dates from today stay in one Season across New Year, as a contest's
+   * events must (#2014, #3905).
    */
   championshipYear?: number;
   /** On the PGA TOUR, whose seeded templates a contest is created from through the API. */
@@ -84,7 +85,7 @@ export async function seedEventWithField(golfers: number, { startsInDays = 30, s
   const tour = ownSportLeague
     ? await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Scaling Tour ${suffix}` } })
     : undefined;
-  const edition = await freshEventEdition(prisma, { championshipYear: championshipYear ?? new Date().getUTCFullYear(), sportLeagueId: tour?.id, onPgaTour });
+  const edition = await freshEventEdition(prisma, { championshipYear: championshipYear ?? RUN_SEASON_YEAR, sportLeagueId: tour?.id, onPgaTour });
   // The field's golfers belong to the event's sport league (#1853).
   const { sportLeagueId } = edition;
   const event = await createSlottedEvent(prisma, {
@@ -130,10 +131,11 @@ export async function seedTiers(sportEventId: string, field: readonly { id: stri
  */
 /**
  * With `sportLeagueSeasonId`, the week is in that Season, as a later week of a season contest is in
- * its first week's (pass `event.sportLeagueSeasonId`). Left out, it is in the Season named for its
- * start's year, so two weeks a few days apart either side of New Year would land in two Seasons.
+ * its first week's (pass `event.sportLeagueSeasonId`). With `championshipYear`, it is in that year's
+ * Season, as a week a test dates on a fixed day of a given year states. Left out, it is in the run's
+ * Season (`RUN_SEASON_YEAR`, #3905), whatever its start, so weeks either side of New Year share one.
  */
-export async function seedFootballWeek({ games, startDate, status, played = 0, rounds = 1, final: withFinal = false, undatedRound = false, sportLeagueSeasonId: inSeason }: { games: number; startDate: Date; status: SportEventStatus; played?: number; rounds?: number; final?: boolean; undatedRound?: boolean; sportLeagueSeasonId?: string }) {
+export async function seedFootballWeek({ games, startDate, status, played = 0, rounds = 1, final: withFinal = false, undatedRound = false, sportLeagueSeasonId: inSeason, championshipYear = RUN_SEASON_YEAR }: { games: number; startDate: Date; status: SportEventStatus; played?: number; rounds?: number; final?: boolean; undatedRound?: boolean; sportLeagueSeasonId?: string; championshipYear?: number }) {
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
   // The integration cleanup empties sport leagues no template names, so the football rows are set up here.
@@ -147,7 +149,7 @@ export async function seedFootballWeek({ games, startDate, status, played = 0, r
     create: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: 'NFL' },
     update: {},
   });
-  const sportLeagueSeasonId = inSeason ?? await fixtureSeasonId(prisma, sportLeague.id, startDate.getUTCFullYear());
+  const sportLeagueSeasonId = inSeason ?? await fixtureSeasonId(prisma, sportLeague.id, championshipYear);
   const undatedSlotId = undatedRound ? await undatedSyncedSlotIdIn(prisma, sportLeague.id, sportLeagueSeasonId) : null;
   // A completed week takes its finals while it is under way and closes after, as the feed's order is:
   // a test week past its correction window takes no feed result (#3278).
