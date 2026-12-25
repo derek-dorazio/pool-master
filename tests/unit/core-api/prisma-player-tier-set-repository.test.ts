@@ -52,6 +52,7 @@ describe('PrismaPlayerTierSetRepository', () => {
         { sportEventParticipantId: 'row-a', tierNumber: 1, tierOrderIndex: 1, source: 'AUTO_RATING' },
         { sportEventParticipantId: 'row-b', tierNumber: null, tierOrderIndex: 2, source: 'AUTO_RATING' },
       ],
+      jobs: [],
     })).toBe(true);
     expect(valuations).toHaveBeenCalledWith({ data: [
       expect.objectContaining({ sportEventParticipantId: 'row-a', setKind: 'PLAYER', sportEventSlotTierId: 'tier-id-1', tierOrderIndex: 1 }),
@@ -61,7 +62,7 @@ describe('PrismaPlayerTierSetRepository', () => {
 
   it('answers false when another writer stored the slot\'s set first (a unique key refused the tiers), and throws any other failure', async () => {
     const taken = new Prisma.PrismaClientKnownRequestError('Unique constraint failed', { code: 'P2002', clientVersion: 'test' });
-    const input = { slot: SLOT, tiers: [{ tierKey: 'tier-1', tierNumber: 1 }], placements: [] };
+    const input = { slot: SLOT, tiers: [{ tierKey: 'tier-1', tierNumber: 1 }], placements: [], jobs: [] };
 
     expect(await failingWrite(taken).writeSet(input)).toBe(false);
     await expect(failingWrite(new Error('connection lost')).writeSet(input)).rejects.toThrow('connection lost');

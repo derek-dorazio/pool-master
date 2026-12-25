@@ -4,7 +4,8 @@
  */
 import { Prisma } from '@prisma/client';
 import type { PlayerSetPlacement, PlayerSetRow, PlayerTierSetRepository, SportEventSlotTierDefinition, ValuedSlot } from '@poolmaster/shared/db';
-import { IN_FIELD_STATUS, TierSetKind } from '@poolmaster/shared/domain';
+import { IN_FIELD_STATUS, TierSetKind, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import { mayFailOnConstraint } from '../core/unit-of-work';
 import type { RepositoryClient } from '../core/repository-client';
@@ -34,7 +35,7 @@ export class PrismaPlayerTierSetRepository implements PlayerTierSetRepository {
       : [{ sportEventParticipantId: row.id, participantId: row.participantId, teamSportEventParticipantId: row.teamSportEventParticipantId }]));
   }
 
-  async writeSet(input: { slot: ValuedSlot; tiers: readonly SportEventSlotTierDefinition[]; placements: readonly PlayerSetPlacement[] }): Promise<boolean> {
+  async writeSet(input: { slot: ValuedSlot; tiers: readonly SportEventSlotTierDefinition[]; placements: readonly PlayerSetPlacement[]; jobs: readonly BackgroundJobRequest[] }): Promise<boolean> {
     const { slot } = input;
     try {
       await mayFailOnConstraint(() => forgettingReads(ReadMemoKey.sportEventSlotTiers, () => this.prisma.$transaction(async (tx) => {
@@ -55,6 +56,7 @@ export class PrismaPlayerTierSetRepository implements PlayerTierSetRepository {
             tierAssignedSource: placement.source,
           })),
         });
+        await insertBackgroundJobs(tx, input.jobs);
       })));
       return true;
     } catch (error) {

@@ -52,7 +52,7 @@ import { SportEventContestService } from './sport-event-contest-service';
 import { SettledSlotCorrections } from '../scoring-families/settled-slot-corrections';
 import { BracketSeatService } from './bracket-seat-service';
 import type { SportEventTierService } from './sport-event-tier-service';
-import { PlayerTierSetService } from './player-tier-set-service';
+import { PlayerTierSetService, type PlayerTierSetServiceDeps } from './player-tier-set-service';
 import type {
   BackgroundJobRepository,
   BracketSeatRepository,
@@ -146,6 +146,8 @@ export function createPlayerTierSetService(
     jobs: FinalBoxScoreWaitDeps['jobs'];
     /** Where a final box score overdue is raised (#2688). */
     findings: FinalBoxScoreWaitDeps['findings'];
+    /** What follows a set being built (#3921): an event page's offer opens on it. */
+    domainEvents: PlayerTierSetServiceDeps['domainEvents'];
   },
   logger?: FastifyBaseLogger,
 ): PlayerTierSetService {
@@ -162,6 +164,7 @@ export function createPlayerTierSetService(
     participants: ports.participants,
     ratings: ports.playerRatings,
     now: systemClock,
+    domainEvents: options.domainEvents,
     logger,
   });
 }

@@ -1,3 +1,5 @@
+import { eventPagesClearJob } from '../../support/event-pages-jobs';
+import { testDomainEvents } from '../../support/domain-events';
 /**
  * Player tier sets (#2030) against real Postgres: a slot's team (FIELD) and player (PLAYER) sets
  * side by side, the key that keeps a player valuation out of a team tier, which players a set
@@ -22,7 +24,7 @@ import { BuildPlayerTierSetsJobPayloadSchema, buildPlayerTierSetsJobHandler } fr
 import { DISCARD_BACKGROUND_JOB, RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
-import { calledVia } from '../../support/in-memory-background-jobs';
+import { calledVia, SYSTEM_START, viaJobHandler } from '../../support/in-memory-background-jobs';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -120,7 +122,7 @@ describe('Player tier sets (#2030)', () => {
   it('builds a released playoff\'s first player set at once: every player best-rated first, five to a tier, the last tier taking everyone left', async () => {
     const playoff = await clutchPlayoff({ teams: 4, playersPerTeam: 8 });
 
-    expect(await calledVia(createPlayerTierSetService(integrationAdapters(), integrationSettlementWiring()), viaJobUnit).buildDue(playoff.league.id, null)).toMatchObject({ sportEventSlotIds: [playoff.semifinalSlotId] });
+    expect(await calledVia(createPlayerTierSetService(integrationAdapters(), { ...integrationSettlementWiring(), domainEvents: testDomainEvents() }), viaJobUnit).buildDue(playoff.league.id, null)).toMatchObject({ sportEventSlotIds: [playoff.semifinalSlotId] });
 
     const set = await playerSetOf(playoff.semifinalSlotId);
     expect(set.map((row) => row.sportEventParticipantId)).toEqual(playoff.playerRows.map((row) => row.id));
@@ -139,12 +141,12 @@ describe('Player tier sets (#2030)', () => {
     expect(jobs).toEqual([{ payload: { of: 'FIRST_SLOTS' as const, sportLeagueId: playoff.league.id }, dedupeKey: `BUILD_PLAYER_TIER_SETS:${playoff.league.id}:release` }]);
     const payload = BuildPlayerTierSetsJobPayloadSchema.parse(jobs[0]?.payload);
     expect(payload.of).toBe('FIRST_SLOTS' as const);
-    expect(await calledVia(createPlayerTierSetService(integrationAdapters(), integrationSettlementWiring()), viaJobUnit).buildDue(payload.sportLeagueId, null)).toMatchObject({ sportEventSlotIds: [playoff.semifinalSlotId] });
+    expect(await calledVia(createPlayerTierSetService(integrationAdapters(), { ...integrationSettlementWiring(), domainEvents: testDomainEvents() }), viaJobUnit).buildDue(payload.sportLeagueId, null)).toMatchObject({ sportEventSlotIds: [playoff.semifinalSlotId] });
   });
 
   it('builds the next slot\'s set once the slot before completes: the losers\' players out, a team on a bye still in', async () => {
     const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 2, onBye: true });
-    const service = calledVia(createPlayerTierSetService(integrationAdapters(), integrationSettlementWiring()), viaJobUnit);
+    const service = calledVia(createPlayerTierSetService(integrationAdapters(), { ...integrationSettlementWiring(), domainEvents: testDomainEvents() }), viaJobUnit);
     await service.buildDue(playoff.league.id, null);
     await playoff.playSemifinals();
 
@@ -160,7 +162,7 @@ describe('Player tier sets (#2030)', () => {
 
   it('[late-data] the job after the semifinal waits while its Game\'s final box score is unread, is dropped once the read lands after its ratings, and the re-rating\'s job builds the final\'s set once', async () => {
     const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 2, synced: true });
-    const answer = buildPlayerTierSetsJobHandler(createPlayerTierSetService(integrationAdapters(), integrationSettlementWiring()));
+    const answer = buildPlayerTierSetsJobHandler(createPlayerTierSetService(integrationAdapters(), { ...integrationSettlementWiring(), domainEvents: testDomainEvents() }));
     const handler = (payload: Parameters<typeof answer>[0]) => endJobAnswer(() => answer(payload));
     await handler({ of: 'FIRST_SLOTS' as const, sportLeagueId: playoff.league.id });
     await playoff.playSemifinals();
@@ -186,7 +188,7 @@ describe('Player tier sets (#2030)', () => {
 
   it('keeps a set as built: ratings moved since leave its order, and a second run writes nothing', async () => {
     const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 3 });
-    const service = calledVia(createPlayerTierSetService(integrationAdapters(), integrationSettlementWiring()), viaJobUnit);
+    const service = calledVia(createPlayerTierSetService(integrationAdapters(), { ...integrationSettlementWiring(), domainEvents: testDomainEvents() }), viaJobUnit);
     await service.buildDue(playoff.league.id, null);
     const before = await playerSetOf(playoff.semifinalSlotId);
     // A ratings run writes every roster row a new rating, to show the built set keeps its players.
@@ -202,7 +204,7 @@ describe('Player tier sets (#2030)', () => {
     await getPrisma().sportLeague.update({ where: { id: unprofiled.league.id }, data: { playerPlatformTierProfileId: null } });
     const drafted = await clutchPlayoff({ teams: 2, playersPerTeam: 2 });
     await getPrisma().sportEvent.update({ where: { id: drafted.event.id }, data: { status: SportEventStatus.DRAFT } });
-    const service = calledVia(createPlayerTierSetService(integrationAdapters(), integrationSettlementWiring()), viaJobUnit);
+    const service = calledVia(createPlayerTierSetService(integrationAdapters(), { ...integrationSettlementWiring(), domainEvents: testDomainEvents() }), viaJobUnit);
 
     expect([await service.buildDue(unprofiled.league.id, null), await service.buildDue(drafted.league.id, null)]).toMatchObject([{ sportEventSlotIds: [] }, { sportEventSlotIds: [] }]);
     expect(await getPrisma().sportEventSlotTier.count({ where: { slot: { sportEventId: { in: [unprofiled.event.id, drafted.event.id] } }, setKind: TierSetKind.PLAYER } })).toBe(0);
@@ -211,7 +213,7 @@ describe('Player tier sets (#2030)', () => {
   it('holds a team set and a player set on one slot side by side, each read by its kind alone, and refuses a player valuation in a team tier', async () => {
     const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 2 });
     await getPrisma().sportEventSlotTier.createMany({ data: [1, 2].map((tierNumber) => ({ sportEventSlotId: playoff.semifinalSlotId, setKind: TierSetKind.FIELD, tierKey: `tier-${String(tierNumber)}`, tierNumber })) });
-    await calledVia(createPlayerTierSetService(integrationAdapters(), integrationSettlementWiring()), viaJobUnit).buildDue(playoff.league.id, null);
+    await calledVia(createPlayerTierSetService(integrationAdapters(), { ...integrationSettlementWiring(), domainEvents: testDomainEvents() }), viaJobUnit).buildDue(playoff.league.id, null);
     const teamTier = await getPrisma().sportEventSlotTier.findFirstOrThrow({ where: { sportEventSlotId: playoff.semifinalSlotId, setKind: TierSetKind.FIELD, tierNumber: 1 } });
 
     expect(await getPrisma().sportEventSlotTier.groupBy({ by: ['setKind'], where: { sportEventSlotId: playoff.semifinalSlotId, tierNumber: 1 }, _count: { _all: true } }))
@@ -233,7 +235,7 @@ describe('Player tier sets (#2030)', () => {
 
   it('gives a Clutch Card\'s pick room the event\'s player rows, which the field leaves out, and its first slot\'s player set to pick them from by tier', async () => {
     const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 3 });
-    await calledVia(createPlayerTierSetService(integrationAdapters(), integrationSettlementWiring()), viaJobUnit).buildDue(playoff.league.id, null);
+    await calledVia(createPlayerTierSetService(integrationAdapters(), { ...integrationSettlementWiring(), domainEvents: testDomainEvents() }), viaJobUnit).buildDue(playoff.league.id, null);
     const fieldRows = new PrismaSportEventParticipantRepository(getAppPrisma());
     const semifinalDefinition = await getPrisma().sportEventSlot.findUniqueOrThrow({
       where: { id: playoff.semifinalSlotId },
@@ -254,7 +256,7 @@ describe('Player tier sets (#2030)', () => {
 
   it('reads a Clutch Card\'s player rows for its leaderboard valued in the set of its first covered slot holding one, and unvalued when none of its slots holds one', async () => {
     const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 2 });
-    await calledVia(createPlayerTierSetService(integrationAdapters(), integrationSettlementWiring()), viaJobUnit).buildDue(playoff.league.id, null);
+    await calledVia(createPlayerTierSetService(integrationAdapters(), { ...integrationSettlementWiring(), domainEvents: testDomainEvents() }), viaJobUnit).buildDue(playoff.league.id, null);
     const fieldRows = new PrismaSportEventParticipantRepository(getAppPrisma());
     const event = { sportEventId: playoff.event.id, sportLeagueId: playoff.league.id, playsField: false };
     const finalSeasonSlotId = (await getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: playoff.finalSlotId }, select: { sportLeagueSeasonCompetitionSlotId: true } })).sportLeagueSeasonCompetitionSlotId;
@@ -270,7 +272,7 @@ describe('Player tier sets (#2030)', () => {
 
   it('lists each slot\'s player set on the event read beside its team set, locked, never the tier-set slot and with its picks per tier, and reads a slot\'s player tiers by the slot route\'s set kind, its team tiers by default (#2054)', async () => {
     const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 3 });
-    await calledVia(createPlayerTierSetService(integrationAdapters(), integrationSettlementWiring()), viaJobUnit).buildDue(playoff.league.id, null);
+    await calledVia(createPlayerTierSetService(integrationAdapters(), { ...integrationSettlementWiring(), domainEvents: testDomainEvents() }), viaJobUnit).buildDue(playoff.league.id, null);
     const services = integrationSportEventServices(getAppPrisma());
 
     const summary = await services.sportEvents.requireReleasedSummary(playoff.event.id);
@@ -291,7 +293,7 @@ describe('Player tier sets (#2030)', () => {
 
   it('gives each player row its tier in the named slot\'s player set on the player field read, and no tier without a slot or in a slot with no set built yet (#2054)', async () => {
     const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 3 });
-    await calledVia(createPlayerTierSetService(integrationAdapters(), integrationSettlementWiring()), viaJobUnit).buildDue(playoff.league.id, null);
+    await calledVia(createPlayerTierSetService(integrationAdapters(), { ...integrationSettlementWiring(), domainEvents: testDomainEvents() }), viaJobUnit).buildDue(playoff.league.id, null);
     const reader = new PrismaSportLeaguePageReader(getAppPrisma());
     const finalSeasonSlot = await getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: playoff.finalSlotId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
     const set = await playerSetOf(playoff.semifinalSlotId);
@@ -308,7 +310,7 @@ describe('Player tier sets (#2030)', () => {
   it('builds a set in the same statements for 2 teams as for 20', async () => {
     await expectSameStatementCount({
       seed: async (teams) => clutchPlayoff({ teams: teams % 2 === 0 ? teams : teams + 1, playersPerTeam: 2 }),
-      call: (playoff) => calledVia(createPlayerTierSetService(integrationAdapters(), integrationSettlementWiring()), viaJobUnit).buildDue(playoff.league.id, null).then(() => playerSetOf(playoff.semifinalSlotId)),
+      call: (playoff) => calledVia(createPlayerTierSetService(integrationAdapters(), { ...integrationSettlementWiring(), domainEvents: testDomainEvents() }), viaJobUnit).buildDue(playoff.league.id, null).then(() => playerSetOf(playoff.semifinalSlotId)),
       rowsShown: (set) => set.length,
     });
   });
@@ -327,6 +329,8 @@ describe('The player tier set store (#2030)', () => {
         { sportEventParticipantId: first, tierNumber: 1, tierOrderIndex: 1, source: ValuationSource.AUTO_RATING },
         { sportEventParticipantId: second, tierNumber: null, tierOrderIndex: 2, source: ValuationSource.AUTO_RATING },
       ],
+      // What follows the set being built, written with it (#3921).
+      jobs: [eventPagesClearJob(SYSTEM_START)],
     };
     return { playoff, input, store: new PrismaPlayerTierSetRepository(getAppPrisma()) };
   }
@@ -342,11 +346,17 @@ describe('The player tier set store (#2030)', () => {
 
   it('answers false to a second write of a slot\'s set, leaving the first as written, and throws a write naming a field row that does not exist', async () => {
     const { playoff, input, store } = await storeOverSemifinal();
+    const clears = () => getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.CLEAR_EVENT_PAGES } });
+    await getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.CLEAR_EVENT_PAGES } });
     await store.writeSet(input);
     const written = await playerSetOf(playoff.semifinalSlotId);
+    const clearedOnce = await clears();
+    await getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.CLEAR_EVENT_PAGES } });
 
     expect(await store.writeSet(input)).toBe(false);
     expect(await playerSetOf(playoff.semifinalSlotId)).toEqual(written);
+    // The set's jobs land with it, and a refused second write writes none (#3921).
+    expect([clearedOnce, await clears()]).toEqual([1, 0]);
     await expect(store.writeSet({
       ...input,
       slot: { ...input.slot, id: playoff.finalSlotId },
@@ -373,7 +383,7 @@ describe('The league\'s player tier profile, as seeded (#2030)', () => {
 describe('BUILD_PLAYER_TIER_SETS job', () => {
   it('[run-twice] a second build of the same release builds no slot again and writes no tier or valuation', async () => {
     const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 3 });
-    const handler = buildPlayerTierSetsJobHandler(createPlayerTierSetService(integrationAdapters(), integrationSettlementWiring()));
+    const handler = buildPlayerTierSetsJobHandler(calledVia(createPlayerTierSetService(integrationAdapters(), { ...integrationSettlementWiring(), domainEvents: testDomainEvents() }), viaJobHandler));
     const payload = { of: 'FIRST_SLOTS' as const, sportLeagueId: playoff.league.id };
 
     await expect(handler(payload)).resolves.toEqual({ changedCount: 1, result: { sportEventSlotIds: [playoff.semifinalSlotId] } });

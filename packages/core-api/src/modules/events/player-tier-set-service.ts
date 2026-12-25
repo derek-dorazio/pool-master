@@ -14,6 +14,7 @@
  * from a rating run after those box scores were scored; an earlier run's build leaves it to the
  * rating their scoring set off.
  */
+import { DomainEventType, type DomainEvents } from '../domain-events';
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
@@ -64,6 +65,8 @@ export interface PlayerTierSetServiceDeps {
   finalBoxScores: Pick<FinalBoxScoreWait, 'waitingOn'>;
   /** When the rated slot's last final box score was scored (#2688). */
   stats: Pick<GamePlayerStatRepository, 'findLatestFinalBoxScoreAt'>;
+  /** What follows a set being built, written with it (#3921): an event page's offer opens on it. */
+  domainEvents: Pick<DomainEvents, 'collect'>;
   logger?: FastifyBaseLogger;
 }
 
@@ -145,7 +148,11 @@ export class PlayerTierSetService {
       return false;
     }
     const tiers = Array.from({ length: tierCountOf(profile) }, (_, index) => ({ tierKey: `tier-${index + 1}`, tierNumber: index + 1 }));
-    const wrote = await this.deps.playerSets.writeSet({ slot, tiers, placements });
+    // A tiered or budget offer opens on this set (#3921): its change rides with the write, and is
+    // queued only when the write lands, never when another run built the set first.
+    const built = await this.deps.domainEvents.collect({ type: DomainEventType.PLAYER_TIER_SET_BUILT, sportEventId: event.id, sportEventSlotId: slot.id });
+    const wrote = await this.deps.playerSets.writeSet({ slot, tiers, placements, jobs: built.jobs });
+    if (wrote) built.queued();
     this.deps.logger?.info(
       { sportEventId: event.id, sportEventSlotId: slot.id, platformTierProfileId: profile.id, playerCount: placements.length, wrote },
       wrote ? 'Built a player tier set' : 'Left a player tier set another run built first',
