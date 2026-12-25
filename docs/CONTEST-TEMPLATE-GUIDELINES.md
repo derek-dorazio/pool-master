@@ -156,6 +156,10 @@ sport leagues, with pilot leagues and contests, before adding more.
   seeds (Full the default), and Straight up and Escalating where it has none (Escalating the
   default).
 - **Any single-elimination event can have a bracket**, including conference tournaments.
+- **A third-place game is no round of a bracket.** Round values count the knockout rounds only, so
+  the final scores the last round's value whether or not the event plays a third-place game. The
+  third-place pick itself scores what a semifinal pick scores (owner's decision, 2026-12-24, #3862):
+  members have to make the pick, so it counts, but never for as much as the final.
 - **No second-chance brackets** *(checked: every bracket starts at round 1)*. A bracket starting at a later round (the Sweet 16) is a
   possible future idea.
 

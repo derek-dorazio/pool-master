@@ -228,7 +228,7 @@ describe('resolveBracketPicks — a third-place game, played by the semifinals\'
 });
 
 describe('scoreBracketPicks — a third-place game', () => {
-  // 1, 2, 4 and 8 points for a correct pick in rounds 1 to 4; the third-place game is round 3.
+  // 1, 2 and 4 points for a correct pick in the quarterfinals, semifinals and final; the third-place game is no round.
   const SETTINGS: KnockoutRoundPointsSettings = { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 };
   const picks = [pick(1, 'T1'), pick(2, 'T5'), pick(3, 'T2'), pick(4, 'T6'), pick(5, 'T5'), pick(6, 'T2'), pick(7, 'T1'), pick(8, 'T2')];
   const quarterfinals: Array<[number, GameResult]> = [[1, { winner: HOME }], [2, { winner: AWAY }], [3, { winner: HOME }], [4, { winner: AWAY }]];
@@ -258,6 +258,37 @@ describe('scoreBracketPicks — a third-place game', () => {
     const played = withResults(thirdPlaceBracket(), new Map<number, GameResult>([...quarterfinals, [5, { home: 'T1', away: 'T5', winner: HOME }], [6, { home: 'T2', away: 'T6', winner: HOME }], [7, { home: 'T5', away: 'T6', winner: AWAY }]]));
 
     expect(outcomeOf(played, 5)).toBe(PickOutcome.BUSTED);
+  });
+});
+
+describe('scoreBracketPicks — round values beside a third-place game', () => {
+  const SETTINGS: KnockoutRoundPointsSettings = { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 };
+  const picks = [pick(1, 'T1'), pick(2, 'T5'), pick(3, 'T2'), pick(4, 'T6'), pick(5, 'T5'), pick(6, 'T2'), pick(7, 'T1'), pick(8, 'T2')];
+  const played = new Map<number, GameResult>([
+    [1, { winner: HOME }], [2, { winner: AWAY }], [3, { winner: HOME }], [4, { winner: AWAY }],
+    [5, { home: 'T1', away: 'T5', winner: AWAY }], [6, { home: 'T2', away: 'T6', winner: HOME }],
+    [7, { home: 'T1', away: 'T6', winner: HOME }], [8, { home: 'T5', away: 'T2', winner: AWAY }],
+  ]);
+
+  it('scores the final the last knockout round value, the third-place game taking no round of its own', () => {
+    const score = scoreBracketPicks(withResults(thirdPlaceBracket(), played), picks, EIGHT_SEEDS, SETTINGS);
+
+    expect(score.picks.get('m5')).toEqual({ outcome: PickOutcome.CORRECT, points: 2 });
+    expect(score.picks.get('m8')).toEqual({ outcome: PickOutcome.CORRECT, points: 4 });
+  });
+
+  it('scores a correct third-place pick what a pick of the round that sends its losers there scores', () => {
+    const score = scoreBracketPicks(withResults(thirdPlaceBracket(), played), picks, EIGHT_SEEDS, SETTINGS);
+
+    expect(score.picks.get('m7')).toEqual({ outcome: PickOutcome.CORRECT, points: 2 });
+    // Four quarterfinals at 1, two semifinals at 2, the third-place game at 2 and the final at 4.
+    expect(score.points).toBe(14);
+  });
+
+  it('counts an unplayed third-place pick in the most the entry can still score at the same value', () => {
+    const score = scoreBracketPicks(thirdPlaceBracket(), picks, EIGHT_SEEDS, SETTINGS);
+
+    expect(score.maxPossiblePoints).toBe(14);
   });
 });
 
