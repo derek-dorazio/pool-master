@@ -91,10 +91,10 @@ async function unneededQueryCeilings(globalConfig) {
   }
   const answer = await response.json();
   if (globalConfig.shard) {
-    // One shard of the run: its answer goes to the folder the aggregate CI job checks every
-    // shard's from (tests/functional/query-ceiling-shards.ts).
+    // One shard of the run: its answer, with the run's shard count, goes to the folder the
+    // aggregate CI job checks every shard's from (tests/functional/query-ceiling-shards.ts).
     fs.mkdirSync(shardFolder, { recursive: true });
-    fs.writeFileSync(path.join(shardFolder, `shard-${globalConfig.shard.shardIndex}.json`), JSON.stringify(answer));
+    fs.writeFileSync(path.join(shardFolder, `shard-${globalConfig.shard.shardIndex}.json`), JSON.stringify({ ...answer, shardCount: globalConfig.shard.shardCount }));
     return null;
   }
   return answer.unneeded.length > 0 ? new Error(answer.message) : null;

@@ -671,6 +671,8 @@ jobs:
           name: query-ceilings-shard-${{ matrix.shard }}
           path: coverage/query-ceilings/
           if-no-files-found: error
+          # A "Re-run all jobs" uploads again under the same name.
+          overwrite: true
           retention-days: 1
 
   # The required check and deploy-publish-images' dependency keep this name, as with
@@ -701,8 +703,8 @@ jobs:
           path: coverage/query-ceilings
           merge-multiple: true
       - name: Fail on a declared query ceiling no shard needed
-        # 3 is the shard matrix's size above.
-        run: node --import tsx tests/functional/query-ceiling-shards-cli.ts coverage/query-ceilings 3
+        # Each shard's answer carries the run's shard count, so a missing shard is named.
+        run: node --import tsx tests/functional/query-ceiling-shards-cli.ts coverage/query-ceilings
 
   # =========================================================================
   # PoolMaster Webapp Unit Tests + Coverage (Vitest)
