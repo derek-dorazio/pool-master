@@ -947,4 +947,18 @@ describe('A kept board is computed again after a name it shows changes (#3914)',
     expect(after.headers.etag).not.toBe(etag);
     expect(await versions()).toEqual({ scheduleVersion: before.scheduleVersion + 1, resultsVersion: before.resultsVersion });
   });
+
+  it('moves the event\'s results version and not its schedule version when a root admin corrects a golfer\'s round score, so a score is never read as a structural change', async () => {
+    const { live, admin } = await heldBoard();
+    const versions = () => getPrisma().sportEvent.findUniqueOrThrow({ where: { id: live.event.id }, select: { scheduleVersion: true, resultsVersion: true } });
+    const before = await versions();
+    const golfer = expectDefined(live.field[0]).id;
+
+    const scored = await getApp().inject({ method: 'PATCH', url: `/api/v1/events/${live.event.id}/rounds/1/golf-scores/${golfer}`, headers: admin.headers, payload: { strokes: 66, scoreToPar: -6, note: 'The card was signed for 66.' } });
+    const after = await versions();
+
+    expect(scored.statusCode).toBe(200);
+    expect(after.scheduleVersion).toBe(before.scheduleVersion);
+    expect(after.resultsVersion).toBeGreaterThan(before.resultsVersion);
+  });
 });
