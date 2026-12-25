@@ -285,7 +285,8 @@ export function resolveBracketPicks<Pick extends BracketPick>(
       return placed;
     };
     let placements = round.map((match) => ({ match, placed: placeSides(match) }));
-    if (roundNumber !== firstRound && reseeded.has(roundNumber)) {
+    // A reseeded round follows a round of the bracket, so the opening round is never one.
+    if (reseeded.has(roundNumber)) {
       const { matchups } = proposeRoundMatchups(
         [...predicted, ...placements.map(({ match, placed }) => withSides(match, placed))],
         roundNumber,

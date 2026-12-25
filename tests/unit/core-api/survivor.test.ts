@@ -929,6 +929,43 @@ describe('ContestSettlementService — a survivor contest', () => {
     ]);
   });
 
+  it('re-freezes no week after the last on a Re-settle of the last week, leaving every earlier week as it was frozen', async () => {
+    const context = setup();
+    context.playWeek1();
+    await settle(context, context.week1.id, later(WEEK_1, 48));
+    context.playWeek2();
+    await settle(context, context.week2.id, later(WEEK_2, 48));
+    context.playWeek3();
+    await settle(context, context.week3.id, later(WEEK_3, 48));
+    const week3SeasonSlotId = expectDefined(context.contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === context.slotOf(context.week3.id))).seasonSlotId;
+
+    await context.settlement.resettleContest(context.contest.id, { seasonSlotId: week3SeasonSlotId, settleAt: later(WEEK_3, 96) });
+
+    expect(await frozenAsOf(context)).toEqual([
+      [context.slotOf(context.week1.id), later(WEEK_1, 48).getTime()],
+      [context.slotOf(context.week2.id), later(WEEK_2, 48).getTime()],
+      [context.slotOf(context.week3.id), later(WEEK_3, 96).getTime()],
+    ]);
+  });
+
+  it('freezes only the week that finished on a plain settle, keeping a later week frozen before it as it was: the season totals, not the snapshots, follow the run', async () => {
+    const context = setup();
+    context.playWeek1();
+    await settle(context, context.week1.id, later(WEEK_1, 48));
+    // Week 3 finishes while week 2 is still being played.
+    context.playWeek3();
+    await settle(context, context.week3.id, later(WEEK_3, 48));
+    context.playWeek2();
+
+    await settle(context, context.week2.id, later(WEEK_3, 96));
+
+    expect(await frozenAsOf(context)).toEqual([
+      [context.slotOf(context.week1.id), later(WEEK_1, 48).getTime()],
+      [context.slotOf(context.week2.id), later(WEEK_3, 96).getTime()],
+      [context.slotOf(context.week3.id), later(WEEK_3, 48).getTime()],
+    ]);
+  });
+
   it('writes each week a Re-settle freezes again with its own event\'s live standings job', async () => {
     const context = setup();
     const slotStandings = context.world.slotStandingRepo();

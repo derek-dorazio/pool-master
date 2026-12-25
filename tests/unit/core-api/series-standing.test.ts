@@ -99,6 +99,16 @@ describe('seriesStandingOf on a tie over legs (#3839)', () => {
     expect(seriesStandingOf(TWO_LEGS, [unscored, leg(2, [3, 0])])?.winnerSideNumber).toBeNull();
   });
 
+  it('decides nothing on a second leg final while the first is still to be played, however the second went', () => {
+    const firstScheduled: SeriesGameState = { ...leg(1, [0, 0]), status: MatchStatus.SCHEDULED, winnerSideNumber: null, sides: [{ sideNumber: 1, score: null, shootoutScore: null }, { sideNumber: 2, score: null, shootoutScore: null }] };
+    expect(seriesStandingOf(TWO_LEGS, [firstScheduled, leg(2, [3, 0])])?.winnerSideNumber).toBeNull();
+  });
+
+  it('decides nothing on a final leg holding no side\'s score yet', () => {
+    const noSides: SeriesGameState = { ...leg(2, [0, 0]), winnerSideNumber: null, sides: [] };
+    expect(seriesStandingOf(TWO_LEGS, [leg(1, [2, 0]), noSides])?.winnerSideNumber).toBeNull();
+  });
+
   it('decides nothing on a shoot-out beside the first leg: only the last leg\'s decides a tie', () => {
     expect(seriesStandingOf(TWO_LEGS, [leg(1, [1, 1], [5, 4]), leg(2, [0, 0])])?.winnerSideNumber).toBeNull();
   });

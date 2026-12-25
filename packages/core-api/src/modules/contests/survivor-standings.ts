@@ -112,9 +112,9 @@ export async function loadSurvivorWeeks(
       deps.sportEvents.findByIds(otherIds),
       deps.matches.findBySportEvents(otherIds),
     ]);
-  const own = loaded && contest.sportEventIds.includes(loaded.sportEvent.id) ? loaded : undefined;
-  const eventsById = new Map((own ? [...otherEvents, own.sportEvent] : otherEvents).map((event) => [event.id, event]));
-  const matches = own ? [...otherMatches, ...own.matches] : otherMatches;
+  // A loaded event the contest does not cover is read by no week: each week reads its own event's games.
+  const eventsById = new Map((loaded ? [...otherEvents, loaded.sportEvent] : otherEvents).map((event) => [event.id, event]));
+  const matches = loaded ? [...otherMatches, ...loaded.matches] : otherMatches;
   const played = contestWeeksOf(contest, eventsById);
   const weeks: Omit<SurvivorSeasonWeek, 'weekNumber'>[] = played.map(({ slot, event, roundOfEvent, name, startDate }) => {
     const games = matches.filter((match) => match.sportEventId === event.id && match.slot.seasonSlotId === slot.seasonSlotId);

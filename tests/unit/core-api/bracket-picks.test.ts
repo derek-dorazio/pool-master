@@ -3,6 +3,7 @@
  * from its own picks, which picks stand once an earlier one changes, how the picks score against
  * the results, and how entries level on points are ranked by their tiebreaker.
  */
+
 import { AWAY_SIDE, homeAndAwayOf, MatchSide, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import {
@@ -23,6 +24,7 @@ import {
   finalTotalPoints,
   findBracketProblem,
   findKnockoutProblem,
+  knockoutGames,
   pickedTeamOf,
   predictedOn,
   predictedSideOf,
@@ -257,6 +259,25 @@ describe('resolveBracketPicks — a third-place game, played by the semifinals\'
   });
 });
 
+describe('resolveBracketPicks — byes into the semifinals beside a third-place game', () => {
+  // T1 and T2 enter at the semifinals; the semifinals' losers play for third.
+  const byesAndThirdPlace = () => bracketMatches('event-byes-third-place', [
+    { matchNumber: 1, round: 1, home: 'T4', away: 'T5', advancesTo: { matchNumber: 3, side: AWAY } },
+    { matchNumber: 2, round: 1, home: 'T3', away: 'T6', advancesTo: { matchNumber: 4, side: AWAY } },
+    { matchNumber: 3, round: 2, home: 'T1', away: null, advancesTo: { matchNumber: 6, side: HOME }, loserAdvancesTo: { matchNumber: 5, side: HOME } },
+    { matchNumber: 4, round: 2, home: 'T2', away: null, advancesTo: { matchNumber: 6, side: AWAY }, loserAdvancesTo: { matchNumber: 5, side: AWAY } },
+    { matchNumber: 5, round: 3, home: null, away: null },
+    { matchNumber: 6, round: 4, home: null, away: null },
+  ], (round) => roundSlot(round === 1 ? SlotKind.QUARTERFINAL : round === 2 ? SlotKind.SEMIFINAL : round === 3 ? SlotKind.THIRD_PLACE : SlotKind.FINAL));
+
+  it('puts a team on a bye on its semifinal side, which no game\'s loser is sent to', () => {
+    const resolved = resolveBracketPicks(byesAndThirdPlace(), [pick(1, 'T4'), pick(2, 'T3')], EIGHT_SEEDS);
+
+    expect(sidesOf(resolved, 3)).toEqual({ home: 'T1', away: 'T4' });
+    expect(sidesOf(resolved, 4)).toEqual({ home: 'T2', away: 'T3' });
+  });
+});
+
 describe('scoreBracketPicks — a third-place game', () => {
   // 1, 2 and 4 points for a correct pick in the quarterfinals, semifinals and final; the third-place game is no round.
   const SETTINGS: KnockoutRoundPointsSettings = { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 };
@@ -388,6 +409,19 @@ describe('findKnockoutProblem (#2225, #3722)', () => {
     ], (round) => round === 4 ? roundSlot(SlotKind.SEMIFINAL) : roundSlot(SlotKind.FINAL));
 
     expect(findKnockoutProblem([...groupGames(), ...unlinked])).toBeNull();
+  });
+});
+
+describe('an event\'s knockout games (#2241)', () => {
+  it('keeps the games of its knockout rounds, and leaves out a group matchday\'s and the third-place play-off\'s', () => {
+    const games = bracketMatches('event-cup', [
+      { matchNumber: 1, round: 1, home: 'T1', away: 'T2' },
+      { matchNumber: 2, round: 2, home: 'T3', away: 'T4' },
+      { matchNumber: 3, round: 3, home: 'T5', away: 'T6' },
+      { matchNumber: 4, round: 4, home: 'T7', away: 'T8' },
+    ], (round) => roundSlot(round === 1 ? SlotKind.WEEK : round === 2 ? SlotKind.SEMIFINAL : round === 3 ? SlotKind.THIRD_PLACE : SlotKind.FINAL));
+
+    expect(knockoutGames(games).map((game) => game.id)).toEqual(['m2', 'm4']);
   });
 });
 
@@ -749,6 +783,8 @@ describe('a first-round side a play-in feeds, picked as its seat', () => {
     const resolved = resolveBracketPicks(unplayed, seatPicks, EIGHT_SEEDS, new Set(), fedSeats);
 
     expect(sidesOf(resolved, 1)).toEqual({ home: 'T1', away: SEAT });
+    // The seat is game 1's away side only: game 2's away side keeps its team.
+    expect(sidesOf(resolved, 2)).toEqual({ home: 'T4', away: 'T5' });
     expect(sidesOf(resolved, 5)).toEqual({ home: SEAT, away: 'T4' });
     expect(sidesOf(resolved, 7)).toEqual({ home: SEAT, away: 'T2' });
     expect(ids(resolved.kept)).toEqual(['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7']);
@@ -874,6 +910,8 @@ describe('a game\'s real teams as predicted sides', () => {
     const game = withHomeAway(eightTeamBracket()[0], { homeSportEventParticipantId: 'T1', awaySportEventParticipantId: null });
 
     expect(homeAndAwayOf(realSides(game))).toEqual({ home: 'T1', away: null });
+    // Nothing on the empty side, not a team holder naming no team.
+    expect([...realSides(game).values()]).toEqual(expect.arrayContaining([teamHolder('T1'), null]));
   });
 });
 

@@ -10,7 +10,7 @@ import type {
   ContestEntryWithSquad,
   SportEventRoundMatchRepository,
 } from '@poolmaster/shared/db';
-import { PickOutcome, ScoringDefinition, SportEventStatus, contestEntrySlotTiebreaker, entryOnlySlotOf, tiebreakerActual, winningScoreToPar, type Contest, type SportEvent } from '@poolmaster/shared/domain';
+import { PickOutcome, ScoringDefinition, SportEventStatus, contestEntrySlotTiebreaker, entryOnlySlotOf, tiebreakerActual, type Contest, type SportEvent } from '@poolmaster/shared/domain';
 import {
   bracketFinal,
   contestCoveredGames,
@@ -146,7 +146,8 @@ export async function loadBracketStandings(
   const ranked = rankPredictionStandings(
     scored.map((standing) => ({ ...standing, entryId: standing.entry.id, points: standing.score.points, tiebreakerValue: contestEntrySlotTiebreaker(standing.entry, entrySlotId) })),
     tiebreakerActual(configuration?.tiebreaker ?? null, {
-      winningScoreToPar: winningScoreToPar(field.map((row) => row.standing)),
+      // A bracket reads Games, not a field's strokes, so a winning score against par is not among its facts.
+      winningScoreToPar: null,
       tiebreakerGameTotalPoints: finalTotal,
     }),
   );
