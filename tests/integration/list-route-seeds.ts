@@ -131,10 +131,11 @@ export async function seedTiers(sportEventId: string, field: readonly { id: stri
  */
 /**
  * With `sportLeagueSeasonId`, the week is in that Season, as a later week of a season contest is in
- * its first week's (pass `event.sportLeagueSeasonId`). Left out, it is in the run's Season
- * (`RUN_SEASON_YEAR`, #3905), whatever its start, so weeks either side of New Year share one.
+ * its first week's (pass `event.sportLeagueSeasonId`). With `championshipYear`, it is in that year's
+ * Season, as a week a test dates on a fixed day of a given year states. Left out, it is in the run's
+ * Season (`RUN_SEASON_YEAR`, #3905), whatever its start, so weeks either side of New Year share one.
  */
-export async function seedFootballWeek({ games, startDate, status, played = 0, rounds = 1, final: withFinal = false, undatedRound = false, sportLeagueSeasonId: inSeason }: { games: number; startDate: Date; status: SportEventStatus; played?: number; rounds?: number; final?: boolean; undatedRound?: boolean; sportLeagueSeasonId?: string }) {
+export async function seedFootballWeek({ games, startDate, status, played = 0, rounds = 1, final: withFinal = false, undatedRound = false, sportLeagueSeasonId: inSeason, championshipYear = RUN_SEASON_YEAR }: { games: number; startDate: Date; status: SportEventStatus; played?: number; rounds?: number; final?: boolean; undatedRound?: boolean; sportLeagueSeasonId?: string; championshipYear?: number }) {
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
   // The integration cleanup empties sport leagues no template names, so the football rows are set up here.
@@ -148,7 +149,7 @@ export async function seedFootballWeek({ games, startDate, status, played = 0, r
     create: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: 'NFL' },
     update: {},
   });
-  const sportLeagueSeasonId = inSeason ?? await fixtureSeasonId(prisma, sportLeague.id, RUN_SEASON_YEAR);
+  const sportLeagueSeasonId = inSeason ?? await fixtureSeasonId(prisma, sportLeague.id, championshipYear);
   const undatedSlotId = undatedRound ? await undatedSyncedSlotIdIn(prisma, sportLeague.id, sportLeagueSeasonId) : null;
   // A completed week takes its finals while it is under way and closes after, as the feed's order is:
   // a test week past its correction window takes no feed result (#3278).
