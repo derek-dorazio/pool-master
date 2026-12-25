@@ -1886,7 +1886,7 @@ describe('period scores from the feed (#2476)', () => {
 
         const response = await act(admin, overrideId, 'removal');
 
-        expect(before.actions).toEqual([{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, automaticResettle: null }]);
+        expect(before.actions).toEqual([{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, contestCount: null, automaticResettle: null }]);
         expect(response.statusCode).toBe(200);
         expect(response.json<AdminOverrideActionResponse>()).toEqual({ adminOverrideId: overrideId, where: expect.objectContaining({ subject: AdminOverrideSubject.GAME_SIDE, sportEventId: event.id, sideNumber: HOME_SIDE }), consequence: before.actions[0], resettleQueued: null });
         expect([await pointsOf(HOME_SIDE), await pointsOf(AWAY_SIDE)]).toEqual([[], [0]]);
@@ -2244,7 +2244,7 @@ describe('period scores from the feed (#2476)', () => {
 
         const offered = consequenceOf(before, ProviderSyncFindingAction.REMOVE_OVERRIDE);
         expect(offered).toEqual({
-          action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE,
+          action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, contestCount: null,
           automaticResettle: { seasonSlotId, resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } },
         });
         expect(preview.json<SlotResettlePreviewResponse>().consequence).toMatchObject({ resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } });

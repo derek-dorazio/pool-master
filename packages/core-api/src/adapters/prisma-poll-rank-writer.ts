@@ -1,14 +1,17 @@
 /**
- * The one writer of a week's poll (#2165): the events sync's, in its unit of work under the
- * Season's lock, which every write of the Season's slots takes first.
+ * The one writer of a week's poll (#2165): the events sync's, and a root admin's fill (#3898), in
+ * its unit of work under the Season's lock, which every write of the Season's slots takes first.
  */
-import type { PollRankWriter, WeekPollWrite } from '@poolmaster/shared/db';
+import type { PollRankWriter, WeekPollFillEffects, WeekPollWrite } from '@poolmaster/shared/db';
 import type { RepositoryClient } from '../core/repository-client';
+import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
 
 export class PrismaPollRankWriter implements PollRankWriter {
   constructor(private readonly prisma: RepositoryClient) {}
 
-  async writeWeekPolls(polls: readonly WeekPollWrite[]): Promise<string[]> {
+  async writeWeekPolls(polls: readonly WeekPollWrite[], fills: WeekPollFillEffects): Promise<string[]> {
+    // The poll fills the write met close or hold in its transaction (#3898), whatever is stored.
+    if (fills.effects.length > 0) await applyAdminOverrideSyncEffects(this.prisma, fills.effects, fills.at);
     const ranked = polls.filter((poll) => poll.ranks.length > 0);
     if (ranked.length === 0) return [];
     // Read under the Season's lock the caller holds: a poll is never added to.
@@ -25,5 +28,9 @@ export class PrismaPollRankWriter implements PollRankWriter {
       data: stored.flatMap((poll) => poll.ranks.map(({ participantId, rank }) => ({ seasonSlotId: poll.seasonSlotId, participantId, rank }))),
     });
     return stored.map((poll) => poll.seasonSlotId);
+  }
+
+  async clearWeekPoll(seasonSlotId: string): Promise<void> {
+    await this.prisma.sportLeagueSeasonCompetitionSlotPollRank.deleteMany({ where: { seasonSlotId } });
   }
 }

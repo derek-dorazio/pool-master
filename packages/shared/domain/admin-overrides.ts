@@ -20,7 +20,7 @@ type AdminOverrideSubjectKey = 'sportEventRoundMatchGameId' | 'sportEventRoundMa
  * scores, its final score, a competitor's round of stroke play and a runner's race result by that side's result in the Game, one stat of a
  * player's box score by the player's stat row in the Game (#3284), a field row's ranking, seed, odds, status and stated place by the
  * field row, whether a Season's schedule is complete by the Season (#2644), a Season slot's start
- * where no Game can carry it by the Season slot (#3498), a participant's name,
+ * where no Game can carry it, and a week's poll (#3898), by the Season slot (#3498), a participant's name,
  * nationality and status by the participant (#3285), a field row's tier and price in a slot's tier set by its valuation in that set (#3287), an event's name and venue by the event (#3285). The subject follows from the fact and is never chosen by a caller. The database holds
  * the same pairing by check constraints, and a data integration test holds this table against them.
  */
@@ -47,6 +47,7 @@ export const ADMIN_OVERRIDE_FACT_SUBJECTS = {
   [AdminOverrideFact.EVENT_VENUE]: AdminOverrideSubject.EVENT,
   [AdminOverrideFact.EVENT_LOCATION]: AdminOverrideSubject.EVENT,
   [AdminOverrideFact.GAME_STATUS]: AdminOverrideSubject.GAME,
+  [AdminOverrideFact.WEEK_POLL]: AdminOverrideSubject.SEASON_SLOT,
 } as const satisfies { readonly [Fact in AdminOverrideFact]: AdminOverrideSubject };
 
 /** The column of an override that holds each kind of subject's id: one nullable foreign key per subject. */
@@ -166,6 +167,7 @@ export function adminOverrideKeyOf(override: { fact: AdminOverrideFact; subjectI
     case AdminOverrideFact.EVENT_VENUE: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.EVENT_LOCATION: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.GAME_STATUS: return { fact: override.fact, subjectId: override.subjectId };
+    case AdminOverrideFact.WEEK_POLL: return { fact: override.fact, subjectId: override.subjectId };
   }
 }
 

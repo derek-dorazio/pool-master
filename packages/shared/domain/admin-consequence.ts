@@ -162,7 +162,13 @@ export interface QueuedResettle {
  * that write comes.
  */
 export type AdminOverrideRemovalConsequence =
-  | { action: typeof ProviderSyncFindingAction.REMOVE_OVERRIDE; removal: typeof AdminOverrideRemoval.CLEARS_VALUE; automaticResettle: AutomaticResettle | null }
+  | {
+    action: typeof ProviderSyncFindingAction.REMOVE_OVERRIDE;
+    removal: typeof AdminOverrideRemoval.CLEARS_VALUE;
+    /** How many contests run on what the cleared value sets (a week's poll: the contests on its event, whose ranked slate it takes away, #3898); null for a value no contest is played on before it is settled. */
+    contestCount: number | null;
+    automaticResettle: AutomaticResettle | null;
+  }
   /** A calculated value (a tier, a price, #3287): the calculation runs again for the row in the removal. */
   | { action: typeof ProviderSyncFindingAction.REMOVE_OVERRIDE; removal: typeof AdminOverrideRemoval.RECALCULATES; automaticResettle: AutomaticResettle | null }
   | {
