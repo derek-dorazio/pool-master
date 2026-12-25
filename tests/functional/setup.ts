@@ -178,6 +178,27 @@ export async function awaitEventJobsStopped(sportEventIds: readonly string[]): P
 }
 
 /**
+ * Waits until no job of these sport leagues is queued to run now or running: what a clean-up calls
+ * before it deletes leagues whose feed a test's write set syncing (removing an override that hands
+ * a fact back to the feed queues the league's sync), so it never deletes from under that sync. A
+ * job's failure is the test's business, not the clean-up's, so it does not throw on one.
+ */
+export async function awaitLeagueJobsStopped(sportLeagueIds: readonly string[]): Promise<void> {
+  if (sportLeagueIds.length === 0) return;
+  const database = getFunctionalPrisma();
+  const deadline = Date.now() + JOB_WAIT_MS;
+  const ofLeagues: JobWhere = { OR: [{ sportLeagueId: { in: [...sportLeagueIds] } }, ...sportLeagueIds.map((id) => ({ payload: { path: ['sportLeagueId'], equals: id } }))] };
+  for (;;) {
+    const busy = await database.backgroundJob.count({
+      where: { AND: [ofLeagues, { OR: [{ status: 'RUNNING' }, { status: 'QUEUED', runAt: { lte: new Date() } }] }] },
+    });
+    if (busy === 0) return;
+    if (Date.now() > deadline) throw new Error(`Sport leagues ${sportLeagueIds.join(', ')} still had ${String(busy)} jobs running after ${JOB_WAIT_MS} ms`);
+    await new Promise((resolve) => setTimeout(resolve, JOB_POLL_MS));
+  }
+}
+
+/**
  * Runs one league's year end (#2666) as the hourly championship year check queues it once the year
  * is past its settle date: a CLOSE_LEAGUE_CHAMPIONSHIP_YEAR job the server's runner picks up. The
  * check itself goes by the clock, which a scenario cannot move, so the scenario queues its job and

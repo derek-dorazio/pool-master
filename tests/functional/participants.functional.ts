@@ -6,19 +6,13 @@ import { deleteTestSlot, listEventParticipants, updateParticipant, type Client, 
 import { expectDefined } from '../support/expect-defined';
 import { deleteTestDataLeagues } from '../support/test-data-league';
 import { loadedRaces } from './loaded-race';
-import { syncLeagueTo } from '../support/league-sync';
-import { insertTestSportLeague } from '../support/test-sport-league';
-import { Sport } from '@poolmaster/shared/domain';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
-import { sportLeagueRowDefaults } from '../support/league-profiles';
 import {
   cleanupFunctionalData,
   disconnectFunctionalPrisma,
   expectFunctionalError,
   getFunctionalPrisma,
 } from './setup';
-import { sportRowKeys } from '../support/sport-rows';
-import { sportPlay } from '../support/sport-play';
 
 // #235 — participant writes are root-admin only (A10: authority from the token claim). Before
 // this slice any authenticated user could create or rename a shared catalog participant.
@@ -35,19 +29,6 @@ async function loadedDriver(client: Client, label: string): Promise<{ participan
   const { eventIds: [eventId] } = await loadedRaces(client, getFunctionalPrisma(), { leagueName: `FAPI ${suffix} Series`, suffix, races: [{ externalId: 'opener', name: `Opener ${suffix}`, day: 0 }] });
   const [row] = expectDefined((await listEventParticipants({ client, path: { eventId: expectDefined(eventId) } })).data).participants;
   return { participantId: expectDefined(row).participant.id, name: expectDefined(row).participant.name };
-}
-
-/** A golf tour of the run's own, which each participant here belongs to (#1853). */
-async function golfTourId(): Promise<string> {
-  const database = getFunctionalPrisma();
-  const sport = await database.sport.upsert({
-    where: { sport: 'GOLF' },
-    create: { sport: 'GOLF', ...sportRowKeys('GOLF') },
-    update: {},
-  });
-  const tour = await database.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(database)), ...sportPlay(sport.sport), sportId: sport.id, name: `FAPI Tour ${randomUUID()}` } });
-  createdSportLeagueIds.push(tour.id);
-  return tour.id;
 }
 
 afterEach(async () => {
@@ -67,11 +48,10 @@ afterAll(async () => {
 
 describe('SDK Functional: Participants', () => {
   it('refuses a participant update to a user without the root-admin claim, leaving its name', async () => {
-    const sportLeagueId = await golfTourId();
-    const existing = await getFunctionalPrisma().participant.create({
-      data: { sportLeagueId, name: `FAPI Existing ${randomUUID()}`, participantType: 'INDIVIDUAL' },
-    });
-    createdParticipantIds.push(existing.id);
+    const loader = await buildRegisteredUser({ displayName: 'Participant Loader Root Admin' });
+    await promoteToRootAdmin(loader);
+    const fed = await loadedDriver(loader.client, 'Denial');
+    const existing = { id: fed.participantId, name: fed.name };
     const user = await buildRegisteredUser({ displayName: 'Participant Write Denial User' });
 
     const updated = await updateParticipant({
@@ -119,14 +99,13 @@ describe('SDK Functional: Participants', () => {
     await expect(getFunctionalPrisma().adminOverride.count({ where: { participantId } })).resolves.toBe(0);
   });
 
-  it('in a provider-synced league, removes a test slot with 204, keeping the league\'s participant on no field', async () => {
-    const { id: sportLeagueId } = await insertTestSportLeague(getFunctionalPrisma(), { sport: Sport.GOLF, name: `FAPI Synced Tour ${randomUUID()}` });
-    createdSportLeagueIds.push(sportLeagueId);
-    await syncLeagueTo(getFunctionalPrisma(), sportLeagueId, 'pga');
+  it('in a provider-synced league, removes a test slot with 204, keeping the league\'s participants', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Synced Participant Root Admin' });
     await promoteToRootAdmin(admin);
-    // A participant of the league on no field.
-    const test = await getFunctionalPrisma().participant.create({ data: { sportLeagueId, name: `FAPI Test ${randomUUID()}`, participantType: 'INDIVIDUAL' } });
+    // A driver the feed loaded into a series of the test's own, which syncs from the test data provider.
+    const { participantId } = await loadedDriver(admin.client, 'Slot');
+    const test = { id: participantId };
+    const { sportLeagueId } = await getFunctionalPrisma().participant.findUniqueOrThrow({ where: { id: participantId }, select: { sportLeagueId: true } });
     const slotId = await testSlotId(getFunctionalPrisma(), sportLeagueId, new Date('2087-04-10T12:00:00.000Z'));
     const removed = await deleteTestSlot({ throwOnError: false, client: admin.client, path: { sportLeagueId, seasonSlotId: slotId } });
 

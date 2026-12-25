@@ -7,6 +7,8 @@ import { deleteTestSportLeagues } from '../support/test-slots';
 import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { insertTestSportLeague } from '../support/test-sport-league';
+import { deleteTestDataLeagues } from '../support/test-data-league';
+import { loadedTeams } from './loaded-teams';
 
 // The rating profiles (#2028) through the generated SDK: the root admin reads the seeded profile,
 // which nothing can change, a sport league names one, and Re-run on a missing rating history
@@ -16,8 +18,8 @@ const RUN = `rating-profiles-${Date.now()}`;
 const sportLeagueIds: string[] = [];
 
 afterAll(async () => {
-  // The Re-run test's team: a league's participants go before the league (its findings with them).
-  await getFunctionalPrisma().participant.deleteMany({ where: { sportLeagueId: { in: sportLeagueIds } } });
+  // The Re-run test's loaded league goes with its teams (their findings with them).
+  await deleteTestDataLeagues(getFunctionalPrisma());
   await deleteTestSportLeagues(getFunctionalPrisma(), sportLeagueIds);
   await cleanupFunctionalData();
   await disconnectFunctionalPrisma();
@@ -57,10 +59,11 @@ describe('SDK Functional: rating profiles, a sport league\'s pick of one, and Re
   it('Re-run on a missing rating history finding queues one rating of its league and answers the finding naming its team, the Findings list names it too, and Re-run is refused with 409 on a finding of another kind', async () => {
     const c = await rootAdminClient();
     const database = getFunctionalPrisma();
-    const { id: sportLeagueId } = await insertTestSportLeague(database, { sport: Sport.FOOTBALL, name: `Rerun ${RUN}` });
-    sportLeagueIds.push(sportLeagueId);
+    // A team the feed sent, loaded as test data documents into a league of the test's own (#3291).
+    const loaded = await loadedTeams(c, { sport: Sport.FOOTBALL, leagueName: `Rerun ${RUN}`, teams: [`Team One ${RUN}`, `Team Two ${RUN}`] });
+    const sportLeagueId = loaded.league.sportLeagueId;
     const seen = { firstSeenAt: new Date(), lastSeenAt: new Date(), statusChangedAt: new Date(), sportLeagueId, severity: ProviderSyncFindingSeverity.WARNING };
-    const team = await database.participant.create({ data: { sportLeagueId, name: `Team One ${RUN}`, participantType: 'TEAM' }, select: { id: true, name: true } });
+    const team = { id: loaded.teamIdOf(`Team One ${RUN}`), name: `Team One ${RUN}` };
     const historyMissing = await database.providerSyncFinding.create({ data: { ...seen, kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, participantId: team.id } });
     const unmapped = await database.providerSyncFinding.create({ data: { ...seen, kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, providerValue: 'player-1' } });
 

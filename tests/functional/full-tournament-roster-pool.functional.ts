@@ -15,6 +15,7 @@ import { ContestStatus, ContestType, ScoringDefinition, Sport, TemplateCoverageM
 import { ContestEntryResponseSchema, ContestOfferingListResponseSchema } from '@poolmaster/shared/dto';
 import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
+import { strangerOnReleasedField } from '../support/unreachable-states';
 import { sportRowKeys } from '../support/sport-rows';
 import { unmappedRoundSlotsFor, unmappedSlotFor } from '../support/sync-slots';
 import { deleteTestDataLeagues, headToHeadSeason, loadedEventId, testDataCalendar, testDataLeague, weekOfGames, type TestDataLeague } from '../support/test-data-league';
@@ -173,10 +174,9 @@ describe('SDK Functional: Full-tournament tiered pool', () => {
     const contestId = expectDefined(made.data).contest.id;
     expect((await openContest({ client: c, path: { id: league.id, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
 
-    // A team the Season does not hold joins the released opener's field (set up in the database:
-    // no route adds a row once the field is loaded), so it holds no tier there.
-    const stranger = await db.participant.create({ data: { sportLeagueId: pool.conference.sportLeagueId, participantType: 'TEAM', name: `Stranger ${RUN}`, status: 'ACTIVE' } });
-    await db.sportEventParticipant.create({ data: { sportEventId: pool.eventId, participantId: stranger.id } });
+    // A team the Season does not hold joins the released opener's field, a state no route makes,
+    // so it holds no tier there.
+    await strangerOnReleasedField(db, { sportLeagueId: pool.conference.sportLeagueId, sportEventId: pool.eventId, name: `Stranger ${RUN}` });
     const field = expectDefined((await listEventParticipants({ client: pool.admin, path: { eventId: pool.eventId } })).data).participants;
     const rowOf = (name: string) => expectDefined(field.find((row) => row.participant.name === `${name} ${RUN}`)).id;
 

@@ -101,3 +101,13 @@ export function standingsEmailPositionHeldOpen(tx: Prisma.TransactionClient, dat
 export function eventOnNoSlot(prisma: Db, data: Prisma.SportEventUncheckedCreateInput) {
   return prisma.sportEvent.create({ data });
 }
+
+/**
+ * Guarded: a team the Season does not hold, on a released event's field. No route adds a field
+ * row once the field is loaded, and a Season's feed names only its own teams; a pick of the row is
+ * refused for holding no tier (TIER_MISSING).
+ */
+export async function strangerOnReleasedField(prisma: Db, data: { sportLeagueId: string; sportEventId: string; name: string }) {
+  const stranger = await prisma.participant.create({ data: { sportLeagueId: data.sportLeagueId, participantType: 'TEAM', name: data.name, status: 'ACTIVE' } });
+  return prisma.sportEventParticipant.create({ data: { sportEventId: data.sportEventId, participantId: stranger.id } });
+}
