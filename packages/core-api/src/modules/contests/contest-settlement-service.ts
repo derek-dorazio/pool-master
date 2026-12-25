@@ -444,7 +444,8 @@ export class ContestSettlementService {
    * and each entry holding a box is placed by the moments it won, ties shared. A game not played to
    * a result (cancelled), or a grid whose numbers were never drawn, ends the contest Final with no
    * winners and no standings (#743). A drawn game whose result is in but a quarter's score is not
-   * stays as it is, so the contest settles once that score is entered, with all four winners.
+   * stays as it is, so the contest settles once that score is entered, with all four winners. A
+   * drawn, played Game whose slot states no periods cannot be scored, and fails (#3941).
    */
   private async settleSquaresContest(
     contest: Contest,
@@ -456,6 +457,9 @@ export class ContestSettlementService {
     const draw = await this.deps.squares.findDraw(contest.id);
     // The Game's periods are its slot's (#2047).
     const periodCount = match.slot.periods?.count;
+    // A played, drawn Game whose slot states no periods is a broken setup, not a game with no
+    // result (#3941): the settle fails for good with Retry, as the squares context read refuses it.
+    if (game.status === MatchStatus.COMPLETED && draw && periodCount === undefined) throw cannotSettle(contest, 'its slot states no periods');
     let standingsUpserted = 0;
     if (game.status === MatchStatus.COMPLETED && draw && periodCount !== undefined) {
       const moments = squaresScoringMoments(game, periodCount);

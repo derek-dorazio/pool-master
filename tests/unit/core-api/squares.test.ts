@@ -53,6 +53,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { DrawSquaresBoardJobPayloadSchema } from '../../../packages/core-api/src/modules/selections/squares-draw-job';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 
 const HOUR = 60 * 60 * 1000;
 const T0 = new Date('2027-01-20T00:00:00.000Z');
@@ -1025,6 +1026,25 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     await expect(settleGame(context.settlement, context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) }))
       .rejects.toThrow('has no one entry slot to keep its settled standings on');
     expect(context.contestStatus()).toBe(ContestStatus.ACTIVE);
+  });
+
+  it('fails the settle of a drawn squares contest whose Game\'s slot states no periods, for good with Retry, leaving it ACTIVE with no winners written', async () => {
+    const context = setup({ status: ContestStatus.ACTIVE });
+    context.squares.addBox(context.contest.id, context.alice.id, 0, 7);
+    context.drawInOrder();
+    const match = expectDefined(context.games.matches.get(context.game.id));
+    context.updateGame({
+      slot: { ...match.slot, periods: null },
+      status: MatchStatus.COMPLETED, homeScore: 27, awayScore: 20,
+      periodScores: [period(1, 7, 0), period(2, 14, 3), period(3, 21, 13), period(4, 24, 20)],
+    });
+
+    const settled = settleGame(context.settlement, context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) });
+
+    await expect(settled).rejects.toThrow('its slot states no periods');
+    await expect(settled).rejects.toBeInstanceOf(PermanentBackgroundJobError);
+    expect(context.contestStatus()).toBe(ContestStatus.ACTIVE);
+    expect(context.squares.winners.get(context.contest.id) ?? []).toEqual([]);
   });
 
   it('reads the event\'s games once, hands the championship finish writer the final places read once, and writes the results email, board rebuild and cup crowning jobs with the move (#1355, #1387, #1973, #2036; the year closes after its settle date, #2666)', async () => {
