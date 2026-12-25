@@ -175,7 +175,7 @@ async function bracketEvent(sportLeague: { sportLeagueId: string; sportLeagueSea
     await prisma.sportEventSlot.create({ data: { sportEventId: event.id, sportLeagueSeasonId: sportLeague.sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: seasonSlotId } });
   }
   await asWriteRoute(() => new PrismaSportEventRoundRepository(getAppPrisma()).createMany(seasonSlotIds.map((seasonSlotId, index) => ({ sportEventId: event.id, seasonSlotId, roundNumber: index + 1, scheduledDate: KICKOFF }))));
-  const teams = await Promise.all(seasonSlotIds.flatMap((_, index) => [0, 1].map((side) => prisma.participant.create({
+  const teams = await Promise.all(seasonSlotIds.flatMap((_, index) => [0, 1].map((side) => prisma.sportLeagueParticipant.create({
     data: { sportLeagueId: sportLeague.sportLeagueId, name: `Team ${String(index)}-${String(side)} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' },
   }))));
   const field = new PrismaSportEventParticipantRepository(getAppPrisma());

@@ -27,7 +27,7 @@ import {
 } from '@poolmaster/shared/domain';
 import {
   IngestionScheduleConfigSchema,
-  ParticipantProviderMappingListResponseSchema,
+  SportLeagueParticipantProviderMappingListResponseSchema,
   ProviderListResponseSchema,
   ProviderSyncFindingCountsResponseSchema,
   ProviderSyncFindingListResponseSchema,
@@ -148,10 +148,10 @@ async function seedProviderMappings(mappings: number) {
   const prisma = getPrisma();
   const sport = await golf();
   const suffix = randomUUID().slice(0, 8);
-  const participant = await prisma.participant.create({
+  const participant = await prisma.sportLeagueParticipant.create({
     data: { sportLeagueId: await participantLeagueId(prisma, sport.id), name: `Mapped Golfer ${suffix}`, participantType: 'INDIVIDUAL', status: 'ACTIVE' },
   });
-  await prisma.participantProviderMapping.createMany({
+  await prisma.sportLeagueParticipantProviderMapping.createMany({
     data: Array.from({ length: mappings }, (_, index) => ({
       participantId: participant.id, sportLeagueId: participant.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: `golfer-${suffix}-${String(index)}`,
     })),
@@ -167,7 +167,7 @@ async function seedSportLeagueProviderMappings(mappings: number) {
   const suffix = randomUUID().slice(0, 8);
   const sportLeagueId = await participantLeagueId(prisma, sport.id);
   for (let index = 0; index < mappings; index += 1) {
-    await prisma.participant.create({
+    await prisma.sportLeagueParticipant.create({
       data: {
         sportLeagueId, name: `${suffix} Golfer ${String(index)}`, participantType: 'INDIVIDUAL', status: 'ACTIVE',
         providerMappings: { create: { sportLeagueId, providerId, participantType: 'INDIVIDUAL', externalId: `golfer-${suffix}-${String(index)}` } },
@@ -503,7 +503,7 @@ async function seedLeagueEventOverviews(events: number) {
     const [round] = await createEventRounds(prisma, event.id, 1);
     // The round's FIELD match, as the field sync adds it.
     await asWriteRoute(() => createMatches(getAppPrisma(), [{ sportEventId: event.id, sportEventRoundId: round.id, matchNumber: 1, scheduledDate: startDate, scheduledDatePrecision: StartPrecision.DATE_TIME, status: MATCH_INITIAL_STATUS }]));
-    const golfer = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `League Page Golfer ${suffix} ${String(index)}`, participantType: 'INDIVIDUAL' } });
+    const golfer = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: sportLeague.id, name: `League Page Golfer ${suffix} ${String(index)}`, participantType: 'INDIVIDUAL' } });
     await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: golfer.id } });
     await prisma.providerSyncRun.create({
       data: { kind: 'FIELD', trigger: 'SCHEDULE', providerId: BALLDONTLIE_TEST_PROVIDER_ID, sportLeagueId: sportLeague.id, sportEventId: event.id, status: ProviderSyncRunStatus.FAILED },
@@ -519,9 +519,9 @@ async function seedLeagueParticipantOverviews(participants: number) {
   const suffix = randomUUID().slice(0, 8);
   const sportLeague = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `League Page Roster ${suffix}` } });
   for (let index = 0; index < participants; index += 1) {
-    const golfer = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `Roster Golfer ${suffix} ${String(index)}`, participantType: 'INDIVIDUAL', ranking: index + 1 } });
+    const golfer = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: sportLeague.id, name: `Roster Golfer ${suffix} ${String(index)}`, participantType: 'INDIVIDUAL', ranking: index + 1 } });
     if (index % 2 === 0) {
-      await prisma.participantProviderMapping.create({ data: { participantId: golfer.id, sportLeagueId: sportLeague.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: `golfer-${suffix}-${String(index)}`, lastSeenAt: new Date() } });
+      await prisma.sportLeagueParticipantProviderMapping.create({ data: { participantId: golfer.id, sportLeagueId: sportLeague.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: `golfer-${suffix}-${String(index)}`, lastSeenAt: new Date() } });
     }
   }
   return { sportLeagueId: sportLeague.id, rootAdmin: await createTestUser({ isRootAdmin: true }) };
@@ -534,12 +534,12 @@ async function seedRosteredParticipantOverviews(participants: number) {
   const sportLeague = await insertTestSportLeague(prisma, { sport: Sport.FOOTBALL, name: `League Page Rostered ${suffix}` });
   const { currentSeasonId } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: sportLeague.id }, select: { currentSeasonId: true } });
   if (currentSeasonId === null) throw new Error('A test sport league starts with a current Season.');
-  const team = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `Rostered Team ${suffix}`, participantType: 'TEAM' } });
+  const team = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: sportLeague.id, name: `Rostered Team ${suffix}`, participantType: 'TEAM' } });
   const position = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: sportLeague.id, code: 'QB', displayOrder: 1, isFieldEligible: true } });
   const seasonTeam = await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId: sportLeague.id, sportLeagueSeasonId: currentSeasonId, participantId: team.id }, select: { id: true } });
   for (let index = 0; index < participants; index += 1) {
-    const player = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `Rostered Player ${suffix} ${String(index)}`, participantType: 'INDIVIDUAL' } });
-    await prisma.sportLeagueSeasonParticipantTeam.create({
+    const player = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: sportLeague.id, name: `Rostered Player ${suffix} ${String(index)}`, participantType: 'INDIVIDUAL' } });
+    await prisma.sportLeagueSeasonTeamRosterPlayer.create({
       data: { sportLeagueId: sportLeague.id, sportLeagueSeasonId: currentSeasonId, participantId: player.id, seasonTeamId: seasonTeam.id, sportLeaguePositionId: position.id, lastSeenAt: new Date() },
     });
   }
@@ -642,7 +642,7 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
       route: 'GET /api/v1/participants/{id}/provider-mappings',
       seed: seedProviderMappings,
       call: ({ participant, rootAdmin }) => get(`/api/v1/participants/${participant.id}/provider-mappings`, rootAdmin),
-      rowsShown: (response) => okBody(response, ParticipantProviderMappingListResponseSchema).providerMappings.length,
+      rowsShown: (response) => okBody(response, SportLeagueParticipantProviderMappingListResponseSchema).providerMappings.length,
     });
   });
 
@@ -651,7 +651,7 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
       route: 'GET /api/v1/participants/provider-mappings',
       seed: seedSportLeagueProviderMappings,
       call: ({ providerId, sportLeagueId, rootAdmin }) => get(`/api/v1/participants/provider-mappings?providerId=${providerId}&sportLeagueId=${sportLeagueId}`, rootAdmin),
-      rowsShown: (response) => okBody(response, ParticipantProviderMappingListResponseSchema).providerMappings.length,
+      rowsShown: (response) => okBody(response, SportLeagueParticipantProviderMappingListResponseSchema).providerMappings.length,
     });
   });
 

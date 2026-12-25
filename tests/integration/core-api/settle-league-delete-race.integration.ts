@@ -66,7 +66,7 @@ async function settleableContestInInactiveLeague() {
   await createEventRounds(prisma, event.id, 1);
   const golfers = [];
   for (const [index, scoreToPar] of [-4, 1].entries()) {
-    const participant = await prisma.participant.create({ data: { sportLeagueId: await participantLeagueId(prisma, sport.id), name: `Golfer ${String(index)} ${suffix}`, participantType: 'INDIVIDUAL', status: 'ACTIVE' } });
+    const participant = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: await participantLeagueId(prisma, sport.id), name: `Golfer ${String(index)} ${suffix}`, participantType: 'INDIVIDUAL', status: 'ACTIVE' } });
     golfers.push(await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id } }));
     await enterGolfRound(event.id, 1, [{ participantId: participant.id, strokes: 72 + scoreToPar, scoreToPar }]);
   }

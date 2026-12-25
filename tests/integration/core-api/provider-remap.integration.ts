@@ -75,8 +75,8 @@ afterAll(async () => {
   await cleanupTestData();
   await prisma.backgroundJob.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
   await prisma.providerSyncFinding.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
-  await prisma.participantProviderMapping.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
-  await prisma.participant.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
+  await prisma.sportLeagueParticipantProviderMapping.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
+  await prisma.sportLeagueParticipant.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
   await deleteTestSportLeagues(prisma, leagueIds);
   await teardownIntegrationTests();
 });
@@ -402,15 +402,15 @@ describe('Provider switch (#2032)', () => {
     const league = await footballLeague();
     const provider = await balldontlie();
     const prisma = getPrisma();
-    const player = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Same Id Player', participantType: ParticipantType.INDIVIDUAL }, select: { id: true } });
-    await prisma.participantProviderMapping.create({ data: { participantId: player.id, sportLeagueId: league.id, participantType: ParticipantType.INDIVIDUAL, providerId: provider.id, externalId: 'p-77' } });
+    const player = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: league.id, name: 'Same Id Player', participantType: ParticipantType.INDIVIDUAL }, select: { id: true } });
+    await prisma.sportLeagueParticipantProviderMapping.create({ data: { participantId: player.id, sportLeagueId: league.id, participantType: ParticipantType.INDIVIDUAL, providerId: provider.id, externalId: 'p-77' } });
     const bowl = await testSlotId(prisma, league.id, new Date('2026-12-31T20:00:00.000Z'));
     await prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.create({ data: { sportLeagueId: league.id, sportLeagueSeasonCompetitionSlotId: bowl, sportLeagueProviderMappingId: league.currentMappingId, externalId: 'g-501' } });
 
     const outcome = await remapService().run({ sportLeagueId: league.id, sportLeagueProviderMappingId: league.nextMappingId, fromSportLeagueProviderMappingId: league.currentMappingId });
 
     expect(await openFindings(league.id)).toEqual([]);
-    expect(await prisma.participantProviderMapping.count({ where: { sportLeagueId: league.id } })).toBe(1);
+    expect(await prisma.sportLeagueParticipantProviderMapping.count({ where: { sportLeagueId: league.id } })).toBe(1);
     expect(await prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.findMany({
       where: { sportLeagueId: league.id },
       select: { sportLeagueProviderMappingId: true, sportLeagueSeasonCompetitionSlotId: true, externalId: true },
@@ -451,8 +451,8 @@ describe('The re-map\'s reads (#2032)', () => {
     const seed = async (league: Awaited<ReturnType<typeof footballLeague>>, count: number) => {
       for (let index = 0; index < count; index += 1) {
         await positionMappedAt(league.id, `P${String(index)}`, [league.currentMappingId]);
-        const player = await prisma.participant.create({ data: { sportLeagueId: league.id, name: `Player ${String(index)}`, participantType: ParticipantType.INDIVIDUAL }, select: { id: true } });
-        await prisma.participantProviderMapping.create({ data: { participantId: player.id, sportLeagueId: league.id, participantType: ParticipantType.INDIVIDUAL, providerId: (await balldontlie()).id, externalId: `q-${league.id}-${String(index)}` } });
+        const player = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: league.id, name: `Player ${String(index)}`, participantType: ParticipantType.INDIVIDUAL }, select: { id: true } });
+        await prisma.sportLeagueParticipantProviderMapping.create({ data: { participantId: player.id, sportLeagueId: league.id, participantType: ParticipantType.INDIVIDUAL, providerId: (await balldontlie()).id, externalId: `q-${league.id}-${String(index)}` } });
       }
     };
     await seed(small, 2);
@@ -554,14 +554,14 @@ describe('The re-map\'s writes (#2032)', () => {
     const league = await footballLeague();
     const provider = await balldontlie();
     const prisma = getPrisma();
-    const player = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Remapped Player', participantType: ParticipantType.INDIVIDUAL }, select: { id: true } });
-    await prisma.participantProviderMapping.create({ data: { participantId: player.id, sportLeagueId: league.id, participantType: ParticipantType.INDIVIDUAL, providerId: provider.id, externalId: 'p-1' } });
+    const player = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: league.id, name: 'Remapped Player', participantType: ParticipantType.INDIVIDUAL }, select: { id: true } });
+    await prisma.sportLeagueParticipantProviderMapping.create({ data: { participantId: player.id, sportLeagueId: league.id, participantType: ParticipantType.INDIVIDUAL, providerId: provider.id, externalId: 'p-1' } });
     const { repository, to } = await remapMappings(league);
 
     await repository.writePlayerMappings(to, [{ participantId: player.id, externalId: 'p-2' }]);
     await repository.writePlayerMappings(to, [{ participantId: player.id, externalId: 'p-2' }]);
 
-    await expect(prisma.participantProviderMapping.findMany({ where: { participantId: player.id }, select: { providerId: true, externalId: true }, orderBy: { externalId: 'asc' } }))
+    await expect(prisma.sportLeagueParticipantProviderMapping.findMany({ where: { participantId: player.id }, select: { providerId: true, externalId: true }, orderBy: { externalId: 'asc' } }))
       .resolves.toEqual([{ providerId: provider.id, externalId: 'p-1' }, { providerId: provider.id, externalId: 'p-2' }]);
   });
 

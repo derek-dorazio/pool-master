@@ -36,8 +36,8 @@ afterAll(async () => {
   await prisma.sportEventParticipant.deleteMany({ where: { sportEvent: ownEvents } });
   await prisma.sportEventRound.deleteMany({ where: { sportEvent: ownEvents } });
   await prisma.sportEvent.deleteMany({ where: ownEvents });
-  await prisma.participantProviderMapping.deleteMany({ where: { participant: { name: { startsWith: NAME_PREFIX } } } });
-  await prisma.participant.deleteMany({ where: { name: { startsWith: NAME_PREFIX } } });
+  await prisma.sportLeagueParticipantProviderMapping.deleteMany({ where: { participant: { name: { startsWith: NAME_PREFIX } } } });
+  await prisma.sportLeagueParticipant.deleteMany({ where: { name: { startsWith: NAME_PREFIX } } });
   // The events' slots gave the leagues Season phases and competitions, which the shared helper clears first.
   await deleteTestSportLeagues(prisma, (await prisma.sportLeague.findMany({ where: { name: { startsWith: NAME_PREFIX } }, select: { id: true } })).map(({ id }) => id));
   await teardownIntegrationTests();
@@ -66,7 +66,7 @@ async function fieldOf(overrides: Partial<ProviderParticipant> = {}) {
 }
 
 const sync = (detail: SportEventDetail) => persistLinked(calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaFieldSyncUnit), detail);
-const mappingOf = (externalId: string, sportLeagueId: string) => getPrisma().participantProviderMapping.findUnique({
+const mappingOf = (externalId: string, sportLeagueId: string) => getPrisma().sportLeagueParticipantProviderMapping.findUnique({
   where: { providerId_externalId_sportLeagueId_participantType: { providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId, sportLeagueId, participantType: 'INDIVIDUAL' } },
 });
 const fieldOfEvent = (sportEventId: string) => getPrisma().sportEventParticipant.findMany({ where: { sportEventId }, select: { participantId: true, ranking: true } });
@@ -88,9 +88,9 @@ describe('a field sync records when it last saw each participant in the feed (#1
   it('[leaves-others] IngestionPersistence.persistParticipants leaves a mapping the feed did not list as last seen when it was, on the sync that creates the listed one and on the next that stamps it again', async () => {
     const prisma = getPrisma();
     const { golfer, detail, sportLeagueId } = await fieldOf();
-    const absent = await prisma.participant.create({ data: { sportLeagueId, name: `${golfer.name} absent`, participantType: 'INDIVIDUAL' } });
+    const absent = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId, name: `${golfer.name} absent`, participantType: 'INDIVIDUAL' } });
     const seenLongAgo = new Date('2026-01-01T00:00:00.000Z');
-    await prisma.participantProviderMapping.create({ data: { participantId: absent.id, sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: `absent-${golfer.externalId}`, lastSeenAt: seenLongAgo } });
+    await prisma.sportLeagueParticipantProviderMapping.create({ data: { participantId: absent.id, sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: `absent-${golfer.externalId}`, lastSeenAt: seenLongAgo } });
 
     await sync(detail);
     await expect(mappingOf(`absent-${golfer.externalId}`, sportLeagueId)).resolves.toMatchObject({ lastSeenAt: seenLongAgo });
@@ -105,16 +105,16 @@ describe('the sync matches feed participants by feed id only, within the event\'
   it('creates a new golfer of the event\'s sport league, with a mapping to its feed id and on the field, for a feed id no participant is mapped to, though the league holds an unmapped golfer of the same name', async () => {
     const prisma = getPrisma();
     const { golfer, detail, event, sportLeagueId } = await fieldOf();
-    const sameName = await prisma.participant.create({ data: { sportLeagueId, name: golfer.name, participantType: 'INDIVIDUAL' } });
+    const sameName = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId, name: golfer.name, participantType: 'INDIVIDUAL' } });
 
     await sync(detail);
 
     const mapping = await mappingOf(golfer.externalId, sportLeagueId);
-    await expect(prisma.participant.findUniqueOrThrow({ where: { id: mapping?.participantId ?? 'none' } })).resolves.toMatchObject({ sportLeagueId });
+    await expect(prisma.sportLeagueParticipant.findUniqueOrThrow({ where: { id: mapping?.participantId ?? 'none' } })).resolves.toMatchObject({ sportLeagueId });
     expect(mapping).toMatchObject({ participantType: 'INDIVIDUAL', providerId: BALLDONTLIE_TEST_PROVIDER_ID });
     expect(mapping?.participantId).not.toBe(sameName.id);
     await expect(fieldOfEvent(event.id)).resolves.toEqual([{ participantId: mapping?.participantId, ranking: 7 }]);
-    await expect(prisma.participantProviderMapping.count({ where: { participantId: sameName.id } })).resolves.toBe(0);
+    await expect(prisma.sportLeagueParticipantProviderMapping.count({ where: { participantId: sameName.id } })).resolves.toBe(0);
   });
 
   it('makes the same feed id in events of two sport leagues two participants, one in each league, each on its own event\'s field', async () => {
@@ -130,7 +130,7 @@ describe('the sync matches feed participants by feed id only, within the event\'
     expect(inFirst?.participantId).toBeDefined();
     expect(inSecond?.participantId).toBeDefined();
     expect(inSecond?.participantId).not.toBe(inFirst?.participantId);
-    await expect(prisma.participant.findMany({ where: { id: { in: [inFirst?.participantId ?? '', inSecond?.participantId ?? ''] } }, select: { sportLeagueId: true }, orderBy: { createdAt: 'asc' } }))
+    await expect(prisma.sportLeagueParticipant.findMany({ where: { id: { in: [inFirst?.participantId ?? '', inSecond?.participantId ?? ''] } }, select: { sportLeagueId: true }, orderBy: { createdAt: 'asc' } }))
       .resolves.toEqual([{ sportLeagueId: first.sportLeagueId }, { sportLeagueId: second.sportLeagueId }]);
     await expect(fieldOfEvent(first.event.id)).resolves.toEqual([{ participantId: inFirst?.participantId, ranking: 7 }]);
     await expect(fieldOfEvent(second.event.id)).resolves.toEqual([{ participantId: inSecond?.participantId, ranking: 7 }]);
@@ -145,8 +145,8 @@ describe('the sync matches feed participants by feed id only, within the event\'
 
     await sync({ ...detail, participants: [{ ...golfer, name: renamed }] });
 
-    await expect(prisma.participant.findUniqueOrThrow({ where: { id: participantId } })).resolves.toMatchObject({ name: renamed });
-    await expect(prisma.participant.count({ where: { sportLeagueId, name: { startsWith: `${NAME_PREFIX}${suffix}` } } })).resolves.toBe(1);
+    await expect(prisma.sportLeagueParticipant.findUniqueOrThrow({ where: { id: participantId } })).resolves.toMatchObject({ name: renamed });
+    await expect(prisma.sportLeagueParticipant.count({ where: { sportLeagueId, name: { startsWith: `${NAME_PREFIX}${suffix}` } } })).resolves.toBe(1);
     await expect(fieldOfEvent(event.id)).resolves.toEqual([{ participantId, ranking: 7 }]);
   });
 
@@ -154,14 +154,14 @@ describe('the sync matches feed participants by feed id only, within the event\'
     const prisma = getPrisma();
     const { golfer, detail, event, sportLeagueId } = await fieldOf();
     // As the loader writes a test player: created in its league under the file's spelling, then its feed id bound.
-    const seeded = await prisma.participant.create({ data: { sportLeagueId, name: `${golfer.name} (test spelling)`, participantType: 'INDIVIDUAL' } });
+    const seeded = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId, name: `${golfer.name} (test spelling)`, participantType: 'INDIVIDUAL' } });
     const participants = integrationParticipantService(getAppPrisma(), testDomainEvents());
     await asRootAdminRequest(() => asWriteRoute(() => participants.bindProviderMapping(seeded.id, BALLDONTLIE_TEST_PROVIDER_ID, golfer.externalId)));
 
     await sync(detail);
 
     await expect(fieldOfEvent(event.id)).resolves.toEqual([{ participantId: seeded.id, ranking: 7 }]);
-    await expect(prisma.participant.count({ where: { sportLeagueId, name: { startsWith: golfer.name } } })).resolves.toBe(1);
-    await expect(prisma.participant.findUniqueOrThrow({ where: { id: seeded.id } })).resolves.toMatchObject({ name: golfer.name });
+    await expect(prisma.sportLeagueParticipant.count({ where: { sportLeagueId, name: { startsWith: golfer.name } } })).resolves.toBe(1);
+    await expect(prisma.sportLeagueParticipant.findUniqueOrThrow({ where: { id: seeded.id } })).resolves.toMatchObject({ name: golfer.name });
   });
 });

@@ -72,7 +72,7 @@ async function week({ polled }: { polled: boolean }) {
   }));
   const seasonSlotId = await putEventInSlot(prisma, event.id, await keyedSlotDefinitionId(prisma, sportLeague.id, 'WEEK_3', { slotKind: 'WEEK', weekNumber: 3 }));
   await asWriteRoute(() => createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: SATURDAY_NOON }]));
-  const teams = await Promise.all(['A', 'B', 'C', 'D'].map((name) => prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `Team ${name}`, participantType: 'TEAM' } })));
+  const teams = await Promise.all(['A', 'B', 'C', 'D'].map((name) => prisma.sportLeagueParticipant.create({ data: { sportLeagueId: sportLeague.id, name: `Team ${name}`, participantType: 'TEAM' } })));
   const field = new PrismaSportEventParticipantRepository(getAppPrisma());
   await asWriteRoute(() => field.createMany(event.id, teams.map((team) => ({ participantId: team.id }))));
   const rows = await field.findBySportEvent(event.id);
@@ -180,7 +180,7 @@ describe('PrismaPollRankReader.findForEvents, a poll\'s edges', () => {
   it('is set at its earliest row, and leaves out a ranked team that is not in the event\'s field', async () => {
     const { event, sportLeague, seasonSlotId, fieldRow, storePoll } = await week({ polled: true });
     await storePoll([[0, 3]]);
-    const outsider = await getPrisma().participant.create({ data: { sportLeagueId: sportLeague.id, name: 'Team E', participantType: 'TEAM' } });
+    const outsider = await getPrisma().sportLeagueParticipant.create({ data: { sportLeagueId: sportLeague.id, name: 'Team E', participantType: 'TEAM' } });
     await getPrisma().sportLeagueSeasonCompetitionSlotPollRank.create({ data: { seasonSlotId, participantId: outsider.id, rank: 9, createdAt: new Date(POLL_OUT.getTime() - 60_000) } });
 
     expect(await new PrismaPollRankReader(getAppPrisma()).findForEvents([event.id]))

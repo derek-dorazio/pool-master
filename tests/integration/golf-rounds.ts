@@ -58,7 +58,7 @@ export async function writeGolfRounds(
 
 /** One golfer's round as a root admin's upload enters it: the strokes, and how the round ended. */
 export interface EnteredGolfRound {
-  /** The golfer's `Participant` id, as the upload names them. */
+  /** The golfer's `SportLeagueParticipant` id, as the upload names them. */
   participantId: string;
   strokes: number;
   scoreToPar: number;
