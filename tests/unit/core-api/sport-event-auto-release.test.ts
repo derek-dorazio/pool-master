@@ -275,6 +275,23 @@ describe('SportEventService ready checks on a root admin\'s read (#1823)', () =>
     await expect(service.releaseEvent(individual.id)).resolves.toMatchObject({ consequence: { eventBecomes: SportEventStatus.SCHEDULED } });
   });
 
+  it('holds every release of a seated event with fixed pairing while a seat is empty inside the window, releases it once filled, and only warns before the window', async () => {
+    const { store, service, sportLeague } = setup();
+    const inWindow = await readySyncedDraft(store, sportLeague.id, 3);
+    store.emptySeatCounts.set(inWindow.id, 1);
+    const early = await readySyncedDraft(store, sportLeague.id, 20);
+    store.emptySeatCounts.set(early.id, 1);
+
+    await expect(service.autoReleaseEvent(inWindow.id)).resolves.toMatchObject({ outcome: ReleaseAttemptOutcome.HELD });
+    await expect(service.releaseEvent(inWindow.id)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_READY', statusCode: 422, message: expect.stringContaining('1 bracket seat(s) have no team') });
+    const earlyChecks = (await service.requireAdminSummaryWithReleaseChecks(early.id)).releaseChecks;
+    expect(earlyChecks).toContainEqual({ key: ReleaseCheckKey.SEATS_FILLED, passed: false, holds: ReleaseCheckHold.NOTHING, value: { emptySeats: 1, unnamedSeedGroups: [] } });
+    await expect(service.releaseEvent(early.id)).resolves.toMatchObject({ consequence: { eventBecomes: SportEventStatus.SCHEDULED } });
+
+    store.emptySeatCounts.set(inWindow.id, 0);
+    await expect(service.autoReleaseEvent(inWindow.id)).resolves.toMatchObject({ outcome: ReleaseAttemptOutcome.RELEASED });
+  });
+
   it('lets a root admin release a draft whose first slot already started: a late release serves the slots still to start (#2049)', async () => {
     const { store, service, sportLeague } = setup();
     const event = await readySyncedDraft(store, sportLeague.id, -1);
