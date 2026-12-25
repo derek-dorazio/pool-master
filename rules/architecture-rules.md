@@ -314,7 +314,11 @@ job's handler, given the writers and the email sender, which goes only into the 
 table. A sweep's types hold no writer and no sender, and where a sweep and its job ask the same
 question (who is due) they share one read-only finder rather than one class with both parts
 (`CommissionerNoticesDue`). A write that comes due on the clock is a job of its own the sweep
-queues (`MOVE_ENDED_PLANS_TO_FREE`). The one named exception is the nightly cleanup: each
+queues (`MOVE_ENDED_PLANS_TO_FREE`). A sweep that must reach every row of a growing table reads
+it a page at a time on the primary key, never at an offset (#2825): the timer's pass reads the first
+page, and a full page queues the next page as a job of its own, carrying the pass's moment and the
+last id, so no unit grows with the table and a failed page fails alone (`COMMISSIONER_NOTICES_PAGE`).
+The one named exception is the nightly cleanup: each
 `NightlyCleanupStep.purge` deletes what its retention no longer keeps, its delete port handed to the
 step explicitly by the root.
 

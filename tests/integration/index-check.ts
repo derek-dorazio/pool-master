@@ -16,9 +16,10 @@
  *
  * A root admin grid that loads a whole table on purpose declares it on its route (`readsWhole`,
  * #2825). The app's routes are watched (`indexCheck.watch`): a statement whose every sending
- * happened while a request of a route declaring its table was open is excused for that table, and
- * no other statement is. Query events carry no request, so the open request is how a statement
- * is matched to its route; a background job reading the same table whole at the same moment
+ * was sent while a request of a route declaring its table was open is excused for that table, and
+ * no other statement is. Query events carry no request (not even an async context), so the
+ * declaring request open when its event arrives is how a statement is matched to its route (each
+ * such request's response waits until its statements have all been reported); a background job reading the same table whole at the same moment
  * would be excused with it, which only the grid's own file can let happen. A route this file
  * called that read its declared table whole in none of its statements is reported: the
  * declaration has outlived its read. Plans are made on the fixed plan database, so a route's read
@@ -33,7 +34,7 @@
 import { randomUUID } from 'crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { z } from 'zod';
-import { statementShape } from './statement-log';
+import { reportedSoFar, statementShape } from './statement-log';
 import { getPlanPrisma } from './index-plan-database';
 import { BOUNDED_TABLES } from './bounded-tables';
 
@@ -57,14 +58,20 @@ interface DeclaredRead {
   table: string;
 }
 
-/** The requests open now of routes declaring a whole read, by request id. */
+/**
+ * The requests of routes declaring a whole read open now, by request id. Prisma hands a query
+ * event over after its query is answered, and sometimes after the handler has gone on, so a
+ * request stays open until every statement sent before its response has been reported
+ * (`reportedSoFar`, a marker read whose event comes after theirs): the response waits for it.
+ */
 const openDeclaredReads = new Map<string, DeclaredRead>();
 /** The declaring routes this file called, with each one's declared table. */
 const calledDeclarations = new Map<string, string>();
 
 /** The app's routes as the check watches them: a request's route declaration, and the hooks to add. */
 interface WatchedApp {
-  addHook(name: 'onRequest' | 'onResponse', hook: (request: WatchedRequest, reply: unknown, done: () => void) => void): unknown;
+  addHook(name: 'onRequest', hook: (request: WatchedRequest, reply: unknown, done: () => void) => void): unknown;
+  addHook(name: 'onSend', hook: (request: WatchedRequest, reply: unknown, payload: unknown) => Promise<unknown>): unknown;
 }
 interface WatchedRequest {
   id: string;
@@ -107,9 +114,13 @@ export const indexCheck = {
       }
       done();
     });
-    app.addHook('onResponse', (request, _reply, done) => {
-      openDeclaredReads.delete(request.id);
-      done();
+    // Before the response goes, so the test that sent the request sends nothing while it is open.
+    app.addHook('onSend', async (request, _reply, payload) => {
+      if (openDeclaredReads.has(request.id)) {
+        await reportedSoFar();
+        openDeclaredReads.delete(request.id);
+      }
+      return payload;
     });
   },
 };

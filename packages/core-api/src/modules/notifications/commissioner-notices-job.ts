@@ -10,6 +10,7 @@
 import { z } from 'zod';
 import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { JobRequests } from '../background-jobs/background-job-queue';
+import type { NoticesPageDue } from './commissioner-notices-due';
 
 export const CommissionerNoticesJobPayloadSchema = z.object({
   leagueId: z.string().min(1),
@@ -24,6 +25,36 @@ export function commissionerNoticesJob(jobs: JobRequests, leagueId: string): Bac
   return jobs.request(BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES, { leagueId }, {
     dedupeKey: `${BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES}:${leagueId}`,
   });
+}
+
+export const CommissionerNoticesPageJobPayloadSchema = z.object({
+  /** When the sweep that began the chain ran: every page decides what is due at that moment, never a later one. */
+  at: z.iso.datetime(),
+  /** The page starts after this league, in id order: the last league of the page before. */
+  afterLeagueId: z.string().min(1),
+});
+export type CommissionerNoticesPageJobPayload = z.infer<typeof CommissionerNoticesPageJobPayloadSchema>;
+
+/**
+ * The job for the next page of the sweep's active leagues (#2825). Its dedupe key names the sweep's
+ * moment and the page's start, so a page run twice queues its next page once.
+ */
+export function commissionerNoticesPageJob(jobs: JobRequests, payload: CommissionerNoticesPageJobPayload): BackgroundJobRequest {
+  return jobs.request(BackgroundJobType.COMMISSIONER_NOTICES_PAGE, payload, {
+    dedupeKey: `${BackgroundJobType.COMMISSIONER_NOTICES_PAGE}:${payload.at}:${payload.afterLeagueId}`,
+  });
+}
+
+/**
+ * The jobs one sweep page queues (#2825): one LEAGUE_COMMISSIONER_NOTICES job per league due a
+ * notice (with `alsoDue`, the leagues due C4 the sweep's first page adds), and the next page's job
+ * when this page was full.
+ */
+export function noticesPageRequests(jobs: JobRequests, at: Date, page: NoticesPageDue, alsoDue: readonly string[] = []): BackgroundJobRequest[] {
+  return [
+    ...[...new Set([...page.leagueIds, ...alsoDue])].map((leagueId) => commissionerNoticesJob(jobs, leagueId)),
+    ...(page.nextAfterLeagueId === null ? [] : [commissionerNoticesPageJob(jobs, { at: at.toISOString(), afterLeagueId: page.nextAfterLeagueId })]),
+  ];
 }
 
 /** Which notice one LEAGUE_COMMISSIONER_NOTICE job sends (#3069). */

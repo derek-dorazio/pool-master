@@ -25,6 +25,7 @@ export function findingsModule(fastify: FastifyInstance, opts: FindingsModuleOpt
 
   fastify.get('/', {
     access: { roles: [AccessRole.ROOT_ADMIN] },
+    readsWhole: { table: 'provider_sync_findings', why: 'the Findings page loads every finding kept and filters in the browser, with no server paging or search (Derek, 2026-11-18; decisions log #3260); a resolved finding is deleted 90 days after it was resolved.' },
     schema: {
       tags: ['Ingestion'],
       summary: 'List Findings',

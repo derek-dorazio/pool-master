@@ -75,7 +75,7 @@ import { activeCommissionersByLeague, type LeagueMemberDeps } from './league-mem
 import { errorMessage } from '../../core/error-message';
 import { DISCARD_BACKGROUND_JOB, QueuesJobs, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import type { JobRequests } from '../background-jobs/background-job-queue';
-import { CommissionerNoticeOf, commissionerNoticeJob, type CommissionerNoticeJobPayload } from './commissioner-notices-job';
+import { CommissionerNoticeOf, commissionerNoticeJob, noticesPageRequests, type CommissionerNoticeJobPayload, type CommissionerNoticesPageJobPayload } from './commissioner-notices-job';
 import {
   CommissionerNoticesDue,
   DIGEST_WEEK_MS,
@@ -172,6 +172,20 @@ export class CommissionerNotices {
       notices.map((notice) => commissionerNoticeJob(this.deps.jobs, notice)),
       (queuedCount) => ({ changedCount: queuedCount, result: { notices: notices.length } }),
     );
+  }
+
+  /**
+   * One page of the sweep's active leagues, the COMMISSIONER_NOTICES_PAGE job (#2825): the leagues
+   * on it due C1, C2 or the digest at the sweep's moment, each queued its league job, and the next
+   * page when this one was full. A league gone inactive since the sweep began is not on the page; one
+   * made active on a page already passed is told by the next sweep.
+   */
+  async noticePage({ at, afterLeagueId }: CommissionerNoticesPageJobPayload): Promise<BackgroundJobAnswer> {
+    const moment = new Date(at);
+    const page = await this.due.pageDue(moment, afterLeagueId);
+    const requests = noticesPageRequests(this.deps.jobs, moment, page);
+    if (requests.length === 0) return DISCARD_BACKGROUND_JOB;
+    return new QueuesJobs(requests, (queuedCount) => ({ changedCount: queuedCount, result: { leagues: page.leagueIds.length } }));
   }
 
   /**

@@ -65,7 +65,7 @@ export const statementLog = {
 };
 
 /** Resolves once every statement the watched clients sent before it has been reported. */
-async function reportedSoFar(): Promise<void> {
+export async function reportedSoFar(): Promise<void> {
   await Promise.all(watched.map(async (client) => {
     const marker = randomUUID();
     const reported = new Promise<void>((resolve) => pendingMarkers.set(marker, resolve));

@@ -911,8 +911,8 @@ read whole (#1180). An event list names exactly one Season, one sport league, or
 the statuses wanted, each its own named repository read (#2983; `SPORT_EVENT_FILTER_REQUIRED`
 otherwise); participants are listed one sport league at a time, which the list's query schema
 requires. A background job that must
-reach every row has its own named read, such as `LeagueRepository.findActive` for the
-commissioner notices (#1313). A Manage page over one of these lists asks for the filter
+reach every row has its own named read, a page at a time, such as `LeagueRepository.findPage` for
+the commissioner notices (#1313, #2825; `architecture-rules.md` §4 *A sweep finds and queues*). A Manage page over one of these lists asks for the filter
 first — a search box, or a year that defaults to this one — rather than loading everything
 and filtering in the browser.
 
