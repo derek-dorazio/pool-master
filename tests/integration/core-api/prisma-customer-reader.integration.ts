@@ -3,11 +3,18 @@
  * commissioners, active member count and open-or-live contest count, and every user with the
  * leagues they are an active member of. Each read is asserted on the rows this file seeds,
  * with a row the query must return and one it must leave out. No mocks.
+ *
+ * Both reads load a whole table on purpose and only the Customers grids call them, which declare it
+ * on their routes (`readsWhole`, #2825). So each read runs on the app client inside
+ * `indexCheck.readingWholeAs`, with its route's own declaration: the index check plans it, excuses
+ * that table only, and fails the test if the read stops reading it whole.
  */
 import { randomUUID } from 'node:crypto';
 import { ContestStatus, LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
 import { PrismaCustomerReader } from '../../../packages/core-api/src/adapters/prisma-customer-reader';
 import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { indexCheck } from '../index-check';
+import { CUSTOMER_LEAGUES_READ_WHOLE, CUSTOMER_USERS_READ_WHOLE } from '../../../packages/core-api/src/modules/customers/customer-reads-whole';
 import { anySeasonId } from '../../support/contest-rows';
 
 beforeAll(() => setupIntegrationTests());
@@ -49,7 +56,7 @@ describe('PrismaCustomerReader.readLeagueFacts', () => {
     const later = await seedLeague('Zulu Customers');
     const earlier = await seedLeague('Alpha Customers');
 
-    const facts = await new PrismaCustomerReader(getAppPrisma()).readLeagueFacts();
+    const facts = await indexCheck.readingWholeAs(CUSTOMER_LEAGUES_READ_WHOLE, () => new PrismaCustomerReader(getAppPrisma()).readLeagueFacts());
 
     const ids = [earlier.league.id, later.league.id];
     expect(facts.leagues.filter((league) => ids.includes(league.id)).map((league) => league.id)).toEqual(ids);
@@ -73,7 +80,7 @@ describe('PrismaCustomerReader.readUsers', () => {
       data: { leagueId: alpha.league.id, userId: zulu.commissioner.user.id, role: LeagueRole.MEMBER, status: LeagueMembershipStatus.ACTIVE },
     });
 
-    const users = await new PrismaCustomerReader(getAppPrisma()).readUsers();
+    const users = await indexCheck.readingWholeAs(CUSTOMER_USERS_READ_WHOLE, () => new PrismaCustomerReader(getAppPrisma()).readUsers());
 
     const both = users.find((user) => user.id === zulu.commissioner.user.id);
     expect(both).toMatchObject({ email: zulu.commissioner.user.email, firstName: 'Ana', isRootAdmin: false });

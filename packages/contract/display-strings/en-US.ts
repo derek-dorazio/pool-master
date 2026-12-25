@@ -1171,6 +1171,7 @@ export const enUS = {
       LEAGUE_JOIN_SUCCESS_EMAIL: 'Welcome email',
       LEAGUE_COMMISSIONER_NOTICES: 'Commissioner emails',
       LEAGUE_COMMISSIONER_NOTICE: 'Commissioner email',
+      COMMISSIONER_NOTICES_PAGE: 'Commissioner emails, next leagues',
       SPORT_EVENT_LIVE_STANDINGS: 'Live standings (event)',
       CONTEST_LIVE_STANDINGS: 'Live standings',
       CONTEST_STANDINGS_MOMENT: 'Live standings email',

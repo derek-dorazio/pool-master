@@ -526,18 +526,22 @@ describe('identity cluster repositories (#202)', () => {
     });
   });
 
-  describe('LeagueRepository.findActive (#1313)', () => {
-    it('finds every active league and leaves out an inactive one', async () => {
+  describe('LeagueRepository.findPage (#1313, #2825)', () => {
+    it('[first-page] [after-league] finds the leagues, active or not, a page at a time in id order', async () => {
       const prisma = getPrisma();
       const repo = eachCallAsWriteRoute(new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['inactivate', 'replaceCupSettings', 'replaceDetails', 'create']);
       const marker = `Sweep${Date.now().toString(36)}`;
       const active = await createLeague(prisma, `${LEAGUE_CODE_PREFIX}C4`, `${marker} Active`, true);
       const inactive = await createLeague(prisma, `${LEAGUE_CODE_PREFIX}C5`, `${marker} Inactive`, false);
 
-      const ids = (await repo.findActive()).map((league) => league.id);
+      const ids = (await repo.findPage(null, 100_000)).map((league) => league.id);
 
-      expect(ids).toContain(active.id);
-      expect(ids).not.toContain(inactive.id);
+      expect(ids).toEqual(expect.arrayContaining([active.id, inactive.id]));
+      expect(ids).toEqual([...ids].sort());
+      expect(await repo.findPage(null, 1)).toHaveLength(1);
+      const after = (await repo.findPage(active.id, 100_000)).map((league) => league.id);
+      expect(after).not.toContain(active.id);
+      expect(after.every((id) => id > active.id)).toBe(true);
     });
   });
 

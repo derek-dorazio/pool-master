@@ -18,7 +18,7 @@ const signedIn = { access: { roles: [AccessRole.SIGNED_IN] } } as const;
 
 const ownUnauthorized = { $ref: 'ErrorEnvelope#', description: 'its own' };
 
-async function buildApp(): Promise<{ app: FastifyInstance; responses: (url: string) => Record<string, unknown> | undefined; schemas: (url: string) => { response?: Record<string, unknown>; security?: unknown; description?: string; 'x-roles'?: unknown; 'x-no-screen'?: unknown; 'x-changes-nothing'?: unknown; 'x-query-ceiling'?: unknown } | undefined; shared: Record<string, unknown> }> {
+async function buildApp(): Promise<{ app: FastifyInstance; responses: (url: string) => Record<string, unknown> | undefined; schemas: (url: string) => { response?: Record<string, unknown>; security?: unknown; description?: string; 'x-roles'?: unknown; 'x-no-screen'?: unknown; 'x-changes-nothing'?: unknown; 'x-query-ceiling'?: unknown; 'x-reads-whole'?: unknown } | undefined; shared: Record<string, unknown> }> {
   const app = buildTestFastify();
   const routes = new Map<string, RouteOptions>();
   app.addHook('onRoute', (route) => { if (route.method !== 'HEAD') routes.set(route.url, route); });
@@ -44,9 +44,11 @@ async function buildApp(): Promise<{ app: FastifyInstance; responses: (url: stri
   app.post('/api/v1/preview', { ...signedIn, changesNothing: true, schema: { description: 'Preview the screen.' } }, async () => ({}));
   // #3830 — a write route over the query budget declares its ceiling, and the spec says so.
   app.patch('/api/v1/field', { ...signedIn, queryCeiling: { statements: 40, why: 'It writes each row of the field.' }, schema: { description: 'Save the field.' } }, async () => ({}));
+  // #2825 — a root admin grid that loads a whole table on purpose declares it, and the spec says so.
+  app.get('/api/v1/customers/users', { access: { roles: [AccessRole.ROOT_ADMIN] }, readsWhole: { table: 'users', why: 'the grid filters in the browser (a decision).' }, schema: { description: 'List every user.' } }, async () => ({}));
   app.put('/api/v1/kept-for-now', { ...signedIn, noScreen: { decision: '#1', why: 'It is the only writer.', until: '#2' }, schema: { description: 'Save the set.' } }, async () => ({}));
   await app.ready();
-  const schemas = (url: string) => routes.get(url)?.schema as { response?: Record<string, unknown>; security?: unknown; description?: string; 'x-roles'?: unknown; 'x-no-screen'?: unknown; 'x-changes-nothing'?: unknown; 'x-query-ceiling'?: unknown } | undefined;
+  const schemas = (url: string) => routes.get(url)?.schema as { response?: Record<string, unknown>; security?: unknown; description?: string; 'x-roles'?: unknown; 'x-no-screen'?: unknown; 'x-changes-nothing'?: unknown; 'x-query-ceiling'?: unknown; 'x-reads-whole'?: unknown } | undefined;
   const responses = (url: string) => schemas(url)?.response;
   return { app, responses, schemas, shared };
 }
@@ -127,6 +129,14 @@ describe('auth guard documents the session it requires', () => {
     await app.close();
   });
 
+  it('writes a root admin read\'s declared whole read into the spec as x-reads-whole and one generated sentence of its description (#2825)', async () => {
+    const { app, schemas } = await buildApp();
+    expect(schemas('/api/v1/customers/users')?.['x-reads-whole']).toEqual({ table: 'users', why: 'the grid filters in the browser (a decision).' });
+    expect(schemas('/api/v1/customers/users')?.description).toBe('List every user. It reads every row of users on purpose: the grid filters in the browser (a decision). Who may call: ROOT_ADMIN.');
+    expect(schemas('/api/v1/users/:userId')).not.toHaveProperty('x-reads-whole');
+    await app.close();
+  });
+
   it('marks a POST declared to change nothing as x-changes-nothing, and a write route that declares nothing without it', async () => {
     const { app, schemas } = await buildApp();
     expect(schemas('/api/v1/preview')?.['x-changes-nothing']).toBe(true);
@@ -156,6 +166,20 @@ describe('auth guard refuses to start on a route whose access it cannot enforce'
       await app.close();
     }
   }
+
+  it('refuses a whole read declared on a write, on a route others than a root admin may call, on no model\'s table, or with no reason (#2825)', async () => {
+    const whole = { table: 'users', why: 'a decision.' };
+    const rootAdmin = { roles: [AccessRole.ROOT_ADMIN] } as const;
+    expect(String(await bootWith((app) => { app.post('/api/v1/grid', { access: rootAdmin, readsWhole: whole }, async () => ({})); })))
+      .toContain('POST /api/v1/grid declares it reads users whole, but it is not a GET');
+    expect(String(await bootWith((app) => { app.get('/api/v1/grid', { ...signedIn, readsWhole: whole }, async () => ({})); })))
+      .toContain('GET /api/v1/grid declares it reads users whole, but others than a root admin may call it');
+    expect(String(await bootWith((app) => { app.get('/api/v1/grid', { access: rootAdmin, readsWhole: { ...whole, table: 'people' } }, async () => ({})); })))
+      .toContain('declares it reads people whole, which is no model\'s table');
+    expect(String(await bootWith((app) => { app.get('/api/v1/grid', { access: rootAdmin, readsWhole: { ...whole, why: ' ' } }, async () => ({})); })))
+      .toContain('with no reason');
+    expect(await bootWith((app) => { app.get('/api/v1/grid', { access: rootAdmin, readsWhole: whole }, async () => ({})); })).toBeNull();
+  });
 
   it('refuses a route that declares no access, the handler-only form the type cannot reach', async () => {
     const error = await bootWith((app) => { app.get('/api/v1/leagues/:id/secrets', async () => ({})); });

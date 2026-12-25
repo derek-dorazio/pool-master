@@ -781,8 +781,13 @@ told of (a slot added to the Season, or one cancelled inside a set that covers s
 different set, so the league is told of it again: intended, not a lost subject.
 
 Their sweep sends none of them itself (#2850): it works out which leagues are due C1, C2, the
-digest or C4, in the same reads however many leagues there are, and queues one
-`LEAGUE_COMMISSIONER_NOTICES` job per league. The job works that league's notices out again,
+digest or C4, and queues one `LEAGUE_COMMISSIONER_NOTICES` job per league. It reads the leagues
+200 at a time, in id order (#2825): the five-minute pass reads the first page, and a full page
+queues a `COMMISSIONER_NOTICES_PAGE` job for the next, which decides what is due at the pass's own
+moment. A league with favorite sport leagues hears only of those, but one with none hears of every
+sport league, so the whole active set is the honest answer and no read narrows it by sport league.
+A league closed before its page is read is skipped; one opened on a page already read is told by
+the next pass. The job works that league's notices out again,
 reading only its own contests, drafts, told checks and commissioners, and queues one
 `LEAGUE_COMMISSIONER_NOTICE` job per notice (#3069), which sends it. A notice whose send fails
 fails its own job alone, for good; the league's others are sent, and the next sweep queues the

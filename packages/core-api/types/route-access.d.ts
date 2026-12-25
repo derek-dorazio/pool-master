@@ -21,6 +21,7 @@ import type {
 } from 'fastify';
 import type { NoScreen, RouteAccess } from '../src/plugins/route-access';
 import type { QueryCeiling } from '../src/core/request-query-usage';
+import type { ReadsWhole } from '../src/core/reads-whole';
 
 declare module 'fastify' {
   interface RouteShorthandOptions<
@@ -50,5 +51,12 @@ declare module 'fastify' {
      * (`x-query-ceiling`), which the query scaling check reads to require the route's scaling case.
      */
     queryCeiling?: QueryCeiling;
+    /**
+     * Set on a root admin GET that answers with every row of a table on purpose (#2825), citing the
+     * decision. Any other route's declaration stops the app from starting; the API document carries
+     * it (`x-reads-whole`), and the integration index check excuses that table's whole read only in
+     * this route's statements.
+     */
+    readsWhole?: ReadsWhole;
   }
 }

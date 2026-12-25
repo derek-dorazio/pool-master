@@ -17,6 +17,11 @@
  * cost does not grow with its rows: it is named as `route: '<METHOD> <path>'` in a file that calls
  * `expectSameStatementCount(` or `expectSameStatementCountBesidePerRowWrite(`.
  *
+ * A ROUTE THAT READS A TABLE WHOLE (#2825). A GET that declares `readsWhole` (the spec's
+ * `x-reads-whole`) must have its `expectConstantQueries` or `expectFixedQueries` case whatever its
+ * response holds: the index check excuses its whole read only in a file that calls the route, so
+ * a declaration that no test calls could never be found stale.
+ *
  * WHAT IT DOES NOT PROVE. That the test seeds the rows that could cost a query each. The helper
  * refuses a seed the response does not show; the reviewer judges whether it is the right one.
  */
@@ -55,6 +60,13 @@ export function readListRoutes(spec) {
     .map(([path]) => `GET ${path}`);
 }
 
+/** The `GET <path>` routes of a spec that declare a whole read (`x-reads-whole`), in spec order. */
+export function readReadsWholeRoutes(spec) {
+  return Object.entries(spec.paths ?? {})
+    .filter(([, operations]) => operations.get?.['x-reads-whole'] !== undefined)
+    .map(([path]) => `GET ${path}`);
+}
+
 const WRITE_METHODS = ['post', 'put', 'patch', 'delete'];
 
 /** The `<METHOD> <path>` write routes of a spec that declare a query ceiling (`x-query-ceiling`), in spec order. */
@@ -84,7 +96,15 @@ export function findTestedRoutes(testTexts) {
   return tested;
 }
 
-export function evaluateQueryScaling({ routes, tested, ceilingRoutes = [], ceilingTested = new Set() }) {
+export function evaluateQueryScaling({ routes, tested, ceilingRoutes = [], ceilingTested = new Set(), wholeRoutes = [] }) {
+  const listed = new Set(routes);
+  const wholes = wholeRoutes
+    .filter((route) => !listed.has(route) && !tested.has(route))
+    .map((route) => ({
+      location: OPENAPI_SPEC,
+      message: `${route} declares that it reads a table whole and has no query-scaling test. Add an expectConstantQueries or expectFixedQueries case `
+        + 'naming it, so the index check sees its read (rules/testing-rules.md §9B *Query Scaling Tests*).',
+    }));
   const lists = routes
     .filter((route) => !tested.has(route))
     .map((route) => ({
@@ -99,7 +119,7 @@ export function evaluateQueryScaling({ routes, tested, ceilingRoutes = [], ceili
       message: `${route} declares a query ceiling and has no scaling case. Add an expectSameStatementCount case naming it as its route, or `
         + 'expectSameStatementCountBesidePerRowWrite where a per-row write is the reason (rules/testing-rules.md §9B *Query Scaling Tests*).',
     }));
-  return [...lists, ...ceilings];
+  return [...lists, ...wholes, ...ceilings];
 }
 
 function main() {
@@ -107,15 +127,16 @@ function main() {
   const spec = JSON.parse(readFileSync(OPENAPI_SPEC, 'utf8'));
   const routes = readListRoutes(spec);
   const ceilingRoutes = readCeilingRoutes(spec);
+  const wholeRoutes = readReadsWholeRoutes(spec);
   const testTexts = walkFiles(TEST_ROOTS, { extensions: ['ts'] }).map(readTextFile);
   const tested = findTestedRoutes(testTexts);
   const ceilingTested = findCeilingTestedRoutes(testTexts);
 
   reportFindings({
     title: 'Query scaling',
-    findings: evaluateQueryScaling({ routes, tested, ceilingRoutes, ceilingTested }),
+    findings: evaluateQueryScaling({ routes, tested, ceilingRoutes, ceilingTested, wholeRoutes }),
     warnOnly,
-    emptyMessage: `Query scaling: all ${routes.length} list routes and ${ceilingRoutes.length} routes with a query ceiling tested.`,
+    emptyMessage: `Query scaling: all ${routes.length} list routes, ${wholeRoutes.length} routes that read a table whole and ${ceilingRoutes.length} routes with a query ceiling tested.`,
   });
 }
 

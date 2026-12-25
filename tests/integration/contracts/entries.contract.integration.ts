@@ -53,7 +53,7 @@ interface EntriesWorld {
   slotStandings: ContestEntrySlotStandingRepository;
   memberships: Pick<LeagueMembershipRepository, 'findByLeagues' | 'findByLeagueAndUser'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads' | 'findByLeagueAndUser'>;
-  leagues: Pick<LeagueRepository, 'findActive'>;
+  leagues: Pick<LeagueRepository, 'findPage'>;
   users: Pick<UserRepository, 'findByIds' | 'findActiveByLeagues'>;
   league(options?: { isActive?: boolean }): Promise<string>;
   user(name?: { firstName: string; lastName: string }): Promise<string>;
@@ -533,13 +533,18 @@ describeRepositoryContract<EntriesWorld>(
       });
     });
 
-    describe('LeagueRepository.findActive', () => {
-      it('answers the active leagues oldest first, not an inactive one', async () => {
+    describe('LeagueRepository.findPage', () => {
+      it('[first-page] answers the leagues, active or not, in id order up to the limit', async () => {
         const w = world();
-        const first = await w.league();
-        const closed = await w.league({ isActive: false });
-        const second = await w.league();
-        expect(among(ids(await w.leagues.findActive()), [first, closed, second])).toEqual([first, second]);
+        const [low, closed, high] = [await w.league(), await w.league({ isActive: false }), await w.league()].sort();
+        expect(among(ids(await w.leagues.findPage(null, 100_000)), [low, closed, high])).toEqual([low, closed, high]);
+        expect(await w.leagues.findPage(null, 1)).toHaveLength(1);
+      });
+
+      it('[after-league] answers only the leagues after the one named, so the next page starts past the last', async () => {
+        const w = world();
+        const [low, high] = [await w.league(), await w.league()].sort();
+        expect(among(ids(await w.leagues.findPage(low, 100_000)), [low, high])).toEqual([high]);
       });
     });
 

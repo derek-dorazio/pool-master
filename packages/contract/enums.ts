@@ -3700,6 +3700,8 @@ export const BackgroundJobType = {
   CLEAR_EVENT_PAGES: 'CLEAR_EVENT_PAGES',
   /** Gives every event whose field holds a participant a new schedule version once their name, or another fact a board shows of them, changed (#3910): queued by the participant writers' domain event, so the boards showing them are computed again. */
   RAISE_PARTICIPANT_EVENT_VERSIONS: 'RAISE_PARTICIPANT_EVENT_VERSIONS',
+  /** Looks at the next page of active leagues for commissioner notices due C1, C2 or the weekly digest at the sweep's moment, and queues one LEAGUE_COMMISSIONER_NOTICES job per league due one (#2825): queued by the commissioner notices sweep, and by the page before, when that page was full. */
+  COMMISSIONER_NOTICES_PAGE: 'COMMISSIONER_NOTICES_PAGE',
 } as const;
 export type BackgroundJobType = (typeof BackgroundJobType)[keyof typeof BackgroundJobType];
 /** No natural order: A to Z by its display strings. */

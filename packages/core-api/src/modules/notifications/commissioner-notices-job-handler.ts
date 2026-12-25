@@ -1,12 +1,12 @@
 /**
- * The LEAGUE_COMMISSIONER_NOTICES and LEAGUE_COMMISSIONER_NOTICE jobs' handlers (#2850, #3069),
+ * The LEAGUE_COMMISSIONER_NOTICES, LEAGUE_COMMISSIONER_NOTICE and COMMISSIONER_NOTICES_PAGE jobs' handlers (#2850, #3069, #2825),
  * apart from their payloads so the job registry's schemas need not import the runner.
  */
 
 import type { BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import { PermanentBackgroundJobError } from '../background-jobs/background-job-runner';
 import type { CommissionerNotices } from './commissioner-notices';
-import type { CommissionerNoticeJobPayload, CommissionerNoticesJobPayload } from './commissioner-notices-job';
+import type { CommissionerNoticeJobPayload, CommissionerNoticesJobPayload, CommissionerNoticesPageJobPayload } from './commissioner-notices-job';
 
 /**
  * The league's job's handler, at the time the job runs: it reads what is due and queues a job per
@@ -35,6 +35,20 @@ export function commissionerNoticeJobHandler(notices: Pick<CommissionerNotices, 
       return await notices.sendNotice(notice, now());
     } catch (error) {
       throw new PermanentBackgroundJobError('The commissioner notice failed', { cause: error });
+    }
+  };
+}
+
+/**
+ * One sweep page's handler (#2825). A page that throws fails for good, as a league's job does: the
+ * next sweep, five minutes on, starts its pages again from the first.
+ */
+export function commissionerNoticesPageJobHandler(notices: Pick<CommissionerNotices, 'noticePage'>) {
+  return async (page: CommissionerNoticesPageJobPayload): Promise<BackgroundJobAnswer> => {
+    try {
+      return await notices.noticePage(page);
+    } catch (error) {
+      throw new PermanentBackgroundJobError('The commissioner notices page failed', { cause: error });
     }
   };
 }

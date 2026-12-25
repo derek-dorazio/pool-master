@@ -15,6 +15,7 @@ import { requireAuthUser } from '../../../plugins/auth-guard';
 import { errorResponses, schemaComponentsPlugin } from '../../../plugins/schema-components';
 import { type ProviderSyncFindingService } from './provider-sync-finding-service';
 import type { FindingsService } from './findings-service';
+import { SYNC_FINDINGS_READ_WHOLE } from './findings-reads-whole';
 import { AccessRole } from '../../../plugins/route-access';
 import type { JobStarter } from '../../background-jobs/background-job-queue';
 
@@ -40,6 +41,7 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
 
   fastify.get('/', {
     access: { roles: [AccessRole.ROOT_ADMIN] },
+    readsWhole: SYNC_FINDINGS_READ_WHOLE,
     schema: {
       tags: ['Ingestion'],
       summary: 'List sync findings',

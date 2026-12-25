@@ -194,7 +194,7 @@ import { buildPlayerTierSetsJobHandler } from '../modules/events/player-tier-set
 import { planPreviewEndingJobHandler } from '../modules/notifications/plan-preview-ending-job-handler';
 import { memberJoinedAtOnceJobHandler, memberJoinedNextDayJobHandler } from '../modules/notifications/member-joined-job-handler';
 import { joinWelcomeJobHandler } from '../modules/leagues/join-welcome-job';
-import { commissionerNoticeJobHandler, commissionerNoticesJobHandler } from '../modules/notifications/commissioner-notices-job-handler';
+import { commissionerNoticeJobHandler, commissionerNoticesJobHandler, commissionerNoticesPageJobHandler } from '../modules/notifications/commissioner-notices-job-handler';
 import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from '../modules/notifications/recheck-reminders-job';
 import { contestEntryRemindersJobHandler } from '../modules/notifications/entry-reminders-job-handler';
 import { contestLiveStandingsJobHandler, contestStandingsMomentJobHandler, sportEventLiveStandingsJobHandler } from '../modules/notifications/live-standings-job-handler';
@@ -1047,6 +1047,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     LEAGUE_JOIN_SUCCESS_EMAIL: joinWelcomeJobHandler(invitationService),
     LEAGUE_COMMISSIONER_NOTICES: commissionerNoticesJobHandler(commissionerNotices, now),
     LEAGUE_COMMISSIONER_NOTICE: commissionerNoticeJobHandler(commissionerNotices, now),
+    // A page decides what is due at its sweep's moment, carried in its payload, never at its own run (#2825).
+    COMMISSIONER_NOTICES_PAGE: commissionerNoticesPageJobHandler(commissionerNotices),
     SPORT_EVENT_LIVE_STANDINGS: sportEventLiveStandingsJobHandler(liveStandings, now),
     CONTEST_LIVE_STANDINGS: contestLiveStandingsJobHandler(liveStandings, now),
     CONTEST_STANDINGS_MOMENT: contestStandingsMomentJobHandler(liveStandings, now),
