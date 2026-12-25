@@ -120,8 +120,8 @@ async function nflPlayoff() {
       const definitionSeat = await prisma.sportLeagueCompetitionSlotBracketSeat.create({
         data: { sportLeagueCompetitionId: competitionId, sportLeagueCompetitionSlotId: start.slot.sportLeagueCompetitionSlotId, seedGroupId: group(code), seed, matchNumber: start.matchNumber, startingSideNumber: start.startingSideNumber },
       });
-      const participant = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `${code} ${String(seed)} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
-      await prisma.participantProviderMapping.create({ data: { participantId: participant.id, sportLeagueId: participant.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: team(code, seed) } });
+      const participant = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: sportLeague.id, name: `${code} ${String(seed)} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
+      await prisma.sportLeagueParticipantProviderMapping.create({ data: { participantId: participant.id, sportLeagueId: participant.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: team(code, seed) } });
       const seasonTeam = await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId: sportLeague.id, sportLeagueSeasonId, participantId: participant.id, conferenceId: conference.id } });
       await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.create({
         data: {

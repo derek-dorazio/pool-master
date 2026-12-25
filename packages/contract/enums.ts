@@ -1187,9 +1187,9 @@ export const SyncWriteSubject = {
   /** A team's row in a Season the events sync or a field sync wrote. */
   SPORT_LEAGUE_SEASON_TEAM: 'SportLeagueSeasonTeam',
   /** A player the roster sync named for the first time, or renamed. */
-  PARTICIPANT: 'Participant',
+  SPORT_LEAGUE_PARTICIPANT: 'SportLeagueParticipant',
   /** A player's roster row in a Season: their team and position. */
-  SPORT_LEAGUE_SEASON_PARTICIPANT_TEAM: 'SportLeagueSeasonParticipantTeam',
+  SPORT_LEAGUE_SEASON_TEAM_ROSTER_PLAYER: 'SportLeagueSeasonTeamRosterPlayer',
   /** A row of an event's field. */
   SPORT_EVENT_PARTICIPANT: 'SportEventParticipant',
   /** A participant's standing in an event. */
@@ -1212,8 +1212,8 @@ export type SyncWriteSubject = (typeof SyncWriteSubject)[keyof typeof SyncWriteS
 export const SyncWriteSubjectOrder = explicitOrder<SyncWriteSubject>({
   [SyncWriteSubject.SPORT_EVENT]: 0,
   [SyncWriteSubject.SPORT_LEAGUE_SEASON_TEAM]: 1,
-  [SyncWriteSubject.PARTICIPANT]: 2,
-  [SyncWriteSubject.SPORT_LEAGUE_SEASON_PARTICIPANT_TEAM]: 3,
+  [SyncWriteSubject.SPORT_LEAGUE_PARTICIPANT]: 2,
+  [SyncWriteSubject.SPORT_LEAGUE_SEASON_TEAM_ROSTER_PLAYER]: 3,
   [SyncWriteSubject.SPORT_EVENT_PARTICIPANT]: 4,
   [SyncWriteSubject.SPORT_EVENT_PARTICIPANT_STANDING]: 5,
   [SyncWriteSubject.SPORT_EVENT_ROUND_MATCH]: 6,

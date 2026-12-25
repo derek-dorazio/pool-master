@@ -78,8 +78,8 @@ async function conferenceLeague(teams = 2, { codes = true } = {}) {
   const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
   const participantIds: string[] = [];
   for (let index = 0; index < teams; index += 1) {
-    const team = await prisma.participant.create({ data: { sportLeagueId: league.id, name: `Team ${String(index + 1)}`, participantType: ParticipantType.TEAM } });
-    await prisma.participantProviderMapping.create({ data: { participantId: team.id, sportLeagueId: league.id, participantType: ParticipantType.TEAM, providerId: provider.id, externalId: String(index + 1) } });
+    const team = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: league.id, name: `Team ${String(index + 1)}`, participantType: ParticipantType.TEAM } });
+    await prisma.sportLeagueParticipantProviderMapping.create({ data: { participantId: team.id, sportLeagueId: league.id, participantType: ParticipantType.TEAM, providerId: provider.id, externalId: String(index + 1) } });
     participantIds.push(team.id);
   }
   return { sportLeagueId: league.id, seasonId: currentSeasonId, afc, nfc, participantIds };
@@ -96,8 +96,8 @@ async function clubLeague(teams: number) {
   const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
   const participantIds: string[] = [];
   for (let index = 0; index < teams; index += 1) {
-    const team = await prisma.participant.create({ data: { sportLeagueId: league.id, name: `Team ${String(index + 1)}`, participantType: ParticipantType.TEAM } });
-    await prisma.participantProviderMapping.create({ data: { participantId: team.id, sportLeagueId: league.id, participantType: ParticipantType.TEAM, providerId: provider.id, externalId: String(index + 1) } });
+    const team = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: league.id, name: `Team ${String(index + 1)}`, participantType: ParticipantType.TEAM } });
+    await prisma.sportLeagueParticipantProviderMapping.create({ data: { participantId: team.id, sportLeagueId: league.id, participantType: ParticipantType.TEAM, providerId: provider.id, externalId: String(index + 1) } });
     participantIds.push(team.id);
   }
   return { sportLeagueId: league.id, seasonId: currentSeasonId, participantIds };
@@ -499,7 +499,7 @@ describe('a field sync of a league of individuals', () => {
 
     await persistLinked(calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaFieldSyncUnit), detail);
 
-    expect(await prisma.participant.count({ where: { sportLeagueId: league.id } })).toBe(1);
+    expect(await prisma.sportLeagueParticipant.count({ where: { sportLeagueId: league.id } })).toBe(1);
     expect(await prisma.sportLeagueSeasonTeam.count({ where: { sportLeagueId: league.id } })).toBe(0);
   });
 });
@@ -570,7 +570,7 @@ describe('the events sync writes the league\'s teams as its Season\'s team list,
     )).resolves.toMatchObject({ summary: { created: 2 }, rows: createdRows(2) });
 
     expect(await prisma.sportEvent.count({ where: { sportLeagueId } })).toBe(0);
-    const added = await prisma.participant.findFirstOrThrow({ where: { sportLeagueId, name: 'Team 2' }, select: { id: true, participantType: true } });
+    const added = await prisma.sportLeagueParticipant.findFirstOrThrow({ where: { sportLeagueId, name: 'Team 2' }, select: { id: true, participantType: true } });
     expect(added.participantType).toBe(ParticipantType.TEAM);
     expect(await rowsOf(seasonId)).toEqual([
       { participantId: participantIds[0], conferenceId: afc.id, divisionId: afc.divisions['EAST'] },
@@ -583,13 +583,13 @@ describe('the events sync writes the league\'s teams as its Season\'s team list,
     const prisma = getPrisma();
     const { seasonId, participantIds } = await conferenceLeague(1);
     const admin = (await createTestUser({ isRootAdmin: true })).user;
-    await prisma.participant.update({ where: { id: participantIds[0] }, data: { name: 'Corrected Team' } });
+    await prisma.sportLeagueParticipant.update({ where: { id: participantIds[0] }, data: { name: 'Corrected Team' } });
     const override = await prisma.adminOverride.create({ data: { fact: AdminOverrideFact.PARTICIPANT_NAME, participantId: participantIds[0], kind: AdminOverrideKind.CORRECTION, enteredByUserId: admin.id, enteredAt: new Date('2026-10-01T12:00:00.000Z'), note: 'The club\'s own name.' }, select: { id: true } });
     const findings = { checkEventParticipantsOfProvider: jest.fn(async () => undefined), raiseOfProvider: jest.fn(async (..._input: unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (..._input: unknown[]) => 0), raiseOverrideFlags: jest.fn(async (..._input: unknown[]) => undefined), resolveOfClosedOverrides: jest.fn(async (..._input: unknown[]) => 0) };
 
     await persistence(findings).persistSeasonTeams([feedTeam('1', 'AFC', 'EAST')], { sportLeagueSeasonId: seasonId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, playing: EVERY_TEAM_PLAYING });
 
-    await expect(prisma.participant.findUniqueOrThrow({ where: { id: participantIds[0] }, select: { name: true } })).resolves.toEqual({ name: 'Corrected Team' });
+    await expect(prisma.sportLeagueParticipant.findUniqueOrThrow({ where: { id: participantIds[0] }, select: { name: true } })).resolves.toEqual({ name: 'Corrected Team' });
     await expect(prisma.adminOverride.findUniqueOrThrow({ where: { id: override.id }, select: { status: true, heldFeedValue: true } })).resolves.toEqual({ status: 'OPEN', heldFeedValue: { name: 'Team 1', firstName: null, lastName: null } });
     expect(findings.raiseOverrideFlags).toHaveBeenCalledWith(expect.objectContaining({ sportEventId: null, flags: [expect.objectContaining({ overrideId: override.id })] }));
   });
@@ -598,13 +598,13 @@ describe('the events sync writes the league\'s teams as its Season\'s team list,
     const prisma = getPrisma();
     const { seasonId, participantIds } = await conferenceLeague(1);
     const admin = (await createTestUser({ isRootAdmin: true })).user;
-    await prisma.participant.update({ where: { id: participantIds[0] }, data: { name: 'Corrected Team' } });
+    await prisma.sportLeagueParticipant.update({ where: { id: participantIds[0] }, data: { name: 'Corrected Team' } });
     await prisma.adminOverride.create({ data: { fact: AdminOverrideFact.PARTICIPANT_NAME, participantId: participantIds[0], kind: AdminOverrideKind.CORRECTION, enteredByUserId: admin.id, enteredAt: new Date('2026-10-01T12:00:00.000Z'), note: 'The club\'s own name.', status: 'CLOSED', closeReason: 'RELEASED_BY_ADMIN', closedByUserId: admin.id, closedAt: new Date('2026-10-02T12:00:00.000Z'), closedValue: { name: 'Corrected Team', firstName: null, lastName: null } } });
     const findings = { checkEventParticipantsOfProvider: jest.fn(async () => undefined), raiseOfProvider: jest.fn(async (..._input: unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (..._input: unknown[]) => 0), raiseOverrideFlags: jest.fn(async (..._input: unknown[]) => undefined), resolveOfClosedOverrides: jest.fn(async (..._input: unknown[]) => 0) };
 
     await persistence(findings).persistSeasonTeams([feedTeam('1', 'AFC', 'EAST')], { sportLeagueSeasonId: seasonId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, playing: EVERY_TEAM_PLAYING });
 
-    await expect(prisma.participant.findUniqueOrThrow({ where: { id: participantIds[0] }, select: { name: true } })).resolves.toEqual({ name: 'Team 1' });
+    await expect(prisma.sportLeagueParticipant.findUniqueOrThrow({ where: { id: participantIds[0] }, select: { name: true } })).resolves.toEqual({ name: 'Team 1' });
     expect(findings.raiseOverrideFlags).not.toHaveBeenCalledWith(expect.objectContaining({ flags: expect.arrayContaining([expect.anything()]) }));
   });
 
@@ -631,7 +631,7 @@ describe('the events sync writes the league\'s teams as its Season\'s team list,
 
     await expect(persistence().persistSeasonTeams([feedTeam('9', 'AFC')], { sportLeagueSeasonId: currentSeasonId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, playing: EVERY_TEAM_PLAYING })).resolves.toMatchObject({ summary: { created: 0 }, rows: createdRows(0) });
 
-    expect(await prisma.participant.count({ where: { sportLeagueId: league.id } })).toBe(0);
+    expect(await prisma.sportLeagueParticipant.count({ where: { sportLeagueId: league.id } })).toBe(0);
     expect(await rowsOf(currentSeasonId)).toEqual([]);
   });
 

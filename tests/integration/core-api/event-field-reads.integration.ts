@@ -78,7 +78,7 @@ async function golfEvent() {
   const event = await createSlottedEvent(prisma, { ...edition, name: `Field Reads Open ${randomUUID().slice(0, 6)}`, status: SportEventStatus.DRAFT, slots: [{ startsAt: new Date('2026-05-07T12:00:00.000Z') }] });
   const [round1, round2] = await createEventRounds(prisma, event.id, 2);
   const golfer = async (name: string, seedNumber: number | null, affiliated: boolean) => {
-    const participant = await prisma.participant.create({
+    const participant = await prisma.sportLeagueParticipant.create({
       data: {
         // On the event's sport league's roster, or a participant of another league of the sport.
         sportLeagueId: affiliated ? sportLeagueId : await participantLeagueId(prisma, sport.id),
@@ -105,7 +105,7 @@ async function eventWithField(sport: Sport, names: readonly string[]) {
   const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { sport })), name: `Field Reads ${sport} ${randomUUID().slice(0, 6)}`, status: SportEventStatus.DRAFT, slots: [{ startsAt: new Date('2026-05-07T12:00:00.000Z') }] });
   const field = [];
   for (const name of names) {
-    const participant = await prisma.participant.create({
+    const participant = await prisma.sportLeagueParticipant.create({
       data: { sportLeagueId: await participantLeagueId(prisma, sportRow.id), name: `${name} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM', status: 'ACTIVE' },
     });
     field.push(await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id } }));
@@ -130,7 +130,7 @@ describe('An event\'s field', () => {
       // In the field's query, whether a tiered or budget template lists each of its event's slots,
       // which decides the slot whose set prices the field (#2044).
       ['SELECT contest_config_template_slots', 1],
-      ['SELECT participants', 1],
+      ['SELECT sport_league_participants', 1],
       ['SELECT sport_event_participant_standings', 1],
       ['SELECT sport_event_participants', 1],
       // The golfers' rounds: their side results in the rounds' FIELD Games (#2008), with each Game.
@@ -277,12 +277,12 @@ describe('An event\'s field', () => {
     const prisma = getPrisma();
     const key = () => integrationAdapters().sportEvents.findFieldKey(event.id);
     const before = expectDefined(await key());
-    const beaVersion = (await prisma.participant.findUniqueOrThrow({ where: { id: bea.participantId }, select: { version: true } })).version;
-    const calVersion = (await prisma.participant.findUniqueOrThrow({ where: { id: cal.participantId }, select: { version: true } })).version;
+    const beaVersion = (await prisma.sportLeagueParticipant.findUniqueOrThrow({ where: { id: bea.participantId }, select: { version: true } })).version;
+    const calVersion = (await prisma.sportLeagueParticipant.findUniqueOrThrow({ where: { id: cal.participantId }, select: { version: true } })).version;
 
     // Bea leaves through the field's writer; Cal's own version rises by Bea's, so their sum is what it was.
     await viaRootAdminWriteRoute(() => createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache, integrationSyncFindings(), testDomainEvents()).removeParticipant(event.id, bea.id));
-    await prisma.participant.update({ where: { id: cal.participantId }, data: { version: calVersion + beaVersion } });
+    await prisma.sportLeagueParticipant.update({ where: { id: cal.participantId }, data: { version: calVersion + beaVersion } });
     const after = expectDefined(await key());
 
     expect(after.participantVersions).toBe(before.participantVersions);
@@ -292,7 +292,7 @@ describe('An event\'s field', () => {
   it('keys a poll on one statement whatever the field\'s size: the same one for a field of 2 and of 20, adding the participants\' versions (#3688)', async () => {
     const keyStatements = async (size: number) => {
       const { event, field } = await eventWithField(Sport.GOLF, Array.from({ length: size }, (_, index) => `Golfer ${index + 1}`));
-      await getPrisma().participant.update({ where: { id: field[0].participantId }, data: { version: 3 } });
+      await getPrisma().sportLeagueParticipant.update({ where: { id: field[0].participantId }, data: { version: 3 } });
       const { result, statements } = await recordStatements(() => integrationAdapters().sportEvents.findFieldKey(event.id));
       return { key: result, statements: statementCounts(statements) };
     };

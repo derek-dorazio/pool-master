@@ -39,7 +39,7 @@ import {
   type AdminOverrideSyncEffect,
   type WeekPollAsk,
 } from '@poolmaster/shared/domain';
-import type { AdminOverrideRepository, ParticipantProviderMappingRepository, PollRankReader, PollRankWriter, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, SportLeagueParticipantProviderMappingRepository, PollRankReader, PollRankWriter, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import { decideAutoWrite, type AdminOverrideFlagRaise, type AutoWriteDecision } from '../admin-overrides/decide-auto-write';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type WeekPollRank } from '../admin-overrides/fact-policies';
 import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
@@ -56,7 +56,7 @@ interface WeekPollSyncOptions {
   /** The root admins' poll fills (#3898): which weeks hold one, before the unit of work, and each standing one under the Season's lock in it. */
   overrides: Pick<AdminOverrideRepository, 'standingOverridesOn' | 'standingOverridesToWrite'>;
   schedule: Pick<ProviderSeasonScheduleReader, 'listWeekPolls'>;
-  mappings: Pick<ParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
+  mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
   writer: PollRankWriter;
   findings: Pick<ProviderSyncFindingService, 'raiseOfProvider' | 'resolveSlotsOfProvider' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
   /** The week's tiebreaker games, derived again in the same unit of work (#3111) once its poll is stored or found missing. */

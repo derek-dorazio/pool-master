@@ -43,7 +43,7 @@ export async function draftGolfEvent(admin: TestUserResult, { slotted = true, sy
     : await eventOnNoSlot(prisma, { ...edition, name, startDate: startsAt, status: SportEventStatus.DRAFT });
   if (synced) await mapEventToProvider(prisma, event.id, { providerCode: ProviderCode.BALLDONTLIE, externalId: `refusal-${randomUUID()}` });
   const seasonSlotId = slotted ? (await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } })).sportLeagueSeasonCompetitionSlotId : null;
-  const golfer = await prisma.participant.create({ data: { sportLeagueId: await participantLeagueIdForSport(prisma, Sport.GOLF), participantType: ParticipantType.INDIVIDUAL, name: 'Refusal Golfer' }, select: { id: true } });
+  const golfer = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: await participantLeagueIdForSport(prisma, Sport.GOLF), participantType: ParticipantType.INDIVIDUAL, name: 'Refusal Golfer' }, select: { id: true } });
   const entry = await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: golfer.id, ranking: 1, seedNumber: 1 }, select: { id: true } });
   const slotRoute = (path: string) => `/api/v1/events/${event.id}/slots/${seasonSlotId ?? randomUUID()}/${path}`;
   if (slotted) {

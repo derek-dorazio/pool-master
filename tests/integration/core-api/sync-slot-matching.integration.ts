@@ -927,8 +927,8 @@ async function placeSeeds(sportLeagueId: string, feedIds: readonly string[], sea
     select: { id: true },
   });
   for (const [index, externalId] of feedIds.entries()) {
-    const team = await prisma.participant.create({ data: { sportLeagueId, name: `Seed ${externalId}`, participantType: 'TEAM' } });
-    await prisma.participantProviderMapping.create({ data: { participantId: team.id, sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId } });
+    const team = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId, name: `Seed ${externalId}`, participantType: 'TEAM' } });
+    await prisma.sportLeagueParticipantProviderMapping.create({ data: { participantId: team.id, sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId } });
     await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: team.id, seedNumber: index + 1 } });
   }
 }
@@ -1003,8 +1003,8 @@ describe('The events sync asks for each week\'s poll (#2165)', () => {
       await runSync(pollSync(LATE), league.id);
       const teams = [];
       for (let index = 1; index <= 25; index += 1) {
-        const team = await prisma.participant.create({ data: { sportLeagueId: league.id, name: `Ranked ${String(index)}`, participantType: 'TEAM' } });
-        await prisma.participantProviderMapping.create({ data: { participantId: team.id, sportLeagueId: league.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: `t${String(index)}` } });
+        const team = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: league.id, name: `Ranked ${String(index)}`, participantType: 'TEAM' } });
+        await prisma.sportLeagueParticipantProviderMapping.create({ data: { participantId: team.id, sportLeagueId: league.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: `t${String(index)}` } });
         teams.push(team.id);
       }
       // A second game, between the poll's first two teams and earlier than the unranked one: the week's only ranked game.
@@ -1091,7 +1091,7 @@ describe('The events sync asks for each week\'s poll (#2165)', () => {
       const { league, slotIdOf } = await footballLeague([{ place: WEEK_1, weekNumber: 1 }]);
       const admin = await createTestUser({ isRootAdmin: true });
       const url = `/api/v1/events/season-slots/${expectDefined(slotIdOf(WEEK_1))}/poll`;
-      const team = await getPrisma().participant.create({ data: { sportLeagueId: league.id, name: 'Unpolled', participantType: 'TEAM' } });
+      const team = await getPrisma().sportLeagueParticipant.create({ data: { sportLeagueId: league.id, name: 'Unpolled', participantType: 'TEAM' } });
 
       const preview = await getApp().inject({ method: 'GET', url, headers: withoutJsonBodyHeaders(admin.headers) });
       const entry = await getApp().inject({ method: 'PUT', url, headers: admin.headers, payload: { ranks: [{ participantId: team.id, rank: 1 }], note: 'No poll here.' } });
@@ -1113,7 +1113,7 @@ describe('The events sync asks for each week\'s poll (#2165)', () => {
 
     it('accepts teams the poll ties sharing a rank, so 26 teams rank 1 to 25', async () => {
       const week = await missingPoll();
-      const extra = await getPrisma().participant.create({ data: { sportLeagueId: week.league.id, name: 'Tied 25', participantType: 'TEAM' } });
+      const extra = await getPrisma().sportLeagueParticipant.create({ data: { sportLeagueId: week.league.id, name: 'Tied 25', participantType: 'TEAM' } });
 
       const entered = await week.enter({ ranks: [...week.ranks, { participantId: extra.id, rank: 25 }] });
 
@@ -1718,8 +1718,8 @@ describe('The events sync places only a conference\'s teams in its conference\'s
       const conference = await prisma.sportLeagueConference.create({ data: { sportLeagueId, code, name: `${code} name`, description: `The ${code}, a test conference.`, displayOrder: index + 1 } });
       await prisma.sportLeagueCompetition.update({ where: { sportLeagueId_code: { sportLeagueId, code: `${code}_TOURNAMENT` } }, data: { conferenceId: conference.id } });
       for (const externalId of teamsOf[code]) {
-        const team = await prisma.participant.create({ data: { sportLeagueId, name: `Team ${externalId}`, participantType: 'TEAM' } });
-        await prisma.participantProviderMapping.create({ data: { participantId: team.id, sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId } });
+        const team = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId, name: `Team ${externalId}`, participantType: 'TEAM' } });
+        await prisma.sportLeagueParticipantProviderMapping.create({ data: { participantId: team.id, sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId } });
         await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId, sportLeagueSeasonId: fixture.seasonId, participantId: team.id, conferenceId: conference.id } });
       }
     }
@@ -1758,7 +1758,7 @@ describe('The events sync places only a conference\'s teams in its conference\'s
     // The conference's teams are seated on each tournament's event, as a root admin seats them.
     for (const [key, feedIds] of [['ACC', ['duke', 'unc']], ['SEC', ['auburn', 'florida']]] as const) {
       const event = await getPrisma().sportEvent.findFirstOrThrow({ where: { sportLeagueId: league.id, slots: { some: { sportLeagueSeasonCompetitionSlotId: slotIds.get(key) } } }, select: { id: true } });
-      const teams = await getPrisma().participantProviderMapping.findMany({ where: { sportLeagueId: league.id, externalId: { in: [...feedIds] } }, select: { participantId: true } });
+      const teams = await getPrisma().sportLeagueParticipantProviderMapping.findMany({ where: { sportLeagueId: league.id, externalId: { in: [...feedIds] } }, select: { participantId: true } });
       await getPrisma().sportEventParticipant.createMany({ data: teams.map((team, index) => ({ sportEventId: event.id, participantId: team.participantId, seedNumber: index + 1 })) });
     }
     await runSync(sync, league.id);
@@ -1800,8 +1800,8 @@ describe('The events sync places only a conference\'s teams in its conference\'s
     expect(await missing()).toEqual([{ severity: ProviderSyncFindingSeverity.WARNING, seasonSlotId: slotIds.get('SEC'), providerValue: null, providerValueName: null, status: ProviderSyncFindingStatus.OPEN }]);
 
     const conference = await prisma.sportLeagueConference.findFirstOrThrow({ where: { sportLeagueId: league.id, code: 'SEC' } });
-    const team = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Team auburn', participantType: 'TEAM' } });
-    await prisma.participantProviderMapping.create({ data: { participantId: team.id, sportLeagueId: league.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: 'auburn' } });
+    const team = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: league.id, name: 'Team auburn', participantType: 'TEAM' } });
+    await prisma.sportLeagueParticipantProviderMapping.create({ data: { participantId: team.id, sportLeagueId: league.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: 'auburn' } });
     await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, participantId: team.id, conferenceId: conference.id } });
     await runSync(sync, league.id);
 
@@ -1812,7 +1812,7 @@ describe('The events sync places only a conference\'s teams in its conference\'s
   async function seat(sportLeagueId: string, slotIds: Map<string, string>, teamsOf: ReadonlyArray<readonly ['ACC' | 'SEC', readonly string[]]>) {
     for (const [key, feedIds] of teamsOf) {
       const event = await getPrisma().sportEvent.findFirstOrThrow({ where: { sportLeagueId, slots: { some: { sportLeagueSeasonCompetitionSlotId: slotIds.get(key) } } }, select: { id: true } });
-      const teams = await getPrisma().participantProviderMapping.findMany({ where: { sportLeagueId, externalId: { in: [...feedIds] } }, select: { participantId: true } });
+      const teams = await getPrisma().sportLeagueParticipantProviderMapping.findMany({ where: { sportLeagueId, externalId: { in: [...feedIds] } }, select: { participantId: true } });
       await getPrisma().sportEventParticipant.createMany({ data: teams.map((team, index) => ({ sportEventId: event.id, participantId: team.participantId, seedNumber: index + 1 })) });
     }
   }
@@ -2064,8 +2064,8 @@ describe('The events sync places a series playoffs\' games by the bracket match 
     // The Season's teams, each in its conference: the teams a root admin can seat (#2053).
     const conference = await prisma.sportLeagueConference.create({ data: { sportLeagueId, code: 'ALL', name: 'All teams', description: 'Every team of the test league.', displayOrder: 1 } });
     for (const externalId of teams) {
-      const team = await prisma.participant.create({ data: { sportLeagueId, name: `Team ${externalId}`, participantType: 'TEAM' } });
-      await prisma.participantProviderMapping.create({ data: { participantId: team.id, sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId } });
+      const team = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId, name: `Team ${externalId}`, participantType: 'TEAM' } });
+      await prisma.sportLeagueParticipantProviderMapping.create({ data: { participantId: team.id, sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId } });
       const seasonTeam = await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId, sportLeagueSeasonId: fixture.seasonId, participantId: team.id, conferenceId: conference.id } });
       participantOf.set(externalId, team.id);
       seasonTeamOf.set(externalId, seasonTeam.id);
@@ -2548,7 +2548,7 @@ describe('the sync jobs run twice over the same feed', () => {
       await expect(getPrisma().sportEventRoundMatchGame.count({ where: { sportEventId } })).resolves.toBe(2);
       await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.VALUE_SYNCED_FIELD, sportEventId } })).resolves.toBe(1);
 
-      await expectSecondRunWritesNothing(() => run(sportEventId, jobId, 2), { addsOnly: SYNC_RUN_PER_TRY, ignoreColumns: { participant_provider_mappings: LAST_LISTED } });
+      await expectSecondRunWritesNothing(() => run(sportEventId, jobId, 2), { addsOnly: SYNC_RUN_PER_TRY, ignoreColumns: { sport_league_participant_provider_mappings: LAST_LISTED } });
     });
 
     it('stores the newer games when the event syncs again before the tiers and prices job runs: each sync writes its own games, none wait in a job', async () => {

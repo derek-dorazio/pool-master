@@ -51,7 +51,7 @@ async function draftEvent({ teams, rounds }: { teams: number; rounds: number }) 
     status: SportEventStatus.DRAFT,
     isTestData: true,
   });
-  const participants = await Promise.all(Array.from({ length: teams }, (_, index) => prisma.participant.create({
+  const participants = await Promise.all(Array.from({ length: teams }, (_, index) => prisma.sportLeagueParticipant.create({
     data: { sportLeagueId: sportLeague.id, name: `Team ${index + 1}`, participantType: 'TEAM' },
   })));
   await prisma.sportEventParticipant.createMany({ data: participants.map((participant) => ({ sportEventId: event.id, participantId: participant.id })) });

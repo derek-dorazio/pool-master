@@ -3737,6 +3737,150 @@
       "key": "useEventParticipantStatusMovesQuery",
       "now": 0,
       "reason": "retired by #3894"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ParticipantRepository",
+      "now": 0,
+      "reason": "retired by #3475"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PrismaParticipantRepository",
+      "now": 0,
+      "reason": "retired by #3475"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ParticipantDto",
+      "now": 0,
+      "reason": "retired by #3475"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ParticipantDtoSchema",
+      "now": 0,
+      "reason": "retired by #3475"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ParticipantResponseSchema",
+      "now": 0,
+      "reason": "retired by #3475"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ParticipantResponse",
+      "now": 0,
+      "reason": "retired by #3475"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ParticipantListResponse",
+      "now": 0,
+      "reason": "retired by #3475"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ParticipantListResponseSchema",
+      "now": 0,
+      "reason": "retired by #3475"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "mapParticipantToDto",
+      "now": 0,
+      "reason": "retired by #3475"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "mapToParticipant",
+      "now": 0,
+      "reason": "retired by #3475"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ParticipantProviderMapping",
+      "now": 0,
+      "reason": "retired by #3475"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "participantProviderMapping",
+      "now": 0,
+      "reason": "retired by #3475"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "participant_provider_mappings",
+      "now": 0,
+      "reason": "retired by #3475"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ParticipantProviderMappingRepository",
+      "now": 0,
+      "reason": "retired by #3475"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PrismaParticipantProviderMappingRepository",
+      "now": 0,
+      "reason": "retired by #3475"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ParticipantProviderMappingDto",
+      "now": 0,
+      "reason": "retired by #3475"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ParticipantProviderMappingDtoSchema",
+      "now": 0,
+      "reason": "retired by #3475"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ParticipantProviderMappingListResponse",
+      "now": 0,
+      "reason": "retired by #3475"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ParticipantProviderMappingListResponseSchema",
+      "now": 0,
+      "reason": "retired by #3475"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "mapParticipantProviderMappingToDto",
+      "now": 0,
+      "reason": "retired by #3475"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SportLeagueSeasonParticipantTeam",
+      "now": 0,
+      "reason": "retired by #3476"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "sportLeagueSeasonParticipantTeam",
+      "now": 0,
+      "reason": "retired by #3476"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "sport_league_season_participant_teams",
+      "now": 0,
+      "reason": "retired by #3476"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SPORT_LEAGUE_SEASON_PARTICIPANT_TEAM",
+      "now": 0,
+      "reason": "retired by #3476"
     }
   ]
 }

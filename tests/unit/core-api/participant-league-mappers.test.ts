@@ -9,8 +9,8 @@ import { buildInvitation, buildMembership, buildParticipant, buildUser } from '.
 import { mapContestEntryPickRowToDomain, type ContestEntryPickRow } from '../../../packages/core-api/src/mappers/contest-entry-picks.mapper';
 import { mapLeagueInvitationListToDto, mapLeagueInvitationToDto, mapLeagueMembershipToDto } from '../../../packages/core-api/src/mappers/leagues-extra.mapper';
 import {
-  mapParticipantProviderMappingToDto,
-  mapParticipantToDto,
+  mapSportLeagueParticipantProviderMappingToDto,
+  mapSportLeagueParticipantToDto,
 } from '../../../packages/core-api/src/mappers/participants.mapper';
 import { mapSportEventParticipantToDto } from '../../../packages/core-api/src/mappers/sport-event-participants.mapper';
 import type { SportEventParticipantView } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
@@ -23,14 +23,14 @@ const scottie = buildParticipant({ id: 'p-scheffler', name: 'Scottie Scheffler',
 
 describe('participant mappers', () => {
   it('maps a participant with its dates as ISO strings and no injury status, which is retired', () => {
-    const dto = mapParticipantToDto(scottie);
+    const dto = mapSportLeagueParticipantToDto(scottie);
 
     expect(dto).toMatchObject({ id: 'p-scheffler', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-02-01T00:00:00.000Z' });
     expect(dto).not.toHaveProperty('injuryStatus');
   });
 
   it('shows a provider mapping with its sport league, participant type, provider row and name, raw feed id and when it was made', () => {
-    expect(mapParticipantProviderMappingToDto({
+    expect(mapSportLeagueParticipantProviderMappingToDto({
       id: 'm-1', participantId: 'p-scheffler', sportLeagueId: 'league-pga', participantType: 'INDIVIDUAL',
       providerId: 'provider-row-1', providerName: 'BALLDONTLIE', externalId: '46046', mappedAt: created, createdAt: created, updatedAt: created,
     })).toEqual({

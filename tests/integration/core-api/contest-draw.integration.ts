@@ -100,7 +100,7 @@ async function seedRandomDrawContest(startDate = new Date('2030-01-01T12:00:00.0
   const sportEvent = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: `Draw Event ${suffix}`, status: 'SCHEDULED', slots: [{ startsAt: startDate }] });
   const fieldIds: string[] = [];
   for (let index = 0; index < 4; index += 1) {
-    const participant = await prisma.participant.create({
+    const participant = await prisma.sportLeagueParticipant.create({
       data: { sportLeagueId: await participantLeagueId(prisma, sport.id), name: `Draw Golfer ${index} ${suffix}`, participantType: ParticipantType.INDIVIDUAL  },
     });
     const row = await prisma.sportEventParticipant.create({

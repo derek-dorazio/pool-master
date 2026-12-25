@@ -151,9 +151,9 @@ async function cleanupMockProviderImportData(): Promise<void> {
   await prisma.providerSyncRun.deleteMany({ where: { sportEvent: MOCK_FEED_EVENTS } });
   await prisma.sportEvent.deleteMany({ where: MOCK_FEED_EVENTS });
   if (participantIds.length > 0) {
-    await prisma.participantProviderMapping.deleteMany({ where: { participantId: { in: participantIds } } });
+    await prisma.sportLeagueParticipantProviderMapping.deleteMany({ where: { participantId: { in: participantIds } } });
     // One still on another suite's field stays.
-    await prisma.participant.deleteMany({ where: { id: { in: participantIds }, sportEventParticipants: { none: {} } } });
+    await prisma.sportLeagueParticipant.deleteMany({ where: { id: { in: participantIds }, sportEventParticipants: { none: {} } } });
   }
   importedParticipantExternalIds = [];
 }
@@ -295,7 +295,7 @@ async function findEventParticipantByExternalIds(input: {
     where: providerEventWhere(input.providerCode, input.eventExternalId),
   });
   // A feed id names one participant per sport league (#1853): the one in the event's league.
-  const participantMapping = await prisma.participantProviderMapping.findUniqueOrThrow({
+  const participantMapping = await prisma.sportLeagueParticipantProviderMapping.findUniqueOrThrow({
     where: {
       providerId_externalId_sportLeagueId_participantType: {
         providerId: BALLDONTLIE_TEST_PROVIDER_ID,
@@ -655,7 +655,7 @@ describe('mock contest feed provider event-first verification', () => {
       sportEventParticipantsPersisted: detail?.participants.length,
     });
 
-    const participantMappings = await prisma.participantProviderMapping.findMany({
+    const participantMappings = await prisma.sportLeagueParticipantProviderMapping.findMany({
       where: {
         providerId: BALLDONTLIE_TEST_PROVIDER_ID,
         externalId: {

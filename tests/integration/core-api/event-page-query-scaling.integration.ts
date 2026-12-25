@@ -78,7 +78,7 @@ async function seedPage(offers: number, displayOrder: number, first = 0) {
   const event = await createEventOnSlots(prisma, { ...edition, name: `Scaling Weekend ${suffix}`, status: SportEventStatus.SCHEDULED, seasonSlotIds: [seasonSlotId], rounds: 1 });
   const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } } });
   const team = async (side: string) => {
-    const participant = await prisma.participant.create({
+    const participant = await prisma.sportLeagueParticipant.create({
       data: { sportLeagueId: await participantLeagueId(prisma, football.id), name: `${side} ${suffix}`, participantType: 'TEAM' },
     });
     return prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id } });

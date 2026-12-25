@@ -51,7 +51,7 @@ export async function seedSquaresContest(): Promise<SquaresFixture> {
   });
   const sportEvent = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { sport: Sport.FOOTBALL })), name: `Squares Event ${suffix}`, status: 'SCHEDULED', slots: [{ startsAt: SQUARES_KICKOFF }], rounds: 1 });
   const [home, away] = await Promise.all(['Home', 'Away'].map(async (side) => {
-    const participant = await prisma.participant.create({
+    const participant = await prisma.sportLeagueParticipant.create({
       data: { sportLeagueId: await participantLeagueId(prisma, sport.id), name: `Squares ${side} ${suffix}`, participantType: ParticipantType.TEAM  },
     });
     return prisma.sportEventParticipant.create({ data: { sportEventId: sportEvent.id, participantId: participant.id } });

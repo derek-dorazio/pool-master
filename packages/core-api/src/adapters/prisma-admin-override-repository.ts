@@ -134,7 +134,7 @@ const LISTED_PARTICIPANT_SELECT = {
   sportLeagueId: true,
   name: true,
   sportLeague: LISTED_SPORT_LEAGUE_SELECT,
-} as const satisfies Prisma.ParticipantSelect;
+} as const satisfies Prisma.SportLeagueParticipantSelect;
 
 /** A Game's event, as the list of every standing override reads it. */
 const LISTED_GAME_SELECT = {
@@ -434,7 +434,7 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
       eventIds.length === 0 ? [] : this.prisma.sportEvent.findMany({ where: { id: { in: eventIds } }, select: EVENT_NAME_SELECT }),
       seasonIds.length === 0 ? [] : this.prisma.sportLeagueSeason.findMany({ where: { id: { in: seasonIds } }, select: { id: true, name: true } }),
       slotIds.length === 0 ? [] : this.prisma.sportLeagueSeasonCompetitionSlot.findMany({ where: { id: { in: slotIds } }, select: { id: true, ...LISTED_SLOT_NAME_SELECT } }),
-      participantIds.length === 0 ? [] : this.prisma.participant.findMany({ where: { id: { in: participantIds } }, select: { id: true, name: true } }),
+      participantIds.length === 0 ? [] : this.prisma.sportLeagueParticipant.findMany({ where: { id: { in: participantIds } }, select: { id: true, name: true } }),
     ]);
     const eventNames = await eventNamesOf(this.prisma, events);
     const names: PlaceNames = {

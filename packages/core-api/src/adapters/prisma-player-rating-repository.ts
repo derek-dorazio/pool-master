@@ -52,7 +52,7 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
   }
 
   async findRosterRows(sportLeagueSeasonId: string): Promise<RatingRosterRow[]> {
-    const rows = await this.prisma.sportLeagueSeasonParticipantTeam.findMany({
+    const rows = await this.prisma.sportLeagueSeasonTeamRosterPlayer.findMany({
       // Only a player a field picks is rated: the roster holds the others too (#3715).
       where: { sportLeagueSeasonId, position: { isFieldEligible: true } },
       select: {
@@ -196,7 +196,7 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
     // statements grouped by rating would otherwise take them in rating order and deadlock with it.
     await this.prisma.$transaction([this.locks.rosterRows(input.writes.map((write) => write.rosterRowId)), ...[...idsByRating].map(([rating, ids]) =>
       // poolmaster-allow-query-in-loop: one statement per distinct rating, in one transaction (waits on #2837)
-      this.prisma.sportLeagueSeasonParticipantTeam.updateMany({
+      this.prisma.sportLeagueSeasonTeamRosterPlayer.updateMany({
         where: { id: { in: ids } },
         data: { rating, ratingAsOfSeasonSlotId: input.ratingAsOfSeasonSlotId, ratedAt: input.ratedAt },
       }))].concat(input.jobs.length === 0 ? [] : [backgroundJobsInsert(this.prisma, input.jobs)]));
@@ -204,7 +204,7 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
 
   async findFieldRatings(sportEventId: string, participantIds: readonly string[]): Promise<Map<string, number>> {
     if (participantIds.length === 0) return new Map();
-    const rows = await this.prisma.sportLeagueSeasonParticipantTeam.findMany({
+    const rows = await this.prisma.sportLeagueSeasonTeamRosterPlayer.findMany({
       where: { participantId: { in: [...participantIds] }, rating: { not: null }, season: { sportEvents: { some: { id: sportEventId } } } },
       select: { participantId: true, rating: true },
     });

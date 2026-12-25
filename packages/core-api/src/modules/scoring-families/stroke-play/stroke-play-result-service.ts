@@ -56,7 +56,7 @@ import type {
   FieldSideWrite,
   FieldStanding,
   FieldStandingWrite,
-  ParticipantProviderMappingRepository,
+  SportLeagueParticipantProviderMappingRepository,
   SportEventParticipantRepository,
   SportEventRepository,
   SportEventRoundRepository,
@@ -130,7 +130,7 @@ export interface StrokePlayResultServiceDeps {
   events: Pick<SportEventRepository, 'findById'>;
   rounds: SportEventRoundRepository;
   field: SportEventParticipantRepository;
-  mappings: ParticipantProviderMappingRepository;
+  mappings: SportLeagueParticipantProviderMappingRepository;
   fieldGames: FieldGameRepository;
   /** The standing overrides of the rounds a feed write meets (#3284): read once per write. */
   overrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;

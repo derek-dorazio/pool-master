@@ -32,7 +32,7 @@ import type {
   GamePlayerStatRepository,
   LeagueMembershipRepository,
   LeagueRepository,
-  ParticipantRepository,
+  SportLeagueParticipantRepository,
   PollRankReader,
   SportEventParticipantRepository,
   SportEventRepository,
@@ -60,7 +60,7 @@ export interface ContestPorts {
   readonly gamePlayerStats: GamePlayerStatRepository;
   readonly leagueMemberships: LeagueMembershipRepository;
   readonly leagues: LeagueRepository;
-  readonly participants: ParticipantRepository;
+  readonly participants: SportLeagueParticipantRepository;
   readonly pollRanks: PollRankReader;
   readonly sportEventParticipants: SportEventParticipantRepository;
   readonly sportEventRoundMatches: SportEventRoundMatchRepository;

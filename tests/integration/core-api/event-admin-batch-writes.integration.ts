@@ -11,7 +11,7 @@ import {
   SportEventStatus,
   ValuationSource, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import {
-  PrismaParticipantRepository,
+  PrismaSportLeagueParticipantRepository,
   PrismaSportEventRoundMatchRepository,
   PrismaFieldGameRepository,
   PrismaSportEventParticipantRepository,
@@ -66,7 +66,7 @@ async function golfEvent(rounds = 1) {
 /** `count` new participants of the sport league, not on any field. */
 async function participants(sportLeagueId: string, count: number) {
   const prisma = getPrisma();
-  return Promise.all(Array.from({ length: count }, (_, index) => prisma.participant.create({
+  return Promise.all(Array.from({ length: count }, (_, index) => prisma.sportLeagueParticipant.create({
     data: { sportLeagueId, name: `Golfer ${index + 1} ${randomUUID().slice(0, 6)}`, participantType: 'INDIVIDUAL', status: 'ACTIVE' },
   })));
 }
@@ -267,13 +267,13 @@ describe('Uploading a sport league\'s rankings (#1252)', () => {
     const golfers = await participants(sportLeagueId, 5);
     const [kept, alsoKept, moved, newlyRanked, dropped] = golfers.map((golfer) => expectDefined(golfer));
     const prisma = getPrisma();
-    await prisma.participant.update({ where: { id: kept.id }, data: { ranking: 1 } });
-    await prisma.participant.update({ where: { id: alsoKept.id }, data: { ranking: 2 } });
-    await prisma.participant.update({ where: { id: moved.id }, data: { ranking: 9 } });
-    await prisma.participant.update({ where: { id: dropped.id }, data: { ranking: 4 } });
-    const before = new Map((await prisma.participant.findMany({ where: { id: { in: [kept.id, alsoKept.id] } } })).map((row) => [row.id, row.updatedAt]));
+    await prisma.sportLeagueParticipant.update({ where: { id: kept.id }, data: { ranking: 1 } });
+    await prisma.sportLeagueParticipant.update({ where: { id: alsoKept.id }, data: { ranking: 2 } });
+    await prisma.sportLeagueParticipant.update({ where: { id: moved.id }, data: { ranking: 9 } });
+    await prisma.sportLeagueParticipant.update({ where: { id: dropped.id }, data: { ranking: 4 } });
+    const before = new Map((await prisma.sportLeagueParticipant.findMany({ where: { id: { in: [kept.id, alsoKept.id] } } })).map((row) => [row.id, row.updatedAt]));
 
-    const { statements } = await recordStatements(() => new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).updateRankings(sportLeagueId, [
+    const { statements } = await recordStatements(() => new PrismaSportLeagueParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).updateRankings(sportLeagueId, [
       { participantId: kept.id, ranking: 1 },
       { participantId: alsoKept.id, ranking: 2 },
       { participantId: moved.id, ranking: 3 },
@@ -282,27 +282,27 @@ describe('Uploading a sport league\'s rankings (#1252)', () => {
     ]));
 
     // The tied 3s share one update; the dropped ranking is the other.
-    expectCountsWithin(statementCounts(statements), [['SELECT participants', 1], ['UPDATE participants', 2]]);
-    const rows = new Map((await prisma.participant.findMany({ where: { id: { in: golfers.map((golfer) => golfer.id) } } })).map((row) => [row.id, row]));
+    expectCountsWithin(statementCounts(statements), [['SELECT sport_league_participants', 1], ['UPDATE sport_league_participants', 2]]);
+    const rows = new Map((await prisma.sportLeagueParticipant.findMany({ where: { id: { in: golfers.map((golfer) => golfer.id) } } })).map((row) => [row.id, row]));
     expect([kept, alsoKept, moved, newlyRanked, dropped].map((golfer) => rows.get(golfer.id)?.ranking)).toEqual([1, 2, 3, 3, null]);
     expect([kept, alsoKept].map((golfer) => rows.get(golfer.id)?.updatedAt)).toEqual([before.get(kept.id), before.get(alsoKept.id)]);
   });
 
-  it('[leaves-others] PrismaParticipantRepository.updateRankings re-ranks only the named participants of the league, leaving other leagues\' participants and the league\'s unnamed ones as they were', async () => {
+  it('[leaves-others] PrismaSportLeagueParticipantRepository.updateRankings re-ranks only the named participants of the league, leaving other leagues\' participants and the league\'s unnamed ones as they were', async () => {
     const { sport, sportLeagueId } = await golfEvent();
     const [named, unnamed] = (await participants(sportLeagueId, 2)).map((golfer) => expectDefined(golfer));
     const [elsewhere] = (await participants(await participantLeagueId(getPrisma(), sport.id), 1)).map((golfer) => expectDefined(golfer));
     const prisma = getPrisma();
-    await prisma.participant.updateMany({ where: { id: { in: [unnamed.id, elsewhere.id] } }, data: { ranking: 7 } });
+    await prisma.sportLeagueParticipant.updateMany({ where: { id: { in: [unnamed.id, elsewhere.id] } }, data: { ranking: 7 } });
 
-    await new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).updateRankings(sportLeagueId, [{ participantId: named.id, ranking: 7 }]);
+    await new PrismaSportLeagueParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).updateRankings(sportLeagueId, [{ participantId: named.id, ranking: 7 }]);
 
-    const rows = new Map((await prisma.participant.findMany({ where: { id: { in: [named.id, unnamed.id, elsewhere.id] } } })).map((row) => [row.id, row.ranking]));
+    const rows = new Map((await prisma.sportLeagueParticipant.findMany({ where: { id: { in: [named.id, unnamed.id, elsewhere.id] } } })).map((row) => [row.id, row.ranking]));
     expect([rows.get(named.id), rows.get(unnamed.id), rows.get(elsewhere.id)]).toEqual([7, 7, 7]);
   });
 
   it('writes nothing for an empty rankings save', async () => {
-    const { statements } = await recordStatements(() => new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).updateRankings(randomUUID(), []));
+    const { statements } = await recordStatements(() => new PrismaSportLeagueParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).updateRankings(randomUUID(), []));
 
     expect(statementCounts(statements)).toEqual([]);
   });
@@ -311,14 +311,14 @@ describe('Uploading a sport league\'s rankings (#1252)', () => {
     const { sport, sportLeagueId } = await golfEvent();
     const [ranked] = await participants(sportLeagueId, 1);
     const [stranger] = await participants(await participantLeagueId(getPrisma(), sport.id), 1);
-    await getPrisma().participant.update({ where: { id: expectDefined(ranked).id }, data: { ranking: 5 } });
+    await getPrisma().sportLeagueParticipant.update({ where: { id: expectDefined(ranked).id }, data: { ranking: 5 } });
 
-    await expect(new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).updateRankings(sportLeagueId, [
+    await expect(new PrismaSportLeagueParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).updateRankings(sportLeagueId, [
       { participantId: expectDefined(ranked).id, ranking: 1 },
       { participantId: expectDefined(stranger).id, ranking: 2 },
     ])).rejects.toThrow(`Only 1 of the 2 participants to rank are in sport league ${sportLeagueId}.`);
 
-    const rows = await getPrisma().participant.findMany({ where: { id: { in: [expectDefined(ranked).id, expectDefined(stranger).id] } }, orderBy: { name: 'asc' } });
+    const rows = await getPrisma().sportLeagueParticipant.findMany({ where: { id: { in: [expectDefined(ranked).id, expectDefined(stranger).id] } }, orderBy: { name: 'asc' } });
     const rankingById = new Map(rows.map((row) => [row.id, row.ranking]));
     expect([rankingById.get(expectDefined(ranked).id), rankingById.get(expectDefined(stranger).id)]).toEqual([5, null]);
   });

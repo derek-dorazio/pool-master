@@ -70,7 +70,7 @@ async function seedSeasonContest(): Promise<SeasonDraw> {
   const fieldRows = new Map<string, string>();
   const seasonTeamIds: string[] = [];
   for (let index = 0; index < 3; index += 1) {
-    const participant = await prisma.participant.create({ data: { sportLeagueId: edition.sportLeagueId, name: `Season Team ${index} ${suffix}`, participantType: ParticipantType.TEAM } });
+    const participant = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: edition.sportLeagueId, name: `Season Team ${index} ${suffix}`, participantType: ParticipantType.TEAM } });
     const seasonTeamId = await seasonTeamIdOf(prisma, { ...edition, participantId: participant.id });
     seasonTeamIds.push(seasonTeamId);
     for (const event of index < 2 ? [groupStage, knockout] : [groupStage]) {

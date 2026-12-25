@@ -86,7 +86,7 @@ export async function seedSeasonOfTwoWeeks() {
     const games = [];
     for (let matchNumber = 1; matchNumber <= GAMES_PER_WEEK; matchNumber += 1) {
       const team = async (side: string) => {
-        const participant = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `${side} ${suffix} ${String(index + 1)}-${String(matchNumber)}`, participantType: 'TEAM' } });
+        const participant = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: sportLeague.id, name: `${side} ${suffix} ${String(index + 1)}-${String(matchNumber)}`, participantType: 'TEAM' } });
         return prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id } });
       };
       const [home, away] = await Promise.all([team('Home'), team('Away')]);

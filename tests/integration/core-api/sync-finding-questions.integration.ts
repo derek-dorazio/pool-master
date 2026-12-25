@@ -445,7 +445,7 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfLeagueExceptParticipa
   it('[leaves-others] resolves the league\'s open findings of the kind but those naming a participant still found, and keeps one naming no participant open while any is', async () => {
     const prisma = getPrisma();
     const league = await golfLeague();
-    const [kept, cleared] = await Promise.all(['Kept Team', 'Cleared Team'].map((name) => prisma.participant.create({ data: { sportLeagueId: league, name, participantType: 'TEAM' }, select: { id: true } })));
+    const [kept, cleared] = await Promise.all(['Kept Team', 'Cleared Team'].map((name) => prisma.sportLeagueParticipant.create({ data: { sportLeagueId: league, name, participantType: 'TEAM' }, select: { id: true } })));
     const missing = { kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, sportLeagueId: league };
 
     const { changed, statuses } = await statusesAfter([
@@ -671,7 +671,7 @@ describe('The "every subject but these" questions keep a finding naming no subje
     },
     resolveOpenOfLeagueExceptParticipants: {
       rows: async () => {
-        const participant = await getPrisma().participant.create({ data: { sportLeagueId: context.league, name: 'Named Team', participantType: 'TEAM' }, select: { id: true } });
+        const participant = await getPrisma().sportLeagueParticipant.create({ data: { sportLeagueId: context.league, name: 'Named Team', participantType: 'TEAM' }, select: { id: true } });
         return { named: labelled('named', { sportLeagueId: context.league, participantId: participant.id }), missing: labelled('missing', { sportLeagueId: context.league }) };
       },
       act: (stillFound) => repository().resolveOpenOfLeagueExceptParticipants({ kind: KIND, sportLeagueId: context.league, exceptParticipantIds: stillFound }, LATER),

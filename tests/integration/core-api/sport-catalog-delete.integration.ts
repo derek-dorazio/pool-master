@@ -40,8 +40,8 @@ afterAll(async () => {
   await prisma.contestConfigTemplate.deleteMany({ where: { id: { in: [...made.templateIds] } } });
   await prisma.cup.deleteMany({ where: { leagueId: { in: [...made.leagueIds] } } });
   await prisma.league.deleteMany({ where: { id: { in: [...made.leagueIds] } } });
-  await prisma.participantProviderMapping.deleteMany({ where: { participantId: { in: participantIds } } });
-  await prisma.participant.deleteMany({ where: { id: { in: participantIds } } });
+  await prisma.sportLeagueParticipantProviderMapping.deleteMany({ where: { participantId: { in: participantIds } } });
+  await prisma.sportLeagueParticipant.deleteMany({ where: { id: { in: participantIds } } });
   await prisma.sportLeague.deleteMany({ where: { id: { in: sportLeagueIds } } });
   await cleanupTestData();
   await teardownIntegrationTests();
@@ -63,7 +63,7 @@ async function tour(sportId: string): Promise<string> {
 }
 
 async function golfer(sportId: string): Promise<string> {
-  const row = await getPrisma().participant.create({
+  const row = await getPrisma().sportLeagueParticipant.create({
     data: { sportLeagueId: await participantLeagueId(getPrisma(), sportId), name: `Delete Scaling Golfer ${randomUUID().slice(0, 8)}`, participantType: 'INDIVIDUAL', status: 'ACTIVE' },
   });
   made.participantIds.add(row.id);
@@ -90,7 +90,7 @@ async function golferWithIdentities(size: number): Promise<string> {
   const participantId = await golfer(sportId);
   const sportLeagueId = await participantLeagueId(prisma, sportId);
   for (let index = 0; index < size; index += 1) {
-    await prisma.participantProviderMapping.create({
+    await prisma.sportLeagueParticipantProviderMapping.create({
       data: { participantId, sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: randomUUID() },
     });
   }
@@ -145,8 +145,8 @@ describe('deleting a sport league or a participant costs fixed statements (#1400
     expect(largeRun.statements).toHaveLength(smallRun.statements.length);
     expectAtMostStatements(smallRun.statements, PARTICIPANT_DELETE_STATEMENTS);
     const prisma = getPrisma();
-    expect(await prisma.participant.count({ where: { id: { in: [small, large] } } })).toBe(0);
-    expect(await prisma.participantProviderMapping.count({ where: { participantId: { in: [small, large] } } })).toBe(0);
+    expect(await prisma.sportLeagueParticipant.count({ where: { id: { in: [small, large] } } })).toBe(0);
+    expect(await prisma.sportLeagueParticipantProviderMapping.count({ where: { participantId: { in: [small, large] } } })).toBe(0);
   });
 
   it('refuses to delete a sport league a contest setup is offered for with 409 SPORT_LEAGUE_IN_USE naming the setup, and keeps it', async () => {

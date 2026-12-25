@@ -6,7 +6,7 @@
  * It writes nothing.
  */
 
-import type { ParticipantProviderMappingRepository, ParticipantRepository, SportEventParticipantRepository, SportEventRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
+import type { SportLeagueParticipantProviderMappingRepository, SportLeagueParticipantRepository, SportEventParticipantRepository, SportEventRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import { eventFeedRef, feedEventIdOf, ProviderSyncKind, type UnplacedProviderGameReason } from '@poolmaster/shared/domain';
 import type { ProviderRegistry } from '../ingestion/core/provider-registry';
 import { feedOfEvent } from '../ingestion/persistence/ingestion-persistence';
@@ -21,9 +21,9 @@ export interface UnplacedGamesReadDeps {
   providerGames: Pick<ProviderGameSlateService, 'unplacedGames'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   /** The teams' names, for those on the event's field. */
-  mappings: Pick<ParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
+  mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
   field: Pick<SportEventParticipantRepository, 'findBySportEvent'>;
-  participants: Pick<ParticipantRepository, 'findByIds'>;
+  participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
 }
 
 /** One team of an unplaced game: the provider's id for it, and its name where it is on the event's field. */

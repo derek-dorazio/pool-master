@@ -84,8 +84,8 @@ async function roundOf32() {
 /** A national team of the 2026 Season, known to the provider by `externalId`. */
 async function team(externalId: string) {
   const prisma = getPrisma();
-  const participant = await prisma.participant.create({ data: { sportLeagueId: WORLD_CUP, name: `Team ${externalId} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
-  await prisma.participantProviderMapping.create({ data: { participantId: participant.id, sportLeagueId: WORLD_CUP, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId } });
+  const participant = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: WORLD_CUP, name: `Team ${externalId} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
+  await prisma.sportLeagueParticipantProviderMapping.create({ data: { participantId: participant.id, sportLeagueId: WORLD_CUP, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId } });
   await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId: WORLD_CUP, sportLeagueSeasonId: await season2026(), participantId: participant.id } });
   return participant.id;
 }

@@ -72,7 +72,7 @@ async function knockout() {
   const semifinalSlot = semifinalStart.seasonSlotId;
   const finalSlot = finalStart.seasonSlotId;
   const teams = await Promise.all([1, 2, 3, 4].map(async (seedNumber) => {
-    const participant = await prisma.participant.create({ data: { sportLeagueId: event.sportLeagueId, name: `Seed ${String(seedNumber)} ${suffix}`, participantType: 'TEAM' } });
+    const participant = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: event.sportLeagueId, name: `Seed ${String(seedNumber)} ${suffix}`, participantType: 'TEAM' } });
     return prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id, seedNumber } });
   }));
   const [one, two, three, four] = teams.map((team) => team.id) as [string, string, string, string];

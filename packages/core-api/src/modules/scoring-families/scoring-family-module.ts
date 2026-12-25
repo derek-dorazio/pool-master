@@ -26,8 +26,8 @@ import type { ProviderSyncFindingService } from '../ingestion/findings/provider-
 import type {
   ContestRepository,
   FieldGameRepository,
-  ParticipantProviderMappingRepository,
-  ParticipantRepository,
+  SportLeagueParticipantProviderMappingRepository,
+  SportLeagueParticipantRepository,
   SlotStatusRepository,
   SportEventParticipantRepository,
   SportEventRepository,
@@ -64,8 +64,8 @@ export interface LiveScoreWritePorts {
   readonly adminOverrides: AdminOverrideRepository;
   readonly contests: ContestRepository;
   readonly fieldGames: FieldGameRepository;
-  readonly participantProviderMappings: ParticipantProviderMappingRepository;
-  readonly participants: ParticipantRepository;
+  readonly participantProviderMappings: SportLeagueParticipantProviderMappingRepository;
+  readonly participants: SportLeagueParticipantRepository;
   /** The event's lock, each writer's first step (#3113). */
   readonly scopeLocks: ScopeLocks;
   readonly slotStatuses: SlotStatusRepository;

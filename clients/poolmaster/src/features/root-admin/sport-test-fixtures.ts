@@ -2,7 +2,7 @@ import { sportFacts, sportPlay } from '@/test/sport-play';
 import { tieredChoices } from '@/test/rules-bounds';
 import type {
   SportEventOverviewDto,
-  ParticipantDto,
+  SportLeagueParticipantDto,
   PlatformPricingProfileDto,
   EventReleaseConsequenceDto,
   ReleaseCheckDto,
@@ -150,7 +150,7 @@ export function sportEventRoundFixture(overrides: Partial<SportEventRoundDto> = 
   };
 }
 
-export function participantFixture(overrides: Partial<ParticipantDto> = {}): ParticipantDto {
+export function participantFixture(overrides: Partial<SportLeagueParticipantDto> = {}): SportLeagueParticipantDto {
   return {
     id: 'participant-1',
     sportLeagueId: 'league-1',

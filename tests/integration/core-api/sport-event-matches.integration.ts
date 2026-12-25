@@ -92,7 +92,7 @@ async function createBracketEvent() {
     { roundNumber: 1, scheduledDate: new Date('2027-03-18T16:00:00.000Z') },
     { roundNumber: 2, scheduledDate: new Date('2027-03-20T16:00:00.000Z') },
   ]));
-  const teams = await Promise.all(['Duke', 'Vermont', 'Houston', 'Texas'].map((name) => prisma.participant.create({
+  const teams = await Promise.all(['Duke', 'Vermont', 'Houston', 'Texas'].map((name) => prisma.sportLeagueParticipant.create({
     data: { sportLeagueId: sportLeague.id, name, participantType: 'TEAM' },
   })));
   await asWriteRoute(() => createFieldRows(field, event.id, teams.map((team, index) => ({ participantId: team.id, seedNumber: index + 1 }))));
@@ -802,7 +802,7 @@ const JOB_CARRYING_WRITES: ReadonlyArray<[string, JobCarryingWrite]> = [
     };
   }],
   ['teams added to the field', async (context) => {
-    const team = await getPrisma().participant.create({ data: { sportLeagueId: context.sportLeague.id, name: `Added ${randomUUID()}`, participantType: 'TEAM' } });
+    const team = await getPrisma().sportLeagueParticipant.create({ data: { sportLeagueId: context.sportLeague.id, name: `Added ${randomUUID()}`, participantType: 'TEAM' } });
     return { write: (jobs) => repos().field.createMany(context.event.id, [{ participantId: team.id }], jobs), state: () => fieldRows(context.event.id) };
   }],
   ['a grid save', async (context) => ({

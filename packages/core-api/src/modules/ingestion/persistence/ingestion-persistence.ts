@@ -8,7 +8,7 @@
 import { participantNamesChangedOf } from '../../participants/participant-names-changed';
 import type { Clock } from '../../../core/clock';
 import { randomUUID } from 'node:crypto';
-import type { AdminOverrideRepository, BracketSeatRepository, ScopeLocks, FedFieldRow, FedFieldValues, FedParticipantChange, FedParticipantMapping, FieldSyncTarget, ParticipantProviderMappingRepository, ParticipantRepository, ProviderSettingsRepository, SportEventParticipantRepository, SportEventRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, BracketSeatRepository, ScopeLocks, FedFieldRow, FedFieldValues, FedParticipantChange, FedParticipantMapping, FieldSyncTarget, SportLeagueParticipantProviderMappingRepository, SportLeagueParticipantRepository, ProviderSettingsRepository, SportEventParticipantRepository, SportEventRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import type { FastifyBaseLogger } from 'fastify';
 import {
   AdminOverrideLockScope,
@@ -49,8 +49,8 @@ import { ParticipantOverrides, participantFactsToWrite, type FedParticipantFacts
 /** What a provider's feed is written through (#3004). */
 export interface IngestionPersistencePorts extends PlayerFieldRowPorts {
   bracketSeats: SeasonTeamPorts & Pick<BracketSeatRepository, 'hasSeasonTeams'>;
-  participants: Pick<ParticipantRepository, 'refreshFedParticipants' | 'addFedParticipants' | 'findByIds'>;
-  participantProviderMappings: Pick<ParticipantProviderMappingRepository, 'findFedMappings'>;
+  participants: Pick<SportLeagueParticipantRepository, 'refreshFedParticipants' | 'addFedParticipants' | 'findByIds'>;
+  participantProviderMappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findFedMappings'>;
   providerSettings: Pick<ProviderSettingsRepository, 'findIdsByCodes'>;
   sportEvents: Pick<SportEventRepository, 'findFieldSyncTarget'> & EventResultsDeps['sportEvents'];
   /** The event's row, taken before a field sync's first write (#3113). */

@@ -8,7 +8,7 @@ import { PlayInOutcome, ProviderPlayoffSeeds } from '@poolmaster/contract';
 import { registerSchema } from './schema-registry';
 
 const SeasonSlotSeatTeamDtoSchema = z.object({
-  participantId: z.uuid().describe('The team (ParticipantDto.id).'),
+  participantId: z.uuid().describe('The team (SportLeagueParticipantDto.id).'),
   name: z.string().describe('The team\'s name.'),
 }).describe('One of the Season\'s teams, which a seat can take.');
 

@@ -82,7 +82,7 @@ async function eventWithGames(games: number, sportLeagueId?: string, asWeek = fa
 /** A field row on the event, ranked 5 by its feed. */
 async function fieldRowOf(event: { id: string; sportLeagueId: string }) {
   const prisma = getPrisma();
-  const participant = await prisma.participant.create({ data: { sportLeagueId: event.sportLeagueId, name: `Ranked ${randomUUID().slice(0, 8)}`, participantType: 'TEAM' } });
+  const participant = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: event.sportLeagueId, name: `Ranked ${randomUUID().slice(0, 8)}`, participantType: 'TEAM' } });
   return prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id, ranking: 5 }, select: { id: true } });
 }
 
@@ -325,10 +325,10 @@ describe('PrismaAdminOverrideRepository.standingOverridesToWrite and the scope l
     const [tour, other] = [await eventWithGames(1), await eventWithGames(1)];
     const scopeLocks = () => integrationAdapters().scopeLocks;
     const seasonIds = [tour.event.sportLeagueSeasonId, other.event.sportLeagueSeasonId];
-    const golfers = await Promise.all(['Lock Golfer A', 'Lock Golfer B'].map((name) => getPrisma().participant.create({ data: { sportLeagueId: tour.event.sportLeagueId, name, participantType: 'INDIVIDUAL' }, select: { id: true } })));
+    const golfers = await Promise.all(['Lock Golfer A', 'Lock Golfer B'].map((name) => getPrisma().sportLeagueParticipant.create({ data: { sportLeagueId: tour.event.sportLeagueId, name, participantType: 'INDIVIDUAL' }, select: { id: true } })));
     const participantIds = golfers.map(({ id }) => id);
     const seasonLockedElsewhere = (id: string) => getPrisma().$transaction(async (tx) => tx.$queryRaw`SELECT id FROM "sport_league_seasons" WHERE id = ${id}::uuid FOR NO KEY UPDATE NOWAIT`);
-    const participantLockedElsewhere = (id: string) => getPrisma().$transaction(async (tx) => tx.$queryRaw`SELECT id FROM "participants" WHERE id = ${id}::uuid FOR NO KEY UPDATE NOWAIT`);
+    const participantLockedElsewhere = (id: string) => getPrisma().$transaction(async (tx) => tx.$queryRaw`SELECT id FROM "sport_league_participants" WHERE id = ${id}::uuid FOR NO KEY UPDATE NOWAIT`);
 
     const seasons = await recordStatements(() => asWriteRoute(async () => {
       await scopeLocks().lockEach(AdminOverrideLockScope.SEASON, seasonIds);
@@ -346,7 +346,7 @@ describe('PrismaAdminOverrideRepository.standingOverridesToWrite and the scope l
     expect([seasons, participants].map(({ statements }) => statements.filter(({ sql }) => sql.includes('FOR NO KEY UPDATE') && !sql.includes('NOWAIT')).length)).toEqual([1, 1]);
     for (const id of [...seasonIds]) await expect(seasonLockedElsewhere(id)).resolves.toHaveLength(1);
     for (const id of participantIds) await expect(participantLockedElsewhere(id)).resolves.toHaveLength(1);
-    await getPrisma().participant.deleteMany({ where: { id: { in: participantIds } } });
+    await getPrisma().sportLeagueParticipant.deleteMany({ where: { id: { in: participantIds } } });
   });
 });
 
@@ -354,8 +354,8 @@ describe('PrismaAdminOverrideRepository.standingOverridesOfLeague of a participa
   it('reads the league\'s standing correction of a participant\'s name named by the participant, leaving out another league\'s', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const [mine, other] = [await footballLeague(), await footballLeague()];
-    const golfer = await getPrisma().participant.create({ data: { sportLeagueId: mine.id, name: 'Standing Golfer', participantType: 'INDIVIDUAL' }, select: { id: true } });
-    const elsewhere = await getPrisma().participant.create({ data: { sportLeagueId: other.id, name: 'Elsewhere Golfer', participantType: 'INDIVIDUAL' }, select: { id: true } });
+    const golfer = await getPrisma().sportLeagueParticipant.create({ data: { sportLeagueId: mine.id, name: 'Standing Golfer', participantType: 'INDIVIDUAL' }, select: { id: true } });
+    const elsewhere = await getPrisma().sportLeagueParticipant.create({ data: { sportLeagueId: other.id, name: 'Elsewhere Golfer', participantType: 'INDIVIDUAL' }, select: { id: true } });
     const row = (participantId: string) => ({ fact: AdminOverrideFact.PARTICIPANT_NAME, kind: AdminOverrideKind.CORRECTION, participantId, enteredByUserId: admin.user.id, enteredAt: new Date(), note: 'The tour spells it so.' });
     const correction = await getPrisma().adminOverride.create({ data: row(golfer.id), select: { id: true } });
     await getPrisma().adminOverride.create({ data: row(elsewhere.id) });
@@ -367,7 +367,7 @@ describe('PrismaAdminOverrideRepository.standingOverridesOfLeague of a participa
       named: { subject: AdminOverrideSubject.PARTICIPANT, sportLeagueId: mine.id, participantId: golfer.id, participantName: 'Standing Golfer' },
     }]);
     await getPrisma().adminOverride.deleteMany({ where: { participantId: { in: [golfer.id, elsewhere.id] } } });
-    await getPrisma().participant.deleteMany({ where: { id: { in: [golfer.id, elsewhere.id] } } });
+    await getPrisma().sportLeagueParticipant.deleteMany({ where: { id: { in: [golfer.id, elsewhere.id] } } });
   });
 });
 

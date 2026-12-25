@@ -108,6 +108,6 @@ export function eventOnNoSlot(prisma: Db, data: Prisma.SportEventUncheckedCreate
  * refused for holding no tier (TIER_MISSING).
  */
 export async function strangerOnReleasedField(prisma: Db, data: { sportLeagueId: string; sportEventId: string; name: string }) {
-  const stranger = await prisma.participant.create({ data: { sportLeagueId: data.sportLeagueId, participantType: 'TEAM', name: data.name, status: 'ACTIVE' } });
+  const stranger = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: data.sportLeagueId, participantType: 'TEAM', name: data.name, status: 'ACTIVE' } });
   return prisma.sportEventParticipant.create({ data: { sportEventId: data.sportEventId, participantId: stranger.id } });
 }

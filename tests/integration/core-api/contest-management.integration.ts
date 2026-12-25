@@ -90,7 +90,7 @@ describe('Contest management integration', () => {
 
     for (let index = 0; index < missingParticipantCount; index += 1) {
       const rank = currentParticipantCount + index + 1;
-      const participant = await prisma.participant.create({
+      const participant = await prisma.sportLeagueParticipant.create({
         data: {
           sportLeagueId: await participantLeagueId(prisma, sportId),
           name: `Template Golfer ${rank}`,
@@ -132,7 +132,7 @@ describe('Contest management integration', () => {
     });
     sportId = sport.id;
 
-    const topParticipant = await prisma.participant.create({
+    const topParticipant = await prisma.sportLeagueParticipant.create({
       data: {
         sportLeagueId: await participantLeagueId(prisma, sport.id),
         name: 'Top Golfer',
@@ -142,7 +142,7 @@ describe('Contest management integration', () => {
     });
     topParticipantId = topParticipant.id;
 
-    const secondParticipant = await prisma.participant.create({
+    const secondParticipant = await prisma.sportLeagueParticipant.create({
       data: {
         sportLeagueId: await participantLeagueId(prisma, sport.id),
         name: 'Second Golfer',

@@ -28,7 +28,7 @@ import {
 import { SettledResultEntryConsequenceDtoSchema, EventFactEntryOffersDtoSchema, EventReleaseConsequenceDtoSchema } from './admin-consequence.dto';
 import { SportEventRoundSlotDtoSchema } from './bracket.dto';
 import { DateTimeSchema, EventSyncKindSchema, EVENT_NAME_FIELDS } from './common.dto';
-import { ParticipantDtoSchema } from './participants.dto';
+import { SportLeagueParticipantDtoSchema } from './participants.dto';
 import { SportLeagueSeasonSlotDtoSchema } from './sport-catalog.dto';
 
 /** Derived from the domain SportEventStatus constant (plans/124 §4.1) — `OFFICIAL` dropped. */
@@ -407,7 +407,7 @@ export const SportEventParticipantDtoSchema = z.object({
   ranking: z.number().int().nullable().describe('The participant\'s rank coming into this event — seeded from the provider\'s ranking (a world ranking, say), then editable. Not their place in the event: that is `standing.position`.'),
   oddsToWin: z.number().nullable(),
   seedNumber: z.number().int().nullable(),
-  participant: ParticipantDtoSchema.describe('The canonical participant.'),
+  participant: SportLeagueParticipantDtoSchema.describe('The canonical participant.'),
   valuation: SportEventParticipantValuationDtoSchema.nullable().describe('Null until a tier or price is set.'),
   standing: SportEventParticipantStandingDtoSchema.nullable().describe('Null until the participant has a scored round, or a race result.'),
   rounds: z.array(SportEventParticipantRoundDtoSchema).describe('By round number.'),

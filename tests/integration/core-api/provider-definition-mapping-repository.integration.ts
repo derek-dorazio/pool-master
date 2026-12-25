@@ -72,8 +72,8 @@ async function leagueWithDefinitions() {
   const match = await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1, teams: [null, null], isNeutralSite: true });
   const game = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id }, select: { id: true } });
   const player = async (name: string, providerId: string, externalId: string) => {
-    const made = await prisma.participant.create({ data: { sportLeagueId: league.id, name, participantType: ParticipantType.INDIVIDUAL }, select: { id: true } });
-    await prisma.participantProviderMapping.create({ data: { participantId: made.id, sportLeagueId: league.id, participantType: ParticipantType.INDIVIDUAL, providerId, externalId } });
+    const made = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: league.id, name, participantType: ParticipantType.INDIVIDUAL }, select: { id: true } });
+    await prisma.sportLeagueParticipantProviderMapping.create({ data: { participantId: made.id, sportLeagueId: league.id, participantType: ParticipantType.INDIVIDUAL, providerId, externalId } });
     return made;
   };
   const fedPlayer = await player('Fed Player', provider.id, `fed-${randomUUID().slice(0, 8)}`);
@@ -209,7 +209,7 @@ describe('PrismaProviderDefinitionMappingRepository', () => {
       expect(await prisma.sportLeagueConferenceDivisionProviderMapping.findMany({ where: at, select: { divisionId: true, providerCode: true } })).toEqual([{ divisionId: made.division.id, providerCode: 'ATLANTIC' }]);
       expect(await prisma.sportLeagueCompetitionSeedGroupProviderMapping.findMany({ where: at, select: { seedGroupId: true, providerValue: true } })).toEqual([{ seedGroupId: made.seedGroup.id, providerValue: 'EAST' }]);
       expect(await prisma.sportEventProviderMapping.findMany({ where: { ...at, providerId: made.providerRowId }, select: { sportEventId: true, externalId: true } })).toEqual([{ sportEventId: made.event.id, externalId: made.event.id }]);
-      expect(await prisma.participantProviderMapping.findMany({ where: { sportLeagueId: made.league.id, providerId: made.providerRowId }, select: { participantId: true, externalId: true }, orderBy: { participantId: 'asc' } }))
+      expect(await prisma.sportLeagueParticipantProviderMapping.findMany({ where: { sportLeagueId: made.league.id, providerId: made.providerRowId }, select: { participantId: true, externalId: true }, orderBy: { participantId: 'asc' } }))
         .toEqual([{ participantId: made.fedPlayer.id, externalId: made.fedPlayer.id }, { participantId: made.documentPlayer.id, externalId: expect.stringMatching(/^doc-/) }].sort((left, right) => left.participantId.localeCompare(right.participantId)));
       expect(await prisma.sportEventRoundMatchGameProviderMapping.findMany({ where: at, select: { sportEventRoundMatchGameId: true, externalId: true } })).toEqual([{ sportEventRoundMatchGameId: made.game.id, externalId: made.game.id }]);
       expect(await prisma.sportLeagueSeasonProviderMapping.findMany({ where: at, select: { sportLeagueSeasonId: true, providerSeasonId: true } })).toEqual([{ sportLeagueSeasonId: made.sportLeagueSeasonId, providerSeasonId: made.sportLeagueSeasonId }]);

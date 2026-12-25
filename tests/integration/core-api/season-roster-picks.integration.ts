@@ -71,7 +71,7 @@ async function seedSeasonRoster(): Promise<SeasonRoster> {
   const seasonTeamIds: string[] = [];
   const participantIds: string[] = [];
   for (let index = 0; index < 3; index += 1) {
-    const participant = await prisma.participant.create({ data: { sportLeagueId: edition.sportLeagueId, name: `Roster Team ${index} ${suffix}`, participantType: ParticipantType.TEAM } });
+    const participant = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: edition.sportLeagueId, name: `Roster Team ${index} ${suffix}`, participantType: ParticipantType.TEAM } });
     participantIds.push(participant.id);
     const seasonTeamId = await seasonTeamIdOf(prisma, { ...edition, participantId: participant.id });
     seasonTeamIds.push(seasonTeamId);
@@ -80,7 +80,7 @@ async function seedSeasonRoster(): Promise<SeasonRoster> {
       fieldRows.set(`${event.id}:${seasonTeamId}`, row.id);
     }
   }
-  const stray = await prisma.participant.create({ data: { sportLeagueId: edition.sportLeagueId, name: `Stray Team ${suffix}`, participantType: ParticipantType.TEAM } });
+  const stray = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: edition.sportLeagueId, name: `Stray Team ${suffix}`, participantType: ParticipantType.TEAM } });
   const strayRow = await prisma.sportEventParticipant.create({ data: { sportEventId: matchday.id, participantId: stray.id } });
   const contest = await prisma.contest.create({
     data: { leagueId: league.id, ...(await contestOnEvents(prisma, [matchday.id, knockout.id])), name: `Roster Contest ${suffix}`, status: 'OPEN', contestType: 'TIERED' },

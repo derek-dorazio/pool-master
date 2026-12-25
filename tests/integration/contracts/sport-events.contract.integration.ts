@@ -52,7 +52,7 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('ParticipantRepository.findByIds', () => {
+    describe('SportLeagueParticipantRepository.findByIds', () => {
       it('answers the participants named, by name, leaving out one not named and an unknown id', async () => {
         const w = world();
         const league = await w.sportLeague();
@@ -63,7 +63,7 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('ParticipantRepository.findBySportLeague', () => {
+    describe('SportLeagueParticipantRepository.findBySportLeague', () => {
       it('answers the league\'s participants best rank first and unranked by name, never another league\'s', async () => {
         const w = world();
         const league = await w.sportLeague();
@@ -117,7 +117,7 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('ParticipantProviderMappingRepository.findByParticipant', () => {
+    describe('SportLeagueParticipantProviderMappingRepository.findByParticipant', () => {
       it('answers every mapping of the participant named, not another participant\'s', async () => {
         const w = world();
         const league = await w.sportLeague();
@@ -131,7 +131,7 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('ParticipantProviderMappingRepository.findByProviderExternalIds', () => {
+    describe('SportLeagueParticipantProviderMappingRepository.findByProviderExternalIds', () => {
       it('[by-event] answers the mappings of the feed ids named in the event\'s league, not the same feed id in another league nor an unnamed id', async () => {
         const w = world();
         const league = await w.sportLeague();
@@ -147,7 +147,7 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('ParticipantProviderMappingRepository.findProvider', () => {
+    describe('SportLeagueParticipantProviderMappingRepository.findProvider', () => {
       it('answers the Provider row of the id named with its code, and none for an id no row has', async () => {
         const w = world();
         const row = TEST_PROVIDER_ROWS.POOLMASTER;
@@ -156,7 +156,7 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('ParticipantProviderMappingRepository.bind', () => {
+    describe('SportLeagueParticipantProviderMappingRepository.bind', () => {
       it('moves a feed id already bound in the league to the participant now named, keeping the one mapping row', async () => {
         const w = world();
         const league = await w.sportLeague();

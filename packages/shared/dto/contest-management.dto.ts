@@ -461,7 +461,7 @@ export type ContestManagementResponse = z.infer<
 >;
 
 const ContestOfferingTeamDtoSchema = z.object({
-  participantId: z.uuid().describe('The team (ParticipantDto.id).'),
+  participantId: z.uuid().describe('The team (SportLeagueParticipantDto.id).'),
   name: z.string().describe('Its name.'),
 }).describe('A team seated in an offering\'s games.');
 

@@ -86,14 +86,14 @@ afterAll(async () => {
     where: providerEventWhere(ProviderCode.BALLDONTLIE, { in: rankedEventIds }),
   });
   // The suite's participants are the ones mapped to its feed ids (#2040: a feed id lives only on the mapping).
-  const feedMapped = await prisma.participantProviderMapping.findMany({ where: { externalId: { startsWith: 'ingestion-' } }, select: { participantId: true } });
-  await prisma.participantProviderMapping.deleteMany({
+  const feedMapped = await prisma.sportLeagueParticipantProviderMapping.findMany({ where: { externalId: { startsWith: 'ingestion-' } }, select: { participantId: true } });
+  await prisma.sportLeagueParticipantProviderMapping.deleteMany({
     where: { externalId: { startsWith: 'ingestion-' } },
   });
-  await prisma.participant.deleteMany({ where: { name: { startsWith: 'Linkable ' } } });
+  await prisma.sportLeagueParticipant.deleteMany({ where: { name: { startsWith: 'Linkable ' } } });
   await prisma.sportLeague.deleteMany({ where: { name: { startsWith: 'Linkable ' } } });
   // One still on another suite's field stays: only the ones left on no field go.
-  await prisma.participant.deleteMany({ where: { id: { in: feedMapped.map((row) => row.participantId) }, sportEventParticipants: { none: {} } } });
+  await prisma.sportLeagueParticipant.deleteMany({ where: { id: { in: feedMapped.map((row) => row.participantId) }, sportEventParticipants: { none: {} } } });
   await teardownIntegrationTests();
 });
 
@@ -255,7 +255,7 @@ describe('IngestionPersistence', () => {
     const event = await prisma.sportEvent.findFirstOrThrow({
       where: providerEventWhere(ProviderCode.BALLDONTLIE, 'integration-ingestion-event'),
     });
-    const participant = await prisma.participant.findFirstOrThrow({
+    const participant = await prisma.sportLeagueParticipant.findFirstOrThrow({
       where: { providerMappings: { some: { externalId: 'ingestion-player-1' } } },
     });
     const sportEventParticipant =
@@ -799,7 +799,7 @@ describe('IngestionPersistence', () => {
     expect(created.value).toEqual({ eventsPersisted: 1, participantsPersisted: 3, sportEventParticipantsPersisted: 3 });
     expect(created.writeDiagnostics.rows.filter((row) => row.entityType === 'SportEventParticipant').map((row) => [row.disposition, Boolean(row.internalId)]))
       .toEqual([['CREATED', true], ['CREATED', true], ['CREATED', true]]);
-    await expect(prisma.participantProviderMapping.count({ where: { providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: { startsWith: 'ingestion-batch-' } } })).resolves.toBe(3);
+    await expect(prisma.sportLeagueParticipantProviderMapping.count({ where: { providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: { startsWith: 'ingestion-batch-' } } })).resolves.toBe(3);
     const afterCreate = await stamps();
 
     const repeated = await persistLinked(persistence, field(2));
@@ -841,7 +841,7 @@ describe('IngestionPersistence', () => {
     expect(fieldRowAt).toBe(afterWithdrawal.get('ingestion-batch-1')?.[0]);
     expect(participantAt).not.toBe(afterWithdrawal.get('ingestion-batch-1')?.[1]);
     expect(afterReaffiliation.get('ingestion-batch-2')).toEqual(afterWithdrawal.get('ingestion-batch-2'));
-    await expect(prisma.participant.findFirstOrThrow({ where: { providerMappings: { some: { externalId: 'ingestion-batch-1' } } } })).resolves.toMatchObject({ abbreviation: 'EUR' });
+    await expect(prisma.sportLeagueParticipant.findFirstOrThrow({ where: { providerMappings: { some: { externalId: 'ingestion-batch-1' } } } })).resolves.toMatchObject({ abbreviation: 'EUR' });
   });
 
   // #1853 — a participant belongs to one sport league: the one of the event the sync fields them
@@ -855,10 +855,10 @@ describe('IngestionPersistence', () => {
 
     const { statements } = await recordStatements(() => persistLinked(calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaFieldSyncUnit), detail));
 
-    const created = await prisma.participant.findMany({ where: { providerMappings: { some: { externalId: { in: ['ingestion-league-a', 'ingestion-league-b'] } } } }, select: { sportLeagueId: true } });
+    const created = await prisma.sportLeagueParticipant.findMany({ where: { providerMappings: { some: { externalId: { in: ['ingestion-league-a', 'ingestion-league-b'] } } } }, select: { sportLeagueId: true } });
     expect(created).toEqual([{ sportLeagueId }, { sportLeagueId }]);
-    await expect(prisma.participantProviderMapping.count({ where: { externalId: { in: ['ingestion-league-a', 'ingestion-league-b'] }, sportLeagueId } })).resolves.toBe(2);
-    expect(statementsOn(statements, StatementVerb.INSERT, 'participants')).toHaveLength(1);
+    await expect(prisma.sportLeagueParticipantProviderMapping.count({ where: { externalId: { in: ['ingestion-league-a', 'ingestion-league-b'] }, sportLeagueId } })).resolves.toBe(2);
+    expect(statementsOn(statements, StatementVerb.INSERT, 'sport_league_participants')).toHaveLength(1);
   });
 
   describe('a root admin\'s fill of a field row\'s ranking meets the feed (#3286)', () => {
@@ -1018,13 +1018,13 @@ describe('IngestionPersistence', () => {
       await persistLinked(persistence, detail);
       const sportEventId = await eventIdOf(externalId);
       const participantIds = (await prisma.sportEventParticipant.findMany({ where: { sportEventId }, select: { participantId: true }, orderBy: { participantId: 'asc' } })).map((row) => row.participantId);
-      const participantId = (await prisma.participantProviderMapping.findFirstOrThrow({ where: { externalId: names[0] }, select: { participantId: true } })).participantId;
+      const participantId = (await prisma.sportLeagueParticipantProviderMapping.findFirstOrThrow({ where: { externalId: names[0] }, select: { participantId: true } })).participantId;
       const admin = (await createTestUser({ isRootAdmin: true })).user;
-      const correct = async (tx: Pick<typeof prisma, 'participant' | 'adminOverride'> = prisma) => {
-        await tx.participant.update({ where: { id: participantId }, data: { name: 'Corrected Golfer', firstName: 'Corrected', lastName: 'Golfer' } });
+      const correct = async (tx: Pick<typeof prisma, 'sportLeagueParticipant' | 'adminOverride'> = prisma) => {
+        await tx.sportLeagueParticipant.update({ where: { id: participantId }, data: { name: 'Corrected Golfer', firstName: 'Corrected', lastName: 'Golfer' } });
         return tx.adminOverride.create({ data: { fact: AdminOverrideFact.PARTICIPANT_NAME, participantId, kind: AdminOverrideKind.CORRECTION, enteredByUserId: admin.id, enteredAt: new Date('2026-04-20T12:00:00.000Z'), note: 'The tour spells it so.' }, select: { id: true } });
       };
-      const nameOf = () => prisma.participant.findUniqueOrThrow({ where: { id: participantId }, select: { name: true, firstName: true, lastName: true } });
+      const nameOf = () => prisma.sportLeagueParticipant.findUniqueOrThrow({ where: { id: participantId }, select: { name: true, firstName: true, lastName: true } });
       const overrideOf = (id: string) => prisma.adminOverride.findUniqueOrThrow({ where: { id }, select: { status: true, closeReason: true, heldFeedValue: true } });
       const flagged = (id: string) => prisma.providerSyncFinding.count({ where: { adminOverrideId: id, kind: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, status: ProviderSyncFindingStatus.OPEN } });
       return { persistence, detail, names, participantId, participantIds, correct, nameOf, overrideOf, flagged, admin };
@@ -1057,7 +1057,7 @@ describe('IngestionPersistence', () => {
 
     it('moves a participant\'s version only on the sync that changes their facts: the same feed sent again moves no participant\'s version (#3688)', async () => {
       const { persistence, detail, names, participantIds } = await correctedGolfer('integration-version-twice');
-      const versions = async () => (await getPrisma().participant.findMany({ where: { id: { in: participantIds } }, select: { id: true, version: true }, orderBy: { id: 'asc' } })).map((row) => row.version);
+      const versions = async () => (await getPrisma().sportLeagueParticipant.findMany({ where: { id: { in: participantIds } }, select: { id: true, version: true }, orderBy: { id: 'asc' } })).map((row) => row.version);
       const renamed = { ...detail, participants: detail.participants.map((each, index) => (index === 0 ? { ...rankedGolfer(names[0]), name: 'Renamed Golfer' } : each)) };
       await persistLinked(persistence, detail);
       const first = await versions();
@@ -1108,7 +1108,7 @@ describe('IngestionPersistence', () => {
     it('[by-sync] waits while a root admin\'s entry holds the participant\'s row, then holds the correction that entry committed: the admin\'s name stays, the feed\'s is held and flagged', async () => {
       const { persistence, detail, participantId, correct, nameOf, overrideOf, flagged } = await correctedGolfer('integration-name-locked');
       const entry = holdTransaction<{ id: string }>(getPrisma(), async (tx) => {
-        await tx.$queryRaw`SELECT id FROM "participants" WHERE id = ${participantId}::uuid FOR NO KEY UPDATE`;
+        await tx.$queryRaw`SELECT id FROM "sport_league_participants" WHERE id = ${participantId}::uuid FOR NO KEY UPDATE`;
       });
       const holderPid = await entry.ready;
 
@@ -1132,7 +1132,7 @@ describe('IngestionPersistence', () => {
       const renamed = (detail: SportEventDetail, name: string) => ({ ...detail, participants: detail.participants.map((golfer) => ({ ...golfer, name: `${name} ${golfer.externalId}` })) });
 
       await expect(Promise.all([persistLinked(first.persistence, renamed(first.detail, 'A')), persistLinked(first.persistence, renamed(reversed, 'B'))])).resolves.toHaveLength(2);
-      const names = await prisma.participant.findMany({ where: { id: { in: first.participantIds } }, select: { name: true } });
+      const names = await prisma.sportLeagueParticipant.findMany({ where: { id: { in: first.participantIds } }, select: { name: true } });
       expect(names.every(({ name }) => name.startsWith('A ') || name.startsWith('B '))).toBe(true);
     });
   });
@@ -1191,13 +1191,13 @@ describe('IngestionPersistence', () => {
       });
     });
 
-    describe('ParticipantRepository', () => {
+    describe('SportLeagueParticipantRepository', () => {
       it('refreshFedParticipants [leaves-others] renames and marks seen only the participants and mappings it names, leaving another participant and its mapping unchanged', async () => {
         const { rowA, rowB } = await twoFields('participants');
         const prisma = getPrisma();
         const stored = (participantId: string) => Promise.all([
-          prisma.participant.findUniqueOrThrow({ where: { id: participantId } }),
-          prisma.participantProviderMapping.findMany({ where: { participantId }, orderBy: { id: 'asc' } }),
+          prisma.sportLeagueParticipant.findUniqueOrThrow({ where: { id: participantId } }),
+          prisma.sportLeagueParticipantProviderMapping.findMany({ where: { participantId }, orderBy: { id: 'asc' } }),
         ]);
         const before = await stored(rowB.participantId);
         const [participantABefore, mappingsOfA] = await stored(rowA.participantId);

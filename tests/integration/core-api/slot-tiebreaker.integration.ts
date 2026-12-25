@@ -58,7 +58,7 @@ async function week(status: 'SCHEDULED' | 'DRAFT' = 'SCHEDULED') {
     autoLifecycleEnabled: false,
   }));
   await asWriteRoute(() => createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: SUNDAY_EARLY }]));
-  const teams = await Promise.all(['A', 'B', 'C', 'D', 'E', 'F'].map((name) => prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `Team ${name}`, participantType: 'TEAM' } })));
+  const teams = await Promise.all(['A', 'B', 'C', 'D', 'E', 'F'].map((name) => prisma.sportLeagueParticipant.create({ data: { sportLeagueId: sportLeague.id, name: `Team ${name}`, participantType: 'TEAM' } })));
   const field = new PrismaSportEventParticipantRepository(getAppPrisma());
   await asWriteRoute(() => field.createMany(event.id, teams.map((team) => ({ participantId: team.id }))));
   const rows = await field.findBySportEvent(event.id);

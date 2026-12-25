@@ -8,7 +8,7 @@
 import { GameSideStatus, ParticipantStandingStatus, ParticipantStatus, SportEventParticipantStatus } from '@poolmaster/contract';
 import type { StatusMoves } from './status-moves';
 
-/** A league's player or team on its roster. Written by `prisma-participant-repository.ts`. */
+/** A league's player or team on its roster. Written by `prisma-sport-league-participant-repository.ts`. */
 export const PARTICIPANT_STATUS_MOVES = {
   [ParticipantStatus.ACTIVE]: [ParticipantStatus.INACTIVE, ParticipantStatus.RETIRED, ParticipantStatus.SUSPENDED],
   [ParticipantStatus.INACTIVE]: [ParticipantStatus.ACTIVE, ParticipantStatus.RETIRED, ParticipantStatus.SUSPENDED],

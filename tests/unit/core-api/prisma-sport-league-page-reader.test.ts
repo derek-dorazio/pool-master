@@ -53,9 +53,9 @@ function prismaDouble(options: { league?: unknown } = {}) {
     providerSyncRun: { groupBy: jest.fn().mockResolvedValue([]), findMany: jest.fn().mockResolvedValue([]) },
     sportEvent: { findMany: jest.fn().mockResolvedValue([]) },
     sportEventParticipant: { groupBy: jest.fn().mockResolvedValue([]) },
-    participant: { findMany: jest.fn().mockResolvedValue([]) },
-    participantProviderMapping: { findMany: jest.fn().mockResolvedValue([]) },
-    sportLeagueSeasonParticipantTeam: { findMany: jest.fn().mockResolvedValue([]) },
+    sportLeagueParticipant: { findMany: jest.fn().mockResolvedValue([]) },
+    sportLeagueParticipantProviderMapping: { findMany: jest.fn().mockResolvedValue([]) },
+    sportLeagueSeasonTeamRosterPlayer: { findMany: jest.fn().mockResolvedValue([]) },
     sportLeaguePositionProviderMapping: { findFirst: jest.fn().mockResolvedValue(null) },
     contestConfigTemplate: { findFirst: jest.fn().mockResolvedValue(null) },
     sportLeaguePhase: { findMany: jest.fn().mockResolvedValue([]) },
@@ -180,8 +180,8 @@ describe('PrismaSportLeaguePageReader.readParticipants', () => {
 
   it('names a player\'s team, position and rating on the current Season\'s roster with the slot it is as of, and none for one not on it', async () => {
     const prisma = prismaDouble();
-    prisma.participant.findMany.mockResolvedValue([{ id: 'p1', name: 'Alpha' }, { id: 'p2', name: 'Beta' }, { id: 'p3', name: 'Gamma' }]);
-    prisma.sportLeagueSeasonParticipantTeam.findMany.mockResolvedValue([
+    prisma.sportLeagueParticipant.findMany.mockResolvedValue([{ id: 'p1', name: 'Alpha' }, { id: 'p2', name: 'Beta' }, { id: 'p3', name: 'Gamma' }]);
+    prisma.sportLeagueSeasonTeamRosterPlayer.findMany.mockResolvedValue([
       {
         participantId: 'p1', lastSeenAt: NOW, rating: 18.5, seasonTeam: { participantId: 't1', team: { name: 'Kansas City Chiefs' } }, position: { code: 'QB' },
         ratingAsOf: { id: 'slot-5', label: null, definition: { name: null, slotKind: SlotKind.WEEK, weekNumber: 5 } },
@@ -203,8 +203,8 @@ describe('PrismaSportLeaguePageReader.readParticipants', () => {
 
   it('names each participant\'s latest made mapping, and none for one with no mapping', async () => {
     const prisma = prismaDouble();
-    prisma.participant.findMany.mockResolvedValue([{ id: 'p1', name: 'Alpha' }, { id: 'p2', name: 'Beta' }]);
-    prisma.participantProviderMapping.findMany.mockResolvedValue([
+    prisma.sportLeagueParticipant.findMany.mockResolvedValue([{ id: 'p1', name: 'Alpha' }, { id: 'p2', name: 'Beta' }]);
+    prisma.sportLeagueParticipantProviderMapping.findMany.mockResolvedValue([
       { participantId: 'p1', externalId: 'newer', lastSeenAt: NOW, mappedAt: NOW },
       { participantId: 'p1', externalId: 'older', lastSeenAt: null, mappedAt: at('2027-01-01T00:00:00.000Z') },
     ]);

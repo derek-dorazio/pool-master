@@ -6,12 +6,12 @@ import { participantNamesChangedOf } from './participant-names-changed';
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
-  ParticipantRepository,
-  ParticipantProviderMappingRepository,
+  SportLeagueParticipantRepository,
+  SportLeagueParticipantProviderMappingRepository,
 } from '@poolmaster/shared/db';
 import type {
-  Participant,
-  ParticipantProviderMapping,
+  SportLeagueParticipant,
+  SportLeagueParticipantProviderMapping,
 } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import { DomainEventType, type DomainEvents } from '../domain-events';
@@ -26,7 +26,7 @@ export interface UpdateParticipantInput {
   shortName?: string;
   nationality?: string;
   ranking?: number | null;
-  status?: Participant['status'];
+  status?: SportLeagueParticipant['status'];
 }
 
 // --- Service ---
@@ -34,8 +34,8 @@ export interface UpdateParticipantInput {
 /** Owns participants: their reads, edits and catalog search. */
 export class ParticipantService {
   constructor(
-    private readonly participantRepo: ParticipantRepository,
-    private readonly providerMappingRepo: ParticipantProviderMappingRepository,
+    private readonly participantRepo: SportLeagueParticipantRepository,
+    private readonly providerMappingRepo: SportLeagueParticipantProviderMappingRepository,
     /** What follows a mapping (#2069): the mapped feed id's unmapped participant finding resolves. */
     private readonly domainEvents: Pick<DomainEvents, 'collect'>,
     private readonly now: Clock,
@@ -44,7 +44,7 @@ export class ParticipantService {
     private readonly logger?: FastifyBaseLogger,
   ) {}
 
-  async findById(id: string): Promise<Participant | null> {
+  async findById(id: string): Promise<SportLeagueParticipant | null> {
     return this.participantRepo.findById(id);
   }
 
@@ -54,7 +54,7 @@ export class ParticipantService {
    * name, nationality and status are entered as corrections of the fed values
    * (`ParticipantFactEntries.enter`, with its refusals), each an `AdminOverride` with the admin's note.
    */
-  async update(id: string, input: UpdateParticipantInput, admin: ParticipantFactAdmin): Promise<Participant> {
+  async update(id: string, input: UpdateParticipantInput, admin: ParticipantFactAdmin): Promise<SportLeagueParticipant> {
     this.logger?.debug(
       {
         action: 'participants.update.start',
@@ -136,7 +136,7 @@ export class ParticipantService {
 
   // --- Provider Mappings ---
 
-  async getProviderMappings(participantId: string): Promise<ParticipantProviderMapping[]> {
+  async getProviderMappings(participantId: string): Promise<SportLeagueParticipantProviderMapping[]> {
     return this.providerMappingRepo.findByParticipant(participantId);
   }
 
@@ -145,7 +145,7 @@ export class ParticipantService {
    * data run finds the participant a test player's feed id is already mapped to in that league,
    * so it never makes a second one beside the sync's.
    */
-  async listSportLeagueProviderMappings(providerId: string, sportLeagueId: string): Promise<ParticipantProviderMapping[]> {
+  async listSportLeagueProviderMappings(providerId: string, sportLeagueId: string): Promise<SportLeagueParticipantProviderMapping[]> {
     const mappings = await this.providerMappingRepo.findByProviderAndSportLeague(providerId, sportLeagueId);
     this.logger?.info(
       { action: 'participants.service.listSportLeagueProviderMappings.success', data: { providerId, sportLeagueId, count: mappings.length } },
@@ -164,7 +164,7 @@ export class ParticipantService {
     participantId: string,
     providerId: string,
     externalId: string,
-  ): Promise<ParticipantProviderMapping> {
+  ): Promise<SportLeagueParticipantProviderMapping> {
     const participant = await this.participantRepo.findById(participantId);
     if (!participant) {
       throw new ParticipantNotFoundError(participantId);

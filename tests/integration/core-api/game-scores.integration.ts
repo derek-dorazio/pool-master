@@ -15,7 +15,7 @@ import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modu
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import type { AdminOverrideActionResponse, AdminOverrideResponse, GameScoreUpdate, LiveScoreResult, ProviderSyncFindingListResponse, SlotResettlePreviewResponse } from '@poolmaster/shared/dto';
 import { zSaveGameSideLineResponse } from '@poolmaster/contract/sdk/schemas';
-import { PrismaContestConfigurationRepository, PrismaContestEntryRepository, PrismaContestEntryStandingRepository, PrismaContestRepository, PrismaLeagueMembershipRepository, PrismaParticipantRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundRepository, PrismaSquadMembershipRepository, PrismaSquaresRepository, PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaContestConfigurationRepository, PrismaContestEntryRepository, PrismaContestEntryStandingRepository, PrismaContestRepository, PrismaLeagueMembershipRepository, PrismaSportLeagueParticipantRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundRepository, PrismaSquadMembershipRepository, PrismaSquaresRepository, PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters';
 import { SquaresService } from '../../../packages/core-api/src/modules/selections/squares-service';
 import { drawSquaresBoardJobHandler } from '../../../packages/core-api/src/modules/selections/squares-draw-job-handler';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
@@ -131,8 +131,8 @@ async function linkedBracket(sportOf: typeof Sport.BASKETBALL | typeof Sport.SOC
     await createRoundRows(getPrisma(), asWriteRouteCalls(new PrismaSportEventRoundRepository(getAppPrisma())), event, schedule);
   }
   const names = ['Duke', 'Houston', 'Auburn', 'Florida'];
-  const teams = await Promise.all(names.map((name) => prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name, participantType: 'TEAM' } })));
-  await prisma.participantProviderMapping.createMany({
+  const teams = await Promise.all(names.map((name) => prisma.sportLeagueParticipant.create({ data: { sportLeagueId: sportLeague.id, name, participantType: 'TEAM' } })));
+  await prisma.sportLeagueParticipantProviderMapping.createMany({
     data: teams.map((team, index) => ({ participantId: team.id, sportLeagueId: sportLeague.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: `${externalId}-team-${String(index + 1)}` })),
   });
   const field = asWriteRouteCalls(new PrismaSportEventParticipantRepository(getAppPrisma()));
@@ -1147,7 +1147,7 @@ describe('game scores from a provider', () => {
       ['INSERT background_jobs', 1],
       // The standing overrides of the event's side scores and periods and of its Games' statuses (#3284), under its lock (#3501): one indexed read per subject, a Game side's and a Game's.
       ['SELECT admin_overrides', 2],
-      ['SELECT participant_provider_mappings', 1],
+      ['SELECT sport_league_participant_provider_mappings', 1],
       // The mappings' Provider rows, for their names (#2040): one read for the batch; and each of
       // the derivation's reads of the event names its provider ids' providers (#2004). The batch's
       // findings close under the Provider row the sync read, with no read of their own (#3406).
@@ -1337,7 +1337,7 @@ describe('game scores from a provider', () => {
       // Contests past cutoff go live in the job each result queues (#2914). The one read of contests is
       // the batch's settled-slot ask (#3766): the COMPLETED squares contests on the finals' Games, once for every final.
       ['SELECT contests', 1],
-      ['SELECT participant_provider_mappings', 1],
+      ['SELECT sport_league_participant_provider_mappings', 1],
       // The mappings' Provider rows, for their names (#2040), in one read for the batch; and each
       // read of the event names its provider ids' providers (#2004), one more each. The batch's
       // findings close under the Provider row the sync read, with no read of their own (#3406).
@@ -1464,7 +1464,7 @@ describe('period scores from the feed (#2476)', () => {
         sportEvents: new PrismaSportEventRepository(prisma),
         matches: new PrismaSportEventRoundMatchRepository(prisma),
         field: new PrismaSportEventParticipantRepository(prisma),
-        participants: new PrismaParticipantRepository(prisma, rowLocksOver(prisma)),
+        participants: new PrismaSportLeagueParticipantRepository(prisma, rowLocksOver(prisma)),
         squares: new PrismaSquaresRepository(prisma, rowLocksOver(prisma)),
         standings: new PrismaContestEntryStandingRepository(prisma),
         logger: fakeLogger(),
@@ -1776,8 +1776,8 @@ describe('period scores from the feed (#2476)', () => {
       expect(added.statusCode).toBe(201);
       const providerLeagueId = added.json<{ league: { id: string } }>().league.id;
       const mapping = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId, providerLeagueId }, select: { id: true } });
-      const teams = await prisma.participantProviderMapping.findMany({ where: { sportLeagueId, providerId: PROVIDER_ROW_ID }, select: { participantId: true, participantType: true, externalId: true } });
-      await prisma.participantProviderMapping.createMany({ data: teams.map((team) => ({ ...team, sportLeagueId, providerId: second.id })) });
+      const teams = await prisma.sportLeagueParticipantProviderMapping.findMany({ where: { sportLeagueId, providerId: PROVIDER_ROW_ID }, select: { participantId: true, participantType: true, externalId: true } });
+      await prisma.sportLeagueParticipantProviderMapping.createMany({ data: teams.map((team) => ({ ...team, sportLeagueId, providerId: second.id })) });
       const gameOne = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId: event.id, gameNumber: 1, match: { matchNumber: 1 } }, select: { id: true } });
       await prisma.sportEventRoundMatchGameProviderMapping.create({ data: { sportEventRoundMatchGameId: gameOne.id, sportLeagueId, sportLeagueProviderMappingId: mapping.id, externalId: 'g1-second' } });
       // The re-map onto the second provider has run: test set-up, as the switch's preview waits on one.

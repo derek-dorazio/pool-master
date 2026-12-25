@@ -19,7 +19,7 @@ import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   GamePlayerStatRepository,
-  ParticipantRepository,
+  SportLeagueParticipantRepository,
   PlatformTierProfileRepository,
   PlayerRatingRepository,
   PlayerSetPlacement,
@@ -56,7 +56,7 @@ export interface PlayerTierSetServiceDeps {
   /** The event's matches, whose results say which teams are out before a slot. */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   /** The players' names, the order's last tie-break. */
-  participants: Pick<ParticipantRepository, 'findByIds'>;
+  participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   /** The players' stored ratings (#2028): the order. */
   ratings: Pick<PlayerRatingRepository, 'findFieldRatings'>;
   /** The clock a slot's lock is judged passed by (#3078): a slot locked takes no new player set. */

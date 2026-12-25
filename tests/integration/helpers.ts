@@ -1505,14 +1505,14 @@ export async function cleanupTestData(): Promise<void> {
   // A field row's overrides restrict its delete (#3499): they go first.
   await prisma.adminOverride.deleteMany({ where: { sportEventParticipantId: { not: null } } });
   await prisma.sportEventParticipant.deleteMany();
-  await prisma.participantProviderMapping.deleteMany();
+  await prisma.sportLeagueParticipantProviderMapping.deleteMany();
   // A bracket seat's Season team restricts that row's delete (#2182): the seats let go of it first.
   await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { seasonTeamId: { not: null } }, data: { seasonTeamId: null } });
   // A Season competition's champion restricts its participant's delete (#2158): the competitions let go first.
   await releaseSeasonChampions(prisma);
   // A week's poll row restricts its team's delete (#2165): the polls go first.
   await prisma.sportLeagueSeasonCompetitionSlotPollRank.deleteMany();
-  await prisma.participant.deleteMany();
+  await prisma.sportLeagueParticipant.deleteMany();
   // A slot's tiers (SportEventSlotTier) and the rounds must clear
   // before the SportEvent delete below.
   await prisma.sportEventSlotTier.deleteMany();

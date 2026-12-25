@@ -7,7 +7,7 @@ import type {
   Contest,
   ContestConfiguration,
   LeagueMembership,
-  Participant,
+  SportLeagueParticipant,
   SportEventParticipant,
   SquadMembership,
 } from '@poolmaster/shared/domain';
@@ -159,7 +159,7 @@ function buildWorld(options: WorldOptions = {}) {
     metadata: {},
     ...TIMESTAMPS,
   }));
-  const participants = golfers.map((golfer): Participant => ({
+  const participants = golfers.map((golfer): SportLeagueParticipant => ({
     id: `p-${golfer}`,
     sportLeagueId: 'league-1',
     ranking: null,
@@ -264,7 +264,7 @@ function buildWorld(options: WorldOptions = {}) {
         }
         if (write?.add) {
           const row = fieldRowById.get(write.add.sportEventParticipantId) as SportEventParticipant;
-          const participant = participantById.get(row.participantId) as Participant;
+          const participant = participantById.get(row.participantId) as SportLeagueParticipant;
           clock += 1000;
           picks.push({
             id: `pick-${nextId++}`,

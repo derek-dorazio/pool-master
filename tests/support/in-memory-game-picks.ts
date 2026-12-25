@@ -14,7 +14,7 @@ import type {
   ContestEntryRoundMatchPredictionRepository,
   ContestEntrySeasonPrediction,
   LockedPredictionWeek,
-  ParticipantRepository,
+  SportLeagueParticipantRepository,
   SportEventRoundMatchRepository,
   SportEventParticipantRepository,
 } from '@poolmaster/shared/db';
@@ -27,7 +27,7 @@ import {
   PeriodUnit,
   type BackgroundJobRequest,
   type ContestEntryRoundMatchPrediction,
-  type Participant,
+  type SportLeagueParticipant,
   type SportEventRoundMatch,
   type SportEventParticipant, SportEventParticipantStatus, SeasonSlotStatus, CONTEST_ENTRY_INITIAL_STATUS } from '@poolmaster/shared/domain';
 import { weekRoundSlot, withSlotTiebreakers } from './round-slots';
@@ -42,7 +42,7 @@ const T0 = new Date('2026-09-01T00:00:00.000Z');
 export class InMemoryGamePicks {
   readonly matches = new Map<string, SportEventRoundMatch>();
   readonly field = new Map<string, SportEventParticipant>();
-  readonly participants = new Map<string, Participant>();
+  readonly participants = new Map<string, SportLeagueParticipant>();
   readonly predictions = new Map<string, ContestEntryRoundMatchPrediction>();
   /** The side number each stored pick was written with (#2046), by prediction id; null for a tie pick. */
   readonly pickedSideNumbers = new Map<string, number | null>();
@@ -68,7 +68,7 @@ export class InMemoryGamePicks {
       status: ParticipantStatus.ACTIVE,
       createdAt: T0,
       updatedAt: T0,
-    } as Participant;
+    } as SportLeagueParticipant;
     this.participants.set(participant.id, participant);
     const row: SportEventParticipant = {
       id: options.id ?? `field-${this.sequence}`,
@@ -203,7 +203,7 @@ export class InMemoryGamePicks {
     return fieldReads(listEventParticipants);
   }
 
-  participantRepo(): Pick<ParticipantRepository, 'findByIds'> {
+  participantRepo(): Pick<SportLeagueParticipantRepository, 'findByIds'> {
     return { findByIds: async (ids) => ids.flatMap((id) => this.participants.get(id) ?? []) };
   }
 

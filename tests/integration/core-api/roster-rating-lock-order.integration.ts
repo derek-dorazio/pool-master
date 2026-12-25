@@ -23,10 +23,10 @@ const leagues: string[] = [];
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
   const prisma = getPrisma();
-  await prisma.sportLeagueSeasonParticipantTeam.deleteMany({ where: { sportLeagueId: { in: leagues } } });
+  await prisma.sportLeagueSeasonTeamRosterPlayer.deleteMany({ where: { sportLeagueId: { in: leagues } } });
   await prisma.sportLeagueSeasonTeam.deleteMany({ where: { sportLeagueId: { in: leagues } } });
-  await prisma.participantProviderMapping.deleteMany({ where: { sportLeagueId: { in: leagues } } });
-  await prisma.participant.deleteMany({ where: { sportLeagueId: { in: leagues } } });
+  await prisma.sportLeagueParticipantProviderMapping.deleteMany({ where: { sportLeagueId: { in: leagues } } });
+  await prisma.sportLeagueParticipant.deleteMany({ where: { sportLeagueId: { in: leagues } } });
   await deleteTestSportLeagues(prisma, leagues);
   await cleanupTestData();
   await teardownIntegrationTests();
@@ -45,21 +45,21 @@ async function twoPlayerSeason() {
   leagues.push(league.id);
   const sportLeagueId = league.id;
   const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeagueId, 2026);
-  const team = await prisma.participant.create({ data: { sportLeagueId, name: 'Lock Team', participantType: ParticipantType.TEAM } });
+  const team = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId, name: 'Lock Team', participantType: ParticipantType.TEAM } });
   const seasonTeam = await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId, sportLeagueSeasonId, participantId: team.id } });
   const [guard, forward] = await Promise.all([['G', 1], ['F', 2]].map(([code, displayOrder]) => prisma.sportLeaguePosition.create({
     data: { sportLeagueId, code: code as string, displayOrder: displayOrder as number, isFieldEligible: true },
   })));
   for (const [name, externalId] of [['Player One', '9101'], ['Player Two', '9102']]) {
-    const player = await prisma.participant.create({ data: { sportLeagueId, name, participantType: ParticipantType.INDIVIDUAL } });
-    await prisma.participantProviderMapping.create({
+    const player = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId, name, participantType: ParticipantType.INDIVIDUAL } });
+    await prisma.sportLeagueParticipantProviderMapping.create({
       data: { participantId: player.id, sportLeagueId, participantType: ParticipantType.INDIVIDUAL, providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId },
     });
-    await prisma.sportLeagueSeasonParticipantTeam.create({
+    await prisma.sportLeagueSeasonTeamRosterPlayer.create({
       data: { sportLeagueId, sportLeagueSeasonId, participantId: player.id, seasonTeamId: seasonTeam.id, sportLeaguePositionId: guard.id, lastSeenAt: SEEN_BEFORE },
     });
   }
-  const [low, high] = await prisma.sportLeagueSeasonParticipantTeam.findMany({
+  const [low, high] = await prisma.sportLeagueSeasonTeamRosterPlayer.findMany({
     where: { sportLeagueSeasonId },
     orderBy: { id: 'asc' },
     select: { id: true, participantId: true },
@@ -79,7 +79,7 @@ describe('roster sync and player rating on one Season (#3302)', () => {
     let held: () => void = () => undefined;
     const holding = new Promise<void>((resolve) => { held = resolve; });
     const mappingHolder = prisma.$transaction(async (tx) => {
-      await tx.participantProviderMapping.updateMany({ where: { participantId: low.participantId }, data: { lastSeenAt: new Date() } });
+      await tx.sportLeagueParticipantProviderMapping.updateMany({ where: { participantId: low.participantId }, data: { lastSeenAt: new Date() } });
       held();
       await released;
     }, { timeout: 20_000 });
@@ -106,7 +106,7 @@ describe('roster sync and player rating on one Season (#3302)', () => {
     const results = await Promise.allSettled([rosterSync, ratingWrite, mappingHolder]);
 
     expect(results.map((result) => (result.status === 'rejected' ? String(result.reason) : result.status))).toEqual(['fulfilled', 'fulfilled', 'fulfilled']);
-    const rows = await prisma.sportLeagueSeasonParticipantTeam.findMany({
+    const rows = await prisma.sportLeagueSeasonTeamRosterPlayer.findMany({
       where: { sportLeagueSeasonId },
       orderBy: { id: 'asc' },
       select: { sportLeaguePositionId: true, rating: true, lastSeenAt: true },

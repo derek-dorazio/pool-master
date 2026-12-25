@@ -43,7 +43,7 @@ import {
   isPredictionContestType,
   type BudgetContestRules,
   type ContestEntry,
-  type Participant,
+  type SportLeagueParticipant,
   type SportEvent,
   type SportEventParticipant,
   type TieredContestRules,
@@ -67,7 +67,7 @@ import type {
   LockedEntryPick,
   PendingDrawReceipts,
   SportEventParticipantRepository,
-  ParticipantRepository,
+  SportLeagueParticipantRepository,
   SportEventRepository,
   SportEventRoundMatchRepository,
   SquadMembershipRepository,
@@ -129,7 +129,7 @@ export interface SelectionServiceDeps {
   memberships: LeagueMembershipRepository;
   squadMemberships: SquadMembershipRepository;
   field: SportEventParticipantRepository;
-  participants: ParticipantRepository;
+  participants: SportLeagueParticipantRepository;
   /** Read-only by design (#247); the two pick writes below go through `pickWrites`. */
   picks: ContestEntryPickRepository;
   /**
@@ -934,7 +934,7 @@ export class SelectionService {
       salaryCap,
       selectionParticipants: buildSelectionParticipants({
         field,
-        participantsById: new Map(participants.map((participant: Participant) => [participant.id, participant])),
+        participantsById: new Map(participants.map((participant: SportLeagueParticipant) => [participant.id, participant])),
         valuationBySportEventParticipantId: buildValuationLookup(valuations),
         event: sportEvent,
       }),

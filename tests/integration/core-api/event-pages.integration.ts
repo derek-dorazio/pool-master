@@ -300,7 +300,7 @@ describe('createContestOpeningReader.nextSquaresLock', () => {
     // A played game has both its teams.
     const participantLeagueId = await participantLeagueIdForSport(prisma, Sport.FOOTBALL);
     const played = await Promise.all(['Away', 'Home'].map(async (name, index) => {
-      const participant = await prisma.participant.create({ data: { sportLeagueId: participantLeagueId, participantType: 'TEAM', name: `Event page squares ${name}` } });
+      const participant = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: participantLeagueId, participantType: 'TEAM', name: `Event page squares ${name}` } });
       return (await prisma.sportEventParticipant.create({ data: { sportEventId: sportEvent.id, participantId: participant.id, ranking: index + 1 } })).id;
     })) as [string, string];
     await createMatchRow(prisma, { ...onRound, teams: played, matchNumber: 1, scheduledDate: sportEvent.startDate, result: { winnerSideNumber: 1, scores: [24, 17] } });

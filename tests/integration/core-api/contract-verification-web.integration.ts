@@ -313,7 +313,7 @@ describe('Contract verification (web)', () => {
       status: 'SCHEDULED',
       slots: [{ startsAt: eventTiming.startDate, endsAt: new Date(eventTiming.startDate.getTime() + 3 * 24 * 60 * 60 * 1000) }],
     });
-    await prisma.participant.create({
+    await prisma.sportLeagueParticipant.create({
       data: {
         id: participantId,
         sportLeagueId: await participantLeagueIdForSport(getPrisma(), Sport.GOLF),
@@ -371,7 +371,7 @@ describe('Contract verification (web)', () => {
         },
       });
       await prisma.sportEventParticipant.deleteMany({ where: { sportEventId: eventId } });
-      await prisma.participant.delete({ where: { id: participantId } });
+      await prisma.sportLeagueParticipant.delete({ where: { id: participantId } });
       await prisma.sportEvent.delete({ where: { id: eventId } });
     }
   });
@@ -540,7 +540,7 @@ describe('Contract verification (web)', () => {
       },
     });
 
-    const participant = await getPrisma().participant.create({
+    const participant = await getPrisma().sportLeagueParticipant.create({
       data: {
         name: `Tiger Contract Contest ${randomUUID().slice(0, 8)}`,
         participantType: 'INDIVIDUAL',
@@ -560,7 +560,7 @@ describe('Contract verification (web)', () => {
     });
     // pool-master-9y6: default tiered templates require a contest-ready field.
     for (let index = 2; index <= 80; index += 1) {
-      const fieldParticipant = await getPrisma().participant.create({
+      const fieldParticipant = await getPrisma().sportLeagueParticipant.create({
         data: {
           name: `Contract Field Golfer ${index} ${randomUUID().slice(0, 8)}`,
           participantType: 'INDIVIDUAL',
@@ -878,7 +878,7 @@ describe('Contract verification (web)', () => {
       update: {},
     });
     const event = await createSlottedEvent(prisma, { ...edition, name: 'Contract Draw Event', status: 'SCHEDULED', slots: [{ startsAt: new Date('2099-04-20T12:00:00.000Z') }] });
-    const golfer = await prisma.participant.create({
+    const golfer = await prisma.sportLeagueParticipant.create({
       data: { sportLeagueId: await participantLeagueId(prisma, sport.id), name: 'Contract Draw Golfer', participantType: 'INDIVIDUAL'  },
     });
     await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: golfer.id } });
@@ -944,7 +944,7 @@ describe('Contract verification (web)', () => {
     const event = await createSlottedEvent(prisma, { ...edition, name: 'Contract Pickem Event', status: 'SCHEDULED', slots: [{ startsAt: new Date('2099-03-19T16:00:00.000Z') }], rounds: 1 });
     const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } } });
     const [home, away] = await Promise.all(['Contract Home', 'Contract Away'].map(async (name) => {
-      const team = await prisma.participant.create({ data: { sportLeagueId: await participantLeagueId(prisma, sport.id), name, participantType: 'TEAM'  } });
+      const team = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: await participantLeagueId(prisma, sport.id), name, participantType: 'TEAM'  } });
       return prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: team.id } });
     }));
     const game = await createMatchRow(prisma, {

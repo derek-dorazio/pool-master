@@ -601,9 +601,9 @@ describe('PrismaSportLeagueSeasonRepository Season slots', () => {
     const [week, playIn] = [slotOf(definitions.week), slotOf(definitions.playIn)];
     await prisma.sportLeagueCompetitionSlotProviderMapping.create({ data: { sportLeagueId: league.id, sportLeagueCompetitionSlotId: definitions.week, sportLeagueProviderMappingId: mappingId, matchType: 'REST_OF_PHASE' } });
     await repository.setSlotGames({ sportLeagueId: league.id, sportLeagueProviderMappingId: mappingId, seasonSlotId: playIn, externalIds: ['g-9'] });
-    const team = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Choice Team', participantType: 'TEAM' } });
+    const team = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: league.id, name: 'Choice Team', participantType: 'TEAM' } });
     await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, participantId: team.id } });
-    await prisma.participantProviderMapping.create({ data: { participantId: team.id, sportLeagueId: league.id, participantType: 'TEAM', providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: `team-${randomUUID()}` } });
+    await prisma.sportLeagueParticipantProviderMapping.create({ data: { participantId: team.id, sportLeagueId: league.id, participantType: 'TEAM', providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: `team-${randomUUID()}` } });
 
     const choices = await repository.findSlotGameChoices(week);
     const playInChoices = await repository.findSlotGameChoices(playIn);

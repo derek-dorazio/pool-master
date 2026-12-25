@@ -83,11 +83,11 @@ describe('the rating service\'s window slots', () => {
     const standard = await prisma.platformRatingProfile.findUniqueOrThrow({ where: { code: 'STANDARD' }, select: { id: true } });
     await prisma.sportLeague.update({ where: { id: league.id }, data: { platformScoringProfileId: composite.id, platformRatingProfileId: standard.id } });
     const position = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: league.id, code: 'G', displayOrder: 1, isFieldEligible: true, baselineRating: 20 } });
-    const [team, player] = await prisma.participant.createManyAndReturn({
+    const [team, player] = await prisma.sportLeagueParticipant.createManyAndReturn({
       data: [{ sportLeagueId: league.id, name: 'Team', participantType: ParticipantType.TEAM }, { sportLeagueId: league.id, name: 'Guard', participantType: ParticipantType.INDIVIDUAL }],
     });
     const seasonTeam = await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId: league.id, sportLeagueSeasonId: current, participantId: team.id } });
-    await prisma.sportLeagueSeasonParticipantTeam.create({
+    await prisma.sportLeagueSeasonTeamRosterPlayer.create({
       data: { sportLeagueId: league.id, sportLeagueSeasonId: current, participantId: player.id, seasonTeamId: seasonTeam.id, sportLeaguePositionId: position.id, lastSeenAt: new Date() },
     });
     // Mid-week 2 of 2027: its week has not ended, so it is not named yet.

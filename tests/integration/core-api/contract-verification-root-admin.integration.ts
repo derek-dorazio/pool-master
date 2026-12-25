@@ -22,7 +22,7 @@ import {
   ProviderSyncRunDetailDtoSchema,
   SuccessResponseSchema,
   UserResponseSchema,
-  ParticipantListResponseSchema,
+  SportLeagueParticipantListResponseSchema,
   SportEventListResponseSchema,
   SportEventParticipantListResponseSchema,
   SportEventResponseSchema,
@@ -49,7 +49,7 @@ import type {
   ErrorEnvelope,
   IngestionSchedule,
   LeagueResponse,
-  ParticipantListResponse,
+  SportLeagueParticipantListResponse,
   ProviderListResponse,
   ProviderManualSyncSubmissionResponse,
   ProviderSyncRunDetailDto,
@@ -1277,7 +1277,7 @@ describe('Contract verification (root admin)', () => {
 
       // Three golf players of the tour, as the roster sync writes them: a participant comes from its league's feed.
       for (let i = 0; i < 3; i += 1) {
-        const player = await getPrisma().participant.create({ data: { sportLeagueId: leagueId, participantType: 'INDIVIDUAL', name: `Z3L Contract Golfer ${stamp}-${i}`, shortName: `Z${stamp}${i}`, nationality: 'USA' } });
+        const player = await getPrisma().sportLeagueParticipant.create({ data: { sportLeagueId: leagueId, participantType: 'INDIVIDUAL', name: `Z3L Contract Golfer ${stamp}-${i}`, shortName: `Z${stamp}${i}`, nationality: 'USA' } });
         created.participantIds.push(player.id);
       }
 
@@ -1288,8 +1288,8 @@ describe('Contract verification (root admin)', () => {
         headers: rootAdmin.headers,
       });
       expect(rosterRes.statusCode).toBe(200);
-      expect(ParticipantListResponseSchema.safeParse(rosterRes.json()).success).toBe(true);
-      expect(rosterRes.json<ParticipantListResponse>().participants.map((p) => p.id).sort((a, b) => a.localeCompare(b)))
+      expect(SportLeagueParticipantListResponseSchema.safeParse(rosterRes.json()).success).toBe(true);
+      expect(rosterRes.json<SportLeagueParticipantListResponse>().participants.map((p) => p.id).sort((a, b) => a.localeCompare(b)))
         .toEqual([...created.participantIds].sort((a, b) => a.localeCompare(b)));
 
       // --- updateSportLeagueParticipantRankings (200) ---------------------------
@@ -1300,8 +1300,8 @@ describe('Contract verification (root admin)', () => {
         payload: { rankings: [{ participantId: created.participantIds[0], ranking: 1 }] },
       });
       expect(rankRes.statusCode).toBe(200);
-      expect(ParticipantListResponseSchema.safeParse(rankRes.json()).success).toBe(true);
-      expect(rankRes.json<ParticipantListResponse>().participants.find((p) => p.id === created.participantIds[0])?.ranking).toBe(1);
+      expect(SportLeagueParticipantListResponseSchema.safeParse(rankRes.json()).success).toBe(true);
+      expect(rankRes.json<SportLeagueParticipantListResponse>().participants.find((p) => p.id === created.participantIds[0])?.ranking).toBe(1);
 
       // The sport league's ranking upload is gone: rankings come from the feed (#2008).
       for (const url of [`/api/v1/sport-leagues/${leagueId}/participants/rankings/upload/preview`, `/api/v1/sport-leagues/${leagueId}/participants/rankings/upload`]) {
@@ -1630,12 +1630,12 @@ describe('Contract verification (root admin)', () => {
         await prisma.sportEvent.deleteMany({ where: { id: { in: created.eventIds } } });
       }
       if (created.participantIds.length) {
-        await prisma.participantProviderMapping.deleteMany({
+        await prisma.sportLeagueParticipantProviderMapping.deleteMany({
           where: { participantId: { in: created.participantIds } },
         });
       }
       if (created.participantIds.length) {
-        await prisma.participant.deleteMany({ where: { id: { in: created.participantIds } } });
+        await prisma.sportLeagueParticipant.deleteMany({ where: { id: { in: created.participantIds } } });
       }
       if (created.sportLeagueId) {
         await prisma.contestConfigTemplate.deleteMany({ where: { sportLeagueId: created.sportLeagueId } });
@@ -1837,8 +1837,8 @@ describe('Contract verification (root admin)', () => {
       expect(refusedRes.statusCode).toBe(422);
       expect(zErrorEnvelope.parse(refusedRes.json()).error.code).toBe('SEASON_SLOT_NOT_TEST');
     } finally {
-      await prisma.participantProviderMapping.deleteMany({ where: { sportLeagueId: leagueId } });
-      await prisma.participant.deleteMany({ where: { sportLeagueId: leagueId } });
+      await prisma.sportLeagueParticipantProviderMapping.deleteMany({ where: { sportLeagueId: leagueId } });
+      await prisma.sportLeagueParticipant.deleteMany({ where: { sportLeagueId: leagueId } });
       await deleteTestSportLeagues(prisma, [leagueId]);
     }
   });

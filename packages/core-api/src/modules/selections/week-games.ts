@@ -9,7 +9,7 @@ import {
   matchScoreOf,
   type HomeAway,
   type MatchSideOutcome,
-  type Participant,
+  type SportLeagueParticipant,
   type SportEventParticipant,
   type SportEventRoundMatch,
 } from '@poolmaster/shared/domain';
@@ -28,7 +28,7 @@ export interface GamePickTeam {
 /** A field row as a game names its team. */
 export function gamePickTeamOf(
   row: Pick<SportEventParticipant, 'id' | 'participantId' | 'seedNumber'>,
-  participant: Pick<Participant, 'name' | 'shortName'> | undefined,
+  participant: Pick<SportLeagueParticipant, 'name' | 'shortName'> | undefined,
 ): GamePickTeam {
   return {
     sportEventParticipantId: row.id,
