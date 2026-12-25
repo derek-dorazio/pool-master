@@ -174,7 +174,8 @@ async function wholeSeasonTemplateId(sportLeagueId: string): Promise<string> {
       sportLeagueId,
       coverageMode: 'SEASON',
       contestType: ContestType.TIERED,
-      templateKey: `whole-season-${sportLeagueId}`,
+      // A scaling key, so the test's clean-up deletes it with the other scaling templates.
+      templateKey: `${SCALING_TEMPLATE_KEY}-whole-season-${sportLeagueId}`,
       name: 'Whole Season',
       description: 'A query-scaling fixture covering the whole Season.',
       sortOrder: 1,
