@@ -150,7 +150,7 @@ describe('a Season\'s weekly polls in the events sync', () => {
     expect(options.findings.resolveSlotsOfProvider).toHaveBeenCalledWith(PROVIDER, { kind: ProviderSyncFindingKind.POLL_MISSING, sportLeagueId: LEAGUE, seasonSlotIds: ['week-6'] });
   });
 
-  it('asks the waiting weeks one at a time in play order and no further than the first with no poll published, so a later week is not asked', async () => {
+  it('asks the waiting weeks one at a time in start order and no further than the first with no poll published, so a later week is not asked', async () => {
     const week = (place: number, day: string) => slot({ seasonSlotId: `week-${String(place)}`, sportEventId: `event-${String(place)}`, providerPlace: { ...WEEK_6, place }, startsAt: new Date(`${day}T16:00:00Z`) });
     const { options, written, runOnce } = syncOver({ slots: [week(8, '2026-10-17'), week(6, '2026-10-03'), week(7, '2026-10-10')], answers: published('11') });
 

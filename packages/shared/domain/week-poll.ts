@@ -59,7 +59,7 @@ export function weekPollPlan(
     asked.add(slot.seasonSlotId);
     ask.push({ seasonSlotId: slot.seasonSlotId, sportEventId: slot.sportEventId, place: slot.providerPlace, startsAt: slot.startsAt });
   }
-  // Polls are published in play order, so the weeks are asked in it (`WeekPollSync.read`).
+  // Polls are published week by week, so the weeks are asked in start order (`WeekPollSync.read`).
   ask.sort((left, right) => (left.startsAt?.getTime() ?? Number.POSITIVE_INFINITY) - (right.startsAt?.getTime() ?? Number.POSITIVE_INFINITY));
   return { ask, notWaitingSeasonSlotIds };
 }

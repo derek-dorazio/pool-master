@@ -88,19 +88,19 @@ export class WeekPollSync {
     const all = [...slots, ...testSlots];
     const polled = await this.options.polls.findPolledSeasonSlotIds(all.map((slot) => slot.seasonSlotId));
     const { ask, notWaitingSeasonSlotIds } = weekPollPlan(all, polled, pollRankCount);
-    const answers = await this.answersInPlayOrder(sportLeagueId, provider.providerCode, season.providerSeasonId, ask);
+    const answers = await this.answersInStartOrder(sportLeagueId, provider.providerCode, season.providerSeasonId, ask);
     return { pollRankCount, ask, notWaitingSeasonSlotIds, answers };
   }
 
   /**
-   * The provider's answers for the waiting weeks, asked one week at a time in play order and no
+   * The provider's answers for the waiting weeks, asked one week at a time in start order and no
    * further than the first week with no poll published that is not yet missing: polls are published
-   * in play order, so a later week has none yet, and a run makes one call rather than one per week
+   * week by week, so a later week has none yet, and a run makes one call rather than one per week
    * of the season (#2165). A week whose poll is already missing (`weeksMissingPoll`) stops nothing,
    * so a poll the vendor skipped never holds back the weeks after it. A week left unasked is
    * answered as not published.
    */
-  private async answersInPlayOrder(sportLeagueId: string, providerCode: ProviderCode, providerSeasonId: string, ask: readonly WeekPollAsk[]): Promise<ProviderWeekPoll[]> {
+  private async answersInStartOrder(sportLeagueId: string, providerCode: ProviderCode, providerSeasonId: string, ask: readonly WeekPollAsk[]): Promise<ProviderWeekPoll[]> {
     const answers: ProviderWeekPoll[] = [];
     for (const week of ask) {
       // Each week waits on the answer for the one before it: a later week is asked only once its predecessor's poll is published or missing.
