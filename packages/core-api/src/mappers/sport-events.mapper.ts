@@ -22,12 +22,15 @@ import {
   type SportEventDto,
   type SportEventRoundDto,
   type SportEventTierDto,
+  type SportEventTiersReplacePreviewResponse,
+  type UpdateSportEventRoundsRequest,
 } from '@poolmaster/shared/dto/events.dto';
+import type { SportEventRoundSchedule } from '@poolmaster/shared/db';
 import { mapRoundSlotToDto } from './sport-event-matches.mapper';
 import { mapSportLeagueSeasonSlotToDto } from './sport-catalog.mapper';
 import { eventContestOpenings } from '../modules/contest-management/contest-opening';
 import { evaluateEventOperationalState } from '../modules/events/operational-timing';
-import type { SetTier } from '../modules/events/sport-event-tier-service';
+import type { DroppedHandPlacement, SetTier } from '../modules/events/sport-event-tier-service';
 import type { SportEventSummary } from '../modules/events/service';
 import { toEventReleaseConsequenceDto } from './admin-consequence.mapper';
 import type { SportEventRoundView } from '../modules/events/sport-event-round-service';
@@ -156,4 +159,20 @@ export function mapSportEventTierToDto(tier: SetTier): SportEventTierDto {
     tierKey: tier.tierKey,
     tierNumber: tier.tierNumber,
   };
+}
+
+/** The hand placements a tier replace would drop, for its confirm (#3287). */
+export function toTiersReplacePreviewResponse(dropped: readonly DroppedHandPlacement[]): SportEventTiersReplacePreviewResponse {
+  return { droppedHandPlacements: dropped.map(({ sportEventParticipantId, tierKey }) => ({ sportEventParticipantId, tierKey })) };
+}
+
+/** A rounds update's body as the round service's schedule: dates parsed, an absent end left as it was. */
+export function toRoundSchedules(request: UpdateSportEventRoundsRequest): SportEventRoundSchedule[] {
+  return request.rounds.map((round) => ({
+    roundNumber: round.roundNumber,
+    scheduledDate: new Date(round.scheduledDate),
+    ...(round.scheduledEndAt !== undefined && {
+      scheduledEndAt: round.scheduledEndAt === null ? null : new Date(round.scheduledEndAt),
+    }),
+  }));
 }

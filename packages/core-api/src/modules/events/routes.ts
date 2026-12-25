@@ -22,7 +22,7 @@ import '@poolmaster/shared/dto/golf-scores.dto';
 import '@poolmaster/shared/dto/bracket.dto';
 import '@poolmaster/shared/dto/sport-catalog.dto';
 import '@poolmaster/shared/dto/participants.dto';
-import { schemaComponentsPlugin } from '../../plugins/schema-components';
+import { errorResponses, schemaComponentsPlugin } from '../../plugins/schema-components';
 import type { IngestionService } from '../ingestion/ingestion-service';
 import { createEventHandlers, type EventHandlerDeps } from './handler';
 import type { EventFieldCache } from './event-field-cache';
@@ -53,10 +53,7 @@ export interface EventsModuleOptions {
 
 const TAGS = ['Events'];
 
-function errors(...statuses: number[]) {
-  const envelope = schemaRef('ErrorEnvelope');
-  return Object.fromEntries(statuses.map((status) => [status, envelope]));
-}
+const errors = errorResponses;
 
 const uuid = { type: 'string', format: 'uuid' };
 const EVENT_PARAMS = { type: 'object', required: ['eventId'], properties: { eventId: uuid } };

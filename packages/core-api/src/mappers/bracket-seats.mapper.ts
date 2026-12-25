@@ -1,8 +1,9 @@
 /** Bracket seats mapper (#2182, #2053): a Season slot's seats and its seed groups' choices, and a Season's teams (10h.2c.5), to their DTOs. */
-import type { SeasonSeedGroupListResponse, SeasonSlotBracketSeatsDto } from '@poolmaster/shared/dto';
+import type { SeasonSeedGroupListResponse, SeasonSlotBracketSeatsDto, SetSeasonSlotBracketSeatsRequest } from '@poolmaster/shared/dto';
 import type { SeasonSeedGroup } from '@poolmaster/shared/db';
 import { PlayInLinkTargetKind, seedGroupNameOf, type PlayInLink } from '@poolmaster/shared/domain';
 import type { SeasonSlotSeats } from '../modules/events/bracket-seat-service';
+import type { SeasonSeatChange } from '../modules/events/seeded-bracket';
 
 export function toSeasonSlotBracketSeatsDto(slot: SeasonSlotSeats): SeasonSlotBracketSeatsDto {
   return {
@@ -34,4 +35,9 @@ function toSeasonSeedGroupDto(group: SeasonSeedGroup): SeasonSlotBracketSeatsDto
 
 export function toSeasonSeedGroupListResponse(groups: readonly SeasonSeedGroup[]): SeasonSeedGroupListResponse {
   return { groups: groups.map(toSeasonSeedGroupDto) };
+}
+
+/** A seats save's seats as the seat service's changes: a seat with no seed group named has none. */
+export function toSeasonSeatChanges(seats: NonNullable<SetSeasonSlotBracketSeatsRequest['seats']>): SeasonSeatChange[] {
+  return seats.map((seat) => ({ seatId: seat.seatId, participantId: seat.participantId, seedGroupId: seat.seedGroupId ?? null }));
 }

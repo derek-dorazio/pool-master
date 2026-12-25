@@ -14,7 +14,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
-import { schemaComponentsPlugin } from '../../plugins/schema-components';
+import { errorResponses, schemaComponentsPlugin } from '../../plugins/schema-components';
 // Registers the named components these routes $ref (#192).
 import '@poolmaster/shared/dto/users.dto';
 import '@poolmaster/shared/dto/email-preferences.dto';
@@ -59,15 +59,7 @@ function withUserErrorResponses(
   success: Record<number, unknown>,
   extra: number[] = [],
 ): Record<number, unknown> {
-  const envelope = schemaRef('ErrorEnvelope');
-  return {
-    ...success,
-    400: envelope,
-    401: envelope,
-    403: envelope,
-    404: envelope,
-    ...Object.fromEntries(extra.map((status) => [status, envelope])),
-  };
+  return { ...success, ...errorResponses(400, 401, 403, 404, ...extra) };
 }
 
 export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions): void {

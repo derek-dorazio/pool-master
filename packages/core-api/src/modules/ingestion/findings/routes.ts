@@ -12,7 +12,7 @@ import type { ChangeProviderSyncFindingStatusRequest, LinkProviderSyncFindingSlo
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { toProviderSyncFindingCountsDto, toProviderSyncFindingDto, toProviderSyncFindingSlotChoiceDto } from '../../../mappers/sync-findings.mapper';
 import { requireAuthUser } from '../../../plugins/auth-guard';
-import { schemaComponentsPlugin } from '../../../plugins/schema-components';
+import { errorResponses, schemaComponentsPlugin } from '../../../plugins/schema-components';
 import { type ProviderSyncFindingService } from './provider-sync-finding-service';
 import type { FindingsService } from './findings-service';
 import { AccessRole } from '../../../plugins/route-access';
@@ -36,9 +36,7 @@ const FINDING_PARAMS = {
 export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const envelope = schemaRef('ErrorEnvelope');
-  const errors = (...statuses: number[]) =>
-    Object.fromEntries([401, 403, 429, ...statuses].map((status) => [status, envelope]));
+  const errors = (...statuses: number[]) => errorResponses(401, 403, 429, ...statuses);
 
   fastify.get('/', {
     access: { roles: [AccessRole.ROOT_ADMIN] },

@@ -13,8 +13,10 @@
  */
 import fp from 'fastify-plugin';
 import type { FastifyInstance } from 'fastify';
-import { registeredSchemas, SchemaSide } from '@poolmaster/shared/dto/schema-registry';
+import { registeredSchemas, schemaRef, SchemaSide } from '@poolmaster/shared/dto/schema-registry';
 import { zodToJsonSchema, zodToWireJsonSchema } from '@poolmaster/shared/dto/json-schema';
+// Registers ErrorEnvelope, which errorResponses refs.
+import '@poolmaster/shared/dto/errors.dto';
 
 export const schemaComponentsPlugin = fp((fastify: FastifyInstance) => {
   for (const { name, schema, side } of registeredSchemas()) {
@@ -25,3 +27,9 @@ export const schemaComponentsPlugin = fp((fastify: FastifyInstance) => {
     fastify.addSchema({ $id: name, ...(side === SchemaSide.WIRE ? zodToWireJsonSchema(schema) : zodToJsonSchema(schema)) });
   }
 }, { name: 'poolmaster-schema-components' });
+
+/** The `ErrorEnvelope` ref for each error status a route answers with, for its `response` map. */
+export function errorResponses(...statuses: number[]): Record<number, { $ref: string }> {
+  const envelope = schemaRef('ErrorEnvelope');
+  return Object.fromEntries(statuses.map((status) => [status, envelope]));
+}

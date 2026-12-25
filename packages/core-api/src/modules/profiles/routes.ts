@@ -25,7 +25,7 @@ import '@poolmaster/shared/dto/errors.dto';
 // Registers the named components this module's routes $ref (#192).
 import '@poolmaster/shared/dto/profiles.dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
-import { schemaComponentsPlugin } from '../../plugins/schema-components';
+import { errorResponses, schemaComponentsPlugin } from '../../plugins/schema-components';
 import { toPlatformChampionshipProfileDto, toPlatformLockProfileDto, toPlatformPointsProfileDto, toPlatformPricingProfileDto, toPlatformRatingProfileDto, toPlatformScoringProfileDto, toPlatformTierProfileDto } from '../../mappers';
 import type { PlatformChampionshipSettingsProfileService } from '../championship/platform-profile-service';
 import type { PlatformRatingProfileService } from '../player-ratings/rating-profile-service';
@@ -42,10 +42,7 @@ const PROFILE_PARAMS = {
 
 type ProfileParams = { Params: { profileId: string } };
 
-function errors(...statuses: number[]) {
-  const envelope = schemaRef('ErrorEnvelope');
-  return Object.fromEntries(statuses.map((status) => [status, envelope]));
-}
+const errors = errorResponses;
 
 export interface PlatformTierProfilesModuleOptions {
   platformTierProfiles: PlatformTierProfileService;
