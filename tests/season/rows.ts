@@ -99,6 +99,7 @@ export const ROWS: Readonly<Record<string, RowPlays>> = {
   },
   'college-football-weeks.season.ts': {
     setups: [
+      { league: 'ncaamf', templateKey: 'ncaamf-pick-em-confidence' },
       { league: 'ncaamf', templateKey: 'ncaamf-pick-em-straight-up' },
       { league: 'ncaamf', templateKey: 'ncaamf-survivor' },
     ],
@@ -447,8 +448,6 @@ export interface PendingSetup extends PlayedSetup {
  * shrinks.
  */
 export const PENDING: readonly PendingSetup[] = [
-  // College football's ranked confidence pick'em on its regular-season weeks (#2165): no row plays it yet.
-  { league: 'ncaamf', templateKey: 'ncaamf-pick-em-confidence', ticket: 2165 },
   // A soccer Clutch Card comes with a soccer roster read and box scores (#3878).
   ...['world-cup-clutch-card-final', 'world-cup-clutch-card-semifinals'].map((templateKey) => ({ league: 'world-cup', templateKey, ticket: 3878 })),
 ];
