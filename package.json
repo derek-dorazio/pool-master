@@ -77,7 +77,7 @@
     "api:refresh": "turbo run generate --output-logs=errors-only",
     "api:diff": "node scripts/api-diff.mjs",
     "email:preview": "node --import tsx scripts/email-preview.ts",
-    "api:validate": "npm run -s api:refresh && node --import tsx scripts/validate-openapi-spec.ts && node scripts/check-openapi-named-schemas.mjs",
+    "api:validate": "npm run -s api:refresh && node scripts/validate-openapi-spec.mjs && node scripts/check-openapi-named-schemas.mjs",
     "rules:check:skill-references": "node scripts/check-skill-references.mjs",
     "rules:check:data-access-rules": "node scripts/check-data-access-rules.mjs",
     "rules:check:no-sport-sources": "node scripts/check-no-sport-sources.mjs",
