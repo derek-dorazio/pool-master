@@ -227,7 +227,7 @@ describe('SportEventRepository — writes', () => {
   it('reads who names an event from its one competition in one joined statement: a nameless competition\'s event as the feed\'s, and a named one\'s by the competition, and none for no event (#3285)', async () => {
     const { events } = repos();
     const prisma = getPrisma();
-    const linked = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: `shape-${randomUUID()}`, name: 'Shape Open', startDate: new Date('2026-06-04T12:00:00.000Z') });
+    const linked = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: `shape-${randomUUID()}`, name: 'Shape Open', startDate: new Date('2026-06-04T12:00:00.000Z'), championshipYear: 2026 });
 
     const { result: fed, statements } = await recordStatements(() => events.findNameShape(linked.id));
     const { slots } = await prisma.sportEvent.findUniqueOrThrow({ where: { id: linked.id }, select: { slots: { select: { seasonSlot: { select: { seasonCompetition: { select: { competition: { select: { id: true } } } } } } } } } });

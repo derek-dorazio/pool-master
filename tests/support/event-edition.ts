@@ -360,14 +360,18 @@ export async function linkedProviderEvent(
      */
     asTheSyncMakesIt?: boolean;
   } & (
-    /** The event's sport league, the fixture tour unless named, and its Season, the run's (`RUN_SEASON_YEAR`) unless named: name the league's own to keep a test's events in the Season its syncs read. */
-    | { sportLeagueId?: string; sportLeagueSeasonId?: undefined }
-    | { sportLeagueId: string; sportLeagueSeasonId: string }
+    /**
+     * The event's sport league, the fixture tour unless named, and its Season: the one named, or
+     * `championshipYear`'s (as an event a test dates on a fixed day of a given year states), or the
+     * run's (`RUN_SEASON_YEAR`). Name the league's own to keep a test's events in the Season its syncs read.
+     */
+    | { sportLeagueId?: string; sportLeagueSeasonId?: undefined; championshipYear?: number }
+    | { sportLeagueId: string; sportLeagueSeasonId: string; championshipYear?: undefined }
   ),
 ) {
   const edition = input.sportLeagueSeasonId !== undefined
     ? { sportLeagueId: input.sportLeagueId, sportLeagueSeasonId: input.sportLeagueSeasonId }
-    : await freshEventEdition(prisma, { sportLeagueId: input.sportLeagueId });
+    : await freshEventEdition(prisma, { sportLeagueId: input.sportLeagueId, championshipYear: input.championshipYear });
   // The event's one synced slot, its four rounds played in it (#2006).
   // A Season holds one synced slot per definition, so each linked event plays a definition of its own.
   linkedEventCount += 1;

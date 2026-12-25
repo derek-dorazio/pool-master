@@ -169,7 +169,7 @@ describe('GET and PUT /api/v1/events/season-slots/:seasonSlotId/start (#3498)', 
   });
 
   it('refuses a slot with a Game placed in it with 409 SEASON_SLOT_START_GAMES_PLACED, writing nothing, since its Game carries the kickoff', async () => {
-    const { event } = await seedFootballWeek({ games: 1, startDate: new Date(Date.UTC(2027, 8, 12, 17)), status: SportEventStatus.SCHEDULED });
+    const { event } = await seedFootballWeek({ games: 1, startDate: new Date(Date.UTC(2027, 8, 12, 17)), status: SportEventStatus.SCHEDULED, championshipYear: 2027 });
     const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
     const admin = await createTestUser({ isRootAdmin: true });
     const before = await slotStart(seasonSlotId);
