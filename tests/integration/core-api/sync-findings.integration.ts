@@ -425,8 +425,11 @@ describe('the sync findings table', () => {
       { participantId: kept.id, providerValue: null, status: ProviderSyncFindingStatus.OPEN },
       { participantId: cleared.id, providerValue: null, status: ProviderSyncFindingStatus.RESOLVED },
     ]));
-    const found = (await repository().findAll()).find((finding) => finding.participant?.id === kept.id);
-    expect(found?.participant).toEqual({ id: kept.id, name: 'Kept Team' });
+    // Read as the Findings grid reads it, through its route.
+    const rootAdmin = await createTestUser({ isRootAdmin: true });
+    const listed = await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/sync-findings', headers: rootAdmin.headers });
+    const found = ProviderSyncFindingListResponseSchema.parse(listed.json()).findings.find((finding) => finding.participant?.id === kept.id);
+    expect(found?.participant).toMatchObject({ id: kept.id, name: 'Kept Team' });
   });
 
   it('[leaves-others] PrismaProviderSyncFindingRepository.resolveOpenOfLeagues resolves the OPEN findings of the kind of any of several sport leagues in one statement, leaving another league\'s and another kind\'s open', async () => {

@@ -3,11 +3,16 @@
  * commissioners, active member count and open-or-live contest count, and every user with the
  * leagues they are an active member of. Each read is asserted on the rows this file seeds,
  * with a row the query must return and one it must leave out. No mocks.
+ *
+ * Both reads load a whole table on purpose and only the Customers grids call them, which declare it
+ * on their routes (`readsWhole`, #2825). So the reader here stands on the tests' own client: the
+ * index check plans these statements where the routes send them (`customers.integration.ts`), and
+ * excuses them only there.
  */
 import { randomUUID } from 'node:crypto';
 import { ContestStatus, LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
 import { PrismaCustomerReader } from '../../../packages/core-api/src/adapters/prisma-customer-reader';
-import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { anySeasonId } from '../../support/contest-rows';
 
 beforeAll(() => setupIntegrationTests());
@@ -49,7 +54,7 @@ describe('PrismaCustomerReader.readLeagueFacts', () => {
     const later = await seedLeague('Zulu Customers');
     const earlier = await seedLeague('Alpha Customers');
 
-    const facts = await new PrismaCustomerReader(getAppPrisma()).readLeagueFacts();
+    const facts = await new PrismaCustomerReader(getPrisma()).readLeagueFacts();
 
     const ids = [earlier.league.id, later.league.id];
     expect(facts.leagues.filter((league) => ids.includes(league.id)).map((league) => league.id)).toEqual(ids);
@@ -73,7 +78,7 @@ describe('PrismaCustomerReader.readUsers', () => {
       data: { leagueId: alpha.league.id, userId: zulu.commissioner.user.id, role: LeagueRole.MEMBER, status: LeagueMembershipStatus.ACTIVE },
     });
 
-    const users = await new PrismaCustomerReader(getAppPrisma()).readUsers();
+    const users = await new PrismaCustomerReader(getPrisma()).readUsers();
 
     const both = users.find((user) => user.id === zulu.commissioner.user.id);
     expect(both).toMatchObject({ email: zulu.commissioner.user.email, firstName: 'Ana', isRootAdmin: false });

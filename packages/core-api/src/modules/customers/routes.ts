@@ -28,6 +28,7 @@ export function customersModule(fastify: FastifyInstance, opts: CustomersModuleO
 
   fastify.get('/leagues', {
     access: { roles: [AccessRole.ROOT_ADMIN] },
+    readsWhole: { table: 'leagues', why: 'the Customers grid loads every league and filters in the browser, with no server paging or search (Derek, 2026-11-18; decisions log #3260).' },
     schema: {
       tags: ['Customers'],
       summary: 'List every league for the Customers grid',
@@ -44,6 +45,7 @@ export function customersModule(fastify: FastifyInstance, opts: CustomersModuleO
 
   fastify.get('/users', {
     access: { roles: [AccessRole.ROOT_ADMIN] },
+    readsWhole: { table: 'users', why: 'the Customers grid loads every user and filters in the browser, with no server paging or search (Derek, 2026-11-18; decisions log #3260).' },
     schema: {
       tags: ['Customers'],
       summary: 'List every user for the Customers grid',

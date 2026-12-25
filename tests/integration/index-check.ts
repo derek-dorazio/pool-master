@@ -12,8 +12,17 @@
  * sends reaches `indexCheck.receive`; the tests' seeds, reads and cleanup use another client, so
  * they are never planned. When a test file ends, `describeUnindexedScans` plans each distinct
  * statement generically (`plan_cache_mode = force_generic_plan`, so no bound value shapes the
- * plan) and reports a whole read of a table its model does not declare `Bounded:` (`bounded-tables.ts`) that `TABLE_SCAN_ALLOWANCES`
- * does not list.
+ * plan) and reports a whole read of a table its model does not declare `Bounded:` (`bounded-tables.ts`).
+ *
+ * A root admin grid that loads a whole table on purpose declares it on its route (`readsWhole`,
+ * #2825). The app's routes are watched (`indexCheck.watch`): a statement whose every sending
+ * happened while a request of a route declaring its table was open is excused for that table, and
+ * no other statement is. Query events carry no request, so the open request is how a statement
+ * is matched to its route; a background job reading the same table whole at the same moment
+ * would be excused with it, which only the grid's own file can let happen. A route this file
+ * called that read its declared table whole in none of its statements is reported: the
+ * declaration has outlived its read. Plans are made on the fixed plan database, so a route's read
+ * plans the same in every file that calls it.
  *
  * It plans on the plan database (`index-plan-database.ts`, #3070), never on the test database:
  * there every table has a fixed, realistic size and statistics analyzed once, so a statement gets
@@ -27,13 +36,39 @@ import { z } from 'zod';
 import { statementShape } from './statement-log';
 import { getPlanPrisma } from './index-plan-database';
 import { BOUNDED_TABLES } from './bounded-tables';
-import { TABLE_SCAN_ALLOWANCES, type TableScanAllowance } from './table-scan-allowances';
 
 
 /** An app statement as the check keeps it: its SQL and the first test that sent it. */
 export interface Statement {
   sql: string;
   test: string;
+  /**
+   * The tables a declared whole read excuses for it: those every one of its sendings had a
+   * request open declaring. Absent or empty, none.
+   */
+  readsWholeOf?: ReadonlySet<string>;
+  /** The declaring routes open at any of its sendings, each with its declared table. */
+  declaredBy?: ReadonlyMap<string, string>;
+}
+
+/** A route's declared whole read, by its `<METHOD> <url>`. */
+interface DeclaredRead {
+  route: string;
+  table: string;
+}
+
+/** The requests open now of routes declaring a whole read, by request id. */
+const openDeclaredReads = new Map<string, DeclaredRead>();
+/** The declaring routes this file called, with each one's declared table. */
+const calledDeclarations = new Map<string, string>();
+
+/** The app's routes as the check watches them: a request's route declaration, and the hooks to add. */
+interface WatchedApp {
+  addHook(name: 'onRequest' | 'onResponse', hook: (request: WatchedRequest, reply: unknown, done: () => void) => void): unknown;
+}
+interface WatchedRequest {
+  id: string;
+  routeOptions: { method?: string | string[]; url?: string; config: { readsWhole?: { table: string } } };
 }
 
 /** A whole-table read the check found: where, how, and the first test that sent the statement. */
@@ -52,7 +87,30 @@ export const indexCheck = {
   receive(event: Prisma.QueryEvent): void {
     if (!/^\s*(SELECT|UPDATE|DELETE|WITH)\b/i.test(event.query)) return;
     const shape = statementShape(event.query);
-    if (!statements.has(shape)) statements.set(shape, { sql: event.query, test: expect.getState().currentTestName ?? '(a hook)' });
+    const open = [...openDeclaredReads.values()];
+    const known = statements.get(shape);
+    const declaredBy = new Map([...(known?.declaredBy ?? []), ...open.map((read) => [read.route, read.table] as const)]);
+    const tablesNow = new Set(open.map((read) => read.table));
+    const readsWholeOf = known === undefined ? tablesNow : new Set([...(known.readsWholeOf ?? [])].filter((table) => tablesNow.has(table)));
+    statements.set(shape, { sql: known?.sql ?? event.query, test: known?.test ?? expect.getState().currentTestName ?? '(a hook)', readsWholeOf, declaredBy });
+  },
+
+  /** Watches the app's requests, before it is ready, so a statement is matched to the declaring route open when it was sent. */
+  watch(app: WatchedApp): void {
+    app.addHook('onRequest', (request, _reply, done) => {
+      const declared = request.routeOptions.config.readsWhole;
+      if (declared !== undefined) {
+        const method = request.routeOptions.method;
+        const route = `${Array.isArray(method) ? method.join(',') : String(method)} ${String(request.routeOptions.url)}`;
+        openDeclaredReads.set(request.id, { route, table: declared.table });
+        calledDeclarations.set(route, declared.table);
+      }
+      done();
+    });
+    app.addHook('onResponse', (request, _reply, done) => {
+      openDeclaredReads.delete(request.id);
+      done();
+    });
   },
 };
 
@@ -379,23 +437,33 @@ export async function planWholeScans(prisma: PrismaClient, sql: string, indexes:
   });
 }
 
-/** The whole-table reads of growing tables, among `sent`, that no allowance covers. */
-export async function findUnindexedScans(
-  sent: Iterable<Statement>,
-  allowances: readonly TableScanAllowance[] = TABLE_SCAN_ALLOWANCES,
-): Promise<ScanFinding[]> {
+/** What the check found among a file's statements: the unexcused whole reads, and the declaring routes whose whole read was met. */
+export interface UnindexedScans {
+  findings: ScanFinding[];
+  /** The `<METHOD> <url>` of each declaring route one of whose statements read its declared table whole. */
+  declarationsMet: Set<string>;
+}
+
+/** The whole-table reads of growing tables, among `sent`, that no bound on the model and no declaring route excuses. */
+export async function findUnindexedScans(sent: Iterable<Statement>): Promise<ScanFinding[]> {
+  return (await planUnindexedScans(sent)).findings;
+}
+
+/** `findUnindexedScans`, and which declaring routes' whole reads were met. */
+export async function planUnindexedScans(sent: Iterable<Statement>): Promise<UnindexedScans> {
   const prisma = getPlanPrisma();
   const indexes = await readIndexLeads(prisma);
   const findings: ScanFinding[] = [];
+  const declarationsMet = new Set<string>();
   for (const statement of sent) {
     for (const scan of await planWholeScans(prisma, statement.sql, indexes)) {
       if (BOUNDED_TABLES.has(scan.table)) continue;
-      const shape = statementShape(statement.sql);
-      if (allowances.some((allowance) => allowance.table === scan.table && shape.includes(allowance.sqlIncludes))) continue;
+      for (const [route, table] of statement.declaredBy ?? []) if (table === scan.table) declarationsMet.add(route);
+      if (statement.readsWholeOf?.has(scan.table) === true) continue;
       findings.push({ ...scan, sql: statement.sql, test: statement.test });
     }
   }
-  return findings;
+  return { findings, declarationsMet };
 }
 
 /**
@@ -403,12 +471,29 @@ export async function findUnindexedScans(
  * report, or null when every query on a growing table can use an index.
  */
 export async function describeUnindexedScans(): Promise<string | null> {
-  const findings = await findUnindexedScans(statements.values());
+  const { findings, declarationsMet } = await planUnindexedScans(statements.values());
+  const outlived = [...calledDeclarations].filter(([route]) => !declarationsMet.has(route));
   statements.clear();
-  if (findings.length === 0) return null;
-  return [
-    `${String(findings.length)} queries read a growing table whole, with no index for their filter (rules/model-change-rules.md *Indexes Follow The Reads And The Foreign Keys*):`,
-    ...findings.map((finding) => `- ${finding.table}, read by ${finding.how}, sent in "${finding.test}":\n    ${finding.sql}`),
-    'Add the index its filter needs, or list a deliberate whole read in tests/integration/table-scan-allowances.ts with its reason.',
-  ].join('\n');
+  calledDeclarations.clear();
+  return describeScanFailures(findings, outlived);
+}
+
+/** The failure text for unexcused whole reads and for declarations no statement of their route needed, or null when there are neither. */
+export function describeScanFailures(findings: readonly ScanFinding[], outlived: ReadonlyArray<readonly [string, string]>): string | null {
+  const parts: string[] = [];
+  if (findings.length > 0) {
+    parts.push(
+      `${String(findings.length)} queries read a growing table whole, with no index for their filter (rules/model-change-rules.md *Indexes Follow The Reads And The Foreign Keys*):`,
+      ...findings.map((finding) => `- ${finding.table}, read by ${finding.how}, sent in "${finding.test}":\n    ${finding.sql}`),
+      'Add the index its filter needs. A table only a migration, a root admin or the calendar adds rows to says so on its model (`/// Bounded:`); '
+        + 'a root admin grid the owner decided loads whole declares `readsWhole` on its route.',
+    );
+  }
+  if (outlived.length > 0) {
+    parts.push(
+      `${String(outlived.length)} routes declare a whole read that none of their statements made in this file: delete the declaration (rules/model-change-rules.md *Indexes Follow The Reads And The Foreign Keys*):`,
+      ...outlived.map(([route, table]) => `- ${route} declares it reads ${table} whole`),
+    );
+  }
+  return parts.length === 0 ? null : parts.join('\n');
 }

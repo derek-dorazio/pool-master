@@ -10,10 +10,12 @@
  */
 import type { Prisma } from '@prisma/client';
 import { BOUNDED_TABLES } from '../bounded-tables';
-import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import {
+  describeScanFailures,
   describeUnindexedScans,
   findUnindexedScans,
+  planUnindexedScans,
   findWholeScans,
   indexCheck,
   planWholeScans,
@@ -118,10 +120,31 @@ describe('missing-index check', () => {
     expect(BOUNDED_TABLES.has('users')).toBe(false);
   });
 
-  it('does not report a read an allowance covers by its table and a fragment of its SQL', async () => {
-    const allowance = { table: 'users', sqlIncludes: '"timezone" = $?', reason: 'a probe' };
-    expect(await findUnindexedScans([sent(BY_TIMEZONE)], [allowance])).toEqual([]);
-    expect(await findUnindexedScans([sent(BY_TIMEZONE)], [{ ...allowance, table: 'leagues' }])).toHaveLength(1);
+  it('excuses a whole read only of the table a declaring route open at every sending names, and marks that route met', async () => {
+    const declared = { ...sent(BY_TIMEZONE), readsWholeOf: new Set(['users']), declaredBy: new Map([['GET /api/v1/probe', 'users']]) };
+    expect(await planUnindexedScans([declared])).toEqual({ findings: [], declarationsMet: new Set(['GET /api/v1/probe']) });
+    const otherTable = { ...sent(BY_TIMEZONE), readsWholeOf: new Set(['leagues']), declaredBy: new Map([['GET /api/v1/probe', 'leagues']]) };
+    const { findings, declarationsMet } = await planUnindexedScans([otherTable]);
+    expect(findings).toHaveLength(1);
+    expect(declarationsMet.size).toBe(0);
+  });
+
+  it("excuses the Customers grid's whole read of users while its request is open, and reports the same read sent outside it", async () => {
+    expect(await describeUnindexedScans()).toBeNull();
+    const rootAdmin = await createTestUser({ isRootAdmin: true });
+    const response = await getApp().inject({ method: 'GET', url: '/api/v1/customers/users', headers: rootAdmin.headers });
+    expect(response.statusCode).toBe(200);
+    expect(await describeUnindexedScans()).toBeNull();
+
+    await getApp().inject({ method: 'GET', url: '/api/v1/customers/users', headers: rootAdmin.headers });
+    // The grid's own read, sent once more by the app's client with no request of the route open.
+    await getAppPrisma().user.findMany({ orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }] });
+    expect(await describeUnindexedScans()).toMatch(/- users, read by/);
+  });
+
+  it('reports a declaring route whose statements read its table whole in none, so a declaration cannot outlive its read', () => {
+    expect(describeScanFailures([], [['GET /api/v1/customers/users', 'users']])).toMatch(/1 routes declare a whole read[^\n]*\n- GET \/api\/v1\/customers\/users declares it reads users whole/);
+    expect(describeScanFailures([], [])).toBeNull();
   });
 
   it("plans the reads the app's client reports and not the tests' own reads or any insert", async () => {
