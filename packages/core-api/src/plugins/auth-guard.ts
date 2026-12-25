@@ -40,6 +40,7 @@ import {
 } from './route-access';
 import { REQUEST_LOGGING_CONTEXT } from './request-logging-context';
 import { queryCeilingSentence } from '../core/request-query-usage';
+import { readsWholeRefusal, readsWholeSentence, type ReadsWhole } from '../core/reads-whole';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -54,6 +55,10 @@ export interface AuthUser {
 
 // Extend Fastify request to carry auth context
 declare module 'fastify' {
+  interface FastifyContextConfig {
+    /** The route's declared whole read, copied at boot (#2825): the integration index check reads it per request. */
+    readsWhole?: ReadsWhole;
+  }
   interface FastifyRequest {
     authUser?: AuthUser;
   }
@@ -141,10 +146,12 @@ function documentAccess(routeOptions: RouteOptions, access: RouteAccess): void {
   // A new schema object, never a write into one: modules share response maps between routes.
   const description = routeOptions.schema?.description;
   // A route kept with no screen says so in the document, from its declaration (#3261).
-  const { noScreen, changesNothing, queryCeiling } = routeOptions;
+  const { noScreen, changesNothing, queryCeiling, readsWhole } = routeOptions;
   const kept = noScreen === undefined ? '' : ` ${noScreenSentence(noScreen)}`;
   // A write route over the query budget says so, from its declaration (#3830).
   const ceiling = queryCeiling === undefined ? '' : ` ${queryCeilingSentence(queryCeiling)}`;
+  // A root admin read of a whole table says so, from its declaration (#2825).
+  const whole = readsWhole === undefined ? '' : ` ${readsWholeSentence(readsWhole)}`;
   const schema = {
     ...routeOptions.schema,
     'x-roles': roles,
@@ -154,7 +161,8 @@ function documentAccess(routeOptions: RouteOptions, access: RouteAccess): void {
     ...(changesNothing === true ? { 'x-changes-nothing': true } : {}),
     // The query scaling check reads it to require the route's 2-against-20 case (#3830).
     ...(queryCeiling === undefined ? {} : { 'x-query-ceiling': queryCeiling }),
-    ...(typeof description === 'string' ? { description: `${description}${kept}${ceiling} Who may call: ${roles.join(', ')}.` } : {}),
+    ...(readsWhole === undefined ? {} : { 'x-reads-whole': readsWhole }),
+    ...(typeof description === 'string' ? { description: `${description}${kept}${ceiling}${whole} Who may call: ${roles.join(', ')}.` } : {}),
   };
   if (admitsWithoutSession(access)) {
     routeOptions.schema = { ...schema, security: readsOptionalSession(access) ? [{}, { BearerAuth: [] }] : [] };
@@ -164,6 +172,20 @@ function documentAccess(routeOptions: RouteOptions, access: RouteAccess): void {
   const response = schema.response;
   if (response === undefined || typeof response !== 'object' || response === null || '401' in response) return;
   routeOptions.schema = { ...schema, response: { ...(response as Record<string, unknown>), 401: schemaRef('ErrorEnvelope') } };
+}
+
+/**
+ * The route's declared whole read, or undefined when it declares none (#2825). A declaration on a
+ * route that writes, that others than a root admin may call, on no model's table or with no reason
+ * stops the app from starting (`readsWholeRefusal`).
+ */
+function declaredReadsWhole(routeOptions: RouteOptions, access: RouteAccess): ReadsWhole | undefined {
+  const { readsWhole } = routeOptions;
+  if (readsWhole === undefined) return undefined;
+  const methods = Array.isArray(routeOptions.method) ? routeOptions.method : [routeOptions.method];
+  const refusal = readsWholeRefusal(readsWhole, { label: `${methods.join(',')} ${routeOptions.url}`, methods, rootAdminOnly: isRootAdminOnly(access) });
+  if (refusal !== null) throw new Error(refusal);
+  return readsWhole;
 }
 
 /**
@@ -215,7 +237,8 @@ function authGuardPlugin(fastify: FastifyInstance): void {
   // for the hooks below, and documented.
   fastify.addHook('onRoute', (routeOptions) => {
     const access = declaredAccess(routeOptions);
-    routeOptions.config = { ...routeOptions.config, access };
+    const readsWhole = declaredReadsWhole(routeOptions, access);
+    routeOptions.config = { ...routeOptions.config, access, ...(readsWhole === undefined ? {} : { readsWhole }) };
     // A HEAD route copied from its GET arrives with its schema already documented.
     if (routeOptions.method !== 'HEAD') documentAccess(routeOptions, access);
   });

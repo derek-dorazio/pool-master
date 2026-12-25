@@ -298,10 +298,16 @@ export interface LeagueRepository {
   findByCode(code: string): Promise<League | null>;
 
   /**
-   * Every active league, for the commissioner notices that go to each league. The one read of
-   * all leagues, and no screen calls it.
+   * One page of the leagues, active or not, in id order, for the commissioner notices that go to
+   * each active league (#2825): at most `limit`, those after `afterLeagueId`, on the primary key.
+   * The sweep reads a page a unit and keeps the active ones, so no read takes every league at once;
+   * no screen calls it.
+   *
+   * Cases:
+   * - first-page: with no league to start after, the first `limit` leagues
+   * - after-league: the first `limit` leagues after `afterLeagueId`
    */
-  findActive(): Promise<League[]>;
+  findPage(afterLeagueId: string | null, limit: number): Promise<League[]>;
 
   /**
    * Leagues the user holds an ACTIVE `LeagueMembership` in — the scoped read access rule A2

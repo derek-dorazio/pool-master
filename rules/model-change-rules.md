@@ -309,13 +309,19 @@ it names, and every read by that column, scans the referencing table (#1177).
   the filter compares by an operator that index serves (`ILIKE` needs a trigram index, and
   `lower(col)` none can), or on the join column, when another table of the query is filtered by
   a bound value an index on it could look up. The file fails naming the table, the SQL and the
-  test. Add the index. Every table is checked except the reference tables listed in
-  `REFERENCE_TABLES` (`tests/integration/index-plan-database.ts`); a new table that stays a handful of
-  rows goes on that list. A whole read that is right on purpose goes in
-  `tests/integration/table-scan-allowances.ts` with its reason, or the ticket that adds the
-  index. The tests' own seeds, checks and cleanup run on `getPrisma()` and are not planned. A
+  test. Add the index. Every table is checked except one whose model says its rows are bounded by
+  design: a `/// Bounded: <who adds a row, about how many>` line in the model's comment block. The
+  line names what bounds the table, not only its size today: only a migration, a root admin or
+  the calendar (one row a year) adds a row. A table that members, commissioners, syncs or jobs
+  add rows to never carries one, however small it is now; that is the reviewer's test. The bound
+  is a fact about the table, so it lives on its model and nowhere else
+  (`tests/integration/bounded-tables.ts` reads it, for the check and the plan database alike).
+  The only other whole read is a root admin grid the owner decided loads every row, which
+  declares `readsWhole` on its route (`rules/testing-rules.md` §6, beside the query ceiling).
+  There is no list of excused statements. The tests' own seeds, checks and cleanup run on `getPrisma()` and are not planned. A
   repository, adapter or service a test builds itself takes `getAppPrisma()`, so its statements
-  are planned like the app's.
+  are planned like the app's, with no exception (`rules/testing-rules.md` §9C for the repository
+  test of a declared whole read).
 
 ---
 

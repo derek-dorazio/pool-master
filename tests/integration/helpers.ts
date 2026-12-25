@@ -928,6 +928,8 @@ async function buildTestApp(prisma: AppDatabase): Promise<FastifyInstance> {
   });
   parts.backgroundJobs.wakes({ wake: () => { if (!backgroundJobsHeld) runner.wake(); } });
 
+  // The index check matches each statement to a declaring route's open request (#2825).
+  indexCheck.watch(testApp);
   await testApp.ready();
   return testApp;
 }

@@ -43,10 +43,14 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
 
   async readFacts(now: Date): Promise<SportLeagueOverviewFacts> {
     const dueInBand = await dayOnlySlotsDueInBand(this.prisma, now);
-    const [leagues, leaguesWithRuns, failedSyncs, heldEvents, countGroups, nextGroups, findingGroups, rosterLeagues, boxScoreLeagues] = await Promise.all([
+    const [leagues, leaguesWithRuns, failedSyncs, heldEvents, nextGroups, findingGroups, rosterLeagues, boxScoreLeagues] = await Promise.all([
       this.prisma.sportLeague.findMany({
+        // Each league's event count in the same statement, by its own events on their
+        // (sport league, Season) index: never a group over every event (#2825).
+        relationLoadStrategy: 'join',
         select: {
           id: true,
+          _count: { select: { sportEvents: true } },
           name: true,
           timeZone: true,
           ...SYNC_PROVIDER_SELECT,
@@ -64,10 +68,6 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
         // The check constraint sets the time with the outcome, so a HELD event always has it.
         where: { status: SportEventStatus.DRAFT, autoReleaseOutcome: AutoReleaseCheckOutcome.HELD, autoReleaseCheckedAt: { not: null } },
         select: { id: true, name: true, sportLeagueId: true, autoReleaseCheckedAt: true, autoReleaseFailedChecks: true },
-      }),
-      this.prisma.sportEvent.groupBy({
-        by: ['sportLeagueId'],
-        _count: { _all: true },
       }),
       // Each league's next start is its earliest Season slot still to come (#2977), read from the
       // slots, never an event's computed start: a synced slot not cancelled and not yet due, its posted
@@ -113,7 +113,7 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
       heldEvents: heldEvents
         .filter((event): event is typeof event & { autoReleaseCheckedAt: Date } => event.autoReleaseCheckedAt !== null)
         .map((event) => ({ id: event.id, sportLeagueId: event.sportLeagueId, ...eventNameIn(names, event.id), checkedAt: event.autoReleaseCheckedAt, failedChecks: event.autoReleaseFailedChecks })),
-      eventCounts: new Map(countGroups.map((group) => [group.sportLeagueId, group._count._all])),
+      eventCounts: new Map(leagues.map((league) => [league.id, league._count.sportEvents])),
       currentSeasonSpans: new Map(leagues.flatMap((league) => (league.currentSeason === null
         ? []
         : [[league.id, { start: league.currentSeason.startsAt, end: league.currentSeason.endsAt }] as const]))),

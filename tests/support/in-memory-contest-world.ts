@@ -49,7 +49,7 @@ import type {
   SquadMembership,
   User,
 } from '@poolmaster/shared/domain';
-import { LeagueStatus, isActiveLeague,
+import { LeagueStatus,
   entrySlotIdsOf,
   hasSportEventStarted,
   ContestEntryStatus,
@@ -921,7 +921,10 @@ export class InMemoryContestWorld {
     return fakeLeagueRepo({
       findById: async (id) => this.leagues.get(id) ?? null,
       findByIds: async (ids) => ids.flatMap((id) => this.leagues.get(id) ?? []),
-      findActive: async () => [...this.leagues.values()].filter(isActiveLeague),
+      findPage: async (afterLeagueId, limit) => [...this.leagues.values()]
+        .filter((league) => afterLeagueId === null || league.id > afterLeagueId)
+        .sort((left, right) => (left.id < right.id ? -1 : 1))
+        .slice(0, limit),
     });
   }
 

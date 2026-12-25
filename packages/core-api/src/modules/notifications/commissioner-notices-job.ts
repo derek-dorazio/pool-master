@@ -10,6 +10,7 @@
 import { z } from 'zod';
 import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { JobRequests } from '../background-jobs/background-job-queue';
+import type { NoticesPageDue } from './commissioner-notices-due';
 
 export const CommissionerNoticesJobPayloadSchema = z.object({
   leagueId: z.string().min(1),
@@ -20,10 +21,48 @@ export type CommissionerNoticesJobPayload = z.infer<typeof CommissionerNoticesJo
  * The job for one league due a notice. Its dedupe key holds one such job per league still waiting
  * for its first try, so a sweep that finds the league again before it runs queues nothing more.
  */
-export function commissionerNoticesJob(jobs: JobRequests, leagueId: string): BackgroundJobRequest {
+function commissionerNoticesJob(jobs: JobRequests, leagueId: string): BackgroundJobRequest {
   return jobs.request(BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES, { leagueId }, {
     dedupeKey: `${BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES}:${leagueId}`,
   });
+}
+
+/**
+ * The most leagues one sweep page reads, active or not (#2825): each page is one unit and one job,
+ * and its C1, C2 and digest reads are a fixed handful of statements over at most this many leagues,
+ * so a sweep's unit never grows with the number of leagues. 200 keeps each page's told reads small
+ * while a platform of a few thousand leagues needs only a few pages.
+ */
+export const COMMISSIONER_NOTICES_PAGE_SIZE = 200;
+
+export const CommissionerNoticesPageJobPayloadSchema = z.object({
+  /** When the sweep that began the chain ran: every page decides what is due at that moment, never a later one. */
+  at: z.iso.datetime(),
+  /** The page starts after this league, in id order: the last league of the page before. */
+  afterLeagueId: z.string().min(1),
+});
+export type CommissionerNoticesPageJobPayload = z.infer<typeof CommissionerNoticesPageJobPayloadSchema>;
+
+/**
+ * The job for the next page of the sweep's active leagues (#2825). Its dedupe key names the sweep's
+ * moment and the page's start, so a page run twice queues its next page once.
+ */
+function commissionerNoticesPageJob(jobs: JobRequests, payload: CommissionerNoticesPageJobPayload): BackgroundJobRequest {
+  return jobs.request(BackgroundJobType.COMMISSIONER_NOTICES_PAGE, payload, {
+    dedupeKey: `${BackgroundJobType.COMMISSIONER_NOTICES_PAGE}:${payload.at}:${payload.afterLeagueId}`,
+  });
+}
+
+/**
+ * The jobs one sweep page queues (#2825): one LEAGUE_COMMISSIONER_NOTICES job per league due a
+ * notice (with `alsoDue`, the leagues due C4 the sweep's first page adds), and the next page's job
+ * when this page was full.
+ */
+export function noticesPageRequests(jobs: JobRequests, at: Date, page: NoticesPageDue, alsoDue: readonly string[] = []): BackgroundJobRequest[] {
+  return [
+    ...[...new Set([...page.leagueIds, ...alsoDue])].map((leagueId) => commissionerNoticesJob(jobs, leagueId)),
+    ...(page.nextAfterLeagueId === null ? [] : [commissionerNoticesPageJob(jobs, { at: at.toISOString(), afterLeagueId: page.nextAfterLeagueId })]),
+  ];
 }
 
 /** Which notice one LEAGUE_COMMISSIONER_NOTICE job sends (#3069). */

@@ -44,7 +44,7 @@ import { CheckChampionshipYearJobPayloadSchema } from '../championship/year-chec
 import { PlanPreviewEndingJobPayloadSchema } from '../notifications/plan-preview-ending-job';
 import { MemberJoinedAtOnceJobPayloadSchema, MemberJoinedNextDayJobPayloadSchema } from '../notifications/member-joined-job';
 import { JoinWelcomeJobPayloadSchema } from '../leagues/join-welcome-job';
-import { CommissionerNoticeJobPayloadSchema, CommissionerNoticesJobPayloadSchema } from '../notifications/commissioner-notices-job';
+import { CommissionerNoticeJobPayloadSchema, CommissionerNoticesJobPayloadSchema, CommissionerNoticesPageJobPayloadSchema } from '../notifications/commissioner-notices-job';
 import { ContestLiveStandingsJobPayloadSchema, ContestStandingsMomentJobPayloadSchema, SportEventLiveStandingsJobPayloadSchema } from '../notifications/live-standings-job-requests';
 import { SportEventStillDraftEmailsJobPayloadSchema } from '../notifications/draft-event-notices-job';
 import { MoveEndedPlansToFreeJobPayloadSchema } from '../plans/move-ended-plans-job';
@@ -103,6 +103,7 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.LEAGUE_JOIN_SUCCESS_EMAIL]: JoinWelcomeJobPayloadSchema,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: CommissionerNoticesJobPayloadSchema,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE]: CommissionerNoticeJobPayloadSchema,
+  [BackgroundJobType.COMMISSIONER_NOTICES_PAGE]: CommissionerNoticesPageJobPayloadSchema,
   [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]: SportEventLiveStandingsJobPayloadSchema,
   [BackgroundJobType.CONTEST_LIVE_STANDINGS]: ContestLiveStandingsJobPayloadSchema,
   [BackgroundJobType.CONTEST_STANDINGS_MOMENT]: ContestStandingsMomentJobPayloadSchema,
@@ -196,6 +197,7 @@ export const BACKGROUND_JOB_SCOPES: {
   // An office league's notices span every sport league it hears about, so the job names none.
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: () => ({}),
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE]: () => ({}),
+  [BackgroundJobType.COMMISSIONER_NOTICES_PAGE]: () => ({}),
   [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]: ({ sportEventId }) => ({ sportEventId }),
   // A contest may cover several events, so the job names none.
   [BackgroundJobType.CONTEST_LIVE_STANDINGS]: () => ({}),
@@ -319,6 +321,7 @@ const BACKGROUND_JOB_SUBJECTS: {
   [BackgroundJobType.LEAGUE_JOIN_SUCCESS_EMAIL]: null,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: null,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE]: null,
+  [BackgroundJobType.COMMISSIONER_NOTICES_PAGE]: null,
   [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]: null,
   [BackgroundJobType.CONTEST_LIVE_STANDINGS]: null,
   [BackgroundJobType.CONTEST_STANDINGS_MOMENT]: null,
