@@ -695,7 +695,7 @@ contract output* below).
 | # | Gate | Command | Mode | Baseline | What it catches | Source |
 |---|---|---|---|---|---|---|
 | 1 | ~~No mocked API boundary~~ | **migrated to ESLint** | blocking via `npm run lint` | 0 | `vi.mock` / `jest.mock` of `@/lib/api` or `@/lib/api-client`. Widened past the scanner, which matched `vi` only. | `eslint-rules/no-mocked-api.mjs` |
-| 2 | Route discipline | `rules:check:route-discipline` | warn-only | 59 | The `service-rules.md §10` grep set: inline `.map((`, `additionalProperties: true`, `SuccessResponse` on domain endpoints, inline JSON schemas | `scripts/check-route-discipline.mjs` |
+| 2 | ~~Route discipline~~ | **removed** (#3469) | held elsewhere | 0 | Its patterns are held by the built contract: `api:validate` refuses an operation with no success response, or one whose body or response is not a named component. `SuccessResponse` can carry nothing but `success: true`. Shaping in handlers is a review lens item (`rules/review-triggers.md` §7). Its regex flagged path params and mapper calls, and missed `flatMap`. | `scripts/validate-openapi-spec.ts`, `scripts/check-openapi-named-schemas.mjs` |
 | 3 | ~~Test-disable discipline~~ | **migrated to ESLint** | blocking via `npm run lint` | 0 | `.skip` / `.todo` / `xit` / `it.fails` / `describe.skip` / `pending()`, plus `*.skip.test.ts` files and `skipped/` dirs. The `SKIP: #NN` escape comment was **removed** — see below. | `eslint-rules/no-disabled-tests.mjs` |
 | 4 | ~~Shared UI controls~~ | **migrated to ESLint** | blocking via `npm run lint` | 0 | Bare `<button>`, `<input>`, `<textarea>` and `<table>` in `features/**` outside `features/shared/ui/`. More precise than the scanner, which also flagged controls inside comments. | `eslint-rules/no-bare-ui-controls.mjs` |
 | 2a | ~~Route authorization~~ | **replaced by the type** (#3161) | the app does not compile or start | 0 | Every route's required `access` (`plugins/route-access.ts`): a route without it does not compile, and the auth guard refuses to start the app on one that slips past the type. The scanner and its opt-out list are gone. | `packages/core-api/src/plugins/route-access.ts` |
@@ -914,7 +914,7 @@ npm run rules:check
 
 # Run a single scanner in isolation.
 npm run lint   # poolmaster/no-mocked-api
-npm run rules:check:route-discipline
+npm run rules:check:contract-verification
 # ...etc.
 
 # Build the contract output (cached; the gates run it themselves).
@@ -972,7 +972,6 @@ PR_NUMBER=42 node scripts/check-pr-review-triggers.mjs
 | Gate | Failure means | Fix |
 |---|---|---|
 | `poolmaster/no-mocked-api` via `npm run lint` (**block**) | A test added a module-level mock of the generated API. | Replace `vi.mock('@/lib/api', ...)` with MSW handlers under a shared test-handler module. See `rules/testing-rules.md §5` and the `pool-master-rop.4` cleanup defect. |
-| `rules:check:route-discipline` (warn) | A route or handler file violates `service-rules.md §10`. | Move inline `.map((...))` shaping into `packages/core-api/src/mappers/<module>.mapper.ts`. Replace `additionalProperties: true` with `zodToJsonSchema(SomeSchema)`. |
 | `rules:check:contract-verification` (**block**) | A response schema is never checked against a live response. | Add a contract-verification case for the endpoint, or call `expectMatchesSchema(Schema, res.data)` in a functional journey that already gets the response. See `rules/testing-rules.md` §4 *Contract Verification Gate*. |
 | `rules:check:query-scaling` (**block**) | A GET route answering with a list has no query-scaling test. | Add an `expectConstantQueries` case that reads the route with 2 and 20 child rows. See `rules/testing-rules.md` §9B *Query Scaling Tests*. |
 | `rules:check:duplicates` (**block**) | A web app file copies a block from another. | Extract the shared piece and import it in both places (`rules/react-ui-rules.md` §5 *Component Reuse Threshold*). |
@@ -1340,7 +1339,6 @@ turbo.json                           — the `generate` tasks (the contract outp
 .github/actions/contract-output/     — restores the contract output in a CI job, or builds it
 scripts/rule-check-utils.mjs         — shared file-walk + reporting helpers
 eslint-rules/no-mocked-api.mjs       — gate 1 (migrated from scripts/)
-scripts/check-route-discipline.mjs   — gate 2
 scripts/check-contract-verification.mjs — gate 2b
 scripts/check-query-scaling.mjs — gate 2c
 eslint-rules/no-disabled-tests.mjs — gate 3 (migrated from scripts/)
@@ -1369,8 +1367,7 @@ cannot invoke `node` directly. The wrappers are interchangeable.
   Built, Never Committed*
 - `rules/model-change-rules.md` — *Schema And Migration History Must Agree*
   (the basis for the `schema-migration-drift` gate)
-- `rules/service-rules.md §10` — pre-commit self-review (the basis for the
-  route-discipline gate)
+- `rules/service-rules.md §10` — pre-commit self-review: what holds each route rule
 - `rules/testing-rules.md §1A` — test self-documentation (the basis for the
   traceability gate)
 - `rules/testing-rules.md §1B` — forbidden application-code patterns

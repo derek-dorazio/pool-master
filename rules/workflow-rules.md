@@ -666,11 +666,11 @@ Before marking any backend slice task `Done`, run through this checklist for eve
 - [ ] Zod request DTO exists in `packages/shared/dto/<module>.dto.ts` for every request body
 - [ ] Zod response DTO exists in `packages/shared/dto/<module>.dto.ts` for every response
 - [ ] Mapper file exists at `packages/core-api/src/mappers/<module>.mapper.ts` with named export functions
-- [ ] Handlers call mapper functions — no inline `.map()` transformations in route or handler files
+- [ ] Handlers call mapper functions: no DTO, and no service input, shaped in a route or handler file
 
 **Route Schemas:**
 - [ ] Every request body and response is a named component via `schemaRef()` (`rules/service-rules.md` §4) — no inline schemas
-- [ ] No route uses `SuccessResponse` or `passthroughResponseSchema` for endpoints returning domain data
+- [ ] A route returning domain data has its own response DTO, not `SuccessResponse`
 - [ ] Every route has `operationId`, `summary`, and `tags`
 - [ ] Changed backend/shared contract work also satisfies the contract-documentation checklist from `rules/service-rules.md`
 

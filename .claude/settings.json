@@ -2,7 +2,6 @@
   "permissions": {
     "allow": [
       "Bash(npm run rules:check)",
-      "Bash(npm run rules:check:route-discipline)",
       "Bash(npm run rules:check:form-query-mirror)",
       "Bash(npm run rules:check:pr-review-triggers)",
       "Bash(npm run typecheck)",
@@ -23,8 +22,6 @@
       "Bash(npx jest --config tests/integration/jest.config.js *)",
       "Bash(npx prisma generate --schema=packages/core-api/prisma/schema.prisma)",
       "Bash(npx tsc --noEmit *)",
-
-      "Bash(node scripts/check-route-discipline.mjs)",
       "Bash(node scripts/check-form-query-mirror.mjs)",
       "Bash(node scripts/check-pr-review-triggers.mjs)",
       "Bash(node scripts/run-service-functional-api.mjs)",

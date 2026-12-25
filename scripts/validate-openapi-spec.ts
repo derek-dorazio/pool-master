@@ -1,15 +1,18 @@
 #!/usr/bin/env npx tsx
 /**
- * Validate OpenAPI spec quality for priority routes.
+ * Every operation in the built OpenAPI document states what it is and what it answers with.
  *
- * Checks that routes consumed by web/admin clients have:
- *   - operationId
- *   - summary
- *   - tags
- *   - At least one response with application/json content
+ * Each operation must have:
+ *   - an operationId, a summary and tags;
+ *   - a success (2xx) response: a route that declares no response schema publishes none, and
+ *     its answer then reaches the client unserialized and untyped;
+ *   - JSON content on each success response but a 204, which has none.
+ *
+ * `scripts/check-openapi-named-schemas.mjs`, run after this by `api:validate`, then holds that each
+ * body and response it finds is a named component.
  *
  * Usage: npx tsx scripts/validate-openapi-spec.ts
- * Exit code: 1 if any priority route is missing required fields
+ * Exit code: 1 if any operation misses one of them.
  */
 
 import { readFileSync } from 'node:fs';
@@ -26,58 +29,26 @@ interface OpenAPISpec {
   }>>>;
 }
 
-// Routes consumed by clients/web and clients/admin that MUST have complete schemas.
-// Add routes here as they are wired to DTO-backed schemas.
-const PRIORITY_ROUTE_PREFIXES = [
-  '/api/v1/auth/',
-  '/api/v1/leagues/',
-  '/api/v1/contests/',
-  '/api/v1/selections/',
-  '/api/v1/billing/',
-  '/api/v1/notifications/',
-  '/api/v1/standings/',
-  '/api/v1/participants/',
-  '/api/v1/search/',
-  '/api/v1/templates/',
-  '/api/v1/scoring/',
-  '/api/v1/config/',
-  // #248 — the last /api/v1/admin/ route moved here; nothing is left under /admin to check.
-  '/api/v1/contest-config-templates/',
-  '/api/v1/social/',
-  '/api/v1/invitations/',
-  '/api/v1/devices/',
-  // #236 — the golf operations moved here from /api/v1/admin/, which is on this list.
-  '/api/v1/events/',
-  '/api/v1/sports/',
-  '/api/v1/sport-leagues/',
-  '/api/v1/seasons/',
-];
-
 const HTTP_METHODS = ['get', 'post', 'put', 'delete', 'patch'] as const;
+const NO_CONTENT = '204';
 
-function isPriorityRoute(path: string): boolean {
-  return PRIORITY_ROUTE_PREFIXES.some((prefix) => path.startsWith(prefix));
-}
-
-function hasJsonResponse(responses: Record<string, { content?: Record<string, unknown> }> | undefined): boolean {
-  if (!responses) return false;
-  return Object.values(responses).some(
-    (resp) => resp.content && 'application/json' in resp.content,
-  );
+/** What an operation's success responses miss: none at all, or JSON content on one that answers with a body. */
+function successResponseGaps(responses: Record<string, { content?: Record<string, unknown> }> | undefined): string[] {
+  const successes = Object.entries(responses ?? {}).filter(([status]) => status.startsWith('2'));
+  if (successes.length === 0) return ['a success (2xx) response'];
+  return successes
+    .filter(([status, response]) => status !== NO_CONTENT && !(response.content && 'application/json' in response.content))
+    .map(([status]) => `JSON content on its ${status} response`);
 }
 
 function main() {
   const specPath = resolve(__dirname, '../packages/contract/generated/openapi.json');
-  const raw = readFileSync(specPath, 'utf-8');
-  const spec = JSON.parse(raw) as OpenAPISpec;
+  const spec = JSON.parse(readFileSync(specPath, 'utf-8')) as OpenAPISpec;
 
   const issues: string[] = [];
   let checkedCount = 0;
-  let passCount = 0;
 
   for (const [path, methods] of Object.entries(spec.paths).sort(([a], [b]) => a.localeCompare(b))) {
-    if (!isPriorityRoute(path)) continue;
-
     for (const method of HTTP_METHODS) {
       const operation = methods[method];
       if (!operation) continue;
@@ -87,26 +58,21 @@ function main() {
       if (!operation.operationId) missing.push('operationId');
       if (!operation.summary) missing.push('summary');
       if (!operation.tags?.length) missing.push('tags');
-      if (!hasJsonResponse(operation.responses)) missing.push('JSON response content');
+      missing.push(...successResponseGaps(operation.responses));
 
-      if (missing.length > 0) {
-        issues.push(`  ${method.toUpperCase().padEnd(6)} ${path}\n         missing: ${missing.join(', ')}`);
-      } else {
-        passCount++;
-      }
+      if (missing.length > 0) issues.push(`  ${method.toUpperCase().padEnd(6)} ${path}\n         missing: ${missing.join(', ')}`);
     }
   }
 
-  console.log(`OpenAPI spec quality check`);
-  console.log(`  Checked: ${checkedCount} priority operations`);
-  console.log(`  Passing: ${passCount}`);
+  console.log('OpenAPI spec quality check');
+  console.log(`  Checked: ${checkedCount} operations`);
   console.log(`  Failing: ${issues.length}`);
 
   if (issues.length > 0) {
     console.log(`\nIssues:\n${issues.join('\n')}`);
     process.exit(1);
   } else {
-    console.log('\nAll priority routes have complete OpenAPI schemas.');
+    console.log('\nEvery operation has an id, a summary, tags and its success responses.');
   }
 }
 
