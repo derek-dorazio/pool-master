@@ -426,6 +426,11 @@ export const ROWS: Readonly<Record<string, RowPlays>> = {
       { league: 'wnba', templateKey: 'wnba-random-draw-straight-up' },
     ],
   },
+  'world-cup-knockout.season.ts': {
+    setups: [
+      { league: 'world-cup', templateKey: 'world-cup-clutch-card-final' },
+    ],
+  },
   'world-cup-set.season.ts': {
     setups: [
       { league: 'world-cup', templateKey: 'world-cup-full-tournament-pick-em-straight-up' },
@@ -458,10 +463,7 @@ export interface PendingSetup extends PlayedSetup {
  * offered, or whose situation and variant a played setup already stands for, so the list only
  * shrinks.
  */
-export const PENDING: readonly PendingSetup[] = [
-  // A soccer Clutch Card comes with a soccer roster read and box scores (#3878).
-  ...['world-cup-clutch-card-final', 'world-cup-clutch-card-semifinals'].map((templateKey) => ({ league: 'world-cup', templateKey, ticket: 3878 })),
-];
+export const PENDING: readonly PendingSetup[] = [];
 
 /** A switched-on league's committed set no row can play to its end yet, held by an open ticket. */
 export interface PendingSet {

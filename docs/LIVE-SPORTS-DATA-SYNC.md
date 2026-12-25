@@ -1994,4 +1994,4 @@ Derek's decisions for the provider (2026-11-09 to 11-12), as recorded in the BAL
   minute) one sync spends several minutes of the shared budget. Revisit with the paid trial (#1500).
 - **NCAA semifinal pairing** by `region_id` order: verify against a real bracket.
 - **Per-event tier override** from the event ⚙ dialog is in progress.
-- **Not read yet**: UCL two-leg ties, MLS best-of-three.
+- **Not read yet**: UCL two-leg ties, MLS's playoffs (#3879: the vendor's match states no postseason, so none is placed; parked until the paid key shows what a playoff match carries).

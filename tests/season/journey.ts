@@ -86,6 +86,29 @@ export async function addSeasonSyncedFrom(run: SeasonRun, urlSegment: string, pr
     path: { sportLeagueId: league.id },
     body: { name: `Season suite ${String(year)}`, championshipYear: year, startsAt: `${String(year)}-01-01T00:00:00Z`, endsAt: `${String(year)}-12-31T00:00:00Z`, providerSeasonId: String(year) },
   }), `Add ${league.name}'s ${String(year)} Season`);
+  return syncedSeason(run, league, providerLeagueCode, sportLeagueSeasonId, { startsDaysAgo, endsDaysAhead });
+}
+
+/**
+ * As `addSyncedSeason`, on the reference data's own Season of the championship year: for a vendor
+ * whose document names only the editions it serves (the World Cup's `seasons[]`, 2018, 2022 and
+ * 2026), whose ids the reference data's Seasons already hold. The Season is moved to now the same way.
+ */
+export async function syncReferenceSeason(run: SeasonRun, urlSegment: string, providerLeagueCode: string, championshipYear: number, { startsDaysAgo = 2, endsDaysAhead = 30 }: { startsDaysAgo?: number; endsDaysAhead?: number } = {}): Promise<SyncedLeague> {
+  const providerLeagueId = run.providerLeagueIds.get(providerLeagueCode);
+  if (providerLeagueId === undefined) throw new Error(`No provider league ${providerLeagueCode}`);
+  const { sportLeagues } = await must(listSportLeagues({ client: run.admin }), 'List the sport leagues');
+  const league = sportLeagues.find((each) => each.urlSegment === urlSegment);
+  if (!league) throw new Error(`No sport league at ${urlSegment}`);
+  await must(selectSyncProviders({ client: run.admin, path: { sportLeagueId: league.id }, body: { providerLeagueId } }), `Turn on ${league.name}'s sync`);
+  const { seasons } = await must(listSportLeagueSeasons({ client: run.admin, path: { sportLeagueId: league.id } }), `List ${league.name}'s Seasons`);
+  const season = seasons.find((each) => each.championshipYear === championshipYear);
+  if (!season) throw new Error(`${league.name} has no ${String(championshipYear)} Season`);
+  return syncedSeason(run, league, providerLeagueCode, season.id, { startsDaysAgo, endsDaysAhead });
+}
+
+/** A Season about to be synced, moved to now and made the league's current one, with the slots its provider league maps. */
+async function syncedSeason(run: SeasonRun, league: { id: string; name: string }, providerLeagueCode: string, sportLeagueSeasonId: string, { startsDaysAgo, endsDaysAhead }: { startsDaysAgo: number; endsDaysAhead: number }): Promise<SyncedLeague> {
   // Two days back by default, so a day-only start a row brings forward to yesterday (stored at
   // 00:00 UTC of that day) is still inside the Season.
   await moveSeasonToNow(sportLeagueSeasonId, new Date(Date.now() - startsDaysAgo * DAY_MS), new Date(Date.now() + endsDaysAhead * DAY_MS));
