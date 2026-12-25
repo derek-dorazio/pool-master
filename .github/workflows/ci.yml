@@ -1841,6 +1841,9 @@ jobs:
           npx prisma generate --schema=packages/core-api/prisma/schema.prisma
           # The web app imports the SDK, which is built, never committed.
           npm run api:refresh
+          # The contract package resolves to its built dist, which shared's project references
+          # build; without it Vite cannot resolve @poolmaster/contract (12-25 QA deploy).
+          npm run build --workspace @poolmaster/shared
           WEB_RELEASE_PREFIX="releases/${{ github.sha }}"
           cd clients/poolmaster
           APP_ASSET_BASE="/${WEB_RELEASE_PREFIX}/" \
