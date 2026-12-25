@@ -49,7 +49,10 @@ const SETUP_FACTS: readonly Fact<Setup>[] = [
 /** The slot kinds that fork on their own; every other knockout round plays alike. */
 const SLOT_KIND_CLASS: Readonly<Partial<Record<StructureSlot['slotKind'], string>>> = { WEEK: 'WEEK', TOURNAMENT: 'TOURNAMENT', PLAY_IN: 'PLAY_IN', THIRD_PLACE: 'THIRD_PLACE' };
 
-/** Each covered slot's facts. */
+/**
+ * Each covered slot's facts. A slot's periods (unit and count) are left out: the squares scorer
+ * loops over however many there are and forks on neither.
+ */
 const SLOT_FACTS: readonly Fact<CoveredSlot>[] = [
   { fact: 'phase', forksIn: 'release, seeding and the current Season: regular season against postseason play', valueOf: ({ phase }) => phase },
   { fact: 'slot kind', forksIn: 'week placement, tournament fields, play-in seats (BracketSeatService) and third-place rounds; other knockout rounds alike', valueOf: ({ slot }) => SLOT_KIND_CLASS[slot.slotKind] ?? 'KNOCKOUT' },

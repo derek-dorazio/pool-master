@@ -5,12 +5,13 @@
  * (`noteCreatedContest`). A setup the row's file does not declare fails that create there and
  * then. After the file, every setup it declares must have been created (`expectDeclaredSetupsCreated`,
  * run for every season file by `declared-setups-check.ts`). The names are the setup's league URL
- * segment and template key, as `rows.ts` writes them.
+ * segment and template key, as `rows.ts` writes them. The sets a file declares are held the same
+ * way: `playCommittedSet` refuses to play a set to its end for a file that does not declare it,
+ * and after the file every set it declares must have been played to its end.
  */
-import { appendFileSync } from 'node:fs';
 import path from 'node:path';
 import { getEvent, listContestConfigTemplates, listSportLeagues, type Client } from '@poolmaster/contract/sdk';
-import { ROWS, type PlayedSetup } from './rows';
+import { ROWS, type PlayedSet, type PlayedSetup } from './rows';
 
 /** The row file a test runs in: the key `ROWS` lists it by. */
 function rowFile(): string {
@@ -26,7 +27,12 @@ const created: PlayedSetup[] = [];
 
 /** The setups the file declares; a file `ROWS` does not name declares none. */
 function declared(file: string): readonly PlayedSetup[] {
-  return Object.hasOwn(ROWS, file) ? ROWS[file] : [];
+  return Object.hasOwn(ROWS, file) ? ROWS[file].setups : [];
+}
+
+/** The sets the file declares it plays to their end. */
+function declaredSets(file: string): readonly PlayedSet[] {
+  return Object.hasOwn(ROWS, file) ? (ROWS[file].sets ?? []) : [];
 }
 
 /** Each sport league's setups by template id, read once per run: templates do not change during one. */
@@ -66,7 +72,6 @@ export async function noteCreatedContest(client: Client, body: unknown): Promise
   if (typeof templateId !== 'string' || !Array.isArray(sportEventIds) || typeof sportEventIds[0] !== 'string') return;
   const setup = await setupOf(client, templateId, sportEventIds[0]);
   const file = rowFile();
-  if (process.env['LEARN_SETUPS'] || process.env['CI']) { process.stdout.write(`DECLARE-SETUP ${file} ${setup.league} ${setup.templateKey}\n`); appendFileSync('/tmp/learned-setups.txt', `${file} ${setup.league} ${setup.templateKey}\n`); return; }
   if (!declared(file).some((each) => sameSetup(each, setup))) {
     throw new Error(`${file} created a contest from ${setup.league} ${setup.templateKey}, which rows.ts does not list for it: add it to ROWS['${file}']`);
   }
@@ -75,18 +80,27 @@ export async function noteCreatedContest(client: Client, body: unknown): Promise
 
 /** Every setup the file declares was created by its rows. */
 export function expectDeclaredSetupsCreated(): void {
-  if (process.env['LEARN_SETUPS'] || process.env['CI']) return;
   const file = rowFile();
   const missing = declared(file).filter((setup) => !created.some((each) => sameSetup(each, setup)));
-  expect({ file, declaredButNotCreated: missing }).toEqual({ file, declaredButNotCreated: [] });
+  const unplayed = declaredSets(file).filter((set) => !playedSets.includes(set.folder)).map((set) => set.folder);
+  expect({ file, declaredButNotCreated: missing, declaredButNotPlayedToTheEnd: unplayed }).toEqual({ file, declaredButNotCreated: [], declaredButNotPlayedToTheEnd: [] });
 }
 
 /** The committed sets this file's rows played to their last due moment, by folder under `sets`. */
 const playedSets: string[] = [];
 
-/** A committed set the row played through its last due moment. */
-export function notePlayedToEnd(folder: string): void {
+/**
+ * The finding kind a set the file plays may leave open at its end, as its declaration states;
+ * refused for a set the file does not declare, before it is noted as played to its end.
+ */
+export function leftOpenBy(folder: string): string | undefined {
   const file = rowFile();
-  if (process.env['LEARN_SETUPS'] || process.env['CI']) process.stdout.write(`DECLARE-SET ${file} ${folder}\n`);
+  const set = declaredSets(file).find((each) => each.folder === folder);
+  if (set === undefined) throw new Error(`${file} played ${folder} to its end, which rows.ts does not list for it: add { folder: '${folder}' } to ROWS['${file}'].sets`);
+  return set.leavesOpen?.kind;
+}
+
+/** A declared set the row played through its last due moment, with no finding left open but the one it declares. */
+export function notePlayedToEnd(folder: string): void {
   if (!playedSets.includes(folder)) playedSets.push(folder);
 }

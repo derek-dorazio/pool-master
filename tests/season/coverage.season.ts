@@ -16,12 +16,12 @@
  * for this file alone and no other row shares it. The vendor here serves nothing: the syncs the
  * tick starts in the guard's few seconds read nothing, and nothing here reads what they did.
  */
-import { appendFileSync, existsSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { getSportLeagueStructure, listContestConfigTemplates, listPlatformTierProfiles, listSportLeagues, selectSyncProviders, type Client } from '@poolmaster/contract/sdk';
 import { must } from './harness';
-import { PENDING, ROWS, type PlayedSetup } from './rows';
+import { PENDING, PENDING_SETS, ROWS, type PlayedSetup } from './rows';
 import { SeasonRun } from './run';
 import { situationOf, tierCountOf, variantOf, type CoveredSlot, type Setup, type SportLeague } from './situations';
 
@@ -58,11 +58,23 @@ async function closedTickets(): Promise<string[]> {
     return [];
   }
   const problems: string[] = [];
-  for (const ticket of [...new Set(PENDING.map((each) => each.ticket))].sort((a, b) => a - b)) {
+  for (const ticket of [...new Set([...PENDING, ...PENDING_SETS].map((each) => each.ticket))].sort((a, b) => a - b)) {
     const state = await issueState(token, repository, ticket);
     if (state !== 'open') problems.push(`#${String(ticket)} is ${state ?? 'not an issue'}: add its row, or take its entries off PENDING`);
   }
   return problems;
+}
+
+const SETS = path.join(__dirname, '..', '..', 'packages', 'test-data-documents', 'sets');
+const manifestSchema = z.object({ sportLeagueUrlSegment: z.string() });
+
+/** Every committed set, by its folder under `sets` (a set family's league folder holding a manifest), with the league it feeds. */
+function committedSets(): Array<{ folder: string; league: string }> {
+  return readdirSync(SETS)
+    .flatMap((family) => readdirSync(path.join(SETS, family)).map((league) => `${family}/${league}`))
+    .filter((folder) => existsSync(path.join(SETS, folder, 'manifest.json')))
+    .map((folder) => ({ folder, league: manifestSchema.parse(JSON.parse(readFileSync(path.join(SETS, folder, 'manifest.json'), 'utf8'))).sportLeagueUrlSegment }))
+    .sort((a, b) => a.folder.localeCompare(b.folder));
 }
 
 /** An offered setup with the situation and variant it stands for. */
@@ -103,6 +115,7 @@ test('every situation and variant the switched-on leagues offer is played by a r
   const { platformTierProfiles } = await must(listPlatformTierProfiles({ client: admin }), 'List the tier profiles');
   const tiersOf = new Map(platformTierProfiles.map((profile) => [profile.id, tierCountOf(profile)]));
   const offered: OfferedSetup[] = [];
+  const switchedOn: string[] = [];
   // Every league's setups, switched on or not: a row may play a league that is not on yet.
   const onOffer: PlayedSetup[] = [];
   for (const league of (await must(listSportLeagues({ client: admin }), 'List the sport leagues')).sportLeagues) {
@@ -112,6 +125,7 @@ test('every situation and variant the switched-on leagues offer is played by a r
     const active = templates.filter((each) => each.active);
     onOffer.push(...active.map((setup) => ({ league: league.urlSegment, templateKey: setup.templateKey })));
     if (!league.isActive) continue;
+    switchedOn.push(league.urlSegment);
     for (const setup of active) {
       // A Clutch Card tiers players; every other tiered type tiers the league's teams or field.
       const profileId = setup.contestType === 'CLUTCH_CARD' ? league.playerPlatformTierProfileId : league.platformTierProfileId;
@@ -120,7 +134,7 @@ test('every situation and variant the switched-on leagues offer is played by a r
     }
   }
 
-  const declared = Object.values(ROWS).flat();
+  const declared = Object.values(ROWS).flatMap((plays) => plays.setups);
   const played = offered.filter((setup) => declared.some((each) => sameSetup(each, setup)));
   const pending = new Map(PENDING.map((entry) => [entry, offered.find((setup) => sameSetup(setup, entry))]));
   const unplayed = (key: 'situation' | 'variant') => {
@@ -131,8 +145,14 @@ test('every situation and variant the switched-on leagues offer is played by a r
   const situations = unplayed('situation');
   const variants = unplayed('variant');
   const example = (key: 'situation' | 'variant', value: string) => offered.filter((setup) => setup[key] === value).map(named).join(', ');
+  // Every switched-on league's committed sets are played to their end by a row that declares them.
+  const declaredSets = new Set(Object.values(ROWS).flatMap((plays) => (plays.sets ?? []).map((set) => set.folder)));
+  const pendingSets = new Set(PENDING_SETS.map((each) => each.folder));
+  const sets = committedSets();
+  const unplayedSets = sets.filter((set) => switchedOn.includes(set.league) && !declaredSets.has(set.folder)).map((set) => set.folder);
   const report = [
-    `Full-season suite coverage: ${String(situations.all.length - situations.unheld.length)} of ${String(situations.all.length)} situations and ${String(variants.all.length - variants.unheld.length)} of ${String(variants.all.length)} variants of ${String(offered.length)} active setups have a row.`,
+    `Full-season suite coverage: ${String(sets.filter((set) => switchedOn.includes(set.league)).length - unplayedSets.length)} of ${String(sets.filter((set) => switchedOn.includes(set.league)).length)} switched-on leagues' sets are played to their end; ${String(situations.all.length - situations.unheld.length)} of ${String(situations.all.length)} situations and ${String(variants.all.length - variants.unheld.length)} of ${String(variants.all.length)} variants of ${String(offered.length)} active setups have a row.`,
+    ...unplayedSets.map((folder) => `- no row plays to its end: ${folder}`),
     ...situations.unheld.map((value) => `- no row plays the situation of: ${example('situation', value)}`),
     ...variants.unheld.map((value) => `- no row plays the variant of: ${example('variant', value)}`),
   ].join('\n');
@@ -141,6 +161,9 @@ test('every situation and variant the switched-on leagues offer is played by a r
   if (summary) appendFileSync(summary, `${report}\n`);
 
   expect(await closedTickets()).toEqual([]);
+  expect({ setsNoRowPlaysToTheEnd: unplayedSets.filter((folder) => !pendingSets.has(folder)) }).toEqual({ setsNoRowPlaysToTheEnd: [] });
+  expect({ pendingSetsPlayedOrGone: [...pendingSets].filter((folder) => declaredSets.has(folder) || !sets.some((set) => set.folder === folder)) }).toEqual({ pendingSetsPlayedOrGone: [] });
+  expect({ declaredSetsNotCommitted: [...declaredSets].filter((folder) => !sets.some((set) => set.folder === folder)) }).toEqual({ declaredSetsNotCommitted: [] });
   expect({ situations: situations.unpended.map((value) => example('situation', value)), variants: variants.unpended.map((value) => example('variant', value)) }).toEqual({ situations: [], variants: [] });
   // A pending setup comes off once a row plays it, nothing offers it, or a played setup stands for both its situation and its variant.
   expect(
