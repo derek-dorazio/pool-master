@@ -337,6 +337,39 @@ league's provider screen, and switches them back afterwards. The sets, the write
 how the sender runs are in
 [packages/test-data-documents/README.md](../packages/test-data-documents/README.md).
 
+## Real events as played
+
+A league with no licensed feed can also take real events, entered by us (#2033 rebuild, Derek's
+choice of 2026-12-25 for the 2026-27 College Football Playoff). Such a set is committed beside the
+test data sets, but its documents name the **PoolMaster** provider, the push provider for real data
+(ADR 0016), with a provider league of its own. The sender then:
+
+- makes its provider league under the PoolMaster provider (every site has that provider, from its
+  reference data), and never asks for the test data provider, so it loads where test data is refused;
+- moves none of its dates: every kickoff, lock and due moment is the real one;
+- makes no test slot: its places name the slot definitions' keys, which the identity mappings map
+  to the Season's real slots; its Season is named by our Season's id, as a provider naming our keys
+  names it.
+
+A league holds one source at a time: never load a real set and a test data set of the same league
+(the run refuses two sets of one league anyway).
+
+Two things differ from last season's data:
+
+- **A round played before the first load.** The events sync makes no event that has started
+  (#1821). Where the event's first round was played before the set was first loaded, its `EVENTS`
+  document (and each `FIELD` document's event) lists the rounds from the first one still to come;
+  a one-event competition's event takes the played round beside them, and that round's games and
+  finals load from the `FIELD` and `SCORES` documents as usual.
+- **The bracket's announcement time.** A game links to its match only if it kicks off after both
+  its sides were seated, so the set's `seats.json` states `teamsSetAt`, when the bracket was
+  announced. Without it, games already played when the seats are written link to nothing.
+
+After each game, its final goes in as a new `SCORES` document restating every final so far (and,
+once a round's teams are known, a `FIELD` document with that round's games), added to the set's
+manifest with its `dueAt`, then the set is sent again with *Load test data*. A root admin can load
+the same file at once on the load screen instead; the next run then finds it `UNCHANGED`.
+
 ## Loading the committed sets
 
 The committed sets are loaded by one run, the same everywhere: it reads each chosen set, checks

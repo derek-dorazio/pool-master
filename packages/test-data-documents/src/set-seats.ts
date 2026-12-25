@@ -38,6 +38,13 @@ export const EventSeatsSchema = z.object({
   seats: z.array(SeatEntrySchema).min(1),
   /** The names this Season gives the seed groups that take one each Season (a region's name). */
   seedGroupNames: z.array(z.object({ seedGroupCode: Code, name: z.string().min(1) })),
+  /**
+   * When the bracket was announced, in the set's own dates: each seat it writes takes it, moved
+   * with the documents for test data. A game links to its match only if it kicks off after both
+   * sides were set, so a set whose first round was played before it is loaded states it; left
+   * out, a seat takes the time of the write.
+   */
+  teamsSetAt: z.iso.datetime().optional(),
   /** Where each play-in match's winner goes: the main-round seat of a seed in a group. */
   playInLinks: z.array(z.object({ matchNumber: z.number().int().min(1), toSeedGroupCode: Code, toSeed: z.number().int().positive() })),
 });
