@@ -386,6 +386,20 @@ describe('game scores from a provider', () => {
     expect(theFinal.homeSportEventParticipantId).toBe(entryOf('Duke').id);
   });
 
+  it('clears the event pages for a final that sends its winner on, and not for a corrected score that keeps the winner, which fills no side a page reads (#3913)', async () => {
+    const { externalId, teamId } = await linkedBracket();
+    const clears = () => getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.CLEAR_EVENT_PAGES } });
+    const final = (awayScore: number) => ({ providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), state: ProviderGameState.FINAL, homeScore: 70, awayScore });
+    await getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.CLEAR_EVENT_PAGES } });
+
+    await publish(externalId, [final(67)]);
+    const sentOn = await clears();
+    await getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.CLEAR_EVENT_PAGES } });
+    await publish(externalId, [final(60)]);
+
+    expect([sentOn, await clears()]).toEqual([1, 0]);
+  });
+
   it('writes nothing when the same final arrives again', async () => {
     const { event, externalId, teamId, matches } = await linkedBracket();
     const final = { providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), state: ProviderGameState.FINAL, homeScore: 70, awayScore: 67 };
