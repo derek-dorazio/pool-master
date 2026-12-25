@@ -224,7 +224,6 @@ export class RaceResultService {
       });
       for (const side of sides) {
         rows.push({
-          id: `race-result:${side.sportEventParticipantId}:${String(roundNumber)}`,
           entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_SIDE_RESULT,
           disposition: unchanged ? 'UNCHANGED' : before.has(side.sportEventParticipantId) ? 'UPDATED' : 'CREATED',
           after: { status: side.status, position: side.position },
@@ -467,7 +466,7 @@ function decideOverriddenResults(
     if (outcome.flag !== null) met.flags.push({ overrideId: override.id, flag: outcome.flag });
     if (outcome.decision !== AutoWriteDecision.CLOSE_ENTRY_AND_WRITE && outcome.decision !== AutoWriteDecision.WRITE) heldOut.add(finish.sportEventParticipantId);
     met.rows.push({
-      id: override.id,
+      adminOverrideId: override.id,
       entityType: SyncWriteSubject.ADMIN_OVERRIDE,
       providerCode,
       externalId: finish.externalId,

@@ -94,7 +94,6 @@ export async function writeSeasonTeams(
     [...wanted].map(([participantId, row]) => ({ participantId, ...row })),
   ));
   const rows = teams.flatMap(({ participantId, participant }): SyncWriteDetailRow[] => (!created.has(participantId) ? [] : [{
-    id: `season-team:${sportLeagueSeasonId}:${participantId}`,
     entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_TEAM,
     disposition: SyncWriteDisposition.CREATED,
     providerCode,

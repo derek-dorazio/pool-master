@@ -56,6 +56,7 @@ export * from './bracket-final';
 export * from './slot-tiebreaker';
 export * from './slot-status';
 export * from './admin-consequence';
+export * from './admin-fact-entry-offer';
 export * from './season-competition-status';
 export * from './admin-override-status';
 export * from './admin-overrides';

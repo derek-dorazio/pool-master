@@ -46,7 +46,7 @@ describe('a feed\'s write of a participant\'s own facts', () => {
     expect(values).toEqual({});
     expect(overrides.flags).toEqual([{ overrideId: 'name-1', flag: AutoWriteFlag.FEED_DISAGREES }]);
     expect(overrides.closedOverrideIds()).toEqual(['status-1']);
-    expect(overrides.rows.map(({ id, internalId, externalId, providerCode, after }) => [id, internalId, externalId, providerCode, after])).toEqual([
+    expect(overrides.rows.map((row) => ['adminOverrideId' in row ? row.adminOverrideId : null, row.internalId, row.externalId, row.providerCode, row.after])).toEqual([
       ['name-1', 'participant-1', 'ext-1', ProviderCode.BALLDONTLIE, { [AdminOverrideFact.PARTICIPANT_NAME]: FED_NAME }],
       ['status-1', 'participant-1', 'ext-1', ProviderCode.BALLDONTLIE, { [AdminOverrideFact.PARTICIPANT_STATUS]: ParticipantStatus.ACTIVE }],
     ]);

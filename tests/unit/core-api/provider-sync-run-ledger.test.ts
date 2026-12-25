@@ -72,7 +72,6 @@ function createJob(overrides: Partial<IngestionJobRecord> = {}): IngestionJobRec
       },
       rows: [
         {
-          id: 'sport-event:balldontlie:event-1',
           entityType: 'SportEvent',
           disposition: 'UPDATED',
           providerCode: ProviderCode.BALLDONTLIE,
@@ -82,7 +81,6 @@ function createJob(overrides: Partial<IngestionJobRecord> = {}): IngestionJobRec
           after: { status: 'IN_PROGRESS' },
         },
         {
-          id: 'sport-event-participant:balldontlie:event-1:golfer-1',
           entityType: 'SportEventParticipant',
           disposition: 'UNCHANGED',
           providerCode: ProviderCode.BALLDONTLIE,
@@ -93,7 +91,6 @@ function createJob(overrides: Partial<IngestionJobRecord> = {}): IngestionJobRec
           after: { seedNumber: 1 },
         },
         {
-          id: 'sport-event-participant:balldontlie:event-1:golfer-2',
           entityType: 'SportEventParticipant',
           disposition: 'CREATED',
           providerCode: ProviderCode.BALLDONTLIE,

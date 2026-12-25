@@ -566,6 +566,8 @@ describe('a root admin\'s correction of a synced event\'s own name and venue mee
     expect(await overrides()).toEqual([expect.objectContaining({ fact: AdminOverrideFact.EVENT_NAME, kind: AdminOverrideKind.CORRECTION, status: AdminOverrideStatus.OPEN, heldFeedValueAt: expect.any(Date) })]);
     const read = await getApp().inject({ method: 'GET', url: `/api/v1/events/${event.id}`, headers: withoutJsonBodyHeaders(admin.headers) });
     expect(zSportEventResponse.parse(read.json()).event.nameSetBy).toBe(EventNameSetBy.FEED);
+    // Each fact's entry is a correction: offered, with a note, and never cleared by an entry (#3894).
+    expect(zSportEventResponse.parse(read.json()).event.factEntries).toEqual({ name: { refusal: null, noteRequired: true, clearable: false }, venue: { refusal: null, noteRequired: true, clearable: false }, location: { refusal: null, noteRequired: true, clearable: false } });
 
     feed.name = 'The Admin Open';
     await scheduler.runSweep();
@@ -678,13 +680,16 @@ describe('a root admin\'s correction of a synced event\'s own name and venue mee
   });
 
   it('refuses a synced event\'s location change without a note with 422 ADMIN_OVERRIDE_NOTE_REQUIRED and a cleared location with 409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR, opening no override (#3710)', async () => {
-    const { patch, overrides, stored } = await releasedSyncedEvent({ shiftDays: 0 });
+    const { patch, overrides, stored, event, admin } = await releasedSyncedEvent({ shiftDays: 0 });
 
     const noNote = await patch({ location: 'Carmel, California' });
     const cleared = await patch({ location: null, note: NOTE });
+    const read = await getApp().inject({ method: 'GET', url: `/api/v1/events/${event.id}`, headers: withoutJsonBodyHeaders(admin.headers) });
 
     expect([noNote.statusCode, zErrorEnvelope.parse(noNote.json()).error.code]).toEqual([422, 'ADMIN_OVERRIDE_NOTE_REQUIRED']);
     expect([cleared.statusCode, zErrorEnvelope.parse(cleared.json()).error.code]).toEqual([409, 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR']);
+    // The event's read offers the location's entry as the write took it (#3894): a note, and no clear.
+    expect(zSportEventResponse.parse(read.json()).event.factEntries?.location).toEqual({ refusal: null, noteRequired: true, clearable: false });
     expect(await overrides()).toEqual([]);
     expect((await stored()).location).toBe('Monterey, California, United States');
   });
@@ -704,6 +709,12 @@ describe('a root admin\'s correction of a synced event\'s own name and venue mee
     expect([asHeld.statusCode, zErrorEnvelope.parse(asHeld.json()).error.code]).toEqual([409, 'ADMIN_OVERRIDE_SAME_AS_FEED']);
     expect([refused.statusCode, zErrorEnvelope.parse(refused.json()).error.code]).toEqual([409, 'EVENT_NAME_SET_BY_COMPETITION']);
     expect(zSportEventResponse.parse(read.json()).event.nameSetBy).toBe(EventNameSetBy.COMPETITION);
+    // The read offers each entry exactly as the write answered it (#3894): the name refused with the
+    // write's code, the venue needing the note the write asked for.
+    expect(zSportEventResponse.parse(read.json()).event.factEntries).toMatchObject({
+      name: { refusal: zErrorEnvelope.parse(refused.json()).error.code },
+      venue: { refusal: null, noteRequired: noNote.statusCode === 422 },
+    });
     expect(await overrides()).toEqual([]);
   });
 
@@ -718,6 +729,7 @@ describe('a root admin\'s correction of a synced event\'s own name and venue mee
 
     expect([refused.statusCode, zErrorEnvelope.parse(refused.json()).error.code]).toEqual([409, 'EVENT_NAME_SET_BY_SLOT_DEFINITION']);
     expect(zSportEventResponse.parse(read.json()).event.nameSetBy).toBe(EventNameSetBy.SLOT_DEFINITION);
+    expect(zSportEventResponse.parse(read.json()).event.factEntries?.name.refusal).toBe(zErrorEnvelope.parse(refused.json()).error.code);
     expect(await overrides()).toEqual([]);
   });
 });

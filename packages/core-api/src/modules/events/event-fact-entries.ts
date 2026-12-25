@@ -11,7 +11,7 @@
  * override actions write through.
  */
 import type { AdminOverrideRepository, SportEventFactValues, SportEventRepository } from '@poolmaster/shared/db';
-import { AdminOverrideFact, EventNameSetBy, eventNameSourceOf, unheldFactsWriteOf, type EnterableFactsWrite, type EventNameSource, type FactSource, type SportEvent } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, EventNameSetBy, eventNameSourceOf, unheldFactsWriteOf, type AdminFactEntryOffer, type AdminFactEntryRefusalCode, type EnterableFactsWrite, type EventFactEntryOffers, type EventNameSource, type FactSource, type SportEvent } from '@poolmaster/shared/domain';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { decideAdminEntry, editChangesNothing, type AdminEditBeside, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
@@ -89,10 +89,17 @@ export class EventFactEntries {
       if (Object.keys(values).length > 0) await this.writeFacts(sportEventId, values, { kind: 'UNFED', userId: admin.userId }, at);
       return;
     }
-    const sent = enteredOf(sportEventId, event, entry, nameSource);
+    const offers = eventFactEntryOffersOf(nameSource);
+    const sent = enteredOf(sportEventId, event, entry, nameSource, offers);
     if (editChangesNothing(sent.length, beside)) throw new SportEventError(`Sport event ${sportEventId} already holds every name, venue and location sent.`, 'ADMIN_OVERRIDE_SAME_AS_FEED', 409);
     if (sent.length === 0) return;
-    if (admin.note === null) throw new SportEventError('A correction of an event\'s name, venue or location needs a note saying why.', 'ADMIN_OVERRIDE_NOTE_REQUIRED', 422);
+    if (admin.note === null) {
+      // Each fact a fed event's edit changes is a correction, which says why (`eventFactEntryOffersOf`).
+      if (sent.some(({ fact }) => offers[OFFER_OF[fact]].noteRequired)) throw new SportEventError('A correction of an event\'s name, venue or location needs a note saying why.', 'ADMIN_OVERRIDE_NOTE_REQUIRED', 422);
+      // Not reached: a fed event's offers all need a note (noteRequired is !owned, and an owned
+      // event returned above). An asserted invariant, not a live 500.
+      throw new Error(`Sport event ${sportEventId}'s correction is recorded with a note, and none was sent.`);
+    }
     const source = { kind: 'ADMIN', userId: admin.userId, note: admin.note } as const;
     const standing = await this.deps.overrides.standingOverridesOf(sent.map(({ fact }) => ({ fact, subjectId: sportEventId })));
     const decided = sent.map((each) => {
@@ -152,12 +159,34 @@ function sameText(fact: typeof AdminOverrideFact.EVENT_VENUE | typeof AdminOverr
   return ADMIN_OVERRIDE_FACT_POLICIES[fact].equal(sent, stored);
 }
 
-/** The facts an edit of an event the sync keeps changes, each with what the event holds; a change the feed's event refuses throws. */
-function enteredOf(sportEventId: string, event: SportEvent, entry: EventFactEntry, nameSource: EventNameSource): Entered[] {
+/**
+ * What a root admin's entry of each of the event's own facts may do (#3894), by who sets its name:
+ * the rule `enter` applies, read before any value. Where no feed states the event's facts
+ * (ADMIN), each is the admin's alone: no note, and a venue or location may be cleared. Elsewhere
+ * each is a correction of the feed's: a note, no clear (Remove clears an entered value), and the
+ * name refused where the model names the event. A name is never cleared.
+ */
+export function eventFactEntryOffersOf(nameSource: EventNameSource): EventFactEntryOffers {
+  const owned = nameSource.setBy === EventNameSetBy.ADMIN;
+  const offer = { refusal: null, noteRequired: !owned, clearable: owned };
+  return { name: { ...offer, refusal: nameRefusalOf(nameSource), clearable: false }, venue: offer, location: offer };
+}
+
+/** Each event fact's member of its entry offers. */
+const OFFER_OF = {
+  [AdminOverrideFact.EVENT_NAME]: 'name',
+  [AdminOverrideFact.EVENT_VENUE]: 'venue',
+  [AdminOverrideFact.EVENT_LOCATION]: 'location',
+} as const satisfies { readonly [Fact in EventFact]: keyof EventFactEntryOffers };
+
+/** The facts an edit of an event the sync keeps changes, each with what the event holds; a change its entry offers refuse throws. */
+function enteredOf(sportEventId: string, event: SportEvent, entry: EventFactEntry, nameSource: EventNameSource, offers: EventFactEntryOffers): Entered[] {
   const changed = changedValuesOf(event, entry);
-  if (changed.name !== undefined) refuseUnfedName(sportEventId, nameSource);
-  if (changed.venue === null) throw new SportEventError(`Sport event ${sportEventId}'s venue is the feed's or an entered value: remove its override to clear it.`, 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR', 409);
-  if (changed.location === null) throw new SportEventError(`Sport event ${sportEventId}'s location is the feed's or an entered value: remove its override to clear it.`, 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR', 409);
+  const nameRefusal = nameRefusalOf(nameSource);
+  if (changed.name !== undefined && nameRefusal !== null) throw nameRefusalError(sportEventId, nameRefusal);
+  // A fed event's venue or location is cleared by removing its override (`eventFactEntryOffersOf`).
+  if (changed.venue === null) throw clearRefused(sportEventId, 'venue', offers.venue);
+  if (changed.location === null) throw clearRefused(sportEventId, 'location', offers.location);
   return [
     ...(changed.name !== undefined ? [{ fact: AdminOverrideFact.EVENT_NAME, entered: changed.name, stored: event.name }] : []),
     ...(changed.venue !== undefined ? [{ fact: AdminOverrideFact.EVENT_VENUE, entered: changed.venue, stored: event.venue ?? null }] : []),
@@ -165,16 +194,36 @@ function enteredOf(sportEventId: string, event: SportEvent, entry: EventFactEntr
   ];
 }
 
-/** Refuses a name the feed does not set on the event, naming where it is set (#3285). */
-function refuseUnfedName(sportEventId: string, nameSource: EventNameSource): void {
+/** The error a fed event's cleared venue or location answers: where it may not be cleared, Remove clears it. */
+function clearRefused(sportEventId: string, column: 'venue' | 'location', offer: AdminFactEntryOffer): Error {
+  // Not reached: only an owned event's offers are clearable, and an owned event's edit returns before
+  // this is asked. An asserted invariant, not a live 500.
+  if (offer.clearable) return new Error(`Sport event ${sportEventId}'s ${column} is clearable only where no feed states it, and this event's is fed.`);
+  return new SportEventError(`Sport event ${sportEventId}'s ${column} is the feed's or an entered value: remove its override to clear it.`, 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR', 409);
+}
+
+/** Why the event's name takes no entry: where the model names it (#3285), changed there. */
+function nameRefusalOf(nameSource: EventNameSource): EventNameRefusal | null {
   switch (nameSource.setBy) {
     case EventNameSetBy.FEED:
     case EventNameSetBy.ADMIN:
-      return;
+      return null;
     case EventNameSetBy.COMPETITION:
-      throw new SportEventError(`Sport event ${sportEventId} is named by its competition: change the competition's name.`, 'EVENT_NAME_SET_BY_COMPETITION', 409);
+      return 'EVENT_NAME_SET_BY_COMPETITION';
     case EventNameSetBy.SLOT_DEFINITION:
-      throw new SportEventError(`Sport event ${sportEventId} is named by its slot definition: change the slot's name.`, 'EVENT_NAME_SET_BY_SLOT_DEFINITION', 409);
+      return 'EVENT_NAME_SET_BY_SLOT_DEFINITION';
+  }
+}
+
+type EventNameRefusal = Extract<AdminFactEntryRefusalCode, 'EVENT_NAME_SET_BY_COMPETITION' | 'EVENT_NAME_SET_BY_SLOT_DEFINITION'>;
+
+/** The error a refused name answers, naming where the event's name is set. */
+function nameRefusalError(sportEventId: string, refusal: EventNameRefusal): SportEventError {
+  switch (refusal) {
+    case 'EVENT_NAME_SET_BY_COMPETITION':
+      return new SportEventError(`Sport event ${sportEventId} is named by its competition: change the competition's name.`, refusal, 409);
+    case 'EVENT_NAME_SET_BY_SLOT_DEFINITION':
+      return new SportEventError(`Sport event ${sportEventId} is named by its slot definition: change the slot's name.`, refusal, 409);
   }
 }
 

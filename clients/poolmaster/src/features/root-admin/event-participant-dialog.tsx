@@ -43,7 +43,7 @@ import {
   type ParticipantValues,
 } from './event-participant-form';
 import { useDetailEditDialog } from './use-detail-edit-dialog';
-import { fieldWriteKeys, useEventParticipantStatusMovesQuery } from './use-sport-event';
+import { fieldWriteKeys, useEventParticipantAdminActionsQuery } from './use-sport-event';
 
 const logger = getLogger().child({ feature: 'root-admin-event-participant' });
 
@@ -80,7 +80,7 @@ export function EventParticipantDialog({
   const [statusTarget, setStatusTarget] = useState<MoveStatus | null>(null);
   const [statusNote, setStatusNote] = useState('');
   const statusNoteText = formText().parse(statusNote);
-  const statusMoves = useEventParticipantStatusMovesQuery(event.id, entry.id);
+  const statusMoves = useEventParticipantAdminActionsQuery(event.id, entry.id);
   // Whether the row's writes say why is the API's answer (#3870): a root admin's write of a field
   // row is an override on every event, test events included. Until it is read, a note is asked.
   const noteRequired = statusMoves.data?.noteRequired ?? true;

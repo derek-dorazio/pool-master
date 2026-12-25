@@ -555,7 +555,10 @@
     "PrismaParticipantFormTrend": "epic #3912: #3912: no model holds a participant's form trend",
     "FormTrend": "epic #3912: #3912: no model holds a participant's form trend",
     "pairingNeedsSeeds": "epic #3912: #3919: the seats check's window is the league's on every event; nothing asks whether a pairing needs seeds",
-    "PAIRING_NEEDS_SEEDS": "epic #3912: #3919: the seats check's window is the league's on every event; nothing asks whether a pairing needs seeds"
+    "PAIRING_NEEDS_SEEDS": "epic #3912: #3919: the seats check's window is the league's on every event; nothing asks whether a pairing needs seeds",
+    "listEventParticipantStatusMoves": "epic #3280: #3894: listEventParticipantAdminActions (the row read answers every root admin action on the row, not only its status moves)",
+    "FieldRowStatusMovesResponse": "epic #3280: #3894: FieldRowAdminActionsResponse (the row read answers every root admin action on the row, not only its status moves)",
+    "useEventParticipantStatusMovesQuery": "epic #3280: #3894: useEventParticipantAdminActionsQuery (the row read answers every root admin action on the row, not only its status moves)"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1111,5 +1114,8 @@
   "PrismaParticipantFormTrend": 0,
   "FormTrend": 0,
   "pairingNeedsSeeds": 0,
-  "PAIRING_NEEDS_SEEDS": 0
+  "PAIRING_NEEDS_SEEDS": 0,
+  "listEventParticipantStatusMoves": 0,
+  "FieldRowStatusMovesResponse": 0,
+  "useEventParticipantStatusMovesQuery": 0
 }

@@ -331,7 +331,7 @@ async function writeGameScoresOnce(
     const decided = gameOne === null ? null : decideSideScores(deps.providerCode, standingOf, gameOne.id, final.externalId, gameOne, fed.sides);
     const result = decided === null ? fed : { winnerSideNumber: winnerOfSides(decided.sides), sides: decided.sides };
     const before = { winnerSideNumber: winningSide(match)?.sideNumber ?? null, sides: storedResultSides(match, result) };
-    const row = { id: match.id, entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH, providerCode: deps.providerCode, externalId: final.externalId, internalId: match.id, name: describeMatchPlace(match, { sentenceStart: true }), before, after: { ...result } };
+    const row = { entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH, providerCode: deps.providerCode, externalId: final.externalId, internalId: match.id, name: describeMatchPlace(match, { sentenceStart: true }), before, after: { ...result } };
     return { decided, result, row, holds: holdsResult(match, result) };
   };
   /** What each final the batch is asked to write decided, by its index in `finals`. */
@@ -429,7 +429,7 @@ async function writeGameScoresOnce(
     if (statusChanges) live.push({ id: match.id, status });
     // The live score is the Game's, written with the sync's Games above.
     rows.push({
-      id: match.id, entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH, providerCode: deps.providerCode, externalId, internalId: match.id, name: describeMatchPlace(match, { sentenceStart: true }),
+      entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH, providerCode: deps.providerCode, externalId, internalId: match.id, name: describeMatchPlace(match, { sentenceStart: true }),
       before: { status: match.status }, after: { status: status ?? match.status }, disposition: statusChanges || gameScored ? 'UPDATED' : 'UNCHANGED',
     });
   }
@@ -605,7 +605,8 @@ function gamePeriods(
       if (override !== null && outcome.flag !== null) plan.overrideFlags.push({ overrideId: override.id, flag: outcome.flag });
       if (override !== null && incoming !== null) {
         plan.overrideRows.push({
-          id: override.id, entityType: SyncWriteSubject.ADMIN_OVERRIDE, providerCode: deps.providerCode, externalId: each.feed.providerGameId, internalId: each.gameId,
+          adminOverrideId: override.id,
+          entityType: SyncWriteSubject.ADMIN_OVERRIDE, providerCode: deps.providerCode, externalId: each.feed.providerGameId, internalId: each.gameId,
           before: { periodScores: PERIOD_SCORES.toStored(stored) }, after: { periodScores: PERIOD_SCORES.toStored(incoming) }, disposition: OVERRIDE_DISPOSITIONS[outcome.decision],
         });
       }
@@ -739,7 +740,8 @@ function decideSideScores(
     if (outcome.flag !== null) outcomes.flags.push({ overrideId: override.id, flag: outcome.flag });
     if (incoming !== null) {
       outcomes.rows.push({
-        id: override.id, entityType: SyncWriteSubject.ADMIN_OVERRIDE, providerCode, externalId, internalId: gameId,
+        adminOverrideId: override.id,
+        entityType: SyncWriteSubject.ADMIN_OVERRIDE, providerCode, externalId, internalId: gameId,
         before: { sideScore: held === null ? null : SIDE_SCORE.toStored(held) }, after: { sideScore: SIDE_SCORE.toStored(incoming) }, disposition: OVERRIDE_DISPOSITIONS[outcome.decision],
       });
     }
@@ -773,7 +775,8 @@ function decideGameStatuses(
     if (outcome.effect !== null) outcomes.effects.push(outcome.effect);
     if (outcome.flag !== null) outcomes.flags.push({ overrideId: override.id, flag: outcome.flag });
     outcomes.rows.push({
-      id: override.id, entityType: SyncWriteSubject.ADMIN_OVERRIDE, providerCode, externalId: feed.providerGameId, internalId: gameId,
+      adminOverrideId: override.id,
+      entityType: SyncWriteSubject.ADMIN_OVERRIDE, providerCode, externalId: feed.providerGameId, internalId: gameId,
       before: { status: match.status }, after: { status: incoming }, disposition: OVERRIDE_DISPOSITIONS[outcome.decision],
     });
     if (outcome.decision === AutoWriteDecision.KEEP_ENTRY) heldGameIds.add(gameId);
@@ -1197,7 +1200,7 @@ async function writeFedGameStatuses(
   const rows: SyncWriteDetailRow[] = [];
   for (const outcome of outcomes) {
     const { feed, match } = outcome;
-    const row = { id: match.id, entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH, providerCode: deps.providerCode, externalId: feed.providerGameId, internalId: match.id, name: describeMatchPlace(match, { sentenceStart: true }), before: { status: match.status }, after: { status: outcome.status } };
+    const row = { entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH, providerCode: deps.providerCode, externalId: feed.providerGameId, internalId: match.id, name: describeMatchPlace(match, { sentenceStart: true }), before: { status: match.status }, after: { status: outcome.status } };
     if ('refused' in outcome) {
       deps.logger?.warn(
         { action: 'liveScore.game.statusRefused', data: { sportEventId, ...matchPlaceOf(match), providerGameId: feed.providerGameId, status: outcome.status, code: outcome.refused.code } },

@@ -41,6 +41,8 @@ export function SyncRunDialog({
       description="What the run did, what it changed, and the payloads it captured."
       detailContent={(
         <SyncRunDetail
+          // One run's rows are keyed by their place in its list: a new run starts the rows afresh.
+          key={run.id}
           detailQuery={runDetailQuery}
           evidenceEmptyMessage={evidenceEmptyMessage}
           evidenceRows={evidenceRows}

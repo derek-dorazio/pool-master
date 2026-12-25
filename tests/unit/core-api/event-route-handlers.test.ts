@@ -8,7 +8,7 @@ import { sideLineBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
-import { BackgroundJobType, ContestStatus, LockSource, JobTrigger, type BackgroundJobRequest, StartPrecision, RoundStatus, SportEventStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportStat, SportEventParticipantStatus, type FieldRowStatusConsequence, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview, type UpcomingSportEvent, ProviderCode, PeriodKind, MatchStatus, AdminEntryReach, ScoringFamily, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, LockSource, JobTrigger, type BackgroundJobRequest, StartPrecision, RoundStatus, SportEventStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportStat, SportEventParticipantStatus, type FieldRowEntryOffers, type FieldRowStatusConsequence, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview, type UpcomingSportEvent, ProviderCode, PeriodKind, MatchStatus, AdminEntryReach, ScoringFamily, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import { expectDefined } from '../../support/expect-defined';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
 import { createEventFieldCache } from '../../../packages/core-api/src/modules/events/event-field-cache';
@@ -64,6 +64,11 @@ const RESETTLE_PREVIEW: SlotResettlePreview = {
 const RELEASE_CONSEQUENCE = { eventBecomes: SportEventStatus.SCHEDULED, slotsToStart: 1, slotsStarted: 0, locksTiers: true, locksSeeds: false, undoable: false };
 const ISO = AT.toISOString();
 const EVENT_ID = '11111111-1111-4111-8111-111111111111';
+const ROW_ENTRIES: FieldRowEntryOffers = {
+  ranking: { refusal: null, clearable: false },
+  seedNumber: { refusal: 'SPORT_EVENT_SEEDS_LOCKED', clearable: false },
+  oddsToWin: { refusal: 'FIELD_ROW_VALUE_FROM_FEED', clearable: false },
+};
 const WITHDRAW_CONSEQUENCE: FieldRowStatusConsequence = { toStatus: SportEventParticipantStatus.WITHDRAWN, boardsShowingIt: { contests: 2, leagues: 1 }, undoable: true };
 
 /** A round called off (#3700): one Game, and two contests in one league on the event. */
@@ -185,7 +190,7 @@ function fakes() {
       getEventParticipant: fn(fieldRow),
       listCachedEventParticipants: fn([fieldRow]),
       updateParticipants: fn([fieldRow]),
-      statusMoves: fn<{ noteRequired: boolean; moves: FieldRowStatusConsequence[] }>({ noteRequired: true, moves: [WITHDRAW_CONSEQUENCE] }),
+      adminActions: fn<{ noteRequired: boolean; moves: FieldRowStatusConsequence[]; entries: FieldRowEntryOffers }>({ noteRequired: true, moves: [WITHDRAW_CONSEQUENCE], entries: ROW_ENTRIES }),
       setStatus: fn<FieldRowStatusConsequence | null>(WITHDRAW_CONSEQUENCE),
       removeParticipant: fn(undefined),
     },
@@ -718,8 +723,8 @@ describe('a field row\'s status set by hand', () => {
     services.field.setStatus.mockResolvedValueOnce(null);
     await expect(callHandler(handlers.setEventParticipantStatus, request())).resolves.toEqual(expect.objectContaining({ body: { sportEventParticipantId: 'sep-1', consequence: null } }));
 
-    await expect(callHandler(handlers.listEventParticipantStatusMoves, stubRequest({ params: rowParams }))).resolves.toEqual(expect.objectContaining({ body: { sportEventParticipantId: 'sep-1', noteRequired: true, moves: [WITHDRAW_CONSEQUENCE] } }));
-    expect(services.field.statusMoves).toHaveBeenCalledWith(EVENT_ID, 'sep-1');
+    await expect(callHandler(handlers.listEventParticipantAdminActions, stubRequest({ params: rowParams }))).resolves.toEqual(expect.objectContaining({ body: { sportEventParticipantId: 'sep-1', noteRequired: true, moves: [WITHDRAW_CONSEQUENCE], entries: ROW_ENTRIES } }));
+    expect(services.field.adminActions).toHaveBeenCalledWith(EVENT_ID, 'sep-1');
   });
 });
 

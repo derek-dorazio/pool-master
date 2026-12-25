@@ -42,7 +42,7 @@ import {
   SportListResponseSchema,
 } from '@poolmaster/shared/dto';
 import type {
-  FieldRowStatusMovesResponse,
+  FieldRowAdminActionsResponse,
   SetFieldRowStatusResponse,
   ContestConfigTemplateListResponse,
   ContestConfigTemplateResponse,
@@ -569,7 +569,10 @@ describe('Contract verification (root admin)', () => {
             },
             writeDiagnostics: {
               summary: { total: 42, unchanged: 41, created: 1, updated: 0, deleted: 0 },
-              rows: [{ id: 'row-1', entityType: 'SportEventParticipant', disposition: 'CREATED' }],
+              rows: [
+                { entityType: 'SportEventParticipant', disposition: 'CREATED' },
+                { entityType: 'AdminOverride', disposition: 'HELD', adminOverrideId: '33333333-3333-4333-8333-333333333333', internalId: '44444444-4444-4444-8444-444444444444' },
+              ],
             },
           },
         },
@@ -659,9 +662,15 @@ describe('Contract verification (root admin)', () => {
       outcomeCode: null,
       details: {
         jobPayload: { recordsProcessed: 42 },
-        writeDiagnostics: { summary: { total: 42, created: 1 }, rows: [{ id: 'row-1', disposition: 'CREATED' }] },
+        writeDiagnostics: { summary: { total: 42, created: 1 } },
       },
     });
+    // A change row carries no id of its own (#3283): it is named by the ids of what it is about, an
+    // override's row by its adminOverrideId beside the row it stands on.
+    expect(syncRunRes.json<ProviderSyncRunDetailDto>().details?.writeDiagnostics?.rows).toEqual([
+      { entityType: 'SportEventParticipant', disposition: 'CREATED' },
+      { entityType: 'AdminOverride', disposition: 'HELD', adminOverrideId: '33333333-3333-4333-8333-333333333333', internalId: '44444444-4444-4444-8444-444444444444' },
+    ]);
 
     const noDetailsRes = await getApp().inject({
       method: 'GET',
@@ -1392,12 +1401,12 @@ describe('Contract verification (root admin)', () => {
       expect(gridStatusRes.statusCode).toBe(400);
       expect(zErrorEnvelope.safeParse(gridStatusRes.json()).success).toBe(true);
 
-      // listEventParticipantStatusMoves (200) and setEventParticipantStatus (200): a golfer
+      // listEventParticipantAdminActions (200) and setEventParticipantStatus (200): a golfer
       // withdrawn and reinstated through its own route, each move answering the consequence the
       // read offered.
-      const movesRes = await getApp().inject({ method: 'GET', url: `/api/v1/events/${eventId}/participants/${fieldRowId}/status-moves`, headers: rootAdmin.headers });
+      const movesRes = await getApp().inject({ method: 'GET', url: `/api/v1/events/${eventId}/participants/${fieldRowId}/admin-actions`, headers: rootAdmin.headers });
       expect(movesRes.statusCode).toBe(200);
-      const moves = movesRes.json<FieldRowStatusMovesResponse>();
+      const moves = movesRes.json<FieldRowAdminActionsResponse>();
       expect(moves.moves.map((each) => each.toStatus)).toEqual(['WITHDRAWN', 'ELIMINATED', 'DISQUALIFIED']);
       // A test event's move is the admin's override, as on any event, so it needs a note (#3510, #3870).
       expect(moves.noteRequired).toBe(true);

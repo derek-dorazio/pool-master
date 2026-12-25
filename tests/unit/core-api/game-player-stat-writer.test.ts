@@ -360,7 +360,7 @@ describe('GamePlayerStatWriter', () => {
     expect(counts).toMatchObject({ playersUnmapped: 1 });
     expect(written(counts)).toBe(0);
     expect(counts.writeDiagnostics.rows.filter((row) => row.disposition === SyncWriteDisposition.NOT_MATCHED)).toEqual([{
-      id: 'box-score-player:404', entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_PLAYER_STAT, disposition: SyncWriteDisposition.NOT_MATCHED,
+      entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_PLAYER_STAT, disposition: SyncWriteDisposition.NOT_MATCHED,
       providerCode: ProviderCode.BALLDONTLIE, participantExternalId: '404', name: 'New Guy',
     }]);
     expect(unmapped).toEqual([{ externalId: '404', name: 'New Guy' }]);

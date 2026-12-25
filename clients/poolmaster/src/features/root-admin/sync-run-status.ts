@@ -17,11 +17,11 @@ export function buildRunEvidenceRows(details: ProviderSyncRunDetails | null | un
     return [];
   }
 
-  return writeRows.map((row) => ({
-    id: row.id,
+  return writeRows.map((row, position) => ({
+    position,
     disposition: row.disposition,
     entityType: row.entityType,
-    identifier: row.internalId ?? row.externalId ?? row.participantExternalId ?? row.id,
+    identifier: row.internalId ?? row.externalId ?? row.participantExternalId ?? 'No id',
     name: row.name ?? 'No name',
     providerCode: row.providerCode ?? 'No provider',
     eventId: row.externalId ?? 'No event',

@@ -875,7 +875,7 @@ describe('writeGameScores', () => {
       const result = await writeGameScores(deps, EVENT, sweep);
 
       expect(recordResult).not.toHaveBeenCalled();
-      expect(result.writeDiagnostics.rows).toEqual([expect.objectContaining({ id: 'm2', disposition: 'UNCHANGED' })]);
+      expect(result.writeDiagnostics.rows).toEqual([expect.objectContaining({ internalId: 'm2', disposition: 'UNCHANGED' })]);
     });
 
     it('puts the wins so far on the series\' match as its live score while no side has four, a game under way adding none', async () => {
@@ -1325,7 +1325,7 @@ describe('writeGameScores: a game\'s periods from the feed (#2476)', () => {
 
       const result = await writeGameScores(deps, EVENT, [live]);
 
-      expect(result.writeDiagnostics.rows.filter((row) => row.entityType === 'AdminOverride').map((row) => [row.id, row.disposition, row.before, row.after])).toEqual([
+      expect(result.writeDiagnostics.rows.filter((row) => row.entityType === 'AdminOverride').map((row) => ['adminOverrideId' in row ? row.adminOverrideId : null, row.disposition, row.before, row.after])).toEqual([
         ['override-side-2', 'HELD', { periodScores: storedPeriods([6, 7]) }, { periodScores: storedPeriods([7, 7]) }],
       ]);
     });

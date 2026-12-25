@@ -144,7 +144,8 @@ function writesFedKickoff(kickoffs: KickoffOverrides, gameId: string | undefined
   if (standing !== null && outcome.flag !== null) kickoffs.flags.push({ overrideId: standing.id, flag: outcome.flag });
   if (standing !== null && gameId !== undefined) {
     kickoffs.rows.push({
-      id: standing.id, entityType: SyncWriteSubject.ADMIN_OVERRIDE, providerCode: kickoffs.providerCode, internalId: gameId,
+      adminOverrideId: standing.id,
+      entityType: SyncWriteSubject.ADMIN_OVERRIDE, providerCode: kickoffs.providerCode, internalId: gameId,
       before: { kickoff: stored === null ? null : KICKOFF.toStored(stored) }, after: { kickoff: KICKOFF.toStored(fed) }, disposition: OVERRIDE_DISPOSITIONS[outcome.decision],
     });
   }
@@ -866,7 +867,6 @@ function gameChangeRows(providerCode: ProviderCode, before: HeldGames, after: He
   const beforeById = new Map(before.games.map((each) => [each.game.id, each]));
   const afterIds = new Set(after.games.map((each) => each.game.id));
   const row = (each: ProviderMappedGame) => ({
-    id: `sport-event-round-match-game:${each.game.id}`,
     entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME,
     providerCode,
     ...(each.externalId !== null && { externalId: each.externalId }),

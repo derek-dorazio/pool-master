@@ -15,7 +15,7 @@ import {
   replaceEventSlotTiers,
   updateEventParticipantGolfRoundScore,
   updateEventParticipants,
-  listEventParticipantStatusMoves,
+  listEventParticipantAdminActions,
   setEventParticipantStatus,
   updateSportLeague,
 } from '@poolmaster/contract/sdk';
@@ -142,7 +142,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     });
     expect(gridStatus.response?.status).toBe(400);
     for (const row of [expectDefined(firstOut), expectDefined(secondOut)]) {
-      const offered = await listEventParticipantStatusMoves({ client: c, path: { eventId, sportEventParticipantId: row.id } });
+      const offered = await listEventParticipantAdminActions({ client: c, path: { eventId, sportEventParticipantId: row.id } });
       // The field is fed, so a withdrawal is the admin's override of it: a note is asked for, and sent.
       expect(offered.data.noteRequired).toBe(true);
       const withdrawal = offered.data.moves.find((move) => move.toStatus === 'WITHDRAWN');

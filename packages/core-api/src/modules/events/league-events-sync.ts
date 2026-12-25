@@ -592,7 +592,6 @@ export class LeagueEventsSync {
       ...unchanged.map((event): SyncWriteDetailRow => ({ ...eventRow(providerCode, event.sportEventId, event.name), externalId: event.externalId, disposition: SyncWriteDisposition.UNCHANGED })),
       // A place no slot mapping includes: the provider's games there are left out, as SLOT_VALUE_UNMAPPED says (#2005).
       ...imported.unmatched.map(({ place, eventName }): SyncWriteDetailRow => ({
-        id: `slot-place:${season.id}:${JSON.stringify(place)}`,
         entityType: SyncWriteSubject.SPORT_EVENT,
         disposition: SyncWriteDisposition.NOT_MATCHED,
         providerCode,
@@ -615,7 +614,7 @@ export class LeagueEventsSync {
     if (outcome.flag !== null) await this.options.findings.raiseOverrideFlags({ sportLeagueId, sportEventId: null, flags: [{ overrideId: id, flag: outcome.flag }] });
     if (outcome.effect?.effect === 'CLOSE') await this.options.findings.resolveOfClosedOverrides([id]);
     return [{
-      id,
+      adminOverrideId: id,
       entityType: SyncWriteSubject.ADMIN_OVERRIDE,
       providerCode,
       externalId: season.providerSeasonId,
@@ -636,7 +635,7 @@ export class LeagueEventsSync {
     if (fills.flags.length > 0) await this.options.findings.raiseOverrideFlags({ sportLeagueId, sportEventId: null, flags: fills.flags });
     if (fills.closedOverrideIds.length > 0) await this.options.findings.resolveOfClosedOverrides(fills.closedOverrideIds);
     return fills.met.map((met): SyncWriteDetailRow => ({
-      id: met.overrideId,
+      adminOverrideId: met.overrideId,
       entityType: SyncWriteSubject.ADMIN_OVERRIDE,
       providerCode,
       internalId: met.seasonSlotId,
@@ -1104,7 +1103,7 @@ function writtenOf(seasons: readonly SeasonSync[]): SyncWriteDiagnostics {
 
 /** An event's change row, its disposition and values aside. */
 function eventRow(providerCode: ProviderCode, sportEventId: string, name: string | null) {
-  return { id: `sport-event:${sportEventId}`, entityType: SyncWriteSubject.SPORT_EVENT, providerCode, internalId: sportEventId, ...(name !== null && { name }) };
+  return { entityType: SyncWriteSubject.SPORT_EVENT, providerCode, internalId: sportEventId, ...(name !== null && { name }) };
 }
 
 /** The events an import created, as change rows. */

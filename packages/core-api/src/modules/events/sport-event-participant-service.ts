@@ -40,7 +40,10 @@ import {
   AdminOverrideFact,
   AdminOverrideSubject,
   areEventSeedsLocked,
+  type FieldRowEntryOffer,
+  type AdminFactEntryRefusalCode,
   type FactSource,
+  type FieldRowEntryOffers,
   type FieldRowStatusConsequence,
   SPORT_EVENT_PARTICIPANT_STATUS_MOVES,
   SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS,
@@ -67,10 +70,10 @@ import { notInFieldError, SportEventError } from './errors';
 import type { EventFieldCache } from './event-field-cache';
 import { EventFieldReader, fieldReadEventOf, type EventFieldReads } from './event-field-reader';
 import { assertTierSetEditable, requireTierSetSlot } from './sport-event-tier-service';
-import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
+import { AdminEntryRefusal, decideAdminEntry, entryOfferOf, refusalError, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { FIELD_ROW_FACTS, FIELD_ROW_NUMBER_COLUMNS, FIELD_ROW_NUMBER_FACTS, type FieldRowNumberColumn } from './field-row-facts';
-import { handFactSourceOf } from './admin-entry-source';
+import { HAND_ENTRY_NOTE_REQUIRED, handFactSourceOf } from './admin-entry-source';
 import { VALUATION_FACTS } from './valuation-overrides';
 import { fieldRowsHeldByOverrides } from '../admin-overrides/held-rows';
 import { AutoWriteFlag } from '../admin-overrides/decide-auto-write';
@@ -263,25 +266,11 @@ export class SportEventParticipantService implements EventFieldReads {
       && seedById.has(update.sportEventParticipantId)
       && update.seedNumber !== seedById.get(update.sportEventParticipantId));
     // A seated event's seeds live only on its Season seats (10h.2c.5): a test event seats its teams
-    // through the Season seat PUT too.
-    if (reseeded.length > 0 && await this.deps.field.isSeated(sportEventId)) {
-      this.deps.logger?.warn({ sportEventId, reseeded: reseeded.length }, 'Refused a seed change on a seated event: its seeds are its seats\'');
-      throw new SportEventError(
-        `Sport event ${sportEventId} takes its seeds from its Season bracket seats; set them there.`,
-        'SPORT_EVENT_SEEDS_FROM_SEATS',
-        409,
-      );
-    }
-    const seedsLocked = areEventSeedsLocked(event);
-    if (seedsLocked) {
-      if (reseeded.length > 0) {
-        this.deps.logger?.warn({ sportEventId, status: event.status, reseeded: reseeded.length }, 'Refused a seed change on a released bracket');
-        throw new SportEventError(
-          `Sport event ${sportEventId} has been released for contests, so its seeds are locked.`,
-          'SPORT_EVENT_SEEDS_LOCKED',
-          409,
-        );
-      }
+    // through the Season seat PUT too. A released bracket's seeds are locked.
+    const seedRefusal = reseeded.length === 0 ? null : await this.seedRefusalOf(event);
+    if (seedRefusal !== null) {
+      this.deps.logger?.warn({ sportEventId, status: event.status, reseeded: reseeded.length, refusal: seedRefusal }, 'Refused a seed change the event takes from elsewhere');
+      throw SEED_REFUSAL_ERRORS[seedRefusal](sportEventId);
     }
     const onField = new Set(field.map((entry) => entry.id));
     const notOnField = updates.filter((update) => !onField.has(update.sportEventParticipantId));
@@ -404,14 +393,14 @@ export class SportEventParticipantService implements EventFieldReads {
     return changed.map((entry) => {
       const fact = FIELD_ROW_NUMBER_FACTS[entry.column];
       const { entered } = entry;
-      if (entered === null) {
-        throw new SportEventError(`Field row ${entry.rowId}'s ${entry.column} is the feed's or an entered value: remove its override to clear it.`, 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR', 409);
-      }
+      // FIELD_ROW_VALUE_CLEARABLE states this refusal for the offers: a clearing entry would need an
+      // empty fill, which no field row fact has.
+      if (entered === null) throw new SportEventError(`Field row ${entry.rowId}'s ${entry.column} is the feed's or an entered value: remove its override to clear it.`, 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR', 409);
       // A ranking, seed or odds can be empty, so it has no unstated value.
       const decision = decideAdminEntry(ADMIN_OVERRIDE_FACT_POLICIES[fact], standing.find((override) => override.fact === fact && override.subjectId === entry.rowId) ?? null, entry.stored, entered, null);
       if (decision.refused !== null) {
         throw refusalError(decision.refused, {
-          [AdminEntryRefusal.FEED_STATES_IT]: () => new SportEventError(`Field row ${entry.rowId}'s ${entry.column} comes from its feed.`, 'FIELD_ROW_VALUE_FROM_FEED', 409),
+          [AdminEntryRefusal.FEED_STATES_IT]: () => new SportEventError(`Field row ${entry.rowId}'s ${entry.column} comes from its feed.`, FIELD_ROW_FEED_REFUSAL, 409),
           [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => removeToRestore(`Field row ${entry.rowId}'s ${entry.column}`),
           // The save writes only values that change, so an entry is never the value the row holds.
           [AdminEntryRefusal.SAME_VALUE]: () => new Error(`Field row ${entry.rowId}'s ${entry.column} was entered unchanged.`),
@@ -424,24 +413,40 @@ export class SportEventParticipantService implements EventFieldReads {
   /**
    * The status moves a root admin may make of one field row, each with what it will do (#3300):
    * one per status its status may move to (`SPORT_EVENT_PARTICIPANT_STATUS_MOVES`), worked out by
-   * the one function `setStatus` answers with. 404 EVENT_PARTICIPANT_NOT_FOUND for a row not on the
-   * event's field, an unknown event included: the row is checked against the event id, and the
-   * event is not read.
+   * the one function `setStatus` answers with; and what an entry of each of its ranking, seed and
+   * odds may do (#3894), decided as the save decides it. 404 EVENT_PARTICIPANT_NOT_FOUND for a row
+   * not on the event's field, an unknown event included: the row is checked against the event id
+   * before the event is read.
    */
-  async statusMoves(sportEventId: string, sportEventParticipantId: string): Promise<{ noteRequired: boolean; moves: FieldRowStatusConsequence[] }> {
+  async adminActions(sportEventId: string, sportEventParticipantId: string): Promise<{ noteRequired: boolean; moves: FieldRowStatusConsequence[]; entries: FieldRowEntryOffers }> {
     const row = await this.requireFieldRow(sportEventId, sportEventParticipantId);
+    // The row's standing overrides of every fact, in one read: its status's and its number columns'.
+    const standing = await this.deps.overrides.standingOverridesForFieldRows([row.id], FIELD_ROW_FACTS);
+    const standingOf = (fact: AdminOverrideFact) => standing.find((override) => override.fact === fact) ?? null;
     // A move the entry would refuse is not offered: the move back to the status removing the row's
     // standing override writes is that removal's (#3510), decided by the entry's own decision.
-    const standing = await this.deps.overrides.standingOverride({ fact: AdminOverrideFact.FIELD_ROW_STATUS, subjectId: row.id });
-    const offered = SPORT_EVENT_PARTICIPANT_STATUS_MOVES[row.status].filter((toStatus) => statusDecision(standing, row.status, toStatus).refused === null);
+    const offered = SPORT_EVENT_PARTICIPANT_STATUS_MOVES[row.status].filter((toStatus) => statusDecision(standingOf(AdminOverrideFact.FIELD_ROW_STATUS), row.status, toStatus).refused === null);
+    const seedRefusal = await this.seedRefusalOf(await this.requireEvent(sportEventId));
+    // Each number column's entry as the save decides it (#3894): the event's seed refusal first, as
+    // the save checks it, then the entry's own offer from the fact's standing override and value.
+    const entryOf = (column: FieldRowNumberColumn): FieldRowEntryOffer => {
+      const fact = FIELD_ROW_NUMBER_FACTS[column];
+      const offer = entryOfferOf(ADMIN_OVERRIDE_FACT_POLICIES[fact], standingOf(fact), columnValueOf(row, column));
+      const refusal = column === 'seedNumber' && seedRefusal !== null ? seedRefusal : offer.refused === null ? null : FIELD_ROW_FEED_REFUSAL;
+      return { refusal, clearable: FIELD_ROW_VALUE_CLEARABLE };
+    };
     // Every root admin's move says why (#3510, #3870), answered so the confirm never works it out.
-    return { noteRequired: true, moves: await this.consequencesOf(sportEventId, offered) };
+    return {
+      noteRequired: HAND_ENTRY_NOTE_REQUIRED,
+      moves: await this.consequencesOf(sportEventId, offered),
+      entries: { ranking: entryOf('ranking'), seedNumber: entryOf('seedNumber'), oddsToWin: entryOf('oddsToWin') },
+    };
   }
 
   /**
    * Moves one field row to a status by hand (#3300), through the field rows' one writer, with the
    * event's results version moved, so its boards show it from their next read; a team withdrawn or back takes its players with it on a draft.
-   * Answers what the move did, as `statusMoves` offered it, or null when the row already has the
+   * Answers what the move did, as `adminActions` offered it, or null when the row already has the
    * status, which writes nothing. Any status may follow any (`SPORT_EVENT_PARTICIPANT_STATUS_MOVES`).
    * On an event a feed syncs the move is a correction of the fed status (#3286), with the admin's
    * note (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one): an `AdminOverride` on the row holds the
@@ -510,6 +515,18 @@ export class SportEventParticipantService implements EventFieldReads {
     // The boards shown: a live or final contest's (#3114); a draft's or an open one's shows no picks yet.
     const boardsShowingIt = await this.deps.contests.countOnEvent(sportEventId, BOARDS_SHOWN_IN);
     return toStatuses.map((toStatus) => ({ toStatus, boardsShowingIt, undoable: true }));
+  }
+
+  /**
+   * Why the event takes no seed by hand, the code a save that changes one refuses with, null where
+   * it takes one: a seated event's seeds come only from its Season seats (10h.2c.5), and a released
+   * bracket's are locked, its upset bonus reading them as they stood at release (#698). What the
+   * save checks and what the row's entry offers read (#3894).
+   */
+  private async seedRefusalOf(event: SportEvent): Promise<SeedRefusal | null> {
+    if (await this.deps.field.isSeated(event.id)) return 'SPORT_EVENT_SEEDS_FROM_SEATS';
+    if (areEventSeedsLocked(event)) return 'SPORT_EVENT_SEEDS_LOCKED';
+    return null;
   }
 
   /**
@@ -716,7 +733,7 @@ export class SportEventParticipantService implements EventFieldReads {
 }
 
 /** 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE: the value entered is the one removing the standing override writes (#3510). */
-/** A field row's status move decided as an admin's entry against the override standing on the row: the one decision `statusMoves` offers by and `setStatus` takes by. */
+/** A field row's status move decided as an admin's entry against the override standing on the row: the one decision `adminActions` offers by and `setStatus` takes by. */
 function statusDecision(standing: StandingAdminOverride | null, fromStatus: SportEventParticipantStatus, toStatus: SportEventParticipantStatus): AdminEntryDecision {
   return decideAdminEntry(STATUS, standing, fromStatus, toStatus, SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS);
 }
@@ -724,3 +741,22 @@ function statusDecision(standing: StandingAdminOverride | null, fromStatus: Spor
 function removeToRestore(what: string): SportEventError {
   return new SportEventError(`${what} entered is what removing its standing override writes: remove the override instead.`, 'ADMIN_OVERRIDE_REMOVE_TO_RESTORE', 409);
 }
+
+/** The code a field row's entry of a value its feed states is refused with: what the save answers and the row's entry offer names. */
+const FIELD_ROW_FEED_REFUSAL = 'FIELD_ROW_VALUE_FROM_FEED' satisfies AdminFactEntryRefusalCode;
+
+/**
+ * Whether a field row's ranking, seed or odds may be cleared by an entry: never, on any event. The
+ * value is the feed's or an entered one, and an entered one is cleared by removing its override
+ * (409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR). What the save refuses by and the row's entry offer answers.
+ */
+const FIELD_ROW_VALUE_CLEARABLE = false as const;
+
+/** Why an event takes no seed by hand (`seedRefusalOf`). */
+type SeedRefusal = Extract<AdminFactEntryRefusalCode, 'SPORT_EVENT_SEEDS_FROM_SEATS' | 'SPORT_EVENT_SEEDS_LOCKED'>;
+
+/** The error a save that changes a seed answers, by why the event takes none. */
+const SEED_REFUSAL_ERRORS: { readonly [Refusal in SeedRefusal]: (sportEventId: string) => SportEventError } = {
+  SPORT_EVENT_SEEDS_FROM_SEATS: (sportEventId) => new SportEventError(`Sport event ${sportEventId} takes its seeds from its Season bracket seats; set them there.`, 'SPORT_EVENT_SEEDS_FROM_SEATS', 409),
+  SPORT_EVENT_SEEDS_LOCKED: (sportEventId) => new SportEventError(`Sport event ${sportEventId} has been released for contests, so its seeds are locked.`, 'SPORT_EVENT_SEEDS_LOCKED', 409),
+};

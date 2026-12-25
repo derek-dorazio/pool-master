@@ -43,6 +43,7 @@ export function mapSportEventToDto({
   releaseChecks,
   releaseConsequence,
   nameSetBy,
+  factEntries,
   slots,
   offeredContestTypes,
 }: SportEventSummary, now: Date): SportEventDto {
@@ -105,6 +106,7 @@ export function mapSportEventToDto({
     releaseChecks: releaseChecks?.map(mapReleaseCheckToDto) ?? null,
     releaseConsequence: releaseConsequence == null ? null : toEventReleaseConsequenceDto(releaseConsequence),
     nameSetBy: nameSetBy ?? null,
+    factEntries: factEntries ?? null,
     syncKinds: eventSyncKindsOf(event, now),
     createdAt: event.createdAt.toISOString(),
     updatedAt: event.updatedAt.toISOString(),

@@ -59,7 +59,7 @@ import type { SportEventServices } from './wiring';
 import type { LockTimeService } from './lock-time-service';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 import type { AdminSlotStatusService } from './admin-slot-status-service';
-import type { AdminLockOptionsResponse, LockMoveResponse, SetLockRequest, ChooseSlotTiebreakerGameRequest, FieldRowStatusMovesResponse, SetFieldRowStatusResponse, SeasonSeedGroupListResponse, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SportEventUnplacedGamesResponse, SeasonSlotWindowResponse, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotPlayInLinksRequest, SetSeasonSlotStatusRequest, SetSeasonSlotWindowRequest, ReleaseEventResponse, SetSlotStatusResponse, SlotResettlePreviewResponse, SlotResettleResponse, SlotStatusMovesResponse, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse, SeasonSlotStartConsequenceDto, SeasonSlotStartResponse, EnterSeasonSlotStartRequest, WeekPollFillConsequenceDto, WeekPollResponse, EnterWeekPollRequest } from '@poolmaster/shared/dto';
+import type { AdminLockOptionsResponse, LockMoveResponse, SetLockRequest, ChooseSlotTiebreakerGameRequest, FieldRowAdminActionsResponse, SetFieldRowStatusResponse, SeasonSeedGroupListResponse, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SportEventUnplacedGamesResponse, SeasonSlotWindowResponse, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotPlayInLinksRequest, SetSeasonSlotStatusRequest, SetSeasonSlotWindowRequest, ReleaseEventResponse, SetSlotStatusResponse, SlotResettlePreviewResponse, SlotResettleResponse, SlotStatusMovesResponse, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse, SeasonSlotStartConsequenceDto, SeasonSlotStartResponse, EnterSeasonSlotStartRequest, WeekPollFillConsequenceDto, WeekPollResponse, EnterWeekPollRequest } from '@poolmaster/shared/dto';
 import { toSportEventSlotTiebreakerDto } from '../../mappers/slot-tiebreaker.mapper';
 import { toGameCancelledEntryDto, toRoundCalledOffEntryDto, toSettledResultEntryDto } from '../../mappers/admin-overrides.mapper';
 import { toSeasonSeedGroupListResponse, toSeasonSlotBracketSeatsDto } from '../../mappers/bracket-seats.mapper';
@@ -267,12 +267,12 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     },
 
     /** The status moves a root admin may make of one field row, each with what it will do (#3300), for the confirm. */
-    listEventParticipantStatusMoves: async (
+    listEventParticipantAdminActions: async (
       request: FastifyRequest<{ Params: { eventId: string; sportEventParticipantId: string } }>,
-    ): Promise<FieldRowStatusMovesResponse> => {
+    ): Promise<FieldRowAdminActionsResponse> => {
       const { eventId, sportEventParticipantId } = request.params;
-      const { noteRequired, moves } = await field.statusMoves(eventId, sportEventParticipantId);
-      return { sportEventParticipantId, noteRequired, moves: moves.map(toFieldRowStatusConsequenceDto) };
+      const { noteRequired, moves, entries } = await field.adminActions(eventId, sportEventParticipantId);
+      return { sportEventParticipantId, noteRequired, moves: moves.map(toFieldRowStatusConsequenceDto), entries };
     },
 
     /** A root admin moves one field row's status by hand (#3300); answers what the move did, and the field is read through its own route. */

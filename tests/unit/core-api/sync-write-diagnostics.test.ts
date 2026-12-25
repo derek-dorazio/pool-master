@@ -8,7 +8,7 @@ import {
 
 // What a sync wrote, summed by what happened to each row, for the sync run's log and stats.
 
-const row = (id: string, disposition: SyncWriteDisposition) => ({ id, entityType: SyncWriteSubject.SPORT_EVENT_PARTICIPANT, disposition });
+const row = (name: string, disposition: SyncWriteDisposition) => ({ name, entityType: SyncWriteSubject.SPORT_EVENT_PARTICIPANT, disposition });
 
 describe('sync write diagnostics', () => {
   it('counts each row under what happened to it, and merges several syncs, one that wrote nothing included', () => {
@@ -18,7 +18,7 @@ describe('sync write diagnostics', () => {
     const merged = mergeSyncWriteDiagnostics([first, summarizeSyncWriteRows([]), second]);
 
     expect(merged.summary).toEqual({ total: 5, unchanged: 1, created: 1, updated: 1, deleted: 2 });
-    expect(merged.rows.map((each) => each.id)).toEqual(['a', 'b', 'c', 'd', 'e']);
+    expect(merged.rows.map((each) => each.name)).toEqual(['a', 'b', 'c', 'd', 'e']);
     expect(syncWriteStats(merged)).toEqual({ writeRows: 5, writeUnchanged: 1, writeCreated: 1, writeUpdated: 1, writeDeleted: 2 });
   });
 

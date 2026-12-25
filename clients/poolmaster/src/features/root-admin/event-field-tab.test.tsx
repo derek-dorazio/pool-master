@@ -30,7 +30,7 @@ const {
   updateEventParticipantsMock,
   refreshEventParticipantsMock,
   listSportLeaguesMock,
-  listEventParticipantStatusMovesMock,
+  listEventParticipantAdminActionsMock,
   setEventParticipantStatusMock,
   mockLogger,
 } = vi.hoisted(() => {
@@ -53,7 +53,7 @@ const {
     updateEventParticipantsMock: vi.fn(),
     refreshEventParticipantsMock: vi.fn(),
     listSportLeaguesMock: vi.fn(),
-    listEventParticipantStatusMovesMock: vi.fn(),
+    listEventParticipantAdminActionsMock: vi.fn(),
     setEventParticipantStatusMock: vi.fn(),
     mockLogger: logger,
   };
@@ -69,7 +69,7 @@ bindApiMocks({
   updateEventParticipants: updateEventParticipantsMock,
   refreshEventParticipants: refreshEventParticipantsMock,
   listSportLeagues: listSportLeaguesMock,
-  listEventParticipantStatusMoves: listEventParticipantStatusMovesMock,
+  listEventParticipantAdminActions: listEventParticipantAdminActionsMock,
   setEventParticipantStatus: setEventParticipantStatusMock,
 });
 
@@ -145,7 +145,7 @@ function statusMoves(sportEventParticipantId: string, toStatuses: readonly strin
 }
 
 function seed(overrides: { tournament?: Parameters<typeof tournament>[0]; entries?: unknown[] } = {}) {
-  listEventParticipantStatusMovesMock.mockImplementation(({ path }: { path: { sportEventParticipantId: string } }) =>
+  listEventParticipantAdminActionsMock.mockImplementation(({ path }: { path: { sportEventParticipantId: string } }) =>
     Promise.resolve(statusMoves(path.sportEventParticipantId, ['WITHDRAWN', 'ELIMINATED', 'DISQUALIFIED'])));
   listEventPlayerFieldMock.mockResolvedValue({ data: { players: [] } });
   listEventSlotTiersMock.mockResolvedValue({ data: { tiers: TIERS } });
@@ -254,7 +254,7 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
 
   it('offers one button for each status the API says the participant may move to, and no other', async () => {
     seed();
-    listEventParticipantStatusMovesMock.mockResolvedValue(statusMoves('sep-rory', ['WITHDRAWN']));
+    listEventParticipantAdminActionsMock.mockResolvedValue(statusMoves('sep-rory', ['WITHDRAWN']));
     renderPage();
 
     const row = await screen.findByTestId('root-admin-event-field-row-sep-rory');
@@ -267,7 +267,7 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
 
   it('says why there are no status buttons when the moves cannot be read, and offers none', async () => {
     seed();
-    listEventParticipantStatusMovesMock.mockResolvedValue({ error: { error: { code: 'EVENT_PARTICIPANT_NOT_FOUND', message: 'The read failed.' } } });
+    listEventParticipantAdminActionsMock.mockResolvedValue({ error: { error: { code: 'EVENT_PARTICIPANT_NOT_FOUND', message: 'The read failed.' } } });
     renderPage();
 
     const row = await screen.findByTestId('root-admin-event-field-row-sep-rory');
@@ -327,12 +327,12 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     const row = await screen.findByTestId('root-admin-event-field-row-sep-rory');
     await userEvent.click(within(row).getByRole('button', { name: /Open details/ }));
     await screen.findByTestId('root-admin-event-participant-dialog-status-WITHDRAWN');
-    const readsBefore = listEventParticipantStatusMovesMock.mock.calls.length;
-    listEventParticipantStatusMovesMock.mockResolvedValue(statusMoves('sep-rory', ['WITHDRAWN'], 0));
+    const readsBefore = listEventParticipantAdminActionsMock.mock.calls.length;
+    listEventParticipantAdminActionsMock.mockResolvedValue(statusMoves('sep-rory', ['WITHDRAWN'], 0));
     await userEvent.click(screen.getByTestId('root-admin-event-participant-dialog-status-WITHDRAWN'));
 
     await waitFor(() => expect(screen.getByTestId('root-admin-event-participant-dialog-status-consequence')).toHaveTextContent('No contest has a leaderboard that shows it.'));
-    expect(listEventParticipantStatusMovesMock.mock.calls.length).toBe(readsBefore + 1);
+    expect(listEventParticipantAdminActionsMock.mock.calls.length).toBe(readsBefore + 1);
   });
 
   it('keeps the confirm disabled with the reason when the moves cannot be read again', async () => {
@@ -342,7 +342,7 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     const row = await screen.findByTestId('root-admin-event-field-row-sep-rory');
     await userEvent.click(within(row).getByRole('button', { name: /Open details/ }));
     await screen.findByTestId('root-admin-event-participant-dialog-status-WITHDRAWN');
-    listEventParticipantStatusMovesMock.mockResolvedValue({ error: { error: { code: 'EVENT_PARTICIPANT_NOT_FOUND', message: 'The read failed.' } } });
+    listEventParticipantAdminActionsMock.mockResolvedValue({ error: { error: { code: 'EVENT_PARTICIPANT_NOT_FOUND', message: 'The read failed.' } } });
     await userEvent.click(screen.getByTestId('root-admin-event-participant-dialog-status-WITHDRAWN'));
 
     await waitFor(() => expect(screen.getByTestId('root-admin-event-participant-dialog-status-consequence')).toHaveTextContent('They are not on this event\'s field.'));
@@ -356,7 +356,7 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     const row = await screen.findByTestId('root-admin-event-field-row-sep-rory');
     await userEvent.click(within(row).getByRole('button', { name: /Open details/ }));
     await screen.findByTestId('root-admin-event-participant-dialog-status-WITHDRAWN');
-    listEventParticipantStatusMovesMock.mockResolvedValue(statusMoves('sep-rory', ['ACTIVE']));
+    listEventParticipantAdminActionsMock.mockResolvedValue(statusMoves('sep-rory', ['ACTIVE']));
     await userEvent.click(screen.getByTestId('root-admin-event-participant-dialog-status-WITHDRAWN'));
 
     await waitFor(() => expect(screen.getByTestId('root-admin-event-participant-dialog-status-consequence')).toHaveTextContent('can no longer take this status'));
@@ -365,7 +365,7 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
 
   it('asks no note and sends none where the API answers that the row\'s writes need none, reading the answer rather than the event', async () => {
     seed();
-    listEventParticipantStatusMovesMock.mockResolvedValue(statusMoves('sep-rory', ['WITHDRAWN'], 3, false));
+    listEventParticipantAdminActionsMock.mockResolvedValue(statusMoves('sep-rory', ['WITHDRAWN'], 3, false));
     setEventParticipantStatusMock.mockResolvedValue({ data: { sportEventParticipantId: 'sep-rory', consequence: null } });
     renderPage();
 
@@ -535,7 +535,7 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
       status: 'WITHDRAWN',
     });
     seed({ entries: [withdrawn] });
-    listEventParticipantStatusMovesMock.mockResolvedValue(statusMoves('sep-out', ['ACTIVE', 'ELIMINATED', 'DISQUALIFIED']));
+    listEventParticipantAdminActionsMock.mockResolvedValue(statusMoves('sep-out', ['ACTIVE', 'ELIMINATED', 'DISQUALIFIED']));
     setEventParticipantStatusMock.mockResolvedValue({ data: { sportEventParticipantId: 'sep-out', consequence: null } });
     renderPage();
 

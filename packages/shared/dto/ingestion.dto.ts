@@ -226,20 +226,20 @@ export const ProviderSyncWriteDispositionSchema = z.enum(SyncWriteDisposition);
 export type ProviderSyncWriteDisposition = z.infer<typeof ProviderSyncWriteDispositionSchema>;
 
 export const ProviderSyncWriteDetailRowDtoSchema = z.object({
-  id: z.string().describe('Stable row id for this normalized write diagnostic row.'),
   entityType: z.enum(SyncWriteSubject).describe('The kind of row this change row is about, named by its model.'),
   disposition: ProviderSyncWriteDispositionSchema.describe('Write effect for the normalized row.'),
   providerCode: z.enum(ProviderCode).optional().describe('Provider associated with this row, when applicable.'),
   externalId: z.string().optional().describe('Provider external id associated with this row, when applicable.'),
   participantExternalId: z.string().optional().describe('Provider participant id associated with this row, when applicable.'),
   internalId: z.string().optional().describe('PoolMaster internal id associated with this row, when known.'),
+  adminOverrideId: z.uuid().optional().describe('On a row about a root admin\'s override (entityType AdminOverride), the override\'s id (AdminOverrideDto.id); internalId names the row it stands on. Absent on every other row.'),
   name: z.string().optional().describe('Display name for the row, when known.'),
   // Open JSON on purpose: a row is a snapshot of whichever entity `entityType` names (an event,
   // a field row, a standing, a round), and each carries the provider's own open-ended metadata.
   // The diagnostics page only diffs and prints them; nothing reads a field out of one.
   before: JsonObjectSchema.optional().describe('Normalized before-state of the entity `entityType` names, for UPDATED or DELETED rows; shaped by that entity and shown only as a diff.'),
   after: JsonObjectSchema.optional().describe('Normalized after-state of the entity `entityType` names, for CREATED or UPDATED rows; shaped by that entity and shown only as a diff.'),
-}).describe('Single normalized write diagnostic row for a provider sync run.');
+}).describe('Single normalized write diagnostic row for a provider sync run. A row carries no id of its own: it is named by the ids of what it is about, and a run\'s rows are shown in the order the run stored them.');
 export type ProviderSyncWriteDetailRowDto = z.infer<typeof ProviderSyncWriteDetailRowDtoSchema>;
 
 export const ProviderSyncWriteSummaryDtoSchema = z.object({

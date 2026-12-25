@@ -486,7 +486,6 @@ export class StrokePlayResultService {
 
     const changedStandingIds = new Set(changedStandings.map((write) => write.sportEventParticipantId));
     const roundRows: SyncWriteDetailRow[] = planned.map((plan) => ({
-      id: `golf-round:${plan.write.sportEventParticipantId}:${plan.write.round.roundNumber}`,
       entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_SIDE_RESULT,
       disposition: plan.disposition,
       ...(plan.write.participantExternalId ? { participantExternalId: plan.write.participantExternalId } : {}),
@@ -499,7 +498,6 @@ export class StrokePlayResultService {
       const entryId = after.sportEventParticipantId;
       const before = standingByEntry.get(entryId);
       return {
-        id: `golf-standing:${entryId}`,
         entityType: SyncWriteSubject.SPORT_EVENT_PARTICIPANT_STANDING,
         disposition: before === undefined ? 'CREATED' : changedStandingIds.has(entryId) ? 'UPDATED' : 'UNCHANGED',
         internalId: before?.id,
@@ -535,7 +533,7 @@ export class StrokePlayResultService {
       if (outcome.flag !== null) met.flags.push({ overrideId: override.id, flag: outcome.flag });
       if (outcome.decision !== AutoWriteDecision.CLOSE_ENTRY_AND_WRITE && outcome.decision !== AutoWriteDecision.WRITE) met.heldOut.add(before.sideResultId);
       met.rows.push({
-        id: override.id,
+        adminOverrideId: override.id,
         entityType: SyncWriteSubject.ADMIN_OVERRIDE,
         providerCode,
         ...(write.participantExternalId === undefined ? {} : { externalId: write.participantExternalId }),
@@ -987,7 +985,8 @@ function decideRoundStatuses(
     if (outcome.flag !== null) met.flags.push({ overrideId: override.id, flag: outcome.flag });
     if (outcome.decision === AutoWriteDecision.KEEP_ENTRY) met.heldRounds.add(game.roundNumber);
     met.rows.push({
-      id: override.id, entityType: SyncWriteSubject.ADMIN_OVERRIDE, providerCode, internalId: game.gameId,
+      adminOverrideId: override.id,
+      entityType: SyncWriteSubject.ADMIN_OVERRIDE, providerCode, internalId: game.gameId,
       before: { status: game.status }, after: { status: incoming }, disposition: OVERRIDE_DISPOSITIONS[outcome.decision],
     });
   }
@@ -1042,7 +1041,7 @@ function holdPlaces(
     if (outcome.effect !== null) met.effects.push(outcome.effect);
     if (outcome.flag !== null) met.flags.push({ overrideId: override.id, flag: outcome.flag });
     met.rows.push({
-      id: override.id,
+      adminOverrideId: override.id,
       entityType: SyncWriteSubject.ADMIN_OVERRIDE,
       providerCode: feed.providerCode,
       ...(stated.participantExternalId === undefined ? {} : { externalId: stated.participantExternalId }),

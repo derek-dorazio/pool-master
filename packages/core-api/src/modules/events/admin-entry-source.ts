@@ -17,6 +17,13 @@ export async function handEntryStateOf(sportEvents: Pick<SportEventRepository, '
 }
 
 /**
+ * Whether a root admin's hand entry on an event must carry a note saying why: on every event, test
+ * events included (#3870), where each is a root admin's override. What `handFactSourceOf` refuses
+ * by, and what a read of what an entry needs answers (#3894).
+ */
+export const HAND_ENTRY_NOTE_REQUIRED = true as const;
+
+/**
  * Who writes a root admin's hand entry on an event: the root admin with their note. 404
  * EVENT_NOT_FOUND for no such event, 422 ADMIN_OVERRIDE_NOTE_REQUIRED (with `noNoteMessage`) for an
  * entry without a note.
@@ -28,6 +35,7 @@ export async function handFactSourceOf(
   noNoteMessage: string,
 ): Promise<AdminFactSource> {
   await handEntryStateOf(sportEvents, sportEventId);
+  // HAND_ENTRY_NOTE_REQUIRED states this refusal for the offers.
   if (admin.note === null) throw new SportEventError(noNoteMessage, 'ADMIN_OVERRIDE_NOTE_REQUIRED', 422);
   return { kind: 'ADMIN', userId: admin.userId, note: admin.note };
 }

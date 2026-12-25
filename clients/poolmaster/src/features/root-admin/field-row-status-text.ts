@@ -5,7 +5,7 @@ import { plural } from '@/lib/plural';
 /**
  * The words for setting a field row's status by hand (#3300, rules/ux-rules.md §12 item 17): the
  * API sends each status the row may move to and what the move will do as counts
- * (`listEventParticipantStatusMoves`); this file only words them. It counts nothing and adds no
+ * (`listEventParticipantAdminActions`); this file only words them. It counts nothing and adds no
  * clause the answer does not carry.
  */
 

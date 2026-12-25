@@ -11,13 +11,8 @@ export const OVERRIDE_DISPOSITIONS = {
   [AutoWriteDecision.CLOSE_ENTRY_AGREED]: SyncWriteDisposition.ENTRY_AGREED,
 } as const satisfies { readonly [Decision in AutoWriteDecision]: SyncWriteDisposition };
 
-/**
- * One row a sync read (#3283 slice 3a): what it did with it, and the row's kind. A NOT_MATCHED row
- * is the provider's alone: it names the provider's id and name, and no row of ours.
- */
-export interface SyncWriteDetailRow {
-  id: string;
-  entityType: SyncWriteSubject;
+/** What every change row carries, whatever its kind. */
+interface SyncWriteRowFacts {
   disposition: SyncWriteDisposition;
   providerCode?: ProviderCode;
   externalId?: string;
@@ -27,6 +22,17 @@ export interface SyncWriteDetailRow {
   before?: Record<string, unknown>;
   after?: Record<string, unknown>;
 }
+
+/**
+ * One row a sync read (#3283 slice 3a): what it did with it, and the row's kind. A NOT_MATCHED row
+ * is the provider's alone: it names the provider's id and name, and no row of ours. A row about a
+ * root admin's override names the override by its own id beside the row it stands on
+ * (`internalId`); no row carries an id of its own, and none is built from its parts.
+ */
+export type SyncWriteDetailRow = SyncWriteRowFacts & (
+  | { entityType: Exclude<SyncWriteSubject, typeof SyncWriteSubject.ADMIN_OVERRIDE> }
+  | { entityType: typeof SyncWriteSubject.ADMIN_OVERRIDE; adminOverrideId: string }
+);
 
 export interface SyncWriteDiagnostics {
   summary: {

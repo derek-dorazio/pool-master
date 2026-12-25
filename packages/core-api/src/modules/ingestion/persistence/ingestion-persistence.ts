@@ -506,7 +506,6 @@ export class IngestionPersistence {
 
     for (const plan of plans) {
       detailRows.push({
-        id: `sport-event-participant:${detail.providerCode}:${detail.externalId}:${plan.participant.externalId}`,
         entityType: SyncWriteSubject.SPORT_EVENT_PARTICIPANT,
         disposition: plan.disposition,
         providerCode: plan.participant.providerCode,
@@ -521,7 +520,6 @@ export class IngestionPersistence {
     // A team the draft's games no longer place is withdrawn (#2221): the change row of the write above.
     for (const row of withdrawn) {
       detailRows.push({
-        id: `sport-event-participant-withdrawn:${row.id}`,
         entityType: SyncWriteSubject.SPORT_EVENT_PARTICIPANT,
         disposition: SyncWriteDisposition.WITHDRAWN,
         providerCode: detail.providerCode,

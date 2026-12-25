@@ -95,6 +95,7 @@ import {
   EVENT_FACT_SYNC_KINDS,
   type HandEntryState,
   EventNameSetBy,
+  type EventFactEntryOffers,
   type StandingAdminOverride,
   hasSportEventStarted,
   hasSeasonSlotStarted,
@@ -105,7 +106,7 @@ import {
   onlyOne,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
-import type { EventFactAdmin, EventFactEntries } from './event-fact-entries';
+import { eventFactEntryOffersOf, type EventFactAdmin, type EventFactEntries } from './event-fact-entries';
 import type { SeasonSlotDatesService } from './season-slot-dates-service';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
@@ -185,6 +186,11 @@ export interface SportEventSummary {
    * release checks are, and null for an event that covers no slot.
    */
   nameSetBy?: EventNameSetBy | null;
+  /**
+   * What a root admin's entry of each of the event's name, venue and location may do (#3894;
+   * `eventFactEntryOffersOf`), beside `nameSetBy` on the same read, null where it is.
+   */
+  factEntries?: EventFactEntryOffers | null;
 }
 
 /** What a root admin's release did: the event released and its consequence, as the event read offered it. */
@@ -1569,7 +1575,7 @@ export class SportEventService {
       this.summarizeForAdmin([await this.requireEvent(sportEventId)]).then((summaries) => onlyOne(summaries, 'event summary')),
       this.deps.eventFacts.nameSourceOf(sportEventId),
     ]);
-    return { ...await this.withReleaseChecks(summary), nameSetBy: nameSource?.setBy ?? null };
+    return { ...await this.withReleaseChecks(summary), nameSetBy: nameSource?.setBy ?? null, factEntries: nameSource === null ? null : eventFactEntryOffersOf(nameSource) };
   }
 
   /** The event with a root admin's counts: what every admin action answers with. */

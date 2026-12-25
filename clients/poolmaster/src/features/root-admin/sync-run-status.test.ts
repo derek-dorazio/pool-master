@@ -25,7 +25,6 @@ describe('buildRunEvidenceRows', () => {
       writeDiagnostics: {
         summary: { total: 1, unchanged: 0, created: 0, updated: 1, deleted: 0 },
         rows: [{
-          id: 'row-1',
           entityType: 'SportEventParticipant',
           disposition: 'UPDATED',
           providerCode: 'BALLDONTLIE',
@@ -40,7 +39,7 @@ describe('buildRunEvidenceRows', () => {
     };
 
     expect(buildRunEvidenceRows(details)).toEqual([{
-      id: 'row-1',
+      position: 0,
       disposition: 'UPDATED',
       entityType: 'SportEventParticipant',
       identifier: 'event-participant-1',
@@ -62,21 +61,22 @@ describe('buildRunEvidenceRows', () => {
     }]);
   });
 
-  it('falls back through external id, participant id and row id, and reads "No …" for missing values', () => {
+  it('falls back through external id and participant id, keys each row by its place in the run\'s list, and reads "No …" for missing values', () => {
     const details: ProviderSyncRunDetails = {
       writeDiagnostics: {
         summary: { total: 3, unchanged: 0, created: 3, updated: 0, deleted: 0 },
         rows: [
-          { id: 'row-ext', entityType: 'SportEvent', disposition: 'CREATED', externalId: 'masters-2026' },
-          { id: 'row-part', entityType: 'Participant', disposition: 'CREATED', participantExternalId: 'golfer-2' },
-          { id: 'row-bare', entityType: 'Participant', disposition: 'CREATED' },
+          { entityType: 'SportEvent', disposition: 'CREATED', externalId: 'masters-2026' },
+          { entityType: 'Participant', disposition: 'CREATED', participantExternalId: 'golfer-2' },
+          { entityType: 'Participant', disposition: 'CREATED' },
         ],
       },
     };
 
     const rows = buildRunEvidenceRows(details);
 
-    expect(rows.map((row) => row.identifier)).toEqual(['masters-2026', 'golfer-2', 'row-bare']);
+    expect(rows.map((row) => row.identifier)).toEqual(['masters-2026', 'golfer-2', 'No id']);
+    expect(rows.map((row) => row.position)).toEqual([0, 1, 2]);
     expect(rows[2]).toMatchObject({
       name: 'No name',
       providerCode: 'No provider',

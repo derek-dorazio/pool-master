@@ -12,7 +12,7 @@ import { syncedBy } from '../../support/selected-mapping';
 import { summarizeSyncWriteRows } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 
 /** A read that rewrote one Game's stat rows (#3283). */
-const ONE_GAME_WRITTEN = summarizeSyncWriteRows([{ id: 'game-player-stats:game-1', entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_PLAYER_STAT, disposition: SyncWriteDisposition.UPDATED, internalId: 'game-1', before: { statRows: 1 }, after: { statRows: 2 } }]);
+const ONE_GAME_WRITTEN = summarizeSyncWriteRows([{ entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_PLAYER_STAT, disposition: SyncWriteDisposition.UPDATED, internalId: 'game-1', before: { statRows: 1 }, after: { statRows: 2 } }]);
 const NO_REFUSALS = { playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 };
 
 /**
