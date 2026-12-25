@@ -97,6 +97,14 @@ export const ROWS: Readonly<Record<string, RowPlays>> = {
       { league: 'ncaamf', templateKey: 'conference-championships-squares' },
     ],
   },
+  'college-football-week-set.season.ts': {
+    setups: [
+      { league: 'ncaamf', templateKey: 'ncaamf-pick-em-straight-up' },
+    ],
+    sets: [
+      { folder: 'american-football-2025-ncaaf-week-6/ncaamf' },
+    ],
+  },
   'college-football-weeks.season.ts': {
     setups: [
       { league: 'ncaamf', templateKey: 'ncaamf-pick-em-confidence' },
