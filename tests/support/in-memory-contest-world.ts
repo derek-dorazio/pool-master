@@ -518,7 +518,7 @@ export class InMemoryContestWorld {
           // A new standing time on every read computes every board, so no other version is needed.
           latestTeamUpdatedAt: null,
           latestStandingUpdatedAt: new Date((this.leaderboardKeyReads += 1)),
-          events: [...new Set(contest.coveredSlots.flatMap((slot) => (slot.sportEventId === null ? [] : [slot.sportEventId])))].map((sportEventId) => ({ sportEventId, resultsVersion: 0, scheduleVersion: 0, fieldVersion: 0, participantVersions: 0 })),
+          events: [...new Set(contest.coveredSlots.flatMap((slot) => (slot.sportEventId === null ? [] : [slot.sportEventId])))].map((sportEventId) => ({ sportEventId, resultsVersion: 0, scheduleVersion: 0, fieldVersion: 0 })),
         }];
       }),
       countActiveByLeagues: unexercised('ContestRepository.countActiveByLeagues'),

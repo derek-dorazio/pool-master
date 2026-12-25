@@ -5,6 +5,7 @@
  * and event fields received from data providers.
  */
 
+import { participantNamesChangedOf } from '../../participants/participant-names-changed';
 import type { Clock } from '../../../core/clock';
 import { randomUUID } from 'node:crypto';
 import type { AdminOverrideRepository, BracketSeatRepository, ScopeLocks, FedFieldRow, FedFieldValues, FedParticipantChange, FedParticipantMapping, FieldSyncTarget, ParticipantProviderMappingRepository, ParticipantRepository, ProviderSettingsRepository, SportEventParticipantRepository, SportEventRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
@@ -206,12 +207,17 @@ export class IngestionPersistence {
     // Every mapped participant the feed listed was seen now (#1865), written with the changed values.
     const seenAt = this.now();
     if (mappings.length > 0) {
+      // The participants whose new values change a name a board shows move those boards (#3910).
+      const namesChanged = participantNamesChangedOf(changed);
+      const followUps = namesChanged === null ? null : await this.domainEvents.collect(namesChanged);
       await this.ports.participants.refreshFedParticipants({
         changed,
         seenMappingIds: mappings.map((mapping) => mapping.id),
         seenAt,
         enterableFacts: { source: { kind: 'FEED', providerCode }, at: seenAt, overrideEffects: overrides.effects },
+        jobs: followUps?.jobs ?? [],
       });
+      followUps?.queued();
       // What the values did to the overrides they met (#3285): flagged, or their findings resolved.
       await this.findings?.raiseOverrideFlags({ sportLeagueId: league.id, sportEventId: null, flags: overrides.flags });
       await this.findings?.resolveOfClosedOverrides(overrides.closedOverrideIds());

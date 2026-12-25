@@ -513,12 +513,14 @@ describe('A kept board shows the names its teams and participants hold now (#391
     expect(await board(contest.id, viewerHeaders, `?search=${encodeURIComponent(expectDefined(before.entries[0]).squadName)}`).then(squadNames)).toEqual([]);
   });
 
-  it('shows a participant\'s corrected name in the board\'s field on the next board after a root admin corrects it', async () => {
+  it('shows a participant\'s corrected name in the board\'s field on the next board once the correction\'s follow-up job has run', async () => {
     const { live, contest, viewerHeaders } = await liveBoard();
     await board(contest.id, viewerHeaders);
     const participantId = expectDefined(live.field[0]).participant.id;
 
     const corrected = await renameParticipant(participantId, 'Corrected Golfer');
+    // The correction's follow-up gives every event showing the golfer a new schedule version.
+    await drainBackgroundJobs();
     const after = await board(contest.id, viewerHeaders);
 
     expect(corrected.statusCode).toBe(200);
@@ -535,14 +537,17 @@ describe('A kept board shows the names its teams and participants hold now (#391
     const before = await board(season.contest.id, viewer.headers);
     const participantId = expectDefined(shown.field[0]).participant.id;
 
-    await renameTeam(season.contest.leagueId, squadId, owner.headers, 'Champions Renamed');
-    await renameParticipant(participantId, 'Corrected Champion');
-    const after = await board(season.contest.id, viewer.headers);
+    const renamed = await renameTeam(season.contest.leagueId, squadId, owner.headers, 'Champions Renamed');
+    const afterRename = await board(season.contest.id, viewer.headers);
+    const corrected = await renameParticipant(participantId, 'Corrected Champion');
+    await drainBackgroundJobs();
+    const afterCorrection = await board(season.contest.id, viewer.headers);
 
+    expect([renamed.statusCode, corrected.statusCode]).toEqual([200, 200]);
     expect(before.sportEventId).toBe(shown.event.id);
-    expect(squadNames(after)[0]).toEqual(['Entry 1', 'Champions Renamed']);
-    expect(participantNames(after)).toContain('Corrected Champion');
-    expect(participantNames(before)).not.toContain('Corrected Champion');
+    expect(squadNames(afterRename)[0]).toEqual(['Entry 1', 'Champions Renamed']);
+    expect(participantNames(afterRename)).not.toContain('Corrected Champion');
+    expect(participantNames(afterCorrection)).toContain('Corrected Champion');
   });
 });
 

@@ -34,6 +34,7 @@
  * tried again by the runner.
  */
 
+import { participantNamesChangedOf } from '../../participants/participant-names-changed';
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
@@ -78,7 +79,7 @@ export interface LeagueRosterSyncOptions {
   runMarks: Pick<FetchingJobRunMarks, 'start'>;
   /** Completes the run, in the job's unit of work. */
   runLedger: Pick<ProviderSyncRunLedger, 'completeRun'>;
-  domainEvents: Pick<DomainEvents, 'collect'>;
+  domainEvents: Pick<DomainEvents, 'collectAll'>;
   logger?: FastifyBaseLogger;
   now: Clock;
 }
@@ -310,12 +311,18 @@ export class LeagueRosterSync {
     }
 
     // The new players' mappings follow up as any new mapping does (#2069).
-    const followUps = newPlayers.length === 0 ? null : await this.options.domainEvents.collect({
-      type: DomainEventType.PARTICIPANT_PROVIDER_MAPPED,
-      sportLeagueId: league.sportLeagueId,
-      provider,
-      externalIds: newPlayers.map((player) => player.externalId),
-    });
+    // ...and the renamed players' boards are computed again (#3910).
+    const namesChanged = participantNamesChangedOf(renamedPlayers.map(({ participantId, name }) => ({ participantId, values: { name } })));
+    const followUpEvents = [
+      ...(newPlayers.length === 0 ? [] : [{
+        type: DomainEventType.PARTICIPANT_PROVIDER_MAPPED,
+        sportLeagueId: league.sportLeagueId,
+        provider,
+        externalIds: newPlayers.map((player) => player.externalId),
+      } as const]),
+      ...(namesChanged === null ? [] : [namesChanged]),
+    ];
+    const followUps = followUpEvents.length === 0 ? null : await this.options.domainEvents.collectAll(followUpEvents);
     await this.options.rosters.applyRoster({
       sportLeagueId: league.sportLeagueId,
       sportLeagueSeasonId: league.sportLeagueSeasonId,

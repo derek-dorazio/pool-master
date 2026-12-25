@@ -867,7 +867,7 @@ describe('ParticipantRepository — reads and writes', () => {
       abbreviation: 'ABG',
       status: 'ACTIVE',
     } });
-    const updated = await participants.edit(created.id, { ranking: 3 });
+    const updated = await participants.edit(created.id, { ranking: 3 }, []);
 
     expect(updated).toEqual(expect.objectContaining({
       id: created.id,
@@ -888,11 +888,12 @@ describe('ParticipantRepository — reads and writes', () => {
       sportLeagueId: await participantLeagueId(getPrisma(), sport.id), ranking: null, name: 'Old Name', participantType: 'INDIVIDUAL', status: 'ACTIVE',
     } });
 
-    await participants.edit(created.id, { shortName: 'N. Name', ranking: 4 });
+    await participants.edit(created.id, { shortName: 'N. Name', ranking: 4 }, []);
     await participants.writeFacts({
       participantId: created.id,
       values: { name: 'New Name', firstName: 'New', lastName: 'Name', nationality: 'USA', status: 'INACTIVE' },
       enterableFacts: { source: { kind: 'FEED', providerCode: ProviderCode.BALLDONTLIE }, at: new Date('2026-05-01T00:00:00.000Z'), overrideEffects: [] },
+      jobs: [],
     });
     const updated = await participants.findById(created.id);
 
@@ -911,9 +912,9 @@ describe('ParticipantRepository — reads and writes', () => {
     const other = await getPrisma().participant.create({ data: { sportLeagueId: leagueId, ranking: null, name: 'Other Name', participantType: 'INDIVIDUAL', status: 'ACTIVE' } });
     const versionOf = async (id: string) => (await getPrisma().participant.findUniqueOrThrow({ where: { id }, select: { version: true } })).version;
 
-    await participants.edit(created.id, { shortName: 'N. Name' });
+    await participants.edit(created.id, { shortName: 'N. Name' }, []);
     const edited = await versionOf(created.id);
-    await participants.writeFacts({ participantId: created.id, values: { name: 'New Name' }, enterableFacts: { source: { kind: 'FEED', providerCode: ProviderCode.BALLDONTLIE }, at: new Date('2026-05-01T00:00:00.000Z'), overrideEffects: [] } });
+    await participants.writeFacts({ participantId: created.id, values: { name: 'New Name' }, enterableFacts: { source: { kind: 'FEED', providerCode: ProviderCode.BALLDONTLIE }, at: new Date('2026-05-01T00:00:00.000Z'), overrideEffects: [] }, jobs: [] });
 
     expect(edited).toBe(1);
     expect(await versionOf(created.id)).toBe(2);

@@ -13,6 +13,8 @@ import { AdminEntryRefusal, decideAdminEntry, editChangesNothing, refusalError, 
 import { ADMIN_OVERRIDE_FACT_POLICIES, type AdminOverrideFactValues, type ParticipantName } from '../admin-overrides/fact-policies';
 import type { Clock } from '../../core/clock';
 import { participantNameOf } from './participant-fact-overrides';
+import { participantNamesChangedOf } from './participant-names-changed';
+import type { DomainEvents } from '../domain-events/domain-events';
 
 /** The facts one entry sets: each given one is entered, an omitted one kept. A name part sent alone keeps the other parts as they stand. */
 export interface ParticipantFactEntry {
@@ -35,6 +37,8 @@ export interface ParticipantFactEntriesDeps {
   mappings: Pick<ParticipantProviderMappingRepository, 'findByParticipant'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverridesOf'>;
   entries: Pick<AdminOverrideEntries, 'lockFor' | 'record'>;
+  /** What follows a changed name (#3910): the boards that show the participant are computed again. */
+  domainEvents: Pick<DomainEvents, 'collect'>;
   now: Clock;
 }
 
@@ -102,7 +106,10 @@ export class ParticipantFactEntries {
   async writeFacts(participantId: string, values: ParticipantFactValues, source: FactSource, at: Date): Promise<void> {
     // An entry's own override is recorded after the write, and a feed's value written back meets
     // none: the removal closed it first. So the write itself changes no override.
-    await this.deps.participants.writeFacts({ participantId, values, enterableFacts: unheldFactsWriteOf(source, at) });
+    const namesChanged = participantNamesChangedOf([{ participantId, values }]);
+    const followUps = namesChanged === null ? null : await this.deps.domainEvents.collect(namesChanged);
+    await this.deps.participants.writeFacts({ participantId, values, enterableFacts: unheldFactsWriteOf(source, at), jobs: followUps?.jobs ?? [] });
+    followUps?.queued();
   }
 }
 

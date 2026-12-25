@@ -96,7 +96,7 @@ function build(options: {
     playersHeldForMapping: jest.fn(async ({ providerValues }: { sportLeagueId: string; provider: ProviderRowRef; providerValues: readonly string[] }) => new Set(providerValues.filter((value) => (options.heldForMapping ?? []).includes(value)))),
   };
   const syncRuns = inMemorySyncRuns();
-  const collect = jest.fn(async (..._input: unknown[]) => ({ jobs: [], queued: jest.fn() }));
+  const collectAll = jest.fn(async (..._input: unknown[]) => ({ jobs: [], queued: jest.fn() }));
   const runLedger = new ProviderSyncRunLedger(syncRuns, () => NOW, undefined, { ...findings, checkEvent: jest.fn(async () => undefined) });
   const sync = new LeagueRosterSync({
     sportLeagues: { findById: jest.fn(async () => league) },
@@ -111,11 +111,11 @@ function build(options: {
     findings,
     runMarks: new FetchingJobRunMarks(runLedger, passThroughUnitOfWork),
     runLedger,
-    domainEvents: { collect },
+    domainEvents: { collectAll },
     now: () => NOW,
   });
   const run = (context: { jobId?: string; attempt?: number } = {}) => fetchThenWrite(sync.fetch({ sportLeagueId: league.id }, { jobId: context.jobId ?? randomUUID(), attempt: context.attempt ?? 1, trigger: JobTrigger.SCHEDULE })) as Promise<BackgroundJobOutcome>;
-  return { run, league, seasons, writes, rosters, listSeasonRoster, findings, syncRuns, collect };
+  return { run, league, seasons, writes, rosters, listSeasonRoster, findings, syncRuns, collectAll };
 }
 
 describe('LeagueRosterSync', () => {
@@ -165,7 +165,7 @@ describe('LeagueRosterSync', () => {
   });
 
   it('writes a row naming each player\'s team and eligible position, and a new participant for a player named for the first time, each a CREATED change row of the run (#3283)', async () => {
-    const { run, writes, seasons, collect, league, syncRuns } = build({ roster: [player('33', { name: 'Patrick Mahomes' })] });
+    const { run, writes, seasons, collectAll, league, syncRuns } = build({ roster: [player('33', { name: 'Patrick Mahomes' })] });
 
     const outcome = await run();
 
@@ -177,7 +177,7 @@ describe('LeagueRosterSync', () => {
     expect(write.movedRows).toEqual([]);
     expect(write.seenPlayerIds).toEqual([write.newPlayers[0].participantId]);
     expect(write.seenAt).toEqual(NOW);
-    expect(collect).toHaveBeenCalledWith(expect.objectContaining({ externalIds: ['33'], provider: providerRowOfLeague(league) }));
+    expect(collectAll).toHaveBeenCalledWith([expect.objectContaining({ externalIds: ['33'], provider: providerRowOfLeague(league) })]);
     expect(outcome).toMatchObject({ changedCount: 2, result: { listed: 1, rostered: 1, written: { total: 2, created: 2 } } });
     const participantId = write.newPlayers[0].participantId;
     const details = syncRuns.move.mock.calls.at(-1)?.[1].details as { writeDiagnostics: { rows: unknown[] } };

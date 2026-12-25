@@ -211,7 +211,7 @@ export class PrismaContestRepository implements ContestRepository {
           select: {
             entrySlots: { select: { updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 1 },
             entrySlotStandings: { select: { updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 1 },
-            seasonSlot: { select: { eventSlot: { select: { sportEvent: { select: { id: true, resultsVersion: true, scheduleVersion: true, fieldVersion: true, sportEventParticipants: { select: { participant: { select: { version: true } } } } } } } } } },
+            seasonSlot: { select: { eventSlot: { select: { sportEvent: { select: { id: true, resultsVersion: true, scheduleVersion: true, fieldVersion: true } } } } } },
           },
         },
       },
@@ -231,8 +231,7 @@ export class PrismaContestRepository implements ContestRepository {
       events: [...new Map(row.seasonSlots.flatMap(({ seasonSlot }) => {
         const event = seasonSlot.eventSlot?.sportEvent;
         if (event === undefined) return [];
-        const participantVersions = event.sportEventParticipants.reduce((total, entry) => total + entry.participant.version, 0);
-        return [[event.id, { sportEventId: event.id, resultsVersion: event.resultsVersion, scheduleVersion: event.scheduleVersion, fieldVersion: event.fieldVersion, participantVersions }] as const];
+        return [[event.id, { sportEventId: event.id, resultsVersion: event.resultsVersion, scheduleVersion: event.scheduleVersion, fieldVersion: event.fieldVersion }] as const];
       })).values()],
     }));
   }

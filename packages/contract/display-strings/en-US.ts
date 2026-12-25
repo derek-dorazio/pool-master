@@ -1183,6 +1183,7 @@ export const enUS = {
       SPORT_EVENT_STILL_DRAFT_EMAILS: 'Event still in draft emails',
       MOVE_ENDED_PLANS_TO_FREE: 'Ended previews moved to Free',
       CLEAR_EVENT_PAGES: 'Event pages cleared at the CDN',
+      RAISE_PARTICIPANT_EVENT_VERSIONS: 'Boards told of a participant\'s new name',
     },
     BackgroundJobKind: {
       SYNC: 'Sync',

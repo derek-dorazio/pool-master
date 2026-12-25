@@ -1208,6 +1208,7 @@ describe('IngestionPersistence', () => {
           seenMappingIds: mappingsOfA.map((mapping) => mapping.id),
           seenAt,
           enterableFacts: { source: { kind: 'FEED', providerCode: ProviderCode.BALLDONTLIE }, at: seenAt, overrideEffects: [] },
+          jobs: [],
         }));
 
         const [participantA, seenMappings] = await stored(rowA.participantId);
