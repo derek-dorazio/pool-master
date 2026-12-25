@@ -456,6 +456,7 @@ export function createSportEventServices(
     derivations,
     domainEvents,
     scopeLocks: ports.scopeLocks,
+    sportEvents: events,
     logger,
   });
   const overrideEntries = new AdminOverrideEntries({ overrides: ports.adminOverrides, scopeLocks: ports.scopeLocks });

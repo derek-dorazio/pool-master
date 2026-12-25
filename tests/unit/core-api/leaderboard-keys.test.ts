@@ -14,6 +14,7 @@ function versions(overrides: Partial<ContestLeaderboardInputVersions> = {}): Con
     latestEntrySlotUpdatedAt: new Date('2026-12-20T14:00:00.000Z'),
     latestStandingUpdatedAt: null,
     latestTeamUpdatedAt: new Date('2026-12-20T11:00:00.000Z'),
+    sportLeagueUpdatedAt: new Date('2026-12-01T09:00:00.000Z'),
     events: [{ sportEventId: 'event-a', resultsVersion: 2, scheduleVersion: 1, fieldVersion: 1 }, { sportEventId: 'event-b', resultsVersion: 5, scheduleVersion: 1, fieldVersion: 1 }],
     ...overrides,
   };
@@ -53,7 +54,7 @@ describe('keyOf', () => {
     }
   });
 
-  it('moves the structural part when an entered team is renamed, or an event\'s field gets a new tier or price, so no board shows an old team name or tier (#3910)', () => {
+  it('moves the structural part when an entered team is renamed, or an event\'s field gets a new tier or price, or its sport league is renamed, so no board shows an old team name, tier or week name (#3910, #3914)', () => {
     const before = keyOf(versions());
     const event = (overrides: Partial<ContestLeaderboardInputVersions['events'][number]>) => ({ sportEventId: 'event-a', resultsVersion: 2, scheduleVersion: 1, fieldVersion: 1, ...overrides });
     const eventB = { sportEventId: 'event-b', resultsVersion: 5, scheduleVersion: 1, fieldVersion: 1 };
@@ -61,6 +62,8 @@ describe('keyOf', () => {
     for (const after of [
       keyOf(versions({ latestTeamUpdatedAt: new Date('2026-12-20T11:00:01.000Z') })),
       keyOf(versions({ events: [event({ fieldVersion: 2 }), eventB] })),
+      // A renamed sport league words its weeks anew (#3914).
+      keyOf(versions({ sportLeagueUpdatedAt: new Date('2026-12-01T09:00:01.000Z') })),
     ]) {
       expect(after.structural).not.toBe(before.structural);
       expect(after.results).toBe(before.results);

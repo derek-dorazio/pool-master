@@ -33,7 +33,7 @@ export interface EventFactAdmin {
 }
 
 export interface EventFactEntriesDeps {
-  sportEvents: Pick<SportEventRepository, 'findById' | 'findNameShape' | 'writeFacts'>;
+  sportEvents: Pick<SportEventRepository, 'findById' | 'findNameShape' | 'writeFacts' | 'markScheduleChanged'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverridesOf'>;
   entries: Pick<AdminOverrideEntries, 'lockFor' | 'record'>;
   /** What follows the facts changing (#3884): an event page shows the event's name. */
@@ -127,11 +127,14 @@ export class EventFactEntries {
   /**
    * The one write of an event's own facts. Each caller writes only the facts it changes, so a write
    * with any value is a change: SPORT_EVENT_DETAILS_CHANGED is said with it (#3884). One that only
-   * closes or flags an override writes no value and says nothing.
+   * closes or flags an override writes no value and says nothing. A new name is one a board shows
+   * (a week called by its event's name), so it gives the event a new schedule version in the same
+   * unit (#3914), on the row the write already holds; a venue or location shows on no board.
    */
   private async write(sportEventId: string, values: SportEventFactValues, enterableFacts: EnterableFactsWrite): Promise<void> {
     const followUps = Object.keys(values).length === 0 ? null : await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_DETAILS_CHANGED, sportEventId });
     await this.deps.sportEvents.writeFacts({ sportEventId, values, enterableFacts, jobs: followUps?.jobs ?? [] });
+    if (values.name !== undefined) await this.deps.sportEvents.markScheduleChanged([sportEventId]);
     followUps?.queued();
   }
 }

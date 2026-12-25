@@ -517,6 +517,7 @@ export class InMemoryContestWorld {
           latestEntrySlotUpdatedAt: null,
           // A new standing time on every read computes every board, so no other version is needed.
           latestTeamUpdatedAt: null,
+          sportLeagueUpdatedAt: contest.updatedAt,
           latestStandingUpdatedAt: new Date((this.leaderboardKeyReads += 1)),
           events: [...new Set(contest.coveredSlots.flatMap((slot) => (slot.sportEventId === null ? [] : [slot.sportEventId])))].map((sportEventId) => ({ sportEventId, resultsVersion: 0, scheduleVersion: 0, fieldVersion: 0 })),
         }];

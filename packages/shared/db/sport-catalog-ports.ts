@@ -648,6 +648,11 @@ export interface SportEventRepository {
    */
   findIdsFielding(participantIds: readonly string[]): Promise<string[]>;
   /**
+   * The ids of the events played in any slot of a Season competition (#3914), each once, in id
+   * order: every event whose board can show a name the competition holds this Season. One statement.
+   */
+  findIdsPlayingIn(sportLeagueSeasonCompetitionId: string): Promise<string[]>;
+  /**
    * What says who sets the event's own name (#3285; `eventNameSourceOf`): whether it is a test
    * event, and its first Season slot's definition and competition. Null for an unknown event, or one
    * that covers no slot. One read.

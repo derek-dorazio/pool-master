@@ -4884,18 +4884,21 @@ model SportEvent {
   /// Source: COMPUTED. Write: UPDATED.
   resultsVersion          Int                            @default(0) @map("results_version")
   /// Definitive for nothing but change detection (#3114, epic #3089): one more each time a write
-  /// can move when one of the event's picks is revealed: a kickoff, start or postponement written
-  /// by the feed or a root admin, a Game cancelled, or a slot or Game lock moved by the rule or set
-  /// by hand. A leaderboard's key carries it in its structural part, so a board worked out before
-  /// such a write is never served after it (its `validUntil` may be too late). One more per write
-  /// that moved the event's start or any of its locks; a write that moved neither leaves it, and an
-  /// event's first locks, written with the event, leave it at 0 (no board has read it yet). Kept
-  /// apart from `resultsVersion` so a kickoff move never reads as a result change. Never shown.
-  /// Also one more when a name a board shows of a participant on the event's field changed (#3910):
-  /// the participant's writer queues RAISE_PARTICIPANT_EVENT_VERSIONS, which raises every event
-  /// whose field holds them, so the leaderboard key reads no participant. Never on a result.
+  /// changes something structural a board shows of the event that its results do not. That is
+  /// when one of its picks is revealed (a kickoff, start or postponement written by the feed or a
+  /// root admin, a Game cancelled, or a slot or Game lock moved by the rule or set by hand), or a
+  /// name a board shows: the event's own name (#3914), a seed group's name this Season in the
+  /// event's Season competition (#3914), or a participant's on its field (#3910). A leaderboard's
+  /// key carries it in its structural part, so a board worked out before such a write is never
+  /// served after it. One more per write that changed one of those; a write that changed none
+  /// leaves it, an event's first locks, written with the event, leave it at 0 (no board has read it
+  /// yet), and a result never moves it, so a score tick is never a structural change. Never shown.
   /// Written only by the lock write (`LockTimeService`, for each event whose locks moved), the
-  /// event derivations for a moved event start (`EVENT_START_MOVED`), and that job.
+  /// event derivations for a moved event start (`EVENT_START_MOVED`), the event's name writers
+  /// (`EventFactEntries`, and the sport event edit for a name its competition or slot gives), the
+  /// Season seed group name write (`BracketSeatService.setSeasonSeedGroupNames`, for each event of
+  /// the Season competition, locked in id order), and RAISE_PARTICIPANT_EVENT_VERSIONS (the
+  /// participant's writer queues it: a golfer is in forty fields, too many for the writer's unit).
   /// Source: COMPUTED. Write: UPDATED.
   scheduleVersion         Int                            @default(0) @map("schedule_version")
   /// Definitive for nothing but change detection (#3688, epic #3089): one more each time a write

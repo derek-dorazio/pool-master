@@ -858,6 +858,15 @@ export class PrismaSportEventRepository implements SportEventRepository {
     await this.prisma.sportEvent.updateMany({ where: { id: { in: [...new Set(ids)] } }, data: { fieldVersion: { increment: 1 } } });
   }
 
+  async findIdsPlayingIn(sportLeagueSeasonCompetitionId: string): Promise<string[]> {
+    const rows = await this.prisma.sportEvent.findMany({
+      where: { slots: { some: { seasonSlot: { sportLeagueSeasonCompetitionId } } } },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    });
+    return rows.map((row) => row.id);
+  }
+
   async findIdsFielding(participantIds: readonly string[]): Promise<string[]> {
     if (participantIds.length === 0) return [];
     const rows = await this.prisma.sportEvent.findMany({
