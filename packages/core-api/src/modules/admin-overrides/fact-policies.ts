@@ -521,11 +521,13 @@ export function adminOverrideFactsWrittenBy(syncKinds: readonly ProviderSyncKind
 /**
  * What the first sync from a new provider does to a standing override of this kind (#3288): what
  * any sync does (`decideAutoWrite`), since the override names no provider. A fill gives way to the
- * first full value; a correction is kept, a differing value held out on it.
+ * first full value, unless its fact is held once filled (a week's poll, #3898), when a differing
+ * value is raised and never written; a correction is kept, a differing value held out on it.
  */
-export function syncSwitchOutcomeOf(kind: AdminOverrideKind): SyncSwitchOverrideOutcome {
-  return kind === AdminOverrideKind.CORRECTION
-    ? SyncSwitchOverrideOutcome.CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE
+export function syncSwitchOutcomeOf(kind: AdminOverrideKind, fact: AdminOverrideFact): SyncSwitchOverrideOutcome {
+  if (kind === AdminOverrideKind.CORRECTION) return SyncSwitchOverrideOutcome.CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE;
+  return ADMIN_OVERRIDE_FACT_POLICIES[fact].heldOnceFilled === true
+    ? SyncSwitchOverrideOutcome.FILL_HELD_OVER_DIFFERING_FEED_VALUE
     : SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE;
 }
 

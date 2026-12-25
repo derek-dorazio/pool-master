@@ -106,11 +106,12 @@ export class PrismaPollRankReader implements PollRankReader {
     return polls;
   }
 
-  async findRankedWeeksPastRemoval(seasonSlotIds: readonly string[], now: Date): Promise<Set<string>> {
-    if (seasonSlotIds.length === 0) return new Set();
+  async findRankedWeeksPastRemoval(weeks: ReadonlyArray<{ sportLeagueSeasonId: string; seasonSlotId: string }>, now: Date): Promise<Set<string>> {
+    if (weeks.length === 0) return new Set();
     const slots = await this.prisma.contestSeasonSlot.findMany({
       where: {
-        sportLeagueSeasonCompetitionSlotId: { in: [...new Set(seasonSlotIds)] },
+        sportLeagueSeasonId: { in: [...new Set(weeks.map((week) => week.sportLeagueSeasonId))] },
+        sportLeagueSeasonCompetitionSlotId: { in: [...new Set(weeks.map((week) => week.seasonSlotId))] },
         contest: { configuration: { is: { rulesConfiguration: { pickEm: { is: { rankedTopN: { not: null } } } } } } },
         OR: [{ entrySlots: { some: {} } }, { seasonSlot: slotLockedWhere(now) }],
       },

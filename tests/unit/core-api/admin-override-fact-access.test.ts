@@ -180,7 +180,7 @@ function setup() {
     seasons: { findScheduleStates, findSlotStartTargets },
     seasonSlotStarts: { writeByAdmin: writeSlotStart },
     // slot-1 holds a two-team poll, and a ranked contest on slot-entered has been entered.
-    polls: { findWeekPolls: findWeekPolls, findRankedWeeksPastRemoval: jest.fn(async (ids: readonly string[]) => new Set(ids.filter((id) => id === 'slot-entered'))) },
+    polls: { findWeekPolls: findWeekPolls, findRankedWeeksPastRemoval: jest.fn(async (weeks: ReadonlyArray<{ seasonSlotId: string }>) => new Set(weeks.map((week) => week.seasonSlotId).filter((id) => id === 'slot-entered'))) },
     weekPollFills: { writeByAdmin: writeWeekPoll, contestCountOf: jest.fn(async () => 2) },
     now: () => new Date('2027-01-01T00:00:00Z'),
     seasonSchedule: { writeByAdmin },

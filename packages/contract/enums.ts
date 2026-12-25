@@ -2569,12 +2569,15 @@ export const SyncSwitchOverrideOutcome = {
   FILL_GIVES_WAY_TO_FULL_FEED_VALUE: 'FILL_GIVES_WAY_TO_FULL_FEED_VALUE',
   /** A correction: it stands; a differing value from the new provider is held out and raised for a root admin. */
   CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE: 'CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE',
+  /** A fill of a fact written once (a week's poll, #3898): it stands; a differing value from the new provider is raised for a root admin and never written. */
+  FILL_HELD_OVER_DIFFERING_FEED_VALUE: 'FILL_HELD_OVER_DIFFERING_FEED_VALUE',
 } as const;
 export type SyncSwitchOverrideOutcome = (typeof SyncSwitchOverrideOutcome)[keyof typeof SyncSwitchOverrideOutcome];
 /** The order the values are declared in. */
 export const SyncSwitchOverrideOutcomeOrder = explicitOrder<SyncSwitchOverrideOutcome>({
   [SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE]: 0,
   [SyncSwitchOverrideOutcome.CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE]: 1,
+  [SyncSwitchOverrideOutcome.FILL_HELD_OVER_DIFFERING_FEED_VALUE]: 2,
 });
 
 /**

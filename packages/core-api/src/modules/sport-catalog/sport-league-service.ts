@@ -567,7 +567,7 @@ export class SportLeagueService {
       adminOverrideId: override.id,
       fact: override.fact,
       named: override.named,
-      outcome: syncSwitchOutcomeOf(override.kind),
+      outcome: syncSwitchOutcomeOf(override.kind, override.fact),
       newProviderValue: newProviderValueOf(override.id),
     }));
     // A provider's warnings are the league's, not one provider league's: they close once a provider league

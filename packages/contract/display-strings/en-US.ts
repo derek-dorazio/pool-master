@@ -693,6 +693,7 @@ export const enUS = {
     SyncSwitchOverrideOutcome: {
       FILL_GIVES_WAY_TO_FULL_FEED_VALUE: 'Replaced when the new provider sends a full value',
       CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE: 'Kept; a differing value from the new provider is held out for you',
+      FILL_HELD_OVER_DIFFERING_FEED_VALUE: 'Kept; a differing value from the new provider is raised for you and never written',
     },
     SyncSwitchNewProviderValue: {
       AGREES: 'Same as yours',

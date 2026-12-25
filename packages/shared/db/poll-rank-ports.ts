@@ -45,10 +45,11 @@ export interface PollRankReader {
   /**
    * Which of these Season slots a ranked pick'em (`rankedTopN` set) runs on that has locked by
    * `now` or holds an entry (#3898): a week whose poll its contests have been played or picked on,
-   * so a root admin's poll fill there can no longer be removed. One read.
+   * so a root admin's poll fill there can no longer be removed. One read, by each week's Season and
+   * slot, the keys a contest's covered slot is indexed by.
    * Due: a ranked contest's covered slot lock passes (#3078): the lock is a time no status holds, and the week's poll fill stops being removable then.
    */
-  findRankedWeeksPastRemoval(seasonSlotIds: readonly string[], now: Date): Promise<Set<string>>;
+  findRankedWeeksPastRemoval(weeks: ReadonlyArray<{ sportLeagueSeasonId: string; seasonSlotId: string }>, now: Date): Promise<Set<string>>;
 }
 
 /** A week's poll to store (#2165): each ranked team, by our participant, with its rank (1 best). */
