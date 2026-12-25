@@ -28,11 +28,11 @@ export const BALLDONTLIE_PATHS = {
   // poolmaster-allow-league-name: the vendor's MLB endpoints, under the provider league code
   mlb: { games: '/mlb/v1/games', teams: '/mlb/v1/teams', activePlayers: '/mlb/v1/players/active', stats: '/mlb/v1/stats' },
   // poolmaster-allow-league-name: the vendor's Premier League endpoints, under the provider league code
-  epl: { games: '/epl/v2/matches', teams: '/epl/v2/teams', stats: '/epl/v2/player_match_stats' },
+  epl: { games: '/epl/v2/matches', teams: '/epl/v2/teams', rosters: '/epl/v2/rosters', stats: '/epl/v2/player_match_stats' },
   // poolmaster-allow-league-name: the vendor's MLS endpoints, under the provider league code
-  mls: { games: '/mls/v1/matches', teams: '/mls/v1/teams', stats: '/mls/v1/player_match_stats' },
+  mls: { games: '/mls/v1/matches', teams: '/mls/v1/teams', rosters: '/mls/v1/rosters', stats: '/mls/v1/player_match_stats' },
   // poolmaster-allow-league-name: the vendor's World Cup endpoints, under the provider league code
-  worldcup: { games: '/fifa/worldcup/v1/matches', teams: '/fifa/worldcup/v1/teams', standings: '/fifa/worldcup/v1/group_standings', stats: '/fifa/worldcup/v1/player_match_stats' },
+  worldcup: { games: '/fifa/worldcup/v1/matches', teams: '/fifa/worldcup/v1/teams', rosters: '/fifa/worldcup/v1/rosters', standings: '/fifa/worldcup/v1/group_standings', stats: '/fifa/worldcup/v1/player_match_stats' },
   // poolmaster-allow-league-name: the vendor's Formula 1 endpoints, under the provider league code
   f1: { events: '/f1/v1/events', sessions: '/f1/v1/sessions', sessionResults: '/f1/v1/session_results', driverStandings: '/f1/v1/driver_standings', drivers: '/f1/v1/drivers' },
 } as const satisfies Readonly<Record<string, BalldontliePaths>>;

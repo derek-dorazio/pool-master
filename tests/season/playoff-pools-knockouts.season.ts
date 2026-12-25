@@ -17,6 +17,7 @@ import { describePlayoffPools } from './playoff-pools';
 describePlayoffPools('Knockouts', [
   { folder: 'american-football-2026-nfl-playoffs/nfl', eventExternalId: 'nfl-playoffs-2025-season', sweepstake: true },
   { folder: 'american-football-2025-cfp/ncaamf', eventExternalId: 'cfp-2025-26' },
-  { folder: 'soccer-2025-mls/mls', eventExternalId: 'mls-cup-playoffs-2025' },
+  // MLS's set holds its regular season too, which `played-set.season.ts` plays to the end.
+  { folder: 'soccer-2025-mls/mls', eventExternalId: 'mls-cup-playoffs-2025', postseasonAlone: true },
   { folder: 'soccer-2025-nwsl-playoffs/nwsl', eventExternalId: 'nwsl-playoffs-2025' },
 ]);

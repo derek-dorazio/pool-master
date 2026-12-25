@@ -236,7 +236,8 @@ export const CONTEST_CLUTCH_CARD_SINGLE_EVENT = 'CONTEST_CLUTCH_CARD_SINGLE_EVEN
 
 /**
  * Error code for a Clutch Card on a sport league that does not offer it (#2030, `offersClutchCard`):
- * its provider sends no player stats, or it names no scoring, rating or player tier profile.
+ * its roster provider lists no players (#3878), its box scores provider sends no player stats, or it
+ * names no scoring, rating or player tier profile.
  */
 export const CONTEST_CLUTCH_CARD_NOT_OFFERED = 'CONTEST_CLUTCH_CARD_NOT_OFFERED';
 

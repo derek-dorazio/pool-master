@@ -44,6 +44,7 @@ const LEAGUE: ProviderLeagueRow = {
   typicalGameMinutes: 150,
   statCorrectionHours: 120,
   isEnabled: true,
+  listsPlayers: true,
 };
 /** The league with its provider's row, as every read is handed them (#3383). */
 const HARBOR_TOUR: ProviderLeagueWithProvider = { provider: providerRowOf(poolmasterTestProvider()), league: LEAGUE };

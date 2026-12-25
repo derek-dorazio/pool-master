@@ -215,7 +215,7 @@ describe('a test event\'s play-in slot links its own main-round seats (#3693)', 
       await createEventOnSlots(prisma, { sportLeagueId: NBA, sportLeagueSeasonId, name: 'Test A', seasonSlotIds: [aPlayIn, aMain] });
       const eventB = await createEventOnSlots(prisma, { sportLeagueId: NBA, sportLeagueSeasonId, name: 'Test B', seasonSlotIds: [bPlayIn] });
       expect(await prisma.sportLeagueSeasonCompetitionPlayInLink.count({ where: { seasonSlotId: bPlayIn, toSeasonSeatId: { not: null } } })).toBe(0);
-      await repository.recordSyncedSlots({ eventSlots: [{ sportEventId: eventB.id, sportLeagueSeasonId, seasonSlotId: bMain }], slotDates: [], confirmedWindows: [], startFills: { effects: [], at: startsAt } });
+      await repository.recordSyncedSlots({ eventSlots: [{ sportEventId: eventB.id, sportLeagueSeasonId, seasonSlotId: bMain }], slotDates: [], confirmedWindows: [], startFills: { effects: [], at: startsAt }, jobs: [] });
       const links = await prisma.sportLeagueSeasonCompetitionPlayInLink.findMany({
         where: { seasonSlot: { sportLeagueSeasonId }, toSeasonSeatId: { not: null } },
         select: { seasonSlotId: true, seasonSlot: { select: { isTestData: true } }, toSeat: { select: { sportLeagueSeasonCompetitionSlotId: true, isTestData: true } } },

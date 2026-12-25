@@ -244,8 +244,8 @@ describe('SportEventRepository — writes', () => {
     const event = await createEvent();
     const at = new Date('2026-06-01T12:00:00.000Z');
 
-    await events.writeFacts({ sportEventId: event.id, values: { name: 'Written Open' }, enterableFacts: { source: { kind: 'UNFED', userId: 'admin-1' }, at, overrideEffects: [] } });
-    await events.writeFacts({ sportEventId: event.id, values: { venue: null }, enterableFacts: { source: { kind: 'UNFED', userId: 'admin-1' }, at, overrideEffects: [] } });
+    await events.writeFacts({ sportEventId: event.id, values: { name: 'Written Open' }, enterableFacts: { source: { kind: 'UNFED', userId: 'admin-1' }, at, overrideEffects: [] }, jobs: [] });
+    await events.writeFacts({ sportEventId: event.id, values: { venue: null }, enterableFacts: { source: { kind: 'UNFED', userId: 'admin-1' }, at, overrideEffects: [] }, jobs: [] });
 
     await expect(getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { name: true, venue: true } })).resolves.toEqual({ name: 'Written Open', venue: null });
   });

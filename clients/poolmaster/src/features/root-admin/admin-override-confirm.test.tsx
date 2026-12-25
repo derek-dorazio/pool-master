@@ -61,7 +61,7 @@ const RESETTLE = { seasonSlotId: 'slot-1', resettles: { contests: 3, leagues: 2 
 
 describe('AdminOverrideConfirm', () => {
   it('says removing a fill clears the value, names who entered it, and removes it on Yes with no note asked', async () => {
-    const remove = { action: 'REMOVE_OVERRIDE' as const, removal: 'CLEARS_VALUE' as const, automaticResettle: null };
+    const remove = { action: 'REMOVE_OVERRIDE' as const, removal: 'CLEARS_VALUE' as const, contestCount: null, automaticResettle: null };
     mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [remove] }) });
     mocks.removeAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-1', where: { subject: 'GAME', sportEventId: 'event-1', gameId: 'game-1' }, consequence: remove, resettleQueued: null } });
     const onClose = openConfirm('REMOVE_OVERRIDE');
@@ -80,8 +80,16 @@ describe('AdminOverrideConfirm', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
+  it('names the contests played on a cleared fill, as the API counts them for a week\'s poll', async () => {
+    const remove = { action: 'REMOVE_OVERRIDE' as const, removal: 'CLEARS_VALUE' as const, contestCount: 2, automaticResettle: null };
+    mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [remove] }) });
+    openConfirm('REMOVE_OVERRIDE');
+
+    expect(await screen.findByTestId(`${TEST_ID}-consequence`)).toHaveTextContent('2 contests are played on it and lose their games until then.');
+  });
+
   it('removes a Season\'s stated schedule on Yes, and closes once the API answers its Season', async () => {
-    const remove = { action: 'REMOVE_OVERRIDE' as const, removal: 'CLEARS_VALUE' as const, automaticResettle: null };
+    const remove = { action: 'REMOVE_OVERRIDE' as const, removal: 'CLEARS_VALUE' as const, contestCount: null, automaticResettle: null };
     const season = { subject: 'SEASON' as const, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' };
     mocks.getAdminOverride.mockResolvedValue({ data: override({ fact: 'SEASON_SCHEDULE_STATE', where: season, value: { fact: 'SEASON_SCHEDULE_STATE', scheduleState: 'COMPLETE' }, actions: [remove] }) });
     mocks.removeAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-1', where: season, consequence: remove, resettleQueued: null } });
@@ -94,7 +102,7 @@ describe('AdminOverrideConfirm', () => {
   });
 
   it('removes a Season slot\'s entered start on Yes, and closes once the API answers its slot', async () => {
-    const remove = { action: 'REMOVE_OVERRIDE' as const, removal: 'CLEARS_VALUE' as const, automaticResettle: null };
+    const remove = { action: 'REMOVE_OVERRIDE' as const, removal: 'CLEARS_VALUE' as const, contestCount: null, automaticResettle: null };
     const slot = { subject: 'SEASON_SLOT' as const, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', seasonSlotId: 'slot-1' };
     mocks.getAdminOverride.mockResolvedValue({ data: override({ fact: 'SEASON_SLOT_START', where: slot, value: { fact: 'SEASON_SLOT_START', startsAt: '2027-04-08T12:40:00.000Z', precision: 'DATE_TIME' }, actions: [remove] }) });
     mocks.removeAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-1', where: slot, consequence: remove, resettleQueued: null } });
@@ -107,7 +115,7 @@ describe('AdminOverrideConfirm', () => {
   });
 
   it('words the automatic Re-settle the API names for clearing a fill on a settled result, with its counts and who is emailed, and toasts when the Re-settle it queued is due', async () => {
-    const remove = { action: 'REMOVE_OVERRIDE' as const, removal: 'CLEARS_VALUE' as const, automaticResettle: RESETTLE };
+    const remove = { action: 'REMOVE_OVERRIDE' as const, removal: 'CLEARS_VALUE' as const, contestCount: null, automaticResettle: RESETTLE };
     mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [remove] }) });
     mocks.removeAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-1', where: { subject: 'GAME', sportEventId: 'event-1', gameId: 'game-1' }, consequence: remove, resettleQueued: { seasonSlotId: 'slot-1', dueAt: '2026-11-22T18:30:00.000Z' } } });
     openConfirm('REMOVE_OVERRIDE');

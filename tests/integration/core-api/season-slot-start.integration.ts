@@ -222,6 +222,7 @@ describe('PrismaSportLeagueSeasonRepository.recordSyncedSlots with a start fill 
       slotDates: [{ seasonSlotId, startsAt: fed, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(Date.UTC(2027, 3, 11)), endsAtPrecision: StartPrecision.DATE }],
       confirmedWindows: [],
       startFills: { at, effects: [{ overrideId: adminOverrideId, effect: 'CLOSE', reason: AdminOverrideCloseReason.FEED_STATED, closedValue: { at: TEE_TIME.toISOString(), precision: StartPrecision.DATE_TIME } }] },
+      jobs: [],
     });
 
     await expect(slotStart(seasonSlotId)).resolves.toMatchObject({ startsAt: fed, startsAtPrecision: StartPrecision.DATE_TIME });

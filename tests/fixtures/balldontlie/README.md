@@ -45,6 +45,8 @@ Recorded on 2026-12-09 with the free key:
 | `nhl/recorded-players.json` | `/nhl/v1/players?per_page=100` (recorded 2026-12-22) | the first 100 players; `position_code` C, L, R, D and G |
 | `epl/recorded-teams-2025.json` | `/epl/v2/teams?season=2025` | 20 teams |
 | `mls/recorded-teams-2025.json` | `/mls/v1/teams?season=2025` (recorded 2026-12-24) | 30 clubs; MLS matches answer 401 on the free plan, so none are recorded yet (#3857) |
+| `mls/recorded-rosters-2025.json` | `/mls/v1/rosters?team_id=497077&season=2025` (recorded 2026-12-24) | San Diego FC's 30 players, position codes D, M, F, G (#3878) |
+| `epl/recorded-rosters-2025.json` | `/epl/v2/rosters?team_id=2&season=2025` (recorded 2026-12-24) | Arsenal's 39 players, one no longer active (#3878) |
 
 Each players recording is one page of 100 players, not the whole league, so
 `roster-position-codes-reference-data.integration.ts` holds the mappings to the spellings that page

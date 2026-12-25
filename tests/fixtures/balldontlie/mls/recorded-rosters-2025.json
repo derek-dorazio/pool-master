@@ -1,0 +1,642 @@
+{
+  "recording": {
+    "endpoint": "/mls/v1/rosters",
+    "query": "team_id=497077&season=2025",
+    "recordedOn": "2026-12-24",
+    "covers": "San Diego FC's 2025 roster, every position code the endpoint sends"
+  },
+  "response": {
+    "data": [
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 193855,
+          "first_name": "Aiden",
+          "last_name": "Harangi",
+          "display_name": "Aiden Harangi",
+          "short_name": "A Harangi",
+          "date_of_birth": "2006-02-08",
+          "age": 20,
+          "height": "5' 7\"",
+          "weight": "150 lbs",
+          "citizenship": "USA",
+          "preferred_foot": null
+        },
+        "season": 2025,
+        "jersey_number": "23",
+        "position": "Defender",
+        "position_abbreviation": "D",
+        "is_active": true
+      },
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 193839,
+          "first_name": "Andrés",
+          "last_name": "Reyes",
+          "display_name": "Andrés Reyes",
+          "short_name": "A. Reyes",
+          "date_of_birth": "1999-09-08",
+          "age": 26,
+          "height": "6' 3\"",
+          "weight": "179 lbs",
+          "citizenship": "Colombia",
+          "preferred_foot": "Right"
+        },
+        "season": 2025,
+        "jersey_number": "4",
+        "position": "Defender",
+        "position_abbreviation": "D",
+        "is_active": true
+      },
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 193865,
+          "first_name": "Christopher",
+          "last_name": "McVey",
+          "display_name": "Christopher McVey",
+          "short_name": "C. McVey",
+          "date_of_birth": "1997-04-12",
+          "age": 29,
+          "height": "6' 4\"",
+          "weight": "168 lbs",
+          "citizenship": "Sweden",
+          "preferred_foot": "Right"
+        },
+        "season": 2025,
+        "jersey_number": "97",
+        "position": "Defender",
+        "position_abbreviation": "D",
+        "is_active": true
+      },
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 193854,
+          "first_name": "Franco",
+          "last_name": "Negri",
+          "display_name": "Franco Negri",
+          "short_name": "F. Negri",
+          "date_of_birth": "1995-02-20",
+          "age": 31,
+          "height": "5' 7\"",
+          "weight": "152 lbs",
+          "citizenship": "Argentina",
+          "preferred_foot": "Left"
+        },
+        "season": 2025,
+        "jersey_number": "22",
+        "position": "Defender",
+        "position_abbreviation": "D",
+        "is_active": true
+      },
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 193857,
+          "first_name": "Ian",
+          "last_name": "Pilcher",
+          "display_name": "Ian Pilcher",
+          "short_name": "I. Pilcher",
+          "date_of_birth": "2003-03-21",
+          "age": 23,
+          "height": "6' 0\"",
+          "weight": "170 lbs",
+          "citizenship": "USA",
+          "preferred_foot": "Left"
+        },
+        "season": 2025,
+        "jersey_number": "25",
+        "position": "Defender",
+        "position_abbreviation": "D",
+        "is_active": true
+      },
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 193838,
+          "first_name": "Leo",
+          "last_name": "Duru",
+          "display_name": "Leo Duru",
+          "short_name": "L Duru",
+          "date_of_birth": "2005-01-12",
+          "age": 21,
+          "height": "5' 10\"",
+          "weight": "161 lbs",
+          "citizenship": "USA",
+          "preferred_foot": null
+        },
+        "season": 2025,
+        "jersey_number": "3",
+        "position": "Defender",
+        "position_abbreviation": "D",
+        "is_active": true
+      },
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 193859,
+          "first_name": "Luca",
+          "last_name": "Bombino",
+          "display_name": "Luca Bombino",
+          "short_name": "L. Bombino",
+          "date_of_birth": "2006-07-10",
+          "age": 20,
+          "height": "6' 0\"",
+          "weight": "161 lbs",
+          "citizenship": "USA",
+          "preferred_foot": "Left"
+        },
+        "season": 2025,
+        "jersey_number": "27",
+        "position": "Defender",
+        "position_abbreviation": "D",
+        "is_active": true
+      },
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 193861,
+          "first_name": "Oscar",
+          "last_name": "Verhoeven",
+          "display_name": "Oscar Verhoeven",
+          "short_name": "O. Verhoeven",
+          "date_of_birth": "2006-05-31",
+          "age": 20,
+          "height": "6' 0\"",
+          "weight": "172 lbs",
+          "citizenship": "USA",
+          "preferred_foot": "Right"
+        },
+        "season": 2025,
+        "jersey_number": "33",
+        "position": "Defender",
+        "position_abbreviation": "D",
+        "is_active": true
+      },
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 29379,
+          "first_name": "Paddy",
+          "last_name": "McNair",
+          "display_name": "Paddy McNair",
+          "short_name": "P. McNair",
+          "date_of_birth": "1995-04-27",
+          "age": 31,
+          "height": "6' 0\"",
+          "weight": "159 lbs",
+          "citizenship": "Northern Ireland",
+          "preferred_foot": "Right"
+        },
+        "season": 2025,
+        "jersey_number": "17",
+        "position": "Defender",
+        "position_abbreviation": "D",
+        "is_active": true
+      },
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 193837,
+          "first_name": "William",
+          "last_name": "Kumado",
+          "display_name": "William Kumado",
+          "short_name": "W. Kumado",
+          "date_of_birth": "2002-10-16",
+          "age": 24,
+          "height": "5' 6\"",
+          "weight": "152 lbs",
+          "citizenship": "Ghana",
+          "preferred_foot": "Right"
+        },
+        "season": 2025,
+        "jersey_number": "2",
+        "position": "Defender",
+        "position_abbreviation": "D",
+        "is_active": true
+      },
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 193862,
+          "first_name": "Alejandro",
+          "last_name": "Alvarado Jr.",
+          "display_name": "Alejandro Alvarado Jr.",
+          "short_name": "A. Alvarado Jr.",
+          "date_of_birth": "2003-07-29",
+          "age": 23,
+          "height": "5' 8\"",
+          "weight": "148 lbs",
+          "citizenship": "USA",
+          "preferred_foot": "Right"
+        },
+        "season": 2025,
+        "jersey_number": "70",
+        "position": "Forward",
+        "position_abbreviation": "F",
+        "is_active": true
+      },
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 12097,
+          "first_name": "Alex",
+          "last_name": "Mighten",
+          "display_name": "Alex Mighten",
+          "short_name": "A. Mighten",
+          "date_of_birth": "2002-04-11",
+          "age": 24,
+          "height": "5' 8\"",
+          "weight": "152 lbs",
+          "citizenship": "England",
+          "preferred_foot": "Right"
+        },
+        "season": 2025,
+        "jersey_number": "77",
+        "position": "Forward",
+        "position_abbreviation": "F",
+        "is_active": true
+      },
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 193864,
+          "first_name": "Amahl",
+          "last_name": "Pellegrino",
+          "display_name": "Amahl Pellegrino",
+          "short_name": "A. Pellegrino",
+          "date_of_birth": "1990-06-18",
+          "age": 36,
+          "height": "6' 3\"",
+          "weight": "150 lbs",
+          "citizenship": "Tanzania",
+          "preferred_foot": "Right"
+        },
+        "season": 2025,
+        "jersey_number": "90",
+        "position": "Forward",
+        "position_abbreviation": "F",
+        "is_active": true
+      },
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 193860,
+          "first_name": "Anisse",
+          "last_name": "Saidi",
+          "display_name": "Anisse Saidi",
+          "short_name": "A. Saidi",
+          "date_of_birth": "2008-06-20",
+          "age": 18,
+          "height": "6' 1\"",
+          "weight": "148 lbs",
+          "citizenship": "Tunisia",
+          "preferred_foot": null
+        },
+        "season": 2025,
+        "jersey_number": "29",
+        "position": "Forward",
+        "position_abbreviation": "F",
+        "is_active": true
+      },
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 193853,
+          "first_name": "Corey",
+          "last_name": "Baird",
+          "display_name": "Corey Baird",
+          "short_name": "C Baird",
+          "date_of_birth": "1996-01-30",
+          "age": 30,
+          "height": "5' 10\"",
+          "weight": "161 lbs",
+          "citizenship": "USA",
+          "preferred_foot": null
+        },
+        "season": 2025,
+        "jersey_number": "21",
+        "position": "Forward",
+        "position_abbreviation": "F",
+        "is_active": true
+      },
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 3356,
+          "first_name": "Hirving",
+          "last_name": "Lozano",
+          "display_name": "Hirving Lozano",
+          "short_name": "H. Lozano",
+          "date_of_birth": "1995-07-30",
+          "age": 31,
+          "height": "5' 9\"",
+          "weight": "152 lbs",
+          "citizenship": "Mexico",
+          "preferred_foot": "Right"
+        },
+        "season": 2025,
+        "jersey_number": "11",
+        "position": "Forward",
+        "position_abbreviation": "F",
+        "is_active": true
+      },
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 6864,
+          "first_name": "Marcus",
+          "last_name": "Ingvartsen",
+          "display_name": "Marcus Ingvartsen",
+          "short_name": "M. Ingvartsen",
+          "date_of_birth": "1996-01-04",
+          "age": 30,
+          "height": "6' 1\"",
+          "weight": "172 lbs",
+          "citizenship": "Denmark",
+          "preferred_foot": "Left"
+        },
+        "season": 2025,
+        "jersey_number": "7",
+        "position": "Forward",
+        "position_abbreviation": "F",
+        "is_active": true
+      },
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 193843,
+          "first_name": "Tomás",
+          "last_name": "Ángel",
+          "display_name": "Tomás Ángel",
+          "short_name": "T Ángel",
+          "date_of_birth": "2003-02-20",
+          "age": 23,
+          "height": "5' 9\"",
+          "weight": "148 lbs",
+          "citizenship": "Colombia",
+          "preferred_foot": null
+        },
+        "season": 2025,
+        "jersey_number": "9",
+        "position": "Forward",
+        "position_abbreviation": "F",
+        "is_active": true
+      },
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 193836,
+          "first_name": "CJ",
+          "last_name": "dos Santos",
+          "display_name": "CJ dos Santos",
+          "short_name": "C. dos Santos",
+          "date_of_birth": "2000-08-24",
+          "age": 26,
+          "height": "6' 3\"",
+          "weight": "168 lbs",
+          "citizenship": "Cape Verde Islands",
+          "preferred_foot": "Right"
+        },
+        "season": 2025,
+        "jersey_number": "1",
+        "position": "Goalkeeper",
+        "position_abbreviation": "G",
+        "is_active": true
+      },
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 193850,
+          "first_name": "Duran",
+          "last_name": "Ferree",
+          "display_name": "Duran Ferree",
+          "short_name": "D. Ferree",
+          "date_of_birth": "2006-09-28",
+          "age": 20,
+          "height": "6' 2\"",
+          "weight": "172 lbs",
+          "citizenship": "USA",
+          "preferred_foot": "Right"
+        },
+        "season": 2025,
+        "jersey_number": "18",
+        "position": "Goalkeeper",
+        "position_abbreviation": "G",
+        "is_active": true
+      },
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 193846,
+          "first_name": "Pablo",
+          "last_name": "Sisniega",
+          "display_name": "Pablo Sisniega",
+          "short_name": "P. Sisniega",
+          "date_of_birth": "1995-07-07",
+          "age": 31,
+          "height": "6' 3\"",
+          "weight": "174 lbs",
+          "citizenship": "Mexico",
+          "preferred_foot": "Right"
+        },
+        "season": 2025,
+        "jersey_number": "13",
+        "position": "Goalkeeper",
+        "position_abbreviation": "G",
+        "is_active": true
+      },
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 9047,
+          "first_name": "Anders",
+          "last_name": "Dreyer",
+          "display_name": "Anders Dreyer",
+          "short_name": "A. Dreyer",
+          "date_of_birth": "1998-05-02",
+          "age": 28,
+          "height": "5' 9\"",
+          "weight": "150 lbs",
+          "citizenship": "Denmark",
+          "preferred_foot": "Left"
+        },
+        "season": 2025,
+        "jersey_number": "10",
+        "position": "Midfielder",
+        "position_abbreviation": "M",
+        "is_active": true
+      },
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 193852,
+          "first_name": "Aníbal",
+          "last_name": "Godoy",
+          "display_name": "Aníbal Godoy",
+          "short_name": "A. Godoy",
+          "date_of_birth": "1990-02-10",
+          "age": 36,
+          "height": "6' 0\"",
+          "weight": "163 lbs",
+          "citizenship": "Panama",
+          "preferred_foot": "Left"
+        },
+        "season": 2025,
+        "jersey_number": "20",
+        "position": "Midfielder",
+        "position_abbreviation": "M",
+        "is_active": true
+      },
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 193851,
+          "first_name": "David",
+          "last_name": "Vazquez",
+          "display_name": "David Vazquez",
+          "short_name": "D. Vazquez",
+          "date_of_birth": "2006-02-22",
+          "age": 20,
+          "height": "5' 9\"",
+          "weight": null,
+          "citizenship": "USA",
+          "preferred_foot": "Left"
+        },
+        "season": 2025,
+        "jersey_number": "19",
+        "position": "Midfielder",
+        "position_abbreviation": "M",
+        "is_active": true
+      },
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 193856,
+          "first_name": "Emmanuel",
+          "last_name": "Boateng",
+          "display_name": "Emmanuel Boateng",
+          "short_name": "E. Boateng",
+          "date_of_birth": "1994-01-17",
+          "age": 32,
+          "height": "5' 6\"",
+          "weight": "150 lbs",
+          "citizenship": "Ghana",
+          "preferred_foot": "Right"
+        },
+        "season": 2025,
+        "jersey_number": "24",
+        "position": "Midfielder",
+        "position_abbreviation": "M",
+        "is_active": true
+      },
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 193840,
+          "first_name": "Jeppe",
+          "last_name": "Tverskov",
+          "display_name": "Jeppe Tverskov",
+          "short_name": "J. Tverskov",
+          "date_of_birth": "1993-03-12",
+          "age": 33,
+          "height": "6' 1\"",
+          "weight": "183 lbs",
+          "citizenship": "Denmark",
+          "preferred_foot": "Right"
+        },
+        "season": 2025,
+        "jersey_number": "6",
+        "position": "Midfielder",
+        "position_abbreviation": "M",
+        "is_active": true
+      },
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 3365,
+          "first_name": "Luca",
+          "last_name": "de la Torre",
+          "display_name": "Luca de la Torre",
+          "short_name": "L. de la Torre",
+          "date_of_birth": "1998-05-23",
+          "age": 28,
+          "height": "5' 10\"",
+          "weight": "139 lbs",
+          "citizenship": "USA",
+          "preferred_foot": "Right"
+        },
+        "season": 2025,
+        "jersey_number": "14",
+        "position": "Midfielder",
+        "position_abbreviation": "M",
+        "is_active": true
+      },
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 193858,
+          "first_name": "Manu",
+          "last_name": "Duah",
+          "display_name": "Manu Duah",
+          "short_name": "M. Duah",
+          "date_of_birth": "2005-06-05",
+          "age": 21,
+          "height": "6' 4\"",
+          "weight": "179 lbs",
+          "citizenship": "Ghana",
+          "preferred_foot": "Right"
+        },
+        "season": 2025,
+        "jersey_number": "26",
+        "position": "Midfielder",
+        "position_abbreviation": "M",
+        "is_active": true
+      },
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 193842,
+          "first_name": "Onni",
+          "last_name": "Valakari",
+          "display_name": "Onni Valakari",
+          "short_name": "O. Valakari",
+          "date_of_birth": "1999-08-18",
+          "age": 27,
+          "height": "6' 2\"",
+          "weight": "168 lbs",
+          "citizenship": "Finland",
+          "preferred_foot": "Left"
+        },
+        "season": 2025,
+        "jersey_number": "8",
+        "position": "Midfielder",
+        "position_abbreviation": "M",
+        "is_active": true
+      },
+      {
+        "team_id": 497077,
+        "player": {
+          "id": 193848,
+          "first_name": "Pedro",
+          "last_name": "Soma",
+          "display_name": "Pedro Soma",
+          "short_name": "P. Soma",
+          "date_of_birth": "2006-06-30",
+          "age": 20,
+          "height": "5' 10\"",
+          "weight": "170 lbs",
+          "citizenship": "USA",
+          "preferred_foot": "Both"
+        },
+        "season": 2025,
+        "jersey_number": "15",
+        "position": "Midfielder",
+        "position_abbreviation": "M",
+        "is_active": true
+      }
+    ]
+  }
+}

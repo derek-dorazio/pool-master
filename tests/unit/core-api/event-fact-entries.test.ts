@@ -5,6 +5,10 @@
  */
 import { expect } from '@jest/globals';
 import type { EventNameShape, HandEntryState, SportEvent } from '@poolmaster/shared/domain';
+import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
+import { RecordingDomainEvents } from '../../support/recording-domain-events';
+import { calledVia, viaAdmin, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { AdminOverrideFact, AdminOverrideKind, EventGrouping, EventNameSetBy, ProviderSyncKind, SlotKind } from '@poolmaster/shared/domain';
 import { eventOwnFacts } from '../../support/in-memory-sport-events';
 
@@ -18,18 +22,23 @@ const FEED_NAMED: EventNameShape = { handEntry: SYNCED, eventGrouping: EventGrou
 function setup(shape: EventNameShape | null = FEED_NAMED, venue: string | null = 'Royal Troon') {
   const event = { id: EVENT_ID, name: 'The Open', venue: venue ?? undefined } as SportEvent;
   const writes: unknown[] = [];
+  const writtenJobs: BackgroundJobType[][] = [];
+  const domainEvents = new RecordingDomainEvents();
   const sportEvents = {
     findById: async (id: string) => (id === EVENT_ID ? event : null),
     findNameShape: async (id: string) => (id === EVENT_ID ? shape : null),
-    writeFacts: async (write: { sportEventId: string; values: { name?: string; venue?: string | null; location?: string | null }; enterableFacts: { source: unknown } }) => {
+    writeFacts: async (write: { sportEventId: string; values: { name?: string; venue?: string | null; location?: string | null }; enterableFacts: { source: unknown }; jobs: readonly BackgroundJobRequest[] }) => {
       writes.push([write.sportEventId, write.values, write.enterableFacts.source]);
+      writtenJobs.push(write.jobs.map((job) => job.type));
       if (write.values.name !== undefined) event.name = write.values.name;
       if (write.values.venue !== undefined) event.venue = write.values.venue ?? undefined;
       if (write.values.location !== undefined) event.location = write.values.location ?? undefined;
     },
   };
-  const { eventFacts, opened } = eventOwnFacts(sportEvents);
-  return { event, eventFacts, opened, writes };
+  const own = eventOwnFacts(sportEvents, domainEvents);
+  // A root admin's event edit enters them in the app (#3152); a feed's sync writes its own.
+  const eventFacts = calledVia(own.eventFacts, viaAdmin(), { writeFedFacts: viaJobHandler });
+  return { event, eventFacts, opened: own.opened, writes, writtenJobs, domainEvents };
 }
 
 describe('a root admin\'s entry of an event\'s own name and venue (#3285)', () => {
@@ -43,6 +52,20 @@ describe('a root admin\'s entry of an event\'s own name and venue (#3285)', () =
       { fact: AdminOverrideFact.EVENT_NAME, kind: AdminOverrideKind.CORRECTION, subjectId: EVENT_ID, note: ADMIN.note },
       { fact: AdminOverrideFact.EVENT_VENUE, kind: AdminOverrideKind.CORRECTION, subjectId: EVENT_ID, note: ADMIN.note },
     ]);
+  });
+
+  it('says the event\'s details changed with each write that changes one, an admin\'s or a feed\'s, which clears the event pages once it commits, and says nothing for a write with no value (#3884)', async () => {
+    const { eventFacts, writtenJobs, domainEvents } = setup();
+
+    await eventFacts.enter(EVENT_ID, { name: 'The 153rd Open' }, ADMIN, ALONE);
+    await eventFacts.writeFedFacts(EVENT_ID, { venue: 'Royal Portrush' }, { source: { kind: 'FEED', providerCode: 'BALLDONTLIE' }, at: new Date(), overrideEffects: [] });
+    await eventFacts.writeFedFacts(EVENT_ID, {}, { source: { kind: 'FEED', providerCode: 'BALLDONTLIE' }, at: new Date(), overrideEffects: [] });
+
+    expect(domainEvents.collected).toEqual([
+      { type: DomainEventType.SPORT_EVENT_DETAILS_CHANGED, sportEventId: EVENT_ID },
+      { type: DomainEventType.SPORT_EVENT_DETAILS_CHANGED, sportEventId: EVENT_ID },
+    ]);
+    expect(writtenJobs).toEqual([[BackgroundJobType.CLEAR_EVENT_PAGES], [BackgroundJobType.CLEAR_EVENT_PAGES], []]);
   });
 
   it('fills an event the feed gives no venue as a fill, not a correction', async () => {

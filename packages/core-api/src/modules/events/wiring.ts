@@ -10,6 +10,8 @@ import { systemClock, type Clock } from '../../core/clock';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import { AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { RootAdminKickoffEntry } from './root-admin-kickoff-entry';
+import { WeekPollFillService } from './week-poll-fill-service';
+import { SeasonSlotDatesService } from './season-slot-dates-service';
 import { SeasonSlotStartService } from './season-slot-start-service';
 import { GameStatusEntry } from './game-status-entry';
 import { RoundCallOffEntry } from './round-call-off-entry';
@@ -51,7 +53,6 @@ import { SettledSlotCorrections } from '../scoring-families/settled-slot-correct
 import { BracketSeatService } from './bracket-seat-service';
 import type { SportEventTierService } from './sport-event-tier-service';
 import { PlayerTierSetService } from './player-tier-set-service';
-import type { CdnInvalidator } from '../../core/cdn-invalidator';
 import type {
   BackgroundJobRepository,
   BracketSeatRepository,
@@ -73,6 +74,7 @@ import type {
   PlayerRatingRepository,
   PlayerTierSetRepository,
   PollRankReader,
+  PollRankWriter,
   ProviderRemapRepository,
   ProviderSyncFindingRepository,
   SlotStatusRepository,
@@ -118,6 +120,7 @@ export interface EventPorts {
   readonly playerRatings: PlayerRatingRepository;
   readonly playerTierSets: PlayerTierSetRepository;
   readonly pollRanks: PollRankReader;
+  readonly pollRankWriter: PollRankWriter;
   readonly providerRemap: ProviderRemapRepository;
   readonly providerSyncFindings: ProviderSyncFindingRepository;
   readonly slotStatuses: SlotStatusRepository;
@@ -270,6 +273,8 @@ export interface SportEventServices {
   kickoffEntries: RootAdminKickoffEntry;
   /** A Season slot's start, entered where its feed sends none and no Game can carry one (#3498). */
   seasonSlotStarts: SeasonSlotStartService;
+  /** A root admin's poll for a week whose feed sent none (#3898). */
+  weekPollFills: WeekPollFillService;
   /** A root admin's status for one single game: calling it off, on a test event or as a correction over the feed on a synced one (#3284). */
   gameStatusEntries: GameStatusEntry;
   /** A root admin's call-off of one round, through its scoring family's owner, on a test event or as corrections over the feed on a synced one (#3700). */
@@ -389,7 +394,7 @@ export function createSportEventParticipantService(
  * app's own, so they run on the same instance as every other transition, with its follow-ups.
  */
 export function createSportEventServices(
-  ports: Pick<EventPorts, 'adminOverrides' | 'bracketSeats' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestEntryRoundMatchPredictions' | 'contests' | 'emailMessages' | 'fieldGames' | 'gamePlayerStats' | 'participantProviderMappings' | 'participants' | 'platformLockProfiles' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'platformTierProfiles' | 'playerRatings' | 'pollRanks' | 'providerRemap' | 'providerSyncFindings' | 'slotStatuses' | 'slotTiebreakers' | 'sportEventContests' | 'scopeLocks' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sports'>,
+  ports: Pick<EventPorts, 'adminOverrides' | 'bracketSeats' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestEntryRoundMatchPredictions' | 'contests' | 'emailMessages' | 'fieldGames' | 'gamePlayerStats' | 'participantProviderMappings' | 'participants' | 'platformLockProfiles' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'platformTierProfiles' | 'playerRatings' | 'pollRankWriter' | 'pollRanks' | 'providerRemap' | 'providerSyncFindings' | 'slotStatuses' | 'slotTiebreakers' | 'sportEventContests' | 'scopeLocks' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sports'>,
   logger: FastifyBaseLogger | undefined,
   /** The app's one tier service (#3004): contests, selections and the event admin read tiers through it. */
   tiers: SportEventTierService,
@@ -397,7 +402,7 @@ export function createSportEventServices(
   /** What follows each results, field or game write (#1946): the app's one map, built in index.ts. */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll' | 'collectResults'>,
   /** Where an event's bracket seat findings are raised (#2182): the app's one findings service. */
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveCompetitionValuesExceptOfProvider' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides' | 'raiseOfProvider' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfProvider' | 'resolveOfEventValuesOfProvider' | 'checkEvent' | 'resolveOfEventAndMatch'>,
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveCompetitionValuesExceptOfProvider' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides' | 'raiseOfProvider' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfProvider' | 'resolveOfEventValuesOfProvider' | 'checkEvent' | 'resolveOfEventAndMatch' | 'resolveOfSeasonSlot'>,
   /** EMAIL_CONFIG as it stands: how long a feed's next move of an event waits to tell members again (#1735). */
   readEmailConfig: () => Pick<EmailConfig, 'rescheduleNoticeGapHours'>,
   /**
@@ -432,8 +437,6 @@ export function createSportEventServices(
   routeUnitOfWork: UnitOfWork,
   /** The app's one lock-time service: what a sport league's new lock profile moves (#3080). */
   lockTimes: Pick<LockTimeService, 'lockProfileChange'>,
-  /** The app's one CDN invalidator: a new edition clears the public event pages . */
-  cdn: CdnInvalidator,
 ): SportEventServices {
   const sports = ports.sports;
   const sportLeagues = ports.sportLeagues;
@@ -455,11 +458,13 @@ export function createSportEventServices(
     logger,
   });
   const overrideEntries = new AdminOverrideEntries({ overrides: ports.adminOverrides, scopeLocks: ports.scopeLocks });
-  const eventFacts = new EventFactEntries({ sportEvents: events, overrides: ports.adminOverrides, entries: overrideEntries, now: systemClock });
+  const eventFacts = new EventFactEntries({ sportEvents: events, overrides: ports.adminOverrides, entries: overrideEntries, domainEvents, now: systemClock });
   const sportEventService = new SportEventService({
     now: systemClock,
     scopeLocks: ports.scopeLocks,
     eventFacts,
+    // The sync's one writer of slot dates (#3884), as the derivations' dates step is.
+    slotDates: new SeasonSlotDatesService({ seasons: ports.sportLeagueSeasons, domainEvents, overrides: ports.adminOverrides, findings, now: systemClock, ...(logger !== undefined && { logger }) }),
     overrides: ports.adminOverrides,
     findings,
     sportEvents: events,
@@ -476,7 +481,6 @@ export function createSportEventServices(
     lifecycle,
     contests: ports.contests,
     rescheduleNotices: new RescheduleNoticeGap({ messages: ports.emailMessages, readConfig: readEmailConfig, now: systemClock }),
-    cdn,
     domainEvents,
     logger,
   });
@@ -615,6 +619,20 @@ export function createSportEventServices(
       overrides: ports.adminOverrides,
       entries: overrideEntries,
       scopeLocks: ports.scopeLocks,
+      derivations,
+      domainEvents,
+      now: systemClock,
+      logger,
+    }),
+    weekPollFills: new WeekPollFillService({
+      seasons: ports.sportLeagueSeasons,
+      polls: ports.pollRanks,
+      writer: ports.pollRankWriter,
+      participants: ports.participants,
+      sportEvents: events,
+      overrides: ports.adminOverrides,
+      entries: overrideEntries,
+      findings,
       derivations,
       now: systemClock,
       logger,

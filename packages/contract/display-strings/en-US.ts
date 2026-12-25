@@ -459,6 +459,7 @@ export const enUS = {
       EVENT_VENUE: 'Venue',
       EVENT_LOCATION: 'Location',
       GAME_STATUS: 'Game status',
+      WEEK_POLL: 'Week\'s poll',
     },
     AdminOverrideSubject: {
       GAME: 'Game',
@@ -692,6 +693,7 @@ export const enUS = {
     SyncSwitchOverrideOutcome: {
       FILL_GIVES_WAY_TO_FULL_FEED_VALUE: 'Replaced when the new provider sends a full value',
       CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE: 'Kept; a differing value from the new provider is held out for you',
+      FILL_HELD_OVER_DIFFERING_FEED_VALUE: 'Kept; a differing value from the new provider is raised for you and never written',
     },
     SyncSwitchNewProviderValue: {
       AGREES: 'Same as yours',
@@ -1180,6 +1182,7 @@ export const enUS = {
       CONTEST_STANDINGS_MOMENT: 'Live standings email',
       SPORT_EVENT_STILL_DRAFT_EMAILS: 'Event still in draft emails',
       MOVE_ENDED_PLANS_TO_FREE: 'Ended previews moved to Free',
+      CLEAR_EVENT_PAGES: 'Event pages cleared at the CDN',
     },
     BackgroundJobKind: {
       SYNC: 'Sync',
@@ -1868,6 +1871,13 @@ export const enUS = {
     USER_NOT_FOUND: 'User not found.',
     USER_READ_FORBIDDEN: 'You may only read your own account.',
     USER_WRITE_FORBIDDEN: 'You may only change your own account.',
+    WEEK_POLL_INCOMPLETE: 'Rank every team the poll ranks.',
+    WEEK_POLL_NOT_SCHEDULED: 'This week is under way, finished or cancelled.',
+    WEEK_POLL_NOT_SENT: 'This league takes no weekly poll.',
+    WEEK_POLL_RANK_OUT_OF_RANGE: 'A rank is outside the poll.',
+    WEEK_POLL_STORED: 'This week already has its poll.',
+    WEEK_POLL_TEAM_NOT_IN_LEAGUE: 'A team in the poll is not in this league.',
+    WEEK_POLL_TEAM_TWICE: 'A team is ranked twice.',
     WRITE_OUTSIDE_UNIT_OF_WORK: 'Something went wrong. Please try again.',
   },
   /**

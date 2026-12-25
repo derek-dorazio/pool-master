@@ -15,6 +15,8 @@ export function pollRanksOf(polls: readonly SeasonSlotPoll[] = [], counts: Reado
     findUnfinishedRankedContests: async () => [],
     findForEvents: async () => [...polls],
     findPolledSeasonSlotIds: async (ids) => new Set(polls.map((poll) => poll.seasonSlotId).filter((id) => ids.includes(id))),
+    findWeekPolls: async () => new Map(),
+    findRankedWeeksPastRemoval: async () => new Set(),
   };
 }
 
@@ -23,6 +25,6 @@ export const NO_POLLS: PollRankReader = pollRanksOf();
 
 /** A league events sync's polls for a league whose feed sends none (#2165): nothing read, nothing written. */
 export const NO_WEEK_POLLS = {
-  read: async (): Promise<WeekPollRead> => ({ pollRankCount: null, ask: [], notWaitingSeasonSlotIds: [], answers: [] }),
+  read: async (_sportLeagueId: string, _provider: unknown, season: { id: string }): Promise<WeekPollRead> => ({ sportLeagueSeasonId: season.id, pollRankCount: null, ask: [], notWaitingSeasonSlotIds: [], answers: [] }),
   write: async () => ({ rows: [] }),
 };

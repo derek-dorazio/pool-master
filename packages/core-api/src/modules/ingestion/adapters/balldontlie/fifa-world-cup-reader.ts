@@ -2,16 +2,17 @@
  * The BALLDONTLIE FIFA World Cup reads behind the adapter (#1496, 10h.3a): an edition's matches as
  * one slate under its season id, from which the sync makes the group matchdays' events and the
  * knockout's (#2971), the edition's teams as a slot event's field, the current edition's teams,
- * and an edition's group standings as its seeds. Every match is read by its
+ * an edition's group standings as its seeds, and an edition's squads as the league's roster (#3878). Every match is read by its
  * Season slots' codes through `WORLD_CUP_MATCHES_ENDPOINT`, never by an event id.
  * The matches endpoint needs the GOAT tier; the standings endpoint the ALL-STAR tier; the teams
  * endpoint names no paid tier.
  */
 
 import type { ProviderDateSpan, Sport } from '@poolmaster/shared/domain';
-import type { ProviderParticipant, ProviderPlayoffSeed, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { ProviderParticipant, ProviderPlayoffSeed, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
-import { fifaMatchListSchema, fifaStandingListSchema, fifaTeamListSchema, type FifaMatch } from './fifa-world-cup-contract';
+import { fifaMatchListSchema, fifaRosterListSchema, fifaStandingListSchema, fifaTeamListSchema, type FifaMatch } from './fifa-world-cup-contract';
+import { readRoster } from './roster-read';
 import {
   toWorldCupGamesEvent,
   toWorldCupPlayoffSeeds,
@@ -25,6 +26,7 @@ export interface TournamentLeaguePaths {
   readonly games: string;
   readonly teams: string;
   readonly standings: string;
+  readonly rosters: string;
 }
 
 export class WorldCupReader {
@@ -54,6 +56,25 @@ export class WorldCupReader {
       participants: teams.data.map((team) => toWorldCupTeamParticipant(this.sport, team, this.paths.teams)),
       games: toWorldCupScheduledGames(matches),
     };
+  }
+
+  /**
+   * An edition's squads as the league's roster (#3878): every entry, each with the nation the player
+   * plays for and their position code, through the one roster mapping. Named by its season, the
+   * edition the roster sync asks for; with none, the endpoint's own current edition. A player's
+   * nation is named from the edition's teams list.
+   */
+  async roster(season: number | undefined): Promise<ProviderRosterPlayer[]> {
+    const editions = season === undefined ? {} : { 'seasons[]': [season] };
+    const teams = await this.client.get(this.paths.teams, editions, fifaTeamListSchema);
+    const names = new Map(teams.data.flatMap((team) => (team.id === undefined ? [] : [[team.id, team.name] as const])));
+    return readRoster(this.client, this.paths.rosters, editions, fifaRosterListSchema, (entry) => ({
+      id: entry.player?.id,
+      firstName: entry.player?.name,
+      lastName: undefined,
+      positionCode: entry.position ?? undefined,
+      team: entry.team_id === undefined ? undefined : { id: entry.team_id, name: names.get(entry.team_id) },
+    }));
   }
 
   /** The current edition's teams. */

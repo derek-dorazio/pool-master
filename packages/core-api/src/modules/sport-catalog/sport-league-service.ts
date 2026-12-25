@@ -59,7 +59,7 @@ import {
   onlyOne,
   CLUTCH_CARD_PROFILE_COLUMNS,
   changeTakesClutchCardAway,
-  CLUTCH_CARD_STATS_SYNC,
+  CLUTCH_CARD_SYNCS,
   type LockProfileChangeConsequence,
   type StartWithPrecision,
 } from '@poolmaster/shared/domain';
@@ -117,7 +117,7 @@ export function sportContestTypesOf(sportLeagues: readonly SportLeagueSummary[])
 /** A provider league with its provider, as far as choosing a sport league's sync needs them. */
 export interface SyncProviderLeagueCandidate {
   provider: Pick<ProviderSettings, 'id' | 'code' | 'name' | 'isEnabled' | 'hasPlayerStats'>;
-  league: Pick<ProviderLeagueSettings, 'id' | 'name' | 'sport' | 'isEnabled' | 'code'>;
+  league: Pick<ProviderLeagueSettings, 'id' | 'name' | 'sport' | 'isEnabled' | 'code' | 'listsPlayers'>;
 }
 
 /**
@@ -256,12 +256,12 @@ function strandedText(change: Pick<SyncProviderChange, 'strandedRankedContests' 
 }
 
 /**
- * Whether a change may write the sync a Clutch Card reads its player stats from (#3536): it names
- * that sync, or names none (every sync the provider league offers), or turns the events sync off,
+ * Whether a change may write a sync a Clutch Card reads (#3536, #3878: its player stats or its
+ * roster): it names one, or names none (every sync the provider league offers), or turns the events sync off,
  * which turns every sync off. Read before the change is worked out, to hold the league first.
  */
-function mayWriteClutchCardStats(request: SyncProviderChangeRequest): boolean {
-  if (request.syncKinds === undefined || request.syncKinds.includes(CLUTCH_CARD_STATS_SYNC)) return true;
+function mayWriteClutchCardSyncs(request: SyncProviderChangeRequest): boolean {
+  if (request.syncKinds === undefined || request.syncKinds.some((kind) => CLUTCH_CARD_SYNCS.includes(kind))) return true;
   return request.providerLeagueId === null && request.syncKinds.includes(ProviderSyncKind.EVENTS);
 }
 
@@ -466,7 +466,7 @@ export class SportLeagueService {
     // made on it while the change takes away the player stats one needs, and the new provider's
     // player stats are not turned off meanwhile. The provider first (`architecture-rules.md` §5).
     let held = NO_UNFINISHED;
-    if (mayWriteClutchCardStats(request)) {
+    if (mayWriteClutchCardSyncs(request)) {
       if (request.providerLeagueId !== null) await this.deps.clutchCards.holdStatsProviderOf(request.providerLeagueId);
       held = await this.deps.clutchCards.holdUnfinishedPlayerPickContests(sportLeagueId);
     }
@@ -513,8 +513,9 @@ export class SportLeagueService {
    *   open, since without the re-map the new provider's first roster sync would make a second
    *   Participant of every player; and a switch of the events sync may not leave a ranked pick'em
    *   not yet final waiting for a poll that never comes (#2567). Turning a sync on or off is no switch;
-   * - whether it takes the Clutch Card away while one is not yet final (#3536): a change of the box
-   *   scores sync, a switch or a turn-off alike, to a provider that sends no player stats or none.
+   * - whether it takes the Clutch Card away while one is not yet final (#3536, #3878): a change of the
+   *   box scores sync to a provider that sends no player stats, or of the roster sync to a provider
+   *   league that lists no players, a switch or a turn-off alike.
    *   `unfinishedPlayerPicks` reads the league's unfinished player-pick contests, held by a change
    *   that writes and read plainly by a preview;
    * - the standing admin overrides of the facts the switching syncs write, and what the first sync
@@ -530,11 +531,11 @@ export class SportLeagueService {
     const kindOrder = Object.values(ProviderSyncKind);
     const asked = request.syncKinds === undefined ? null : kindOrder.filter((kind) => request.syncKinds?.includes(kind));
     let syncKinds: ProviderSyncKind[];
-    let provider: SyncProviderLeagueCandidate['provider'] | null = null;
+    let candidate: SyncProviderLeagueCandidate | null = null;
     if (providerLeagueId === null) {
       syncKinds = asked === null || asked.includes(ProviderSyncKind.EVENTS) ? kindOrder : asked;
     } else {
-      provider = (await this.assertEventSyncFits(sportLeague, providerLeagueId)).provider;
+      candidate = await this.assertEventSyncFits(sportLeague, providerLeagueId);
       const offered = syncKindsOffered(await this.deps.sportLeagues.findSyncKindOffer(sportLeague.id, providerLeagueId));
       const notOffered = (asked ?? []).filter((kind) => !offered.includes(kind));
       if (notOffered.length > 0) {
@@ -567,7 +568,7 @@ export class SportLeagueService {
       adminOverrideId: override.id,
       fact: override.fact,
       named: override.named,
-      outcome: syncSwitchOutcomeOf(override.kind),
+      outcome: syncSwitchOutcomeOf(override.kind, override.fact),
       newProviderValue: newProviderValueOf(override.id),
     }));
     // A provider's warnings are the league's, not one provider league's: they close once a provider league
@@ -578,8 +579,10 @@ export class SportLeagueService {
       const now = syncProviderOf(sportLeague, kind);
       return now === null || leaguesReadAfter.has(now.providerLeagueId) ? [] : [[now.providerRowId, providerRowOf(now)] as const];
     })).values()];
-    const takesClutchCardAway = syncKinds.includes(CLUTCH_CARD_STATS_SYNC)
-      && changeTakesClutchCardAway(sportLeague, { statsProvider: provider === null ? null : { hasPlayerStats: provider.hasPlayerStats } });
+    // The mapping the changed syncs read after: the chosen provider league's, or none.
+    const mappingAfter = candidate === null ? null : { providerHasPlayerStats: candidate.provider.hasPlayerStats, providerLeagueListsPlayers: candidate.league.listsPlayers };
+    const clutchCardSyncs = syncKinds.filter((kind) => CLUTCH_CARD_SYNCS.includes(kind)).map((syncKind) => ({ syncKind, mapping: mappingAfter }));
+    const takesClutchCardAway = clutchCardSyncs.length > 0 && changeTakesClutchCardAway(sportLeague, { syncs: clutchCardSyncs });
     const strandedClutchCards = takesClutchCardAway ? await unfinishedPlayerPicks() : NO_UNFINISHED;
     const base = { syncKinds, switching, covered, uncovered, openErrorFindings, overrides, providersLeft, strandedClutchCards };
     if (providerLeagueId === null || switching.length === 0) {

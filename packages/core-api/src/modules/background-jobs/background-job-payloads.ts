@@ -48,6 +48,7 @@ import { CommissionerNoticeJobPayloadSchema, CommissionerNoticesJobPayloadSchema
 import { ContestLiveStandingsJobPayloadSchema, ContestStandingsMomentJobPayloadSchema, SportEventLiveStandingsJobPayloadSchema } from '../notifications/live-standings-job-requests';
 import { SportEventStillDraftEmailsJobPayloadSchema } from '../notifications/draft-event-notices-job';
 import { MoveEndedPlansToFreeJobPayloadSchema } from '../plans/move-ended-plans-job';
+import { ClearEventPagesJobPayloadSchema } from '../event-pages/clear-event-pages-job';
 import { DrawSweepstakesJobPayloadSchema } from '../selections/sweepstakes-draw-job';
 import { CheckProviderFindingsJobPayloadSchema } from '../ingestion/findings/provider-findings-job';
 
@@ -106,6 +107,7 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.CONTEST_STANDINGS_MOMENT]: ContestStandingsMomentJobPayloadSchema,
   [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: SportEventStillDraftEmailsJobPayloadSchema,
   [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: MoveEndedPlansToFreeJobPayloadSchema,
+  [BackgroundJobType.CLEAR_EVENT_PAGES]: ClearEventPagesJobPayloadSchema,
 } as const satisfies Record<BackgroundJobType, z.ZodType>;
 
 /**
@@ -199,6 +201,8 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: ({ sportEventId }) => ({ sportEventId }),
   // Every league whose preview has ended, whatever it plays, so the job names none.
   [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: () => ({}),
+  // Every page, whichever league's event changed, so the job names none.
+  [BackgroundJobType.CLEAR_EVENT_PAGES]: () => ({}),
 };
 
 /**
@@ -316,6 +320,7 @@ const BACKGROUND_JOB_SUBJECTS: {
   [BackgroundJobType.CONTEST_STANDINGS_MOMENT]: null,
   [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: null,
   [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: null,
+  [BackgroundJobType.CLEAR_EVENT_PAGES]: null,
 };
 
 /**

@@ -58,7 +58,7 @@ function sportLeague(overrides: Partial<SportLeague> = {}): SportLeague {
 }
 
 /** A provider league the test's providers list: its id, its sport and whether it and its provider are on. */
-interface TestProviderLeague { id: string; code: string; sport: Sport; isEnabled?: boolean; providerEnabled?: boolean; hasPlayerStats?: boolean }
+interface TestProviderLeague { id: string; code: string; sport: Sport; isEnabled?: boolean; providerEnabled?: boolean; hasPlayerStats?: boolean; listsPlayers?: boolean }
 
 /**
  * The providers for the test: the provider leagues their rows list, and which provider leagues the
@@ -67,7 +67,7 @@ interface TestProviderLeague { id: string; code: string; sport: Sport; isEnabled
 function registeredProviders(readLeagues: Partial<Record<ProviderCode, readonly string[]>>, leagues: TestProviderLeague[] = []): SportDataProviderLookup {
   const withProvider = (league: TestProviderLeague) => ({
     provider: { id: 'provider-balldontlie', code: ProviderCode.BALLDONTLIE, name: 'BALLDONTLIE', isEnabled: league.providerEnabled ?? true, hasPlayerStats: league.hasPlayerStats ?? false },
-    league: { id: league.id, name: league.code.toUpperCase(), code: league.code, sport: league.sport, isEnabled: league.isEnabled ?? true },
+    league: { id: league.id, name: league.code.toUpperCase(), code: league.code, sport: league.sport, isEnabled: league.isEnabled ?? true, listsPlayers: league.listsPlayers ?? true },
   });
   const findLeague = (providerLeagueId: string) => {
     const league = leagues.find((candidate) => candidate.id === providerLeagueId);
@@ -83,7 +83,7 @@ function registeredProviders(readLeagues: Partial<Record<ProviderCode, readonly 
 /** A league mapped to BALLDONTLIE's PGA TOUR and syncing from it. */
 const SYNCED_TO_PGA = {
   id: 'mapping-pga', providerLeagueId: 'pl-pga', providerLeagueCode: 'pga', providerLeagueName: 'PGA TOUR',
-  providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerIsEnabled: true, providerHasPlayerStats: false, providerSyncStart: ProviderSyncStart.SCHEDULED, providerLeagueStatCorrectionHours: 72,
+  providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerIsEnabled: true, providerHasPlayerStats: false, providerLeagueListsPlayers: false, providerSyncStart: ProviderSyncStart.SCHEDULED, providerLeagueStatCorrectionHours: 72,
 };
 
 function participant(id: string, name: string): Participant {
@@ -339,7 +339,10 @@ describe('SportLeagueService — a running Clutch Card keeps the profiles it nee
     platformScoringProfileId: 'scoring-profile-1',
     platformRatingProfileId: 'rating-standard',
     playerPlatformTierProfileId: 'clutch-card-stars',
-    syncProviders: [{ syncKind: ProviderSyncKind.BOX_SCORES, mapping: { ...SYNCED_TO_PGA, providerHasPlayerStats: true } }],
+    syncProviders: [
+      { syncKind: ProviderSyncKind.ROSTER, mapping: { ...SYNCED_TO_PGA, providerLeagueListsPlayers: true } },
+      { syncKind: ProviderSyncKind.BOX_SCORES, mapping: { ...SYNCED_TO_PGA, providerHasPlayerStats: true } },
+    ],
   });
   const byRating = { id: 'clutch-card-stars', name: '6 tiers of 5, by rating', sources: [FieldOrderBasis.RATING] };
   const running = unfinishedOf([{ id: 'contest-clutch', name: 'Masters Clutch Card' }]);
@@ -678,6 +681,7 @@ describe('SportLeagueService — event sync', () => {
     const statsLeagues: TestProviderLeague[] = [
       { id: 'pl-pga-stats', code: 'pga', sport: Sport.GOLF, hasPlayerStats: true },
       { id: 'pl-pga-plain', code: 'pga', sport: Sport.GOLF, hasPlayerStats: false },
+      { id: 'pl-pga-unlisted', code: 'pga', sport: Sport.GOLF, hasPlayerStats: true, listsPlayers: false },
     ];
     const statsProviders = registeredProviders({ [ProviderCode.BALLDONTLIE]: ['pga'] }, statsLeagues);
     /** A league offering the Clutch Card: every sync from a provider sending player stats, and all three profiles named. */
@@ -685,10 +689,10 @@ describe('SportLeagueService — event sync', () => {
       platformScoringProfileId: 'scoring-profile-1',
       platformRatingProfileId: 'rating-standard',
       playerPlatformTierProfileId: 'clutch-card-stars',
-      syncProviders: syncedBy({ ...SYNCED_TO_PGA, providerLeagueId: 'pl-pga-stats', providerHasPlayerStats: true }),
+      syncProviders: syncedBy({ ...SYNCED_TO_PGA, providerLeagueId: 'pl-pga-stats', providerHasPlayerStats: true, providerLeagueListsPlayers: true }),
     })),
-    // The league offers a player-pick contest, so a provider league offers it box scores.
-    findSyncKindOffer: jest.fn().mockResolvedValue({ namesPositions: false, offersPlayerPicks: true }) });
+    // The league offers a player-pick contest and its mappings name position codes, so a provider league offers it box scores and a roster.
+    findSyncKindOffer: jest.fn().mockResolvedValue({ namesPositions: true, offersPlayerPicks: true }) });
     const running = unfinishedOf([{ id: 'contest-clutch', name: 'Masters Clutch Card' }]);
     const strandedClutchCards = toStrandedClutchCards(running);
     const withCards = (unfinished: UnfinishedPlayerPickContests) => buildService({
@@ -723,6 +727,19 @@ describe('SportLeagueService — event sync', () => {
       expect(deps.sportLeagues.setSyncProviders).not.toHaveBeenCalled();
     });
 
+    it('refuses with 409 PROVIDER_SWITCH_NOT_READY (CLUTCH_CARD_RUNNING) a roster switch to a provider league that lists no players, or turning the roster sync off, while a Clutch Card is unfinished (#3878)', async () => {
+      const { service, deps } = withCards(running);
+
+      const preview = await service.previewSyncProviderChange('sl-pga', { syncKinds: [ProviderSyncKind.ROSTER], providerLeagueId: 'pl-pga-unlisted' });
+      expect(preview).toMatchObject({ state: SyncProviderChangeState.BLOCKED, blockers: [SyncProviderChangeBlocker.CLUTCH_CARD_RUNNING], strandedClutchCards: running });
+      await expect(service.selectSyncProviders('sl-pga', { syncKinds: [ProviderSyncKind.ROSTER], providerLeagueId: 'pl-pga-unlisted' }))
+        .rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409, details: { blockers: [SyncProviderChangeBlocker.CLUTCH_CARD_RUNNING] } });
+      await expect(service.selectSyncProviders('sl-pga', { syncKinds: [ProviderSyncKind.ROSTER], providerLeagueId: null }))
+        .rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409 });
+      expect(deps.clutchCards.holdUnfinishedPlayerPickContests).toHaveBeenCalledWith('sl-pga');
+      expect(deps.sportLeagues.setSyncProviders).not.toHaveBeenCalled();
+    });
+
     it('takes a box scores switch to another provider that sends player stats while a Clutch Card runs, and any switch on a league with none unfinished', async () => {
       const keeps = withCards(running);
       await keeps.service.selectSyncProviders('sl-pga', { syncKinds: [ProviderSyncKind.BOX_SCORES], providerLeagueId: 'pl-pga-stats' });
@@ -733,7 +750,7 @@ describe('SportLeagueService — event sync', () => {
       expect(none.deps.sportLeagues.setSyncProviders).toHaveBeenCalled();
     });
 
-    it('holds the league for the check only when the change writes the box scores sync', async () => {
+    it('holds the league for the check only when the change writes the box scores or roster sync', async () => {
       const { service, deps } = withCards(running);
 
       await service.selectSyncProviders('sl-pga', { syncKinds: [ProviderSyncKind.SCORES], providerLeagueId: 'pl-pga-plain' }).catch(() => undefined);
@@ -794,7 +811,7 @@ describe('SportLeagueService — event sync', () => {
 
     const preview = await service.previewSyncProviderChange('sl-pga', { syncKinds: [ProviderSyncKind.EVENTS, ProviderSyncKind.SCORES], providerLeagueId: 'pl-pga' });
 
-    expect(standingOverridesOfLeague).toHaveBeenCalledWith('sl-pga', [AdminOverrideFact.GAME_KICKOFF, AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE, AdminOverrideFact.STROKE_PLAY_ROUND, AdminOverrideFact.RACE_RESULT, AdminOverrideFact.FIELD_ROW_PLACE, AdminOverrideFact.SEASON_SCHEDULE_STATE, AdminOverrideFact.SEASON_SLOT_START, AdminOverrideFact.PARTICIPANT_NAME, AdminOverrideFact.PARTICIPANT_NATIONALITY, AdminOverrideFact.PARTICIPANT_STATUS, AdminOverrideFact.EVENT_NAME, AdminOverrideFact.EVENT_VENUE, AdminOverrideFact.EVENT_LOCATION, AdminOverrideFact.GAME_STATUS]);
+    expect(standingOverridesOfLeague).toHaveBeenCalledWith('sl-pga', [AdminOverrideFact.GAME_KICKOFF, AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE, AdminOverrideFact.STROKE_PLAY_ROUND, AdminOverrideFact.RACE_RESULT, AdminOverrideFact.FIELD_ROW_PLACE, AdminOverrideFact.SEASON_SCHEDULE_STATE, AdminOverrideFact.SEASON_SLOT_START, AdminOverrideFact.PARTICIPANT_NAME, AdminOverrideFact.PARTICIPANT_NATIONALITY, AdminOverrideFact.PARTICIPANT_STATUS, AdminOverrideFact.EVENT_NAME, AdminOverrideFact.EVENT_VENUE, AdminOverrideFact.EVENT_LOCATION, AdminOverrideFact.GAME_STATUS, AdminOverrideFact.WEEK_POLL]);
     expect(preview.overrides).toEqual([
       { adminOverrideId: 'kickoff', fact: AdminOverrideFact.GAME_KICKOFF, named: { ...atGame('game-kickoff'), sportEventName: NAME }, outcome: SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.DIFFERS },
       { adminOverrideId: 'scores', fact: AdminOverrideFact.GAME_PERIOD_SCORES, named: { ...atSide('game-scores', 1), sportEventName: NAME }, outcome: SyncSwitchOverrideOutcome.CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.NOT_READ },

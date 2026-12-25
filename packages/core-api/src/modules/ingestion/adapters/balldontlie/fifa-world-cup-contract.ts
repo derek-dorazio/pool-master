@@ -33,6 +33,24 @@ export const fifaTeamListSchema = z.object({
   data: z.array(fifaTeamSchema),
 });
 
+/**
+ * `FIFARoster`, one squad entry of an edition (#3878): the player, the nation they play for, and
+ * the position code a roster row's position is mapped from, the entry's `position`.
+ */
+const fifaRosterSchema = z.object({
+  team_id: z.number().int().optional(),
+  position: z.string().nullable().optional(),
+  player: z.object({
+    id: z.number().int().optional(),
+    name: z.string().optional(),
+  }).optional(),
+});
+
+export const fifaRosterListSchema = z.object({
+  data: z.array(fifaRosterSchema),
+  meta: balldontliePaginationSchema.optional(),
+});
+
 /** `FIFASeason`: the edition a match belongs to, by its year. */
 export const fifaSeasonSchema = z.object({
   year: z.number().int().optional(),

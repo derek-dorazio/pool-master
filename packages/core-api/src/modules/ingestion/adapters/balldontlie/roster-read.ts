@@ -59,3 +59,28 @@ export async function readRoster<Player>(
   const players = await client.getAllPages(path, query, schema);
   return players.map((player) => toProviderRosterPlayer(toRow(player), path));
 }
+
+/**
+ * A league's roster read one team at a time (#3878), for a feed whose roster endpoint answers per
+ * team and season with no pages (the soccer leagues read by matchweek): each team's players, each
+ * through the same shared mapping. The teams are the league's own list, asked for first; the
+ * season is the one the roster sync asks for, never worked out here.
+ */
+export async function readTeamRosters<Player>(
+  client: BalldontlieClient,
+  path: string,
+  teamIds: readonly number[],
+  season: number | undefined,
+  schema: z.ZodType<{ data: Player[] }>,
+  toRow: (player: Player) => VendorRosterRow | null,
+): Promise<ProviderRosterPlayer[]> {
+  const players: ProviderRosterPlayer[] = [];
+  for (const teamId of teamIds) {
+    const page = await client.get(path, { team_id: teamId, season }, schema);
+    for (const player of page.data) {
+      const row = toRow(player);
+      if (row !== null) players.push(toProviderRosterPlayer(row, path));
+    }
+  }
+  return players;
+}

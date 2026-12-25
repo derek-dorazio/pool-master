@@ -2,7 +2,10 @@ import { EventWrite } from '../../../packages/core-api/src/modules/events/event-
 import { recordingDerivations } from '../../support/event-derivations';
 import { expect } from '@jest/globals';
 import type { SeasonSlotWindowTarget } from '@poolmaster/shared/db';
-import { SeasonSlotStatus, SlotWindowStatus, type SlotWindow } from '@poolmaster/shared/domain';
+import { BackgroundJobType, SeasonSlotStatus, SlotWindowStatus, type BackgroundJobRequest, type SlotWindow } from '@poolmaster/shared/domain';
+import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
+import { RecordingDomainEvents } from '../../support/recording-domain-events';
+import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 import { SeasonSlotWindowService } from '../../../packages/core-api/src/modules/events/season-slot-window-service';
 
 // A root admin's date window on a Season slot, with the slot as a test fake: what is refused, and
@@ -17,16 +20,21 @@ const targetOf = (overrides: Partial<SeasonSlotWindowTarget> = {}): SeasonSlotWi
 function serviceOver(target: SeasonSlotWindowTarget | null) {
   const writes: Array<[string, SlotWindow]> = [];
   const derivations = recordingDerivations();
-  const service = new SeasonSlotWindowService({
+  const domainEvents = new RecordingDomainEvents();
+  const jobs: BackgroundJobRequest[][] = [];
+  // A root admin's request sets a window in the app (#3152).
+  const service = calledVia(new SeasonSlotWindowService({
     derivations,
+    domainEvents,
     seasons: {
       findSlotWindowTarget: async () => target,
-      setSlotWindow: async (seasonSlotId, window) => {
+      setSlotWindow: async (seasonSlotId, window, written) => {
         writes.push([seasonSlotId, window]);
+        jobs.push([...written]);
       },
     },
-  });
-  return { service, writes, derivations };
+  }), viaAdmin());
+  return { service, writes, derivations, domainEvents, jobs };
 }
 
 describe('SeasonSlotWindowService', () => {
@@ -45,6 +53,17 @@ describe('SeasonSlotWindowService', () => {
     const unplayed = serviceOver(targetOf());
     await unplayed.service.setWindow('first-round', WINDOW, 'admin');
     expect(unplayed.derivations.calls).toEqual([]);
+  });
+
+  it('says the slot\'s dates moved with the window\'s write, which clears the event pages once it commits, and says nothing for a refused window (#3884)', async () => {
+    const { service, domainEvents, jobs } = serviceOver(targetOf());
+    await service.setWindow('first-round', WINDOW, 'admin');
+    expect(domainEvents.committed).toEqual([{ type: DomainEventType.SEASON_SLOT_DATES_MOVED, seasonSlotIds: ['first-round'] }]);
+    expect(jobs.map((written) => written.map((job) => job.type))).toEqual([[BackgroundJobType.CLEAR_EVENT_PAGES]]);
+
+    const refused = serviceOver(targetOf({ seasonSlotId: 'bowl', placedByWindow: false }));
+    await expect(refused.service.setWindow('bowl', WINDOW, 'admin')).rejects.toMatchObject({ code: 'SEASON_SLOT_TAKES_NO_WINDOW' });
+    expect(refused.domainEvents.collected).toEqual([]);
   });
 
   it('refuses a window on a slot its provider does not place by date window with 409 and writes nothing', async () => {

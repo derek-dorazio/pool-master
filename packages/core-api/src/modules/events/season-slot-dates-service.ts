@@ -16,7 +16,8 @@
  * between this read and the write (taking the Season's lock here would break the lock order, as
  * the event's is already held).
  */
-import type { AdminOverrideRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, SportLeagueSeasonRepository, SyncedSlotsRecord } from '@poolmaster/shared/db';
+import { DomainEventType, type DomainEvents } from '../domain-events';
 import { AdminOverrideFact, AdminOverrideSubject, slotDatesChange, slotDatesFromKickoffs, type BackgroundJobOutcome, type StartPrecision } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
@@ -27,6 +28,8 @@ export interface SeasonSlotDatesServiceDeps {
   seasons: Pick<SportLeagueSeasonRepository, 'findEventSlotKickoffs' | 'recordSyncedSlots'>;
   /** The root admins' start fills of the slots (#3498). */
   overrides: Pick<AdminOverrideRepository, 'standingOverridesOn'>;
+  /** What follows slots' dates moving (#3884): an event page shows its offer's slot's dates. */
+  domainEvents: Pick<DomainEvents, 'collect'>;
   /** A replaced fill's warning, and a closed fill's findings resolved, in the write's unit of work. */
   findings: Pick<ProviderSyncFindingService, 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
   now: () => Date;
@@ -35,6 +38,18 @@ export interface SeasonSlotDatesServiceDeps {
 
 export class SeasonSlotDatesService {
   constructor(private readonly deps: SeasonSlotDatesServiceDeps) {}
+
+  /**
+   * The sync's one write of Season slots' dates (#3884), from their Games here or the feed's dates
+   * in the events sync (`importProviderSeason`), with the event slots and windows it records
+   * beside them. Each slot date given is a move (`slotDatesChange`), so SEASON_SLOT_DATES_MOVED is
+   * said with them, once for the write.
+   */
+  async record(input: Omit<SyncedSlotsRecord, 'jobs'>): Promise<void> {
+    const followUps = input.slotDates.length === 0 ? null : await this.deps.domainEvents.collect({ type: DomainEventType.SEASON_SLOT_DATES_MOVED, seasonSlotIds: input.slotDates.map(({ seasonSlotId }) => seasonSlotId) });
+    await this.deps.seasons.recordSyncedSlots({ ...input, jobs: followUps?.jobs ?? [] });
+    followUps?.queued();
+  }
 
   /**
    * Dates each synced slot of the events from its placed Games' kickoffs, earliest to latest, and
@@ -63,7 +78,7 @@ export class SeasonSlotDatesService {
       slotDates.push({ seasonSlotId: slot.seasonSlotId, startsAt: change.startsAt, startsAtPrecision: change.startsAtPrecision, endsAt: change.endsAt, endsAtPrecision: change.endsAtPrecision });
     }
     if (slotDates.length === 0 && decided.effects.length === 0) return { changedCount: 0 };
-    await this.deps.seasons.recordSyncedSlots({ eventSlots: [], slotDates, confirmedWindows: [], startFills: { at: this.deps.now(), effects: decided.effects } });
+    await this.record({ eventSlots: [], slotDates, confirmedWindows: [], startFills: { at: this.deps.now(), effects: decided.effects } });
     // A replaced fill's warning names the slot's event, whose Game replaced it.
     const eventOf = new Map(dated.map(({ slot }) => [slot.seasonSlotId, slot.sportEventId] as const));
     for (const fill of fills) {

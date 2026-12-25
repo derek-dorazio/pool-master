@@ -120,8 +120,8 @@ describe('toAdminOverrideResponse', () => {
     expect(actionsOf({ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.WRITES_HELD_FEED_VALUE, feedValue: quarters(3, 3, 14), feedValueAt: HELD_AT, providerCode: ProviderCode.BALLDONTLIE, automaticResettle: RESETTLE })).toEqual([
       { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.WRITES_HELD_FEED_VALUE, feedValue: { fact: AdminOverrideFact.GAME_PERIOD_SCORES, periods: quarters(3, 3, 14) }, feedValueAt: HELD_AT.toISOString(), automaticResettle: RESETTLE },
     ]);
-    expect(actionsOf({ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, automaticResettle: null })).toEqual([
-      { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, automaticResettle: null },
+    expect(actionsOf({ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, contestCount: null, automaticResettle: null })).toEqual([
+      { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, contestCount: null, automaticResettle: null },
     ]);
     // A correction left to the feed's next write (#3285) carries neither a value nor a time either.
     expect(actionsOf({ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.FEEDS_NEXT_WRITE, automaticResettle: null })).toEqual([
@@ -363,7 +363,7 @@ describe('toAdminOverrideActionResponse, for a Season and a valuation', () => {
       adminOverrideId: 'override-1',
       fact,
       where,
-      consequence: { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, automaticResettle: null },
+      consequence: { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, contestCount: null, automaticResettle: null },
       resettleQueued: null,
     }).where;
 

@@ -42,7 +42,7 @@ import { EventGrouping, vendorPlace, NOT_OVER_SPORT_EVENT_STATUSES, ProviderSync
 import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { calendarWeekOf, PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
-import { backgroundJobsInsert } from './prisma-background-job-repository';
+import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
 import { resolveNextSeasonMissingIn, resolveSeasonScheduleNotCompleteIn } from './prisma-provider-sync-finding-repository';
 import { createSeasonSlot, createSeasonSlots, moveSlotWindowStatus, updateSeasonSlot, updateSeasonSlotsWhere, writeSlotWindow } from './season-slot-status';
 import { createSeasonCompetitions, createSeasonPhases, updateSeasonCompetitionsWhere } from './season-competition-status';
@@ -808,8 +808,9 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     };
   }
 
-  async setSlotWindow(seasonSlotId: string, window: SlotWindow): Promise<void> {
+  async setSlotWindow(seasonSlotId: string, window: SlotWindow, jobs: readonly BackgroundJobRequest[]): Promise<void> {
     await writeSlotWindow(this.prisma, seasonSlotId, window);
+    if (jobs.length > 0) await insertBackgroundJobs(this.prisma, jobs);
   }
 
   async findSlotStartTargets(seasonSlotIds: readonly string[]): Promise<SeasonSlotStartTarget[]> {
@@ -848,11 +849,12 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     }));
   }
 
-  async writeSlotStart({ seasonSlotId, start, end }: SeasonSlotStartWrite): Promise<void> {
+  async writeSlotStart({ seasonSlotId, start, end, jobs }: SeasonSlotStartWrite): Promise<void> {
     await updateSeasonSlot(this.prisma, seasonSlotId, {
       ...(start === null ? { startsAt: null, startsAtPrecision: null } : { startsAt: start.at, startsAtPrecision: start.precision }),
       ...(end === null ? { endsAt: null, endsAtPrecision: null } : { endsAt: end.at, endsAtPrecision: end.precision }),
     });
+    if (jobs.length > 0) await insertBackgroundJobs(this.prisma, jobs);
   }
 
   async findEventSlotKickoffs(sportEventIds: readonly string[]): Promise<EventSlotKickoffs[]> {
@@ -960,7 +962,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
   }
 
   async recordSyncedSlots(input: SyncedSlotsRecord): Promise<void> {
-    if (input.eventSlots.length === 0 && input.slotDates.length === 0 && input.confirmedWindows.length === 0 && input.startFills.effects.length === 0) return;
+    if (input.eventSlots.length === 0 && input.slotDates.length === 0 && input.confirmedWindows.length === 0 && input.startFills.effects.length === 0 && input.jobs.length === 0) return;
     // A new event slot gives its event Season seats, so the request's remembered seat seeds go.
     await forgettingReads(ReadMemoKey.sportEventSeatSeeds, () => this.prisma.$transaction(async (tx) => {
       for (const statement of this.syncedSlotsStatements(tx, input)) await statement;
@@ -968,6 +970,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       await copyEventPlayInLinks(tx, input.eventSlots.map((row) => row.sportEventId));
       // The new starts change the standing start fills they reached in the same transaction (#3498).
       await applyAdminOverrideSyncEffects(tx, input.startFills.effects, input.startFills.at);
+      if (input.jobs.length > 0) await insertBackgroundJobs(tx, input.jobs);
     }));
   }
 

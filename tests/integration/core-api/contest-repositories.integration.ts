@@ -1,7 +1,7 @@
 import { asTestLaidJob, viaJobHandler, calledVia, TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, ContestStatus, entrySlotIdsOf, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, SeasonSlotStatus, Sport, TemplateCoverageMode, SportEventParticipantStatus, type ContestScoring, EmailSubjectKind, emailSlotSet, type EmailSubject } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, ContestStatus, entrySlotIdsOf, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, SeasonSlotStatus, Sport, TemplateCoverageMode, SportEventParticipantStatus, type ContestScoring, EmailSubjectKind, emailSlotSet, type EmailSubject } from '@poolmaster/shared/domain';
 import type { ContestCreate, EmailMessageRecord } from '@poolmaster/shared/db';
 import {
   PrismaContestConfigTemplateRepository,
@@ -2438,8 +2438,9 @@ describe('EventLifecycleService — starting an event\'s contests on the ports (
     })));
     await deliverQueuedEmail();
     expect(send).not.toHaveBeenCalled();
-    // The event's status takes no contest live (#3078), and queues no board rebuild (#3114): no job at all.
-    await expect(prisma.backgroundJob.findMany({ select: { type: true, payload: true, status: true } })).resolves.toEqual([]);
+    // The event's status takes no contest live (#3078), and queues no board rebuild (#3114): its one
+    // job is the event pages' clear, as a page shows the event's status (#3884).
+    await expect(prisma.backgroundJob.findMany({ select: { type: true, payload: true, status: true } })).resolves.toEqual([{ type: BackgroundJobType.CLEAR_EVENT_PAGES, payload: {}, status: BackgroundJobStatus.QUEUED }]);
     await expect(repos().contests.findById(open.id)).resolves.toEqual(expect.objectContaining({ status: ContestStatus.OPEN }));
     // The go-live job the contest's lock queued, run by the runner.
     await asJobUnit(() => enqueueOne(jobs.queue, BackgroundJobType.ACTIVATE_EVENT_CONTESTS, { sportEventId: event.id }));

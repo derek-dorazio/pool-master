@@ -28,6 +28,12 @@ type InvalidatorLogger = Pick<FastifyBaseLogger, 'info' | 'error'>;
 export interface CdnInvalidator {
   /** Clears these public reads at the CDN, soon; returns at once. */
   invalidate(paths: readonly PublicReadPath[]): void;
+  /**
+   * Clears these public reads at the CDN now, and answers once the CDN has taken the clear; throws
+   * when it refuses or cannot be reached, so the job that asked (`CLEAR_EVENT_PAGES`, #3884) is
+   * tried again. Made with no unit of work open.
+   */
+  invalidateNow(paths: readonly PublicReadPath[]): Promise<void>;
 }
 
 /** The one call this needs from the AWS client, so tests can stand in for it. */
@@ -104,18 +110,32 @@ export class CloudFrontInvalidator implements CdnInvalidator {
     setTimeout(() => void this.send(paths, 'settled', true), this.settleMs).unref();
   }
 
+  /**
+   * One CreateInvalidation, awaited (#3884): a refusal or a lost call throws for the job to retry. A
+   * page this clears is read afresh from the database by every API task, so it needs no settled round.
+   */
+  async invalidateNow(paths: readonly PublicReadPath[]): Promise<void> {
+    await this.createInvalidation([...paths].sort());
+    this.options.logger.info({ action: 'cdn.invalidate.sent', data: { paths, round: 'now' } }, 'Invalidated public reads at CloudFront');
+  }
+
+  private createInvalidation(paths: string[]): Promise<unknown> {
+    const { distributionId, client } = this.options;
+    // Leaves the process: refused inside a unit of work (#3005). A batched send runs from a timer
+    // queued after the commit, and an awaited one from a job's fetch, so none is open.
+    return leavingTheProcess('cloudfront.createInvalidation', () => client.send(new CreateInvalidationCommand({
+      DistributionId: distributionId,
+      InvalidationBatch: {
+        CallerReference: randomUUID(),
+        Paths: { Quantity: paths.length, Items: paths },
+      },
+    })));
+  }
+
   private async send(paths: string[], round: 'first' | 'settled', mayRetry: boolean): Promise<void> {
-    const { distributionId, client, logger } = this.options;
+    const { logger } = this.options;
     try {
-      // Leaves the process: refused inside a unit of work (#3005). It runs from a timer queued
-      // after the commit, so none is open; a refusal would be logged as a failed invalidation.
-      await leavingTheProcess('cloudfront.createInvalidation', () => client.send(new CreateInvalidationCommand({
-        DistributionId: distributionId,
-        InvalidationBatch: {
-          CallerReference: randomUUID(),
-          Paths: { Quantity: paths.length, Items: paths },
-        },
-      })));
+      await this.createInvalidation(paths);
       logger.info({ action: 'cdn.invalidate.sent', data: { paths, round } }, 'Invalidated public reads at CloudFront');
     } catch (err) {
       const tooMany = err instanceof Error && err.name === TOO_MANY_IN_PROGRESS;
@@ -136,6 +156,10 @@ export class CloudFrontInvalidator implements CdnInvalidator {
 export class NoCdnInvalidator implements CdnInvalidator {
   invalidate(): void {
     // Nothing caches these reads but the browser, which keeps them 5 minutes.
+  }
+
+  invalidateNow(): Promise<void> {
+    return Promise.resolve();
   }
 }
 

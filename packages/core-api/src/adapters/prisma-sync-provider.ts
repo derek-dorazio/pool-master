@@ -14,7 +14,7 @@ export const SELECTED_MAPPING_SELECT = {
   id: true,
   providerLeagueId: true,
   providerLeague: {
-    select: { id: true, code: true, name: true, statCorrectionHours: true, provider: { select: { id: true, code: true, name: true, isEnabled: true, hasPlayerStats: true, syncStart: true, namesOurKeys: true } } },
+    select: { id: true, code: true, name: true, statCorrectionHours: true, listsPlayers: true, provider: { select: { id: true, code: true, name: true, isEnabled: true, hasPlayerStats: true, syncStart: true, namesOurKeys: true } } },
   },
 } satisfies Prisma.SportLeagueProviderMappingSelect;
 
@@ -34,6 +34,7 @@ export function toSelectedProviderMapping(mapping: SelectedMappingRow): SportLea
     providerIsEnabled: league.provider.isEnabled,
     providerSyncStart: league.provider.syncStart,
     providerHasPlayerStats: league.provider.hasPlayerStats,
+    providerLeagueListsPlayers: league.listsPlayers,
     providerLeagueStatCorrectionHours: league.statCorrectionHours,
   };
 }
@@ -54,6 +55,7 @@ export const PROVIDER_LEAGUE_WITH_PROVIDER_SELECT = {
   typicalGameMinutes: true,
   statCorrectionHours: true,
   isEnabled: true,
+  listsPlayers: true,
   pollRankCount: true,
   provider: {
     select: {
@@ -110,6 +112,7 @@ export function toFeedMapping(mapping: FeedMappingRow): SportLeagueFeedMapping {
     providerIsEnabled: provider.isEnabled,
     providerSyncStart: provider.syncStart,
     providerHasPlayerStats: provider.hasPlayerStats,
+    providerLeagueListsPlayers: league.listsPlayers,
     providerLeagueStatCorrectionHours: league.statCorrectionHours,
     providerLeague,
   };

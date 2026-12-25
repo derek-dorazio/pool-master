@@ -2569,12 +2569,15 @@ export const SyncSwitchOverrideOutcome = {
   FILL_GIVES_WAY_TO_FULL_FEED_VALUE: 'FILL_GIVES_WAY_TO_FULL_FEED_VALUE',
   /** A correction: it stands; a differing value from the new provider is held out and raised for a root admin. */
   CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE: 'CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE',
+  /** A fill of a fact written once (a week's poll, #3898): it stands; a differing value from the new provider is raised for a root admin and never written. */
+  FILL_HELD_OVER_DIFFERING_FEED_VALUE: 'FILL_HELD_OVER_DIFFERING_FEED_VALUE',
 } as const;
 export type SyncSwitchOverrideOutcome = (typeof SyncSwitchOverrideOutcome)[keyof typeof SyncSwitchOverrideOutcome];
 /** The order the values are declared in. */
 export const SyncSwitchOverrideOutcomeOrder = explicitOrder<SyncSwitchOverrideOutcome>({
   [SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE]: 0,
   [SyncSwitchOverrideOutcome.CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE]: 1,
+  [SyncSwitchOverrideOutcome.FILL_HELD_OVER_DIFFERING_FEED_VALUE]: 2,
 });
 
 /**
@@ -3712,6 +3715,8 @@ export const BackgroundJobType = {
   TELL_SETTLED_EVENT_START: 'TELL_SETTLED_EVENT_START',
   /** Moves every league whose Premium preview period has ended to Free (#986, #3415): queued by the preview notices sweep while any league's has ended, one job waiting at most. */
   MOVE_ENDED_PLANS_TO_FREE: 'MOVE_ENDED_PLANS_TO_FREE',
+  /** Clears the public event pages at the CDN once a change they show has committed (#3884): queued by the event pages' domain event handler, one job waiting at most. */
+  CLEAR_EVENT_PAGES: 'CLEAR_EVENT_PAGES',
 } as const;
 export type BackgroundJobType = (typeof BackgroundJobType)[keyof typeof BackgroundJobType];
 /** No natural order: A to Z by its display strings. */
@@ -4513,6 +4518,11 @@ export const AdminOverrideFact = {
   GAME_STATUS: 'GAME_STATUS',
   /** One stat of a player's box score in one Game (#3284): its value. The subject is the player's stat row in the Game. */
   GAME_PLAYER_STAT: 'GAME_PLAYER_STAT',
+  /**
+   * A week's poll: its ranked teams, 1 the best (#3898), where its feed sent none. Written once,
+   * since members pick on the ranked slate it sets (#2165). The subject is the week's Season slot.
+   */
+  WEEK_POLL: 'WEEK_POLL',
 } as const;
 export type AdminOverrideFact = (typeof AdminOverrideFact)[keyof typeof AdminOverrideFact];
 /** The order the values are declared in. */
@@ -4539,6 +4549,7 @@ export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
   [AdminOverrideFact.GAME_STATUS]: 17,
   [AdminOverrideFact.GAME_PLAYER_STAT]: 21,
   [AdminOverrideFact.EVENT_LOCATION]: 22,
+  [AdminOverrideFact.WEEK_POLL]: 23,
 });
 
 /**
