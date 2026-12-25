@@ -20,13 +20,11 @@ import { ContestEntryDeletionResponseSchema } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import {
   ContestStatus,
-
-  ParticipantType,
   ContestType,
   Sport,
 } from '@poolmaster/shared/domain';
-import { attachContestEvent, buildLeagueWithCommissioner, buildRegisteredUser, rootAdminUserId, seedContestFixture, placedTemplate } from './builders';
-import { setEventSlotsStatusByHand } from '../support/slot-status-by-hand';
+import { attachContestEvent, buildLeagueWithCommissioner, buildRegisteredUser, seedContestFixture, placedTemplate } from './builders';
+import { copyOfDefaultTemplate, loadedGolfTournament, releaseTournament, tierByHand } from './loaded-golf';
 import {
   cleanupFunctionalData,
   disconnectFunctionalPrisma,
@@ -35,94 +33,24 @@ import {
   getSdkClient,
 } from './setup';
 import { randomUUID } from 'node:crypto';
-import { freshEventEdition } from '../support/event-edition';
 import { seededSportLeagueId } from '../support/contest-setups';
 import { expectDefined } from '../support/expect-defined';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
-import { participantLeagueId } from '../support/participant-league';
-import { sportRowKeys } from '../support/sport-rows';
-import { defineTiersByHand, valueByHand, tierSetSlot } from '../support/event-tier-sets';
-import { createSlottedEvent } from '../support/slotted-events';
-import { dateSyncedSlot } from '../support/test-slots';
+import { deleteTestDataLeagues } from '../support/test-data-league';
 
-const createdParticipantIds: string[] = [];
+// The suite's events are loaded into tours of the run's own (#3291): `deleteTestDataLeagues` takes
+// them with their fields, once the contests and picks on them have gone.
 const createdSportEventIds: string[] = [];
 const createdSportEventParticipantIds: string[] = [];
 
 async function cleanupContestArtifacts(): Promise<void> {
   const prisma = getFunctionalPrisma();
-
   if (createdSportEventParticipantIds.length > 0) {
-    await prisma.contestEntryPick.deleteMany({
-      where: {
-        sportEventParticipantId: {
-          in: createdSportEventParticipantIds,
-        },
-      },
-    });
-    await prisma.sportEventParticipantStanding.deleteMany({
-      where: {
-        sportEventParticipantId: {
-          in: createdSportEventParticipantIds,
-        },
-      },
-    });
-    await prisma.sportEventSlotParticipantValuation.deleteMany({
-      where: {
-        sportEventParticipantId: {
-          in: createdSportEventParticipantIds,
-        },
-      },
-    });
-    await prisma.sportEventParticipant.deleteMany({
-      where: {
-        id: {
-          in: createdSportEventParticipantIds,
-        },
-      },
-    });
+    await prisma.contestEntryPick.deleteMany({ where: { sportEventParticipantId: { in: createdSportEventParticipantIds } } });
     createdSportEventParticipantIds.length = 0;
   }
-
-  if (createdSportEventIds.length > 0) {
-    // A slot's tiers (SportEventSlotTier) and the rounds must clear
-    // before the SportEvent delete below.
-    await prisma.sportEventSlotTier.deleteMany({
-      where: {
-        slot: { sportEventId: {
-          in: createdSportEventIds,
-        } },
-      },
-    });
-    await prisma.sportEventRound.deleteMany({
-      where: {
-        sportEventId: {
-          in: createdSportEventIds,
-        },
-      },
-    });
-    await unlinkContestsFromSportEvents(prisma, createdSportEventIds);
-    await prisma.sportEvent.deleteMany({
-      where: {
-        id: {
-          in: createdSportEventIds,
-        },
-      },
-    });
-    createdSportEventIds.length = 0;
-  }
-
-  if (createdParticipantIds.length > 0) {
-    await prisma.participant.deleteMany({
-      where: {
-        id: {
-          in: createdParticipantIds,
-        },
-      },
-    });
-    createdParticipantIds.length = 0;
-  }
-
+  await unlinkContestsFromSportEvents(prisma, createdSportEventIds);
+  createdSportEventIds.length = 0;
 }
 
 async function seedImportedGolfEvent(options: {
@@ -131,73 +59,39 @@ async function seedImportedGolfEvent(options: {
   /** How many tiers the field is split across, round-robin. Defaults to one tier. */
   tierCount?: number;
 }) {
-  const prisma = getFunctionalPrisma();
-  const now = new Date();
-  const startDate = new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000);
-  const sport = await prisma.sport.upsert({
-    where: { sport: 'GOLF' },
-    create: { sport: 'GOLF', ...sportRowKeys('GOLF') },
-    update: {},
+  // The tournament and its field are loaded as test data documents into a tour of the run's
+  // own (#3291), which takes a copy of the PGA TOUR's default tiered setup, as a migration seeds one.
+  const tournament = await loadedGolfTournament({
+    eventName: options.eventName,
+    golferNames: Array.from({ length: options.participantCount }, (_, index) => `Managed Contest Golfer ${index + 1}-${randomUUID().slice(0, 8)}`),
   });
-
-  const sportEvent = await createSlottedEvent(prisma, {
-    ...(await freshEventEdition(prisma, { onPgaTour: true })),
-    name: options.eventName,
-    slots: [{ startsAt: startDate }],
-    status: 'SCHEDULED',
-  });
-  createdSportEventIds.push(sportEvent.id);
+  createdSportEventIds.push(tournament.sportEventId);
+  await copyOfDefaultTemplate(tournament, await seededSportLeagueId(getFunctionalPrisma(), 'GOLF', 'PGA TOUR'), ContestType.TIERED);
 
   // Tiers are event-owned now (plans/124 §4.5/§4.6) — a tiered contest's
   // draft/pick flow requires every selectable golfer to have a real tier
-  // assignment (TIER_MISSING otherwise), so this fixture needs one covering
-  // the whole field, not just the SportEventParticipant rows.
+  // assignment (TIER_MISSING otherwise), so the field is tiered by hand, round-robin.
   const tierCount = options.tierCount ?? 1;
   const tierKeyOf = (tierIndex: number) => String.fromCharCode(65 + tierIndex);
-  const slot = await tierSetSlot(prisma, sportEvent.id);
-  await defineTiersByHand(prisma, slot, Array.from({ length: tierCount }, (_, tierIndex) => ({ tierKey: tierKeyOf(tierIndex), tierNumber: tierIndex + 1 })));
-
-  const seededParticipants: Array<{
-    participantId: string;
-    sportEventParticipantId: string;
-    participantName: string;
-  }> = [];
-
-  for (let index = 0; index < options.participantCount; index += 1) {
-    const participant = await prisma.participant.create({
-      data: {
-        sportLeagueId: await participantLeagueId(prisma, sport.id),
-        name: `Managed Contest Golfer ${index + 1}-${randomUUID().slice(0, 8)}`,
-        participantType: ParticipantType.INDIVIDUAL,
-      },
-    });
-    createdParticipantIds.push(participant.id);
-
-    const sportEventParticipant = await prisma.sportEventParticipant.create({
-      data: {
-        sportEventId: sportEvent.id,
-        participantId: participant.id,
-      },
-    });
-    createdSportEventParticipantIds.push(sportEventParticipant.id);
-    await valueByHand(prisma, slot, [{ sportEventParticipantId: sportEventParticipant.id, tierKey: tierKeyOf(index % tierCount), tierOrderIndex: Math.floor(index / tierCount) + 1 }]);
-
-    seededParticipants.push({
-      participantId: participant.id,
-      sportEventParticipantId: sportEventParticipant.id,
-      participantName: participant.name,
-    });
-  }
+  await tierByHand(
+    tournament,
+    Array.from({ length: tierCount }, (_, tierIndex) => ({ tierKey: tierKeyOf(tierIndex), tierNumber: tierIndex + 1 })),
+    tournament.participants.map((golfer, index) => ({ sportEventParticipantId: golfer.sportEventParticipantId, tierKey: tierKeyOf(index % tierCount), tierOrderIndex: Math.floor(index / tierCount) + 1 })),
+  );
+  // A contest is created only on a released event.
+  await releaseTournament(tournament);
 
   return {
-    sportEventId: sportEvent.id,
-    participants: seededParticipants,
+    sportEventId: tournament.sportEventId,
+    sportLeagueId: tournament.sportLeagueId,
+    participants: tournament.participants,
   };
 }
 
 afterEach(async () => {
   await cleanupContestArtifacts();
   await cleanupFunctionalData();
+  await deleteTestDataLeagues(getFunctionalPrisma());
 });
 
 afterAll(async () => {
@@ -205,10 +99,6 @@ afterAll(async () => {
 });
 
 
-/** A slot's dates as the sync writes them, its play under way: it began a minute ago and runs three hours. */
-function kickedOffAMinuteAgo() {
-  return { startsAt: new Date(Date.now() - 60_000), endsAt: new Date(Date.now() + 3 * 60 * 60_000) };
-}
 describe('SDK Functional: Contests and Entries', () => {
   it('creates a template-first managed contest as a draft that becomes entry-ready once the commissioner opens it', async () => {
     const { commissioner, league } = await buildLeagueWithCommissioner({
@@ -225,7 +115,7 @@ describe('SDK Functional: Contests and Entries', () => {
     const templatesResponse = await listContestConfigTemplates({
       client: commissioner.client,
       query: {
-        sportLeagueId: await seededSportLeagueId(getFunctionalPrisma(), 'GOLF', 'PGA TOUR'),
+        sportLeagueId: importedEvent.sportLeagueId,
       },
     });
 
@@ -341,7 +231,7 @@ describe('SDK Functional: Contests and Entries', () => {
     const templatesResponse = await listContestConfigTemplates({
       client: commissioner.client,
       query: {
-        sportLeagueId: await seededSportLeagueId(getFunctionalPrisma(), 'GOLF', 'PGA TOUR'),
+        sportLeagueId: importedEvent.sportLeagueId,
       },
     });
     const defaultTemplate = templatesResponse.data.templates.find(
@@ -479,7 +369,7 @@ describe('SDK Functional: Contests and Entries', () => {
     const templatesResponse = await listContestConfigTemplates({
       client: commissioner.client,
       query: {
-        sportLeagueId: await seededSportLeagueId(getFunctionalPrisma(), 'GOLF', 'PGA TOUR'),
+        sportLeagueId: importedEvent.sportLeagueId,
       },
     });
     const defaultTemplate = templatesResponse.data.templates.find(
@@ -863,7 +753,7 @@ describe('SDK Functional: Contests and Entries', () => {
     expect(entryResponse.data.entry.id).toBeTruthy();
     expect(entryResponse.data.entry.tiebreakerValue ?? null).toBeNull();
     // The tiebreaker is kept on the entry's row for the contest's event (#2016), so it covers one.
-    const sportEvent = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: 'Tiebreaker Event', status: 'SCHEDULED', slots: [{ startsAt: new Date('2099-04-10T12:00:00.000Z') }] });
+    const sportEvent = { id: (await loadedGolfTournament({ eventName: 'Tiebreaker Event', golferNames: [`Tiebreaker Golfer ${randomUUID().slice(0, 8)}`] })).sportEventId };
     createdSportEventIds.push(sportEvent.id);
     await attachContestEvent(contestId, sportEvent.id);
 
@@ -916,30 +806,13 @@ describe('SDK Functional: Contests and Entries', () => {
       },
     });
 
-    const sport = await prisma.sport.upsert({
-      where: { sport: 'GOLF' },
-      create: { sport: 'GOLF', ...sportRowKeys('GOLF') },
-      update: {},
-    });
-
-    const participant = await prisma.participant.create({
-      data: {
-        sportLeagueId: await participantLeagueId(prisma, sport.id),
-        name: `Entry Detail Golfer ${randomUUID().slice(0, 8)}`,
-        participantType: ParticipantType.INDIVIDUAL,
-      },
-    });
-    createdParticipantIds.push(participant.id);
-
-    const sportEvent = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: 'Entry Detail Event', status: 'SCHEDULED', slots: [{ startsAt: new Date('2099-04-10T12:00:00.000Z') }] });
+    // The event and its one golfer are loaded as test data documents (#3291).
+    const tournament = await loadedGolfTournament({ eventName: 'Entry Detail Event', golferNames: [`Entry Detail Golfer ${randomUUID().slice(0, 8)}`] });
+    const sportEvent = { id: tournament.sportEventId };
     createdSportEventIds.push(sportEvent.id);
-
-    const sportEventParticipant = await prisma.sportEventParticipant.create({
-      data: {
-        sportEventId: sportEvent.id,
-        participantId: participant.id,
-      },
-    });
+    const [golfer] = tournament.participants;
+    const participant = { id: golfer.participantId, name: golfer.participantName };
+    const sportEventParticipant = { id: golfer.sportEventParticipantId };
     createdSportEventParticipantIds.push(sportEventParticipant.id);
 
     await attachContestEvent(contestId, sportEvent.id);
@@ -1066,37 +939,17 @@ describe('SDK Functional: Contests and Entries', () => {
       },
     });
 
-    const sport = await prisma.sport.upsert({
-      where: { sport: 'GOLF' },
-      create: { sport: 'GOLF', ...sportRowKeys('GOLF') },
-      update: {},
-    });
-
-    const participant = await prisma.participant.create({
-      data: {
-        sportLeagueId: await participantLeagueId(prisma, sport.id),
-        name: `Functional Contest Player ${randomUUID().slice(0, 8)}`,
-        participantType: ParticipantType.INDIVIDUAL,
-      },
-    });
-    createdParticipantIds.push(participant.id);
-
-    const sportEvent = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: 'Functional Contest Event', status: 'SCHEDULED', slots: [{ startsAt: new Date('2099-04-10T12:00:00.000Z') }] });
+    // The event and its one golfer are loaded as test data documents (#3291).
+    const tournament = await loadedGolfTournament({ eventName: 'Functional Contest Event', golferNames: [`Functional Contest Player ${randomUUID().slice(0, 8)}`] });
+    const sportEvent = { id: tournament.sportEventId };
     createdSportEventIds.push(sportEvent.id);
-
-    const sportEventParticipant = await prisma.sportEventParticipant.create({
-      data: {
-        sportEventId: sportEvent.id,
-        participantId: participant.id,
-      },
-    });
+    const [golfer] = tournament.participants;
+    const sportEventParticipant = { id: golfer.sportEventParticipantId };
     createdSportEventParticipantIds.push(sportEventParticipant.id);
 
     // Tiers are event-owned (plans/124 §4.5/§4.6): the pick-submission flow requires a real
     // tier assignment (TIER_MISSING otherwise), so this fixture needs a SportEventSlotTier.
-    const slot = await tierSetSlot(prisma, sportEvent.id);
-    await defineTiersByHand(prisma, slot, [{ tierKey: 'tier-1', tierNumber: 1 }]);
-    await valueByHand(prisma, slot, [{ sportEventParticipantId: sportEventParticipant.id, tierKey: 'tier-1', tierOrderIndex: 1, price: 1000 }]);
+    await tierByHand(tournament, [{ tierKey: 'tier-1', tierNumber: 1 }], [{ sportEventParticipantId: sportEventParticipant.id, tierKey: 'tier-1', tierOrderIndex: 1 }]);
 
     await attachContestEvent(selectableContestId, sportEvent.id);
 
@@ -1193,30 +1046,13 @@ describe('SDK Functional: Contests and Entries', () => {
       data: { status: ContestStatus.OPEN },
     });
 
-    const sport = await prisma.sport.upsert({
-      where: { sport: 'GOLF' },
-      create: { sport: 'GOLF', ...sportRowKeys('GOLF') },
-      update: {},
-    });
-
-    const participant = await prisma.participant.create({
-      data: {
-        sportLeagueId: await participantLeagueId(prisma, sport.id),
-        name: `Visibility Golfer ${randomUUID().slice(0, 8)}`,
-        participantType: ParticipantType.INDIVIDUAL,
-      },
-    });
-    createdParticipantIds.push(participant.id);
-
-    const sportEvent = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: 'Visibility Event', status: 'SCHEDULED', slots: [{ startsAt: new Date('2099-04-10T12:00:00.000Z') }] });
+    // The event and its one golfer are loaded as test data documents (#3291).
+    const tournament = await loadedGolfTournament({ eventName: 'Visibility Event', golferNames: [`Visibility Golfer ${randomUUID().slice(0, 8)}`] });
+    const sportEvent = { id: tournament.sportEventId };
     createdSportEventIds.push(sportEvent.id);
-
-    const sportEventParticipant = await prisma.sportEventParticipant.create({
-      data: {
-        sportEventId: sportEvent.id,
-        participantId: participant.id,
-      },
-    });
+    const [golfer] = tournament.participants;
+    const participant = { id: golfer.participantId, name: golfer.participantName };
+    const sportEventParticipant = { id: golfer.sportEventParticipantId };
     createdSportEventParticipantIds.push(sportEventParticipant.id);
 
     await attachContestEvent(contestId, sportEvent.id);
@@ -1266,13 +1102,10 @@ describe('SDK Functional: Contests and Entries', () => {
 
     // 3) Start the event and move the contest past OPEN, as going live does; non-owners now
     //    see picks (an event's picks are revealed when it starts, #713).
-    // A contest's window starts with the slot it covers (#2013), at its posted start (#3010): the slot is under way with its event.
-    await prisma.sportEvent.update({ where: { id: sportEvent.id }, data: { status: 'IN_PROGRESS' } });
-    await setEventSlotsStatusByHand(prisma, sportEvent.id, 'IN_PROGRESS', await rootAdminUserId());
-    // The slot's posted start passing is what starts it (#3010), its status alone no longer does: the
-    // sync dates it a minute ago. Picks show once the slot's lock passes (#3078), which the lock-time
-    // job works out from that start.
-    await dateSyncedSlot(prisma, (await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: sportEvent.id }, select: { sportLeagueSeasonCompetitionSlotId: true } })).sportLeagueSeasonCompetitionSlotId, kickedOffAMinuteAgo());
+    // A contest's window starts with the slot it covers (#2013), at its posted start (#3010): the feed
+    // states the tournament begun, its start just past, and picks show once the slot's lock passes
+    // (#3078), which the lock-time job works out from that start.
+    await tournament.start();
     await prisma.contest.update({
       where: { id: contestId },
       data: { status: ContestStatus.ACTIVE },
@@ -1328,30 +1161,12 @@ describe('SDK Functional: Contests and Entries', () => {
       data: { status: ContestStatus.OPEN },
     });
 
-    const sport = await prisma.sport.upsert({
-      where: { sport: 'GOLF' },
-      create: { sport: 'GOLF', ...sportRowKeys('GOLF') },
-      update: {},
-    });
-
-    const participant = await prisma.participant.create({
-      data: {
-        sportLeagueId: await participantLeagueId(prisma, sport.id),
-        name: `List Visibility Golfer ${randomUUID().slice(0, 8)}`,
-        participantType: ParticipantType.INDIVIDUAL,
-      },
-    });
-    createdParticipantIds.push(participant.id);
-
-    const sportEvent = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: 'List Visibility Event', status: 'SCHEDULED', slots: [{ startsAt: new Date('2099-04-10T12:00:00.000Z') }] });
+    // The event and its one golfer are loaded as test data documents (#3291).
+    const tournament = await loadedGolfTournament({ eventName: 'List Visibility Event', golferNames: [`List Visibility Golfer ${randomUUID().slice(0, 8)}`] });
+    const sportEvent = { id: tournament.sportEventId };
     createdSportEventIds.push(sportEvent.id);
-
-    const sportEventParticipant = await prisma.sportEventParticipant.create({
-      data: {
-        sportEventId: sportEvent.id,
-        participantId: participant.id,
-      },
-    });
+    const [golfer] = tournament.participants;
+    const sportEventParticipant = { id: golfer.sportEventParticipantId };
     createdSportEventParticipantIds.push(sportEventParticipant.id);
 
     await attachContestEvent(contestId, sportEvent.id);
@@ -1408,13 +1223,10 @@ describe('SDK Functional: Contests and Entries', () => {
 
     // Start the event and move the contest past OPEN, as going live does. Now member's
     // perspective sees both squads' picks.
-    // A contest's window starts with the slot it covers (#2013), at its posted start (#3010): the slot is under way with its event.
-    await prisma.sportEvent.update({ where: { id: sportEvent.id }, data: { status: 'IN_PROGRESS' } });
-    await setEventSlotsStatusByHand(prisma, sportEvent.id, 'IN_PROGRESS', await rootAdminUserId());
-    // The slot's posted start passing is what starts it (#3010), its status alone no longer does: the
-    // sync dates it a minute ago. Picks show once the slot's lock passes (#3078), which the lock-time
-    // job works out from that start.
-    await dateSyncedSlot(prisma, (await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: sportEvent.id }, select: { sportLeagueSeasonCompetitionSlotId: true } })).sportLeagueSeasonCompetitionSlotId, kickedOffAMinuteAgo());
+    // A contest's window starts with the slot it covers (#2013), at its posted start (#3010): the feed
+    // states the tournament begun, its start just past, and picks show once the slot's lock passes
+    // (#3078), which the lock-time job works out from that start.
+    await tournament.start();
     await prisma.contest.update({
       where: { id: contestId },
       data: { status: ContestStatus.ACTIVE },

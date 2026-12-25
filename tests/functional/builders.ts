@@ -268,6 +268,12 @@ export async function copyOfSeededTemplate(sportEventIds: readonly string[], tem
   return copiedTemplate(sportEventIds, await getFunctionalPrisma().contestConfigTemplate.findFirstOrThrow({ where: { templateKey }, orderBy: { createdAt: 'asc' }, omit }));
 }
 
+/** A copy of the template `templateId` in the first event's league, fitted to the events, as `copyOfSeededTemplate` copies one by key. */
+export async function copyOfTemplate(sportEventIds: readonly string[], templateId: string): Promise<string> {
+  const omit = { id: true, createdAt: true, updatedAt: true } as const;
+  return copiedTemplate(sportEventIds, await getFunctionalPrisma().contestConfigTemplate.findUniqueOrThrow({ where: { id: templateId }, omit }));
+}
+
 async function copiedTemplate(
   sportEventIds: readonly string[],
   source: Omit<ContestConfigTemplate, 'id' | 'createdAt' | 'updatedAt'>,
