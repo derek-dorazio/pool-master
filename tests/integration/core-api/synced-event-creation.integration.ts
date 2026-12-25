@@ -214,6 +214,27 @@ describe('Synced event creation', () => {
     expect(cdn.paths()).toEqual([]);
   });
 
+  it('clears the public event pages at the CDN on a sweep that moves an event\'s slot dates, and on one that only renames it, and clears nothing on a sweep that changes nothing (#3884)', async () => {
+    await golfLeague();
+    const feed = { shiftDays: 0, name: undefined as string | undefined };
+    const { scheduler, cdn } = buildScheduler(feed);
+    await scheduler.runSweep();
+
+    cdn.reset();
+    feed.shiftDays = 7;
+    await scheduler.runSweep();
+    expect(cdn.paths()).toEqual([PublicReadPath.EVENT_PAGES]);
+
+    cdn.reset();
+    feed.name = 'Renamed Open';
+    await scheduler.runSweep();
+    expect(cdn.paths()).toEqual([PublicReadPath.EVENT_PAGES]);
+
+    cdn.reset();
+    await scheduler.runSweep();
+    expect(cdn.paths()).toEqual([]);
+  });
+
   it('raises a root-admin ERROR on a covered event before it starts once the feed drops it, none on an uncovered one, with no email or notice to anyone, and resolves it once the feed lists it again (#2431)', async () => {
     const synced = await golfLeague();
     const feed = { shiftDays: 0, dropped: false };
