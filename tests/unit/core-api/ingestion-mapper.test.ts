@@ -112,14 +112,14 @@ describe('the provider, unmapped participant and provider event mappers', () => 
   });
 
   it('sends a provider\'s stored settings and leagues with whether its webhook secret is set', () => {
-    const league: ProviderLeagueSettings = { id: 'pl-1', providerId: 'prov-1', code: 'nfl', name: 'NFL', sport: Sport.FOOTBALL, webhookEventSet: ProviderWebhookEventSet.GAME_PERIODS, quietAfterMinutes: 30, typicalGameMinutes: 200, statCorrectionHours: 72, loadExpectations: [{ syncKind: ProviderSyncKind.SCORES, expectedGapMinutes: 15 }], isEnabled: true };
+    const league: ProviderLeagueSettings = { id: 'pl-1', providerId: 'prov-1', code: 'nfl', name: 'NFL', sport: Sport.FOOTBALL, webhookEventSet: ProviderWebhookEventSet.GAME_PERIODS, quietAfterMinutes: 30, typicalGameMinutes: 200, statCorrectionHours: 72, loadExpectations: [{ syncKind: ProviderSyncKind.SCORES, expectedGapMinutes: 15 }], isEnabled: true, pollRankCount: null };
     const settings: ProviderSettings & { webhookSecretSet: boolean } = {
       id: 'prov-1', code: ProviderCode.BALLDONTLIE, name: 'BALLDONTLIE', syncStart: ProviderSyncStart.SCHEDULED,
       connection: { baseUrl: 'https://api.example.test', requestsPerMinute: 5, webhookPollMinutes: 10, webhookRoundPollMinutes: 5 }, webhooksEnabled: true,
       hasPlayerStats: true, namesOurKeys: false, isEnabled: true, leagues: [league], webhookSecretSet: false,
     };
     const dto = toProviderSummaryDto({ ...provider, settings });
-    expect(dto.settings).toEqual({ ...settings, leagues: [{ id: 'pl-1', code: 'nfl', name: 'NFL', sport: Sport.FOOTBALL, webhookEventSet: 'GAME_PERIODS', quietAfterMinutes: 30, typicalGameMinutes: 200, statCorrectionHours: 72, loadExpectations: [{ syncKind: 'SCORES', expectedGapMinutes: 15 }], isEnabled: true }] });
+    expect(dto.settings).toEqual({ ...settings, leagues: [{ id: 'pl-1', code: 'nfl', name: 'NFL', sport: Sport.FOOTBALL, webhookEventSet: 'GAME_PERIODS', quietAfterMinutes: 30, typicalGameMinutes: 200, statCorrectionHours: 72, loadExpectations: [{ syncKind: 'SCORES', expectedGapMinutes: 15 }], isEnabled: true, pollRankCount: null }] });
   });
 
   it('sends a provider\'s last event time as ISO, and a provider that has sent none as null', () => {

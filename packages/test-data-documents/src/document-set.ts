@@ -23,6 +23,8 @@ const ManifestSchema = z.object({
     quietAfterMinutes: z.number().int().min(1),
     typicalGameMinutes: z.number().int().min(1),
     statCorrectionHours: z.number().int().min(0),
+    /** How many teams the league's weekly poll ranks, for a set whose EVENTS documents state weekly polls (#2165); left out for a league that sends none. */
+    pollRankCount: z.number().int().min(1).optional(),
   }),
   /** The documents in load order, each by its file name in the set's folder. */
   documents: z.array(z.object({
