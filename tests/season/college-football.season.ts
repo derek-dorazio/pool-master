@@ -1,11 +1,12 @@
 /**
- * College football's postseason pick'ems (test code): the vendor sends the conference title games
- * and the bowls with no place of their own, only a week counted on across the season, so a root
- * admin confirms each game on its slot through the API; the events sync then places exactly those
- * games, and a pick'em on each slot is picked, played and settled. See `season.season.ts` for what
+ * College football's postseason pick'ems and the title games' squares (test code): the vendor
+ * sends the conference title games and the bowls with no place of their own, only a week counted
+ * on across the season, so a root admin confirms each game on its slot through the API; the
+ * events sync then places exactly those games, a pick'em on each slot is picked, played and
+ * settled, and a squares grid on one title game settles on its quarter scores. See `season.season.ts` for what
  * the suite proves and `README.md` for how a run is built.
  */
-import { getSeasonSlotGames, setSeasonSlotGames } from '@poolmaster/contract/sdk';
+import { claimSquaresBox, drawSquaresNumbers, getSeasonSlotGames, getSquaresBoard, listEventSquaresGames, setSeasonSlotGames } from '@poolmaster/contract/sdk';
 import { must } from './harness';
 import { addSyncedSeason, asksAboutSchedule, awaitOpenFinding, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, kickOffNow, openFindings, pickSlot, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean } from './journey';
 import { SeasonRun } from './run';
@@ -25,6 +26,13 @@ const BOWL_WEEK = 16;
  */
 const FIELD_WARNING = 'FIELD_HAS_NO_ORDER WARNING';
 const DATES_WARNING = 'SLOT_DATES_NEEDED WARNING';
+/** Every game's final, the home side's then the away side's: the vendor sends each by the quarter, even quarters and the rest in the fourth. */
+const FINAL = [31, 17] as const;
+/** A final's running score at the end of each quarter, as the vendor sends it. */
+function byQuarter(total: number): number[] {
+  const quarter = Math.floor(total / 4);
+  return [quarter, quarter * 2, quarter * 3, total];
+}
 /** The slots whose games the root admin confirms: placed by confirmed games, so never named as needing dates. */
 const CONFIRMED_SLOTS = ['CONFERENCE_CHAMPIONSHIPS', 'BOWLS'] as const;
 
@@ -46,7 +54,7 @@ function asKinds(findings: Awaited<ReturnType<typeof openFindings>>, sportLeague
   });
 }
 
-test('college football\'s title games and bowls are confirmed on their slots by a root admin, then picked, played and settled through the API', async () => {
+test('college football\'s title games and bowls are confirmed on their slots by a root admin, then picked, played and settled through the API, and squares on one title game settle on its quarter scores', async () => {
   const world = new NcaafWorld(4);
   const active = await SeasonRun.start(['ncaaf'], () => world.routes());
   run = active;
@@ -104,13 +112,25 @@ test('college football\'s title games and bowls are confirmed on their slots by 
       }
       pickEms.push(pickEm);
     }
-    plays.push({ castLeague, pickEms });
+    // Squares on the title games' default game: each member claims a row of ten boxes, then the
+    // commissioner draws the digits, which closes claiming.
+    const { defaultSportEventRoundMatchGameId: squaresGameId } = await must(listEventSquaresGames({ client: castLeague.commissioner.client, path: { eventId: titleEventId } }), 'List the title games\' squares games');
+    if (squaresGameId === null) throw new Error('The conference title games offer no squares game');
+    const squares = await contestFromSetup(castLeague.commissioner.client, castLeague.leagueId, league.id, 'conference-championships-squares', [titleEventId], `${castLeague.name} title game squares`, { squaresGameId });
+    for (const [row, member] of castLeague.members.entries()) {
+      const contestEntryId = await enter(member, squares.id);
+      for (let column = 0; column < 10; column += 1) {
+        await must(claimSquaresBox({ client: member.client, path: { contestId: squares.id, rowIndex: row, columnIndex: column }, body: { contestEntryId } }), `${member.key} claims a box`);
+      }
+    }
+    expect((await must(drawSquaresNumbers({ client: castLeague.commissioner.client, path: { contestId: squares.id } }), 'Draw the squares digits')).digits).not.toBeNull();
+    plays.push({ castLeague, pickEms, squaresId: squares.id });
   }
 
   // The vendor brings every game forward to kick off now; every home side wins, the scores sync
   // reads the finals and the pick'ems settle.
   await kickOffNow(active, league, [titleEventId, bowlEventId], (to) => world.bringForward([...titleGames, ...bowls], to));
-  for (const game of [...titleGames, ...bowls]) world.finish(game, 31, 17);
+  for (const game of [...titleGames, ...bowls]) world.finish(game, ...FINAL);
   await syncScores(active, [titleEventId, bowlEventId]);
   // Every slot an event plays has now started and the feed never states the schedule complete, so
   // the findings check's next run asks the root admin whether it is (#2644, #3723). The row waits for that
@@ -124,8 +144,24 @@ test('college football\'s title games and bowls are confirmed on their slots by 
   const findings = await openFindings(active.admin);
   expect(findings.filter(asksAboutSchedule(league.seasonId))).toHaveLength(1);
   expect(asKinds(findings.filter((finding) => !asksAboutSchedule(league.seasonId)(finding)), league.id, new Set([titleEventId, bowlEventId]), confirmedSlotIds).filter((each) => each !== FIELD_WARNING && each !== DATES_WARNING)).toEqual([]);
-  for (const { castLeague, pickEms } of plays) {
+  for (const { castLeague, pickEms, squaresId } of plays) {
     const winners = await settledWinners(castLeague, year, pickEms.map((pickEm) => pickEm.id), 60_000);
     expect(pickEms.map((pickEm) => [pickEm.name, winners(pickEm.id)])).toEqual(pickEms.map((pickEm) => [pickEm.name, keysLeaning(castLeague, 'BEST')]));
+
+    // The squares grid settled on its game's quarter scores, side 1's team down the side: each
+    // moment is won by the box at those last digits, the member holding it or nobody.
+    const board = await must(getSquaresBoard({ client: castLeague.commissioner.client, path: { contestId: squaresId } }), 'Read the squares grid');
+    expect(board.contestStatus).toBe('COMPLETED');
+    const [home, away] = FINAL.map(byQuarter);
+    const [rows, columns] = board.winners.at(-1)?.rowScore === FINAL[0] ? [home, away] : [away, home];
+    expect(board.winners.map((moment) => [moment.periodNumber, moment.rowScore, moment.columnScore])).toEqual([1, 2, 3, 4].map((period, index) => [period, rows[index], columns[index]]));
+    const digits = board.digits;
+    if (digits === null) throw new Error('The squares digits were never drawn');
+    for (const moment of board.winners) {
+      const row = digits.rowDigits.indexOf((moment.rowScore ?? Number.NaN) % 10);
+      const column = digits.columnDigits.indexOf((moment.columnScore ?? Number.NaN) % 10);
+      expect([row, column].every((index) => index >= 0)).toBe(true);
+      expect(moment.contestEntryId).toBe(board.boxes.find((box) => box.rowIndex === row && box.columnIndex === column)?.contestEntryId ?? null);
+    }
   }
 });
