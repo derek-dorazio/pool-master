@@ -311,6 +311,7 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     const [vendorSyncs, documentsSyncs] = [await syncsOf(fromVendor.sportLeagueId), await syncsOf(fromDocuments.sportLeagueId)];
     expect(documentsSyncs.providerId).toBe(providerLeague.providerId);
     expect(documentsSyncs.onLoad).toEqual(expect.arrayContaining([ProviderSyncKind.EVENTS, ProviderSyncKind.FIELD, ProviderSyncKind.SCORES]));
+    expect(vendorSyncs.providerId).not.toBeNull();
     expect(vendorSyncs.providerId).not.toBe(providerLeague.providerId);
     expect(vendorSyncs.onLoad).toEqual([]);
   });
