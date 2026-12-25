@@ -151,7 +151,10 @@ export class WeekPollFillService {
       // made meanwhile and reads the week again under these locks: one that came ends the removal,
       // and one that comes later finds the week waiting for its poll (#3908). The week's event is
       // locked first: it comes before a contest in the lock order (`architecture-rules.md` §5), and
-      // the tiebreaker derivation after the clear asks for it again, already held.
+      // the tiebreaker derivation after the clear asks for it again, already held. A ranked
+      // contest made on the week after the read of its contests is not locked here; that window
+      // is accepted, since once the clear commits the week waits for its poll and every pick and
+      // submit on it is refused (PREDICTION_SLATE_NOT_SET), so no entry is judged on a removed poll.
       if (target.sportEventId !== null) await this.deps.scopeLocks.lockEach(AdminOverrideLockScope.SPORT_EVENT, [target.sportEventId]);
       await this.deps.writer.lockRankedContestsOfWeek(where);
       if ((await this.deps.polls.findRankedWeeksPastRemoval([where], this.deps.now())).has(where.seasonSlotId)) {
