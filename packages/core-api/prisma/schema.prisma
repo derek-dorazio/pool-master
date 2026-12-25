@@ -2726,27 +2726,27 @@ model SportLeague {
   createdAt                   DateTime               @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                   DateTime               @updatedAt @map("updated_at") @db.Timestamptz
 
-  sport                       Sport                        @relation(fields: [sportId], references: [id])
-  platformTierProfile         PlatformTierProfile          @relation("SportLeagueTierProfile", fields: [platformTierProfileId], references: [id], onDelete: Restrict)
-  playerPlatformTierProfile   PlatformTierProfile?         @relation("SportLeaguePlayerTierProfile", fields: [playerPlatformTierProfileId], references: [id], onDelete: Restrict)
-  platformPricingProfile      PlatformPricingProfile       @relation(fields: [platformPricingProfileId], references: [id], onDelete: Restrict)
-  platformLockProfile         PlatformLockProfile          @relation(fields: [platformLockProfileId], references: [id], onDelete: Restrict)
-  platformScoringProfile      PlatformScoringProfile?      @relation(fields: [platformScoringProfileId], references: [id], onDelete: Restrict)
-  platformRatingProfile       PlatformRatingProfile?       @relation(fields: [platformRatingProfileId], references: [id], onDelete: Restrict)
-  participants                Participant[]
-  providerMappings            ParticipantProviderMapping[]
+  sport                       Sport                                   @relation(fields: [sportId], references: [id])
+  platformTierProfile         PlatformTierProfile                     @relation("SportLeagueTierProfile", fields: [platformTierProfileId], references: [id], onDelete: Restrict)
+  playerPlatformTierProfile   PlatformTierProfile?                    @relation("SportLeaguePlayerTierProfile", fields: [playerPlatformTierProfileId], references: [id], onDelete: Restrict)
+  platformPricingProfile      PlatformPricingProfile                  @relation(fields: [platformPricingProfileId], references: [id], onDelete: Restrict)
+  platformLockProfile         PlatformLockProfile                     @relation(fields: [platformLockProfileId], references: [id], onDelete: Restrict)
+  platformScoringProfile      PlatformScoringProfile?                 @relation(fields: [platformScoringProfileId], references: [id], onDelete: Restrict)
+  platformRatingProfile       PlatformRatingProfile?                  @relation(fields: [platformRatingProfileId], references: [id], onDelete: Restrict)
+  participants                SportLeagueParticipant[]
+  providerMappings            SportLeagueParticipantProviderMapping[]
   sportEvents                 SportEvent[]
   contestConfigTemplates      ContestConfigTemplate[]
   cups                        Cup[]
   cupDefinitions              SportLeagueCupDefinition[]
   eventPages                  EventPage[]
-  sportLeagueProviderMappings SportLeagueProviderMapping[] @relation("SportLeagueProviderMappings")
+  sportLeagueProviderMappings SportLeagueProviderMapping[]            @relation("SportLeagueProviderMappings")
   phases                      SportLeaguePhase[]
   competitions                SportLeagueCompetition[]
   competitionSlots            SportLeagueCompetitionSlot[]
   seasons                     SportLeagueSeason[]
   /// The composite key keeps the current Season one of the league's own.
-  currentSeason               SportLeagueSeason?           @relation("CurrentSportLeagueSeason", fields: [id, currentSeasonId], references: [sportLeagueId, id], onDelete: NoAction, onUpdate: NoAction, map: "sport_leagues_current_season_fkey")
+  currentSeason               SportLeagueSeason?                      @relation("CurrentSportLeagueSeason", fields: [id, currentSeasonId], references: [sportLeagueId, id], onDelete: NoAction, onUpdate: NoAction, map: "sport_leagues_current_season_fkey")
   syncFindings                ProviderSyncFinding[]
   syncRuns                    ProviderSyncRun[]
   favoredBy                   LeagueFavoriteSportLeague[]
@@ -3157,7 +3157,7 @@ model PlatformPricingProfileSource {
 /// person or club in two leagues (a star in the LCS and the World Series) is two participants.
 /// The sport is the league's.
 /// Definitive for: a competitor of a sport league (a team or a person) and its profile.
-model Participant {
+model SportLeagueParticipant {
   id              String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId   String                @map("sport_league_id") @db.Uuid
@@ -3204,11 +3204,11 @@ model Participant {
   version      Int                     @default(0)
 
   sportLeague            SportLeague                                @relation(fields: [sportLeagueId], references: [id])
-  providerMappings       ParticipantProviderMapping[]
+  providerMappings       SportLeagueParticipantProviderMapping[]
   sportEventParticipants SportEventParticipant[]
   championOf             SportLeagueSeasonCompetition[]
   /// A player's roster rows, one per Season (#2025).
-  rosterRows             SportLeagueSeasonParticipantTeam[]         @relation("RosterPlayer")
+  rosterRows             SportLeagueSeasonTeamRosterPlayer[]        @relation("RosterPlayer")
   /// A team's conference and division in each Season (#2052).
   seasonTeams            SportLeagueSeasonTeam[]
   /// A player's stats, one row per Game and stat (#2026).
@@ -3226,7 +3226,7 @@ model Participant {
   @@index([sportLeagueId, name])
   /// A sport league's roster in rank order.
   @@index([sportLeagueId, ranking])
-  @@map("participants")
+  @@map("sport_league_participants")
 }
 
 /// A player's roster row (#2025, plan §4): one per Season and player, naming their team and their
@@ -3237,14 +3237,14 @@ model Participant {
 /// sport league, so the player and their position are one league's, and the team through the
 /// Season, so it is one of the row's own Season's teams (#2337).
 /// Definitive for: a player's team, position and rating in one Season (the roster row).
-model SportLeagueSeasonParticipantTeam {
+model SportLeagueSeasonTeamRosterPlayer {
   id                     String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId          String    @map("sport_league_id") @db.Uuid
   /// Source: FK (SportLeagueSeason). Write: ONCE.
   sportLeagueSeasonId    String    @map("sport_league_season_id") @db.Uuid
   /// The player.
-  /// Source: FK (Participant). Write: ONCE.
+  /// Source: FK (SportLeagueParticipant). Write: ONCE.
   participantId          String    @map("participant_id") @db.Uuid
   /// The team they play for, as its row in the same Season's team list (#2337): the roster sync
   /// finds it by the feed's team id, and a team with no Season row writes no roster row.
@@ -3268,21 +3268,21 @@ model SportLeagueSeasonParticipantTeam {
   createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt              DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
-  season     SportLeagueSeason                 @relation(fields: [sportLeagueId, sportLeagueSeasonId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_season_participant_teams_season_fkey")
-  ratingAsOf SportLeagueSeasonCompetitionSlot? @relation(fields: [sportLeagueId, ratingAsOfSeasonSlotId], references: [sportLeagueId, id], onDelete: Restrict, map: "sport_league_season_participant_teams_rating_as_of_fkey")
-  player     Participant                       @relation("RosterPlayer", fields: [sportLeagueId, participantId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_season_participant_teams_player_fkey")
-  seasonTeam SportLeagueSeasonTeam             @relation(fields: [sportLeagueSeasonId, seasonTeamId], references: [sportLeagueSeasonId, id], onDelete: Cascade, map: "sport_league_season_participant_teams_season_team_fkey")
-  position   SportLeaguePosition               @relation(fields: [sportLeagueId, sportLeaguePositionId], references: [sportLeagueId, id], map: "sport_league_season_participant_teams_position_fkey")
+  season     SportLeagueSeason                 @relation(fields: [sportLeagueId, sportLeagueSeasonId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_season_team_roster_players_season_fkey")
+  ratingAsOf SportLeagueSeasonCompetitionSlot? @relation(fields: [sportLeagueId, ratingAsOfSeasonSlotId], references: [sportLeagueId, id], onDelete: Restrict, map: "sport_league_season_team_roster_players_rating_as_of_fkey")
+  player     SportLeagueParticipant            @relation("RosterPlayer", fields: [sportLeagueId, participantId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_season_team_roster_players_player_fkey")
+  seasonTeam SportLeagueSeasonTeam             @relation(fields: [sportLeagueSeasonId, seasonTeamId], references: [sportLeagueSeasonId, id], onDelete: Cascade, map: "sport_league_season_team_roster_players_season_team_fkey")
+  position   SportLeaguePosition               @relation(fields: [sportLeagueId, sportLeaguePositionId], references: [sportLeagueId, id], map: "sport_league_season_team_roster_players_position_fkey")
 
   /// One row per Season and player.
-  @@unique([sportLeagueSeasonId, participantId], map: "sport_league_season_participant_teams_season_player_key")
+  @@unique([sportLeagueSeasonId, participantId], map: "sport_league_season_team_roster_players_season_player_key")
   /// A player's rows, every Season.
-  @@index([sportLeagueId, participantId], map: "sport_league_season_participant_teams_player_idx")
+  @@index([sportLeagueId, participantId], map: "sport_league_season_team_roster_players_player_idx")
   /// A Season team's players.
-  @@index([sportLeagueSeasonId, seasonTeamId], map: "sport_league_season_participant_teams_season_team_idx")
-  @@index([sportLeagueId, sportLeagueSeasonId], map: "sport_league_season_participant_teams_season_idx")
-  @@index([sportLeagueId, sportLeaguePositionId], map: "sport_league_season_participant_teams_position_idx")
-  @@map("sport_league_season_participant_teams")
+  @@index([sportLeagueSeasonId, seasonTeamId], map: "sport_league_season_team_roster_players_season_team_idx")
+  @@index([sportLeagueId, sportLeagueSeasonId], map: "sport_league_season_team_roster_players_season_idx")
+  @@index([sportLeagueId, sportLeaguePositionId], map: "sport_league_season_team_roster_players_position_idx")
+  @@map("sport_league_season_team_roster_players")
 }
 
 /// One of a Season's teams (#2052, #2053, #2336): the league's definitive list of the teams playing
@@ -3304,7 +3304,7 @@ model SportLeagueSeasonTeam {
   /// Source: FK (SportLeagueSeason). Write: ONCE.
   sportLeagueSeasonId String   @map("sport_league_season_id") @db.Uuid
   /// The team, a TEAM participant of the league.
-  /// Source: FK (Participant). Write: ONCE.
+  /// Source: FK (SportLeagueParticipant). Write: ONCE.
   participantId       String   @map("participant_id") @db.Uuid
   /// Null in a league with no conferences (Premier League, World Cup), or for a team a root admin
   /// sets in none. The first sync's code stands; the Season team PUT corrects it, and sets it for
@@ -3318,13 +3318,13 @@ model SportLeagueSeasonTeam {
   updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
   season       SportLeagueSeason                             @relation(fields: [sportLeagueId, sportLeagueSeasonId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_season_teams_season_fkey")
-  team         Participant                                   @relation(fields: [sportLeagueId, participantId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_season_teams_team_fkey")
+  team         SportLeagueParticipant                        @relation(fields: [sportLeagueId, participantId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_season_teams_team_fkey")
   conference   SportLeagueConference?                        @relation(fields: [sportLeagueId, conferenceId], references: [sportLeagueId, id], map: "sport_league_season_teams_conference_fkey")
   division     SportLeagueConferenceDivision?                @relation(fields: [sportLeagueId, conferenceId, divisionId], references: [sportLeagueId, conferenceId, id], map: "sport_league_season_teams_division_fkey")
   /// The bracket seats this Season team holds (#2053).
   bracketSeats SportLeagueSeasonCompetitionSlotBracketSeat[]
   /// Its players' roster rows that Season (#2337).
-  rosterRows   SportLeagueSeasonParticipantTeam[]
+  rosterRows   SportLeagueSeasonTeamRosterPlayer[]
   /// The roster picks of it, in contests covering the whole Season (#2971).
   picks        ContestEntrySeasonTeamPick[]
 
@@ -3340,17 +3340,17 @@ model SportLeagueSeasonTeam {
 /// A provider's id for a participant (#2040): the only place a participant's feed id is kept. The
 /// id is the provider's raw id, never prefixed: it is unique per provider, sport league and kind of
 /// participant, so a team and a player the feed numbers alike cannot collide.
-/// Definitive for: none, a provider mapping of Participant.
-model ParticipantProviderMapping {
+/// Definitive for: none, a provider mapping of SportLeagueParticipant.
+model SportLeagueParticipantProviderMapping {
   id              String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  /// Source: FK (Participant). Write: ONCE.
+  /// Source: FK (SportLeagueParticipant). Write: ONCE.
   participantId   String                @map("participant_id") @db.Uuid
   /// The participant's sport league (#1853): one feed id names one competitor per league, so
   /// the same feed player maps to the LCS star and the World Series star.
-  /// Source: COPY (Participant.sportLeagueId). Write: ONCE.
+  /// Source: COPY (SportLeagueParticipant.sportLeagueId). Write: ONCE.
   sportLeagueId   String                @map("sport_league_id") @db.Uuid
   /// The participant's kind, kept with the id so a team and a player never share one.
-  /// Source: COPY (Participant.participantType). Write: ONCE.
+  /// Source: COPY (SportLeagueParticipant.participantType). Write: ONCE.
   participantType PrismaParticipantType @map("participant_type")
   /// Source: FK (Provider). Write: ONCE.
   providerId      String                @map("provider_id") @db.Uuid
@@ -3365,15 +3365,15 @@ model ParticipantProviderMapping {
   createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime              @updatedAt @map("updated_at") @db.Timestamptz
 
-  participant Participant @relation(fields: [participantId], references: [id])
-  sportLeague SportLeague @relation(fields: [sportLeagueId], references: [id])
-  provider    Provider    @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  participant SportLeagueParticipant @relation(fields: [participantId], references: [id])
+  sportLeague SportLeague            @relation(fields: [sportLeagueId], references: [id])
+  provider    Provider               @relation(fields: [providerId], references: [id], onDelete: Restrict)
 
   @@unique([providerId, externalId, sportLeagueId, participantType])
   /// One provider's feed ids in one sport league: the test data load's read, and the sync's within an event's league.
   @@index([sportLeagueId, providerId])
   @@index([participantId])
-  @@map("participant_provider_mappings")
+  @@map("sport_league_participant_provider_mappings")
 }
 
 // =============================================================================
@@ -4905,7 +4905,7 @@ model SportEvent {
   /// changes what the event's field shows of its valuation (a row's tier, price or rating) or its
   /// hand values (a root admin's standing tier or price override, opened or closed). The field cache
   /// (`EventFieldReader.listCachedEventParticipants`) keys on it with `resultsVersion` and the
-  /// field's participants' `Participant.version`, so a write on any API task is seen on every
+  /// field's participants' `SportLeagueParticipant.version`, so a write on any API task is seen on every
   /// task's next poll. A write that changes nothing leaves it. A counter that never decreases, not a
   /// time; never shown and never compared for order. Kept apart from `resultsVersion` so a price or
   /// tier edit never makes the event's boards recompute. A row joining or leaving the field moves
@@ -5092,7 +5092,7 @@ model SportEventParticipant {
   id                          String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (SportEvent). Write: ONCE.
   sportEventId                String                      @map("sport_event_id") @db.Uuid
-  /// Source: FK (Participant). Write: ONCE.
+  /// Source: FK (SportLeagueParticipant). Write: ONCE.
   participantId               String                      @map("participant_id") @db.Uuid
   /// ACTIVE on a new row. A sync writes it only when the feed states a status (#2356); a feed that
   /// sends none leaves the stored one. A root admin's status is a correction (#3286): an
@@ -5126,7 +5126,7 @@ model SportEventParticipant {
   updatedAt                   DateTime                    @updatedAt @map("updated_at") @db.Timestamptz
 
   sportEvent     SportEvent                           @relation(fields: [sportEventId], references: [id])
-  participant    Participant                          @relation(fields: [participantId], references: [id])
+  participant    SportLeagueParticipant               @relation(fields: [participantId], references: [id])
   /// The player row's team row, kept in the same event by the composite key.
   teamRow        SportEventParticipant?               @relation("PlayerFieldRows", fields: [sportEventId, teamSportEventParticipantId], references: [sportEventId, id], onDelete: Cascade, map: "sport_event_participants_team_row_fkey")
   /// A team row's player rows.
@@ -5495,7 +5495,7 @@ model SportEventRoundMatchGamePlayerStat {
   /// Source: FEED (the team the box score line names, resolved to its side) | ADMIN (test events only, #2031: the team the line names) | COMPUTED (the player's own side). Write: ONCE.
   sportEventRoundMatchSideId String          @map("sport_event_round_match_side_id") @db.Uuid
   /// The player, an individual participant of the league.
-  /// Source: FK (Participant). Write: ONCE.
+  /// Source: FK (SportLeagueParticipant). Write: ONCE.
   participantId              String          @map("participant_id") @db.Uuid
   /// Source: FEED (the box score's stat, mapped to a `SportStat`) | ADMIN (test events only, #2031). Write: ONCE.
   stat                       PrismaSportStat
@@ -5510,7 +5510,7 @@ model SportEventRoundMatchGamePlayerStat {
   /// Both composite keys run through the Match, so the side is always one of the Game's own Match's.
   game           SportEventRoundMatchGame @relation(fields: [sportEventRoundMatchId, sportEventRoundMatchGameId], references: [sportEventRoundMatchId, id], onDelete: Cascade, map: "sport_event_round_match_game_player_stats_game_fkey")
   side           SportEventRoundMatchSide @relation(fields: [sportEventRoundMatchId, sportEventRoundMatchSideId], references: [sportEventRoundMatchId, id], onDelete: Cascade, map: "sport_event_round_match_game_player_stats_side_fkey")
-  player         Participant              @relation(fields: [sportLeagueId, participantId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_event_round_match_game_player_stats_player_fkey")
+  player         SportLeagueParticipant   @relation(fields: [sportLeagueId, participantId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_event_round_match_game_player_stats_player_fkey")
   /// A root admin's corrections of this stat (#3284): they restrict the row's delete.
   adminOverrides AdminOverride[]
 
@@ -5524,7 +5524,7 @@ model SportEventRoundMatchGamePlayerStat {
 }
 
 /// A player's composite score in one Game (#2027, plan §5): the weighted sum of their stat rows
-/// under one scoring profile, rounded down. Keyed by Participant, not field row, so a card over
+/// under one scoring profile, rounded down. Keyed by SportLeagueParticipant, not field row, so a card over
 /// several slots of one event sums by player. Written by one writer when the Game's stat rows
 /// change, for the league's profile and each profile an open contest on the Game still names.
 /// Definitive for: a player's composite score in one Game under one scoring profile.
@@ -5536,7 +5536,7 @@ model SportEventRoundMatchGamePlayerScore {
   sportEventRoundMatchId     String   @map("sport_event_round_match_id") @db.Uuid
   /// Source: FK (SportEventRoundMatchGame). Write: ONCE.
   sportEventRoundMatchGameId String   @map("sport_event_round_match_game_id") @db.Uuid
-  /// Source: FK (Participant). Write: ONCE.
+  /// Source: FK (SportLeagueParticipant). Write: ONCE.
   participantId              String   @map("participant_id") @db.Uuid
   /// Source: FK (PlatformScoringProfile). Write: ONCE.
   platformScoringProfileId   String   @map("platform_scoring_profile_id") @db.Uuid
@@ -5546,7 +5546,7 @@ model SportEventRoundMatchGamePlayerScore {
   updatedAt                  DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
   game    SportEventRoundMatchGame @relation(fields: [sportEventRoundMatchId, sportEventRoundMatchGameId], references: [sportEventRoundMatchId, id], onDelete: Cascade, map: "sport_event_round_match_game_player_scores_game_fkey")
-  player  Participant              @relation(fields: [sportLeagueId, participantId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_event_round_match_game_player_scores_player_fkey")
+  player  SportLeagueParticipant   @relation(fields: [sportLeagueId, participantId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_event_round_match_game_player_scores_player_fkey")
   profile PlatformScoringProfile   @relation(fields: [platformScoringProfileId], references: [id], onDelete: Restrict)
 
   @@unique([sportEventRoundMatchGameId, participantId, platformScoringProfileId], map: "sport_event_round_match_game_player_scores_key")
@@ -5845,7 +5845,7 @@ model Provider {
   updatedAt               DateTime                @updatedAt @map("updated_at") @db.Timestamptz
 
   leagues             ProviderLeague[]
-  participantMappings ParticipantProviderMapping[]
+  participantMappings SportLeagueParticipantProviderMapping[]
   syncRuns            ProviderSyncRun[]
   syncFindings        ProviderSyncFinding[]
   eventMappings       SportEventProviderMapping[]
@@ -6023,7 +6023,7 @@ model SportLeaguePosition {
 
   sportLeague   SportLeague                          @relation(fields: [sportLeagueId], references: [id], onDelete: Cascade)
   providerCodes SportLeaguePositionProviderMapping[]
-  rosterRows    SportLeagueSeasonParticipantTeam[]
+  rosterRows    SportLeagueSeasonTeamRosterPlayer[]
 
   @@unique([sportLeagueId, code])
   /// The target of the provider code rows' composite key, which keeps a code on its own league.
@@ -6848,9 +6848,9 @@ model SportLeagueSeason {
   createdAt        DateTime                   @default(now()) @map("created_at") @db.Timestamptz
   updatedAt        DateTime                   @updatedAt @map("updated_at") @db.Timestamptz
 
-  sportLeague      SportLeague                        @relation(fields: [sportLeagueId], references: [id], onDelete: Cascade)
-  year             ChampionshipYear                   @relation(fields: [championshipYear], references: [id], onDelete: Restrict, map: "sport_league_seasons_championship_year_fkey")
-  currentOf        SportLeague?                       @relation("CurrentSportLeagueSeason")
+  sportLeague      SportLeague                         @relation(fields: [sportLeagueId], references: [id], onDelete: Cascade)
+  year             ChampionshipYear                    @relation(fields: [championshipYear], references: [id], onDelete: Restrict, map: "sport_league_seasons_championship_year_fkey")
+  currentOf        SportLeague?                        @relation("CurrentSportLeagueSeason")
   providerMappings SportLeagueSeasonProviderMapping[]
   phases           SportLeagueSeasonPhase[]
   competitions     SportLeagueSeasonCompetition[]
@@ -6858,7 +6858,7 @@ model SportLeagueSeason {
   sportEvents      SportEvent[]
   contests         Contest[]
   cups             Cup[]
-  rosterRows       SportLeagueSeasonParticipantTeam[]
+  rosterRows       SportLeagueSeasonTeamRosterPlayer[]
   teams            SportLeagueSeasonTeam[]
   /// A root admin's entries of the Season's own facts (#2644): whether its schedule is complete.
   adminOverrides   AdminOverride[]
@@ -6973,7 +6973,7 @@ model SportLeagueSeasonCompetition {
   season      SportLeagueSeason                       @relation(fields: [sportLeagueId, sportLeagueSeasonId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_season_competitions_season_fkey")
   seasonPhase SportLeagueSeasonPhase                  @relation(fields: [sportLeagueSeasonId, sportLeaguePhaseId], references: [sportLeagueSeasonId, sportLeaguePhaseId], onDelete: Cascade, map: "sport_league_season_competitions_season_phase_fkey")
   competition SportLeagueCompetition                  @relation(fields: [sportLeaguePhaseId, sportLeagueCompetitionId], references: [sportLeaguePhaseId, id], onDelete: Restrict, map: "sport_league_season_competitions_competition_fkey")
-  champion    Participant?                            @relation(fields: [championParticipantId], references: [id], onDelete: Restrict, map: "sport_league_season_competitions_champion_fkey")
+  champion    SportLeagueParticipant?                 @relation(fields: [championParticipantId], references: [id], onDelete: Restrict, map: "sport_league_season_competitions_champion_fkey")
   slots       SportLeagueSeasonCompetitionSlot[]
   seedGroups  SportLeagueSeasonCompetitionSeedGroup[]
 
@@ -7135,7 +7135,7 @@ model SportLeagueSeasonCompetitionSlot {
   definition           SportLeagueCompetitionSlot                            @relation(fields: [sportLeagueId, sportLeagueCompetitionSlotId], references: [sportLeagueId, id], onDelete: Restrict, map: "sport_league_season_competition_slots_definition_fkey")
   statusSetBy          User?                                                 @relation("SeasonSlotStatusSetBy", fields: [statusSetByUserId], references: [id], onDelete: SetNull)
   eventSlot            SportEventSlot?
-  ratedRosterRows      SportLeagueSeasonParticipantTeam[]
+  ratedRosterRows      SportLeagueSeasonTeamRosterPlayer[]
   contestSlots         ContestSeasonSlot[]
   providerLinks        SportLeagueSeasonCompetitionSlotProviderMapping[]
   placedGames          SportLeagueSeasonCompetitionSlotGameProviderMapping[]
@@ -7186,7 +7186,7 @@ model SportLeagueSeasonCompetitionSlotPollRank {
   id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (SportLeagueSeasonCompetitionSlot). Write: ONCE.
   seasonSlotId  String   @map("season_slot_id") @db.Uuid
-  /// Source: FK (Participant). Write: ONCE.
+  /// Source: FK (SportLeagueParticipant). Write: ONCE.
   participantId String   @map("participant_id") @db.Uuid
   /// The team's rank in that poll, 1 best; teams the poll ties share a rank. Database check: 1 or more.
   /// Source: FEED (the provider's weekly poll) | ADMIN (a root admin's fill, #3898). Write: ONCE.
@@ -7196,7 +7196,7 @@ model SportLeagueSeasonCompetitionSlotPollRank {
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   seasonSlot  SportLeagueSeasonCompetitionSlot @relation(fields: [seasonSlotId], references: [id], onDelete: Cascade)
-  participant Participant                      @relation(fields: [participantId], references: [id], onDelete: Restrict)
+  participant SportLeagueParticipant           @relation(fields: [participantId], references: [id], onDelete: Restrict)
 
   @@unique([seasonSlotId, participantId], map: "sport_league_season_competition_slot_poll_ranks_team_key")
   @@index([participantId], map: "sport_league_season_competition_slot_poll_ranks_participant_idx")
@@ -7651,7 +7651,7 @@ model AdminOverride {
   /// Source: FK (SportLeagueSeasonCompetitionSlot). Write: ONCE.
   seasonSlotId                         String?                         @map("season_slot_id") @db.Uuid
   /// The participant whose own fact this is (#3285): its name, nationality or status; set exactly for the PARTICIPANT_ facts.
-  /// Source: FK (Participant). Write: ONCE.
+  /// Source: FK (SportLeagueParticipant). Write: ONCE.
   participantId                        String?                         @map("participant_id") @db.Uuid
   /// The field row's valuation in one slot's tier set whose tier or price this is (#3287); set exactly for the SLOT_VALUATION_ facts.
   /// Source: FK (SportEventSlotParticipantValuation). Write: ONCE.
@@ -7721,7 +7721,7 @@ model AdminOverride {
   /// Restrict (#3498): a Season slot's delete removes its overrides first, as a named step.
   seasonSlot        SportLeagueSeasonCompetitionSlot?   @relation(fields: [seasonSlotId], references: [id], onDelete: Restrict)
   /// Restrict (#3285): a participant's delete removes its overrides first, as a named step.
-  participant       Participant?                        @relation(fields: [participantId], references: [id], onDelete: Restrict)
+  participant       SportLeagueParticipant?             @relation(fields: [participantId], references: [id], onDelete: Restrict)
   /// Restrict (#3287): the valuation writer updates a row any override is keyed to in place, never deletes and inserts it, and a deliberate delete removes the row's overrides first.
   valuation         SportEventSlotParticipantValuation? @relation(fields: [sportEventSlotParticipantValuationId], references: [id], onDelete: Restrict, map: "admin_overrides_valuation_fkey")
   /// Restrict (#3285): an event's delete removes its overrides first, as a named step.
@@ -7813,7 +7813,7 @@ model ProviderSyncFinding {
   /// Our own participant the finding is about: the team of a PLAYER_RATING_HISTORY_MISSING
   /// (#2347) or ROSTER_TEAM_NOT_IN_SEASON (#2422) finding. Part of the subject; null for every kind that does not declare it
   /// (`providerSyncFindingSubjectColumns`).
-  /// Source: FK (Participant). Write: ONCE.
+  /// Source: FK (SportLeagueParticipant). Write: ONCE.
   participantId            String?                           @map("participant_id") @db.Uuid
   /// Our own Season slot the finding is about: TIEBREAKER_GAME_REPLACED,
   /// SLOT_CHANGED_AFTER_COMPLETED (#2347), SLOT_HAS_NO_GAMES (#2383) and FIRST_GAME_NOT_FOUND (the
@@ -7885,7 +7885,7 @@ model ProviderSyncFinding {
   syncRun                ProviderSyncRun?                  @relation(fields: [syncRunId], references: [id], onDelete: SetNull)
   statusChangedBy        User?                             @relation("SyncFindingStatusChangedBy", fields: [statusChangedByUserId], references: [id], onDelete: SetNull)
   /// Scoped to the finding's league: the team is one of its league's participants (#2332).
-  participant            Participant?                      @relation(fields: [sportLeagueId, participantId], references: [sportLeagueId, id], onDelete: Cascade, map: "provider_sync_findings_participant_id_fkey")
+  participant            SportLeagueParticipant?           @relation(fields: [sportLeagueId, participantId], references: [sportLeagueId, id], onDelete: Cascade, map: "provider_sync_findings_participant_id_fkey")
   /// Scoped to the finding's league: the slot is one of its league's Season slots (#2332).
   seasonSlot             SportLeagueSeasonCompetitionSlot? @relation(fields: [sportLeagueId, seasonSlotId], references: [sportLeagueId, id], onDelete: Cascade, map: "provider_sync_findings_season_slot_id_fkey")
   cup                    Cup?                              @relation(fields: [sportLeagueId, cupId], references: [sportLeagueId, id], onDelete: Cascade, map: "provider_sync_findings_cup_id_fkey")

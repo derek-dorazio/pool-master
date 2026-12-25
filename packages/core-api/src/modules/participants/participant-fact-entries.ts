@@ -6,8 +6,8 @@
  * until it agrees or the admin removes the override. It replaces the participant edit's silent
  * write over the feed, and it is the one writer of these facts the override actions write through.
  */
-import type { AdminOverrideRepository, ParticipantFactValues, ParticipantProviderMappingRepository, ParticipantRepository } from '@poolmaster/shared/db';
-import { AdminOverrideFact, ParticipantAddedBy, participantAddedByOf, unheldFactsWriteOf, type FactSource, type Participant, type ParticipantStatus } from '@poolmaster/shared/domain';
+import type { AdminOverrideRepository, ParticipantFactValues, SportLeagueParticipantProviderMappingRepository, SportLeagueParticipantRepository } from '@poolmaster/shared/db';
+import { AdminOverrideFact, ParticipantAddedBy, participantAddedByOf, unheldFactsWriteOf, type FactSource, type SportLeagueParticipant, type ParticipantStatus } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import { AdminEntryRefusal, decideAdminEntry, editChangesNothing, refusalError, type AdminEditBeside, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type AdminOverrideFactValues, type ParticipantName } from '../admin-overrides/fact-policies';
@@ -32,9 +32,9 @@ export interface ParticipantFactAdmin {
 }
 
 export interface ParticipantFactEntriesDeps {
-  participants: Pick<ParticipantRepository, 'findById' | 'writeFacts'>;
+  participants: Pick<SportLeagueParticipantRepository, 'findById' | 'writeFacts'>;
   /** Whether a feed writes the participant: its provider mapping (`participantAddedByOf`). */
-  mappings: Pick<ParticipantProviderMappingRepository, 'findByParticipant'>;
+  mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByParticipant'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverridesOf'>;
   entries: Pick<AdminOverrideEntries, 'lockFor' | 'record'>;
   /** What follows a changed name (#3910): the boards that show the participant are computed again. */
@@ -114,7 +114,7 @@ export class ParticipantFactEntries {
 }
 
 /** The facts an entry sends, each with what the participant holds now. A name part sent alone keeps the others. */
-function enteredOf(participant: Participant, entry: ParticipantFactEntry): Entered[] {
+function enteredOf(participant: SportLeagueParticipant, entry: ParticipantFactEntry): Entered[] {
   const held = participantNameOf(participant);
   const sentName = entry.name !== undefined || entry.firstName !== undefined || entry.lastName !== undefined;
   const name: ParticipantName = { name: entry.name ?? held.name, firstName: entry.firstName ?? held.firstName, lastName: entry.lastName ?? held.lastName };

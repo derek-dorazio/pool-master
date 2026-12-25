@@ -11,12 +11,12 @@
  * and their values under that lock (`participantFactsToWrite`), decides, and writes, all in one
  * unit of work. A root admin's entry takes the same row's lock first.
  */
-import type { AdminOverrideRepository, ParticipantFactValues, ParticipantRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, ParticipantFactValues, SportLeagueParticipantRepository } from '@poolmaster/shared/db';
 import {
   AdminOverrideFact,
   SyncWriteSubject,
   type AdminOverrideSyncEffect,
-  type Participant,
+  type SportLeagueParticipant,
   type ParticipantStatus,
   type ProviderCode,
   type StandingAdminOverride,
@@ -37,10 +37,10 @@ export interface FedParticipantFacts {
 }
 
 /** A participant's own facts as its row holds them. */
-type ParticipantFactsHeld = Pick<Participant, 'id' | 'name' | 'firstName' | 'lastName' | 'nationality' | 'status'>;
+type ParticipantFactsHeld = Pick<SportLeagueParticipant, 'id' | 'name' | 'firstName' | 'lastName' | 'nationality' | 'status'>;
 
 /** The participant's name as one value, as the name fact holds it. */
-export function participantNameOf(participant: Pick<Participant, 'name' | 'firstName' | 'lastName'>): ParticipantName {
+export function participantNameOf(participant: Pick<SportLeagueParticipant, 'name' | 'firstName' | 'lastName'>): ParticipantName {
   return { name: participant.name, firstName: participant.firstName ?? null, lastName: participant.lastName ?? null };
 }
 
@@ -52,9 +52,9 @@ export function participantNameOf(participant: Pick<Participant, 'name' | 'first
  * unit of work open it throws (`RowLocks`). Nothing is read for no participants.
  */
 export async function participantFactsToWrite(
-  ports: { adminOverrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>; participants: Pick<ParticipantRepository, 'findByIds'> },
+  ports: { adminOverrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>; participants: Pick<SportLeagueParticipantRepository, 'findByIds'> },
   participantIds: readonly string[],
-): Promise<{ standing: StandingAdminOverride[]; current: Map<string, Participant> }> {
+): Promise<{ standing: StandingAdminOverride[]; current: Map<string, SportLeagueParticipant> }> {
   if (participantIds.length === 0) return { standing: [], current: new Map() };
   const standing = await standingOverridesToWrite(ports.adminOverrides, PARTICIPANT_FACTS, { participantIds });
   const current = await ports.participants.findByIds(participantIds);

@@ -38,9 +38,9 @@ import type {
   LeaguePaymentRepository,
   LeagueRepository,
   LeagueSetupGuideRepository,
-  ParticipantProviderMappingRepository,
+  SportLeagueParticipantProviderMappingRepository,
   PasswordResetTokenRepository,
-  ParticipantRepository,
+  SportLeagueParticipantRepository,
   PlatformPricingProfileRepository,
   PlatformRatingProfileRepository,
   PlatformLockProfileRepository,
@@ -124,8 +124,8 @@ import { PrismaLeaguePaymentRepository } from '../adapters/prisma-league-payment
 import { PrismaLeagueRepository } from '../adapters/prisma-league-repository';
 import { PrismaLeagueSetupGuideRepository } from '../adapters/prisma-league-setup-guide-repository';
 import { PrismaSportEventRoundMatchRepository, PrismaSportEventRoundMatchGameRepository } from '../adapters/prisma-match-repositories';
-import { PrismaParticipantProviderMappingRepository } from '../adapters/prisma-participant-provider-mapping-repository';
-import { PrismaParticipantRepository } from '../adapters/prisma-participant-repository';
+import { PrismaSportLeagueParticipantProviderMappingRepository } from '../adapters/prisma-sport-league-participant-provider-mapping-repository';
+import { PrismaSportLeagueParticipantRepository } from '../adapters/prisma-sport-league-participant-repository';
 import { PrismaPlatformRatingProfileRepository } from '../adapters/prisma-platform-rating-profile-repository';
 import { PrismaPlatformLockProfileRepository } from '../adapters/prisma-platform-lock-profile-repository';
 import { PrismaPlatformRuntimeConfigRepository } from '../adapters/prisma-platform-runtime-config-repository';
@@ -226,8 +226,8 @@ export function buildAdapters(fullClient: AppDatabase, { leagueMembershipCache }
   const playerTierSets: PlayerTierSetRepository = new PrismaPlayerTierSetRepository(prisma);
   const gamePlayerScores: GamePlayerScoreRepository = new PrismaGamePlayerScoreRepository(prisma);
   const gamePlayerStats: GamePlayerStatRepository = new PrismaGamePlayerStatRepository(prisma, locks);
-  const participants: ParticipantRepository = new PrismaParticipantRepository(prisma, locks);
-  const participantProviderMappings: ParticipantProviderMappingRepository = new PrismaParticipantProviderMappingRepository(prisma);
+  const participants: SportLeagueParticipantRepository = new PrismaSportLeagueParticipantRepository(prisma, locks);
+  const participantProviderMappings: SportLeagueParticipantProviderMappingRepository = new PrismaSportLeagueParticipantProviderMappingRepository(prisma);
   const sports: SportRepository = new PrismaSportRepository(prisma);
   const sportLeagues: SportLeagueRepository = new PrismaSportLeagueRepository(prisma, locks);
   const sportLeagueSeasons: SportLeagueSeasonRepository = new PrismaSportLeagueSeasonRepository(prisma);

@@ -27,7 +27,7 @@ import type {
   SportEventParticipantRepository,
   LeagueMembershipRepository,
   LeagueRepository,
-  ParticipantRepository,
+  SportLeagueParticipantRepository,
   SportEventRoundMatchRepository,
   SportEventRepository,
   SportLeagueRepository,
@@ -246,7 +246,7 @@ export interface ContestServiceDeps {
   polls: Pick<PollRankReader, 'findForEvents'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
   /** A survivor leaderboard's picked teams' and their opponents' names (#719, #1757). */
-  participants: Pick<ParticipantRepository, 'findByIds'>;
+  participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   /** A survivor leaderboard's opponents' field rows, for their teams (#1757). */
   fieldRows: Pick<SportEventParticipantRepository, 'findByIds'>;
   standings: ContestEntryStandingRepository;

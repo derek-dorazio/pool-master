@@ -83,7 +83,7 @@ import type {
   GamePeriodScoresWrite,
   GameSideScoreWrite,
   MatchStatusWrite,
-  ParticipantProviderMappingRepository,
+  SportLeagueParticipantProviderMappingRepository,
   ProviderMappedGame,
   SportEventRoundMatchGameCreate,
   SportEventRoundMatchGameRepository,
@@ -108,7 +108,7 @@ export interface GameScoreWriterDeps {
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'applyStatuses'>;
   games: Pick<SportEventRoundMatchGameRepository, 'findBySportEvent' | 'findByProviderExternalIds' | 'applySync'>;
   eventParticipants: Pick<SportEventParticipantRepository, 'findByIds'>;
-  mappings: Pick<ParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
+  mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
   results: Pick<MatchResultService, 'recordResults' | 'writeFedGameStatuses'>;
   /** The standing overrides of the event's period scores and side scores (#3281, #3284): read once, under the event's lock (#3501), each side's values decided by `decideAutoWrite`. */
   overrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;

@@ -9,7 +9,7 @@ import type {
   SportLeagueProviderMappingListQuery,
   UpdateParticipantRequest,
 } from '@poolmaster/shared/dto/participants.dto';
-import { mapParticipantProviderMappingToDto, mapParticipantToDto } from '../../mappers';
+import { mapSportLeagueParticipantProviderMappingToDto, mapSportLeagueParticipantToDto } from '../../mappers';
 import { sendError } from '../../core/error-handler';
 import { requireAuthUser } from '../../plugins/auth-guard';
 import { ParticipantFactEntryError } from './participant-fact-entries';
@@ -33,7 +33,7 @@ export function createParticipantHandlers(participantService: ParticipantService
       return sendError(reply, 404, 'PARTICIPANT_NOT_FOUND', `Participant ${request.params.id} was not found.`);
     }
     const providerMappings = await participantService.getProviderMappings(request.params.id);
-    return { providerMappings: providerMappings.map(mapParticipantProviderMappingToDto) };
+    return { providerMappings: providerMappings.map(mapSportLeagueParticipantProviderMappingToDto) };
   }
 
   // The service's not-found and in-use errors carry their own code and status; the global error
@@ -46,7 +46,7 @@ export function createParticipantHandlers(participantService: ParticipantService
   async function listSportLeagueProviderMappings(request: FastifyRequest<{ Querystring: SportLeagueProviderMappingListQuery }>) {
     const { providerId, sportLeagueId } = request.query;
     const providerMappings = await participantService.listSportLeagueProviderMappings(providerId, sportLeagueId);
-    return { providerMappings: providerMappings.map(mapParticipantProviderMappingToDto) };
+    return { providerMappings: providerMappings.map(mapSportLeagueParticipantProviderMappingToDto) };
   }
 
   async function getParticipant(
@@ -90,7 +90,7 @@ export function createParticipantHandlers(participantService: ParticipantService
         'Participant detail succeeded',
       );
 
-      return reply.send({ participant: mapParticipantToDto(participant) });
+      return reply.send({ participant: mapSportLeagueParticipantToDto(participant) });
     } catch (error) {
       logger.error(
         {
@@ -138,7 +138,7 @@ export function createParticipantHandlers(participantService: ParticipantService
         },
         'Participant update succeeded',
       );
-      return reply.send({ participant: mapParticipantToDto(participant) });
+      return reply.send({ participant: mapSportLeagueParticipantToDto(participant) });
     } catch (err) {
       if (err instanceof ParticipantFactEntryError) {
         logger.warn({ action: 'participants.route.update.refused', data: { participantId: request.params.id, code: err.code } }, 'A participant correction was refused');

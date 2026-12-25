@@ -90,7 +90,7 @@ import type {
   EventBracketSeats,
   ContestEntrySeasonPrediction,
   LockedPredictionWeek,
-  ParticipantRepository,
+  SportLeagueParticipantRepository,
   PollRankReader,
   SportEventRoundMatchRepository,
   SportEventParticipantRepository,
@@ -132,7 +132,7 @@ export interface PredictionServiceDeps {
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents' | 'findMovedToSlots'>;
   field: Pick<SportEventParticipantRepository, 'findBySportEvent' | 'countDistinctParticipants'>;
-  participants: Pick<ParticipantRepository, 'findByIds'>;
+  participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   predictions: ContestEntryRoundMatchPredictionRepository;
   /** A bracket's seats and play-in links, for its play-in-fed seats (10h.2f.2); read only for a bracket. */
   seats: Pick<BracketSeatRepository, 'findForEvent'>;

@@ -1,5 +1,5 @@
 /**
- * Prisma adapter for ParticipantRepository port.
+ * Prisma adapter for SportLeagueParticipantRepository port.
  */
 
 import { type Prisma } from '@prisma/client';
@@ -9,29 +9,29 @@ import type {
   ParticipantEdit,
   ParticipantFactsWrite,
   ParticipantRanking,
-  ParticipantRepository,
+  SportLeagueParticipantRepository,
 } from '@poolmaster/shared/db';
-import { type ParticipantType, type BackgroundJobRequest, type Participant, type ParticipantStatus } from '@poolmaster/shared/domain';
+import { type ParticipantType, type BackgroundJobRequest, type SportLeagueParticipant, type ParticipantStatus } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 import type { RowLocks } from './row-locks';
 import { ourKeysMappingsOfLeague, ourKeysParticipantRows } from './prisma-sync-provider';
 
-export class PrismaParticipantRepository implements ParticipantRepository {
+export class PrismaSportLeagueParticipantRepository implements SportLeagueParticipantRepository {
   constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
 
-  async findById(id: string): Promise<Participant | null> {
-    const row = await this.prisma.participant.findUnique({ where: { id } });
-    return row ? mapToParticipant(row) : null;
+  async findById(id: string): Promise<SportLeagueParticipant | null> {
+    const row = await this.prisma.sportLeagueParticipant.findUnique({ where: { id } });
+    return row ? mapToSportLeagueParticipant(row) : null;
   }
 
-  async findBySportLeague(sportLeagueId: string): Promise<Participant[]> {
-    const rows = await this.prisma.participant.findMany({
+  async findBySportLeague(sportLeagueId: string): Promise<SportLeagueParticipant[]> {
+    const rows = await this.prisma.sportLeagueParticipant.findMany({
       where: { sportLeagueId },
       orderBy: [{ ranking: { sort: 'asc', nulls: 'last' } }, { name: 'asc' }],
     });
-    return rows.map(mapToParticipant);
+    return rows.map(mapToSportLeagueParticipant);
   }
 
   /**
@@ -45,7 +45,7 @@ export class PrismaParticipantRepository implements ParticipantRepository {
     const latest = new Map(rankings.map((entry) => [entry.participantId, entry.ranking]));
     if (latest.size === 0) return;
     await this.prisma.$transaction(async (tx) => {
-      const stored = await tx.participant.findMany({
+      const stored = await tx.sportLeagueParticipant.findMany({
         where: { id: { in: [...latest.keys()] }, sportLeagueId },
         select: { id: true, ranking: true },
       });
@@ -60,13 +60,13 @@ export class PrismaParticipantRepository implements ParticipantRepository {
       }
       for (const [ranking, ids] of idsByRanking) {
         // poolmaster-allow-query-in-loop: one update per changed ranking value, in one transaction; different values per row in one statement need the Prisma upgrade (waits on #2837)
-        await tx.participant.updateMany({ where: { id: { in: ids }, sportLeagueId }, data: participantFactsData({ ranking }) });
+        await tx.sportLeagueParticipant.updateMany({ where: { id: { in: ids }, sportLeagueId }, data: participantFactsData({ ranking }) });
       }
     });
   }
 
   async countBySportLeagues(sportLeagueIds: readonly string[]): Promise<Map<string, number>> {
-    const groups = await this.prisma.participant.groupBy({
+    const groups = await this.prisma.sportLeagueParticipant.groupBy({
       by: ['sportLeagueId'],
       where: { sportLeagueId: { in: [...sportLeagueIds] } },
       _count: { _all: true },
@@ -76,16 +76,16 @@ export class PrismaParticipantRepository implements ParticipantRepository {
     return counts;
   }
 
-  async findByIds(ids: readonly string[]): Promise<Participant[]> {
+  async findByIds(ids: readonly string[]): Promise<SportLeagueParticipant[]> {
     if (ids.length === 0) return [];
-    const rows = await this.prisma.participant.findMany({ where: { id: { in: [...ids] } }, orderBy: { name: 'asc' } });
-    return rows.map(mapToParticipant);
+    const rows = await this.prisma.sportLeagueParticipant.findMany({ where: { id: { in: [...ids] } }, orderBy: { name: 'asc' } });
+    return rows.map(mapToSportLeagueParticipant);
   }
 
 
   /** A root admin's edit of the columns no feed writes. */
-  async edit(id: string, edit: ParticipantEdit, jobs: readonly BackgroundJobRequest[]): Promise<Participant> {
-    const row = await this.prisma.participant.update({
+  async edit(id: string, edit: ParticipantEdit, jobs: readonly BackgroundJobRequest[]): Promise<SportLeagueParticipant> {
+    const row = await this.prisma.sportLeagueParticipant.update({
       where: { id },
       data: participantFactsData({
         ...(edit.shortName !== undefined && { shortName: edit.shortName }),
@@ -93,7 +93,7 @@ export class PrismaParticipantRepository implements ParticipantRepository {
       }),
     });
     await insertBackgroundJobs(this.prisma, jobs);
-    return mapToParticipant(row);
+    return mapToSportLeagueParticipant(row);
   }
 
   /**
@@ -102,7 +102,7 @@ export class PrismaParticipantRepository implements ParticipantRepository {
    * did to the standing overrides it met in the same unit of work.
    */
   async writeFacts({ participantId, values, enterableFacts, jobs }: ParticipantFactsWrite): Promise<void> {
-    await this.prisma.participant.update({
+    await this.prisma.sportLeagueParticipant.update({
       where: { id: participantId },
       data: participantFactsData({
         ...(values.name !== undefined && { name: values.name }),
@@ -128,8 +128,8 @@ export class PrismaParticipantRepository implements ParticipantRepository {
       await tx.adminOverride.deleteMany({ where: { participantId: id } });
       // So are its box score stats' overrides (#3284): their key refuses the cascade to its stat rows.
       await tx.adminOverride.deleteMany({ where: { playerStat: { player: { id } } } });
-      await tx.participantProviderMapping.deleteMany({ where: { participantId: id } });
-      await tx.participant.delete({ where: { id } });
+      await tx.sportLeagueParticipantProviderMapping.deleteMany({ where: { participantId: id } });
+      await tx.sportLeagueParticipant.delete({ where: { id } });
       return 0;
     });
   }
@@ -137,14 +137,14 @@ export class PrismaParticipantRepository implements ParticipantRepository {
   async refreshFedParticipants(refresh: FedParticipantsRefresh): Promise<void> {
     for (const { participantId, values } of refresh.changed) {
       // poolmaster-allow-query-in-loop: the changed participants of one provider feed, each row its own value (waits on #2835)
-      await this.prisma.participant.update({ where: { id: participantId }, data: participantFactsData(values) });
+      await this.prisma.sportLeagueParticipant.update({ where: { id: participantId }, data: participantFactsData(values) });
     }
     // What the values did to the standing overrides of the participants' own facts (#3285), with them.
     await applyAdminOverrideSyncEffects(this.prisma, refresh.enterableFacts.overrideEffects, refresh.enterableFacts.at);
     await insertBackgroundJobs(this.prisma, refresh.jobs);
     // Every mapped participant the feed listed was seen now (#1865), in one statement for the whole field.
     if (refresh.seenMappingIds.length > 0) {
-      await this.prisma.participantProviderMapping.updateMany({
+      await this.prisma.sportLeagueParticipantProviderMapping.updateMany({
         where: { id: { in: [...refresh.seenMappingIds] } },
         data: { lastSeenAt: refresh.seenAt },
       });
@@ -154,7 +154,7 @@ export class PrismaParticipantRepository implements ParticipantRepository {
   async addFedParticipants(add: FedParticipantsAdd, jobs: readonly BackgroundJobRequest[]): Promise<void> {
     if (add.participants.length === 0) return;
     const { sportLeague, seenAt } = add;
-    await this.prisma.participant.createMany({
+    await this.prisma.sportLeagueParticipant.createMany({
       data: add.participants.map(({ participantId, values }) => ({
         id: participantId,
         sportLeagueId: sportLeague.id,
@@ -164,7 +164,7 @@ export class PrismaParticipantRepository implements ParticipantRepository {
     });
     // Each its feed's id, and its own id at every other provider naming our keys the league reads (#3288 slice c3).
     const ourKeys = await ourKeysMappingsOfLeague(this.prisma, sportLeague.id);
-    await this.prisma.participantProviderMapping.createMany({
+    await this.prisma.sportLeagueParticipantProviderMapping.createMany({
       data: add.participants.flatMap(({ participantId, providerRowId, externalId }) => {
         const made = { participantId, sportLeagueId: sportLeague.id, participantType: sportLeague.participantType };
         return [{ ...made, providerId: providerRowId, externalId, lastSeenAt: seenAt }, ...ourKeysParticipantRows(ourKeys, [made], providerRowId)];
@@ -174,7 +174,7 @@ export class PrismaParticipantRepository implements ParticipantRepository {
   }
 }
 
-export function mapToParticipant(row: {
+export function mapToSportLeagueParticipant(row: {
   id: string;
   sportLeagueId: string;
   ranking: number | null;
@@ -188,7 +188,7 @@ export function mapToParticipant(row: {
   status: ParticipantStatus;
   createdAt: Date;
   updatedAt: Date;
-}): Participant {
+}): SportLeagueParticipant {
   return {
     id: row.id,
     sportLeagueId: row.sportLeagueId,
@@ -209,24 +209,24 @@ export function mapToParticipant(row: {
 /**
  * The writes of a participant's row from outside this file (#3160): its status is the feed's or
  * the root admin's word, and `PARTICIPANT_STATUS_MOVES` lets any status follow any, so these take
- * it with the other columns. This file is the one writer of `Participant` rows.
+ * it with the other columns. This file is the one writer of `SportLeagueParticipant` rows.
  */
-export function createParticipants(db: RepositoryClient | RepositoryTransactionClient, rows: readonly Prisma.ParticipantCreateManyInput[]): Prisma.PrismaPromise<Prisma.BatchPayload> {
-  return db.participant.createMany({ data: [...rows] });
+export function createParticipants(db: RepositoryClient | RepositoryTransactionClient, rows: readonly Prisma.SportLeagueParticipantCreateManyInput[]): Prisma.PrismaPromise<Prisma.BatchPayload> {
+  return db.sportLeagueParticipant.createMany({ data: [...rows] });
 }
 
 /** Writes one participant's columns, its status among them when the feed states one; answers the unsent statement. */
-export function updateParticipant(db: RepositoryClient | RepositoryTransactionClient, id: string, data: Prisma.ParticipantUncheckedUpdateManyInput): Prisma.PrismaPromise<{ id: string }> {
-  return db.participant.update({ where: { id }, data: participantFactsData(data), select: { id: true } });
+export function updateParticipant(db: RepositoryClient | RepositoryTransactionClient, id: string, data: Prisma.SportLeagueParticipantUncheckedUpdateManyInput): Prisma.PrismaPromise<{ id: string }> {
+  return db.sportLeagueParticipant.update({ where: { id }, data: participantFactsData(data), select: { id: true } });
 }
 
 /**
  * The data of every update of a participant's row, with the one more `version` (#3688) that tells
- * each event's field cache the participant's facts moved. Each write of a `Participant` row in this
+ * each event's field cache the participant's facts moved. Each write of a `SportLeagueParticipant` row in this
  * file goes through it, so no write can change a fact and leave the version where it was; a new
  * write method passes its data through it too. A caller writes only what changed (the bulk syncs
  * send only the changed rows), so an unchanged participant keeps its version.
  */
-function participantFactsData<Data extends Omit<Prisma.ParticipantUncheckedUpdateManyInput, 'version'>>(data: Data): Data & { version: { increment: 1 } } {
+function participantFactsData<Data extends Omit<Prisma.SportLeagueParticipantUncheckedUpdateManyInput, 'version'>>(data: Data): Data & { version: { increment: 1 } } {
   return { ...data, version: { increment: 1 } };
 }

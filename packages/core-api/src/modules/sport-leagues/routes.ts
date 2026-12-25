@@ -528,7 +528,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       description: 'Who competes in the sport league (#1853), best rank first, unranked last, then by name. Never paged.',
       operationId: 'listSportLeagueParticipants',
       params: SPORT_LEAGUE_PARAMS,
-      response: { 200: schemaRef('ParticipantListResponse'), ...errors(404) },
+      response: { 200: schemaRef('SportLeagueParticipantListResponse'), ...errors(404) },
     },
     handler: handler.listParticipants,
   });
@@ -542,7 +542,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       operationId: 'updateSportLeagueParticipantRankings',
       params: SPORT_LEAGUE_PARAMS,
       body: schemaRef('SportLeagueParticipantRankingsRequest'),
-      response: { 200: schemaRef('ParticipantListResponse'), ...errors(403, 404) },
+      response: { 200: schemaRef('SportLeagueParticipantListResponse'), ...errors(403, 404) },
     },
     handler: handler.updateParticipantRankings,
   });

@@ -100,7 +100,7 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
       this.prisma.sportLeagueCompetitionSeedGroupProviderMapping.findMany({ where: { sportLeagueId, sportLeagueProviderMappingId: { in: mappingIds } }, select: { sportLeagueProviderMappingId: true, providerValue: true, seedGroupId: true } }),
       this.prisma.sportLeagueProviderMappingScoredFormat.findMany({ where: { sportLeagueId, sportLeagueProviderMappingId: { in: mappingIds } }, select: { sportLeagueProviderMappingId: true, format: true } }),
       this.prisma.sportLeagueProviderSessionTypeMapping.findMany({ where: { sportLeagueId, sportLeagueProviderMappingId: { in: mappingIds } }, select: { sportLeagueProviderMappingId: true, providerSessionType: true } }),
-      this.prisma.participantProviderMapping.findMany({ where: { sportLeagueId, participantType: ParticipantType.TEAM, providerId: { in: [from.providerRowId, to.providerRowId] } }, select: { providerId: true, externalId: true, participantId: true } }),
+      this.prisma.sportLeagueParticipantProviderMapping.findMany({ where: { sportLeagueId, participantType: ParticipantType.TEAM, providerId: { in: [from.providerRowId, to.providerRowId] } }, select: { providerId: true, externalId: true, participantId: true } }),
     ]);
     const split = <T extends { sportLeagueProviderMappingId: string }>(rows: readonly T[]): [T[], T[]] => [rows.filter((row) => row.sportLeagueProviderMappingId === from.id), rows.filter((row) => row.sportLeagueProviderMappingId === to.id)];
     const missing: RemapMissingMapping[] = [];
@@ -199,7 +199,7 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
       select: { currentSeason: { select: { id: true, providerMappings: { where: { sportLeagueProviderMappingId: to.id }, select: { providerSeasonId: true } } } } },
     });
     const [players, mappedAtTarget] = await Promise.all([
-      this.prisma.participantProviderMapping.findMany({
+      this.prisma.sportLeagueParticipantProviderMapping.findMany({
         where: { sportLeagueId, providerId: from.providerRowId, participantType: ParticipantType.INDIVIDUAL, participant: { providerMappings: { none: { providerId: to.providerRowId, sportLeagueId, participantType: ParticipantType.INDIVIDUAL } } } },
         select: {
           externalId: true,
@@ -223,7 +223,7 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
         },
         orderBy: { participantId: 'asc' },
       }),
-      this.prisma.participantProviderMapping.findMany({
+      this.prisma.sportLeagueParticipantProviderMapping.findMany({
         where: { sportLeagueId, providerId: to.providerRowId, participantType: ParticipantType.INDIVIDUAL },
         select: { externalId: true },
       }),
@@ -242,7 +242,7 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
   }
 
   async writePlayerMappings(to: RemapProviderMapping, players: ReadonlyArray<{ participantId: string; externalId: string }>): Promise<void> {
-    await this.prisma.participantProviderMapping.createMany({
+    await this.prisma.sportLeagueParticipantProviderMapping.createMany({
       data: players.map((player) => ({ participantId: player.participantId, externalId: player.externalId, providerId: to.providerRowId, sportLeagueId: to.sportLeagueId, participantType: ParticipantType.INDIVIDUAL })),
       skipDuplicates: true,
     });

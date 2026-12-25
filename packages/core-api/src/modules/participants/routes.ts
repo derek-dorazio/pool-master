@@ -43,7 +43,7 @@ export function participantsModule(fastify: FastifyInstance, opts: ParticipantsM
       operationId: 'listSportLeagueProviderMappings',
       querystring: schemaRef('SportLeagueProviderMappingListQuery'),
       response: {
-        200: schemaRef('ParticipantProviderMappingListResponse'),
+        200: schemaRef('SportLeagueParticipantProviderMappingListResponse'),
         403: schemaRef('ErrorEnvelope'),
       },
     },
@@ -61,7 +61,7 @@ export function participantsModule(fastify: FastifyInstance, opts: ParticipantsM
         'Returns participant detail for the target participant identifier.',
       operationId: 'getParticipant',
       response: {
-        200: schemaRef('ParticipantResponse'),
+        200: schemaRef('SportLeagueParticipantResponse'),
         404: schemaRef('ErrorEnvelope'),
       },
     },
@@ -78,7 +78,7 @@ export function participantsModule(fastify: FastifyInstance, opts: ParticipantsM
         + '422 ADMIN_OVERRIDE_NOTE_REQUIRED when a name, nationality or status is sent without a note; 409 ADMIN_OVERRIDE_SAME_AS_FEED when every one sent is the value the participant already holds, and nothing is written. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise).',
       operationId: 'updateParticipant',
       response: {
-        200: schemaRef('ParticipantResponse'),
+        200: schemaRef('SportLeagueParticipantResponse'),
         403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
         409: schemaRef('ErrorEnvelope'),
@@ -119,7 +119,7 @@ export function participantsModule(fastify: FastifyInstance, opts: ParticipantsM
       operationId: 'listParticipantProviderMappings',
       params: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
       response: {
-        200: schemaRef('ParticipantProviderMappingListResponse'),
+        200: schemaRef('SportLeagueParticipantProviderMappingListResponse'),
         403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
       },

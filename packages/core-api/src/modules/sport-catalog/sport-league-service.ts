@@ -11,7 +11,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type {
   ParticipantRanking,
   ContestConfigTemplateRepository,
-  ParticipantRepository,
+  SportLeagueParticipantRepository,
   PlatformPricingProfileRepository,
   PlatformRatingProfileRepository,
   PlatformLockProfileRepository,
@@ -45,7 +45,7 @@ import {
   FieldOrderBasis,
   ProviderSyncFindingSeverity,
   rankedTopNBeyondPoll,
-  type Participant,
+  type SportLeagueParticipant,
   type ProviderCode,
   type ProviderLeagueSettings,
   type ProviderSettings,
@@ -157,7 +157,7 @@ export interface SportLeagueServiceDeps {
   sports: SportRepository;
   sportLeagues: SportLeagueRepository;
   sportEvents: SportEventRepository;
-  participants: ParticipantRepository;
+  participants: SportLeagueParticipantRepository;
   /** Which contest types each sport league's active templates offer (#2020). */
   templates: Pick<ContestConfigTemplateRepository, 'findOfferedContestTypes'>;
   /** Whether this environment allows made-up test data (`allowsTestData`, #3282). */
@@ -815,7 +815,7 @@ export class SportLeagueService {
   }
 
   /** The league's participants, best rank first. 404 SPORT_LEAGUE_NOT_FOUND for an unknown sport league. */
-  async listParticipants(sportLeagueId: string): Promise<Participant[]> {
+  async listParticipants(sportLeagueId: string): Promise<SportLeagueParticipant[]> {
     await this.requireSportLeague(sportLeagueId);
     return this.deps.participants.findBySportLeague(sportLeagueId);
   }
@@ -823,7 +823,7 @@ export class SportLeagueService {
   async updateRankings(
     sportLeagueId: string,
     rankings: readonly ParticipantRanking[],
-  ): Promise<Participant[]> {
+  ): Promise<SportLeagueParticipant[]> {
     await this.requireSportLeague(sportLeagueId);
     await this.deps.participants.updateRankings(sportLeagueId, rankings);
     return this.deps.participants.findBySportLeague(sportLeagueId);

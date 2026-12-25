@@ -104,7 +104,7 @@ import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-
 import { TIER_PROFILE_INCLUDE, toPlatformTierProfile } from './prisma-profile-repositories';
 import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
 import { GAME_SIDE_RESULTS_INCLUDE, MATCH_INCLUDE, toGameSideResult, toSportEventRoundMatch } from './prisma-match-repositories';
-import { mapToParticipant } from './prisma-participant-repository';
+import { mapToSportLeagueParticipant } from './prisma-sport-league-participant-repository';
 import { LOAD_EXPECTATIONS_SELECT } from './prisma-provider-settings-repository';
 import { FEED_SYNC_PROVIDERS_SELECT, SYNC_MAPPINGS_WITH_PROVIDER_SELECT, ourKeysMappingsOf, syncRowsOfKind, kindMappingOf, kindSyncSelect, syncsKindFrom, PROVIDER_LEAGUE_WITH_PROVIDER_SELECT, SELECTED_MAPPING_SELECT, SYNC_PROVIDER_SELECT, syncCorrectionHoursOf, kindSyncProvidersOf, syncMappingRowOf, syncProviderCodeOf, syncProviderNameOf, eventSyncRowsOf, NAMED_AT_OUR_KEYS_COUNT, nameableAtOurKeys, type SyncProviderRow, toFeedSyncProviders, toProviderLeagueWithProvider, toSelectedProviderMapping, toSyncProviders } from './prisma-sync-provider';
 import { SPORT_EVENT_SPORT_SELECT, SPORT_LEAGUE_SPORT_SELECT, sportEventSportWhere, sportOfEvent, sportUrlSegmentOfEvent } from './sport-of';
@@ -326,7 +326,7 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
         contestTemplateCount: await tx.contestConfigTemplate.count({ where: { sportLeagueId: id } }),
         eventPageCount: await tx.eventPage.count({ where: { sportLeagueId: id } }),
         cupCount: await tx.cup.count({ where: { sportLeagueId: id } }),
-        participantCount: await tx.participant.count({ where: { sportLeagueId: id } }),
+        participantCount: await tx.sportLeagueParticipant.count({ where: { sportLeagueId: id } }),
       };
       if (Object.values(uses).some((count) => count > 0)) return uses;
       // A Season's phases restrict their phase definition's delete, its competitions their
@@ -557,7 +557,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
       select: { sportEventId: true, participantId: true },
     });
     if (rows.length === 0) return fields;
-    const mappings = await this.prisma.participantProviderMapping.findMany({
+    const mappings = await this.prisma.sportLeagueParticipantProviderMapping.findMany({
       where: { provider: { code }, sportLeagueId, participantId: { in: [...new Set(rows.map((row) => row.participantId))] } },
       select: { participantId: true, externalId: true },
     });
@@ -1561,7 +1561,7 @@ function toFieldRow(row: FieldRow, sportLeagueId: string, fieldResults: Readonly
     : sportEvent.slots.find((slot) => slot.seasonSlot.id === seasonSlotId)?.id;
   return {
     entry: toSportEventParticipant(entry),
-    participant: mapToParticipant(participant),
+    participant: mapToSportLeagueParticipant(participant),
     ...valuationWithHandValues(valuations.find((valuation) => valuation.sportEventSlotId === tierSetSlotId)),
     standing: standing
       ? {

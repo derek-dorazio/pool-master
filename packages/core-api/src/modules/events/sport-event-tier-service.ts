@@ -24,7 +24,7 @@ import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   AdminOverrideRepository,
-  ParticipantRepository,
+  SportLeagueParticipantRepository,
   PlatformPricingProfileRepository,
   SportEventParticipantRepository,
   SportEventSlotParticipantValuationRepository,
@@ -236,7 +236,7 @@ export interface SportEventTierServiceDeps {
   /** The event's matches, whose results say who is out before a later slot (#2044). */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   /** The field's names, the order's last tie-break (#1807). */
-  participants: Pick<ParticipantRepository, 'findByIds'>;
+  participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   /** The players' stored ratings (#2028), read only for a profile that orders by RATING. */
   ratings: Pick<PlayerRatingRepository, 'findFieldRatings'>;
   /** The event's sport league's tier profile (#1844), the layout auto-tiering fills. */

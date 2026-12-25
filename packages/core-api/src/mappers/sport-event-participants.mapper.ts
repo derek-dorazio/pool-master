@@ -10,7 +10,7 @@ import type { SportEventParticipantDto } from '@poolmaster/shared/dto/events.dto
 import type { SportEventParticipantView } from '../modules/events/sport-event-participant-service';
 import { isRaceOfficial, raceResultOf } from '../modules/scoring-families/finish-position/score-runner';
 import { scoredRoundsOf } from '../modules/scoring-families/stroke-play/scored-rounds';
-import { mapParticipantToDto } from './participants.mapper';
+import { mapSportLeagueParticipantToDto } from './participants.mapper';
 
 export function mapSportEventParticipantToDto(view: SportEventParticipantView): SportEventParticipantDto {
   const { entry, valuation, standing } = view;
@@ -25,7 +25,7 @@ export function mapSportEventParticipantToDto(view: SportEventParticipantView): 
     ranking: entry.ranking ?? null,
     oddsToWin: entry.oddsToWin ?? null,
     seedNumber: entry.seedNumber ?? null,
-    participant: mapParticipantToDto(view.participant),
+    participant: mapSportLeagueParticipantToDto(view.participant),
     valuation: valuation
       ? {
           id: valuation.id,

@@ -28,7 +28,7 @@ import type {
   ContestRepository,
   ContestSquaresRepository,
   LeagueMembershipRepository,
-  ParticipantRepository,
+  SportLeagueParticipantRepository,
   SportEventRoundMatchRepository,
   SportEventParticipantRepository,
   SportEventRepository,
@@ -83,7 +83,7 @@ export interface SquaresServiceDeps {
   sportEvents: Pick<SportEventRepository, 'findById'>;
   matches: Pick<SportEventRoundMatchRepository, 'findByGameId'>;
   field: Pick<SportEventParticipantRepository, 'findByIds'>;
-  participants: Pick<ParticipantRepository, 'findByIds'>;
+  participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   squares: ContestSquaresRepository;
   standings: Pick<ContestEntryStandingRepository, 'findByContest'>;
   /** Sends each entry with a box a receipt of its boxes' numbers once they are drawn (#867); none sends nothing. */
