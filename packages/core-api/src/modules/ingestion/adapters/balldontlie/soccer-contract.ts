@@ -1,24 +1,24 @@
 /**
- * The BALLDONTLIE soccer responses, as far as PoolMaster reads them (#1496): the Premier
- * League's matches and teams (`/epl/v2`).
+ * The BALLDONTLIE soccer responses of a league read by matchweek, as far as PoolMaster reads them
+ * (#1496, #3857): a season's matches, each numbered by its round, and the season's teams. The
+ * vendor serves every such league in one shape under its own paths, so one schema reads them all.
  *
  * Built the way `nfl-contract.ts` is: each schema names only the fields the adapter uses, with
- * the type and nullability the vendor's published OpenAPI document
- * (https://www.balldontlie.io/openapi/epl.yml) gives them, and lets every other field through.
- * The vendor's soccer documents describe a match (`SoccerMatch`) and a team (`SoccerTeam`) by
- * the same components. The document requires only `status_state` on a match and nothing on a
- * team, so every other field is read as optional here, and `epl-mapping.ts` refuses a row
- * missing one it cannot do without, with a `BalldontlieContractError` naming it.
+ * the type and nullability the vendor's published OpenAPI documents give them, and lets every
+ * other field through. The vendor's soccer documents describe a match (`SoccerMatch`) and a team
+ * (`SoccerTeam`) by the same components. A document requires only `status_state` on a match and
+ * nothing on a team, so every other field is read as optional here, and
+ * `soccer-matchweek-mapping.ts` refuses a row missing one it cannot do without, with a
+ * `BalldontlieContractError` naming it.
  *
- * `tests/unit/core-api/balldontlie/epl-contract.test.ts` holds every field here against the
- * vendored copy of the document.
+ * `tests/unit/core-api/balldontlie/soccer-matchweek-contract.test.ts` holds every field here
+ * against the vendored copy of each league's document.
  */
 
 import { z } from 'zod';
 import { balldontliePaginationSchema } from './balldontlie-client';
 import { competitionStatusStateSchema } from './competition-status';
 import type { GamesEndpoint } from './provider-slot-places';
-import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 
 /** `SoccerTeam`, from a season's teams list. A match names its teams by id alone. */
 export const soccerTeamSchema = z.object({
@@ -50,15 +50,23 @@ export const soccerMatchListSchema = z.object({
   meta: balldontliePaginationSchema.optional(),
 });
 
+/** A matchweek league's row of the endpoint table, as far as the shared reader asks it. */
+export interface SoccerMatchweekPaths {
+  readonly games: string;
+  readonly teams: string;
+}
+
 /**
- * The Premier League's row of the games endpoint table (#2182): a season's matches, each match's
- * code its `round_number` in the regular season, which is all the league has. The endpoint takes
- * no round filter, so a season is read whole.
+ * A matchweek league's games endpoint (#2182, #3857): a season's matches at the row's path, each
+ * match's place its `round_number` in the regular season. The endpoint takes no round filter, so a
+ * season is read whole. Which league it is, is only the row it is handed.
  */
-export const EPL_MATCHES_ENDPOINT: GamesEndpoint<SoccerMatch> = {
-  path: BALLDONTLIE_PATHS.epl.games,
-  schema: soccerMatchListSchema,
-  season: { param: 'season', list: false },
-  query: {},
-  place: 'round_number',
-};
+export function soccerMatchweekEndpoint(paths: SoccerMatchweekPaths): GamesEndpoint<SoccerMatch> {
+  return {
+    path: paths.games,
+    schema: soccerMatchListSchema,
+    season: { param: 'season', list: false },
+    query: {},
+    place: 'round_number',
+  };
+}

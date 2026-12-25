@@ -557,7 +557,7 @@ not choices (the small-field even split) stay in code, not in a definition.
 | `ContestEntry` | entry | One lineup a squad submits to one contest. A squad may hold several (`entryNumber`) | The squad itself |
 | `ContestEntrySlot` | entry status (submitted, not submitted), tiebreaker | An entry's draft or submitted status, and its tiebreaker guess, for one covered slot (#2016) | The entry itself |
 | `ContestEntryPick` | pick, lineup | One field row chosen on one entry (a roster pick). An entry picks a participant at most once (#2042) | A `SportEventParticipant`, which it points at |
-| `ContestEntrySeasonTeamPick` | pick | A Season's team dealt to one entry of a whole-Season contest (#2971): no one event's field row, and read in each covered event as that team's row there. Written only by the draw. |
+| `ContestEntrySeasonTeamPick` | pick | A Season's team held by one entry of a whole-Season contest (#2971): no one event's field row, and read in each covered event as that team's row there. Written by the draw, or by a member's tiered or budget pick (#3075), which names the team's field row in the first covered slot's set. |
 | `ContestEntryRoundMatchPrediction` | game pick, pick | A prediction entry's pick of one game: the side and team it says wins, or the play-in-fed seat it picks, with a confidence value in a confidence pool. A pick on a game the feed postpones or moves to another slot is voided (`voidedAt`, `voidReason`, #2016): it stays, shown as voided, and counts for nothing | A `ContestEntryPick`, a roster contest's lineup pick |
 | `ContestSquaresGame`, `ContestEntrySquare`, `ContestSquaresDraw`, `ContestSquaresWinner` | squares game, box, numbers, winner | A squares contest's one Game (#711); one claimed box of its grid, held by an entry; its drawn digits (`rowDigits` side 1's, `columnDigits` side 2's, with the seed); and, frozen at settlement, each scoring moment's winning box and entry, or none | A pick: a box picks no team |
 | `ContestEntrySlotStanding` | week's result, event result | An entry's result in one covered slot, frozen when that slot settles (#2016): a pick'em week's winner | `ContestEntryStanding`, the contest total |
@@ -731,8 +731,10 @@ operations and their codes are in `docs/DOMAIN-OPERATIONS.md`.
 - **A league has no join policy.** Every join is through an invitation.
 - **No multi-event field pools.** A tiered, budget or sweepstakes contest covers one event; only
   pick'em and survivor span events, through a starting slot over a Season's weekly events. The one
-  exception is a whole-Season sweepstake (SEASON coverage, #2971): its teams are the Season's own,
-  known before the first slot, dealt once and scored in every covered event. The
+  exception is a whole-Season contest (SEASON coverage, #2971): its teams are the Season's own,
+  known before the first slot, dealt (a sweepstake) or picked once (tiered or budget, #3075, from
+  the first covered slot's set, which must value every Season team) and scored in every covered
+  event, best N in each event and summed. The
   sync loads a season's schedule ahead but a tournament's field only days before it starts, so a
   pool over four majors would take every pick from the first major's field. A season across the
   majors is the Majors Cup or the Grand Slam Cup, which sum the per-major contests. If a

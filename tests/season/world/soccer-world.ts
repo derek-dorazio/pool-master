@@ -1,9 +1,9 @@
 /**
  * A soccer league as the fake vendor serves it (test code): teams and a season's matches in the
- * vendor's own shape (`/<league>/v2/matches`, `/<league>/v2/teams`, checked against the league's
+ * vendor's own shape (`<prefix>/matches`, `<prefix>/teams`, checked against the league's
  * vendored document on every reply). A suite step schedules a match on a round and plays it; the
  * routes read the world as it stands at each request. `prefix` is the league's path, such as
- * `/epl/v2`.
+ * `/epl/v2` or `/mls/v1`.
  */
 import { pagedRoute, type FakeRequest, type FakeRoute } from '../../support/balldontlie-fake-api';
 import { shiftStarts } from './starts';
@@ -21,7 +21,8 @@ type MatchState = 'scheduled' | 'in_progress' | 'final';
 export interface SoccerMatchRow {
   id: number;
   season: number;
-  round: number;
+  /** The match's round number; null for a match the vendor numbers in no round, such as a playoff match. */
+  round: number | null;
   date: string;
   home: SoccerTeamRow;
   away: SoccerTeamRow;
@@ -54,8 +55,8 @@ export class SoccerWorld {
     }));
   }
 
-  /** Adds a scheduled match of the round, kicking off at `at`. */
-  schedule(season: number, round: number, home: SoccerTeamRow, away: SoccerTeamRow, at: Date): SoccerMatchRow {
+  /** Adds a scheduled match of the round (null: of no round), kicking off at `at`. */
+  schedule(season: number, round: number | null, home: SoccerTeamRow, away: SoccerTeamRow, at: Date): SoccerMatchRow {
     const match: SoccerMatchRow = { id: this.nextMatchId++, season, round, date: at.toISOString(), home, away, state: 'scheduled', homeScore: null, awayScore: null };
     this.matches.push(match);
     return match;

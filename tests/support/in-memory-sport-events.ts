@@ -1321,6 +1321,9 @@ export class InMemorySportEvents {
     return {
       findBySlot: async (slotId) => this.valuationRows.filter((row) => row.sportEventSlotId === slotId).sort(byTierPlace),
       findBySlots: async (slotIds) => this.valuationRows.filter((row) => slotIds.includes(row.sportEventSlotId)).sort(byTierPlace),
+      findSeasonPoolSets: async () => {
+        throw new Error('in-memory sport events do not model Season teams');
+      },
       assignTiers: async (slot, assignments) => place(slot, assignments),
       assignSlotTiers: async ({ slot, tierSettings, assignments }) => {
         place(slot, assignments);

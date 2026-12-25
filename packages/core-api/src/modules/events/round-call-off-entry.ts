@@ -8,10 +8,10 @@
  * is refused with ROUND_CALL_OFF_NOT_SUPPORTED; nothing here names a family.
  *
  * The status of each Game is a correctable fact (rules/domain-model-conventions-rules.md §17 *A fed
- * value and an admin's override*): on a synced event each Game the call-off cancels gets its own
+ * value and an admin's override*): on every event each Game the call-off cancels gets its own
  * GAME_STATUS override, opened together for the request with its one note, in the same unit of work
  * as the write. The feed stating the same closes each, as any correction; Remove puts the Game back
- * as the feed holds it. A test event no provider feeds takes the call-off as its own write.
+ * as the feed holds it. A test event no provider feeds takes it the same way (#3870).
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, ContestRepository, SportEventRepository, SportEventRoundRepository } from '@poolmaster/shared/db';
@@ -22,7 +22,7 @@ import type { RoundCalledOffEntryConsequence } from '../admin-overrides/admin-en
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import type { RoundCallOffGame, RoundCallOffOwner, RoundCallOffOwners, RoundCallOffRefusal } from '../scoring-families/round-call-off';
 import { SportEventError } from './errors';
-import { handEntryNeedsNote, handFactSourceOf } from './test-data-source';
+import { handFactSourceOf } from './admin-entry-source';
 
 const GAME_STATUS = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_STATUS];
 
@@ -34,7 +34,7 @@ export interface RoundCallOffRead {
   roundNumber: number;
   /** Why the call-off would be refused, the code the write refuses with; null when it can be made. */
   refusal: RoundCallOffRefusalCode | null;
-  /** Whether the call-off must carry a note: on every event but a test event no provider feeds. */
+  /** Whether the call-off must carry a note: on every event, a test event included (#3870). */
   noteRequired: boolean;
   /** What it reaches; with a refusal, what the round holds now (no Game counted). */
   consequence: RoundCalledOffEntryConsequence;
@@ -67,23 +67,20 @@ export class RoundCallOffEntry {
    */
   async read(sportEventId: string, roundNumber: number): Promise<RoundCallOffRead> {
     const owner = await this.ownerOf(sportEventId, roundNumber);
-    const noteRequired = await handEntryNeedsNote(this.deps.sportEvents, sportEventId, [AdminOverrideFact.GAME_STATUS]);
-    if (owner === null) return this.readOf(sportEventId, roundNumber, NOT_SUPPORTED.code, noteRequired, 0);
+    if (owner === null) return this.readOf(sportEventId, roundNumber, NOT_SUPPORTED.code, 0);
     const plan = await owner.roundToCallOff(sportEventId, roundNumber);
-    if (plan.games === null) return this.readOf(sportEventId, roundNumber, plan.refusal.code, noteRequired, 0);
+    if (plan.games === null) return this.readOf(sportEventId, roundNumber, plan.refusal.code, 0);
     const toCancel = plan.games.filter((game) => game.status !== MatchStatus.CANCELLED);
-    if (toCancel.length === 0) return this.readOf(sportEventId, roundNumber, 'ADMIN_OVERRIDE_SAME_AS_FEED', noteRequired, 0);
-    if (noteRequired) {
-      const refused = firstRefusal(await this.decisionsOf(toCancel));
-      if (refused !== null) return this.readOf(sportEventId, roundNumber, refused.code, noteRequired, 0);
-    }
-    return this.readOf(sportEventId, roundNumber, null, noteRequired, toCancel.length);
+    if (toCancel.length === 0) return this.readOf(sportEventId, roundNumber, 'ADMIN_OVERRIDE_SAME_AS_FEED', 0);
+    const refused = firstRefusal(await this.decisionsOf(toCancel));
+    if (refused !== null) return this.readOf(sportEventId, roundNumber, refused.code, 0);
+    return this.readOf(sportEventId, roundNumber, null, toCancel.length);
   }
 
   /**
    * Calls the round off as `read` offers it. 404 EVENT_NOT_FOUND; 404 ROUND_NOT_FOUND; 422 ROUND_CALL_OFF_NOT_SUPPORTED
-   * for an event whose scoring family has no called-off round; 422 ADMIN_OVERRIDE_NOTE_REQUIRED on
-   * a synced event with no note; the family owner's refusals (422 ROUND_HOLDS_NO_GAMES, 422
+   * for an event whose scoring family has no called-off round; 422 ADMIN_OVERRIDE_NOTE_REQUIRED with
+   * no note; the family owner's refusals (422 ROUND_HOLDS_NO_GAMES, 422
    * MATCH_IN_BRACKET, 422 ROUND_CALL_OFF_NOT_SUPPORTED for a round of series, 409 MATCH_ALREADY_PLAYED); 409
    * ADMIN_OVERRIDE_SAME_AS_FEED for a round already called off; 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE
    * where a Game's standing correction is the call-off its removal writes. Answers what it reached,
@@ -92,14 +89,7 @@ export class RoundCallOffEntry {
   async callOff(sportEventId: string, roundNumber: number, admin: { userId: string; note: string | null }): Promise<RoundCalledOffEntryConsequence> {
     const owner = await this.ownerOf(sportEventId, roundNumber);
     if (owner === null) throw refusedWith(NOT_SUPPORTED);
-    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, [AdminOverrideFact.GAME_STATUS], admin, 'A round called off on a synced event needs a note saying why.');
-    if (source.kind === 'TEST_DATA') {
-      const toCancel = await this.requireToCancel(owner, sportEventId, roundNumber);
-      const entry = await this.consequenceOf(sportEventId, toCancel.length);
-      await owner.callOffRound(sportEventId, roundNumber, source, this.deps.now());
-      return entry;
-    }
-
+    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A round a root admin calls off needs a note saying why.');
     // The event's lock first, before the round is read (#3501): the score sync's write waits for the entry, or the entry for it.
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.GAME_STATUS], { sportEventId });
     const toCancel = await this.requireToCancel(owner, sportEventId, roundNumber);
@@ -117,7 +107,7 @@ export class RoundCallOffEntry {
       if (decision.refused !== null) throw new Error(`Game ${gameId}'s call-off was refused after the round's refusals were checked.`);
       return { subject: { fact: AdminOverrideFact.GAME_STATUS, subjectId: gameId }, decision };
     }), source, at);
-    this.deps.logger?.info({ sportEventId, roundNumber, games: gameIds.length }, 'A root admin called off a synced event\'s round; the feed leaves its Games to the admin');
+    this.deps.logger?.info({ sportEventId, roundNumber, games: gameIds.length }, 'A root admin called off an event\'s round; the feed leaves its Games to the admin');
     return entry;
   }
 
@@ -153,8 +143,9 @@ export class RoundCallOffEntry {
     return { reach: AdminEntryReach.ROUND_CALLED_OFF, gameCount, contests: await this.deps.contests.countOnEvent(sportEventId, UNENDED_CONTEST_STATUSES) };
   }
 
-  private async readOf(sportEventId: string, roundNumber: number, refusal: RoundCallOffRefusalCode | null, noteRequired: boolean, gameCount: number): Promise<RoundCallOffRead> {
-    return { roundNumber, refusal, noteRequired, consequence: await this.consequenceOf(sportEventId, gameCount) };
+  private async readOf(sportEventId: string, roundNumber: number, refusal: RoundCallOffRefusalCode | null, gameCount: number): Promise<RoundCallOffRead> {
+    // Every root admin's call-off says why (#3510, #3870).
+    return { roundNumber, refusal, noteRequired: true, consequence: await this.consequenceOf(sportEventId, gameCount) };
   }
 }
 

@@ -40,7 +40,6 @@ import {
   participantValuesOf,
   participantEditLabel,
   type ParticipantEditable,
-  setsTierOrPrice,
   type ParticipantValues,
 } from './event-participant-form';
 import { useDetailEditDialog } from './use-detail-edit-dialog';
@@ -79,26 +78,25 @@ export function EventParticipantDialog({
   const preferences = useDisplayPreferences();
   const { entry } = row;
   const [statusTarget, setStatusTarget] = useState<MoveStatus | null>(null);
-  // On any event but a test event, a status move is a root admin's override and says why (#3286):
-  // the API decides which by the event's test flag, and the dialog reads that same flag.
-  const noteRequired = !event.isTestData;
   const [statusNote, setStatusNote] = useState('');
   const statusNoteText = formText().parse(statusNote);
   const statusMoves = useEventParticipantStatusMovesQuery(event.id, entry.id);
+  // Whether the row's writes say why is the API's answer (#3870): a root admin's write of a field
+  // row is an override on every event, test events included. Until it is read, a note is asked.
+  const noteRequired = statusMoves.data?.noteRequired ?? true;
   // Each move's consequence by the status it sets: the confirm shows the one chosen.
-  const consequenceOf = new Map((statusMoves.data ?? []).map((each) => [each.toStatus, each]));
+  const consequenceOf = new Map((statusMoves.data?.moves ?? []).map((each) => [each.toStatus, each]));
   const consequence = statusTarget === null ? undefined : consequenceOf.get(statusTarget);
   const editable: ParticipantEditable = { tierAndPrice: tierAndPriceEditable, orderValues: event.isTestData };
   const current = participantValuesOf(entry, tiers);
   const form = useForm<ParticipantValues>({ resolver: zodResolver(participantSchema), defaultValues: current, mode: 'onChange' });
   const dialog = useDetailEditDialog(form, current, onClose);
   const editing = useWatch({ control: form.control }) as ParticipantValues;
-  // A tier or price set by hand is an admin override (#3287), which says why off a test event.
-  const valuationNoteRequired = noteRequired && setsTierOrPrice(editing, current, editable);
+  // A value set by hand is an admin override (#3287), which says why.
+  const valuationNoteRequired = noteRequired && participantCorrection(editing, current, entry, editable) !== null;
   const invalidates = fieldWriteKeys(event.id);
 
-  // The dialog edits the rank and seed only on a test event, which needs no note (#3286); a tier
-  // or price set by hand off a test event carries the note typed for it (#3287).
+  // A value set by hand carries the note typed for it (#3287, #3870).
   const patchField = async (patch: EventFieldPatch, note: string | null) => {
     await updateEventParticipants({ path: { eventId: event.id }, body: { participants: [patch], note } });
   };
@@ -106,7 +104,7 @@ export function EventParticipantDialog({
   const saveMutation = useInvalidatingMutation({
     mutationFn: async (values: ParticipantValues) => {
       const patch = participantCorrection(values, current, entry, editable);
-      if (patch !== null) await patchField(patch, noteRequired && setsTierOrPrice(values, current, editable) ? values.note : null);
+      if (patch !== null) await patchField(patch, noteRequired ? values.note : null);
     },
     invalidates,
     onSuccess: () => dialog.saved(),
@@ -171,7 +169,7 @@ export function EventParticipantDialog({
           ? statusMovesUnread(statusMoves, `${testId}-status-moves-error`)
           : (
             <>
-              {statusMoves.data.map((move) => (
+              {statusMoves.data.moves.map((move) => (
                 <Button data-testid={`${testId}-status-${move.toStatus}`} key={move.toStatus} onClick={() => openStatus(move.toStatus)} type="button" variant="secondary">
                   {FIELD_ROW_STATUS_WORDS[move.toStatus].open}
                 </Button>
@@ -199,7 +197,7 @@ export function EventParticipantDialog({
             </>
           ) : null}
           {valuationNoteRequired ? (
-            <FormField label="Why set this by hand">
+            <FormField label="Why you are changing it">
               <Textarea data-testid={`${testId}-edit-note`} rows={3} {...form.register('note')} />
             </FormField>
           ) : null}
@@ -230,7 +228,7 @@ export function EventParticipantDialog({
         title={statusTarget ? FIELD_ROW_STATUS_WORDS[statusTarget].title(row.name) : ''}
       >
         {noteRequired ? (
-          <FormField help="This is not a test event, so your change is kept as a correction until the feed agrees or you remove it." label="Why you are changing it">
+          <FormField help="Your change is kept as a correction until the feed agrees or you remove it." label="Why you are changing it">
             <Textarea data-testid={`${testId}-status-note`} onChange={(change) => setStatusNote(change.target.value)} rows={3} value={statusNote} />
           </FormField>
         ) : null}

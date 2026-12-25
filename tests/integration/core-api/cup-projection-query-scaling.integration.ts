@@ -30,7 +30,7 @@ import { contestOnEvents, contestTemplateId, entrySlotOfEventRow, entrySlotsCrea
 import { fixtureSeasonId } from '../../support/event-edition';
 import { newScoringConfigurationId, templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
-import { DrawPool } from '@poolmaster/shared/db';
+import { RosterPickPool } from '@poolmaster/shared/db';
 import type { RandomDrawWrite } from '@poolmaster/shared/db';
 import { adaptersOver, seedUnit } from '../../support/adapters-over';
 
@@ -151,7 +151,7 @@ function liveRosterContest(contestType: RosterType, { tied = false }: { tied?: b
       // the draw's own writer; the deal itself shuffles.
       await seedUnit(prisma, async () => adaptersOver(prisma).contestEntryPickWriter.recordDraw({
         contestId: contest.id, seed: `scaling-${seeded.suffix}`, fieldOrder: field.map((row) => row.id), entryOrder: entryIds,
-        drawnByUserId: null, receiptsPendingContestSeasonSlotId: null, pool: DrawPool.EVENT_FIELD, picks: dealt,
+        drawnByUserId: null, receiptsPendingContestSeasonSlotId: null, pool: RosterPickPool.EVENT_FIELD, picks: dealt,
       }));
     }
     return { contestId: contest.id, ...(await cupOf(event)) };

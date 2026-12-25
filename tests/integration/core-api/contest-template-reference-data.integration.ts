@@ -664,9 +664,16 @@ describe('Seeded soccer competitions and their knockout templates', () => {
         [`${prefix}-bracket-doubling`, ContestType.BRACKET, ALL_LISTED, true],
       ]
       : [
+        // Where the knockout takes a tiered and budget pair and a group stage is played, a
+        // full-tournament pair picked once before the first group match goes ahead of it, and is
+        // the default (#3075): the knockout pair stays offered.
+        ...(groupStage && rosterPicks !== null ? [
+          [`${prefix}-full-tournament-tiered-pick-4`, ContestType.TIERED, SEASON, true],
+          [`${prefix}-full-tournament-budget-pick-4`, ContestType.BUDGET_PICK, SEASON, true],
+        ] : []),
         ...(rosterPicks === null ? [] : [
-          [`${prefix}-tiered-pick-${rosterPicks}`, ContestType.TIERED, ALL_LISTED, true],
-          [`${prefix}-budget-pick-${rosterPicks}`, ContestType.BUDGET_PICK, ALL_LISTED, true],
+          [`${prefix}-tiered-pick-${rosterPicks}`, ContestType.TIERED, ALL_LISTED, !groupStage],
+          [`${prefix}-budget-pick-${rosterPicks}`, ContestType.BUDGET_PICK, ALL_LISTED, !groupStage],
         ]),
         ...(groupStage ? [
           [`${prefix}-full-tournament-random-draw-straight-up`, ContestType.RANDOM_DRAW, SEASON, false],
@@ -705,7 +712,10 @@ describe('Seeded soccer competitions and their knockout templates', () => {
           scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS,
           settings: { nonKnockoutPointsPerWin: 1, pointsPerWin: doubling ? 2 : 1, roundMultiplier: doubling ? 2 : 1, upsetBonusPerSeed: 0 },
         });
-        expect(rules).toMatchObject({ contestType: ContestType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1 });
+        if (rules.contestType === ContestType.RANDOM_DRAW) expect(rules).toMatchObject({ picksPerEntry: 1, countedScores: 1 });
+        // A full-tournament roster: four teams, all counting in each event (#3075).
+        else if (rules.contestType === ContestType.TIERED) expect(rules).toMatchObject({ picksPerTier: 1, countedScores: 4 });
+        else expect(rules).toMatchObject({ contestType: ContestType.BUDGET_PICK, rosterSize: 4, countedScores: 4 });
         continue;
       }
       expect(scoringOf(template.id)).toEqual(knockoutPresetScoring(template.templateKey));
@@ -729,6 +739,26 @@ describe('Seeded soccer week templates', () => {
       ['premier-league-pick-em-confidence', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, false, { contestType: 'PICK_EM', mode: 'CONFIDENCE', rankedTopN: null, maxEntriesPerSquad: 1 }],
       ['premier-league-survivor', ContestType.SURVIVOR, TemplateCoverageMode.FROM_SLOT, true, { contestType: 'SURVIVOR', lives: 1, reuseTeamsOnceAllUsed: true, maxEntriesPerSquad: 1 }],
     ]);
+  });
+
+  it('gives MLS the Premier League\'s three week templates on its 34 regular-season matchweeks and no playoff slot, ahead of its playoff templates, its playoff survivor staying the default survivor (#3857)', async () => {
+    const templates = await getPrisma().contestConfigTemplate.findMany({
+      where: { sportLeague: { sport: { sport: Sport.SOCCER }, name: 'MLS' } },
+      include: { slots: { select: { definition: { select: { slotKind: true, competition: { select: { code: true } } } } } } },
+      orderBy: [{ sortOrder: 'asc' }],
+    });
+    const weekTemplates = templates.filter((template) => ['mls-pick-em-straight-up', 'mls-pick-em-confidence', 'mls-survivor'].includes(template.templateKey));
+
+    expect(weekTemplates.map((template) => [template.templateKey, template.contestType, template.coverageMode, template.isDefault, template.sortOrder, seededRulesOf(template.id)])).toEqual([
+      ['mls-pick-em-straight-up', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, true, 1, { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null, maxEntriesPerSquad: 1 }],
+      ['mls-pick-em-confidence', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, false, 2, { contestType: 'PICK_EM', mode: 'CONFIDENCE', rankedTopN: null, maxEntriesPerSquad: 1 }],
+      ['mls-survivor', ContestType.SURVIVOR, TemplateCoverageMode.FROM_SLOT, false, 3, { contestType: 'SURVIVOR', lives: 1, reuseTeamsOnceAllUsed: true, maxEntriesPerSquad: 1 }],
+    ]);
+    for (const template of weekTemplates) {
+      expect(template.slots).toHaveLength(34);
+      expect(template.slots.every((slot) => slot.definition.slotKind === SlotKind.WEEK && slot.definition.competition.code === 'REGULAR')).toBe(true);
+    }
+    expect(templates.filter((template) => template.contestType === ContestType.SURVIVOR && template.isDefault).map((template) => template.templateKey)).toEqual(['mls-knockout-survivor']);
   });
 
   it('offers a draw pick in no pick\'em description, every game pick naming a team (#2016)', async () => {
@@ -1631,8 +1661,9 @@ describe('Seeded knockout templates follow the template review (#2164)', () => {
       where: { id: { in: competitionIds } },
       select: { id: true, sportLeague: { select: { urlSegment: true } }, slots: { select: { slotKind: true } } },
     });
+    // A whole-Season roster (#3075) spans the group stage too, and is held to its knockout's pair below.
     const rosterTemplates = await getPrisma().contestConfigTemplate.findMany({
-      where: { contestType: { in: [ContestType.TIERED, ContestType.BUDGET_PICK] } },
+      where: { contestType: { in: [ContestType.TIERED, ContestType.BUDGET_PICK] }, coverageMode: { not: TemplateCoverageMode.SEASON } },
       select: { contestType: true, slots: { select: { definition: { select: { sportLeagueCompetitionId: true } } } } },
     });
 

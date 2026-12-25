@@ -10,6 +10,7 @@ import type {
   ContestType,
   SportEventParticipantStatus,
 } from '../domain';
+import { TemplateCoverageMode } from '../domain';
 
 /** What Edit contest changes on a configuration. */
 export type ContestConfigurationEdit = Pick<ContestConfigurationWrite, 'rules' | 'maxEntriesPerSquad'>
@@ -154,11 +155,33 @@ export interface EntryEventUnderLock {
   holdsSeasonTeamPicks: boolean;
 }
 
-/** A member's roster pick (#2630): it has no sequence, and is ordered by when it was made. */
-export interface MemberPickWrite {
+/** A member's roster pick (#2630) of a field row of the event: it has no sequence, and is ordered by when it was made. */
+export interface FieldRowPickWrite {
+  pool: typeof RosterPickPool.EVENT_FIELD;
   entryId: string;
   sportEventParticipantId: string;
   lineupSlot: number;
+}
+
+/**
+ * A member's roster pick in a contest covering a whole Season (#3075): the Season team of the field
+ * row the member chose, which the writer finds inside the write (`sport_league_season_teams` by the
+ * row's Season and participant) and never creates.
+ */
+export interface SeasonTeamPickWrite {
+  pool: typeof RosterPickPool.SEASON_TEAMS;
+  entryId: string;
+  sportEventParticipantId: string;
+  lineupSlot: number;
+}
+
+/** A member's roster pick, by the pool its entry picks from (#3075). */
+export type MemberPickWrite = FieldRowPickWrite | SeasonTeamPickWrite;
+
+/** A pick to remove, in the pool its entry picks from (#3075): its id is of that pool's table. */
+export interface MemberPickRemoval {
+  pool: RosterPickPool;
+  pickId: string;
 }
 
 /** One entry's row for one covered slot, with what creating it needs. */
@@ -169,22 +192,33 @@ export interface ContestEntrySlotKey {
 }
 
 /**
- * What a random draw deals, which is where its picks live (#2971): an event's field rows
- * (`ContestEntryPick`), or the teams of a Season (`ContestEntrySeasonTeamPick`) in a contest
- * covering the whole Season. A draw deals one or the other, never both.
+ * Where a roster contest's picks live (#2971, #3075): an event's field rows (`ContestEntryPick`),
+ * or the teams of a Season (`ContestEntrySeasonTeamPick`) in a contest covering the whole Season.
+ * A random draw deals one or the other, and a member's pick is written to the same one; an entry's
+ * picks are never of both. Answered for a contest by `rosterPickPoolOf` alone.
  */
-export const DrawPool = {
+export const RosterPickPool = {
   EVENT_FIELD: 'EVENT_FIELD',
   SEASON_TEAMS: 'SEASON_TEAMS',
 } as const;
-export type DrawPool = (typeof DrawPool)[keyof typeof DrawPool];
+export type RosterPickPool = (typeof RosterPickPool)[keyof typeof RosterPickPool];
+
+/**
+ * The one answer to which table holds a contest's roster picks (#3075), from its coverage
+ * (`ContestConfiguration.coverageMode`): a contest covering a whole Season picks Season teams;
+ * any other, its event's field rows. The draw, a member's pick change and the locked entry read
+ * all take it from here.
+ */
+export function rosterPickPoolOf(coverageMode: TemplateCoverageMode | null): RosterPickPool {
+  return coverageMode === TemplateCoverageMode.SEASON ? RosterPickPool.SEASON_TEAMS : RosterPickPool.EVENT_FIELD;
+}
 
 /** A random draw's audit record and every pick it dealt (#601), written together. */
 export interface RandomDrawWrite {
   contestId: string;
   seed: string;
   /** What `fieldOrder` and each pick's `dealtId` name: field row ids, or Season team ids. */
-  pool: DrawPool;
+  pool: RosterPickPool;
   fieldOrder: readonly string[];
   entryOrder: readonly string[];
   drawnByUserId: string | null;
@@ -202,10 +236,22 @@ export interface RandomDrawWrite {
 export interface ContestEntryPickWriter {
   /** Takes the entry's row lock (#1259): two changes to one entry run one after the other. */
   lockEntry(entryId: string): Promise<void>;
-  /** The entry's contest, its row for the slot and its picks in the event, oldest first; null for an unknown entry. */
-  findEntryEvent(entryId: string, at: { sportEventId: string; contestSeasonSlotId: string }): Promise<EntryEventUnderLock | null>;
-  removePick(pickId: string): Promise<void>;
-  /** Adds the pick and answers its id. The pick table's unique index keeps a participant to one pick per entry (#2042). */
+  /**
+   * The entry's contest, its row for the slot and its picks in the event, oldest first; null for
+   * an unknown entry. Its picks are read from the pool's table (#3075): a Season-team pick as its
+   * team's field row in the event, the pick's own id kept, and left out where the event's field
+   * holds no row for the team.
+   */
+  findEntryEvent(entryId: string, at: { sportEventId: string; contestSeasonSlotId: string; pool: RosterPickPool }): Promise<EntryEventUnderLock | null>;
+  removePick(removal: MemberPickRemoval): Promise<void>;
+  /**
+   * Adds the pick and answers its id. The pick table's unique index keeps a participant (or Season
+   * team) to one pick per entry (#2042). A Season-team pick whose field row's team has no row in
+   * the row's Season throws, writing nothing: no request reaches it, since a whole-Season pool is
+   * made only while its set values exactly the Season's teams (`seasonPoolOf`: every Season team,
+   * and no row of a team outside the Season, such as one whose conference is unmapped), and a field
+   * row added after release holds no value.
+   */
   addMemberPick(pick: MemberPickWrite): Promise<string>;
   /**
    * Moves the entry's row for the slot by `move` through the status's one writer (#3160), writing

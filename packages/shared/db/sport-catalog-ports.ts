@@ -89,6 +89,7 @@ import type {
   ProviderSeasonType,
   ProviderLeagueSettings,
   ProviderSettings,
+  SeasonPoolSet,
 } from '../domain';
 
 export interface SportRepository {
@@ -1067,6 +1068,13 @@ export interface SportEventSlotParticipantValuationRepository {
   findBySlot(sportEventSlotId: string, setKind: TierSetKind): Promise<SportEventSlotParticipantValuation[]>;
   /** Every valuation in several slots' sets of `setKind` in one read (#1201). */
   findBySlots(sportEventSlotIds: readonly string[], setKind: TierSetKind): Promise<SportEventSlotParticipantValuation[]>;
+  /**
+   * Each slot's team set as a whole-Season pool reads it (#3075), by slot, in one read however many
+   * slots: every team of the slot's Season with its value there (a team whose field row holds no
+   * tier, no price or no row at all is answered too, holding neither), and every field row of the
+   * event that holds a value in the set, by its team. A slot id with no row is left out.
+   */
+  findSeasonPoolSets(sportEventSlotIds: readonly string[]): Promise<Map<string, SeasonPoolSet>>;
   /**
    * Each valuation's tier, by its key, and its price, in one read (#3287): what a root admin
    * override of either holds now. A valuation id with no row is left out.

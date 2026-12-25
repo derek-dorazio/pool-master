@@ -70,6 +70,9 @@ const matchStatuses = (sportEventId: string) => getPrisma().sportEventRoundMatch
   where: { sportEventId }, orderBy: [{ sportEventRoundId: 'asc' }, { matchNumber: 'asc' }], select: { status: true, matchNumber: true },
 });
 
+/** Every root admin's entry carries its note, on a test event as on any (#3870). */
+const ADMIN_NOTE = 'The league published it.';
+
 describe('a root admin\'s round and match saves refused (#2683)', () => {
   it('refuses a rescheduled round the event lacks with 404 ROUND_NOT_FOUND, moving none of its rounds', async () => {
     const { event, rootAdmin } = await footballEvent({ rounds: 1 });
@@ -83,21 +86,28 @@ describe('a root admin\'s round and match saves refused (#2683)', () => {
     await expect(getPrisma().sportEventRound.findMany({ where: { sportEventId: event.id }, select: { scheduledDate: true } })).resolves.toEqual([{ scheduledDate: KICKOFF }]);
   });
 
-  it('refuses a kickoff entry on a test event with 409 GAME_KICKOFF_TEST_EVENT, moving no kickoff: its kickoffs are set in its bracket', async () => {
+  it('takes a kickoff entered on a test event no provider feeds the same way as on any event: a day-only kickoff is filled with a FILL override holding the note, and a timed one is refused with 409 GAME_KICKOFF_FED', async () => {
     const { event, gameOf, rootAdmin } = await footballEvent({ rounds: 1 });
-    const enter = (gameId: string) => getApp().inject({
+    const gameId = await gameOf(0);
+    const timed = await getApp().inject({
+      method: 'PUT', url: `/api/v1/events/${event.id}/games/${await gameOf(1)}/kickoff`, headers: rootAdmin.headers, payload: { kickoff: '2099-09-13T20:00:00.000Z', note: ADMIN_NOTE },
+    });
+    expect(errorOf(timed)).toEqual([409, 'GAME_KICKOFF_FED']);
+    // Game 1's kickoff is its match's: stated as a day only, which a root admin fills with its time.
+    await getPrisma().sportEventRoundMatch.updateMany({ where: { games: { some: { id: gameId } } }, data: { scheduledDatePrecision: 'DATE' } });
+
+    const entered = await getApp().inject({
       method: 'PUT', url: `/api/v1/events/${event.id}/games/${gameId}/kickoff`, headers: rootAdmin.headers, payload: { kickoff: '2099-09-13T20:00:00.000Z', note: 'The league published it.' },
     });
 
-    expect(errorOf(await enter(await gameOf(0)))).toEqual([409, 'GAME_KICKOFF_TEST_EVENT']);
-    const kickoffs = () => getPrisma().sportEventRoundMatch.findMany({ where: { sportEventId: event.id }, select: { scheduledDate: true } });
-    await expect(kickoffs()).resolves.toEqual([{ scheduledDate: KICKOFF }, { scheduledDate: KICKOFF }]);
+    expect(entered.statusCode).toBe(200);
+    await expect(getPrisma().adminOverride.findMany({ where: { sportEventRoundMatchGameId: gameId, fact: 'GAME_KICKOFF' }, select: { kind: true, note: true } })).resolves.toEqual([{ kind: 'FILL', note: 'The league published it.' }]);
   });
 
   it('refuses to cancel a game of a bracket with 422 MATCH_IN_BRACKET: a bracket cannot lose a game', async () => {
     const { event, gameOf, rootAdmin } = await footballEvent({ rounds: 2 });
 
-    const refused = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/games/${await gameOf(0)}/status`, headers: rootAdmin.headers, payload: { status: MatchStatus.CANCELLED, note: null } });
+    const refused = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/games/${await gameOf(0)}/status`, headers: rootAdmin.headers, payload: { status: MatchStatus.CANCELLED, note: ADMIN_NOTE } });
 
     expect(errorOf(refused)).toEqual([422, 'MATCH_IN_BRACKET']);
     expect((await matchStatuses(event.id)).map((match) => match.status)).toEqual([MatchStatus.SCHEDULED, MatchStatus.SCHEDULED, MatchStatus.SCHEDULED]);
@@ -105,13 +115,13 @@ describe('a root admin\'s round and match saves refused (#2683)', () => {
 
   it('cancels a game of a week, then refuses a side\'s line for it with 409 MATCH_CANCELLED and it as the slot\'s tiebreaker game with 422 TIEBREAKER_GAME_NOT_ELIGIBLE, leaving it cancelled', async () => {
     const { event, seasonSlotId, gameOf, rootAdmin } = await footballEvent({ rounds: 1 });
-    const cancelled = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/games/${await gameOf(0)}/status`, headers: rootAdmin.headers, payload: { status: MatchStatus.CANCELLED, note: null } });
+    const cancelled = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/games/${await gameOf(0)}/status`, headers: rootAdmin.headers, payload: { status: MatchStatus.CANCELLED, note: ADMIN_NOTE } });
     expect([cancelled.statusCode, cancelled.statusCode === 200 ? '' : cancelled.body]).toEqual([200, '']);
 
     // A side's line of the cancelled game (#3284).
     const period = await getApp().inject({
       method: 'PUT', url: `/api/v1/events/${event.id}/games/${await gameOf(0)}/sides/1/line`, headers: rootAdmin.headers,
-      payload: { periodScores: [{ kind: 'REGULAR', periodNumber: 1, score: 7 }], note: null },
+      payload: { periodScores: [{ kind: 'REGULAR', periodNumber: 1, score: 7 }], note: ADMIN_NOTE },
     });
     const tiebreaker = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/slots/${seasonSlotId}/tiebreaker-game`, headers: rootAdmin.headers, payload: { gameId: await gameOf(0) } });
 
@@ -140,9 +150,9 @@ describe('a root admin\'s round and match saves refused (#2683)', () => {
 
     const line = await getApp().inject({
       method: 'PUT', url: `/api/v1/events/${event.id}/games/${missing}/sides/1/line`, headers: rootAdmin.headers,
-      payload: { periodScores: [{ kind: 'REGULAR', periodNumber: 1, score: 7 }], note: null },
+      payload: { periodScores: [{ kind: 'REGULAR', periodNumber: 1, score: 7 }], note: ADMIN_NOTE },
     });
-    const status = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/games/${missing}/status`, headers: rootAdmin.headers, payload: { status: MatchStatus.CANCELLED, note: null } });
+    const status = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/games/${missing}/status`, headers: rootAdmin.headers, payload: { status: MatchStatus.CANCELLED, note: ADMIN_NOTE } });
 
     expect([errorOf(line), errorOf(status)]).toEqual([[404, 'BRACKET_MATCH_NOT_FOUND'], [404, 'BRACKET_MATCH_NOT_FOUND']]);
     expect(await matchStatuses(event.id)).toEqual([{ matchNumber: 1, status: MatchStatus.SCHEDULED }, { matchNumber: 2, status: MatchStatus.SCHEDULED }]);
@@ -172,7 +182,7 @@ describe('a root admin\'s round and match saves refused (#2683)', () => {
 
 describe('a root admin\'s call-off of a test event\'s round, and its refusals (#3700)', () => {
   const callOff = (sportEventId: string, roundNumber: number, headers: Record<string, string>) => getApp().inject({
-    method: 'POST', url: `/api/v1/events/${sportEventId}/rounds/${String(roundNumber)}/call-off`, headers, payload: { note: null },
+    method: 'POST', url: `/api/v1/events/${sportEventId}/rounds/${String(roundNumber)}/call-off`, headers, payload: { note: ADMIN_NOTE },
   });
   const statusesByRound = async (sportEventId: string) => (await getPrisma().sportEventRoundMatch.findMany({
     where: { sportEventId }, orderBy: [{ sportEventRound: { roundNumber: 'asc' } }, { matchNumber: 'asc' }], select: { status: true },
@@ -181,16 +191,17 @@ describe('a root admin\'s call-off of a test event\'s round, and its refusals (#
     method: 'GET', url: `/api/v1/events/${sportEventId}/rounds/${String(roundNumber)}/call-off`, headers,
   })).json<RoundCallOffResponse>();
 
-  it('calls off a test event\'s last round, whose one match sends no winner on, with no note and no override, cancelling its Game and leaving round 1 to play', async () => {
+  it('calls off a test event\'s last round, whose one match sends no winner on, as on any event: the note asked, a GAME_STATUS override on its Game, cancelling it and leaving round 1 to play (#3870)', async () => {
     const { event, rootAdmin } = await footballEvent({ rounds: 2 });
 
     const offered = await readCallOff(event.id, 2, rootAdmin.headers);
     const called = await callOff(event.id, 2, rootAdmin.headers);
 
-    expect([offered.refusal, offered.noteRequired, offered.consequence.gameCount]).toEqual([null, false, 1]);
+    expect([offered.refusal, offered.noteRequired, offered.consequence.gameCount]).toEqual([null, true, 1]);
     expect(called.statusCode).toBe(200);
     expect(await statusesByRound(event.id)).toEqual([MatchStatus.SCHEDULED, MatchStatus.SCHEDULED, MatchStatus.CANCELLED]);
-    await expect(getPrisma().adminOverride.count({ where: { sportEventId: event.id } })).resolves.toBe(0);
+    const games = await getPrisma().sportEventRoundMatchGame.findMany({ where: { sportEventId: event.id }, select: { id: true } });
+    await expect(getPrisma().adminOverride.findMany({ where: { sportEventRoundMatchGameId: { in: games.map(({ id }) => id) } }, select: { fact: true, note: true } })).resolves.toEqual([{ fact: 'GAME_STATUS', note: ADMIN_NOTE }]);
   });
 
   it('refuses a round whose matches send their winners on with 422 MATCH_IN_BRACKET, offering it with that refusal and cancelling nothing: a knockout cannot lose a round', async () => {

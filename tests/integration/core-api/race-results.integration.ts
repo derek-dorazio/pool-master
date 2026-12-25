@@ -40,6 +40,7 @@ import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { recordingDerivations } from '../../support/event-derivations';
 import { resultsVersionsSince } from '../results-version';
 import { scoreOfText } from '../../support/score-text';
+import { expectDefined } from '../../support/expect-defined';
 
 // The finish-position extension (#622) against real Postgres: what a finishing order leaves in
 // the tables, that it is all or none, the constraints the table holds on its own, and a horse
@@ -495,5 +496,20 @@ describe('horse racing — a finishing order changed after its slot completed (1
     await feedOrder(event.id, order(bolt, arrow, comet), recordingDerivations());
 
     await expect(raisedFindings(event.id)).resolves.toEqual([]);
+  });
+});
+
+describe('horse racing — a root admin\'s place on a race (#3284, #3870)', () => {
+  it('offers no place to enter and refuses one with 422 EVENT_PLACE_WORKED_OUT, opening no override: a race\'s places are worked out from its finishing order', async () => {
+    const { event, arrow } = await seedRace();
+    const admin = await createTestUser({ isRootAdmin: true });
+    const url = `/api/v1/events/${event.id}/participants/${expectDefined(arrow).id}/place`;
+
+    const offer = await getApp().inject({ method: 'GET', url, headers: { authorization: `Bearer ${admin.accessToken}` } });
+    const refused = await getApp().inject({ method: 'PUT', url, headers: admin.headers, payload: { position: 2, tied: false, note: 'The stewards placed it second.' } });
+
+    expect([offer.statusCode, offer.json<{ enterable: boolean }>().enterable]).toEqual([200, false]);
+    expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([422, 'EVENT_PLACE_WORKED_OUT']);
+    await expect(getPrisma().adminOverride.count({ where: { sportEventParticipantId: expectDefined(arrow).id } })).resolves.toBe(0);
   });
 });
