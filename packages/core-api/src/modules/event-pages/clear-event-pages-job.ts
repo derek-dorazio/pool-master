@@ -66,8 +66,8 @@ type EventPagesRead =
   | typeof DomainEventType.SPORT_EVENT_FIELD_CHANGED
   | typeof DomainEventType.SPORT_EVENT_GAMES_CHANGED
   | typeof DomainEventType.GAMES_POSTPONED_OR_MOVED
-  | typeof DomainEventType.MATCH_SIDES_FILLED
-  | typeof DomainEventType.GAMES_CANCELLED
+  | typeof DomainEventType.MATCH_SIDES_CHANGED
+  | typeof DomainEventType.GAME_CANCELLATIONS_CHANGED
   | typeof DomainEventType.SEASON_SLOT_SEATS_CHANGED
   | typeof DomainEventType.SPORT_EVENT_DELETED
   | typeof DomainEventType.PLAYER_TIER_SET_BUILT;
@@ -88,8 +88,8 @@ export const CLEAR_EVENT_PAGES_ON = {
   [DomainEventType.SPORT_EVENT_FIELD_CHANGED]: clearEventPagesOn('clear-event-pages-on-field-changed'),
   [DomainEventType.SPORT_EVENT_GAMES_CHANGED]: clearEventPagesOn('clear-event-pages-on-games-changed'),
   [DomainEventType.GAMES_POSTPONED_OR_MOVED]: clearEventPagesOn('clear-event-pages-on-games-postponed'),
-  [DomainEventType.MATCH_SIDES_FILLED]: clearEventPagesOn('clear-event-pages-on-sides-filled'),
-  [DomainEventType.GAMES_CANCELLED]: clearEventPagesOn('clear-event-pages-on-games-cancelled'),
+  [DomainEventType.MATCH_SIDES_CHANGED]: clearEventPagesOn('clear-event-pages-on-sides-changed'),
+  [DomainEventType.GAME_CANCELLATIONS_CHANGED]: clearEventPagesOn('clear-event-pages-on-cancellations-changed'),
   [DomainEventType.SEASON_SLOT_SEATS_CHANGED]: clearEventPagesOn('clear-event-pages-on-seats-changed'),
   [DomainEventType.SPORT_EVENT_DELETED]: clearEventPagesOn('clear-event-pages-on-event-deleted'),
   [DomainEventType.PLAYER_TIER_SET_BUILT]: clearEventPagesOn('clear-event-pages-on-player-set-built'),

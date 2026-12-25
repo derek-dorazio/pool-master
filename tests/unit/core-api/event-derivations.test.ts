@@ -88,8 +88,8 @@ describe('EventDerivations.afterWrite', () => {
     [EventWrite.SLOT_WINDOW_SET, ['locks'], false, false, []],
     [EventWrite.GAME_DECIDED, ['tiebreakers'], true, false, []],
     [EventWrite.MATCH_STATUS_MOVED, [], true, false, []],
-    [EventWrite.GAMES_CANCELLED, ['locks'], true, false, ['GAMES_CANCELLED']],
-    [EventWrite.SIDES_FILLED, [], false, false, ['MATCH_SIDES_FILLED']],
+    [EventWrite.GAMES_CANCELLED, ['locks'], true, false, ['GAME_CANCELLATIONS_CHANGED']],
+    [EventWrite.SIDES_CHANGED, [], false, false, ['MATCH_SIDES_CHANGED']],
     [EventWrite.LIFECYCLE_RESUMED, [], false, false, []],
     [EventWrite.EVENT_START_MOVED, [], false, true, []],
   ])('a write that reports %s runs exactly %j before the statuses, after the event\'s row lock when a lock or tiebreaker step runs and the write is no result (a writer of results holds it already), and reads its FINAL competitions\' champion and gives the event a new results version: %s; a new schedule version: %s; and says the result changes %j', async (wrote, before, result, schedule, says) => {
@@ -112,12 +112,12 @@ describe('EventDerivations.afterWrite', () => {
     const { service, steps } = derivations();
 
     await service.afterEachWrite([
-      { sportEventId: 'event-1', wrote: [EventWrite.GAME_DECIDED, EventWrite.SIDES_FILLED] },
-      { sportEventId: 'event-1', wrote: [EventWrite.SIDES_FILLED, EventWrite.GAMES_CANCELLED] },
+      { sportEventId: 'event-1', wrote: [EventWrite.GAME_DECIDED, EventWrite.SIDES_CHANGED] },
+      { sportEventId: 'event-1', wrote: [EventWrite.SIDES_CHANGED, EventWrite.GAMES_CANCELLED] },
       { sportEventId: 'event-2', wrote: [EventWrite.GAME_DECIDED] },
     ]);
 
-    expect(steps.at(-1)).toBe('results(["event-1","event-2"], ["MATCH_SIDES_FILLED","GAMES_CANCELLED"])');
+    expect(steps.at(-1)).toBe('results(["event-1","event-2"], ["MATCH_SIDES_CHANGED","GAME_CANCELLATIONS_CHANGED"])');
   });
 
   it('hands the lock step the events a write created, so their first locks give them no schedule version, and the events it only moved without them (#3114)', async () => {

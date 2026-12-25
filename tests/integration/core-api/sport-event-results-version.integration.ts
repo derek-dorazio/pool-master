@@ -9,7 +9,7 @@
 import { ADMIN_SOURCE } from '../../support/fed-facts';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, MatchStatus, PeriodKind, SportEventStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobType, MATCH_INITIAL_STATUS, MatchStatus, PeriodKind, SportEventStatus } from '@poolmaster/shared/domain';
 import { PrismaSportEventRepository, PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
 import { createMatchResultService } from '../../../packages/core-api/src/modules/events/wiring';
 import { expectDefined } from '../../support/expect-defined';
@@ -174,6 +174,18 @@ describe('a cancelled game clears the event pages (#3913)', () => {
     await getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.CLEAR_EVENT_PAGES } });
 
     await matchResults().enterGameStatus(event.id, gameOne, MatchStatus.CANCELLED, await bracket());
+
+    expect(await getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.CLEAR_EVENT_PAGES } })).toBe(1);
+  });
+
+  it('queues one clear for a cancelled game a root admin puts back on the schedule, the other direction of the same change', async () => {
+    const { event } = await underWay(await seedFootballWeek({ games: 3, startDate: new Date(Date.now() - 60 * 60 * 1000), status: SportEventStatus.IN_PROGRESS }));
+    const bracket = () => new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(event.id);
+    const gameOne = expectDefined(expectDefined((await bracket())[0]).games[0]).id;
+    await matchResults().enterGameStatus(event.id, gameOne, MatchStatus.CANCELLED, await bracket());
+    await getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.CLEAR_EVENT_PAGES } });
+
+    await matchResults().enterGameStatus(event.id, gameOne, MATCH_INITIAL_STATUS, await bracket());
 
     expect(await getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.CLEAR_EVENT_PAGES } })).toBe(1);
   });

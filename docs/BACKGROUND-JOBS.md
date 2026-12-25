@@ -137,8 +137,8 @@ Result changes (`GAME_DECIDED`, `SPORT_EVENT_RESULTS_CHANGED`, `GAME_PLAYER_SCOR
 | `SEASON_SLOT_SEATS_CHANGED` | `clear-event-pages-on-seats-changed` | `CLEAR_EVENT_PAGES` |
 | `SPORT_EVENT_DELETED` | `clear-event-pages-on-event-deleted` | `CLEAR_EVENT_PAGES` |
 | `PLAYER_TIER_SET_BUILT` | `clear-event-pages-on-player-set-built` | `CLEAR_EVENT_PAGES` |
-| `MATCH_SIDES_FILLED` | `clear-event-pages-on-sides-filled` | `CLEAR_EVENT_PAGES` |
-| `GAMES_CANCELLED` | `clear-event-pages-on-games-cancelled` | `CLEAR_EVENT_PAGES` |
+| `MATCH_SIDES_CHANGED` | `clear-event-pages-on-sides-changed` | `CLEAR_EVENT_PAGES` |
+| `GAME_CANCELLATIONS_CHANGED` | `clear-event-pages-on-cancellations-changed` | `CLEAR_EVENT_PAGES` |
 <!-- domain-event-handlers:end -->
 
 Adding a follow-up to a change: a handler beside its job's builder in the module that owns the

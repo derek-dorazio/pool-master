@@ -314,7 +314,7 @@ describe('MatchResultService.recordResult', () => {
     const final = await service.resultWrote(event.id, { roundNumber: 2, matchNumber: 1 }, awayWins);
 
     expect([first, again, final]).toEqual([
-      [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, EventWrite.SIDES_FILLED],
+      [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, EventWrite.SIDES_CHANGED],
       [],
       [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED],
     ]);

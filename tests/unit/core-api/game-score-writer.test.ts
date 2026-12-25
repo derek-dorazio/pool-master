@@ -437,14 +437,14 @@ describe('writeGameScores', () => {
 
   it('reports a later side filled when the results it recorded say so, so the event pages are cleared for it, and none when they fill none (#3913)', async () => {
     const filling = writer(bracket());
-    filling.resultsWrote.push(EventWrite.SIDES_FILLED);
+    filling.resultsWrote.push(EventWrite.SIDES_CHANGED);
     const plain = writer(bracket());
 
     const filled = await writeGameScores(filling.deps, EVENT, [game('g2', 'PHI', 'DAL', 31, 20)]);
     const notFilled = await writeGameScores(plain.deps, EVENT, [game('g2', 'PHI', 'DAL', 31, 20)]);
 
     expect([filled.changed.at(-1)?.wrote, notFilled.changed.at(-1)?.wrote]).toEqual([
-      [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, EventWrite.SIDES_FILLED],
+      [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, EventWrite.SIDES_CHANGED],
       [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED],
     ]);
   });

@@ -264,11 +264,11 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       PLAYER_TIER_SET_BUILT: [
         'clear-event-pages-on-player-set-built',
       ],
-      MATCH_SIDES_FILLED: [
-        'clear-event-pages-on-sides-filled',
+      MATCH_SIDES_CHANGED: [
+        'clear-event-pages-on-sides-changed',
       ],
-      GAMES_CANCELLED: [
-        'clear-event-pages-on-games-cancelled',
+      GAME_CANCELLATIONS_CHANGED: [
+        'clear-event-pages-on-cancellations-changed',
       ],
     });
   });
@@ -1027,14 +1027,14 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `SEASON_SLOT_SEATS_CHANGED` | `clear-event-pages-on-seats-changed` | `CLEAR_EVENT_PAGES` |',
       '| `SPORT_EVENT_DELETED` | `clear-event-pages-on-event-deleted` | `CLEAR_EVENT_PAGES` |',
       '| `PLAYER_TIER_SET_BUILT` | `clear-event-pages-on-player-set-built` | `CLEAR_EVENT_PAGES` |',
-      '| `MATCH_SIDES_FILLED` | `clear-event-pages-on-sides-filled` | `CLEAR_EVENT_PAGES` |',
-      '| `GAMES_CANCELLED` | `clear-event-pages-on-games-cancelled` | `CLEAR_EVENT_PAGES` |',
+      '| `MATCH_SIDES_CHANGED` | `clear-event-pages-on-sides-changed` | `CLEAR_EVENT_PAGES` |',
+      '| `GAME_CANCELLATIONS_CHANGED` | `clear-event-pages-on-cancellations-changed` | `CLEAR_EVENT_PAGES` |',
       DOMAIN_EVENT_TABLE_END,
     ].join('\n'));
   });
 
   it('says so on purpose for an event type nothing follows', () => {
-    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], SPORT_EVENT_BRACKET_WRITTEN: [], GAMES_PLACED_PAST_SCORES_WINDOW: [], MATCHES_PLACEABLE: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], PARTICIPANT_NAMES_CHANGED: [], GAMES_POSTPONED_OR_MOVED: [], GAME_PICKS_VOIDED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], CONTEST_LOCKS_MOVED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], CONTEST_EVENT_STANDINGS_FROZEN: [], SETTLED_SLOT_CORRECTED: [], SPORT_LEAGUE_LOCK_PROFILE_CHANGED: [], SPORT_LEAGUE_SEASON_CREATED: [], SEASON_SCHEDULE_STATE_CHANGED: [], ENTRY_REMINDER_HOURS_CHANGED: [], LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: [], LEAGUE_MEMBER_JOINED: [], SPORT_EVENTS_CREATED: [], SPORT_EVENT_DETAILS_CHANGED: [], SEASON_SLOT_DATES_MOVED: [], SPORT_EVENT_FIELD_CHANGED: [], SEASON_SLOT_SEATS_CHANGED: [], SPORT_EVENT_DELETED: [], PLAYER_TIER_SET_BUILT: [], MATCH_SIDES_FILLED: [], GAMES_CANCELLED: [] };
+    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], SPORT_EVENT_BRACKET_WRITTEN: [], GAMES_PLACED_PAST_SCORES_WINDOW: [], MATCHES_PLACEABLE: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], PARTICIPANT_NAMES_CHANGED: [], GAMES_POSTPONED_OR_MOVED: [], GAME_PICKS_VOIDED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], CONTEST_LOCKS_MOVED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], CONTEST_EVENT_STANDINGS_FROZEN: [], SETTLED_SLOT_CORRECTED: [], SPORT_LEAGUE_LOCK_PROFILE_CHANGED: [], SPORT_LEAGUE_SEASON_CREATED: [], SEASON_SCHEDULE_STATE_CHANGED: [], ENTRY_REMINDER_HOURS_CHANGED: [], LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: [], LEAGUE_MEMBER_JOINED: [], SPORT_EVENTS_CREATED: [], SPORT_EVENT_DETAILS_CHANGED: [], SEASON_SLOT_DATES_MOVED: [], SPORT_EVENT_FIELD_CHANGED: [], SEASON_SLOT_SEATS_CHANGED: [], SPORT_EVENT_DELETED: [], PLAYER_TIER_SET_BUILT: [], MATCH_SIDES_CHANGED: [], GAME_CANCELLATIONS_CHANGED: [] };
 
     expect(renderDomainEventTable(nothingFollows)).toContain('| `SPORT_EVENT_RESCHEDULED` | none | none |');
   });
@@ -1241,8 +1241,8 @@ describe('The event pages\' clear, one handler over the changes the pages show (
    * cancelled or put back (#3913). A decided game alone is not among them.
    */
   const shownByResults = [
-    { type: DomainEventType.MATCH_SIDES_FILLED, sportEventId: 'event-1' },
-    { type: DomainEventType.GAMES_CANCELLED, sportEventId: 'event-1' },
+    { type: DomainEventType.MATCH_SIDES_CHANGED, sportEventId: 'event-1' },
+    { type: DomainEventType.GAME_CANCELLATIONS_CHANGED, sportEventId: 'event-1' },
   ] as const;
   const read = Object.keys(CLEAR_EVENT_PAGES_ON) as (keyof typeof CLEAR_EVENT_PAGES_ON)[];
   const clearsOf = (jobs: readonly BackgroundJobRequest[]) => jobs.filter((job) => job.type === BackgroundJobType.CLEAR_EVENT_PAGES);

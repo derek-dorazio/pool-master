@@ -552,7 +552,7 @@ export class MatchResultService {
       // A result that leaves a match the field sync can now place has the event's field read again (#3724, #3734).
       if (winnerChanges) advanced.push({ before: current, match, fills });
       // A new winner sent on fills a later side, which an event page's checks read (#3913).
-      if (winnerChanges && fills.length > 0) wrote.push(EventWrite.SIDES_FILLED);
+      if (winnerChanges && fills.length > 0) wrote.push(EventWrite.SIDES_CHANGED);
       results.push(result);
       sideFills.push(...fills);
       current = withResultAndFills(current, result, fills);
