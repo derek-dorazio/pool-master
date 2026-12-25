@@ -1157,7 +1157,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     prefix: '/api/v1/events',
     ingestionService,
     eventFieldCache,
-    cdn,
     sportEventServices,
     sportLeaguePageService,
     seasonSlotGamesService: buildSeasonSlotGamesService(adapters, {

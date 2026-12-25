@@ -571,8 +571,11 @@ export interface SportEventRepository {
    * declared one of `SPORT_EVENT_STATUS_MOVES`; `EventLifecycleService` is its one caller.
    */
   moveStatus(ids: readonly string[], move: SportEventStatusMoveWrite): Promise<string[]>;
-  /** Deletes the event with its rounds, tiers and field. Refuses nothing: the caller guards contests. */
-  delete(id: string): Promise<void>;
+  /**
+   * Deletes the event with its rounds, tiers and field, and writes `jobs`, what follows the delete
+   * (#3895), in the same transaction. Refuses nothing: the caller guards contests.
+   */
+  delete(id: string, jobs: readonly BackgroundJobRequest[]): Promise<void>;
   /**
    * Removes a test slot (#2075) in one transaction: its event (`sportEventId`, null when it has
    * none) as `delete` does, and the slot. No participant is touched: a participant is the sport

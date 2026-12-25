@@ -540,7 +540,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, feedWrite(fourTeamBracket(entryOf)));
 
-    await repos().events.delete(event.id);
+    await repos().events.delete(event.id, []);
 
     await expect(getPrisma().sportEventRoundMatch.count({ where: { sportEventId: event.id } })).resolves.toBe(0);
     await expect(getPrisma().sportEventRoundMatchSide.count({ where: { sportEventId: event.id } })).resolves.toBe(0);

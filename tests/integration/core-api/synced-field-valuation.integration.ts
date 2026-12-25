@@ -149,7 +149,7 @@ describe('Synced field valuation (#1822)', () => {
     const row = expectDefined((await valuationsOf(event.id))[0]);
     // A tier held by hand where the calculation places it anyway.
     const held = await getPrisma().adminOverride.create({ data: { ...HAND_ENTRY, fact: AdminOverrideFact.SLOT_VALUATION_TIER, sportEventSlotParticipantValuationId: row.id }, select: { id: true } });
-    const otherTask = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), createEventFieldCache(), integrationSyncFindings());
+    const otherTask = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), createEventFieldCache(), integrationSyncFindings(), testDomainEvents());
     const handTier = async () => (await otherTask.listCachedEventParticipants(event.id)).find((each) => each.entry.id === row.sportEventParticipantId)?.handValues.tierOverrideId;
 
     expect(await handTier()).toBe(held.id);

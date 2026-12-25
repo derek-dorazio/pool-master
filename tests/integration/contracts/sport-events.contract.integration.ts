@@ -444,7 +444,7 @@ describeRepositoryContract<SportEventsWorld>(
         await w.enter(kept, amy);
         await w.roundsOn(event, 2);
         await w.roundsOn(kept, 2);
-        await w.events.delete(event);
+        await w.events.delete(event, []);
         expect(await w.events.findById(event)).toBeNull();
         expect(await w.field.findBySportEvent(event)).toEqual([]);
         expect(await w.rounds.findBySportEvent(event)).toEqual([]);

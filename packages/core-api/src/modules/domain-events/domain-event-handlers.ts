@@ -141,4 +141,6 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.SPORT_EVENT_FIELD_CHANGED]: [CLEAR_EVENT_PAGES_ON.SPORT_EVENT_FIELD_CHANGED],
   // A slot's seats: what an offer's bracket checks read (#3896).
   [DomainEventType.SEASON_SLOT_SEATS_CHANGED]: [CLEAR_EVENT_PAGES_ON.SEASON_SLOT_SEATS_CHANGED],
+  // A deleted draft: an offer may name its slot (#3895).
+  [DomainEventType.SPORT_EVENT_DELETED]: [CLEAR_EVENT_PAGES_ON.SPORT_EVENT_DELETED],
 } as const satisfies DomainEventHandlerMap;

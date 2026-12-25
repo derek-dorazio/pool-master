@@ -1242,7 +1242,7 @@ describe('a player\'s box score stat a root admin enters on a real event (#3284)
     const [fill] = await overrides();
     expect((await remove(fill.id)).statusCode).toBe(200);
 
-    await asWriteRoute(() => integrationAdapters(getAppPrisma()).sportEvents.delete(event.id));
+    await asWriteRoute(() => integrationAdapters(getAppPrisma()).sportEvents.delete(event.id, []));
 
     expect(await overrides()).toEqual([]);
     await expect(getPrisma().sportEvent.findUnique({ where: { id: event.id } })).resolves.toBeNull();
@@ -1252,7 +1252,7 @@ describe('a player\'s box score stat a root admin enters on a real event (#3284)
     const { enter, overrides, event } = await enteredWeek();
     expect((await enter([{ stat: SportStat.PASSING_TOUCHDOWNS, value: 4 }])).statusCode).toBe(200);
 
-    await asWriteRoute(() => integrationAdapters(getAppPrisma()).sportEvents.delete(event.id));
+    await asWriteRoute(() => integrationAdapters(getAppPrisma()).sportEvents.delete(event.id, []));
 
     expect(await overrides()).toEqual([]);
     await expect(getPrisma().sportEvent.findUnique({ where: { id: event.id } })).resolves.toBeNull();
