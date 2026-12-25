@@ -10,7 +10,6 @@
  */
 import {
   createContest,
-  getContest,
   getContestLeaderboard,
   getEvent,
   getSelectionState,
@@ -34,7 +33,7 @@ import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { scoreOfText } from '../support/score-text';
 import { must, SEASON_DATABASE_URL } from './harness';
-import { awaitPickRoom, enter, entrySlotOf, seasonCast, type Member } from './journey';
+import { awaitContestStatus, awaitPickRoom, enter, entrySlotOf, seasonCast, type Member } from './journey';
 import type { SeasonRun } from './run';
 
 export const ROSTER_CONTEST_TYPES = [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW] as const;
@@ -150,7 +149,7 @@ export async function rosterJourneysOn(run: SeasonRun, sport: Sport, sportLeague
 }
 
 async function expectRanked(client: Client, sport: Sport, contestId: string, entryIds: readonly string[], lineups: Map<string, string[]>, drawnRosterSize: number | undefined): Promise<void> {
-  expect((await must(getContest({ client, path: { contestId } }), 'Read the contest')).contest.status).toBe(ContestStatus.COMPLETED);
+  await awaitContestStatus(client, contestId, ContestStatus.COMPLETED);
   const board = expectMatchesSchema(ContestLeaderboardResponseSchema, await must(getContestLeaderboard({ client, path: { contestId } }), 'Read the leaderboard'));
   const { direction } = PARTICIPANT_SCORING_DEFINITIONS[board.scoringDefinitionId];
   expect(board.sport).toBe(sport);
