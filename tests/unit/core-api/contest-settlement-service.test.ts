@@ -613,6 +613,20 @@ describe('ContestSettlementService.settleContest — a field contest over severa
     expect(w.standings.map((row) => row.asOf)).toEqual([openAsOf, openAsOf]);
   });
 
+  it('writes the contest\'s totals as of the latest frozen event when the event frozen last is the one listed first', async () => {
+    const w = twoEvents();
+    const mastersAsOf = new Date('2026-07-25T22:00:00.000Z');
+    w.fields.set(MASTERS, (w.fields.get(MASTERS) ?? []).map((row) => ({ ...row, standing: { ...row.standing, asOf: mastersAsOf } })));
+    w.finish(OPEN_ROUND_ONE.seasonSlotId);
+    w.finish(OPEN_ROUND_TWO.seasonSlotId);
+    await settle(w);
+    w.finish(SLOT);
+
+    await settle(w, 'majors', new Date('2026-08-01T00:00:00.000Z'));
+
+    expect(w.standings.map((row) => row.asOf)).toEqual([mastersAsOf, mastersAsOf]);
+  });
+
   it('freezes every finished event of one run in one write, when two events finish before the contest is settled', async () => {
     const w = twoEvents();
     for (const slot of [TOURNAMENT, OPEN_ROUND_ONE, OPEN_ROUND_TWO]) w.finish(slot.seasonSlotId);
