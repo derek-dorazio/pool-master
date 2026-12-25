@@ -289,9 +289,12 @@ describe('abandoned draft contest retention (#1195)', () => {
   it('keeps a draft the commissioner gives an upcoming event while the cleanup waits on its row lock', async () => {
     const { league } = await seedLeagueWithTeams(0);
     const old = await eventStarted(100);
-    const upcoming = (await seedEventWithField(0, { startsInDays: 7 })).event;
-    const draft = await seedContest(league.id, ContestStatus.DRAFT, [old.id]);
     const prisma = getPrisma();
+    // The upcoming event is in the draft's own Season, as a contest's events must be (#2014), even
+    // when next week falls in the next calendar year.
+    const { championshipYear } = await contestOnEvents(prisma, [old.id]);
+    const upcoming = (await seedEventWithField(0, { startsInDays: 7, championshipYear })).event;
+    const draft = await seedContest(league.id, ContestStatus.DRAFT, [old.id]);
 
     const holder = holdContestLocks(prisma, [draft.id]);
     const holderPid = await holder.ready;
