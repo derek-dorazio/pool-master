@@ -518,11 +518,6 @@ export class SportEventParticipantService implements EventFieldReads {
   }
 
   /**
-   * The row, on the event's field (404 EVENT_PARTICIPANT_NOT_FOUND otherwise, a missing event
-   * included). A player row (#2025) is not on the field: its status follows its team row and the
-   * roster, so it is no fact a root admin enters (#3286).
-   */
-  /**
    * Why the event takes no seed by hand, the code a save that changes one refuses with, null where
    * it takes one: a seated event's seeds come only from its Season seats (10h.2c.5), and a released
    * bracket's are locked, its upset bonus reading them as they stood at release (#698). What the
@@ -534,6 +529,11 @@ export class SportEventParticipantService implements EventFieldReads {
     return null;
   }
 
+  /**
+   * The row, on the event's field (404 EVENT_PARTICIPANT_NOT_FOUND otherwise, a missing event
+   * included). A player row (#2025) is not on the field: its status follows its team row and the
+   * roster, so it is no fact a root admin enters (#3286).
+   */
   private async requireFieldRow(sportEventId: string, sportEventParticipantId: string): Promise<SportEventParticipant> {
     const row = (await this.deps.field.findBySportEvent(sportEventId)).find((entry) => entry.id === sportEventParticipantId);
     if (row === undefined) {

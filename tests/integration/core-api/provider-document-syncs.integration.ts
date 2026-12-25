@@ -4,9 +4,9 @@ import { readDocumentSet, shiftedDocument, weeksFrom, type TestDataDocument } fr
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, GameSideStatus, MatchStatus, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, SeasonScheduleState, SeasonSlotStatus, Sport, SportEventStatus, StartPrecision, ValuationSource } from '@poolmaster/shared/domain';
-import { ParticipantListResponseSchema, ProviderDocumentSchema, ProviderLeagueResponseSchema, ProviderSyncRunDetailDtoSchema, SportEventOverviewResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, SyncProvidersResponseSchema, type ProviderDocumentWire, type RoundCallOffResponse, type ProviderIdentityMappingsResponse, PROVIDER_DOCUMENT_SHAPE_VERSIONS } from '@poolmaster/shared/dto';
+import { ParticipantListResponseSchema, ProviderDocumentSchema, ProviderLeagueResponseSchema, ProviderSyncRunDetailDtoSchema, SportEventOverviewResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, SyncProvidersResponseSchema, type FieldRowAdminActionsResponse, type ProviderDocumentWire, type RoundCallOffResponse, type ProviderIdentityMappingsResponse, PROVIDER_DOCUMENT_SHAPE_VERSIONS } from '@poolmaster/shared/dto';
 import { zProviderDocumentLoadResponse } from '@poolmaster/contract/sdk/schemas';
-import { zErrorEnvelope, zSyncProviderChangeDto } from '@poolmaster/contract/sdk/schemas';
+import { zErrorEnvelope, zSportEventResponse, zSyncProviderChangeDto } from '@poolmaster/contract/sdk/schemas';
 import { PrismaProviderSettingsRepository } from '../../../packages/core-api/src/adapters/prisma-provider-settings-repository';
 import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
 import { syncMayWrite } from '../../../packages/core-api/src/adapters/prisma-synced-event';
@@ -1107,6 +1107,43 @@ describe('an event whose one Season slot plays two of its rounds, loaded as docu
     expect(read.statusCode).toBe(200);
     const warnings = ProviderSyncRunDetailDtoSchema.parse(read.json()).details?.jobPayload?.warnings ?? [];
     expect(warnings.map(({ code, reasonCode }) => ({ code, reasonCode }))).toEqual([{ code: ProviderSyncFindingKind.GAMES_NOT_SYNCED, reasonCode: 'GAME_ROUND_NOT_IN_SLOT' }]);
+  });
+});
+
+describe('what a root admin\'s entry may do on a tournament loaded as documents, read before any value (#3894)', () => {
+  it('offers its fed field row\'s unstated odds and refuses its fed ranking with the code the save answers, and offers its event\'s name, venue and location as corrections with a note and no clear, as its edit answers', async () => {
+    const prisma = getPrisma();
+    const admin = await createTestUser({ isRootAdmin: true });
+    const providerLeague = await documentLeague(admin.headers);
+    const league = await syncedLeague(providerLeague.code, ProviderCode.POOLMASTER);
+    const externalId = `open-${randomUUID().slice(0, 8)}`;
+    await syncSlotsFor(prisma, { sportLeagueId: league.sportLeagueId, sportLeagueProviderMappingId: league.sportLeagueProviderMappingId, place: vendor(externalId), seasonIds: [league.sportLeagueSeasonId] });
+    const documents = tournamentDocuments(providerLeague.code, externalId, externalId);
+    await load(documents.events, admin.headers);
+    await load(documents.field, admin.headers);
+    const { id: eventId } = await prisma.sportEvent.findFirstOrThrow({ where: { sportLeagueId: league.sportLeagueId }, select: { id: true } });
+    const { id: rowId } = await prisma.sportEventParticipant.findFirstOrThrow({ where: { sportEventId: eventId }, select: { id: true }, orderBy: { ranking: 'asc' } });
+    const codeOf = (response: { statusCode: number; json: () => unknown }) => (response.statusCode === 200 ? null : zErrorEnvelope.parse(response.json()).error.code);
+    const saveRow = (note: string | null, values: object) => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${eventId}/participants`, headers: admin.headers, payload: { note, participants: [{ sportEventParticipantId: rowId, ...values }] } });
+    const editEvent = (payload: object) => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${eventId}`, headers: admin.headers, payload });
+
+    const actions = (await getApp().inject({ method: 'GET', url: `/api/v1/events/${eventId}/participants/${rowId}/admin-actions`, headers: admin.headers })).json<FieldRowAdminActionsResponse>();
+    const { factEntries } = zSportEventResponse.parse((await getApp().inject({ method: 'GET', url: `/api/v1/events/${eventId}`, headers: admin.headers })).json()).event;
+    const ranking = await saveRow('The tour ranks him tenth.', { ranking: 10 });
+    const noNote = await saveRow(null, { oddsToWin: 25 });
+    const odds = await saveRow('The tour published his odds.', { oddsToWin: 25 });
+    const venueNoNote = await editEvent({ venue: 'The Old Course' });
+    const locationCleared = await editEvent({ location: null, note: 'Not known yet.' });
+    const venue = await editEvent({ venue: 'The Old Course', note: 'The tour names the course.' });
+
+    expect([actions.noteRequired, actions.entries]).toEqual([true, { ranking: { refusal: 'FIELD_ROW_VALUE_FROM_FEED', clearable: false }, seedNumber: { refusal: null, clearable: false }, oddsToWin: { refusal: null, clearable: false } }]);
+    expect([codeOf(ranking), codeOf(noNote), codeOf(odds)]).toEqual([actions.entries.ranking.refusal, 'ADMIN_OVERRIDE_NOTE_REQUIRED', actions.entries.oddsToWin.refusal]);
+    expect(factEntries).toEqual({
+      name: { refusal: null, noteRequired: true, clearable: false },
+      venue: { refusal: null, noteRequired: true, clearable: false },
+      location: { refusal: null, noteRequired: true, clearable: false },
+    });
+    expect([codeOf(venueNoNote), codeOf(locationCleared), codeOf(venue)]).toEqual(['ADMIN_OVERRIDE_NOTE_REQUIRED', 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR', factEntries?.venue.refusal]);
   });
 });
 

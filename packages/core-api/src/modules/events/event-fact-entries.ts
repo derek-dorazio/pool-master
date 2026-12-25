@@ -96,6 +96,8 @@ export class EventFactEntries {
     if (admin.note === null) {
       // Each fact a fed event's edit changes is a correction, which says why (`eventFactEntryOffersOf`).
       if (sent.some(({ fact }) => offers[OFFER_OF[fact]].noteRequired)) throw new SportEventError('A correction of an event\'s name, venue or location needs a note saying why.', 'ADMIN_OVERRIDE_NOTE_REQUIRED', 422);
+      // Not reached: a fed event's offers all need a note (noteRequired is !owned, and an owned
+      // event returned above). An asserted invariant, not a live 500.
       throw new Error(`Sport event ${sportEventId}'s correction is recorded with a note, and none was sent.`);
     }
     const source = { kind: 'ADMIN', userId: admin.userId, note: admin.note } as const;
@@ -194,6 +196,8 @@ function enteredOf(sportEventId: string, event: SportEvent, entry: EventFactEntr
 
 /** The error a fed event's cleared venue or location answers: where it may not be cleared, Remove clears it. */
 function clearRefused(sportEventId: string, column: 'venue' | 'location', offer: AdminFactEntryOffer): Error {
+  // Not reached: only an owned event's offers are clearable, and an owned event's edit returns before
+  // this is asked. An asserted invariant, not a live 500.
   if (offer.clearable) return new Error(`Sport event ${sportEventId}'s ${column} is clearable only where no feed states it, and this event's is fed.`);
   return new SportEventError(`Sport event ${sportEventId}'s ${column} is the feed's or an entered value: remove its override to clear it.`, 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR', 409);
 }

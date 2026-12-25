@@ -168,6 +168,21 @@ describe('what a root admin\'s entry of a field row\'s and an event\'s own facts
     expect([entries.oddsToWin.refusal, codeOf(newer)]).toEqual([null, null]);
   });
 
+  it('answers a hand-made test event\'s row as its save does: a ranking and seed it holds with no entry standing are refused as stated values, and its odds are offered', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const { event, entryId } = await draftGolfEvent(admin);
+
+    const { entries } = (await adminActions(admin, event.id, entryId)).json<FieldRowAdminActionsResponse>();
+    const ranking = await saveRows(admin, event.id, 'Ranked second this week.', [{ sportEventParticipantId: entryId, ranking: 2 }]);
+    const seed = await saveRows(admin, event.id, 'Seeded second this week.', [{ sportEventParticipantId: entryId, seedNumber: 2 }]);
+    const odds = await saveRows(admin, event.id, 'Odds published.', [{ sportEventParticipantId: entryId, oddsToWin: 25 }]);
+
+    expect([codeOf(ranking), codeOf(seed), codeOf(odds)]).toEqual([entries.ranking.refusal, entries.seedNumber.refusal, entries.oddsToWin.refusal]);
+    // The fixture's golfer holds a ranking and seed written with the row, as a sync writes them, and
+    // no admin's entry stands on either; it holds no odds.
+    expect([entries.ranking.refusal, entries.seedNumber.refusal, entries.oddsToWin.refusal]).toEqual(['FIELD_ROW_VALUE_FROM_FEED', 'FIELD_ROW_VALUE_FROM_FEED', null]);
+  });
+
   it('offers a hand-made test event\'s own name, venue and location with no note and a clear of its venue, as its edit writes them', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const { event } = await draftGolfEvent(admin);
