@@ -474,7 +474,6 @@ describe('A write to one field row', () => {
 
   it('answers a golf score correction with the corrected golfer alone', async () => {
     const { event, ana } = await golfEvent();
-    // The admin score correction writes only on a test event (#2074).
     await linkTestSlot(getPrisma(), event);
     const admin = await createTestUser({ isRootAdmin: true });
 
@@ -482,7 +481,7 @@ describe('A write to one field row', () => {
       method: 'PATCH',
       url: `/api/v1/events/${event.id}/rounds/1/golf-scores/${ana.id}`,
       headers: admin.headers,
-      payload: { strokes: 67, scoreToPar: -5, note: null },
+      payload: { strokes: 67, scoreToPar: -5, note: 'The tour corrected the card.' },
     });
 
     expect(res.statusCode).toBe(200);

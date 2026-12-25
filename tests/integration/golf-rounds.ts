@@ -1,6 +1,6 @@
 import { calledVia } from '../support/in-memory-background-jobs';
 import type { PrismaClient } from '@prisma/client';
-import { GameSideStatus, MatchStatus } from '../../packages/shared/domain';
+import { GameSideStatus, MatchStatus, ParticipantStandingStatus } from '../../packages/shared/domain';
 import { adaptersOver, seedUnit } from '../support/adapters-over';
 import { recordingDerivations } from '../support/event-derivations';
 import { createStrokePlayResultService } from '../../packages/core-api/src/modules/events/wiring';
@@ -71,12 +71,13 @@ export interface EnteredGolfRound {
 }
 
 /**
- * Enters one round's scores as a root admin's score entry on a test event does
+ * Enters one round's scores as a root admin's score entry does
  * (`StrokePlayResultService.updateRoundScore`, one golfer at a time), which writes each golfer's
- * side result and works out their standing: its total and score to par are the sums of their
- * rounds, and its status is their latest round's. The event keeps the status the test gives it:
- * the entry's derivation is recorded, not run. The event must have the round, and every golfer
- * must be in its field.
+ * side result and their standing's total, score to par and status. A golf event's places are
+ * stated, never worked out from a hand-entered round (#3870), so the helper then states each place
+ * as a leaderboard would: lowest score to par first, a tie sharing its place, a golfer out of the
+ * event unranked. The event keeps the status the test gives it: the entry's derivation is
+ * recorded, not run. The event must have the round, and every golfer must be in its field.
  */
 export async function enterGolfRound(sportEventId: string, roundNumber: number, rounds: readonly EnteredGolfRound[]): Promise<void> {
   const scores = calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), recordingDerivations()), viaRootAdminWriteRoute, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit });
@@ -92,4 +93,20 @@ export async function enterGolfRound(sportEventId: string, roundNumber: number, 
       ...(round.missedCut === undefined ? {} : { missedCut: round.missedCut }),
     }, ADMIN_SOURCE);
   }
+  const standings = await integrationAdapters().fieldGames.findStandings(sportEventId);
+  const ranked = standings.filter((standing) => standing.scoreToPar !== null && RANKED_STATUSES.has(standing.status));
+  for (const standing of standings) {
+    const toPar = standing.scoreToPar;
+    const place = toPar === null || !ranked.includes(standing) ? null : (() => {
+      const position = ranked.filter((other) => (other.scoreToPar as number) < toPar).length + 1;
+      const tied = ranked.filter((other) => other.scoreToPar === toPar).length > 1;
+      return { position, displayPosition: `${tied ? 'T' : ''}${String(position)}` };
+    })();
+    if ((place?.position ?? null) !== standing.position || (place?.displayPosition ?? null) !== standing.displayPosition) {
+      await scores.writePlace(sportEventId, standing.sportEventParticipantId, place, ADMIN_SOURCE, new Date());
+    }
+  }
 }
+
+/** The standings a leaderboard places: a golfer still in the event or done with it. */
+const RANKED_STATUSES: ReadonlySet<ParticipantStandingStatus> = new Set([ParticipantStandingStatus.ACTIVE, ParticipantStandingStatus.IN_PROGRESS, ParticipantStandingStatus.COMPLETE]);
