@@ -33,8 +33,18 @@ interface Fact<Of> {
   valueOf: (of: Of) => string | number | boolean | null;
 }
 
-/** The league's own facts: the only league facts in a key. */
+/**
+ * The league's own facts: the only league facts in a key, and in the situation only. The sport is
+ * one (#3864): its definition decides the stat catalog, the periods, what a result is and what a
+ * roster holds, and a soccer Clutch Card with no soccer roster read once shared a key with a
+ * basketball card it did not play like (#3878). It stays out of the variant: rules and scoring
+ * settings are the same arithmetic in every sport, and one computed differently by sport would be
+ * a fork to remove, not a row to add. On the reference data of 12-25 the situations were 56
+ * without the sport and 71 with it (the soccer Clutch Card the one new gap); with the sport in the
+ * variant too, its 26 variants would have been 67, 14 of them unplayed with no defect to find.
+ */
 const LEAGUE_FACTS: readonly Fact<SportLeague>[] = [
+  { fact: 'sport', forksIn: 'the sport\'s definition: its stat catalog, periods, results and rosters, and the feed readers built for it', valueOf: (league) => league.sport },
   { fact: 'scoring family', forksIn: 'the scoring family module (scoring-families/): results, standings and settlement', valueOf: (league) => league.scoringFamily },
   { fact: 'participant type', forksIn: 'fields, rosters and seats: teams or individual players', valueOf: (league) => league.participantType },
 ];

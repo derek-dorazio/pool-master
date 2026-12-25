@@ -593,9 +593,9 @@ played to its end by a row that declares it in `rows.ts`: `playCommittedSet` che
 every event of the league is final and no finding of it is open but the one kind the declaration
 names with its reason. And every situation and variant of a switched-on league's active setups has
 a contest played (`coverage.season.ts`). `tests/season/situations.ts` lists the facts play forks
-on, one line per fact naming what forks on it: the league's scoring family and participant type,
-the setup's type, coverage and slot shapes (its situation), and its rules and scoring settings (its
-variant). No league or provider is a fact. What a row plays is what `rows.ts` declares for its
+on, one line per fact naming what forks on it: the league's sport, scoring family and participant
+type, the setup's type, coverage and slot shapes (its situation), and its rules and scoring settings (its
+variant). No league or provider is a fact, and the sport is in the situation only. What a row plays is what `rows.ts` declares for its
 file, and the harness holds the row to it: a contest made from a setup, or a set played to its
 end, that the file does not declare fails there, and anything declared that the file never played
 fails after it. A setup or set no row can play yet is held only by an open ticket in `rows.ts`'s

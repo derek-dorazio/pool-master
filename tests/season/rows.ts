@@ -438,8 +438,9 @@ export const PENDING: readonly PendingSetup[] = [
   // College football's regular-season weeks (#2165): weekly pick'em, ranked, and survivor.
   ...['ncaamf-pick-em-straight-up', 'ncaamf-pick-em-confidence', 'ncaamf-survivor'].map((templateKey) => ({ league: 'ncaamf', templateKey, ticket: 2165 })),
   // The World Cup's whole-tournament tiered and budget contests come with their Season-team
-  // valuation (#3075).
+  // valuation (#3075); a soccer Clutch Card with a soccer roster read and box scores (#3878).
   ...['world-cup-tiered-pick-4', 'world-cup-budget-pick-4'].map((templateKey) => ({ league: 'world-cup', templateKey, ticket: 3075 })),
+  ...['world-cup-clutch-card-final', 'world-cup-clutch-card-semifinals'].map((templateKey) => ({ league: 'world-cup', templateKey, ticket: 3878 })),
 ];
 
 /** A switched-on league's committed set no row can play to its end yet, held by an open ticket. */
