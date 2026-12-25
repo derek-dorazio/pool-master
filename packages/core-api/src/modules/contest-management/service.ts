@@ -523,7 +523,7 @@ export class ContestManagementService {
       : null;
     if (picksPlayers && platformScoringProfileId === null) {
       this.logger.warn({ sportLeagueId: sportEvent.sportLeagueId, contestType: input.contestType }, 'contest management create contest refused on a league that does not offer player picks');
-      throw new ContestManagementError('This sport league does not offer the Clutch Card: its provider sends no player stats, or it names no scoring, rating or player tier profile.', CONTEST_CLUTCH_CARD_NOT_OFFERED);
+      throw new ContestManagementError('This sport league does not offer the Clutch Card: its roster provider lists no players, its box scores provider sends no player stats, or it names no scoring, rating or player tier profile.', CONTEST_CLUTCH_CARD_NOT_OFFERED);
     }
     // A tiebreaker the contest's ranking cannot read would leave every tie shared without a word
     // (#2018). Templates are seeded by migration, so one is a data defect: refused, never copied.

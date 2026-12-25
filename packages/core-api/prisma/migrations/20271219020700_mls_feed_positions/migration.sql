@@ -21,3 +21,19 @@ WHERE NOT EXISTS (
   SELECT 1 FROM "sport_league_position_provider_mappings" e
   WHERE e."sport_league_provider_mapping_id" = lm."id" AND e."provider_code" = v.provider_code
 );
+
+-- #3878: whether a provider league lists its players (a roster read). A Clutch Card is offered
+-- only where the league's roster sync reads one that does, since a card with no players cannot be
+-- made. BALLDONTLIE's leagues whose adapter reads a roster: every league but the PGA TOUR and
+-- Formula 1, whose feeds list no team rosters (a test over the adapter's league table holds the two equal).
+-- A league of a provider whose documents are loaded lists them: it takes ROSTER documents.
+ALTER TABLE "provider_leagues" ADD COLUMN "lists_players" BOOLEAN NOT NULL DEFAULT false;
+
+UPDATE "provider_leagues" pl
+SET "lists_players" = true
+FROM "providers" pr
+WHERE pr."id" = pl."provider_id"
+  AND (
+    (pr."code" = 'BALLDONTLIE' AND pl."code" IN ('nfl', 'ncaaf', 'ncaab', 'ncaaw', 'nba', 'wnba', 'nhl', 'mlb', 'epl', 'mls', 'worldcup'))
+    OR pr."base_url" IS NULL
+  );

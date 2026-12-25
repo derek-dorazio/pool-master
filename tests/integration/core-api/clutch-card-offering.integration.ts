@@ -5,7 +5,7 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ContestStatus, ContestType, ProviderCode, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType, ProviderCode, ProviderSyncKind, ProviderWebhookEventSet, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { contestOnEvents, createContestRow } from '../../support/contest-rows';
 import { freshEventEdition } from '../../support/event-edition';
@@ -54,6 +54,30 @@ async function league(input: { synced?: boolean; scoring: boolean; rating?: bool
     },
   });
   return row.id;
+}
+
+/**
+ * Points a league's roster sync at a football provider league of BALLDONTLIE's own to the test
+ * that lists no players (#3878), as a provider league with no roster read is; null turns the
+ * roster sync off.
+ */
+async function rosterFromLeagueListingNoPlayers(sportLeagueId: string, { off = false } = {}): Promise<void> {
+  const prisma = getPrisma();
+  if (off) {
+    await prisma.sportLeagueSyncProvider.deleteMany({ where: { sportLeagueId, syncKind: ProviderSyncKind.ROSTER } });
+    return;
+  }
+  const provider = await prisma.provider.findFirstOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
+  const sport = await prisma.sport.findUniqueOrThrow({ where: { sport: Sport.FOOTBALL }, select: { id: true } });
+  const unlisted = await prisma.providerLeague.create({
+    data: {
+      providerId: provider.id, sportId: sport.id, code: `unlisted-${randomUUID().slice(0, 8)}`, name: 'Lists no players', webhookEventSet: ProviderWebhookEventSet.NONE,
+      quietAfterMinutes: 90, typicalGameMinutes: 180, statCorrectionHours: 72, playoffSeeds: 'NOT_SENT', listsPlayers: false,
+    },
+    select: { id: true },
+  });
+  const mapping = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId, providerLeagueId: unlisted.id }, select: { id: true } });
+  await prisma.sportLeagueSyncProvider.update({ where: { sportLeagueId_syncKind: { sportLeagueId, syncKind: ProviderSyncKind.ROSTER } }, data: { sportLeagueProviderMappingId: mapping.id } });
 }
 
 /** The reader as the app builds it, its row locks joining the unit of work the test opens. */
@@ -113,6 +137,19 @@ describe('PrismaClutchCardOfferingReader (#2030)', () => {
 
     expect(await asWriteRoute(() => reader().holdOfferedScoringProfileId(offering))).toBe(scoring.id);
     expect(await asWriteRoute(() => reader().holdOfferedScoringProfileId(noPlayerTiers))).toBeNull();
+  });
+
+  it('offers it on no league whose roster sync reads a provider league that lists no players, or that syncs no roster, and answers it null to a Clutch Card being created, which create then refuses (#3878)', async () => {
+    await setProviderPlayerStats(true);
+    const unlisted = await league({ scoring: true, playerTiers: true });
+    await rosterFromLeagueListingNoPlayers(unlisted);
+    const noRoster = await league({ scoring: true, playerTiers: true });
+    await rosterFromLeagueListingNoPlayers(noRoster, { off: true });
+    const offering = await league({ scoring: true, playerTiers: true });
+
+    expect([...await reader().findOfferingLeagueIds([unlisted, noRoster, offering])]).toEqual([offering]);
+    expect(await asWriteRoute(() => reader().holdOfferedScoringProfileId(unlisted))).toBeNull();
+    expect(await asWriteRoute(() => reader().holdOfferedScoringProfileId(noRoster))).toBeNull();
   });
 
   it('reads nothing for no league and answers an empty set', async () => {
@@ -237,7 +274,11 @@ describe('a running Clutch Card and its box scores provider\'s player stats (#35
     const leagues = await asWriteRoute(async () => reader().holdLeaguesReadingStatsFrom(await balldontlieId()));
 
     const own = leagues.find((each) => each.id === reading);
-    expect(own).toMatchObject({ unfinishedCount: 1, syncProviders: [{ mapping: { providerHasPlayerStats: true } }] });
+    expect(own).toMatchObject({ unfinishedCount: 1 });
+    expect(own?.syncProviders).toEqual(expect.arrayContaining([
+      { syncKind: ProviderSyncKind.ROSTER, mapping: { providerHasPlayerStats: true, providerLeagueListsPlayers: true } },
+      { syncKind: ProviderSyncKind.BOX_SCORES, mapping: { providerHasPlayerStats: true, providerLeagueListsPlayers: true } },
+    ]));
     expect(leagues.map((each) => each.id)).not.toContain(unsynced);
     expect(leagues.map((each) => each.id)).toEqual([...leagues.map((each) => each.id)].sort());
   });

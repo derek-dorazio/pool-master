@@ -125,6 +125,7 @@ export function buildProviderMapping(overrides: Partial<SportLeagueProviderMappi
     providerIsEnabled: true,
     providerSyncStart: ProviderSyncStart.SCHEDULED,
     providerHasPlayerStats: true,
+    providerLeagueListsPlayers: true,
     providerLeagueStatCorrectionHours: 72,
     ...overrides,
   };

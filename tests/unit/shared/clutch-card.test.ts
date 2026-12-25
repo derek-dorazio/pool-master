@@ -1,36 +1,52 @@
 import { expect } from '@jest/globals';
-import { CLUTCH_CARD_STATS_SYNC, ContestType, changeTakesClutchCardAway, offeredTemplates, offersClutchCard, playerPickLeagueIds } from '@poolmaster/shared/domain';
+import { CLUTCH_CARD_ROSTER_SYNC, CLUTCH_CARD_STATS_SYNC, ContestType, changeTakesClutchCardAway, offeredTemplates, offersClutchCard, playerPickLeagueIds } from '@poolmaster/shared/domain';
 
-// Which leagues offer the Clutch Card (#2030), and which templates the create flow and the
+// Which leagues offer the Clutch Card (#2030, #3878), and which templates the create flow and the
 // template list offer for it.
 
 const OFFERING: { platformScoringProfileId: string | null; platformRatingProfileId: string | null; playerPlatformTierProfileId: string | null } = { platformScoringProfileId: 'scoring-nfl', platformRatingProfileId: 'rating-standard', playerPlatformTierProfileId: 'profile-stars' };
 
+type Profiles = typeof OFFERING;
+
+/** A league with these profiles, its roster sync reading a provider league that lists players or not, and its box scores one whose provider sends player stats or not; `null` leaves a sync off. */
+function leagueOf(profiles: Profiles, { listsPlayers = true, hasPlayerStats = true }: { listsPlayers?: boolean | null; hasPlayerStats?: boolean | null } = {}) {
+  return {
+    ...profiles,
+    syncProviders: [
+      ...(listsPlayers === null ? [] : [{ syncKind: CLUTCH_CARD_ROSTER_SYNC, mapping: { providerHasPlayerStats: true, providerLeagueListsPlayers: listsPlayers } }]),
+      ...(hasPlayerStats === null ? [] : [{ syncKind: CLUTCH_CARD_STATS_SYNC, mapping: { providerHasPlayerStats: hasPlayerStats, providerLeagueListsPlayers: true } }]),
+    ],
+  };
+}
+
 describe('offersClutchCard', () => {
-  it('offers it where the synced provider sends player stats and the league names a scoring, a rating and a player tier profile', () => {
-    expect(offersClutchCard(OFFERING, { hasPlayerStats: true })).toBe(true);
+  it('offers it where the roster sync reads a league that lists players, the box scores provider sends player stats, and the league names a scoring, a rating and a player tier profile', () => {
+    expect(offersClutchCard(leagueOf(OFFERING))).toBe(true);
   });
 
-  it('does not offer it without player stats, without a synced provider, or without either profile', () => {
+  it('does not offer it without player stats, without a box scores provider, or without either profile', () => {
     expect([
-      offersClutchCard(OFFERING, { hasPlayerStats: false }),
-      offersClutchCard(OFFERING, null),
-      offersClutchCard({ ...OFFERING, platformScoringProfileId: null }, { hasPlayerStats: true }),
-      offersClutchCard({ ...OFFERING, playerPlatformTierProfileId: null }, { hasPlayerStats: true }),
+      offersClutchCard(leagueOf(OFFERING, { hasPlayerStats: false })),
+      offersClutchCard(leagueOf(OFFERING, { hasPlayerStats: null })),
+      offersClutchCard(leagueOf({ ...OFFERING, platformScoringProfileId: null })),
+      offersClutchCard(leagueOf({ ...OFFERING, playerPlatformTierProfileId: null })),
     ]).toEqual([false, false, false, false]);
   });
 
+  it('does not offer it on a league whose roster sync reads a provider league listing no players, or reads none, since a card with no players to pick cannot be made (#3878)', () => {
+    expect([
+      offersClutchCard(leagueOf(OFFERING, { listsPlayers: false })),
+      offersClutchCard(leagueOf(OFFERING, { listsPlayers: null })),
+    ]).toEqual([false, false]);
+  });
+
   it('does not offer it on a league naming no rating profile, whose players are never rated and so never tiered for a later round', () => {
-    expect(offersClutchCard({ ...OFFERING, platformRatingProfileId: null }, { hasPlayerStats: true })).toBe(false);
+    expect(offersClutchCard(leagueOf({ ...OFFERING, platformRatingProfileId: null }))).toBe(false);
   });
 });
 
 describe('changeTakesClutchCardAway (#3520, #3536)', () => {
-  /** A league offering it: its box scores' provider sends player stats. */
-  const league = (hasPlayerStats: boolean, profiles = OFFERING) => ({
-    ...profiles,
-    syncProviders: [{ syncKind: CLUTCH_CARD_STATS_SYNC, mapping: { providerHasPlayerStats: hasPlayerStats } }],
-  });
+  const league = (hasPlayerStats: boolean, profiles = OFFERING) => leagueOf(profiles, { hasPlayerStats });
 
   it('takes it away when the edit clears any of the three profiles of a league that offers it', () => {
     expect([
@@ -50,24 +66,30 @@ describe('changeTakesClutchCardAway (#3520, #3536)', () => {
   });
 });
 
-describe('changeTakesClutchCardAway, by the box scores provider (#3536)', () => {
-  const league = (hasPlayerStats: boolean) => ({
-    ...OFFERING,
-    syncProviders: [{ syncKind: CLUTCH_CARD_STATS_SYNC, mapping: { providerHasPlayerStats: hasPlayerStats } }],
-  });
+describe('changeTakesClutchCardAway, by the providers its syncs read (#3536, #3878)', () => {
+  const stats = (providerHasPlayerStats: boolean) => ({ syncKind: CLUTCH_CARD_STATS_SYNC, mapping: { providerHasPlayerStats, providerLeagueListsPlayers: true } });
+  const roster = (providerLeagueListsPlayers: boolean) => ({ syncKind: CLUTCH_CARD_ROSTER_SYNC, mapping: { providerHasPlayerStats: true, providerLeagueListsPlayers } });
 
   it('takes it away when the box scores provider after the change sends no player stats, or there is none', () => {
     expect([
-      changeTakesClutchCardAway(league(true), { statsProvider: { hasPlayerStats: false } }),
-      changeTakesClutchCardAway(league(true), { statsProvider: null }),
+      changeTakesClutchCardAway(leagueOf(OFFERING), { syncs: [stats(false)] }),
+      changeTakesClutchCardAway(leagueOf(OFFERING), { syncs: [{ syncKind: CLUTCH_CARD_STATS_SYNC, mapping: null }] }),
     ]).toEqual([true, true]);
   });
 
-  it('does not when the new provider sends player stats too, or the league did not offer it before', () => {
+  it('takes it away when the roster sync after the change reads a provider league that lists no players, or none', () => {
     expect([
-      changeTakesClutchCardAway(league(true), { statsProvider: { hasPlayerStats: true } }),
-      changeTakesClutchCardAway(league(false), { statsProvider: null }),
-    ]).toEqual([false, false]);
+      changeTakesClutchCardAway(leagueOf(OFFERING), { syncs: [roster(false)] }),
+      changeTakesClutchCardAway(leagueOf(OFFERING), { syncs: [{ syncKind: CLUTCH_CARD_ROSTER_SYNC, mapping: null }] }),
+    ]).toEqual([true, true]);
+  });
+
+  it('does not when the new providers list players and send player stats too, or the league did not offer it before', () => {
+    expect([
+      changeTakesClutchCardAway(leagueOf(OFFERING), { syncs: [roster(true), stats(true)] }),
+      changeTakesClutchCardAway(leagueOf(OFFERING, { hasPlayerStats: false }), { syncs: [{ syncKind: CLUTCH_CARD_STATS_SYNC, mapping: null }] }),
+      changeTakesClutchCardAway(leagueOf(OFFERING, { listsPlayers: false }), { syncs: [roster(false)] }),
+    ]).toEqual([false, false, false]);
   });
 });
 
