@@ -263,6 +263,7 @@ const AdminOverrideRemovalDtoSchema = z.discriminatedUnion('removal', [
   z.object({
     action: z.literal(ProviderSyncFindingAction.REMOVE_OVERRIDE),
     removal: z.literal(AdminOverrideRemoval.CLEARS_VALUE).describe('A fill: its value is cleared, and the feed\'s next run writes whatever it states.'),
+    contestCount: z.number().int().min(0).nullable().describe('How many contests run on what the cleared value sets: for a week\'s poll, the contests on the week\'s event, whose ranked slate the removal takes away until the feed\'s poll arrives. Null for a value no contest is played on before it settles.'),
     automaticResettle: RemovalResettleDtoSchema.describe('The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value.'),
   }),
   z.object({

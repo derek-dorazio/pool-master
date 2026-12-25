@@ -106,6 +106,7 @@ function toRemovalDto(fact: AdminOverrideFact, overrideId: string, consequence: 
   const automaticResettle = toAutomaticResettleDto(consequence.automaticResettle);
   switch (consequence.removal) {
     case AdminOverrideRemoval.CLEARS_VALUE:
+      return { action: consequence.action, removal: consequence.removal, contestCount: consequence.contestCount, automaticResettle };
     case AdminOverrideRemoval.FEEDS_NEXT_WRITE:
       return { action: consequence.action, removal: consequence.removal, automaticResettle };
     case AdminOverrideRemoval.SYNCS_FEED:

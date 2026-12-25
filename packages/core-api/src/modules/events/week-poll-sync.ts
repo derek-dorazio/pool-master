@@ -132,7 +132,10 @@ export class WeekPollSync {
    * week by week, so a later week has none yet, and a run makes one call rather than one per week
    * of the season (#2165). A week whose poll is already missing (`weeksMissingPoll`) stops nothing,
    * so a poll the vendor skipped never holds back the weeks after it. A week left unasked is
-   * answered as not published.
+   * answered as not published. A filled week (#3898) is asked on every run until it starts, so the
+   * feed's poll can close the fill or raise the feed-disagrees flag: while the feed's poll differs,
+   * each run asks it once more, re-raises the flag and records a KEEP change. That is one call per
+   * such week per run, bounded by the weeks of the Season, and accepted.
    */
   private async answersInStartOrder(sportLeagueId: string, providerCode: ProviderCode, providerSeasonId: string, ask: readonly WeekPollAsk[]): Promise<ProviderWeekPoll[]> {
     const answers: ProviderWeekPoll[] = [];

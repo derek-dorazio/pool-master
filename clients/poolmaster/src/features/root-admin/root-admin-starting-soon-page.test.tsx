@@ -90,7 +90,7 @@ const ENTERED_OVERRIDE: AdminOverrideResponse = {
     note: 'The league published it.', enteredBy: { id: 'admin-1', displayName: 'Ada Admin' }, enteredAt: '2026-12-09T15:00:00.000Z',
     value: { fact: 'GAME_KICKOFF', kickoff: '2026-12-11T18:00:00.000Z', precision: 'DATE_TIME' },
     heldFeedValue: null, heldFeedValueAt: null, periodsDifferingFromFeed: [], keptAgainstFeedValue: null, closeReason: null, closedValue: null,
-    actions: [{ action: 'REMOVE_OVERRIDE', removal: 'CLEARS_VALUE' as const, automaticResettle: null }],
+    actions: [{ action: 'REMOVE_OVERRIDE', removal: 'CLEARS_VALUE' as const, contestCount: null, automaticResettle: null }],
     yearClosed: false,
   },
 };

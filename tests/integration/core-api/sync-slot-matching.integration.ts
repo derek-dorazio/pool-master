@@ -1005,13 +1005,22 @@ describe('The events sync asks for each week\'s poll (#2165)', () => {
         await prisma.participantProviderMapping.create({ data: { participantId: team.id, sportLeagueId: league.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: `t${String(index)}` } });
         teams.push(team.id);
       }
+      // A second game, between the poll's first two teams and earlier than the unranked one: the week's only ranked game.
+      const [first, second] = await Promise.all(teams.slice(0, 2).map((participantId) => prisma.sportEventParticipant.create({ data: { sportEventId: eventSlot.sportEventId, participantId }, select: { id: true } })));
+      await createMatchRow(prisma, { sportEventId: eventSlot.sportEventId, sportEventRoundId: round.id, sportEventSlotId: eventSlot.id, matchNumber: 2, teams: [expectDefined(first).id, expectDefined(second).id], isNeutralSite: false, scheduledDate: new Date('2027-09-04T12:00:00Z') });
+      const gameOf = async (matchNumber: number) => (await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId: eventSlot.sportEventId, match: { matchNumber } }, select: { id: true } })).id;
+      const tiebreaker = async () => (await prisma.sportEventSlot.findUniqueOrThrow({ where: { id: eventSlot.id }, select: { tiebreakerGameId: true } })).tiebreakerGameId;
       const admin = await createTestUser({ isRootAdmin: true });
+      /** A ranked pick'em (top 25) on the week, and so on its poll. */
+      const rankedContest = async () => createPickEmContestRow(prisma, { sportLeagueId: league.id, sportLeagueSeasonId: (await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId }, select: { sportLeagueSeasonId: true } })).sportLeagueSeasonId, name: 'Top 25', status: ContestStatus.OPEN, rankedTopN: 25, seasonSlotIds: [seasonSlotId] });
+      const lock = () => prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { locksAt: new Date('2026-01-01T00:00:00Z'), lockSource: LockSource.START_TIME } });
       const url = `/api/v1/events/season-slots/${seasonSlotId}/poll`;
       const ranks = teams.map((participantId, index) => ({ participantId, rank: index + 1 }));
       const enter = (body: { ranks: ReadonlyArray<{ participantId: string; rank: number }> } = { ranks }) => getApp().inject({ method: 'PUT', url, headers: admin.headers, payload: { ...body, note: 'The AP published it on its site.' } });
       const stored = async () => (await prisma.sportLeagueSeasonCompetitionSlotPollRank.findMany({ where: { seasonSlotId }, select: { participantId: true, rank: true }, orderBy: { rank: 'asc' } }));
       const fill = () => prisma.adminOverride.findFirstOrThrow({ where: { seasonSlotId, fact: 'WEEK_POLL' }, select: { id: true, kind: true, status: true, heldFeedValue: true } });
-      return { league, seasonSlotId, admin, url, teams, ranks, enter, stored, fill };
+      const remove = async () => getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${(await fill()).id}/removal`, headers: withoutJsonBodyHeaders(admin.headers) });
+      return { league, seasonSlotId, admin, url, teams, ranks, enter, stored, fill, remove, gameOf, tiebreaker, rankedContest, lock };
     }
 
     it('previews the poll size and the week\'s contests, then stores the entered poll with a FILL override, resolving POLL_MISSING', async () => {
@@ -1022,10 +1031,14 @@ describe('The events sync asks for each week\'s poll (#2165)', () => {
       expect(preview.statusCode).toBe(200);
       expect(zWeekPollFillConsequenceDto.parse(preview.json())).toEqual({ pollRankCount: 25, contestCount: 0 });
       expect(await week.stored()).toEqual([]);
+      // Waiting for its poll, the week holds no tiebreaker on its ranked game.
+      expect(await week.tiebreaker()).not.toBe(await week.gameOf(2));
 
       const entered = await week.enter();
 
       expect(entered.statusCode).toBe(200);
+      // The poll set the week's slate, so its tiebreaker moved to its ranked game in the same write.
+      expect(await week.tiebreaker()).toBe(await week.gameOf(2));
       expect(zWeekPollResponse.parse(entered.json())).toMatchObject({ seasonSlotId: week.seasonSlotId, ranks: week.ranks });
       expect(await week.stored()).toEqual(week.ranks);
       expect(await week.fill()).toMatchObject({ kind: 'FILL', status: 'OPEN', heldFeedValue: null });
@@ -1130,26 +1143,64 @@ describe('The events sync asks for each week\'s poll (#2165)', () => {
       expect(await getPrisma().providerSyncFinding.count({ where: { adminOverrideId: fill.id, kind: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, status: ProviderSyncFindingStatus.OPEN } })).toBe(1);
     });
 
-    it('removes the fill while no ranked contest on the week has locked or been entered, clearing the poll so the week waits for its feed again', async () => {
+    it('removes the fill while no ranked contest on the week has locked or been entered, naming that contest in its confirm and clearing the poll, so the week waits for its feed again with no tiebreaker', async () => {
       const week = await missingPoll();
       await week.enter();
-      const { id } = await week.fill();
+      expect(await week.tiebreaker()).toBe(await week.gameOf(2));
+      await week.rankedContest();
+      const offered = await getApp().inject({ method: 'GET', url: `/api/v1/admin-overrides/${(await week.fill()).id}`, headers: withoutJsonBodyHeaders(week.admin.headers) });
+      // Remove's confirm names the contest on the week, whose ranked slate goes with the poll.
+      expect(offered.statusCode).toBe(200);
+      expect(offered.json<{ adminOverride: { actions: Array<{ action: string; contestCount?: number | null }> } }>().adminOverride.actions).toContainEqual(expect.objectContaining({ action: 'REMOVE_OVERRIDE', removal: 'CLEARS_VALUE', contestCount: 1 }));
 
-      const removed = await getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${id}/removal`, headers: withoutJsonBodyHeaders(week.admin.headers) });
+      const removed = await week.remove();
 
       expect(removed.statusCode).toBe(200);
       expect(await week.stored()).toEqual([]);
       expect(await week.fill()).toMatchObject({ status: 'CLOSED' });
+      // Waiting again, and not overdue by the app's clock, the week has no slate to choose a tiebreaker from.
+      expect(await week.tiebreaker()).toBeNull();
+    });
+
+    it('refuses to remove the fill with 409 ADMIN_OVERRIDE_ACTION_NOT_OFFERED once a ranked contest on the week holds an entry, though the week has not locked, and keeps the poll', async () => {
+      const week = await missingPoll();
+      await week.enter();
+      const contest = await week.rankedContest();
+      const { leagueId } = await getPrisma().contest.findUniqueOrThrow({ where: { id: contest.id }, select: { leagueId: true } });
+      const squad = await getPrisma().squad.create({ data: { leagueId, createdBy: week.admin.user.id, name: `Entered ${randomUUID().slice(0, 8)}` } });
+      const entry = await getPrisma().contestEntry.create({ data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: 'Entry 1' } });
+      const covered = await getPrisma().contestSeasonSlot.findFirstOrThrow({ where: { contestId: contest.id }, select: { id: true } });
+      await getPrisma().contestEntrySlot.create({ data: { contestId: contest.id, contestEntryId: entry.id, contestSeasonSlotId: covered.id } });
+
+      const removed = await week.remove();
+
+      expect(removed.statusCode).toBe(409);
+      expect(zErrorEnvelope.parse(removed.json()).error.code).toBe('ADMIN_OVERRIDE_ACTION_NOT_OFFERED');
+      expect(await week.stored()).toEqual(week.ranks);
+    });
+
+    it('keeps the fill against a differing feed poll after the week has locked under a ranked contest: the ranks stay and the feed-disagrees warning is raised', async () => {
+      const week = await missingPoll();
+      await week.enter();
+      await week.rankedContest();
+      await week.lock();
+      const swapped = week.teams.map((_team, index) => `t${String(index === 0 ? 2 : index === 1 ? 1 : index + 1)}`);
+
+      await runSync(pollSync(LATE, swapped), week.league.id);
+
+      const fill = await week.fill();
+      expect(fill).toMatchObject({ status: 'OPEN', heldFeedValue: null });
+      expect(await week.stored()).toEqual(week.ranks);
+      expect(await getPrisma().providerSyncFinding.count({ where: { adminOverrideId: fill.id, kind: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, status: ProviderSyncFindingStatus.OPEN } })).toBe(1);
     });
 
     it('refuses to remove the fill with 409 ADMIN_OVERRIDE_ACTION_NOT_OFFERED once the week has locked under a ranked contest, and keeps the poll', async () => {
       const week = await missingPoll();
       await week.enter();
-      const { id } = await week.fill();
-      await createPickEmContestRow(getPrisma(), { sportLeagueId: week.league.id, sportLeagueSeasonId: (await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: week.seasonSlotId }, select: { sportLeagueSeasonId: true } })).sportLeagueSeasonId, name: 'Top 25', status: ContestStatus.OPEN, rankedTopN: 25, seasonSlotIds: [week.seasonSlotId] });
-      await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: week.seasonSlotId }, data: { locksAt: new Date('2026-01-01T00:00:00Z'), lockSource: LockSource.START_TIME } });
+      await week.rankedContest();
+      await week.lock();
 
-      const removed = await getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${id}/removal`, headers: withoutJsonBodyHeaders(week.admin.headers) });
+      const removed = await week.remove();
 
       expect(removed.statusCode).toBe(409);
       expect(zErrorEnvelope.parse(removed.json()).error.code).toBe('ADMIN_OVERRIDE_ACTION_NOT_OFFERED');

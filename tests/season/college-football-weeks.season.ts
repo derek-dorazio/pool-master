@@ -3,10 +3,14 @@
  * the week counted on across the season and each week's poll, and the events sync stores a week's
  * poll the first time it reads it whole. A ranked pick'em on week 1 takes picks only on the games of
  * the poll's ranked teams, a survivor runs over the last three weeks, and a week whose poll the vendor has
- * not published by its games is raised to the root admin until it arrives. Every game is played
+ * not published by its games is raised to the root admin until it arrives, or until the root admin
+ * enters it: the vendor never publishes week 1's, and its ranked pick'em plays on the admin's poll
+ * (#3898). Every game is played
  * through the sync and the contests settle. See `season.season.ts` for what the suite proves and
  * `README.md` for how a run is built.
  */
+import { enterWeekPoll, listSportLeagueParticipants, previewWeekPoll } from '@poolmaster/contract/sdk';
+import { must } from './harness';
 import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, kickOffNow, openFindings, pickSlot, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncScores, type Backing, type Lean } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
@@ -21,6 +25,8 @@ const SURVIVOR_WEEKS = [12, 13, 14] as const;
 const WEEKS = [PICK_EM_WEEK, ...SURVIVOR_WEEKS] as const;
 /** The week whose poll the vendor publishes late: raised as missing, then stored once it arrives. */
 const LATE_POLL_WEEK = 13;
+/** The week whose poll the vendor never publishes: raised as missing, then entered by the root admin (#3898). */
+const FILLED_POLL_WEEK = PICK_EM_WEEK;
 
 let run: SeasonRun | undefined;
 
@@ -35,8 +41,9 @@ function ofEvents(findings: Awaited<ReturnType<typeof openFindings>>, eventIds: 
     .map((finding) => ({ kind: `${finding.kind} ${finding.severity}`, event: finding.sportEvent?.id, slot: finding.seasonSlot?.id }));
 }
 
-test('college football\'s weekly poll is stored by the events sync, a ranked pick\'em picks only the poll\'s games, and a survivor runs over three weeks', async () => {
-  const world = new NcaafWorld(4);
+test('college football\'s weekly poll is stored by the events sync or, where the vendor never sends it, entered by the root admin, a ranked pick\'em picks only the poll\'s games, and a survivor runs over three weeks', async () => {
+  // Seven teams a conference: 28, enough for the root admin to rank a whole top 25.
+  const world = new NcaafWorld(7);
   const active = await SeasonRun.start(['ncaaf'], () => world.routes());
   run = active;
   const year = await championshipYearOfItsOwn(active.admin);
@@ -58,7 +65,7 @@ test('college football\'s weekly poll is stored by the events sync, a ranked pic
     if (found === undefined) throw new Error(`The row plays no week ${String(week)}`);
     return found.ranked;
   };
-  for (const week of WEEKS) if (week !== LATE_POLL_WEEK) world.publishPoll(year, week, [rankedGameOf(week).home]);
+  for (const week of WEEKS) if (week !== LATE_POLL_WEEK && week !== FILLED_POLL_WEEK) world.publishPoll(year, week, [rankedGameOf(week).home]);
 
   const events = await syncAndRelease(active, league, runAutoReleaseSweep);
   // The sync made each week's event as it read the games; the next asks for the weeks' polls.
@@ -76,10 +83,30 @@ test('college football\'s weekly poll is stored by the events sync, a ranked pic
   };
   const eventIds = new Set(WEEKS.map(eventOfWeek));
 
-  // The late week's games start within a day and it has no poll: the root admin is told, and no
-  // other week is named.
-  const missing = ofEvents(await openFindings(active.admin), eventIds).filter((finding) => finding.kind === 'POLL_MISSING WARNING');
-  expect(missing).toEqual([{ kind: 'POLL_MISSING WARNING', event: eventOfWeek(LATE_POLL_WEEK), slot: slotOf(LATE_POLL_WEEK).id }]);
+  // The late week's and the unpublished week's games start within a day and neither has a poll:
+  // the root admin is told of both, and no other week is named.
+  const pollMissing = async () => ofEvents(await openFindings(active.admin), eventIds).filter((finding) => finding.kind === 'POLL_MISSING WARNING');
+  const missingOf = (week: number) => ({ kind: 'POLL_MISSING WARNING', event: eventOfWeek(week), slot: slotOf(week).id });
+  expect(await pollMissing()).toEqual(expect.arrayContaining([missingOf(FILLED_POLL_WEEK), missingOf(LATE_POLL_WEEK)]));
+  expect(await pollMissing()).toHaveLength(2);
+
+  // The root admin enters the unpublished week's poll (#3898): the ranked game's home side first, then
+  // 24 teams that play no game that week, so the week's ranked slate is that one game, as a feed's poll
+  // would make it. The preview names the poll's size; the entry resolves the week's finding.
+  const { participants } = await must(listSportLeagueParticipants({ client: active.admin, path: { sportLeagueId: league.id } }), 'List the league\'s teams');
+  const participantOf = (team: { full_name: string }) => {
+    const found = participants.find((each) => each.name === team.full_name);
+    if (!found) throw new Error(`${team.full_name} is not one of the league's teams`);
+    return found.id;
+  };
+  const filledWeek = weekGames.find((each) => each.week === FILLED_POLL_WEEK);
+  if (!filledWeek) throw new Error(`The row plays no week ${String(FILLED_POLL_WEEK)}`);
+  const playing = new Set([filledWeek.ranked, filledWeek.unranked].flatMap((game) => [game.home.id, game.visitor.id]));
+  const ranked = [filledWeek.ranked.home, ...world.teams.filter((team) => !playing.has(team.id)).slice(0, 24)];
+  const seasonSlotId = slotOf(FILLED_POLL_WEEK).id;
+  expect(await must(previewWeekPoll({ client: active.admin, path: { seasonSlotId } }), 'Preview the week\'s poll')).toMatchObject({ pollRankCount: 25 });
+  await must(enterWeekPoll({ client: active.admin, path: { seasonSlotId }, body: { ranks: ranked.map((team, index) => ({ participantId: participantOf(team), rank: index + 1 })), note: 'The poll as the AP published it.' } }), 'Enter the week\'s poll');
+  expect(await pollMissing()).toEqual([missingOf(LATE_POLL_WEEK)]);
 
   // The vendor publishes it; the next sync stores it and the finding resolves.
   world.publishPoll(year, LATE_POLL_WEEK, [rankedGameOf(LATE_POLL_WEEK).home]);

@@ -60,16 +60,16 @@ export function weekPollPlan(
   filledSeasonSlotIds: ReadonlySet<string>,
 ): WeekPollPlan {
   const ask: WeekPollAsk[] = [];
-  const notWaitingSeasonSlotIds: string[] = [];
+  const notWaiting = new Set<string>();
   const asked = new Set<string>();
   for (const slot of slots) {
     if (!slotTakesPoll(slot.slotKind, pollRankCount)) continue;
     const filled = filledSeasonSlotIds.has(slot.seasonSlotId);
     if (slot.status !== SeasonSlotStatus.SCHEDULED || (polledSeasonSlotIds.has(slot.seasonSlotId) && !filled)) {
-      notWaitingSeasonSlotIds.push(slot.seasonSlotId);
+      notWaiting.add(slot.seasonSlotId);
       continue;
     }
-    if (filled && !notWaitingSeasonSlotIds.includes(slot.seasonSlotId)) notWaitingSeasonSlotIds.push(slot.seasonSlotId);
+    if (filled) notWaiting.add(slot.seasonSlotId);
     if (slot.providerPlace === null || asked.has(slot.seasonSlotId)) continue;
     asked.add(slot.seasonSlotId);
     const firstGameStart = slot.sportEventId !== null && slot.datedByGames ? slot.startsAt : null;
@@ -77,7 +77,7 @@ export function weekPollPlan(
   }
   // Polls are published week by week, so the weeks are asked in start order (`WeekPollSync.read`).
   ask.sort((left, right) => (left.startsAt?.getTime() ?? Number.POSITIVE_INFINITY) - (right.startsAt?.getTime() ?? Number.POSITIVE_INFINITY));
-  return { ask, notWaitingSeasonSlotIds };
+  return { ask, notWaitingSeasonSlotIds: [...notWaiting] };
 }
 
 /** The asked weeks still with no poll after this run whose poll counts as missing (`isPollOverdue`): each raises POLL_MISSING. */

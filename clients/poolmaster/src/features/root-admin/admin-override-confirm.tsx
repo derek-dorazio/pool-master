@@ -105,7 +105,13 @@ function consequenceText(consequence: AdminOverrideConsequenceDto, sport: Sport)
     case ProviderSyncFindingAction.REMOVE_OVERRIDE:
       switch (consequence.removal) {
         case AdminOverrideRemoval.CLEARS_VALUE:
-          return <>Your value is cleared, and the feed&apos;s next sync writes whatever it sends.{automaticResettleText(consequence.automaticResettle)}</>;
+          return (
+            <>
+              Your value is cleared, and the feed&apos;s next sync writes whatever it sends.
+              {consequence.contestCount === null || consequence.contestCount === 0 ? null : <> {consequence.contestCount === 1 ? '1 contest is' : `${String(consequence.contestCount)} contests are`} played on it and lose their games until then.</>}
+              {automaticResettleText(consequence.automaticResettle)}
+            </>
+          );
         case AdminOverrideRemoval.SYNCS_FEED:
           return (
             <>

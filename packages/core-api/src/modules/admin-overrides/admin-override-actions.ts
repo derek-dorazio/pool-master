@@ -119,7 +119,11 @@ export interface AdminOverrideFactAccess<Value, Fact extends AdminOverrideFact> 
  * - RECALCULATES: a calculation writes the fact (a tier, a price, #3287), and runs again for the row in the removal
  */
 export type AdminOverrideAfterRemoval<Feed, Fact extends AdminOverrideFact> =
-  | { kind: 'CLEARS' }
+  | {
+    kind: 'CLEARS';
+    /** How many contests run on what the fact's value sets, named by Remove's consequence (a week's poll, #3898); left out for a value no contest is played on. */
+    contestCountOf?: (override: AdminOverrideRecord<Fact>) => Promise<number>;
+  }
   | ({ kind: 'FEED' } & Feed)
   | { kind: 'RECALCULATES'; recalculate: (override: AdminOverrideRecord<Fact>, at: Date) => Promise<void> };
 
@@ -690,7 +694,10 @@ export class AdminOverrideActions {
     const { afterRemoval } = storedFactAccessOf(this.deps.facts, override);
     // A calculated value is calculated again, a fill's or a correction's alike: the calculation runs here (#3287).
     if (afterRemoval.kind === 'RECALCULATES') return { action, removal: AdminOverrideRemoval.RECALCULATES, automaticResettle };
-    if (override.kind === AdminOverrideKind.FILL) return { action, removal: AdminOverrideRemoval.CLEARS_VALUE, automaticResettle };
+    if (override.kind === AdminOverrideKind.FILL) {
+      const contestCount = afterRemoval.kind === 'CLEARS' && afterRemoval.contestCountOf !== undefined ? await afterRemoval.contestCountOf(override) : null;
+      return { action, removal: AdminOverrideRemoval.CLEARS_VALUE, contestCount, automaticResettle };
+    }
     // A fact no feed writes back (a Season's stated schedule, #2644) is only ever a fill, cleared above.
     if (afterRemoval.kind === 'CLEARS') return null;
     const { returns } = afterRemoval;

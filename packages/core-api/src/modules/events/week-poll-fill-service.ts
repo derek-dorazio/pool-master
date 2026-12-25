@@ -182,10 +182,19 @@ export class WeekPollFillService {
   }
 
   /** What the poll does: the contests on the week's event. One bounded read, none without an event. */
+  /** How many contests run on the week's event: those the week's poll sets the slate of, named by the fill's entry and by its Remove alike. 404 SEASON_SLOT_NOT_FOUND. */
+  async contestCountOf(seasonSlotId: string): Promise<number> {
+    return this.contestCountOfTarget(await this.require(seasonSlotId));
+  }
+
   private async consequenceOf(target: SeasonSlotStartTarget, pollRankCount: number): Promise<WeekPollFillConsequence> {
-    if (target.sportEventId === null) return { contestCount: 0, pollRankCount };
+    return { contestCount: await this.contestCountOfTarget(target), pollRankCount };
+  }
+
+  private async contestCountOfTarget(target: SeasonSlotStartTarget): Promise<number> {
+    if (target.sportEventId === null) return 0;
     const contests = await this.deps.sportEvents.countContests([target.sportEventId]);
-    return { contestCount: contests.get(target.sportEventId) ?? 0, pollRankCount };
+    return contests.get(target.sportEventId) ?? 0;
   }
 
   private async require(seasonSlotId: string): Promise<SeasonSlotStartTarget> {

@@ -181,7 +181,7 @@ function setup() {
     seasonSlotStarts: { writeByAdmin: writeSlotStart },
     // slot-1 holds a two-team poll, and a ranked contest on slot-entered has been entered.
     polls: { findWeekPolls: findWeekPolls, findRankedWeeksPastRemoval: jest.fn(async (ids: readonly string[]) => new Set(ids.filter((id) => id === 'slot-entered'))) },
-    weekPollFills: { writeByAdmin: writeWeekPoll },
+    weekPollFills: { writeByAdmin: writeWeekPoll, contestCountOf: jest.fn(async () => 2) },
     now: () => new Date('2027-01-01T00:00:00Z'),
     seasonSchedule: { writeByAdmin },
     participants: { findByIds: findParticipants },
@@ -849,7 +849,7 @@ describe('a week\'s poll, for the override actions (#3898)', () => {
     expect(findWeekPolls.mock.calls).toEqual([[['slot-1', 'slot-2']]]);
   });
 
-  it('writes the poll and clears it through the poll fill\'s one admin write, settles nothing, and clears on removal', async () => {
+  it('writes the poll and clears it through the poll fill\'s one admin write, settles nothing, and clears on removal, naming the week\'s contests', async () => {
     const { accesses, atPoll, writeWeekPoll } = setup();
     const poll = accesses[AdminOverrideFact.WEEK_POLL];
 
@@ -857,7 +857,9 @@ describe('a week\'s poll, for the override actions (#3898)', () => {
 
     expect(writeWeekPoll.mock.calls).toEqual([[atPoll().where, null]]);
     expect([...(await poll.settledSlotsOf([atPoll()]))]).toEqual([['override-1', null]]);
-    expect(poll.afterRemoval).toEqual({ kind: 'CLEARS' });
+    expect(poll.afterRemoval).toMatchObject({ kind: 'CLEARS' });
+    // Remove's confirm names the contests on the week, through the poll fill's one count.
+    expect(poll.afterRemoval.kind === 'CLEARS' ? await poll.afterRemoval.contestCountOf?.(atPoll()) : undefined).toBe(2);
   });
 
   it('ends a poll fill\'s removal once a ranked contest on its week has locked or been entered, and on no other week', async () => {

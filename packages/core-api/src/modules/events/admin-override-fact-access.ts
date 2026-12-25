@@ -80,7 +80,7 @@ export interface AdminOverrideFactAccessDeps extends GameKickoffWriterDeps, Admi
   /** A Season slot's start is written through its one owner (#3498). */
   seasonSlotStarts: Pick<SeasonSlotStartService, 'writeByAdmin'>;
   /** A week's poll is written and cleared through its one fill owner (#3898). */
-  weekPollFills: Pick<WeekPollFillService, 'writeByAdmin'>;
+  weekPollFills: Pick<WeekPollFillService, 'writeByAdmin' | 'contestCountOf'>;
   /** A participant's own facts are written through their one writer (#3285). */
   participantFacts: Pick<ParticipantFactEntries, 'writeFacts'>;
   /** A player's box score stat is written through the box score writer, as a root admin's entry is (#3284). */
@@ -829,8 +829,8 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
         return { value: polls.get(override.where.seasonSlotId) ?? null, settledSlot: () => Promise.resolve(null) };
       },
       write: (override, value) => deps.weekPollFills.writeByAdmin(override.where, value),
-      // A fill: its removal clears the week's poll, which waits for the feed's again.
-      afterRemoval: { kind: 'CLEARS' },
+      // A fill: its removal clears the week's poll, which waits for the feed's again; its confirm names the contests on the week, whose slate goes with it.
+      afterRemoval: { kind: 'CLEARS', contestCountOf: (override) => deps.weekPollFills.contestCountOf(override.where.seasonSlotId) },
     },
     [AdminOverrideFact.PARTICIPANT_NAME]: participantAccess(deps, participantNameOf, ({ id }, name) => {
       // A participant always has a name: a correction's removal never clears it.
