@@ -368,9 +368,11 @@ async function writeGameScoresOnce(
     return resolved !== null && !resolved.holds;
   });
   if (!writes) finals.forEach((final, index) => resultOn(final, index)(final.match));
-  const { bracket, recorded } = writes
+  const { bracket, recorded, wrote: resultsWrote } = writes
     ? await deps.results.recordResults(sportEventId, finals.map((final, index) => ({ place: matchPlaceOf(final.match), resultOn: resultOn(final, index) })))
-    : { bracket: [], recorded: [] };
+    : { bracket: [], recorded: [], wrote: [] };
+  // A later side a final filled is the results' own report (#3913).
+  const sidesFilled = resultsWrote.includes(EventWrite.SIDES_CHANGED);
   for (const each of bracket) rewritten.set(each.id, each);
   for (const [index, answer] of recorded.entries()) {
     const final = asked.get(index);
@@ -466,6 +468,7 @@ async function writeGameScoresOnce(
           ...(resultsRecorded || periods.decided.length > 0 ? [EventWrite.GAME_DECIDED] : []),
           ...(live.some((write) => write.status === MatchStatus.POSTPONED) ? [EventWrite.GAMES_POSTPONED_OR_MOVED] : []),
           ...(cancelMoved ? [EventWrite.GAMES_CANCELLED] : []),
+          ...(sidesFilled ? [EventWrite.SIDES_CHANGED] : []),
           ...fedStatuses.wrote,
         ])],
         // The results the batch changed (#3113), raised by the derivations' results step: each match

@@ -14,6 +14,7 @@ import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import { toCustomerLeagueDto, toCustomerUserDto } from '../../mappers';
 import type { CustomerService } from './customer-service';
 import { AccessRole } from '../../plugins/route-access';
+import { CUSTOMER_LEAGUES_READ_WHOLE, CUSTOMER_USERS_READ_WHOLE } from './customer-reads-whole';
 
 export interface CustomersModuleOptions {
   customers: CustomerService;
@@ -28,6 +29,7 @@ export function customersModule(fastify: FastifyInstance, opts: CustomersModuleO
 
   fastify.get('/leagues', {
     access: { roles: [AccessRole.ROOT_ADMIN] },
+    readsWhole: CUSTOMER_LEAGUES_READ_WHOLE,
     schema: {
       tags: ['Customers'],
       summary: 'List every league for the Customers grid',
@@ -44,6 +46,7 @@ export function customersModule(fastify: FastifyInstance, opts: CustomersModuleO
 
   fastify.get('/users', {
     access: { roles: [AccessRole.ROOT_ADMIN] },
+    readsWhole: CUSTOMER_USERS_READ_WHOLE,
     schema: {
       tags: ['Customers'],
       summary: 'List every user for the Customers grid',

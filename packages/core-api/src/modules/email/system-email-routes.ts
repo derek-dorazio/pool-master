@@ -18,7 +18,7 @@ import '@poolmaster/shared/dto/errors.dto';
 // Registers the named components this module's routes $ref (#192).
 import '@poolmaster/shared/dto/system-emails.dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
-import { schemaComponentsPlugin } from '../../plugins/schema-components';
+import { errorResponses, schemaComponentsPlugin } from '../../plugins/schema-components';
 import { requireAuthUser } from '../../plugins/auth-guard';
 import { toSystemEmailDto, toSystemEmailLatestSendDto, toSystemEmailResendDto } from '../../mappers';
 import type { SystemEmailAdminService } from './system-email-admin-service';
@@ -36,10 +36,7 @@ const TEMPLATE_PARAMS = {
 
 type TemplateParams = { Params: { templateKey: SystemEmailTemplateKey } };
 
-function errors(...statuses: number[]) {
-  const envelope = schemaRef('ErrorEnvelope');
-  return Object.fromEntries(statuses.map((status) => [status, envelope]));
-}
+const errors = errorResponses;
 
 export interface SystemEmailModuleOptions {
   systemEmails: SystemEmailAdminService;

@@ -54,8 +54,7 @@ export function createContestManagementHandlers(
 
   async function getContest(
     request: FastifyRequest<{ Params: { id: string; contestId: string } }>,
-    reply: FastifyReply,
-  ): Promise<void> {
+  ) {
     const logger = createRequestContextLogger(request);
     logger.debug({ contestId: request.params.contestId }, 'contest management get route start');
     try {
@@ -64,7 +63,7 @@ export function createContestManagementHandlers(
         request.params.contestId,
       );
       logger.info({ contestId: request.params.contestId }, 'contest management get route completed');
-      return reply.send({ contest });
+      return { contest };
     } catch (error) {
       logger.error({ contestId: request.params.contestId, err: error }, 'contest management get route failed');
       throw error;
@@ -77,7 +76,7 @@ export function createContestManagementHandlers(
       Body: UpdateContestConfigurationRequest;
     }>,
     reply: FastifyReply,
-  ): Promise<void> {
+  ) {
     const logger = createRequestContextLogger(request);
     logger.debug({ contestId: request.params.contestId }, 'contest management update route start');
     // Fastify has validated the body against the published schema; the checks left for zod are the
@@ -94,7 +93,7 @@ export function createContestManagementHandlers(
         parsed.data,
       );
       logger.info({ contestId: request.params.contestId }, 'contest management update route completed');
-      return reply.send({ contest });
+      return { contest };
     } catch (error) {
       logger.error({ contestId: request.params.contestId, err: error }, 'contest management update route failed');
       throw error;
@@ -103,8 +102,7 @@ export function createContestManagementHandlers(
 
   async function openContest(
     request: FastifyRequest<{ Params: { id: string; contestId: string } }>,
-    reply: FastifyReply,
-  ): Promise<void> {
+  ) {
     const logger = createRequestContextLogger(request);
     logger.debug({ contestId: request.params.contestId }, 'contest management open route start');
     try {
@@ -113,7 +111,7 @@ export function createContestManagementHandlers(
         request.params.contestId,
       );
       logger.info({ contestId: request.params.contestId }, 'contest management open route completed');
-      return reply.send({ contest });
+      return { contest };
     } catch (error) {
       logger.error({ contestId: request.params.contestId, err: error }, 'contest management open route failed');
       throw error;
@@ -125,8 +123,7 @@ export function createContestManagementHandlers(
       Params: { id: string; contestId: string };
       Body: SetContestCoverageRequest;
     }>,
-    reply: FastifyReply,
-  ): Promise<void> {
+  ) {
     const logger = createRequestContextLogger(request);
     logger.debug({ contestId: request.params.contestId }, 'contest management set coverage route start');
     try {
@@ -136,7 +133,7 @@ export function createContestManagementHandlers(
         request.body,
       );
       logger.info({ contestId: request.params.contestId, sportEventCount: contest.sportEvents.length }, 'contest management set coverage route completed');
-      return reply.send({ contest });
+      return { contest };
     } catch (error) {
       logger.error({ contestId: request.params.contestId, err: error }, 'contest management set coverage route failed');
       throw error;

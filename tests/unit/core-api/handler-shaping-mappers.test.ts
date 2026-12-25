@@ -1,0 +1,105 @@
+/**
+ * The answers and service inputs the events and leagues handlers once built inline (#3469): each
+ * now comes from a mapper, and these say what each mapper sends.
+ */
+import { expect } from '@jest/globals';
+import { MatchStatus, type SportEventRoundMatch, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
+import { errorResponses } from '../../../packages/core-api/src/plugins/schema-components';
+import { toSeasonSeatChanges } from '../../../packages/core-api/src/mappers/bracket-seats.mapper';
+import { toLeagueOpenContestsDtos } from '../../../packages/core-api/src/mappers/leagues-extra.mapper';
+import { mapSportEventRoundMatchToDto, toRoundMatchupsResponse, toSquaresGameChoicesResponse } from '../../../packages/core-api/src/mappers/sport-event-matches.mapper';
+import { toRoundSchedules, toTiersReplacePreviewResponse } from '../../../packages/core-api/src/mappers/sport-events.mapper';
+import { expectDefined } from '../../support/expect-defined';
+import { legacyMatch } from '../../support/match-sides';
+import { weekRoundSlot } from '../../support/round-slots';
+
+const KICKOFF = new Date('2026-03-01T12:00:00.000Z');
+const GAME_2_START = new Date('2026-03-03T19:00:00.000Z');
+
+function seriesMatch(): SportEventRoundMatch {
+  return legacyMatch({
+    id: 'match-1', sportEventId: 'event-1', roundNumber: 1, slot: weekRoundSlot(), matchNumber: 1,
+    homeSportEventParticipantId: 'home', awaySportEventParticipantId: 'away', scheduledDate: KICKOFF, status: MatchStatus.SCHEDULED,
+  });
+}
+
+describe('toSquaresGameChoicesResponse', () => {
+  it('sends each Game with its kickoff, Game 1 at its match\'s date and a later Game at its own, and makes the first Game the default', () => {
+    const match = seriesMatch();
+    const gameOne = expectDefined(match.games[0]);
+    const gameTwo: SportEventRoundMatchGame = { ...gameOne, id: 'game-2', gameNumber: 2, scheduledDate: GAME_2_START };
+
+    expect(toSquaresGameChoicesResponse([{ game: gameOne, match }, { game: gameTwo, match }])).toEqual({
+      games: [
+        { sportEventRoundMatchGameId: gameOne.id, gameNumber: 1, scheduledDate: KICKOFF.toISOString(), match: mapSportEventRoundMatchToDto(match) },
+        { sportEventRoundMatchGameId: 'game-2', gameNumber: 2, scheduledDate: GAME_2_START.toISOString(), match: mapSportEventRoundMatchToDto(match) },
+      ],
+      defaultSportEventRoundMatchGameId: gameOne.id,
+    });
+  });
+
+  it('sends no Games and no default when the event has no Game a board can be on', () => {
+    expect(toSquaresGameChoicesResponse([])).toEqual({ games: [], defaultSportEventRoundMatchGameId: null });
+  });
+});
+
+describe('toRoundMatchupsResponse', () => {
+  it('sends each proposed match with its sides as proposed', () => {
+    const sides = [{ sideNumber: 1, sportEventParticipantId: 'seed-1' }, { sideNumber: 2, sportEventParticipantId: 'seed-8' }];
+
+    expect(toRoundMatchupsResponse([{ matchNumber: 1, sides }])).toEqual({ matches: [{ matchNumber: 1, sides }] });
+  });
+});
+
+describe('toTiersReplacePreviewResponse', () => {
+  it('sends each hand placement the replace would drop, with its row and its tier', () => {
+    expect(toTiersReplacePreviewResponse([{ sportEventParticipantId: 'row-1', tierKey: 'A' }]))
+      .toEqual({ droppedHandPlacements: [{ sportEventParticipantId: 'row-1', tierKey: 'A' }] });
+  });
+});
+
+describe('toRoundSchedules', () => {
+  it('parses each round\'s dates, clears an end sent as null, and leaves out an end not sent so the round keeps its own', () => {
+    expect(toRoundSchedules({ rounds: [
+      { roundNumber: 1, scheduledDate: '2026-04-09T11:00:00.000Z', scheduledEndAt: '2026-04-09T23:00:00.000Z' },
+      { roundNumber: 2, scheduledDate: '2026-04-10T11:00:00.000Z', scheduledEndAt: null },
+      { roundNumber: 3, scheduledDate: '2026-04-11T11:00:00.000Z' },
+    ] })).toEqual([
+      { roundNumber: 1, scheduledDate: new Date('2026-04-09T11:00:00.000Z'), scheduledEndAt: new Date('2026-04-09T23:00:00.000Z') },
+      { roundNumber: 2, scheduledDate: new Date('2026-04-10T11:00:00.000Z'), scheduledEndAt: null },
+      { roundNumber: 3, scheduledDate: new Date('2026-04-11T11:00:00.000Z') },
+    ]);
+  });
+});
+
+describe('toSeasonSeatChanges', () => {
+  it('passes each seat\'s team and seed group, and gives a seat with no seed group named none', () => {
+    expect(toSeasonSeatChanges([
+      { seatId: 'seat-1', participantId: 'team-a', seedGroupId: 'west' },
+      { seatId: 'seat-2', participantId: null },
+    ])).toEqual([
+      { seatId: 'seat-1', participantId: 'team-a', seedGroupId: 'west' },
+      { seatId: 'seat-2', participantId: null, seedGroupId: null },
+    ]);
+  });
+});
+
+describe('toLeagueOpenContestsDtos', () => {
+  it('sends each listed league\'s open count and earliest lock in the leagues\' order, a league with no lock as null, and leaves out a league with none open', () => {
+    const open = new Map([
+      ['league-b', { openCount: 2, closesAt: KICKOFF }],
+      ['league-a', { openCount: 1, closesAt: null }],
+    ]);
+
+    expect(toLeagueOpenContestsDtos(['league-a', 'league-none', 'league-b'], open)).toEqual([
+      { leagueId: 'league-a', openCount: 1, closesAt: null },
+      { leagueId: 'league-b', openCount: 2, closesAt: KICKOFF.toISOString() },
+    ]);
+  });
+});
+
+describe('errorResponses', () => {
+  it('answers each error status a route names with the ErrorEnvelope component', () => {
+    expect(errorResponses(401, 404)).toEqual({ 401: { $ref: 'ErrorEnvelope#' }, 404: { $ref: 'ErrorEnvelope#' } });
+  });
+});

@@ -20,6 +20,7 @@ import type {
 } from 'fastify';
 import type { NoScreen, RouteAccess } from '../../packages/core-api/src/plugins/route-access';
 import type { QueryCeiling } from '../../packages/core-api/src/core/request-query-usage';
+import type { ReadsWhole } from '../../packages/core-api/src/core/reads-whole';
 
 declare module 'fastify' {
   interface RouteShorthandOptions<
@@ -44,5 +45,7 @@ declare module 'fastify' {
     changesNothing?: true;
     /** A write route's declared query ceiling (#3830; `packages/core-api/types/route-access.d.ts`). */
     queryCeiling?: QueryCeiling;
+    /** A root admin GET's declared whole read (#2825). */
+    readsWhole?: ReadsWhole;
   }
 }

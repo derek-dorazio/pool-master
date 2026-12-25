@@ -43,7 +43,7 @@ import type {
   SetMatchSpreadRequest,
 } from '@poolmaster/shared/dto/bracket.dto';
 import type { CallOffEventRoundRequest, CallOffEventRoundResponse, RoundCallOffResponse } from '@poolmaster/shared/dto/round-call-off.dto';
-import { ProviderSyncKind, gameKickoffOf, matchPlaceOf, type MatchPlace } from '@poolmaster/shared/domain';
+import { ProviderSyncKind, matchPlaceOf, type MatchPlace } from '@poolmaster/shared/domain';
 import {
   mapSportEventRoundMatchToDto,
   mapSportEventParticipantToDto,
@@ -52,6 +52,10 @@ import {
   mapSportEventTierToDto,
   mapSportEventToDto,
   toProviderManualSyncSubmissionResponse,
+  toRoundMatchupsResponse,
+  toRoundSchedules,
+  toSquaresGameChoicesResponse,
+  toTiersReplacePreviewResponse,
 } from '../../mappers';
 import type { IngestionService } from '../ingestion/ingestion-service';
 import { SportEventError } from './errors';
@@ -62,7 +66,7 @@ import type { AdminSlotStatusService } from './admin-slot-status-service';
 import type { AdminLockOptionsResponse, LockMoveResponse, SetLockRequest, ChooseSlotTiebreakerGameRequest, FieldRowAdminActionsResponse, SetFieldRowStatusResponse, SeasonSeedGroupListResponse, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SportEventUnplacedGamesResponse, SeasonSlotWindowResponse, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotPlayInLinksRequest, SetSeasonSlotStatusRequest, SetSeasonSlotWindowRequest, ReleaseEventResponse, SetSlotStatusResponse, SlotResettlePreviewResponse, SlotResettleResponse, SlotStatusMovesResponse, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse, SeasonSlotStartConsequenceDto, SeasonSlotStartResponse, EnterSeasonSlotStartRequest, WeekPollFillConsequenceDto, WeekPollResponse, EnterWeekPollRequest } from '@poolmaster/shared/dto';
 import { toSportEventSlotTiebreakerDto } from '../../mappers/slot-tiebreaker.mapper';
 import { toGameCancelledEntryDto, toRoundCalledOffEntryDto, toSettledResultEntryDto } from '../../mappers/admin-overrides.mapper';
-import { toSeasonSeedGroupListResponse, toSeasonSlotBracketSeatsDto } from '../../mappers/bracket-seats.mapper';
+import { toSeasonSeatChanges, toSeasonSeedGroupListResponse, toSeasonSlotBracketSeatsDto } from '../../mappers/bracket-seats.mapper';
 import { toAdminLockOptionsResponse, toLockMoveResponse, toEventReleaseConsequenceDto, toFieldRowStatusConsequenceDto, toSlotResettleConsequenceDto, toSlotStatusMoveConsequenceDto, toSlotStatusMovesResponse } from '../../mappers/admin-consequence.mapper';
 import type { SlotResettleService } from './slot-resettle-service';
 import type { JobStarter } from '../background-jobs/background-job-queue';
@@ -205,8 +209,9 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     },
 
     /**
-     * Queues a provider sync of the event's field. 409 EVENT_NOT_LINKED for an event with no provider
-     * link, 422 EVENT_SYNC_KIND_UNAVAILABLE for a cancelled event (#2238).
+     * Queues a provider sync of the event's field. 409 EVENT_NOT_LINKED when no provider can read
+     * it (the league's field sync turned off, or no id there for the event or its Season), 422
+     * EVENT_SYNC_KIND_UNAVAILABLE for a cancelled event (#2238).
      */
     // The Sync now reads the event and refuses one it cannot sync (#2009): unknown, unlinked, or
     // in a status no field sync runs in.
@@ -244,13 +249,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     updateEventRounds: async (
       request: FastifyRequest<EventParams & { Body: UpdateSportEventRoundsRequest }>,
     ): Promise<SportEventRoundListResponse> => {
-      await rounds.reschedule(request.params.eventId, request.body.rounds.map((round) => ({
-        roundNumber: round.roundNumber,
-        scheduledDate: new Date(round.scheduledDate),
-        ...(round.scheduledEndAt !== undefined && {
-          scheduledEndAt: round.scheduledEndAt === null ? null : new Date(round.scheduledEndAt),
-        }),
-      })));
+      await rounds.reschedule(request.params.eventId, toRoundSchedules(request.body));
       return { rounds: (await rounds.listRoundViews(request.params.eventId)).map(mapSportEventRoundToDto) };
     },
 
@@ -337,7 +336,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     ): Promise<SportEventTiersReplacePreviewResponse> => {
       const { eventId, seasonSlotId } = request.params;
       const droppedHandPlacements = await tiers.replaceTiersConsequence({ sportEventId: eventId, seasonSlotId, tierKeys: request.query.tierKeys });
-      return { droppedHandPlacements: droppedHandPlacements.map(({ sportEventParticipantId, tierKey }) => ({ sportEventParticipantId, tierKey })) };
+      return toTiersReplacePreviewResponse(droppedHandPlacements);
     },
 
     autoAssignEventSlotTiers: async (
@@ -409,16 +408,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     listEventSquaresGames: async (request: FastifyRequest<EventParams>): Promise<SquaresGameChoicesResponse> => {
       // As in getEventBracket: a draft's games are a 404 to anyone but a root admin.
       await requireVisibleEvent(request);
-      const choices = await bracket.listSquaresGameChoices(request.params.eventId);
-      return {
-        games: choices.map(({ game, match }) => ({
-          sportEventRoundMatchGameId: game.id,
-          gameNumber: game.gameNumber,
-          scheduledDate: gameKickoffOf(game, match)?.toISOString() ?? null,
-          match: mapSportEventRoundMatchToDto(match),
-        })),
-        defaultSportEventRoundMatchGameId: choices.at(0)?.game.id ?? null,
-      };
+      return toSquaresGameChoicesResponse(await bracket.listSquaresGameChoices(request.params.eventId));
     },
 
     listEventSlotTiebreakers: async (request: FastifyRequest<{ Params: { eventId: string } }>): Promise<SportEventSlotTiebreakersResponse> => {
@@ -454,7 +444,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
         ? await services.seats.seasonSlotSeats(seasonSlotId)
         : await services.seats.setSeasonSlotSeats(
           seasonSlotId,
-          seats.map((seat) => ({ seatId: seat.seatId, participantId: seat.participantId, seedGroupId: seat.seedGroupId ?? null })),
+          toSeasonSeatChanges(seats),
           rootAdminUserId(request),
           teamsSetAt === undefined ? undefined : new Date(teamsSetAt),
         );
@@ -673,7 +663,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     proposeEventRoundMatchups: async (
       request: FastifyRequest<{ Params: { eventId: string; roundNumber: number } }>,
     ): Promise<SportEventRoundMatchupsResponse> => {
-      return { matches: (await bracket.proposeRoundMatchups(request.params.eventId, request.params.roundNumber)).map(({ matchNumber, sides }) => ({ matchNumber, sides: [...sides] })) };
+      return toRoundMatchupsResponse(await bracket.proposeRoundMatchups(request.params.eventId, request.params.roundNumber));
     },
 
 

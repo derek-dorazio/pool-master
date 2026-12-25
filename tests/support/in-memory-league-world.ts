@@ -229,7 +229,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     findByIds: unexercised('LeagueRepository.findByIds'),
     deleteLeagueCascade: unexercised('LeagueRepository.deleteLeagueCascade'),
     findByCode: async (code) => one(leagues.where((row) => row.leagueCode === code)),
-    findActive: unexercised('LeagueRepository.findActive'),
+    findPage: unexercised('LeagueRepository.findPage'),
     findByUser: async (userId) => {
       const leagueIds = new Set(
         memberships.where((row) => row.userId === userId && isActiveMembership(row)).map((row) => row.leagueId),

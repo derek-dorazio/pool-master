@@ -47,8 +47,11 @@ function clearEventPagesJob(jobs: JobRequests): BackgroundJobRequest {
  * its name, a slot's dates, whether it started), whether the offer opens now (the event's status, a
  * slot's status) and when it closes (its lock), and what an offer's checks read: a field sync that
  * changed a row (not every field sync), the event's games (loaded, timed, paired, moved, postponed,
- * decided: what a pick'em or survivor offer counts and a squares offer chooses from), a spread an
- * against-the-spread offer needs, which is a games write, and the seats a bracket offer checks (#3896);
+ * cancelled or put back: what a pick'em or survivor offer counts and a squares offer chooses from), a
+ * spread an against-the-spread offer needs, which is a games write, the seats a bracket offer checks
+ * (#3896), and a later side a result filled, which a later slot's field and the bracket checks read.
+ * A plain final that sends nobody on changes none of these, so a decided game alone clears nothing
+ * (#3913);
  * a draft deleted, whose slot an offer may name (#3895); and a start slot's player set built, which
  * a tiered or budget offer opens on (#3921).
  */
@@ -63,7 +66,8 @@ type EventPagesRead =
   | typeof DomainEventType.SPORT_EVENT_FIELD_CHANGED
   | typeof DomainEventType.SPORT_EVENT_GAMES_CHANGED
   | typeof DomainEventType.GAMES_POSTPONED_OR_MOVED
-  | typeof DomainEventType.GAME_DECIDED
+  | typeof DomainEventType.MATCH_SIDES_CHANGED
+  | typeof DomainEventType.GAME_CANCELLATIONS_CHANGED
   | typeof DomainEventType.SEASON_SLOT_SEATS_CHANGED
   | typeof DomainEventType.SPORT_EVENT_DELETED
   | typeof DomainEventType.PLAYER_TIER_SET_BUILT;
@@ -84,7 +88,8 @@ export const CLEAR_EVENT_PAGES_ON = {
   [DomainEventType.SPORT_EVENT_FIELD_CHANGED]: clearEventPagesOn('clear-event-pages-on-field-changed'),
   [DomainEventType.SPORT_EVENT_GAMES_CHANGED]: clearEventPagesOn('clear-event-pages-on-games-changed'),
   [DomainEventType.GAMES_POSTPONED_OR_MOVED]: clearEventPagesOn('clear-event-pages-on-games-postponed'),
-  [DomainEventType.GAME_DECIDED]: clearEventPagesOn('clear-event-pages-on-game-decided'),
+  [DomainEventType.MATCH_SIDES_CHANGED]: clearEventPagesOn('clear-event-pages-on-sides-changed'),
+  [DomainEventType.GAME_CANCELLATIONS_CHANGED]: clearEventPagesOn('clear-event-pages-on-cancellations-changed'),
   [DomainEventType.SEASON_SLOT_SEATS_CHANGED]: clearEventPagesOn('clear-event-pages-on-seats-changed'),
   [DomainEventType.SPORT_EVENT_DELETED]: clearEventPagesOn('clear-event-pages-on-event-deleted'),
   [DomainEventType.PLAYER_TIER_SET_BUILT]: clearEventPagesOn('clear-event-pages-on-player-set-built'),

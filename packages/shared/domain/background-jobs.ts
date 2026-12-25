@@ -171,6 +171,7 @@ export const BACKGROUND_JOB_KINDS = {
   [BackgroundJobType.LEAGUE_JOIN_SUCCESS_EMAIL]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE]: BackgroundJobKind.EMAIL,
+  [BackgroundJobType.COMMISSIONER_NOTICES_PAGE]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.CONTEST_LIVE_STANDINGS]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.CONTEST_STANDINGS_MOMENT]: BackgroundJobKind.EMAIL,
@@ -238,6 +239,7 @@ export const BACKGROUND_JOB_RECORDS_SYNC_RUNS = {
   [BackgroundJobType.LEAGUE_JOIN_SUCCESS_EMAIL]: false,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: false,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE]: false,
+  [BackgroundJobType.COMMISSIONER_NOTICES_PAGE]: false,
   [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]: false,
   [BackgroundJobType.CONTEST_LIVE_STANDINGS]: false,
   [BackgroundJobType.CONTEST_STANDINGS_MOMENT]: false,
@@ -316,6 +318,8 @@ export const BACKGROUND_JOB_FINAL_FAILURE = {
   // ones included, so it queues the league and its notice again while the notice is due.
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+  // The next sweep starts its pages again from the first.
+  [BackgroundJobType.COMMISSIONER_NOTICES_PAGE]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
   // Live standings: the next results write tells the newer standings.
   [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
   [BackgroundJobType.CONTEST_LIVE_STANDINGS]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,

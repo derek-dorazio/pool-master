@@ -46,7 +46,7 @@ export function createEventPageHandlers(service: EventPageService, caches: Event
   function getEventPage(
     request: FastifyRequest<{ Params: { sportUrlSegment: string; sportLeagueUrlSegment: string; urlSegment: string } }>,
     reply: FastifyReply,
-  ): Promise<void> {
+  ) {
     return sendPage(reply, { ...request.params });
   }
 
@@ -54,17 +54,17 @@ export function createEventPageHandlers(service: EventPageService, caches: Event
   function getEventPageAtSportAddress(
     request: FastifyRequest<{ Params: { sportUrlSegment: string; urlSegment: string } }>,
     reply: FastifyReply,
-  ): Promise<void> {
+  ) {
     return sendPage(reply, { ...request.params, sportLeagueUrlSegment: null });
   }
 
-  async function sendPage(reply: FastifyReply, lookup: EventPageLookup): Promise<void> {
+  async function sendPage(reply: FastifyReply, lookup: EventPageLookup) {
     try {
       // Only a cache key: nothing ever parses it back into segments.
       const key = [lookup.sportUrlSegment, lookup.sportLeagueUrlSegment ?? '', lookup.urlSegment].join('/');
       const page = await current(caches.pages, key, shownViews, () => service.getPage(lookup), now);
       keepPublicUntil(reply, eventPagesChangeAt(shownViews(page)));
-      return reply.send({ eventPage: toEventPageDto(page), nextUp: page.nextUp === null ? null : toEventPageDto(page.nextUp) });
+      return { eventPage: toEventPageDto(page), nextUp: page.nextUp === null ? null : toEventPageDto(page.nextUp) };
     } catch (error) {
       if (error instanceof EventPageNotFoundError) {
         return sendError(reply, 404, error.code, error.message);

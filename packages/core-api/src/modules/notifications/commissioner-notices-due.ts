@@ -38,6 +38,7 @@ import type { ContestOffering } from '../contest-management/offerings';
 import { slotSetKey } from '../contest-management/slot-set';
 import type { ContestOfferingsRead, ContestOfferingsReader } from '../contest-management/offerings-reader';
 import { closesOnAGame, contestClosesAtGiven } from './contest-summary';
+import { COMMISSIONER_NOTICES_PAGE_SIZE } from './commissioner-notices-job';
 
 const HOUR_MS = 60 * 60_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -72,7 +73,8 @@ export interface CommissionerNoticesDueDeps {
   configurations: Pick<ContestConfigurationRepository, 'findByContests'>;
   /** The leagues' offerings, which C1, C2 and the digest are about: the read Create contest offers from. */
   offerings: Pick<ContestOfferingsReader, 'read'>;
-  leagues: Pick<LeagueRepository, 'findByIds' | 'findActive'>;
+  /** The sweep reads the active leagues a page at a time (#2825); a league's job reads its own. */
+  leagues: Pick<LeagueRepository, 'findByIds' | 'findPage'>;
   /**
    * Each league's favorite sport leagues (#2709): a league with any hears about those only, one
    * with none about every sport league.
@@ -190,6 +192,16 @@ export interface DueRun {
   leagueId: string | null;
   /** The slot sets the default setups' offerings cover, read once a run and only when needed. */
   slotSets: () => Promise<SlotSet[]>;
+  /** The active leagues the run looks at, read once and only when needed: the sweep's page, or the job's own league. */
+  leagues: () => Promise<League[]>;
+  /** The leagues the run read, active or not, if it has read them. */
+  leaguesRead: () => Promise<League[]> | undefined;
+}
+
+/** One sweep page's answer: the leagues on it due a notice, and the id the next page starts after, or null when it was the last. */
+export interface NoticesPageDue {
+  leagueIds: string[];
+  nextAfterLeagueId: string | null;
 }
 
 /** C1 or C2 due on one slot set, to the leagues not told of it yet. */
@@ -218,21 +230,46 @@ export interface ContestNotOpenDue {
 export class CommissionerNoticesDue {
   constructor(private readonly deps: CommissionerNoticesDueDeps) {}
 
-  /** A run at `now`, for the sweep (`leagueId` null) or one league's job. */
-  runFor(now: Date, leagueId: string | null): DueRun {
+  /**
+   * A run at `now`, for one league's job, or for the sweep (`leagueId` null): the sweep's run looks
+   * at one page of the active leagues, those after `afterLeagueId` in id order (#2825).
+   */
+  runFor(now: Date, leagueId: string | null, afterLeagueId: string | null = null): DueRun {
     let sets: Promise<SlotSet[]> | undefined;
+    // The leagues read, before only the active ones are kept: a page's length says whether another follows.
+    let read: Promise<League[]> | undefined;
+    const readLeagues = () => (read ??= leagueId === null
+      ? this.deps.leagues.findPage(afterLeagueId, COMMISSIONER_NOTICES_PAGE_SIZE)
+      : this.deps.leagues.findByIds([leagueId]));
     return {
       now,
       leagueId,
       slotSets: () => (sets ??= this.deps.offerings.read({ now }).then(slotSetsOf)),
+      leagues: () => readLeagues().then((found) => found.filter(isActiveLeague)),
+      leaguesRead: () => read,
     };
   }
 
-  /** The active leagues a run looks at: every one for the sweep, the job's own for a job. */
-  private async activeLeagues(run: DueRun): Promise<League[]> {
-    return run.leagueId === null
-      ? this.deps.leagues.findActive()
-      : (await this.deps.leagues.findByIds([run.leagueId])).filter(isActiveLeague);
+  /**
+   * The sweep's page of active leagues after `afterLeagueId` (#2825): the leagues on it due C1, C2
+   * or the digest at `now`, and the last league's id when the page was read and full, which the
+   * next page starts after. A run with nothing due reads no page, so the chain stops there. C4 is
+   * not here: its drafts are read by their close, never by league.
+   */
+  async pageDue(now: Date, afterLeagueId: string | null): Promise<NoticesPageDue> {
+    const run = this.runFor(now, null, afterLeagueId);
+    const eventNotices = await this.eventNotices(run);
+    const digests = await this.digests(run);
+    const leagueIds = new Set([
+      ...eventNotices.flatMap(({ untold }) => untold.map((league) => league.id)),
+      // A league hearing of nothing coming up sends no digest, so it is queued no job for one.
+      ...(digests === null ? [] : digests.due
+        .filter((league) => digests.upcoming.some((set) => hearsAbout(digests.favorites, league.id, set.sportLeagueId)))
+        .map((league) => league.id)),
+    ]);
+    const page = await run.leaguesRead();
+    const last = page === undefined || page.length < COMMISSIONER_NOTICES_PAGE_SIZE ? undefined : page.at(-1);
+    return { leagueIds: [...leagueIds], nextAfterLeagueId: last?.id ?? null };
   }
 
   /** The contests on the events a run looks at: every league's for the sweep, the job's own league's for a job. */
@@ -269,7 +306,7 @@ export class CommissionerNoticesDue {
       return new Map(sets.map((set, index) => [set.key, new Set(itemAt(told, index, 'told answer') ? [leagueId] : [])]));
     };
     const [toldComingUp, toldReady] = await Promise.all([leaguesTold('EVENT_COMING_UP', comingUp), leaguesTold('EVENT_READY_FOR_CONTESTS', ready)]);
-    const leagues = (await this.activeLeagues(run))
+    const leagues = (await run.leagues())
       .filter((league) => league.eventEmailDelivery === EventEmailDelivery.PER_EVENT);
     if (leagues.length === 0) return [];
     const favorites = await this.deps.favorites.findByLeagues(leagues.map((league) => league.id));
@@ -298,7 +335,7 @@ export class CommissionerNoticesDue {
     const monday = digestMondayOf(now, this.deps.readConfig().weeklyDigestHour);
     if (monday === null) return null;
     const told = await this.digestToldTo(run, monday);
-    const due = (await this.activeLeagues(run))
+    const due = (await run.leagues())
       .filter((league) => league.eventEmailDelivery === EventEmailDelivery.WEEKLY_DIGEST && !told.has(league.id));
     if (due.length === 0) return null;
     const favorites = await this.deps.favorites.findByLeagues(due.map((league) => league.id));

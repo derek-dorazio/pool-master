@@ -17,7 +17,7 @@ import { leagueGiftEndsAt, type LeaguePlanService } from '../plans/league-plan-s
 import { PlanFeatureNotIncludedError } from '../plans/plan-feature-error';
 import { sendPlanFeatureNotIncluded } from '../plans/plan-feature-gate';
 import { toLeagueDto } from '../../mappers/leagues.mapper';
-import { mapLeagueMembershipToDto } from '../../mappers/leagues-extra.mapper';
+import { mapLeagueMembershipToDto, toLeagueOpenContestsDtos } from '../../mappers/leagues-extra.mapper';
 import { toSquadMembershipDto } from '../../mappers/squads.mapper';
 import { sendError } from '../../core/error-handler';
 import type { CreateLeagueInput, LeagueActivityCounts, LeagueForViewer, LeagueService, UpdateLeagueCupSettingsInput, UpdateLeagueDetailsInput } from './service';
@@ -114,10 +114,7 @@ export function createLeagueHandlers(
           .map((membership) => mapLeagueMembershipToDto(membership, viewer))
         : [],
       ...leagueListSets(rows),
-      openContests: rows.flatMap(({ league }) => {
-        const open = openByLeague.get(league.id);
-        return open === undefined ? [] : [{ leagueId: league.id, openCount: open.openCount, closesAt: open.closesAt?.toISOString() ?? null }];
-      }),
+      openContests: toLeagueOpenContestsDtos(rows.map(({ league }) => league.id), openByLeague),
     };
   }
 
@@ -380,7 +377,7 @@ export function createLeagueHandlers(
       Body: UpdateLeagueCupSettingsInput;
     }>,
     reply: FastifyReply,
-  ): Promise<void> {
+  ) {
     const logger = request.contextLogger;
     logger.debug({
       action: 'leagueRoute.updateCupSettings.enter',
@@ -393,7 +390,7 @@ export function createLeagueHandlers(
         action: 'leagueRoute.updateCupSettings.success',
         data: { leagueId: request.params.id },
       }, 'Updated league cup settings');
-      return reply.send({ league: await changedLeagueDto(league) });
+      return { league: await changedLeagueDto(league) };
     } catch (err) {
       if (err instanceof PlanFeatureNotIncludedError) {
         return sendPlanFeatureNotIncluded(reply, err);

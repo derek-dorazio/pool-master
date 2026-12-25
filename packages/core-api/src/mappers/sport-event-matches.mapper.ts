@@ -14,8 +14,10 @@ import {
   type SportEventRoundMatch,
   type SportEventRoundMatchGame,
   type SportEventRoundSlot,
+  type SquaresGameChoice,
 } from '@poolmaster/shared/domain';
-import type { SportEventRoundMatchDto, SportEventRoundMatchGameDto, SportEventRoundSlotDto } from '@poolmaster/shared/dto/bracket.dto';
+import type { SportEventRoundMatchDto, SportEventRoundMatchGameDto, SportEventRoundMatchupsResponse, SportEventRoundSlotDto, SquaresGameChoicesResponse } from '@poolmaster/shared/dto/bracket.dto';
+import type { RoundMatchup } from '../modules/events/bracket-reseed';
 
 /**
  * A match for the wire, on its sides (#2184): each side's score is its Games' (`matchScoreOf`), and
@@ -75,4 +77,22 @@ function mapMatchGameToDto(game: SportEventRoundMatchGame, match: Pick<SportEven
 /** The slot a round is played in, for the wire (#2006): its series length and pairing stay server-side. */
 export function mapRoundSlotToDto({ seasonSlotId, name, slotKind, weekNumber, periods }: SportEventRoundSlot): SportEventRoundSlotDto {
   return { seasonSlotId, name, slotKind, weekNumber, periods: periods === null ? null : { unit: periods.unit, count: periods.count } };
+}
+
+/** The Games a squares board can be on, each with its kickoff (`gameKickoffOf`) and match; the first is the default. */
+export function toSquaresGameChoicesResponse(choices: readonly SquaresGameChoice[]): SquaresGameChoicesResponse {
+  return {
+    games: choices.map(({ game, match }) => ({
+      sportEventRoundMatchGameId: game.id,
+      gameNumber: game.gameNumber,
+      scheduledDate: gameKickoffOf(game, match)?.toISOString() ?? null,
+      match: mapSportEventRoundMatchToDto(match),
+    })),
+    defaultSportEventRoundMatchGameId: choices.at(0)?.game.id ?? null,
+  };
+}
+
+/** A reseeded round's proposed matchups, each match's sides as the admin would set them. */
+export function toRoundMatchupsResponse(matchups: readonly RoundMatchup[]): SportEventRoundMatchupsResponse {
+  return { matches: matchups.map(({ matchNumber, sides }) => ({ matchNumber, sides: [...sides] })) };
 }

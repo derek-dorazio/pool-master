@@ -291,6 +291,11 @@ change the same way, so a chain of follow-ups reads in the map, not in handlers.
 lives beside its job's builder in the module that owns the job; the map only imports them, and
 `DomainEvents` is built once in the composition root (`composition/app.ts`) and passed as a required dependency.
 
+An event's derivations (`modules/events/event-derivations.ts`) may raise a domain event for a
+kind of write the writer reported (an `EventWrite`), in that writer's unit of work and once per
+event; they never decide the change themselves, so the writer's report is the one statement of
+it (#3913: `MATCH_SIDES_CHANGED`, `GAME_CANCELLATIONS_CHANGED`).
+
 A module that needs another module's result now (a read, a validation, a write in the same unit
 of work) still calls that module's service directly. A handler is for work that can happen after
 the write.
@@ -314,7 +319,11 @@ job's handler, given the writers and the email sender, which goes only into the 
 table. A sweep's types hold no writer and no sender, and where a sweep and its job ask the same
 question (who is due) they share one read-only finder rather than one class with both parts
 (`CommissionerNoticesDue`). A write that comes due on the clock is a job of its own the sweep
-queues (`MOVE_ENDED_PLANS_TO_FREE`). The one named exception is the nightly cleanup: each
+queues (`MOVE_ENDED_PLANS_TO_FREE`). A sweep that must reach every row of a growing table reads
+it a page at a time on the primary key, never at an offset (#2825): the timer's pass reads the first
+page, and a full page queues the next page as a job of its own, carrying the pass's moment and the
+last id, so no unit grows with the table and a failed page fails alone (`COMMISSIONER_NOTICES_PAGE`).
+The one named exception is the nightly cleanup: each
 `NightlyCleanupStep.purge` deletes what its retention no longer keeps, its delete port handed to the
 step explicitly by the root.
 

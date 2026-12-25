@@ -69,10 +69,14 @@ export class PrismaLeagueRepository implements LeagueRepository {
     return row ? mapToLeague(row) : null;
   }
 
-  async findActive(): Promise<League[]> {
+  async findPage(afterLeagueId: string | null, limit: number): Promise<League[]> {
     const rows = await this.prisma.league.findMany({
-      where: { status: LeagueStatus.ACTIVE },
-      orderBy: { createdAt: 'asc' },
+      // Every status: a filter on status would walk the key past every row it drops, so the reader
+      // keeps the active ones itself, and the walk stops at the limit.
+      where: afterLeagueId === null ? {} : { id: { gt: afterLeagueId } },
+      // By id, on the primary key: the next page starts after the last id, never at an offset.
+      orderBy: { id: 'asc' },
+      take: limit,
     });
     return rows.map(mapToLeague);
   }

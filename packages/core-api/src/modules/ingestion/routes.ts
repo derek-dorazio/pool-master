@@ -17,7 +17,7 @@ import '@poolmaster/shared/dto/ingestion.dto';
 import '@poolmaster/shared/dto/provider-document.dto';
 import '@poolmaster/shared/dto/activity.dto';
 import type { LeagueEventsSyncRequest, ProviderRemapRequest } from '@poolmaster/shared/dto';
-import { schemaComponentsPlugin } from '../../plugins/schema-components';
+import { errorResponses, schemaComponentsPlugin } from '../../plugins/schema-components';
 import type { ProviderRegistry } from './core/provider-registry';
 import type { IngestionService } from './ingestion-service';
 import type { ProviderSettingsService } from './provider-settings-service';
@@ -64,9 +64,7 @@ const PROVIDER_DOCUMENT_BODY_LIMIT_BYTES = 5 * 1024 * 1024;
 export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const envelope = schemaRef('ErrorEnvelope');
-  const errors = (...statuses: number[]) =>
-    Object.fromEntries([401, 403, ...statuses].map((status) => [status, envelope]));
+  const errors = (...statuses: number[]) => errorResponses(401, 403, ...statuses);
 
   const handler = createIngestionHandlers(
     opts.ingestionService,
@@ -246,7 +244,7 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
       tags: ['Ingestion'],
       summary: 'Sync an event now',
       description: 'Queues one sync run per requested event-level feed for the event, read from its sport league\'s provider by the id the events sync gave it, and answers at once (202); the runs execute in a background job. '
-        + '404 EVENT_NOT_FOUND, or SPORT_PROVIDER_NOT_FOUND when that provider is not running here; 409 EVENT_NOT_LINKED for a test event, which no provider syncs; 422 EVENT_SYNC_KIND_UNAVAILABLE for a kind outside the event\'s syncKinds (#2238); 422 EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS for kinds whose syncs read different providers, to sync one at a time (#3288).',
+        + '404 EVENT_NOT_FOUND, or SPORT_PROVIDER_NOT_FOUND when that provider is not running here; 409 EVENT_NOT_LINKED when no provider can read the event for a kind: the league\'s sync of that kind was turned off (`selectSyncProviders` with no provider league) while its events stay, or that sync\'s provider holds no id for the event and its Season none to read it by (an event the provider league it was switched to did not match); 422 EVENT_SYNC_KIND_UNAVAILABLE for a kind outside the event\'s syncKinds (#2238); 422 EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS for kinds whose syncs read different providers, to sync one at a time (#3288).',
       operationId: 'submitEventSync',
       params: {
         type: 'object',
