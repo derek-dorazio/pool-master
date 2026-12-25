@@ -1732,17 +1732,19 @@ describe('SportEventService — read, update, delete', () => {
     await expect(service.updateEvent('missing', { name: 'x' }, ADMIN_EDIT)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
   });
 
-  it('deletes an event with no contests, and refuses one with contests with 409 EVENT_HAS_CONTESTS', async () => {
+  it('deletes an event with no contests with the event pages\' clear, since an offer may name its slot, and refuses one with contests with 409 EVENT_HAS_CONTESTS, queuing nothing', async () => {
     const { store, service } = setup();
     const free = store.addEvent();
     const busy = store.addEvent();
     store.contestsByEvent.set(busy.id, 1);
 
     await service.deleteEvent(free.id);
+    const queued = store.backgroundJobs.map((job) => job.type);
 
     expect(store.events.map((event) => event.id)).toEqual([busy.id]);
     await expect(service.deleteEvent(busy.id)).rejects.toMatchObject({ code: 'EVENT_HAS_CONTESTS', statusCode: 409 });
     await expect(service.deleteEvent('missing')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+    expect([queued, store.backgroundJobs.map((job) => job.type)]).toEqual([[BackgroundJobType.CLEAR_EVENT_PAGES], [BackgroundJobType.CLEAR_EVENT_PAGES]]);
   });
 });
 

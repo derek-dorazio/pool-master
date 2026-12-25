@@ -56,7 +56,7 @@ function syncOver(input: { slots?: SyncSeasonSlot[]; polled?: string[]; answers?
       return places.map((place) => answers?.find((answer) => samePlace(answer.place, place)) ?? { place, published: false });
     }) },
     mappings: { findByProviderExternalIds: jest.fn(async (_code: ProviderCode, _scope: unknown, ids: readonly string[]) => ids.filter((id) => (input.mapped ?? ids).includes(id)).map(mapping)) },
-    writer: { clearWeekPoll: jest.fn(async () => undefined), writeWeekPolls: jest.fn(async (polls: readonly { seasonSlotId: string; ranks: readonly { participantId: string; rank: number }[] }[]) => {
+    writer: { clearWeekPoll: jest.fn(async () => undefined), lockRankedContestsOfWeek: jest.fn(async () => undefined), writeWeekPolls: jest.fn(async (polls: readonly { seasonSlotId: string; ranks: readonly { participantId: string; rank: number }[] }[]) => {
       const stored = polls.filter((poll) => !polled.has(poll.seasonSlotId));
       for (const poll of stored) { written.push(poll); polled.add(poll.seasonSlotId); }
       return stored.map((poll) => poll.seasonSlotId);

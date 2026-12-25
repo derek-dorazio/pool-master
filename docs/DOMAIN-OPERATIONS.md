@@ -484,12 +484,15 @@ and `listLeaguePlans`. The list is `PUBLIC_CACHED_READS` in `core/public-cache.t
   copy and a signed-in request never shares one (`infrastructure/terraform/cloudfront.tf`).
 - **Invalidation.** A write that lands clears what it changed: a sport league write (and its
   participants' ranks) the sport league list and the event pages; a template
-  update the templates and the event pages; any event write, and a provider sync that writes an
-  event's field, the event pages; a save or reset of `PLAN_CONFIG` or `BILLING_CONFIG` the Plans
-  page. Writes share one CreateInvalidation once 5 seconds pass with no further write (at most 60
-  seconds after the first, as in a data load), sent again 35 seconds later, once every API task
-  has caught up. One refused for too many invalidations in progress is sent once more a minute
+  update the templates and the event pages; a save or reset of `PLAN_CONFIG` or `BILLING_CONFIG`
+  the Plans page. Writes share one CreateInvalidation once 5 seconds pass with no further write (at
+  most 60 seconds after the first, as in a data load), sent again 35 seconds later, once every API
+  task has caught up. One refused for too many invalidations in progress is sent once more a minute
   later. A refused write clears nothing.
+- **Event pages.** Every change an event page shows (the list is `EventPagesRead` in
+  `clear-event-pages-job.ts`) queues the `CLEAR_EVENT_PAGES` job with its write, one waiting at
+  most. Its run awaits CloudFront and is tried again when refused, and queues the settled round as
+  its own next run 35 seconds later, so no job worker waits out the settle.
 - **In each API task.** The same reads, and `listSports`, are kept for
   `PUBLIC_READ_CACHE_TTL_MS` (30 seconds unless set; the functional API and browser E2E lanes
   set 0). A write through the sport league or template routes clears that task's copy at once.

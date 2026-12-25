@@ -26,8 +26,6 @@ import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import type { IngestionService } from '../ingestion/ingestion-service';
 import { createEventHandlers, type EventHandlerDeps } from './handler';
 import type { EventFieldCache } from './event-field-cache';
-import type { CdnInvalidator } from '../../core/cdn-invalidator';
-import { PublicReadPath } from '../../core/public-cache';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 import type { SlotResettleService } from './slot-resettle-service';
 import type { AdminSlotStatusService } from './admin-slot-status-service';
@@ -36,8 +34,7 @@ import type { JobStarter } from '../background-jobs/background-job-queue';
 
 export interface EventsModuleOptions {
   ingestionService: IngestionService;
-  cdn: CdnInvalidator;
-  /** The app's one event field cache (#1163): a write here forgets what it changed. */
+  /** The app's one event field cache (#1163), kept at its inputs' versions, so every write that changes a field misses it (#3688). */
   eventFieldCache: EventFieldCache;
   /** The app's one set of event services (#3004). */
   sportEventServices: EventHandlerDeps['services'];
@@ -93,21 +90,6 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     lockTimes: opts.lockTimes,
   });
   const write: { readonly access: RouteAccess } = { access: { roles: [AccessRole.ROOT_ADMIN] } };
-
-  // A write to an event forgets the field this container last read of it (#1163) before the
-  // write answers, so the admin's next read, and every contest's on the event, is current.
-  // A write that lands can change which edition an event page offers, and whether it opens now
-  // (#1181), so the public event pages are cleared at the CDN too. No leaderboard is cleared
-  // here: a board is kept under its inputs' versions, which each write that changes it moves (#3114).
-  fastify.addHook('onSend', async (request, reply, payload) => {
-    if (request.method === 'GET' || request.method === 'HEAD') return payload;
-    const { eventId } = request.params as { eventId?: string };
-    if (eventId !== undefined) opts.eventFieldCache.forget(eventId);
-    if (reply.statusCode < 400) {
-      opts.cdn.invalidate([PublicReadPath.EVENT_PAGES]);
-    }
-    return payload;
-  });
 
   // --- SportEvent --------------------------------------------------------------------
 
@@ -286,7 +268,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   fastify.patch('/:eventId/participants', {
     ...write,
     // #3830: the ceiling only stops the warning; the scaling case holds the growth. It goes when #1308 closes.
-    queryCeiling: { statements: 156, why: 'Each row\'s distinct ranking, seed or odds is one UPDATE (12 statements besides): Prisma has no update of many rows to different values and raw SQL is ruled out, the case epic #2833 parks with this save (#1308). The scaling case holds the growth to that one write per row; this number is a whole 144-golfer LPGA Tour field\'s odds in one save, the largest field the committed sets hold.' },
+    queryCeiling: { statements: 157, why: 'Each row\'s distinct ranking, seed or odds is one UPDATE (13 statements besides, one the event pages\' clear queued with the save, #3895): Prisma has no update of many rows to different values and raw SQL is ruled out, the case epic #2833 parks with this save (#1308). The scaling case holds the growth to that one write per row; this number is a whole 144-golfer LPGA Tour field\'s odds in one save, the largest field the committed sets hold.' },
     schema: {
       tags: TAGS,
       summary: 'Update a sport event\'s field',

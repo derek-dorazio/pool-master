@@ -191,13 +191,13 @@ describe('CloudFrontInvalidator', () => {
 });
 
 describe('CloudFrontInvalidator.invalidateNow, the event pages\' clear job\'s awaited call (#3884)', () => {
-  it('sends one invalidation of the paths at once, with no batching wait and no second round, and resolves once CloudFront took it', async () => {
+  it('sends the invalidation at once with no batching wait and no settle wait, and resolves once CloudFront took it: the job queues its settled round itself (audit E1)', async () => {
     const client = new RecordingCloudFront();
-    const cdn = invalidator(client);
 
-    await cdn.invalidateNow([PublicReadPath.EVENT_PAGES]);
+    await invalidator(client).invalidateNow([PublicReadPath.EVENT_PAGES]);
+
     expect(client.paths()).toEqual([[PublicReadPath.EVENT_PAGES]]);
-    await jest.advanceTimersByTimeAsync(60_000);
+    await jest.advanceTimersByTimeAsync(35_000);
     expect(client.paths()).toEqual([[PublicReadPath.EVENT_PAGES]]);
   });
 

@@ -960,7 +960,8 @@ export class InMemorySportEvents {
         return moved.map((row) => row.id);
       },
       deleteTestSlot: async () => { throw new Error('not used'); },
-      delete: async (id) => {
+      delete: async (id, jobs) => {
+        this.backgroundJobs.push(...jobs);
         const entryIds = new Set(this.field.filter((row) => row.sportEventId === id).map((row) => row.id));
         this.field = this.field.filter((row) => row.sportEventId !== id);
         const slotIds = new Set((this.slotsByEvent.get(id) ?? []).map((slot) => slot.id));

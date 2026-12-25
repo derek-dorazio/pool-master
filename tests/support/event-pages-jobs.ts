@@ -2,8 +2,8 @@ import { BackgroundJobType, type BackgroundJobRequest, type JobStart } from '@po
 
 /**
  * The event pages' clear (#3884), as a change the pages show carries it: one waiting for every
- * page, whatever the change, so its payload is empty and its dedupe key is the job's type.
+ * page, whatever the change, so its payload names only its first round and its dedupe key is the job's type.
  */
 export function eventPagesClearJob(start: JobStart): BackgroundJobRequest {
-  return { type: BackgroundJobType.CLEAR_EVENT_PAGES, payload: {}, dedupeKey: BackgroundJobType.CLEAR_EVENT_PAGES, start };
+  return { type: BackgroundJobType.CLEAR_EVENT_PAGES, payload: { round: 'FIRST' }, dedupeKey: BackgroundJobType.CLEAR_EVENT_PAGES, start };
 }

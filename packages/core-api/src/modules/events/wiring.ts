@@ -367,6 +367,8 @@ export function createSportEventParticipantService(
   fieldCache: EventFieldCache,
   /** Raises the warning on an override whose field row the seats drop (#3499). */
   findings: SportEventParticipantServiceDeps['findings'],
+  /** What follows a field row changing (#3895): an event page's offer reads the field. */
+  domainEvents: SportEventParticipantServiceDeps['domainEvents'],
   logger?: FastifyBaseLogger,
 ): SportEventParticipantService {
   return new SportEventParticipantService({
@@ -385,6 +387,7 @@ export function createSportEventParticipantService(
     derivations,
     scopeLocks: ports.scopeLocks,
     playerFieldRows,
+    domainEvents,
     logger,
   });
 }
@@ -449,7 +452,7 @@ export function createSportEventServices(
     seats: ports.bracketSeats,
     field: ports.sportEventParticipants,
     matches: ports.sportEventRoundMatches,
-    fieldWriter: createSportEventParticipantService(ports, derivations, playerFieldRows, fieldCache, findings, logger),
+    fieldWriter: createSportEventParticipantService(ports, derivations, playerFieldRows, fieldCache, findings, domainEvents, logger),
     findings,
     providerSeeds,
     unitOfWork: routeUnitOfWork,
@@ -506,7 +509,7 @@ export function createSportEventServices(
     bracket,
     sportEvents: sportEventService,
     contests: new SportEventContestService({ sportEvents: sportEventService, reader: ports.sportEventContests }),
-    field: createSportEventParticipantService(ports, derivations, playerFieldRows, fieldCache, findings, logger),
+    field: createSportEventParticipantService(ports, derivations, playerFieldRows, fieldCache, findings, domainEvents, logger),
     providerGames: new ProviderGameSlateService({
       sportEvents: events,
       derivations,
@@ -634,6 +637,7 @@ export function createSportEventServices(
       sportEvents: events,
       overrides: ports.adminOverrides,
       entries: overrideEntries,
+      scopeLocks: ports.scopeLocks,
       findings,
       derivations,
       now: systemClock,

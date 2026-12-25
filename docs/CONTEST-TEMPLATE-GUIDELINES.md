@@ -192,7 +192,7 @@ sport leagues, with pilot leagues and contests, before adding more.
   an MLS matchweek; a survivor pick is one match, so the entry picks which.
 - **Survivor on a playoff:** one pick per round. Tennis gets no survivor. A bracket is the
   better format there.
-- **Pick'em on a playoff of single games** (the NFL's, the CFP; being built, #2971 slice E):
+- **Pick'em on a playoff of single games** (the NFL's, the CFP; #2971 slice E):
   every game of each round, a round a week, straight up and confidence. Never the league's
   default.
 - **A soccer league's regular season** follows the Premier League: matchweek pick'em straight

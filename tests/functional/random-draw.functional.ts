@@ -16,31 +16,24 @@ import {
   getFunctionalPrisma,
 } from './setup';
 import { randomUUID } from 'node:crypto';
-import { freshEventEdition } from '../support/event-edition';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
-import { participantLeagueId } from '../support/participant-league';
-import { sportRowKeys } from '../support/sport-rows';
+import { deleteTestDataLeagues } from '../support/test-data-league';
+import { loadedGolfTournament } from './loaded-golf';
 import { replaceContestRules } from '../support/rules-configuration';
-import { createSlottedEvent } from '../support/slotted-events';
 
 // The random draw (#601) end to end over HTTP: members enter, nobody can pick, the
 // commissioner's draw deals every entry its golfers, and the deal is then final and public.
 
-const createdParticipantIds: string[] = [];
+// The suite's events are loaded into tours of the run's own (#3291): `deleteTestDataLeagues` takes
+// them with their fields, once the contests and picks on them have gone.
 const createdSportEventIds: string[] = [];
 
 async function cleanupDrawArtifacts(): Promise<void> {
   const prisma = getFunctionalPrisma();
   if (createdSportEventIds.length > 0) {
     await prisma.contestEntryPick.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: createdSportEventIds } } } });
-    await prisma.sportEventParticipant.deleteMany({ where: { sportEventId: { in: createdSportEventIds } } });
     await unlinkContestsFromSportEvents(prisma, createdSportEventIds);
-    await prisma.sportEvent.deleteMany({ where: { id: { in: createdSportEventIds } } });
     createdSportEventIds.length = 0;
-  }
-  if (createdParticipantIds.length > 0) {
-    await prisma.participant.deleteMany({ where: { id: { in: createdParticipantIds } } });
-    createdParticipantIds.length = 0;
   }
 }
 
@@ -65,29 +58,11 @@ async function seedRandomDrawFixture() {
   const commissionerEntry = await enterContest({ client: commissioner.client, path: { contestId } });
   const memberEntry = await enterContest({ client: member.client, path: { contestId } });
 
-  const prisma = getFunctionalPrisma();
-  const sport = await prisma.sport.upsert({
-    where: { sport: 'GOLF' },
-    create: { sport: 'GOLF', ...sportRowKeys('GOLF') },
-    update: {},
-  });
-  const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: 'Draw Functional Event', status: 'SCHEDULED', slots: [{ startsAt: new Date('2099-04-20T12:00:00.000Z') }] });
+  // The event and its field of three are loaded as test data documents (#3291).
+  const tournament = await loadedGolfTournament({ eventName: 'Draw Functional Event', golferNames: Array.from({ length: 3 }, () => `Draw Golfer ${randomUUID().slice(0, 8)}`) });
+  const event = { id: tournament.sportEventId };
   createdSportEventIds.push(event.id);
-  const fieldIds: string[] = [];
-  for (let index = 0; index < 3; index += 1) {
-    const participant = await prisma.participant.create({
-      data: {
-        sportLeagueId: await participantLeagueId(prisma, sport.id),
-        name: `Draw Golfer ${randomUUID().slice(0, 8)}`,
-        participantType: 'INDIVIDUAL',
-      },
-    });
-    createdParticipantIds.push(participant.id);
-    const row = await prisma.sportEventParticipant.create({
-      data: { sportEventId: event.id, participantId: participant.id },
-    });
-    fieldIds.push(row.id);
-  }
+  const fieldIds = tournament.participants.map((golfer) => golfer.sportEventParticipantId);
   await attachContestEvent(contestId, event.id);
 
   return {
@@ -103,6 +78,7 @@ async function seedRandomDrawFixture() {
 afterEach(async () => {
   await cleanupDrawArtifacts();
   await cleanupFunctionalData();
+  await deleteTestDataLeagues(getFunctionalPrisma());
 });
 
 afterAll(async () => {

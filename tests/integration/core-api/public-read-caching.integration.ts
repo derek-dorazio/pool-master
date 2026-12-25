@@ -28,13 +28,15 @@ import { insertTestSportLeague } from '../../support/test-sport-league';
 import { deleteTestSportLeagues } from '../../support/test-slots';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { freshEventEdition } from '../../support/event-edition';
-import { Sport } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, Sport } from '@poolmaster/shared/domain';
 
 const createdSportLeagueIds: string[] = [];
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
   const series = { sportLeagueId: { in: createdSportLeagueIds } };
+  // The rename's override holds its event (Restrict), so it goes first.
+  await getPrisma().adminOverride.deleteMany({ where: { sportEvent: series } });
   await getPrisma().sportEventSlotTier.deleteMany({ where: { slot: { sportEvent: series } } });
   await getPrisma().sportEventRound.deleteMany({ where: { sportEvent: series } });
   await getPrisma().sportEventSlot.deleteMany({ where: { sportEvent: series } });
@@ -169,15 +171,22 @@ describe('admin saves clear the public reads they change (#1181)', () => {
     expect(getCdnInvalidations().paths()).toEqual([PublicReadPath.PLANS]);
   });
 
-  it('a root admin\'s event write clears the event pages at the CDN, since it can change the edition a page offers', async () => {
+  it('a root admin\'s event write the pages show queues their one clear, and one they do not show clears nothing at the CDN (#3895)', async () => {
     const admin = await createTestUser({ displayName: 'Cache Event Admin', isRootAdmin: true });
     const sportLeagueId = await addSportLeague();
     const event = await createSlottedEvent(getPrisma(), { ...(await freshEventEdition(getPrisma(), { sportLeagueId, championshipYear: 2084 })), name: `Cache Open ${randomUUID()}`, slots: [{ startsAt: new Date('2084-06-16T08:00:00.000Z'), endsAt: new Date('2084-06-19T20:00:00.000Z') }] });
+    const clears = () => getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.CLEAR_EVENT_PAGES, status: BackgroundJobStatus.QUEUED } });
+    await getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.CLEAR_EVENT_PAGES } });
     getCdnInvalidations().reset();
 
-    const response = await getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}`, headers: admin.headers, payload: { autoLifecycleEnabled: false } });
+    // Whether the event follows its own lifecycle is nothing a page shows.
+    const unseen = await getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}`, headers: admin.headers, payload: { autoLifecycleEnabled: false } });
+    const afterUnseen = await clears();
+    // Its name is: the clear rides with the write as a job, never as a send from the route.
+    const renamed = await getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}`, headers: admin.headers, payload: { name: `Cache Renamed ${randomUUID()}`, note: 'Renamed to check the event pages clear.' } });
 
-    expect(response.statusCode).toBe(200);
-    expect(getCdnInvalidations().paths()).toEqual([PublicReadPath.EVENT_PAGES]);
+    expect([unseen.statusCode, renamed.statusCode]).toEqual([200, 200]);
+    expect([afterUnseen, await clears()]).toEqual([0, 1]);
+    expect(getCdnInvalidations().calls).toEqual([]);
   });
 });

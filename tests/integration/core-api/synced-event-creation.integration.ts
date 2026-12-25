@@ -1,10 +1,10 @@
 import { expectDefined } from '../../support/expect-defined';
 import { createEventOnSlots } from '../../support/slotted-events';
 import { ProviderSeasonScheduleReader } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
-import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
+import { DISCARD_BACKGROUND_JOB, QueuesJobs } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, EventNameSetBy, BackgroundJobType, CompetitionFormat, ContestEventChangeKind, EmailSubjectKind, ProviderCode, ProviderSyncFindingKind, ProviderSyncKind, Sport, ProviderEventIdKind, SyncWriteDisposition, SyncWriteSubject, StartPrecision, JobTrigger } from '@poolmaster/shared/domain';
+import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, EventNameSetBy, BackgroundJobType, BackgroundJobStatus, CompetitionFormat, ContestEventChangeKind, EmailSubjectKind, ProviderCode, ProviderSyncFindingKind, ProviderSyncKind, Sport, ProviderEventIdKind, SyncWriteDisposition, SyncWriteSubject, StartPrecision, JobTrigger } from '@poolmaster/shared/domain';
 import { PrismaBackgroundJobRepository, PrismaEmailMessageRepository, PrismaProviderSyncRunRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
@@ -41,6 +41,7 @@ import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 import { linkedProviderEvent } from '../../support/event-edition';
 import { recordStatements } from '../statement-log';
 import { NO_WEEK_POLLS } from '../../support/poll-ranks';
+import { viaJobHandler } from '../../support/in-memory-background-jobs';
 import { RecordingCdnInvalidator } from '../../support/recording-cdn-invalidator';
 import { clearEventPagesJobHandler } from '../../../packages/core-api/src/modules/event-pages/clear-event-pages-job';
 import { PublicReadPath } from '../../../packages/core-api/src/core/public-cache';
@@ -148,7 +149,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
     // And it checks the provider's findings, which are not this test's either (#2921).
     CHECK_PROVIDER_FINDINGS: () => Promise.resolve(DISCARD_BACKGROUND_JOB),
     // A change an event page shows clears the pages, as the app's handler runs it (#3884).
-    CLEAR_EVENT_PAGES: clearEventPagesJobHandler(cdn),
+    CLEAR_EVENT_PAGES: clearEventPagesJobHandler(cdn, backgroundJobs.queue, clock),
   });
   const tick = runnableSweep((sweeps) => new SyncTick({ sweeps,
     unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
@@ -172,7 +173,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
       await runner.drain();
     },
   };
-  return { scheduler, listSeasonEvents, leagueEventsSync, runner, notice, sportEvents, cdn };
+  return { scheduler, listSeasonEvents, leagueEventsSync, runner, notice, sportEvents, cdn, clearPages: clearEventPagesJobHandler(cdn, backgroundJobs.queue, clock) };
 }
 
 describe('Synced event creation', () => {
@@ -219,20 +220,24 @@ describe('Synced event creation', () => {
     expect(cdn.paths()).toEqual([]);
   });
 
-  it('CLEAR_EVENT_PAGES job [run-twice]: a second run of the clear a moved event queued clears the pages again and writes nothing (#3884)', async () => {
+  it('CLEAR_EVENT_PAGES job [run-twice]: a second run of the clear a moved event queued clears the pages again, writes nothing itself and answers one more settled round (#3884)', async () => {
     await golfLeague();
     const feed = { shiftDays: 0, name: undefined as string | undefined };
-    const { scheduler, cdn } = buildScheduler(feed);
+    const { scheduler, cdn, clearPages } = buildScheduler(feed);
     await scheduler.runSweep();
     feed.shiftDays = 7;
     cdn.reset();
+    await getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.CLEAR_EVENT_PAGES } });
     await scheduler.runSweep();
     expect(cdn.paths()).toEqual([PublicReadPath.EVENT_PAGES]);
+    // Each first round's run queued its settled round, not yet due: no worker waited out the settle (audit E1).
+    const settled = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.CLEAR_EVENT_PAGES, status: BackgroundJobStatus.QUEUED }, select: { payload: true, dedupeKey: true } });
+    expect(settled).toEqual(cdn.calls.map(() => ({ payload: { round: 'SETTLED' }, dedupeKey: null })));
     cdn.reset();
-    const handler = clearEventPagesJobHandler(cdn);
     const again = { jobId: 'clear-event-pages-again', attempt: 2, renewLease: async () => true, trigger: JobTrigger.SYSTEM };
 
-    await expect(expectSecondRunWritesNothing(async () => (await handler.fetch({}, again))())).resolves.toEqual({ changedCount: 1 });
+    const answer = await expectSecondRunWritesNothing(async () => viaJobHandler(async () => (await clearPages.fetch({ round: 'FIRST' }, again))()));
+    expect(answer instanceof QueuesJobs ? answer.jobs.map((job) => job.payload) : answer).toEqual([{ round: 'SETTLED' }]);
     expect(cdn.calls).toEqual([[PublicReadPath.EVENT_PAGES]]);
   });
 

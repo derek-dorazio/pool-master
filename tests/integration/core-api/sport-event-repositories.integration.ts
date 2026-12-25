@@ -212,7 +212,7 @@ describe('SportEventRepository — writes', () => {
     const { events } = repos();
     const { event } = await createPopulatedEvent();
 
-    await events.delete(event.id);
+    await events.delete(event.id, []);
 
     const prisma = getPrisma();
     await expect(events.findById(event.id)).resolves.toBeNull();
@@ -256,7 +256,7 @@ describe('SportEventRepository — writes', () => {
     const admin = await createTestUser({ isRootAdmin: true });
     await getPrisma().adminOverride.create({ data: { fact: AdminOverrideFact.EVENT_VENUE, sportEventId: event.id, kind: AdminOverrideKind.CORRECTION, enteredByUserId: admin.user.id, enteredAt: new Date(), note: 'The course moved.' } });
 
-    await events.delete(event.id);
+    await events.delete(event.id, []);
 
     await expect(events.findById(event.id)).resolves.toBeNull();
     await expect(getPrisma().adminOverride.count({ where: { sportEventId: event.id } })).resolves.toBe(0);
@@ -966,7 +966,7 @@ describe('FIELD Game repository (#2008)', () => {
     const { event, entry } = await createPopulatedEvent();
 
     await expect(new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(event.id)).resolves.toEqual([]);
-    await viaRootAdminWriteRoute(() => createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache, integrationSyncFindings()).removeParticipant(event.id, entry.id));
+    await viaRootAdminWriteRoute(() => createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache, integrationSyncFindings(), testDomainEvents()).removeParticipant(event.id, entry.id));
 
     await expect(repos().field.findBySportEvent(event.id)).resolves.toEqual([]);
   });

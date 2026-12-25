@@ -891,8 +891,8 @@ export class PrismaSportEventRepository implements SportEventRepository {
     if (jobs.length > 0) await insertBackgroundJobs(this.prisma, jobs);
   }
 
-  async delete(id: string): Promise<void> {
-    await forgettingReads(ReadMemoKey.sportEvent, () => this.prisma.$transaction(this.eventDeletes(id)));
+  async delete(id: string, jobs: readonly BackgroundJobRequest[]): Promise<void> {
+    await forgettingReads(ReadMemoKey.sportEvent, () => this.prisma.$transaction([...this.eventDeletes(id), ...(jobs.length === 0 ? [] : [backgroundJobsInsert(this.prisma, jobs)])]));
   }
 
   async deleteTestSlot(seasonSlotId: string, sportEventId: string | null): Promise<void> {

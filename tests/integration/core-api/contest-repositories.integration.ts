@@ -2440,7 +2440,7 @@ describe('EventLifecycleService — starting an event\'s contests on the ports (
     expect(send).not.toHaveBeenCalled();
     // The event's status takes no contest live (#3078), and queues no board rebuild (#3114): its one
     // job is the event pages' clear, as a page shows the event's status (#3884).
-    await expect(prisma.backgroundJob.findMany({ select: { type: true, payload: true, status: true } })).resolves.toEqual([{ type: BackgroundJobType.CLEAR_EVENT_PAGES, payload: {}, status: BackgroundJobStatus.QUEUED }]);
+    await expect(prisma.backgroundJob.findMany({ select: { type: true, payload: true, status: true } })).resolves.toEqual([{ type: BackgroundJobType.CLEAR_EVENT_PAGES, payload: { round: 'FIRST' }, status: BackgroundJobStatus.QUEUED }]);
     await expect(repos().contests.findById(open.id)).resolves.toEqual(expect.objectContaining({ status: ContestStatus.OPEN }));
     // The go-live job the contest's lock queued, run by the runner.
     await asJobUnit(() => enqueueOne(jobs.queue, BackgroundJobType.ACTIVATE_EVENT_CONTESTS, { sportEventId: event.id }));

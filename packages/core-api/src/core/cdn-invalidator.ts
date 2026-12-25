@@ -29,9 +29,9 @@ export interface CdnInvalidator {
   /** Clears these public reads at the CDN, soon; returns at once. */
   invalidate(paths: readonly PublicReadPath[]): void;
   /**
-   * Clears these public reads at the CDN now, and answers once the CDN has taken the clear; throws
-   * when it refuses or cannot be reached, so the job that asked (`CLEAR_EVENT_PAGES`, #3884) is
-   * tried again. Made with no unit of work open.
+   * Clears these public reads at the CDN now, and answers once the CDN has taken it; throws when it
+   * refuses or cannot be reached, so the job that asked (`CLEAR_EVENT_PAGES`, #3884) is tried again.
+   * Made with no unit of work open. The job asks again once every API task's own copy has run out.
    */
   invalidateNow(paths: readonly PublicReadPath[]): Promise<void>;
 }
@@ -111,12 +111,13 @@ export class CloudFrontInvalidator implements CdnInvalidator {
   }
 
   /**
-   * One CreateInvalidation, awaited (#3884): a refusal or a lost call throws for the job to retry. A
-   * page this clears is read afresh from the database by every API task, so it needs no settled round.
+   * One CreateInvalidation, awaited (#3884): a refusal or a lost call throws for the job to retry.
+   * Its settled round is the job's own next run, queued `CDN_INVALIDATION_SETTLE_MS` later, so no
+   * job worker waits out the settle (audit E1).
    */
   async invalidateNow(paths: readonly PublicReadPath[]): Promise<void> {
     await this.createInvalidation([...paths].sort());
-    this.options.logger.info({ action: 'cdn.invalidate.sent', data: { paths, round: 'now' } }, 'Invalidated public reads at CloudFront');
+    this.options.logger.info({ action: 'cdn.invalidate.sent', data: { paths } }, 'Invalidated public reads at CloudFront');
   }
 
   private createInvalidation(paths: string[]): Promise<unknown> {
