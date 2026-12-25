@@ -1,3 +1,4 @@
+import { testDomainEvents } from '../../support/domain-events';
 /**
  * A Clutch Card end to end over HTTP against real Postgres (#2030, #2681): a commissioner makes a
  * Clutch Card from their sport league's setup on a released playoff, opens it once the semifinal's
@@ -265,7 +266,7 @@ async function openedCard(playoff: Playoff, startingSlotId = playoff.semifinalSe
   const { commissioner, leagueId } = await commissionerLeague();
   const rootAdmin = await createTestUser({ isRootAdmin: true });
   const app = getApp();
-  await createPlayerTierSetService(integrationAdapters(), integrationSettlementWiring()).buildDue(playoff.league.id, null);
+  await createPlayerTierSetService(integrationAdapters(), { ...integrationSettlementWiring(), domainEvents: testDomainEvents() }).buildDue(playoff.league.id, null);
 
   const created = await createContest(commissioner, leagueId, {
     name: 'Clutch Card', sportEventIds: [playoff.event.id], contestType: ContestType.CLUTCH_CARD, templateId: playoff.templateId, startingSlotId,
@@ -387,6 +388,7 @@ describe('a Clutch Card through the API (#2030)', () => {
       slot: { id: playoff.finalSlotId, sportEventId: playoff.event.id },
       tiers: [{ tierKey: 'final-1', tierNumber: 1 }],
       placements: [{ sportEventParticipantId: lateRow.id, tierNumber: 1, tierOrderIndex: 1, source: ValuationSource.AUTO_RATING }],
+      jobs: [],
     })).resolves.toBe(true);
 
     const team = await card.pick(playoff.teamRowOf(0));
@@ -485,7 +487,7 @@ describe('a Clutch Card through the API (#2030)', () => {
 
     const refused = await open();
     expect([refused.statusCode, errorCode(refused)]).toEqual([409, 'CONTEST_PICKS_NOT_TIERED']);
-    await createPlayerTierSetService(integrationAdapters(), integrationSettlementWiring()).buildDue(playoff.league.id, null);
+    await createPlayerTierSetService(integrationAdapters(), { ...integrationSettlementWiring(), domainEvents: testDomainEvents() }).buildDue(playoff.league.id, null);
     expect((await open()).statusCode).toBe(200);
   });
 

@@ -966,7 +966,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   // The task that runs the background work runs the job runner (#1186); a job it queues itself wakes
   // it, and one an API-only task queued is found by its poll.
   // A league's player tier sets, built as each slot falls due (#2030).
-  const playerTierSets = createPlayerTierSetService(adapters, { jobs: backgroundJobs, findings: syncFindings }, app.log);
+  const playerTierSets = createPlayerTierSetService(adapters, { jobs: backgroundJobs, findings: syncFindings, domainEvents }, app.log);
   // The box scores a league's rating windows are missing (#2029), queued by a rating run that finds them.
   const ratingBoxScoreBackfill = new RatingBoxScoreBackfill({ now: now,
     sportLeagues: adapters.sportLeagues,

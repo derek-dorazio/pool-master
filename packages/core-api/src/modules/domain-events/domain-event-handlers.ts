@@ -147,4 +147,6 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.SEASON_SLOT_SEATS_CHANGED]: [CLEAR_EVENT_PAGES_ON.SEASON_SLOT_SEATS_CHANGED],
   // A deleted draft: an offer may name its slot (#3895).
   [DomainEventType.SPORT_EVENT_DELETED]: [CLEAR_EVENT_PAGES_ON.SPORT_EVENT_DELETED],
+  // A player set built: a tiered or budget offer opens on it (#3921).
+  [DomainEventType.PLAYER_TIER_SET_BUILT]: [CLEAR_EVENT_PAGES_ON.PLAYER_TIER_SET_BUILT],
 } as const satisfies DomainEventHandlerMap;

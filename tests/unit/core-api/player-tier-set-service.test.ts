@@ -1,6 +1,7 @@
 import { expect } from '@jest/globals';
 import type { PlayerSetPlacement, PlayerSetRow, ValuedSlot, SportEventSlotTierDefinition } from '@poolmaster/shared/db';
 import {
+  BackgroundJobType,
   FieldOrderBasis,
   MatchStatus,
   PlatformTierProfileLastTier,
@@ -9,6 +10,7 @@ import {
   SportEventStatus,
   TierProfileType,
   ValuationSource,
+  type BackgroundJobRequest,
   type PlatformTierProfile,
   type SportEvent,
   type SportEventRoundMatch,
@@ -21,6 +23,9 @@ import { fakeLogger } from '../../support/fake-logger';
 import { legacyMatch, MatchSide } from '../../support/match-sides';
 import { roundSlot } from '../../support/round-slots';
 import type { FastifyBaseLogger } from 'fastify';
+import { RecordingDomainEvents } from '../../support/recording-domain-events';
+import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
+import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 
 // The one builder of a league's player tier sets (#2030): which slots it builds, who is in each
 // set, and the order and tiers they take. What the writes do in Postgres is asserted in
@@ -97,7 +102,8 @@ interface Setup {
 const NOW = new Date('2027-01-10T18:00:00.000Z');
 
 function serviceOver(setup: Setup = {}) {
-  const written: Array<{ slot: ValuedSlot; tiers: readonly SportEventSlotTierDefinition[]; placements: readonly PlayerSetPlacement[] }> = [];
+  const written: Array<{ slot: ValuedSlot; tiers: readonly SportEventSlotTierDefinition[]; placements: readonly PlayerSetPlacement[]; jobs: readonly BackgroundJobRequest[] }> = [];
+  const domainEvents = new RecordingDomainEvents();
   const deps: PlayerTierSetServiceDeps = {
     now: () => NOW,
     sportLeagues: { findById: async () => (setup.league === 'missing' ? null : buildSportLeague({ id: 'league-1', playerPlatformTierProfileId: setup.profileId === undefined ? PROFILE.id : setup.profileId })) },
@@ -117,9 +123,10 @@ function serviceOver(setup: Setup = {}) {
     ratings: { findFieldRatings: async () => new Map(Object.entries(setup.ratings ?? {})) },
     finalBoxScores: { waitingOn: async () => setup.waiting ?? null },
     stats: { findLatestFinalBoxScoreAt: async () => setup.lastFinalBoxScoreAt ?? null },
+    domainEvents,
     logger: loggerInto(setup.logged),
   };
-  return { service: new PlayerTierSetService(deps), written };
+  return { service: calledVia(new PlayerTierSetService(deps), viaJobHandler), written, domainEvents };
 }
 
 /** What a run answers having built these slots' sets, and waiting on nothing. */
@@ -204,10 +211,21 @@ describe('PlayerTierSetService.buildDue', () => {
   });
 
   it('reports no set for a slot another run wrote first', async () => {
-    const { service, written } = serviceOver({ players: [player('a', 'team-1')], ratings: { a: 1 }, writes: false });
+    const { service, written, domainEvents } = serviceOver({ players: [player('a', 'team-1')], ratings: { a: 1 }, writes: false });
 
     expect(await service.buildDue('league-1', null)).toEqual(built([]));
     expect(written).toHaveLength(1);
+    // The write carried the event pages' clear, which its refusal wrote nowhere: nothing is said built (#3921).
+    expect([written[0]?.jobs.map((job) => job.type), domainEvents.committed]).toEqual([[BackgroundJobType.CLEAR_EVENT_PAGES], []]);
+  });
+
+  it('says a set built with its write, its clear of the event pages riding with it, as a tiered or budget offer opens on it (#3921)', async () => {
+    const { service, written, domainEvents } = serviceOver({ players: [player('a', 'team-1')], ratings: { a: 1 } });
+
+    await service.buildDue('league-1', null);
+
+    expect(written.map((input) => input.jobs.map((job) => job.type))).toEqual([[BackgroundJobType.CLEAR_EVENT_PAGES]]);
+    expect(domainEvents.committed).toEqual([{ type: DomainEventType.PLAYER_TIER_SET_BUILT, sportEventId: EVENT.id, sportEventSlotId: written[0]?.slot.id }]);
   });
 
   it('fails loudly when the league names a player tier profile that does not exist', async () => {

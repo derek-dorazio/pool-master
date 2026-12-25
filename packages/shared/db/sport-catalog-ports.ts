@@ -1144,10 +1144,11 @@ export interface PlayerTierSetRepository {
   /** The event's ACTIVE player rows, in no set order. One read, however many. */
   findActivePlayerRows(sportEventId: string): Promise<PlayerSetRow[]>;
   /**
-   * Writes a slot's player set, its tiers and each placed row's valuation, all or none. False, and
-   * nothing written, when the slot holds one already: a set is never written twice.
+   * Writes a slot's player set, its tiers and each placed row's valuation, and `jobs`, what follows
+   * the set being built (#3921), all or none. False, and nothing written, when the slot holds one
+   * already: a set is never written twice.
    */
-  writeSet(input: { slot: ValuedSlot; tiers: readonly SportEventSlotTierDefinition[]; placements: readonly PlayerSetPlacement[] }): Promise<boolean>;
+  writeSet(input: { slot: ValuedSlot; tiers: readonly SportEventSlotTierDefinition[]; placements: readonly PlayerSetPlacement[]; jobs: readonly BackgroundJobRequest[] }): Promise<boolean>;
 }
 
 /** Which participant a result row names: its id, or a feed id one of its provider mappings holds. Never a name (#2114). */
