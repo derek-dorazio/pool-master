@@ -9,6 +9,7 @@ import { expect, jest } from '@jest/globals';
 import { buildSportEventParticipant } from '../../factories';
 import type { BracketMatchHolder, BracketSeatTeam, EventBracketSeats, SeasonSeatGroup, PlayInMatchAdvances, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats } from '@poolmaster/shared/db';
 import {
+  BackgroundJobType,
   CompetitionFieldSource,
   MatchStatus,
   PlayInLinkTargetKind,
@@ -32,6 +33,7 @@ import { BracketSeatService } from '../../../packages/core-api/src/modules/event
 import type { PlayInLinkInput } from '../../../packages/core-api/src/modules/events/play-in-links';
 import { calledVia, viaAdmin, viaJobHandler, type TestEntryPoints } from '../../support/in-memory-background-jobs';
 import { routeUnitOfWorkOverADouble } from '../../support/unit-of-work';
+import { testDomainEvents } from '../../support/domain-events';
 import { inUnitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
 
 const EVENT_ID = 'event-1';
@@ -109,6 +111,8 @@ function harness(options: {
   let slotReads = 0;
   const written: BracketSeatTeam[][] = [];
   const groupWrites: SeasonSeatGroup[][] = [];
+  /** The jobs each seat or link write carried, by type, in order (#3896). */
+  const writtenJobs: BackgroundJobType[][] = [];
   const raised: ProviderSyncFindingRaise[] = [];
   const resolved: { kind: string }[] = [];
   const valuesResolved: { kind: string; sportLeagueId: string; provider: ProviderRowRef; exceptProviderValues: readonly string[] }[] = [];
@@ -127,7 +131,8 @@ function harness(options: {
         return Promise.resolve(found?.seasonSlotId === seasonSlotId ? found : null);
       },
       findMatchHolders: (seasonId, seasonSlotIds, mappingId) => Promise.resolve((options.holders ?? []).filter((holder) => seasonId === 'season' && mappingId === 'mapping' && seasonSlotIds.includes(holder.seasonSlotId))),
-      setTeams: (teams, groups) => {
+      setTeams: (teams, groups, jobs) => {
+        writtenJobs.push(jobs.map((job) => job.type));
         inUnit.push(`write ${String(inUnitOfWork())}`);
         written.push([...teams]);
         if (groups.length > 0) groupWrites.push([...groups]);
@@ -137,7 +142,8 @@ function harness(options: {
         nameWrites.push([target, [...names]]);
         return Promise.resolve();
       },
-      setPlayInLinks: (target, links, advances) => {
+      setPlayInLinks: (target, links, advances, _voids, jobs) => {
+        writtenJobs.push(jobs.map((job) => job.type));
         linkWrites.push([target, [...links], [...advances]]);
         return Promise.resolve(0);
       },
@@ -172,6 +178,7 @@ function harness(options: {
       },
     },
     derivations: recordingDerivations(),
+    domainEvents: testDomainEvents(),
     ...UNCONTENDED_SCOPE_LOCKS,
     unitOfWork: routeUnitOfWorkOverADouble(),
     providerSeeds: {
@@ -182,7 +189,7 @@ function harness(options: {
       },
     },
   }), SEAT_ENTRIES);
-  return { service, event, written, groupWrites, raised, resolved, valuesResolved, providerReads, inUnit, nameWrites, followed, reads, linkWrites };
+  return { service, event, written, groupWrites, writtenJobs, raised, resolved, valuesResolved, providerReads, inUnit, nameWrites, followed, reads, linkWrites };
 }
 
 describe('BracketSeatService', () => {
@@ -301,7 +308,7 @@ describe('BracketSeatService', () => {
   });
 
   it('offers every Season team on each seat of a slot whose postseason has no event yet, and writes a root admin\'s seats with no finding', async () => {
-    const { service, written, raised, resolved } = harness({ seats: null, season: season(EMPTY, null) });
+    const { service, written, writtenJobs, raised, resolved } = harness({ seats: null, season: season(EMPTY, null) });
 
     expect(await service.seasonSlotSeats('SF')).toEqual({
       seasonSlotId: 'SF',
@@ -319,6 +326,8 @@ describe('BracketSeatService', () => {
     const slot = await service.setSeasonSlotSeats('SF', [{ seatId: 'SF-LEAGUE-1', participantId: 'a', seedGroupId: null }], 'admin-1');
 
     expect(written).toEqual([[{ seatId: 'SF-LEAGUE-1', participantId: 'a', teamSetAt: expect.any(Date) }]]);
+    // Changed seats are what an offer's bracket checks read: the event pages' clear rides with them (#3896).
+    expect(writtenJobs).toEqual([[BackgroundJobType.CLEAR_EVENT_PAGES]]);
     expect(slot.seats.find((each) => each.id === 'SF-LEAGUE-1')?.participantId).toBe('a');
     expect([...raised, ...resolved]).toEqual([]);
   });
@@ -583,7 +592,7 @@ describe('a root admin\'s Season play-in links (10h.2f.2)', () => {
   const link: PlayInLink = { slotId: 'PI', matchNumber: 1, outcome: PlayInOutcome.WINNER, target: { kind: PlayInLinkTargetKind.SEAT, seatId: FOUR_SEAT } };
 
   it('writes a draft\'s links with the play-in match\'s winner sent onto the stored match and side its seat starts on, resolves the empty-seat warning the fed seat no longer holds, and answers the links', async () => {
-    const { service, linkWrites, resolved, raised } = harness({ seats: eventSeats, season: playInSlot({ id: EVENT_ID, isDraft: true }), matches: MATCHES });
+    const { service, linkWrites, writtenJobs, resolved, raised } = harness({ seats: eventSeats, season: playInSlot({ id: EVENT_ID, isDraft: true }), matches: MATCHES });
 
     const answer = await service.setPlayInLinks('PI', [winnerToFourSeat], 'admin-1');
 
@@ -595,6 +604,16 @@ describe('a root admin\'s Season play-in links (10h.2f.2)', () => {
     expect(resolved).toEqual([expect.objectContaining({ kind: ProviderSyncFindingKind.BRACKET_SEATS_EMPTY, sportEventId: EVENT_ID })]);
     expect(raised).toEqual([]);
     expect(answer.playInLinks).toEqual([link]);
+    expect(writtenJobs).toEqual([[BackgroundJobType.CLEAR_EVENT_PAGES]]);
+  });
+
+  it('queues no event pages\' clear when an admin writes the links the slot already has, as no seat\'s team moves (#3896)', async () => {
+    const { service, linkWrites, writtenJobs } = harness({ seats: { ...eventSeats, playInLinks: [link] }, season: { ...playInSlot({ id: EVENT_ID, isDraft: true }), playInLinks: [link] }, matches: MATCHES });
+
+    await service.setPlayInLinks('PI', [winnerToFourSeat], 'admin-1');
+
+    expect(linkWrites).toHaveLength(1);
+    expect(writtenJobs).toEqual([[]]);
   });
 
   it('raises the empty-seat warning again when the links are cleared, since the 4 seat then waits for a team', async () => {

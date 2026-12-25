@@ -15,6 +15,7 @@ import { OVERRIDE_EVENT_ID, standingOverrideOn } from '../../support/standing-ov
 import { fakeLogger } from '../../support/fake-logger';
 import { testDomainEvents } from '../../support/domain-events';
 import { homeAwayResult, MatchSide, type HomeAwayFields, withHomeAway } from '../../support/match-sides';
+import { eventPagesClearJob } from '../../support/event-pages-jobs';
 import { voidUnplayedGamePicksJob } from '../../support/slot-tiebreaker-jobs';
 import { buildSportEventParticipant } from '../../factories';
 
@@ -306,7 +307,7 @@ describe('writeGameScores', () => {
     // The postponement voids the picks on the game (#2016), and the reschedule voids nothing more.
     // Each reports its status move, so the publisher works the event's locks and statuses out
     // again after the batch; the postponement also as a game postponed (#3117).
-    expect(statusJobs).toEqual([[voidUnplayedGamePicksJob(EVENT_ID, SYSTEM_START)], []]);
+    expect(statusJobs).toEqual([[voidUnplayedGamePicksJob(EVENT_ID, SYSTEM_START), eventPagesClearJob(SYSTEM_START)], []]);
     expect(postponed.changed).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAMES_POSTPONED_OR_MOVED], results: [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: EVENT_ID }] }]);
     expect(rescheduled.changed).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.MATCH_STATUS_MOVED], results: [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: EVENT_ID }] }]);
   });
@@ -484,7 +485,9 @@ describe('writeGameScores', () => {
 
     expect(moving.applySync.mock.calls[0]?.[1]?.map((job) => [job.type, job.payload])).toEqual([
       [BackgroundJobType.RECHECK_EVENT_REMINDERS, { sportEventId: 'week-11' }],
+      [BackgroundJobType.CLEAR_EVENT_PAGES, {}],
       [BackgroundJobType.VOID_UNPLAYED_GAME_PICKS, { sportEventId: 'week-11' }],
+      [BackgroundJobType.CLEAR_EVENT_PAGES, {}],
     ]);
     // The event it left has its dates, locks, tiebreakers and statuses worked out again (#3117).
     expect(moved.changed).toEqual([
@@ -847,7 +850,7 @@ describe('writeGameScores', () => {
       // The new Games join the slot's, so their contests' reminders are looked at again with the write,
       // and the batch reports the event's games changed and decided, so the publisher dates, locks,
       // chooses tiebreaker games for and moves its slots again (#3117).
-      expect(jobs?.map((job) => [job.type, job.payload])).toEqual([[BackgroundJobType.RECHECK_EVENT_REMINDERS, { sportEventId: EVENT_ID }]]);
+      expect(jobs?.map((job) => [job.type, job.payload])).toEqual([[BackgroundJobType.RECHECK_EVENT_REMINDERS, { sportEventId: EVENT_ID }], [BackgroundJobType.CLEAR_EVENT_PAGES, {}]]);
       expect(result.changed).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.GAMES_CHANGED] }, { sportEventId: EVENT_ID, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED], results: [{ type: DomainEventType.GAME_DECIDED, sportEventId: EVENT_ID, sportEventRoundMatchId: 'm1', decidedAt: NOW }, { type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: EVENT_ID }] }]);
       expect(mappedOf(applySync)).toEqual([['m1-g1', 's1'], ...sync.created.map((each, index) => [each.id, `s${index + 2}`])]);
       // Buffalo is side 1 and Kansas City side 2 throughout; home court moves with the games the provider lists Buffalo at home.
