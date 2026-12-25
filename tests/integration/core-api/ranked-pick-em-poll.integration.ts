@@ -31,6 +31,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationAdapters, integrationSyncFindings, setupIntegrationTests, viaJobUnit, teardownIntegrationTests, integrationEventResults, asWriteRoute } from '../helpers';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { rowLocksOver } from '../../support/lock-code';
+import { holdContestLocks, waitsBehind } from '../contest-lock';
 import { selectSyncProvider } from '../../support/league-sync';
 import { feedWrite } from '../../support/feed-bracket-load';
 
@@ -213,7 +214,7 @@ describe('PrismaPollRankWriter.writeWeekPolls (#2165)', () => {
     const second = await week({ polled: true });
     const team = (of: typeof first, index: number) => expectDefined(of.teams[index], 'team').id;
 
-    const stored = await asWriteRoute(() => new PrismaPollRankWriter(getAppPrisma()).writeWeekPolls([
+    const stored = await asWriteRoute(() => new PrismaPollRankWriter(getAppPrisma(), rowLocksOver(getAppPrisma())).writeWeekPolls([
       { seasonSlotId: first.seasonSlotId, ranks: [{ participantId: team(first, 2), rank: 1 }, { participantId: team(first, 0), rank: 2 }] },
       { seasonSlotId: second.seasonSlotId, ranks: [{ participantId: team(second, 1), rank: 1 }] },
     ], NO_FILLS));
@@ -231,7 +232,7 @@ describe('PrismaPollRankWriter.writeWeekPolls (#2165)', () => {
     await held.storePoll([[0, 1]]);
     const before = await ranksOf(held.seasonSlotId);
 
-    const stored = await asWriteRoute(() => new PrismaPollRankWriter(getAppPrisma()).writeWeekPolls([
+    const stored = await asWriteRoute(() => new PrismaPollRankWriter(getAppPrisma(), rowLocksOver(getAppPrisma())).writeWeekPolls([
       { seasonSlotId: held.seasonSlotId, ranks: [{ participantId: expectDefined(held.teams[1], 'team').id, rank: 1 }] },
       { seasonSlotId: empty.seasonSlotId, ranks: [] },
       { seasonSlotId: fresh.seasonSlotId, ranks: [{ participantId: expectDefined(fresh.teams[3], 'team').id, rank: 4 }] },
@@ -248,7 +249,7 @@ describe('PrismaPollRankWriter.writeWeekPolls (#2165)', () => {
     await held.storePoll([[0, 1]]);
     const before = await ranksOf(held.seasonSlotId);
 
-    const stored = await asWriteRoute(() => new PrismaPollRankWriter(getAppPrisma()).writeWeekPolls([
+    const stored = await asWriteRoute(() => new PrismaPollRankWriter(getAppPrisma(), rowLocksOver(getAppPrisma())).writeWeekPolls([
       { seasonSlotId: held.seasonSlotId, ranks: [{ participantId: expectDefined(held.teams[2], 'team').id, rank: 1 }] },
     ], NO_FILLS));
 
@@ -257,7 +258,7 @@ describe('PrismaPollRankWriter.writeWeekPolls (#2165)', () => {
   });
 
   it('writes nothing for no polls', async () => {
-    await expect(asWriteRoute(() => new PrismaPollRankWriter(getAppPrisma()).writeWeekPolls([], NO_FILLS))).resolves.toEqual([]);
+    await expect(asWriteRoute(() => new PrismaPollRankWriter(getAppPrisma(), rowLocksOver(getAppPrisma())).writeWeekPolls([], NO_FILLS))).resolves.toEqual([]);
   });
 });
 
@@ -308,11 +309,36 @@ describe('PrismaPollRankWriter.clearWeekPoll (#3898)', () => {
     await other.storePoll([[0, 1], [1, 2]]);
     const othersBefore = await ranksOf(other.seasonSlotId);
 
-    await asWriteRoute(() => new PrismaPollRankWriter(getAppPrisma()).clearWeekPoll(cleared.seasonSlotId));
+    await asWriteRoute(() => new PrismaPollRankWriter(getAppPrisma(), rowLocksOver(getAppPrisma())).clearWeekPoll(cleared.seasonSlotId));
 
     expect(await ranksOf(cleared.seasonSlotId)).toEqual([]);
     expect(await ranksOf(other.seasonSlotId)).toEqual(othersBefore);
     expect(othersBefore).toHaveLength(2);
+  });
+});
+
+describe('PrismaPollRankWriter.lockRankedContestsOfWeek (#3908)', () => {
+  it('takes the row locks of the week\'s ranked contests, waiting for a writer that holds one, and none of a contest counting every game', async () => {
+    const at = await week({ polled: true });
+    const ranked = await createPickEmContestRow(getPrisma(), { sportLeagueId: at.sportLeague.id, sportLeagueSeasonId: at.sportLeagueSeasonId, name: 'Top 25', status: ContestStatus.OPEN, rankedTopN: 25, seasonSlotIds: [at.seasonSlotId] });
+    const unranked = await createPickEmContestRow(getPrisma(), { sportLeagueId: at.sportLeague.id, sportLeagueSeasonId: at.sportLeagueSeasonId, name: 'Every game', status: ContestStatus.OPEN, rankedTopN: null, seasonSlotIds: [at.seasonSlotId] });
+    const writer = new PrismaPollRankWriter(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const lockWeek = () => asWriteRoute(() => writer.lockRankedContestsOfWeek({ sportLeagueSeasonId: at.sportLeagueSeasonId, seasonSlotId: at.seasonSlotId }));
+
+    await expect(waitsBehind(getPrisma(), holdContestLocks(getPrisma(), [ranked.id]), lockWeek)).resolves.toBeUndefined();
+
+    const holdingUnranked = holdContestLocks(getPrisma(), [unranked.id]);
+    await holdingUnranked.ready;
+    try {
+      await expect(lockWeek()).resolves.toBeUndefined();
+    } finally {
+      await holdingUnranked.release();
+    }
+  });
+
+  it('locks nothing on a week no ranked contest runs on', async () => {
+    const at = await week({ polled: true });
+    await expect(asWriteRoute(() => new PrismaPollRankWriter(getAppPrisma(), rowLocksOver(getAppPrisma())).lockRankedContestsOfWeek({ sportLeagueSeasonId: at.sportLeagueSeasonId, seasonSlotId: at.seasonSlotId }))).resolves.toBeUndefined();
   });
 });
 

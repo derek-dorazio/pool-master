@@ -253,7 +253,7 @@ export function buildAdapters(fullClient: AppDatabase, { leagueMembershipCache }
   const slotNamePatterns: SlotNamePatternRepository = new PrismaSlotNamePatternRepository(prisma);
   const clutchCardOfferings: ClutchCardOfferingReader = new PrismaClutchCardOfferingReader(prisma, locks);
   const pollRanks: PollRankReader = new PrismaPollRankReader(prisma);
-  const pollRankWriter: PollRankWriter = new PrismaPollRankWriter(prisma);
+  const pollRankWriter: PollRankWriter = new PrismaPollRankWriter(prisma, locks);
   const eventPages: EventPageRepository = new PrismaEventPageRepository(prisma);
   const emailMessages: EmailMessageRepository = new PrismaEmailMessageRepository(prisma, claims);
   const emailOptOuts: EmailOptOutRepository = new PrismaEmailOptOutRepository(prisma);

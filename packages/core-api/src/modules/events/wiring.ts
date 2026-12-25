@@ -636,6 +636,7 @@ export function createSportEventServices(
       sportEvents: events,
       overrides: ports.adminOverrides,
       entries: overrideEntries,
+      scopeLocks: ports.scopeLocks,
       findings,
       derivations,
       now: systemClock,

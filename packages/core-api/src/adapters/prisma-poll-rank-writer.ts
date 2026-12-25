@@ -5,9 +5,13 @@
 import type { PollRankWriter, WeekPollFillEffects, WeekPollWrite } from '@poolmaster/shared/db';
 import type { RepositoryClient } from '../core/repository-client';
 import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
+import type { RowLocks } from './row-locks';
 
 export class PrismaPollRankWriter implements PollRankWriter {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(
+    private readonly prisma: RepositoryClient,
+    private readonly locks: Pick<RowLocks, 'contestsAtOnce'>,
+  ) {}
 
   async writeWeekPolls(polls: readonly WeekPollWrite[], fills: WeekPollFillEffects): Promise<string[]> {
     // The poll fills the write met close or hold in its transaction (#3898), whatever is stored.
@@ -28,6 +32,20 @@ export class PrismaPollRankWriter implements PollRankWriter {
       data: stored.flatMap((poll) => poll.ranks.map(({ participantId, rank }) => ({ seasonSlotId: poll.seasonSlotId, participantId, rank }))),
     });
     return stored.map((poll) => poll.seasonSlotId);
+  }
+
+  async lockRankedContestsOfWeek(week: { sportLeagueSeasonId: string; seasonSlotId: string }): Promise<void> {
+    // By the week's Season and slot, the keys a contest's covered slot is indexed by.
+    const covered = await this.prisma.contestSeasonSlot.findMany({
+      where: {
+        sportLeagueSeasonId: week.sportLeagueSeasonId,
+        sportLeagueSeasonCompetitionSlotId: week.seasonSlotId,
+        contest: { configuration: { is: { rulesConfiguration: { pickEm: { is: { rankedTopN: { not: null } } } } } } },
+      },
+      select: { contestId: true },
+      distinct: ['contestId'],
+    });
+    if (covered.length > 0) await this.locks.contestsAtOnce(covered.map((slot) => slot.contestId));
   }
 
   async clearWeekPoll(seasonSlotId: string): Promise<void> {

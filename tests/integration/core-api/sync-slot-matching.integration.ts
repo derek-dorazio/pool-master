@@ -3,6 +3,7 @@ import { calledVia } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
+import { holdContestLocks, waitsBehind } from '../contest-lock';
 import { testSlotIdIn, undatedSyncedSlotIdIn } from '../../support/test-slots';
 import { createEventOnSlots } from '../../support/slotted-events';
 import { BackgroundJobType, EventGrouping, ProviderCode, ProviderEventIdKind, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, Sport, SportEventStatus, ProviderSeasonType, samePlace, seasonPlace, SlotProviderMatchType, type ProviderPlace, StartPrecision } from '@poolmaster/shared/domain';
@@ -1178,6 +1179,27 @@ describe('The events sync asks for each week\'s poll (#2165)', () => {
       expect(removed.statusCode).toBe(409);
       expect(zErrorEnvelope.parse(removed.json()).error.code).toBe('ADMIN_OVERRIDE_ACTION_NOT_OFFERED');
       expect(await week.stored()).toEqual(week.ranks);
+    });
+
+    it('makes a Remove wait for a first entry being made on a ranked contest of the week, then refuses it with 409 ADMIN_OVERRIDE_ACTION_NOT_OFFERED and keeps the poll', async () => {
+      const week = await missingPoll();
+      await week.enter();
+      const contest = await week.rankedContest();
+      const { leagueId } = await getPrisma().contest.findUniqueOrThrow({ where: { id: contest.id }, select: { leagueId: true } });
+      const squad = await getPrisma().squad.create({ data: { leagueId, createdBy: week.admin.user.id, name: `Entering ${randomUUID().slice(0, 8)}` } });
+      const covered = await getPrisma().contestSeasonSlot.findFirstOrThrow({ where: { contestId: contest.id }, select: { id: true } });
+      // The entry is made under its contest's lock, as creating one takes it, and not yet committed when the Remove comes.
+      const entering = holdContestLocks(getPrisma(), [contest.id], async (tx) => {
+        const entry = await tx.contestEntry.create({ data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: 'Entry 1' } });
+        await tx.contestEntrySlot.create({ data: { contestId: contest.id, contestEntryId: entry.id, contestSeasonSlotId: covered.id } });
+      });
+
+      const removed = await waitsBehind(getPrisma(), entering, () => week.remove());
+
+      expect(removed.statusCode).toBe(409);
+      expect(zErrorEnvelope.parse(removed.json()).error.code).toBe('ADMIN_OVERRIDE_ACTION_NOT_OFFERED');
+      expect(await week.stored()).toEqual(week.ranks);
+      expect(await week.fill()).toMatchObject({ status: 'OPEN' });
     });
 
     it('keeps the fill against a differing feed poll after the week has locked under a ranked contest: the ranks stay and the feed-disagrees warning is raised', async () => {
