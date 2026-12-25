@@ -49,6 +49,7 @@ import { rowLocksOver } from '../../support/lock-code';
 import { fakeLogger } from '../../support/fake-logger';
 import type { FastifyBaseLogger } from 'fastify';
 import { expectSecondRunWritesNothing } from '../run-twice';
+import { NO_WEEK_POLLS } from '../../support/poll-ranks';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -109,6 +110,7 @@ function buildSync(named: RatingWeekSlot, games: ProviderRegularSeasonGame[]) {
     findings: integrationSyncFindings(prisma),
     sportEvents: integrationSportEventServices(prisma).sportEvents,
     runLedger,
+    weekPolls: NO_WEEK_POLLS,
     jobs: integrationBackgroundJobs(prisma).queue,
     now: () => NOW,
   });

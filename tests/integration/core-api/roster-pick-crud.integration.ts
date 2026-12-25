@@ -5,6 +5,7 @@
  * withdrawal takes the entry's picks with it.
  */
 import { randomUUID } from 'node:crypto';
+import { RosterPickPool } from '@poolmaster/shared/db';
 import {
   buildContestEligibleEventTiming,
   buildCreateLeaguePayload,
@@ -127,19 +128,19 @@ describe('RosterPick CRUD integration', () => {
     const prisma = getPrisma();
     const picks = adaptersOver(prisma).contestEntryPickWriter;
 
-    const pickId = await seedUnit(prisma, async () => picks.addMemberPick({ entryId, sportEventParticipantId, lineupSlot: 1 }));
+    const pickId = await seedUnit(prisma, async () => picks.addMemberPick({ pool: RosterPickPool.EVENT_FIELD, entryId, sportEventParticipantId, lineupSlot: 1 }));
 
     expect(await prisma.contestEntryPick.findUniqueOrThrow({ where: { id: pickId } })).toMatchObject({ entryId, sportEventParticipantId, lineupSlot: 1, isAutoPicked: false });
-    await expect(seedUnit(prisma, () => picks.addMemberPick({ entryId, sportEventParticipantId, lineupSlot: 3 }))).rejects.toMatchObject({ code: 'P2002' });
+    await expect(seedUnit(prisma, () => picks.addMemberPick({ pool: RosterPickPool.EVENT_FIELD, entryId, sportEventParticipantId, lineupSlot: 3 }))).rejects.toMatchObject({ code: 'P2002' });
 
-    await seedUnit(prisma, async () => picks.removePick(pickId));
+    await seedUnit(prisma, async () => picks.removePick({ pool: RosterPickPool.EVENT_FIELD, pickId }));
     expect(await prisma.contestEntryPick.findMany({ where: { entryId } })).toHaveLength(0);
   });
 
   it('withdraws the member\'s entry with its roster picks before the entry cutoff, answering 200', async () => {
     const prisma = getPrisma();
     // A saved pick for the withdrawal to remove, added as the pick writer adds a member's pick.
-    await seedUnit(prisma, async () => adaptersOver(prisma).contestEntryPickWriter.addMemberPick({ entryId, sportEventParticipantId, lineupSlot: 1 }));
+    await seedUnit(prisma, async () => adaptersOver(prisma).contestEntryPickWriter.addMemberPick({ pool: RosterPickPool.EVENT_FIELD, entryId, sportEventParticipantId, lineupSlot: 1 }));
 
     const withdrawRes = await getApp().inject({
       method: 'DELETE',

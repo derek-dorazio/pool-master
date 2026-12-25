@@ -251,6 +251,8 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   // The stored result stands (#3798, #3833): a later batch that writes it or agrees resolves it, or it
   // is waived. No correction is offered: a result whose winner played on is refused to the admin's entry too.
   [ProviderSyncFindingKind.FEED_RESULT_NOT_APPLIED]: [],
+  // A week's poll is stored by the events sync (#2165): no root admin entry exists yet, so it is waited for or waived.
+  [ProviderSyncFindingKind.POLL_MISSING]: [],
 };
 
 /**
@@ -383,6 +385,8 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.SERIES_GAMES_DO_NOT_FIT]: ['sportEventRoundMatchId'],
   // The event, and the match where the refused final is one match's (KIND_OPTIONAL_OWN_SUBJECTS).
   [ProviderSyncFindingKind.FEED_RESULT_NOT_APPLIED]: [],
+  // The week Season slot still waiting on its poll, beside its event.
+  [ProviderSyncFindingKind.POLL_MISSING]: ['seasonSlotId'],
 };
 
 /**

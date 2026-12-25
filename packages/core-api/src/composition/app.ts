@@ -134,6 +134,7 @@ import { SyncTick } from '../modules/ingestion/sync-tick';
 import { ProviderFindingsCheck } from '../modules/ingestion/findings/provider-findings-check';
 import { SeasonFirstGameRead } from '../modules/events/season-first-game-read';
 import { LeagueEventsSync } from '../modules/events/league-events-sync';
+import { WeekPollSync } from '../modules/events/week-poll-sync';
 import { LeagueRosterSync } from '../modules/ingestion/roster/league-roster-sync';
 import { EventBoxScoreSync } from '../modules/ingestion/stats/event-box-score-sync';
 import { FetchingJobRunMarks } from '../modules/ingestion/persistence/provider-sync-run-ledger';
@@ -861,6 +862,16 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     findings: syncFindings,
     runMarks: new FetchingJobRunMarks(providerSyncRunLedger, jobUnitOfWork),
     runLedger: providerSyncRunLedger,
+    weekPolls: new WeekPollSync({
+      seasons: adapters.sportLeagueSeasons,
+      polls: adapters.pollRanks,
+      schedule: seasonSchedule,
+      mappings: adapters.participantProviderMappings,
+      writer: adapters.pollRankWriter,
+      findings: syncFindings,
+      derivations: eventDerivations,
+      now,
+    }),
     jobs: backgroundJobs,
     logger: app.log,
   });

@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import { ProviderCode, SeasonScheduleState, StartPrecision } from '@poolmaster/shared/domain';
+import { ProviderCode, ProviderSeasonType, SeasonScheduleState, StartPrecision, seasonPlace, type ProviderWeekPoll } from '@poolmaster/shared/domain';
 import {
   ProviderSeasonScheduleError,
   ProviderSeasonScheduleReader,
@@ -278,6 +278,37 @@ describe('ProviderSeasonScheduleReader.listTimedStarts (#2781)', () => {
     const refused = buildProvider({ providerCode: SYNCED_PROVIDER, getTimedStarts: jest.fn().mockRejectedValue(new ProviderLeagueRefusedError('BALLDONTLIE', 'PGA TOUR', 401)) });
 
     await expect(new ProviderSeasonScheduleReader(pga(), registryWith(refused)).listTimedStarts('pga', SYNCED_PROVIDER, '2027', ['40']))
+      .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED', statusCode: 422 });
+  });
+});
+
+describe('ProviderSeasonScheduleReader.listWeekPolls (#2165)', () => {
+  const ncaaf = () => prismaOf(leagueRow('ncaaf'));
+  const WEEK_6 = seasonPlace(ProviderSeasonType.WHOLE_SEASON, 6);
+  const POLL: ProviderWeekPoll = { place: WEEK_6, published: true, ranks: [{ externalId: '11', rank: 1 }] };
+
+  it('asks the league\'s events provider for the polls of the places, for its provider league and the provider\'s Season id', async () => {
+    const getWeekPolls = jest.fn().mockResolvedValue([POLL]);
+    const provider = buildProvider({ providerCode: SYNCED_PROVIDER, getWeekPolls });
+
+    await expect(new ProviderSeasonScheduleReader(ncaaf(), registryWith(provider)).listWeekPolls('ncaaf', SYNCED_PROVIDER, '2027', [WEEK_6])).resolves.toEqual([POLL]);
+    expect(getWeekPolls).toHaveBeenCalledWith(expect.any(String), [WEEK_6], { providerLeague: balldontlieLeague('ncaaf'), providerSeasonId: '2027' });
+  });
+
+  it('reads nothing, not even the league, for no places or for a provider that reads no poll', async () => {
+    const reads = ncaaf();
+    const polling = buildProvider({ providerCode: SYNCED_PROVIDER, getWeekPolls: jest.fn().mockResolvedValue([POLL]) });
+    const pollless = buildProvider({ providerCode: SYNCED_PROVIDER, getWeekPolls: undefined });
+
+    await expect(new ProviderSeasonScheduleReader(reads, registryWith(polling)).listWeekPolls('ncaaf', SYNCED_PROVIDER, '2027', [])).resolves.toEqual([]);
+    await expect(new ProviderSeasonScheduleReader(reads, registryWith(pollless)).listWeekPolls('ncaaf', SYNCED_PROVIDER, '2027', [WEEK_6])).resolves.toEqual([]);
+    expect(reads.findFeedSource).not.toHaveBeenCalled();
+  });
+
+  it('refuses with 422 PROVIDER_LEAGUE_REFUSED when the provider\'s plan refuses the poll read, never answering it as no poll', async () => {
+    const refused = buildProvider({ providerCode: SYNCED_PROVIDER, getWeekPolls: jest.fn().mockRejectedValue(new ProviderLeagueRefusedError('BALLDONTLIE', 'NCAA Football', 401)) });
+
+    await expect(new ProviderSeasonScheduleReader(ncaaf(), registryWith(refused)).listWeekPolls('ncaaf', SYNCED_PROVIDER, '2027', [WEEK_6]))
       .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED', statusCode: 422 });
   });
 });

@@ -1063,7 +1063,9 @@ export const ContestOpeningOrder = explicitOrder<ContestOpening>({
  * behind a NOT_YET or CLOSED `ContestOpening`. NOT_YET: EVENT_NOT_RELEASED (the event is a draft),
  * FIELD_NOT_LOADED (no field yet), FIELD_NOT_DECIDED (a contest picking from the field starts at a
  * slot with a team still to be decided by the matches feeding it, #2015), BRACKET_NOT_SET (the
- * teams of the bracket's games are not all known), PICKS_NOT_TIERED (a contest picking players
+ * teams of the bracket's games are not all known), GAMES_NOT_SET (a contest picked week by week,
+ * survivor or pick'em, starts on an event whose games are not stated yet, #3851), SPREADS_NOT_SET (a
+ * pick'em against the spread starts on an event with a game missing its spread, #3851), PICKS_NOT_TIERED (a contest picking players
  * starts at a slot whose player tier set is not built yet, #2030). CLOSED: EVENT_STARTED (the setup's cutoff on the event has passed), NO_GAME_LEFT (every
  * game a squares contest could be played on has kicked off).
  */
@@ -1072,6 +1074,8 @@ export const ContestOpeningReason = {
   FIELD_NOT_LOADED: 'FIELD_NOT_LOADED',
   FIELD_NOT_DECIDED: 'FIELD_NOT_DECIDED',
   BRACKET_NOT_SET: 'BRACKET_NOT_SET',
+  GAMES_NOT_SET: 'GAMES_NOT_SET',
+  SPREADS_NOT_SET: 'SPREADS_NOT_SET',
   PICKS_NOT_TIERED: 'PICKS_NOT_TIERED',
   EVENT_STARTED: 'EVENT_STARTED',
   NO_GAME_LEFT: 'NO_GAME_LEFT',
@@ -1083,9 +1087,11 @@ export const ContestOpeningReasonOrder = explicitOrder<ContestOpeningReason>({
   [ContestOpeningReason.FIELD_NOT_LOADED]: 1,
   [ContestOpeningReason.FIELD_NOT_DECIDED]: 2,
   [ContestOpeningReason.BRACKET_NOT_SET]: 3,
-  [ContestOpeningReason.PICKS_NOT_TIERED]: 4,
-  [ContestOpeningReason.EVENT_STARTED]: 5,
-  [ContestOpeningReason.NO_GAME_LEFT]: 6,
+  [ContestOpeningReason.GAMES_NOT_SET]: 4,
+  [ContestOpeningReason.SPREADS_NOT_SET]: 5,
+  [ContestOpeningReason.PICKS_NOT_TIERED]: 6,
+  [ContestOpeningReason.EVENT_STARTED]: 7,
+  [ContestOpeningReason.NO_GAME_LEFT]: 8,
 });
 
 /** Where one provider sync run is in its lifecycle. */
@@ -1211,6 +1217,8 @@ export const SyncWriteSubject = {
   SPORT_EVENT_ROUND_MATCH_GAME_PLAYER_STAT: 'SportEventRoundMatchGamePlayerStat',
   /** A root admin's override the sync's write met (#3281). */
   ADMIN_OVERRIDE: 'AdminOverride',
+  /** A week's poll the events sync stored (#2165): one change row per week, with its ranks. */
+  SEASON_SLOT_POLL: 'SportLeagueSeasonCompetitionSlotPollRank',
 } as const;
 export type SyncWriteSubject = (typeof SyncWriteSubject)[keyof typeof SyncWriteSubject];
 /** The order the values are declared in. */
@@ -1226,6 +1234,7 @@ export const SyncWriteSubjectOrder = explicitOrder<SyncWriteSubject>({
   [SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_SIDE_RESULT]: 8,
   [SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_PLAYER_STAT]: 9,
   [SyncWriteSubject.ADMIN_OVERRIDE]: 10,
+  [SyncWriteSubject.SEASON_SLOT_POLL]: 11,
 });
 
 /**
@@ -1441,6 +1450,12 @@ export const ProviderSyncFindingReason = {
   MATCH_SIDES_NOT_SET: 'MATCH_SIDES_NOT_SET',
   /** A fed final refused because its scores cannot be saved for the match, such as a tie where the match cannot end level (#3833). */
   MATCH_RESULT_INVALID: 'MATCH_RESULT_INVALID',
+  /**
+   * A feed team in a week's published poll that maps no participant of the league (#2165), on an
+   * UNMAPPED_PARTICIPANT finding: the whole poll is held, never written without it, and is written
+   * by the first events sync after the team is mapped.
+   */
+  WEEK_POLL_WAITING: 'WEEK_POLL_WAITING',
 } as const;
 export type ProviderSyncFindingReason = (typeof ProviderSyncFindingReason)[keyof typeof ProviderSyncFindingReason];
 /** The order the reasons are listed in. */
@@ -1467,6 +1482,7 @@ export const ProviderSyncFindingReasonOrder = explicitOrder<ProviderSyncFindingR
   [ProviderSyncFindingReason.RESULT_LOCKED_BY_NEXT_MATCH]: 19,
   [ProviderSyncFindingReason.MATCH_SIDES_NOT_SET]: 20,
   [ProviderSyncFindingReason.MATCH_RESULT_INVALID]: 21,
+  [ProviderSyncFindingReason.WEEK_POLL_WAITING]: 22,
 });
 
 /**
@@ -2070,6 +2086,18 @@ export const ProviderSyncFindingKind = {
    * stored result waives it.
    */
   FEED_RESULT_NOT_APPLIED: 'FEED_RESULT_NOT_APPLIED',
+  /**
+   * A week whose ranked contests wait on its league's weekly poll, still with none stored within a
+   * day of its first game (#2165, `isPollOverdue`): the feed has not sent it, or a team in it maps no
+   * participant (the UNMAPPED_PARTICIPANT finding with reason WEEK_POLL_WAITING says which). Until a
+   * poll is stored the week's ranked pick'ems take no pick (their slate waits on it), and from now on
+   * the week's tiebreaker game is chosen from every game rather than the ranked ones. WARNING, one
+   * per week. Raised by the league's events sync, which asks the feed for the poll each run while the
+   * week waits. Subject: the league, the week's event and its Season slot, and the Provider. It
+   * resolves when the poll is written, and when the week is no longer waiting (it has started or is
+   * cancelled). No root admin entry of a poll exists yet; a root admin can waive it.
+   */
+  POLL_MISSING: 'POLL_MISSING',
   /**
    * A final game whose periods the feed sends do not fit it (#2476): their count of periods of play
    * is not its slot's, or its periods do not add up to its final score. The game's score is

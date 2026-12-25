@@ -832,7 +832,8 @@ export class InMemorySportEvents {
   private inScope(participantId: string, scope: ProviderMappingScope): boolean {
     const participant = this.participants.find((row) => row.id === participantId);
     if (!participant) return false;
-    return this.events.find((event) => event.id === scope.sportEventId)?.sportLeagueId === participant.sportLeagueId;
+    const sportLeagueId = 'sportEventId' in scope ? this.events.find((event) => event.id === scope.sportEventId)?.sportLeagueId : scope.sportLeagueId;
+    return sportLeagueId === participant.sportLeagueId;
   }
 
   mappingRepo(): ParticipantProviderMappingRepository {
@@ -1328,6 +1329,9 @@ export class InMemorySportEvents {
     return {
       findBySlot: async (slotId) => this.valuationRows.filter((row) => row.sportEventSlotId === slotId).sort(byTierPlace),
       findBySlots: async (slotIds) => this.valuationRows.filter((row) => slotIds.includes(row.sportEventSlotId)).sort(byTierPlace),
+      findSeasonPoolSets: async () => {
+        throw new Error('in-memory sport events do not model Season teams');
+      },
       assignTiers: async (slot, assignments) => place(slot, assignments),
       assignSlotTiers: async ({ slot, tierSettings, assignments }) => {
         place(slot, assignments);

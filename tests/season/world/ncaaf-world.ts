@@ -3,8 +3,8 @@
  * season's games in the vendor's own shape (`/ncaaf/v1/games`, `/ncaaf/v1/teams`, checked against
  * `openapi/ncaaf.yml` on every reply). The document gives a game no postseason flag or bowl name,
  * only a week counted on across the season, so a title game or a bowl reaches its slot only by a
- * root admin's confirmation. A suite step moves a game through scheduled and final; the routes
- * read the world as it stands at each request.
+ * root admin's confirmation. A suite step moves a game through scheduled and final, and publishes a
+ * week's poll (`/ncaaf/v1/rankings`, #2165); the routes read the world as it stands at each request.
  */
 import { pagedRoute, type FakeRequest, type FakeRoute } from '../../support/balldontlie-fake-api';
 import { shiftStarts } from './starts';
@@ -83,6 +83,8 @@ export class NcaafWorld {
   private nextGameId = 700_001;
   /** The league's roster: empty until `rosterPlayers` fills it. */
   readonly players: NcaafPlayer[] = [];
+  /** Each published week's poll, by season and week: its teams, best first. A week not here has none published. */
+  private readonly polls = new Map<string, readonly NcaafTeam[]>();
   /** How strong each team plays, by team id: each of its players' stat lines scale with it. */
   private readonly strengths = new Map<number, number>();
 
@@ -125,6 +127,11 @@ export class NcaafWorld {
     return shiftStarts(games, to, (game) => new Date(game.date), (game, at) => { game.date = at.toISOString(); });
   }
 
+  /** Publishes the week's poll: the teams ranked, best first, ranked 1 onward. */
+  publishPoll(season: number, week: number, ranked: readonly NcaafTeam[]): void {
+    this.polls.set(`${String(season)}/${String(week)}`, ranked);
+  }
+
   /** Finishes a game with its final score. */
   finish(game: NcaafGameRow, homeScore: number, awayScore: number): void {
     game.state = 'final';
@@ -145,6 +152,14 @@ export class NcaafWorld {
           const dates = query.getAll('dates[]');
           return (seasons.length === 0 || seasons.includes(row.season)) && (dates.length === 0 || dates.includes(calendarDate(row.date)));
         })(request);
+      },
+      // A week's poll, as the vendor lists rankings: by season and week, none for a week not yet published.
+      '/ncaaf/v1/rankings': (request) => {
+        onlyFilters(request, ['season', 'week']);
+        const season = Number(request.query.get('season'));
+        const week = Number(request.query.get('week'));
+        const ranked = this.polls.get(`${String(season)}/${String(week)}`) ?? [];
+        return { body: { data: ranked.map((team, index) => ({ team, season, week, rank: index + 1, first_place_votes: null, points: null, trend: null, record: null })) } };
       },
       // The box score read: no player is rostered here, so every final game's box score is empty.
       // A league whose players are rated reads them once its games are final.

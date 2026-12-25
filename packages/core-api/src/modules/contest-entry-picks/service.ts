@@ -7,7 +7,7 @@
  */
 
 import { ContestEntryStatus, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
-import type { ContestEntryPickWriter, EntryEventUnderLock } from '@poolmaster/shared/db';
+import { RosterPickPool, type ContestEntryPickWriter, type EntryEventUnderLock } from '@poolmaster/shared/db';
 import type { BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
@@ -76,22 +76,23 @@ export class ContestEntryPickService {
    * table's unique index keeps a participant to one pick per entry.
    */
   async changeEntryPick(input: EntryPickChangeInput): Promise<EntryChangeResult> {
-    const { entryId, sportEventId, contestSeasonSlotId, at, decide, settle, jobs = [] } = input;
-    const locked = await this.readLockedEntry(entryId, { sportEventId, contestSeasonSlotId });
+    const { entryId, pool, sportEventId, contestSeasonSlotId, at, decide, settle, jobs = [] } = input;
+    const locked = await this.readLockedEntry(entryId, { sportEventId, contestSeasonSlotId, pool });
     const write = decide(locked.picks);
     // The lineup the write leaves, built from the locked read rather than read again.
     let picks = locked.picks;
     // An entry's picks are of one kind (#2971): one holding Season teams takes no field row.
     // Refused before the first write.
-    if (write?.add && locked.holdsSeasonTeamPicks) throw new ContestEntryPickKindMixedError(entryId);
+    if (write?.add && pool === RosterPickPool.EVENT_FIELD && locked.holdsSeasonTeamPicks) throw new ContestEntryPickKindMixedError(entryId);
     if (write?.removePickId) {
-      await this.writer.removePick(write.removePickId);
+      await this.writer.removePick({ pool, pickId: write.removePickId });
       picks = picks.filter((pick) => pick.id !== write.removePickId);
     }
     if (write?.add) {
       // A member's pick has no sequence (#2630): only a draw's deal has an order to keep, and a
-      // member's picks are ordered by when they were made.
-      const id = await this.writer.addMemberPick({ entryId, sportEventParticipantId: write.add.sportEventParticipantId, lineupSlot: write.add.lineupSlot });
+      // member's picks are ordered by when they were made. In a whole-Season contest the writer
+      // turns the chosen field row into its Season team (#3075).
+      const id = await this.writer.addMemberPick({ pool, entryId, sportEventParticipantId: write.add.sportEventParticipantId, lineupSlot: write.add.lineupSlot });
       picks = [...picks, {
         id,
         sportEventParticipantId: write.add.sportEventParticipantId,
@@ -125,8 +126,8 @@ export class ContestEntryPickService {
    * flight finishes first and its lineup is the one judged.
    */
   async settleEntryEvent(input: EntryEventSettleInput): Promise<EntryChangeResult> {
-    const { entryId, sportEventId, contestSeasonSlotId, at, settle, jobs = [] } = input;
-    const locked = await this.readLockedEntry(entryId, { sportEventId, contestSeasonSlotId });
+    const { entryId, pool, sportEventId, contestSeasonSlotId, at, settle, jobs = [] } = input;
+    const locked = await this.readLockedEntry(entryId, { sportEventId, contestSeasonSlotId, pool });
     const settled = await this.settleStatus(locked, settle({ picks: locked.picks, status: locked.status }), at, jobs);
     return { ...settled, picksChanged: false };
   }
@@ -200,7 +201,7 @@ export class ContestEntryPickService {
   /** Locks the entry's row, then reads its contest, its status on its row for the slot and its picks in the event. */
   private async readLockedEntry(
     entryId: string,
-    at: { sportEventId: string; contestSeasonSlotId: string },
+    at: { sportEventId: string; contestSeasonSlotId: string; pool: RosterPickPool },
   ): Promise<LockedEntry> {
     await this.writer.lockEntry(entryId);
     const entry = await this.writer.findEntryEvent(entryId, at);

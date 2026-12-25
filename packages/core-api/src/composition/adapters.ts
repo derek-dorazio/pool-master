@@ -51,6 +51,7 @@ import type {
   PlayerTierSetRepository,
   PointsProfileRepository,
   PollRankReader,
+  PollRankWriter,
   ProviderRemapRepository,
   ProviderDefinitionMappingRepository,
   ProviderDocumentRepository,
@@ -133,6 +134,7 @@ import { PrismaPlayerRatingRepository } from '../adapters/prisma-player-rating-r
 import { PrismaPlayerTierSetRepository } from '../adapters/prisma-player-tier-set-repository';
 import { PrismaChampionshipProfileRepository, PrismaPointsProfileRepository } from '../adapters/prisma-points-profile-repositories';
 import { PrismaPollRankReader } from '../adapters/prisma-poll-rank-reader';
+import { PrismaPollRankWriter } from '../adapters/prisma-poll-rank-writer';
 import { PrismaPlatformPricingProfileRepository, PrismaPlatformTierProfileRepository } from '../adapters/prisma-profile-repositories';
 import { PrismaProviderRemapRepository } from '../adapters/prisma-provider-remap-repository';
 import { PrismaProviderDocumentRepository } from '../adapters/prisma-provider-document-repository';
@@ -251,6 +253,7 @@ export function buildAdapters(fullClient: AppDatabase, { leagueMembershipCache }
   const slotNamePatterns: SlotNamePatternRepository = new PrismaSlotNamePatternRepository(prisma);
   const clutchCardOfferings: ClutchCardOfferingReader = new PrismaClutchCardOfferingReader(prisma, locks);
   const pollRanks: PollRankReader = new PrismaPollRankReader(prisma);
+  const pollRankWriter: PollRankWriter = new PrismaPollRankWriter(prisma);
   const eventPages: EventPageRepository = new PrismaEventPageRepository(prisma);
   const emailMessages: EmailMessageRepository = new PrismaEmailMessageRepository(prisma, claims);
   const emailOptOuts: EmailOptOutRepository = new PrismaEmailOptOutRepository(prisma);
@@ -336,6 +339,7 @@ export function buildAdapters(fullClient: AppDatabase, { leagueMembershipCache }
     slotNamePatterns,
     clutchCardOfferings,
     pollRanks,
+    pollRankWriter,
     eventPages,
     emailMessages,
     emailOptOuts,

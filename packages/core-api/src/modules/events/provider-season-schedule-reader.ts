@@ -11,7 +11,7 @@ import type { SportLeagueFeedSource, SportLeagueRepository } from '@poolmaster/s
 import { LeagueProviderNotResolvedError, ProviderRegistry, type LeagueProviderSource } from '../ingestion/core/provider-registry';
 import { ProviderLeagueRefusedError, ProviderLeagueUnknownError, type ProviderRegularSeasonGame, type ProviderSeasonGame, type ProviderParticipant, type ProviderPlayerGameStats, type ProviderPlayoffSeed, type ProviderRosterPlayer, type SportDataProvider } from '../ingestion/core/provider-interface';
 import type { ApiErrorCode } from '@poolmaster/contract';
-import { ParticipantType, ProviderSyncKind, type StartWithPrecision, type CompetitionFormat, type ProviderCode, type ProviderDateSpan, type ProviderEventIdKind, type ProviderSession, type ProviderSlotPlay, type ProviderTimedStart, type SeasonScheduleState, type Sport, type SportLeagueFeedMapping } from '@poolmaster/shared/domain';
+import { ParticipantType, ProviderSyncKind, type StartWithPrecision, type CompetitionFormat, type ProviderCode, type ProviderDateSpan, type ProviderEventIdKind, type ProviderSession, type ProviderSlotPlay, type ProviderPlace, type ProviderTimedStart, type ProviderWeekPoll, type SeasonScheduleState, type Sport, type SportLeagueFeedMapping } from '@poolmaster/shared/domain';
 
 export class ProviderSeasonScheduleError extends Error {
   constructor(
@@ -105,6 +105,20 @@ export class ProviderSeasonScheduleReader {
     const { provider, mapping } = this.providerFor(sportLeague, ProviderSyncKind.EVENTS);
     if (provider.getTimedStarts === undefined) return [];
     return provider.getTimedStarts(sportLeague.sport, codes, { providerLeague: mapping.providerLeague, providerSeasonId }).catch(asScheduleError);
+  }
+
+  /**
+   * The weekly polls of the Season's weeks the events sync names by these places (#2165), from the
+   * provider league the league's events mapping names: one answer per place, published or not. None
+   * for no places, or from a provider that reads no poll, which is known by the sync's provider code
+   * before anything is read. Errors as `listSeasonEvents`: a failed read is never answered as no poll.
+   */
+  async listWeekPolls(sportLeagueId: string, providerCode: ProviderCode, providerSeasonId: string, places: readonly ProviderPlace[]): Promise<ProviderWeekPoll[]> {
+    if (places.length === 0 || this.providerRegistry.byCode(providerCode)?.getWeekPolls === undefined) return [];
+    const sportLeague = await this.feedSourceOf(sportLeagueId);
+    const { provider, mapping } = this.providerFor(sportLeague, ProviderSyncKind.EVENTS);
+    if (provider.getWeekPolls === undefined) return [];
+    return provider.getWeekPolls(sportLeague.sport, places, { providerLeague: mapping.providerLeague, providerSeasonId }).catch(asScheduleError);
   }
 
   /**

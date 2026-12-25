@@ -5,7 +5,7 @@
  * for), and what differs between leagues lives in the fake vendor's world and the row table.
  */
 import { acceptInvitation, createContest, createLeague, createLeagueSquad, createSportLeagueSeason, enterContest, getContest, getGamePicks, getSelectionState, getSportLeagueStructure, listActivity, listContestConfigTemplates, listContestResults, listEvents, listLeagueSquads, listProviderSyncFindings, listSportLeagues, listSportLeagueSeasons, openContest, registerUser, saveGamePicks, selectContestPick, sendLeagueInvitations, submitContestEntry, submitEventSync, submitGamePicks, setSeasonSlotStatus, setSportLeagueSeasonScheduleState, syncLeagueEvents, updateContestEntry, type Client, type GamePicksResponse, type ListSportLeagueSeasonsResponse, type SelectionStateResponse, type SportLeagueStructureResponse, selectSyncProviders } from '@poolmaster/contract/sdk';
-import { SquadStatus } from '@poolmaster/contract';
+import { type ContestStatus, SquadStatus } from '@poolmaster/contract';
 import { awaitJobsIdle, awaitMail, moveSeasonToNow, must, sdkClient, signIn, sleep } from './harness';
 import type { SeasonRun } from './run';
 import { runCurrentSeasonRecompute } from './sweeps';
@@ -380,8 +380,8 @@ const SIDE_OF_BACKING: Readonly<Record<Backing, number>> = { AWAY: 1, HOME: 2 };
 
 /**
  * A member's picks for one covered slot, made the way the pick screen allows: one game at a time,
- * backing the same side each time, until the screen takes no more (a refusal) or every game is
- * picked; then the screen's own asks (confidence values, a tiebreaker) are answered, and the entry
+ * backing the same side each time, until the screen takes no more (a refusal) or every game it
+ * offers is picked; then the screen's own asks (confidence values, a tiebreaker) are answered, and the entry
  * is submitted when `submit` is set and the screen lets it. The tiebreaker is answered with
  * `tiebreakerGuess` when given, else with the lowest guess the contest takes.
  */
@@ -389,7 +389,8 @@ export async function pickSlot(member: Member, contestId: string, entryId: strin
   const path = { contestId, entryId, contestSeasonSlotId };
   let state = await must(getGamePicks({ client: member.client, path }), `${member.key} reads their picks`);
   const picks: Array<{ sportEventRoundMatchId: string; sportEventParticipantId: string; confidence?: number }> = [];
-  for (const game of state.games) {
+  // A ranked pick'em's screen offers only the games of its slate (#2165); every other pool's slate is every game.
+  for (const game of state.games.filter((each) => each.inSlate)) {
     const side = (game.sides.find((each) => each.homeAway === backing) ?? game.sides.find((each) => each.homeAway === 'NONE' && each.sideNumber === SIDE_OF_BACKING[backing]))?.team;
     if (!side) continue;
     const next = [...picks, { sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: side.sportEventParticipantId }];
@@ -532,6 +533,21 @@ export async function awaitJob(admin: Client, type: string, since: Date, timeout
     const { jobs } = await must(listActivity({ client: admin, query: { from: since.toISOString(), view: 'ALL' } }), 'Read Activity');
     if (jobs.some((job) => job.type === type && job.status === 'SUCCEEDED')) return;
     if (Date.now() - started > timeoutMs) throw new Error(`No ${type} job finished since ${since.toISOString()}`);
+    await sleep(1_000);
+  }
+}
+
+/**
+ * Waits until a contest reads `status` (#3887). A finished slot's settle fans out one job per
+ * contest, which has no sport league scope, so the sender's wait for the league's jobs does not
+ * cover it: a check of a settled contest waits for the contest itself.
+ */
+export async function awaitContestStatus(client: Client, contestId: string, status: ContestStatus, timeoutMs = 240_000): Promise<void> {
+  const started = Date.now();
+  for (;;) {
+    const { contest } = await must(getContest({ client, path: { contestId } }), 'Read the contest');
+    if (contest.status === status) return;
+    if (Date.now() - started > timeoutMs) throw new Error(`Contest ${contestId} is ${contest.status}, not ${status}, after ${String(timeoutMs)} ms`);
     await sleep(1_000);
   }
 }
