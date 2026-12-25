@@ -40,6 +40,8 @@ import { expectSecondRunWritesNothing } from '../run-twice';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 import { linkedProviderEvent } from '../../support/event-edition';
 import { recordStatements } from '../statement-log';
+import { RecordingCdnInvalidator } from '../../support/recording-cdn-invalidator';
+import { PublicReadPath } from '../../../packages/core-api/src/core/public-cache';
 
 // A synced sport league's events created by the sync tick (domain-model-concepts §1 *The sync owns events*, #1725, #2009) against real
 // Postgres: the tick queues one events sync job per synced league (#1819), the job runner runs
@@ -99,6 +101,8 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
   });
   const backgroundJobs = integrationBackgroundJobs(prisma);
   const notice = recordingSportEventChangedNotice();
+  // What the sync's writes clear at the CDN, in place of CloudFront.
+  const cdn = new RecordingCdnInvalidator();
   // The sync and its findings on one clock that starts at NOW and moves on, so a run's resolve by
   // its start compares like with like (#1735).
   const startedAt = Date.now();
@@ -110,7 +114,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
     createEventLifecycleService(integrationAdapters(prisma), { now: () => new Date(), domainEvents: testDomainEvents({ queue: backgroundJobs.queue, sportEventChanged: notice }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma), goLiveJobs: backgroundJobs.queue }),
     testDomainEvents({ queue: backgroundJobs.queue }), integrationSyncFindings(prisma), () => emailConfig,
     undefined, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), integrationPlayerFieldRows(testDomainEvents({ queue: backgroundJobs.queue }), prisma), integrationEventFieldCache, integrationEventDerivations(prisma), true, integrationBoxScoreScoring(prisma), integrationSlotResettles(prisma),
-    new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK), integrationLockTimes(prisma),
+    new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK), integrationLockTimes(prisma), cdn,
   );
   // One ledger marks the run and records its outcome, as the app wires it.
   const runLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma), () => new Date(), undefined, findings);
@@ -163,7 +167,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
       await runner.drain();
     },
   };
-  return { scheduler, listSeasonEvents, leagueEventsSync, runner, notice, sportEvents };
+  return { scheduler, listSeasonEvents, leagueEventsSync, runner, notice, sportEvents, cdn };
 }
 
 describe('Synced event creation', () => {
@@ -196,6 +200,18 @@ describe('Synced event creation', () => {
     await scheduler.runSweep();
 
     expect(await getPrisma().sportEvent.count({ where: { sportLeagueId: synced.id } })).toBe(2);
+  });
+
+  it('clears the public event pages at the CDN on a sweep that creates events, and clears nothing on a second sweep that creates none', async () => {
+    await golfLeague();
+    const { scheduler, cdn } = buildScheduler();
+
+    await scheduler.runSweep();
+    expect(cdn.paths()).toEqual([PublicReadPath.EVENT_PAGES]);
+
+    cdn.reset();
+    await scheduler.runSweep();
+    expect(cdn.paths()).toEqual([]);
   });
 
   it('raises a root-admin ERROR on a covered event before it starts once the feed drops it, none on an uncovered one, with no email or notice to anyone, and resolves it once the feed lists it again (#2431)', async () => {
@@ -414,7 +430,7 @@ describe('Synced event creation', () => {
       integrationAdapters(appPrisma), undefined, integrationTiers(appPrisma),
       createEventLifecycleService(integrationAdapters(appPrisma), { now: () => new Date(), domainEvents: testDomainEvents({ queue, sportEventChanged: notices }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(appPrisma), goLiveJobs: queue }),
       testDomainEvents({ queue }), integrationSyncFindings(appPrisma), () => ({ rescheduleNoticeGapHours: 24 }),
-      undefined, new ProviderSeasonScheduleReader(integrationAdapters(appPrisma).sportLeagues), integrationPlayerFieldRows(testDomainEvents({ queue }), appPrisma), integrationEventFieldCache, integrationEventDerivations(appPrisma), true, integrationBoxScoreScoring(appPrisma), integrationSlotResettles(appPrisma), new PrismaUnitOfWork(appPrisma, JOB_UNIT_OF_WORK), integrationLockTimes(appPrisma));
+      undefined, new ProviderSeasonScheduleReader(integrationAdapters(appPrisma).sportLeagues), integrationPlayerFieldRows(testDomainEvents({ queue }), appPrisma), integrationEventFieldCache, integrationEventDerivations(appPrisma), true, integrationBoxScoreScoring(appPrisma), integrationSlotResettles(appPrisma), new PrismaUnitOfWork(appPrisma, JOB_UNIT_OF_WORK), integrationLockTimes(appPrisma), new RecordingCdnInvalidator());
     const prisma = getPrisma();
     const [event] = await prisma.sportEvent.findMany({ where: { sportLeagueId: synced.id }, orderBy: { startDate: 'asc' } });
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: 'SCHEDULED' } });
