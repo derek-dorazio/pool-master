@@ -593,7 +593,7 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
       ['SELECT sport_league_phases', 1],
       ['SELECT sport_league_season_competition_slot_poll_ranks', 1],
       ['SELECT sport_league_season_competition_slots', 7],
-      ['SELECT sport_league_season_competitions', 2],
+      ['SELECT sport_league_season_competitions', 3], // the competition's lock before its read, as its slot moved (#3888), its read and its phase's competitions
       ['SELECT sport_league_season_phases', 3], // the competition's phase id, then the phase's lock and its read under it when the competition moves (#3888)
       ['SELECT sport_league_seasons', 2],
       ['SELECT sport_league_sync_providers', 1],
@@ -641,7 +641,7 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
       ['SELECT sport_league_phases', 2],
       ['SELECT sport_league_season_competition_slot_poll_ranks', 1],
       ['SELECT sport_league_season_competition_slots', 8],
-      ['SELECT sport_league_season_competitions', 2],
+      ['SELECT sport_league_season_competitions', 3], // the competition's lock before its read, as its slot moved (#3888), its read and its phase's competitions
       ['SELECT sport_league_season_phases', 3], // the competition's phase id, then the phase's lock and its read under it when the competition moves (#3888)
       ['SELECT sport_league_seasons', 3],
       ['SELECT sport_league_sync_providers', 1],
