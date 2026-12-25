@@ -780,6 +780,7 @@ function factAtOf(row: StandingRow): { subjectId: string } & AdminOverrideFactAt
     case AdminOverrideFact.FIELD_ROW_PLACE: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
     case AdminOverrideFact.SEASON_SCHEDULE_STATE: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
     case AdminOverrideFact.SEASON_SLOT_START: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
+    case AdminOverrideFact.WEEK_POLL: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
     case AdminOverrideFact.PARTICIPANT_NAME: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
     case AdminOverrideFact.PARTICIPANT_NATIONALITY: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
     case AdminOverrideFact.PARTICIPANT_STATUS: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);

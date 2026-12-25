@@ -45,14 +45,16 @@ export class SeasonRun {
   }
 
   /**
-   * A new environment playing the vendor `leagues` (their vendored document names) from `routes`,
-   * with the provider's stat correction window at its shortest for each.
+   * A new environment playing the vendor `leagues` (their provider league codes) from `routes`,
+   * with the provider's stat correction window at its shortest for each. `documents` names the
+   * vendored documents the fake serves, where a league's is not named by its code (the World Cup,
+   * `worldcup`, is `fifa.yml`).
    */
-  static async start(leagues: readonly string[], routes: () => Readonly<Partial<Record<string, FakeRoute>>>): Promise<SeasonRun> {
+  static async start(leagues: readonly string[], routes: () => Readonly<Partial<Record<string, FakeRoute>>>, documents: readonly string[] = leagues): Promise<SeasonRun> {
     freshDatabase();
     const certificate = makeCertificate();
     const mail = await startMailSink();
-    const vendor = await startFakeVendor({ certificate, apiKey: FAKE_VENDOR_API_KEY, leagues, routes });
+    const vendor = await startFakeVendor({ certificate, apiKey: FAKE_VENDOR_API_KEY, leagues: documents, routes });
 
     // First boot, no key: the adapter is not built, so nothing calls the vendor the reference data names.
     let server = await startSeasonServer({ certPath: certificate.certPath, smtpPort: mail.port });

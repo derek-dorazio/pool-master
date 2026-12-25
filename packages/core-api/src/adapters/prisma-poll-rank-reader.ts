@@ -2,10 +2,11 @@
  * A week's stored poll as a ranked pick'em reads it (#2165): each Season slot's poll rows, keyed
  * by the slot's event's field rows, and each league's poll size from its selected provider league.
  */
-import type { UnfinishedRankedContest, PollRankReader } from '@poolmaster/shared/db';
+import type { UnfinishedRankedContest, PollRankReader, WeekPollWrite } from '@poolmaster/shared/db';
 import { kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
 import { ProviderSyncKind, type SeasonSlotPoll, UNFINISHED_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import type { RepositoryClient } from '../core/repository-client';
+import { slotLockedWhere } from './prisma-lock';
 
 export class PrismaPollRankReader implements PollRankReader {
   constructor(private readonly prisma: RepositoryClient) {}
@@ -91,5 +92,32 @@ export class PrismaPollRankReader implements PollRankReader {
       distinct: ['seasonSlotId'],
     });
     return new Set(rows.map((row) => row.seasonSlotId));
+  }
+
+  async findWeekPolls(seasonSlotIds: readonly string[]): Promise<Map<string, WeekPollWrite['ranks']>> {
+    if (seasonSlotIds.length === 0) return new Map();
+    const rows = await this.prisma.sportLeagueSeasonCompetitionSlotPollRank.findMany({
+      where: { seasonSlotId: { in: [...new Set(seasonSlotIds)] } },
+      select: { seasonSlotId: true, participantId: true, rank: true },
+      orderBy: [{ rank: 'asc' }, { participantId: 'asc' }],
+    });
+    const polls = new Map<string, Array<{ participantId: string; rank: number }>>();
+    for (const row of rows) polls.set(row.seasonSlotId, [...(polls.get(row.seasonSlotId) ?? []), { participantId: row.participantId, rank: row.rank }]);
+    return polls;
+  }
+
+  async findRankedWeeksPastRemoval(weeks: ReadonlyArray<{ sportLeagueSeasonId: string; seasonSlotId: string }>, now: Date): Promise<Set<string>> {
+    if (weeks.length === 0) return new Set();
+    const slots = await this.prisma.contestSeasonSlot.findMany({
+      where: {
+        sportLeagueSeasonId: { in: [...new Set(weeks.map((week) => week.sportLeagueSeasonId))] },
+        sportLeagueSeasonCompetitionSlotId: { in: [...new Set(weeks.map((week) => week.seasonSlotId))] },
+        contest: { configuration: { is: { rulesConfiguration: { pickEm: { is: { rankedTopN: { not: null } } } } } } },
+        OR: [{ entrySlots: { some: {} } }, { seasonSlot: slotLockedWhere(now) }],
+      },
+      select: { sportLeagueSeasonCompetitionSlotId: true },
+      distinct: ['sportLeagueSeasonCompetitionSlotId'],
+    });
+    return new Set(slots.map((slot) => slot.sportLeagueSeasonCompetitionSlotId));
   }
 }

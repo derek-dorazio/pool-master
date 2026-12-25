@@ -880,6 +880,40 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     handler: handler.enterSeasonSlotStart,
   });
 
+  const WEEK_POLL_REFUSALS = '404 SEASON_SLOT_NOT_FOUND. 422 WEEK_POLL_NOT_SENT when the week\'s league takes no weekly poll from its feed; 409 WEEK_POLL_NOT_SCHEDULED once the week is under way, finished or cancelled; '
+    + '409 WEEK_POLL_STORED when the week holds its poll already, whoever wrote it: a week\'s poll is written once.';
+
+  fastify.get('/season-slots/:seasonSlotId/poll', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Preview entering a week\'s poll',
+      description: 'What entering a poll for the week would do (#3898), for the form and its confirm, by the same function the entry answers with: how many teams the league\'s poll ranks, and how many contests run on the week\'s event, whose ranked games and tiebreaker the poll chooses. '
+        + `Saves nothing. ${WEEK_POLL_REFUSALS} Root admin only.`,
+      operationId: 'previewWeekPoll',
+      params: { type: 'object', required: ['seasonSlotId'], properties: { seasonSlotId: uuid } },
+      response: { 200: schemaRef('WeekPollFillConsequenceDto'), ...errors(400, 401, 403, 404, 409, 422) },
+    },
+    handler: handler.previewWeekPoll,
+  });
+
+  fastify.put('/season-slots/:seasonSlotId/poll', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Enter a week\'s missing poll',
+      description: 'An admin\'s fill (#3898, #3281) for a week whose feed has sent no poll, for any league whose feed sends a weekly poll: the POLL_MISSING finding\'s way out, with a `note` saying why. '
+        + 'The poll is stored through the one poll writer, the week\'s tiebreaker games follow in the same write, its POLL_MISSING finding resolves, and an override on the week records who entered it, when and why. '
+        + 'The poll is held once entered: the feed\'s poll that comes later closes the override where it agrees, and where it differs is never written and raises FEED_DISAGREES_WITH_OVERRIDE. Remove clears it only while no ranked contest on the week has locked or been entered. '
+        + `${WEEK_POLL_REFUSALS} 400 WEEK_POLL_TEAM_TWICE, WEEK_POLL_RANK_OUT_OF_RANGE, WEEK_POLL_INCOMPLETE; 422 WEEK_POLL_TEAM_NOT_IN_LEAGUE. Returns the poll and what it did. Root admin only.`,
+      operationId: 'enterWeekPoll',
+      params: { type: 'object', required: ['seasonSlotId'], properties: { seasonSlotId: uuid } },
+      body: schemaRef('EnterWeekPollRequest'),
+      response: { 200: schemaRef('WeekPollResponse'), ...errors(400, 401, 403, 404, 409, 422) },
+    },
+    handler: handler.enterWeekPoll,
+  });
+
   fastify.get('/:eventId/slots/:seasonSlotId/status-moves', {
     ...write,
     schema: {

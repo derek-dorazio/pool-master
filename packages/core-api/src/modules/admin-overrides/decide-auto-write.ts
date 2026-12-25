@@ -1,7 +1,8 @@
 /**
  * The one decision of every automatic write of a fact a root admin may also enter (#3281; rules/
  * domain-model-conventions-rules.md §17 *A fed value and an admin's override*, the case table S1
- * to S10). Pure: the fact's writer reads the standing overrides of its batch once, asks this for
+ * to S10). A fill of a fact written once (`heldOnceFilled`, #3898) closes when the feed agrees and is
+ * otherwise held as a correction is. Pure: the fact's writer reads the standing overrides of its batch once, asks this for
  * each value, writes or leaves the value as told, and hands `effect` to its own write so the
  * override changes in the same transaction.
  */
@@ -63,7 +64,8 @@ export function decideAutoWrite<Value>(
   if (incoming === null) return KEEP_UNTOUCHED;
   const agrees = stored !== null && fact.equal(incoming, stored);
 
-  if (standing.kind === AdminOverrideKind.FILL) {
+  // A fill of a fact written once (#3898) gives way only to a feed that agrees with it: a differing value is left out and flagged.
+  if (standing.kind === AdminOverrideKind.FILL && (fact.heldOnceFilled !== true || agrees)) {
     // Less than a full value (a day with no time) leaves the fill standing.
     if (!fact.isFull(incoming)) return KEEP_UNTOUCHED;
     const close = { overrideId: standing.id, effect: 'CLOSE', reason: AdminOverrideCloseReason.FEED_STATED } as const;
@@ -78,6 +80,8 @@ export function decideAutoWrite<Value>(
   if (agrees) {
     return { decision: AutoWriteDecision.CLOSE_ENTRY_AGREED, effect: { overrideId: standing.id, effect: 'CLOSE', reason: AdminOverrideCloseReason.FEED_AGREED, closedValue: null }, flag: null };
   }
+  // A held fill keeps no feed value (a fill holds none, the database's own check): the feed's differing value is left out and flagged.
+  if (standing.kind === AdminOverrideKind.FILL) return { decision: AutoWriteDecision.KEEP_ENTRY, effect: null, flag: AutoWriteFlag.FEED_DISAGREES };
   // The correction holds the feed's differing value out. One a root admin already kept theirs
   // over stays quiet; a new one puts the kept override back to OPEN, flagged.
   const ruledOn = standing.status === AdminOverrideStatus.KEPT_OVER_FEED

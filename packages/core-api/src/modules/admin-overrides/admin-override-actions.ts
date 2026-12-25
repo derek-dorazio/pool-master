@@ -119,7 +119,11 @@ export interface AdminOverrideFactAccess<Value, Fact extends AdminOverrideFact> 
  * - RECALCULATES: a calculation writes the fact (a tier, a price, #3287), and runs again for the row in the removal
  */
 export type AdminOverrideAfterRemoval<Feed, Fact extends AdminOverrideFact> =
-  | { kind: 'CLEARS' }
+  | {
+    kind: 'CLEARS';
+    /** How many contests run on what the fact's value sets, named by Remove's consequence (a week's poll, #3898); left out for a value no contest is played on. */
+    contestCountOf?: (override: AdminOverrideRecord<Fact>) => Promise<number>;
+  }
   | ({ kind: 'FEED' } & Feed)
   | { kind: 'RECALCULATES'; recalculate: (override: AdminOverrideRecord<Fact>, at: Date) => Promise<void> };
 
@@ -282,6 +286,7 @@ export function storedFactReads(reads: AdminOverrideFactReadsByFact): StoredFact
     [AdminOverrideFact.FIELD_ROW_PLACE]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_PLACE], reads[AdminOverrideFact.FIELD_ROW_PLACE]),
     [AdminOverrideFact.SEASON_SCHEDULE_STATE]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SEASON_SCHEDULE_STATE], reads[AdminOverrideFact.SEASON_SCHEDULE_STATE]),
     [AdminOverrideFact.SEASON_SLOT_START]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SEASON_SLOT_START], reads[AdminOverrideFact.SEASON_SLOT_START]),
+    [AdminOverrideFact.WEEK_POLL]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.WEEK_POLL], reads[AdminOverrideFact.WEEK_POLL]),
     [AdminOverrideFact.PARTICIPANT_NAME]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.PARTICIPANT_NAME], reads[AdminOverrideFact.PARTICIPANT_NAME]),
     [AdminOverrideFact.PARTICIPANT_NATIONALITY]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.PARTICIPANT_NATIONALITY], reads[AdminOverrideFact.PARTICIPANT_NATIONALITY]),
     [AdminOverrideFact.PARTICIPANT_STATUS]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.PARTICIPANT_STATUS], reads[AdminOverrideFact.PARTICIPANT_STATUS]),
@@ -310,6 +315,7 @@ export function storedFactAccesses(accesses: AdminOverrideFactAccesses): StoredF
     [AdminOverrideFact.FIELD_ROW_PLACE]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_PLACE], accesses[AdminOverrideFact.FIELD_ROW_PLACE]),
     [AdminOverrideFact.SEASON_SCHEDULE_STATE]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SEASON_SCHEDULE_STATE], accesses[AdminOverrideFact.SEASON_SCHEDULE_STATE]),
     [AdminOverrideFact.SEASON_SLOT_START]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SEASON_SLOT_START], accesses[AdminOverrideFact.SEASON_SLOT_START]),
+    [AdminOverrideFact.WEEK_POLL]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.WEEK_POLL], accesses[AdminOverrideFact.WEEK_POLL]),
     [AdminOverrideFact.PARTICIPANT_NAME]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.PARTICIPANT_NAME], accesses[AdminOverrideFact.PARTICIPANT_NAME]),
     [AdminOverrideFact.PARTICIPANT_NATIONALITY]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.PARTICIPANT_NATIONALITY], accesses[AdminOverrideFact.PARTICIPANT_NATIONALITY]),
     [AdminOverrideFact.PARTICIPANT_STATUS]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.PARTICIPANT_STATUS], accesses[AdminOverrideFact.PARTICIPANT_STATUS]),
@@ -688,7 +694,10 @@ export class AdminOverrideActions {
     const { afterRemoval } = storedFactAccessOf(this.deps.facts, override);
     // A calculated value is calculated again, a fill's or a correction's alike: the calculation runs here (#3287).
     if (afterRemoval.kind === 'RECALCULATES') return { action, removal: AdminOverrideRemoval.RECALCULATES, automaticResettle };
-    if (override.kind === AdminOverrideKind.FILL) return { action, removal: AdminOverrideRemoval.CLEARS_VALUE, automaticResettle };
+    if (override.kind === AdminOverrideKind.FILL) {
+      const contestCount = afterRemoval.kind === 'CLEARS' && afterRemoval.contestCountOf !== undefined ? await afterRemoval.contestCountOf(override) : null;
+      return { action, removal: AdminOverrideRemoval.CLEARS_VALUE, contestCount, automaticResettle };
+    }
     // A fact no feed writes back (a Season's stated schedule, #2644) is only ever a fill, cleared above.
     if (afterRemoval.kind === 'CLEARS') return null;
     const { returns } = afterRemoval;
