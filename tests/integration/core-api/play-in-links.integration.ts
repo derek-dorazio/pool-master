@@ -296,6 +296,17 @@ describe('one bracket seats save (#3132)', () => {
 });
 
 describe('A Season seed group name a board shows moves its events\' schedule version (#3914)', () => {
+  it('SportEventRepository.findIdsPlayingIn answers the events played in a slot of the Season competition, once each in id order, and leaves out another competition\'s event', async () => {
+    const fixture = await playInPlayoff();
+    const other = await playInPlayoff();
+    const events = new PrismaSportEventRepository(getAppPrisma());
+
+    const found = await events.findIdsPlayingIn(fixture.semifinal.sportLeagueSeasonCompetitionId);
+
+    expect(found).toEqual([fixture.event.id]);
+    expect(found).not.toContain(other.event.id);
+  });
+
   it('gives each event of the slot\'s Season competition one more schedule version when a root admin names a seed group, and a name sent as it stands moves none', async () => {
     const fixture = await playInPlayoff();
     const other = await playInPlayoff();
