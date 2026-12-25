@@ -1,6 +1,6 @@
 /**
  * A soccer league as the fake vendor serves it (test code): teams and a season's matches in the
- * vendor's own shape (`<prefix>/matches`, `<prefix>/teams`, checked against the league's
+ * vendor's own shape (`<prefix>/matches`, `<prefix>/teams`, `<prefix>/rosters`, checked against the league's
  * vendored document on every reply). A suite step schedules a match on a round and plays it; the
  * routes read the world as it stands at each request. `prefix` is the league's path, such as
  * `/epl/v2` or `/mls/v1`.
@@ -86,6 +86,12 @@ export class SoccerWorld {
           const season = query.get('season');
           return season === null || row.season === Number(season);
         })(request);
+      },
+      // A team's roster for the roster sync, which runs for a league whose feed position codes are
+      // mapped (#3878): nobody is rostered in a row that picks no players.
+      [`${this.prefix}/rosters`]: (request) => {
+        onlyFilters(request, ['team_id', 'season']);
+        return { body: { data: [] } };
       },
       // Player stats for the box-score sync: nobody plays in a row that picks no players.
       [`${this.prefix}/player_match_stats`]: (request) => {
