@@ -119,6 +119,11 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
   await enter(member, fullTournament.id);
   const dealtSeason = await must(runContestDraw({ client: commissioner.client, path: { contestId: fullTournament.id } }), 'Run the full-tournament draw');
   expect(dealtSeason.entries.map((entry) => entry.status)).toEqual(['SUBMITTED', 'SUBMITTED']);
+  // Its straight-up twin, beside it in the same league once the commissioner confirms a second of the format: every win scores alike.
+  const straightUp = await contestFromSetup(commissioner.client, north.leagueId, sportLeagueId, 'world-cup-full-tournament-random-draw-straight-up', [matchdayId], 'World Cup Sweepstake Straight Up', { confirmedSameFormatContestIds: [fullTournament.id] });
+  await enter(commissioner, straightUp.id);
+  await enter(member, straightUp.id);
+  expect((await must(runContestDraw({ client: commissioner.client, path: { contestId: straightUp.id } }), 'Run the straight-up draw')).entries.map((entry) => entry.status)).toEqual(['SUBMITTED', 'SUBMITTED']);
 
   // --- The full-tournament survivor and pick'em: made on matchday 1, a week per covered slot --------
   const survivor = await contestFromSetup(commissioner.client, north.leagueId, sportLeagueId, 'world-cup-full-tournament-survivor', [matchdayId], 'World Cup Survivor');
@@ -220,6 +225,7 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
 
   // --- The full-tournament sweepstake: each entry's one team, scored in every event ------------------
   expect((await must(getContest({ client: member.client, path: { contestId: fullTournament.id } }), 'Read the full-tournament sweepstake')).contest.status).toBe(ContestStatus.COMPLETED);
+  expect((await must(getContest({ client: member.client, path: { contestId: straightUp.id } }), 'Read the straight-up sweepstake')).contest.status).toBe(ContestStatus.COMPLETED);
   const champion = [...pointsOf].find(([, points]) => points === 31)?.[0];
   /** Each entry's score in each event, and the team it holds there, by entry. */
   const scoredIn = new Map<string, { teams: Set<string>; expected: number }>();

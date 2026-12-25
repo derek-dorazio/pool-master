@@ -29,7 +29,7 @@ module.exports = {
     '^(\\.{1,2}/.*)\\.js$': '$1',
   },
   globalSetup: '<rootDir>/tests/support/version-info-global-setup.cjs',
-  setupFilesAfterEnv: ['<rootDir>/tests/setup.ts'],
+  setupFilesAfterEnv: ['<rootDir>/tests/setup.ts', '<rootDir>/tests/season/declared-setups-check.ts'],
   // A season plays on real time: each slate's kickoff is waited out.
   testTimeout: 30 * 60 * 1000,
   maxWorkers: 1,

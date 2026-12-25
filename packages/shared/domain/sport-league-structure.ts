@@ -4,7 +4,7 @@
  * page's Structure tab reads it, and later slices hang Seasons, events and contest coverage on
  * the slot definitions.
  */
-import { compareByEnumOrder, LeaguePhaseOrder, ProviderSeasonTypeOrder, SlotKindOrder, SlotProviderMatchTypeOrder, type LeaguePhase, type MatchFormat, type PeriodUnit, type SeriesFormat, type SlotKind, type SlotPairing, type SlotProviderMatchType } from '@poolmaster/contract';
+import { compareByEnumOrder, type CompetitionFieldSource, type EventGrouping, LeaguePhaseOrder, ProviderSeasonTypeOrder, SlotKindOrder, SlotProviderMatchTypeOrder, type LeaguePhase, type MatchFormat, type PeriodUnit, type SeriesFormat, type SlotKind, type SlotPairing, type SlotProviderMatchType } from '@poolmaster/contract';
 import type { ProviderSeasonPlace } from './slot-matching';
 
 /** How one provider's games match a slot definition. */
@@ -63,6 +63,10 @@ export interface SportLeagueCompetitionDefinition {
   orderIndex: number;
   /** The conference whose teams alone it places (#2052); null for none. Only a POSTSEASON_CONFERENCE competition names one. */
   conferenceId: string | null;
+  /** Whether its Season slots make one event or one each (#2182). */
+  eventGrouping: EventGrouping;
+  /** Where its events' field comes from: the feed's teams, or the teams seated (#2182). */
+  fieldSource: CompetitionFieldSource;
   /** In play order. */
   slots: SportLeagueSlotDefinition[];
 }

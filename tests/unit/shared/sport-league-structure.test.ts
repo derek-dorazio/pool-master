@@ -4,6 +4,8 @@
  */
 import { expect } from '@jest/globals';
 import {
+  CompetitionFieldSource,
+  EventGrouping,
   LeaguePhase,
   orderSportLeagueStructure,
   SeriesFormat,
@@ -43,7 +45,7 @@ function mapping(providerName: string, matchType: SlotProviderMatchType, value: 
 const regularWeek = (place: number): ProviderSeasonPlace => ({ seasonType: ProviderSeasonType.REGULAR_SEASON, place });
 
 function competition(code: string, orderIndex: number, slots: SportLeagueSlotDefinition[]): SportLeagueCompetitionDefinition {
-  return { id: `00000000-0000-4000-8000-${String(orderIndex).padStart(12, '0')}`, code, orderIndex, conferenceId: null, slots };
+  return { id: `00000000-0000-4000-8000-${String(orderIndex).padStart(12, '0')}`, code, orderIndex, conferenceId: null, eventGrouping: EventGrouping.ONE_EVENT, fieldSource: CompetitionFieldSource.FEED, slots };
 }
 
 /** A phase with one competition, coded as the phase, holding `slots`. */

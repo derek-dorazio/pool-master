@@ -29,7 +29,8 @@ type DocumentBody = LoadProviderDocumentData['body'];
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Time the row needs from its start to the last pick, with room to spare. */
 const PICKING_ROOM_MS = 20 * 60 * 1000;
-const TIERED = 'golf-tiered-pick-6-all-count';
+/** The default tiered roster: the best four of six golfers count. */
+const TIERED = 'golf-tiered-pick-6';
 const PROVIDER_LEAGUE_CODE = 'season-suite-split-tour';
 const PAR = 72;
 const ROUNDS = [1, 2, 3, 4] as const;
