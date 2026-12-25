@@ -51,6 +51,8 @@ function AdminOverrideValue({ value, sport }: { value: AdminOverrideValueDto; sp
       return <span>{enumLabel('SeasonScheduleState', value.scheduleState)}</span>;
     case AdminOverrideFact.SEASON_SLOT_START:
       return <DateDisplay value={value.startsAt} />;
+    case AdminOverrideFact.WEEK_POLL:
+      return <span>{`${String(value.ranks.length)} teams ranked`}</span>;
     case AdminOverrideFact.PARTICIPANT_NAME:
       return <span>{value.name}</span>;
     case AdminOverrideFact.PARTICIPANT_NATIONALITY:
@@ -103,7 +105,13 @@ function consequenceText(consequence: AdminOverrideConsequenceDto, sport: Sport)
     case ProviderSyncFindingAction.REMOVE_OVERRIDE:
       switch (consequence.removal) {
         case AdminOverrideRemoval.CLEARS_VALUE:
-          return <>Your value is cleared, and the feed&apos;s next sync writes whatever it sends.{automaticResettleText(consequence.automaticResettle)}</>;
+          return (
+            <>
+              Your value is cleared, and the feed&apos;s next sync writes whatever it sends.
+              {consequence.contestCount === null || consequence.contestCount === 0 ? null : <> {consequence.contestCount === 1 ? '1 contest is' : `${String(consequence.contestCount)} contests are`} played on it and lose their games until then.</>}
+              {automaticResettleText(consequence.automaticResettle)}
+            </>
+          );
         case AdminOverrideRemoval.SYNCS_FEED:
           return (
             <>

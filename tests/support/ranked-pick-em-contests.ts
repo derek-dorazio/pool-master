@@ -7,12 +7,12 @@ import { templateScoringConfigurationId } from './scoring-configuration';
 
 /**
  * A pick'em contest in a sport league's Season, written straight to the database with its status
- * and its ranked top N (#2165; null counts every game), in a league of its own with one member.
- * Test code only.
+ * and its ranked top N (#2165; null counts every game), in a league of its own with one member,
+ * covering the Season slots given (#3898). Test code only.
  */
 export async function createPickEmContestRow(
   prisma: PrismaClient,
-  contest: { sportLeagueId: string; sportLeagueSeasonId: string; name: string; status: ContestStatus; rankedTopN: number | null },
+  contest: { sportLeagueId: string; sportLeagueSeasonId: string; name: string; status: ContestStatus; rankedTopN: number | null; seasonSlotIds?: readonly string[] },
 ): Promise<{ id: string }> {
   const suffix = randomUUID().slice(0, 8);
   const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `RPE${suffix.toUpperCase()}`, name: `Ranked Pick'em League ${suffix}` }, select: { id: true } });
@@ -24,6 +24,7 @@ export async function createPickEmContestRow(
       name: contest.name,
       status: contest.status,
       contestType: ContestType.PICK_EM,
+      seasonSlots: { create: (contest.seasonSlotIds ?? []).map((sportLeagueSeasonCompetitionSlotId) => ({ sportLeagueSeasonCompetitionSlotId })) },
     },
     select: { id: true },
   });

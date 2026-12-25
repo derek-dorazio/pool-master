@@ -10,7 +10,7 @@
  * Built once, in the composition root.
  */
 import type { RoundCallOffOwner, RoundCallOffOwners } from '../scoring-families/round-call-off';
-import type { FieldGameRepository, FieldSideResult, GamePlayerStatRepository, ParticipantRepository, SlotStatusState, SportEventParticipantRepository, SportEventFactValues, SportEventRepository, SportEventRoundMatchRepository, SportLeagueRepository, SportLeagueSeasonRepository, SportEventSlotParticipantValuationRepository, ValuationTierKeyAndPrice } from '@poolmaster/shared/db';
+import type { FieldGameRepository, FieldSideResult, GamePlayerStatRepository, ParticipantRepository, PollRankReader, SlotStatusState, SportEventParticipantRepository, SportEventFactValues, SportEventRepository, SportEventRoundMatchRepository, SportLeagueRepository, SportLeagueSeasonRepository, SportEventSlotParticipantValuationRepository, ValuationTierKeyAndPrice } from '@poolmaster/shared/db';
 import { AdminOverrideFact, ContestStatus, gameKickoffWithPrecisionOf, ProviderSyncKind, MATCH_INITIAL_STATUS, SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS, syncProviderOf, type StartWithPrecision, type AdminOverrideFactsOf, type AdminOverrideRecord, type AdminOverrideSubject, type FactSource, type MatchStatus, type Participant, type SportEvent, type SportEventParticipant, type SportEventRoundMatch, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
 import { AdminOverrideFeedReturn, type AdminOverrideFactAccess, type AdminOverrideFactAccesses, type AdminOverrideFactReads, type AdminOverrideFactReadsByFact, type AdminOverrideWhere } from '../admin-overrides/admin-override-actions';
 import type { SportEventParticipantService } from './sport-event-participant-service';
@@ -25,6 +25,8 @@ import { fieldRowPlaceOf, strokePlayRoundOf, type StrokePlayResultService } from
 import { raceResultOfSide, type RaceResultService } from '../scoring-families/finish-position/race-result-service';
 import type { SeasonScheduleStateService } from '../sport-catalog/season-schedule-state-service';
 import type { SeasonSlotStartService } from './season-slot-start-service';
+import type { WeekPollFillService } from './week-poll-fill-service';
+import type { Clock } from '../../core/clock';
 import type { ParticipantFactEntries } from '../participants/participant-fact-entries';
 import { participantNameOf } from '../participants/participant-fact-overrides';
 import type { EventFactEntries } from './event-fact-entries';
@@ -54,6 +56,10 @@ export interface AdminOverrideFactReadDeps extends Pick<SettledSlotCorrectionsDe
   events: Pick<SportEventRepository, 'findByIds'>;
   /** A player's box score stats (#3284) are read from their Games' stat rows, many Games in one read. */
   boxScores: Pick<GamePlayerStatRepository, 'findGameStats'>;
+  /** A week's poll (#3898) is read from its rank rows, and the weeks whose ranked contests have locked or been entered, many weeks in one read each. */
+  polls: Pick<PollRankReader, 'findWeekPolls' | 'findRankedWeeksPastRemoval'>;
+  /** The clock a ranked contest's lock is judged by: a week's poll fill is removed only before it. */
+  now: Clock;
 }
 
 export interface AdminOverrideFactAccessDeps extends GameKickoffWriterDeps, AdminOverrideFactReadDeps {
@@ -73,6 +79,8 @@ export interface AdminOverrideFactAccessDeps extends GameKickoffWriterDeps, Admi
   seasonSchedule: Pick<SeasonScheduleStateService, 'writeByAdmin'>;
   /** A Season slot's start is written through its one owner (#3498). */
   seasonSlotStarts: Pick<SeasonSlotStartService, 'writeByAdmin'>;
+  /** A week's poll is written and cleared through its one fill owner (#3898). */
+  weekPollFills: Pick<WeekPollFillService, 'writeByAdmin' | 'contestCountOf'>;
   /** A participant's own facts are written through their one writer (#3285). */
   participantFacts: Pick<ParticipantFactEntries, 'writeFacts'>;
   /** A player's box score stat is written through the box score writer, as a root admin's entry is (#3284). */
@@ -481,6 +489,20 @@ export function createAdminOverrideFactReads(deps: AdminOverrideFactReadDeps): A
       settledSlotsOf: settlesNothing,
       removalsEndedOf: removalNeverEnds,
     },
+    [AdminOverrideFact.WEEK_POLL]: {
+      readValues: async (overrides) => {
+        const polls = await deps.polls.findWeekPolls(overrides.map(({ where }) => where.seasonSlotId));
+        return new Map(overrides.map(({ id, where }) => [id, polls.get(where.seasonSlotId) ?? null] as const));
+      },
+      // A week's poll settles nothing: contests settle on results.
+      settledSlotsOf: settlesNothing,
+      // A fill's removal ends once a ranked contest on the week has locked or holds an entry (the #3898 verdict): its poll was played on.
+      // The verdict's "holds a pick" is read as "holds an entry": a ranked week takes no pick until its poll is stored, so an entry is play's first sign.
+      removalsEndedOf: async (overrides) => {
+        const ended = await deps.polls.findRankedWeeksPastRemoval(overrides.map(({ where }) => ({ sportLeagueSeasonId: where.sportLeagueSeasonId, seasonSlotId: where.seasonSlotId })), deps.now());
+        return new Set(overrides.flatMap(({ id, where }) => (ended.has(where.seasonSlotId) ? [id] : [])));
+      },
+    },
     [AdminOverrideFact.PARTICIPANT_NAME]: participantReads(deps, participantNameOf),
     [AdminOverrideFact.PARTICIPANT_NATIONALITY]: participantReads(deps, participantNationalityOf),
     [AdminOverrideFact.PARTICIPANT_STATUS]: participantReads(deps, participantStatusOf),
@@ -799,6 +821,16 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
       write: (override, value, source, at) => deps.seasonSlotStarts.writeByAdmin(override.where, value, source, at),
       // A fill, in no event: its removal clears it, and the events sync's next run writes what the feed states.
       afterRemoval: { kind: 'CLEARS' },
+    },
+    [AdminOverrideFact.WEEK_POLL]: {
+      ...reads[AdminOverrideFact.WEEK_POLL],
+      read: async (override) => {
+        const polls = await deps.polls.findWeekPolls([override.where.seasonSlotId]);
+        return { value: polls.get(override.where.seasonSlotId) ?? null, settledSlot: () => Promise.resolve(null) };
+      },
+      write: (override, value) => deps.weekPollFills.writeByAdmin(override.where, value),
+      // A fill: its removal clears the week's poll, which waits for the feed's again; its confirm names the contests on the week, whose slate goes with it.
+      afterRemoval: { kind: 'CLEARS', contestCountOf: (override) => deps.weekPollFills.contestCountOf(override.where.seasonSlotId) },
     },
     [AdminOverrideFact.PARTICIPANT_NAME]: participantAccess(deps, participantNameOf, ({ id }, name) => {
       // A participant always has a name: a correction's removal never clears it.

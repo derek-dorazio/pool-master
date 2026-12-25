@@ -807,6 +807,7 @@ enum PrismaAdminOverrideFact {
   FIELD_ROW_PLACE
   GAME_PLAYER_STAT
   EVENT_LOCATION
+  WEEK_POLL
 }
 
 /// Whether the admin filled in a value the feed did not state, or corrected one it did (#3281).
@@ -7175,7 +7176,10 @@ model SportLeagueSeasonCompetitionSlot {
 
 /// A team's rank in the poll a feed published for one week (#2165), stored once: the first sync
 /// that reads that week's poll writes every row of it, all or none, and no later poll changes them,
-/// so a ranked pick'em's slate never moves once set. A week Season slot with rows has its poll set;
+/// so a ranked pick'em's slate never moves once set. Where the feed sends no poll, a root admin
+/// fills it the same way (#3898, AdminOverride WEEK_POLL): written once too, so a fed poll never
+/// replaces it, and removed (all rows) only while no ranked contest on the week has locked or been
+/// entered. A week Season slot with rows has its poll set;
 /// one with none is waiting for it. An empty poll is never written (the week stays waiting), and the
 /// poll never writes SportEventParticipant.ranking: the rank has this one home.
 /// Definitive for: a week's poll ranks, as they stood when the week's poll first arrived.
@@ -7186,7 +7190,7 @@ model SportLeagueSeasonCompetitionSlotPollRank {
   /// Source: FK (Participant). Write: ONCE.
   participantId String   @map("participant_id") @db.Uuid
   /// The team's rank in that poll, 1 best; teams the poll ties share a rank. Database check: 1 or more.
-  /// Source: FEED (the provider's weekly poll). Write: ONCE.
+  /// Source: FEED (the provider's weekly poll) | ADMIN (a root admin's fill, #3898). Write: ONCE.
   rank          Int
   /// When the poll was read: the week's slate is set from then.
   /// Source: SYSTEM. Write: ONCE.
@@ -7643,7 +7647,7 @@ model AdminOverride {
   /// The first subject that is in no event.
   /// Source: FK (SportLeagueSeason). Write: ONCE.
   sportLeagueSeasonId                  String?                         @map("sport_league_season_id") @db.Uuid
-  /// The Season slot whose start this is (#3498), where no Game can carry it; set exactly for SEASON_SLOT_START.
+  /// The Season slot whose start this is (#3498), where no Game can carry it, or whose week's poll this is (#3898); set exactly for SEASON_SLOT_START and WEEK_POLL.
   /// In no event, as the events sync writes a slot's start at Season level.
   /// Source: FK (SportLeagueSeasonCompetitionSlot). Write: ONCE.
   seasonSlotId                         String?                         @map("season_slot_id") @db.Uuid

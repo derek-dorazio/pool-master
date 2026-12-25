@@ -35,7 +35,7 @@ import type { ListedStandingAdminOverride, SlotStatusState, SubjectAdminOverride
 import { AdminEntryRefusal, decideAdminEntry } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { AdminOverrideActions, AdminOverrideFeedReturn, storedFactAccesses, type AdminOverrideFactAccess, type AdminOverrideFeedReturnOf } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-actions';
 import { AdminOverrideOffers } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-offers';
-import { ADMIN_OVERRIDE_FACT_POLICIES, AdminOverridePolicy, periodsThatDiffer, type FieldRowPlace, type ParticipantName, type SideFinalScore, type SidePeriodScore, type RaceResult, type StrokePlayRound } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
+import { ADMIN_OVERRIDE_FACT_POLICIES, AdminOverridePolicy, periodsThatDiffer, type FieldRowPlace, type ParticipantName, type SideFinalScore, type SidePeriodScore, type RaceResult, type StrokePlayRound, type WeekPollRank } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
 import { factAt, namedAt, type OverrideFixture } from '../../support/standing-overrides';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 
@@ -159,6 +159,7 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
     [AdminOverrideFact.FIELD_ROW_PLACE]: access<FieldRowPlace, typeof AdminOverrideFact.FIELD_ROW_PLACE>('place', null, bySync([ProviderSyncKind.SCORES])),
     [AdminOverrideFact.SEASON_SCHEDULE_STATE]: access<SeasonScheduleState, typeof AdminOverrideFact.SEASON_SCHEDULE_STATE>('schedule', null, null),
     [AdminOverrideFact.SEASON_SLOT_START]: access<StartWithPrecision, typeof AdminOverrideFact.SEASON_SLOT_START>('slotStart', null, null),
+    [AdminOverrideFact.WEEK_POLL]: access<readonly WeekPollRank[], typeof AdminOverrideFact.WEEK_POLL>('weekPoll', null, null),
     [AdminOverrideFact.PARTICIPANT_NAME]: access<ParticipantName, typeof AdminOverrideFact.PARTICIPANT_NAME>('name', null, byNextWrite()),
     [AdminOverrideFact.PARTICIPANT_NATIONALITY]: access<string, typeof AdminOverrideFact.PARTICIPANT_NATIONALITY>('nationality', null, byNextWrite()),
     [AdminOverrideFact.PARTICIPANT_STATUS]: access<ParticipantStatus, typeof AdminOverrideFact.PARTICIPANT_STATUS>('participant status', null, byNextWrite()),
@@ -300,7 +301,7 @@ describe('AdminOverrideActions', () => {
     const view = await actions.get('override-1');
     const result = await actions.remove('override-1', ADMIN);
 
-    expect(view.consequences).toEqual([{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, automaticResettle: null }]);
+    expect(view.consequences).toEqual([{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, contestCount: null, automaticResettle: null }]);
     expect(view.yearClosed).toBe(false);
     expect(result).toEqual({ adminOverrideId: 'override-1', fact: AdminOverrideFact.GAME_PERIOD_SCORES, where: SIDE_ONE, consequence: view.consequences[0], resettleQueued: null });
     expect(calls).toEqual([
@@ -332,7 +333,7 @@ describe('AdminOverrideActions', () => {
 
     const result = await actions.remove('override-1', ADMIN);
 
-    expect(result).toEqual({ adminOverrideId: 'override-1', fact: AdminOverrideFact.FIELD_ROW_RANKING, where: FIELD_ROW_ONE, consequence: { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, automaticResettle: null }, resettleQueued: null });
+    expect(result).toEqual({ adminOverrideId: 'override-1', fact: AdminOverrideFact.FIELD_ROW_RANKING, where: FIELD_ROW_ONE, consequence: { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, contestCount: null, automaticResettle: null }, resettleQueued: null });
     expect(calls).toEqual([
       ['closeByAdmin', 'override-1', AdminOverrideCloseReason.RELEASED_BY_ADMIN, 4],
       ['ranking.write', null],
@@ -561,6 +562,7 @@ describe('AdminOverrideActions', () => {
       [AdminOverrideFact.EVENT_LOCATION]: { fact: AdminOverrideFact.EVENT_LOCATION, where: EVENT_ONE },
       [AdminOverrideFact.GAME_STATUS]: { fact: AdminOverrideFact.GAME_STATUS, where: GAME_ONE },
       [AdminOverrideFact.GAME_PLAYER_STAT]: { fact: AdminOverrideFact.GAME_PLAYER_STAT, where: STAT_ONE },
+      [AdminOverrideFact.WEEK_POLL]: { fact: AdminOverrideFact.WEEK_POLL, where: { ...SEASON_ONE, subject: AdminOverrideSubject.SEASON_SLOT, seasonSlotId: 'slot-1' } },
     };
 
     expect(misplaced.where.subject).toBe(AdminOverrideSubject.GAME);
@@ -648,7 +650,7 @@ describe('AdminOverrideActions', () => {
     const view = await actions.get('override-1');
     const result = await actions.remove('override-1', ADMIN);
 
-    expect(view.consequences).toEqual([{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, automaticResettle: AUTOMATIC_RESETTLE }]);
+    expect(view.consequences).toEqual([{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, contestCount: null, automaticResettle: AUTOMATIC_RESETTLE }]);
     expect(result.consequence).toEqual(view.consequences[0]);
     expect(result.resettleQueued).toEqual({ seasonSlotId: 'slot-1', dueAt: DUE });
     expect(calls.slice(-3)).toEqual([['periods.write', null], ['resolve', ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, 'override-1', 'admin-2'], ['queuedResettleOf', 'slot-1']]);
