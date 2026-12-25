@@ -20,8 +20,7 @@ import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalErro
 import { syncLeagueTo, syncMappingIdOf } from '../support/league-sync';
 import { deleteTestSportLeagues } from '../support/test-slots';
 import { insertTestSportLeague } from '../support/test-sport-league';
-import { deleteTestDataLeagues } from '../support/test-data-league';
-import { loadedTeams } from './loaded-teams';
+import { vendorRemapUnmatchedPlayer } from '../support/unreachable-states';
 
 // A provider switch (#2032, slice 28) through the generated SDK: a root admin maps the league to
 // another provider league, runs re-mapping, sees the switch refused while what it raised is open,
@@ -32,7 +31,6 @@ import { loadedTeams } from './loaded-teams';
 const RUN = `provider-switch-${Date.now()}`;
 const JOB_WAIT_MS = 30_000;
 const sportLeagueIds: string[] = [];
-const loadedSportLeagueIds: string[] = [];
 
 afterEach(async () => {
   const database = getFunctionalPrisma();
@@ -41,9 +39,6 @@ afterEach(async () => {
   await database.participant.deleteMany({ where: { sportLeagueId: { in: sportLeagueIds } } });
   await deleteTestSportLeagues(database, sportLeagueIds.splice(0));
   await cleanupFunctionalData();
-  // The loaded roster's league, its findings first.
-  await database.providerSyncFinding.deleteMany({ where: { sportLeagueId: { in: loadedSportLeagueIds.splice(0) } } });
-  await deleteTestDataLeagues(database);
 });
 
 afterAll(async () => {
@@ -128,36 +123,17 @@ describe('SDK Functional: Provider switch', () => {
   it('maps an unmatched player the new provider league sends to the root admin\'s chosen player, and resolves the finding', async () => {
     const admin = await rootAdminClient();
     const database = getFunctionalPrisma();
-    // The league's player is one its feed sent: a roster loaded as test data documents (#3291).
-    const loaded = await loadedTeams(admin.client, { sport: Sport.FOOTBALL, leagueName: `Switch Roster ${RUN}`, teams: [`Owls ${RUN}`, `Hawks ${RUN}`], players: [`Pat Kicker ${RUN}`] });
-    const league = { id: loaded.league.sportLeagueId };
-    loadedSportLeagueIds.push(league.id);
+    const league = await footballLeagueMappedTwice();
     const provider = await database.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
-    const player = { id: await loaded.playerIdOf(`Pat Kicker ${RUN}`) };
-    // The finding a re-map onto another vendor raises for a player its roster sends that none of
-    // ours matches: written here, as only BALLDONTLIE has a vendor roster and a re-map within one
-    // provider reads no roster (#2517).
-    const seen = new Date();
-    const unmatched = await database.providerSyncFinding.create({
-      data: {
-        sportLeagueId: league.id,
-        kind: ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED,
-        severity: ProviderSyncFindingSeverity.WARNING,
-        providerId: provider.id,
-        providerValue: 'ncaaf-player-77',
-        providerValueName: 'Pat Kicker',
-        firstSeenAt: seen,
-        lastSeenAt: seen,
-        statusChangedAt: seen,
-      },
-      select: { id: true },
-    });
+    // The finding no route raises today, with the league's player it maps to (#2517, #3291).
+    const remap = await vendorRemapUnmatchedPlayer(database, { sportLeagueId: league.id, providerId: provider.id, playerName: `Pat Kicker ${RUN}`, providerValue: 'ncaaf-player-77', providerValueName: 'Pat Kicker' });
+    const player = { id: remap.playerId };
+    const unmatched = { id: remap.findingId };
 
     const mapped = await mapProviderSyncFindingParticipant({ throwOnError: false, client: admin.client, path: { findingId: unmatched.id }, body: { participantId: player.id } });
 
     expect(mapped.response?.status).toBe(200);
-    // The player keeps the test data provider's mapping its load wrote; the vendor's is the one added.
-    expect(await database.participantProviderMapping.findMany({ where: { participantId: player.id, providerId: provider.id }, select: { providerId: true, externalId: true } }))
+    expect(await database.participantProviderMapping.findMany({ where: { participantId: player.id }, select: { providerId: true, externalId: true } }))
       .toEqual([{ providerId: provider.id, externalId: 'ncaaf-player-77' }]);
     expect(await database.providerSyncFinding.findUniqueOrThrow({ where: { id: unmatched.id }, select: { status: true } }))
       .toEqual({ status: ProviderSyncFindingStatus.RESOLVED });
