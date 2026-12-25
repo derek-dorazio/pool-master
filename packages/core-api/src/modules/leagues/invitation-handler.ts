@@ -113,7 +113,7 @@ export function createInvitationHandlers(
   async function resendInvitation(
     request: FastifyRequest<{ Params: { id: string; invitationId: string } }>,
     reply: FastifyReply,
-  ): Promise<void> {
+  ) {
     const logger = request.contextLogger;
     const userId = request.authUser?.userId as string;
     logger.debug({
@@ -130,7 +130,7 @@ export function createInvitationHandlers(
         action: 'leagueInvitationRoute.resend.success',
         data: { leagueId: request.params.id, invitationId: invitation.id },
       }, 'Resent league invitation');
-      return reply.send({ invitation: mapLeagueInvitationToDto(invitation, emailState, now()) });
+      return { invitation: mapLeagueInvitationToDto(invitation, emailState, now()) };
     } catch (err) {
       if (err instanceof InvitationNotFoundError) {
         logger.warn({
@@ -200,7 +200,7 @@ export function createInvitationHandlers(
   async function revokeInviteLink(
     request: FastifyRequest<{ Params: { id: string; code: string } }>,
     reply: FastifyReply,
-  ): Promise<void> {
+  ) {
     const logger = request.contextLogger;
     logger.debug({
       action: 'leagueInvitationRoute.revoke.enter',
@@ -212,7 +212,7 @@ export function createInvitationHandlers(
         action: 'leagueInvitationRoute.revoke.success',
         data: { leagueId: request.params.id },
       }, 'Revoked league invite link');
-      return reply.send({ success: true });
+      return { success: true };
     } catch (err) {
       if (err instanceof InvitationNotFoundError) {
         logger.warn({
@@ -235,7 +235,7 @@ export function createInvitationHandlers(
   async function acceptInvitation(
     request: FastifyRequest<{ Body: AcceptInvitationRequest }>,
     reply: FastifyReply,
-  ): Promise<void> {
+  ) {
     const logger = request.contextLogger;
     logger.debug({
       action: 'leagueInvitationRoute.accept.enter',
@@ -248,8 +248,9 @@ export function createInvitationHandlers(
       }, 'Rejected accept invitation request without authenticated session');
       return sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
     }
+    let membership: Awaited<ReturnType<typeof invitationService.acceptInvitation>>;
     try {
-      const membership = await invitationService.acceptInvitation(
+      membership = await invitationService.acceptInvitation(
         request.body.inviteCode,
         userId,
         { name: request.body.teamName, iconKey: request.body.teamIconKey },
@@ -258,15 +259,6 @@ export function createInvitationHandlers(
         action: 'leagueInvitationRoute.accept.success',
         data: { userId, leagueId: membership.leagueId },
       }, 'Accepted league invitation');
-      // #202 step 3.4 — mapped, not sent raw. This used to `send({ membership })` with the
-      // domain object and let the serializer decide what came out, which is the
-      // "contract enforced only at runtime" pattern: `LeagueMembershipResponse` was a
-      // registered component with nothing type-checked against it.
-      const member = await userRepo.findById(userId);
-      if (!member) {
-        return sendError(reply, 404, 'USER_NOT_FOUND', `User not found: ${userId}`);
-      }
-      return reply.status(201).send({ membership: mapLeagueMembershipToDto(membership, member) });
     } catch (err) {
       if (err instanceof InvitationNotFoundError) {
         logger.warn({
@@ -293,12 +285,22 @@ export function createInvitationHandlers(
       }
       throw err;
     }
+    // #202 step 3.4 — mapped, not sent raw. This used to `send({ membership })` with the
+    // domain object and let the serializer decide what came out, which is the
+    // "contract enforced only at runtime" pattern: `LeagueMembershipResponse` was a
+    // registered component with nothing type-checked against it.
+    const member = await userRepo.findById(userId);
+    if (!member) {
+      return sendError(reply, 404, 'USER_NOT_FOUND', `User not found: ${userId}`);
+    }
+    reply.code(201);
+    return { membership: mapLeagueMembershipToDto(membership, member) };
   }
 
   async function getInvitationPreview(
     request: FastifyRequest<{ Params: { inviteCode: string } }>,
     reply: FastifyReply,
-  ): Promise<void> {
+  ) {
     const logger = request.contextLogger;
     logger.debug({
       action: 'leagueInvitationRoute.preview.enter',
@@ -310,7 +312,7 @@ export function createInvitationHandlers(
         action: 'leagueInvitationRoute.preview.success',
         data: { leagueId: invitation.league.id, status: invitation.status },
       }, 'Loaded invitation preview');
-      return reply.send({ invitation });
+      return { invitation };
     } catch (err) {
       if (err instanceof InvitationNotFoundError) {
         logger.warn({

@@ -176,7 +176,7 @@ export function createContestHandlers(contestService: ContestService) {
   async function listEntries(
     request: FastifyRequest<{ Params: { contestId: string } }>,
     reply: FastifyReply,
-  ): Promise<void> {
+  ) {
     const logger = createRequestContextLogger(request);
     const userId = request.authUser?.userId as string;
     logger.debug({ contestId: request.params.contestId, userId }, 'contest entries list route start');
@@ -187,10 +187,10 @@ export function createContestHandlers(contestService: ContestService) {
         userId,
         entryCount: result.entries.length,
       }, 'contest entries list route completed');
-      return reply.send(toContestEntryListResponse({
+      return toContestEntryListResponse({
         contestId: request.params.contestId,
         entries: result.entries,
-      }));
+      });
     } catch (err) {
       if (err instanceof ContestNotFoundError) {
         logger.warn({ contestId: request.params.contestId, userId }, 'contest entries list route missing contest');
@@ -208,7 +208,7 @@ export function createContestHandlers(contestService: ContestService) {
   async function getEntry(
     request: FastifyRequest<{ Params: { contestId: string; entryId: string } }>,
     reply: FastifyReply,
-  ): Promise<void> {
+  ) {
     const logger = createRequestContextLogger(request);
     const userId = request.authUser?.userId as string;
     try {
@@ -222,12 +222,10 @@ export function createContestHandlers(contestService: ContestService) {
         entryId: request.params.entryId,
         userId,
       }, 'contest entry detail route completed');
-      return reply.send(
-        toContestEntryDetailResponse(
+      return toContestEntryDetailResponse(
           request.params.contestId,
           result.entry,
-        ),
-      );
+        );
     } catch (err) {
       if (err instanceof ContestNotFoundError || err instanceof ContestEntryNotFoundError) {
         logger.warn({ contestId: request.params.contestId, entryId: request.params.entryId, userId }, 'contest entry detail route missing entry');
@@ -245,25 +243,18 @@ export function createContestHandlers(contestService: ContestService) {
   async function getLeaderboard(
     request: FastifyRequest<{ Params: { contestId: string }; Querystring: ContestLeaderboardQuery }>,
     reply: FastifyReply,
-  ): Promise<void> {
+  ) {
     const logger = createRequestContextLogger(request);
     const userId = request.authUser?.userId as string;
     logger.debug({ contestId: request.params.contestId, userId, mine: request.query.mine === true, searched: Boolean(request.query.search) }, 'contest leaderboard route start');
+    let leaderboard: Awaited<ReturnType<typeof contestService.getLeaderboard>>;
     try {
-      const leaderboard = await contestService.getLeaderboard(
+      leaderboard = await contestService.getLeaderboard(
         request.params.contestId,
         userId,
         request.query.sportEventId,
         { mine: request.query.mine, search: request.query.search },
       );
-      logger.info({
-        contestId: request.params.contestId,
-        userId,
-        etag: leaderboard.etag,
-        entryCount: leaderboard.board.entries.length,
-        participantCount: leaderboard.board.participants.length,
-      }, 'contest leaderboard route completed');
-      return sendLeaderboard(request, reply, leaderboard, toContestLeaderboardReadResponse);
     } catch (err) {
       if (err instanceof ContestNotFoundError) {
         logger.warn({ contestId: request.params.contestId, userId }, 'contest leaderboard route missing contest');
@@ -280,19 +271,26 @@ export function createContestHandlers(contestService: ContestService) {
       logger.error({ contestId: request.params.contestId, userId, err }, 'contest leaderboard route failed');
       throw err;
     }
+    logger.info({
+      contestId: request.params.contestId,
+      userId,
+      etag: leaderboard.etag,
+      entryCount: leaderboard.board.entries.length,
+      participantCount: leaderboard.board.participants.length,
+    }, 'contest leaderboard route completed');
+    return sendLeaderboard(request, reply, leaderboard, toContestLeaderboardReadResponse);
   }
 
   async function getBracketLeaderboard(
     request: FastifyRequest<{ Params: { contestId: string }; Querystring: PredictionLeaderboardQuery }>,
     reply: FastifyReply,
-  ): Promise<void> {
+  ) {
     const logger = createRequestContextLogger(request);
     const userId = request.authUser?.userId as string;
     logger.debug({ contestId: request.params.contestId, userId }, 'bracket leaderboard route start');
+    let leaderboard: Awaited<ReturnType<typeof contestService.getBracketLeaderboard>>;
     try {
-      const leaderboard = await contestService.getBracketLeaderboard(request.params.contestId, userId, { mine: request.query.mine });
-      logger.info({ contestId: request.params.contestId, userId, etag: leaderboard.etag, entryCount: leaderboard.board.entries.length }, 'bracket leaderboard route completed');
-      return sendLeaderboard(request, reply, leaderboard, toBracketLeaderboardReadResponse);
+      leaderboard = await contestService.getBracketLeaderboard(request.params.contestId, userId, { mine: request.query.mine });
     } catch (err) {
       if (err instanceof ContestNotFoundError) {
         logger.warn({ contestId: request.params.contestId, userId }, 'bracket leaderboard route missing contest');
@@ -305,19 +303,20 @@ export function createContestHandlers(contestService: ContestService) {
       logger.error({ contestId: request.params.contestId, userId, err }, 'bracket leaderboard route failed');
       throw err;
     }
+    logger.info({ contestId: request.params.contestId, userId, etag: leaderboard.etag, entryCount: leaderboard.board.entries.length }, 'bracket leaderboard route completed');
+    return sendLeaderboard(request, reply, leaderboard, toBracketLeaderboardReadResponse);
   }
 
   async function getPickEmLeaderboard(
     request: FastifyRequest<{ Params: { contestId: string }; Querystring: PredictionLeaderboardQuery }>,
     reply: FastifyReply,
-  ): Promise<void> {
+  ) {
     const logger = createRequestContextLogger(request);
     const userId = request.authUser?.userId as string;
     logger.debug({ contestId: request.params.contestId, userId }, 'pick\'em leaderboard route start');
+    let leaderboard: Awaited<ReturnType<typeof contestService.getPickEmLeaderboard>>;
     try {
-      const leaderboard = await contestService.getPickEmLeaderboard(request.params.contestId, userId, { mine: request.query.mine });
-      logger.info({ contestId: request.params.contestId, userId, etag: leaderboard.etag, entryCount: leaderboard.board.entries.length, weekCount: leaderboard.board.weeks.length }, 'pick\'em leaderboard route completed');
-      return sendLeaderboard(request, reply, leaderboard, toPickEmLeaderboardReadResponse);
+      leaderboard = await contestService.getPickEmLeaderboard(request.params.contestId, userId, { mine: request.query.mine });
     } catch (err) {
       if (err instanceof ContestNotFoundError) {
         logger.warn({ contestId: request.params.contestId, userId }, 'pick\'em leaderboard route missing contest');
@@ -330,19 +329,20 @@ export function createContestHandlers(contestService: ContestService) {
       logger.error({ contestId: request.params.contestId, userId, err }, 'pick\'em leaderboard route failed');
       throw err;
     }
+    logger.info({ contestId: request.params.contestId, userId, etag: leaderboard.etag, entryCount: leaderboard.board.entries.length, weekCount: leaderboard.board.weeks.length }, 'pick\'em leaderboard route completed');
+    return sendLeaderboard(request, reply, leaderboard, toPickEmLeaderboardReadResponse);
   }
 
   async function getSurvivorLeaderboard(
     request: FastifyRequest<{ Params: { contestId: string }; Querystring: PredictionLeaderboardQuery }>,
     reply: FastifyReply,
-  ): Promise<void> {
+  ) {
     const logger = createRequestContextLogger(request);
     const userId = request.authUser?.userId as string;
     logger.debug({ contestId: request.params.contestId, userId }, 'survivor leaderboard route start');
+    let leaderboard: Awaited<ReturnType<typeof contestService.getSurvivorLeaderboard>>;
     try {
-      const leaderboard = await contestService.getSurvivorLeaderboard(request.params.contestId, userId, { mine: request.query.mine });
-      logger.info({ contestId: request.params.contestId, userId, etag: leaderboard.etag, entryCount: leaderboard.board.entries.length, weekCount: leaderboard.board.weeks.length }, 'survivor leaderboard route completed');
-      return sendLeaderboard(request, reply, leaderboard, toSurvivorLeaderboardReadResponse);
+      leaderboard = await contestService.getSurvivorLeaderboard(request.params.contestId, userId, { mine: request.query.mine });
     } catch (err) {
       if (err instanceof ContestNotFoundError) {
         logger.warn({ contestId: request.params.contestId, userId }, 'survivor leaderboard route missing contest');
@@ -355,12 +355,14 @@ export function createContestHandlers(contestService: ContestService) {
       logger.error({ contestId: request.params.contestId, userId, err }, 'survivor leaderboard route failed');
       throw err;
     }
+    logger.info({ contestId: request.params.contestId, userId, etag: leaderboard.etag, entryCount: leaderboard.board.entries.length, weekCount: leaderboard.board.weeks.length }, 'survivor leaderboard route completed');
+    return sendLeaderboard(request, reply, leaderboard, toSurvivorLeaderboardReadResponse);
   }
 
   async function createMyEntry(
     request: FastifyRequest<{ Params: { contestId: string } }>,
     reply: FastifyReply,
-  ): Promise<void> {
+  ) {
     const logger = createRequestContextLogger(request);
     const userId = request.authUser?.userId as string;
     logger.debug({ contestId: request.params.contestId, userId }, 'contest create entry route start');
@@ -371,9 +373,8 @@ export function createContestHandlers(contestService: ContestService) {
         userId,
         entryId: entry.id,
       }, 'contest create entry route completed');
-      return reply.status(201).send(
-        toContestEntryResponse(request.params.contestId, entry),
-      );
+      reply.code(201);
+      return toContestEntryResponse(request.params.contestId, entry);
     } catch (err) {
       if (err instanceof ContestNotFoundError || err instanceof ContestEntryNotFoundError) {
         logger.warn({ contestId: request.params.contestId, userId }, 'contest create entry route missing contest');
@@ -396,7 +397,7 @@ export function createContestHandlers(contestService: ContestService) {
   async function withdrawEntry(
     request: FastifyRequest<{ Params: { contestId: string; entryId: string } }>,
     reply: FastifyReply,
-  ): Promise<void> {
+  ) {
     const logger = createRequestContextLogger(request);
     const userId = request.authUser?.userId as string;
     const { contestId, entryId } = request.params;
@@ -404,10 +405,10 @@ export function createContestHandlers(contestService: ContestService) {
     try {
       await contestService.withdrawEntry(contestId, entryId, userId);
       logger.info({ contestId, entryId, userId }, 'contest withdraw entry route completed');
-      return reply.send({
+      return {
         contestId: request.params.contestId,
         deleted: true as const,
-      });
+      };
     } catch (err) {
       if (err instanceof ContestNotFoundError || err instanceof ContestEntryNotFoundError) {
         logger.warn({ contestId: request.params.contestId, userId }, 'contest delete entry route missing contest or entry');
@@ -432,7 +433,7 @@ export function createContestHandlers(contestService: ContestService) {
       Body: z.infer<typeof UpdateContestEntryRequestSchema>;
     }>,
     reply: FastifyReply,
-  ): Promise<void> {
+  ) {
     const logger = createRequestContextLogger(request);
     const userId = request.authUser?.userId as string;
     logger.debug({ contestId: request.params.contestId, entryId: request.params.entryId, userId }, 'contest update entry route start');
@@ -455,7 +456,7 @@ export function createContestHandlers(contestService: ContestService) {
         },
       );
       logger.info({ contestId: request.params.contestId, entryId: request.params.entryId, userId }, 'contest update entry route completed');
-      return reply.send(toContestEntryResponse(request.params.contestId, entry));
+      return toContestEntryResponse(request.params.contestId, entry);
     } catch (err) {
       if (err instanceof ContestNotFoundError || err instanceof ContestEntryNotFoundError) {
         logger.warn({ contestId: request.params.contestId, entryId: request.params.entryId, userId }, 'contest update entry route missing contest or entry');
@@ -477,13 +478,11 @@ export function createContestHandlers(contestService: ContestService) {
   async function deleteContest(
     request: FastifyRequest<{ Params: { contestId: string } }>,
     reply: FastifyReply,
-  ): Promise<void> {
+  ) {
     const logger = createRequestContextLogger(request);
     logger.debug({ contestId: request.params.contestId }, 'contest delete route start');
     try {
       await contestService.deleteContest(request.params.contestId);
-      logger.info({ contestId: request.params.contestId }, 'contest delete route completed');
-      return reply.status(204).send();
     } catch (err) {
       if (err instanceof ContestNotFoundError) {
         logger.warn({ contestId: request.params.contestId }, 'contest delete route missing contest');
@@ -496,6 +495,8 @@ export function createContestHandlers(contestService: ContestService) {
       logger.error({ contestId: request.params.contestId, err }, 'contest delete route failed');
       throw err;
     }
+    logger.info({ contestId: request.params.contestId }, 'contest delete route completed');
+    return reply.code(204).send();
   }
 }
 
@@ -511,7 +512,7 @@ export function createCreateContestHandler(
   return async function createContest(
     request: FastifyRequest<{ Params: { id: string }; Body: unknown }>,
     reply: FastifyReply,
-  ): Promise<void> {
+  ) {
     const logger = createRequestContextLogger(request);
     // Fastify has already validated the structure against the published schema, so the failures
     // left for zod are the refines it cannot carry: neither a template nor a configuration
@@ -543,7 +544,8 @@ export function createCreateContestHandler(
         contestService.findEventsForContests([created]),
         contestService.findEntryCaps([created]),
       ]);
-      return reply.status(201).send(toContestResponse(created, eventsById, { entriesPerContest: entryCaps.get(created.id) ?? null, currentSlotId: contestService.findCurrentSlotIds([created]).get(created.id) ?? null, times: (await contestService.findContestTimes([created], eventsById)).get(created.id) ?? null }));
+      reply.code(201);
+      return toContestResponse(created, eventsById, { entriesPerContest: entryCaps.get(created.id) ?? null, currentSlotId: contestService.findCurrentSlotIds([created]).get(created.id) ?? null, times: (await contestService.findContestTimes([created], eventsById)).get(created.id) ?? null });
     } catch (error) {
       logger.error({ leagueId: request.params.id, err: error }, 'contest create route failed');
       throw error;

@@ -34,13 +34,13 @@ export function createContestConfigTemplateHandlers(
       Querystring: ListContestConfigTemplatesQuery;
     }>,
     reply: FastifyReply,
-  ): Promise<void> {
+  ) {
     const { sportLeagueId, slotDefinitionIds, active } = request.query;
     // A cache key only, never read back: the definitions in one order, so any order asked hits it.
     const key = JSON.stringify([sportLeagueId ?? null, slotDefinitionIds === undefined ? null : [...slotDefinitionIds].sort(), active ?? null]);
     try {
       const templates = await lists.get(key, now(), () => service.listTemplates(request.query));
-      return reply.send({ templates });
+      return { templates };
     } catch (error) {
       if (error instanceof ContestConfigTemplateListQueryError) {
         return sendError(reply, 400, error.code, error.message);
@@ -55,14 +55,14 @@ export function createContestConfigTemplateHandlers(
       Body: UpdateContestConfigTemplateRequest;
     }>,
     reply: FastifyReply,
-  ): Promise<void> {
+  ) {
     try {
       const template = await service.updateTemplate(
         request.params.templateId,
         request.body,
       );
       lists.clear();
-      return reply.send({ template });
+      return { template };
     } catch (error) {
       if (error instanceof ContestConfigTemplateNotFoundError) {
         return sendError(reply, 404, 'CONTEST_CONFIG_TEMPLATE_NOT_FOUND', error.message);
