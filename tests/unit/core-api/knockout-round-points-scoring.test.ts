@@ -643,6 +643,12 @@ describe('knockout round points — a tournament with a group stage (#2241)', ()
     expect(scores(levelMatchdayOnly, withGroupWins(1), { slotDefinitionIds: [weekRoundSlot(2).slotDefinitionId] })).toEqual({ Argentina: 0, Brazil: 0, Chile: 0, Denmark: 0, Erie: 0 });
   });
 
+  it('scores no team where group wins score while the only group match listed is still to be played', () => {
+    const unplayedOnly = groupStageField().map((row) => ({ ...row, matches: row.matches.filter((match) => match.matchNumber === 4) }));
+
+    expect(scores(unplayedOnly, withGroupWins(1), { slotDefinitionIds: [weekRoundSlot(2).slotDefinitionId] })).toEqual({ Argentina: null, Brazil: null, Chile: null, Denmark: null, Erie: null });
+  });
+
   it('scores no group matchday win in a round the contest does not cover', () => {
     const field = groupStageField();
     const knockoutOnly = { slotDefinitionIds: [SEMIFINAL.slotDefinitionId, FINAL.slotDefinitionId] };
@@ -700,6 +706,12 @@ describe('knockout round points — a seated knockout whose field holds teams wi
   it('says a team with no row in a seated event\'s field is out once the first knockout round is fully drawn, and not before', () => {
     expect(isOutWithNoFieldRow(knockoutField(true), { status: SportEventStatus.SCHEDULED })).toBe(true);
     expect(isOutWithNoFieldRow(knockoutField(true, null), { status: SportEventStatus.SCHEDULED })).toBe(false);
+  });
+
+  it('reads an event as seated when any row of its field holds a Season seat, even where other rows state none', () => {
+    const partlySeated = knockoutField(true, null).map((row) => (row.participant.name === 'Erie' ? { ...row, holdsSeat: null } : row));
+
+    expect(isOutWithNoFieldRow(partlySeated, { status: SportEventStatus.SCHEDULED })).toBe(false);
   });
 
   it('says no team without a row is out of a seated event whose rows hold no knockout game yet, however their week games are drawn', () => {

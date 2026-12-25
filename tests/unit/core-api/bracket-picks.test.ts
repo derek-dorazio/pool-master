@@ -127,6 +127,35 @@ describe('resolveBracketPicks — a fixed-link bracket', () => {
   });
 });
 
+describe('resolveBracketPicks — what a fixed bracket\'s own links decide', () => {
+  it('keeps a fixed bracket\'s pairings when the picks upset its seeds, rather than reseeding them', () => {
+    const resolved = resolveBracketPicks(eightTeamBracket(), [pick(1, 'T8'), pick(2, 'T4'), pick(3, 'T2'), pick(4, 'T3')], EIGHT_SEEDS);
+
+    expect(sidesOf(resolved, 5)).toEqual({ home: 'T8', away: 'T4' });
+    expect(sidesOf(resolved, 6)).toEqual({ home: 'T2', away: 'T3' });
+  });
+
+  it('leaves empty a later side no game feeds that holds a team who played the first round, as only the entry\'s picks put a team there', () => {
+    const unlinked = bracketMatches('event-bracket', [
+      { matchNumber: 1, round: 1, home: 'T1', away: 'T8' },
+      { matchNumber: 2, round: 1, home: 'T4', away: 'T5', advancesTo: { matchNumber: 5, side: AWAY } },
+      { matchNumber: 5, round: 2, home: 'T1', away: null },
+    ]);
+
+    const resolved = resolveBracketPicks(unlinked, [pick(1, 'T1'), pick(2, 'T4'), pick(5, 'T1')], EIGHT_SEEDS);
+
+    expect(sidesOf(resolved, 5)).toEqual({ home: null, away: 'T4' });
+    expect(ids(resolved.stranded)).toEqual(['m5']);
+  });
+
+  it('stands by a pick of a withdrawn team only in the first round: a later pick of it the entry did not send there is stranded', () => {
+    const resolved = resolveBracketPicks(eightTeamBracket(), [pick(1, 'T1'), pick(2, 'T4'), pick(5, 'T8')], EIGHT_SEEDS, new Set(['T8']));
+
+    expect(ids(resolved.kept)).toEqual(['m1', 'm2']);
+    expect(ids(resolved.stranded)).toEqual(['m5']);
+  });
+});
+
 describe('resolveBracketPicks — a team on a bye', () => {
   it('keeps a team placed straight into round 2 on its side, and fills the other side from the entry\'s round-1 pick', () => {
     const resolved = resolveBracketPicks(sixTeamByeBracket(), [pick(1, 'T5'), pick(3, 'T1'), pick(4, 'T2')], EIGHT_SEEDS);

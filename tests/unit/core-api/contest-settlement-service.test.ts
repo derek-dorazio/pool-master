@@ -480,12 +480,13 @@ describe('ContestSettlementService.settleContest — a field contest on one even
   it('freezes the event\'s standings as of the latest score of any golfer in the field, wherever that golfer is listed', async () => {
     const w = world();
     const latest = new Date(T.getTime() + 60 * 60 * 1000);
-    w.fields.set(MASTERS, (w.fields.get(MASTERS) ?? []).map((row, index) => ({ ...row, standing: { ...row.standing, asOf: index === 0 ? latest : T } })));
+    w.fields.set(MASTERS, (w.fields.get(MASTERS) ?? []).map((row, index) => ({ ...row, standing: { ...row.standing, asOf: index === 0 ? T : latest } })));
     w.finish(SLOT);
 
     await settle(w, 'majors', new Date('2026-06-02T00:00:00.000Z'));
 
     expect(w.slotStandings.map((row) => row.asOf)).toEqual([latest, latest]);
+    expect(w.standings.map((row) => row.asOf)).toEqual([latest, latest]);
   });
 
   it('stamps every standing settled when the settle ran, two hours after the slot finished, keeping the standings as of and the contest ended and settled at the finish, so late settles never reorder contests (#2690)', async () => {
