@@ -348,7 +348,7 @@ describe('IngestionPersistence', () => {
     const prisma = getPrisma();
     const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaFieldSyncUnit);
     const externalId = 'integration-window-placed-field';
-    const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId, name: 'Windowed playoff', startDate: new Date('2026-12-30T12:00:00.000Z') });
+    const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId, name: 'Windowed playoff', startDate: new Date('2026-12-30T12:00:00.000Z'), championshipYear: 2026 });
     await persistLinked(persistence, rankedFieldDetail(externalId, [rankedGolfer('ingestion-window-seed', 4)]));
     const { sportLeagueProviderMappingId } = await prisma.sportEventProviderMapping.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueProviderMappingId: true } });
     const definitionId = await keyedSlotDefinitionId(prisma, event.sportLeagueId, 'WINDOWED_ROUND', { phase: 'POSTSEASON', slotKind: 'SEMIFINAL' });
@@ -373,7 +373,7 @@ describe('IngestionPersistence', () => {
     const prisma = getPrisma();
     const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date()), viaFieldSyncUnit);
     const externalId = 'integration-rest-of-phase-field';
-    const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId, name: 'Bowl Games', startDate: new Date('2026-12-20T12:00:00.000Z') });
+    const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId, name: 'Bowl Games', startDate: new Date('2026-12-20T12:00:00.000Z'), championshipYear: 2026 });
     const { sportLeagueProviderMappingId } = await prisma.sportEventProviderMapping.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueProviderMappingId: true } });
     const definitionId = await keyedSlotDefinitionId(prisma, event.sportLeagueId, 'REST_OF_POSTSEASON', { phase: 'POSTSEASON', slotKind: 'TOURNAMENT' });
     await prisma.sportLeagueCompetitionSlotProviderMapping.createMany({
@@ -401,7 +401,7 @@ describe('IngestionPersistence', () => {
     const prisma = getPrisma();
     const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date()), viaFieldSyncUnit);
     const externalId = 'integration-rest-of-phase-teamless';
-    const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId, name: 'Title Game', startDate: new Date('2026-12-20T12:00:00.000Z') });
+    const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId, name: 'Title Game', startDate: new Date('2026-12-20T12:00:00.000Z'), championshipYear: 2026 });
     const { sportLeagueProviderMappingId } = await prisma.sportEventProviderMapping.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueProviderMappingId: true } });
     const definitionId = await keyedSlotDefinitionId(prisma, event.sportLeagueId, 'REST_OF_POSTSEASON', { phase: 'POSTSEASON', slotKind: 'TOURNAMENT' });
     await prisma.sportLeagueCompetitionSlotProviderMapping.createMany({
@@ -435,7 +435,7 @@ describe('IngestionPersistence', () => {
     const prisma = getPrisma();
     const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date()), viaFieldSyncUnit);
     const externalId = 'integration-seats-fed-games';
-    const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId, name: 'Seated Playoff', startDate: new Date('2026-12-20T12:00:00.000Z') });
+    const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId, name: 'Seated Playoff', startDate: new Date('2026-12-20T12:00:00.000Z'), championshipYear: 2026 });
     const definitionId = await keyedSlotDefinitionId(prisma, event.sportLeagueId, 'SEATED_FIRST_ROUND', { phase: 'POSTSEASON', slotKind: 'QUARTERFINAL' });
     const { sportLeagueCompetitionId } = await prisma.sportLeagueCompetitionSlot.findUniqueOrThrow({ where: { id: definitionId }, select: { sportLeagueCompetitionId: true } });
     // The league's postseason competition is shared with the other tests: it is seats-fed for this one alone.
@@ -473,7 +473,7 @@ describe('IngestionPersistence', () => {
       const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
       const findings = integrationSyncFindings(getAppPrisma(), providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]));
       const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, findings), viaFieldSyncUnit);
-      const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId, name: 'Bowl Games', startDate: new Date('2026-12-20T12:00:00.000Z') });
+      const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId, name: 'Bowl Games', startDate: new Date('2026-12-20T12:00:00.000Z'), championshipYear: 2026 });
       await prisma.sportEvent.update({ where: { id: event.id }, data: { status: 'DRAFT' } });
       const { sportLeagueProviderMappingId } = await prisma.sportEventProviderMapping.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueProviderMappingId: true } });
       const definitionId = await keyedSlotDefinitionId(prisma, event.sportLeagueId, 'REST_OF_POSTSEASON', { phase: 'POSTSEASON', slotKind: 'TOURNAMENT' });
@@ -628,7 +628,7 @@ describe('IngestionPersistence', () => {
     const prisma = getPrisma();
     const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date()), viaFieldSyncUnit);
     const externalId = 'integration-window-no-games';
-    const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId, name: 'Windowed playoff', startDate: new Date('2026-12-30T12:00:00.000Z') });
+    const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId, name: 'Windowed playoff', startDate: new Date('2026-12-30T12:00:00.000Z'), championshipYear: 2026 });
     const { sportLeagueProviderMappingId } = await prisma.sportEventProviderMapping.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueProviderMappingId: true } });
     const definitionId = await keyedSlotDefinitionId(prisma, event.sportLeagueId, 'WINDOWED_ROUND', { phase: 'POSTSEASON', slotKind: 'SEMIFINAL' });
     await prisma.sportLeagueCompetitionSlotProviderMapping.createMany({

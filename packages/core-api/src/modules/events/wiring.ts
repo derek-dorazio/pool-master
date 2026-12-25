@@ -454,6 +454,7 @@ export function createSportEventServices(
     providerSeeds,
     unitOfWork: routeUnitOfWork,
     derivations,
+    domainEvents,
     scopeLocks: ports.scopeLocks,
     logger,
   });

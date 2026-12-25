@@ -65,14 +65,14 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.SPORT_EVENT_RESULTS_CHANGED]: [tellLiveStandingsOnResultsChangedHandler],
   // A games write's slot dates, lock times and tiebreaker games are derived in its own unit of work
   // (`EventDerivations`, #3111); its contests' reminders are rechecked.
-  [DomainEventType.SPORT_EVENT_GAMES_CHANGED]: [recheckRemindersOnGamesChangedHandler],
+  [DomainEventType.SPORT_EVENT_GAMES_CHANGED]: [recheckRemindersOnGamesChangedHandler, CLEAR_EVENT_PAGES_ON.SPORT_EVENT_GAMES_CHANGED],
   // A root admin's bracket write dates its slots and works out its locks and tiebreaker games by job.
   [DomainEventType.SPORT_EVENT_BRACKET_WRITTEN]: [refreshBracketWrittenSlotDatesHandler, refreshBracketWrittenLocksHandler, refreshBracketWrittenSlotTiebreakersHandler],
   // Games a feed placed after their scores window have their scores read at once (#3278).
   [DomainEventType.GAMES_PLACED_PAST_SCORES_WINDOW]: [syncScoresOfLatePlacedGamesHandler],
   // A result that finishes the round before an open reseeded round reads the event's field again (#3724).
   [DomainEventType.MATCHES_PLACEABLE]: [syncFieldOfPlaceableMatchesHandler],
-  [DomainEventType.GAME_DECIDED]: [recheckRemindersOnGameDecidedHandler, tellLiveStandingsOnGameDecidedHandler],
+  [DomainEventType.GAME_DECIDED]: [recheckRemindersOnGameDecidedHandler, tellLiveStandingsOnGameDecidedHandler, CLEAR_EVENT_PAGES_ON.GAME_DECIDED],
   // A Game decided settles the squares contests played on it (#2019), a Saturday Wild Card game while its round plays on.
   [DomainEventType.MATCH_GAME_DECIDED]: [settleDecidedGameContestsHandler],
   // A week submitted or sent back to draft is in its contest's leaderboard key (#3114): nothing follows it.
@@ -90,7 +90,7 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.SPORT_EVENT_FIELD_SYNCED]: [valueSyncedFieldHandler],
   [DomainEventType.PARTICIPANT_PROVIDER_MAPPED]: [resolveMappedParticipantFindingsHandler],
   // A postponed or moved Game voids the picks on it (#2016); its locks are derived by its writer (#3111).
-  [DomainEventType.GAMES_POSTPONED_OR_MOVED]: [voidUnplayedGamePicksHandler],
+  [DomainEventType.GAMES_POSTPONED_OR_MOVED]: [voidUnplayedGamePicksHandler, CLEAR_EVENT_PAGES_ON.GAMES_POSTPONED_OR_MOVED],
   // Each contest the void reached reopens its own weeks in a job of its own (#2916).
   [DomainEventType.GAME_PICKS_VOIDED]: [reopenVoidedEntryWeeksHandler],
   // The entries that guessed a replaced tiebreaker game are told; their guess stays (#2016).
@@ -139,4 +139,6 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.SPORT_EVENT_DETAILS_CHANGED]: [CLEAR_EVENT_PAGES_ON.SPORT_EVENT_DETAILS_CHANGED],
   [DomainEventType.SEASON_SLOT_DATES_MOVED]: [CLEAR_EVENT_PAGES_ON.SEASON_SLOT_DATES_MOVED],
   [DomainEventType.SPORT_EVENT_FIELD_CHANGED]: [CLEAR_EVENT_PAGES_ON.SPORT_EVENT_FIELD_CHANGED],
+  // A slot's seats: what an offer's bracket checks read (#3896).
+  [DomainEventType.SEASON_SLOT_SEATS_CHANGED]: [CLEAR_EVENT_PAGES_ON.SEASON_SLOT_SEATS_CHANGED],
 } as const satisfies DomainEventHandlerMap;

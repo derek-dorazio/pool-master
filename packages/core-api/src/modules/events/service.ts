@@ -47,7 +47,6 @@ import {
   isProviderSyncedEvent,
   isWithinAutoReleaseWindow,
   nextSlotToStart,
-  pairingNeedsSeeds,
   isRoundlessPostseason,
   matchProviderSlots,
   placePlaysByBracket,
@@ -1516,7 +1515,6 @@ export class SportEventService {
   /** The event's ready checks as it stands now (#1823): its admin counts, its release facts and its bracket. */
   private async releaseChecksFor(summary: SportEventAdminSummary): Promise<ReleaseCheck[]> {
     const { event, slots } = summary;
-    const pairsBySeed = slots.some((slot) => pairingNeedsSeeds(slot.pairing));
     const [facts, bracketBlockers, sportLeague] = await Promise.all([
       this.deps.sportEvents.findReleaseFacts({
         id: event.id,
@@ -1530,7 +1528,7 @@ export class SportEventService {
     return evaluateReleaseChecks({
       now,
       nextSlotStart: sportLeague === null ? null : nextSlotToStart(slots, event, sportLeague.timeZone, now),
-      autoReleaseDays: pairsBySeed && sportLeague?.isActive === true ? sportLeague.autoReleaseDaysBeforeStart : null,
+      autoReleaseDays: sportLeague?.isActive === true ? sportLeague.autoReleaseDaysBeforeStart : null,
       emptySeatCount: facts.emptySeatCount,
       unnamedSeedGroups: facts.unnamedSeedGroups,
       scheduledRoundCount: facts.scheduledRoundCount,

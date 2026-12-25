@@ -3707,6 +3707,18 @@
       "key": "FormTrend",
       "now": 0,
       "reason": "retired by #3912"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "pairingNeedsSeeds",
+      "now": 0,
+      "reason": "retired by #3919"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PAIRING_NEEDS_SEEDS",
+      "now": 0,
+      "reason": "retired by #3919"
     }
   ]
 }
