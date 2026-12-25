@@ -92,6 +92,12 @@ export interface PlayoffSet {
    * stands for every league whose default sweepstakes scores so.
    */
   sweepstake?: true;
+  /**
+   * The postseason is sent and played as its one event (`oneEventOfSet`): the set seats it itself,
+   * and the set's other events (a regular season) are played to its end by the row its `rows.ts`
+   * entry names. A set whose earlier events feed the postseason (a group stage) plays whole.
+   */
+  postseasonAlone?: true;
 }
 
 type PoolType = typeof ContestType.BRACKET | typeof ContestType.SURVIVOR;
@@ -188,7 +194,7 @@ async function playedMeetingsOf(sets: readonly PlayoffSet[]): Promise<Map<string
   try {
     const meetings = new Map<string, Meetings>();
     for (const set of sets) {
-      const { committed, sportLeagueId, eventIds, eventIdOf } = await loadCommittedSet(run.admin, set.folder);
+      const { committed, sportLeagueId, eventIds, eventIdOf } = await loadCommittedSet(run.admin, set.folder, { onlyEvent: set.postseasonAlone ? set.eventExternalId : undefined });
       const eventId = eventIdOf(set.eventExternalId);
       // Every event the set makes is released, as the QA load's root admin releases each: a draft takes no scores, so it would never finish.
       for (const each of eventIds) await must(releaseEvent({ client: run.admin, path: { eventId: each } }), `Release ${set.folder}'s event ${each}`);
@@ -291,7 +297,7 @@ export function describePlayoffPools(label: string, sets: readonly PlayoffSet[])
       const pools = set.pools ?? [ContestType.BRACKET, ContestType.SURVIVOR];
       const started = expectDefined(run, 'the run');
       const a = started.admin;
-      const { committed, sportLeagueId, eventIds, eventIdOf } = await loadCommittedSet(a, set.folder);
+      const { committed, sportLeagueId, eventIds, eventIdOf } = await loadCommittedSet(a, set.folder, { onlyEvent: set.postseasonAlone ? set.eventExternalId : undefined });
       const eventId = eventIdOf(set.eventExternalId);
       await must(releaseEvent({ client: a, path: { eventId } }), 'Release the postseason');
       // The set's other events (a group stage) are released too, as the QA load's root admin releases each, so the set plays to its end.

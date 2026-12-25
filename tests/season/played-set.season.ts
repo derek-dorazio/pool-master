@@ -9,12 +9,12 @@
  * a tiered, a budget and a random draw contest on its playoffs from its setups (`roster-journeys.ts`),
  * set up before play and settled by it; the NBA's run in `basketball-playoff-sets.season.ts`.
  */
-import { join } from 'node:path';
-import { getEventBracket, listEvents, listSportLeagues } from '@poolmaster/contract/sdk';
-import { loadedOffsetOf, playedThrough, readDocumentSet, sendDocumentSet, SendOutcome, WEEK_MS } from '@poolmaster/test-data-documents';
+import { getEventBracket, listEvents, releaseEvent } from '@poolmaster/contract/sdk';
 import { Sport } from '@poolmaster/shared/domain';
+import { dueMomentsOf, loadCommittedSet, playCommittedSet } from './committed-set';
+import { expectDefined } from '../support/expect-defined';
 import { must } from './harness';
-import { openFindings, SCHEDULE_AHEAD_MS } from './journey';
+import { openFindings } from './journey';
 import { ROSTER_CONTEST_TYPES, rosterJourneysOn } from './roster-journeys';
 import { SeasonRun } from './run';
 
@@ -23,9 +23,6 @@ const SETS: ReadonlyArray<readonly [string, Sport | null]> = [
   ['basketball-2026-nba-playoffs/nba', null],
   ['soccer-2025-mls/mls', Sport.SOCCER],
 ];
-
-/** What a document may answer once its set is played to the end: each is taken, or the same as one taken. */
-const TAKEN = new Set<string>([SendOutcome.LOADED, SendOutcome.UNCHANGED, SendOutcome.SUPERSEDED, SendOutcome.RELEASED]);
 
 let run: SeasonRun | undefined;
 
@@ -37,24 +34,17 @@ afterEach(async () => {
 test.each(SETS)('a loaded and released set played through its last document has every match of every event final, Game 1 of each series with the rest, with no finding left open (%s)', async (set, rosterSport) => {
   const started = await SeasonRun.start([], () => ({}));
   run = started;
-  const committed = readDocumentSet(join(__dirname, '..', '..', 'packages', 'test-data-documents', 'sets', ...set.split('/')));
-  await sendDocumentSet(committed, { client: started.admin, now: () => new Date(), firstStartAfterMs: SCHEDULE_AHEAD_MS, release: true });
+  const { committed, sportLeagueId, eventIds, eventIdOf } = await loadCommittedSet(started.admin, set);
+  for (const eventId of eventIds) await must(releaseEvent({ client: started.admin, path: { eventId } }), `Release ${set}'s event ${eventId}`);
 
-  const rosterLeague = (await must(listSportLeagues({ client: started.admin }), 'List the sport leagues')).sportLeagues.find((each) => each.urlSegment === committed.manifest.sportLeagueUrlSegment);
   // Roster contests run on the set's seated postseason, found by its id at the test data provider.
-  const seated = committed.seats[0]?.eventExternalId;
-  const rosterEvent = rosterLeague === undefined ? undefined : (await must(listEvents({ client: started.admin, query: { sportLeagueId: rosterLeague.id } }), 'List the events')).events.find((each) => each.providerMappings.some((mapping) => mapping.externalId === seated));
-  const rosters = rosterSport === null || rosterLeague === undefined || rosterEvent === undefined ? null : await rosterJourneysOn(started, rosterSport, rosterLeague.id, rosterEvent.id, set);
+  const rosters = rosterSport === null ? null : await rosterJourneysOn(started, rosterSport, sportLeagueId, eventIdOf(expectDefined(committed.seats.at(0), `${set}'s seated postseason`).eventExternalId), set);
 
-  const offset = await loadedOffsetOf(started.admin, committed);
-  const through = committed.documents.reduce((last, { dueAt }) => (dueAt !== null && dueAt > last ? dueAt : last), '');
-  const played = playedThrough(committed, { offset, steps: [{ through, startedAt: new Date() }] });
-  const rows = await sendDocumentSet(played, { client: started.admin, now: () => new Date(Date.parse(through) + offset.weeks * WEEK_MS), firstStartAfterMs: 0, release: true });
-  expect(rows.filter((row) => !TAKEN.has(row.outcome)).map((row) => `${row.file} ${row.kind} ${row.outcome} ${row.detail}`)).toEqual([]);
+  // One send of the whole set through its last due moment; `playCommittedSet` refuses a document
+  // the API did not take, and checks every event of the league is final and no finding of it open.
+  await playCommittedSet(started.admin, committed, dueMomentsOf(committed).slice(-1));
 
-  const { sportLeagues } = await must(listSportLeagues({ client: started.admin }), 'List the sport leagues');
-  const league = sportLeagues.find((each) => each.urlSegment === committed.manifest.sportLeagueUrlSegment);
-  const { events } = await must(listEvents({ client: started.admin, query: { sportLeagueId: league?.id ?? '' } }), 'List the events');
+  const { events } = await must(listEvents({ client: started.admin, query: { sportLeagueId } }), 'List the events');
   expect(events).toHaveLength(new Set(committed.documents.flatMap(({ document }) => (document.kind === 'EVENTS' ? document.events.map((event) => event.externalId) : []))).size);
   for (const event of events) {
     const { matches } = await must(getEventBracket({ client: started.admin, path: { eventId: event.id } }), `Read the matches of ${event.name}`);
