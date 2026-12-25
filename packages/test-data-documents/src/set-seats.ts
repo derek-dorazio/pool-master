@@ -42,7 +42,8 @@ export const EventSeatsSchema = z.object({
    * When the bracket was announced, in the set's own dates: each seat it writes takes it, moved
    * with the documents for test data. A game links to its match only if it kicks off after both
    * sides were set, so a set whose first round was played before it is loaded states it; left
-   * out, a seat takes the time of the write.
+   * out, a seat takes the time of the write. A test-data set leaves it out: it is moved with the
+   * set's dates, and moved past now the seat route refuses it (BRACKET_SEATS_SET_IN_FUTURE).
    */
   teamsSetAt: z.iso.datetime().optional(),
   /** Where each play-in match's winner goes: the main-round seat of a seed in a group. */
