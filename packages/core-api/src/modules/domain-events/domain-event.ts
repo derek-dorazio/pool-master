@@ -75,7 +75,7 @@ export const DomainEventType = {
   PARTICIPANT_PROVIDER_MAPPED: 'PARTICIPANT_PROVIDER_MAPPED',
   /**
    * Participants' names, or another of their own facts a board shows, were written with new values
-   * (#3910; `PARTICIPANT_FACTS_BOARDS_SHOW`): by a root admin's entry or edit, the participants
+   * (#3910; `SHOWN_ON_BOARDS`): by a root admin's entry or edit, the participants
    * sync, or a roster sync's rename. Said by each writer with its write, only for the participants
    * whose shown facts it changed: a ranking or status write says nothing.
    */

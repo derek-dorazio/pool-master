@@ -291,7 +291,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Reload a sport event\'s field from its provider',
-      description: 'Queues a provider sync of the field and returns at once; reload the field once the sync runs complete. 409 EVENT_NOT_LINKED for an event with no provider; 422 EVENT_SYNC_KIND_UNAVAILABLE for a postponed or cancelled event, which no field sync runs on (#2238), or a completed event past its league\'s correction window, whose Season facts a sync must not rewrite (#2357). Root admin only.',
+      description: 'Queues a provider sync of the field and returns at once; reload the field once the sync runs complete. 409 EVENT_NOT_LINKED when no provider can read the event\'s field: the league\'s field sync was turned off (`selectSyncProviders` with no provider league) while its events stay, or the provider the field sync reads holds no id for the event and its Season none to read it by (an event the provider league it was switched to did not match); 422 EVENT_SYNC_KIND_UNAVAILABLE for a postponed or cancelled event, which no field sync runs on (#2238), or a completed event past its league\'s correction window, whose Season facts a sync must not rewrite (#2357). Root admin only.',
       operationId: 'refreshEventParticipants',
       params: EVENT_PARAMS,
       response: { 202: schemaRef('ProviderManualSyncSubmissionResponse'), ...errors(401, 403, 404, 409, 422) },
