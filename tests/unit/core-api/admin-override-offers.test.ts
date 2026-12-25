@@ -165,6 +165,7 @@ function offersOver(overrides: AdminOverrideRecord[], state: {
       // A Season's stated schedule settles nothing either.
       [AdminOverrideFact.SEASON_SCHEDULE_STATE]: reading('schedule', SeasonScheduleState.COMPLETE, false),
       [AdminOverrideFact.SEASON_SLOT_START]: reading('slotStart', KICKOFF_AT, false),
+      [AdminOverrideFact.WEEK_POLL]: reading('weekPoll', [{ participantId: 'team-1', rank: 1 }], false),
       // Nor does a participant's own fact.
       [AdminOverrideFact.PARTICIPANT_NAME]: reading('name', { name: 'Pat Doe', firstName: 'Pat', lastName: 'Doe' }, false),
       [AdminOverrideFact.PARTICIPANT_NATIONALITY]: reading('nationality', 'USA', false),

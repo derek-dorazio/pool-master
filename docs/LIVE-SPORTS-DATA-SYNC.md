@@ -527,8 +527,13 @@ While a team in it maps no participant the whole poll is held, an `UNMAPPED_PART
 with reason `WEEK_POLL_WAITING` names the team, and the first run after the team is mapped writes
 it. A week still with no poll within a day of its first game (`isPollOverdue`) raises one
 `POLL_MISSING` WARNING on its event and Season slot; it resolves when the poll is written or the
-week stops waiting (started or cancelled), and a root admin may waive it (there is no root admin
-entry of a poll yet). Writing a poll, and raising `POLL_MISSING`, re-derives the week's tiebreaker
+week stops waiting (started or cancelled), and a root admin may waive it or enter the week's poll
+(#3898, `PUT /events/season-slots/:seasonSlotId/poll`, an AdminOverride `WEEK_POLL` FILL). An
+entered poll is held once written (`heldOnceFilled` on its policy row): the feed's poll for the
+week is still asked while it is scheduled; one that agrees closes the fill, and one that differs is
+never written and raises `FEED_DISAGREES_WITH_OVERRIDE`. Removing the fill clears the poll, so the
+week waits for the feed's again; it is offered only while no ranked contest on the week has locked
+or been entered. Writing a poll, and raising `POLL_MISSING`, re-derives the week's tiebreaker
 game in the same write (`EventDerivations.afterWrite`, `POLL_WRITTEN` and `POLL_MISSING`): from the
 ranked games once a poll is stored, from every game once it is overdue. A failed read raises
 nothing and is tried on the next run; a provider read never answers a failure as no poll.
