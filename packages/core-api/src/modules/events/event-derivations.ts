@@ -63,8 +63,8 @@ export const EventWrite = {
   /**
    * A result whose winner changed put a team on a later match's side (#3913): a first result's
    * winner or loser sent on, or a corrected result's replacing the one sent before. No write takes a
-   * stored result back off a later side (a correction after the next round leaves it), so this is the
-   * one direction there is.
+   * stored result back off a later side today (a correction after the next round leaves it); any
+   * write that changes a later side at all, emptying one included, reports this.
    */
   SIDES_CHANGED: 'SIDES_CHANGED',
   /** The event's own status may lag its slots: its automatic lifecycle was switched on, or it was released from draft. */
