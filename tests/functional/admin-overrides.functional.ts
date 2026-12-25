@@ -1,112 +1,104 @@
 import { AdminEntryReach } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideRemoval, AdminOverrideStatus, AdminOverrideSubject, ParticipantType, ProviderSyncFindingAction, SeasonScheduleState, SeasonSlotStatus, Sport, StartPrecision, ProviderCode } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideRemoval, AdminOverrideStatus, AdminOverrideSubject, ProviderSyncFindingAction, SeasonScheduleState, SeasonSlotStatus, Sport, StartPrecision } from '@poolmaster/shared/domain';
 import {
   acknowledgeAdminOverrideReplaced,
   enterGameKickoff,
   getAdminOverride,
+  getEventBracket,
   getSportLeagueSeasonScheduleState,
   listSeasonSlotStatusMoves,
   setSeasonSlotStatus,
   keepAdminOverride,
   listStandingAdminOverrides,
-  listUpcomingStarts,
   putBackAdminOverrideValue,
   removeAdminOverride,
   setSportLeagueSeasonScheduleState,
   updateEvent,
   updateEventParticipants,
 } from '@poolmaster/contract/sdk';
-import { linkedProviderEvent } from '../support/event-edition';
-import { participantLeagueIdForSport } from '../support/participant-league';
-import { sportLeagueRowDefaults } from '../support/league-profiles';
-import { createMatchRow } from '../support/match-rows';
-import { syncLeagueTo, syncMappingIdOf } from '../support/league-sync';
-import { sportPlay } from '../support/sport-play';
-import { sportRowKeys } from '../support/sport-rows';
-import { dateSyncedSlot, deleteTestSportLeagues, testSlotIdIn } from '../support/test-slots';
+import { testSlotIdIn } from '../support/test-slots';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
-import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
-import { deleteFieldRowsAndOverrides, deleteMatchesAndOverrides } from '../support/override-held-deletes';
+import { loadedGolfTournament } from './loaded-golf';
+import { expectDefined } from '../support/expect-defined';
+import { expectMatchesSchema } from '../support/expect-matches-schema';
+import { SportEventBracketResponseSchema } from '@poolmaster/shared/dto';
+import { deleteTestDataLeagues, headToHeadSeason, loadedEventId, testDataCalendar, testDataLeague } from '../support/test-data-league';
+import { unmappedSlotFor } from '../support/sync-slots';
+import { awaitLeagueJobsStopped, cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 
 // A root admin's override of a fact the feed also writes (#3281), through the SDK: a kickoff the
 // feed has not sent is filled with a note, Upcoming starts names the override, the override
 // says what removing it would do, and removing it does exactly that.
 
-const HOUR = 60 * 60 * 1000;
-const createdSportLeagueIds: string[] = [];
-const createdParticipantIds: string[] = [];
+// The loaded leagues, whose syncs a removed override queues: the clean-up waits for them, then
+// `deleteTestDataLeagues` takes them with their events, fields, games and overrides.
+const loadedSportLeagueIds: string[] = [];
 
 afterEach(async () => {
-  // Its events first: an event's slot holds on to the Season slot the league's cleanup deletes. Its
-  // matches and field rows go with their overrides, whose keys restrict a bare delete (#3499,
-  // #3500), and the golfers made for them go before it.
-  const ofLeagues = { sportEvent: { sportLeagueId: { in: createdSportLeagueIds } } };
-  await deleteMatchesAndOverrides(getFunctionalPrisma(), ofLeagues);
-  await getFunctionalPrisma().sportEventRound.deleteMany({ where: ofLeagues });
-  await deleteFieldRowsAndOverrides(getFunctionalPrisma(), ofLeagues);
-  await getFunctionalPrisma().participant.deleteMany({ where: { id: { in: createdParticipantIds.splice(0) } } });
-  // An event's own overrides restrict its delete too (#3285).
-  await getFunctionalPrisma().adminOverride.deleteMany({ where: ofLeagues });
-  await getFunctionalPrisma().sportEvent.deleteMany({ where: { sportLeagueId: { in: createdSportLeagueIds } } });
-  await deleteTestSportLeagues(getFunctionalPrisma(), createdSportLeagueIds.splice(0));
   await cleanupFunctionalData();
+  await awaitLeagueJobsStopped(loadedSportLeagueIds.splice(0));
+  await deleteTestDataLeagues(getFunctionalPrisma());
 });
 
 afterAll(async () => {
   await disconnectFunctionalPrisma();
 });
 
-/** A synced league's Game in a slot starting in two hours, whose kickoff the feed has not sent. */
+/**
+ * A loaded league's Game tomorrow, whose kickoff the feed has not sent: its documents state only its
+ * day (#3291). Its kickoff to fill is that day's 18:00, inside Upcoming starts' two days.
+ */
 async function gameWithNoKickoff() {
   const database = getFunctionalPrisma();
-  const startsAt = new Date(Date.now() + 2 * HOUR);
-  const sport = await database.sport.upsert({ where: { sport: Sport.FOOTBALL }, create: { sport: Sport.FOOTBALL, ...sportRowKeys(Sport.FOOTBALL) }, update: {} });
-  const league = await database.sportLeague.create({
-    data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(database)), ...sportPlay(sport.sport), sportId: sport.id, name: `FAPI Override League ${randomUUID().slice(0, 8)}`, isActive: true },
-  });
-  createdSportLeagueIds.push(league.id);
-  await syncLeagueTo(database, league.id, 'nfl');
-  const event = await linkedProviderEvent(database, { providerCode: ProviderCode.BALLDONTLIE, externalId: `override-${randomUUID()}`, name: 'Override Week', startDate: startsAt, sportLeagueId: league.id });
-  const slot = await database.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true, sportLeagueSeasonCompetitionSlotId: true } });
-  await dateSyncedSlot(database, slot.sportLeagueSeasonCompetitionSlotId, { startsAt, endsAt: new Date(startsAt.getTime() + 4 * HOUR) });
-  const round = await database.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id, roundNumber: 1 }, select: { id: true } });
-  const match = await createMatchRow(database, { sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: slot.id, matchNumber: 1, teams: [null, null], isNeutralSite: false, scheduledDate: null });
-  const game = await database.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id, gameNumber: 1 }, select: { id: true } });
-  return { eventId: event.id, gameId: game.id, kickoff: new Date(startsAt.getTime() + HOUR / 2) };
+  const loader = await buildRegisteredUser({ displayName: 'Override Loader' });
+  await promoteToRootAdmin(loader);
+  const run = randomUUID().slice(0, 8);
+  const league = await testDataLeague(database, { sport: Sport.FOOTBALL, name: `FAPI Override League ${run}` });
+  loadedSportLeagueIds.push(league.sportLeagueId);
+  const { key: slotKey } = await unmappedSlotFor(database, { sportLeagueId: league.sportLeagueId, seasonIds: [league.seasonId] });
+  const calendar = testDataCalendar(1);
+  const teams = ['Owls', 'Hawks'].map((team) => ({ externalId: team, name: `${team} ${run}` }));
+  const week = {
+    externalId: 'override-week',
+    name: 'Override Week',
+    slotKeys: [slotKey],
+    startDay: calendar.day(0),
+    endDay: calendar.day(0),
+    field: teams.map((team, index) => ({ externalId: team.externalId, ranking: index + 1 })),
+    matches: [{ slotKey, games: [{ externalId: 'override-game', gameNumber: 1, start: { day: calendar.day(0) }, homeTeam: 'Owls', awayTeam: 'Hawks' }] }],
+  };
+  await headToHeadSeason(league, calendar, { teams, events: [week] }).load(loader.client);
+  const eventId = await loadedEventId(loader.client, league, week.externalId);
+  const game = await database.sportEventRoundMatchGame.findFirstOrThrow({ where: { match: { sportEventId: eventId } }, select: { id: true } });
+  return { eventId, gameId: game.id, kickoff: calendar.moved(calendar.at(0, 18)) };
 }
 
-/** A synced PGA TOUR league's event with one golfer on its field, whose odds the feed has not sent. */
+/** A loaded tour's event with one golfer on its field, whose odds the feed has not sent (#3291). */
 async function golferWithNoOdds() {
-  const database = getFunctionalPrisma();
-  const sport = await database.sport.upsert({ where: { sport: Sport.GOLF }, create: { sport: Sport.GOLF, ...sportRowKeys(Sport.GOLF) }, update: {} });
-  const league = await database.sportLeague.create({
-    data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(database)), ...sportPlay(sport.sport), sportId: sport.id, name: `FAPI Field Override Tour ${randomUUID().slice(0, 8)}`, isActive: true },
-  });
-  createdSportLeagueIds.push(league.id);
-  await syncLeagueTo(database, league.id, 'pga');
-  const event = await linkedProviderEvent(database, { providerCode: ProviderCode.BALLDONTLIE, externalId: `field-override-${randomUUID()}`, name: 'Override Open', startDate: new Date(Date.now() + 48 * HOUR), sportLeagueId: league.id });
-  const golfer = await database.participant.create({ data: { sportLeagueId: await participantLeagueIdForSport(database, Sport.GOLF), participantType: ParticipantType.INDIVIDUAL, name: 'Override Golfer' }, select: { id: true } });
-  createdParticipantIds.push(golfer.id);
-  const row = await database.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: golfer.id, ranking: 1 }, select: { id: true } });
-  return { eventId: event.id, rowId: row.id };
+  const tournament = await loadedGolfTournament({ eventName: 'Override Open', golferNames: [`Override Golfer ${randomUUID().slice(0, 8)}`] });
+  loadedSportLeagueIds.push(tournament.sportLeagueId);
+  return { eventId: tournament.sportEventId, rowId: expectDefined(tournament.participants[0]).sportEventParticipantId };
 }
 
 describe('SDK Functional: a root admin\'s override of a fed value', () => {
-  it('fills a kickoff the feed has not sent with a note, reads the override Upcoming starts names with what removing it would do, and removing it clears the kickoff and answers that same consequence', async () => {
+  // Upcoming starts naming the override is held by tests/integration/core-api/upcoming-starts.integration.ts:
+  // a loaded game is a test event's, which Upcoming starts leaves out by design (`REAL_EVENT`), and
+  // a vendor's game reaches a functional run only as rows written by hand (#3291).
+  it('fills a kickoff the feed has not sent with a note, lists the override standing with what removing it would do, and removing it clears the kickoff and answers that same consequence', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Override Root Admin' });
     await promoteToRootAdmin(admin);
     const { eventId, gameId, kickoff } = await gameWithNoKickoff();
 
     await enterGameKickoff({ client: admin.client, path: { eventId, gameId }, body: { kickoff: kickoff.toISOString(), note: 'The league published it.' } });
-    const starts = await listUpcomingStarts({ client: admin.client });
-    const row = starts.data.slots.flatMap((slot) => slot.games).find((game) => game.id === gameId);
-    const overrideId = row?.kickoffOverrideId ?? '';
+    const standing = (await listStandingAdminOverrides({ client: admin.client })).data.rows.flatMap((row) => row.standingOverrides).find(({ where }) => where.subject === AdminOverrideSubject.GAME && where.gameId === gameId);
+    const overrideId = standing?.id ?? '';
+    const filled = expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: admin.client, path: { eventId } })).data).matches.flatMap((match) => match.games).find((game) => game.id === gameId);
     const read = (await getAdminOverride({ client: admin.client, path: { overrideId } })).data.adminOverride;
     const removed = (await removeAdminOverride({ client: admin.client, path: { overrideId } })).data;
     const after = (await getAdminOverride({ client: admin.client, path: { overrideId } })).data.adminOverride;
 
-    expect(row).toMatchObject({ kickoff: kickoff.toISOString(), kickoffOverrideId: read.id });
+    expect(filled?.scheduledDate).toBe(kickoff.toISOString());
     expect(read).toMatchObject({
       id: overrideId,
       fact: AdminOverrideFact.GAME_KICKOFF,
@@ -207,12 +199,6 @@ describe('SDK Functional: a root admin\'s override of a fed value', () => {
     await promoteToRootAdmin(admin);
     const member = await buildRegisteredUser({ displayName: 'Override Member' });
     const { eventId } = await golferWithNoOdds();
-    // The event's Season has the provider's id for it, so its events sync can run.
-    const database = getFunctionalPrisma();
-    const { sportLeagueId, sportLeagueSeasonId } = await database.sportEvent.findUniqueOrThrow({ where: { id: eventId }, select: { sportLeagueId: true, sportLeagueSeasonId: true } });
-    const sportLeagueProviderMappingId = await syncMappingIdOf(database, sportLeagueId);
-    if (sportLeagueProviderMappingId === null) throw new Error('fixture: the league has no events provider');
-    await database.sportLeagueSeasonProviderMapping.create({ data: { sportLeagueId, sportLeagueSeasonId, sportLeagueProviderMappingId, providerSeasonId: 'fapi-season' } });
     const note = 'The tour renamed it this week.';
 
     const forbidden = await updateEvent({ throwOnError: false, client: member.client, path: { eventId }, body: { name: 'Renamed By Anyone', note } });
