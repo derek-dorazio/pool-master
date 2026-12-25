@@ -31,8 +31,10 @@ afterAll(async () => {
 });
 beforeEach(() => cleanupTestData());
 
-const YEAR = 2026;
-const KICKOFF = new Date('2027-01-09T18:00:00.000Z');
+// The playoff kicks off a month from the run, so its slots are still ahead whatever the date, in
+// the Season of the run's year.
+const KICKOFF = new Date(Math.floor((Date.now() + 30 * 24 * 60 * 60 * 1000) / 3_600_000) * 3_600_000);
+const YEAR = new Date().getUTCFullYear();
 
 /**
  * A released football playoff of a league with the CLUTCH_CARD_STARS player profile: a semifinal

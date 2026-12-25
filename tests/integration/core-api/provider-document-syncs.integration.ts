@@ -422,8 +422,11 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     const league = await syncedLeague(providerLeague.code, ProviderCode.POOLMASTER);
     const [synced] = await syncSlotsFor(prisma, { sportLeagueId: league.sportLeagueId, sportLeagueProviderMappingId: league.sportLeagueProviderMappingId, place: vendor('late-open'), seasonIds: [league.sportLeagueSeasonId] });
     const { sportLeagueCompetitionSlotId: slotDefinitionId } = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: expectDefined(synced, 'the synced slot') }, select: { sportLeagueCompetitionSlotId: true } });
-    // Past the Season: its span holds a month from today (`seasonHolds`).
-    const [startsAt, endsAt] = [new Date(Date.now() + 40 * DAY), new Date(Date.now() + 43 * DAY)];
+    // Past the Season's own end, whatever today's date: a Season named for a year runs to that
+    // year's end at least (`seasonHolds` only stretches it to a month out), so a date a set number
+    // of days from today is past it only in late December.
+    const season = await prisma.sportLeagueSeason.findUniqueOrThrow({ where: { id: league.sportLeagueSeasonId }, select: { endsAt: true } });
+    const [startsAt, endsAt] = [new Date(season.endsAt.getTime() + 10 * DAY), new Date(season.endsAt.getTime() + 13 * DAY)];
     const made = await post(`/api/v1/sport-leagues/${league.sportLeagueId}/test-slots`, { slotDefinitionId, label: 'Late test open', start: { at: startsAt.toISOString(), precision: 'DATE_TIME' }, end: { at: endsAt.toISOString(), precision: 'DATE_TIME' } }, admin.headers);
     expect(made.statusCode).toBe(201);
     const testSlot = made.json<{ slot: { id: string } }>().slot.id;

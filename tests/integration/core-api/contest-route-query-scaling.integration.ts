@@ -497,7 +497,7 @@ const RULES_OF: Record<PredictionType, ContestRules> = {
 async function seedPredictionContest(contestType: PredictionType, { entries, weeks, games = 3 }: { entries: number; weeks: number; games?: number }) {
   const prisma = getPrisma();
   const seeded = await seedLeagueWithTeams(entries);
-  const season = [];
+  const season: Awaited<ReturnType<typeof seedFootballWeek>>[] = [];
   for (let index = 0; index < weeks; index += 1) {
     const live = index === weeks - 1;
     season.push(await seedFootballWeek({
@@ -505,6 +505,8 @@ async function seedPredictionContest(contestType: PredictionType, { entries, wee
       startDate: new Date(Date.now() - (live ? 3 * HOUR : 7 * (weeks - index) * DAY)),
       status: live ? SportEventStatus.IN_PROGRESS : SportEventStatus.COMPLETED,
       played: live ? 1 : games,
+      // Every week is in the first week's Season, as a season contest's weeks are, across New Year too.
+      sportLeagueSeasonId: season[0]?.event.sportLeagueSeasonId,
     }));
   }
   const contest = await prisma.contest.create({

@@ -62,7 +62,10 @@ interface EventOptions {
   status?: SportEventStatus;
   /** Its series in a golf sports league of its own instead of the shared fixture tour, so a read per sports league scales too. */
   ownSportLeague?: boolean;
-  /** The Season it is in: its start's year by default. A contest's events share one Season (#2014). */
+  /**
+   * The Season it is in: the run's year by default, whatever `startsInDays` gives, so the events a
+   * test dates from today stay in one Season across New Year as a contest's events must (#2014).
+   */
   championshipYear?: number;
   /** On the PGA TOUR, whose seeded templates a contest is created from through the API. */
   onPgaTour?: boolean;
@@ -81,7 +84,7 @@ export async function seedEventWithField(golfers: number, { startsInDays = 30, s
   const tour = ownSportLeague
     ? await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Scaling Tour ${suffix}` } })
     : undefined;
-  const edition = await freshEventEdition(prisma, { championshipYear: championshipYear ?? startDate.getUTCFullYear(), sportLeagueId: tour?.id, onPgaTour });
+  const edition = await freshEventEdition(prisma, { championshipYear: championshipYear ?? new Date().getUTCFullYear(), sportLeagueId: tour?.id, onPgaTour });
   // The field's golfers belong to the event's sport league (#1853).
   const { sportLeagueId } = edition;
   const event = await createSlottedEvent(prisma, {
