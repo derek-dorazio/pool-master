@@ -701,6 +701,26 @@ describe('PrismaContestEntryRoundMatchPredictionRepository — several entries a
     ]);
   });
 
+  it('reads a contest\'s voided picks entry by entry in id order, each by game id, whatever order they were saved and voided in', async () => {
+    const week1 = await createWeek('Week 1', AT);
+    const { contest, entry: first } = await createPickEmEntry([week1.event.id]);
+    const second = await secondEntry(contest, 'Second');
+    const games = [week1.game(1), week1.game(2)];
+    // Saved highest id first, games last id first, so only the read's own order sorts them.
+    for (const entry of [first, second].sort((a, b) => (a.id < b.id ? 1 : -1))) {
+      await writePicks(repos().predictions, {
+        contestEntryId: entry.id, sportEventId: week1.event.id, clearedMatchIds: [], slotStatus: null, at: AT,
+        saves: [...games].sort((a, b) => (a.id < b.id ? 1 : -1)).map(homePick),
+      });
+    }
+    await repos().predictions.voidOnMatches(games.map((game) => ({ sportEventRoundMatchId: game.id, reason: PredictionVoidReason.GAME_POSTPONED })), [contest.id], AT, () => []);
+
+    const voided = await repos().predictions.findVoidedOnMatches(games.map((game) => game.id), contest.id);
+
+    const expected = [first.id, second.id].sort().flatMap((contestEntryId) => games.map((game) => game.id).sort().map((sportEventRoundMatchId) => ({ contestId: contest.id, contestEntryId, sportEventRoundMatchId })));
+    expect(voided).toEqual(expected);
+  });
+
   it('reads several entries\' picks across the asked-about events, each with its event and its team, leaving out other entries and events (#719)', async () => {
     const week1 = await createWeek('Week 1', AT);
     const week2 = await createWeek('Week 2', LATER);
