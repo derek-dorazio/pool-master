@@ -566,9 +566,9 @@ describe('Golf round scores — a root admin\'s round on a synced event (#3284)'
 
     expect(entered.statusCode).toBe(200);
     const { entry } = zGolfRoundEntryResponse.parse(entered.json());
-    expect(entry?.automaticResettle).toEqual({ seasonSlotId, resettles: { contests: 0, leagues: 0 }, standsYearClosed: { contests: 0, leagues: 0 } });
+    expect(entry.automaticResettle).toEqual({ seasonSlotId, resettles: { contests: 0, leagues: 0 }, standsYearClosed: { contests: 0, leagues: 0 } });
     const queued = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { runAt: true } });
-    expect(queued.map(({ runAt }) => runAt.toISOString())).toEqual(entry?.resettleQueued === null || entry?.resettleQueued === undefined ? [] : [entry.resettleQueued.dueAt]);
+    expect(queued.map(({ runAt }) => runAt.toISOString())).toEqual(entry.resettleQueued === null ? [] : [entry.resettleQueued.dueAt]);
   });
 
   /** A synced event where the root admin entered a round for each of two golfers, each held by its override. */
