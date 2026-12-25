@@ -6,7 +6,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
-import { LeaguePhase, MatchFormat, PeriodUnit, SeriesFormat, SlotKind, SlotPairing, SlotProviderMatchType, Sport, ProviderSeasonType } from '@poolmaster/shared/domain';
+import { CompetitionFieldSource, EventGrouping, LeaguePhase, MatchFormat, PeriodUnit, SeriesFormat, SlotKind, SlotPairing, SlotProviderMatchType, Sport, ProviderSeasonType } from '@poolmaster/shared/domain';
 import { SportLeagueStructureResponseSchema } from '@poolmaster/shared/dto';
 import { cleanupTestData, createTestUser, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -77,6 +77,20 @@ describe('the seeded phase and slot definitions', () => {
       [SlotKind.FINAL, 'Super Bowl', SlotPairing.RESEEDED, { seasonType: ProviderSeasonType.POSTSEASON, place: 5 }], // the provider's own week for the Super Bowl, after its gap week (#2005)
     ]);
     expect(postseason.slots.at(-1)).toEqual(expect.objectContaining({ awardsTrophy: true, squaresEligible: true }));
+  });
+
+  it('send each competition\'s event grouping and field source: the NFL\'s weeks one event each and its postseason one event fielded by the feed, the College Football Playoff one event fielded by its seats', async () => {
+    const ncaamf = await getPrisma().sportLeague.findFirstOrThrow({ where: { urlSegment: 'ncaamf' }, select: { id: true } });
+
+    const shapes = async (sportLeagueId: string) => new Map(SportLeagueStructureResponseSchema.parse((await get(`/api/v1/sport-leagues/${sportLeagueId}/structure`)).json()).phases
+      .flatMap((phase) => phase.competitions.map((competition) => [competition.code, [competition.eventGrouping, competition.fieldSource]] as const)));
+    const [nfl, college] = await Promise.all([shapes(NFL_ID), shapes(ncaamf.id)]);
+
+    expect([nfl.get('REGULAR'), nfl.get('POSTSEASON'), college.get('CFP')]).toEqual([
+      [EventGrouping.EVENT_PER_SLOT, CompetitionFieldSource.FEED],
+      [EventGrouping.ONE_EVENT, CompetitionFieldSource.FEED],
+      [EventGrouping.ONE_EVENT, CompetitionFieldSource.SEATS],
+    ]);
   });
 
   it('seed the NBA\'s best-of-seven rounds as series a squares pool cannot be played on, and its weeks matched by calendar week', async () => {

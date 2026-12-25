@@ -40,11 +40,11 @@ describe('league structure rows', () => {
       matchFormat: 'HEAD_TO_HEAD', canEndTied: false, periodUnit: 'QUARTER', periodCount: 4, providerMappings: [],
     };
     const phases: SportLeaguePhaseDefinitionDto[] = [
-      { id: 'a', phase: 'REGULAR', isSynced: true, competitions: [{ id: 'ca', code: 'REGULAR', orderIndex: 1, conferenceId: null, slots: [] }] },
+      { id: 'a', phase: 'REGULAR', isSynced: true, competitions: [{ id: 'ca', code: 'REGULAR', orderIndex: 1, conferenceId: null, eventGrouping: 'EVENT_PER_SLOT', fieldSource: 'FEED', slots: [] }] },
       {
         id: 'b', phase: 'POSTSEASON', isSynced: true, competitions: [
-          { id: 'cb', code: 'BOWLS', orderIndex: 1, conferenceId: null, slots: [{ ...final, id: 'bowl', key: 'BOWL' }] },
-          { id: 'cc', code: 'CFP', orderIndex: 2, conferenceId: null, slots: [final] },
+          { id: 'cb', code: 'BOWLS', orderIndex: 1, conferenceId: null, eventGrouping: 'ONE_EVENT', fieldSource: 'FEED', slots: [{ ...final, id: 'bowl', key: 'BOWL' }] },
+          { id: 'cc', code: 'CFP', orderIndex: 2, conferenceId: null, eventGrouping: 'ONE_EVENT', fieldSource: 'SEATS', slots: [final] },
         ],
       },
     ];

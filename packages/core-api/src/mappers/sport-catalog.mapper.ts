@@ -358,6 +358,8 @@ export function mapSportLeagueStructureToDto(structure: SportLeagueStructure): S
         code: competition.code,
         orderIndex: competition.orderIndex,
         conferenceId: competition.conferenceId,
+        eventGrouping: competition.eventGrouping,
+        fieldSource: competition.fieldSource,
         slots: competition.slots.map((slot) => ({
           id: slot.id,
           key: slot.key,

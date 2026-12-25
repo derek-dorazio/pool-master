@@ -586,6 +586,23 @@ each test type says how to write it.
 | Browser | `@smoke` deploy gate (§6 *Browser E2E Tests*) | The deployed stack boots and a root admin can sign in | Any product behaviour; it writes no data | changes deployment, boot or sign-in | after a QA deploy |
 | Any | Failing-first defect test (§3 *Defect Verification Protocol*) | The defect fails on the old code and passes on the fix, in the row where the defect lived | Anything beyond the defect | fixes a defect | with that row |
 
+**Season coverage is by situation, not by league.** The season suite has a row for every way a
+contest plays, not for every league or setup (#3864), and three checks hold it. Every committed
+test data set loads on a fresh site (`every-set.season.ts`). Every switched-on league's set is
+played to its end by a row that declares it in `rows.ts`: `playCommittedSet` checks at the end that
+every event of the league is final and no finding of it is open but the one kind the declaration
+names with its reason. And every situation and variant of a switched-on league's active setups has
+a contest played (`coverage.season.ts`). `tests/season/situations.ts` lists the facts play forks
+on, one line per fact naming what forks on it: the league's sport, scoring family and participant
+type, the setup's type, coverage and slot shapes (its situation), and its rules and scoring settings (its
+variant). No league or provider is a fact, and the sport is in the situation only. What a row plays is what `rows.ts` declares for its
+file, and the harness holds the row to it: a contest made from a setup, or a set played to its
+end, that the file does not declare fails there, and anything declared that the file never played
+fails after it. A setup or set no row can play yet is held only by an open ticket in `rows.ts`'s
+pending lists. So a change that adds a fact the app forks on adds its line, and a change that adds
+a setup with a new situation or variant, or a switched-on league's set, adds the row that plays it,
+in the same PR.
+
 **The unit/repository boundary.** A unit test replaces a repository with a double typed by its
 port (§1B *Test doubles are typed by the contract they stand in for*), so the domain types are
 the same objects the real repository returns. The double answers what the test scripts; it is
