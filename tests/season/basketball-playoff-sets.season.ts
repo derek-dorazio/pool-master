@@ -2,21 +2,17 @@
  * Basketball's own postseason set-ups against played data (test code, #3290 slice H, #3291): the
  * committed NBA and WNBA playoff sets are sent to one fresh site as the QA load sends them, each
  * onto its own league, and played to their last documents. The NBA's play-in winners take the 7
- * and 8 seeds and a tiered contest scores by series won; the WNBA plays three rounds. Every
+ * and 8 seeds and its roster contests settle by the same play; the WNBA plays three rounds. Every
  * league's reference rows (rounds, seats, play-in links, tiers, setups) are the migrations' own.
  */
-import {
-  getContest, getContestLeaderboard, getEvent, getEventBracket, listContestConfigTemplates, listEventParticipants, listEventRounds, releaseEvent,
-  selectContestPick, submitContestEntry,
-} from '@poolmaster/contract/sdk';
-import { ContestFormat, ContestStatus, ContestType, Sport } from '@poolmaster/shared/domain';
+import { getEvent, getEventBracket, listEventParticipants, listEventRounds, releaseEvent } from '@poolmaster/contract/sdk';
+import { Sport } from '@poolmaster/shared/domain';
 import { sendDocumentSet, SendOutcome, type DocumentSet } from '@poolmaster/test-data-documents';
 import { loadCommittedSet, loadedBoxScoreLines, openFindingsLeft, playCommittedSet, statedBoxScoreLines } from './committed-set';
 import { must } from './harness';
-import { contestFromSetup, enter, entrySlotOf, SCHEDULE_AHEAD_MS, seasonCast } from './journey';
+import { SCHEDULE_AHEAD_MS } from './journey';
 import { ROSTER_CONTEST_TYPES, rosterJourneysOn, type RosterJourneys } from './roster-journeys';
 import { SeasonRun } from './run';
-import { scoreOfText } from '../support/score-text';
 
 const LIMIT_MS = 20 * 60 * 1000;
 
@@ -57,7 +53,7 @@ async function loadedAgain(committed: DocumentSet): Promise<string[]> {
   return rows.filter((row) => row.outcome === SendOutcome.LOADED).map((row) => row.file);
 }
 
-test('loads the played NBA playoffs with the play-in winners seeded 7 and 8, then scores and settles an entry from the NBA\'s default tiered template by series won', async () => {
+test('loads the played NBA playoffs with the play-in winners seeded 7 and 8, its Finals four Games to one, and settles its roster contests by the same play', async () => {
   const a = started().admin;
   const { committed, sportLeagueId, eventId } = await loadedPlayoffs('basketball-2026-nba-playoffs/nba');
   expect((await must(listEventRounds({ client: a, path: { eventId } }), 'Read the rounds')).rounds.map((round) => round.slot.slotKind)).toEqual(['ROUND_OF_16', 'QUARTERFINAL', 'SEMIFINAL', 'FINAL']);
@@ -66,33 +62,6 @@ test('loads the played NBA playoffs with the play-in winners seeded 7 and 8, the
   expect([event.status, event.roundCount]).toEqual(['SCHEDULED', 4]);
   // Sending the same set again, with nothing new due, loads nothing.
   expect(await loadedAgain(committed)).toEqual([]);
-
-  // --- A contest from the NBA's default template ----------------------------------------------
-  const north = (await seasonCast(started(), 'nba-set')).at(0);
-  const commissioner = north?.commissioner;
-  const member = north?.members.at(1);
-  if (north === undefined || commissioner === undefined || member === undefined) throw new Error('The cast has no league with a member');
-  const templates = (await must(listContestConfigTemplates({ client: commissioner.client, query: { sportLeagueId } }), 'List the NBA\'s setups')).templates
-    .filter((template) => template.contestFormat === ContestFormat.ROSTER);
-  const tiered = templates.find((template) => template.isDefault && template.contestType === ContestType.TIERED);
-  expect(tiered?.templateKey).toBe('nba-tiered-pick-3');
-  const contest = await contestFromSetup(commissioner.client, north.leagueId, sportLeagueId, 'nba-tiered-pick-3', [eventId], 'Playoff Pool');
-  expect(contest.status).toBe(ContestStatus.OPEN);
-  const contestId = contest.id;
-
-  // One team from each tier by seed (#2164): the 1 and 2 seeds, the 3 to 5 seeds, and the rest.
-  const seeded = (await must(listEventParticipants({ client: a, path: { eventId } }), 'Read the field')).participants;
-  const rowOf = (team: string) => {
-    const row = seeded.find((each) => each.participant.name === team);
-    if (row === undefined) throw new Error(`${team} is not in the field`);
-    return row.id;
-  };
-  const lineup = ['San Antonio Spurs', 'New York Knicks', 'Minnesota Timberwolves'];
-  const entryId = await enter(member, contestId);
-  for (const team of lineup) {
-    expect((await selectContestPick({ throwOnError: false, client: member.client, path: { contestId, entryId, sportEventParticipantId: rowOf(team) } })).response?.status).toBe(200);
-  }
-  expect((await submitContestEntry({ throwOnError: false, client: member.client, path: { contestId, entryId, contestSeasonSlotId: await entrySlotOf(member.client, contestId) } })).response?.status).toBe(200);
 
   // A tiered, a budget and a random draw contest from the NBA's setups, settled by the same play.
   nbaRosters = await rosterJourneysOn(started(), Sport.BASKETBALL, sportLeagueId, eventId, 'NBA playoffs');
@@ -108,19 +77,6 @@ test('loads the played NBA playoffs with the play-in winners seeded 7 and 8, the
   const final = (await must(getEventBracket({ client: a, path: { eventId } }), 'Read the bracket')).matches.find((match) => match.roundNumber === 4);
   // The set gives each Game of the series, so the Finals score is the Games won: the Knicks win four of five.
   expect(final?.sides.map((side) => [nameOf(side.sportEventParticipantId), side.outcome, side.score]).sort()).toEqual([['New York Knicks', 'WON', 4], ['San Antonio Spurs', 'LOST', 1]]);
-
-  const board = await must(getContestLeaderboard({ client: member.client, path: { contestId } }), 'Read the leaderboard');
-  const points = Object.fromEntries(board.entries.flatMap((entry) => entry.picks)
-    .map((pick): [string, number | null | undefined] => [nameOf(pick.sportEventParticipantId) ?? '', pick.knockout?.points]));
-  // The Knicks win every series, 1 + 2 + 4 + 8; the Spurs lose the Finals, 1 + 2 + 4; the
-  // Timberwolves lose the conference semifinals, 1.
-  expect(points).toEqual({
-    'San Antonio Spurs': 7,
-    'New York Knicks': 15,
-    'Minnesota Timberwolves': 1,
-  });
-  expect(board.entries.map((entry) => [scoreOfText(entry.totalScoreText), entry.displayPosition])).toEqual([[23, '1']]);
-  expect((await must(getContest({ client: member.client, path: { contestId } }), 'Read the contest')).contest.status).toBe(ContestStatus.COMPLETED);
 }, LIMIT_MS);
 
 test('loads the played WNBA playoffs as three rounds named by the WNBA, Golden State beating Atlanta four Games to three in the Finals', async () => {

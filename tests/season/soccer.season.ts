@@ -89,7 +89,10 @@ test('a synced soccer season\'s matchweek pick\'em and survivor are set up in tw
   // the last matchweek's, which is drawn; the sync reads it.
   await kickOffNow(run, league, released.map((event) => event.id), (to) => world.bringForward(world.matches, to));
   const drawn = world.matches.at(-1);
-  for (const match of world.matches) world.finish(match, ...(match === drawn ? [1, 1] as const : [2, 1] as const));
+  for (const match of world.matches) {
+    if (match === drawn) world.finish(match, 1, 1);
+    else world.finish(match, 2, 1);
+  }
   await syncScores(run, released.map((event) => event.id));
   // Every matchweek has now kicked off and the feed never states the schedule complete, so the
   // findings check's next run asks the root admin whether it is (#2644, #3723). The row waits until that
