@@ -7,11 +7,13 @@ export interface HandEntryState {
 }
 
 /**
- * Whether the event is a test event no provider feeds by any of the kinds: read by who names an
- * event (`eventNameSourceOf`) and who starts a test slot (`isSlotDatedByHand`). A root admin's hand
- * entry does not ask it: every entry is the admin's override, on a test event as on any (#3870).
+ * Whether a root admin owns the facts the kinds would feed: the event was made by hand (a test
+ * event) and no provider feeds it by any of them, so no feed can ever state them. Read by who names
+ * an event (`eventNameSourceOf`, whose ADMIN answer makes its name, venue and location the admin's
+ * own) and who starts a test slot (`isSlotDatedByHand`). Once a provider feeds the event by one of
+ * the kinds, the facts are fed, and an admin's entry of them is an override as on any event (#3870).
  */
-export function unfedOnTestEvent(state: HandEntryState, kinds: readonly ProviderSyncKind[]): boolean {
+export function ownedByAdmin(state: HandEntryState, kinds: readonly ProviderSyncKind[]): boolean {
   return state.testEvent && !kinds.some((kind) => state.fedKinds.includes(kind));
 }
 

@@ -559,7 +559,8 @@
     "EVENT_FIELD_CACHE_TTL_MS": "epic #3089: #3688: the event field cache has no TTL; it is kept at its versions (VersionedReadCache)",
     "handEntryNeedsNote": "epic #3280: #3870: a root admin's hand entry is the admin's override on every event (admin-entry-source.ts handFactSourceOf)",
     "takesHandTestData": "epic #3280: #3870: a root admin's hand entry is the admin's override on every event (admin-entry-source.ts handFactSourceOf)",
-    "GAME_KICKOFF_TEST_EVENT": "epic #3280: #3870: a root admin's hand entry is the admin's override on every event (admin-entry-source.ts handFactSourceOf)"
+    "GAME_KICKOFF_TEST_EVENT": "epic #3280: #3870: a root admin's hand entry is the admin's override on every event (admin-entry-source.ts handFactSourceOf)",
+    "unfedOnTestEvent": "epic #3280: #3870: who owns an event's unfed facts is hand-entry.ts ownedByAdmin"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1119,5 +1120,6 @@
   "EVENT_FIELD_CACHE_TTL_MS": 0,
   "handEntryNeedsNote": 0,
   "takesHandTestData": 0,
-  "GAME_KICKOFF_TEST_EVENT": 0
+  "GAME_KICKOFF_TEST_EVENT": 0,
+  "unfedOnTestEvent": 0
 }
