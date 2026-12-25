@@ -80,3 +80,13 @@ export function expectDeclaredSetupsCreated(): void {
   const missing = declared(file).filter((setup) => !created.some((each) => sameSetup(each, setup)));
   expect({ file, declaredButNotCreated: missing }).toEqual({ file, declaredButNotCreated: [] });
 }
+
+/** The committed sets this file's rows played to their last due moment, by folder under `sets`. */
+const playedSets: string[] = [];
+
+/** A committed set the row played through its last due moment. */
+export function notePlayedToEnd(folder: string): void {
+  const file = rowFile();
+  if (process.env['LEARN_SETUPS'] || process.env['CI']) process.stdout.write(`DECLARE-SET ${file} ${folder}\n`);
+  if (!playedSets.includes(folder)) playedSets.push(folder);
+}

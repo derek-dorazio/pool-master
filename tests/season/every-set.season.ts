@@ -3,18 +3,12 @@
  * `packages/test-data-documents/sets` is sent as it is by the sender, on a freshly migrated
  * database with no other setup, as the QA load sends it. A set stating something its league does
  * not offer (a sync kind, seats no definition has), or a sender step a league's setup refuses,
- * stops the row naming the set. No finding is left open. Then every switched-on league's sets play
- * to their end on that site (#3864): each set sent as played through its last due moment, after
- * which every event of every switched-on league is final and still no finding is open. What a
- * set's documents do along the way (seeds, picks, standings) is each sport's own row's.
+ * stops the row naming the set. No finding is left open. What a set's documents then do is each
+ * sport's own row's.
  */
 import { readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { SportEventStatus } from '@poolmaster/contract';
 import { readDocumentSet, sendDocumentSet, SendOutcome } from '@poolmaster/test-data-documents';
-import { listEvents, listSportLeagues } from '@poolmaster/contract/sdk';
-import { dueMomentsOf, openFindingsLeft, playCommittedSet } from './committed-set';
-import { must } from './harness';
 import { openFindings, SCHEDULE_AHEAD_MS } from './journey';
 import { SeasonRun } from './run';
 
@@ -50,28 +44,4 @@ test('every committed test data set loads through the sender on a fresh site: ea
   expect((await openFindings(started.admin)).map((finding) => `${finding.kind} ${finding.sportLeague.name}`)).toEqual([]);
   // Nothing was read from a vendor: every fact came in as a document.
   expect([started.vendor.unscripted, started.vendor.violations, started.vendor.failures]).toEqual([[], [], []]);
-});
-
-test('every switched-on league\'s committed sets play to their end: every event of every switched-on league is final, and no finding is left open', async () => {
-  if (run === undefined) throw new Error('The sets did not load');
-  const { admin } = run;
-  const active = (await must(listSportLeagues({ client: admin }), 'List the sport leagues')).sportLeagues.filter((league) => league.isActive);
-  const refused: string[] = [];
-  for (const folder of FOLDERS) {
-    const committed = readDocumentSet(folder);
-    if (!active.some((league) => league.urlSegment === committed.manifest.sportLeagueUrlSegment)) continue;
-    try {
-      await playCommittedSet(admin, committed, dueMomentsOf(committed).slice(-1));
-    } catch (error) {
-      refused.push(`${folder.slice(SETS.length + 1)}: ${error instanceof Error ? error.message : String(error)}`);
-    }
-  }
-
-  const unfinished: string[] = [];
-  for (const league of active) {
-    const { events } = await must(listEvents({ client: admin, query: { sportLeagueId: league.id } }), `List ${league.name}'s events`);
-    unfinished.push(...events.filter((event) => event.status !== SportEventStatus.COMPLETED).map((event) => `${league.name} ${event.name ?? event.id} ${event.status}`));
-  }
-  expect({ refused, unfinished }).toEqual({ refused: [], unfinished: [] });
-  expect(await openFindingsLeft(admin)).toEqual([]);
 });

@@ -8,6 +8,7 @@ import { loadedOffsetOf, playedThrough, readCommittedSet, sendDocumentSet, SendO
 import { zProviderDocument } from '@poolmaster/contract/sdk/schemas';
 import { PrismaClient } from '@prisma/client';
 import { awaitJobsIdle, must, SEASON_DATABASE_URL } from './harness';
+import { notePlayedToEnd } from './declared-setups';
 import { openFindings, SCHEDULE_AHEAD_MS } from './journey';
 
 /** What a document may answer once its moment is played: taken, the same as one taken, or not due yet. */
@@ -20,6 +21,7 @@ const TAKEN = new Set<string>([SendOutcome.LOADED, SendOutcome.UNCHANGED, SendOu
  */
 export async function loadCommittedSet(admin: Client, folder: string): Promise<{ committed: DocumentSet; sportLeagueId: string; eventIds: string[]; eventIdOf: (externalId: string) => string }> {
   const committed = readCommittedSet(folder);
+  folderOf.set(committed, folder);
   await sendDocumentSet(committed, { client: admin, now: () => new Date(), firstStartAfterMs: SCHEDULE_AHEAD_MS });
   const { sportLeagues } = await must(listSportLeagues({ client: admin }), 'List the sport leagues');
   const league = sportLeagues.find((each) => each.urlSegment === committed.manifest.sportLeagueUrlSegment);
@@ -36,6 +38,9 @@ export async function loadCommittedSet(admin: Client, folder: string): Promise<{
     },
   };
 }
+
+/** The folder each set `loadCommittedSet` read came from, so a play to its end is noted against it. */
+const folderOf = new WeakMap<DocumentSet, string>();
 
 /** Each moment a document of the set is due, in order. */
 export function dueMomentsOf(committed: DocumentSet): string[] {
@@ -62,6 +67,8 @@ export async function playCommittedSet(admin: Client, committed: DocumentSet, mo
     if (refused.length > 0) throw new Error(`Playing the set through ${due} left documents untaken: ${refused.join('; ')}`);
   }
   await awaitJobsIdle(admin, since);
+  const folder = folderOf.get(committed);
+  if (folder !== undefined && moments.length > 0 && moments.at(-1) === dueMomentsOf(committed).at(-1)) notePlayedToEnd(folder);
   return steps;
 }
 
