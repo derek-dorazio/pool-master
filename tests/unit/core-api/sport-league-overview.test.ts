@@ -203,7 +203,7 @@ describe('sport league overview order', () => {
 function mappingOf(providerCode: ProviderCode, providerName: string): SportLeagueProviderMapping {
   return {
     id: `mapping-${providerCode}`, providerLeagueId: `pl-${providerCode}`, providerLeagueCode: 'mlb', providerLeagueName: 'MLB',
-    providerCode, providerName, providerRowId: `p-${providerCode}`, providerIsEnabled: true, providerHasPlayerStats: false,
+    providerCode, providerName, providerRowId: `p-${providerCode}`, providerIsEnabled: true, providerHasPlayerStats: false, providerLeagueListsPlayers: true,
     providerSyncStart: ProviderSyncStart.SCHEDULED, providerLeagueStatCorrectionHours: 0,
   };
 }

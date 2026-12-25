@@ -879,8 +879,11 @@ answering today's rosters, through the one roster read `adapters/balldontlie/ros
 each league's contract names only the vendor field its position code is in. The NHL has no active
 players list: its `players` endpoint is asked for the Season (`seasons`) and lists each team a player
 played for that season, each naming only its season. A player with one team that season is on it; one
-with several, whose feed says none is theirs now, has no team stated. Every `players/active` needs a
-paid plan: the free key's 401 is `ProviderLeagueRefusedError`), and:
+with several, whose feed says none is theirs now, has no team stated. The soccer leagues read by
+matchweek (MLS, the Premier League) have no players list: their `rosters` endpoint is asked team by
+team for the Season, the teams from the Season's teams list, and a player the team lists as no
+longer active is left out; the World Cup's `rosters` lists an edition's squads (#3878). Every
+`players/active` needs a paid plan: the free key's 401 is `ProviderLeagueRefusedError`), and:
 
 - keeps a player only when the feed sends a position code the league maps to a position that is
   eligible for a field, and a team. Every code a feed sends has a mapping row (#3602), as the feed

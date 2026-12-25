@@ -1,6 +1,7 @@
 /**
  * The BALLDONTLIE reads of a soccer league read by matchweek (#1496, #3857): a season's matches as
- * one event under its season id, a matchweek's teams, the season's teams, and a matchweek's scores.
+ * one event under its season id, a matchweek's teams, the season's teams, a matchweek's scores, and
+ * the league's roster (#3878).
  * The vendor serves every such league in one shape under its own paths, so this reader is handed
  * the league's row of the endpoint table and knows no league. The matches endpoint filters by
  * season, dates or teams but not by matchweek, so a matchweek is read as its season's matches
@@ -14,9 +15,10 @@
 
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { Sport } from '@poolmaster/shared/domain';
-import type { ProviderParticipant, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { ProviderParticipant, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
 import type { GamesEndpoint } from './provider-slot-places';
+import { readTeamRosters } from './roster-read';
 import {
   toMatchweekFieldParticipants,
   toMatchweekGamesEvent,
@@ -25,7 +27,7 @@ import {
   toMatchweekScheduledGames,
   toMatchweekTeamParticipant,
 } from './soccer-matchweek-mapping';
-import { soccerMatchListSchema, soccerMatchweekEndpoint, soccerTeamListSchema, type SoccerMatch, type SoccerMatchweekPaths } from './soccer-contract';
+import { soccerMatchListSchema, soccerMatchweekEndpoint, soccerRosterListSchema, soccerTeamListSchema, type SoccerMatch, type SoccerMatchweekPaths } from './soccer-contract';
 
 export class SoccerMatchweekReader {
   /** The league's games endpoint, built from its row of the endpoint table. */
@@ -66,6 +68,24 @@ export class SoccerMatchweekReader {
   async teams(): Promise<ProviderParticipant[]> {
     const page = await this.client.get(this.paths.teams, {}, soccerTeamListSchema);
     return page.data.map((team) => toMatchweekTeamParticipant(this.sport, team, this.paths.teams));
+  }
+
+  /**
+   * The league's roster for a season (#3878): each of the season's teams' active players, with
+   * their team and position code, through the one roster mapping. The endpoint answers one team at
+   * a time, so the season's teams list is read first; a player the team lists as no longer active
+   * is left out, as an active players endpoint leaves him out.
+   */
+  async roster(season: number | undefined): Promise<ProviderRosterPlayer[]> {
+    const teams = await this.client.get(this.paths.teams, season === undefined ? {} : { season }, soccerTeamListSchema);
+    const names = new Map(teams.data.flatMap((team) => (team.id === undefined ? [] : [[team.id, team.name] as const])));
+    return readTeamRosters(this.client, this.paths.rosters, [...names.keys()], season, soccerRosterListSchema, (entry) => (entry.is_active === false ? null : {
+      id: entry.player?.id,
+      firstName: entry.player?.first_name ?? undefined,
+      lastName: entry.player?.last_name ?? undefined,
+      positionCode: entry.position_abbreviation ?? undefined,
+      team: entry.team_id === undefined ? undefined : { id: entry.team_id, name: names.get(entry.team_id) },
+    }));
   }
 
   private matchesOf(season: number): Promise<SoccerMatch[]> {

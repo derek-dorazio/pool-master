@@ -191,6 +191,8 @@ function seededEvents(overrides: Partial<SportEvent> = {}) {
   return { sportEvents: store.sportEventRepo(), storedEvent: () => store.events[0], statusJobs: () => store.backgroundJobs };
 }
 
+
+const typesOf = (jobs: readonly { type: BackgroundJobType }[]) => jobs.map((job) => job.type);
 describe('SPORT_EVENT_STATUS_MOVES DRAFT moves (#431)', () => {
   it('lets a draft move only to SCHEDULED (its release) or CANCELLED', () => {
     expect(Object.values(SportEventStatus).filter((to) => isDeclaredStatusMove(SPORT_EVENT_STATUS_MOVES, SportEventStatus.DRAFT, to))).toEqual([
@@ -257,10 +259,13 @@ describe('EventLifecycleService release guard (#431)', () => {
     await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.SCHEDULED, actor: { type: 'ROOT_ADMIN' }, release: { autoReleaseCheck: null } });
     await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.IN_PROGRESS, actor: { type: 'SYSTEM' } });
 
+    // Each status change also clears the event pages, which show whether an offer opens (#3884).
     expect(store.backgroundJobs.map((job) => [job.type, job.payload])).toEqual([
       [BackgroundJobType.BUILD_PLAYER_TIER_SETS, { of: 'FIRST_SLOTS' as const, sportLeagueId: event.sportLeagueId }],
+      [BackgroundJobType.CLEAR_EVENT_PAGES, {}],
+      [BackgroundJobType.CLEAR_EVENT_PAGES, {}],
     ]);
-    expect(jobs.queued).toHaveBeenCalledTimes(1);
+    expect(jobs.queued).toHaveBeenCalledTimes(2);
   });
 
   it('starts from the event its caller holds without reading it again, and a held draft another caller released since moves nothing and answers the event as it now stands', async () => {
@@ -428,7 +433,7 @@ describe('EventLifecycleService.applySportEventStatusTransition', () => {
     expect(storedEvent().status).toBe(SportEventStatus.SCHEDULED);
   });
 
-  it('writes no job when the event completes, no settle job and no board rebuild, since the completions of its slots settle its contests (18.A)', async () => {
+  it('writes no job but the event pages\' clear when the event completes, no settle job and no board rebuild, since the completions of its slots settle its contests (18.A)', async () => {
     const settlement = fakeSettlement();
     const store = new InMemorySportEvents();
     store.addEvent({ id: 'sport-event-1', name: 'Golf', startDate: new Date('2026-05-28T12:00:00.000Z'), endDate: new Date('2026-05-31T22:00:00.000Z'), status: SportEventStatus.IN_PROGRESS });
@@ -437,7 +442,8 @@ describe('EventLifecycleService.applySportEventStatusTransition', () => {
 
     await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.COMPLETED, actor: { type: 'SYSTEM' } });
 
-    expect(store.backgroundJobs).toEqual([]);
+    // Only the event pages' clear, since a page shows whether the event's offers are still open (#3884).
+    expect(typesOf(store.backgroundJobs)).toEqual([BackgroundJobType.CLEAR_EVENT_PAGES]);
     expect(settlement.contestIdsToSettleOnSlot).not.toHaveBeenCalled();
   });
 
@@ -635,8 +641,8 @@ describe('EventLifecycleService taking contests live', () => {
       to: ContestStatus.ACTIVE,
     }));
     expect(written).toEqual([startedEmailsJob('contest-1')]);
-    // Once, for the contest's job: the status change itself has no follow-up left (#3114).
-    expect(jobs.queued).toHaveBeenCalledTimes(1);
+    // Once for the status change's event pages' clear (#3884), and once for the contest's job (#3114).
+    expect(jobs.queued).toHaveBeenCalledTimes(2);
   });
 
   it('starts every contest going live at the event\'s start in one write, and writes an email job for each it moved, none for one already live', async () => {
@@ -660,8 +666,8 @@ describe('EventLifecycleService taking contests live', () => {
     expect(contests.contests.moveStatus).toHaveBeenCalledTimes(1);
     expect(contests.contests.moveStatus).toHaveBeenCalledWith(['contest-1', 'contest-2', 'contest-3'], expect.objectContaining({ to: ContestStatus.ACTIVE }));
     expect(written).toEqual([startedEmailsJob('contest-1'), startedEmailsJob('contest-2')]);
-    // Once, for the contests' jobs: the status change itself has no follow-up left (#3114).
-    expect(jobs.queued).toHaveBeenCalledTimes(1);
+    // Once for the status change's event pages' clear (#3884), and once for the contests' jobs (#3114).
+    expect(jobs.queued).toHaveBeenCalledTimes(2);
   });
 
   it('still wakes the runner for the contests already live when a later start\'s write fails, since their jobs committed with them', async () => {
@@ -776,7 +782,8 @@ describe('EventLifecycleService taking contests live', () => {
     expect(await service.activateEventContests({ sportEventId: 'sport-event-1' })).toBe(DISCARD_BACKGROUND_JOB);
 
     expect(written).toEqual([]);
-    expect(jobs.queued).not.toHaveBeenCalled();
+    // Only the status change's event pages' clear woke it (#3884); the go-live run wakes nothing.
+    expect(jobs.queued).toHaveBeenCalledTimes(1);
   });
 
   it('starts the contest with its "Contest is live" job from the handler map, which needs no game-settlement queue wired', async () => {
@@ -995,19 +1002,20 @@ describe('EventLifecycleService event change emails (#845 C6, C7)', () => {
       .sportEventRescheduledJobs({ ...moved, status: SportEventStatus.SCHEDULED }, { membersToldRecently: false });
 
     expect(notice.sportEventChangedJobs).toHaveBeenCalledWith(moved.id, { kind: 'RESCHEDULED' });
-    expect(told.jobs).toEqual([eventChangedJob('sport-event-1', 'RESCHEDULED')]);
+    expect(told.jobs).toEqual([eventChangedJob('sport-event-1', 'RESCHEDULED'), expect.objectContaining({ type: BackgroundJobType.CLEAR_EVENT_PAGES })]);
     expect(jobs.queued).not.toHaveBeenCalled();
     told.queued();
     expect(jobs.queued).toHaveBeenCalledTimes(1);
   });
 
-  it('hands a moved event\'s edit no job when the service has no event-changed notice: go-live follows the lock the move refreshes, not the event\'s start (#3078)', async () => {
+  it('hands a moved event\'s edit no job but the event pages\' clear when the service has no event-changed notice: go-live follows the lock the move refreshes, not the event\'s start (#3078)', async () => {
     const { sportEvents } = seededEvents();
 
     const told = await lifecycleService(contestDeps(), sportEvents, fakeLogger())
       .sportEventRescheduledJobs({ id: 'sport-event-1', startDate: STARTED_EVENT_START, status: SportEventStatus.SCHEDULED }, { membersToldRecently: false });
 
-    expect(told.jobs).toEqual([]);
+    // The event pages' clear alone (#3884): a page shows the event's start.
+    expect(typesOf(told.jobs)).toEqual([BackgroundJobType.CLEAR_EVENT_PAGES]);
     told.queued();
   });
 
@@ -1124,8 +1132,8 @@ describe('EventLifecycleService — leaderboards (#1466, #3114)', () => {
 
     await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.IN_PROGRESS, actor: { type: 'ROOT_ADMIN' } });
 
-    expect(store.backgroundJobs).toEqual([]);
-    expect(jobs.queued).not.toHaveBeenCalled();
+    // The event pages' clear alone (#3884), no board job.
+    expect(typesOf(store.backgroundJobs)).toEqual([BackgroundJobType.CLEAR_EVENT_PAGES]);
   });
 
   it('wakes no rebuild when another caller changed the status first, since that change wrote its own', async () => {

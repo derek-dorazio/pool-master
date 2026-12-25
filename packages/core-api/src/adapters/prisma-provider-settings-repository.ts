@@ -43,6 +43,7 @@ function toProviderLeague(row: ProviderLeagueRow): ProviderLeagueSettings {
     statCorrectionHours: row.statCorrectionHours,
     loadExpectations: row.syncExpectations,
     isEnabled: row.isEnabled,
+    listsPlayers: row.listsPlayers,
     pollRankCount: row.pollRankCount,
   };
 }
@@ -155,6 +156,9 @@ export class PrismaProviderSettingsRepository implements ProviderSettingsReposit
           sport: { connect: { sport } },
           // A league added here is one no feed reads: it sends no webhook events and no playoff seeds.
           webhookEventSet: PrismaProviderWebhookEventSet.NONE,
+          // Its provider's documents are loaded (the service adds none to a feed), and a loaded
+          // ROSTER document lists the league's players (#3878).
+          listsPlayers: true,
           playoffSeeds: PrismaProviderPlayoffSeeds.NOT_SENT,
         },
         include: LEAGUE_INCLUDE,

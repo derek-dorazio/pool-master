@@ -130,7 +130,7 @@ function service(slots: SlotStatusState[], event: SportEvent | null = eventOf(),
 }
 
 describe('SlotStatusService.refreshSlots', () => {
-  it('moves each slot its Matches have moved, queuing no refresh of its event or competition, answers the competitions of the slots it moved, and leaves the rest alone', async () => {
+  it('moves each slot its Matches have moved, queuing no refresh of its event or competition but the event pages\' clear, answers the competitions of the slots it moved, and leaves the rest alone', async () => {
     const { slotStatuses, store } = service([
       slot('slot-started', SeasonSlotStatus.SCHEDULED, [MatchStatus.IN_PROGRESS, MatchStatus.SCHEDULED]),
       slot('slot-waiting', SeasonSlotStatus.SCHEDULED, [MatchStatus.SCHEDULED]),
@@ -142,7 +142,8 @@ describe('SlotStatusService.refreshSlots', () => {
       seasonSlotId: 'slot-started',
       from: SeasonSlotStatus.SCHEDULED,
       to: SeasonSlotStatus.IN_PROGRESS,
-      jobs: [],
+      // The event pages' clear alone (#3884): a page shows whether the slot's offer still opens.
+      jobs: [expect.objectContaining({ type: BackgroundJobType.CLEAR_EVENT_PAGES })],
     }]);
   });
 

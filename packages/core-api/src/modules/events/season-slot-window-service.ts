@@ -12,9 +12,12 @@ import type { SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import { SeasonSlotStatus, type SlotWindow } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 import { EventWrite, type EventDerivations } from './event-derivations';
+import { DomainEventType, type DomainEvents } from '../domain-events';
 
 export interface SeasonSlotWindowServiceDeps {
   seasons: Pick<SportLeagueSeasonRepository, 'findSlotWindowTarget' | 'setSlotWindow'>;
+  /** What follows the slot's dates moving (#3884): an event page shows a slot's window while it has no dates of its own. */
+  domainEvents: Pick<DomainEvents, 'collect'>;
   /** The facts a new window moves in the slot's event, derived in the write's unit of work (#3111). */
   derivations: Pick<EventDerivations, 'afterWrite'>;
   logger?: FastifyBaseLogger;
@@ -54,7 +57,10 @@ export class SeasonSlotWindowService {
         422,
       );
     }
-    await this.deps.seasons.setSlotWindow(seasonSlotId, window);
+    // A window an admin sets is its slot's published dates, or its guess at them: they moved (#3884).
+    const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.SEASON_SLOT_DATES_MOVED, seasonSlotIds: [seasonSlotId] });
+    await this.deps.seasons.setSlotWindow(seasonSlotId, window, followUps.jobs);
+    followUps.queued();
     if (target.sportEventId !== null) await this.deps.derivations.afterWrite([target.sportEventId], [EventWrite.SLOT_WINDOW_SET]);
     this.deps.logger?.info(
       { action: 'events.seasonSlotWindow.set', seasonSlotId, userId, startsAt: window.startsAt.toISOString(), endsAt: window.endsAt.toISOString(), status: window.status },

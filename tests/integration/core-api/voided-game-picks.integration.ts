@@ -511,7 +511,7 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
   // The three levels a call-off reaches, each pinned per table (#3830). These count SQL statements,
   // a relation load being one of its own, while the route's queryCeiling counts Prisma operations
   // (one per repository call, its relation loads included): different units, so the totals here
-  // (84, 98, 120) and the ceiling (33) are not meant to match, and neither is "fixed" to the other.
+  // (84, 98, 120) and the ceiling (34) are not meant to match, and neither is "fixed" to the other.
   it('sends a fixed set of statements per table at each level a synced week\'s call-off reaches: only its Game; the slot and its competition starting; the slot, the week and the competition ending', async () => {
     const { week, gameIds, callOff } = await callOffWeek(3);
     const measure = (gameId: string | undefined) => holdingBackgroundJobs(() => recordStatements(() => callOff(expectDefined(gameId))));
@@ -567,7 +567,7 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
     // The first call-off starts the week's Season slot, its competition and the competition's phase.
     expectCountsWithin(statementCounts(starts.statements), [
       ['INSERT admin_overrides', 1],
-      ['INSERT background_jobs', 3],
+      ['INSERT background_jobs', 5], // the slot's and the event's status moves each write the event pages' clear (#3884)
       ['INSERT sport_event_participant_standings', 1],
       ['SELECT admin_overrides', 2],
       ['SELECT contest_configurations', 1],
@@ -613,7 +613,7 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
     expectCountsWithin(statementCounts(ends.statements), [
       ['DELETE sport_event_participant_standings', 1],
       ['INSERT admin_overrides', 1],
-      ['INSERT background_jobs', 4],
+      ['INSERT background_jobs', 5], // with the event pages' clear the slot's and the event's status moves write (#3884)
       ['INSERT provider_sync_findings', 1],
       ['INSERT sport_event_participant_standings', 1],
       ['SELECT admin_overrides', 2],

@@ -1,3 +1,6 @@
+import { testDomainEvents } from './domain-events';
+import type { DomainEvents } from '../../packages/core-api/src/modules/domain-events';
+import { SeasonSlotDatesService } from '../../packages/core-api/src/modules/events/season-slot-dates-service';
 /**
  * An in-memory implementation of the event-core and FIELD Game ports (#236, #622, #2008), for
  * service tests that assert what a service leaves behind rather than which repository
@@ -174,7 +177,7 @@ export const NO_HELD_MATCHES: Pick<SportEventBracketServiceDeps, 'held'> = {
  * An event's own name and venue (#3285) in a unit test: their one entry over the store's events,
  * with the overrides it opens kept in memory, read by the entry and the events sync alike.
  */
-export function eventOwnFacts(sportEvents: Pick<SportEventRepository, 'findById' | 'findNameShape' | 'writeFacts'>): Pick<SportEventServiceDeps, 'eventFacts' | 'overrides' | 'findings' | 'scopeLocks'> & { opened: StandingAdminOverride[] } {
+export function eventOwnFacts(sportEvents: Pick<SportEventRepository, 'findById' | 'findNameShape' | 'writeFacts'>, domainEvents: Pick<DomainEvents, 'collect'> = testDomainEvents()): Pick<SportEventServiceDeps, 'eventFacts' | 'overrides' | 'findings' | 'scopeLocks'> & { opened: StandingAdminOverride[] } {
   const opened: StandingAdminOverride[] = [];
   const overrides = {
     standingOverridesToWrite: async (scope: AdminOverrideScope, facts: readonly AdminOverrideFact[]) => opened.filter((row) => facts.includes(row.fact) && 'sportEventId' in scope && 'sportEventId' in row.where && row.where.sportEventId === scope.sportEventId),
@@ -207,7 +210,7 @@ export function eventOwnFacts(sportEvents: Pick<SportEventRepository, 'findById'
     scopeLocks: UNCONTENDED_SCOPE_LOCKS.scopeLocks,
   });
   return {
-    eventFacts: new EventFactEntries({ sportEvents, overrides, entries, now: () => new Date() }),
+    eventFacts: new EventFactEntries({ sportEvents, overrides, entries, domainEvents, now: () => new Date() }),
     overrides,
     findings: { raiseOverrideFlags: async () => undefined, resolveOfClosedOverrides: async () => 0 },
     scopeLocks: UNCONTENDED_SCOPE_LOCKS.scopeLocks,
@@ -482,7 +485,9 @@ export class InMemorySportEvents {
       setSlotGames: unexercised('SportLeagueSeasonRepository.setSlotGames'),
       // Read only where a root admin's start fill stands (#3498), which these tests stand none.
       findSlotStartTargets: unexercised('SportLeagueSeasonRepository.findSlotStartTargets'),
-      recordSyncedSlots: async ({ eventSlots, slotDates, confirmedWindows }) => {
+      recordSyncedSlots: async ({ eventSlots, slotDates, confirmedWindows, jobs }) => {
+        // The moved dates' follow-ups are written with them, as the adapter writes them (#3884).
+        this.backgroundJobs.push(...jobs);
         for (const slotId of confirmedWindows) {
           const window = this.slotWindows.get(slotId);
           if (window) this.slotWindows.set(slotId, { ...window, status: SlotWindowStatus.CONFIRMED });
@@ -1011,11 +1016,14 @@ export class InMemorySportEvents {
         const handEntry = this.handEntryStateOf(id);
         return handEntry === null ? null : { handEntry, eventGrouping: EventGrouping.ONE_EVENT, competitionName: null };
       },
-      writeFacts: async ({ sportEventId, values }) => {
+      writeFacts: async ({ sportEventId, values, jobs }) => {
         const event = this.events.find((row) => row.id === sportEventId);
         if (event === undefined) throw new Error(`No sport event ${sportEventId}.`);
+        // The changed facts' follow-ups are written with them, as the adapter writes them (#3884).
+        this.backgroundJobs.push(...jobs);
         if (values.name !== undefined) event.name = values.name;
         if (values.venue !== undefined) event.venue = values.venue ?? undefined;
+        if (values.location !== undefined) event.location = values.location ?? undefined;
       },
       countBySportLeagues: unexercised('SportEventRepository.countBySportLeagues'),
       // A provider's events are those it syncs (#2338), as the adapter reads them: the events of an
@@ -1704,4 +1712,19 @@ function compareText(left: string, right: string): number {
 /** The event lists' one order, as the adapter reads them: start date, then name. */
 function byStartThenName(left: SportEvent, right: SportEvent): number {
   return left.startDate.getTime() - right.startDate.getTime() || compareText(left.name ?? '', right.name ?? '');
+}
+
+/**
+ * The sync's one writer of slot dates (#3884) over a test's Season slots, with no admin start fills
+ * standing: what `SportEventService.importProviderSeason` writes slot dates through.
+ */
+export function slotDatesOver(seasons: Pick<SportLeagueSeasonRepository, 'recordSyncedSlots'>, domainEvents: Pick<DomainEvents, 'collect'> = testDomainEvents()): SeasonSlotDatesService {
+  return new SeasonSlotDatesService({
+    // The sync writes the slot dates it was sent; a game-led refresh is not what these tests run.
+    seasons: { recordSyncedSlots: (record) => seasons.recordSyncedSlots(record), findEventSlotKickoffs: unexercised('findEventSlotKickoffs') },
+    domainEvents,
+    overrides: { standingOverridesOn: async () => [] },
+    findings: { raiseOverrideFlags: async () => undefined, resolveOfClosedOverrides: async () => 0 },
+    now: () => new Date(),
+  });
 }

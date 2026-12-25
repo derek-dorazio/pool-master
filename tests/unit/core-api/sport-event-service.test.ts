@@ -48,7 +48,7 @@ import { RoundCallOffEntry } from '../../../packages/core-api/src/modules/events
 import { SportLeagueService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { asFastifyRequest } from '../../support/fastify-doubles';
 import { stubInstance } from '../../support/stub-instance';
-import { eventOwnFacts, IN_MEMORY_SEASON_ID, InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_SCOPE_LOCKS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
+import { eventOwnFacts, slotDatesOver, IN_MEMORY_SEASON_ID, InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_SCOPE_LOCKS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
 import {
   fakeContestConfigurationRepo,
@@ -66,7 +66,6 @@ import { post, reg, vendor } from '../../support/provider-places';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import type { ProviderPlace, StartWithPrecision } from '@poolmaster/shared/domain';
-import { RecordingCdnInvalidator } from '../../support/recording-cdn-invalidator';
 import { feedWrite } from '../../support/feed-bracket-load';
 
 /** Before every event's start in this file, so the release cutoff never depends on today. */
@@ -106,9 +105,9 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
   // The edits' result changes reach the results step (#3113), which writes their jobs to the store.
   const results = testEventResults(domainEvents ?? testDomainEvents({ sportEventChanged }), sportEvents);
   const derivations = recordingDerivations(undefined, { results });
-  const cdn = new RecordingCdnInvalidator();
+  const seasonRepo = seasons?.(store) ?? store.seasonRepo();
   const service = calledVia(new SportEventService({ ...eventOwnFacts(sportEvents),
-    cdn,
+    slotDates: slotDatesOver(seasonRepo, domainEvents ?? testDomainEvents()),
     derivations,
     ...UNCONTENDED_SCOPE_LOCKS,
     unitOfWork: passThroughUnitOfWork,
@@ -116,7 +115,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     sportLeagues: store.sportLeagueRepo(),
     sports: store.sportRepo(),
     templates: { findOfferedContestTypes: async () => new Map() },
-    seasons: seasons?.(store) ?? store.seasonRepo(),
+    seasons: seasonRepo,
     rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
     tiers: new SportEventTierService({ ...overrideDepsOf(store).wiring, sportEvents, tiers: store.tierRepo(), valuations: store.valuationRepo(), ...UNCONTENDED_SCOPE_LOCKS, field: store.fieldRepo(), matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo(), now: () => new Date() }),
     bracket: new SportEventBracketService({ derivations, now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
@@ -136,7 +135,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     logger,
     now: () => NOW,
   }), viaAdmin(), { importProviderSeason: viaJobHandler, keepProviderEventsCurrent: viaJobHandler, tellSettledStart: viaJobHandler, autoReleaseEvent: viaJobHandler });
-  return { store, service, sportLeague, lifecycle, sportEvents, reminderRechecks, toldRecently, lastToldStarts, derivations, cdn };
+  return { store, service, sportLeague, lifecycle, sportEvents, reminderRechecks, toldRecently, lastToldStarts, derivations };
 }
 
 const MANUAL_INPUT = {
@@ -1183,7 +1182,8 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     expect(notice.sportEventChangedJobs).not.toHaveBeenCalled();
     // The job answers the change email's job (#3152); the runner writes it with the outcome.
     const answer = await service.tellSettledStart(eventId);
-    await expect(endOfAnswer(answer)).resolves.toEqual({ changedCount: 1 });
+    // Its change email's job, and the event pages' clear that a told start move queues (#3884).
+    await expect(endOfAnswer(answer)).resolves.toEqual({ changedCount: 2 });
     expect(notice.sportEventChangedJobs).toHaveBeenCalledTimes(1);
     expect(notice.sportEventChangedJobs).toHaveBeenCalledWith(eventId, { kind: 'RESCHEDULED' });
     expect(jobsOfAnswer(answer).filter((job) => job.type === BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS)).toHaveLength(1);
@@ -1837,16 +1837,25 @@ describe('SportEventService — a start the feed moves keeps the round schedule 
     await built.service.updateEvent(built.eventId, { autoLifecycleEnabled: false }, ADMIN_EDIT);
     await feedMovesStart(built, 1);
 
-    expect(built.store.backgroundJobs).toEqual([ eventLiveStandingsJob(built.eventId, adminStart()), eventChangedJob(built.eventId, 'RESCHEDULED'), eventLiveStandingsJob(built.eventId, SYSTEM_START)]);
+    // The moved start and its slot's moved dates also clear the event pages, which show them (#3884);
+    // the clear's one key keeps one waiting in the database.
+    const clears = built.store.backgroundJobs.filter((job) => job.type === BackgroundJobType.CLEAR_EVENT_PAGES);
+    const rest = built.store.backgroundJobs.filter((job) => job.type !== BackgroundJobType.CLEAR_EVENT_PAGES);
+    expect(rest).toEqual([ eventLiveStandingsJob(built.eventId, adminStart()), eventChangedJob(built.eventId, 'RESCHEDULED'), eventLiveStandingsJob(built.eventId, SYSTEM_START)]);
+    expect(new Set(clears.map((job) => job.dedupeKey))).toEqual(new Set([BackgroundJobType.CLEAR_EVENT_PAGES]));
     expect(domainEvents.changedSportEventIds).toEqual([built.eventId, built.eventId]);
   });
-  it('writes no live standings job and moves no results version for an admin edit that sends every value as it was (#3113)', async () => {
+  it('writes no live standings job, no event pages\' clear and moves no results version for an admin edit that sends every value as it was, which is refused as the same (#3113, #3285, #3884)', async () => {
     const built = await feedEvent(SportEventStatus.SCHEDULED, recordingSportEventChangedNotice(), new RecordingDomainEvents());
+    built.store.backgroundJobs.length = 0;
     await built.service.updateEvent(built.eventId, { name: 'Renamed Open', venue: 'Augusta National', location: 'Augusta, GA' }, ADMIN_EDIT);
+    // The renamed event is shown on the event pages, so its edit clears them (#3884); the same edit again does not.
+    expect(built.store.backgroundJobs.filter((job) => job.type === BackgroundJobType.CLEAR_EVENT_PAGES)).toHaveLength(1);
     built.store.backgroundJobs.length = 0;
     const version = built.store.resultsVersions.get(built.eventId) ?? 0;
 
-    await built.service.updateEvent(built.eventId, { name: 'Renamed Open', venue: 'Augusta National', location: 'Augusta, GA' }, ADMIN_EDIT);
+    // Sent alone as the event holds them, they are refused as the same (#3285), with nothing written.
+    await expect(built.service.updateEvent(built.eventId, { name: 'Renamed Open', venue: 'Augusta National', location: 'Augusta, GA' }, ADMIN_EDIT)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_SAME_AS_FEED' });
 
     expect(built.store.backgroundJobs).toEqual([]);
     expect(built.store.resultsVersions.get(built.eventId) ?? 0).toBe(version);

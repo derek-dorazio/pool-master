@@ -41,6 +41,7 @@ import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from 
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { SportEventError } from './errors';
 import { EventWrite, type EventDerivations } from './event-derivations';
+import { DomainEventType, type DomainEvents } from '../domain-events';
 import { slotLockWithStart } from './lock-time-service';
 
 const SLOT_START = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SEASON_SLOT_START];
@@ -72,6 +73,8 @@ export interface SeasonSlotStartServiceDeps {
   entries: Pick<AdminOverrideEntries, 'lockFor' | 'record'>;
   /** The slot's event's lock, taken after its Season's: every writer of the event's Games holds it. */
   scopeLocks: Pick<ScopeLocks, 'lock'>;
+  /** What follows the slot's dates moving (#3884): an event page shows its offer's slot's dates. */
+  domainEvents: Pick<DomainEvents, 'collect'>;
   /** What a new start moves in the slot's event (its locks, its tiebreaker games), in the write's unit of work (#3111). */
   derivations: Pick<EventDerivations, 'afterWrite'>;
   now: Clock;
@@ -138,7 +141,10 @@ export class SeasonSlotStartService {
   /** The slot's start and end, and what they move in its event: a start no earlier than the end it keeps. */
   private async writeStart(target: SeasonSlotStartTarget, start: StartWithPrecision | null): Promise<void> {
     const end = start === null || target.end === null || target.end.at.getTime() >= start.at.getTime() ? target.end : { at: start.at, precision: StartPrecision.DATE_TIME };
-    await this.deps.seasons.writeSlotStart({ seasonSlotId: target.seasonSlotId, start, end });
+    // Each caller writes only a start that differs from the slot's: its dates moved (#3884).
+    const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.SEASON_SLOT_DATES_MOVED, seasonSlotIds: [target.seasonSlotId] });
+    await this.deps.seasons.writeSlotStart({ seasonSlotId: target.seasonSlotId, start, end, jobs: followUps.jobs });
+    followUps.queued();
     if (target.sportEventId !== null) await this.deps.derivations.afterWrite([target.sportEventId], [EventWrite.SLOTS_RESCHEDULED]);
   }
 

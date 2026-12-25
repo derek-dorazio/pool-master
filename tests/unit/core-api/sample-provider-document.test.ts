@@ -13,7 +13,7 @@ import { syncedBy } from '../../support/selected-mapping';
 
 const MAPPING = {
   id: 'mapping-tour', providerLeagueId: 'pl-tour', providerLeagueCode: 'tour', providerLeagueName: 'Harbor Tour',
-  providerCode: ProviderCode.POOLMASTER, providerName: 'PoolMaster', providerRowId: 'provider-pm', providerIsEnabled: true, providerHasPlayerStats: false, providerSyncStart: ProviderSyncStart.ON_LOAD, providerLeagueStatCorrectionHours: 72, providerId: 'poolmaster',
+  providerCode: ProviderCode.POOLMASTER, providerName: 'PoolMaster', providerRowId: 'provider-pm', providerIsEnabled: true, providerHasPlayerStats: false, providerLeagueListsPlayers: true, providerSyncStart: ProviderSyncStart.ON_LOAD, providerLeagueStatCorrectionHours: 72, providerId: 'poolmaster',
 };
 const SCHEDULED = { ...MAPPING, id: 'mapping-feed', providerLeagueId: 'pl-feed', providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerSyncStart: ProviderSyncStart.SCHEDULED, providerId: 'balldontlie' };
 const LEAGUE = buildSportLeague({ id: 'league-tour', name: 'Harbor Tour', currentSeasonId: 'season-2026', syncProviders: syncedBy(MAPPING) });

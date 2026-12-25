@@ -190,6 +190,37 @@ describe('CloudFrontInvalidator', () => {
   });
 });
 
+describe('CloudFrontInvalidator.invalidateNow, the event pages\' clear job\'s awaited call (#3884)', () => {
+  it('sends one invalidation of the paths at once, with no batching wait and no second round, and resolves once CloudFront took it', async () => {
+    const client = new RecordingCloudFront();
+    const cdn = invalidator(client);
+
+    await cdn.invalidateNow([PublicReadPath.EVENT_PAGES]);
+    expect(client.paths()).toEqual([[PublicReadPath.EVENT_PAGES]]);
+    await jest.advanceTimersByTimeAsync(60_000);
+    expect(client.paths()).toEqual([[PublicReadPath.EVENT_PAGES]]);
+  });
+
+  it('rejects when CloudFront refuses the invalidation, so the job that asked fails and its runner tries it again', async () => {
+    const client = new RecordingCloudFront();
+    client.failWith = tooManyInProgress();
+
+    await expect(invalidator(client).invalidateNow([PublicReadPath.EVENT_PAGES])).rejects.toThrow('too many invalidations');
+  });
+
+  it('is refused inside a unit of work, since the call leaves the process (#3005)', async () => {
+    const client = new RecordingCloudFront();
+    const cdn = invalidator(client);
+
+    await expect(insideUnitOfWork(() => cdn.invalidateNow([PublicReadPath.EVENT_PAGES]))).rejects.toThrow();
+    expect(client.commands).toHaveLength(0);
+  });
+
+  it('resolves and sends nothing where no CDN is set, as on a local run', async () => {
+    await expect(new NoCdnInvalidator().invalidateNow()).resolves.toBeUndefined();
+  });
+});
+
 describe('createCdnInvalidator', () => {
   it('invalidates no CDN when CLOUDFRONT_DISTRIBUTION_ID is unset or blank, as on a local run', () => {
     expect(createCdnInvalidator({}, fakeLogger(), () => new Date())).toBeInstanceOf(NoCdnInvalidator);
