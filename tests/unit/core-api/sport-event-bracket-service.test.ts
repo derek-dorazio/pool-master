@@ -6,7 +6,7 @@ import { ADMIN_SOURCE } from '../../support/fed-facts';
 import { testDomainEvents } from '../../support/domain-events';
 import { expect, jest } from '@jest/globals';
 import type { ContestRepository } from '@poolmaster/shared/db';
-import { AdminOverrideLockScope, HomeAway, ProviderCode, ProviderSyncStart, isAtPlace, matchIsNeutralSite, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, SportEventParticipantStatus, StartPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideLockScope, BackgroundJobType, HomeAway, ProviderCode, ProviderSyncStart, isAtPlace, matchIsNeutralSite, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, SportEventParticipantStatus, StartPrecision } from '@poolmaster/shared/domain';
 import { findBracketProblems } from '../../../packages/core-api/src/modules/events/bracket-problems';
 import {
   SportEventBracketService,
@@ -16,6 +16,7 @@ import {
 import { expectDefined } from '../../support/expect-defined';
 import { InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_SCOPE_LOCKS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
+import { eventPagesClearJob } from '../../support/event-pages-jobs';
 import { eventLocksRefreshJob, remindersRecheckJob, slotDatesRefreshJob, slotTiebreakersRefreshJob } from '../../support/slot-tiebreaker-jobs';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
@@ -418,6 +419,21 @@ describe('SportEventBracketService.updateMatch', () => {
     expect(locked).toContainEqual({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: context.event.id });
   });
 
+  it('clears the event pages with a changed spread, which an against-the-spread offer needs, and queues no clear for the same spread sent again (#3896)', async () => {
+    const context = setup();
+    await context.service.loadBracket(context.event.id, feedLoad(onSides(bracketOf(context))));
+    // The load's own clear left out: one waiting holds the key, so each write's clear is seen alone.
+    const clears = () => context.store.backgroundJobs.filter((job) => job.type === BackgroundJobType.CLEAR_EVENT_PAGES).length;
+    context.store.backgroundJobs.length = 0;
+    const before = clears();
+
+    await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(-3));
+    const changed = clears();
+    await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(-3));
+
+    expect([changed - before, clears()]).toEqual([1, changed]);
+  });
+
   it('refuses (404 BRACKET_MATCH_NOT_FOUND) a spread on a match number the bracket lacks', async () => {
     const context = setup();
     await context.service.loadBracket(context.event.id, feedLoad(onSides(bracketOf(context))));
@@ -690,9 +706,9 @@ describe('SportEventBracketService — leaderboard rebuild (#1466)', () => {
   /**
    * A write of the event's games also runs its slots' tiebreaker rule again (#2048) and dates its
    * slots from their Games (#2689); the results step then gives the event a new results version
-   * with its board rebuild (#3113).
+   * with its board rebuild (#3113). The event pages are cleared too, as their offers count the games (#3896).
    */
-  const gamesWritten = (sportEventId: string) => ({ jobs: [remindersRecheckJob(sportEventId, adminStart()), slotDatesRefreshJob(sportEventId, adminStart()), eventLocksRefreshJob(sportEventId, adminStart()), slotTiebreakersRefreshJob(sportEventId, adminStart()), eventLiveStandingsJob(sportEventId, adminStart())], woken: [sportEventId] });
+  const gamesWritten = (sportEventId: string) => ({ jobs: [remindersRecheckJob(sportEventId, adminStart()), eventPagesClearJob(adminStart()), slotDatesRefreshJob(sportEventId, adminStart()), eventLocksRefreshJob(sportEventId, adminStart()), slotTiebreakersRefreshJob(sportEventId, adminStart()), eventLiveStandingsJob(sportEventId, adminStart())], woken: [sportEventId] });
 
   it('writes the event\'s rebuild and tiebreaker jobs with a loaded bracket and with a match edit, waking the runner after each', async () => {
     const context = setup();

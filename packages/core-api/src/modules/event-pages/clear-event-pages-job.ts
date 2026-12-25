@@ -34,8 +34,10 @@ function clearEventPagesJob(jobs: JobRequests): BackgroundJobRequest {
 /**
  * The changes an event page shows (`EventPageService`): its offer's event and slot (an event made,
  * its name, a slot's dates, whether it started), whether the offer opens now (the event's status, a
- * slot's status) and when it closes (its lock), and the field an offer's bracket checks read: a
- * field sync that changed a row, not every field sync.
+ * slot's status) and when it closes (its lock), and what an offer's checks read: a field sync that
+ * changed a row (not every field sync), the event's games (loaded, timed, paired, moved, postponed,
+ * decided: what a pick'em or survivor offer counts and a squares offer chooses from), a spread an
+ * against-the-spread offer needs, which is a games write, and the seats a bracket offer checks (#3896).
  */
 type EventPagesRead =
   | typeof DomainEventType.SPORT_EVENTS_CREATED
@@ -45,7 +47,11 @@ type EventPagesRead =
   | typeof DomainEventType.SPORT_EVENT_STATUS_CHANGED
   | typeof DomainEventType.SEASON_SLOT_STATUS_CHANGED
   | typeof DomainEventType.CONTEST_LOCKS_MOVED
-  | typeof DomainEventType.SPORT_EVENT_FIELD_CHANGED;
+  | typeof DomainEventType.SPORT_EVENT_FIELD_CHANGED
+  | typeof DomainEventType.SPORT_EVENT_GAMES_CHANGED
+  | typeof DomainEventType.GAMES_POSTPONED_OR_MOVED
+  | typeof DomainEventType.GAME_DECIDED
+  | typeof DomainEventType.SEASON_SLOT_SEATS_CHANGED;
 
 function clearEventPagesOn<T extends EventPagesRead>(key: string): DomainEventHandler<T> {
   return { key, queues: [BackgroundJobType.CLEAR_EVENT_PAGES], jobs: (_event, { queue }) => [clearEventPagesJob(queue)] };
@@ -61,6 +67,10 @@ export const CLEAR_EVENT_PAGES_ON = {
   [DomainEventType.SEASON_SLOT_STATUS_CHANGED]: clearEventPagesOn('clear-event-pages-on-slot-status'),
   [DomainEventType.CONTEST_LOCKS_MOVED]: clearEventPagesOn('clear-event-pages-on-locks-moved'),
   [DomainEventType.SPORT_EVENT_FIELD_CHANGED]: clearEventPagesOn('clear-event-pages-on-field-changed'),
+  [DomainEventType.SPORT_EVENT_GAMES_CHANGED]: clearEventPagesOn('clear-event-pages-on-games-changed'),
+  [DomainEventType.GAMES_POSTPONED_OR_MOVED]: clearEventPagesOn('clear-event-pages-on-games-postponed'),
+  [DomainEventType.GAME_DECIDED]: clearEventPagesOn('clear-event-pages-on-game-decided'),
+  [DomainEventType.SEASON_SLOT_SEATS_CHANGED]: clearEventPagesOn('clear-event-pages-on-seats-changed'),
 } as const satisfies { [T in EventPagesRead]: DomainEventHandler<T> };
 
 /** The job's handler: one awaited clear of the pages, then nothing to write. */
