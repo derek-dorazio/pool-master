@@ -47,6 +47,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { asWriteRouteCalls, cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 import { rowLocksOver } from '../../support/lock-code';
+import { feedWrite } from '../../support/feed-bracket-load';
 
 interface Week {
   sportEventId: string;
@@ -126,7 +127,7 @@ async function postgresWorld(): Promise<PicksWorld> {
       await field.createMany(event.id, teams.map((team) => ({ participantId: team.id })));
       const rows = await field.findBySportEvent(event.id);
       const rowOf = (index: number) => expectDefined(rows.find((row) => row.participantId === teams[index]?.id));
-      await matchRepo.replaceBracket(event.id, [3, 1, 2].map((matchNumber) => ({
+      await matchRepo.replaceBracket(event.id, feedWrite([3, 1, 2].map((matchNumber) => ({
         id: randomUUID(),
         roundNumber: 1,
         matchNumber,
@@ -141,7 +142,7 @@ async function postgresWorld(): Promise<PicksWorld> {
         loserAdvancesToMatchId: null,
         loserAdvancesToSideNumber: null,
         seedGroupId: null, gameOneLock: null,
-      })));
+      }))));
       const games = await matchRepo.findBySportEvent(event.id);
       return { sportEventId: event.id, game: (matchNumber) => expectDefined(games.find((match) => match.matchNumber === matchNumber)) };
     },

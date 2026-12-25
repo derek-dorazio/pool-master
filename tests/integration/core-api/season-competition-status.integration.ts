@@ -50,6 +50,7 @@ import {
   asWriteRouteCalls,
   eachCallAsWriteRoute,
 } from '../helpers';
+import { feedWrite } from '../../support/feed-bracket-load';
 
 // A Season competition's and phase's status and the champion (#2158) against real Postgres: real
 // slots move their competition, competitions their phase, the FINAL's result names the champion,
@@ -159,14 +160,14 @@ async function bracketEvent(sportLeague: { sportLeagueId: string; sportLeagueSea
   const rows = await field.findBySportEvent(event.id);
   const rowOf = (index: number) => expectDefined(rows.find((each) => each.participantId === teams[index]?.id), 'field row').id;
   const matches = seasonSlotIds.map((_, index) => ({ id: randomUUID(), sides: [expectDefined(teams[index * 2], 'team').id, expectDefined(teams[index * 2 + 1], 'team').id] }));
-  await asWriteRoute(() => new PrismaSportEventRoundMatchRepository(getAppPrisma()).replaceBracket(event.id, matches.map((match, index) => ({
+  await asWriteRoute(() => new PrismaSportEventRoundMatchRepository(getAppPrisma()).replaceBracket(event.id, feedWrite(matches.map((match, index) => ({
     id: match.id, roundNumber: index + 1, matchNumber: 1,
     sides: [
       { sideNumber: 1, sportEventParticipantId: rowOf(index * 2), homeAway: HomeAway.NONE },
       { sideNumber: 2, sportEventParticipantId: options.firstSideTwoOpen === true && index === 0 ? null : rowOf(index * 2 + 1), homeAway: HomeAway.NONE },
     ],
     isNeutralSite: true, scheduledDate: KICKOFF, scheduledDatePrecision: StartPrecision.DATE_TIME, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null,
-  }))));
+  })))));
   return { event, matches };
 }
 
