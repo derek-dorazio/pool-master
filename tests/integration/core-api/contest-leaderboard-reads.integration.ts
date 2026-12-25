@@ -1,4 +1,4 @@
-import { TEST_DATA_SOURCE } from '../../support/fed-facts';
+import { ADMIN_SOURCE } from '../../support/fed-facts';
 import type { AppDatabase } from '../../../packages/core-api/src/core/unit-of-work';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { expect, jest } from '@jest/globals';
@@ -515,7 +515,7 @@ describe('Contest leaderboards kept by the cache (#3114)', () => {
     // A correction of the golfer's first round, the second being level: the save works out the standing
     // and gives the event a new results version (#3113).
     const { sportEventId } = await getPrisma().sportEventParticipant.findUniqueOrThrow({ where: { id: fieldRowId }, select: { sportEventId: true } });
-    await calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminWriteRoute, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit }).updateRoundScore(sportEventId, 1, fieldRowId, { strokes: 72 + scoreToPar, scoreToPar }, TEST_DATA_SOURCE);
+    await calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminWriteRoute, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit }).updateRoundScore(sportEventId, 1, fieldRowId, { strokes: 72 + scoreToPar, scoreToPar }, ADMIN_SOURCE);
   }
 
   async function liveContest() {

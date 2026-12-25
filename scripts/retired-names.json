@@ -558,7 +558,11 @@
     "findResultsVersions": "epic #3089: #3688: SportEventRepository.findFieldKey (the field cache key, with the field and participant versions)",
     "EVENT_FIELD_CACHE_TTL_MS": "epic #3089: #3688: the event field cache has no TTL; it is kept at its versions (VersionedReadCache)",
     "DrawPool": "epic #2971: #3075: RosterPickPool, answered from the template's coverage mode by rosterPickPoolOf",
-    "findCoverageMode": "epic #2971: #3075: ContestConfiguration.coverageMode, read with the configuration"
+    "findCoverageMode": "epic #2971: #3075: ContestConfiguration.coverageMode, read with the configuration",
+    "handEntryNeedsNote": "epic #3280: #3870: a root admin's hand entry is the admin's override on every event (admin-entry-source.ts handFactSourceOf)",
+    "takesHandTestData": "epic #3280: #3870: a root admin's hand entry is the admin's override on every event (admin-entry-source.ts handFactSourceOf)",
+    "GAME_KICKOFF_TEST_EVENT": "epic #3280: #3870: a root admin's hand entry is the admin's override on every event (admin-entry-source.ts handFactSourceOf)",
+    "unfedOnTestEvent": "epic #3280: #3870: who owns an event's unfed facts is hand-entry.ts ownedByAdmin"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1050,8 +1054,8 @@
   "enteredKickoffsOf": 0,
   "fedKickoffWriteOf": 0,
   "waivedValuesOfSource": 0,
-  "TestDataFactSource": 5,
-  "testDataSourceOf": 3,
+  "TestDataFactSource": 0,
+  "testDataSourceOf": 0,
   "getParticipants": 0,
   "requireTestEvent": 0,
   "SPORT_EVENT_NOT_TEST_DATA": 0,
@@ -1117,5 +1121,9 @@
   "findResultsVersions": 0,
   "EVENT_FIELD_CACHE_TTL_MS": 0,
   "DrawPool": 0,
-  "findCoverageMode": 0
+  "findCoverageMode": 0,
+  "handEntryNeedsNote": 0,
+  "takesHandTestData": 0,
+  "GAME_KICKOFF_TEST_EVENT": 0,
+  "unfedOnTestEvent": 0
 }

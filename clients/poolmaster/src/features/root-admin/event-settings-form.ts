@@ -27,24 +27,32 @@ export function valuesOf(event: SportEventDto): SettingsValues {
   };
 }
 
-/** The event as the form reads it: whether it is a test event, and who the API says sets its name. */
-type SettingsEvent = Pick<SportEventDto, 'isTestData' | 'nameSetBy'>;
+/** The event as the form reads it: who the API says sets its name. */
+type SettingsEvent = Pick<SportEventDto, 'nameSetBy'>;
 
 /**
- * Whether the form edits the event's name: a test event's, which its admin named, or one the
- * feed sets, which a root admin may correct (#3285). A name its competition or slot gives is
- * changed there.
+ * Whether the API answers that the event's name, venue and location are its root admin's own:
+ * an event made by hand that no provider feeds (nameSetBy ADMIN, #3870). Any other event's venue
+ * and location are fed, and a change of them is a correction.
+ */
+function ownedByAdmin(event: SettingsEvent): boolean {
+  return event.nameSetBy === EventNameSetBy.ADMIN;
+}
+
+/**
+ * Whether the form edits the event's name: one its admin owns, or one the feed sets, which a root
+ * admin may correct (#3285). A name its competition or slot gives is changed there.
  */
 export function editsEventName(event: SettingsEvent): boolean {
-  return event.isTestData || event.nameSetBy === EventNameSetBy.FEED;
+  return ownedByAdmin(event) || event.nameSetBy === EventNameSetBy.FEED;
 }
 
 /**
  * Whether the save corrects what the feed writes (#3285, #3710): a changed name, venue or location
- * of an event its league's sync keeps. The API holds it as a root admin's correction, which needs a note saying why.
+ * of an event its admin does not own. The API holds it as a root admin's correction, which needs a note saying why.
  */
 export function settingsSaveCorrects(event: SettingsEvent, current: SettingsValues, values: SettingsValues): boolean {
-  return !event.isTestData && (fieldChanged(values, current, 'name') || fieldChanged(values, current, 'venue') || fieldChanged(values, current, 'location'));
+  return !ownedByAdmin(event) && (fieldChanged(values, current, 'name') || fieldChanged(values, current, 'venue') || fieldChanged(values, current, 'location'));
 }
 
 /** Whether the form's field differs from what it opened with. */
@@ -57,8 +65,8 @@ function fieldChanged(values: SettingsValues, current: SettingsValues, key: keyo
  * override is removed on Findings instead), and a correction carries its note.
  */
 export function settingsSavable(event: SettingsEvent, current: SettingsValues, values: SettingsValues): boolean {
-  if (!event.isTestData && values.venue === '' && current.venue !== '') return false;
-  if (!event.isTestData && values.location === '' && current.location !== '') return false;
+  if (!ownedByAdmin(event) && values.venue === '' && current.venue !== '') return false;
+  if (!ownedByAdmin(event) && values.location === '' && current.location !== '') return false;
   return !settingsSaveCorrects(event, current, values) || values.note.trim() !== '';
 }
 
@@ -71,7 +79,7 @@ export function settingsRequestBody(values: SettingsValues, current: SettingsVal
   const changed = (key: keyof SettingsValues) => fieldChanged(values, current, key);
   return {
     ...(editsEventName(event) && changed('name') && { name: values.name }),
-    // A blank field clears a test event's value (null), rather than storing an empty string.
+    // A blank field clears an admin-owned value (null), rather than storing an empty string.
     ...(changed('venue') && { venue: values.venue === '' ? null : values.venue }),
     ...(changed('location') && { location: values.location === '' ? null : values.location }),
     ...(settingsSaveCorrects(event, current, values) && { note: values.note }),

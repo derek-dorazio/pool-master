@@ -4,7 +4,7 @@
  * ACTIVATE_EVENT_CONTESTS job its lock time queued; a settle that finds that job lost raises a finding.
  */
 import { recordFinal } from '../../support/match-rows';
-import { TEST_DATA_SOURCE, FED_FACTS } from '../../support/fed-facts';
+import { ADMIN_SOURCE, FED_FACTS } from '../../support/fed-facts';
 import { expect } from '@jest/globals';
 import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ContestType, MatchStatus, SeasonSlotStatus, SportEventStatus, matchPlaceOf, PeriodKind } from '@poolmaster/shared/domain';
 import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
@@ -78,7 +78,7 @@ describe('a saved result or quarter score takes no contest live; its lock does (
   it('commits a quarter score with the squares contest still open and no go-live job of its own, and the go-live job its lock queued takes it live (#3078)', async () => {
     const { event, game, contest } = await seedSquaresPastKickoff();
 
-    await matchResults().saveSideLine(event.id, expectDefined(game.games[0]).id, HOME_SIDE, { periodScores: [{ kind: PeriodKind.REGULAR, periodNumber: 1, score: 7 }] }, TEST_DATA_SOURCE);
+    await matchResults().saveSideLine(event.id, expectDefined(game.games[0]).id, HOME_SIDE, { periodScores: [{ kind: PeriodKind.REGULAR, periodNumber: 1, score: 7 }] }, ADMIN_SOURCE);
 
     expect(await contestStatus(contest.id)).toBe(ContestStatus.OPEN);
     expect(await activationJobs(event.id)).toEqual([]);

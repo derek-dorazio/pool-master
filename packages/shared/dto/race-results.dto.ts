@@ -16,7 +16,7 @@ import { registerSchema } from './schema-registry';
 const EnterRaceResultRequestSchema = z.object({
   status: z.enum(GameSideStatus).describe('How the race ended for the runner.'),
   position: z.number().int().min(1).nullable().describe('The runner\'s finishing place (1 the winner; a dead heat shares a place). Only a finisher has one: a place for any other status is refused with 422 RACE_RESULT_ROWS_INVALID. Null for a finisher not yet placed.'),
-  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is entering the result. Required on a synced event, where the result stands over the feed\'s (#3284); null on a test event.'),
+  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is entering the result. Required on every event, test events included, where the result is the admin\'s override over the feed\'s (#3284, #3870).'),
 }).describe('One runner\'s result in one session of a race, entered whole.');
 export type EnterRaceResultRequest = z.infer<typeof EnterRaceResultRequestSchema>;
 

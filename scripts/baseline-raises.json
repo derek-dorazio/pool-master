@@ -3587,6 +3587,30 @@
       "key": "findCoverageMode",
       "now": 0,
       "reason": "retired by #3075"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "handEntryNeedsNote",
+      "now": 0,
+      "reason": "retired by #3870"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "takesHandTestData",
+      "now": 0,
+      "reason": "retired by #3870"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "GAME_KICKOFF_TEST_EVENT",
+      "now": 0,
+      "reason": "retired by #3870"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "unfedOnTestEvent",
+      "now": 0,
+      "reason": "retired by #3870"
     }
   ]
 }

@@ -173,7 +173,9 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
     const statusOf = (matches: readonly { matchNumber: number; status: string }[]) => matches.map((game) => [game.matchNumber, game.status]);
     expect(statusOf(expectMatchesSchema(SportEventBracketResponseSchema, cancelled.data).matches.map(withHomeAwayRead)))
       .toEqual([[1, MatchStatus.SCHEDULED], [2, MatchStatus.SCHEDULED], [3, MatchStatus.SCHEDULED], [4, MatchStatus.CANCELLED]]);
-    expect(statusOf(expectDefined((await cancelGame(4)).data).matches))
+    // Called off again, it is refused as the status the game holds, as on any event (#3870).
+    expectFunctionalError(await cancelGame(4), { status: 409, code: 'ADMIN_OVERRIDE_SAME_AS_FEED' });
+    expect(statusOf((await bracketOf()).map(withHomeAwayRead)))
       .toEqual([[1, MatchStatus.SCHEDULED], [2, MatchStatus.SCHEDULED], [3, MatchStatus.SCHEDULED], [4, MatchStatus.CANCELLED]]);
 
     // --- The other three games are played, and the week completes -------------------------------
