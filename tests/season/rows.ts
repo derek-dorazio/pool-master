@@ -31,6 +31,8 @@ export const COVERED: readonly CoveredSetup[] = [
   { league: 'epl', contestType: 'PICK_EM', row: 'soccer.season.ts' },
   { league: 'world-cup', contestType: 'PICK_EM', row: 'world-cup-set.season.ts' },
   { league: 'world-cup', contestType: 'RANDOM_DRAW', row: 'world-cup-set.season.ts' },
+  { league: 'world-cup', contestType: 'BRACKET', row: 'playoff-pools-world-cup.season.ts' },
+  { league: 'world-cup', contestType: 'SURVIVOR', row: 'playoff-pools-world-cup.season.ts' },
   { league: 'epl', contestType: 'SURVIVOR', row: 'soccer.season.ts' },
   { league: 'mls', contestType: 'PICK_EM', row: 'soccer.season.ts' },
   { league: 'mls', contestType: 'SURVIVOR', row: 'soccer.season.ts' },
@@ -99,9 +101,10 @@ export interface PendingSetup {
  * offered, so the list only shrinks.
  */
 export const PENDING: readonly PendingSetup[] = [
-  // The World Cup's knockout contests, on its seated knockout event, come with the rest of its
-  // group stage split (#2971); its matchday pick'em and knockout sweepstake are played.
-  ...(['SURVIVOR', 'BRACKET', 'TIERED', 'BUDGET_PICK', 'CLUTCH_CARD'] as const).map((contestType) => ({ league: 'world-cup', contestType, ticket: 2971 })),
+  // The World Cup's whole-tournament tiered and budget contests come with their Season-team
+  // valuation (#3075); its Clutch Card with a soccer roster read and box scores (#3878).
+  ...(['TIERED', 'BUDGET_PICK'] as const).map((contestType) => ({ league: 'world-cup', contestType, ticket: 3075 })),
+  { league: 'world-cup', contestType: 'CLUTCH_CARD', ticket: 3878 },
   // MLS's Clutch Cards on its conference finals and MLS Cup need box scores its test data set
   // does not have yet (#3878).
   { league: 'mls', contestType: 'CLUTCH_CARD', ticket: 3878 },

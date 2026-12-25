@@ -14,6 +14,7 @@ import type { FedFactsWrite, MatchPlace, SportEventRoundMatch } from '@poolmaste
 import { recordingDerivations } from './event-derivations';
 import { calledVia } from './in-memory-background-jobs';
 import { JOB_UNIT_OF_WORK, unitOfWork } from '../../packages/core-api/src/core/unit-of-work';
+import { feedWrite } from './feed-bracket-load';
 
 // Matches written straight to the database (#2046), for seeds below the repositories: each with
 // its two sides and its Game 1, and a decided one with its outcomes and Game 1's side scores.
@@ -86,7 +87,7 @@ export async function createMatchRow(prisma: PrismaClient, input: MatchRowCreate
   const { roundNumber } = await prisma.sportEventRound.findUniqueOrThrow({ where: { id: sportEventRoundId }, select: { roundNumber: true } });
   const matches = adaptersOver(prisma).sportEventRoundMatches;
   const id = randomUUID();
-  await seedUnit(prisma, async () => matches.addMatches(sportEventId, [{
+  await seedUnit(prisma, async () => matches.addMatches(sportEventId, feedWrite([{
     id,
     roundNumber,
     matchNumber,
@@ -102,7 +103,7 @@ export async function createMatchRow(prisma: PrismaClient, input: MatchRowCreate
     loserAdvancesToMatchId: null,
     loserAdvancesToSideNumber: null,
     seedGroupId: null, gameOneLock: null,
-  }]));
+  }])));
   const game = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: id, gameNumber: 1 } });
   if (providerMapping) await mapGameAtProvider(prisma, game, providerMapping.externalId, providerMapping.providerCode);
   // The Game and its slot lock from its kickoff, as the lock-time job a Game write queues locks them (#3078).
@@ -165,7 +166,7 @@ export function testMatchResults(prisma: PrismaClient, now?: Date): MatchResultS
   const ignored = { collect: async () => NO_JOBS_FOR_WRITE, collectAll: async () => NO_JOBS_FOR_WRITE, collectResults: async () => NO_JOBS_FOR_WRITE };
   // Each write in a unit of work of its own, as its route or job runs it: it takes the event's lock first (#3113).
   return calledVia(createMatchResultService(adaptersOver(prisma), ignored, { raise: async () => undefined }, recordingDerivations(), () => now ?? new Date()), {
-    recordResults: inUnit, enterResult: inUnit, enterGameStatus: inUnit, writeGameStatus: inUnit, saveSideLine: inUnit, saveSideFinal: inUnit, saveSidePeriodScores: inUnit,
+    recordResults: inUnit, enterGameStatus: inUnit, writeGameStatus: inUnit, saveSideLine: inUnit, saveSideFinal: inUnit, saveSidePeriodScores: inUnit,
   });
   function inUnit<T>(work: () => Promise<T>): Promise<T> {
     return unitOfWork(appClientOver(prisma), work, JOB_UNIT_OF_WORK);

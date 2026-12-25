@@ -1,15 +1,11 @@
 /**
- * Participant route handlers — search, CRUD, and season records.
+ * Participant route handlers — CRUD, and season records.
  */
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { ParticipantService } from './service';
-import { ParticipantNotFoundError, ProviderNotFoundError } from './service';
+import { ParticipantNotFoundError } from './service';
 import type {
-  BindParticipantProviderMappingRequest,
-  CreateParticipantRequest,
-  ParticipantListQuery,
-  ParticipantListResponse,
   SportLeagueProviderMappingListQuery,
   UpdateParticipantRequest,
 } from '@poolmaster/shared/dto/participants.dto';
@@ -21,24 +17,12 @@ import { ParticipantFactEntryError } from './participant-fact-entries';
 /** The participant route handlers; each calls `ParticipantService`. */
 export function createParticipantHandlers(participantService: ParticipantService) {
   return {
-    searchParticipants,
     getParticipant,
-    createParticipant,
     updateParticipant,
     deleteParticipant,
     listProviderMappings,
     listSportLeagueProviderMappings,
-    bindProviderMapping,
   };
-
-  async function searchParticipants(
-    request: FastifyRequest<{ Querystring: ParticipantListQuery }>,
-  ): Promise<ParticipantListResponse> {
-    // One sport league's catalog: every league's at once is the largest list there is, and nothing
-    // pages it (§16, #1180), so the query schema requires the league.
-    const participants = await participantService.search({ sportLeagueId: request.query.sportLeagueId });
-    return { participants: participants.map(mapParticipantToDto) };
-  }
 
   async function listProviderMappings(
     request: FastifyRequest<{ Params: { id: string } }>,
@@ -63,25 +47,6 @@ export function createParticipantHandlers(participantService: ParticipantService
     const { providerId, sportLeagueId } = request.query;
     const providerMappings = await participantService.listSportLeagueProviderMappings(providerId, sportLeagueId);
     return { providerMappings: providerMappings.map(mapParticipantProviderMappingToDto) };
-  }
-
-  async function bindProviderMapping(
-    request: FastifyRequest<{ Params: { id: string }; Body: BindParticipantProviderMappingRequest }>,
-    reply: FastifyReply,
-  ) {
-    const { providerId, externalId } = request.body;
-    try {
-      const providerMapping = await participantService.bindProviderMapping(request.params.id, providerId, externalId);
-      return reply.send({ providerMapping: mapParticipantProviderMappingToDto(providerMapping) });
-    } catch (err) {
-      if (err instanceof ParticipantNotFoundError) {
-        return sendError(reply, 404, 'PARTICIPANT_NOT_FOUND', err.message);
-      }
-      if (err instanceof ProviderNotFoundError) {
-        return sendError(reply, 404, 'PROVIDER_NOT_FOUND', err.message);
-      }
-      throw err;
-    }
   }
 
   async function getParticipant(
@@ -136,66 +101,6 @@ export function createParticipantHandlers(participantService: ParticipantService
           },
         },
         'Participant detail request failed',
-      );
-      throw error;
-    }
-  }
-
-  async function createParticipant(
-    request: FastifyRequest<{ Body: CreateParticipantRequest }>,
-    reply: FastifyReply,
-  ) {
-    const body = request.body;
-    const logger = request.contextLogger;
-
-    logger.debug(
-      {
-        action: 'participants.route.create.start',
-        data: {
-          sportLeagueId: body.sportLeagueId,
-          participantType: body.participantType,
-        },
-      },
-      'Handling participant create request',
-    );
-
-    try {
-      const participant = await participantService.create({
-        sportLeagueId: body.sportLeagueId,
-        ranking: body.ranking,
-        name: body.name,
-        participantType: body.participantType,
-        firstName: body.firstName,
-        lastName: body.lastName,
-        shortName: body.shortName,
-        nationality: body.nationality,
-        feedId: body.feedId,
-        isTestData: body.isTestData,
-      });
-
-      logger.info(
-        {
-          action: 'participants.route.create.success',
-          data: {
-            participantId: participant.id,
-            sportLeagueId: participant.sportLeagueId,
-          },
-        },
-        'Participant create succeeded',
-      );
-
-      return reply.status(201).send({ participant: mapParticipantToDto(participant) });
-    } catch (error) {
-      logger.error(
-        {
-          action: 'participants.route.create.failed',
-          err: error,
-          data: {
-            sportLeagueId: body.sportLeagueId,
-            participantType: body.participantType,
-          },
-        },
-        'Participant create request failed',
       );
       throw error;
     }

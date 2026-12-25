@@ -88,15 +88,6 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     return rows.map(toSportEventRoundMatch);
   }
 
-  async findEventSeedGroups(sportEventId: string): Promise<{ id: string; code: string }[]> {
-    return this.prisma.sportLeagueCompetitionSeedGroup.findMany({
-      // An event never crosses competitions (#2154): its slots' competition is the one.
-      where: { competition: { slots: { some: { seasonSlots: { some: { eventSlot: { sportEventId } } } } } } },
-      orderBy: { orderIndex: 'asc' },
-      select: { id: true, code: true },
-    });
-  }
-
   async findMovedToSlots(sportEventRoundMatchIds: readonly string[]): Promise<Map<string, SportEventRoundSlot>> {
     if (sportEventRoundMatchIds.length === 0) return new Map();
     const rows = await this.prisma.sportEventRoundMatchGame.findMany({
@@ -121,14 +112,13 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
    * Game clears the link (ON DELETE SET NULL), and the scores read never links a game it finds
    * already mapped here. One more statement for each such Game.
    */
-  async replaceBracket(sportEventId: string, matches: readonly SportEventRoundMatchWrite[] | FeedBracketWrite, jobs: readonly BackgroundJobRequest[] = [], held: HeldBracket = NOTHING_HELD): Promise<void> {
+  async replaceBracket(sportEventId: string, matches: FeedBracketWrite, jobs: readonly BackgroundJobRequest[] = [], held: HeldBracket = NOTHING_HELD): Promise<void> {
     const kept = new Map(held.kept.map((each) => [each.id, each]));
-    const writes: readonly SportEventRoundMatchWrite[] = 'providerCode' in matches ? matches.matches : matches;
-    const keptWrites = writes.flatMap((write) => {
+    const keptWrites = matches.matches.flatMap((write) => {
       const keep = kept.get(write.id);
       return keep === undefined ? [] : [{ write, keep }];
     });
-    const fresh = 'providerCode' in matches ? { ...matches, matches: matches.matches.filter((match) => !kept.has(match.id)) } : matches.filter((match) => !kept.has(match.id));
+    const fresh = { ...matches, matches: matches.matches.filter((match) => !kept.has(match.id)) };
     const [{ statements: inserts, gameIdOf, mapping }, roundIdOf] = await Promise.all([this.matchInserts(sportEventId, fresh), keptWrites.length === 0 ? Promise.resolve(null) : this.roundIdsOf(sportEventId)]);
     const relinks = mapping === null ? [] : await this.movedInRelinks(sportEventId, mapping.sportLeagueProviderMappingId, gameIdOf);
     const keptIds = [...kept.keys()];
@@ -187,30 +177,29 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     };
   }
 
-  async addMatches(sportEventId: string, matches: readonly SportEventRoundMatchWrite[] | FeedBracketWrite, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
+  async addMatches(sportEventId: string, matches: FeedBracketWrite, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
     const { statements: inserts } = await this.matchInserts(sportEventId, matches);
     await this.prisma.$transaction([...inserts, ...(jobs.length > 0 ? [backgroundJobsInsert(this.prisma, jobs)] : [])]);
   }
 
   /**
-   * The inserts of `matches` with their sides, Game 1s and side results, one per table, and for a
-   * feed's write each Game 1's provider id at the league's mapping (#3265); ids chosen here. Beside
-   * them, each new Game 1's id by the provider id it will hold, and that mapping (null for an
-   * admin's write or one naming no provider id).
+   * The inserts of `write`'s matches with their sides, Game 1s and side results, one per table, and
+   * each Game 1's provider id at the league's mapping (#3265); ids chosen here. Beside them, each new
+   * Game 1's id by the provider id it will hold, and that mapping (null for a write naming no
+   * provider id).
    */
-  private async matchInserts(sportEventId: string, write: readonly SportEventRoundMatchWrite[] | FeedBracketWrite) {
-    const feed = 'providerCode' in write ? write : null;
+  private async matchInserts(sportEventId: string, write: FeedBracketWrite) {
     // A feed match's Game 1 id is written beside it, never as a column of the match.
-    const matches: readonly SportEventRoundMatchWrite[] = 'providerCode' in write ? write.matches.map(({ gameOneExternalId: _gameOneExternalId, ...match }) => match) : write;
+    const matches: readonly SportEventRoundMatchWrite[] = write.matches.map(({ gameOneExternalId: _gameOneExternalId, ...match }) => match);
     const [rounds, mapping, ourKeys] = await Promise.all([
       this.prisma.sportEventRound.findMany({
         where: { sportEventId },
         select: { id: true, roundNumber: true, sportEventSlotId: true },
       }),
-      feed !== null && feed.matches.some((match) => match.gameOneExternalId !== null) ? eventLeagueMappingOf(this.prisma, sportEventId, feed.providerCode) : Promise.resolve(null),
+      write.matches.some((match) => match.gameOneExternalId !== null) ? eventLeagueMappingOf(this.prisma, sportEventId, write.providerCode) : Promise.resolve(null),
       matches.length === 0 ? Promise.resolve(null) : ourKeysMappingsOfEvent(this.prisma, sportEventId),
     ]);
-    const idOfMatch = new Map((feed?.matches ?? []).flatMap((match) => (match.gameOneExternalId === null ? [] : [[match.id, match.gameOneExternalId] as const])));
+    const idOfMatch = new Map(write.matches.flatMap((match) => (match.gameOneExternalId === null ? [] : [[match.id, match.gameOneExternalId] as const])));
     const roundByNumber = new Map(rounds.map((round) => [round.roundNumber, round]));
     // Ids chosen here, so the sides, Games and side results go in one insert each.
     const data = matches.map(({ roundNumber, sides, isNeutralSite, gameOneLock, ...match }) => {

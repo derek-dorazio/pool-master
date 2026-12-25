@@ -42,7 +42,9 @@ import {
   eightTeamBracket,
   nflPlayoff,
   sixTeamByeBracket,
+  thirdPlaceBracket,
   withResults,
+  type GameResult,
 } from '../../support/bracket-fixtures';
 import { roundSlot, weekRoundSlot } from '../../support/round-slots';
 
@@ -186,6 +188,107 @@ describe('resolveBracketPicks — a reseeded round, as the NFL plays its Divisio
 
     expect(sidesOf(resolved, 7)).toEqual({ home: 'AFC-1', away: 'AFC-7' });
     expect(sidesOf(resolved, 8)).toEqual({ home: 'AFC-3', away: 'AFC-5' });
+  });
+});
+
+describe('resolveBracketPicks — a third-place game, played by the semifinals\' losers', () => {
+  const quarterfinalPicks = [pick(1, 'T1'), pick(2, 'T5'), pick(3, 'T2'), pick(4, 'T6')];
+
+  it('offers the third-place game the team the entry picked to lose each semifinal, on the side that semifinal\'s loser goes to, whatever the round the knockout starts in', () => {
+    const fromQuarterfinals = resolveBracketPicks(thirdPlaceBracket(), [...quarterfinalPicks, pick(5, 'T5'), pick(6, 'T2')], EIGHT_SEEDS);
+    const fromSemifinals = resolveBracketPicks(thirdPlaceBracket(false), [pick(5, 'T1'), pick(6, 'T3')], EIGHT_SEEDS);
+
+    expect(sidesOf(fromQuarterfinals, 7)).toEqual({ home: 'T1', away: 'T6' });
+    expect(sidesOf(fromQuarterfinals, 8)).toEqual({ home: 'T5', away: 'T2' });
+    expect(sidesOf(fromSemifinals, 7)).toEqual({ home: 'T4', away: 'T2' });
+    expect(sidesOf(fromSemifinals, 8)).toEqual({ home: 'T1', away: 'T3' });
+  });
+
+  it('leaves a third-place side open until its semifinal is picked, and fills the other', () => {
+    const resolved = resolveBracketPicks(thirdPlaceBracket(), [...quarterfinalPicks, pick(5, 'T5')], EIGHT_SEEDS);
+
+    expect(sidesOf(resolved, 7)).toEqual({ home: 'T1', away: null });
+  });
+
+  it('keeps a third-place pick of a predicted semifinal loser, and strands it once the entry picks that team to win its semifinal instead', () => {
+    const bracket = thirdPlaceBracket();
+    const picked = resolveBracketPicks(bracket, [...quarterfinalPicks, pick(5, 'T5'), pick(6, 'T2'), pick(7, 'T1'), pick(8, 'T2')], EIGHT_SEEDS);
+    const changed = resolveBracketPicks(bracket, [...quarterfinalPicks, pick(5, 'T1'), pick(6, 'T2'), pick(7, 'T1'), pick(8, 'T2')], EIGHT_SEEDS);
+
+    expect(ids(picked.stranded)).toEqual([]);
+    expect(ids(picked.kept)).toContain('m7');
+    expect(ids(changed.stranded)).toEqual(['m7']);
+    expect(sidesOf(changed, 7)).toEqual({ home: 'T5', away: 'T6' });
+  });
+
+  it('finds nothing wrong with a bracket whose third-place game is fed by its semifinals\' losers', () => {
+    expect(findBracketProblem(thirdPlaceBracket(), EIGHT_SEEDS)).toBeNull();
+    expect(findBracketProblem(thirdPlaceBracket(false), EIGHT_SEEDS)).toBeNull();
+  });
+});
+
+describe('scoreBracketPicks — a third-place game', () => {
+  // 1, 2 and 4 points for a correct pick in the quarterfinals, semifinals and final; the third-place game is no round.
+  const SETTINGS: KnockoutRoundPointsSettings = { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 };
+  const picks = [pick(1, 'T1'), pick(2, 'T5'), pick(3, 'T2'), pick(4, 'T6'), pick(5, 'T5'), pick(6, 'T2'), pick(7, 'T1'), pick(8, 'T2')];
+  const quarterfinals: Array<[number, GameResult]> = [[1, { winner: HOME }], [2, { winner: AWAY }], [3, { winner: HOME }], [4, { winner: AWAY }]];
+  // T5 beats T1 and T2 beats T6, as the entry picked: T1 and T6 go to the third-place game.
+  const semifinals: Array<[number, GameResult]> = [[5, { home: 'T1', away: 'T5', winner: AWAY }], [6, { home: 'T2', away: 'T6', winner: HOME }]];
+  const outcomeOf = (bracket: ReturnType<typeof thirdPlaceBracket>, matchNumber: number) => scoreBracketPicks(bracket, picks, EIGHT_SEEDS, SETTINGS).picks.get(`m${matchNumber}`)?.outcome;
+
+  it('leaves a third-place pick of a semifinal loser pending until that game is played, then scores it', () => {
+    const afterSemifinals = withResults(thirdPlaceBracket(), new Map([...quarterfinals, ...semifinals]));
+    const afterThirdPlace = withResults(thirdPlaceBracket(), new Map<number, GameResult>([...quarterfinals, ...semifinals, [7, { home: 'T1', away: 'T6', winner: HOME }]]));
+    const lostThirdPlace = withResults(thirdPlaceBracket(), new Map<number, GameResult>([...quarterfinals, ...semifinals, [7, { home: 'T1', away: 'T6', winner: AWAY }]]));
+
+    expect(outcomeOf(afterSemifinals, 7)).toBe(PickOutcome.PENDING);
+    expect(outcomeOf(afterThirdPlace, 7)).toBe(PickOutcome.CORRECT);
+    expect(outcomeOf(lostThirdPlace, 7)).toBe(PickOutcome.BUSTED);
+  });
+
+  it('busts a third-place pick once its team wins its semifinal or goes out before it, since neither plays that game', () => {
+    const wonSemifinal = withResults(thirdPlaceBracket(), new Map<number, GameResult>([...quarterfinals, [5, { home: 'T1', away: 'T5', winner: HOME }]]));
+    const outEarly = withResults(thirdPlaceBracket(), new Map([[1, { winner: AWAY }]]));
+
+    expect(outcomeOf(wonSemifinal, 7)).toBe(PickOutcome.BUSTED);
+    expect(outcomeOf(outEarly, 7)).toBe(PickOutcome.BUSTED);
+  });
+
+  it('keeps a wrong semifinal pick busted after its team also loses the third-place game', () => {
+    const played = withResults(thirdPlaceBracket(), new Map<number, GameResult>([...quarterfinals, [5, { home: 'T1', away: 'T5', winner: HOME }], [6, { home: 'T2', away: 'T6', winner: HOME }], [7, { home: 'T5', away: 'T6', winner: AWAY }]]));
+
+    expect(outcomeOf(played, 5)).toBe(PickOutcome.BUSTED);
+  });
+});
+
+describe('scoreBracketPicks — round values beside a third-place game', () => {
+  const SETTINGS: KnockoutRoundPointsSettings = { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 };
+  const picks = [pick(1, 'T1'), pick(2, 'T5'), pick(3, 'T2'), pick(4, 'T6'), pick(5, 'T5'), pick(6, 'T2'), pick(7, 'T1'), pick(8, 'T2')];
+  const played = new Map<number, GameResult>([
+    [1, { winner: HOME }], [2, { winner: AWAY }], [3, { winner: HOME }], [4, { winner: AWAY }],
+    [5, { home: 'T1', away: 'T5', winner: AWAY }], [6, { home: 'T2', away: 'T6', winner: HOME }],
+    [7, { home: 'T1', away: 'T6', winner: HOME }], [8, { home: 'T5', away: 'T2', winner: AWAY }],
+  ]);
+
+  it('scores the final the last knockout round value, the third-place game taking no round of its own', () => {
+    const score = scoreBracketPicks(withResults(thirdPlaceBracket(), played), picks, EIGHT_SEEDS, SETTINGS);
+
+    expect(score.picks.get('m5')).toEqual({ outcome: PickOutcome.CORRECT, points: 2 });
+    expect(score.picks.get('m8')).toEqual({ outcome: PickOutcome.CORRECT, points: 4 });
+  });
+
+  it('scores a correct third-place pick what a pick of the round that sends its losers there scores', () => {
+    const score = scoreBracketPicks(withResults(thirdPlaceBracket(), played), picks, EIGHT_SEEDS, SETTINGS);
+
+    expect(score.picks.get('m7')).toEqual({ outcome: PickOutcome.CORRECT, points: 2 });
+    // Four quarterfinals at 1, two semifinals at 2, the third-place game at 2 and the final at 4.
+    expect(score.points).toBe(14);
+  });
+
+  it('counts an unplayed third-place pick in the most the entry can still score at the same value', () => {
+    const score = scoreBracketPicks(thirdPlaceBracket(), picks, EIGHT_SEEDS, SETTINGS);
+
+    expect(score.maxPossiblePoints).toBe(14);
   });
 });
 

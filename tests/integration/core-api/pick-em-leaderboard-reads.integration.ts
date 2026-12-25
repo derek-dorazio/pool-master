@@ -30,7 +30,7 @@ import { createContestService } from '../../../packages/core-api/src/modules/con
 import { PickEmLeaderboardResponseSchema } from '@poolmaster/shared/dto';
 import { refreshEventLocks } from '../event-locks';
 import { expectDefined } from '../../support/expect-defined';
-import { resultBody } from '../../support/match-requests';
+import { sideLineBody } from '../../support/match-requests';
 import { setEventSlotsStatusByHand } from '../../support/slot-status-by-hand';
 import { linkTestSlot } from '../../support/test-slots';
 import { writePicks } from '../../support/prediction-writes';
@@ -44,10 +44,11 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { applySlotTiebreakerRule } from '../slot-tiebreakers';
 import { sportPlay } from '../../support/sport-play';
-import { AWAY_SIDE, HOME_SIDE, MatchSide } from '../../support/match-sides';
+import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { singleGameResult } from '../../support/match-rows';
 import { PICK_EM_SCORING } from '../../support/scoring-fixtures';
 import { rowLocksOver } from '../../support/lock-code';
+import { feedWrite } from '../../support/feed-bracket-load';
 
 // The pick'em season leaderboard's reads against real Postgres (#762): however many weeks the
 // season has, the games of every week come from one query, and only the week under way loads its
@@ -107,7 +108,7 @@ async function createWeek(label: string, startDate: Date, status: SportEventStat
   const rows = await field.findBySportEvent(event.id);
   const rowOf = (index: number) => expectDefined(rows.find((row) => row.participantId === teams[index]?.id));
   const matchRepo = eachCallAsWriteRoute(new PrismaSportEventRoundMatchRepository(getAppPrisma()), ['replaceBracket']);
-  await matchRepo.replaceBracket(event.id, [1, 2, 3].map((matchNumber) => ({
+  await matchRepo.replaceBracket(event.id, feedWrite([1, 2, 3].map((matchNumber) => ({
     id: randomUUID(),
     roundNumber: 1,
     matchNumber,
@@ -123,7 +124,7 @@ async function createWeek(label: string, startDate: Date, status: SportEventStat
     loserAdvancesToMatchId: null,
     loserAdvancesToSideNumber: null,
     seedGroupId: null, gameOneLock: null,
-  })));
+  }))));
   // The Games and the week lock from their kickoffs, as the lock-time job a Game write queues locks them (#3078).
   await refreshEventLocks([event.id]);
   // The week's last kickoff is its tiebreaker game, as the rule names it (#2048).
@@ -451,24 +452,26 @@ describe('Pick\'em leaderboards kept by the cache (#1435, #3114)', () => {
     }
   });
 
-  it('shows a result an admin saves through the events routes on the next boards of the same task, with no leaderboard job queued (#1463)', async () => {
+  it('shows a final an admin corrects through the events routes on the next boards of the same task, with no leaderboard job queued (#1463)', async () => {
     const season = await midSeason();
     const admin = await createTestUser({ isRootAdmin: true });
-    // The admin result routes write only on a test event (#2074).
+    // A test event's side line is the admin's own write (#3290).
     await linkTestSlot(getPrisma(), await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: season.liveWeek.event.id } }));
     const service = serviceOn();
     const before = await service.getPickEmLeaderboard(season.contest.id, season.viewerId);
+    const gameOneId = expectDefined(expectDefined(season.liveWeek.games[0]).games[0]).id;
 
+    // The first game's away final corrected past the home team's 20: the entry's home pick on it busts.
     const saved = await getApp().inject({
       method: 'PUT',
-      url: `/api/v1/events/${season.liveWeek.event.id}/bracket/rounds/1/matches/3/result`,
+      url: `/api/v1/events/${season.liveWeek.event.id}/games/${gameOneId}/sides/${String(AWAY_SIDE)}/line`,
       headers: admin.headers,
-      payload: resultBody({ winnerSide: MatchSide.HOME, homeScore: 24, awayScore: 10 }),
+      payload: sideLineBody({ final: { score: 24 } }),
     });
 
     expect(saved.statusCode).toBe(200);
-    // The third home pick now scores too.
-    const after = await readUntil(service, season.contest.id, season.viewerId, (read) => totalOf(read.board, season.entry.id) === 3);
+    // The busted home pick no longer scores.
+    const after = await readUntil(service, season.contest.id, season.viewerId, (read) => totalOf(read.board, season.entry.id) === 1);
     expect(after.etag).not.toBe(before.etag);
   });
 

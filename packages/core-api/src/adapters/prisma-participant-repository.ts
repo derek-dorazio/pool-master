@@ -2,20 +2,18 @@
  * Prisma adapter for ParticipantRepository port.
  */
 
-import { Prisma } from '@prisma/client';
+import { type Prisma } from '@prisma/client';
 import type {
   FedParticipantsAdd,
   FedParticipantsRefresh,
   ParticipantEdit,
   ParticipantFactsWrite,
-  ParticipantFeedId,
   ParticipantRanking,
   ParticipantRepository,
 } from '@poolmaster/shared/db';
 import { type ParticipantType, type BackgroundJobRequest, type Participant, type ParticipantStatus } from '@poolmaster/shared/domain';
-import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
+import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
-import { mayFailOnConstraint } from '../core/unit-of-work';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 import type { RowLocks } from './row-locks';
 import { ourKeysMappingsOfLeague, ourKeysParticipantRows } from './prisma-sync-provider';
@@ -28,11 +26,6 @@ export class PrismaParticipantRepository implements ParticipantRepository {
     return row ? mapToParticipant(row) : null;
   }
 
-  async ofSportLeague(sportLeagueId: string): Promise<Participant[]> {
-    const rows = await this.prisma.participant.findMany({ where: { sportLeagueId }, orderBy: { name: 'asc' } });
-    return rows.map(mapToParticipant);
-  }
-
   async findBySportLeague(sportLeagueId: string, testData = false): Promise<Participant[]> {
     const rows = await this.prisma.participant.findMany({
       // The roster holds no test participant (#2096); a test event's field picks from the test ones.
@@ -40,29 +33,6 @@ export class PrismaParticipantRepository implements ParticipantRepository {
       orderBy: [{ ranking: { sort: 'asc', nulls: 'last' } }, { name: 'asc' }],
     });
     return rows.map(mapToParticipant);
-  }
-
-  async findFieldCandidates(input: { sportLeagueId: string; sportLeagueSeasonId: string; testData: boolean }): Promise<Participant[]> {
-    const rows = await this.prisma.participant.findMany({
-      // A player the Season's roster holds at a position no field picks is the league's, but no field's (#3715).
-      where: {
-        sportLeagueId: input.sportLeagueId,
-        isTestData: input.testData,
-        rosterRows: { none: atPositionNoFieldPicks(input.sportLeagueSeasonId) },
-      },
-      orderBy: [{ ranking: { sort: 'asc', nulls: 'last' } }, { name: 'asc' }],
-    });
-    return rows.map(mapToParticipant);
-  }
-
-  async findNotPickable(input: { sportLeagueSeasonId: string; participantIds: readonly string[] }): Promise<string[]> {
-    if (input.participantIds.length === 0) return [];
-    const rows = await this.prisma.participant.findMany({
-      where: { id: { in: [...input.participantIds] }, rosterRows: { some: atPositionNoFieldPicks(input.sportLeagueSeasonId) } },
-      select: { id: true },
-      orderBy: { id: 'asc' },
-    });
-    return rows.map((row) => row.id);
   }
 
   /**
@@ -113,38 +83,6 @@ export class PrismaParticipantRepository implements ParticipantRepository {
     return rows.map(mapToParticipant);
   }
 
-  async create(participant: Omit<Participant, 'id' | 'createdAt' | 'updatedAt'>): Promise<Participant> {
-    const row = await this.prisma.participant.create({ data: toParticipantCreateData(participant) });
-    return mapToParticipant(row);
-  }
-
-
-  async createWithProviderMapping(
-    participant: Omit<Participant, 'id' | 'createdAt' | 'updatedAt'>,
-    feedId: ParticipantFeedId,
-    jobs: readonly BackgroundJobRequest[] = [],
-  ): Promise<Participant | null> {
-    try {
-      const row = await mayFailOnConstraint(() => this.prisma.$transaction(async (tx) => {
-        const created = await tx.participant.create({ data: toParticipantCreateData(participant) });
-        const made = { participantId: created.id, sportLeagueId: participant.sportLeagueId, participantType: participant.participantType };
-        // Its feed's id, and its own id at every other provider naming our keys the league reads (#3288 slice c3).
-        await tx.participantProviderMapping.createMany({
-          data: [
-            { ...made, providerId: feedId.providerId, externalId: feedId.externalId },
-            ...ourKeysParticipantRows(await ourKeysMappingsOfLeague(tx, participant.sportLeagueId), [made], feedId.providerId),
-          ],
-        });
-        if (jobs.length > 0) await backgroundJobsInsert(tx, jobs);
-        return created;
-      }));
-      return mapToParticipant(row);
-    } catch (error) {
-      // P2002: another participant of the league already holds the feed id.
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return null;
-      throw error;
-    }
-  }
 
   /** A root admin's edit of the columns no feed writes. */
   async edit(id: string, edit: ParticipantEdit): Promise<Participant> {
@@ -291,25 +229,4 @@ export function updateParticipant(db: RepositoryClient | RepositoryTransactionCl
  */
 function participantFactsData<Data extends Omit<Prisma.ParticipantUncheckedUpdateManyInput, 'version'>>(data: Data): Data & { version: { increment: 1 } } {
   return { ...data, version: { increment: 1 } };
-}
-
-function toParticipantCreateData(participant: Omit<Participant, 'id' | 'createdAt' | 'updatedAt'>): Prisma.ParticipantCreateManyInput {
-  return {
-    sportLeagueId: participant.sportLeagueId,
-    ranking: participant.ranking,
-    name: participant.name,
-    participantType: participant.participantType,
-    firstName: participant.firstName ?? null,
-    lastName: participant.lastName ?? null,
-    shortName: participant.shortName ?? null,
-    nationality: participant.nationality ?? null,
-    abbreviation: participant.abbreviation ?? null,
-    status: participant.status,
-    isTestData: participant.isTestData,
-  };
-}
-
-/** A roster row in the Season at a position no field picks (#3715): the one rule of who is no field's. */
-function atPositionNoFieldPicks(sportLeagueSeasonId: string) {
-  return { sportLeagueSeasonId, position: { isFieldEligible: false } };
 }

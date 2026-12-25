@@ -1,10 +1,9 @@
 import { slotLabel } from '@poolmaster/contract/display-strings';
 import { ProviderSyncKind, TierSetKind } from '@poolmaster/contract';
 import { useMemo, useState } from 'react';
-import { Button, FormField, PageTabs, QueryState, refetchFailed, Select, Tabs, TabsContent } from '@/features/shared/ui';
+import { FormField, PageTabs, QueryState, refetchFailed, Select, Tabs, TabsContent } from '@/features/shared/ui';
 import type { SportEventDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
-import { EventFieldAddParticipantsModal } from './event-field-add-participants-modal';
 import { EventFieldGridCard } from './event-field-grid-card';
 import { EventPlayerFieldCard } from './event-player-field-card';
 import { useEventPage } from './event-page-context';
@@ -28,7 +27,6 @@ type TierSet = SportEventDto['tierSets'][number];
  */
 export function EventFieldTab() {
   const { event, isSynced, overview, sportLeague } = useEventPage();
-  const [addOpen, setAddOpen] = useState(false);
   const [chosenSlotId, setChosenSlotId] = useState<string | null>(null);
   const [chosenPlayerSlotId, setChosenPlayerSlotId] = useState<string | null>(null);
   // Held here, so a read again for another slot's player tiers keeps the Players view open.
@@ -71,11 +69,6 @@ export function EventFieldTab() {
           />
         </>
       ) : null}
-      {isSynced ? null : (
-        <Button data-testid="root-admin-event-field-add" onClick={() => setAddOpen(true)} size="sm">
-          Add more participants
-        </Button>
-      )}
     </span>
   );
 
@@ -145,13 +138,6 @@ export function EventFieldTab() {
         }}
       </QueryState>
 
-      {addOpen ? (
-        <EventFieldAddParticipantsModal
-          eventId={event.id}
-          onClose={() => setAddOpen(false)}
-          sport={event.sport}
-        />
-      ) : null}
     </div>
   );
 }

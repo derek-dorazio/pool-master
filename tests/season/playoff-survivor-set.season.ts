@@ -11,14 +11,20 @@
  * - Fran picks the Rams and leaves the Divisional round without a pick: out in week 2.
  * - Hal picks the 49ers, Patriots and Seahawks, then meets a Super Bowl of two teams he has used:
  *   both picks are refused, and he is out in week 4.
+ *
+ * The same league runs the NFL's playoff pick'em with confidence points beside it (#2971 slice E):
+ * every game of each round, a round a week, its picks ranked 1 to the round's game count. Dana backs
+ * the home team in every game and Eli the visitor, round by round as each round's games are known:
+ * six Wild Card games with the 1 seeds on a bye, then four, two, and the Super Bowl alone. Each
+ * scores the confidence of every pick that came true, and the pool completes after the Super Bowl.
  */
-import { getContest, getEvent, getEventBracket, getGamePicks, getSurvivorLeaderboard, listEventParticipants, releaseEvent, saveGamePicks, submitGamePicks } from '@poolmaster/contract/sdk';
+import { getContest, getEvent, getEventBracket, getGamePicks, getPickEmLeaderboard, getSurvivorLeaderboard, listEventParticipants, releaseEvent, saveGamePicks, submitGamePicks } from '@poolmaster/contract/sdk';
 import { ContestEntryStatus, ContestStatus, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
 import type { PlayStep } from '@poolmaster/test-data-documents';
 import { weekPlaceOf } from '../functional/survivor-week-place';
 import { dueMomentsOf, loadCommittedSet, playCommittedSet } from './committed-set';
 import { must } from './harness';
-import { contestFromSetup, coveredSlots, enter, joinCastLeague, seasonCast, type Member } from './journey';
+import { contestFromSetup, coveredSlots, enter, joinCastLeague, pickSlot, seasonCast, type Backing, type Member } from './journey';
 import { SeasonRun } from './run';
 
 const SET = 'american-football-2026-nfl-playoffs/nfl';
@@ -99,6 +105,27 @@ test('takes one pick per round, never the same team twice, puts an entry out aft
     };
   };
 
+  // --- A playoff pick'em with confidence points beside it: every game, a round a week ---------------
+  const pickEm = await contestFromSetup(north.commissioner.client, north.leagueId, sportLeagueId, 'nfl-playoff-pick-em-confidence', [eventId], 'Playoff Pick\'em');
+  expect(pickEm.status).toBe(ContestStatus.OPEN);
+  const pickEmSlots = await coveredSlots(north.commissioner.client, pickEm.id);
+  expect(pickEmSlots.map((slot) => slot.slotKind)).toEqual(covered.map((slot) => slot.slotKind));
+  const pickEmBacking: ReadonlyArray<readonly [Member, Backing]> = [[players.dana, 'HOME'], [players.eli, 'AWAY']];
+  const pickEmEntries = new Map<Member, string>();
+  for (const [player] of pickEmBacking) pickEmEntries.set(player, await enter(player, pickEm.id));
+  /** Each round's games picked by each entry, as its round's picks went in: the game and its confidence, by entry. */
+  const pickEmPicks = new Map<Member, Array<{ sportEventRoundMatchId: string; sportEventParticipantId: string | null; confidence: number | null }>>();
+  /** A round's pick'em picks, each entry backing its side in every game and submitting, before the round is played. */
+  const pickEmRound = async (roundNumber: number, games: number) => {
+    for (const [player, backing] of pickEmBacking) {
+      const state = await pickSlot(player, pickEm.id, pickEmEntries.get(player) ?? '', pickEmSlots[roundNumber - 1]?.entrySlotId ?? '', backing, true);
+      expect([state.games.length, state.status]).toEqual([games, ContestEntryStatus.SUBMITTED]);
+      // The round's picks are ranked 1 to its game count, each value once.
+      expect(state.games.map((game) => game.pick?.confidence ?? null).sort((left, right) => (left ?? 0) - (right ?? 0))).toEqual(Array.from({ length: games }, (_, index) => index + 1));
+      pickEmPicks.set(player, [...(pickEmPicks.get(player) ?? []), ...state.games.map((game) => ({ sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: game.pick?.sportEventParticipantId ?? null, confidence: game.pick?.confidence ?? null }))]);
+    }
+  };
+
   // --- Wild Card weekend: one pick each, each round submitted on its own ---------------------------
   expect(refusal(await submitGamePicks({ throwOnError: false, client: players.dana.client, path: path('dana', 1) }))).toEqual([409, 'PREDICTION_ONE_PICK_REQUIRED']);
   // A 1 seed is on a bye: it has no Wild Card game to pick.
@@ -107,6 +134,7 @@ test('takes one pick per round, never the same team twice, puts an entry out aft
   for (const [name, team] of [['dana', 'Buffalo Bills'], ['eli', 'Los Angeles Chargers'], ['fran', 'Los Angeles Rams'], ['hal', 'San Francisco 49ers']] as const) {
     await pickRound(name, 1, team);
   }
+  await pickEmRound(1, 6);
   await playRound(1);
   expect((await must(getEvent({ client: a, path: { eventId } }), 'Read the playoffs')).event.status).toBe('IN_PROGRESS');
 
@@ -126,16 +154,19 @@ test('takes one pick per round, never the same team twice, puts an entry out aft
   expect(danaRound1.games.filter((game) => game.pick !== null).map((game) => game.pick?.sportEventParticipantId)).toEqual([rowOf('Buffalo Bills')]);
   expect((await must(submitGamePicks({ client: players.dana.client, path: path('dana', 2) }), 'Dana submits')).status).toBe(ContestEntryStatus.SUBMITTED);
   await pickRound('hal', 2, 'New England Patriots');
+  await pickEmRound(2, 4);
   await playRound(2);
 
   // --- The conference championships and the Super Bowl ---------------------------------------------
   await pickRound('dana', 3, 'New England Patriots');
   await pickRound('hal', 3, 'Seattle Seahawks');
+  await pickEmRound(3, 2);
   await playRound(3);
   await pickRound('dana', 4, 'Seattle Seahawks');
   // Hal has used both Super Bowl teams.
   expect(refusal(await save('hal', 4, 'Seattle Seahawks'))).toEqual([409, 'PREDICTION_TEAM_ALREADY_USED']);
   expect(refusal(await save('hal', 4, 'New England Patriots'))).toEqual([409, 'PREDICTION_TEAM_ALREADY_USED']);
+  await pickEmRound(4, 1);
   await playRound(4);
   expect((await must(getEvent({ client: a, path: { eventId } }), 'Read the playoffs')).event.status).toBe('COMPLETED');
   expect((await must(getContest({ client: players.eli.client, path: { contestId } }), 'Read the contest')).contest.status).toBe(ContestStatus.COMPLETED);
@@ -148,5 +179,17 @@ test('takes one pick per round, never the same team twice, puts an entry out aft
     [entries.fran]: ['3', false, 2, 1, [S, E, null, null]],
     [entries.eli]: ['4', false, 1, 0, [E, null, null, null]],
   });
+
+  // The pick'em settled round by round: each entry scores the confidence of every pick whose team won.
+  expect((await must(getContest({ client: players.eli.client, path: { contestId: pickEm.id } }), 'Read the pick\'em')).contest.status).toBe(ContestStatus.COMPLETED);
+  const playedGames = (await must(getEventBracket({ client: a, path: { eventId } }), 'Read the played bracket')).matches;
+  const winnerOf = new Map(playedGames.map((match) => [match.id, match.sides.find((side) => side.outcome === 'WON')?.sportEventParticipantId ?? null]));
+  const expectedPoints = (player: Member) => (pickEmPicks.get(player) ?? []).reduce((sum, pick) => sum + (winnerOf.get(pick.sportEventRoundMatchId) === pick.sportEventParticipantId ? pick.confidence ?? 0 : 0), 0);
+  const pickEmBoard = await must(getPickEmLeaderboard({ client: players.eli.client, path: { contestId: pickEm.id } }), 'Read the pick\'em board');
+  expect(pickEmBoard.weeks.map((week) => [week.gameCount, week.settled])).toEqual([[6, true], [4, true], [2, true], [1, true]]);
+  expect(Object.fromEntries(pickEmBoard.entries.map((entry) => [entry.entryId, entry.totalPoints])))
+    .toEqual(Object.fromEntries(pickEmBacking.map(([player]) => [pickEmEntries.get(player), expectedPoints(player)])));
+  // Both backed some winners: the home side and the visitor each won games in these playoffs.
+  expect(pickEmBacking.every(([player]) => expectedPoints(player) > 0)).toBe(true);
   expect([started.vendor.unscripted, started.vendor.violations, started.vendor.failures]).toEqual([[], [], []]);
 }, 20 * 60 * 1000);

@@ -5,7 +5,7 @@ import { legacyMatch } from '../../support/match-sides';
 import { recordingDerivations } from '../../support/event-derivations';
 import { testEventResults } from '../../support/event-results';
 import { expect, jest } from '@jest/globals';
-import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, AdminOverrideSubject, SlotKind, Sport, SportEventStatus, type SportLeagueSeasonSlot, SportEventParticipantStatus, TierSetKind } from '@poolmaster/shared/domain';
+import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, AdminOverrideSubject, SlotKind, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind } from '@poolmaster/shared/domain';
 import { SportEventParticipantService } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { expectDefined } from '../../support/expect-defined';
@@ -192,75 +192,7 @@ describe('SportEventParticipantService.getEventParticipant', () => {
   });
 });
 
-describe('SportEventParticipantService — who can join the field', () => {
-  it('offers a real event the league\'s active roster not on the field yet, best rank first, and no test participant', async () => {
-    const { store, service, sport, event } = setup(Sport.GOLF, SportEventStatus.DRAFT, { synced: true });
-    const onField = store.addParticipant(sport.id, 'On Field', { ranking: 1 });
-    const third = store.addParticipant(sport.id, 'Third', { ranking: 3 });
-    const second = store.addParticipant(sport.id, 'Second', { ranking: 2 });
-    store.addParticipant(sport.id, 'Gone', { ranking: 4, status: 'INACTIVE' });
-    store.addParticipant(sport.id, 'Tester', { isTestData: true });
-    store.addToField(event.id, onField.id);
-
-    expect((await service.listFieldCandidates(event.id)).map(({ id }) => id)).toEqual([second.id, third.id]);
-  });
-
-  it('offers a test event only the league\'s active test participants not on its field (#2096)', async () => {
-    const { store, service, sport, event } = setup();
-    store.slotsByEvent.set(event.id, [{ id: 'slot-test', isTestData: true } as SportLeagueSeasonSlot]);
-    store.addParticipant(sport.id, 'Real');
-    const tester = store.addParticipant(sport.id, 'Tester', { isTestData: true });
-    const entered = store.addParticipant(sport.id, 'Entered tester', { isTestData: true });
-    store.addToField(event.id, entered.id);
-
-    expect((await service.listFieldCandidates(event.id)).map(({ id }) => id)).toEqual([tester.id]);
-  });
-
-  it('answers 404 EVENT_NOT_FOUND for an unknown event', async () => {
-    const { service } = setup();
-
-    await expect(service.listFieldCandidates('missing')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
-  });
-});
-
 describe('SportEventParticipantService — changing the field', () => {
-  it('adds anyone to the field, skipping ones already on it', async () => {
-    const { store, service, sport, event } = setup();
-    const already = store.addParticipant(sport.id, 'A');
-    const guest = store.addParticipant(sport.id, 'G');
-    store.addToField(event.id, already.id);
-
-    await expect(service.addParticipants(event.id, [already.id, guest.id])).resolves.toEqual({ added: 1, skipped: 1, total: 2 });
-    expect(store.field.map((entry) => entry.participantId)).toEqual([already.id, guest.id]);
-  });
-
-  it('adds a test participant to an event on a test slot (#2096)', async () => {
-    const { store, service, sport, event } = setup();
-    store.slotsByEvent.set(event.id, [{ id: 'slot-test', isTestData: true } as SportLeagueSeasonSlot]);
-    const tester = store.addParticipant(sport.id, 'Test golfer', { isTestData: true });
-
-    await expect(service.addParticipants(event.id, [tester.id])).resolves.toEqual({ added: 1, skipped: 0, total: 1 });
-  });
-
-  it('refuses a player rostered at a position no field picks with 409 FIELD_PARTICIPANT_NOT_PICKABLE, adding no one of those sent (#3715)', async () => {
-    const { store, service, sport, event } = setup(Sport.FOOTBALL);
-    const quarterback = store.addParticipant(sport.id, 'Quarterback');
-    const kicker = store.addParticipant(sport.id, 'Kicker');
-    store.notPickable.add(kicker.id);
-
-    await expect(service.addParticipants(event.id, [quarterback.id, kicker.id])).rejects.toMatchObject({ code: 'FIELD_PARTICIPANT_NOT_PICKABLE', statusCode: 409 });
-    expect(store.field).toEqual([]);
-  });
-
-  it('refuses a test participant on an event the sync keeps with 422 TEST_PARTICIPANT_NOT_ON_TEST_SLOT, adding no one (#2096)', async () => {
-    const { store, service, sport, event } = setup(Sport.GOLF, SportEventStatus.DRAFT, { synced: true });
-    const real = store.addParticipant(sport.id, 'Real golfer');
-    const tester = store.addParticipant(sport.id, 'Test golfer', { isTestData: true });
-
-    await expect(service.addParticipants(event.id, [real.id, tester.id])).rejects.toMatchObject({ code: 'TEST_PARTICIPANT_NOT_ON_TEST_SLOT', statusCode: 422 });
-    expect(store.field).toEqual([]);
-  });
-
   it('saves the grid all or none: a row off this event\'s field is refused with 404 before anything is written', async () => {
     const { store, service, sport, event } = setup();
     const entry = store.addToField(event.id, store.addParticipant(sport.id, 'A').id, { ranking: 4 });
@@ -558,26 +490,24 @@ describe('SportEventParticipantService — the field comes from the feed (#2008)
 });
 
 describe('SportEventParticipantService — leaderboard rebuild (#1466)', () => {
-  it('writes the event\'s live standings job with each field write (add, grid save, removal) and wakes the runner after each', async () => {
+  it('writes the event\'s live standings job with each field write (grid save, removal) and wakes the runner after each', async () => {
     const { store, service, sport, event, domainEvents } = setup();
     const guest = store.addParticipant(sport.id, 'Guest', { sportLeagueId: store.addSportLeague(sport.id, 'LIV Golf').id });
+    const added = store.addToField(event.id, guest.id);
 
-    await service.addParticipants(event.id, [guest.id]);
-    const added = expectDefined(store.field.find((entry) => entry.participantId === guest.id));
     await service.updateParticipants(event.id, [{ sportEventParticipantId: added.id, ranking: 3 }], ADMIN);
     await service.removeParticipant(event.id, added.id);
 
-    expect(store.backgroundJobs).toEqual(Array.from({ length: 3 }, () => [ eventLiveStandingsJob(event.id, adminStart())]).flat());
-    expect(domainEvents.changedSportEventIds).toEqual([event.id, event.id, event.id]);
+    expect(store.backgroundJobs).toEqual(Array.from({ length: 2 }, () => [ eventLiveStandingsJob(event.id, adminStart())]).flat());
+    expect(domainEvents.changedSportEventIds).toEqual([event.id, event.id]);
   });
 
-  it('writes no rebuild when an add finds everyone already on the field, and none for a refused removal', async () => {
+  it('writes no rebuild for a refused removal', async () => {
     const { store, service, sport, event, domainEvents } = setup();
     const already = store.addParticipant(sport.id, 'Already');
     const picked = store.addToField(event.id, already.id);
     store.picksByEntry.set(picked.id, 1);
 
-    await service.addParticipants(event.id, [already.id]);
     await expect(service.removeParticipant(event.id, picked.id)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_HAS_PICKS' });
 
     expect(store.backgroundJobs).toEqual([]);

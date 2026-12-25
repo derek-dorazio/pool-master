@@ -23,7 +23,6 @@ import { AdminEntryConsequences, type AdminEntryConsequencesDeps } from '../admi
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { GamePlayerStatWriter, type GamePlayerStatWriterOptions } from '../ingestion/stats/game-player-stat-writer';
 import { FinalBoxScoreWait, type FinalBoxScoreWaitDeps } from '../ingestion/stats/final-box-score-wait';
-import { TestSeriesGameService } from './test-series-game-service';
 import { RescheduleNoticeGap } from './reschedule-notice-gap';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { FastifyBaseLogger } from 'fastify';
@@ -52,6 +51,7 @@ import { SettledSlotCorrections } from '../scoring-families/settled-slot-correct
 import { BracketSeatService } from './bracket-seat-service';
 import type { SportEventTierService } from './sport-event-tier-service';
 import { PlayerTierSetService } from './player-tier-set-service';
+import type { CdnInvalidator } from '../../core/cdn-invalidator';
 import type {
   BackgroundJobRepository,
   BracketSeatRepository,
@@ -284,7 +284,6 @@ export interface SportEventServices {
   /** A postseason's Season bracket seats (#2182): the feed's and a root admin's one writer. */
   seats: BracketSeatService;
   /** A test event's series Games (#2031), through the feed's own Game write. */
-  testSeriesGames: TestSeriesGameService;
   /** A root admin's entry of an event's own name and venue, and their one writer (#3285). */
   eventFacts: EventFactEntries;
 }
@@ -433,6 +432,8 @@ export function createSportEventServices(
   routeUnitOfWork: UnitOfWork,
   /** The app's one lock-time service: what a sport league's new lock profile moves (#3080). */
   lockTimes: Pick<LockTimeService, 'lockProfileChange'>,
+  /** The app's one CDN invalidator: a new edition clears the public event pages . */
+  cdn: CdnInvalidator,
 ): SportEventServices {
   const sports = ports.sports;
   const sportLeagues = ports.sportLeagues;
@@ -475,6 +476,7 @@ export function createSportEventServices(
     lifecycle,
     contests: ports.contests,
     rescheduleNotices: new RescheduleNoticeGap({ messages: ports.emailMessages, readConfig: readEmailConfig, now: systemClock }),
+    cdn,
     domainEvents,
     logger,
   });
@@ -618,7 +620,6 @@ export function createSportEventServices(
       logger,
     }),
     sportLeagues: buildSportLeagueService(ports, logger, providers, allowsTestData, lockTimes, domainEvents),
-    testSeriesGames: new TestSeriesGameService({ now: systemClock, matches: ports.sportEventRoundMatches, games: ports.sportEventRoundMatchGames, scopeLocks: ports.scopeLocks, domainEvents, derivations }),
   };
 }
 

@@ -4,7 +4,6 @@ import {
   getSeasonSlotBracketSeatsOptions,
   getSeasonSlotGamesOptions,
   listEventContestsQueryKey,
-  listEventFieldCandidatesQueryKey,
   listEventParticipantStatusMovesOptions,
   listEventPlayerFieldOptions,
   listEventPlayerFieldQueryKey,
@@ -46,14 +45,13 @@ export function eventWriteKeys(eventId: string): QueryKey[] {
 
 /**
  * The root admin's own reads of one event: its overview,
- * contests, field candidates, player rows, slot tiebreakers, status moves and price previews.
+ * contests, player rows, slot tiebreakers, status moves and price previews.
  */
 function eventAdminReads(eventId: string): QueryKey[] {
   const asked = { path: { eventId } };
   return [
     readsOf(getEventOverviewQueryKey, asked),
     readsOf(listEventContestsQueryKey, asked),
-    readsOf(listEventFieldCandidatesQueryKey, asked),
     readsOf(listEventPlayerFieldQueryKey, asked),
     readsOf(listEventSlotTiebreakersQueryKey, asked),
     readsOf(listEventSlotStatusMovesQueryKey, asked),

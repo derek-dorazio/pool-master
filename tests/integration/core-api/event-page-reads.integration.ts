@@ -21,18 +21,17 @@ import {
   SportEventRoundListResponseSchema,
 } from '@poolmaster/shared/dto';
 import { PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
-import { resultBody } from '../../support/match-requests';
-import { cleanupTestData, createTestUser, deleteTestContests, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, withoutJsonBodyHeaders, type TestUserResult } from '../helpers';
+import { singleGameResult } from '../../support/match-rows';
+import { HOME_SIDE } from '../../support/match-sides';
+import { asWriteRoute, integrationAdapters, cleanupTestData, createTestUser, deleteTestContests, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { expectConstantQueries } from '../query-scaling';
 import { writeGolfRounds } from '../golf-rounds';
 import { expectDefined } from '../../support/expect-defined';
-import { linkTestSlot } from '../../support/test-slots';
 import { contestOnEvents } from '../../support/contest-rows';
 import { newScoringConfigurationId, templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, templateRulesConfigurationId, testRules } from '../../support/rules-configuration';
 import { createEventRounds } from '../../support/slotted-events';
-import { MatchSide } from '../../support/match-sides';
 
 // No mocks.
 
@@ -210,27 +209,22 @@ describe('an event\'s rounds read where each round stands', () => {
   });
 });
 
-function send(method: 'PUT' | 'DELETE', url: string, viewer: TestUserResult, payload?: object) {
-  return getApp().inject({ method, url, ...(payload ? { headers: viewer.headers, payload } : { headers: withoutJsonBodyHeaders(viewer.headers) }) });
-}
-
 describe('a match records when its result came in', () => {
-  it('sends null completion time on the bracket read before a result, and the time once a test event\'s result is recorded', async () => {
-    const { event, games } = await seedFootballWeek({ games: 1, startDate: new Date(Date.now() - DAY), status: SportEventStatus.IN_PROGRESS });
-    // The admin result routes write only on a test event (#2074).
-    await linkTestSlot(getPrisma(), await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id } }));
+  it('sends null completion time on the bracket read before a result, and the time once the game\'s result is recorded', async () => {
+    const { event } = await seedFootballWeek({ games: 1, startDate: new Date(Date.now() - DAY), status: SportEventStatus.IN_PROGRESS });
     const rootAdmin = await createTestUser({ isRootAdmin: true });
-    const result = resultBody({ winnerSide: MatchSide.HOME, homeScore: 24, awayScore: 10 });
+    const game = expectDefined((await integrationAdapters().sportEventRoundMatches.findBySportEvent(event.id))[0]);
 
     const beforeRecord = okBody(await get(`/api/v1/events/${event.id}/bracket`, rootAdmin), SportEventBracketResponseSchema).matches[0];
-    const recorded = await send('PUT', `/api/v1/events/${event.id}/bracket/rounds/1/matches/1/result`, rootAdmin, result);
+    // The game's final, as the feed's score write records it.
+    await asWriteRoute(() => integrationAdapters().sportEventRoundMatches.applyResults({ results: [singleGameResult(game, { winnerSideNumber: HOME_SIDE, scores: [10, 24] })], sideFills: [], standings: [] }));
     const afterRecord = okBody(await get(`/api/v1/events/${event.id}/bracket`, rootAdmin), SportEventBracketResponseSchema).matches[0];
 
-    expect(recorded.statusCode).toBe(200);
-    expect(beforeRecord).toMatchObject({ id: games[0].id, completedAt: null });
-    expect(afterRecord).toMatchObject({ id: games[0].id, status: MatchStatus.COMPLETED });
+    expect(beforeRecord).toMatchObject({ id: game.id, completedAt: null });
+    expect(afterRecord).toMatchObject({ id: game.id, status: MatchStatus.COMPLETED });
     expect(afterRecord.completedAt).not.toBeNull();
   });
+
 });
 
 describe('an event read carries its stored automatic release check', () => {

@@ -1,3 +1,4 @@
+import { LEAGUE_PLAY_BY_SCORING_FAMILY } from './league-play';
 /**
  * Test-slot fixtures (#2004): a test event is made on a labelled test slot of its league's current
  * Season, and a test slot plays one of the league's slot definitions in that Season's competition
@@ -8,7 +9,7 @@
 import { refreshEventLockRows, refreshSlotLockRows } from './lock-rows';
 import { randomInt } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
-import { LEAGUE_PLAY_BY_SCORING_FAMILY, type PeriodUnit, StartPrecision } from '@poolmaster/shared/domain';
+import { type PeriodUnit, StartPrecision } from '@poolmaster/shared/domain';
 import { competitionFor, seasonCompetitionFor, type TestCompetition } from './competitions';
 import { seasonSlotOfDefinition } from './event-edition';
 import { adaptersOver, seedUnit } from './adapters-over';

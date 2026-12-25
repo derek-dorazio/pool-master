@@ -208,19 +208,6 @@ describe('SportEventRepository — writes', () => {
     await expect(getPrisma().sportEvent.update({ where: { id: event.id }, data: { endDate: null } })).rejects.toThrow(/sport_events_end_date_precision_check/);
   });
 
-  it("lists one Season's events through an index that leads on the Season, not by reading every event", async () => {
-    const { events } = repos();
-    const thisSeason = await createEvent('Season Open', 2031);
-    await createEvent('Last Season Open', 2030);
-
-    const { result, statements } = await recordStatements(() => events.findBySeason(thisSeason.sportLeagueSeasonId));
-
-    expect(result.map((row) => row.id)).toEqual([thisSeason.id]);
-    expect(statements.map((statement) => statementShape(statement.sql)).join('\n'))
-      .toMatch(/"(public"\."sport_events|t0)"\."sport_league_season_id" = \$\?/);
-    await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'findAll by Season' })))).resolves.toEqual([]);
-  });
-
   it('deletes an event that has rounds, tiers and a scored, valued field — which a bare event delete could not', async () => {
     const { events } = repos();
     const { event } = await createPopulatedEvent();
@@ -503,6 +490,16 @@ describe('SportEventParticipantRepository — the field', () => {
 
     expect(await field.countDistinctParticipants([week1.id, week2.id])).toBe(3);
     expect(await field.countDistinctParticipants([])).toBe(0);
+  });
+
+  it('counts a team once over a group stage and a knockout whose field is some of the same teams, so a whole-Season survivor\'s team count is the Season\'s teams (#2971 slice E)', async () => {
+    const { field } = repos();
+    const [groupStage, knockout] = [await createEvent('Group stage'), await createEvent('Knockout')];
+    const teams = await createParticipants(['Ana', 'Ben', 'Cal', 'Dee']);
+    await field.createMany(groupStage.id, teams.map((team) => ({ participantId: team.id })));
+    await field.createMany(knockout.id, teams.slice(0, 2).map((team) => ({ participantId: team.id })));
+
+    expect(await field.countDistinctParticipants([groupStage.id, knockout.id])).toBe(4);
   });
 
   it('reads several events\' fields as the provider\'s ids for their players in the same statements for 2 events as for 20, each event keyed to its own ids', async () => {

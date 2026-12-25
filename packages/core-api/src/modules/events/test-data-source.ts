@@ -25,7 +25,7 @@ function kindsWriting(facts: readonly AdminOverrideFact[]): ProviderSyncKind[] {
  * nothing branches on it beyond choosing it here, and what decides is `takesHandTestData` alone,
  * so no reader grows it back into a path of its own (architecture ruling on #3290 P1c).
  */
-export function testDataSourceOf(state: SportEventHandEntryState, kinds: readonly ProviderSyncKind[], userId: string): TestDataFactSource | null {
+function testDataSourceOf(state: SportEventHandEntryState, kinds: readonly ProviderSyncKind[], userId: string): TestDataFactSource | null {
   return takesHandTestData(state, kinds) ? { kind: 'TEST_DATA', userId } : null;
 }
 

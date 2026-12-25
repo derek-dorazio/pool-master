@@ -31,9 +31,6 @@ export const SPORT_DEFINITIONS: Readonly<Record<Sport, SportDefinition>> = {
   [Sport.TENNIS]: tennisSportDefinition,
 };
 
-/** Every supported sport, in enum order. */
-export const SUPPORTED_SPORTS: readonly Sport[] = Object.values(Sport);
-
 /** A sport's definition; the one lookup, exhaustive over `Sport`. */
 export function getSportDefinition(sport: Sport): SportDefinition {
   return SPORT_DEFINITIONS[sport];

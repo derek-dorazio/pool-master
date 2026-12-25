@@ -53,8 +53,8 @@ export interface FeedMatchWrite extends SportEventRoundMatchWrite {
 
 /**
  * A bracket write from a feed (#3265): the provider whose league mapping its Game 1 ids are
- * written at, and its matches. An admin's write is a plain list of `SportEventRoundMatchWrite`,
- * which has no id to write.
+ * written at, and its matches. Every bracket write is a feed's (#3872): a match whose Game holds
+ * no id of the feed yet says so with a null `gameOneExternalId`.
  */
 export interface FeedBracketWrite {
   providerCode: ProviderCode;
@@ -213,8 +213,6 @@ export interface SportEventRoundMatchRepository {
   findBySportEvent(sportEventId: string): Promise<SportEventRoundMatch[]>;
   /** Several events' head-to-head matches in one read (#762), each event's in match-number order. */
   findBySportEvents(sportEventIds: readonly string[]): Promise<SportEventRoundMatch[]>;
-  /** The seed groups of the event's competition, by id and code (10h.2f); one read. Empty for an event with no groups. */
-  findEventSeedGroups(sportEventId: string): Promise<{ id: string; code: string }[]>;
   /**
    * The slot each of these matches was moved to (#2016): the slot of the Game its Game was moved
    * to, by the moved match's id, in one read. A match not moved is left out.
@@ -224,20 +222,20 @@ export interface SportEventRoundMatchRepository {
    * Replaces every match of the event with `matches`, each with its two sides and its Game 1
    * (#2007, #2046), all or none. Every round named must exist. Each bracket write takes the
    * background jobs it causes (#1466) and writes them with it.
-   * A feed's write also gives each Game 1 its provider id at the league's mapping, in the same
+   * It also gives each Game 1 its provider id at the league's mapping, in the same
    * transaction (#3265); the event's old Games go first, so their ids are free again. A match
    * `held` keeps is written in place, its ids kept, and `held`'s named removals go first (#3500).
    * The cost is a fixed number of statements, plus about seven for each match an override holds (its
    * match, its sides emptied where the team changes, then each side, its Game and two side
    * results, each written in place); never one per match.
    */
-  replaceBracket(sportEventId: string, matches: readonly SportEventRoundMatchWrite[] | FeedBracketWrite, jobs?: readonly BackgroundJobRequest[], held?: HeldBracket): Promise<void>;
+  replaceBracket(sportEventId: string, matches: FeedBracketWrite, jobs?: readonly BackgroundJobRequest[], held?: HeldBracket): Promise<void>;
   /**
    * Adds `matches` to the event, each with its two sides and its Game 1, as `replaceBracket` writes
-   * them (a feed's Game 1 with its provider id), all or none, leaving every stored match as it is
+   * them (each Game 1 with its provider id), all or none, leaving every stored match as it is
    * (#2241). Every round named must exist.
    */
-  addMatches(sportEventId: string, matches: readonly SportEventRoundMatchWrite[] | FeedBracketWrite, jobs?: readonly BackgroundJobRequest[]): Promise<void>;
+  addMatches(sportEventId: string, matches: FeedBracketWrite, jobs?: readonly BackgroundJobRequest[]): Promise<void>;
   /** The edit, at `at` (#3082): a side whose team changes takes it as the time its team was set. */
   edit(id: string, edit: SportEventRoundMatchEdit, at: Date, jobs?: readonly BackgroundJobRequest[]): Promise<void>;
   /**

@@ -84,36 +84,12 @@ const SetSeasonSlotPlayInLinksRequestSchema = z.object({
 });
 export type SetSeasonSlotPlayInLinksRequest = z.infer<typeof SetSeasonSlotPlayInLinksRequestSchema>;
 
-const SeasonTeamDtoSchema = z.object({
-  participantId: z.uuid().describe('The team (ParticipantDto.id).'),
-  name: z.string().describe('The team\'s name.'),
-  conferenceId: z.uuid().nullable().describe('Its conference this Season (SportLeagueConferenceDto.id); null in a league with no conferences, or for a team in none.'),
-  divisionId: z.uuid().nullable().describe('Its division in that conference this Season; null when it has none.'),
-}).describe('One team of a Season, in its conference where it has one: what a bracket seat can hold.');
-
-export const SeasonTeamListResponseSchema = z.object({
-  teams: z.array(SeasonTeamDtoSchema).describe('Every team of the Season, by name.'),
-});
-export type SeasonTeamListResponse = z.infer<typeof SeasonTeamListResponseSchema>;
-
-const SetSeasonTeamsRequestSchema = z.object({
-  teams: z.array(z.object({
-    participantId: z.uuid().describe('One of the Season\'s league\'s teams (ParticipantDto.id), each once.'),
-    conferenceId: z.uuid().nullable().describe('One of the league\'s conferences (SportLeagueConferenceDto.id), or null for a team in none.'),
-    divisionId: z.uuid().nullable().describe('One of that conference\'s divisions, or null; null when the conference is.'),
-  })).min(1).describe('The teams to set; teams left out keep their rows.'),
-});
-export type SetSeasonTeamsRequest = z.infer<typeof SetSeasonTeamsRequestSchema>;
-
 export const SeasonSeedGroupListResponseSchema = z.object({
   groups: z.array(SeasonSlotSeatGroupDtoSchema).describe('Every seed group of the slot\'s competition, in bracket order, with its name this Season.'),
 });
 export type SeasonSeedGroupListResponse = z.infer<typeof SeasonSeedGroupListResponseSchema>;
 
 registerSchema('SeasonSeedGroupListResponse', SeasonSeedGroupListResponseSchema);
-registerSchema('SeasonTeamDto', SeasonTeamDtoSchema);
-registerSchema('SeasonTeamListResponse', SeasonTeamListResponseSchema);
-registerSchema('SetSeasonTeamsRequest', SetSeasonTeamsRequestSchema);
 registerSchema('SeasonSlotSeatTeamDto', SeasonSlotSeatTeamDtoSchema);
 registerSchema('SeasonSlotSeatGroupDto', SeasonSlotSeatGroupDtoSchema);
 registerSchema('SeasonSlotSeatGroupChoicesDto', SeasonSlotSeatGroupChoicesDtoSchema);

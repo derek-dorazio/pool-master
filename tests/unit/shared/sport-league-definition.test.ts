@@ -4,30 +4,29 @@ import {
   ParticipantType,
   ScoringFamily,
   Sport,
-  sportLeagueDefinitionOf,
 } from '@poolmaster/shared/domain';
 import { sportPlay } from '../../support/sport-play';
 
 // A sport league's definition (#934, #2001): its sport's, with the league's own participant type
 // and scoring family, which the sport registry no longer carries.
 
-describe('sportLeagueDefinitionOf', () => {
+describe('A sport league\'s definition, read off an event of it', () => {
   it('gives a sport league its sport\'s definition with the league\'s participant type and scoring family', () => {
-    const definition = sportLeagueDefinitionOf(Sport.BASEBALL, { participantType: ParticipantType.TEAM, scoringFamily: ScoringFamily.HEAD_TO_HEAD });
+    const definition = eventSportDefinition({ sport: Sport.BASEBALL, participantType: ParticipantType.TEAM, scoringFamily: ScoringFamily.HEAD_TO_HEAD });
 
     expect(definition).toEqual({ ...getSportDefinition(Sport.BASEBALL), participantType: ParticipantType.TEAM, scoringFamily: ScoringFamily.HEAD_TO_HEAD });
   });
 
   it('takes the league\'s play as it is, so a team golf league keeps stroke-play scoring', () => {
-    const definition = sportLeagueDefinitionOf(Sport.GOLF, { participantType: ParticipantType.TEAM, scoringFamily: ScoringFamily.STROKE_PLAY });
+    const definition = eventSportDefinition({ sport: Sport.GOLF, participantType: ParticipantType.TEAM, scoringFamily: ScoringFamily.STROKE_PLAY });
 
     expect([definition.participantType, definition.scoringFamily]).toEqual([ParticipantType.TEAM, ScoringFamily.STROKE_PLAY]);
   });
 
-  it('copies only the two play fields from a league row, never anything else on it', () => {
-    const league = { ...sportPlay(Sport.GOLF), name: 'PGA TOUR', sport: Sport.BASEBALL };
+  it('copies only the two play fields from an event row, never anything else on it', () => {
+    const event = { ...sportPlay(Sport.GOLF), name: 'The Open', sport: Sport.GOLF };
 
-    expect(sportLeagueDefinitionOf(Sport.GOLF, league)).toEqual({ ...getSportDefinition(Sport.GOLF), ...sportPlay(Sport.GOLF) });
+    expect(eventSportDefinition(event)).toEqual({ ...getSportDefinition(Sport.GOLF), ...sportPlay(Sport.GOLF) });
   });
 });
 

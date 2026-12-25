@@ -32,6 +32,15 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('SportRepository.findBySport', () => {
+      it('answers the row of the sport it names, the one its sport leagues hang from', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const golf = await w.sports.findBySport(Sport.GOLF);
+        expect([golf?.id, golf?.sport]).toEqual([league.sportId, Sport.GOLF]);
+      });
+    });
+
     describe('SportLeagueRepository.findById', () => {
       it('answers the sport league by its id, switched off as it is, and null for an id no league has', async () => {
         const w = world();
@@ -67,31 +76,6 @@ describeRepositoryContract<SportEventsWorld>(
         await w.participant(other.id, 'Elsewhere Player');
         expect(ids(await w.participants.findBySportLeague(league.id))).toEqual([first, second, alsoUnranked, unranked]);
         expect(ids(await w.participants.findBySportLeague(league.id, true))).toEqual([tester]);
-      });
-    });
-
-    describe('ParticipantRepository.findFieldCandidates', () => {
-      it('answers the league\'s participants a field may take best rank first and unranked by name, or with testData its test participants alone, never another league\'s (#3715)', async () => {
-        const w = world();
-        const league = await w.sportLeague();
-        const other = await w.sportLeague();
-        const unranked = await w.participant(league.id, 'Zed Player');
-        const first = await w.participant(league.id, 'Amy Player', { ranking: 1 });
-        const tester = await w.participant(league.id, 'Test Player', { isTestData: true });
-        await w.participant(other.id, 'Elsewhere Player');
-        const sportLeagueSeasonId = randomUUID();
-        expect(ids(await w.participants.findFieldCandidates({ sportLeagueId: league.id, sportLeagueSeasonId, testData: false }))).toEqual([first, unranked]);
-        expect(ids(await w.participants.findFieldCandidates({ sportLeagueId: league.id, sportLeagueSeasonId, testData: true }))).toEqual([tester]);
-      });
-    });
-
-    describe('ParticipantRepository.findNotPickable', () => {
-      it('answers none of the participants sent when no roster row of the Season places them at a position no field picks, and none for no ids (#3715)', async () => {
-        const w = world();
-        const league = await w.sportLeague();
-        const player = await w.participant(league.id, 'Amy Player');
-        expect(await w.participants.findNotPickable({ sportLeagueSeasonId: randomUUID(), participantIds: [player] })).toEqual([]);
-        expect(await w.participants.findNotPickable({ sportLeagueSeasonId: randomUUID(), participantIds: [] })).toEqual([]);
       });
     });
 
@@ -387,32 +371,6 @@ describeRepositoryContract<SportEventsWorld>(
         const switchedOff = await w.event(off, { startsAt: at(12) });
         const found = await w.events.findReleasedOfferableBySport(Sport.GOLF);
         expect(among(ids(found), [released, draft, switchedOff])).toEqual([released]);
-      });
-    });
-
-    describe('SportEventRepository.findBySeason', () => {
-      it('answers the Season\'s events by start then name, its draft included, not another Season\'s', async () => {
-        const w = world();
-        const league = await w.sportLeague();
-        const nextSeason = await w.season(league.id, YEAR + 1);
-        const later = await w.event(league, { name: 'Later', startsAt: at(20) });
-        const draft = await w.event(league, { name: 'B Draft', startsAt: at(10), status: SportEventStatus.DRAFT });
-        const same = await w.event(league, { name: 'A Same', startsAt: at(10) });
-        await w.event(league, { startsAt: at(380), seasonId: nextSeason });
-        expect(ids(await w.events.findBySeason(league.seasonId))).toEqual([same, draft, later]);
-      });
-    });
-
-    describe('SportEventRepository.findReleasedBySeason', () => {
-      it('answers the Season\'s released events by start then name, leaving out its draft and another Season\'s', async () => {
-        const w = world();
-        const league = await w.sportLeague();
-        const nextSeason = await w.season(league.id, YEAR + 1);
-        const later = await w.event(league, { name: 'Later', startsAt: at(20) });
-        await w.event(league, { name: 'B Draft', startsAt: at(10), status: SportEventStatus.DRAFT });
-        const same = await w.event(league, { name: 'A Same', startsAt: at(10) });
-        await w.event(league, { startsAt: at(380), seasonId: nextSeason });
-        expect(ids(await w.events.findReleasedBySeason(league.seasonId))).toEqual([same, later]);
       });
     });
 

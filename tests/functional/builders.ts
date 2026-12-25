@@ -1,12 +1,10 @@
-import { StartPrecision } from '@poolmaster/shared/domain';
-import { createEvent, createLeague, createTestSlot, getEvent, listEvents, loginUser, registerUser, setEventSlotStatus, type Client } from '@poolmaster/contract/sdk';
+import { createLeague, getEvent, loginUser, registerUser, setEventSlotStatus, type Client } from '@poolmaster/contract/sdk';
 import { randomUUID } from 'node:crypto';
 import type { ContestConfigTemplate } from '@prisma/client';
-import { fixtureSeasonId, keyedSlotDefinitionId, withCurrentSeason, type TestRoundSlot } from '../support/event-edition';
-import { seasonCompetitionFor } from '../support/competitions';
+import { withCurrentSeason } from '../support/event-edition';
 import { contestOnEvents, fixtureTemplateId, placeEventForTemplate } from '../support/contest-rows';
-import { testSlotDefinitionId, uniqueTestSlotLabel } from '../support/test-slots';
-import { type LeagueStatus, entrySlotIdsOf, GamePickBasis, type SportEventStatus, TemplateCoverageMode, type ContestRules, type ContestType, type Sport } from '@poolmaster/shared/domain';
+import { testSlotDefinitionId } from '../support/test-slots';
+import { type LeagueStatus, entrySlotIdsOf, GamePickBasis, SeasonSlotStatus, SportEventStatus, TemplateCoverageMode, type ContestRules, type ContestType, type Sport } from '@poolmaster/shared/domain';
 import {
   createAuthenticatedClient,
   createFunctionalEmail,
@@ -14,7 +12,6 @@ import {
   getSdkClient,
 } from './setup';
 import { insertTestSportLeague } from '../support/test-sport-league';
-import { testSlotsToSet } from '../../packages/core-api/scripts/seed-golf/seed-golf-data';
 import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder } from '../../packages/core-api/src/adapters/prisma-contest-repository';
 import { copiedScoringConfigurationId, templateScoringConfigurationId } from '../support/scoring-configuration';
 import { copiedRulesConfigurationId, newRulesConfigurationId, templateRulesConfigurationId } from '../support/rules-configuration';
@@ -418,99 +415,24 @@ export async function inCurrentSeason(sportLeagueId: string, championshipYear: n
   return sportLeagueId;
 }
 
-/** What a test makes a test event with: its league and Season year, and the slot's dates. */
-export interface TestEventBody {
-  sportLeagueId: string;
-  /** The Season it is made in, made the league's current one (`inCurrentSeason`). */
-  championshipYear: number;
-  name: string;
-  venue?: string;
-  location?: string;
-  startDate: string;
-  endDate?: string;
-  /** How many rounds the event plays in its one slot (#2008); one unless given. */
-  rounds?: number;
-  /**
-   * One test slot per round (#2006), of a postseason definition made on first use, round 1 first
-   * and a day apart from `startDate`: a bracket whose rounds are named, reseeded or finished by
-   * their slots. Leaves `rounds` to the slots.
-   */
-  roundSlots?: readonly TestRoundSlot[];
-  autoLifecycleEnabled?: boolean;
-}
-
 /**
- * A test event through the API as QA makes one (#2004): a labelled test slot in the league's
- * current Season (`createTestSlot`), then the event on it (`createEvent`), with its `rounds`.
- * Answers the create's result.
+ * The slots a test sets by hand to take a test event to `toStatus` (#2013), as a root admin does in
+ * the event's Slots tab: In Progress starts its first slot when none has started, Completed
+ * completes every slot that is not yet complete or cancelled. A slot its results have already moved
+ * is left to them.
  */
-export async function createTestEvent({ client, body }: { client: Client; body: TestEventBody }) {
-  const { sportLeagueId, championshipYear, startDate, endDate, rounds, roundSlots, ...event } = body;
-  const sportLeagueSeasonId = await withCurrentSeason(getFunctionalPrisma(), sportLeagueId, championshipYear);
-  if (roundSlots !== undefined) {
-    const seasonSlotIds = await testRoundSlotIds(client, { sportLeagueId, startDate }, roundSlots);
-    return createEvent({ throwOnError: false, client, body: { ...event, seasonSlotIds } });
-  }
-  const slotDefinitionId = await testSlotDefinitionId(getFunctionalPrisma(), sportLeagueId, sportLeagueSeasonId);
-  const slot = await createTestSlot({
-    throwOnError: false,
-    client,
-    path: { sportLeagueId },
-    body: { slotDefinitionId, label: uniqueTestSlotLabel(), start: { at: startDate, precision: StartPrecision.DATE_TIME }, ...(endDate !== undefined && { end: { at: endDate, precision: StartPrecision.DATE_TIME } }) },
-  });
-  if (!slot.data) throw new Error(`Could not add a test slot: ${JSON.stringify(slot.error)}`);
-  return createEvent({ throwOnError: false, client, body: { ...event, seasonSlotIds: [slot.data.slot.id], ...(rounds !== undefined && { rounds }) } });
-}
-
-/**
- * A postseason slot definition per round (#2006), keyed by its `key` or kind and made on first
- * use, with its competition in the league's current Season so a test slot can play it, as a
- * migration gives a league with a bracket. Answers each round's definition id, round 1 first.
- */
-export async function roundSlotDefinitionIds(sportLeagueId: string, roundSlots: readonly TestRoundSlot[]): Promise<string[]> {
-  const prisma = getFunctionalPrisma();
-  const { currentSeasonId } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId }, select: { currentSeasonId: true } });
-  if (currentSeasonId === null) throw new Error(`Sport league ${sportLeagueId} has no current Season for its round slots.`);
-  const ids: string[] = [];
-  for (const roundSlot of roundSlots) {
-    const slotDefinitionId = await keyedSlotDefinitionId(prisma, sportLeagueId, roundSlot.key ?? roundSlot.slotKind, { phase: 'POSTSEASON', ...roundSlot });
-    const definition = await prisma.sportLeagueCompetitionSlot.findUniqueOrThrow({
-      where: { id: slotDefinitionId },
-      select: { sportLeagueCompetitionId: true, competition: { select: { sportLeaguePhaseId: true } } },
-    });
-    await seasonCompetitionFor(prisma, {
-      sportLeagueId,
-      sportLeagueSeasonId: currentSeasonId,
-      competition: { competitionId: definition.sportLeagueCompetitionId, phaseId: definition.competition.sportLeaguePhaseId },
-    });
-    ids.push(slotDefinitionId);
-  }
-  return ids;
-}
-
-/** A test slot per round through the API, a day apart from `startDate`, round 1 first. */
-async function testRoundSlotIds(client: Client, where: { sportLeagueId: string; startDate: string }, roundSlots: readonly TestRoundSlot[]): Promise<string[]> {
-  const ids: string[] = [];
-  for (const [index, slotDefinitionId] of (await roundSlotDefinitionIds(where.sportLeagueId, roundSlots)).entries()) {
-    const startsAt = new Date(new Date(where.startDate).getTime() + index * 24 * 60 * 60 * 1000).toISOString();
-    const slot = await createTestSlot({ throwOnError: false, client, path: { sportLeagueId: where.sportLeagueId }, body: { slotDefinitionId, label: uniqueTestSlotLabel(), start: { at: startsAt, precision: StartPrecision.DATE_TIME } } });
-    if (!slot.data) throw new Error(`Could not add round ${index + 1}'s test slot: ${JSON.stringify(slot.error)}`);
-    ids.push(slot.data.slot.id);
-  }
-  return ids;
-}
-
-/** The events of the league's Season named for `championshipYear`, as an admin lists one Season (#2003). */
-export async function seasonEvents(client: Client, sportLeagueId: string, championshipYear: number) {
-  const sportLeagueSeasonId = await fixtureSeasonId(getFunctionalPrisma(), sportLeagueId, championshipYear);
-  const listed = await listEvents({ throwOnError: false, client, query: { sportLeagueSeasonId } });
-  if (!listed.data) throw new Error(`Could not list the Season's events: ${JSON.stringify(listed.error)}`);
-  return listed.data.events;
+function testSlotsToSet<Slot extends { status: SeasonSlotStatus; allowedStatusMoves: readonly SeasonSlotStatus[] }>(
+  slots: readonly Slot[],
+  toStatus: typeof SportEventStatus.IN_PROGRESS | typeof SportEventStatus.COMPLETED,
+): Slot[] {
+  const movable = slots.filter((slot) => slot.allowedStatusMoves.includes(toStatus));
+  if (toStatus === SportEventStatus.COMPLETED) return movable;
+  return slots.some((slot) => slot.status !== SeasonSlotStatus.SCHEDULED) ? [] : movable.slice(0, 1);
 }
 
 /**
  * Plays an event forward as a root admin does by hand (#2013), through the slots `testSlotsToSet`
- * names, as the test-data run does. The event follows its slots in the same request; one whose
+ * names. The event follows its slots in the same request; one whose
  * automatic lifecycle is on may already be following its results in a job, so the test waits for
  * it. Answers the event's last response.
  */

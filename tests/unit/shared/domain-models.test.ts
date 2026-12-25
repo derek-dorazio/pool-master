@@ -6,9 +6,7 @@ import {
   eventPlaysOnlyRoundsOfGames,
   formatParticipantStatusLabel,
   isContestFormatValidForEvent,
-  LEAGUE_PLAY_BY_SCORING_FAMILY,
   MatchFormat,
-  ScoringFamily,
   SlotKind,
 } from '@poolmaster/shared/domain';
 
@@ -73,12 +71,6 @@ describe('Whether an event plays only rounds of games (#3278)', () => {
 
   it('reads an event that covers no slot as not', () => {
     expect(eventPlaysOnlyRoundsOfGames({ slotDefinitions: [] })).toBe(false);
-  });
-});
-
-describe('League play by scoring family', () => {
-  it('names the match formats and participant types of every scoring family', () => {
-    expect(Object.keys(LEAGUE_PLAY_BY_SCORING_FAMILY).sort()).toEqual(Object.values(ScoringFamily).sort());
   });
 });
 
