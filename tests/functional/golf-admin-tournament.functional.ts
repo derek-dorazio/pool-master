@@ -1,12 +1,9 @@
 import { StartPrecision } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
 import {
-  addEventParticipants,
   autoAssignEventSlotPrices,
   autoAssignEventSlotTiers,
-  createEvent,
   createTestSlot,
-  createParticipant,
   getEvent,
   listEventParticipants,
   listEventRounds,
@@ -313,22 +310,15 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     // Deliberately malformed ids and bodies: the refusal must not depend on — or reveal — the input's shape.
     expectFunctionalError(await updateSportLeague({ throwOnError: false, client: c, path: { sportLeagueId: 'x' }, body: { name: 'x' } }), deny);
     expectFunctionalError(await resettleEventSlot({ throwOnError: false, client: c, path: { eventId: 'x', seasonSlotId: 'x' } }), deny);
-    expectFunctionalError(await addEventParticipants({ throwOnError: false, client: c, path: { eventId: 'x' }, body: { participantIds: [] } }), deny);
     expectFunctionalError(await autoAssignEventSlotTiers({ throwOnError: false, client: c, path: { eventId: 'x', seasonSlotId: 'x' }, body: {} }), deny);
     expectFunctionalError(await autoAssignEventSlotPrices({ throwOnError: false, client: c, path: { eventId: 'x', seasonSlotId: 'x' }, body: standardSlotPricing(randomUUID()) }), deny);
     expectFunctionalError(await replaceEventSlotTierAssignments({ throwOnError: false, client: c, path: { eventId: 'x', seasonSlotId: 'x' }, body: { note: null, assignments: [] } }), deny);
     expectFunctionalError(await updateEventParticipantGolfRoundScore({ throwOnError: false, client: c, path: { eventId: 'x', roundNumber: 1, sportEventParticipantId: 'x' }, body: { strokes: 70, note: null } }), deny);
-    expectFunctionalError(await createEvent({
-      throwOnError: false,
-      client: c,
-      body: { seasonSlotIds: [ANY_UUID], name: 'x' },
-    }), deny);
     expectFunctionalError(await createTestSlot({
       throwOnError: false,
       client: c,
       path: { sportLeagueId: ANY_UUID },
       body: { slotDefinitionId: ANY_UUID, label: 'x', start: { at: '2030-01-01T00:00:00.000Z', precision: StartPrecision.DATE_TIME } },
     }), deny);
-    expectFunctionalError(await createParticipant({ throwOnError: false, client: c, body: { sportLeagueId: ANY_UUID, participantType: 'INDIVIDUAL', name: `denied-${RUN}` } }), deny);
   });
 });

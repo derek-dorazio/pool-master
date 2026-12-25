@@ -1,4 +1,5 @@
 import { expectDefined } from '../../support/expect-defined';
+import { createEventOnSlots } from '../../support/slotted-events';
 import { ProviderSeasonScheduleReader } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { expect } from '@jest/globals';
@@ -14,7 +15,7 @@ import { zAdminOverrideResponse, zErrorEnvelope, zSportEventResponse } from '@po
 import { mapSportEventToDto } from '../../../packages/core-api/src/mappers/sport-events.mapper';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
-import { asWriteRouteCalls, createTestUser, getApp, withoutJsonBodyHeaders, cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices, endJobAnswer, integrationAdapters, integrationEmailOutboxDeps, integrationTiers, integrationPlayerFieldRows, integrationEventFieldCache, integrationEventDerivations, integrationBoxScoreScoring, integrationJobUnitOfWork, integrationSlotResettles, integrationLockTimes } from '../helpers';
+import { createTestUser, getApp, withoutJsonBodyHeaders, cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices, endJobAnswer, integrationAdapters, integrationEmailOutboxDeps, integrationTiers, integrationPlayerFieldRows, integrationEventFieldCache, integrationEventDerivations, integrationBoxScoreScoring, integrationJobUnitOfWork, integrationSlotResettles, integrationLockTimes } from '../helpers';
 import { heldHere } from '../../support/job-locks';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -459,9 +460,11 @@ describe('Synced event creation', () => {
     const { scheduler } = buildScheduler();
     await scheduler.runSweep();
     const { sportEvents } = integrationSportEventServices();
-    // A root admin makes the test event through the write route (#3697).
-    const adminEvents = asWriteRouteCalls(sportEvents);
-    const manual = await adminEvents.createEvent({
+    // A test event on a test slot of the league, as a test events document makes one.
+    const { currentSeasonId } = await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: synced.id }, select: { currentSeasonId: true } });
+    const manual = await createEventOnSlots(getPrisma(), {
+      sportLeagueId: synced.id,
+      sportLeagueSeasonId: expectDefined(currentSeasonId),
       seasonSlotIds: [await testSlotId(getPrisma(), synced.id, new Date('2027-08-01T12:00:00Z'))],
       name: 'Members Cup',
     });
@@ -477,7 +480,7 @@ describe('Synced event creation', () => {
       [`${synced.name} Open`, true],
       [`${synced.name} Open`, true],
     ] as const).slice().sort(byName));
-    expect(manual.event.providerMappings).toEqual([]);
+    expect((await sportEvents.requireAdminSummary(manual.id)).event.providerMappings).toEqual([]);
   });
 });
 

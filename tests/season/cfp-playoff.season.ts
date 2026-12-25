@@ -3,7 +3,7 @@
  * first round, placed by the date windows a root admin sets on its rounds, seeded by the root admin
  * (the vendor sends no seeds), released, and every contest it offers set up in both of the cast's
  * leagues: a bracket, a playoff survivor, tiered and budget rosters, a random draw, squares on a
- * first-round game, and Clutch Cards on the semifinals and the championship, each once its round's
+ * first-round game, a playoff pick'em, and Clutch Cards on the semifinals and the championship, each once its round's
  * teams are known and its players rated on the rounds before (#2930). Each round's games are scheduled from the bracket as it stands, the better seed
  * hosting and winning. See `season.season.ts` for what the suite proves and `README.md` for how a
  * run is built.
@@ -38,6 +38,8 @@ const KICKOFF_INTO_WINDOW_MS = 20_000;
  * the window it is moved to, from now, short enough to end before the next round's is moved.
  */
 const MOVED_WINDOW_MS = 60_000;
+/** Each round's games, in round order: the first round's four (seeds 1 to 4 on a bye), the quarter-finals' four, the semi-finals' two and the championship. */
+const PICK_EM_GAMES_BY_ROUND = [4, 4, 2, 1] as const;
 /** The vendor's week number the playoff's games carry: one no slot maps, so only their windows place them. */
 const PLAYOFF_WEEK = 17;
 /** Every game's final score: the better seed, at home, wins 28 (7 a quarter) to 12 (3 a quarter). */
@@ -67,6 +69,9 @@ interface LeaguePlay {
   survivor: { id: string; name: string };
   survivorSlots: Awaited<ReturnType<typeof coveredSlots>>;
   survivorEntries: Map<Member, string>;
+  pickEm: { id: string; name: string };
+  pickEmSlots: Awaited<ReturnType<typeof coveredSlots>>;
+  pickEmEntries: Map<Member, string>;
   cards: Array<{ id: string; name: string }>;
 }
 
@@ -159,7 +164,14 @@ test('a synced fixed playoff with first-round byes, placed by date windows, is s
     const survivorSlots = await coveredSlots(commissioner, survivor.id);
     const survivorEntries = new Map<Member, string>();
     for (const [member] of leans) survivorEntries.set(member, await enter(member, survivor.id));
-    plays.push({ castLeague, bracket, rosters, drawn, squares, survivor, survivorSlots, survivorEntries, cards: [] });
+    // A playoff pick'em straight up (#2971 slice E): every game of each round, a round a week, picked
+    // as each round's games are known: four first-round games (the four best seeds on a bye), then
+    // four, two, and the championship alone.
+    const pickEm = await contestFromSetup(commissioner, leagueId, league.id, 'cfp-pick-em-straight-up', [eventId], `${castLeague.name} Pick'em`);
+    const pickEmSlots = await coveredSlots(commissioner, pickEm.id);
+    const pickEmEntries = new Map<Member, string>();
+    for (const [member] of leans) pickEmEntries.set(member, await enter(member, pickEm.id));
+    plays.push({ castLeague, bracket, rosters, drawn, squares, survivor, survivorSlots, survivorEntries, pickEm, pickEmSlots, pickEmEntries, cards: [] });
   }
   const pickSurvivorRound = async (round: number) => {
     for (const { castLeague, survivor, survivorSlots, survivorEntries } of plays) {
@@ -168,6 +180,13 @@ test('a synced fixed playoff with first-round byes, placed by date windows, is s
         // A WORST member picks the worse seed, who loses, so they go out in the first round and pick no later one.
         if (round > 0 && lean === 'WORST') await expect(picking).rejects.toThrow('PREDICTION_ENTRY_ELIMINATED');
         else await picking;
+      }
+    }
+    // Every member picks every game of the round in the pick'em, the better seeds or the worse.
+    for (const { castLeague, pickEm, pickEmSlots, pickEmEntries } of plays) {
+      for (const [member, lean] of castLeague.leans) {
+        const picked = await pickBySeed(member, pickEm.id, pickEmEntries.get(member) ?? '', pickEmSlots[round].contestSeasonSlotId, lean);
+        expect([picked.games.length, picked.games.every((game) => game.pick !== null), picked.status]).toEqual([PICK_EM_GAMES_BY_ROUND[round], true, 'SUBMITTED']);
       }
     }
   };
@@ -229,13 +248,13 @@ test('a synced fixed playoff with first-round byes, placed by date windows, is s
   const findings = await openFindings(active.admin);
   expect(findings.filter(asksAboutSchedule(league.seasonId))).toHaveLength(1);
   expect(unexpected(findings.filter((finding) => !asksAboutSchedule(league.seasonId)(finding)), league.id, roundSlots)).toEqual([]);
-  for (const { castLeague, bracket, rosters, drawn, squares, survivor, cards } of plays) {
+  for (const { castLeague, bracket, rosters, drawn, squares, survivor, pickEm, cards } of plays) {
     expect(cards.length).toBe(CLUTCH_CARDS.size);
     // A Clutch Card settles only once its Games' final box scores are read, a minute or two after the last game.
-    const winners = await settledWinners(castLeague, year, [bracket, survivor, ...rosters, ...cards, drawn].map((contest) => contest.id), 300_000);
+    const winners = await settledWinners(castLeague, year, [bracket, survivor, pickEm, ...rosters, ...cards, drawn].map((contest) => contest.id), 300_000);
     // Every contest the results decide is won by the league's BEST members: alone in South, tied
     // (each sharing first place) in North. A Clutch Card goes to the members who picked the best-rated players.
-    const contests = [bracket, survivor, ...rosters, ...cards];
+    const contests = [bracket, survivor, pickEm, ...rosters, ...cards];
     expect(contests.map((contest) => [contest.name, winners(contest.id)])).toEqual(contests.map((contest) => [contest.name, keysLeaning(castLeague, 'BEST')]));
     const drawWinners = winners(drawn.id) ?? [];
     expect(drawWinners.length).toBeGreaterThan(0);
@@ -320,6 +339,10 @@ function unexpected(findings: Awaited<ReturnType<typeof openFindings>>, sportLea
   return findings.flatMap((finding) => {
     const waiting = finding.kind === 'SLOT_DATES_NEEDED' && finding.seasonSlot !== null && !roundSlotIds.has(finding.seasonSlot.id);
     const regularSeason = finding.kind === 'GAMES_UNPLACED' && finding.severity === 'INFO' && finding.sportLeague.id === sportLeagueId;
-    return waiting || regularSeason ? [] : [{ kind: finding.kind, severity: finding.severity, value: finding.providerValue, names: finding.providerValueName, slot: finding.seasonSlot?.name ?? finding.seasonSlot?.id, event: finding.sportEvent?.id }];
+    // The row plays only the playoff: a regular-season week whose games the feed sends was over
+    // before the row's Season was synced, so it is dated by them and never gets an event, and the
+    // findings check says so once it has ended (#2165 gave the league its weeks).
+    const pastWeek = finding.kind === 'SLOT_NOT_PLAYED' && finding.seasonSlot !== null && !roundSlotIds.has(finding.seasonSlot.id);
+    return waiting || regularSeason || pastWeek ? [] : [{ kind: finding.kind, severity: finding.severity, value: finding.providerValue, names: finding.providerValueName, slot: finding.seasonSlot?.name ?? finding.seasonSlot?.id, event: finding.sportEvent?.id }];
   });
 }

@@ -533,19 +533,6 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
     handler: handler.listParticipants,
   });
 
-  fastify.get('/:sportLeagueId/test-participants', {
-    access: { roles: [AccessRole.ROOT_ADMIN] },
-    schema: {
-      tags: TAGS,
-      summary: 'List a sport league\'s test participants',
-      description: 'The sport league\'s test participants, the only ones a test event\'s field takes (#2096), in roster order. Never paged. None of them is on the roster (listSportLeagueParticipants). Root admin only: only a root admin adds to a test event\'s field.',
-      operationId: 'listSportLeagueTestParticipants',
-      params: SPORT_LEAGUE_PARAMS,
-      response: { 200: schemaRef('ParticipantListResponse'), ...errors(401, 403, 404) },
-    },
-    handler: handler.listTestParticipants,
-  });
-
   fastify.patch('/:sportLeagueId/participants/rankings', {
     ...write,
     schema: {

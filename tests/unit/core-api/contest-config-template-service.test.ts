@@ -368,13 +368,14 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
     });
 
     it('refuses SEASON on a template whose contest type does not take it with CONTEST_CONFIG_TEMPLATE_SEASON_NOT_ALLOWED, and stores nothing', async () => {
-      const { store, service } = templateStore([template({ id: 'tiered', sportLeagueId: 'nfl', slots: [nfl[2]] })], { nfl });
+      const squares = template({ id: 'sq', sportLeagueId: 'nfl', contestType: ContestType.SQUARES, rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, maxEntriesPerSquad: 1, scoring: SQUARES_SCORING, slots: [nfl[2]] });
+      const { store, service } = templateStore([squares], { nfl });
 
-      const failure = service.updateTemplate('tiered', { coverageMode: TemplateCoverageMode.SEASON });
+      const failure = service.updateTemplate('sq', { coverageMode: TemplateCoverageMode.SEASON });
 
       await expect(failure).rejects.toBeInstanceOf(ContestConfigTemplateCoverageError);
       await expect(failure).rejects.toMatchObject({ code: 'CONTEST_CONFIG_TEMPLATE_SEASON_NOT_ALLOWED' });
-      expect(store.get('tiered')?.coverageMode).toBe(TemplateCoverageMode.ONE_SLOT);
+      expect(store.get('sq')?.coverageMode).toBe(TemplateCoverageMode.ONE_SLOT);
     });
 
     it('refuses a coverage mode change once a contest was made from the template with CONTEST_CONFIG_TEMPLATE_COVERAGE_MODE_IN_USE, as the contest reads its mode from it, and stores nothing', async () => {

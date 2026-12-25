@@ -108,15 +108,15 @@ describe('Soccer tournaments\' group matchday Season slots (#2241)', () => {
     expect(others).toEqual([]);
   });
 
-  it.each(TOURNAMENTS)('gives %s two random draws over the whole Season, every group matchday and knockout round, Escalating the default, two over every knockout round and no group matchday, and each matchday pick\'em one matchday', async (urlSegment) => {
+  it.each(TOURNAMENTS)('gives %s two random draws over the whole Season, every group matchday and knockout round, Escalating the default, two over every knockout round and no group matchday, each matchday pick\'em one matchday, a whole-Season pick\'em every slot, and a whole-Season survivor every slot but the third-place play-off', async (urlSegment) => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
-      where: { sportLeague: { urlSegment }, contestType: { in: [ContestType.RANDOM_DRAW, ContestType.PICK_EM] } },
+      where: { sportLeague: { urlSegment }, contestType: { in: [ContestType.RANDOM_DRAW, ContestType.PICK_EM, ContestType.SURVIVOR] } },
       orderBy: { sortOrder: 'asc' },
       select: { templateKey: true, contestType: true, coverageMode: true, isDefault: true, slots: { select: { sportLeagueCompetitionSlotId: true, definition: { select: { slotKind: true } } } } },
     });
     const knockout = await getPrisma().sportLeagueCompetitionSlot.findMany({
       where: { sportLeague: { urlSegment }, competition: { code: 'POSTSEASON' } },
-      select: { id: true },
+      select: { id: true, slotKind: true },
     });
 
     const matchdays = await getPrisma().sportLeagueCompetitionSlot.findMany({
@@ -137,9 +137,17 @@ describe('Soccer tournaments\' group matchday Season slots (#2241)', () => {
     ]);
     expect(knockout.length).toBeGreaterThan(0);
     expect(matchdays.length).toBeGreaterThan(0);
-    const pickEms = templates.filter((template) => template.contestType === ContestType.PICK_EM);
+    const slotsOf = (template: (typeof templates)[number]) => template.slots.map((slot) => slot.sportLeagueCompetitionSlotId).sort();
+    const pickEms = templates.filter((template) => template.contestType === ContestType.PICK_EM && template.coverageMode !== TemplateCoverageMode.SEASON);
     expect(pickEms.length).toBeGreaterThan(0);
     expect(pickEms.map((template) => [template.templateKey, template.coverageMode, template.slots.every((slot) => slot.definition.slotKind === SlotKind.WEEK)]))
       .toEqual(pickEms.map((template) => [template.templateKey, TemplateCoverageMode.ONE_SLOT, true]));
+    // The whole-Season pick'em picks every match, the third-place play-off's too; the whole-Season
+    // survivor leaves that out, as only the two beaten semifinalists play it (#2971 slice E).
+    const wholeSeason = templates.filter((template) => template.coverageMode === TemplateCoverageMode.SEASON && template.contestType !== ContestType.RANDOM_DRAW);
+    expect(wholeSeason.map((template) => [template.templateKey, template.isDefault, slotsOf(template)])).toEqual([
+      [`${urlSegment}-full-tournament-survivor`, false, [...matchdays, ...knockout.filter((slot) => slot.slotKind !== SlotKind.THIRD_PLACE)].map((slot) => slot.id).sort()],
+      [`${urlSegment}-full-tournament-pick-em-straight-up`, false, everySlot],
+    ]);
   });
 });

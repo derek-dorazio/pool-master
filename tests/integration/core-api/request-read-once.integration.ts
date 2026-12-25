@@ -39,7 +39,6 @@ import {
 import { freshEventEdition } from '../../support/event-edition';
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { expectDefined } from '../../support/expect-defined';
-import { resultBody } from '../../support/match-requests';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { setEventSlotPeriods } from '../../support/test-slots';
@@ -49,7 +48,6 @@ import { tierSetSlot, defineTiersByHand, valueByHand } from '../../support/event
 import { squaresGameCreate } from '../../support/squares-game-row';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { enqueueOne } from '../../support/enqueue-one';
-import { MatchSide } from '../../support/match-sides';
 import { callThrough } from '../../support/call-through';
 
 // The routes #1355 brought under the request query budget, against Postgres: each reads the
@@ -68,83 +66,6 @@ afterAll(async () => {
 beforeEach(() => cleanupTestData());
 
 const TIER_KEYS = ['A', 'B', 'C', 'D', 'E', 'F'];
-
-/**
- * What saving a game's result sends on an event under way (#1460): the game and its standings, the
- * contests on the event a result may start, and in one insert written with the game the job that
- * settles its squares contests and the one that rebuilds the event's leaderboards (#1463, #1466);
- * then the event's one derivation (#3111), in the same unit of work: its slots' tiebreaker games
- * (#3117), reading the event's bracket once, then its slot status, its own status and its
- * competitions. A result cancels no Game, so no lock is read (only a Game cancelled moves one).
- * No contest is settled and no board is rebuilt, so the count is the same however many contests
- * the game holds.
- */
-const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
-  // A result clears the Game's shoot-out scores before it writes its own (#2046).
-  ['DELETE sport_event_round_match_game_side_result_period_scores', 1],
-  // The result's jobs with it; then, in the derivation, the tiebreaker games' write and the moved
-  // slot's follow-ups. Boards read the event's results version, so no rebuild is written (#3114).
-  ['INSERT background_jobs', 3],
-  ['INSERT sport_event_participant_standings', 1],
-  // The contests past cutoff go live in the job the result queues (#2914). The one read of contests
-  // is the result's settled-slot check (#3766): the COMPLETED squares contests on its Game.
-  ['SELECT contests', 1],
-  ['SELECT sport_event_participant_standings', 1],
-  // The tiebreaker step's read of the bracket names each side's entrant.
-  ['SELECT sport_event_participants', 1],
-  // No read of the event's provider ids of its own: every event read joins them into its own
-  // statement (#3290).
-  // The match is read with its sides, Games, side results and their periods (#2046); the writer
-  // reads the sides and side results it writes once more, and the outcome its sides again; the
-  // tiebreaker step reads the event's Games and Matches once.
-  ['SELECT sport_event_round_match_game_side_result_period_scores', 1],
-  ['SELECT sport_event_round_match_game_side_results', 2],
-  ['SELECT sport_event_round_match_games', 2],
-  ['SELECT sport_event_round_match_sides', 4],
-  // The result's own read, the tiebreaker step's read, and the derivation's read of the event's
-  // slots with their Matches' statuses; and the result's settled-slot check reads the event's slots
-  // with their Matches' statuses once before its write (#3766).
-  ['SELECT sport_event_round_matches', 4],
-  // The result's own round read and the derivation's tiebreaker and slot reads, and the settled-slot
-  // check's; the event reads join their Round rows into their own statement (#2008, #3290).
-  ['SELECT sport_event_rounds', 4],
-  // The slot the game's round is played in, read with the games (#2006), and the derivation's
-  // tiebreaker and slot reads, and the settled-slot check's; the event reads join their slots (#2010, #3290).
-  ['SELECT sport_event_slots', 4],
-  // The guard's hand-entry state (#3290: one joined statement reading the whole event, which the
-  // result's event read takes from the request's memo), the derivation's (#3117), and the result
-  // writer's lock on the event before its first write (#3113), which the tiebreaker step reads its
-  // slots under, taking none again.
-  ['SELECT sport_events', 3],
-  // The event covers a test slot, as every event an admin scores does (#2074): the event reads join
-  // its slot, the slot's definition, its competition and phase (#2153, #3290). The games' round slot
-  // and its definition are one more read each (#2006), and the derivation's reads reach them again.
-  ['SELECT sport_league_competition_slots', 2],
-  // The tiebreaker step reads the slots' poll ranks, which pick a slot's game (#2048).
-  ['SELECT sport_league_season_competition_slot_poll_ranks', 1],
-  // One more for the settled-slot check's read of the event's slots (#3766).
-  ['SELECT sport_league_season_competition_slots', 4],
-  // The event's sport (#2042): an event keeps no copy, so its read reaches it through the event's
-  // Season and league, joined into the event's statement (#3290). The derivation's steps read the
-  // Season and league again, with the league's per-kind sync providers (#3288).
-  ['SELECT sport_league_seasons', 1],
-  ['SELECT sport_league_sync_providers', 1],
-  ['SELECT sport_leagues', 1],
-  // The match, its Game 1, each side's outcome and each side's score (#2046).
-  ['SELECT users', 1], // the unit of work's hold on its actor's account, its first lock (#3580)
-  ['UPDATE sport_event_round_match_game_side_results', 2],
-  ['UPDATE sport_event_round_match_games', 1],
-  ['UPDATE sport_event_round_match_sides', 2],
-  ['UPDATE sport_event_round_matches', 1],
-  // The slots' tiebreaker games, in one write (#3117): no tiebreaker job waits.
-  ['UPDATE sport_event_slots', 1],
-  // The event following its slot, in the request (#3111): no refresh job waits; and the event's
-  // new results version, once for the request's results (#3113).
-  ['UPDATE sport_events', 2],
-  // The slot the result completes, in the request (#3111). A test slot moves no competition, and
-  // the event plays no FINAL, so no competition is read.
-  ['UPDATE sport_league_season_competition_slots', 1],
-];
 
 /**
  * What a root admin's completing an event's one slot sends (#1448, #2013): the slot and its
@@ -593,73 +514,14 @@ function finalPlaceReads(statements: readonly RecordedStatement[], contestId: st
 }
 
 describe('Settling a squares contest with its game (#1355, #1460)', () => {
-  it('answers a game\'s result with a fixed set of statements that settles nothing, then settles its squares contest in the job from the bracket as it stands', async () => {
-    const { admin, eventId, contestId, gameOneId, commissionerId } = await squaresContestUnderWay({ gameFinished: false });
-
-    const { response, statements } = await measureRequest({
-      method: 'PUT',
-      url: `/api/v1/events/${eventId}/bracket/rounds/1/matches/1/result`,
-      headers: admin.headers,
-      payload: resultBody({ winnerSide: MatchSide.AWAY, homeScore: 27, awayScore: 31 }),
-    });
-
-    expect(response.statusCode).toBe(200);
-    // The request saves the result and writes the job that settles the game's contests.
-    expect((await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId } })).status).toBe(ContestStatus.ACTIVE);
-    expectCountsWithin(requestCounts(statements), PINNED_GAME_RESULT_COUNTS);
-    await expect(getPrisma().backgroundJob.findMany({ select: { type: true, payload: true }, orderBy: { type: 'asc' } })).resolves.toEqual([
-      // Ordered as the job types are declared.
-      { type: 'SETTLE_GAME_CONTESTS', payload: { sportEventId: eventId, sportEventRoundMatchGameId: gameOneId, completedAt: expect.any(String) } },
-      // A decided game moves its Match, and the request's derivation completes its slot (#2013,
-      // #3111), which settles its contests in a job of its own (18.A); no slot refresh waits.
-      { type: 'SETTLE_SLOT_CONTESTS', payload: { seasonSlotId: expect.any(String), sportEventId: eventId, settleAt: expect.any(String) } },
-      // A decided game can fill a later slot's matchups, so its contests' reminders are looked at again (18.C).
-      { type: 'RECHECK_EVENT_REMINDERS', payload: { sportEventId: eventId } },
-      // A decided game tells its event's live contests their standings, in a job, not in the request (#2849).
-      { type: 'SPORT_EVENT_LIVE_STANDINGS', payload: { sportEventId: eventId } },
-      // No tiebreaker or lock job: the request's derivation works both out (#3117).
-    ]);
-
-    const { statements: jobStatements } = await recordStatements(() => drainBackgroundJobs());
-
-    expect((await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId } })).status).toBe(ContestStatus.COMPLETED);
-    // The game's job reads the decided game once to find its contests, the contest's own job (#2691)
-    // once to settle it, and the slot's settle job (18.A), queued by the slot the request completed
-    // (#3111), once for its Matches. The locks are no job of their own any more (#3117).
-    expect(statementsOn(jobStatements, StatementVerb.SELECT, 'sport_event_round_matches')).toHaveLength(3);
-    // Once by settlement for its championship finishes, and once by the results email job it queued.
-    expect(finalPlaceReads(jobStatements, contestId)).toBe(2);
-    await expect(contestEmails(contestId)).resolves.toEqual([{ templateKey: 'CONTEST_RESULTS', recipientUserId: commissionerId }]);
-    // A retry of the email job queues nothing twice: each email is recorded once for its contest and recipient.
-    await asWriteRoute(() => enqueueOne(integrationBackgroundJobs().queue, BackgroundJobType.CONTEST_SETTLED_EMAILS, { contestId }));
-    await drainBackgroundJobs();
-    await expect(contestEmails(contestId)).resolves.toEqual([{ templateKey: 'CONTEST_RESULTS', recipientUserId: commissionerId }]);
-  });
-
-  it('sends the same statements to save a game\'s result with three squares contests on it as with one', async () => {
-    const one = await squaresContestUnderWay({ gameFinished: false });
-    const three = await squaresContestUnderWay({ gameFinished: false, contests: 3 });
-    const result = (eventId: string, headers: InjectOptions['headers']): InjectOptions => ({
-      method: 'PUT', url: `/api/v1/events/${eventId}/bracket/rounds/1/matches/1/result`, headers, payload: resultBody({ winnerSide: MatchSide.AWAY, homeScore: 27, awayScore: 31 }),
-    });
-
-    const withOne = await measureRequest(result(one.eventId, one.admin.headers));
-    const withThree = await measureRequest(result(three.eventId, three.admin.headers));
-
-    expect([withOne.response.statusCode, withThree.response.statusCode]).toEqual([200, 200]);
-    expect(requestCounts(withThree.statements)).toEqual(requestCounts(withOne.statements));
-    await drainBackgroundJobs();
-    const statuses = await getPrisma().contest.findMany({ where: { id: { in: [...one.contestIds, ...three.contestIds] } }, select: { status: true } });
-    expect(statuses.map(({ status }) => status)).toEqual(Array(4).fill(ContestStatus.COMPLETED));
-  });
-
   it('settles each squares contest in its own job (#2691): one contest failing leaves the other Final, and its retry completes it once', async () => {
-    const { admin, eventId, contestIds } = await squaresContestUnderWay({ gameFinished: false, contests: 2 });
+    const { eventId, gameOneId, contestIds } = await squaresContestUnderWay({ gameFinished: true, contests: 2 });
     const [first, second] = contestIds;
     const failing = failSecondContestCompletionOnce(second);
 
     try {
-      await measureRequest({ method: 'PUT', url: `/api/v1/events/${eventId}/bracket/rounds/1/matches/1/result`, headers: admin.headers, payload: resultBody({ winnerSide: MatchSide.AWAY, homeScore: 27, awayScore: 31 }) });
+      // The game's settle job, as its decided result writes it.
+      await asWriteRoute(() => enqueueOne(integrationBackgroundJobs().queue, BackgroundJobType.SETTLE_GAME_CONTESTS, { sportEventId: eventId, sportEventRoundMatchGameId: gameOneId, completedAt: new Date().toISOString() }));
       await drainBackgroundJobs();
 
       await expect(getPrisma().backgroundJob.findFirst({ where: { type: 'SETTLE_GAME_CONTESTS' }, select: { status: true } })).resolves.toEqual({ status: 'SUCCEEDED' });
@@ -876,7 +738,9 @@ const PINNED_CANCEL_COUNTS: Array<[string, number]> = [
   ['SELECT sport_league_phases', 1], // one more: the contests' covered slots' phases, their place in play (#2287)
   ['SELECT sport_league_season_competition_slots', 3], // the event reads' and the contests' Season slots
   // The cancelled slot's competition and its phase, read in the request (#3111); neither moves here.
-  ['SELECT sport_league_season_competitions', 1],
+  // One read of the competition with its phase and the phase's other played competitions (#3830):
+  // one Prisma operation, sent as a statement for the competition and one for the phase's others.
+  ['SELECT sport_league_season_competitions', 2],
   ['SELECT sport_league_season_phases', 1],
   // The contests' sport through their Season and league (#2042, #2004).
   ['SELECT sport_league_seasons', 1],

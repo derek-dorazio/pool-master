@@ -86,6 +86,6 @@ export const ROUTE_TABLE_EXCEPTIONS: readonly RouteTableException[] = [
     reason: 'entryId only chooses whose picks the room shows; one it may not show (another league\'s included) falls back to the caller\'s own, as documented. The test asserts no row of league B is in the answer.',
     expect: { status: 200 },
   },
-  ...['generateInviteLink', 'enterContest', 'createContest', 'createParticipant']
+  ...['generateInviteLink', 'enterContest', 'createContest']
     .map((operationId) => ({ operationId, check: 'doubleSubmit' as const, reason: REPEATABLE })),
 ];

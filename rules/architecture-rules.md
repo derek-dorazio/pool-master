@@ -1301,20 +1301,18 @@ code defaults that may depend on the environment) and added to `SETTINGS_GROUPS`
 
 ### Manual-testing seed data goes through the admin API
 
-- `packages/core-api/scripts/seed-golf/` holds every sport's data files (the folder name
-  predates the other sports) and the script that writes them with the generated SDK as a root
-  admin, so every rule the Manage screens apply applies to it too and nothing writes the
+- `packages/test-data-documents/sets/` holds every sport league's test data as committed
+  document sets, and its sender loads them through the `TEST_DATA` provider's load route as a
+  root admin, so every rule a feed's documents meet applies to them too and nothing writes the
   database behind the service.
-- **Every file is test data** (#1850). Real events, fields and results come only from a
-  provider's sync; a league no provider covers stays off. No file loads real data, so there is
-  no real-data path in the loader to keep correct. Real data for a league with no licensed feed
-  is a document loaded through the push provider (§2 *Provider and Adapter Registry
-  Discipline*), never a file this loader writes.
+- **Every set is test data** (#1850). Real events, fields and results come only from a
+  provider's sync; a league no provider covers stays off. No set loads real data. Real data for
+  a league with no licensed feed is a document loaded through the push provider (§2 *Provider
+  and Adapter Registry Discipline*).
 - **Every sport league goes through the same pipeline**: the *Fetch sport sources* workflow
   gathers last season's source pages, a committed document set is written from them, and the one
   *Load test data* workflow sends it through the `TEST_DATA` provider's load route. A league never
-  gets its own loader or its own workflow. (The old file loader, `npm run seed:golf` and the *Load
-  test data (old files)* workflow, still loads the files not yet converted, until it is deleted.)
+  gets its own loader or its own workflow.
 - It runs only when someone asks, and only where the site takes test data, which the API decides:
   the test data provider's set-up route refuses elsewhere. `npm run test-data:send` locally, the
   *Load test data* workflow on QA. Never from a migration, a deploy, a reset, or a Prisma seed.

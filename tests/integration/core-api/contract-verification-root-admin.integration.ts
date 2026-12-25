@@ -20,11 +20,9 @@ import {
   ProviderSettingsResponseSchema,
   ProviderManualSyncSubmissionResponseSchema,
   ProviderSyncRunDetailDtoSchema,
-  ParticipantProviderMappingResponseSchema,
   SuccessResponseSchema,
   UserResponseSchema,
   ParticipantListResponseSchema,
-  ParticipantResponseSchema,
   SportEventListResponseSchema,
   SportEventParticipantListResponseSchema,
   SportEventResponseSchema,
@@ -52,7 +50,6 @@ import type {
   IngestionSchedule,
   LeagueResponse,
   ParticipantListResponse,
-  ParticipantProviderMappingResponse,
   ProviderListResponse,
   ProviderManualSyncSubmissionResponse,
   ProviderSyncRunDetailDto,
@@ -61,7 +58,6 @@ import type {
   SportEventResponse,
   SportLeagueSeasonSlotResponse,
   SportEventRoundListResponse,
-  SportEventTierListResponse,
   SportEventPricePreviewResponse,
   SportLeagueListResponse,
   SuccessResponse,
@@ -121,10 +117,8 @@ import type {
 } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import { fixtureTourId, freshEventEdition, mapEventToProvider, withCurrentSeason } from '../../support/event-edition';
-import type { z } from 'zod';
 import { expectDefined } from '../../support/expect-defined';
 import { RecordingCdnInvalidator } from '../../support/recording-cdn-invalidator';
-import { participantLeagueId } from '../../support/participant-league';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { SYNCED_PROVIDER_CODE, syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -140,13 +134,12 @@ import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
 import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { buildTestFastify } from '../../support/test-fastify';
-import { createSlottedEvent, type EventSlotDates } from '../../support/slotted-events';
+import { createEventOnSlots, createSlottedEvent, type EventSlotDates } from '../../support/slotted-events';
+import { createFieldRows } from '../../support/field-row-seeds';
+import { adaptersOver, seedUnit } from '../../support/adapters-over';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 import { requestJobStart } from '../../../packages/core-api/src/plugins/request-job-start';
 import { testJobStarts } from '../../support/in-memory-background-jobs';
-
-// The shared package exports the participant response schema but not its inferred type.
-type ParticipantResponse = z.infer<typeof ParticipantResponseSchema>;
 
 function emptyLiveScorePersistenceResult() {
   return {
@@ -488,15 +481,14 @@ describe('Contract verification (root admin)', () => {
     await getPrisma().providerSyncRun.delete({ where: { id: run.id } });
   });
 
-  // #1180 — no searched platform list reads every row: events take a sport, sport league or
-  // year, and participants a sport league. Customers reads every user and league whole.
+  // #1180 — no searched platform list reads every row: events take a sport or a sport league.
+  // Customers reads every user and league whole.
   it('refuses the platform lists a root admin asks for without a filter, with stable 400 codes', async () => {
     const rootAdmin = await createTestUser({ displayName: 'Root Admin Filter Required', isRootAdmin: true });
     const refusals: Array<{ url: string; code: string }> = [
       { url: '/api/v1/events', code: 'SPORT_EVENT_FILTER_REQUIRED' },
       // #2983 — exactly one list: two lists are never mixed.
-      { url: `/api/v1/events?sportLeagueId=${randomUUID()}&sportLeagueSeasonId=${randomUUID()}`, code: 'SPORT_EVENT_FILTER_REQUIRED' },
-      { url: '/api/v1/participants', code: 'FST_ERR_VALIDATION' },
+      { url: `/api/v1/events?sportLeagueId=${randomUUID()}&sport=GOLF`, code: 'SPORT_EVENT_FILTER_REQUIRED' },
     ];
 
     for (const refusal of refusals) {
@@ -507,13 +499,12 @@ describe('Contract verification (root admin)', () => {
     }
   });
 
-  // #1348 — the participant catalog and a sport's events across every year are the root admin's
-  // reads. A league lists only events that can still take a contest, or one Season's (#2003).
+  // #1348 — a participant's feed ids and a sport league's events across every year are the root
+  // admin's reads. A league lists only events that can still take a contest (#3142).
   it('refuses the catalog lists to a non-root-admin with 403 and answers only the bounded event lists', async () => {
     const member = await createTestUser({ displayName: 'Contract Non Admin Catalog Reader' });
     const sportLeagueId = randomUUID();
     const refused = [
-      `/api/v1/participants?sportLeagueId=${sportLeagueId}`,
       `/api/v1/participants/${randomUUID()}/provider-mappings`,
       `/api/v1/events?sportLeagueId=${sportLeagueId}`,
     ];
@@ -535,7 +526,6 @@ describe('Contract verification (root admin)', () => {
     const answered = [
       // #3142 — a sport's events a contest can be made on: the API decides which.
       '/api/v1/events?sport=GOLF',
-      `/api/v1/events?sportLeagueSeasonId=${randomUUID()}`,
     ];
     for (const url of answered) {
       const response = await getApp().inject({ method: 'GET', url, headers: member.headers });
@@ -1201,65 +1191,6 @@ describe('Contract verification (root admin)', () => {
     }
   });
 
-  it('binding a participant to a provider competitor answers the mapping, and an unknown provider is PROVIDER_NOT_FOUND', async () => {
-    const rootAdmin = await createTestUser({
-      displayName: 'Root Admin Competitor Binding User',
-      isRootAdmin: true,
-    });
-    const prisma = getPrisma();
-    const sport = await prisma.sport.upsert({
-      where: { sport: 'GOLF' },
-      create: {
-        sport: 'GOLF',
-        ...sportRowKeys('GOLF'),
-      },
-      update: {},
-    });
-    await prisma.participantProviderMapping.deleteMany({
-      where: { providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: 'golfer-1' },
-    });
-    const participant = await prisma.participant.create({
-      data: {
-        sportLeagueId: await participantLeagueId(prisma, sport.id),
-        name: `Avery Hart ${Date.now()}`,
-        participantType: 'INDIVIDUAL',
-        status: 'ACTIVE',
-      },
-    });
-    const app = await buildIngestionApp(new OperationalContractProvider());
-
-    try {
-      const bindRes = await app.inject({
-        method: 'POST',
-        url: `/api/v1/participants/${participant.id}/provider-mappings`,
-        headers: rootAdmin.headers,
-        payload: { providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: 'golfer-1' },
-      });
-      expect(bindRes.statusCode).toBe(200);
-      expect(ParticipantProviderMappingResponseSchema.safeParse(bindRes.json()).success).toBe(true);
-      expect(bindRes.json<ParticipantProviderMappingResponse>().providerMapping).toMatchObject({
-        participantId: participant.id,
-        providerId: BALLDONTLIE_TEST_PROVIDER_ID,
-        providerName: 'BALLDONTLIE',
-        participantType: 'INDIVIDUAL',
-        externalId: 'golfer-1',
-      });
-
-      const unknownProviderRes = await app.inject({
-        method: 'POST',
-        url: `/api/v1/participants/${participant.id}/provider-mappings`,
-        headers: rootAdmin.headers,
-        payload: { providerId: randomUUID(), externalId: 'golfer-1' },
-      });
-      expect(unknownProviderRes.statusCode).toBe(404);
-      expect(unknownProviderRes.json<ErrorEnvelope>().error.code).toBe('PROVIDER_NOT_FOUND');
-    } finally {
-      await app.close();
-      await prisma.participantProviderMapping.deleteMany({ where: { participantId: participant.id } });
-      await prisma.participant.delete({ where: { id: participant.id } });
-    }
-  });
-
   it('pool-master-z3l, plans/147: the sport-league, participant and event operations golf administration uses match their DTOs on happy paths', async () => {
     // plans/124 §8 — a happy-path contract case per operation this epic adds to
     // the golf admin module. Drives one coherent authoring flow (tour -> players
@@ -1335,44 +1266,11 @@ describe('Contract verification (root admin)', () => {
       expect(overview.success).toBe(true);
       expect(overview.data?.sportLeagues.some((row) => row.id === leagueId)).toBe(true);
 
-      // --- createParticipant (201) x3 — golf players are participants of the tour (#1853) ---
+      // Three golf players of the tour, as the roster sync writes them: a participant comes from its league's feed.
       for (let i = 0; i < 3; i += 1) {
-        const playerRes = await getApp().inject({
-          method: 'POST',
-          url: '/api/v1/participants',
-          headers: rootAdmin.headers,
-          payload: {
-            sportLeagueId: leagueId,
-            participantType: 'INDIVIDUAL',
-            name: `Z3L Contract Golfer ${stamp}-${i}`,
-            shortName: `Z${stamp}${i}`,
-            nationality: 'USA',
-          },
-        });
-        expect(playerRes.statusCode).toBe(201);
-        if (i === 0) {
-          expect(ParticipantResponseSchema.safeParse(playerRes.json()).success).toBe(true);
-        }
-        created.participantIds.push(playerRes.json<ParticipantResponse>().participant.id);
-        // A feed id is bound as a provider mapping, never sent on the participant (#2040).
-        const bindRes = await getApp().inject({
-          method: 'POST',
-          url: `/api/v1/participants/${playerRes.json<ParticipantResponse>().participant.id}/provider-mappings`,
-          headers: rootAdmin.headers,
-          payload: { providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: `z3l-contract-${stamp}-p${i}` },
-        });
-        expect(bindRes.statusCode).toBe(200);
+        const player = await getPrisma().participant.create({ data: { sportLeagueId: leagueId, participantType: 'INDIVIDUAL', name: `Z3L Contract Golfer ${stamp}-${i}`, shortName: `Z${stamp}${i}`, nationality: 'USA' } });
+        created.participantIds.push(player.id);
       }
-
-      // --- listParticipants, the golf player list (200) ----------------------
-      const playerListRes = await getApp().inject({
-        method: 'GET',
-        url: `/api/v1/participants?sportLeagueId=${leagueId}`,
-        headers: rootAdmin.headers,
-      });
-      expect(playerListRes.statusCode).toBe(200);
-      expect(ParticipantListResponseSchema.safeParse(playerListRes.json()).success).toBe(true);
-      expect(playerListRes.json<ParticipantListResponse>().participants).toHaveLength(3);
 
       // --- listSportLeagueParticipants: the tour's roster (200) -----------------
       const rosterRes = await getApp().inject({
@@ -1418,45 +1316,28 @@ describe('Contract verification (root admin)', () => {
       // The response is { slot }: the slot validated against its DTO.
       expect(SportLeagueSeasonSlotDtoSchema.safeParse(testSlotRes.json<{ slot: unknown }>().slot).success).toBe(true);
 
-      // --- createEvent (201: { event }) ---------------------------------------
-      const tournamentRes = await getApp().inject({
-        method: 'POST',
-        url: '/api/v1/events',
-        headers: rootAdmin.headers,
-        payload: {
-          seasonSlotIds: [testSlotRes.json<SportLeagueSeasonSlotResponse>().slot.id],
-          name: `Z3L Contract Open ${stamp}`,
-          rounds: 4,
-          venue: 'Contract Links',
-          location: 'Testshire',
-          autoLifecycleEnabled: false,
-        },
-      });
-      expect(tournamentRes.statusCode).toBe(201);
-      expect(SportEventResponseSchema.safeParse(tournamentRes.json()).success).toBe(true);
-      const eventId = tournamentRes.json<SportEventResponse>().event.id;
+      // A tournament on the test slot, of four rounds, as a test events document makes one.
+      const eventId = (await createEventOnSlots(getPrisma(), {
+        sportLeagueId: leagueId,
+        sportLeagueSeasonId: currentSeasonId,
+        seasonSlotIds: [testSlotRes.json<SportLeagueSeasonSlotResponse>().slot.id],
+        name: `Z3L Contract Open ${stamp}`,
+        rounds: 4,
+        venue: 'Contract Links',
+        location: 'Testshire',
+        autoLifecycleEnabled: false,
+        status: SportEventStatus.DRAFT,
+      })).id;
       created.eventIds.push(eventId);
-      // A new event goes in the league's current Season (#2003).
-      expect(tournamentRes.json<SportEventResponse>().event).toMatchObject({ sportLeagueId: leagueId, sportLeagueSeasonId: currentSeasonId, championshipYear: 2081 });
-
-      // pool-master-54u — the create response's counts must reflect the default
-      // tiers/rounds seeded in the same request (not the pre-seed zero snapshot)
-      // and must match what a subsequent GET returns.
-      expect(tournamentRes.json<SportEventResponse>().event.tierCount).toBe(6);
-      expect(tournamentRes.json<SportEventResponse>().event.participantCount).toBe(0);
-      const tournamentGetRes = await getApp().inject({
-        method: 'GET',
-        url: `/api/v1/events/${eventId}`,
-        headers: rootAdmin.headers,
-      });
+      const tournamentGetRes = await getApp().inject({ method: 'GET', url: `/api/v1/events/${eventId}`, headers: rootAdmin.headers });
       expect(tournamentGetRes.statusCode).toBe(200);
-      expect(tournamentGetRes.json<SportEventResponse>().event.tierCount).toBe(tournamentRes.json<SportEventResponse>().event.tierCount);
-      expect(tournamentGetRes.json<SportEventResponse>().event.participantCount).toBe(tournamentRes.json<SportEventResponse>().event.participantCount);
+      expect(SportEventResponseSchema.safeParse(tournamentGetRes.json()).success).toBe(true);
+      expect(tournamentGetRes.json<SportEventResponse>().event).toMatchObject({ sportLeagueId: leagueId, sportLeagueSeasonId: currentSeasonId, championshipYear: 2081 });
 
-      // --- listEvents by Season (200) -----------------------------------------
+      // --- listEvents by sport league (200) -----------------------------------
       const tournamentListRes = await getApp().inject({
         method: 'GET',
-        url: `/api/v1/events?sportLeagueSeasonId=${currentSeasonId}`,
+        url: `/api/v1/events?sportLeagueId=${leagueId}`,
         headers: rootAdmin.headers,
       });
       expect(tournamentListRes.statusCode).toBe(200);
@@ -1475,13 +1356,8 @@ describe('Contract verification (root admin)', () => {
       expect(SportEventParticipantListResponseSchema.safeParse(fieldRes.json()).success).toBe(true);
 
       // The field upload is gone: a field's rankings, seeds and withdrawals come from the feed (#2008).
-      const addRes = await getApp().inject({
-        method: 'POST',
-        url: `/api/v1/events/${eventId}/participants`,
-        headers: rootAdmin.headers,
-        payload: { participantIds: created.participantIds.slice(0, 2) },
-      });
-      expect(addRes.statusCode).toBe(200);
+      // Two of the players on the field, as the field sync writes them.
+      await seedUnit(getPrisma(), () => createFieldRows(adaptersOver(getPrisma()).sportEventParticipants, eventId, created.participantIds.slice(0, 2).map((participantId) => ({ participantId }))));
       for (const url of [`/api/v1/events/${eventId}/participants/upload/preview`, `/api/v1/events/${eventId}/participants/upload`]) {
         const removed = await getApp().inject({ method: 'POST', url, headers: rootAdmin.headers, payload: { rows: [{ participantId: created.participantIds[0], ranking: 3 }] } });
         expect(removed.statusCode).toBe(404);
@@ -1576,7 +1452,6 @@ describe('Contract verification (root admin)', () => {
       });
       expect(tiersRes.statusCode).toBe(200);
       expect(SportEventTierListResponseSchema.safeParse(tiersRes.json()).success).toBe(true);
-      expect(tiersRes.json<SportEventTierListResponse>().tiers).toHaveLength(6);
 
       const roundsRes = await getApp().inject({
         method: 'GET',
@@ -1926,27 +1801,12 @@ describe('Contract verification (root admin)', () => {
     });
   });
 
-  it('createParticipant in a synced league answers 201 with a feed id and 409 PARTICIPANT_FEED_ID_REQUIRED without one, and deleteTestSlot answers 204 for a test slot and 422 SEASON_SLOT_NOT_TEST for a synced one', async () => {
+  it('deleteTestSlot in a synced league answers 204 for a test slot and 422 SEASON_SLOT_NOT_TEST for a synced one', async () => {
     const prisma = getPrisma();
     const rootAdmin = await createTestUser({ displayName: 'Root Admin Synced Participants Contract User', isRootAdmin: true });
     const { id: leagueId } = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `Synced Contract Tour ${randomUUID()}` });
     try {
       await syncLeagueTo(prisma, leagueId, 'pga');
-      const create = (payload: Record<string, unknown>) => getApp().inject({
-        method: 'POST', url: '/api/v1/participants', headers: rootAdmin.headers, payload: { sportLeagueId: leagueId, participantType: 'INDIVIDUAL', ...payload },
-      });
-
-      const mappedRes = await create({ name: 'Synced Contract Golfer', feedId: `contract-${randomUUID()}` });
-      const testRes = await create({ name: 'Synced Contract Test Golfer', isTestData: true });
-      const unmappedRes = await create({ name: 'Synced Contract Unmapped Golfer' });
-
-      expect(mappedRes.statusCode).toBe(201);
-      expect(ParticipantResponseSchema.safeParse(mappedRes.json()).success).toBe(true);
-      expect(testRes.statusCode).toBe(201);
-      expect(ParticipantResponseSchema.safeParse(testRes.json()).success).toBe(true);
-      expect(unmappedRes.statusCode).toBe(409);
-      expect(zErrorEnvelope.parse(unmappedRes.json()).error.code).toBe('PARTICIPANT_FEED_ID_REQUIRED');
-
       const slotId = await testSlotId(prisma, leagueId, new Date('2086-05-01T12:00:00.000Z'));
       const syncedSlotId = await testSlotId(prisma, leagueId, new Date('2086-06-01T12:00:00.000Z'));
       await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: syncedSlotId }, data: { isTestData: false, label: null } });

@@ -4,12 +4,14 @@
  * a champion nor carries anyone further. The Prisma adapter and the database checks are covered in
  * sport-event-matches.integration.
  */
+import { feedLoad } from '../../support/feed-bracket-load';
 import { recordFinal } from '../../support/match-rows';
 import { calledVia, viaAdmin, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
 import { expect } from '@jest/globals';
 import { HomeAway, MatchSideOutcome, ParticipantStandingStatus, SlotKind, Sport, SportEventStatus, type SportEventRoundMatch } from '@poolmaster/shared/domain';
-import { findBracketProblems, SportEventBracketService, type BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
+import { SportEventBracketService, type BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
+import { findBracketProblems } from '../../../packages/core-api/src/modules/events/bracket-problems';
 import { bracketStandings, MatchResultService } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { testDomainEvents } from '../../support/domain-events';
 import { expectDefined } from '../../support/expect-defined';
@@ -68,7 +70,7 @@ async function setup() {
       return `match-${String(sequence)}`;
     },
   }), viaAdmin());
-  const { matches: loaded } = await brackets.loadBracket(event.id, knockout({ a, b, c, d }));
+  const { matches: loaded } = await brackets.loadBracket(event.id, feedLoad(knockout({ a, b, c, d })));
   event.status = SportEventStatus.IN_PROGRESS;
   const results = calledVia(new MatchResultService({ ...UNCONTENDED_SCOPE_LOCKS, ...NO_SETTLED_SLOTS, derivations: recordingDerivations(), domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), now: () => AS_OF }), viaAdmin(), { recordResults: viaJobHandler });
   const win = (roundNumber: number, matchNumber: number, winnerSideNumber: number) => recordFinal(results, event.id, { roundNumber, matchNumber }, {
