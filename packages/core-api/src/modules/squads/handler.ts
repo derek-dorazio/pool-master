@@ -28,7 +28,7 @@ export function createSquadHandlers(service: SquadService) {
           action: 'squadRoute.list.success',
           data: { leagueId: request.params.id, userId, squadCount: squads.length },
         }, 'Listed squads');
-        return reply.send({ squads });
+        return { squads };
       } catch (error) {
         logHandledSquadError(logger, 'squadRoute.list', request.params.id, error);
         return handleSquadError(reply, error);
@@ -55,7 +55,7 @@ export function createSquadHandlers(service: SquadService) {
           action: 'squadRoute.get.success',
           data: { leagueId: request.params.id, squadId: request.params.squadId, userId },
         }, 'Loaded squad');
-        return reply.send({ squad });
+        return { squad };
       } catch (error) {
         logHandledSquadError(logger, 'squadRoute.get', request.params.id, error, {
           squadId: request.params.squadId,
@@ -91,7 +91,8 @@ export function createSquadHandlers(service: SquadService) {
           action: 'squadRoute.create.success',
           data: { leagueId: request.params.id, squadId: squad.id, userId },
         }, 'Created squad');
-        return reply.code(201).send({ squad });
+        reply.code(201);
+        return { squad };
       } catch (error) {
         logHandledSquadError(logger, 'squadRoute.create', request.params.id, error);
         return handleSquadError(reply, error);
@@ -134,7 +135,7 @@ export function createSquadHandlers(service: SquadService) {
           action: 'squadRoute.update.success',
           data: { leagueId: request.params.id, squadId: request.params.squadId, userId },
         }, 'Updated squad');
-        return reply.send({ squad });
+        return { squad };
       } catch (error) {
         logHandledSquadError(logger, 'squadRoute.update', request.params.id, error, {
           squadId: request.params.squadId,
@@ -165,7 +166,7 @@ export function createSquadHandlers(service: SquadService) {
           action: 'squadRoute.inactivate.success',
           data: { leagueId: request.params.id, squadId: request.params.squadId, userId },
         }, 'Inactivated squad');
-        return reply.send({ squad });
+        return { squad };
       } catch (error) {
         logHandledSquadError(logger, 'squadRoute.inactivate', request.params.id, error, {
           squadId: request.params.squadId,
@@ -197,7 +198,7 @@ export function createSquadHandlers(service: SquadService) {
           action: 'squadRoute.delete.success',
           data: { leagueId: request.params.id, squadId: request.params.squadId, userId },
         }, 'Deleted squad');
-        return reply.send({ success: true as const });
+        return { success: true as const };
       } catch (error) {
         logHandledSquadError(logger, 'squadRoute.delete', request.params.id, error, {
           squadId: request.params.squadId,
@@ -235,7 +236,7 @@ export function createSquadHandlers(service: SquadService) {
           action: 'squadRoute.removeOwner.success',
           data: { leagueId: request.params.id, squadId: request.params.squadId, actorUserId, targetUserId: request.params.userId },
         }, 'Removed squad owner');
-        return reply.send({ membership });
+        return { membership };
       } catch (error) {
         logHandledSquadError(logger, 'squadRoute.removeOwner', request.params.id, error, {
           squadId: request.params.squadId,

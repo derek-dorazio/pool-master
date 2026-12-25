@@ -14,9 +14,9 @@ export function createChampionshipHandlers(service: ChampionshipService, calenda
   async function listChampionshipProfiles(
     request: FastifyRequest<{ Params: { id: string }; Querystring: { year: number } }>,
     reply: FastifyReply,
-  ): Promise<void> {
+  ) {
     try {
-      return reply.send(toChampionshipProfilesResponse(await service.listProfiles(request.params.id, request.query.year)));
+      return toChampionshipProfilesResponse(await service.listProfiles(request.params.id, request.query.year));
     } catch (error) {
       if (error instanceof ChampionshipLeagueNotFoundError) {
         return sendError(reply, 404, error.code, error.message);
@@ -35,10 +35,10 @@ export function createChampionshipHandlers(service: ChampionshipService, calenda
   async function getChampionship(
     request: FastifyRequest<{ Params: { id: string; year: number } }>,
     reply: FastifyReply,
-  ): Promise<void> {
+  ) {
     try {
       const championship = await service.getYear(request.params.id, request.params.year);
-      return reply.send({ championship: toChampionshipDto(championship) });
+      return { championship: toChampionshipDto(championship) };
     } catch (error) {
       if (error instanceof ChampionshipLeagueNotFoundError) {
         return sendError(reply, 404, error.code, error.message);
