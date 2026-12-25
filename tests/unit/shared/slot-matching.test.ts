@@ -30,6 +30,21 @@ describe('matchProviderSlots', () => {
     expect(matches.unmatched.map((each) => each.place)).toEqual([post(4)]);
   });
 
+  it('matches several games at one mapped place as one match of their slot, holding every game and spanning the first to the last (#2165)', () => {
+    const week = seasonPlace(ProviderSeasonType.WHOLE_SEASON, 3);
+    const game = (startsAt: string, gameId: string) => ({ place: week, startsAt: new Date(startsAt), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(startsAt), endsAtPrecision: StartPrecision.DATE_TIME, teams: [`${gameId}-home`, `${gameId}-away`], gameIds: [gameId] });
+    const late = game('2027-09-19T00:00:00Z', 'late');
+    const early = game('2027-09-18T16:00:00Z', 'early');
+
+    const matches = matchProviderSlots([late, early], [slot('week-3', week)]);
+
+    expect(matches.matched.map((match) => [match.slot.seasonSlotId, match.play, match.games])).toEqual([[
+      'week-3',
+      { place: week, startsAt: early.startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: late.endsAt, endsAtPrecision: StartPrecision.DATE_TIME },
+      [late, early],
+    ]]);
+  });
+
   it('matches nothing to a slot its provider names by no code, whatever the play\'s code', () => {
     expect(matchProviderSlots([play(vendor('40'))], [slot('masters', null)])).toEqual({ matched: [], unmatched: [play(vendor('40'))], unplaced: [], conflicted: [] });
   });

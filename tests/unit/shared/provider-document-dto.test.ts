@@ -23,6 +23,8 @@ const SLATE_GAME: SlateGameWire = {
   scheduledAt: { at: '2026-01-10T18:00:00.000Z', precision: 'DATE_TIME' },
 };
 
+const WEEK_6 = { matchType: 'SEASON_PLACE', seasonType: 'WHOLE_SEASON', place: 6 } as const;
+
 const EVERY_KIND: readonly (readonly [string, ProviderDocumentWire])[] = [
   ['EVENTS', eventsDocumentWire({
     events: [
@@ -31,6 +33,7 @@ const EVERY_KIND: readonly (readonly [string, ProviderDocumentWire])[] = [
     ],
     leagueParticipants: [{ externalId: 't-1', name: 'Harbor', abbreviation: 'HAR', conference: { providerCode: 'EAST' } }],
     regularSeasonGames: [{ providerGameId: 'game-9', startsAt: '2025-11-02T18:00:00.000Z', startsAtPrecision: StartPrecision.DATE_TIME, completed: true, teams: ['t-1', 't-2'] }],
+    weekPolls: [{ place: WEEK_6, ranks: [{ teamExternalId: 't-1', rank: 1 }, { teamExternalId: 't-2', rank: 2 }] }],
   })],
   ['FIELD', fieldDocumentWire({
     eventReadId: '2026',
@@ -99,6 +102,22 @@ describe('provider documents', () => {
     const document = { ...fieldDocumentWire(), event: { ...seasonSlateWire('2026', '2026-01-10T00:00:00.000Z'), participants: [], games: [oneTeam] } };
 
     expect(ProviderDocumentSchema.safeParse(document).success).toBe(false);
+  });
+
+  it('reads an EVENTS document written before week polls exactly as before: no week has a poll', () => {
+    const decoded = ProviderDocumentSchema.decode(eventsDocumentWire());
+
+    if (decoded.kind !== 'EVENTS') throw new Error('The document was read as another kind.');
+    expect(decoded.weekPolls).toBeUndefined();
+  });
+
+  it.each([
+    ['two polls for one week', [{ place: WEEK_6, ranks: [{ teamExternalId: 't-1', rank: 1 }] }, { place: WEEK_6, ranks: [{ teamExternalId: 't-2', rank: 1 }] }]],
+    ['a poll that ranks one team twice', [{ place: WEEK_6, ranks: [{ teamExternalId: 't-1', rank: 1 }, { teamExternalId: 't-1', rank: 2 }] }]],
+    ['a poll that ranks no team', [{ place: WEEK_6, ranks: [] }]],
+    ['a rank below 1', [{ place: WEEK_6, ranks: [{ teamExternalId: 't-1', rank: 0 }] }]],
+  ])('refuses an EVENTS document with %s (#2165)', (_case, weekPolls) => {
+    expect(ProviderDocumentSchema.safeParse({ ...eventsDocumentWire(), weekPolls }).success).toBe(false);
   });
 
   it('publishes a document\'s dates as date-time strings, the side a route takes and answers', () => {

@@ -66,6 +66,10 @@ export const EventWrite = {
   EVENT_START_MOVED: 'EVENT_START_MOVED',
   /** Rounds its feed now states were added to an event not yet started (#3653). */
   ROUNDS_ADDED: 'ROUNDS_ADDED',
+  /** A week's poll was stored by the events sync (#2165): its slots' tiebreaker games are chosen among the ranked ones. */
+  POLL_WRITTEN: 'POLL_WRITTEN',
+  /** The events sync found a week's poll missing (#2165, `isPollOverdue`): its slots' tiebreaker games stop waiting for it. */
+  POLL_MISSING: 'POLL_MISSING',
 } as const;
 export type EventWrite = (typeof EventWrite)[keyof typeof EventWrite];
 
@@ -107,6 +111,9 @@ const STEPS_FOR = {
   EVENT_START_MOVED: [],
   // A round's lock is its own start (a golf round's), so a new round has one to work out.
   ROUNDS_ADDED: ['locks'],
+  // A week's poll narrows the games its tiebreaker is chosen from, or its absence past the lead widens them.
+  POLL_WRITTEN: ['tiebreakers'],
+  POLL_MISSING: ['tiebreakers'],
   // A slot set COMPLETED or CANCELLED by hand can finish a FINAL its competition crowns from.
   SLOT_STATUS_SET: ['champion'],
 } as const satisfies Record<DerivedWrite, ReadonlyArray<ScheduleStep | 'champion'>>;

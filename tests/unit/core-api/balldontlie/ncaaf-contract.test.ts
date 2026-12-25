@@ -4,6 +4,7 @@ import {
   ncaafGameListSchema,
   ncaafGameSchema,
   ncaafPlayerListSchema,
+  ncaafRankingListSchema,
   ncaafTeamListSchema,
   ncaafTeamSchema,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaaf-contract';
@@ -20,8 +21,18 @@ import { describeErrors, loadVendorSpec, readBalldontlieFixture } from '../../..
  */
 
 const spec = loadVendorSpec('ncaaf');
-/** The document requires nothing on a team and only the state on a game. */
-const contractGaps = contractGapsAgainst(spec, new Map());
+/**
+ * The document requires nothing on a team and only the state on a game. A ranking is read as a
+ * team's place in a week's poll, so each field that makes it one is read as always present: a
+ * ranking that lacks one fails the read, never a poll stored without it (#2165).
+ */
+const PRESENT_BY_REQUEST = new Map([
+  ['NCAAFRanking.team', 'a ranking is one team\'s place in the poll; the document describes none without one'],
+  ['NCAAFRanking.team.id', 'a team record with no id names no team to rank'],
+  ['NCAAFRanking.week', 'rankings are read by week, so each names the week it was listed under'],
+  ['NCAAFRanking.rank', 'a ranking with no rank places its team nowhere in the poll'],
+]);
+const contractGaps = contractGapsAgainst(spec, PRESENT_BY_REQUEST);
 
 const fixtures: Array<[file: string, path: string, adapterSchema: z.ZodType]> = [
   ['teams.json', '/ncaaf/v1/teams', ncaafTeamListSchema],
@@ -29,6 +40,7 @@ const fixtures: Array<[file: string, path: string, adapterSchema: z.ZodType]> = 
   ['games-2025-season.json', '/ncaaf/v1/games', ncaafGameListSchema],
   ['games-periods.json', '/ncaaf/v1/games', ncaafGameListSchema],
   ['games-2026-season-partial.json', '/ncaaf/v1/games', ncaafGameListSchema],
+  ['rankings-week.json', '/ncaaf/v1/rankings', ncaafRankingListSchema],
 ];
 
 describe('BALLDONTLIE college football contract', () => {
@@ -47,6 +59,7 @@ describe('BALLDONTLIE college football contract', () => {
   it.each([
     ['NCAAFGame', ncaafGameSchema],
     ['NCAAFTeam', ncaafTeamSchema],
+    ['NCAAFRanking', ncaafRankingListSchema.shape.data.element],
     ['NCAAFPlayer', ncaafPlayerListSchema.shape.data.element],
     ['Pagination', balldontliePaginationSchema],
   ])('documents every field read from %s with a type, nullability and value set the adapter accepts', (component, adapterSchema) => {
@@ -70,5 +83,11 @@ describe('BALLDONTLIE college football contract', () => {
     expect(parameters.find((each) => each.name === 'start_date')?.schema).toMatchObject({ type: 'string', format: 'date' });
     expect(parameters.find((each) => each.name === 'end_date')?.schema).toMatchObject({ type: 'string', format: 'date' });
     expect(parameters.map((each) => each.name)).toEqual(expect.arrayContaining(['cursor', 'per_page']));
+  });
+
+  it('asks for a week\'s poll by the season and week parameters the rankings endpoint documents, as integers (#2165)', () => {
+    const parameters = spec.queryParameters('/ncaaf/v1/rankings');
+    expect(parameters.find((each) => each.name === 'season')?.schema).toMatchObject({ type: 'integer' });
+    expect(parameters.find((each) => each.name === 'week')?.schema).toMatchObject({ type: 'integer' });
   });
 });

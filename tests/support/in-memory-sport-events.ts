@@ -827,7 +827,8 @@ export class InMemorySportEvents {
   private inScope(participantId: string, scope: ProviderMappingScope): boolean {
     const participant = this.participants.find((row) => row.id === participantId);
     if (!participant) return false;
-    return this.events.find((event) => event.id === scope.sportEventId)?.sportLeagueId === participant.sportLeagueId;
+    const sportLeagueId = 'sportEventId' in scope ? this.events.find((event) => event.id === scope.sportEventId)?.sportLeagueId : scope.sportLeagueId;
+    return sportLeagueId === participant.sportLeagueId;
   }
 
   mappingRepo(): ParticipantProviderMappingRepository {

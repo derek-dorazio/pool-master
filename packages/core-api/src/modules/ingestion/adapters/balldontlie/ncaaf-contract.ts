@@ -18,6 +18,9 @@
  */
 
 import { z } from 'zod';
+import { ProviderSeasonType } from '@poolmaster/shared/domain';
+import type { GamesEndpoint } from './provider-slot-places';
+import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 import { balldontliePaginationSchema } from './balldontlie-client';
 import { competitionStatusStateSchema, feedGameScoreSchema } from './competition-status';
 
@@ -86,4 +89,35 @@ export type NcaafGame = z.infer<typeof ncaafGameSchema>;
 export const ncaafGameListSchema = z.object({
   data: z.array(ncaafGameSchema),
   meta: balldontliePaginationSchema.optional(),
+});
+
+/**
+ * College football's row of the games endpoint table (#2182, #2165): a season's games, asked for by
+ * `seasons[]` with no season-type filter, each game's place the vendor's `week`. The week is
+ * numbered on across the whole season into the bowls and the playoff and no field names a season
+ * type, so every place is WHOLE_SEASON; which weeks are synced is the slot mappings' to say.
+ */
+export const NCAAF_GAMES_ENDPOINT: GamesEndpoint<NcaafGame> = {
+  path: BALLDONTLIE_PATHS.ncaaf.games,
+  schema: ncaafGameListSchema,
+  season: { param: 'seasons[]', list: true },
+  query: {},
+  placeSeasonType: ProviderSeasonType.WHOLE_SEASON,
+  place: 'week',
+};
+
+/**
+ * `NCAAFRanking` from `/ncaaf/v1/rankings` (#2165): one team's rank in a season's week's poll. The
+ * document names no field required; the team's id, the week and the rank are, since a rank names
+ * no team or week without them. Unproven: the free key answers 401, and no response is recorded.
+ * The document does not say which poll it is, or what a week with none answers.
+ */
+const ncaafRankingSchema = z.object({
+  team: ncaafTeamSchema.extend({ id: z.number().int() }),
+  week: z.number().int(),
+  rank: z.number().int().min(1),
+});
+
+export const ncaafRankingListSchema = z.object({
+  data: z.array(ncaafRankingSchema),
 });

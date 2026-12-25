@@ -1,5 +1,6 @@
 import type { PollRankReader } from '@poolmaster/shared/db';
 import type { SeasonSlotPoll } from '@poolmaster/shared/domain';
+import type { WeekPollRead } from '../../packages/core-api/src/modules/events/week-poll-sync';
 
 /**
  * A week's stored polls as a ranked pick'em reads them (#2165), held in the test: `polls` for the
@@ -13,8 +14,15 @@ export function pollRanksOf(polls: readonly SeasonSlotPoll[] = [], counts: Reado
     findPollRankCountOfProviderLeague: async () => null,
     findUnfinishedRankedContests: async () => [],
     findForEvents: async () => [...polls],
+    findPolledSeasonSlotIds: async (ids) => new Set(polls.map((poll) => poll.seasonSlotId).filter((id) => ids.includes(id))),
   };
 }
 
 /** No league sends a poll, and no week has one (#2165): every pick'em picks every game. */
 export const NO_POLLS: PollRankReader = pollRanksOf();
+
+/** A league events sync's polls for a league whose feed sends none (#2165): nothing read, nothing written. */
+export const NO_WEEK_POLLS = {
+  read: async (): Promise<WeekPollRead> => ({ pollRankCount: null, ask: [], notWaitingSeasonSlotIds: [], answers: [] }),
+  write: async () => ({ rows: [] }),
+};

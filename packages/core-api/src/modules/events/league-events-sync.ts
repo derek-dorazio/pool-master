@@ -65,6 +65,7 @@ import type { SlotStatusService } from './slot-status-service';
 import type { SeasonScheduleStateService } from '../sport-catalog/season-schedule-state-service';
 import type { CoveredEventUnlisted, ProviderEventsKeptCurrent, ProviderSeasonImport, SlotCheck, SportEventService } from './service';
 import { tellSettledEventStartJob } from './settled-start-job';
+import type { WeekPollRead, WeekPollSync } from './week-poll-sync';
 
 /**
  * The provider's refusals a retry cannot fix: the league is unknown, is not synced from the provider, or is
@@ -108,6 +109,8 @@ export interface LeagueEventsSyncOptions {
   runMarks: Pick<FetchingJobRunMarks, 'start'>;
   /** The run's progress, written with each part, and its outcome, written by the closing part. */
   runLedger: Pick<ProviderSyncRunLedger, 'recordProgress' | 'completeRun' | 'failRun'>;
+  /** Each read Season's weekly polls (#2165): read with the Season, written in its events unit of work. */
+  weekPolls: Pick<WeekPollSync, 'read' | 'write'>;
   /** Builds the jobs the run answers with its outcome, and a root admin's Sync now, which its route starts (#3152). */
   jobs: JobRequests;
   logger?: FastifyBaseLogger;
@@ -442,11 +445,12 @@ export class LeagueEventsSync {
       isCurrent ? this.options.seasonSchedule.listLeagueTeams(sportLeagueId, season.providerSeasonId) : [],
       this.options.sportEvents.timedStartCodesOf({ timeZone, sportLeagueSeasonId: season.id, sportLeagueProviderMappingId: provider.sportLeagueProviderMappingId }),
     ]);
-    const [regularSeason, timedStarts] = await Promise.all([
+    const [regularSeason, timedStarts, weekPolls] = await Promise.all([
       this.regularSeasonForTeams(sportLeagueId, provider.providerRowId, season, teams, seasonGamesOf(slate, weekGames)),
       codes.length === 0 ? [] : this.options.seasonSchedule.listTimedStarts(sportLeagueId, provider.providerCode, season.providerSeasonId, codes),
+      this.options.weekPolls.read(sportLeagueId, provider, season),
     ]);
-    return { slate, weekGames, scheduleState, teams, regularSeason, timedStarts };
+    return { slate, weekGames, scheduleState, teams, regularSeason, timedStarts, weekPolls };
   }
 
   /**
@@ -487,7 +491,7 @@ export class LeagueEventsSync {
     sportLeagueId: string,
     provider: { providerCode: ProviderCode; providerRowId: string; sportLeagueProviderMappingId: string },
     season: SyncableSportLeagueSeason & { providerSeasonId: string },
-    { slate, weekGames, scheduleState, timedStarts }: SeasonRead,
+    { slate, weekGames, scheduleState, timedStarts, weekPolls }: SeasonRead,
     seasonTeams: SyncWriteDiagnostics,
     ratingWeek: RatingWeekSlot | undefined,
   ): Promise<SeasonSync> {
@@ -570,10 +574,13 @@ export class LeagueEventsSync {
     // are, so a document's new events have their slots before its COMPLETE can crown a cup.
     const scheduleRows = await this.writeScheduleState(sportLeagueId, season, providerCode, scheduleState);
     const startFillRows = await this.closeSlotStartFills(sportLeagueId, providerCode, imported.slotStartFills);
+    // Each waiting week's poll the provider published, once and whole (#2165), under the Season's lock.
+    const polls = await this.options.weekPolls.write(sportLeagueId, providerRow, weekPolls);
     const rows = [
       ...seasonTeams.rows,
       ...scheduleRows,
       ...startFillRows,
+      ...polls.rows,
       ...createdEventRows(providerCode, imported.created),
       ...updated.map((change): SyncWriteDetailRow => ({
         ...eventRow(providerCode, change.sportEventId, change.name),
@@ -1145,6 +1152,8 @@ interface SeasonRead {
   /** The regular season its teams are read from, null where none was asked for. */
   regularSeason: ProviderRegularSeasonGame[] | null;
   timedStarts: readonly ProviderTimedStart[];
+  /** The Season's weeks waiting for a poll and the provider's answers (#2165). */
+  weekPolls: WeekPollRead;
 }
 
 /**
