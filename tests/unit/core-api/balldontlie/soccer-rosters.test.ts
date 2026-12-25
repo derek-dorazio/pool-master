@@ -95,6 +95,41 @@ describe('BalldontlieAdapter (soccer rosters)', () => {
     expect(requestLine(harness.api)).toEqual(['/fifa/worldcup/v1/teams?seasons[]=2022', '/fifa/worldcup/v1/rosters?seasons[]=2022&per_page=100']);
   });
 
+  it('reads the current World Cup squads when no edition is asked, and keeps a player whose entry names no nation or position with neither', async () => {
+    const harness = setup('fifa', {
+      '/fifa/worldcup/v1/teams': () => ({ body: { data: [{ id: 7, name: 'Argentina', abbreviation: 'ARG' }] } }),
+      '/fifa/worldcup/v1/rosters': () => ({
+        body: {
+          data: [{ position: null, player: { id: 303, name: 'Ángel Di María' }, appearances: 0, assists: 0, goals: 0, minutes_played: 0, red_cards: 0, starts: 0, yellow_cards: 0 }],
+          meta: { per_page: 100 },
+        },
+      }),
+    });
+    restore = harness.restore;
+
+    const roster = await harness.adapter.getRoster(Sport.SOCCER, { providerLeague: balldontlieLeague('worldcup') });
+
+    expect(roster).toEqual([{ externalId: '303', name: 'Ángel Di María', teamExternalId: null, teamName: null, positionCode: null }]);
+    expect(requestLine(harness.api)).toEqual(['/fifa/worldcup/v1/teams?', '/fifa/worldcup/v1/rosters?per_page=100']);
+  });
+
+  it('reads the current MLS rosters when no Season is asked, reads no roster for a team the list gives no id, and keeps a player whose entry names no club, no position or one name only', async () => {
+    const harness = setup('mls', {
+      '/mls/v1/teams': () => ({ body: { data: [{ id: 497077, name: 'San Diego FC', abbreviation: 'SD' }, { name: 'Unnumbered FC', abbreviation: 'UFC' }] } }),
+      '/mls/v1/rosters': () => ({ body: { data: [{ player: { id: 193855, first_name: 'Aiden', last_name: 'Harangi' }, position_abbreviation: null, is_active: true }, { player: { id: 193856, first_name: null, last_name: 'Solo' }, is_active: true }, { player: { id: 193857, first_name: 'Mono', last_name: null }, is_active: true }] } }),
+    });
+    restore = harness.restore;
+
+    const roster = await harness.adapter.getRoster(Sport.SOCCER, { providerLeague: balldontlieLeague('mls', { sport: Sport.SOCCER }) });
+
+    expect(roster).toEqual([
+      { externalId: '193855', name: 'Aiden Harangi', teamExternalId: null, teamName: null, positionCode: null },
+      { externalId: '193856', name: 'Solo', teamExternalId: null, teamName: null, positionCode: null },
+      { externalId: '193857', name: 'Mono', teamExternalId: null, teamName: null, positionCode: null },
+    ]);
+    expect(requestLine(harness.api)).toEqual(['/mls/v1/teams?', '/mls/v1/rosters?team_id=497077']);
+  });
+
   it('says the plan refuses MLS when its rosters read is refused', async () => {
     const harness = setup('mls', {
       '/mls/v1/teams': () => ({ body: readRecordedResponse('mls', 'recorded-teams-2025.json') }),
