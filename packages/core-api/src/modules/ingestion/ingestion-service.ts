@@ -100,9 +100,10 @@ export class ProviderSyncRunNotFoundError extends Error {
 }
 
 /**
- * A manual sync of one of our events (#2004) that its league's provider has no id for (409
- * EVENT_NOT_LINKED: a test event), that does not exist (404 EVENT_NOT_FOUND), or that asks for a
- * kind the event cannot run now (422 EVENT_SYNC_KIND_UNAVAILABLE, #2238: `eventSyncKindsOf`).
+ * A manual sync of one of our events (#2004) that no provider can read (409 EVENT_NOT_LINKED: its
+ * league's sync of the kind is turned off, or its provider has no id for it or its Season), that
+ * does not exist (404 EVENT_NOT_FOUND), or that asks for a kind the event cannot run now (422
+ * EVENT_SYNC_KIND_UNAVAILABLE, #2238: `eventSyncKindsOf`).
  */
 class SportEventNotSyncedError extends Error {
   constructor(

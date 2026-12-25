@@ -53,6 +53,23 @@ export const DomainEventType = {
    */
   GAME_DECIDED: 'GAME_DECIDED',
   /**
+   * A result put a team on a later match's side of a sport event (#3913): a first result sent its
+   * winner, or its loser where a loser plays on, or a corrected result replaced the team sent before.
+   * It is the first kind of event no writer raises itself: the derivations' results step raises it,
+   * once per event in the writer's unit of work, from the match result write's own report
+   * (`EventWrite.SIDES_CHANGED`), an admin's or a provider's alike. It decides nothing itself, so a
+   * final that sends nobody on, or a corrected score that keeps the winner, says nothing.
+   */
+  MATCH_SIDES_CHANGED: 'MATCH_SIDES_CHANGED',
+  /**
+   * A game of a sport event moved to CANCELLED, or out of it (#3913): cancelled, called off with its
+   * round, put back on the schedule, or given a result after the feed cancelled it. Raised like
+   * `MATCH_SIDES_CHANGED`, by the derivations' results step once per event in the writer's unit of
+   * work, from its writer's own report (`EventWrite.GAMES_CANCELLED`, which each cancel path makes
+   * for either direction); never by the writer itself.
+   */
+  GAME_CANCELLATIONS_CHANGED: 'GAME_CANCELLATIONS_CHANGED',
+  /**
    * One Game of a match was decided (#2019): it was completed or cancelled, or a score came after it
    * was completed. Said by the match result write, an admin's or a provider's alike, for a single
    * game's one Game, by its id, so what follows (the squares contests on it settling) never finds
@@ -75,7 +92,7 @@ export const DomainEventType = {
   PARTICIPANT_PROVIDER_MAPPED: 'PARTICIPANT_PROVIDER_MAPPED',
   /**
    * Participants' names, or another of their own facts a board shows, were written with new values
-   * (#3910; `PARTICIPANT_FACTS_BOARDS_SHOW`): by a root admin's entry or edit, the participants
+   * (#3910; `SHOWN_ON_BOARDS`): by a root admin's entry or edit, the participants
    * sync, or a roster sync's rename. Said by each writer with its write, only for the participants
    * whose shown facts it changed: a ranking or status write says nothing.
    */
@@ -269,6 +286,16 @@ export interface GameDecided {
   sportEventRoundMatchId: string;
   /** When it was decided. */
   decidedAt: Date;
+}
+
+export interface MatchSidesChanged {
+  type: typeof DomainEventType.MATCH_SIDES_CHANGED;
+  sportEventId: string;
+}
+
+export interface GameCancellationsChanged {
+  type: typeof DomainEventType.GAME_CANCELLATIONS_CHANGED;
+  sportEventId: string;
 }
 
 export interface MatchGameDecided {
@@ -555,7 +582,7 @@ export interface LeagueMemberJoined {
 }
 
 /** Every domain event: one member per entity change, discriminated by `type`. */
-export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | MatchesPlaceable | SportEventGamesChanged | SportEventBracketWritten | GamesPlacedPastScoresWindow | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | ParticipantNamesChanged | GamesPostponedOrMoved | ContestLocksMoved | GamePicksVoided | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | ContestEventStandingsFrozen | SettledSlotCorrected | SportLeagueSeasonCreated | SportLeagueLockProfileChanged | SeasonScheduleStateChanged | EntryReminderHoursChanged | LeagueChampionshipYearClosed | LeagueMemberJoined | SportEventsCreated | SportEventDetailsChanged | SeasonSlotDatesMoved | SportEventFieldChanged | SeasonSlotSeatsChanged | SportEventDeleted | PlayerTierSetBuilt;
+export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | MatchesPlaceable | SportEventGamesChanged | SportEventBracketWritten | GamesPlacedPastScoresWindow | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | ParticipantNamesChanged | GamesPostponedOrMoved | ContestLocksMoved | GamePicksVoided | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | ContestEventStandingsFrozen | SettledSlotCorrected | SportLeagueSeasonCreated | SportLeagueLockProfileChanged | SeasonScheduleStateChanged | EntryReminderHoursChanged | LeagueChampionshipYearClosed | LeagueMemberJoined | SportEventsCreated | SportEventDetailsChanged | SeasonSlotDatesMoved | SportEventFieldChanged | SeasonSlotSeatsChanged | SportEventDeleted | PlayerTierSetBuilt | MatchSidesChanged | GameCancellationsChanged;
 
 /** The member of `DomainEvent` whose type is `T`. */
 export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;
@@ -566,7 +593,7 @@ export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { ty
  * writer cannot raise one without the version moving, or move the version without raising it. A
  * writer reports it to `afterWrite`; `DomainEvents.collect` does not take it.
  */
-export type ResultChange = GameDecided | SportEventResultsChanged | GamePlayerScoresWritten;
+export type ResultChange = GameDecided | SportEventResultsChanged | GamePlayerScoresWritten | MatchSidesChanged | GameCancellationsChanged;
 
 /** Every domain event a writer raises itself: all but a `ResultChange`. */
 export type WriterDomainEvent = Exclude<DomainEvent, ResultChange>;

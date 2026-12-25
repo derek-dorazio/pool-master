@@ -94,7 +94,6 @@ Result changes (`GAME_DECIDED`, `SPORT_EVENT_RESULTS_CHANGED`, `GAME_PLAYER_SCOR
 | `MATCHES_PLACEABLE` | `sync-field-of-placeable-matches` | `SYNC_EVENT_FIELD` |
 | `GAME_DECIDED` | `recheck-event-reminders-for-decided-game` | `RECHECK_EVENT_REMINDERS` |
 | `GAME_DECIDED` | `tell-live-standings-for-decided-game` | `SPORT_EVENT_LIVE_STANDINGS` |
-| `GAME_DECIDED` | `clear-event-pages-on-game-decided` | `CLEAR_EVENT_PAGES` |
 | `MATCH_GAME_DECIDED` | `settle-decided-game-contests` | `SETTLE_GAME_CONTESTS` |
 | `CONTEST_ENTRY_SLOT_STATUS_CHANGED` | none | none |
 | `CONTEST_STATUS_CHANGED` | `tell-league-contest-started` | `CONTEST_STARTED_EMAILS` |
@@ -139,6 +138,8 @@ Result changes (`GAME_DECIDED`, `SPORT_EVENT_RESULTS_CHANGED`, `GAME_PLAYER_SCOR
 | `SEASON_SLOT_SEATS_CHANGED` | `clear-event-pages-on-seats-changed` | `CLEAR_EVENT_PAGES` |
 | `SPORT_EVENT_DELETED` | `clear-event-pages-on-event-deleted` | `CLEAR_EVENT_PAGES` |
 | `PLAYER_TIER_SET_BUILT` | `clear-event-pages-on-player-set-built` | `CLEAR_EVENT_PAGES` |
+| `MATCH_SIDES_CHANGED` | `clear-event-pages-on-sides-changed` | `CLEAR_EVENT_PAGES` |
+| `GAME_CANCELLATIONS_CHANGED` | `clear-event-pages-on-cancellations-changed` | `CLEAR_EVENT_PAGES` |
 <!-- domain-event-handlers:end -->
 
 Adding a follow-up to a change: a handler beside its job's builder in the module that owns the

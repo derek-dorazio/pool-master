@@ -120,8 +120,10 @@ describe('A root admin\'s event and schedule tools (#2687)', () => {
   });
 
   // The route's refusal of an event no provider reads (409 EVENT_NOT_LINKED) is held by the
-  // service's unit test and the root admin contract verification: through the real entry paths
-  // every event arrives from a provider, so a functional run cannot reach that state (#3291).
+  // service's unit tests and the root admin contract verification. Every event arrives from a
+  // provider; the refusal is reached when the league's field sync is turned off afterwards, or
+  // when the sync moves to a provider league that did not match the event, neither of which a
+  // functional run can do to the shared test leagues (#3925).
   it('queues a field refresh of a loaded event at the provider that loaded it, answering 202 with one FIELD sync run', async () => {
     const admin = await rootAdmin();
     const tournament = await loadedGolfTournament({ eventName: `Refresh ${RUN}`, golferNames: [`Refresh Golfer ${RUN}`] });

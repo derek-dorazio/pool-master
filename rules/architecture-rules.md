@@ -291,6 +291,11 @@ change the same way, so a chain of follow-ups reads in the map, not in handlers.
 lives beside its job's builder in the module that owns the job; the map only imports them, and
 `DomainEvents` is built once in the composition root (`composition/app.ts`) and passed as a required dependency.
 
+An event's derivations (`modules/events/event-derivations.ts`) may raise a domain event for a
+kind of write the writer reported (an `EventWrite`), in that writer's unit of work and once per
+event; they never decide the change themselves, so the writer's report is the one statement of
+it (#3913: `MATCH_SIDES_CHANGED`, `GAME_CANCELLATIONS_CHANGED`).
+
 A module that needs another module's result now (a read, a validation, a write in the same unit
 of work) still calls that module's service directly. A handler is for work that can happen after
 the write.

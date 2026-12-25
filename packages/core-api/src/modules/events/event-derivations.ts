@@ -60,6 +60,13 @@ export const EventWrite = {
   MATCH_STATUS_MOVED: 'MATCH_STATUS_MOVED',
   /** A Game moved to CANCELLED, or out of it (a result the feed sends after cancelling it). */
   GAMES_CANCELLED: 'GAMES_CANCELLED',
+  /**
+   * A result whose winner changed put a team on a later match's side (#3913): a first result's
+   * winner or loser sent on, or a corrected result's replacing the one sent before. No write takes a
+   * stored result back off a later side today (a correction after the next round leaves it); any
+   * write that changes a later side at all, emptying one included, reports this.
+   */
+  SIDES_CHANGED: 'SIDES_CHANGED',
   /** The event's own status may lag its slots: its automatic lifecycle was switched on, or it was released from draft. */
   LIFECYCLE_RESUMED: 'LIFECYCLE_RESUMED',
   /** The events sync moved the event's start, and its rounds' kickoffs with it (a provider's details). */
@@ -105,6 +112,8 @@ const STEPS_FOR = {
   // `takesLock`). A move between any other statuses moves no lock, so it runs the statuses alone.
   MATCH_STATUS_MOVED: ['champion'],
   GAMES_CANCELLED: ['locks', 'champion'],
+  // A filled side is reported with the result that filled it (GAME_DECIDED), which runs its steps.
+  SIDES_CHANGED: [],
   LIFECYCLE_RESUMED: [],
   // The start moves the event's own dates and its rounds' kickoffs, not its slots, so no schedule
   // step reads it; it moves when the event's picks reveal (the schedule version, below).
@@ -131,6 +140,22 @@ function movesChampion(wrote: readonly DerivedWrite[]): boolean {
 
 /** The writes that change a result a board reads (#3113): an event reporting one gets a new results version. */
 const RESULT_WRITES: ReadonlySet<DerivedWrite> = new Set<DerivedWrite>([EventWrite.GAME_DECIDED, EventWrite.MATCH_STATUS_MOVED, EventWrite.GAMES_CANCELLED]);
+
+/**
+ * The result changes a writer's report says by itself (#3913), each once per event: a write that
+ * put a team on a later side (`MATCH_SIDES_CHANGED`), or moved a Game into or out of CANCELLED
+ * (`GAME_CANCELLATIONS_CHANGED`). The results step says them with the event's new results version, so what
+ * follows (the event pages' clear) rides on that write. The writer names only what it wrote; this
+ * is the one place each becomes its change.
+ */
+function resultChangesOfWrites(changes: readonly { sportEventId: string; wrote: readonly DerivedWrite[] }[]): ResultChange[] {
+  const wroteBy = new Map<string, Set<DerivedWrite>>();
+  for (const { sportEventId, wrote } of changes) wroteBy.set(sportEventId, new Set([...(wroteBy.get(sportEventId) ?? []), ...wrote]));
+  return [...wroteBy].flatMap(([sportEventId, wrote]) => [
+    ...(wrote.has(EventWrite.SIDES_CHANGED) ? [{ type: DomainEventType.MATCH_SIDES_CHANGED, sportEventId }] : []),
+    ...(wrote.has(EventWrite.GAMES_CANCELLED) ? [{ type: DomainEventType.GAME_CANCELLATIONS_CHANGED, sportEventId }] : []),
+  ]);
+}
 
 /**
  * The writes a writer reports only when they moved when a board reveals picks (#3114): an event's
@@ -329,7 +354,7 @@ export class EventDerivations {
       // A tiebreaker the step changed is a new version of its event's results, recorded with the write's own, once (#3113).
       const tiebreakerResults = tiebreakerEventIds.filter((sportEventId) => !resultEventIds.includes(sportEventId));
       const recorded = [...resultEventIds, ...tiebreakerResults];
-      await this.deps.results.record(recorded, [...results, ...tiebreakerResults.map((sportEventId) => ({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }) as const)]);
+      await this.deps.results.record(recorded, [...results, ...resultChangesOfWrites(changes), ...tiebreakerResults.map((sportEventId) => ({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }) as const)]);
       return { ...derived, changedCount: derived.changedCount + recorded.length, results: recorded.length };
     });
   }

@@ -205,8 +205,9 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     },
 
     /**
-     * Queues a provider sync of the event's field. 409 EVENT_NOT_LINKED for an event with no provider
-     * link, 422 EVENT_SYNC_KIND_UNAVAILABLE for a cancelled event (#2238).
+     * Queues a provider sync of the event's field. 409 EVENT_NOT_LINKED when no provider can read
+     * it (the league's field sync turned off, or no id there for the event or its Season), 422
+     * EVENT_SYNC_KIND_UNAVAILABLE for a cancelled event (#2238).
      */
     // The Sync now reads the event and refuses one it cannot sync (#2009): unknown, unlinked, or
     // in a status no field sync runs in.
