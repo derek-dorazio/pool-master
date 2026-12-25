@@ -314,6 +314,23 @@ describe('A slot dated from its Games and a root admin\'s start entered at the s
   });
 });
 
+describe('PrismaSportLeagueSeasonRepository.writeSlotStart (#3498)', () => {
+  it('writes a root admin\'s start and end on the slot, clears both when given none, and leaves another slot\'s dates alone', async () => {
+    const { seasonSlotId } = await dayOnlySlot();
+    const other = await dayOnlySlot();
+    const otherBefore = await slotStart(other.seasonSlotId);
+    const ends = new Date(Date.UTC(2027, 3, 11));
+    const seasons = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+
+    await asWriteRoute(() => seasons.writeSlotStart({ seasonSlotId, start: { at: TEE_TIME, precision: StartPrecision.DATE_TIME }, end: { at: ends, precision: StartPrecision.DATE }, jobs: [] }));
+    await expect(slotStart(seasonSlotId)).resolves.toEqual({ startsAt: TEE_TIME, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: ends, endsAtPrecision: StartPrecision.DATE });
+
+    await asWriteRoute(() => seasons.writeSlotStart({ seasonSlotId, start: null, end: null, jobs: [] }));
+    await expect(slotStart(seasonSlotId)).resolves.toEqual({ startsAt: null, startsAtPrecision: null, endsAt: null, endsAtPrecision: null });
+    await expect(slotStart(other.seasonSlotId)).resolves.toEqual(otherBefore);
+  });
+});
+
 describe('PrismaSportLeagueSeasonRepository.findSlotStartTargets (#3498)', () => {
   it('reads each slot\'s start, end, status and whether a Game is placed in it, leaving out a slot not found', async () => {
     const { seasonSlotId, sportLeagueId, sportLeagueSeasonId } = await dayOnlySlot();
