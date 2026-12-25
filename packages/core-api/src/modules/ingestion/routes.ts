@@ -17,7 +17,7 @@ import '@poolmaster/shared/dto/ingestion.dto';
 import '@poolmaster/shared/dto/provider-document.dto';
 import '@poolmaster/shared/dto/activity.dto';
 import type { LeagueEventsSyncRequest, ProviderRemapRequest } from '@poolmaster/shared/dto';
-import { schemaComponentsPlugin } from '../../plugins/schema-components';
+import { errorResponses, schemaComponentsPlugin } from '../../plugins/schema-components';
 import type { ProviderRegistry } from './core/provider-registry';
 import type { IngestionService } from './ingestion-service';
 import type { ProviderSettingsService } from './provider-settings-service';
@@ -64,9 +64,7 @@ const PROVIDER_DOCUMENT_BODY_LIMIT_BYTES = 5 * 1024 * 1024;
 export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const envelope = schemaRef('ErrorEnvelope');
-  const errors = (...statuses: number[]) =>
-    Object.fromEntries([401, 403, ...statuses].map((status) => [status, envelope]));
+  const errors = (...statuses: number[]) => errorResponses(401, 403, ...statuses);
 
   const handler = createIngestionHandlers(
     opts.ingestionService,
