@@ -31,7 +31,7 @@ const PROVIDER_REMAP_TABLES: readonly { model: string; keyColumn: string; remapC
   { model: 'SportLeagueSeasonCompetitionSlotProviderMapping', keyColumn: 'providerValue', remapClass: FED },
   { model: 'SportEventProviderMapping', keyColumn: 'externalId', remapClass: FED },
   { model: 'SportEventRoundMatchGameProviderMapping', keyColumn: 'externalId', remapClass: FED },
-  { model: 'ParticipantProviderMapping', keyColumn: 'externalId', remapClass: FED },
+  { model: 'SportLeagueParticipantProviderMapping', keyColumn: 'externalId', remapClass: FED },
   { model: 'SportLeagueSeasonCompetitionSlotGameProviderMapping', keyColumn: 'sportLeagueSeasonCompetitionSlotId', remapClass: ADMIN_CONFIRMED },
 ];
 

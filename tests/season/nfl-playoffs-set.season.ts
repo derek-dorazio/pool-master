@@ -181,7 +181,7 @@ test('scores and settles an entry on the played NFL playoffs from the NFL\'s def
     expect(statLines.filter((row) => row.player.name === 'Drake Maye' && row.sportEventRoundMatchGameId === superBowl.gameId).map((row) => [row.stat, row.value]).sort((left, right) => String(left[0]).localeCompare(String(right[0]))))
       .toEqual([['PASSING_TOUCHDOWNS', 2], ['PASSING_YARDS', 295], ['RUSHING_YARDS', 37]]);
     // A box score player loads as the participant of the id the set's roster gives them.
-    const mayeMapping = await prisma.participantProviderMapping.findFirst({ where: { externalId: 'nfl-drake-maye', participant: { name: 'Drake Maye', sportLeagueId: nfl.id } }, select: { participantId: true } });
+    const mayeMapping = await prisma.sportLeagueParticipantProviderMapping.findFirst({ where: { externalId: 'nfl-drake-maye', participant: { name: 'Drake Maye', sportLeagueId: nfl.id } }, select: { participantId: true } });
     expect(mayeMapping?.participantId).toBe(statLines.find((row) => row.player.name === 'Drake Maye')?.participantId);
   } finally {
     await prisma.$disconnect();

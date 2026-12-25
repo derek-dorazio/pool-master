@@ -8,7 +8,7 @@ import type { PrismaClient } from '@prisma/client';
 /** Deletes `participantIds`, or only those no event's field still holds when `unfieldedOnly`, freeing any Season seat each holds. */
 export async function deleteRunParticipants(db: PrismaClient, participantIds: readonly string[], { unfieldedOnly }: { unfieldedOnly: boolean }): Promise<void> {
   if (participantIds.length === 0) return;
-  const gone = await db.participant.findMany({
+  const gone = await db.sportLeagueParticipant.findMany({
     where: { id: { in: [...participantIds] }, ...(unfieldedOnly ? { sportEventParticipants: { none: {} } } : {}) },
     select: { id: true },
   });
@@ -16,6 +16,6 @@ export async function deleteRunParticipants(db: PrismaClient, participantIds: re
   if (ids.length === 0) return;
   await db.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { seasonTeam: { participantId: { in: ids } } }, data: { seasonTeamId: null } });
   // A participant loaded with a feed id (#2031) keeps its provider mapping, which restricts its delete.
-  await db.participantProviderMapping.deleteMany({ where: { participantId: { in: ids } } });
-  await db.participant.deleteMany({ where: { id: { in: ids } } });
+  await db.sportLeagueParticipantProviderMapping.deleteMany({ where: { participantId: { in: ids } } });
+  await db.sportLeagueParticipant.deleteMany({ where: { id: { in: ids } } });
 }

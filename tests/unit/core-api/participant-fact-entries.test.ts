@@ -6,7 +6,7 @@ import {
   AdminOverrideLockScope,
   ParticipantStatus,
   ParticipantType,
-  type ParticipantProviderMapping,
+  type SportLeagueParticipantProviderMapping,
   type AdminOverrideScope,
   type StandingAdminOverride,
 } from '@poolmaster/shared/domain';
@@ -26,7 +26,7 @@ const ADMIN = { userId: 'admin-1', note: 'The tour\'s player page spells it so.'
 const FED = buildParticipant({ id: 'participant-1', name: 'Nicolai Hojgaard', firstName: 'Nicolai', lastName: 'Hojgaard', nationality: 'DEN', status: ParticipantStatus.ACTIVE });
 
 /** The feed's id for participant 1, which makes it a participant a feed writes. */
-const FEED_MAPPING: ParticipantProviderMapping = { id: 'mapping-1', participantId: 'participant-1', sportLeagueId: 'league-1', participantType: ParticipantType.INDIVIDUAL, providerId: 'provider-1', providerName: 'BALLDONTLIE', externalId: '1001', mappedAt: AT, createdAt: AT, updatedAt: AT };
+const FEED_MAPPING: SportLeagueParticipantProviderMapping = { id: 'mapping-1', participantId: 'participant-1', sportLeagueId: 'league-1', participantType: ParticipantType.INDIVIDUAL, providerId: 'provider-1', providerName: 'BALLDONTLIE', externalId: '1001', mappedAt: AT, createdAt: AT, updatedAt: AT };
 
 function setup(options: { standing?: StandingAdminOverride[]; stored?: typeof FED | null; byHand?: boolean } = {}) {
   const locked: AdminOverrideScope[] = [];

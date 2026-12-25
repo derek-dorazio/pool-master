@@ -53,9 +53,9 @@ afterEach(async () => {
   await database.sportEventSlotParticipantValuation.deleteMany({ where: ofFields });
   await database.sportEventParticipant.deleteMany({ where: ofLeagues });
   await database.sportEvent.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
-  await database.participantProviderMapping.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
+  await database.sportLeagueParticipantProviderMapping.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
   await database.sportLeagueSeasonTeam.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
-  await database.participant.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
+  await database.sportLeagueParticipant.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
   await deleteTestSportLeagues(database, leagueIds);
   const madeProviderLeagueIds = providerLeagueIds.splice(0);
   await database.providerDocument.deleteMany({ where: { providerLeagueId: { in: madeProviderLeagueIds } } });

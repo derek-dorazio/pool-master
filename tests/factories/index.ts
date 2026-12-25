@@ -12,7 +12,7 @@ import type {
   Cup,
   CupDefinition,
   EmailMessage,
-  Participant,
+  SportLeagueParticipant,
   ProviderSyncRun,
   Squad,
   SquadOwnerInvitation,
@@ -435,7 +435,7 @@ export function buildSquad(overrides: Partial<Squad> = {}): Squad {
 }
 
 /** An active, unranked individual participant of a sport league, not test data. */
-export function buildParticipant(overrides: Partial<Participant> = {}): Participant {
+export function buildParticipant(overrides: Partial<SportLeagueParticipant> = {}): SportLeagueParticipant {
   return {
     id: nextId(),
     sportLeagueId: 'sport-league-1',
@@ -590,7 +590,7 @@ export function buildContestConfigTemplateDto(overrides: Partial<ContestConfigTe
  * The participant's id is always the entry's `participantId`: set it on `entry`.
  */
 export function buildSportEventParticipantView(
-  view: { entry?: Partial<SportEventParticipant>; participant?: Partial<Omit<Participant, 'id'>> } & Partial<Omit<SportEventParticipantView, 'entry' | 'participant'>> = {},
+  view: { entry?: Partial<SportEventParticipant>; participant?: Partial<Omit<SportLeagueParticipant, 'id'>> } & Partial<Omit<SportEventParticipantView, 'entry' | 'participant'>> = {},
 ): SportEventParticipantView {
   const { entry, participant, ...rest } = view;
   const row = buildSportEventParticipant(entry);
