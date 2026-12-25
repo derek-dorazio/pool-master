@@ -7,6 +7,7 @@ import { SYNCED_PROVIDER_CODE } from '../../support/league-sync';
 import { KICKOFF, playInPlayoff, toSeat, toSide } from '../play-in-playoff';
 import { createSportEventRow } from '../../support/sport-event-rows';
 import { decideMatches } from '../../support/match-rows';
+import { expectDefined } from '../../support/expect-defined';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -291,5 +292,48 @@ describe('one bracket seats save (#3132)', () => {
     expect(response.statusCode).toBe(422);
     expect(response.json<ErrorEnvelope>().error.code).toBe('BRACKET_SEATS_SET_IN_FUTURE');
     await expect(getPrisma().sportLeagueSeasonCompetitionSeedGroup.count({ where: { seedGroupId: group.id } })).resolves.toBe(0);
+  });
+});
+
+describe('A Season seed group name a board shows moves its events\' schedule version (#3914)', () => {
+  it('SportEventRepository.findIdsPlayingIn answers the events played in a slot of the Season competition, once each in id order, and leaves out another competition\'s event', async () => {
+    const fixture = await playInPlayoff();
+    const other = await playInPlayoff();
+    const events = new PrismaSportEventRepository(getAppPrisma());
+
+    const found = await events.findIdsPlayingIn(fixture.semifinal.sportLeagueSeasonCompetitionId);
+
+    expect(found).toEqual([fixture.event.id]);
+    expect(found).not.toContain(other.event.id);
+  });
+
+  it('gives each event of the slot\'s Season competition one more schedule version when a root admin names a seed group, and a name sent as it stands moves none', async () => {
+    const fixture = await playInPlayoff();
+    const other = await playInPlayoff();
+    const prisma = getPrisma();
+    const group = await prisma.sportLeagueCompetitionSeedGroup.update({
+      where: { sportLeagueCompetitionId_code: { sportLeagueCompetitionId: fixture.semifinal.definition.sportLeagueCompetitionId, code: 'LEAGUE' } },
+      data: { namedPerSeason: true },
+    });
+    const rootAdmin = await createTestUser({ isRootAdmin: true });
+    const name = (seedGroupName: string) => getApp().inject({
+      method: 'PUT',
+      url: `/api/v1/events/season-slots/${fixture.semifinal.id}/bracket-seats`,
+      headers: rootAdmin.headers,
+      payload: { seedGroupNames: [{ seedGroupId: group.id, name: seedGroupName }] },
+    });
+    const versions = async () => Promise.all([fixture.event.id, other.event.id].map(async (id) => (await prisma.sportEvent.findUniqueOrThrow({ where: { id }, select: { scheduleVersion: true, resultsVersion: true } }))));
+    const before = await versions();
+
+    const named = await name('South');
+    const afterName = await versions();
+    const again = await name('South');
+
+    expect([named.statusCode, again.statusCode]).toEqual([200, 200]);
+    expect(afterName).toEqual([
+      { scheduleVersion: expectDefined(before[0]).scheduleVersion + 1, resultsVersion: expectDefined(before[0]).resultsVersion },
+      expectDefined(before[1]),
+    ]);
+    expect(await versions()).toEqual(afterName);
   });
 });

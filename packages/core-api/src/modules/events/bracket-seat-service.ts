@@ -27,7 +27,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import { ServerBusyError } from '../../core/unit-of-work';
-import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketSeats, SeasonSeatGroup, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SportEventParticipantRepository, SportEventRoundMatchRepository, ScopeLocks, UnitOfWork } from '@poolmaster/shared/db';
+import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketSeats, SeasonSeatGroup, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SportEventParticipantRepository, SportEventRepository, SportEventRoundMatchRepository, ScopeLocks, UnitOfWork } from '@poolmaster/shared/db';
 import { AdminOverrideLockScope, BracketShapeProblemKind, CompetitionFieldSource, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingSeverity, seatsHoldingRelease, seatsRefedBy, type PlayInLink, type SportEvent } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { SportEventError } from './errors';
@@ -62,7 +62,9 @@ export interface BracketSeatServiceDeps {
   /** What follows the seats changing (#3896): an event page's offer reads them. */
   domainEvents: Pick<DomainEvents, 'collect'>;
   /** The event's row, taken before a correction voids its picks (#3113). */
-  scopeLocks: Pick<ScopeLocks, 'lock'>;
+  scopeLocks: Pick<ScopeLocks, 'lock' | 'lockEach'>;
+  /** The events a Season seed group's new name shows on, each given a new schedule version (#3914). */
+  sportEvents: Pick<SportEventRepository, 'findIdsPlayingIn' | 'markScheduleChanged'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -215,7 +217,17 @@ export class BracketSeatService {
       this.deps.logger?.warn({ seasonSlotId, problem }, 'Refused a root admin\'s Season seed group names');
       throw new SportEventError(problem.message, problem.code, 422);
     }
-    await this.deps.seats.setSeasonSeedGroupNames({ sportLeagueSeasonCompetitionId: data.sportLeagueSeasonCompetitionId, sportLeagueCompetitionId: data.sportLeagueCompetitionId }, names);
+    // A name a board shows (a bracket's or pick'em's region): each event of the Season competition
+    // gets a new schedule version with the write (#3914), its row locked first in id order, as
+    // every writer of an event takes it. A name sent as it stands moves none.
+    const held = new Map(data.seedGroups.map((group) => [group.id, group.seasonName]));
+    const renames = names.some(({ seedGroupId, name: sent }) => held.get(seedGroupId) !== sent);
+    await this.deps.unitOfWork.run(async () => {
+      const sportEventIds = renames ? await this.deps.sportEvents.findIdsPlayingIn(data.sportLeagueSeasonCompetitionId) : [];
+      await this.deps.scopeLocks.lockEach(AdminOverrideLockScope.SPORT_EVENT, sportEventIds);
+      await this.deps.seats.setSeasonSeedGroupNames({ sportLeagueSeasonCompetitionId: data.sportLeagueSeasonCompetitionId, sportLeagueCompetitionId: data.sportLeagueCompetitionId }, names);
+      await this.deps.sportEvents.markScheduleChanged(sportEventIds);
+    });
     this.deps.logger?.info({ action: 'events.seasonSeedGroupNames.set', seasonSlotId, sportLeagueSeasonCompetitionId: data.sportLeagueSeasonCompetitionId, userId, names }, 'A root admin named Season seed groups');
     const nameOf = new Map(names.map((each) => [each.seedGroupId, each.name]));
     return data.seedGroups.map((group) => (nameOf.has(group.id) ? { ...group, seasonName: nameOf.get(group.id) ?? null } : group));

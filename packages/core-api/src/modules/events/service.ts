@@ -1329,6 +1329,9 @@ export class SportEventService {
     // writes only reject a round the event lacks, and they read the event's rounds first, so in
     // practice they don't fail here.
     await this.deps.sportEvents.edit(sportEventId, updates, written.jobs.length > 0 ? { jobs: written.jobs } : undefined);
+    // A new name is one a board shows (a week called by its event's name): a new schedule version,
+    // under the event's lock taken first (#3914).
+    if (updates.name !== undefined) await this.deps.sportEvents.markScheduleChanged([sportEventId]);
     written.queued();
     // The edit can change what the event's contests' boards show (#1466): a new version of its
     // results, under the event's lock it took first (#3113).

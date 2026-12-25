@@ -905,10 +905,17 @@ export interface ContestLeaderboardInputVersions {
    */
   latestTeamUpdatedAt: Date | null;
   /**
+   * Its sport league's `updatedAt` (#3914): a week of an event that stores no name is worded from
+   * its league's name ("NFL Week 15"), and a root admin's edit is the only writer of the league's
+   * row (its settings, its switch, its current Season at a Season's turn), so the time moves only on
+   * those rare edits, never on a sync.
+   */
+  sportLeagueUpdatedAt: Date;
+  /**
    * The events its covered slots are played in, each with its results version, its schedule
-   * version (#3114: a kickoff, start or lock that moved, which can move when picks are revealed; and
-   * since #3910 a name a board shows of the event or a participant on its field, raised by the
-   * RAISE_PARTICIPANT_EVENT_VERSIONS job), and its field version (#3910: a tier or price, #3688).
+   * version (#3114: a kickoff, start or lock that moved, which can move when picks are revealed; and since #3910 and #3914 a name a board shows: a
+   * participant on its field, raised by the RAISE_PARTICIPANT_EVENT_VERSIONS job, the event's own, or
+   * a seed group's this Season), and its field version (#3910: a tier or price, #3688).
    * No participant is read: the read is one row per event however big its field.
    */
   events: { sportEventId: string; resultsVersion: number; scheduleVersion: number; fieldVersion: number }[];

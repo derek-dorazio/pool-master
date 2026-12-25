@@ -23,6 +23,8 @@ function setup(shape: EventNameShape | null = FEED_NAMED, venue: string | null =
   const event = { id: EVENT_ID, name: 'The Open', venue: venue ?? undefined } as SportEvent;
   const writes: unknown[] = [];
   const writtenJobs: BackgroundJobType[][] = [];
+  /** The events each write gave a new schedule version (#3914). */
+  const scheduleRaised: string[][] = [];
   const domainEvents = new RecordingDomainEvents();
   const sportEvents = {
     findById: async (id: string) => (id === EVENT_ID ? event : null),
@@ -34,14 +36,26 @@ function setup(shape: EventNameShape | null = FEED_NAMED, venue: string | null =
       if (write.values.venue !== undefined) event.venue = write.values.venue ?? undefined;
       if (write.values.location !== undefined) event.location = write.values.location ?? undefined;
     },
+    markScheduleChanged: async (ids: readonly string[]) => { scheduleRaised.push([...ids]); },
   };
   const own = eventOwnFacts(sportEvents, domainEvents);
   // A root admin's event edit enters them in the app (#3152); a feed's sync writes its own.
   const eventFacts = calledVia(own.eventFacts, viaAdmin(), { writeFedFacts: viaJobHandler });
-  return { event, eventFacts, opened: own.opened, writes, writtenJobs, domainEvents };
+  return { event, eventFacts, opened: own.opened, writes, writtenJobs, domainEvents, scheduleRaised };
 }
 
 describe('a root admin\'s entry of an event\'s own name and venue (#3285)', () => {
+  it('gives the event a new schedule version with a new name, which a board shows, and none with a venue alone, which no board shows (#3914)', async () => {
+    const { eventFacts, scheduleRaised } = setup();
+
+    await eventFacts.enter(EVENT_ID, { venue: 'Royal Portrush' }, ADMIN, ALONE);
+    const afterVenue = [...scheduleRaised];
+    await eventFacts.enter(EVENT_ID, { name: 'The 153rd Open' }, ADMIN, ALONE);
+
+    expect(afterVenue).toEqual([]);
+    expect(scheduleRaised).toEqual([[EVENT_ID]]);
+  });
+
   it('corrects a fed name and venue as one write in the admin\'s name, and records a correction of each with the note', async () => {
     const { eventFacts, opened, writes } = setup();
 

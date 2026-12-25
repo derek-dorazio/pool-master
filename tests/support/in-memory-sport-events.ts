@@ -177,7 +177,7 @@ export const NO_HELD_MATCHES: Pick<SportEventBracketServiceDeps, 'held'> = {
  * An event's own name and venue (#3285) in a unit test: their one entry over the store's events,
  * with the overrides it opens kept in memory, read by the entry and the events sync alike.
  */
-export function eventOwnFacts(sportEvents: Pick<SportEventRepository, 'findById' | 'findNameShape' | 'writeFacts'>, domainEvents: Pick<DomainEvents, 'collect'> = testDomainEvents()): Pick<SportEventServiceDeps, 'eventFacts' | 'overrides' | 'findings' | 'scopeLocks'> & { opened: StandingAdminOverride[] } {
+export function eventOwnFacts(sportEvents: Pick<SportEventRepository, 'findById' | 'findNameShape' | 'writeFacts' | 'markScheduleChanged'>, domainEvents: Pick<DomainEvents, 'collect'> = testDomainEvents()): Pick<SportEventServiceDeps, 'eventFacts' | 'overrides' | 'findings' | 'scopeLocks'> & { opened: StandingAdminOverride[] } {
   const opened: StandingAdminOverride[] = [];
   const overrides = {
     standingOverridesToWrite: async (scope: AdminOverrideScope, facts: readonly AdminOverrideFact[]) => opened.filter((row) => facts.includes(row.fact) && 'sportEventId' in scope && 'sportEventId' in row.where && row.where.sportEventId === scope.sportEventId),
@@ -1009,6 +1009,7 @@ export class InMemorySportEvents {
       markScheduleChanged: async (ids) => {
         for (const id of new Set(ids)) if (this.events.some((event) => event.id === id)) this.scheduleVersions.set(id, (this.scheduleVersions.get(id) ?? 0) + 1);
       },
+      findIdsPlayingIn: unexercised('SportEventRepository.findIdsPlayingIn'),
       findIdsFielding: async (participantIds) => [...new Set(this.field.filter((row) => participantIds.includes(row.participantId)).map((row) => row.sportEventId))].sort(),
       findFieldKey: async (id) => (this.events.some((event) => event.id === id)
         ? {

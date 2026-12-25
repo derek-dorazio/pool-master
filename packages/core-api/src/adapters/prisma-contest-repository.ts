@@ -204,6 +204,7 @@ export class PrismaContestRepository implements ContestRepository {
         id: true,
         updatedAt: true,
         _count: { select: { entries: true } },
+        sportLeagueSeason: { select: { sportLeague: { select: { updatedAt: true } } } },
         league: { select: { squads: { where: { entries: { some: { contestId: { in: [...contestIds] } } } }, select: { updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 1 } } },
         entries: { select: { updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 1 },
         entryStandings: { select: { updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 1 },
@@ -224,6 +225,7 @@ export class PrismaContestRepository implements ContestRepository {
       latestEntryUpdatedAt: row.entries[0]?.updatedAt ?? null,
       latestEntrySlotUpdatedAt: latest(row.seasonSlots.flatMap(({ entrySlots }) => entrySlots.map(({ updatedAt }) => updatedAt))),
       latestTeamUpdatedAt: row.league.squads[0]?.updatedAt ?? null,
+      sportLeagueUpdatedAt: row.sportLeagueSeason.sportLeague.updatedAt,
       latestStandingUpdatedAt: latest([
         ...row.entryStandings.map(({ updatedAt }) => updatedAt),
         ...row.seasonSlots.flatMap(({ entrySlotStandings }) => entrySlotStandings.map(({ updatedAt }) => updatedAt)),

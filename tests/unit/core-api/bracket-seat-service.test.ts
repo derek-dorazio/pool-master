@@ -104,6 +104,8 @@ function harness(options: {
   matches?: readonly SportEventRoundMatch[];
 }) {
   const linkWrites: [{ seasonSlotId: string; sportLeagueSeasonCompetitionId: string }, PlayInLink[], PlayInMatchAdvances[]][] = [];
+  /** The events given a new schedule version, each write's in order. */
+  const raisedSchedules: string[][] = [];
   const nameWrites: [{ sportLeagueSeasonCompetitionId: string; sportLeagueCompetitionId: string }, SeasonSeedGroupName[]][] = [];
   const providerReads: [string, string][] = [];
   /** Whether a unit of work was open at each provider read and each seat write, in order (#3005). */
@@ -180,6 +182,10 @@ function harness(options: {
     derivations: recordingDerivations(),
     domainEvents: testDomainEvents(),
     ...UNCONTENDED_SCOPE_LOCKS,
+    sportEvents: {
+      findIdsPlayingIn: (sportLeagueSeasonCompetitionId) => Promise.resolve(sportLeagueSeasonCompetitionId === 'season-competition' ? ['event-a', 'event-b'] : []),
+      markScheduleChanged: (ids) => { if (ids.length > 0) raisedSchedules.push([...ids]); return Promise.resolve(); },
+    },
     unitOfWork: routeUnitOfWorkOverADouble(),
     providerSeeds: {
       listPlayoffSeeds: (sportLeagueId, providerSeasonId) => {
@@ -189,7 +195,7 @@ function harness(options: {
       },
     },
   }), SEAT_ENTRIES);
-  return { service, event, written, groupWrites, writtenJobs, raised, resolved, valuesResolved, providerReads, inUnit, nameWrites, followed, reads, linkWrites };
+  return { service, event, written, groupWrites, writtenJobs, raised, resolved, valuesResolved, providerReads, inUnit, nameWrites, raisedSchedules, followed, reads, linkWrites };
 }
 
 describe('BracketSeatService', () => {
@@ -547,12 +553,23 @@ describe('a root admin\'s Season seed group names (10h.2f)', () => {
   });
 
   it('writes each name under the slot\'s Season competition, a null clearing one, and answers every group with its new name, even after release', async () => {
-    const { service, nameWrites } = harness({ seats: null, season: { ...regions(), event: { id: EVENT_ID, isDraft: false } } });
+    const { service, nameWrites, raisedSchedules } = harness({ seats: null, season: { ...regions(), event: { id: EVENT_ID, isDraft: false } } });
 
     const groups = await service.setSeasonSeedGroupNames('SF', [{ seedGroupId: 'REGION_1', name: 'East' }, { seedGroupId: 'REGION_2', name: null }], 'admin-1');
 
+    // Boards show the names, so every event of the Season competition gets a new schedule version (#3914).
+    expect(raisedSchedules).toEqual([['event-a', 'event-b']]);
     expect(nameWrites).toEqual([[{ sportLeagueSeasonCompetitionId: 'season-competition', sportLeagueCompetitionId: 'competition' }, [{ seedGroupId: 'REGION_1', name: 'East' }, { seedGroupId: 'REGION_2', name: null }]]]);
     expect(groups.map((group) => [group.code, group.seasonName])).toEqual([['REGION_1', 'East'], ['REGION_2', null], ['AFC', null]]);
+  });
+
+  it('gives no event a new schedule version when every name is sent as the group holds it (#3914)', async () => {
+    const { service, nameWrites, raisedSchedules } = harness({ seats: null, season: regions() });
+
+    await service.setSeasonSeedGroupNames('SF', [{ seedGroupId: 'REGION_2', name: 'Midwest' }], 'admin-1');
+
+    expect(nameWrites).toHaveLength(1);
+    expect(raisedSchedules).toEqual([]);
   });
 
   it('refuses, writing nothing, a group whose name holds every Season, a group of another competition, and a group listed twice', async () => {
