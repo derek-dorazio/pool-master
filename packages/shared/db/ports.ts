@@ -720,13 +720,13 @@ export interface ParticipantRepository {
   findById(id: string): Promise<Participant | null>;
   findByIds(ids: readonly string[]): Promise<Participant[]>;
   /**
-   * A sport league's roster (#1853), test participants left out (#2096), or with `testData` only
-   * its test participants: best rank first, unranked last, then by name. Never paged.
+   * A sport league's participants (#1853), loaded test data alike (#3871): best rank first,
+   * unranked last, then by name. Never paged.
    */
-  findBySportLeague(sportLeagueId: string, testData?: boolean): Promise<Participant[]>;
+  findBySportLeague(sportLeagueId: string): Promise<Participant[]>;
   /** Re-ranks participants of the sport league, all or none. */
   updateRankings(sportLeagueId: string, rankings: readonly ParticipantRanking[]): Promise<void>;
-  /** Rostered participants per sport league, test participants left out, for each id asked about (0 where none). */
+  /** Participants per sport league, for each id asked about (0 where none). */
   countBySportLeagues(sportLeagueIds: readonly string[]): Promise<Map<string, number>>;
   /** The root admin's edit of a participant's columns no feed writes: each given field is written, an omitted one kept. */
   edit(id: string, edit: ParticipantEdit): Promise<Participant>;

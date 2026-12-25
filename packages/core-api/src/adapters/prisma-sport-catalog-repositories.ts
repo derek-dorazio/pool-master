@@ -875,19 +875,11 @@ export class PrismaSportEventRepository implements SportEventRepository {
     await forgettingReads(ReadMemoKey.sportEvent, () => this.prisma.$transaction(this.eventDeletes(id)));
   }
 
-  async deleteTestSlot(seasonSlotId: string, sportEventId: string | null): Promise<number> {
-    // The test participants this slot's field held: only those can be left on no field by it.
-    const fieldIds = sportEventId === null ? [] : (await this.prisma.sportEventParticipant.findMany({
-      where: { sportEventId }, select: { participantId: true },
-    })).map((row) => row.participantId);
-    const results = await forgettingReads(ReadMemoKey.sportEvent, () => this.prisma.$transaction([
+  async deleteTestSlot(seasonSlotId: string, sportEventId: string | null): Promise<void> {
+    await forgettingReads(ReadMemoKey.sportEvent, () => this.prisma.$transaction([
       ...(sportEventId === null ? [] : this.eventDeletes(sportEventId)),
       this.prisma.sportLeagueSeasonCompetitionSlot.deleteMany({ where: { id: seasonSlotId, isTestData: true } }),
-      // After the field rows went in the same transaction, so "no field" counts this event's as gone.
-      this.prisma.participant.deleteMany({ where: { id: { in: fieldIds }, isTestData: true, sportEventParticipants: { none: {} } } }),
     ]));
-    const removed = results.at(-1) as { count: number };
-    return removed.count;
   }
 
   /** The event's delete, children first: every child holds a RESTRICT foreign key. */

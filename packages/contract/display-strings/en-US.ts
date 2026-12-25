@@ -1856,7 +1856,6 @@ export const enUS = {
     SYNC_FINDING_WAIVE_NOTE_REQUIRED: 'Say why you are waiving it.',
     SYNC_RUN_NOT_FOUND: 'Sync run not found.',
     SYSTEM_EMAIL_NOT_SENT: 'The email was not sent.',
-    TEST_PARTICIPANT_FEED_ID: 'A test participant never has a feed id.',
     TEST_SLOT_ENDS_BEFORE_START: 'A test slot must end after it starts.',
     TEST_SLOT_LABEL_TAKEN: 'This Season already has a test slot with that label for that slot.',
     TIEBREAKER_GAME_NOT_ELIGIBLE: 'That game cannot be the tiebreaker: it is cancelled, moved or has no start time yet.',

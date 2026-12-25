@@ -295,8 +295,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
     const [league, participants, mappings, rosterRows] = await Promise.all([
       this.prisma.sportLeague.findUnique({ where: { id: sportLeagueId }, select: { id: true } }),
       this.prisma.participant.findMany({
-        // The league's roster: a test participant is on none (#2096).
-        where: { sportLeagueId, isTestData: false },
+        where: { sportLeagueId },
         select: { id: true, name: true, participantType: true, shortName: true, nationality: true, abbreviation: true, ranking: true, createdAt: true },
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
       }),

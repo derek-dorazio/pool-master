@@ -578,7 +578,7 @@ export class InMemorySportEvents {
     const sportLeagueId = this.sportLeagues.find((league) => league.sportId === sportId)?.id ?? UNPLACED_SPORT_LEAGUE_ID;
     const participant: Participant = stamp({
       id: this.id('participant'), sportLeagueId, name, participantType: 'INDIVIDUAL', status: 'ACTIVE',
-      ranking: null, isTestData: false, ...overrides,
+      ranking: null, ...overrides,
     });
     this.participants.push(participant);
     if (externalId !== undefined) {
@@ -813,8 +813,8 @@ export class InMemorySportEvents {
       addFedParticipants: unexercised('ParticipantRepository.addFedParticipants'),
       findByIds: async (ids) => this.participants.filter((row) => ids.includes(row.id)).sort((left, right) => compareText(left.name, right.name)),
       // Best rank first, unranked last by name, as the adapter orders them.
-      findBySportLeague: async (sportLeagueId, testData = false) => this.participants
-        .filter((row) => row.sportLeagueId === sportLeagueId && row.isTestData === testData)
+      findBySportLeague: async (sportLeagueId) => this.participants
+        .filter((row) => row.sportLeagueId === sportLeagueId)
         .sort((left, right) => (left.ranking ?? Number.POSITIVE_INFINITY) - (right.ranking ?? Number.POSITIVE_INFINITY) || compareText(left.name, right.name)),
       updateRankings: async () => undefined,
       countBySportLeagues: unexercised('ParticipantRepository.countBySportLeagues'),

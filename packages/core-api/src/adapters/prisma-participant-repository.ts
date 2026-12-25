@@ -26,10 +26,9 @@ export class PrismaParticipantRepository implements ParticipantRepository {
     return row ? mapToParticipant(row) : null;
   }
 
-  async findBySportLeague(sportLeagueId: string, testData = false): Promise<Participant[]> {
+  async findBySportLeague(sportLeagueId: string): Promise<Participant[]> {
     const rows = await this.prisma.participant.findMany({
-      // The roster holds no test participant (#2096); a test event's field picks from the test ones.
-      where: { sportLeagueId, isTestData: testData },
+      where: { sportLeagueId },
       orderBy: [{ ranking: { sort: 'asc', nulls: 'last' } }, { name: 'asc' }],
     });
     return rows.map(mapToParticipant);
@@ -69,7 +68,7 @@ export class PrismaParticipantRepository implements ParticipantRepository {
   async countBySportLeagues(sportLeagueIds: readonly string[]): Promise<Map<string, number>> {
     const groups = await this.prisma.participant.groupBy({
       by: ['sportLeagueId'],
-      where: { sportLeagueId: { in: [...sportLeagueIds] }, isTestData: false },
+      where: { sportLeagueId: { in: [...sportLeagueIds] } },
       _count: { _all: true },
     });
     const counts = new Map(sportLeagueIds.map((id) => [id, 0]));
@@ -184,7 +183,6 @@ export function mapToParticipant(row: {
   nationality: string | null;
   abbreviation: string | null;
   status: ParticipantStatus;
-  isTestData: boolean;
   createdAt: Date;
   updatedAt: Date;
 }): Participant {
@@ -200,7 +198,6 @@ export function mapToParticipant(row: {
     nationality: row.nationality ?? undefined,
     abbreviation: row.abbreviation ?? undefined,
     status: row.status,
-    isTestData: row.isTestData,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };

@@ -3195,11 +3195,6 @@ model Participant {
   /// Held by a root admin's override of PARTICIPANT_STATUS while one stands (#3285).
   /// Source: FEED (ACTIVE or INACTIVE from the provider participant's status) | ADMIN (override PARTICIPANT_STATUS). Write: SYNCED.
   status       PrismaParticipantStatus @default(ACTIVE)
-  /// A test participant (QA only, #2096), marked as test slots are: made for a test slot's field,
-  /// the one participant a provider-synced league takes without a feed id. It joins only a test
-  /// slot's field, never gets a provider mapping, and no roster or sync reads it.
-  /// Source: ADMIN (test participant). Write: ONCE.
-  isTestData   Boolean                 @default(false) @map("is_test_data")
   /// Definitive for nothing but change detection (#3688, epic #3089): one more each time a write
   /// changes one of the participant's own facts (name, first and last name, nationality, status,
   /// abbreviation, short name, ranking), by the feed or a root admin, override opened or closed
