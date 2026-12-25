@@ -891,10 +891,20 @@ export interface ContestLeaderboardInputVersions {
   /** The latest `updatedAt` of the standings settlement froze, by slot or for the contest; null while none. */
   latestStandingUpdatedAt: Date | null;
   /**
-   * The events its covered slots are played in, each with its results version and its schedule
-   * version (#3114: a kickoff, start or lock that moved, which can move when picks are revealed).
+   * The latest `updatedAt` of the teams entered in it (#3910): a board shows each entry's team
+   * name, and a rename moves the team's row alone. Read over the teams of its league entered in any
+   * contest the read asks for, so a read of several contests of one league can see a team entered
+   * in another of them: that only computes a board again, never keeps a stale one. Null while none.
    */
-  events: { sportEventId: string; resultsVersion: number; scheduleVersion: number }[];
+  latestTeamUpdatedAt: Date | null;
+  /**
+   * The events its covered slots are played in, each with its results version, its schedule
+   * version (#3114: a kickoff, start or lock that moved, which can move when picks are revealed),
+   * and what the event field cache keys its field on (#3688, #3910): its field version (a tier or
+   * price) and the sum of its field's participants' versions (a name, nationality or status), since
+   * a board shows the event's field as that cache answers it.
+   */
+  events: { sportEventId: string; resultsVersion: number; scheduleVersion: number; fieldVersion: number; participantVersions: number }[];
 }
 
 export interface ContestRepository {

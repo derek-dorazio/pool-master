@@ -13,21 +13,22 @@ function versions(overrides: Partial<ContestLeaderboardInputVersions> = {}): Con
     latestEntryUpdatedAt: new Date('2026-12-20T13:00:00.000Z'),
     latestEntrySlotUpdatedAt: new Date('2026-12-20T14:00:00.000Z'),
     latestStandingUpdatedAt: null,
-    events: [{ sportEventId: 'event-a', resultsVersion: 2, scheduleVersion: 1 }, { sportEventId: 'event-b', resultsVersion: 5, scheduleVersion: 1 }],
+    latestTeamUpdatedAt: new Date('2026-12-20T11:00:00.000Z'),
+    events: [{ sportEventId: 'event-a', resultsVersion: 2, scheduleVersion: 1, fieldVersion: 1, participantVersions: 4 }, { sportEventId: 'event-b', resultsVersion: 5, scheduleVersion: 1, fieldVersion: 1, participantVersions: 4 }],
     ...overrides,
   };
 }
 
 describe('keyOf', () => {
   it('gives the same key for the same inputs, whatever order the events come in', () => {
-    expect(keyOf(versions())).toEqual(keyOf(versions({ events: [{ sportEventId: 'event-b', resultsVersion: 5, scheduleVersion: 1 }, { sportEventId: 'event-a', resultsVersion: 2, scheduleVersion: 1 }] })));
+    expect(keyOf(versions())).toEqual(keyOf(versions({ events: [{ sportEventId: 'event-b', resultsVersion: 5, scheduleVersion: 1, fieldVersion: 1, participantVersions: 4 }, { sportEventId: 'event-a', resultsVersion: 2, scheduleVersion: 1, fieldVersion: 1, participantVersions: 4 }] })));
   });
 
   it('moves only the results part when an event\'s results version moves or settlement freezes a standing', () => {
     const before = keyOf(versions());
 
     for (const after of [
-      keyOf(versions({ events: [{ sportEventId: 'event-a', resultsVersion: 3, scheduleVersion: 1 }, { sportEventId: 'event-b', resultsVersion: 5, scheduleVersion: 1 }] })),
+      keyOf(versions({ events: [{ sportEventId: 'event-a', resultsVersion: 3, scheduleVersion: 1, fieldVersion: 1, participantVersions: 4 }, { sportEventId: 'event-b', resultsVersion: 5, scheduleVersion: 1, fieldVersion: 1, participantVersions: 4 }] })),
       keyOf(versions({ latestStandingUpdatedAt: new Date('2026-12-20T15:00:00.000Z') })),
     ]) {
       expect(after.structural).toBe(before.structural);
@@ -44,16 +45,31 @@ describe('keyOf', () => {
       keyOf(versions({ latestEntryUpdatedAt: new Date('2026-12-20T13:00:01.000Z') })),
       keyOf(versions({ latestEntrySlotUpdatedAt: null })),
       // A kickoff, start or lock moved: the board's reveal moment may have moved with it.
-      keyOf(versions({ events: [{ sportEventId: 'event-a', resultsVersion: 2, scheduleVersion: 2 }, { sportEventId: 'event-b', resultsVersion: 5, scheduleVersion: 1 }] })),
+      keyOf(versions({ events: [{ sportEventId: 'event-a', resultsVersion: 2, scheduleVersion: 2, fieldVersion: 1, participantVersions: 4 }, { sportEventId: 'event-b', resultsVersion: 5, scheduleVersion: 1, fieldVersion: 1, participantVersions: 4 }] })),
       // The same sum over another set of events is another key, not the same results.
-      keyOf(versions({ events: [{ sportEventId: 'event-a', resultsVersion: 2, scheduleVersion: 1 }, { sportEventId: 'event-c', resultsVersion: 5, scheduleVersion: 1 }] })),
+      keyOf(versions({ events: [{ sportEventId: 'event-a', resultsVersion: 2, scheduleVersion: 1, fieldVersion: 1, participantVersions: 4 }, { sportEventId: 'event-c', resultsVersion: 5, scheduleVersion: 1, fieldVersion: 1, participantVersions: 4 }] })),
     ]) {
       expect(after.structural).not.toBe(before.structural);
     }
   });
 
+  it('moves the structural part when an entered team is renamed, an event\'s field gets a new tier or price, or a participant on a field is corrected, so no board shows an old name (#3910)', () => {
+    const before = keyOf(versions());
+    const event = (overrides: Partial<ContestLeaderboardInputVersions['events'][number]>) => ({ sportEventId: 'event-a', resultsVersion: 2, scheduleVersion: 1, fieldVersion: 1, participantVersions: 4, ...overrides });
+    const eventB = { sportEventId: 'event-b', resultsVersion: 5, scheduleVersion: 1, fieldVersion: 1, participantVersions: 4 };
+
+    for (const after of [
+      keyOf(versions({ latestTeamUpdatedAt: new Date('2026-12-20T11:00:01.000Z') })),
+      keyOf(versions({ events: [event({ fieldVersion: 2 }), eventB] })),
+      keyOf(versions({ events: [event({ participantVersions: 5 }), eventB] })),
+    ]) {
+      expect(after.structural).not.toBe(before.structural);
+      expect(after.results).toBe(before.results);
+    }
+  });
+
   it('keys a contest with no entries, no submitted week and no events', () => {
-    const empty = keyOf(versions({ entryCount: 0, latestEntryUpdatedAt: null, latestEntrySlotUpdatedAt: null, events: [] }));
+    const empty = keyOf(versions({ entryCount: 0, latestEntryUpdatedAt: null, latestEntrySlotUpdatedAt: null, latestTeamUpdatedAt: null, events: [] }));
 
     expect(empty.results).toBe(JSON.stringify([0, null]));
     expect(empty.structural).not.toBe(keyOf(versions()).structural);
