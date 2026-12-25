@@ -281,19 +281,9 @@ function authGuardPlugin(fastify: FastifyInstance): void {
       return sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
     }
 
+    let authUser: ReturnType<typeof verifyAccessToken>;
     try {
-      const authUser = verifyAccessToken(accessToken, jwtSecret);
-
-      const usingCookieSession = !authHeader?.startsWith('Bearer ');
-      if (usingCookieSession && isStateChangingMethod(request.method)) {
-        const csrfCookie = readCsrfCookie(request.headers.cookie);
-        const csrfHeader = request.headers['x-csrf-token'];
-        if (!csrfCookie || csrfHeader !== csrfCookie) {
-          return sendError(reply, 403, 'AUTH_CSRF_INVALID', 'Missing or invalid CSRF token');
-        }
-      }
-
-      request.authUser = authUser;
+      authUser = verifyAccessToken(accessToken, jwtSecret);
     } catch {
       return sendError(
         reply,
@@ -302,6 +292,17 @@ function authGuardPlugin(fastify: FastifyInstance): void {
         'Invalid or expired access token',
       );
     }
+
+    const usingCookieSession = !authHeader?.startsWith('Bearer ');
+    if (usingCookieSession && isStateChangingMethod(request.method)) {
+      const csrfCookie = readCsrfCookie(request.headers.cookie);
+      const csrfHeader = request.headers['x-csrf-token'];
+      if (!csrfCookie || csrfHeader !== csrfCookie) {
+        return sendError(reply, 403, 'AUTH_CSRF_INVALID', 'Missing or invalid CSRF token');
+      }
+    }
+
+    request.authUser = authUser;
     await enforceScopedAccess(access, request, reply);
   });
 }

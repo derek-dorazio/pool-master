@@ -24,10 +24,10 @@ export function createCupHandlers(service: CupService) {
   async function getCupSquadPoints(
     request: FastifyRequest<{ Params: { id: string; cupId: string; squadId: string } }>,
     reply: FastifyReply,
-  ): Promise<void> {
+  ) {
     try {
       const points = await service.getSquadPoints(request.params.id, request.params.cupId, request.params.squadId);
-      return reply.send({ squadPoints: toCupSquadPointsDto(points) });
+      return { squadPoints: toCupSquadPointsDto(points) };
     } catch (error) {
       return sendCupError(reply, error);
     }
@@ -36,10 +36,10 @@ export function createCupHandlers(service: CupService) {
   async function getCupProjection(
     request: FastifyRequest<{ Params: { id: string; cupId: string } }>,
     reply: FastifyReply,
-  ): Promise<void> {
+  ) {
     try {
       const projection = await service.getProjection(request.params.id, request.params.cupId);
-      return reply.send({ projection: toCupProjectionDto(projection) });
+      return { projection: toCupProjectionDto(projection) };
     } catch (error) {
       return sendCupError(reply, error);
     }
