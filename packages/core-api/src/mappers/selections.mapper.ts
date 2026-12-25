@@ -5,10 +5,9 @@
  * after one pick change (#1259); the projections onto the published `SelectionStateResponse` and
  * `SelectionPickResponse` are here.
  *
- * This file is where the module's DTO shaping lives because `rules:check:route-discipline`
- * scans `routes.ts` and `handler.ts` for it — a `.map(` in either is a finding. The rule is
- * a proxy for the real point of `docs/LAYERS.md` §2.5: one projection per object, in one
- * place, rather than a shape invented wherever a response is assembled.
+ * The module's DTO shaping lives here, not in its routes or handler, per `docs/LAYERS.md` §2.5:
+ * one projection per object, in one place, rather than a shape invented wherever a response is
+ * assembled.
  */
 
 import type {

@@ -653,34 +653,19 @@ Before finishing backend API work, verify:
 
 ## 10. Pre-Commit Self-Review
 
-Before committing backend code, scan changed files for these anti-patterns. This is an execution gate, not a suggestion — catching these before commit prevents the pattern from accumulating across slices.
+Each route rule is held by the contract, a schema or review, not by a grep of route files:
 
-**Grep for these in changed route/handler files:**
+| Rule | What holds it |
+|---|---|
+| Every operation answers with a success response, and each body and response is a named component | The built contract. `npm run api:validate` refuses an operation with no success (2xx) response, or with no JSON content on one other than a 204 (`scripts/validate-openapi-spec.mjs`). It also refuses any body or response that is not a `$ref` to a registered component, so a passthrough or inline schema can't be published (`scripts/check-openapi-named-schemas.mjs`). Path and query parameters are OpenAPI parameters, not components. |
+| `SuccessResponse` carries no domain data | Its schema. `SuccessResponseSchema` is `{ success: true }` and the response serializer drops every other field, so a route that has data to return needs its own response DTO. |
+| A handler returns what a mapper built: no DTO shaped in a route or handler file | Review (`review-triggers.md` §7 *Reviewing for architectural fit*). A handler calls the service and hands the result to a mapper in `packages/core-api/src/mappers/`. A request body becomes a service input in a mapper too. `.map(toXDto)` over a list is a mapper call. |
 
-| Pattern to find | What it means | Fix |
-|---|---|---|
-| `additionalProperties: true` in route schemas | Passthrough/generic response schema | Replace with a Zod DTO, `registerSchema` it, `schemaRef` it |
-| `SuccessResponse` on a route returning domain data | Placeholder response, not real contract | Create domain-specific response DTO |
-| `{ type: 'object', properties:` or `zodToJsonSchema(` on a body or response in route files | Inline schema instead of a named component | Move to `packages/shared/dto/` as Zod schema, `registerSchema` it, `schemaRef` it |
-| `.map((` in route or handler files | Inline transformation instead of mapper | Extract to `packages/core-api/src/mappers/` |
+A route's error statuses come from `errorResponses(...statuses)` in `packages/core-api/src/plugins/schema-components.ts`, which answers each with the `ErrorEnvelope` ref. It sits in the plugin that registers the components, not beside `schemaRef` in `packages/shared`, because only core-api routes build response maps.
 
-**Quick validation commands:**
+Before committing backend code, run `npm run api:validate`, and read the changed handlers for an object literal built from domain data.
 
-```bash
-# Run the automated route discipline baseline scan
-npm run rules:check:route-discipline
-
-# Find inline JSON schemas in route files
-grep -rn "type: 'object', properties:" packages/core-api/src/modules/*/routes.ts
-
-# Find SuccessResponse used for domain responses
-grep -rn "SuccessResponse" packages/core-api/src/modules/*/routes.ts
-
-# Find passthrough schemas
-grep -rn "additionalProperties: true" packages/core-api/src/modules/*/routes.ts
-```
-
-If any of these patterns appear in your changed files, fix them before committing. Do not defer to a cleanup slice.
+---
 
 ## 11. Backend Logging Conventions
 

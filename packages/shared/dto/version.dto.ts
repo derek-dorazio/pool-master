@@ -24,3 +24,11 @@ export type ServiceVersionResponse = z.infer<typeof ServiceVersionResponseSchema
 
 registerSchema('VersionComponent', VersionComponentSchema);
 registerSchema('ServiceVersionResponse', ServiceVersionResponseSchema);
+
+const HealthResponseSchema = z.object({
+  status: z.literal('ok').describe('Always ok: the service answers, which is all the load balancer\'s health check asks.'),
+  service: z.literal('core-api').describe('The service that answered.'),
+}).describe('The load balancer\'s health check answer.');
+export type HealthResponse = z.infer<typeof HealthResponseSchema>;
+
+registerSchema('HealthResponse', HealthResponseSchema);

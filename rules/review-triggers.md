@@ -377,7 +377,9 @@ active plan. Skip it otherwise — most slices sit inside one module and need no
   implementation: request changes (`architecture-principles.md` §2 principles 15 and 16).
 - **Contract integrity** — do DTO, SDK and OpenAPI changes preserve the contract-first chain
   (`architecture-rules.md` §2)? Is a mapper applied at every route boundary
-  (`service-rules.md` §4 *Mapper File Requirement*)?
+  (`service-rules.md` §4 *Mapper File Requirement*)? Does a route or handler build a DTO, or a
+  service input from a request body, as an object literal? It belongs in a mapper, and no
+  check catches it (`service-rules.md` §10).
 - **Dependency direction** — does the slice respect one-way package direction, and introduce
   no cycle? See `architecture-rules.md` §4 *Architectural Rules*.
 - **Rollout sequencing** — did prerequisites land first: schema → service → DTO → mapper →
