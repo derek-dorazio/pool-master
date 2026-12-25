@@ -290,7 +290,7 @@ async function testSlotsOf(client: Client, league: League, events: DocumentOf<'E
 
 /**
  * The document for the league's current Season and its test slots: a Season-wide document names
- * the Season by its id at the provider league, and each event's place by its test slot's id.
+ * the Season by its id at the provider league, and each event's place, and each week's poll's (#2165), by its test slot's id.
  */
 function forLeague(document: TestDataDocument, providerSeasonId: string | null, testSlots: TestSlots | null): TestDataDocument {
   const onTestSlots = <Event extends { externalId: string; providerSlots: DocumentOf<'EVENTS'>['events'][number]['providerSlots'] }>(event: Event): Event => {
@@ -307,9 +307,20 @@ function forLeague(document: TestDataDocument, providerSeasonId: string | null, 
       }),
     };
   };
+  // A week's poll names its week as the week's games do (#2165): by the test slot of each event placed in that week.
+  const onTestSlotPolls = (polls: NonNullable<DocumentOf<'EVENTS'>['weekPolls']>): NonNullable<DocumentOf<'EVENTS'>['weekPolls']> => {
+    if (testSlots === null) return polls;
+    return polls.flatMap((poll) => {
+      if (poll.place.matchType !== 'PROVIDER_CODE') return [poll];
+      const { code } = poll.place;
+      const seasonSlotIds = [...testSlots.values()].flatMap((ofEvent) => { const id = ofEvent.get(code); return id === undefined ? [] : [id]; });
+      if (seasonSlotIds.length === 0) throw new Error(`A week's poll names a place no event of the EVENTS document is placed in: "${code}"`);
+      return seasonSlotIds.map((seasonSlotId) => ({ ...poll, place: { ...poll.place, code: seasonSlotId } }));
+    });
+  };
   switch (document.kind) {
     case 'EVENTS':
-      return { ...document, ...(providerSeasonId !== null && { providerSeasonId }), events: document.events.map(onTestSlots) };
+      return { ...document, ...(providerSeasonId !== null && { providerSeasonId }), events: document.events.map(onTestSlots), ...(document.weekPolls !== undefined && { weekPolls: onTestSlotPolls(document.weekPolls) }) };
     case 'FIELD':
       return { ...document, event: onTestSlots(document.event) };
     case 'ROSTER':

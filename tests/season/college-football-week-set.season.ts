@@ -51,7 +51,8 @@ test('stores week 6\'s AP poll from the set\'s EVENTS document, so the week\'s r
   expect(picked.games.filter((game) => !game.inSlate).every((game) => game.pick === null)).toBe(true);
 
   await playCommittedSet(a, committed);
-  expect(await openFindingsLeft(a)).toEqual([]);
+  // The feed ranks no team on a week's field, so the field has no order: the one finding a played week leaves (as college-football-weeks.season.ts).
+  expect(await openFindingsLeft(a)).toEqual(['FIELD_HAS_NO_ORDER NCAA Men\'s Football']);
   expect((await must(getEvent({ client: a, path: { eventId } }), 'Read week 6')).event.status).toBe('COMPLETED');
   expect((await must(getContest({ client: member.client, path: { contestId: pickEm.id } }), 'Read the pick\'em')).contest.status).toBe(ContestStatus.COMPLETED);
   const board = await must(getPickEmLeaderboard({ client: member.client, path: { contestId: pickEm.id } }), 'Read the pick\'em leaderboard');

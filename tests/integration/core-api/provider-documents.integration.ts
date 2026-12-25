@@ -147,6 +147,25 @@ describe('createProviderLeague (#3282)', () => {
     expect(await getPrisma().providerLeague.count()).toBe(before);
   });
 
+  it('stores the weekly poll size a new league states (#2165), stores none when the body leaves it out, and refuses a size below 1 or above 100 (400), adding no league then', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const url = `/api/v1/ingestion/provider-settings/${(await poolmaster()).id}/leagues`;
+    const ranked = await post(url, { ...leagueBody(newCode()), pollRankCount: 25 }, admin.headers);
+    const unranked = await addedProviderLeague(admin.headers);
+    const before = await getPrisma().providerLeague.count();
+
+    const refusals = [await post(url, { ...leagueBody(newCode()), pollRankCount: 0 }, admin.headers), await post(url, { ...leagueBody(newCode()), pollRankCount: 101 }, admin.headers)];
+
+    expect(ranked.statusCode).toBe(201);
+    const { league } = ProviderLeagueResponseSchema.parse(ranked.json());
+    providerLeagueIds.push(league.id);
+    expect(league.pollRankCount).toBe(25);
+    expect(unranked.pollRankCount).toBeNull();
+    expect(await getPrisma().providerLeague.findUniqueOrThrow({ where: { id: league.id }, select: { pollRankCount: true } })).toEqual({ pollRankCount: 25 });
+    expect(refusals.map((res) => res.statusCode)).toEqual([400, 400]);
+    expect(await getPrisma().providerLeague.count()).toBe(before);
+  });
+
   it('updateProviderSettings refuses a connection, or webhooks switched on, for the provider that is never called (422 PROVIDER_NOT_CALLED), leaving its row as it was', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const provider = await poolmaster();

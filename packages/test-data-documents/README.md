@@ -55,6 +55,11 @@ sender share it and neither can reach the database through it.
    alone; the field sync has already tiered and priced the field. Off by default: a site's root
    admin may release by hand.
 
+Each event lands on a test slot of its own, so the sender names each event's place, and each week's
+poll in the EVENTS document (`weekPolls`, #2165), by that test slot's id: a week's poll goes to the
+test slot of every event placed in that week. A manifest's `providerLeague.pollRankCount` is the
+real league's poll size, stated when the sender makes the provider league.
+
 A run is safe to repeat and to resume after a run that stopped half way: what was loaded is not
 sent again. The events sync makes no event that has already started, so a set's EVENTS and FIELD
 documents load ahead of the first event, and its scores on later runs.
