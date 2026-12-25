@@ -66,8 +66,8 @@ async function event(sportLeagueId: string, startsAt: Date) {
   return prisma.sportEvent.create({ data: { sportLeagueId, sportLeagueSeasonId, name: `Event ${randomUUID().slice(0, 8)}`, startDate: expectDefined(eventDatesFromSlots([{ startsAt, endsAt: null, endsAtPrecision: null }])).startDate } });
 }
 
-async function participant(sportLeagueId: string, name: string, overrides: { isTestData?: boolean; participantType?: ParticipantType } = {}) {
-  return getPrisma().participant.create({ data: { sportLeagueId, name, participantType: overrides.participantType ?? ParticipantType.INDIVIDUAL, isTestData: overrides.isTestData ?? false } });
+async function participant(sportLeagueId: string, name: string, overrides: { participantType?: ParticipantType } = {}) {
+  return getPrisma().participant.create({ data: { sportLeagueId, name, participantType: overrides.participantType ?? ParticipantType.INDIVIDUAL } });
 }
 
 describe('PrismaSportLeaguePageReader.readSyncFacts', () => {
@@ -148,14 +148,13 @@ describe('PrismaSportLeaguePageReader.readStructure', () => {
 });
 
 describe('PrismaSportLeaguePageReader.readParticipants', () => {
-  it('returns the league\'s roster in name order with each one\'s feed id and current Season roster row, leaving out test participants and another league\'s', async () => {
+  it('returns the league\'s roster in name order with each one\'s feed id and current Season roster row, leaving out another league\'s', async () => {
     const prisma = getPrisma();
     const league = await sportLeague();
     const other = await sportLeague();
     const seasonId = await withCurrentSeason(prisma, league.id, 2026);
     const team = await participant(league.id, 'Bravo Team', { participantType: ParticipantType.TEAM });
     const player = await participant(league.id, 'Alpha Player');
-    await participant(league.id, 'Test Player', { isTestData: true });
     await participant(other.id, 'Other Player');
     await prisma.participantProviderMapping.create({
       data: { participantId: player.id, sportLeagueId: league.id, participantType: ParticipantType.INDIVIDUAL, providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: 'feed-7' },

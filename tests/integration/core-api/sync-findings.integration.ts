@@ -958,19 +958,17 @@ describe('the sync findings routes (contract)', () => {
     expect(await prisma.participantProviderMapping.findMany({ where: { participantId: participant.id } })).toEqual([]);
   });
 
-  it('maps an unmapped participant finding to a participant of its league, which binds the feed id and resolves it; a participant of another league or a test participant is 422', async () => {
+  it('maps an unmapped participant finding to a participant of its league, which binds the feed id and resolves it; a participant of another league is 422', async () => {
     const rootAdmin = await createTestUser({ isRootAdmin: true });
     const { league, provider, findingId } = await seedUnmappedFinding();
     const other = await golfLeague();
     const prisma = getPrisma();
     const participant = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Avery Hart', participantType: 'INDIVIDUAL' } });
     const stranger = await prisma.participant.create({ data: { sportLeagueId: other.id, name: 'Avery Hart', participantType: 'INDIVIDUAL' } });
-    const tester = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Avery Hart Test', participantType: 'INDIVIDUAL', isTestData: true } });
     const map = (participantId: string) => getApp().inject({ method: 'POST', url: `/api/v1/ingestion/sync-findings/${findingId}/participant-mapping`, headers: rootAdmin.headers, payload: { participantId } });
 
     const otherLeagueRes = await map(stranger.id);
     const missingRes = await map(randomUUID());
-    const testerRes = await map(tester.id);
     const mappedRes = await map(participant.id);
     const againRes = await map(participant.id);
 
@@ -978,9 +976,6 @@ describe('the sync findings routes (contract)', () => {
     expect(zErrorEnvelope.parse(otherLeagueRes.json()).error.code).toBe('SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE');
     expect(missingRes.statusCode).toBe(404);
     expect(zErrorEnvelope.parse(missingRes.json()).error.code).toBe('PARTICIPANT_NOT_FOUND');
-    // A test participant never takes a feed id, so the finding stays open for a real one.
-    expect([testerRes.statusCode, zErrorEnvelope.parse(testerRes.json()).error.code]).toEqual([422, 'TEST_PARTICIPANT_FEED_ID']);
-    expect(await prisma.participantProviderMapping.count({ where: { participantId: tester.id } })).toBe(0);
     expect(ProviderSyncFindingResponseSchema.parse(mappedRes.json()).finding).toMatchObject({ status: ProviderSyncFindingStatus.RESOLVED, actions: [ProviderSyncFindingAction.REOPEN] });
     const finding = await prisma.providerSyncFinding.findUniqueOrThrow({ where: { id: findingId } });
     expect(await prisma.participantProviderMapping.findMany({ where: { participantId: participant.id }, select: { providerId: true, externalId: true } }))

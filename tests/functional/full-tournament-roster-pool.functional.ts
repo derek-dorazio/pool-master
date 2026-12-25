@@ -175,7 +175,7 @@ describe('SDK Functional: Full-tournament tiered pool', () => {
 
     // A team the Season does not hold joins the released opener's field (set up in the database:
     // no route adds a row once the field is loaded), so it holds no tier there.
-    const stranger = await db.participant.create({ data: { sportLeagueId: pool.conference.sportLeagueId, participantType: 'TEAM', name: `Stranger ${RUN}`, status: 'ACTIVE', isTestData: true } });
+    const stranger = await db.participant.create({ data: { sportLeagueId: pool.conference.sportLeagueId, participantType: 'TEAM', name: `Stranger ${RUN}`, status: 'ACTIVE' } });
     await db.sportEventParticipant.create({ data: { sportEventId: pool.eventId, participantId: stranger.id } });
     const field = expectDefined((await listEventParticipants({ client: pool.admin, path: { eventId: pool.eventId } })).data).participants;
     const rowOf = (name: string) => expectDefined(field.find((row) => row.participant.name === `${name} ${RUN}`)).id;
