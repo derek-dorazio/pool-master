@@ -14,6 +14,19 @@ import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import { toCustomerLeagueDto, toCustomerUserDto } from '../../mappers';
 import type { CustomerService } from './customer-service';
 import { AccessRole } from '../../plugins/route-access';
+import type { ReadsWhole } from '../../core/reads-whole';
+
+/** The Customers › Leagues grid reads every league (#2825); its repository test runs under the same declaration. */
+export const CUSTOMER_LEAGUES_READ_WHOLE: ReadsWhole = {
+  table: 'leagues',
+  why: 'the Customers grid loads every league and filters in the browser, with no server paging or search (Derek, 2026-11-18; decisions log #3260).',
+};
+
+/** The Customers › Users grid reads every user (#2825); its repository test runs under the same declaration. */
+export const CUSTOMER_USERS_READ_WHOLE: ReadsWhole = {
+  table: 'users',
+  why: 'the Customers grid loads every user and filters in the browser, with no server paging or search (Derek, 2026-11-18; decisions log #3260).',
+};
 
 export interface CustomersModuleOptions {
   customers: CustomerService;
@@ -28,7 +41,7 @@ export function customersModule(fastify: FastifyInstance, opts: CustomersModuleO
 
   fastify.get('/leagues', {
     access: { roles: [AccessRole.ROOT_ADMIN] },
-    readsWhole: { table: 'leagues', why: 'the Customers grid loads every league and filters in the browser, with no server paging or search (Derek, 2026-11-18; decisions log #3260).' },
+    readsWhole: CUSTOMER_LEAGUES_READ_WHOLE,
     schema: {
       tags: ['Customers'],
       summary: 'List every league for the Customers grid',
@@ -45,7 +58,7 @@ export function customersModule(fastify: FastifyInstance, opts: CustomersModuleO
 
   fastify.get('/users', {
     access: { roles: [AccessRole.ROOT_ADMIN] },
-    readsWhole: { table: 'users', why: 'the Customers grid loads every user and filters in the browser, with no server paging or search (Derek, 2026-11-18; decisions log #3260).' },
+    readsWhole: CUSTOMER_USERS_READ_WHOLE,
     schema: {
       tags: ['Customers'],
       summary: 'List every user for the Customers grid',

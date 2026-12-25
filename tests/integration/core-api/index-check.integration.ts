@@ -26,6 +26,7 @@ import {
   type Statement,
 } from '../index-check';
 import { getPlanPrisma } from '../index-plan-database';
+import { CUSTOMER_USERS_READ_WHOLE } from '../../../packages/core-api/src/modules/customers/routes';
 
 // No mocks.
 
@@ -140,6 +141,16 @@ describe('missing-index check', () => {
     // The grid's own read, sent once more by the app's client with no request of the route open.
     await getAppPrisma().user.findMany({ orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }] });
     expect(await describeUnindexedScans()).toMatch(/- users, read by/);
+  });
+
+  it("excuses a repository test's whole read run under the route's own declaration, and reports the declaration when the read inside it reads nothing whole", async () => {
+    expect(await describeUnindexedScans()).toBeNull();
+    await indexCheck.readingWholeAs(CUSTOMER_USERS_READ_WHOLE, () => getAppPrisma().user.findMany({ orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }] }));
+    expect(await describeUnindexedScans()).toBeNull();
+
+    const someone = await createTestUser();
+    await indexCheck.readingWholeAs(CUSTOMER_USERS_READ_WHOLE, () => getAppPrisma().user.findUnique({ where: { id: someone.user.id } }));
+    expect(await describeUnindexedScans()).toMatch(/1 routes declare a whole read[^\n]*\n- repository test "[^"]+" declares it reads users whole/);
   });
 
   it('reports a declaring route whose statements read its table whole in none, so a declaration cannot outlive its read', () => {

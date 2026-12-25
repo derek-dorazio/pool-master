@@ -19,11 +19,25 @@
  * was sent while a request of a route declaring its table was open is excused for that table, and
  * no other statement is. Query events carry no request (not even an async context), so the
  * declaring request open when its event arrives is how a statement is matched to its route (each
- * such request's response waits until its statements have all been reported); a background job reading the same table whole at the same moment
- * would be excused with it, which only the grid's own file can let happen. A route this file
- * called that read its declared table whole in none of its statements is reported: the
- * declaration has outlived its read. Plans are made on the fixed plan database, so a route's read
- * plans the same in every file that calls it.
+ * such request's response waits until its statements have all been reported).
+ *
+ * What it cannot tell apart: a statement another route or a background job sends while a declaring
+ * request is open. That statement is excused with it only if every one of its sendings had such a
+ * request open, so a job's read sent on its own anywhere in the file is still reported. Nothing
+ * more is done to make concurrent requests exact: the check errs toward failing.
+ *
+ * Why not the query event's timestamp: the engine stamps an event when it hands it over, which can
+ * be after the handler has gone on, so a time window drops statements its request sent. The marker
+ * read (`reportedSoFar`) is answered after every earlier event, the same order the scaling tests
+ * rely on.
+ *
+ * A route this file called that read its declared table whole in none of its statements is
+ * reported: the declaration has outlived its read. Plans are made on the fixed plan database, so a
+ * route's read plans the same in every file that calls it, and a declaring route always has its
+ * scaling case (`check-query-scaling.mjs`), so no declaration goes uncalled. A repository test of
+ * the read such a route makes runs it inside `indexCheck.readingWholeAs`, with the route's own
+ * declaration: planned, excused and held to the same stale rule. These hooks live in the test
+ * harness only; nothing is added to the app's request path.
  *
  * It plans on the plan database (`index-plan-database.ts`, #3070), never on the test database:
  * there every table has a fixed, realistic size and statistics analyzed once, so a statement gets
@@ -123,7 +137,31 @@ export const indexCheck = {
       return payload;
     });
   },
+
+  /**
+   * Runs a repository test's call of the read a declaring route makes, as that route's request
+   * would: its statements, sent on the app client, are planned and excused for the declaration's
+   * table only, and the test fails when none of them read that table whole. Pass the route's own
+   * declaration, imported from the route, never a table named in the test.
+   */
+  async readingWholeAs<Result>(declaration: ReadsWholeDeclaration, read: () => Promise<Result>): Promise<Result> {
+    const scope = `repository test "${expect.getState().currentTestName ?? '(a hook)'}"`;
+    const id = randomUUID();
+    openDeclaredReads.set(id, { route: scope, table: declaration.table });
+    calledDeclarations.set(scope, declaration.table);
+    try {
+      return await read();
+    } finally {
+      await reportedSoFar();
+      openDeclaredReads.delete(id);
+    }
+  },
 };
+
+/** A route's `readsWhole` declaration, as the check reads it. */
+interface ReadsWholeDeclaration {
+  readonly table: string;
+}
 
 /** One node of a Postgres `EXPLAIN (FORMAT JSON)` plan, with the fields the check reads. */
 export interface PlanNode {

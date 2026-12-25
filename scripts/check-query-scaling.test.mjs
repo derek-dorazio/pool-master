@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { evaluateQueryScaling, findCeilingTestedRoutes, findTestedRoutes, holdsArray, readCeilingRoutes, readListRoutes } from './check-query-scaling.mjs';
+import { evaluateQueryScaling, findCeilingTestedRoutes, findTestedRoutes, holdsArray, readCeilingRoutes, readListRoutes, readReadsWholeRoutes } from './check-query-scaling.mjs';
 
 const json = (schema) => ({ responses: { 200: { content: { 'application/json': { schema } } } } });
 const spec = {
@@ -19,6 +19,7 @@ const spec = {
     '/api/v1/contests/{contestId}': { get: json({ $ref: '#/components/schemas/ContestDetail' }), delete: json({ type: 'array' }) },
     '/api/v1/contests/{contestId}/name': { get: json({ $ref: '#/components/schemas/Plain' }) },
     '/api/v1/contests/{contestId}/entries': { post: json({ type: 'array' }) },
+    '/api/v1/customers/count': { get: { ...json({ type: 'object' }), 'x-reads-whole': { table: 'users', why: 'It counts every user.' } } },
     '/api/v1/events/{eventId}/participants': { get: json({ type: 'array' }), patch: { ...json({ type: 'object' }), 'x-query-ceiling': { statements: 40, why: 'It writes each row.' } } },
   },
 };
@@ -66,5 +67,15 @@ describe('check-query-scaling', () => {
     assert.equal(findings.length, 1);
     assert.match(findings[0].message, /PATCH \/api\/v1\/events\/\{eventId\}\/participants declares a query ceiling and has no scaling case/);
     assert.deepEqual(evaluateQueryScaling({ routes, tested: new Set(routes), ceilingRoutes, ceilingTested: new Set(ceilingRoutes) }), []);
+  });
+
+  it('fails a GET that declares a whole read with no scaling case, even when it answers no list, and passes once it has one (#2825)', () => {
+    const routes = readListRoutes(spec);
+    const wholeRoutes = readReadsWholeRoutes(spec);
+    assert.deepEqual(wholeRoutes, ['GET /api/v1/customers/count']);
+    const findings = evaluateQueryScaling({ routes, tested: new Set(routes), wholeRoutes });
+    assert.equal(findings.length, 1);
+    assert.match(findings[0].message, /GET \/api\/v1\/customers\/count declares that it reads a table whole and has no query-scaling test/);
+    assert.deepEqual(evaluateQueryScaling({ routes, tested: new Set([...routes, ...wholeRoutes]), wholeRoutes }), []);
   });
 });

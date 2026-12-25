@@ -320,9 +320,8 @@ it names, and every read by that column, scans the referencing table (#1177).
   declares `readsWhole` on its route (`rules/testing-rules.md` §6, beside the query ceiling).
   There is no list of excused statements. The tests' own seeds, checks and cleanup run on `getPrisma()` and are not planned. A
   repository, adapter or service a test builds itself takes `getAppPrisma()`, so its statements
-  are planned like the app's; the one exception is the repository test of a read only a
-  `readsWhole` route calls, which stands on `getPrisma()`, since its statements are planned, and
-  excused, where that route sends them.
+  are planned like the app's, with no exception (`rules/testing-rules.md` §9C for the repository
+  test of a declared whole read).
 
 ---
 

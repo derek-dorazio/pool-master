@@ -354,6 +354,19 @@ describe('CommissionerNotices', () => {
       expect(leagueJobs(run.jobRows.rows)).toHaveLength(ids.length - 1);
     });
 
+    it('reaches an active league after a full page of inactive ones: the chain ends and moves by the leagues read, never by those kept', async () => {
+      const inactive = leagues(COMMISSIONER_NOTICES_PAGE_SIZE);
+      for (const id of inactive) world.leagues.set(id, { ...expectDefined(world.leagues.get(id)), status: LeagueStatus.INACTIVE });
+      const active = world.addLeague({ id: 'zzz-active' }).id;
+      event({ name: 'The Masters', status: SportEventStatus.DRAFT, startDate: inDays(9.5) });
+      const run = notices();
+
+      await run.queueDue(NOW);
+
+      expect(leagueJobs(run.jobRows.rows)).toEqual([active]);
+      expect(pageJobs(run.jobRows.rows)).toEqual([{ at: NOW.toISOString(), afterLeagueId: inactive.at(-1) }]);
+    });
+
     it('[run-twice] queues each league\'s job and the next page once when a page runs twice before they run', async () => {
       const ids = leagues(2 * COMMISSIONER_NOTICES_PAGE_SIZE + 5);
       event({ name: 'The Masters', status: SportEventStatus.DRAFT, startDate: inDays(9.5) });
