@@ -34,7 +34,7 @@ import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { SportEventParticipantResponseSchema } from '@poolmaster/shared/dto';
 import { tierSetSlotPath } from './tier-set-slot';
 import { unmappedSlotFor } from '../support/sync-slots';
-import { deleteTestDataLeagues, loadedEventId, strokePlaySeason, testDataCalendar, testDataLeague } from '../support/test-data-league';
+import { committedEventLeague, deleteTestDataLeagues, loadedEventId, sendCommittedSet, strokePlaySeason, testDataCalendar, testDataLeague } from '../support/test-data-league';
 
 // plans/124 §8 — pool-master-z3l. End-to-end journey of a root admin running a stroke-play event
 // through the generated SDK, on a tournament loaded as test data documents (#3290 slice H): the
@@ -74,6 +74,8 @@ const ANY_UUID = '00000000-0000-4000-8000-000000000000';
 /** The tournament's par for a round: a golfer's round of 70 + i is i - 1 to par. */
 const PAR = 71;
 const TOURNAMENT = 'functional-open';
+/** The most golfers on one field in the committed golf sets (the LPGA Tour's full fields). */
+const LARGEST_COMMITTED_FIELD = 144;
 
 
 describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8; operations per #236)', () => {
@@ -119,13 +121,9 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     const fieldRowOf = (index: number) => expectDefined(loaded.find((e) => e.participant.name === golfers[index]?.name)).id;
     expect(golfers.map((_golfer, index) => expectDefined(loaded.find((e) => e.id === fieldRowOf(index))).ranking)).toEqual(golfers.map((golfer) => golfer.ranking));
     // A seed on a fed field is the admin's override of it, so the save carries the admin's note.
-    // Each row's distinct values cost a write of their own, so the 20 rows go up in two saves of
-    // ten to stay inside the per-request query budget.
     const seedRows = golfers.map((_, index) => ({ sportEventParticipantId: fieldRowOf(index), seedNumber: index + 1 }));
-    for (const participants of [seedRows.slice(0, 10), seedRows.slice(10)]) {
-      const seeding = await updateEventParticipants({ throwOnError: false, client: c, path: { eventId }, body: { participants, note: 'Seeded by the tour ranking.' } });
-      expect(seeding.response?.status).toBe(200);
-    }
+    const seeding = await updateEventParticipants({ throwOnError: false, client: c, path: { eventId }, body: { participants: seedRows, note: 'Seeded by the tour ranking.' } });
+    expect(seeding.response?.status).toBe(200);
 
     let field = await listEventParticipants({ client: c, path: { eventId } });
     expect(expectDefined(field.data).participants.length).toBe(20);
@@ -300,6 +298,31 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     const corrected = expectDefined(expectDefined(afterResettle.data).participants.find((row) => row.id === firstRowId));
     expect(corrected.rounds[0].golf).toMatchObject({ strokes: 65, scoreToPar: -1 });
   }, 120_000);
+
+  // No feed of ours sends odds, so a root admin enters a whole field's odds in one grid save. Each
+  // row's distinct odds cost a write of their own until #1308, so this save, on the largest field
+  // the committed sets hold, is the number the route's query ceiling declares (#3830).
+  it("enters odds to win for every golfer of a committed LPGA Tour field in one save, and the field reads every row's odds", async () => {
+    await ensureGolfSportRow();
+    const admin = await buildRegisteredUser({ displayName: 'Golf Odds Board' });
+    createdUserIds.add(admin.userId);
+    await promoteToRootAdmin(admin);
+    const c = admin.client;
+    const { league, set } = await committedEventLeague(getFunctionalPrisma(), {
+      setFolder: 'golf-2026/lpga', eventExternalId: 'lpga-tour-2026-lotte-championship-presented-by-hoakalei', slotKeys: ['LOTTE_CHAMPIONSHIP'], name: `LPGA Odds ${RUN}`,
+    });
+    await sendCommittedSet(c, set, 'BEFORE_PLAY');
+    const eventId = await loadedEventId(c, league, 'lpga-tour-2026-lotte-championship-presented-by-hoakalei');
+    const loaded = expectDefined((await listEventParticipants({ client: c, path: { eventId } })).data).participants;
+    expect(loaded.length).toBe(LARGEST_COMMITTED_FIELD);
+
+    const odds = loaded.map((row, index) => ({ sportEventParticipantId: row.id, oddsToWin: 500 + index * 100 }));
+    const save = await updateEventParticipants({ throwOnError: false, client: c, path: { eventId }, body: { note: 'Odds from the clubhouse board.', participants: odds } });
+    expect(save.response?.status).toBe(200);
+
+    const read = expectDefined((await listEventParticipants({ client: c, path: { eventId } })).data).participants;
+    expect(new Map(read.map((row) => [row.id, row.oddsToWin]))).toEqual(new Map(odds.map((row) => [row.sportEventParticipantId, row.oddsToWin])));
+  });
 
   it('BR-GOLF-ADMIN-AUTHZ: every golf administration write rejects a non-root-admin caller with 403, before validating its input', async () => {
     const member = await buildRegisteredUser({ displayName: 'Golf Non Admin' });
