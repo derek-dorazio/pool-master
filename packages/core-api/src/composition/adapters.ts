@@ -242,7 +242,7 @@ export function buildAdapters(fullClient: AppDatabase, { leagueMembershipCache }
   const sportEventContests: SportEventContestReader = new PrismaSportEventContestReader(prisma);
   const fieldGames: FieldGameRepository = new PrismaFieldGameRepository(prisma);
   const bracketSeats: BracketSeatRepository = new PrismaBracketSeatRepository(prisma);
-  const seasonCompetitionStatuses: SeasonCompetitionStatusRepository = new PrismaSeasonCompetitionStatusRepository(prisma);
+  const seasonCompetitionStatuses: SeasonCompetitionStatusRepository = new PrismaSeasonCompetitionStatusRepository(prisma, locks);
   // The one way a scope's row is locked (#3555): the services' port, and the standing-override read's lock.
   const scopeLocks: ScopeLocks = new PrismaScopeLocks(locks);
   const adminOverrides: AdminOverrideRepository = new PrismaAdminOverrideRepository(prisma, scopeLocks);

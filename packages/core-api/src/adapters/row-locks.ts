@@ -290,6 +290,17 @@ export class RowLocks {
   }
 
   /**
+   * A Season phase's row, `FOR NO KEY UPDATE` (#3888): taken by a unit of work that moved one of
+   * its competitions, before it reads the phase's competitions, so two competitions of one phase
+   * moving at once take turns and the second reads the first's move. Taken after the sport event
+   * and Season the move came from, before any participant, league, team or contest row
+   * (`architecture-rules.md` §5).
+   */
+  async seasonPhase(seasonPhaseId: string): Promise<void> {
+    await this.held().$queryRaw`SELECT id FROM "sport_league_season_phases" WHERE id = ${seasonPhaseId}::uuid FOR NO KEY UPDATE`;
+  }
+
+  /**
    * Several Seasons' rows in one statement, in id order, `FOR NO KEY UPDATE` as `sportLeagueSeason`
    * takes one (#3555): the scope lock of many Seasons at once.
    */

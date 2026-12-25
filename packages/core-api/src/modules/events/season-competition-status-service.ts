@@ -91,12 +91,9 @@ export class SeasonCompetitionStatusService {
       { action: 'events.seasonCompetition.statusMoved', data: { seasonCompetitionId, from: state.status, to: status, championParticipantId } },
       'Moved a Season competition status',
     );
-    // The phase was read with the competition (#3830): it follows from the others' statuses and this one's new one.
-    if (status !== state.status) {
-      const { otherPlayedCompetitionStatuses, ...phase } = state.phase;
-      const played = state.realSlotStatuses.length > 0 ? [status] : [];
-      await this.movePhase({ ...phase, playedCompetitionStatuses: [...otherPlayedCompetitionStatuses, ...played] });
-    }
+    // The phase follows, read under its lock (#3888): two of its competitions moving at once take
+    // turns there, and the second reads the first's committed move, so the phase is never left behind.
+    if (status !== state.status) await this.movePhase(await this.deps.statuses.lockPhase(state.seasonPhaseId));
     // A champion the feed corrected after the competition was decided is told to a root admin.
     if (champion.kind === 'CHAMPION' && state.championParticipantId !== null && state.championParticipantId !== championParticipantId) {
       await this.deps.findings.raise([this.findingOf(ProviderSyncFindingKind.CHAMPION_CHANGED, ProviderSyncFindingSeverity.INFO, state, champion.seasonSlotId)]);
@@ -104,7 +101,7 @@ export class SeasonCompetitionStatusService {
     return { changedCount: 1 };
   }
 
-  /** Moves a phase, read with its competition, to the status its played competitions give it; nothing follows from the move. */
+  /** Moves a phase, read under its lock, to the status its played competitions give it; nothing follows from the move. */
   private async movePhase(state: SeasonPhaseStatusState): Promise<StatusRefreshResult> {
     const { seasonPhaseId } = state;
     const status = seasonPhaseStatusOf(state.playedCompetitionStatuses);
