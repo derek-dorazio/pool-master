@@ -5,6 +5,7 @@ import {
   acknowledgeAdminOverrideReplaced,
   enterGameKickoff,
   getAdminOverride,
+  getEventBracket,
   getSportLeagueSeasonScheduleState,
   listSeasonSlotStatusMoves,
   setSeasonSlotStatus,
@@ -20,6 +21,8 @@ import { testSlotIdIn } from '../support/test-slots';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { loadedGolfTournament } from './loaded-golf';
 import { expectDefined } from '../support/expect-defined';
+import { expectMatchesSchema } from '../support/expect-matches-schema';
+import { SportEventBracketResponseSchema } from '@poolmaster/shared/dto';
 import { deleteTestDataLeagues, headToHeadSeason, loadedEventId, testDataCalendar, testDataLeague } from '../support/test-data-league';
 import { unmappedSlotFor } from '../support/sync-slots';
 import { awaitLeagueJobsStopped, cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
@@ -90,12 +93,12 @@ describe('SDK Functional: a root admin\'s override of a fed value', () => {
     await enterGameKickoff({ client: admin.client, path: { eventId, gameId }, body: { kickoff: kickoff.toISOString(), note: 'The league published it.' } });
     const standing = (await listStandingAdminOverrides({ client: admin.client })).data.rows.flatMap((row) => row.standingOverrides).find(({ where }) => where.subject === AdminOverrideSubject.GAME && where.gameId === gameId);
     const overrideId = standing?.id ?? '';
-    const filled = await getFunctionalPrisma().sportEventRoundMatch.findFirstOrThrow({ where: { sportEventId: eventId }, select: { scheduledDate: true } });
+    const filled = expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: admin.client, path: { eventId } })).data).matches.flatMap((match) => match.games).find((game) => game.id === gameId);
     const read = (await getAdminOverride({ client: admin.client, path: { overrideId } })).data.adminOverride;
     const removed = (await removeAdminOverride({ client: admin.client, path: { overrideId } })).data;
     const after = (await getAdminOverride({ client: admin.client, path: { overrideId } })).data.adminOverride;
 
-    expect(filled).toEqual({ scheduledDate: kickoff });
+    expect(filled?.scheduledDate).toBe(kickoff.toISOString());
     expect(read).toMatchObject({
       id: overrideId,
       fact: AdminOverrideFact.GAME_KICKOFF,
