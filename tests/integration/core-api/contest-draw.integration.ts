@@ -22,7 +22,7 @@ import { integrationJobUnitOfWork, asJobUnit,
 import { moveEventStart } from '../../support/clock-passes';
 import { refreshSlotLockRows } from '../../support/lock-rows';
 import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
-import { DrawPool } from '@poolmaster/shared/db';
+import { RosterPickPool } from '@poolmaster/shared/db';
 import { BackgroundJobStatus, BackgroundJobType, ContestEntryStatus, ContestStatus, ParticipantType, ContestType, ProviderSyncFindingKind, SeasonSlotStatus, SportEventStatus, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
 import {
   ContestDrawAlreadyRunError,
@@ -136,7 +136,7 @@ function drawOf(fixture: DrawFixture) {
     fieldOrder: [c, a, d, b] as string[],
     entryOrder: [second, first],
     drawnByUserId: fixture.userId,
-    pool: DrawPool.EVENT_FIELD,
+    pool: RosterPickPool.EVENT_FIELD,
     sportEventId: fixture.sportEventId,
     entries: [
       { entryId: second, dealtIds: [c, d] as string[] },

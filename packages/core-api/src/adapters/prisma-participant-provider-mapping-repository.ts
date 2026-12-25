@@ -29,7 +29,7 @@ export class PrismaParticipantProviderMappingRepository implements ParticipantPr
       where: {
         provider: { code: providerCode },
         externalId: { in: [...externalIds] },
-        sportLeague: { seasons: { some: { sportEvents: { some: { id: scope.sportEventId } } } } },
+        ...('sportEventId' in scope ? { sportLeague: { seasons: { some: { sportEvents: { some: { id: scope.sportEventId } } } } } } : { sportLeagueId: scope.sportLeagueId }),
         // A league's own competitors only, in the same statement: a team league's rostered players
         // (#2025) carry feed ids too, and the provider may number a player as it numbers a team.
         OR: Object.values(ParticipantType).map((participantType) => ({ participantType, sportLeague: { participantType } })),

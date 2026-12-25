@@ -40,7 +40,6 @@ import type {
   SlotFinishReach,
   ProviderRowRef,
   ContestWithPreset,
-  TemplateCoverageMode,
 } from '../domain';
 
 import type { ParticipantRanking } from './sport-catalog-ports';
@@ -798,10 +797,11 @@ export interface FedParticipantMapping {
 }
 
 /**
- * Where a provider identity is looked up (#1853): the sport league of the event being synced. A
- * sync always knows its event, so no other scope has a caller (#2985).
+ * Where a provider identity is looked up (#1853): the sport league of the event being synced, or
+ * the sport league itself for a read of a whole Season's, such as a week's poll, which the events
+ * sync stores on the run that makes the week's event (#2165).
  */
-export type ProviderMappingScope = { sportEventId: string };
+export type ProviderMappingScope = { sportEventId: string } | { sportLeagueId: string };
 
 export interface ParticipantProviderMappingRepository {
   findByParticipant(participantId: string): Promise<ParticipantProviderMapping[]>;
@@ -810,6 +810,10 @@ export interface ParticipantProviderMappingRepository {
    * being synced (#1853): a feed id names one participant per sport league. The provider is named
    * by its Provider code, as a sync knows it from the adapter (#2040). Only the league's own
    * competitors, of its participant type: a team league's rostered players are left out (#2025).
+   *
+   * Cases:
+   * - by-event: the mappings in the sport league of the event being synced
+   * - by-league: the mappings in the sport league named, for a read of a whole Season's, such as a week's poll (#2165)
    */
   findByProviderExternalIds(providerCode: ProviderCode, scope: ProviderMappingScope, externalIds: readonly string[]): Promise<ParticipantProviderMapping[]>;
   /** Every mapping a provider has for the participants of one sport league, in one read. Never paged. */
@@ -895,12 +899,6 @@ export interface ContestLeaderboardInputVersions {
 
 export interface ContestRepository {
   findById(id: string): Promise<Contest | null>;
-  /**
-   * How the contest covers its Season's slots (#2971): its template's coverage mode, which is fixed
-   * once a contest is made from the template. The one read of a contest's coverage mode; null for
-   * a contest that is gone, or one with no template.
-   */
-  findCoverageMode(id: string): Promise<TemplateCoverageMode | null>;
   /**
    * The active teams of the contest's league with no entry in it that submitted an event (#3437),
    * the rule `ContestEntryRepository.countForContest` counts entered teams by, by name. Each says

@@ -46,7 +46,7 @@ import { standardPricingIn } from '../../support/budget-pricing';
 import { tierSetSlot } from '../../support/event-tier-sets';
 import { refreshEventLocks } from '../event-locks';
 import { expectDefined } from '../../support/expect-defined';
-import { TEST_DATA_FIELD_FACTS } from '../../support/fed-facts';
+import { ADMIN_FIELD_FACTS } from '../../support/fed-facts';
 import { createFieldRows } from '../../support/field-row-seeds';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { dateSyncedSlot, linkTestSlot, testSlotIdIn } from '../../support/test-slots';
@@ -565,8 +565,8 @@ describe('SportEventParticipantRepository — the field', () => {
     const [entry] = await field.findBySportEvent(event.id);
 
     const slot = await slotOf(event);
-    await field.updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries: [{ id: entry.id, updates: { ranking: null, oddsToWin: 12.5 }, valuation: { slot, price: 9.5 } }] });
-    await expect(field.updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries: [
+    await field.updateMany({ enterableFacts: ADMIN_FIELD_FACTS, entries: [{ id: entry.id, updates: { ranking: null, oddsToWin: 12.5 }, valuation: { slot, price: 9.5 } }] });
+    await expect(field.updateMany({ enterableFacts: ADMIN_FIELD_FACTS, entries: [
       { id: entry.id, updates: { seedNumber: 7 } },
       { id: randomUUID(), updates: { seedNumber: 8 } },
     ] })).rejects.toBeDefined();

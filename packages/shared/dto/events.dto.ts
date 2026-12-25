@@ -103,7 +103,7 @@ export const SportEventContestOpeningDtoSchema = z.object({
   contestType: z.enum(ContestType).describe('A way to pick that the event\'s sport league offers.'),
   opening: z.enum(ContestOpening).describe('OPEN: Create contest would take a contest of this contest type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this contest type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game\'s kickoff; Create contest checks the chosen game itself.'),
   tierSetKind: z.enum(TierSetKind).nullable().describe('Which of a slot\'s sets a contest of this type picks from (#2054): FIELD (a tiered or budget contest), PLAYER (a Clutch Card, from tierSets\' player set of the slot it starts at), or null for a type that picks from no set.'),
-  reason: z.enum(ContestOpeningReason).nullable().describe('Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page\'s offer reads.'),
+  reason: z.enum(ContestOpeningReason).nullable().describe('Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET, GAMES_NOT_SET, SPREADS_NOT_SET or NO_GAME_LEFT, which an event page\'s offer reads.'),
 }).describe('Whether one contest type can start a contest on the event now, and why not.');
 export type SportEventContestOpeningDto = z.infer<typeof SportEventContestOpeningDtoSchema>;
 
@@ -215,10 +215,10 @@ export type SportEventResponse = z.infer<typeof SportEventResponseSchema>;
 
 export const UpdateSportEventRequestSchema = z.object({
   name: z.string().min(1).optional().describe('On an event its league\'s sync keeps, a correction of the feed\'s name (#3285), offered only where nameSetBy is FEED: 409 EVENT_NAME_SET_BY_COMPETITION or EVENT_NAME_SET_BY_SLOT_DEFINITION where the competition or the slot names the event.'),
-  venue: z.string().nullable().optional().describe('On an event its league\'s sync keeps, a correction of the feed\'s venue, or a fill where it sends none (#3285); null clears a test event\'s, and is refused on any other (409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR: remove the override instead).'),
+  venue: z.string().nullable().optional().describe('On an event its league\'s sync keeps, a correction of the feed\'s venue, or a fill where it sends none (#3285); null clears it on an event made by hand that no provider feeds, whose venue is the admin\'s (#3870), and is refused on any other (409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR: remove the override instead).'),
   location: z.string().nullable().optional().describe('null clears it.'),
   autoLifecycleEnabled: z.boolean().optional(),
-  note: z.string().min(1).optional().describe('Why a root admin changes the name or venue of an event its league\'s sync keeps: recorded on the override that holds the value over the feed. Required only when one of them changes there (422 ADMIN_OVERRIDE_NOTE_REQUIRED); a test event\'s needs none.'),
+  note: z.string().min(1).optional().describe('Why a root admin changes the name or venue of an event its league\'s sync keeps: recorded on the override that holds the value over the feed. Required only when one of them changes there (422 ADMIN_OVERRIDE_NOTE_REQUIRED); an event made by hand that no provider feeds needs none, its name and venue being the admin\'s (#3870).'),
 }).describe('Changes to an event; omitted fields are left alone. Its dates are its Season slots\', so none is here.');
 export type UpdateSportEventRequest = z.infer<typeof UpdateSportEventRequestSchema>;
 
@@ -321,7 +321,7 @@ export const ReplaceSportEventTierAssignmentsRequestSchema = z.object({
     tierKey: z.string(),
     tierOrderIndex: z.number().int(),
   })).min(1).describe('The full desired placement, applied all or none.'),
-  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is placing participants by hand (#3287). Required when the save moves a participant to another tier on an event that is not a test event: each move is then a hand placement the tiering calculation holds to until the override is removed (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one). Null on a test event, and for a save that only reorders within tiers.'),
+  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is placing participants by hand (#3287). Required when the save moves a participant to another tier, on every event, test events included (#3870): each move is then a hand placement the tiering calculation holds to until the override is removed (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one). Null for a save that only reorders within tiers.'),
 }).describe('The drag-and-drop tier save.');
 export type ReplaceSportEventTierAssignmentsRequest = z.infer<typeof ReplaceSportEventTierAssignmentsRequestSchema>;
 
@@ -439,16 +439,16 @@ export const UpdateSportEventParticipantsRequestSchema = z.object({
   participants: z.array(z.object({
     sportEventParticipantId: z.uuid(),
     ...SportEventParticipantPatchShape,
-    price: z.number().nullable().optional().describe('A price set by hand (#3287): held against the pricing calculation by a root admin override until it is removed. Null clears it, on a test event only.'),
+    price: z.number().nullable().optional().describe('A price set by hand (#3287): held against the pricing calculation by a root admin override until it is removed. Null is refused: an entered price is cleared by removing its override (409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR).'),
     tierKey: z.string().min(1).optional().describe('Moves the participant last into this tier by hand, in the same save (#3287): held against the tiering calculation by a root admin override until it is removed. Only before release; 422 UNKNOWN_TIER_KEY for a key the event has no tier for.'),
-  })).min(1).describe('Field rows to patch, all or none. Omitted fields are left alone; null clears (a test event only: on a synced event an entered value is cleared by removing its override).'),
-  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is entering the values. Required on an event that is not a test event when the save changes a ranking, seed or odds (each then a fill the feed\'s first value replaces, #3286), or a price or tier (each then held by hand against the calculation, #3287); null on a test event.'),
+  })).min(1).describe('Field rows to patch, all or none. Omitted fields are left alone; an entered value is cleared by removing its override, on every event (#3870).'),
+  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is entering the values. Required on every event, test events included (#3870), when the save changes a ranking, seed or odds (each then a fill the feed\'s first value replaces, #3286), or a price or tier (each then held by hand against the calculation, #3287).'),
 }).describe('One save of the field grid.');
 export type UpdateSportEventParticipantsRequest = z.infer<typeof UpdateSportEventParticipantsRequestSchema>;
 
 const SetFieldRowStatusRequestSchema = z.object({
   toStatus: SportEventParticipantStatusDtoSchema.describe('The status to move the row to: one of the moves listEventParticipantStatusMoves offers.'),
-  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is moving it. Required on a synced event, where the move is a correction that holds the feed\'s differing status out until it agrees or the override is removed (#3286); null on a test event.'),
+  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is moving it. Required on every event, test events included (#3870), where the move is a correction that holds the feed\'s differing status out until it agrees or the override is removed (#3286).'),
 }).describe('A root admin moves one field row\'s status by hand (#3300).');
 export type SetFieldRowStatusRequest = z.infer<typeof SetFieldRowStatusRequestSchema>;
 
@@ -530,7 +530,7 @@ registerSchema('SetFieldRowStatusRequest', SetFieldRowStatusRequestSchema);
 registerSchema('SportEventParticipantResponse', SportEventParticipantResponseSchema);
 
 const GolfRoundEntryResponseSchema = SportEventParticipantResponseSchema.extend({
-  entry: SettledResultEntryConsequenceDtoSchema.nullable().describe('What the entry did to a settled slot on a synced event; null on a test event, whose round opens no override.'),
+  entry: SettledResultEntryConsequenceDtoSchema.describe('What the entry did to a settled slot of the event, on every event, test events included (#3870).'),
 }).describe('The golfer\'s field row after a root admin\'s round was saved, with what the entry did.');
 export type GolfRoundEntryResponse = z.infer<typeof GolfRoundEntryResponseSchema>;
 registerSchema('GolfRoundEntryResponse', GolfRoundEntryResponseSchema);
@@ -539,7 +539,7 @@ registerSchema('EnterFieldRowPlaceRequest', EnterFieldRowPlaceRequestSchema);
 registerSchema('EnterFieldRowPlaceResponse', EnterFieldRowPlaceResponseSchema);
 
 const RaceResultEntryResponseSchema = SportEventParticipantResponseSchema.extend({
-  entry: SettledResultEntryConsequenceDtoSchema.nullable().describe('What the entry did to a settled slot on a synced event; null on a test event, whose result opens no override.'),
+  entry: SettledResultEntryConsequenceDtoSchema.describe('What the entry did to a settled slot of the event, on every event, test events included (#3870).'),
 }).describe('The runner\'s field row after a root admin\'s race result was saved, with what the entry did.');
 export type RaceResultEntryResponse = z.infer<typeof RaceResultEntryResponseSchema>;
 registerSchema('RaceResultEntryResponse', RaceResultEntryResponseSchema);

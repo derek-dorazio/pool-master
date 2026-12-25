@@ -140,6 +140,7 @@ import { adaptersOver, seedUnit } from '../../support/adapters-over';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 import { requestJobStart } from '../../../packages/core-api/src/plugins/request-job-start';
 import { testJobStarts } from '../../support/in-memory-background-jobs';
+import { NO_WEEK_POLLS } from '../../support/poll-ranks';
 
 function emptyLiveScorePersistenceResult() {
   return {
@@ -352,6 +353,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     runMarks: new FetchingJobRunMarks(runLedger, integrationJobUnitOfWork(getAppPrisma())),
     sportEvents: integrationSportEventServices(getAppPrisma(), providerRows.providers).sportEvents,
     runLedger,
+    weekPolls: NO_WEEK_POLLS,
     jobs: backgroundJobs.queue,
     seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()),
     findings: integrationSyncFindings(getAppPrisma(), providerRows.rows),
@@ -1399,8 +1401,8 @@ describe('Contract verification (root admin)', () => {
       expect(movesRes.statusCode).toBe(200);
       const moves = movesRes.json<FieldRowStatusMovesResponse>();
       expect(moves.moves.map((each) => each.toStatus)).toEqual(['WITHDRAWN', 'ELIMINATED', 'DISQUALIFIED']);
-      // A test event's move is its own write, so it needs no note (#3510); the note sent is kept with it.
-      expect(moves.noteRequired).toBe(false);
+      // A test event's move is the admin's override, as on any event, so it needs a note (#3510, #3870).
+      expect(moves.noteRequired).toBe(true);
       const withdrawRes = await getApp().inject({
         method: 'POST',
         url: `/api/v1/events/${eventId}/participants/${fieldRowId}/status`,
@@ -1412,13 +1414,17 @@ describe('Contract verification (root admin)', () => {
         sportEventParticipantId: fieldRowId,
         consequence: moves.moves.find((each) => each.toStatus === 'WITHDRAWN'),
       });
+      // Back to active is the removal of the admin's override, as on any event: entering the status it held out is refused (#3870).
       const reinstateRes = await getApp().inject({
         method: 'POST',
         url: `/api/v1/events/${eventId}/participants/${fieldRowId}/status`,
         headers: rootAdmin.headers,
         payload: { toStatus: 'ACTIVE', note: 'The league posted it.' },
       });
-      expect(reinstateRes.statusCode).toBe(200);
+      expect([reinstateRes.statusCode, reinstateRes.json<ErrorEnvelope>().error.code]).toEqual([409, 'ADMIN_OVERRIDE_REMOVE_TO_RESTORE']);
+      const withdrawal = await getPrisma().adminOverride.findFirstOrThrow({ where: { sportEventParticipantId: fieldRowId, status: 'OPEN' }, select: { id: true } });
+      const removalRes = await getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${withdrawal.id}/removal`, headers: { authorization: `Bearer ${rootAdmin.accessToken}` } });
+      expect(removalRes.statusCode).toBe(200);
       const missingRowRes = await getApp().inject({
         method: 'POST',
         url: `/api/v1/events/${eventId}/participants/${randomUUID()}/status`,
@@ -1608,6 +1614,8 @@ describe('Contract verification (root admin)', () => {
           await prisma.sportEventRoundMatch.deleteMany({ where: { sportEventId: { in: created.eventIds } } });
           await prisma.sportEventParticipantStanding.deleteMany({ where: { sportEventParticipantId: { in: sepIds } } });
           await prisma.sportEventSlotParticipantValuation.deleteMany({ where: { sportEventParticipantId: { in: sepIds } } });
+          // The golfers' status moves are the admin's overrides on their field rows (#3870).
+          await prisma.adminOverride.deleteMany({ where: { sportEventParticipantId: { in: sepIds } } });
           await prisma.sportEventParticipant.deleteMany({ where: { id: { in: sepIds } } });
         }
         await prisma.sportEventSlotTier.deleteMany({ where: { slot: { sportEventId: { in: created.eventIds } } } });

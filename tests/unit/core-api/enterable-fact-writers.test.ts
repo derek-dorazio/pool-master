@@ -10,7 +10,7 @@ import type { FedFieldWrite, SeasonScheduleStateWrite, SportEventParticipantFiel
 import { PeriodKind, SeasonScheduleState, StartPrecision, type EnterableFactsWrite } from '@poolmaster/shared/domain';
 import type { BracketMatchEdit } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import type { MatchResultService } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
-import { ADMIN_SOURCE, FEED_SOURCE, TEST_DATA_SOURCE } from '../../support/fed-facts';
+import { ADMIN_SOURCE, FEED_SOURCE } from '../../support/fed-facts';
 
 const KICKOFF = new Date('2027-01-10T18:00:00.000Z');
 const NOTHING_ELSE = { sportEventId: 'event', providerCode: null, created: [], mapped: [], moved: [], scores: [] } as const;
@@ -33,7 +33,7 @@ describe('the writers of a Game\'s kickoff and period scores', () => {
     // @ts-expect-error An admin's entry opens and closes its own overrides.
     const admin: EnterableFactsWrite = { source: ADMIN_SOURCE, at: KICKOFF, overrideEffects: [effect] };
     // @ts-expect-error A test event has no overrides.
-    const testData: EnterableFactsWrite = { source: TEST_DATA_SOURCE, at: KICKOFF, overrideEffects: [effect] };
+    const testData: EnterableFactsWrite = { source: ADMIN_SOURCE, at: KICKOFF, overrideEffects: [effect] };
     const feed: EnterableFactsWrite = { source: FEED_SOURCE, at: KICKOFF, overrideEffects: [effect] };
     expect([admin, testData, feed]).toHaveLength(3);
   });

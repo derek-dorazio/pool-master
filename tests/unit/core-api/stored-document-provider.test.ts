@@ -165,6 +165,34 @@ describe('StoredDocumentProvider', () => {
     expect(states).toEqual([null, 'COMPLETE', 'INCOMPLETE']);
   });
 
+  describe('a Season\'s week polls (#2165)', () => {
+    const week = (place: number): ProviderPlace => ({ matchType: SlotProviderMatchType.SEASON_PLACE, seasonType: ProviderSeasonType.WHOLE_SEASON, place });
+    const options = { providerLeague: HARBOR_TOUR, providerSeasonId: DOCUMENT_SEASON_ID };
+
+    it('answers each week asked for with its poll as the EVENTS document states it, and a week the document leaves out as not yet published', async () => {
+      const { provider } = providerOver([eventsDocumentWire({ weekPolls: [{ place: week(6), ranks: [{ teamExternalId: 't-1', rank: 1 }, { teamExternalId: 't-2', rank: 2 }] }] })]);
+
+      const polls = await provider.getWeekPolls(Sport.GOLF, [week(6), week(7)], options);
+
+      expect(polls).toEqual([
+        { place: week(6), published: true, ranks: [{ externalId: 't-1', rank: 1 }, { externalId: 't-2', rank: 2 }] },
+        { place: week(7), published: false },
+      ]);
+    });
+
+    it('answers every week as not yet published when the EVENTS document was loaded without polls', async () => {
+      const { provider } = providerOver([eventsDocumentWire()]);
+
+      await expect(provider.getWeekPolls(Sport.GOLF, [week(1)], options)).resolves.toEqual([{ place: week(1), published: false }]);
+    });
+
+    it('fails the read as not loaded when no EVENTS document is loaded, never answering that no poll is published', async () => {
+      const { provider } = providerOver([]);
+
+      await expect(provider.getWeekPolls(Sport.GOLF, [week(1)], options)).rejects.toMatchObject({ name: 'ProviderDocumentNotLoadedError' });
+    });
+  });
+
   it('answers the regular-season games starting in the span asked for, its end excluded', async () => {
     const game = (providerGameId: string, startsAt: string) => ({ providerGameId, startsAt, startsAtPrecision: StartPrecision.DATE_TIME, completed: false, teams: ['t-1', 't-2'] as const });
     const { provider } = providerOver([eventsDocumentWire({ regularSeasonGames: [game('before', '2026-09-20T23:59:59.000Z'), game('first', '2026-09-21T00:00:00.000Z'), game('end', '2026-09-28T00:00:00.000Z')] })]);

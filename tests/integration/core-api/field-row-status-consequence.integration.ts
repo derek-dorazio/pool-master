@@ -60,7 +60,7 @@ async function move(admin: TestUserResult, eventId: string, rowId: string, toSta
 }
 
 describe('a root admin is told what a field row\'s status move will do before making it (#3300)', () => {
-  it('offers each status the row may take with the live contests whose boards show it, and each move answers what was offered', async () => {
+  it('offers each status the row may take with the live contests whose boards show it, and each move answers what was offered, the move back to active being the override\'s removal (#3870)', async () => {
     const season = await seedSeasonOfTwoWeeks();
     const admin = await createTestUser({ displayName: 'Field Row Moves Admin', isRootAdmin: true });
     const rowId = await fieldRowOf(season);
@@ -76,9 +76,12 @@ describe('a root admin is told what a field row\'s status move will do before ma
     expect(withdrawn).toEqual({ sportEventParticipantId: rowId, consequence: fromActive[0] });
     expect((await getPrisma().sportEventParticipant.findUniqueOrThrow({ where: { id: rowId } })).status).toBe(SportEventParticipantStatus.WITHDRAWN);
 
+    // Back to active is the removal of the admin's override (#3510), so it is not offered as a move (#3870).
     const fromWithdrawn = await offered(admin, season.event.id, rowId);
-    const back = expectDefined(fromWithdrawn.find((each) => each.toStatus === SportEventParticipantStatus.ACTIVE));
-    expect(await move(admin, season.event.id, rowId, SportEventParticipantStatus.ACTIVE)).toEqual({ sportEventParticipantId: rowId, consequence: back });
+    expect(fromWithdrawn.map((each) => each.toStatus)).toEqual([SportEventParticipantStatus.ELIMINATED, SportEventParticipantStatus.DISQUALIFIED]);
+    const withdrawal = await getPrisma().adminOverride.findFirstOrThrow({ where: { sportEventParticipantId: rowId, status: 'OPEN' }, select: { id: true } });
+    const removed = await getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${withdrawal.id}/removal`, headers: { authorization: `Bearer ${admin.accessToken}` } });
+    expect(removed.statusCode).toBe(200);
     expect((await getPrisma().sportEventParticipant.findUniqueOrThrow({ where: { id: rowId } })).status).toBe(SportEventParticipantStatus.ACTIVE);
   });
 

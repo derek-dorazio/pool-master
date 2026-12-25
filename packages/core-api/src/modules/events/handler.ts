@@ -379,7 +379,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     ): Promise<PlayerGameStatsResponse> => {
       const { eventId, gameId, participantId } = request.params;
       const { entry, stats } = await services.boxScoreStatEntries.enter({ sportEventId: eventId, gameId, participantId }, request.body.stats, { userId: rootAdminUserId(request), note: request.body.note });
-      return { participantId, gameId, stats, entry: entry === null ? null : toSettledResultEntryDto(entry) };
+      return { participantId, gameId, stats, entry: toSettledResultEntryDto(entry) };
     },
 
     updateGolfRoundScore: async (
@@ -388,7 +388,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       const { eventId, roundNumber, sportEventParticipantId } = request.params;
       const { note, ...patch } = request.body;
       const entry = await golfRoundEntries.enter(eventId, roundNumber, sportEventParticipantId, patch, { userId: rootAdminUserId(request), note });
-      return { ...(await fieldRowResponse(eventId, sportEventParticipantId)), entry: entry === null ? null : toSettledResultEntryDto(entry) };
+      return { ...(await fieldRowResponse(eventId, sportEventParticipantId)), entry: toSettledResultEntryDto(entry) };
     },
 
     enterRaceResult: async (
@@ -397,7 +397,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       const { eventId, roundNumber, sportEventParticipantId } = request.params;
       const { note, status, position } = request.body;
       const entry = await raceResultEntries.enter(eventId, roundNumber, sportEventParticipantId, { status, position }, { userId: rootAdminUserId(request), note });
-      return { ...(await fieldRowResponse(eventId, sportEventParticipantId)), entry: entry === null ? null : toSettledResultEntryDto(entry) };
+      return { ...(await fieldRowResponse(eventId, sportEventParticipantId)), entry: toSettledResultEntryDto(entry) };
     },
 
     getEventBracket: async (request: FastifyRequest<EventParams>): Promise<SportEventBracketResponse> => {
@@ -582,7 +582,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       const { eventId, gameId, sideNumber } = request.params;
       const { periodScores, final, note } = request.body;
       const { matches, entry } = await sideLineEntries.enter(eventId, gameId, sideNumber, { ...(periodScores !== undefined && { periodScores }), ...(final !== undefined && { final }) }, { userId: rootAdminUserId(request), note });
-      return { matches: matches.map(mapSportEventRoundMatchToDto), entry: entry === null ? null : toSettledResultEntryDto(entry) };
+      return { matches: matches.map(mapSportEventRoundMatchToDto), entry: toSettledResultEntryDto(entry) };
     },
 
     getSeasonSlotLockOptions: async (
@@ -640,7 +640,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     ): Promise<EnterGameStatusResponse> => {
       const { eventId, gameId } = request.params;
       const { matches, entry } = await gameStatusEntries.enter(eventId, gameId, request.body.status, { userId: rootAdminUserId(request), note: request.body.note });
-      return { matches: matches.map(mapSportEventRoundMatchToDto), entry: entry === null ? null : toGameCancelledEntryDto(entry) };
+      return { matches: matches.map(mapSportEventRoundMatchToDto), entry: toGameCancelledEntryDto(entry) };
     },
 
     getEventRoundCallOff: async (

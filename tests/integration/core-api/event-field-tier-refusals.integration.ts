@@ -58,7 +58,7 @@ describe('a root admin\'s field saves refused (#2683)', () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const { event, entryId } = await draftGolfEvent(admin);
     const before = await fieldAndTiers(event.id);
-    const patch = (participants: unknown[]) => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}/participants`, headers: admin.headers, payload: { participants, note: null } });
+    const patch = (participants: unknown[]) => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}/participants`, headers: admin.headers, payload: { participants, note: 'The tour posted it.' } });
 
     expect(errorOf(await patch([{ sportEventParticipantId: randomUUID(), ranking: 3 }]))).toEqual([404, 'EVENT_PARTICIPANT_NOT_FOUND']);
     expect(errorOf(await patch([{ sportEventParticipantId: entryId, tierKey: 'Z' }]))).toEqual([422, 'UNKNOWN_TIER_KEY']);
@@ -97,7 +97,7 @@ describe('a root admin\'s tier saves refused (#2683)', () => {
   it('saves new tiers that drop the tier a golfer was placed in by hand, refusing nothing: the golfer is placed with the field in the tiers kept (#3287)', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const { event, entryId, slotRoute } = await draftGolfEvent(admin);
-    const placed = await getApp().inject({ method: 'PUT', url: slotRoute('tiers/assignments'), headers: admin.headers, payload: { note: null, assignments: [{ sportEventParticipantId: entryId, tierKey: 'B', tierOrderIndex: 0 }] } });
+    const placed = await getApp().inject({ method: 'PUT', url: slotRoute('tiers/assignments'), headers: admin.headers, payload: { note: 'The tour posted it.', assignments: [{ sportEventParticipantId: entryId, tierKey: 'B', tierOrderIndex: 0 }] } });
     expect([placed.statusCode, placed.statusCode === 200 ? '' : placed.body]).toEqual([200, '']);
 
     const saved = await getApp().inject({ method: 'PUT', url: slotRoute('tiers'), headers: admin.headers, payload: { tiers: [{ tierKey: 'A', tierNumber: 1 }] } });

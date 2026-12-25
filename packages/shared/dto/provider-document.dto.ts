@@ -36,6 +36,7 @@ import {
   SportEventParticipantStatus,
   SportStat,
   StartPrecision,
+  samePlace,
   type ProviderPlace,
   type ProviderSession,
   type ProviderSlotPlay,
@@ -326,6 +327,15 @@ function shapeVersionOf<Kind extends ProviderSyncKind>(kind: Kind) {
   return z.literal(PROVIDER_DOCUMENT_SHAPE_VERSIONS[kind]).describe('The version of this kind\'s shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.');
 }
 
+const DocumentWeekPollSchema = z.object({
+  place: ProviderPlaceSchema.describe('The week the poll is for, by the place the document\'s games name it by.'),
+  ranks: z.array(z.object({
+    teamExternalId: ProviderIdSchema.describe('The provider\'s own id for the team, as the document\'s games name it.'),
+    rank: z.number().int().min(1).describe('Its rank in the poll, 1 the best; teams tied share a rank.'),
+  })).min(1).describe('The poll\'s ranked teams. Ranks past the league\'s poll size (ProviderLeague.pollRankCount) are not stored.')
+    .refine((ranks) => new Set(ranks.map((rank) => rank.teamExternalId)).size === ranks.length, { error: 'A poll ranks a team once.' }),
+}).describe('One week\'s poll as the provider published it before that week\'s games (#2165).');
+
 const EventsProviderDocumentShape = z.object({
   kind: z.literal(ProviderSyncKind.EVENTS),
   shapeVersion: shapeVersionOf(ProviderSyncKind.EVENTS),
@@ -338,6 +348,13 @@ const EventsProviderDocumentShape = z.object({
   regularSeasonGames: z.array(ProviderRegularSeasonGameSchema).optional().describe(
     'The Season\'s regular-season games, for a league whose slots are placed by calendar week. Left out, none is read.',
   ),
+  weekPolls: z.array(DocumentWeekPollSchema).optional()
+    .refine((polls) => polls === undefined || polls.every((poll, index) => polls.findIndex((other) => samePlace(other.place, poll.place)) === index), { error: 'A week has one poll.' })
+    .describe(
+      'Each week\'s poll as the provider published it before that week\'s games (#2165), for a league whose provider league\'s poll ranks teams (ProviderLeague.pollRankCount): '
+      + 'a week\'s ranked contests pick from the games of its ranked teams. A week left out has no poll published yet; left out altogether, no week has one. '
+      + 'A week\'s poll is stored once, by the first sync that finds every team in it mapped, and a later document cannot change it.',
+    ),
   scheduleState: z.enum(SeasonScheduleState).optional().describe(
     'Whether `events` is the Season\'s whole schedule (#2644): COMPLETE when no event will be added, INCOMPLETE while more are to be announced. A cup over every slot of the Season crowns only once it is COMPLETE. Left out, the document does not say, and a root admin may state it.',
   ),

@@ -75,6 +75,7 @@ import type {
   EventSlotStartTiming,
 } from '@poolmaster/shared/db';
 import type {
+  SeasonPoolSet,
   TierSetTemplateListing,
   AutoReleaseCheck,
   BackgroundJobRequest,
@@ -2120,6 +2121,44 @@ export class PrismaSportEventSlotParticipantValuationRepository implements Sport
       orderBy: [{ tier: { tierNumber: 'asc' } }, { tierOrderIndex: 'asc' }],
     });
     return rows.map(toValuation);
+  }
+
+  async findSeasonPoolSets(sportEventSlotIds: readonly string[]): Promise<Map<string, SeasonPoolSet>> {
+    if (sportEventSlotIds.length === 0) return new Map();
+    const slotIds = [...sportEventSlotIds];
+    const inSets = { sportEventSlotId: { in: slotIds }, setKind: TierSetKind.FIELD };
+    const valuationSelect = { sportEventSlotId: true, sportEventSlotTierId: true, price: true } as const;
+    // Each slot's Season's teams, each with its field rows' team-set valuations in the slots asked
+    // for, and the slot's own valued rows by team: one joined statement. A team with no valued row
+    // in a slot is answered there as holding neither.
+    const slots = await this.prisma.sportEventSlot.findMany({
+      where: { id: { in: slotIds } },
+      select: {
+        id: true,
+        valuations: { where: { setKind: TierSetKind.FIELD }, select: { ...valuationSelect, sportEventParticipant: { select: { participantId: true } } } },
+        sportEvent: { select: { sportLeagueSeason: { select: { teams: { select: {
+          participantId: true,
+          team: { select: { sportEventParticipants: {
+            where: { valuations: { some: inSets } },
+            select: { valuations: { where: inSets, select: valuationSelect } },
+          } } },
+        } } } } } },
+      },
+      relationLoadStrategy: 'join',
+    });
+    type Value = { sportEventSlotTierId: string | null; price: unknown };
+    const valueOf = (participantId: string, values: readonly Value[]) => ({
+      participantId,
+      tiered: values.some((valuation) => valuation.sportEventSlotTierId !== null),
+      priced: values.some((valuation) => valuation.price !== null),
+    });
+    return new Map(slots.map((slot) => [slot.id, {
+      seasonTeams: slot.sportEvent.sportLeagueSeason.teams.map((team) => valueOf(
+        team.participantId,
+        team.team.sportEventParticipants.flatMap((row) => row.valuations).filter((valuation) => valuation.sportEventSlotId === slot.id),
+      )),
+      rows: slot.valuations.map((valuation) => valueOf(valuation.sportEventParticipant.participantId, [valuation])),
+    }]));
   }
 
   async findTierKeysAndPrices(valuationIds: readonly string[]): Promise<ValuationTierKeyAndPrice[]> {

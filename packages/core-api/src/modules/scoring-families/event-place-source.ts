@@ -8,8 +8,8 @@
  * Fed by scoring family, exhaustively over `ScoringFamily`, so a family added to the enum must say
  * where its event places come from: a stroke play feed states each golfer's place on its leaderboard
  * (#2352, ties and playoffs included), while a race's places follow its finish positions and a
- * bracket's from its results (`RaceResultService`, `MatchResultService`). A test event's places are
- * always worked out, from the admin's own results (#246). This is a rule about where our columns'
+ * bracket's from its results (`RaceResultService`, `MatchResultService`). A test event loaded as documents is
+ * no different (#3870): its documents state what the family's feed states. This is a rule about where our columns'
  * values come from, never about a sport or a league.
  *
  * Kept apart from the family modules, as `golf-round-scores.ts` is: the stroke play results service
@@ -24,7 +24,7 @@ const FEED_STATES_PLACE: Readonly<Record<ScoringFamily, boolean>> = {
   [ScoringFamily.HEAD_TO_HEAD]: false,
 };
 
-/** Whether the event's place is fed: an event a feed syncs, of a scoring family whose feed states its places. */
-export function eventPlaceIsFed(event: Pick<ScoringFamilyEvent, 'scoringFamily'>, { isTestEvent }: { isTestEvent: boolean }): boolean {
-  return !isTestEvent && FEED_STATES_PLACE[event.scoringFamily];
+/** Whether the event's place is fed: an event of a scoring family whose feed states its places. */
+export function eventPlaceIsFed(event: Pick<ScoringFamilyEvent, 'scoringFamily'>): boolean {
+  return FEED_STATES_PLACE[event.scoringFamily];
 }

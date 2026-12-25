@@ -12,7 +12,6 @@ import {
   type FactSource,
   type SportEvent,
   type StandingAdminOverride,
-  ProviderSyncKind,
 } from '@poolmaster/shared/domain';
 import type { FieldStanding } from '@poolmaster/shared/db';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
@@ -37,9 +36,9 @@ function fedStanding(place: Pick<FieldStanding, 'position' | 'displayPosition'> 
 }
 
 /** The entry over an event of a scoring family, a test event or not, with Ana's standing or none, and the place override that stands on it, if any. */
-interface EntrySetup { family?: ScoringFamily; isTest?: boolean; standing?: FieldStanding | null; standingOverride?: StandingAdminOverride | null; onField?: boolean }
+interface EntrySetup { family?: ScoringFamily; standing?: FieldStanding | null; standingOverride?: StandingAdminOverride | null; onField?: boolean }
 
-function entry({ family = ScoringFamily.STROKE_PLAY, isTest = false, standing = fedStanding(), standingOverride = null, onField = true }: EntrySetup = {}) {
+function entry({ family = ScoringFamily.STROKE_PLAY, standing = fedStanding(), standingOverride = null, onField = true }: EntrySetup = {}) {
   const standings: FieldStanding[] = standing === null ? [] : [standing];
   const writePlace = jest.fn(async (_eventId: string, rowId: string, place: FieldRowPlace | null, _source: FactSource, _at: Date) => {
     const before = standings.find((each) => each.sportEventParticipantId === rowId);
@@ -59,7 +58,7 @@ function entry({ family = ScoringFamily.STROKE_PLAY, isTest = false, standing = 
   };
   const event = { id: EVENT_ID, sport: Sport.GOLF, scoringFamily: family } as SportEvent;
   const placeEntry = new FieldRowPlaceEntry({
-    sportEvents: { findById: async (id) => (id === EVENT_ID ? event : null), findHandEntryState: async (id: string) => (id === EVENT_ID ? { testEvent: isTest, fedKinds: isTest ? [] : [ProviderSyncKind.SCORES] } : null) },
+    sportEvents: { findById: async (id) => (id === EVENT_ID ? event : null) },
     field: { findById: async (id) => (id === ROW_ID && onField ? { id: ROW_ID, sportEventId: EVENT_ID } as Awaited<ReturnType<ConstructorParameters<typeof FieldRowPlaceEntry>[0]['field']['findById']>> : null) },
     fieldGames: { findStandingsOfRows: async (ids) => { steps.push('read standing'); return standings.filter((each) => ids.includes(each.sportEventParticipantId)); } },
     places: { writePlace },
@@ -71,13 +70,13 @@ function entry({ family = ScoringFamily.STROKE_PLAY, isTest = false, standing = 
 }
 
 describe('eventPlaceIsFed', () => {
-  it('answers fed only for a stroke play event a feed syncs: a race\'s and a bracket\'s places are worked out from results, and so is every test event\'s', () => {
-    const answers = Object.values(ScoringFamily).map((scoringFamily) => [scoringFamily, eventPlaceIsFed({ scoringFamily }, { isTestEvent: false }), eventPlaceIsFed({ scoringFamily }, { isTestEvent: true })]);
+  it('answers fed only for a stroke play event: a race\'s and a bracket\'s places are worked out from results, on a test event as on any', () => {
+    const answers = Object.values(ScoringFamily).map((scoringFamily) => [scoringFamily, eventPlaceIsFed({ scoringFamily })]);
 
     expect(answers).toEqual([
-      [ScoringFamily.STROKE_PLAY, true, false],
-      [ScoringFamily.FINISH_POSITION, false, false],
-      [ScoringFamily.HEAD_TO_HEAD, false, false],
+      [ScoringFamily.STROKE_PLAY, true],
+      [ScoringFamily.FINISH_POSITION, false],
+      [ScoringFamily.HEAD_TO_HEAD, false],
     ]);
   });
 });
@@ -109,12 +108,8 @@ describe('FieldRowPlaceEntry', () => {
     expect(steps).toEqual([`lock SPORT_EVENT ${EVENT_ID}`, 'read standing']);
   });
 
-  it.each([
-    [ScoringFamily.FINISH_POSITION, false],
-    [ScoringFamily.HEAD_TO_HEAD, false],
-    [ScoringFamily.STROKE_PLAY, true],
-  ])('refuses 422 EVENT_PLACE_WORKED_OUT where the event\'s place is worked out (%s, test event %s), writing nothing and taking no lock', async (family, isTest) => {
-    const { placeEntry, writePlace, opened, steps } = entry({ family, isTest });
+  it.each([ScoringFamily.FINISH_POSITION, ScoringFamily.HEAD_TO_HEAD])('refuses 422 EVENT_PLACE_WORKED_OUT where the event\'s place is worked out (%s), writing nothing and taking no lock', async (family) => {
+    const { placeEntry, writePlace, opened, steps } = entry({ family });
 
     await expect(placeEntry.enter(EVENT_ID, ROW_ID, { position: 1, tied: false }, ADMIN)).rejects.toMatchObject({ code: 'EVENT_PLACE_WORKED_OUT', statusCode: 422 });
     expect([writePlace.mock.calls, opened, steps]).toEqual([[], [], []]);
@@ -154,7 +149,6 @@ describe('FieldRowPlaceEntry', () => {
 
     await expect(entry({ standingOverride: correction }).placeEntry.offer(EVENT_ID, ROW_ID)).resolves.toEqual({ place: { position: 3, displayPosition: 'T3' }, enterable: true, adminOverrideId: 'standing-correction' });
     await expect(entry({ family: ScoringFamily.FINISH_POSITION }).placeEntry.offer(EVENT_ID, ROW_ID)).resolves.toEqual({ place: { position: 3, displayPosition: 'T3' }, enterable: false, adminOverrideId: null });
-    await expect(entry({ isTest: true }).placeEntry.offer(EVENT_ID, ROW_ID)).resolves.toMatchObject({ enterable: false });
     await expect(entry({ standing: null }).placeEntry.offer(EVENT_ID, ROW_ID)).resolves.toEqual({ place: null, enterable: false, adminOverrideId: null });
   });
 });

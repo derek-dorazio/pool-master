@@ -1,6 +1,7 @@
 /**
  * A synced golf tournament's roster contests (test code): the PGA TOUR from the fake vendor, a
- * league of members, a tiered, a budget and a random-draw contest from the league's setups on one
+ * league of members, a tiered roster whose every golfer counts, a budget roster and a random draw
+ * that count an entry's best scores only (six picked, four count; three dealt, two count) on one
  * tournament, rosters picked, the tournament brought forward and played through the sync, and the
  * contests settled. The vendor dates a tournament by day only, so the run cannot schedule one a few
  * minutes ahead: it is scheduled for tomorrow, picked, then moved to today by the vendor, as a real
@@ -20,8 +21,14 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const PICKING_ROOM_MS = 20 * 60 * 1000;
 /** The stat correction window the reference data gives every provider league. */
 const GOLF_STAT_CORRECTION_HOURS = 48;
+/** Every golfer's score counts: the tiered roster. */
 const TIERED = 'golf-tiered-pick-6-all-count';
-const BUDGET = 'golf-budget-pick-6-all-count';
+/** The league's default budget roster: six golfers, the best four scores count. */
+const BUDGET = 'golf-budget-pick-6-best-4';
+/** The draw deals three golfers, the best two scores count. */
+const DRAW = 'golf-random-draw-3-best-2';
+/** How many of an entry's golfers count, by setup, where fewer count than are picked. */
+const COUNTED: ReadonlyMap<string, number> = new Map([[BUDGET, 4], [DRAW, 2]]);
 
 let run: SeasonRun | undefined;
 
@@ -79,7 +86,7 @@ test('a synced golf tournament\'s roster contests are set up in two leagues, pic
       picked.push(contest);
     }
     // A random draw: every member enters, and the commissioner's draw deals their rosters.
-    const drawn = await contestFromSetup(commissioner, leagueId, league.id, 'golf-random-draw-1', [event.id], `${castLeague.name} random draw`);
+    const drawn = await contestFromSetup(commissioner, leagueId, league.id, DRAW, [event.id], `${castLeague.name} random draw`);
     for (const member of members) await enter(member, drawn.id);
     await must(runContestDraw({ client: commissioner, path: { contestId: drawn.id } }), 'Run the draw');
     plays.push({ castLeague, tiered: picked[0], budget: picked[1], drawn });
@@ -108,6 +115,21 @@ test('a synced golf tournament\'s roster contests are set up in two leagues, pic
     const drawWinners = winners(drawn.id) ?? [];
     expect(drawWinners.length).toBeGreaterThan(0);
     for (const winner of drawWinners) expect(castLeague.members.map((member) => member.key)).toContain(winner);
+
+    // Where fewer golfers count than an entry holds, its best scores count and the rest are
+    // dropped: the total is the counted golfers' scores, none of them worse than a dropped one.
+    for (const [contest, templateKey] of [[budget, BUDGET], [drawn, DRAW]] as const) {
+      const { entries } = await board(castLeague, contest.id);
+      expect(entries.length).toBeGreaterThan(0);
+      for (const entry of entries) {
+        const toPar = (dropped: boolean) => entry.picks.filter((pick) => pick.isDropped === dropped).map((pick) => scoreOfText(pick.golf?.scoreToParText) ?? Number.NaN);
+        const [counted, dropped] = [toPar(false), toPar(true)];
+        expect([counted.length, counted.length + dropped.length]).toEqual([COUNTED.get(templateKey), entry.picks.length]);
+        expect(dropped.length).toBeGreaterThan(0);
+        expect(scoreOfText(entry.totalScoreText)).toBe(counted.reduce((sum, score) => sum + score, 0));
+        expect(Math.max(...counted)).toBeLessThanOrEqual(Math.min(...dropped));
+      }
+    }
 
     // The leaderboard reads the tournament as the vendor sent it: the golfers who are out by how
     // they went out, the two level golfers sharing 2nd, and a WORST roster's out golfers charged

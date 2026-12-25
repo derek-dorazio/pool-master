@@ -31,6 +31,10 @@ export const COVERED: readonly CoveredSetup[] = [
   { league: 'epl', contestType: 'PICK_EM', row: 'soccer.season.ts' },
   { league: 'world-cup', contestType: 'PICK_EM', row: 'world-cup-set.season.ts' },
   { league: 'world-cup', contestType: 'RANDOM_DRAW', row: 'world-cup-set.season.ts' },
+  { league: 'world-cup', contestType: 'TIERED', row: 'world-cup-set.season.ts' },
+  { league: 'world-cup', contestType: 'BUDGET_PICK', row: 'world-cup-set.season.ts' },
+  { league: 'world-cup', contestType: 'BRACKET', row: 'playoff-pools-world-cup.season.ts' },
+  { league: 'world-cup', contestType: 'SURVIVOR', row: 'playoff-pools-world-cup.season.ts' },
   { league: 'epl', contestType: 'SURVIVOR', row: 'soccer.season.ts' },
   { league: 'ncaamf', contestType: 'PICK_EM', row: 'college-football.season.ts' },
   { league: 'ncaamf', contestType: 'BRACKET', row: 'cfp-playoff.season.ts' },
@@ -93,7 +97,6 @@ export interface PendingSetup {
  * offered, so the list only shrinks.
  */
 export const PENDING: readonly PendingSetup[] = [
-  // The World Cup's knockout contests, on its seated knockout event, come with the rest of its
-  // group stage split (#2971); its matchday pick'em and knockout sweepstake are played.
-  ...(['SURVIVOR', 'BRACKET', 'TIERED', 'BUDGET_PICK', 'CLUTCH_CARD'] as const).map((contestType) => ({ league: 'world-cup', contestType, ticket: 2971 })),
+  // The World Cup's Clutch Card comes with a soccer roster read and box scores (#3878).
+  { league: 'world-cup', contestType: 'CLUTCH_CARD', ticket: 3878 },
 ];

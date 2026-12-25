@@ -1,0 +1,55 @@
+{
+  "data": [
+    {
+      "team": {
+        "id": 64,
+        "conference": "Big Ten",
+        "city": "Bloomington",
+        "name": "Hoosiers",
+        "full_name": "Indiana Hoosiers",
+        "abbreviation": "IND"
+      },
+      "season": 2025,
+      "week": 6,
+      "rank": 1,
+      "first_place_votes": 40,
+      "points": 1500,
+      "trend": null,
+      "record": "5-0"
+    },
+    {
+      "team": {
+        "id": 101,
+        "conference": "Big Ten",
+        "city": "Columbus",
+        "name": "Buckeyes",
+        "full_name": "Ohio State Buckeyes",
+        "abbreviation": "OSU"
+      },
+      "season": 2025,
+      "week": 6,
+      "rank": 2,
+      "first_place_votes": null,
+      "points": 1400,
+      "trend": null,
+      "record": "5-0"
+    },
+    {
+      "team": {
+        "id": 106,
+        "conference": "Big Ten",
+        "city": "Eugene",
+        "name": "Ducks",
+        "full_name": "Oregon Ducks",
+        "abbreviation": "ORE"
+      },
+      "season": 2025,
+      "week": 6,
+      "rank": 3,
+      "first_place_votes": null,
+      "points": 1300,
+      "trend": null,
+      "record": "5-0"
+    }
+  ]
+}
