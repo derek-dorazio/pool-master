@@ -6,7 +6,8 @@
     "name": "NCAA Men's Football test data",
     "quietAfterMinutes": 110,
     "typicalGameMinutes": 210,
-    "statCorrectionHours": 48
+    "statCorrectionHours": 48,
+    "pollRankCount": 25
   },
   "documents": [
     {

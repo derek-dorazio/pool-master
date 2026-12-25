@@ -44,6 +44,7 @@ function toProviderLeague(row: ProviderLeagueRow): ProviderLeagueSettings {
     loadExpectations: row.syncExpectations,
     isEnabled: row.isEnabled,
     listsPlayers: row.listsPlayers,
+    pollRankCount: row.pollRankCount,
   };
 }
 

@@ -29,6 +29,7 @@ const league: ProviderLeagueRow = {
   statCorrectionHours: 120,
   loadExpectations: [],
   isEnabled: false,
+  pollRankCount: null,
 };
 
 function renderDialog() {

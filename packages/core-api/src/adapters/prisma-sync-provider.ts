@@ -56,6 +56,7 @@ export const PROVIDER_LEAGUE_WITH_PROVIDER_SELECT = {
   statCorrectionHours: true,
   isEnabled: true,
   listsPlayers: true,
+  pollRankCount: true,
   provider: {
     select: {
       id: true, code: true, name: true, syncStart: true, baseUrl: true, requestsPerMinute: true, webhookPollMinutes: true,

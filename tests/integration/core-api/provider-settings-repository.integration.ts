@@ -71,10 +71,10 @@ describe('PrismaProviderSettingsRepository', () => {
     }
   });
 
-  it('createLeague adds an enabled league that sends no webhook events to the provider, answers CODE_TAKEN for a code the provider already has, and adds none then', async () => {
+  it('createLeague adds an enabled league that sends no webhook events to the provider, with the weekly poll size it is given, answers CODE_TAKEN for a code the provider already has, and adds none then', async () => {
     const provider = await getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.POOLMASTER } });
     const code = `repo-${randomUUID().slice(0, 12)}`;
-    const league = { code, name: 'Repository League', sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 };
+    const league = { code, name: 'Repository League', sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120, pollRankCount: 25 };
 
     try {
       const added = await repository().createLeague(provider.id, league);

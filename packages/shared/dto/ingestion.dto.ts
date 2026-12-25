@@ -66,6 +66,7 @@ export const ProviderLeagueDtoSchema = z.object({
   statCorrectionHours: StatCorrectionHoursSchema.describe('How long after a contest that picks players settles its Games\' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT.'),
   loadExpectations: z.array(ProviderLoadExpectationDtoSchema).describe('The expected gap between the league\'s loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue.'),
   isEnabled: z.boolean().describe('Whether the provider\'s adapter reads the league. Read for each sync, so a change takes effect at the next one.'),
+  pollRankCount: z.number().int().min(1).nullable().describe('How many teams the league\'s weekly poll ranks (the AP Top 25: 25), null for a league that sends no poll (#2165). A ranked pick\'em is offered only on a league whose selected provider league has one, and ranks at most this many teams.'),
 }).describe('One of a provider\'s own leagues (#1997).');
 export type ProviderLeagueDto = z.infer<typeof ProviderLeagueDtoSchema>;
 
@@ -146,6 +147,7 @@ const CreateProviderLeagueRequestSchema = z.object({
   quietAfterMinutes: LeagueMinutesSchema,
   typicalGameMinutes: LeagueMinutesSchema,
   statCorrectionHours: StatCorrectionHoursSchema,
+  pollRankCount: z.number().int().min(1).max(100).optional().describe('How many teams the league\'s weekly poll ranks, for a league whose documents state weekly polls (#2165): the real league\'s own count (college football\'s AP Top 25: 25). Left out: the league sends no poll. Set once, when the league is added.'),
 }).describe('A league to add to a provider whose reads return loaded documents (#3282). It starts enabled, with no webhook events.');
 export type CreateProviderLeagueRequest = z.infer<typeof CreateProviderLeagueRequestSchema>;
 

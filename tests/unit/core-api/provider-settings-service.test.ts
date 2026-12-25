@@ -36,7 +36,7 @@ function rowsRepository(initial: ProviderSettings[]): ProviderSettingsRepository
       const row = rows.find((each) => each.id === providerId);
       if (row === undefined) return Promise.reject(new Error('The service reads the provider before it adds a league'));
       if (row.leagues.some((each) => each.code === league.code)) return Promise.resolve('CODE_TAKEN' as const);
-      const saved: ProviderLeagueSettings = { ...league, id: `league-${league.code}`, providerId, webhookEventSet: ProviderWebhookEventSet.NONE, loadExpectations: [], isEnabled: true, listsPlayers: true };
+      const saved: ProviderLeagueSettings = { ...league, id: `league-${league.code}`, providerId, webhookEventSet: ProviderWebhookEventSet.NONE, loadExpectations: [], isEnabled: true, listsPlayers: true, pollRankCount: league.pollRankCount ?? null };
       rows = rows.map((each) => (each.id === providerId ? { ...each, leagues: [...each.leagues, saved] } : each));
       return Promise.resolve(saved);
     },

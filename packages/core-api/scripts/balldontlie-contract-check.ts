@@ -144,6 +144,7 @@ function providerLeagueOf(league: { code: string; sport: Sport; name: string }):
       isEnabled: true,
       // The adapter reads the endpoints, never this column: the check asks every league for its roster alike.
       listsPlayers: true,
+      pollRankCount: null,
     },
   };
 }

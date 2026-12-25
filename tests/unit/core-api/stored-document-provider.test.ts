@@ -38,6 +38,7 @@ const LEAGUE: ProviderLeagueRow = {
   code: DOCUMENT_LEAGUE_CODE,
   name: 'Harbor Tour',
   sport: Sport.GOLF,
+  pollRankCount: null,
   webhookEventSet: ProviderWebhookEventSet.NONE,
   quietAfterMinutes: 90,
   typicalGameMinutes: 150,

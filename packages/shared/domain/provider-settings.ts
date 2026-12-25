@@ -57,6 +57,8 @@ export interface ProviderLeagueSettings {
    * league of a provider whose documents are loaded, which takes ROSTER documents.
    */
   listsPlayers: boolean;
+  /** How many teams the league's weekly poll ranks (the AP Top 25: 25); null for a league that sends no poll (#2165). */
+  pollRankCount: number | null;
 }
 
 /** One data provider, with its leagues by code. */
@@ -142,7 +144,7 @@ export type ProviderSettingsEdit = Partial<Pick<ProviderSettings, 'webhooksEnabl
 
 /** What a root admin may change on one of a provider's leagues. */
 /** A league a root admin adds to a provider whose leagues are not its feed's (#3282). */
-export type ProviderLeagueSettingsCreate = Pick<ProviderLeagueSettings, 'code' | 'name' | 'sport' | 'quietAfterMinutes' | 'typicalGameMinutes' | 'statCorrectionHours'>;
+export type ProviderLeagueSettingsCreate = Pick<ProviderLeagueSettings, 'code' | 'name' | 'sport' | 'quietAfterMinutes' | 'typicalGameMinutes' | 'statCorrectionHours'> & Partial<Pick<ProviderLeagueSettings, 'pollRankCount'>>;
 
 /** `loadExpectations`, when given, replaces the league's expectations as one set. */
 export type ProviderLeagueSettingsUpdate = Partial<Pick<ProviderLeagueSettings, 'quietAfterMinutes' | 'typicalGameMinutes' | 'statCorrectionHours' | 'loadExpectations' | 'isEnabled'>>;

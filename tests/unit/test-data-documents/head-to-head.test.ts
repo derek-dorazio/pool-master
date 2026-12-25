@@ -147,3 +147,18 @@ describe('a head-to-head final whose source publishes its day and no time', () =
     expect(final.filter(({ document }) => !zProviderDocument.safeParse(document).success)).toEqual([]);
   });
 });
+
+describe('a head-to-head Season with a week\'s poll', () => {
+  const ranked = headToHeadDocuments({ ...season, weekPolls: [{ slotKey: 'SEMIFINAL', ranks: [{ teamExternalId: 't-3', rank: 1 }, { teamExternalId: 't-1', rank: 2 }] }] });
+  const events = ranked.at(0)?.document;
+
+  it('states the poll in the EVENTS document, its week named by the slot key its games are placed by, and writes a valid document (#2165)', () => {
+    if (events?.kind !== 'EVENTS') throw new Error('The first document is not the EVENTS document');
+    expect(events.weekPolls).toEqual([{ place: { matchType: 'PROVIDER_CODE', code: 'SEMIFINAL' }, ranks: [{ teamExternalId: 't-3', rank: 1 }, { teamExternalId: 't-1', rank: 2 }] }]);
+    expect(zProviderDocument.safeParse(events).success).toBe(true);
+  });
+
+  it('states no poll for a Season that names none', () => {
+    expect(documentOf(0, 'EVENTS').weekPolls).toBeUndefined();
+  });
+});

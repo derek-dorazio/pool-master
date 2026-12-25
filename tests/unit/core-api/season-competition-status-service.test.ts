@@ -23,8 +23,8 @@ const decidedFinal = (winner: string, seasonSlotId = 'final') => ({
   matches: [{ sides: [{ outcome: MatchSideOutcome.WON, participantId: winner }, { outcome: MatchSideOutcome.LOST, participantId: 'runner-up' }] }],
 });
 
-/** A competition as the store holds it; its phase is read with it from the store's phases and the phase's other competitions. */
-type StoredCompetition = Omit<SeasonCompetitionStatusState, 'phase'>;
+/** A competition as the store holds it; its phase is read under its lock from the store's phases and the phase's competitions. */
+type StoredCompetition = SeasonCompetitionStatusState;
 
 function competition(overrides: Partial<StoredCompetition> = {}): StoredCompetition {
   return {
@@ -39,15 +39,19 @@ function store(competitions: StoredCompetition[], phases: SeasonPhaseStatusState
   const phaseMoves: Array<{ id: string; to: SeasonCompetitionStatus }> = [];
   const movedElsewhere = new Set<string>();
   const repo: SeasonCompetitionStatusRepository = {
+    // A copy, as a read is: the store's later writes do not change what the refresh read.
     findCompetition: async (id) => {
       const row = competitions.find((each) => each.seasonCompetitionId === id);
-      if (row === undefined) return null;
-      // Its phase in the same read, with its other played competitions, as the adapter gives it.
-      const phase = phases.find((each) => each.seasonPhaseId === row.seasonPhaseId)
-        ?? { seasonPhaseId: row.seasonPhaseId, sportLeagueId: row.sportLeagueId, sportLeagueSeasonId: 'season-1', status: SeasonCompetitionStatus.SCHEDULED };
-      const others = competitions.filter((each) => each.seasonPhaseId === row.seasonPhaseId && each.seasonCompetitionId !== id && each.realSlotStatuses.length > 0);
-      return { ...row, phase: { seasonPhaseId: phase.seasonPhaseId, sportLeagueId: phase.sportLeagueId, sportLeagueSeasonId: phase.sportLeagueSeasonId, status: phase.status, otherPlayedCompetitionStatuses: others.map((each) => each.status) } };
+      return row === undefined ? null : structuredClone(row);
     },
+    // The phase as it stands, with its played competitions' statuses (this one's move included), as the adapter reads it under the lock.
+    lockCompetitions: async () => undefined,
+    lockPhases: async (ids) => ids.map((id) => {
+      const phase = phases.find((each) => each.seasonPhaseId === id)
+        ?? { seasonPhaseId: id, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', status: SeasonCompetitionStatus.SCHEDULED };
+      const played = competitions.filter((each) => each.seasonPhaseId === id && each.realSlotStatuses.length > 0);
+      return { seasonPhaseId: phase.seasonPhaseId, sportLeagueId: phase.sportLeagueId, sportLeagueSeasonId: phase.sportLeagueSeasonId, status: phase.status, playedCompetitionStatuses: played.map((each) => each.status) };
+    }),
     findCompetitionIdsOfEventFinals: async (sportEventIds) => competitions.filter((each) => each.finalSlots.some((slot) => slot.sportEventId !== null && sportEventIds.includes(slot.sportEventId))).map((each) => each.seasonCompetitionId),
     // Guarded by the move's statuses and the champion it was read with, as the adapter is.
     moveCompetitionStatus: async (id, move) => {
@@ -101,7 +105,7 @@ describe('SeasonCompetitionStatusService.refreshCompetition', () => {
     expect(phaseMoves).toEqual([{ id: 'postseason', to: SeasonCompetitionStatus.IN_PROGRESS }]);
   });
 
-  it('moves the phase from the phase read with the competition, counting its other played competitions: COMPLETED only once every played one is, with nothing to follow (#2666, #3830)', async () => {
+  it('moves the phase from the phase read under its lock, counting its played competitions: COMPLETED only once every played one is, with nothing to follow (#2666, #3830)', async () => {
     const postseason: SeasonPhaseStatusState = { seasonPhaseId: 'postseason', sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', status: SeasonCompetitionStatus.IN_PROGRESS, playedCompetitionStatuses: [] };
     const completing = { status: SeasonCompetitionStatus.IN_PROGRESS, realSlotStatuses: [SeasonSlotStatus.COMPLETED] };
     const otherOpen = service([competition(completing), competition({ seasonCompetitionId: 'consolation', status: SeasonCompetitionStatus.IN_PROGRESS })], [{ ...postseason }]);
