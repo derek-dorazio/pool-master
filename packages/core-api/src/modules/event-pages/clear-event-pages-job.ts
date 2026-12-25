@@ -10,7 +10,8 @@
  * The job is written with the change's unit of work, so a change that commits always has its clear,
  * and its one dedupe key holds one job waiting at most, so a sync that changes 300 events queues
  * one. It runs as a fetch with no unit of work open (the call leaves the process) and awaits the
- * CDN's answer: a refused or lost clear throws, and the runner tries it again. A clear run twice
+ * CDN's answer to both of its rounds, the second once every API task's own page copy has run out
+ * (audit E1): a refused or lost clear throws, and the runner tries it again. A clear run twice
  * clears the pages twice and changes nothing else.
  */
 
