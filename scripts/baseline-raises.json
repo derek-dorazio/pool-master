@@ -3278,18 +3278,6 @@
     },
     {
       "file": "scripts/retired-names.json",
-      "key": "TestDataFactSource",
-      "now": 5,
-      "reason": "retired by #3290: the test-event routes' temporary fact source, added by #3281 on the architecture ruling of 2026-12-15"
-    },
-    {
-      "file": "scripts/retired-names.json",
-      "key": "testDataSourceOf",
-      "now": 3,
-      "reason": "retired by #3290: the one maker of TestDataFactSource"
-    },
-    {
-      "file": "scripts/retired-names.json",
       "key": "isLineupComplete",
       "now": 0,
       "reason": "retired by #3162"
@@ -3575,6 +3563,24 @@
       "key": "EVENT_FIELD_CACHE_TTL_MS",
       "now": 0,
       "reason": "retired by #3688"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "handEntryNeedsNote",
+      "now": 0,
+      "reason": "retired by #3870"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "takesHandTestData",
+      "now": 0,
+      "reason": "retired by #3870"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "GAME_KICKOFF_TEST_EVENT",
+      "now": 0,
+      "reason": "retired by #3870"
     }
   ]
 }

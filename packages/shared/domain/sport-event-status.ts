@@ -1,5 +1,5 @@
 import { type ProviderSyncKind, SeasonSlotStatus, SportEventStatus, StartPrecision } from '@poolmaster/contract';
-import { SLOT_START_SYNC_KINDS, takesHandTestData } from './hand-entry';
+import { SLOT_START_SYNC_KINDS, unfedOnTestEvent } from './hand-entry';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
 import { dayOnlyDay } from './lock-time';
 
@@ -89,12 +89,12 @@ export interface SlotEventTiming {
 
 /**
  * Whether a Season slot's dates are a root admin's (#3706): a test slot whose event no provider
- * feeds its start, by the one "is this fact fed" rule (`takesHandTestData`). Its event was made by
+ * feeds its start, by the one "is this fact fed" rule (`unfedOnTestEvent`). Its event was made by
  * hand and a root admin moves it, so the slot goes by its event's timing. A test slot loaded as
  * documents is fed, and is dated and started as any fed slot.
  */
 export function isSlotDatedByHand(slot: Pick<SeasonSlotStartTiming, 'isTestData'>, event: Pick<SlotEventTiming, 'kindSyncProviders'>): boolean {
-  return takesHandTestData({ testEvent: slot.isTestData, fedKinds: event.kindSyncProviders.map((each) => each.syncKind) }, SLOT_START_SYNC_KINDS);
+  return unfedOnTestEvent({ testEvent: slot.isTestData, fedKinds: event.kindSyncProviders.map((each) => each.syncKind) }, SLOT_START_SYNC_KINDS);
 }
 
 /**

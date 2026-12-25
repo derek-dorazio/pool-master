@@ -1,5 +1,5 @@
 import { EventGrouping, EventNameSetBy, SlotKind, type EventName, type EventNameFields } from '@poolmaster/contract';
-import { EVENT_FACT_SYNC_KINDS, takesHandTestData, type HandEntryState } from './hand-entry';
+import { EVENT_FACT_SYNC_KINDS, unfedOnTestEvent, type HandEntryState } from './hand-entry';
 
 /** A slot definition an event covers, as its shown name reads it. */
 export interface EventNameSlot {
@@ -63,7 +63,7 @@ export type EventNameSource =
  * row owns would make a second owner of it.
  */
 export function eventNameSourceOf(shape: EventNameShape): EventNameSource {
-  if (takesHandTestData(shape.handEntry, EVENT_FACT_SYNC_KINDS)) return { setBy: EventNameSetBy.ADMIN };
+  if (unfedOnTestEvent(shape.handEntry, EVENT_FACT_SYNC_KINDS)) return { setBy: EventNameSetBy.ADMIN };
   switch (shape.eventGrouping) {
     case EventGrouping.EVENT_PER_SLOT:
       if (shape.slotName !== null) return { setBy: EventNameSetBy.SLOT_DEFINITION, name: shape.slotName };

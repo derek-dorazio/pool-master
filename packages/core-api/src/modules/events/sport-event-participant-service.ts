@@ -68,7 +68,7 @@ import { assertTierSetEditable, requireTierSetSlot } from './sport-event-tier-se
 import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { FIELD_ROW_FACTS, FIELD_ROW_NUMBER_COLUMNS, FIELD_ROW_NUMBER_FACTS, type FieldRowNumberColumn } from './field-row-facts';
-import { handEntryNeedsNote, handFactSourceOf } from './test-data-source';
+import { handFactSourceOf } from './admin-entry-source';
 import { VALUATION_FACTS } from './valuation-overrides';
 import { fieldRowsHeldByOverrides } from '../admin-overrides/held-rows';
 import { AutoWriteFlag } from '../admin-overrides/decide-auto-write';
@@ -307,7 +307,7 @@ export class SportEventParticipantService implements EventFieldReads {
       return entry !== undefined && !isInField(entry);
     });
     if (placedOut.length > 0) throw notInFieldError(sportEventId, placedOut);
-    const source = changed.length === 0 && valuationChanges.length === 0 ? null : await this.handSourceOf(sportEventId, [...changed.map((entry) => FIELD_ROW_NUMBER_FACTS[entry.column]), ...valuationChanges.map((change) => change.fact)], admin);
+    const source = changed.length === 0 && valuationChanges.length === 0 ? null : await this.handSourceOf(sportEventId, admin);
     const entered = source?.kind === 'ADMIN' ? await this.decideEntries(changed) : [];
     const enteredValuations = source?.kind === 'ADMIN' ? await this.decideValuationEntries(valuationChanges) : [];
     const tierMoves = valued === null ? new Map<string, TierMove>() : await this.tierMoves(sportEventId, valued, updates);
@@ -343,11 +343,11 @@ export class SportEventParticipantService implements EventFieldReads {
   }
 
   /**
-   * Who writes a hand edit of the event's field: a test event's own write, or on an event a feed
-   * syncs the root admin with their note (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one).
+   * Who writes a hand edit of the event's field: the root admin with their note (422
+   * ADMIN_OVERRIDE_NOTE_REQUIRED without one), on every event (#3870).
    */
-  private async handSourceOf(sportEventId: string, facts: readonly AdminOverrideFact[], admin: FieldRowAdmin): Promise<HandSource> {
-    return handFactSourceOf(this.deps.sportEvents, sportEventId, facts, admin, 'A field value entered on a synced event needs a note saying why.');
+  private async handSourceOf(sportEventId: string, admin: FieldRowAdmin): Promise<HandSource> {
+    return handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A field value entered on a synced event needs a note saying why.');
   }
 
   /**
@@ -426,9 +426,8 @@ export class SportEventParticipantService implements EventFieldReads {
    */
   async statusMoves(sportEventId: string, sportEventParticipantId: string): Promise<{ noteRequired: boolean; moves: FieldRowStatusConsequence[] }> {
     const row = await this.requireFieldRow(sportEventId, sportEventParticipantId);
-    // Whether the move must say why is the rule `setStatus` refuses by (#3510), answered so the confirm never works it out.
-    const noteRequired = await handEntryNeedsNote(this.deps.sportEvents, sportEventId, [AdminOverrideFact.FIELD_ROW_STATUS]);
-    return { noteRequired, moves: await this.consequencesOf(sportEventId, SPORT_EVENT_PARTICIPANT_STATUS_MOVES[row.status]) };
+    // Every root admin's move says why (#3510, #3870), answered so the confirm never works it out.
+    return { noteRequired: true, moves: await this.consequencesOf(sportEventId, SPORT_EVENT_PARTICIPANT_STATUS_MOVES[row.status]) };
   }
 
   /**
@@ -446,7 +445,7 @@ export class SportEventParticipantService implements EventFieldReads {
     const row = await this.requireFieldRow(sportEventId, sportEventParticipantId);
     if (row.status === toStatus) return null;
     const event = await this.requireEvent(sportEventId);
-    const source = await this.handSourceOf(sportEventId, [AdminOverrideFact.FIELD_ROW_STATUS], admin);
+    const source = await this.handSourceOf(sportEventId, admin);
     const subject = { fact: AdminOverrideFact.FIELD_ROW_STATUS, subjectId: row.id } as const;
     const decision = source.kind === 'ADMIN' ? decideAdminEntry(STATUS, await this.deps.overrides.standingOverride(subject), row.status, toStatus, SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS) : null;
     if (decision !== null && decision.refused !== null) {

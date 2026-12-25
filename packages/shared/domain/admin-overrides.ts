@@ -342,8 +342,7 @@ export type FactSource =
   | { kind: 'FEED'; providerCode: ProviderCode }
   | { kind: 'SYSTEM'; calculation: FactCalculation }
   | { kind: 'ADMIN'; userId: string; note: string }
-  | UnfedFactSource
-  | TestDataFactSource;
+  | UnfedFactSource;
 
 /**
  * A root admin writing a fact of a subject no feed writes (#3285): a participant added by hand,
@@ -353,19 +352,6 @@ export type FactSource =
  */
 export interface UnfedFactSource {
   kind: 'UNFED';
-  userId: string;
-}
-
-/**
- * A root admin writing a test event's fact through the test-event routes: an event with no feed
- * and no overrides, so this source is never decided against one. A member of the writers'
- * argument only: no contract value, nothing stored, no display word. Made only by
- * `testDataSourceOf` (core-api `modules/events/test-data-source.ts`), which takes the answer of
- * the test-event check. Temporary: deleted with its constructor by #3290, when test data arrives
- * through the push provider and those routes go.
- */
-export interface TestDataFactSource {
-  kind: 'TEST_DATA';
   userId: string;
 }
 

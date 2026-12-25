@@ -16,7 +16,7 @@ import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminOverrideEn
 import type { AdminEntryConsequences, SettledResultEntryConsequence } from '../admin-overrides/admin-entry-consequence';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type StrokePlayRound } from '../admin-overrides/fact-policies';
 import type { GolfRoundScorePatch, StrokePlayResultService } from '../scoring-families/stroke-play/stroke-play-result-service';
-import { handFactSourceOf } from './test-data-source';
+import { handFactSourceOf } from './admin-entry-source';
 import { SportEventError } from './errors';
 
 const STROKE_PLAY_ROUND = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.STROKE_PLAY_ROUND];
@@ -51,11 +51,7 @@ export class GolfRoundEntry {
    * 422 EVENT_SCORING_FAMILY_MISMATCH on an event whose scoring family keeps no rounds, before any other refusal of the round.
    */
   async enter(sportEventId: string, roundNumber: number, sportEventParticipantId: string, patch: GolfRoundScorePatch, admin: { userId: string; note: string | null }): Promise<SettledResultEntryConsequence | null> {
-    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, [AdminOverrideFact.STROKE_PLAY_ROUND], admin, 'A round entered on a synced event needs a note saying why.');
-    if (source.kind === 'TEST_DATA') {
-      await this.deps.rounds.updateRoundScore(sportEventId, roundNumber, sportEventParticipantId, patch, source);
-      return null;
-    }
+    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A round entered on a synced event needs a note saying why.');
     // A round only goes on an event whose scoring family keeps rounds: refused before anything is read for it.
     await this.deps.rounds.requireGolfScoredEvent(sportEventId);
     // A golfer's cut and finish time are not part of STROKE_PLAY_ROUND: no override would hold

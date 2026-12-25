@@ -38,7 +38,7 @@ import { sportRowKeys } from '../support/sport-rows';
 import { applySlotTiebreakerRule } from './slot-tiebreakers';
 import { templateScoringConfigurationId } from '../support/scoring-configuration';
 import { newRulesConfigurationId } from '../support/rules-configuration';
-import { TEST_DATA_SOURCE } from '../support/fed-facts';
+import { ADMIN_SOURCE } from '../support/fed-facts';
 
 const HOUR = 60 * 60 * 1000;
 export const GAMES_PER_WEEK = 2;
@@ -218,7 +218,7 @@ export async function correctResult(sportEventId: string, place: MatchPlace, res
   // Each side's final as the root admin saves its line, the winner's first.
   const inOrder = [...result.sides].sort((a, b) => Number(b.sideNumber === result.winnerSideNumber) - Number(a.sideNumber === result.winnerSideNumber));
   let matches: Awaited<ReturnType<ReturnType<typeof matchResults>['saveSideLine']>> = [];
-  for (const side of inOrder) matches = await matchResults().saveSideLine(sportEventId, gameId, side.sideNumber, { final: { score: side.score, shootoutScore: null } }, TEST_DATA_SOURCE);
+  for (const side of inOrder) matches = await matchResults().saveSideLine(sportEventId, gameId, side.sideNumber, { final: { score: side.score, shootoutScore: null } }, ADMIN_SOURCE);
   return matches;
 }
 

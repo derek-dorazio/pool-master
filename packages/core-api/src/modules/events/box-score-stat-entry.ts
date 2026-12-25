@@ -21,7 +21,7 @@ import type { AdminEntryConsequences, SettledResultEntryConsequence } from '../a
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
 import type { GamePlayerStatWriter } from '../ingestion/stats/game-player-stat-writer';
-import { handFactSourceOf } from './test-data-source';
+import { handFactSourceOf } from './admin-entry-source';
 import { SportEventError } from './errors';
 
 const GAME_PLAYER_STAT = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_PLAYER_STAT];
@@ -80,10 +80,8 @@ export class BoxScoreStatEntry {
     if (new Set(stats.map((each) => each.stat)).size !== stats.length) {
       throw new SportEventError('The stats name one stat twice; name each stat once.', 'BAD_REQUEST', 400);
     }
-    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, [AdminOverrideFact.GAME_PLAYER_STAT], admin, 'Stats entered on a real event need a note saying why.');
+    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'Stats entered on a real event need a note saying why.');
     const game = await this.requireGame(place);
-    if (source.kind === 'TEST_DATA') return { entry: null, stats: lineOf(await this.write(game, participantId, stats, source)) };
-
     // The event's lock first, before the stats are read (#3501): the box score sync's write waits for the entry, or the entry for it.
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.GAME_PLAYER_STAT], { sportEventId });
     const [standing, kept] = await Promise.all([

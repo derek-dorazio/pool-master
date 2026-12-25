@@ -2,7 +2,7 @@ import { feedLoad } from '../../support/feed-bracket-load';
 import { recordFinal } from '../../support/match-rows';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { testDomainEvents } from '../../support/domain-events';
-import { ADMIN_SOURCE, TEST_DATA_SOURCE, FED_FACTS } from '../../support/fed-facts';
+import { ADMIN_SOURCE, FED_FACTS } from '../../support/fed-facts';
 import { expect, jest } from '@jest/globals';
 import { MatchFormat, ProviderCode, StartPrecision, BackgroundJobSubjectKind, BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, isAtPlace, matchCompletedAt, matchPlaceOf, type MatchPlace, MatchEnding, PeriodUnit, type SlotPeriods, MatchSideOutcome, SlotKind, MatchStatus, ParticipantStandingStatus, PeriodKind, Sport, SportEventStatus, type BackgroundJobRequest, type GamePeriodScore, type JobStart } from '@poolmaster/shared/domain';
 import { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
@@ -137,7 +137,7 @@ class HomeAwayResults {
     return (await this.service.saveSideLine(sportEventId, gameId, side === MatchSide.HOME ? 2 : 1, {
       ...(line.periods !== undefined && { periodScores: line.periods.map((score, index) => ({ kind: PeriodKind.REGULAR, periodNumber: index + 1, score })) }),
       ...(line.final !== undefined && { final: { score: line.final.score, shootoutScore: line.final.shootoutScore ?? null } }),
-    }, TEST_DATA_SOURCE)).map(homeAwayOf);
+    }, ADMIN_SOURCE)).map(homeAwayOf);
   }
 }
 
@@ -1304,7 +1304,7 @@ describe('MatchResultService.saveSideLine', () => {
       now: () => AS_OF,
     });
     await service.saveSideLine(event.id, { roundNumber: 1, matchNumber: 1 }, MatchSide.HOME, { periods: [7] });
-    expect(saveGamePeriodScores).toHaveBeenLastCalledWith({ ...sidePeriods(2, [7]), source: TEST_DATA_SOURCE }, []);
+    expect(saveGamePeriodScores).toHaveBeenLastCalledWith({ ...sidePeriods(2, [7]), source: ADMIN_SOURCE }, []);
     expect(settlement.eventResults.jobs.at(-1)).toEqual([ eventLiveStandingsJob(event.id, ADMIN)]);
     expect(settlement.decided(event.id, 'game-1')).toHaveLength(0);
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSide: MatchSide.HOME, homeScore: 24, awayScore: 10 });
@@ -1314,7 +1314,7 @@ describe('MatchResultService.saveSideLine', () => {
 
     // Decided again by the periods saved after its result (the fed result's decision is its batch's to raise, #3113).
     expect(settlement.decided(event.id, 'game-1')).toHaveLength(1);
-    expect(saveGamePeriodScores).toHaveBeenLastCalledWith({ ...sidePeriods(2, [7, 3, 7]), source: TEST_DATA_SOURCE }, [settleGameJob(event.id, 'game-1', ADMIN)]);
+    expect(saveGamePeriodScores).toHaveBeenLastCalledWith({ ...sidePeriods(2, [7, 3, 7]), source: ADMIN_SOURCE }, [settleGameJob(event.id, 'game-1', ADMIN)]);
     expect(settlement.eventResults.jobs.at(-1)).toEqual([ remindersRecheckJob(event.id, ADMIN), eventLiveStandingsJob(event.id, ADMIN)]);
     expect(settlement.queued).toHaveBeenCalledTimes(2);
   });
@@ -1376,7 +1376,7 @@ describe('MatchResultService.saveSideLine', () => {
 
     expect(applySync).toHaveBeenCalledWith(expect.objectContaining({
       scores: [expect.objectContaining({ id: gameOne.id, status: MatchStatus.IN_PROGRESS, sides: expect.arrayContaining([expect.objectContaining({ sideNumber: 2, score: 14, shootoutScore: null })]) })],
-      enterableFacts: { source: TEST_DATA_SOURCE, at: AS_OF, overrideEffects: [] },
+      enterableFacts: { source: ADMIN_SOURCE, at: AS_OF, overrideEffects: [] },
     }), expect.any(Array));
   });
 

@@ -8,9 +8,6 @@ import { ProviderCode, type FactSource, type FedFactsWrite } from '@poolmaster/s
 /** The feed writing: the one provider the tests sync from. */
 export const FEED_SOURCE = { kind: 'FEED', providerCode: ProviderCode.BALLDONTLIE } as const satisfies FactSource;
 
-/** A root admin writing a test event's kickoff or period score through a test-event route. */
-export const TEST_DATA_SOURCE = { kind: 'TEST_DATA', userId: '00000000-0000-4000-8000-00000000a001' } as const satisfies FactSource;
-
 /** A root admin's entry on a synced Game, with its note. */
 export const ADMIN_SOURCE = { kind: 'ADMIN', userId: '00000000-0000-4000-8000-00000000a001', note: 'The league corrected the scoreboard.' } as const satisfies FactSource;
 
@@ -20,9 +17,9 @@ export const FED_FACTS: FedFactsWrite = {
   overrideEffects: [],
 };
 
-/** A hand save of field rows' ranking, seed, odds or status on a test event (#3286). */
-export const TEST_DATA_FIELD_FACTS: AdminFieldFactsWrite = {
-  source: TEST_DATA_SOURCE,
+/** A root admin's hand save of field rows' ranking, seed, odds or status (#3286, #3870). */
+export const ADMIN_FIELD_FACTS: AdminFieldFactsWrite = {
+  source: ADMIN_SOURCE,
   at: new Date('2027-01-01T00:00:00.000Z'),
   overrideEffects: [],
 };

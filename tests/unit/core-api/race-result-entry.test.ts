@@ -95,14 +95,16 @@ describe('RaceResultEntry', () => {
     expect(opened).toEqual([expect.objectContaining({ subject: { fact: AdminOverrideFact.RACE_RESULT, subjectId: 'side-result-written' }, kind: AdminOverrideKind.FILL })]);
   });
 
-  it('saves a test event\'s result as the admin\'s own with no note, takes no lock and opens no override', async () => {
-    const { raceResultEntry, correctResult, opened, steps } = entry({ isTest: true });
+  it('takes a result entered on a test event no provider feeds as on a synced one: the note is required, and the entry opens the same override', async () => {
+    const test = entry({ isTest: true });
+    const synced = entry();
 
-    await expect(raceResultEntry.enter(EVENT_ID, 1, RUNNER, THIRD, { userId: 'admin-1', note: null })).resolves.toBeNull();
+    await expect(test.raceResultEntry.enter(EVENT_ID, 1, RUNNER, THIRD, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
+    await test.raceResultEntry.enter(EVENT_ID, 1, RUNNER, THIRD, ADMIN);
+    await synced.raceResultEntry.enter(EVENT_ID, 1, RUNNER, THIRD, ADMIN);
 
-    expect(correctResult).toHaveBeenCalledWith(EVENT_ID, expect.objectContaining({ sideNumber: 3 }), THIRD, expect.objectContaining({ kind: 'TEST_DATA' }), NOW);
-    expect(steps).toEqual(['read sides']);
-    expect(opened).toEqual([]);
+    expect(test.opened.length).toBe(1);
+    expect(test.opened).toEqual(synced.opened);
   });
 
   it('asks the settled-slot step about the session\'s own Season slot before it writes, and answers what the entry did', async () => {

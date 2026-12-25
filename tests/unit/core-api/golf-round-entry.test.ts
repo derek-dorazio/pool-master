@@ -105,13 +105,16 @@ describe('GolfRoundEntry', () => {
     expect(opened).toEqual([expect.objectContaining({ subject: { fact: AdminOverrideFact.STROKE_PLAY_ROUND, subjectId: 'side-result-new' }, kind: AdminOverrideKind.FILL })]);
   });
 
-  it('saves a test event\'s round as the admin\'s own result with no note, and opens no override', async () => {
-    const { golfRoundEntry, updateRoundScore, opened } = entry({ isTest: true });
+  it('takes a round entered on a test event no provider feeds as on a synced one: the note is required, and the entry opens the same override', async () => {
+    const test = entry({ isTest: true });
+    const synced = entry();
 
-    await expect(golfRoundEntry.enter(EVENT_ID, 1, GOLFER, { strokes: 69 }, { userId: 'admin-1', note: null })).resolves.toBeNull();
+    await expect(test.golfRoundEntry.enter(EVENT_ID, 1, GOLFER, { strokes: 69 }, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
+    await test.golfRoundEntry.enter(EVENT_ID, 1, GOLFER, { strokes: 69, scoreToPar: -3 }, { userId: 'admin-1', note: 'The tour corrected the card.' });
+    await synced.golfRoundEntry.enter(EVENT_ID, 1, GOLFER, { strokes: 69, scoreToPar: -3 }, { userId: 'admin-1', note: 'The tour corrected the card.' });
 
-    expect(updateRoundScore).toHaveBeenCalledWith(EVENT_ID, 1, GOLFER, { strokes: 69 }, expect.objectContaining({ kind: 'TEST_DATA' }));
-    expect(opened).toEqual([]);
+    expect(test.opened.length).toBe(1);
+    expect(test.opened).toEqual(synced.opened);
   });
 
   it('opens an override for a round entered on a test event whose scores are loaded as documents, as on any fed event, and refuses it without a note (#3290)', async () => {

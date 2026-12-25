@@ -114,13 +114,16 @@ const RESETTLE: SettledResultEntryConsequence = {
 };
 
 describe('GameSideLineEntry', () => {
-  it('saves a test event\'s line as the admin\'s own result path, with no note and no override', async () => {
-    const { enter, written, saveSideLine, opened, gameId } = entry({ isTest: true });
+  it('takes a line entered on a test event no provider feeds as on a synced one: the note is required, and the entry opens the same overrides', async () => {
+    const test = entry({ isTest: true });
+    const synced = entry();
 
-    await expect(enter({ periodScores: PERIODS, final: FINAL }, { userId: 'admin-1', note: null })).resolves.toEqual({ matches: written, entry: null });
+    await expect(test.enter({ periodScores: PERIODS, final: FINAL }, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
+    await test.enter({ periodScores: PERIODS, final: FINAL });
+    await synced.enter({ periodScores: PERIODS, final: FINAL });
 
-    expect(saveSideLine).toHaveBeenCalledWith(EVENT_ID, gameId, SIDE, { periodScores: PERIODS, final: FINAL }, { kind: 'TEST_DATA', userId: 'admin-1' });
-    expect(opened).toEqual([]);
+    expect(test.opened.length).toBeGreaterThan(0);
+    expect(test.opened).toEqual(synced.opened);
   });
 
   it('takes the event\'s lock once, before it reads the side\'s values or the overrides on them, so the score sync\'s write cannot come between (#3501)', async () => {

@@ -6,7 +6,7 @@ import type { SportEventRoundMatch } from '@poolmaster/shared/domain';
 import type { MatchResultWrite, MatchSideWrite, SportEventRoundMatchWrite } from '@poolmaster/shared/db';
 import { expectDefined } from '../../support/expect-defined';
 import { createFieldRows } from '../../support/field-row-seeds';
-import { FED_FACTS, FEED_SOURCE, TEST_DATA_FIELD_FACTS } from '../../support/fed-facts';
+import { FED_FACTS, FEED_SOURCE, ADMIN_FIELD_FACTS } from '../../support/fed-facts';
 import { recordStatements, StatementVerb, statementsOn } from '../statement-log';
 import {
   PrismaSportEventRoundMatchGameRepository,
@@ -805,7 +805,7 @@ const JOB_CARRYING_WRITES: ReadonlyArray<[string, JobCarryingWrite]> = [
     return { write: (jobs) => repos().field.createMany(context.event.id, [{ participantId: team.id }], jobs), state: () => fieldRows(context.event.id) };
   }],
   ['a grid save', async (context) => ({
-    write: (jobs) => repos().field.updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries: [{ id: context.entryOf('Duke').id, updates: { ranking: 7 } }] }, jobs),
+    write: (jobs) => repos().field.updateMany({ enterableFacts: ADMIN_FIELD_FACTS, entries: [{ id: context.entryOf('Duke').id, updates: { ranking: 7 } }] }, jobs),
     state: () => fieldRows(context.event.id),
   })],
   ['a field row removed', async (context) => ({

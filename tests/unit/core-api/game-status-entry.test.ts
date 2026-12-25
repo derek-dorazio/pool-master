@@ -118,16 +118,16 @@ describe('GameStatusEntry', () => {
     expect(enterGameStatus).not.toHaveBeenCalled();
   });
 
-  it('cancels a test event\'s game as its own data with no override, answering the reach, and answers no reach for one already cancelled', async () => {
-    const fresh = entry({ isTest: true });
-    const again = entry({ isTest: true, status: MatchStatus.CANCELLED });
+  it('takes a game cancelled on a test event no provider feeds as on a synced one: the note is required, and the entry opens the same override and answers the same reach', async () => {
+    const test = entry({ isTest: true });
+    const synced = entry();
 
-    const first = await fresh.statusEntry.enter(EVENT_ID, fresh.gameOneId, MatchStatus.CANCELLED, { userId: 'admin-1', note: null });
-    const second = await again.statusEntry.enter(EVENT_ID, again.gameOneId, MatchStatus.CANCELLED, { userId: 'admin-1', note: null });
+    await expect(test.statusEntry.enter(EVENT_ID, test.gameOneId, MatchStatus.CANCELLED, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
+    const [testAnswer, syncedAnswer] = [await test.statusEntry.enter(EVENT_ID, test.gameOneId, MatchStatus.CANCELLED, ADMIN), await synced.statusEntry.enter(EVENT_ID, synced.gameOneId, MatchStatus.CANCELLED, ADMIN)];
 
-    expect([first.entry, second.entry]).toEqual([CANCELLED_REACH, null]);
-    expect([fresh.opened, again.opened, fresh.locked, again.locked, fresh.feedCorrectionsResolved]).toEqual([[], [], [], [], []]);
-    expect(again.enterGameStatus).toHaveBeenCalledWith(EVENT_ID, again.gameOneId, MatchStatus.CANCELLED);
+    expect(testAnswer.entry).toEqual(syncedAnswer.entry);
+    expect(test.opened.length).toBe(1);
+    expect(test.opened).toEqual(synced.opened);
   });
 
   it('refuses a Game not in the event with 404 BRACKET_MATCH_NOT_FOUND and no such event with 404 EVENT_NOT_FOUND, writing nothing', async () => {

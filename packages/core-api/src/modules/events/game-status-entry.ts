@@ -18,7 +18,7 @@ import type { AdminEntryConsequences, GameCancelledEntryConsequence } from '../a
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import type { MatchResultService } from '../scoring-families/head-to-head/match-result-service';
 import { SportEventError } from './errors';
-import { handFactSourceOf } from './test-data-source';
+import { handFactSourceOf } from './admin-entry-source';
 
 const GAME_STATUS = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_STATUS];
 
@@ -57,14 +57,7 @@ export class GameStatusEntry {
     if (!ADMIN_ENTERED_GAME_STATUSES.includes(status)) {
       throw new SportEventError(`A root admin enters a game's status only to call it off: ${status} follows from its scores or the feed.`, 'GAME_STATUS_INVALID', 422);
     }
-    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, [AdminOverrideFact.GAME_STATUS], admin, 'A status entered on a synced game needs a note saying why.');
-    if (source.kind === 'TEST_DATA') {
-      const match = await this.requireMatch(sportEventId, gameId);
-      // A test game already in the status reaches nothing again.
-      const entry = match.status === status ? null : await this.reachOf(match);
-      return { matches: await this.deps.results.enterGameStatus(sportEventId, gameId, status), entry };
-    }
-
+    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A status entered on a synced game needs a note saying why.');
     // The event's lock first, before the status is read (#3501): the score sync's write waits for the entry, or the entry for it.
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.GAME_STATUS], { sportEventId });
     const match = await this.requireMatch(sportEventId, gameId);

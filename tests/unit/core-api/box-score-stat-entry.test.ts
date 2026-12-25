@@ -144,15 +144,16 @@ describe('BoxScoreStatEntry.enter', () => {
     expect(asked).toEqual([[{ sportEventId: EVENT_ID, seasonSlotIds: [SLOT_ID], changedGames: [] }]]);
   });
 
-  it('saves a test event\'s stats as the admin\'s own box score with no note, opening no override and asking about no settled slot', async () => {
-    const { service, writeAdminStats, opened, asked, steps } = entry({ isTest: true });
+  it('takes stats entered on a test event no provider feeds as on a synced one: the note is required, and the entry opens the same overrides', async () => {
+    const test = entry({ isTest: true });
+    const synced = entry();
 
-    await expect(service.enter(PLACE, [{ stat: SportStat.RUSHING_YARDS, value: 121 }], { userId: 'admin-1', note: null })).resolves.toMatchObject({ entry: null });
+    await expect(test.service.enter(PLACE, [{ stat: SportStat.RUSHING_YARDS, value: 121 }], { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
+    await test.service.enter(PLACE, [{ stat: SportStat.RUSHING_YARDS, value: 121 }], ADMIN);
+    await synced.service.enter(PLACE, [{ stat: SportStat.RUSHING_YARDS, value: 121 }], ADMIN);
 
-    expect(writeAdminStats.mock.calls.map(([input]) => input.source.kind)).toEqual(['TEST_DATA']);
-    expect(opened).toEqual([]);
-    expect(asked).toEqual([]);
-    expect(steps).toEqual(['write']);
+    expect(test.opened.length).toBeGreaterThan(0);
+    expect(test.opened).toEqual(synced.opened);
   });
 
   it.each([

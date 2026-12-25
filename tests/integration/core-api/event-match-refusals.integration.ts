@@ -83,15 +83,16 @@ describe('a root admin\'s round and match saves refused (#2683)', () => {
     await expect(getPrisma().sportEventRound.findMany({ where: { sportEventId: event.id }, select: { scheduledDate: true } })).resolves.toEqual([{ scheduledDate: KICKOFF }]);
   });
 
-  it('refuses a kickoff entry on a test event with 409 GAME_KICKOFF_TEST_EVENT, moving no kickoff: its kickoffs are set in its bracket', async () => {
+  it('takes a kickoff entered on a test event no provider feeds the same way as on any event: the kickoff moves and a FILL override holds the note', async () => {
     const { event, gameOf, rootAdmin } = await footballEvent({ rounds: 1 });
-    const enter = (gameId: string) => getApp().inject({
+    const gameId = await gameOf(0);
+
+    const entered = await getApp().inject({
       method: 'PUT', url: `/api/v1/events/${event.id}/games/${gameId}/kickoff`, headers: rootAdmin.headers, payload: { kickoff: '2099-09-13T20:00:00.000Z', note: 'The league published it.' },
     });
 
-    expect(errorOf(await enter(await gameOf(0)))).toEqual([409, 'GAME_KICKOFF_TEST_EVENT']);
-    const kickoffs = () => getPrisma().sportEventRoundMatch.findMany({ where: { sportEventId: event.id }, select: { scheduledDate: true } });
-    await expect(kickoffs()).resolves.toEqual([{ scheduledDate: KICKOFF }, { scheduledDate: KICKOFF }]);
+    expect(entered.statusCode).toBe(200);
+    await expect(getPrisma().adminOverride.findMany({ where: { sportEventRoundMatchGameId: gameId, fact: 'GAME_KICKOFF' }, select: { kind: true, note: true } })).resolves.toEqual([{ kind: 'FILL', note: 'The league published it.' }]);
   });
 
   it('refuses to cancel a game of a bracket with 422 MATCH_IN_BRACKET: a bracket cannot lose a game', async () => {

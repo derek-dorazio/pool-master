@@ -1,6 +1,6 @@
 import { testDomainEvents } from '../../support/domain-events';
 import { appClientOver } from '../../support/adapters-over';
-import { FEED_SOURCE, TEST_DATA_FIELD_FACTS } from '../../support/fed-facts';
+import { FEED_SOURCE, ADMIN_FIELD_FACTS } from '../../support/fed-facts';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { AdminOverrideFact, GameSideStatus, SportEventParticipantStatus, MatchStatus, PeriodKind, Sport, SportEventStatus, gameNumbered, matchParticipantIds, matchSpread } from '@poolmaster/shared/domain';
@@ -39,7 +39,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { forgetKeptFields } from '../../support/kept-reads';
 import { createEventFieldCache } from '../../../packages/core-api/src/modules/events/event-field-cache';
 import { createStrokePlayResultService } from '../../../packages/core-api/src/modules/events/wiring';
-import { TEST_DATA_SOURCE } from '../../support/fed-facts';
+import { ADMIN_SOURCE } from '../../support/fed-facts';
 import { calledVia } from '../../support/in-memory-background-jobs';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -197,7 +197,7 @@ describe('An event\'s field', () => {
     // A root admin's correction of her first round, saved as the score save writes it: the standing
     // is worked out and the event gets a new results version (#3113).
     await calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminWriteRoute, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit })
-      .updateRoundScore(event.id, 1, ana.id, { strokes: 66, scoreToPar: -6 }, TEST_DATA_SOURCE);
+      .updateRoundScore(event.id, 1, ana.id, { strokes: 66, scoreToPar: -6 }, ADMIN_SOURCE);
 
     expect(await anaOf()).toMatchObject({ scoreToPar: -8, total: 136 });
   });
@@ -508,7 +508,7 @@ describe('Within one request (#2371)', () => {
       const afterFirst = usage.queryCount;
       const again = await field.findBySportEvents([event.id]);
       const repeatQueries = usage.queryCount - afterFirst;
-      await field.updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries: [{ id: bea.id, updates: { seedNumber: 5 } }] });
+      await field.updateMany({ enterableFacts: ADMIN_FIELD_FACTS, entries: [{ id: bea.id, updates: { seedNumber: 5 } }] });
       const afterWrite = await field.findBySportEvent(event.id);
       return { first, again, repeatQueries, beaSeedAfterWrite: afterWrite.find((row) => row.id === bea.id)?.seedNumber };
     });

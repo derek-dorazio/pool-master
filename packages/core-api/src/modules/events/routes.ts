@@ -1146,7 +1146,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       description: 'An admin\'s fill (#3066, #3281) for a synced Game whose feed has sent no kickoff, or its day only: the Upcoming starts row\'s ENTER_KICKOFF action, with a `note` saying why. '
         + 'The kickoff is written through its owner (Game 1\'s is its match\'s) and its slot is dated again, as after any Game write, and an override on the Game records who entered it, when and why. '
         + 'The sync keeps the entered kickoff where the feed sends none or a day only; the feed\'s first timed kickoff replaces it and closes the override, raising ADMIN_FILL_REPLACED when it differs. Entering it again replaces the entry. '
-        + '404 EVENT_NOT_FOUND. 404 GAME_KICKOFF_GAME_NOT_FOUND for a Game not in the event. 409 GAME_KICKOFF_TEST_EVENT for a test event, whose kickoffs are set in its bracket. '
+        + '404 EVENT_NOT_FOUND. 404 GAME_KICKOFF_GAME_NOT_FOUND for a Game not in the event.'
         + '409 GAME_KICKOFF_FED when the feed sent the Game\'s kickoff with its time. 409 ADMIN_OVERRIDE_SAME_AS_FEED for the kickoff the Game already has. Returns the bracket. Root admin only.',
       operationId: 'enterGameKickoff',
       params: { type: 'object', required: ['eventId', 'gameId'], properties: { eventId: uuid, gameId: uuid } },

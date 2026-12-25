@@ -387,10 +387,8 @@ export class StrokePlayResultService {
     // rounds read next, and the write. One read, however many golfers.
     // Where the event's place is fed (`eventPlaceIsFed`), the places root admins' overrides stand on
     // are read in the same read: no write moves them but the feed's own stated place, decided
-    // against each (#3284). Who writes says which event it is, with no read: the feed and a write
-    // back of the feed's value are on a synced event, a root admin's entry (ADMIN) on a real one, and
-    // a test event's write is TEST_DATA.
-    const placeFed = eventPlaceIsFed(STROKE_PLAY_EVENT, { isTestEvent: direct?.source.kind === 'TEST_DATA' });
+    // against each (#3284).
+    const placeFed = eventPlaceIsFed(STROKE_PLAY_EVENT);
     const factsHeld = [...(feed === undefined ? [] : [AdminOverrideFact.STROKE_PLAY_ROUND, AdminOverrideFact.GAME_STATUS]), ...(placeFed ? [AdminOverrideFact.FIELD_ROW_PLACE] : [])];
     const standingOverrides = factsHeld.length === 0 ? [] : await standingOverridesToWrite(this.deps.overrides, factsHeld, { sportEventId });
     const standingRounds = standingOverrides.filter((override) => override.fact === AdminOverrideFact.STROKE_PLAY_ROUND);

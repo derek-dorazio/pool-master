@@ -21,7 +21,7 @@ import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminOverrideEn
 import type { AdminEntryConsequences, SettledResultEntryConsequence } from '../admin-overrides/admin-entry-consequence';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type RaceResult } from '../admin-overrides/fact-policies';
 import { raceResultOfSide, RaceResultError, type RaceResultService } from '../scoring-families/finish-position/race-result-service';
-import { handFactSourceOf } from './test-data-source';
+import { handFactSourceOf } from './admin-entry-source';
 
 const RACE_RESULT = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.RACE_RESULT];
 
@@ -55,17 +55,12 @@ export class RaceResultEntry {
    * event, whose result opens no override.
    */
   async enter(sportEventId: string, roundNumber: number, sportEventParticipantId: string, entered: RaceResult, admin: { userId: string; note: string | null }): Promise<SettledResultEntryConsequence | null> {
-    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, [AdminOverrideFact.RACE_RESULT], admin, 'A race result entered on a synced event needs a note saying why.');
+    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A race result entered on a synced event needs a note saying why.');
     // A result only goes on an event whose scoring family keeps race results: refused before anything is read for it.
     await this.deps.results.requireRaceScoredEvent(sportEventId);
     if (entered.status !== GameSideStatus.FINISHED && entered.position !== null) {
       throw new RaceResultError('Only a runner that finished has a place: send a null position for any other status.', 'RACE_RESULT_ROWS_INVALID', 422);
     }
-    if (source.kind === 'TEST_DATA') {
-      await this.deps.results.correctResult(sportEventId, await this.requireSide(sportEventId, roundNumber, sportEventParticipantId), entered, source, this.deps.now());
-      return null;
-    }
-
     // The event's lock first, before the result is read (#3501): the score sync's write waits for the entry, or the entry for it.
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.RACE_RESULT], { sportEventId });
     const side = await this.requireSide(sportEventId, roundNumber, sportEventParticipantId);

@@ -20,7 +20,7 @@ import {
 import type { FieldSideWrite, FieldStandingWrite } from '@poolmaster/shared/db';
 import { asWriteRoute, cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { expectCountsWithin, recordStatements, statementCounts, type RecordedStatement } from '../statement-log';
-import { TEST_DATA_FIELD_FACTS } from '../../support/fed-facts';
+import { ADMIN_FIELD_FACTS } from '../../support/fed-facts';
 import { expectDefined } from '../../support/expect-defined';
 import { freshEventEdition } from '../../support/event-edition';
 import { participantLeagueId } from '../../support/participant-league';
@@ -131,7 +131,7 @@ describe('Saving the field grid (#1252)', () => {
     const row = expectDefined(field[0]);
     const repository = new PrismaSportEventParticipantRepository(getAppPrisma());
 
-    await expect(repository.updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries: [
+    await expect(repository.updateMany({ enterableFacts: ADMIN_FIELD_FACTS, entries: [
       { id: row.id, updates: { ranking: 3 }, valuation: { slot, price: 12 } },
       { id: randomUUID(), updates: { ranking: 3 } },
     ] })).rejects.toThrow('A field row to update does not exist.');
@@ -143,7 +143,7 @@ describe('Saving the field grid (#1252)', () => {
   it('gives rows the same change in one update, and writes every manual price in a fixed number of queries', async () => {
     const counts = await queriesFor(async (size, measure) => {
       const { field, slot } = await eventWithField(size);
-      await measure(() => new PrismaSportEventParticipantRepository(getAppPrisma()).updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries: field.map((row) => ({
+      await measure(() => new PrismaSportEventParticipantRepository(getAppPrisma()).updateMany({ enterableFacts: ADMIN_FIELD_FACTS, entries: field.map((row) => ({
         id: row.id,
         updates: { status: SportEventParticipantStatus.WITHDRAWN },
         valuation: { slot, price: 1_000 },
@@ -166,7 +166,7 @@ describe('Saving the field grid (#1252)', () => {
     await valueByHand(prisma, slot, [{ sportEventParticipantId: expectDefined(first).id, tierKey: 'A', tierOrderIndex: 0, price: 500 }]);
     const before = expectDefined(await valuationOf(slot, expectDefined(first).id));
 
-    await new PrismaSportEventParticipantRepository(getAppPrisma()).updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries: [
+    await new PrismaSportEventParticipantRepository(getAppPrisma()).updateMany({ enterableFacts: ADMIN_FIELD_FACTS, entries: [
       { id: expectDefined(first).id, updates: { seedNumber: 2 }, valuation: { slot, price: null } },
       { id: expectDefined(second).id, updates: { seedNumber: 1 } },
     ] });
@@ -190,14 +190,14 @@ describe('Saving the field grid (#1252)', () => {
     const repository = new PrismaSportEventParticipantRepository(getAppPrisma());
     const valuation = { slot, price: 900, tier: { sportEventSlotTierId: tierB.id, tierOrderIndex: 4 } };
 
-    await expect(repository.updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries: [
+    await expect(repository.updateMany({ enterableFacts: ADMIN_FIELD_FACTS, entries: [
       { id: row.id, updates: { ranking: 3 }, valuation },
       { id: randomUUID(), updates: { ranking: 3 } },
     ] })).rejects.toThrow('A field row to update does not exist.');
     const untouched = expectDefined(await valuationOf(slot, row.id));
     expect([untouched.sportEventSlotTierId, Number(untouched.price)]).toEqual([tierA.id, 500]);
 
-    await repository.updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries: [{ id: row.id, updates: {}, valuation }] });
+    await repository.updateMany({ enterableFacts: ADMIN_FIELD_FACTS, entries: [{ id: row.id, updates: {}, valuation }] });
 
     const after = expectDefined(await valuationOf(slot, row.id));
     // A hand value writes no source: the calculation's basis stays beside it (#3287).

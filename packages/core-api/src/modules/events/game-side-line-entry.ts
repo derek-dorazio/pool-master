@@ -9,7 +9,7 @@
  * so nothing is written. The scores sync then leaves each value as entered until the feed agrees
  * or the admin removes its override (`decideAutoWrite`).
  */
-import { handFactSourceOf } from './test-data-source';
+import { handFactSourceOf } from './admin-entry-source';
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, SportEventRepository, SportEventRoundMatchGameRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import { adminOverrideKeyOf, AdminOverrideFact, type SportEventRoundMatch } from '@poolmaster/shared/domain';
@@ -55,9 +55,7 @@ export class GameSideLineEntry {
    */
   async enter(sportEventId: string, gameId: string, sideNumber: number, line: SideLineWrite, admin: { userId: string; note: string | null }): Promise<{ matches: SportEventRoundMatch[]; entry: SettledResultEntryConsequence | null }> {
     if (line.periodScores === undefined && line.final === undefined) throw new SportEventError('A side\'s line sends its periods, its final score or both.', 'BAD_REQUEST', 400);
-    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, [AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE], admin, 'A line entered on a synced game needs a note saying why.');
-    if (source.kind === 'TEST_DATA') return { matches: await this.deps.results.saveSideLine(sportEventId, gameId, sideNumber, line, source), entry: null };
-
+    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A line entered on a synced game needs a note saying why.');
     // The event's lock first, before the side's values are read (#3501): the score sync's write waits for the entry, or the entry for it.
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE], { sportEventId });
     const match = (await this.deps.matches.findBySportEvent(sportEventId)).find((each) => each.games.some((candidate) => candidate.id === gameId));

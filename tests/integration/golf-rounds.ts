@@ -6,7 +6,7 @@ import { recordingDerivations } from '../support/event-derivations';
 import { createStrokePlayResultService } from '../../packages/core-api/src/modules/events/wiring';
 import type { GolfRoundStatus } from '../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
 import { integrationAdapters, integrationSyncFindings, viaRootAdminWriteRoute, viaScoreSyncUnit } from './helpers';
-import { TEST_DATA_SOURCE } from '../support/fed-facts';
+import { ADMIN_SOURCE } from '../support/fed-facts';
 
 /** One golfer's score in a round, as the stroke-play writer stores it. */
 export interface GolfRoundScore {
@@ -90,6 +90,6 @@ export async function enterGolfRound(sportEventId: string, roundNumber: number, 
       status: round.status === undefined ? GameSideStatus.FINISHED : round.status,
       ...(round.thru === undefined ? {} : { thru: round.thru }),
       ...(round.missedCut === undefined ? {} : { missedCut: round.missedCut }),
-    }, TEST_DATA_SOURCE);
+    }, ADMIN_SOURCE);
   }
 }

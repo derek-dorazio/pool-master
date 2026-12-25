@@ -11,7 +11,7 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, FieldGameRepository, FieldStanding, SportEventParticipantRepository, SportEventRepository } from '@poolmaster/shared/db';
-import { AdminOverrideFact, scoreRankOf, takesHandTestData } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, scoreRankOf } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type FieldRowPlace } from '../admin-overrides/fact-policies';
@@ -22,7 +22,7 @@ import { SportEventError } from './errors';
 const PLACE = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_PLACE];
 
 export interface FieldRowPlaceEntryDeps {
-  sportEvents: Pick<SportEventRepository, 'findById' | 'findHandEntryState'>;
+  sportEvents: Pick<SportEventRepository, 'findById'>;
   field: Pick<SportEventParticipantRepository, 'findById'>;
   /** The row's standing, which holds its place. */
   fieldGames: Pick<FieldGameRepository, 'findStandingsOfRows'>;
@@ -105,16 +105,14 @@ export class FieldRowPlaceEntry {
 
   /** Whether the event's place is fed, for a row on its field (`eventPlaceIsFed`): the one answer the offer and the entry share. */
   private async placeIsFed(sportEventId: string, sportEventParticipantId: string): Promise<boolean> {
-    const [row, event, state] = await Promise.all([
+    const [row, event] = await Promise.all([
       this.deps.field.findById(sportEventParticipantId),
       this.deps.sportEvents.findById(sportEventId),
-      this.deps.sportEvents.findHandEntryState(sportEventId),
     ]);
-    if (row === null || row.sportEventId !== sportEventId || event === null || state === null) {
+    if (row === null || row.sportEventId !== sportEventId || event === null) {
       throw new SportEventError(`Field row ${sportEventParticipantId} is not on sport event ${sportEventId}'s field.`, 'EVENT_PARTICIPANT_NOT_FOUND', 404);
     }
-    // A test event no provider feeds the place by writes its own (`takesHandTestData`), as its entry does.
-    return eventPlaceIsFed(event, { isTestEvent: takesHandTestData(state, ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_PLACE].syncKinds) });
+    return eventPlaceIsFed(event);
   }
 
   /** The row's standing; null before its first result. */

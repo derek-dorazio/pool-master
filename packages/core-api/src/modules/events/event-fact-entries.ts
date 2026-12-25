@@ -6,7 +6,7 @@
  * agrees or the admin removes the override. The name is entered only where the feed sets it
  * (`eventNameSourceOf`): a name its competition or slot definition gives is refused, since an
  * override of it would make a second owner. Where no feed states the event's facts
- * (`takesHandTestData`, a hand-made test event), its name, venue and location are its admin's
+ * (`unfedOnTestEvent`, a hand-made test event), its name, venue and location are its admin's
  * alone, written as sent. The event edit's one path for these facts, and the one writer the
  * override actions write through.
  */

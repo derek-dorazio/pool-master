@@ -22,7 +22,7 @@ import type { RoundCalledOffEntryConsequence } from '../admin-overrides/admin-en
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import type { RoundCallOffGame, RoundCallOffOwner, RoundCallOffOwners, RoundCallOffRefusal } from '../scoring-families/round-call-off';
 import { SportEventError } from './errors';
-import { handEntryNeedsNote, handFactSourceOf } from './test-data-source';
+import { handFactSourceOf } from './admin-entry-source';
 
 const GAME_STATUS = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_STATUS];
 
@@ -67,17 +67,14 @@ export class RoundCallOffEntry {
    */
   async read(sportEventId: string, roundNumber: number): Promise<RoundCallOffRead> {
     const owner = await this.ownerOf(sportEventId, roundNumber);
-    const noteRequired = await handEntryNeedsNote(this.deps.sportEvents, sportEventId, [AdminOverrideFact.GAME_STATUS]);
-    if (owner === null) return this.readOf(sportEventId, roundNumber, NOT_SUPPORTED.code, noteRequired, 0);
+    if (owner === null) return this.readOf(sportEventId, roundNumber, NOT_SUPPORTED.code, 0);
     const plan = await owner.roundToCallOff(sportEventId, roundNumber);
-    if (plan.games === null) return this.readOf(sportEventId, roundNumber, plan.refusal.code, noteRequired, 0);
+    if (plan.games === null) return this.readOf(sportEventId, roundNumber, plan.refusal.code, 0);
     const toCancel = plan.games.filter((game) => game.status !== MatchStatus.CANCELLED);
-    if (toCancel.length === 0) return this.readOf(sportEventId, roundNumber, 'ADMIN_OVERRIDE_SAME_AS_FEED', noteRequired, 0);
-    if (noteRequired) {
-      const refused = firstRefusal(await this.decisionsOf(toCancel));
-      if (refused !== null) return this.readOf(sportEventId, roundNumber, refused.code, noteRequired, 0);
-    }
-    return this.readOf(sportEventId, roundNumber, null, noteRequired, toCancel.length);
+    if (toCancel.length === 0) return this.readOf(sportEventId, roundNumber, 'ADMIN_OVERRIDE_SAME_AS_FEED', 0);
+    const refused = firstRefusal(await this.decisionsOf(toCancel));
+    if (refused !== null) return this.readOf(sportEventId, roundNumber, refused.code, 0);
+    return this.readOf(sportEventId, roundNumber, null, toCancel.length);
   }
 
   /**
@@ -92,14 +89,7 @@ export class RoundCallOffEntry {
   async callOff(sportEventId: string, roundNumber: number, admin: { userId: string; note: string | null }): Promise<RoundCalledOffEntryConsequence> {
     const owner = await this.ownerOf(sportEventId, roundNumber);
     if (owner === null) throw refusedWith(NOT_SUPPORTED);
-    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, [AdminOverrideFact.GAME_STATUS], admin, 'A round called off on a synced event needs a note saying why.');
-    if (source.kind === 'TEST_DATA') {
-      const toCancel = await this.requireToCancel(owner, sportEventId, roundNumber);
-      const entry = await this.consequenceOf(sportEventId, toCancel.length);
-      await owner.callOffRound(sportEventId, roundNumber, source, this.deps.now());
-      return entry;
-    }
-
+    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A round called off on a synced event needs a note saying why.');
     // The event's lock first, before the round is read (#3501): the score sync's write waits for the entry, or the entry for it.
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.GAME_STATUS], { sportEventId });
     const toCancel = await this.requireToCancel(owner, sportEventId, roundNumber);
@@ -153,8 +143,9 @@ export class RoundCallOffEntry {
     return { reach: AdminEntryReach.ROUND_CALLED_OFF, gameCount, contests: await this.deps.contests.countOnEvent(sportEventId, UNENDED_CONTEST_STATUSES) };
   }
 
-  private async readOf(sportEventId: string, roundNumber: number, refusal: RoundCallOffRefusalCode | null, noteRequired: boolean, gameCount: number): Promise<RoundCallOffRead> {
-    return { roundNumber, refusal, noteRequired, consequence: await this.consequenceOf(sportEventId, gameCount) };
+  private async readOf(sportEventId: string, roundNumber: number, refusal: RoundCallOffRefusalCode | null, gameCount: number): Promise<RoundCallOffRead> {
+    // Every root admin's call-off says why (#3510, #3870).
+    return { roundNumber, refusal, noteRequired: true, consequence: await this.consequenceOf(sportEventId, gameCount) };
   }
 }
 
