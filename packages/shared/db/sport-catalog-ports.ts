@@ -1709,9 +1709,11 @@ export interface SportLeagueSeasonRepository {
   /**
    * What the events sync learned of a Season's slots (#2005), in one transaction: the slots already
    * synced events now play (a slot that has an event already keeps it), and each slot's dates from
-   * its games.
+   * its games. A slot's dates are written only where its start is still the one the writer read
+   * (#3909): a root admin's start entered since stands, the slot is answered as skipped, and the
+   * fill effects decided for it are not written, so the next run decides it with the fill in view.
    */
-  recordSyncedSlots(input: SyncedSlotsRecord): Promise<void>;
+  recordSyncedSlots(input: SyncedSlotsRecord): Promise<SyncedSlotsWritten>;
   /**
    * Each synced Season slot the events play, with its event, its dates and status and its placed
    * Games' kickoffs (`gameKickoffOf`), a Game moved to another left out (#2689). A test slot is left
@@ -1947,16 +1949,31 @@ export interface LockWrites {
 /** The slots synced events now play, and slot dates from their games, for `recordSyncedSlots`. */
 export interface SyncedSlotsRecord {
   eventSlots: ReadonlyArray<{ sportEventId: string; sportLeagueSeasonId: string; seasonSlotId: string }>;
-  slotDates: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date; endsAtPrecision: StartPrecision }>;
+  /** Each slot's new dates, with the start the writer read them against (`read`): the write is a compare and set on it (#3909). */
+  slotDates: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date; endsAtPrecision: StartPrecision; read: SlotStartRead }>;
   /** Season slots whose TENTATIVE window the feed has now placed a game in: they become CONFIRMED (#2012). */
   confirmedWindows: readonly string[];
   /**
    * What the slots' new starts did to the root admins' standing start fills (#3498), written in the
    * same transaction: a fill a timed start replaced or agreed with closes. None where no fill stood.
    */
-  startFills: { at: Date; effects: readonly AdminOverrideSyncEffect[] };
+  startFills: { at: Date; effects: readonly SlotStartFillEffect[] };
   /** What follows the slots' dates moving (#3884), written in the same transaction. */
   jobs: readonly BackgroundJobRequest[];
+}
+
+/** A Season slot's start as a writer read it, unset where it had none: what a slot-date write compares against (#3909). */
+export interface SlotStartRead {
+  startsAt: Date | null;
+  startsAtPrecision: StartPrecision | null;
+}
+
+/** What a slot's new start does to the fill standing on it (#3498), named by its slot so a skipped slot's effect is left out (#3909). */
+export type SlotStartFillEffect = AdminOverrideSyncEffect & { seasonSlotId: string };
+
+/** What `recordSyncedSlots` wrote: the slots whose start moved under the writer, whose dates and fill effects it left alone (#3909). */
+export interface SyncedSlotsWritten {
+  skippedSeasonSlotIds: string[];
 }
 
 /** What adding a test slot did: the slot, or why there is none. */

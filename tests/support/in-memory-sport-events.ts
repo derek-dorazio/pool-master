@@ -492,15 +492,23 @@ export class InMemorySportEvents {
           const window = this.slotWindows.get(slotId);
           if (window) this.slotWindows.set(slotId, { ...window, status: SlotWindowStatus.CONFIRMED });
         }
+        // A slot whose start moved since the writer read it keeps it, as the adapter's compare and set does (#3909).
+        const skippedSeasonSlotIds: string[] = [];
         for (const change of slotDates) {
           const slot = this.seasonSlots.find((candidate) => candidate.id === change.seasonSlotId);
-          if (slot) Object.assign(slot, { startsAt: change.startsAt, startsAtPrecision: change.startsAtPrecision, endsAt: change.endsAt, endsAtPrecision: change.endsAtPrecision });
+          if (!slot) continue;
+          if (slot.startsAt?.getTime() !== change.read.startsAt?.getTime() || slot.startsAtPrecision !== change.read.startsAtPrecision) {
+            skippedSeasonSlotIds.push(slot.id);
+            continue;
+          }
+          Object.assign(slot, { startsAt: change.startsAt, startsAtPrecision: change.startsAtPrecision, endsAt: change.endsAt, endsAtPrecision: change.endsAtPrecision });
         }
         for (const row of eventSlots) {
           const slot = this.seasonSlots.find((candidate) => candidate.id === row.seasonSlotId);
           if (!slot || ownerOf(slot.id) !== null) continue;
           this.slotsByEvent.set(row.sportEventId, [...(this.slotsByEvent.get(row.sportEventId) ?? []), slot]);
         }
+        return { skippedSeasonSlotIds };
       },
       findSlot: unexercised('SportLeagueSeasonRepository.findSlot'),
       findSlotsByIds: async (ids) => ids.flatMap((id) => {

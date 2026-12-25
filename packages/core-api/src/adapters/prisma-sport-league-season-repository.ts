@@ -19,6 +19,7 @@ import type {
   SportLeagueCurrentSeasonFacts,
   SportLeagueSeasonRepository,
   SyncedSlotsRecord,
+  SyncedSlotsWritten,
   EventSlotKickoffs,
   EventLockRule,
   EventLocks,
@@ -961,35 +962,39 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     ]);
   }
 
-  async recordSyncedSlots(input: SyncedSlotsRecord): Promise<void> {
-    if (input.eventSlots.length === 0 && input.slotDates.length === 0 && input.confirmedWindows.length === 0 && input.startFills.effects.length === 0 && input.jobs.length === 0) return;
+  async recordSyncedSlots(input: SyncedSlotsRecord): Promise<SyncedSlotsWritten> {
+    if (input.eventSlots.length === 0 && input.slotDates.length === 0 && input.confirmedWindows.length === 0 && input.startFills.effects.length === 0 && input.jobs.length === 0) return { skippedSeasonSlotIds: [] };
     // A new event slot gives its event Season seats, so the request's remembered seat seeds go.
-    await forgettingReads(ReadMemoKey.sportEventSeatSeeds, () => this.prisma.$transaction(async (tx) => {
-      for (const statement of this.syncedSlotsStatements(tx, input)) await statement;
+    return forgettingReads(ReadMemoKey.sportEventSeatSeeds, () => this.prisma.$transaction(async (tx) => {
+      // A slot that already has an event keeps it: the unique key on the Season slot skips it.
+      if (input.eventSlots.length > 0) {
+        await tx.sportEventSlot.createMany({
+          data: input.eventSlots.map((row) => ({
+            sportEventId: row.sportEventId,
+            sportLeagueSeasonId: row.sportLeagueSeasonId,
+            sportLeagueSeasonCompetitionSlotId: row.seasonSlotId,
+          })),
+          skipDuplicates: true,
+        });
+      }
+      // One update per slot whose games moved, each to its own dates, and only while its start is
+      // the one the writer read (#3909): a root admin's start entered since stands, as the two
+      // writers rule asks (`architecture-rules.md` §5), and the next run decides the slot again.
+      const skippedSeasonSlotIds: string[] = [];
+      for (const change of input.slotDates) {
+        const { count } = await updateSeasonSlotsWhere(tx, { id: change.seasonSlotId, startsAt: change.read.startsAt, startsAtPrecision: change.read.startsAtPrecision }, { startsAt: change.startsAt, startsAtPrecision: change.startsAtPrecision, endsAt: change.endsAt, endsAtPrecision: change.endsAtPrecision });
+        if (count === 0) skippedSeasonSlotIds.push(change.seasonSlotId);
+      }
+      if (input.confirmedWindows.length > 0) await moveSlotWindowStatus(tx, input.confirmedWindows, CONFIRM_WINDOW);
       // A test event's play-in links join the slots it takes (#3693).
       await copyEventPlayInLinks(tx, input.eventSlots.map((row) => row.sportEventId));
-      // The new starts change the standing start fills they reached in the same transaction (#3498).
-      await applyAdminOverrideSyncEffects(tx, input.startFills.effects, input.startFills.at);
+      // The new starts change the standing start fills they reached in the same transaction (#3498);
+      // a skipped slot's are not written, since its start did not move (#3909).
+      const skipped = new Set(skippedSeasonSlotIds);
+      await applyAdminOverrideSyncEffects(tx, input.startFills.effects.filter((effect) => !skipped.has(effect.seasonSlotId)), input.startFills.at);
       if (input.jobs.length > 0) await insertBackgroundJobs(tx, input.jobs);
+      return { skippedSeasonSlotIds };
     }));
-  }
-
-  /** The writes of `recordSyncedSlots`, in order: the event slots, the slots' dates, the windows confirmed. */
-  private syncedSlotsStatements(tx: RepositoryTransactionClient, input: SyncedSlotsRecord) {
-    return [
-      // A slot that already has an event keeps it: the unique key on the Season slot skips it.
-      ...(input.eventSlots.length === 0 ? [] : [tx.sportEventSlot.createMany({
-        data: input.eventSlots.map((row) => ({
-          sportEventId: row.sportEventId,
-          sportLeagueSeasonId: row.sportLeagueSeasonId,
-          sportLeagueSeasonCompetitionSlotId: row.seasonSlotId,
-        })),
-        skipDuplicates: true,
-      })]),
-      // One update per slot whose games moved, each to its own dates; after a Season's first sync, only the slots whose games the provider rescheduled (waits on #2836)
-      ...input.slotDates.map((change) => updateSeasonSlot(tx, change.seasonSlotId, { startsAt: change.startsAt, startsAtPrecision: change.startsAtPrecision, endsAt: change.endsAt, endsAtPrecision: change.endsAtPrecision })),
-      ...(input.confirmedWindows.length === 0 ? [] : [moveSlotWindowStatus(tx, input.confirmedWindows, CONFIRM_WINDOW)]),
-    ];
   }
 }
 
