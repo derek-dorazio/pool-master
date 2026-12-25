@@ -860,6 +860,8 @@ const TEST_APP_JOB_TYPES = [
   'LEAGUE_MEMBER_JOINED_EMAIL',
   // A joiner's welcome email (#3646), sent inline before it was a job.
   'LEAGUE_JOIN_SUCCESS_EMAIL',
+  // A participant's new name moves the boards showing them (#3910): a rename's own follow-up.
+  'RAISE_PARTICIPANT_EVENT_VERSIONS',
 ] as const satisfies readonly (keyof BackgroundJobHandlers)[];
 
 /**

@@ -637,10 +637,16 @@ export interface SportEventRepository {
   markFieldChanged(ids: readonly string[]): Promise<void>;
   /**
    * A new version of each event's schedule (#3114, `SportEvent.scheduleVersion`, one more each):
-   * a write moved, or may have moved, when one of its picks is revealed. In the writer's unit of
-   * work. An id with no event moves nothing.
+   * a write moved, or may have moved, when one of its picks is revealed, or a name a board shows of
+   * it changed (#3910). In the writer's unit of work, or the follow-up job's that holds the events'
+   * row locks. An id with no event moves nothing.
    */
   markScheduleChanged(ids: readonly string[]): Promise<void>;
+  /**
+   * The ids of the events whose field holds any of the participants (#3910), each once, in id
+   * order: every event that shows them, finished or not. One statement.
+   */
+  findIdsFielding(participantIds: readonly string[]): Promise<string[]>;
   /**
    * What says who sets the event's own name (#3285; `eventNameSourceOf`): whether it is a test
    * event, and its first Season slot's definition and competition. Null for an unknown event, or one

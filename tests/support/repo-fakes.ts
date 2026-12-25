@@ -457,6 +457,7 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     findFieldKey: jest.fn().mockResolvedValue(null),
     markFieldChanged: jest.fn().mockResolvedValue(undefined),
     markScheduleChanged: jest.fn().mockResolvedValue(undefined),
+    findIdsFielding: jest.fn().mockResolvedValue([]),
     findNameShape: jest.fn().mockResolvedValue(null),
     writeFacts: one(),
     findEmptyTierNumbers: noCounts(),
@@ -548,7 +549,7 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
     // Each contest asked about, with results newer on every read: a fake service computes every
     // board it reads, as the in-memory world's does (#3114).
     findLeaderboardInputVersions: jest.fn(async (contestIds: readonly string[]) => contestIds.map((contestId) => ({
-      contestId, contestUpdatedAt: FAKE_LEADERBOARD_TIME, entryCount: 0, latestEntryUpdatedAt: null, latestEntrySlotUpdatedAt: null,
+      contestId, contestUpdatedAt: FAKE_LEADERBOARD_TIME, entryCount: 0, latestEntryUpdatedAt: null, latestEntrySlotUpdatedAt: null, latestTeamUpdatedAt: null,
       latestStandingUpdatedAt: new Date((leaderboardKeyReads += 1)), events: [],
     }))),
     findByLeague: many(),

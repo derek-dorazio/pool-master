@@ -87,7 +87,7 @@ function rosterSync(roster: () => ProviderRosterPlayer[]) {
     findings,
     runMarks: new FetchingJobRunMarks(runLedger, jobUnit),
     runLedger,
-    domainEvents: { collect: async () => ({ jobs: [], queued: () => undefined }) },
+    domainEvents: { collectAll: async () => ({ jobs: [], queued: () => undefined }) },
   });
   // As the runner runs it: the fetch with no unit of work open, then its write in the job's unit of work.
   return { run: (sportLeagueId: string) => fetchThenWrite(sync.fetch({ sportLeagueId }, { jobId: randomUUID(), attempt: 1, trigger: JobTrigger.SCHEDULE }), jobUnit) as Promise<BackgroundJobOutcome>, findings, syncRuns };

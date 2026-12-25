@@ -30,6 +30,7 @@ import {
   timeOpenedContestGoLiveHandler,
 } from '../events/event-contests-job-requests';
 import { valueSyncedFieldHandler } from '../events/value-synced-field-job';
+import { raiseParticipantEventVersionsHandler } from '../events/participant-event-versions-job';
 import { refreshBracketWrittenLocksHandler, refreshLockProfileLocksHandler } from '../events/lock-time-job';
 import { refreshBracketWrittenSlotDatesHandler } from '../events/season-slot-dates-job';
 import { refreshBracketWrittenSlotTiebreakersHandler } from '../events/slot-tiebreaker-job';
@@ -89,6 +90,9 @@ export const DOMAIN_EVENT_HANDLERS = {
   // A field an offer's bracket checks read was written: the event pages are cleared (#3884).
   [DomainEventType.SPORT_EVENT_FIELD_SYNCED]: [valueSyncedFieldHandler],
   [DomainEventType.PARTICIPANT_PROVIDER_MAPPED]: [resolveMappedParticipantFindingsHandler],
+  // A participant's new name gives every event showing them a new schedule version, so their boards
+  // are computed again (#3910), by job: the events' locks come before the participant's.
+  [DomainEventType.PARTICIPANT_NAMES_CHANGED]: [raiseParticipantEventVersionsHandler],
   // A postponed or moved Game voids the picks on it (#2016); its locks are derived by its writer (#3111).
   [DomainEventType.GAMES_POSTPONED_OR_MOVED]: [voidUnplayedGamePicksHandler, CLEAR_EVENT_PAGES_ON.GAMES_POSTPONED_OR_MOVED],
   // Each contest the void reached reopens its own weeks in a job of its own (#2916).

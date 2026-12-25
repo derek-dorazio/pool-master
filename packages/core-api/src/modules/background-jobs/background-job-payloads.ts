@@ -49,6 +49,7 @@ import { ContestLiveStandingsJobPayloadSchema, ContestStandingsMomentJobPayloadS
 import { SportEventStillDraftEmailsJobPayloadSchema } from '../notifications/draft-event-notices-job';
 import { MoveEndedPlansToFreeJobPayloadSchema } from '../plans/move-ended-plans-job';
 import { ClearEventPagesJobPayloadSchema } from '../event-pages/clear-event-pages-job';
+import { RaiseParticipantEventVersionsJobPayloadSchema } from '../events/participant-event-versions-job';
 import { DrawSweepstakesJobPayloadSchema } from '../selections/sweepstakes-draw-job';
 import { CheckProviderFindingsJobPayloadSchema } from '../ingestion/findings/provider-findings-job';
 
@@ -108,6 +109,7 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: SportEventStillDraftEmailsJobPayloadSchema,
   [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: MoveEndedPlansToFreeJobPayloadSchema,
   [BackgroundJobType.CLEAR_EVENT_PAGES]: ClearEventPagesJobPayloadSchema,
+  [BackgroundJobType.RAISE_PARTICIPANT_EVENT_VERSIONS]: RaiseParticipantEventVersionsJobPayloadSchema,
 } as const satisfies Record<BackgroundJobType, z.ZodType>;
 
 /**
@@ -203,6 +205,8 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: () => ({}),
   // Every page, whichever league's event changed, so the job names none.
   [BackgroundJobType.CLEAR_EVENT_PAGES]: () => ({}),
+  // Participants of any league, in as many events as hold them, so the job names none.
+  [BackgroundJobType.RAISE_PARTICIPANT_EVENT_VERSIONS]: () => ({}),
 };
 
 /**
@@ -321,6 +325,7 @@ const BACKGROUND_JOB_SUBJECTS: {
   [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: null,
   [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: null,
   [BackgroundJobType.CLEAR_EVENT_PAGES]: null,
+  [BackgroundJobType.RAISE_PARTICIPANT_EVENT_VERSIONS]: nothing,
 };
 
 /**

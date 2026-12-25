@@ -204,13 +204,14 @@ export class PrismaContestRepository implements ContestRepository {
         id: true,
         updatedAt: true,
         _count: { select: { entries: true } },
+        league: { select: { squads: { where: { entries: { some: { contestId: { in: [...contestIds] } } } }, select: { updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 1 } } },
         entries: { select: { updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 1 },
         entryStandings: { select: { updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 1 },
         seasonSlots: {
           select: {
             entrySlots: { select: { updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 1 },
             entrySlotStandings: { select: { updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 1 },
-            seasonSlot: { select: { eventSlot: { select: { sportEvent: { select: { id: true, resultsVersion: true, scheduleVersion: true } } } } } },
+            seasonSlot: { select: { eventSlot: { select: { sportEvent: { select: { id: true, resultsVersion: true, scheduleVersion: true, fieldVersion: true } } } } } },
           },
         },
       },
@@ -222,13 +223,15 @@ export class PrismaContestRepository implements ContestRepository {
       entryCount: row._count.entries,
       latestEntryUpdatedAt: row.entries[0]?.updatedAt ?? null,
       latestEntrySlotUpdatedAt: latest(row.seasonSlots.flatMap(({ entrySlots }) => entrySlots.map(({ updatedAt }) => updatedAt))),
+      latestTeamUpdatedAt: row.league.squads[0]?.updatedAt ?? null,
       latestStandingUpdatedAt: latest([
         ...row.entryStandings.map(({ updatedAt }) => updatedAt),
         ...row.seasonSlots.flatMap(({ entrySlotStandings }) => entrySlotStandings.map(({ updatedAt }) => updatedAt)),
       ]),
       events: [...new Map(row.seasonSlots.flatMap(({ seasonSlot }) => {
         const event = seasonSlot.eventSlot?.sportEvent;
-        return event === undefined ? [] : [[event.id, { sportEventId: event.id, resultsVersion: event.resultsVersion, scheduleVersion: event.scheduleVersion }] as const];
+        if (event === undefined) return [];
+        return [[event.id, { sportEventId: event.id, resultsVersion: event.resultsVersion, scheduleVersion: event.scheduleVersion, fieldVersion: event.fieldVersion }] as const];
       })).values()],
     }));
   }

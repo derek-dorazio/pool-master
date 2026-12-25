@@ -3698,6 +3698,8 @@ export const BackgroundJobType = {
   MOVE_ENDED_PLANS_TO_FREE: 'MOVE_ENDED_PLANS_TO_FREE',
   /** Clears the public event pages at the CDN once a change they show has committed (#3884): queued by the event pages' domain event handler, one job waiting at most. */
   CLEAR_EVENT_PAGES: 'CLEAR_EVENT_PAGES',
+  /** Gives every event whose field holds a participant a new schedule version once their name, or another fact a board shows of them, changed (#3910): queued by the participant writers' domain event, so the boards showing them are computed again. */
+  RAISE_PARTICIPANT_EVENT_VERSIONS: 'RAISE_PARTICIPANT_EVENT_VERSIONS',
 } as const;
 export type BackgroundJobType = (typeof BackgroundJobType)[keyof typeof BackgroundJobType];
 /** No natural order: A to Z by its display strings. */

@@ -296,6 +296,7 @@ enum PrismaBackgroundJobType {
   CONTEST_STANDINGS_MOMENT
   LEAGUE_COMMISSIONER_NOTICE
   CLEAR_EVENT_PAGES
+  RAISE_PARTICIPANT_EVENT_VERSIONS
 }
 
 enum PrismaBackgroundJobStatus {
@@ -4890,8 +4891,11 @@ model SportEvent {
   /// that moved the event's start or any of its locks; a write that moved neither leaves it, and an
   /// event's first locks, written with the event, leave it at 0 (no board has read it yet). Kept
   /// apart from `resultsVersion` so a kickoff move never reads as a result change. Never shown.
-  /// Written only by the lock write (`LockTimeService`, for each event whose locks moved) and the
-  /// event derivations for a moved event start (`EVENT_START_MOVED`).
+  /// Also one more when a name a board shows of a participant on the event's field changed (#3910):
+  /// the participant's writer queues RAISE_PARTICIPANT_EVENT_VERSIONS, which raises every event
+  /// whose field holds them, so the leaderboard key reads no participant. Never on a result.
+  /// Written only by the lock write (`LockTimeService`, for each event whose locks moved), the
+  /// event derivations for a moved event start (`EVENT_START_MOVED`), and that job.
   /// Source: COMPUTED. Write: UPDATED.
   scheduleVersion         Int                            @default(0) @map("schedule_version")
   /// Definitive for nothing but change detection (#3688, epic #3089): one more each time a write

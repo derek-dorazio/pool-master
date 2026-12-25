@@ -1008,6 +1008,7 @@ export class InMemorySportEvents {
       markScheduleChanged: async (ids) => {
         for (const id of new Set(ids)) if (this.events.some((event) => event.id === id)) this.scheduleVersions.set(id, (this.scheduleVersions.get(id) ?? 0) + 1);
       },
+      findIdsFielding: async (participantIds) => [...new Set(this.field.filter((row) => participantIds.includes(row.participantId)).map((row) => row.sportEventId))].sort(),
       findFieldKey: async (id) => (this.events.some((event) => event.id === id)
         ? {
           resultsVersion: this.resultsVersions.get(id) ?? 0,
