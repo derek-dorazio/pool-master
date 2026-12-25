@@ -12,11 +12,9 @@ import {
   ProviderSyncKind,
   nextSlotToStart,
   seasonSlotDueAt,
-  pairingNeedsSeeds,
   ReleaseCheckHold,
   ReleaseCheckKey,
   SeasonSlotStatus,
-  SlotPairing,
   SportEventStatus,
   StartPrecision,
   type ReleaseCheck,
@@ -87,13 +85,6 @@ describe('evaluateReleaseChecks (#1823, #2049)', () => {
       ['CONTEST_SETUPS_ON', 'AUTOMATIC_RELEASE'],
     ]);
     expect(manualReleaseBlockers(checks)).toEqual([]);
-  });
-});
-
-describe('the seed pairing (#2049)', () => {
-  it('needs seeds only for a slot that reseeds its winners, never a fixed bracket', () => {
-    expect(pairingNeedsSeeds(SlotPairing.RESEEDED)).toBe(true);
-    expect(pairingNeedsSeeds(SlotPairing.FIXED)).toBe(false);
   });
 });
 

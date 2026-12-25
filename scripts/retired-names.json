@@ -553,7 +553,9 @@
     "SEEDS_PRESENT": "epic #3912: #3912: every competition with a reseeded slot has bracket seats, so SEATS_FILLED is the one seed check",
     "unseededParticipantCount": "epic #3912: #3912: no release check counts field rows without a seed; a seated event's seeds are its seats'",
     "PrismaParticipantFormTrend": "epic #3912: #3912: no model holds a participant's form trend",
-    "FormTrend": "epic #3912: #3912: no model holds a participant's form trend"
+    "FormTrend": "epic #3912: #3912: no model holds a participant's form trend",
+    "pairingNeedsSeeds": "epic #3912: #3919: the seats check's window is the league's on every event; nothing asks whether a pairing needs seeds",
+    "PAIRING_NEEDS_SEEDS": "epic #3912: #3919: the seats check's window is the league's on every event; nothing asks whether a pairing needs seeds"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1107,5 +1109,7 @@
   "SEEDS_PRESENT": 0,
   "unseededParticipantCount": 0,
   "PrismaParticipantFormTrend": 0,
-  "FormTrend": 0
+  "FormTrend": 0,
+  "pairingNeedsSeeds": 0,
+  "PAIRING_NEEDS_SEEDS": 0
 }
