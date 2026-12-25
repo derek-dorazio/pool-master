@@ -150,8 +150,9 @@ say what moved. A defect a feed response causes saves that response here first
   game between two playoff teams (Indiana v Ohio State, kicked off 8 PM Eastern on Saturday
   December 6, so `2025-12-07T01:00Z`), the Army-Navy game and all eleven playoff games, the real
   pairings and scores; the 2026 season's title game and its first round just begun, with a live,
-  a scheduled and an `unknown` game; and five teams. Every one must fit the document
-  (`ncaaf-contract.test.ts`).
+  a scheduled and an `unknown` game; five teams; and `rankings-week.json`, a week's poll of
+  three of those teams, its ranks and votes made up, since no rankings answer has been recorded
+  yet (#2165). Every one must fit the document (`ncaaf-contract.test.ts`).
 - `epl/*.json` are written to the EPL document's schemas, which give no response examples: the
   2026 season's matchweek 11 with two finals (one a draw), a live, a scheduled and a postponed
   match, matchweek 12 with a scheduled and an `unknown` match, a match with no round number, and

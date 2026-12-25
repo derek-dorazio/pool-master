@@ -64,13 +64,14 @@ export function playsBeforeKnockoutRounds(slotKind: SlotKind): boolean {
  * for each, so a new type must say. A random draw deals the Season's teams before the first
  * covered slot, and each scores slot by slot until it is out. Survivor and pick'em take each
  * covered slot as a week, whichever competition holds it: a survivor picks one team a week, each
- * team once, and stays out once out; a pick'em sums every covered slot's games. Tiered and budget
- * take it once a Season holds tiers and prices (#3075). A bracket,
- * squares and a Clutch Card each need one event's bracket, game or player set.
+ * team once, and stays out once out; a pick'em sums every covered slot's games. A tiered or budget
+ * roster (#3075) is picked once, from the set of the first covered slot, which must value exactly
+ * the Season's teams (`seasonPoolOf`), and its teams score the same way. A bracket, squares and a
+ * Clutch Card each need one event's bracket, game or player set.
  */
 const ALLOWS_SEASON_COVERAGE_BY_CONTEST_TYPE = {
-  [ContestType.TIERED]: false,
-  [ContestType.BUDGET_PICK]: false,
+  [ContestType.TIERED]: true,
+  [ContestType.BUDGET_PICK]: true,
   [ContestType.RANDOM_DRAW]: true,
   [ContestType.PICK_EM]: true,
   [ContestType.BRACKET]: false,
@@ -80,7 +81,7 @@ const ALLOWS_SEASON_COVERAGE_BY_CONTEST_TYPE = {
 } as const satisfies Readonly<Record<ContestType, boolean>>;
 
 /** Whether a template of this contest type may take `SEASON` coverage. */
-export function allowsSeasonCoverage(contestType: ContestType): boolean {
+function allowsSeasonCoverage(contestType: ContestType): boolean {
   return ALLOWS_SEASON_COVERAGE_BY_CONTEST_TYPE[contestType];
 }
 

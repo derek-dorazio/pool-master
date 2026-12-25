@@ -30,14 +30,14 @@ spread is seeded but switched off for every league until a feed sends spreads (#
 | League | Pick'em | Survivor | Bracket | Sweepstakes | Tiered and budget | Squares | Clutch Card |
 |---|---|---|---|---|---|---|---|
 | NFL | Weekly, straight up and confidence; every playoff game, straight up and confidence | Weekly over weeks 1 to 18; playoffs, one team a round | Playoffs | Playoffs | Playoffs | Any playoff game | Playoffs, conference finals, Super Bowl |
-| NCAA Men's Football | Weekly over weeks 1 to 14, the poll's top 25 games, straight up and confidence; bowls; conference title games; every CFP game, straight up and confidence. *Being built: the weekly poll that sets the top 25, so a weekly pick'em takes picks once it is stored (#2165)* | Weekly over weeks 1 to 14; CFP | CFP | CFP; bowls | CFP | CFP, bowls and title games | CFP, semifinals, title game |
+| NCAA Men's Football | Weekly over weeks 1 to 14, the poll's top 25 games, straight up and confidence; bowls; conference title games; every CFP game, straight up and confidence. | Weekly over weeks 1 to 14; CFP | CFP | CFP; bowls | CFP | CFP, bowls and title games | CFP, semifinals, title game |
 | NCAA Men's Basketball | None | Tournament | Tournament; conference tournaments | Tournament | Tournament | Championship game | Tournament, semifinals, championship |
 | NCAA Women's Basketball | None | Tournament | Tournament | Tournament | Tournament | Championship game | Tournament, semifinals, championship |
 | NBA | None | Playoffs | Playoffs | Playoffs | Playoffs | None | Conference finals, Finals |
 | NHL | None | Playoffs | Playoffs | Playoffs | Playoffs | None | Conference finals, Stanley Cup Final |
 | MLB | None | Playoffs | Playoffs | Playoffs | Playoffs | None | League championship series, World Series |
 | WNBA | None | Playoffs | Playoffs | Playoffs | None (8 teams) | None | Semifinals, Finals |
-| FIFA World Cup | Group matchdays, straight up and confidence; full tournament, straight up, not the default | Knockout; full tournament, not the default | Knockout | Full tournament (the default); knockout | Knockout. *Being built: full tournament, as the default (#3075)* | None | Semifinals, final |
+| FIFA World Cup | Group matchdays, straight up and confidence; full tournament, straight up, not the default | Knockout; full tournament, not the default | Knockout | Full tournament (the default); knockout | Full tournament (the default); knockout | None | Semifinals, final |
 | Premier League | Matchweek, straight up and confidence | Matchweeks ("Last Man Standing") | None | None | None | None | None |
 | MLS | Matchweek, straight up and confidence | Matchweeks over the regular season ("Last Man Standing"); playoffs, one team a round | Playoffs | Playoffs | Playoffs | None | Conference finals, MLS Cup |
 | PGA TOUR | None | None | None | Each tournament | Each tournament | None | None |
@@ -49,7 +49,7 @@ Their templates stay seeded (the owner, November 2026), so a league comes back w
 
 | League | What is seeded | Being built or waiting |
 |---|---|---|
-| FIFA Women's World Cup, UEFA European Championship | As the World Cup, without Clutch Cards | Full-tournament pick'em and survivor as the World Cup's. *Being built with the World Cup's: full-tournament tiered and budget (#3075).* Switched on again with #1814 |
+| FIFA Women's World Cup, UEFA European Championship | As the World Cup, without Clutch Cards | Full-tournament pick'em and survivor, and full-tournament tiered and budget as the default, as the World Cup's. Switched on again with #1814 |
 | Copa América | As the World Cup, without tiered, budget and Clutch Cards | Full-tournament pick'em and survivor as the World Cup's. Switched on again with #1814 |
 | UEFA Champions League | League-phase matchday pick'em; knockout survivor, bracket, sweepstakes, tiered and budget; Clutch Cards on the semifinals and final | Deferred (#3854) |
 | ATP, WTA, NCAA tennis | Bracket, sweepstakes, tiered and budget on each tournament | NCAA tennis: #1815 |
@@ -92,9 +92,10 @@ sport leagues, with pilot leagues and contests, before adding more.
   group stage, a competition of their own (#2971), so a matchday pick'em covers them while
   brackets stay on the knockout. A SEASON template covers every slot it lists across the Season's
   competitions; only the contest types that can take their picks before the first slot, or are
-  picked slot by slot as each opens, allow it (`allowsSeasonCoverage`: random draw, survivor and
-  pick'em today; #3075 widens it to tiered and budget), and its coverage mode cannot change once a
-  contest was made from it. Where it is offered is under *Whole-Season contests* below.
+  picked slot by slot as each opens, allow it (`allowsSeasonCoverage`: random draw, tiered and
+  budget, picked once before the first slot; survivor and pick'em, picked slot by slot), and its
+  coverage mode cannot change once a contest was made from it. Where it is offered is under
+  *Whole-Season contests* below.
 - **A playoff pick'em picks every game of each round, a round a week.** The NFL and the College
   Football Playoff each offer one straight up and one with confidence points, from a starting
   round on, neither a default (the owner, 2026-12-24). Only the opening round's teams must be known
@@ -215,6 +216,11 @@ A contest that runs from a Season's first slot through its last, across competit
   owner's choice of 24 December 2026 covers the four tournaments above, and the question comes
   back when that league is switched on (#3854).
 - The full-tournament survivor leaves out a third-place match; the pick'em lists it.
+- **A full-tournament tiered or budget template is picked once** (#3075), from the tier set or
+  prices of the first slot it covers, so it lists the first group matchday, and it is offered
+  only once every team of the Season holds a tier or a price there. Its description says how it
+  counts: the best N in each event, then summed. Each of the pair says its scope in its name
+  ("Tiered: full tournament, ...", "Tiered: knockout, ...").
 - The rule that allows this coverage is the General bullet *A contest stays inside one
   competition* above.
 

@@ -11,6 +11,7 @@ import type { PlanEntitlementsService } from '../plans/plan-entitlements-service
 import type { ContestOpeningReader } from './contest-opening';
 import { createBatchedContestOpeningReader, createContestSportEventReader } from './contest-sport-event-reader';
 import { ContestOfferingsReader } from './offerings-reader';
+import { seasonPoolValues } from '../events/sport-event-tier-service';
 import { ContestManagementService, type ContestManagementServiceDeps } from './service';
 import type {
   BracketSeatRepository,
@@ -131,5 +132,6 @@ export function createContestOfferingsReader(ports: Pick<ContestManagementPorts,
       seats: ports.bracketSeats,
     }),
     clutchCardOffering: ports.clutchCardOfferings,
+    seasonPools: { seasonPoolValues: (requests) => seasonPoolValues({ tiers: ports.sportEventSlotTiers, valuations: ports.sportEventSlotParticipantValuations }, requests) },
   });
 }

@@ -134,7 +134,7 @@ describeRepositoryContract<SportEventsWorld>(
     });
 
     describe('ParticipantProviderMappingRepository.findByProviderExternalIds', () => {
-      it('answers the mappings of the feed ids named in the event\'s league, not the same feed id in another league nor an unnamed id', async () => {
+      it('[by-event] answers the mappings of the feed ids named in the event\'s league, not the same feed id in another league nor an unnamed id', async () => {
         const w = world();
         const league = await w.sportLeague();
         const other = await w.sportLeague();

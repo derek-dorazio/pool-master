@@ -989,6 +989,20 @@ describe('ParticipantRepository — reads and writes', () => {
     await expect(mappings.findByParticipant(participant.id)).resolves.toEqual([]);
   });
 
+  it('PrismaParticipantProviderMappingRepository.findByProviderExternalIds: [by-league] by a sport league, finds the provider ids asked for of that league\'s own participants only, though another league has the same feed id (#2165)', async () => {
+    const sport = await golfSport();
+    const mappings = eachCallAsWriteRoute(new PrismaParticipantProviderMappingRepository(getAppPrisma()), ['bind']);
+    const [mine, unasked] = [await createParticipant(sport.id, 'Polled'), await createParticipant(sport.id, 'Not asked')];
+    const other = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: 'Other polled league', championshipYear: 2026 });
+    const elsewhere = await createLeagueParticipant(other.id, 'Polled elsewhere');
+    const mappedAt = new Date('2026-05-01T00:00:00.000Z');
+    await mappings.bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'poll-1', participantId: mine.id, sportLeagueId: mine.sportLeagueId, mappedAt });
+    await mappings.bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'poll-2', participantId: unasked.id, sportLeagueId: unasked.sportLeagueId, mappedAt });
+    await mappings.bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'poll-1', participantId: elsewhere.id, sportLeagueId: other.id, mappedAt });
+
+    await expect(mappings.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportLeagueId: mine.sportLeagueId }, ['poll-1'])).resolves.toEqual([expect.objectContaining({ participantId: mine.id, externalId: 'poll-1' })]);
+  });
+
   it('reads no provider identities when asked about no external ids, though the provider has some', async () => {
     const sport = await golfSport();
     const mappings = eachCallAsWriteRoute(new PrismaParticipantProviderMappingRepository(getAppPrisma()), ['bind']);

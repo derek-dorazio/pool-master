@@ -45,6 +45,8 @@ import {
   tierSetSlotOf,
   contestPlayerSetSlot,
   contestTierSetSlot,
+  seasonPoolOf,
+  type SeasonPool,
   isTierSetEditable,
   FieldOrderBasis,
   fieldOrderValue,
@@ -77,6 +79,7 @@ import {
   FactCalculation,
   type HandFactSource,
   AdminOverrideLockScope,
+  type ContestType,
 } from '@poolmaster/shared/domain';
 import { notInFieldError, SportEventError } from './errors';
 import { decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
@@ -185,6 +188,43 @@ function setKindOf(choice: TierSetChoice | undefined): TierSetKind {
   return choice?.setKind ?? TierSetKind.FIELD;
 }
 
+/** A whole-Season tiered or budget contest as its pool is checked (#3075): its event, what it covers, its type. */
+export interface SeasonPoolRequest {
+  sportEventId: string;
+  coveredSlotDefinitionIds: readonly string[];
+  contestType: ContestType;
+}
+
+/**
+ * Whether a whole-Season tiered or budget contest's pool is exactly the teams of its Season
+ * (#3075, `seasonPoolOf`), with the teams that stop it named, for the refusal's log.
+ */
+export type SeasonPoolValue = SeasonPool;
+
+/**
+ * For each whole-Season tiered or budget contest asked about (#3075), whether its pool can be
+ * picked from (`seasonPoolOf`) in the team set of the slot the contest picks from
+ * (`contestTierSetSlot`, its first covered slot holding one): every Season team valued there, and
+ * every valued row a Season team's. An event holding no such set is not valued. Each answer
+ * carries its request; two reads however many: the events' slots, and the chosen slots' sets. The
+ * one answer contest creation and the offerings both read.
+ */
+export async function seasonPoolValues<Request extends SeasonPoolRequest>(
+  reads: { tiers: Pick<SportEventSlotTierRepository, 'findTierSlots'>; valuations: Pick<SportEventSlotParticipantValuationRepository, 'findSeasonPoolSets'> },
+  requests: readonly Request[],
+): Promise<Array<SeasonPoolValue & { request: Request }>> {
+  if (requests.length === 0) return [];
+  const slotsByEvent = await reads.tiers.findTierSlots([...new Set(requests.map((request) => request.sportEventId))]);
+  const chosen = requests.map((request) => ({ request, slot: contestTierSetSlot(slotsByEvent.get(request.sportEventId) ?? [], request.coveredSlotDefinitionIds) }));
+  const sets = await reads.valuations.findSeasonPoolSets([...new Set(chosen.flatMap(({ slot }) => (slot === undefined ? [] : [slot.id])))]);
+  return chosen.map(({ request, slot }) => {
+    const set = slot === undefined ? undefined : sets.get(slot.id);
+    // No set to pick from: the pool holds no value at all.
+    if (set === undefined) return { request, valued: false, unvaluedParticipantIds: [], outsideSeasonParticipantIds: [] };
+    return { request, ...seasonPoolOf(set, request.contestType) };
+  });
+}
+
 export interface SportEventTierServiceDeps {
   /** Its events, and their field versions, which every valuation write moves (#3688). */
   sportEvents: Pick<SportEventRepository, 'findById' | 'findSlotStartTiming' | 'findHandEntryState' | 'markFieldChanged'>;
@@ -240,6 +280,11 @@ export class SportEventTierService {
       const chosen = chosenSlot(sportEventId, slots, choice);
       return chosen === undefined ? [] : [[sportEventId, chosen]];
     }));
+  }
+
+  /** Whether each whole-Season tiered or budget contest's pool is valued (`seasonPoolValues`, #3075). */
+  seasonPoolValues<Request extends SeasonPoolRequest>(requests: readonly Request[]): Promise<Array<SeasonPoolValue & { request: Request }>> {
+    return seasonPoolValues(this.deps, requests);
   }
 
   /**

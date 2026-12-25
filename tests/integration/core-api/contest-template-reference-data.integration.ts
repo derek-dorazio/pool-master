@@ -664,9 +664,16 @@ describe('Seeded soccer competitions and their knockout templates', () => {
         [`${prefix}-bracket-doubling`, ContestType.BRACKET, ALL_LISTED, true],
       ]
       : [
+        // Where the knockout takes a tiered and budget pair and a group stage is played, a
+        // full-tournament pair picked once before the first group match goes ahead of it, and is
+        // the default (#3075): the knockout pair stays offered.
+        ...(groupStage && rosterPicks !== null ? [
+          [`${prefix}-full-tournament-tiered-pick-4`, ContestType.TIERED, SEASON, true],
+          [`${prefix}-full-tournament-budget-pick-4`, ContestType.BUDGET_PICK, SEASON, true],
+        ] : []),
         ...(rosterPicks === null ? [] : [
-          [`${prefix}-tiered-pick-${rosterPicks}`, ContestType.TIERED, ALL_LISTED, true],
-          [`${prefix}-budget-pick-${rosterPicks}`, ContestType.BUDGET_PICK, ALL_LISTED, true],
+          [`${prefix}-tiered-pick-${rosterPicks}`, ContestType.TIERED, ALL_LISTED, !groupStage],
+          [`${prefix}-budget-pick-${rosterPicks}`, ContestType.BUDGET_PICK, ALL_LISTED, !groupStage],
         ]),
         ...(groupStage ? [
           [`${prefix}-full-tournament-random-draw-straight-up`, ContestType.RANDOM_DRAW, SEASON, false],
@@ -705,7 +712,10 @@ describe('Seeded soccer competitions and their knockout templates', () => {
           scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS,
           settings: { nonKnockoutPointsPerWin: 1, pointsPerWin: doubling ? 2 : 1, roundMultiplier: doubling ? 2 : 1, upsetBonusPerSeed: 0 },
         });
-        expect(rules).toMatchObject({ contestType: ContestType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1 });
+        if (rules.contestType === ContestType.RANDOM_DRAW) expect(rules).toMatchObject({ picksPerEntry: 1, countedScores: 1 });
+        // A full-tournament roster: four teams, all counting in each event (#3075).
+        else if (rules.contestType === ContestType.TIERED) expect(rules).toMatchObject({ picksPerTier: 1, countedScores: 4 });
+        else expect(rules).toMatchObject({ contestType: ContestType.BUDGET_PICK, rosterSize: 4, countedScores: 4 });
         continue;
       }
       expect(scoringOf(template.id)).toEqual(knockoutPresetScoring(template.templateKey));
@@ -1651,8 +1661,9 @@ describe('Seeded knockout templates follow the template review (#2164)', () => {
       where: { id: { in: competitionIds } },
       select: { id: true, sportLeague: { select: { urlSegment: true } }, slots: { select: { slotKind: true } } },
     });
+    // A whole-Season roster (#3075) spans the group stage too, and is held to its knockout's pair below.
     const rosterTemplates = await getPrisma().contestConfigTemplate.findMany({
-      where: { contestType: { in: [ContestType.TIERED, ContestType.BUDGET_PICK] } },
+      where: { contestType: { in: [ContestType.TIERED, ContestType.BUDGET_PICK] }, coverageMode: { not: TemplateCoverageMode.SEASON } },
       select: { contestType: true, slots: { select: { definition: { select: { sportLeagueCompetitionId: true } } } } },
     });
 

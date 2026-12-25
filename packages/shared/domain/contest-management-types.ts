@@ -170,6 +170,12 @@ export interface ContestConfiguration extends DomainEntity {
   /** The template the contest was made from (#2014): every contest has one. */
   templateId: string;
   /**
+   * What the contest covers (#2971), its template's: a contest covering a whole Season keeps its
+   * roster picks as Season teams (`rosterPickPoolOf`, #3075). Read with the configuration, so a
+   * roster room learns it with no statement of its own.
+   */
+  coverageMode: TemplateCoverageMode;
+  /**
    * The contest's rules (#93, #2120), its own row copied from its template's (or the
    * commissioner's choice) at creation; its `contestType` matches the contest's.
    */
@@ -195,11 +201,11 @@ export interface ContestTiebreaker {
 }
 
 /**
- * What a contest configuration is written from: everything but its ids and times. Its
- * tiebreaker is written once, at creation, as a copy of the template's; its scoring at creation
+ * What a contest configuration is written from: everything but its ids and times, and its
+ * coverage, which is its template's. Its tiebreaker is written once, at creation, as a copy of the template's; its scoring at creation
  * and, while Set up, replaced whole.
  */
-export type ContestConfigurationWrite = Omit<ContestConfiguration, 'id' | 'createdAt' | 'updatedAt' | 'tiebreaker'>;
+export type ContestConfigurationWrite = Omit<ContestConfiguration, 'id' | 'createdAt' | 'updatedAt' | 'tiebreaker' | 'coverageMode'>;
 
 /** Seeded reusable contest template selected during commissioner create flow. */
 export interface ContestConfigTemplate extends DomainEntity {

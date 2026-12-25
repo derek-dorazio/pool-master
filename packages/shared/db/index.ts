@@ -25,6 +25,7 @@ export type {
   ContestEntrySlotKey,
   EntryEventUnderLock,
   LockedEntryPick,
+  MemberPickRemoval,
   MemberPickWrite,
   RandomDrawWrite,
   ContestEntrySlotStandingRepository,
@@ -35,7 +36,7 @@ export type {
   ContestEntryStandingWrite,
   ContestWinner,
 } from './contest-management-ports';
-export { DrawPool } from './contest-management-ports';
+export { RosterPickPool, rosterPickPoolOf } from './contest-management-ports';
 export type {
   ContestCreate,
   ContestEntryCreate,
@@ -163,7 +164,7 @@ export type {
   FeedMatchWrite,
   FeedBracketWrite,
 } from './match-ports';
-export type { UnfinishedRankedContest, PollRankReader } from './poll-rank-ports';
+export type { UnfinishedRankedContest, PollRankReader, PollRankWriter, WeekPollWrite } from './poll-rank-ports';
 export type { ScopeLocks } from './scope-lock-ports';
 export type { SlotTiebreakerGame, SlotTiebreakerRepository, SlotTiebreakerRuleWrite, SlotTiebreakerState, SlotTiebreakerWrite } from './slot-tiebreaker-ports';
 export type { BracketMatchHolder, BracketSeatRepository, ConferenceCode, ConferenceCodes, BracketSeatTeam, EventBracketRound, EventBracketSeats, EventSeedGroup, PlayInMatchAdvances, PlayInSeatPickVoids, SeasonSeatGroup, SeasonSeatTeam, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow } from './bracket-seat-ports';

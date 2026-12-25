@@ -565,7 +565,9 @@
     "toEplFieldParticipants": "epic #607: #3857: toMatchweekFieldParticipants",
     "toEplScheduledGames": "epic #607: #3857: toMatchweekScheduledGames",
     "toEplGameScoreUpdates": "epic #607: #3857: toMatchweekGameScoreUpdates",
-    "eplMatchStart": "epic #607: #3857: matchStart in soccer-matchweek-mapping"
+    "eplMatchStart": "epic #607: #3857: matchStart in soccer-matchweek-mapping",
+    "DrawPool": "epic #2971: #3075: RosterPickPool, answered from the template's coverage mode by rosterPickPoolOf",
+    "findCoverageMode": "epic #2971: #3075: ContestConfiguration.coverageMode, read with the configuration"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1131,5 +1133,7 @@
   "toEplFieldParticipants": 0,
   "toEplScheduledGames": 0,
   "toEplGameScoreUpdates": 0,
-  "eplMatchStart": 0
+  "eplMatchStart": 0,
+  "DrawPool": 0,
+  "findCoverageMode": 0
 }
