@@ -286,7 +286,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   fastify.patch('/:eventId/participants', {
     ...write,
     // #3830: the ceiling only stops the warning; the scaling case holds the growth. It goes when #1308 closes.
-    queryCeiling: { statements: 137, why: 'It grows by one UPDATE per row until #1308; the scaling case holds the growth; this number is the largest field the suite saves.' },
+    queryCeiling: { statements: 156, why: 'It grows by one UPDATE per row until #1308 (12 statements besides); the scaling case holds the growth; this number is a whole 144-golfer LPGA Tour field\'s odds in one save, the largest field the committed sets hold.' },
     schema: {
       tags: TAGS,
       summary: 'Update a sport event\'s field',
