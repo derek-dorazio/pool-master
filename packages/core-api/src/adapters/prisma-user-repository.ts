@@ -14,6 +14,12 @@ const USER_UNIQUE_KEYS: readonly UniqueIndexKey[] = [
 ];
 
 /**
+ * What every read of an account leaves out (#3992): the password hash. `User` never carries it, so
+ * no read here selects it; `PrismaUserCredentialsRepository` is the one place it is read.
+ */
+const USER_ROW_OMIT = { passwordHash: true } as const;
+
+/**
  * Prisma adapter for `UserRepository`.
  *
  * **The port existed with no implementation.** It has been declared in
@@ -29,12 +35,6 @@ const USER_UNIQUE_KEYS: readonly UniqueIndexKey[] = [
  * `account.mapper.ts`. This is the row→domain boundary, so this is where it belongs; the
  * service copies go when their callers move onto the port.
  */
-/**
- * What every read of an account leaves out (#3992): the password hash. `User` never carries it, so
- * no read here selects it; `PrismaUserCredentialsRepository` is the one place it is read.
- */
-const USER_ROW_OMIT = { passwordHash: true } as const;
-
 export class PrismaUserRepository implements UserRepository {
   constructor(private readonly prisma: RepositoryClient | RepositoryTransactionClient, private readonly locks: RowLocks) {}
 
