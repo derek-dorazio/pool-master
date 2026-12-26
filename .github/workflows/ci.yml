@@ -10,7 +10,7 @@ on:
     branches: [main, 'ui-batch/**']
   # Deploying QA is on demand: a push to main runs every test and build job,
   # local browser e2e included, and stops there. "Run workflow" on main runs the same jobs and
-  # then publishes the images, migrates QA, rolls the release out and runs the QA smoke. Main's
+  # then publishes the images, migrates QA, rolls the release out and runs the QA deploy gate. Main's
   # red or green is then about the code alone, and a batch of merges reaches QA once, when
   # someone is ready to test it.
   workflow_dispatch:
@@ -1982,7 +1982,7 @@ jobs:
   # unhealthy — opened on the first failure, commented on each repeat —
   # and close it on the next fully green deploy. poolmaster-browser-e2e is
   # watched with the three deploy jobs because it is the deploy's verification:
-  # a release that lands and then fails its smoke on QA is not a good deploy.
+  # a release that lands and then fails its deploy gate on QA is not a good deploy.
   #
   # The comment carries each failed job's log tail, so "why" is answerable from the issue
   # alone. That matters most for deploy-migrate-qa, whose real error lives in the migrate

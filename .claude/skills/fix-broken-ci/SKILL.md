@@ -26,7 +26,7 @@ Never skip, disable or quarantine a test to get green (`rules/testing-rules.md` 
   deployed PoolMaster frontend release" every time, because QA now serves the newer commit.
   Never re-run a superseded deploy run.
 - **The tracking issues have the log.** A red main build is reported, with the failing step's
-  tail, on the open issue "CI is failing on main"; a red deploy or QA smoke on "QA deploy is
+  tail, on the open issue "CI is failing on main"; a red deploy or QA deploy gate on "QA deploy is
   failing on main". Read the latest comment before opening logs.
 - **Name the job and the step.** "service-integration-tests (3/4), step Run integration tests"
   is a diagnosis's start; "CI failed" is not.
@@ -44,7 +44,7 @@ Never skip, disable or quarantine a test to get green (`rules/testing-rules.md` 
 | Backend unit coverage below its floor | A Jest unit floor in `tests/jest.config.js` (scoring, logic) is measured on the unit run alone | Read the numbers from the unit job and add tests for the slice's code. A floor is never lowered to let a slice through (`docs/CI-AND-QUALITY-GATES.md` *Coverage thresholds*) |
 | "Under coverage floor" or a coverage-floor configuration problem | A file is under its per-file floor (merged unit and integration report in `service-integration-tests`; web in `poolmaster-unit-tests`), or a file improved past its exception and the check asks to raise or delete it | For a file under its floor, add tests. For an exception the file outgrew, run `node scripts/check-coverage-floors.mjs --config <that job's config> --root <root> <report> --suggest` on CI's report (the job's coverage artifact), not a local run, and copy only the rows that changed. An exception only rises (`rules/testing-rules.md` §1 *Coverage Floors*) |
 | `deploy-qa`: "QA ECS service failed to stabilize" | The new task was stopped before passing its health checks: usually a boot slower than the grace period (exit 137, failed ELB health checks), or a crash on start | Read the "Dump ECS stabilization diagnostics" step: it prints the stopped task's last log lines. A crash is a code fix. A slow boot is measured locally by timing the app's `ready()` with auto start disabled; a larger task or grace period is a Terraform change, the user's call, made with the `apply-terraform` skill |
-| A red deploy run whose build jobs are green | Not every red deploy run is a failed rollout: the QA browser smoke runs after it | Check `deploy-qa` itself before calling the deploy broken |
+| A red deploy run whose build jobs are green | Not every red deploy run is a failed rollout: the QA deploy gate runs after it | Check `deploy-qa` itself before calling the deploy broken |
 | A functional test fails "Exceeded timeout of 30000 ms", then its suite's `afterAll` cleanup hits a foreign key error | The test's work, running on after the timeout, still holds the rows cleanup deletes; the cleanup error is a symptom. A test that loads a whole sport data file over HTTP sits near the 30 s default | Time the test locally (`--json` gives each test's duration). One that needs more than about half the default gets its own budget as the third argument to `it`, as the heavy suites do; a test that got slower than before is a performance defect to find, not a budget to raise |
 | `service-functional-api-tests` (the aggregate job) fails "Declared query ceilings no request of their route went over the budget" with every shard green | A route's `queryCeiling` is no longer needed anywhere in the run: no shard's request of it went over the budget, often because a change made the route cheaper or took away its biggest caller | Take the ceiling off the route or lower it to what the route now runs, as an unsharded local run's teardown says. If the route still costs more on real data, add the functional case that does what an admin does at that size, and declare its measured number (`rules/testing-rules.md`, the query budget) |
 | The same job fails "The query ceiling check has no answer from every functional shard" | A shard's teardown wrote no answer (it was filtered, or its upload step failed) | Read that shard's log. Never pass the check on fewer shards |
@@ -77,6 +77,6 @@ quarantine the test. A PR that fixes one removes its entry.
   or the same commit passed before.
 - **Fixing the newest symptom.** When several runs are red, find the first red one: later
   failures are often the same cause.
-- **Calling the deploy broken from a red smoke**, or the smoke broken from a red deploy.
+- **Calling the deploy broken from a red deploy gate**, or the gate broken from a red deploy.
 - **Merging over red.** A PR merges green, and main's red is fixed before more merges stack on
   it.
