@@ -371,7 +371,11 @@ export type GameIdScope = { sportEventId: string } | { providerLeagueCode: strin
 export interface SportEventRoundMatchGameRepository {
   /** The Game's side result rows by side number (#3281): what an admin's period-score override hangs on. Empty for no such Game. */
   findSideResultIds(gameId: string): Promise<{ sideNumber: number; id: string }[]>;
-  /** Every Game of the event's matches, with the provider's id for each, by match and game number. */
+  /**
+   * Every Game of the event's matches, with the provider's id for each, by match and game number.
+   * Don't use for: matching a feed's game ids, which reads only those
+   * (`findByProviderExternalIds`).
+   */
   findBySportEvent(sportEventId: string, providerCode: ProviderCode): Promise<ProviderMappedGame[]>;
   /**
    * The Games the provider's game ids are mapped to within `scope` (#2678): a game id is one
@@ -379,6 +383,8 @@ export interface SportEventRoundMatchGameRepository {
    * Cases:
    * - of-event: the ids at the selected mapping of the event's league, as a sync reads them
    * - of-provider-league: the ids at every league's selected mapping of one provider league, as a webhook names it
+   *
+   * Don't use for: an event's whole schedule (`findBySportEvent`).
    */
   findByProviderExternalIds(providerCode: ProviderCode, scope: GameIdScope, externalIds: readonly string[]): Promise<ProviderMappedGame[]>;
   /** One score sync's writes, all or none, with the jobs that follow them. */

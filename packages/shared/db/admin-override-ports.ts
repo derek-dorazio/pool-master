@@ -153,11 +153,15 @@ export interface AdminOverrideRepository {
    * each with its open finding. One read.
    */
   subjectOverrides(row: AdminOverrideSubjectRef): Promise<SubjectAdminOverride[]>;
-  /** One override by its id, standing or closed; null for no such override. */
+  /**
+   * One override by its id, standing or closed; null for no such override.
+   * Don't use for: several overrides, such as a Findings page's rows (`findByIds`).
+   */
   find(overrideId: string): Promise<AdminOverrideRecord | null>;
   /**
    * These overrides by id, standing or closed, in no set order (#3349): those a Findings page's
    * rows are about. One read, however many; an id with no override is left out.
+   * Don't use for: one override (`find`).
    */
   findByIds(overrideIds: readonly string[]): Promise<AdminOverrideRecord[]>;
   /** Opens a new override. The database refuses a second standing one for the fact and subject. */

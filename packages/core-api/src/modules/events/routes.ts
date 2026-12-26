@@ -99,7 +99,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
         'One list of sport events, never paged: one sport league\'s across its Seasons (`sportLeagueId`), or a sport\'s events a contest can be made on now (`sport`), soonest first. Exactly one is named, so the list never reads every event: 400 SPORT_EVENT_FILTER_REQUIRED otherwise. A root admin may read either. Any other signed-in user, for contest setup, may list a sport\'s events a contest can be made on, only of sport leagues switched on; naming a sport league\'s whole list answers 403 ROOT_ADMIN_ACCESS_REQUIRED (#1348). '
         + 'Each event carries its loaded field '
         + 'size, contest-setup readiness and tier count; a root admin\'s list also carries each event\'s adminCounts. '
-        + 'DRAFT events (not yet released for contests) are listed for a root admin only.',
+        + 'DRAFT events (not yet released for contests) are listed for a root admin only. Don\'t use for: one event, which getEvent answers by its id.',
       operationId: 'listEvents',
       querystring: schemaRef('SportEventListQuery'),
       response: { 200: schemaRef('SportEventListResponse'), ...errors(400, 401, 403) },
@@ -112,7 +112,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Get a sport event',
-      description: '404 EVENT_NOT_FOUND for a DRAFT event unless the caller is a root admin, whose read alone carries adminCounts.',
+      description: '404 EVENT_NOT_FOUND for a DRAFT event unless the caller is a root admin, whose read alone carries adminCounts. Don\'t use for: a list of events (listEvents).',
       operationId: 'getEvent',
       params: EVENT_PARAMS,
       response: { 200: schemaRef('SportEventResponse'), ...errors(401, 404) },

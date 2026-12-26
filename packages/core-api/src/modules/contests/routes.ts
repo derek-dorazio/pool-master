@@ -222,7 +222,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
       tags: ['Contests'],
       summary: 'List contest entries',
       description:
-        'Lists the contest\'s entries, the requester\'s own team\'s first. Another team\'s entry is listed once it has been submitted for one of the contest\'s events; drafts are listed only to their own team. Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
+        'Lists the contest\'s entries, the requester\'s own team\'s first. Another team\'s entry is listed once it has been submitted for one of the contest\'s events; drafts are listed only to their own team. Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. Don\'t use for: one entry with its picks (getContestEntry).',
       operationId: 'listContestEntries',
       response: {
         401: schemaRef('ErrorEnvelope'),
@@ -241,7 +241,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
       tags: ['Contests'],
       summary: 'Get contest entry detail',
       description:
-        'Returns a contest entry plus its picked participants. Scores are exposed by the contest leaderboard endpoint rather than copied onto picks. Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
+        'Returns a contest entry plus its picked participants. Scores are exposed by the contest leaderboard endpoint rather than copied onto picks. Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. Don\'t use for: the contest\'s entries (listContestEntries), or scores (the contest\'s leaderboard).',
       operationId: 'getContestEntry',
       response: {
         401: schemaRef('ErrorEnvelope'),

@@ -121,9 +121,15 @@ export interface RemapKickoffOverride {
 
 /** The provider-keyed rows a provider switch re-maps (#2032, slice 28). */
 export interface ProviderRemapRepository {
-  /** A sport league's provider league mapping, with its provider; null when the league has none by that id. */
+  /**
+   * A sport league's provider league mapping, with its provider; null when the league has none by that id.
+   * Don't use for: the mapping to a known provider league (`findMappingOfProviderLeague`).
+   */
   findMapping(sportLeagueId: string, mappingId: string): Promise<RemapProviderMapping | null>;
-  /** A sport league's mapping to a provider league; null when it has none to that one. */
+  /**
+   * A sport league's mapping to a provider league; null when it has none to that one.
+   * Don't use for: a mapping known by its id (`findMapping`).
+   */
   findMappingOfProviderLeague(sportLeagueId: string, providerLeagueId: string): Promise<RemapProviderMapping | null>;
   /**
    * The league's newest re-map onto its mapping to the provider league (#2032): its status, which a

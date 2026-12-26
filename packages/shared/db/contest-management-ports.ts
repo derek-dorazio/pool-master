@@ -57,15 +57,28 @@ export interface ContestConfigTemplateRepository {
    * order, the catalog's (#3140): the platform's sport league order (sport, league place, league
    * name), then each league's defaults first, then sort order, name and key. None forks its where.
    */
-  /** One sport league's own templates, switched on or off: the root admin League page. */
+  /**
+   * One sport league's own templates, switched on or off: the root admin League page.
+   * Don't use for: what a league can offer, which lists only active templates
+   * (`findActiveOfLeagues`).
+   */
   findOfLeague(sportLeagueId: string): Promise<ContestConfigTemplate[]>;
-  /** Every active template of every sport league: How to Play and the offerings of all leagues. */
+  /**
+   * Every active template of every sport league: How to Play and the offerings of all leagues.
+   * Don't use for: one sport's or league's offerings (`findActiveOfLeagues`), or Create contest's
+   * choices for one event (`findActiveCoveringSlotDefinitions`).
+   */
   findActive(): Promise<ContestConfigTemplate[]>;
-  /** These sport leagues' active templates: one sport's offerings, or one league's (#3953). None for no leagues. */
+  /**
+   * These sport leagues' active templates: one sport's offerings, or one league's (#3953). None for no leagues.
+   * Don't use for: every sport league (`findActive`), the root admin's list with switched-off
+   * templates (`findOfLeague`), or one event's choices (`findActiveCoveringSlotDefinitions`).
+   */
   findActiveOfLeagues(sportLeagueIds: readonly string[]): Promise<ContestConfigTemplate[]>;
   /**
    * Create contest's choices: the sport league's active templates covering one of the event's
    * slot definitions (#2010). Another league's template is never listed, whatever it covers.
+   * Don't use for: a league's whole offering (`findActiveOfLeagues`), or one template (`findById`).
    */
   findActiveCoveringSlotDefinitions(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<ContestConfigTemplate[]>;
   /**
@@ -356,9 +369,15 @@ export type ContestEntrySlotStandingWrite = Omit<ContestEntrySlotStandingResult,
 
 /** The frozen per-slot entry standing (#713, #2016): written by settlement when the slot's play completes. */
 export interface ContestEntrySlotStandingRepository {
-  /** Every slot's standings of the contest, best first within each slot. */
+  /**
+   * Every slot's standings of the contest, best first within each slot.
+   * Don't use for: several contests (`findByContests`).
+   */
   findByContest(contestId: string): Promise<ContestEntrySlotStandingResult[]>;
-  /** `findByContest` for several contests in one read (#1315): by contest, then in its order. */
+  /**
+   * `findByContest` for several contests in one read (#1315): by contest, then in its order.
+   * Don't use for: one contest (`findByContest`).
+   */
   findByContests(contestIds: readonly string[]): Promise<ContestEntrySlotStandingResult[]>;
   /** Which of these contests' covered slots already hold standings, in one read (#1172): their play settled. */
   findSlotsSettled(slots: readonly { contestId: string; contestSeasonSlotId: string }[]): Promise<Set<string>>;

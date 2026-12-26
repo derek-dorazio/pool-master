@@ -136,15 +136,25 @@ export interface FieldRoundGame {
 }
 
 export interface FieldGameRepository {
-  /** Every side result in the event's FIELD Games, by round then field row. Empty before the first. */
+  /**
+   * Every side result in the event's FIELD Games, by round then field row. Empty before the first.
+   * Don't use for: named Games, such as an override of a round (`findResultsOfGames`).
+   */
   findResults(sportEventId: string): Promise<FieldSideResult[]>;
-  /** The side results of these FIELD Games, of any events, in one read (#3284): what overrides of rounds read. None for no Games. */
+  /**
+   * The side results of these FIELD Games, of any events, in one read (#3284): what overrides of rounds read. None for no Games.
+   * Don't use for: an event's whole results (`findResults`).
+   */
   findResultsOfGames(gameIds: readonly string[]): Promise<FieldSideResult[]>;
-  /** Every standing in the event, by field row. */
+  /**
+   * Every standing in the event, by field row.
+   * Don't use for: named field rows, such as an override of a place (`findStandingsOfRows`).
+   */
   findStandings(sportEventId: string): Promise<FieldStanding[]>;
   /**
    * The standings of these field rows, of any events, in one read (#3284): what overrides of a
    * field row's place read. A row with no standing yet has none in the answer; none for no rows.
+   * Don't use for: an event's whole standings (`findStandings`).
    */
   findStandingsOfRows(sportEventParticipantIds: readonly string[]): Promise<FieldStanding[]>;
   /** Whether the feed's final call is already recorded on the event's slots (`FieldResultsApply.feedFinalAt`, #2013). */

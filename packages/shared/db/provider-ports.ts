@@ -8,17 +8,37 @@ export interface ProviderLeagueSettingsWithProvider {
 
 /** The Provider and ProviderLeague tables (#1997). */
 export interface ProviderSettingsRepository {
-  /** Every provider with its leagues, by code, in one query. */
+  /**
+   * Every provider with its leagues, by code, in one query.
+   * Don't use for: the providers that run (`findEnabled`), or one provider (`findById`,
+   * `findByCode`).
+   */
   findAll(): Promise<ProviderSettings[]>;
-  /** One provider with its leagues; null when there is none. */
+  /**
+   * One provider with its leagues; null when there is none.
+   * Don't use for: a provider known by its code (`findByCode`), or the providers list (`findAll`).
+   */
   findById(id: string): Promise<ProviderSettings | null>;
-  /** The provider with the code, with its leagues; null when the code has no row (#3383). */
+  /**
+   * The provider with the code, with its leagues; null when the code has no row (#3383).
+   * Don't use for: a provider row known by id (`findById`).
+   */
   findByCode(code: ProviderCode): Promise<ProviderSettings | null>;
-  /** Every provider that is switched on, each with its leagues that are switched on, by code (#3383). */
+  /**
+   * Every provider that is switched on, each with its leagues that are switched on, by code (#3383).
+   * Don't use for: the root admin's list, which includes switched-off providers and leagues
+   * (`findAll`).
+   */
   findEnabled(): Promise<ProviderSettings[]>;
-  /** One provider league with its provider, switched on or off; null when there is none (#3383). */
+  /**
+   * One provider league with its provider, switched on or off; null when there is none (#3383).
+   * Don't use for: a provider league known by its codes (`findLeagueByCode`).
+   */
   findLeagueById(providerLeagueId: string): Promise<ProviderLeagueSettingsWithProvider | null>;
-  /** The league of the provider with this code that has this code of its own, with its provider; null when there is none (#3383). */
+  /**
+   * The league of the provider with this code that has this code of its own, with its provider; null when there is none (#3383).
+   * Don't use for: a provider league known by id (`findLeagueById`).
+   */
   findLeagueByCode(providerCode: ProviderCode, providerLeagueCode: string): Promise<ProviderLeagueSettingsWithProvider | null>;
   /**
    * The provider with the code, made when there is none (#3282): enabled, with no connection, no

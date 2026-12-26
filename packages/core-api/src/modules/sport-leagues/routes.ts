@@ -97,7 +97,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
     schema: {
       tags: TAGS,
       summary: 'List sport leagues',
-      description: 'Every sport league, or one sport\'s, each with its participant and event counts. The one list that takes a sport: a sport league is where the sport is chosen. Anyone may read it, signed in or not: the public How to Play page names each sport\'s leagues from it. `sports` covers only the sport leagues listed, so a list filtered by sport answers only that sport\'s types, not the full catalog.',
+      description: 'Every sport league, or one sport\'s, each with its participant and event counts. The one list that takes a sport: a sport league is where the sport is chosen. Anyone may read it, signed in or not: the public How to Play page names each sport\'s leagues from it. `sports` covers only the sport leagues listed, so a list filtered by sport answers only that sport\'s types, not the full catalog. Don\'t use for: one sport league\'s settings (getSportLeague), or the root admin\'s Sports page (listSportLeagueOverviews).',
       operationId: 'listSportLeagues',
       querystring: schemaRef('SportLeagueListQuery'),
       response: { 200: schemaRef('SportLeagueListResponse'), ...errors(404) },

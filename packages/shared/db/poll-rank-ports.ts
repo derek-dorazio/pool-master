@@ -34,7 +34,10 @@ export interface PollRankReader {
    * slot with no poll yet has no entry. One read however many events.
    */
   findForEvents(sportEventIds: readonly string[]): Promise<SeasonSlotPoll[]>;
-  /** Which of these Season slots hold a stored poll: the weeks the events sync no longer asks for one. One read. */
+  /**
+   * Which of these Season slots hold a stored poll: the weeks the events sync no longer asks for one. One read.
+   * Don't use for: whether a week's poll can still be removed (`findRankedWeeksPastRemoval`).
+   */
   findPolledSeasonSlotIds(seasonSlotIds: readonly string[]): Promise<Set<string>>;
   /**
    * The stored poll of each of these Season slots, each team by our participant with its rank
@@ -48,6 +51,7 @@ export interface PollRankReader {
    * so a root admin's poll fill there can no longer be removed. One read, by each week's Season and
    * slot, the keys a contest's covered slot is indexed by.
    * Due: a ranked contest's covered slot lock passes (#3078): the lock is a time no status holds, and the week's poll fill stops being removable then.
+   * Don't use for: whether a week holds a poll (`findPolledSeasonSlotIds`).
    */
   findRankedWeeksPastRemoval(weeks: ReadonlyArray<{ sportLeagueSeasonId: string; seasonSlotId: string }>, now: Date): Promise<Set<string>>;
 }

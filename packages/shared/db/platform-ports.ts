@@ -63,9 +63,15 @@ export interface ProviderSyncRunRepository {
   failInterrupted(ids: readonly string[], failure: { completedAt: Date; errorMessage: string }): Promise<string[]>;
   /** One run with its detailed diagnostics, or null when there is no such run. */
   findById(id: string): Promise<ProviderSyncRunWithDetails | null>;
-  /** The runs with these ids that exist, in one read, without the detailed diagnostics. */
+  /**
+   * The runs with these ids that exist, in one read, without the detailed diagnostics.
+   * Don't use for: the runs of known background jobs (`findByBackgroundJobIds`).
+   */
   findManyByIds(ids: readonly string[]): Promise<ProviderSyncRun[]>;
-  /** The runs these background jobs ran, in one read, without the detailed diagnostics (#1819). */
+  /**
+   * The runs these background jobs ran, in one read, without the detailed diagnostics (#1819).
+   * Don't use for: runs known by their own ids (`findManyByIds`).
+   */
   findByBackgroundJobIds(backgroundJobIds: readonly string[]): Promise<ProviderSyncRun[]>;
   /**
    * Clears the detailed diagnostics of up to `limit` runs submitted before `before` that still
