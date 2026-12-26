@@ -356,7 +356,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
           reads.push(...sportEventIds.map((sportEventId) => `matches:${sportEventId}`));
           return matches.findBySportEvents(sportEventIds);
         },
-        findByGameId: async (gameId) => matches.findByGameId(gameId),
+        findResultsByGameIds: async (gameIds) => matches.findResultsByGameIds(gameIds),
       },
       eventParticipants: {
         listEventPlayers: async () => [],

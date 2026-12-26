@@ -29,6 +29,13 @@ export interface ContestConfigurationRepository {
    * edit page (`findForEditByContest`).
    */
   findByContest(contestId: string): Promise<ContestConfiguration | null>;
+  /**
+   * The contest's whole configuration with its template id and coverage mode (#3987): for the
+   * commissioner's edit page and a check or write of the contest's coverage, such as the starts
+   * Change event lists (#3960). Null when there is none. Don't use for a read of the rules,
+   * scoring or entry limit alone.
+   */
+  findForEditByContest(contestId: string): Promise<ContestConfiguration | null>;
   /** Several contests' configurations in one read; a contest with none is left out. */
   findByContests(contestIds: readonly string[]): Promise<ContestConfiguration[]>;
   /**

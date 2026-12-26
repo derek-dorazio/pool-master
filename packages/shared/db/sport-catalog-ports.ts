@@ -54,7 +54,7 @@ import type {
   SportConfig,
   SportEvent,
   SportEventContest,
-  SportEventRoundMatch,
+  SportEventRoundMatchResults,
   SportEventRoundMatchGameSideResult,
   SportEventParticipant,
   SportEventParticipantStanding,
@@ -873,7 +873,7 @@ export interface SportEventParticipantView {
    */
   fieldResults: FieldGameResultView[];
   /** The head-to-head matches naming this row on either side, in match order: head to head scores from them (#699). FIELD matches are in `fieldResults`. */
-  matches: SportEventRoundMatch[];
+  matches: SportEventRoundMatchResults[];
   /** Whether the participant is affiliated with the event's sport league — false flags an invite from elsewhere. */
   affiliatedWithSportLeague: boolean;
   /**
@@ -1604,6 +1604,8 @@ export interface CoverableSeasonSlotRow {
   locksAt: Date | null;
   /** Its first game's start, which orders slots of one definition (`CoverableSeasonSlot`, #2855). */
   startsAt: Date | null;
+  /** Its test label (QA only, #2696), which names it beside its definition on Change event's list (#3960); null for a real slot. */
+  label: string | null;
 }
 
 /**

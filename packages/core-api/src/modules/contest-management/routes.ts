@@ -45,7 +45,7 @@ export function contestManagementModule(fastify: FastifyInstance, opts: ContestM
       tags: ['Contest Management'],
       summary: 'Get the league\'s contest already on a template\'s offering on one Season slot',
       description:
-        'The league\'s contest on the offering an event page\'s offer names (#2693): of the template\'s offering starting on the Season slot, else the one covering it, the league\'s current contest of its contest type covering exactly its slots (the rule the event-ready email skips a league by). A whole-playoff contest is not the Super Bowl\'s. Null when it has none, or the template has no offering on the slot now. Start shows View for that contest, else Set up. Commissioner only. The same reads however many offerings or contests: the template, its sport league\'s offerings as listContestOfferings reads them (one read of their events\' matches, without results, #3953), and the league\'s current contests.',
+        'The league\'s contest on the offering an event page\'s offer names (#2693): of the template\'s offering starting on the Season slot, else the one covering it, the league\'s current contest of its contest type covering exactly its slots (the rule the event-ready email skips a league by). A whole-playoff contest is not the Super Bowl\'s. Null when it has none, or the template has no offering on the slot now. Start shows View for that contest, else Set up. Don\'t use for a contest already in Set up moving to another start (listContestStarts). Commissioner only. The same reads however many offerings or contests: the template, its sport league\'s offerings as listContestOfferings reads them (one read of their events\' matches, without results, #3953), and the league\'s current contests.',
       operationId: 'getContestOfferingAtSlot',
       querystring: schemaRef('GetContestOfferingAtSlotQuery'),
       response: {
@@ -57,6 +57,25 @@ export function contestManagementModule(fastify: FastifyInstance, opts: ContestM
     },
     access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: handlers.getOfferingAtSlot,
+  });
+
+  fastify.get('/contests/:contestId/starts', {
+    schema: {
+      tags: ['Contest Management'],
+      summary: 'List the starts a contest in Set up can move to',
+      description:
+        'What Change event offers (#3960): each slot of the contest\'s Season its own template\'s contest can start at, by the rule Create contest\'s offerings start from, that setContestCoverage would take: checked by setContestCoverage\'s own checks and nothing else (the event released, its field loaded, the contest\'s window over the new slots still ahead, its rules against the new events such as a budget roster under the event\'s cap or a tiered contest\'s picks per tier, a bracket\'s games, knockout rounds, a week\'s games and spreads, a whole-Season pool valued), less any whose slots the league already runs another contest of the same preset on. Each is labelled and dated as its offering is. The contest\'s own start is marked current while it is still one of them. Empty while its coverage cannot change (open, or a squares contest). Commissioner only. The same reads however many starts: the contest with its coverage, its configuration and template, the league\'s running contests as the duplicate rule reads them, the Season\'s coverable slots, and each check\'s read once for every start, the events\' games read once for all three game checks. Don\'t use for Create contest (listContestOfferings) or an event page\'s Start (getContestOfferingAtSlot).',
+      operationId: 'listContestStarts',
+      response: {
+        200: schemaRef('ContestStartListResponse'),
+        400: schemaRef('ErrorEnvelope'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+        404: schemaRef('ErrorEnvelope'),
+      },
+    },
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
+    handler: handlers.listContestStarts,
   });
 
   fastify.get('/contests/:contestId', {

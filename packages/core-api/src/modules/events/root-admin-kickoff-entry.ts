@@ -11,7 +11,7 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, SportEventRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
-import { AdminOverrideFact, gameKickoffWithPrecisionOf, StartPrecision, type FactSource, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, gameKickoffWithPrecisionOf, StartPrecision, type FactSource, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
@@ -39,7 +39,7 @@ export class RootAdminKickoffEntry {
    * event, 404 GAME_KICKOFF_GAME_NOT_FOUND for a Game not in it; 409 GAME_KICKOFF_FED when the feed sent the Game's kickoff with its time; 409
    * ADMIN_OVERRIDE_SAME_AS_FEED for the kickoff the Game already has. Returns the bracket.
    */
-  async enter(sportEventId: string, gameId: string, kickoff: Date, source: Extract<FactSource, { kind: 'ADMIN' }>): Promise<SportEventRoundMatch[]> {
+  async enter(sportEventId: string, gameId: string, kickoff: Date, source: Extract<FactSource, { kind: 'ADMIN' }>): Promise<SportEventRoundMatchResults[]> {
     // The same entry on every event, a test event loaded as documents too (#3290, #3870).
     await handEntryStateOf(this.deps.sportEvents, sportEventId);
     // The event's lock first, before the kickoff is read (#3501): the field sync's write waits for the entry, or the entry for it.

@@ -6,13 +6,13 @@
  * A later write that touches a decided match (a play-in link, a spread) never moves it. A round
  * whose every match was cancelled has no result time, so its matches' last write stands in.
  */
-import { type SportEventRoundMatch, DECIDED_MATCH_STATUSES, matchCompletedAt } from '@poolmaster/shared/domain';
+import { type SportEventRoundMatchResults, DECIDED_MATCH_STATUSES, matchCompletedAt } from '@poolmaster/shared/domain';
 import type { FinishedRound } from '../stroke-play/finished-rounds';
 
 
 /** Whether round `roundNumber` has games and every one of them is decided: its result is in, or it was cancelled. */
 export function isMatchRoundDecided(
-  matches: readonly Pick<SportEventRoundMatch, 'roundNumber' | 'status'>[],
+  matches: readonly Pick<SportEventRoundMatchResults, 'roundNumber' | 'status'>[],
   roundNumber: number,
 ): boolean {
   const games = matches.filter((match) => match.roundNumber === roundNumber);
@@ -21,7 +21,7 @@ export function isMatchRoundDecided(
 
 /** The highest round whose every game is decided, or null before any is. */
 export function lastFinishedMatchRound(
-  matches: readonly Pick<SportEventRoundMatch, 'roundNumber' | 'status' | 'updatedAt' | 'games'>[],
+  matches: readonly Pick<SportEventRoundMatchResults, 'roundNumber' | 'status' | 'updatedAt' | 'games'>[],
 ): FinishedRound | null {
   const roundNumbers = [...new Set(matches.map((match) => match.roundNumber))]
     .sort((left, right) => right - left);

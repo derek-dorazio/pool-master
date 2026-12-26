@@ -336,6 +336,17 @@ export interface Contest extends DomainEntity {
 }
 
 /**
+ * A contest's own row and the Season slots it covers, in play order (#3986): what a check of the
+ * contest's coverage reads (`ContestRepository.findWithCoverageById`). It holds no league status,
+ * sport, draw or squares game, and nothing of a covered slot but its id, its definition and its
+ * event. Don't use for a screen of the contest or an entry's pick loader, which read the whole
+ * contest.
+ */
+export type ContestWithCoverage = Pick<Contest,
+  'id' | 'leagueId' | 'name' | 'status' | 'contestType' | 'sportLeagueSeasonId' | 'championshipYear' | 'createdAt' | 'updatedAt'
+  | 'sportEventIds' | 'coveredSlotDefinitionIds' | 'coveredSeasonSlotIds'>;
+
+/**
  * One Season slot a contest covers (#2014), with what a screen names and orders it by. Its status
  * is the Season slot's own; its event is the event that plays it, absent until one does.
  */

@@ -20,7 +20,7 @@ import {
   type ContestEntryRoundMatchPrediction,
   type ContestTiebreaker,
   type SportEvent,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
 } from '@poolmaster/shared/domain';
 import { contestPickedGames } from '../selections/prediction-engines/registry';
 import { rankPredictionStandings, type BracketScore } from '../scoring-families/head-to-head/bracket-picks';
@@ -98,7 +98,7 @@ export interface PickEmWeekGames {
   /** The week's slot was cancelled (18.A): it counts for nothing. */
   slotCancelled: boolean;
   /** Cancelled games left out; none when the week was cancelled; a ranked pick'em's slate only, none while its poll is awaited (#2165). */
-  games: SportEventRoundMatch[];
+  games: SportEventRoundMatchResults[];
   /** The tiebreaker game's combined score once it is played. */
   tiebreakerTotalPoints: number | null;
 }
@@ -111,7 +111,7 @@ export interface PickEmWeekGames {
  */
 export function pickEmWeekGames(
   slot: Pick<ContestCoveredSlot, 'slotDefinitionId' | 'status'>,
-  matches: readonly SportEventRoundMatch[],
+  matches: readonly SportEventRoundMatchResults[],
   rankedTopN: number | null,
   polls: ReadonlyMap<string, SeasonSlotPoll>,
 ): PickEmWeekGames {
@@ -141,7 +141,7 @@ export async function loadPickEmWeekStandings(
   slot: Pick<ContestCoveredSlot, 'contestSeasonSlotId' | 'seasonSlotId' | 'slotDefinitionId' | 'status'>,
   sportEvent: Pick<SportEvent, 'id'>,
   scoring: PickEmScoring,
-  eventMatches?: readonly SportEventRoundMatch[],
+  eventMatches?: readonly SportEventRoundMatchResults[],
   eventPredictions?: readonly ContestEntryRoundMatchPrediction[],
   eventPolls?: ReadonlyMap<string, SeasonSlotPoll>,
 ): Promise<PickEmWeekStandings> {

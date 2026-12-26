@@ -3,7 +3,7 @@ import { expect } from '@jest/globals';
 import type { LockedPredictionWeek } from '@poolmaster/shared/db';
 import { randomUUID } from 'node:crypto';
 import { ContestEntryStatus, ContestStatus, ContestType, HomeAway, PickOutcome, PredictionVoidReason, Sport, contestEntrySlotStatus, contestEntrySlotTiebreaker, entrySlotIdsOf, sideOf, sideParticipantId, StartPrecision, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
-import type { Contest, SettledPickResult, SportEventRoundMatch } from '@poolmaster/shared/domain';
+import type { Contest, SettledPickResult, SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import {
   PrismaContestEntryRoundMatchPredictionRepository,
   PrismaContestEntryRepository,
@@ -490,7 +490,7 @@ describe('PrismaContestEntryRoundMatchPredictionRepository', () => {
 });
 
 /** An entry's standing pick on each of the week's games, the home side. */
-async function pickAll(contestEntryId: string, sportEventId: string, game: (matchNumber: number) => SportEventRoundMatch) {
+async function pickAll(contestEntryId: string, sportEventId: string, game: (matchNumber: number) => SportEventRoundMatchResults) {
   await writePicks(repos().predictions, {
     contestEntryId, sportEventId, clearedMatchIds: [], slotStatus: null, at: AT,
     saves: [1, 2, 3].map((matchNumber) => ({
@@ -781,7 +781,7 @@ describe('PrismaContestEntryRoundMatchPredictionRepository — several entries a
     return result.entry;
   }
 
-  const homePick = (game: SportEventRoundMatch) =>
+  const homePick = (game: SportEventRoundMatchResults) =>
     ({ sportEventRoundMatchId: game.id, sportEventParticipantId: expectDefined(sideParticipantId(game, 2)), fedSeasonSeatId: null, sideNumber: 2, confidence: null });
 
   it('reads several entries\' picks on one event by entry, each in game order, leaving out other entries and other events (#1315)', async () => {
@@ -818,7 +818,7 @@ describe('PrismaContestEntryRoundMatchPredictionRepository — several entries a
     const { contest, entry: first } = await createPickEmEntry([week1.event.id, week2.event.id, week3.event.id]);
     const second = await secondEntry(contest, 'Second');
     const third = await secondEntry(contest, 'Third');
-    const save = (entryId: string, week: { event: { id: string } }, game: SportEventRoundMatch) =>
+    const save = (entryId: string, week: { event: { id: string } }, game: SportEventRoundMatchResults) =>
       writePicks(repos().predictions, { contestEntryId: entryId, sportEventId: week.event.id, clearedMatchIds: [], slotStatus: null, at: AT, saves: [homePick(game)] });
     await save(first.id, week1, week1.game(1));
     await save(first.id, week2, week2.game(2));

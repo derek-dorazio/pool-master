@@ -233,6 +233,14 @@ one row or one number. The fix is the single-item endpoint, a filter parameter p
 SQL, or a count returned by the server. `poolmaster/no-list-lookup` catches the screen shape;
 the service shape is still a reviewer's catch.
 
+**A read deeper than its question is a finding.** A caller that asks for a thing's results to
+read its shape or its schedule, a shared read that loads every depth for every caller, or a
+list answer that carries detail a viewer has not opened: each caller pays for rows no one
+reads. The fix is the read named for the question, with its own return type
+(`architecture-rules.md` §5 *One function per question*), and the detail behind its own by-id
+route (`architecture-rules.md` §2 *Contract-First API Architecture*). A statement count does
+not show this: the count stays flat while the rows and bytes grow.
+
 **Shared data read again is a finding.** Reading the same contest, league, membership,
 sport event, field, configuration or sport league more than once in one request, job or
 fan-out, or re-reading event-wide data once per contest inside a loop over contests. The
@@ -563,7 +571,9 @@ every review of a ticketed slice also reads the ticket against the whole branch:
    with the file or commit that does it. A line with no matching change and no linked
    deferral ticket is a blocking finding, however good the diff is. A ticket that still
    carries review comments not folded into its body is read with them, and the finding is
-   also that the body is stale.
+   also that the body is stale. The *Readers* lines that name what the slice reads are ticked
+   the same way: each data call the diff adds is the one its ticket names, and a call the
+   ticket does not name is a finding against the ticket as well as the diff.
 2. **Each named test layer exists.** For each *Tests* line, a test at that layer covers the
    behaviour (`testing-rules.md` §2 *Each slice names its layers*). A list GET the slice adds
    or changes has its query scaling case (`testing-rules.md` §9B *Query Scaling Tests*),

@@ -50,6 +50,11 @@ export class PrismaContestConfigurationRepository
     });
   }
 
+  async findForEditByContest(contestId: string): Promise<ContestConfiguration | null> {
+    // The same configuration `findByContest` reads, under its request memo: a request asking both reads it once.
+    return this.findByContest(contestId);
+  }
+
   async findByContests(contestIds: readonly string[]): Promise<ContestConfiguration[]> {
     if (contestIds.length === 0) return [];
     const rows = await this.prisma.contestConfiguration.findMany({

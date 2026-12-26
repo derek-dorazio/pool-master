@@ -10,7 +10,7 @@
  */
 
 import type { SportEventRoundMatchRepository, SportEventRepository } from '@poolmaster/shared/db';
-import type { SportEvent, SportEventRoundMatch } from '@poolmaster/shared/domain';
+import type { SportEvent, SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import type { SetTier, SportEventTierService, TierSetChoice } from './sport-event-tier-service';
 
 /** `load`, read once per key: later calls for the key share the first call's answer. */
@@ -58,8 +58,8 @@ export function readEventsOnce(
 export function readEventMatchesOnce(
   source: Pick<SportEventRoundMatchRepository, 'findBySportEvents'>,
 ): Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'> {
-  const answers = new Map<string, Promise<SportEventRoundMatch[]>>();
-  const findBySportEvents = async (ids: readonly string[]): Promise<SportEventRoundMatch[]> => {
+  const answers = new Map<string, Promise<SportEventRoundMatchResults[]>>();
+  const findBySportEvents = async (ids: readonly string[]): Promise<SportEventRoundMatchResults[]> => {
     const sportEventIds = [...new Set(ids)].sort();
     const answered = readTogether(answers, sportEventIds, async (missing) => {
       const matches = await source.findBySportEvents(missing);

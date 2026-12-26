@@ -9,7 +9,7 @@ import {
   SeasonSlotStatus,
   SportEventStatus,
   type SportEvent,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
 } from '@poolmaster/shared/domain';
 import type { ContestEntrySeasonPrediction, ContestEntryWithSquad } from '@poolmaster/shared/db';
 import {
@@ -43,7 +43,7 @@ function week(id: string, startDate: Date, overrides: Partial<SportEvent> = {}):
 }
 
 /** A game of the week's one Season slot. */
-function game(id: string, sportEventId: string, roundNumber = 1): SportEventRoundMatch {
+function game(id: string, sportEventId: string, roundNumber = 1): SportEventRoundMatchResults {
   const slot = legacyMatch({ id, sportEventId }).slot;
   return legacyMatch({ id, sportEventId, roundNumber, slot: { ...slot, seasonSlotId: `season-slot-${sportEventId}` }, status: MatchStatus.SCHEDULED, scheduledDate: null, homeSportEventParticipantId: `${id}-home`, awaySportEventParticipantId: `${id}-away`, winnerSide: null });
 }
@@ -56,7 +56,7 @@ function entry(id: string, entryNumber: number, submittedFor: string[]): Contest
   };
 }
 
-function deps(events: SportEvent[], matches: SportEventRoundMatch[], entries: ContestEntryWithSquad[] = [], predictions: ContestEntrySeasonPrediction[] = []): SurvivorStandingsReadDeps {
+function deps(events: SportEvent[], matches: SportEventRoundMatchResults[], entries: ContestEntryWithSquad[] = [], predictions: ContestEntrySeasonPrediction[] = []): SurvivorStandingsReadDeps {
   return {
     sportEvents: { findByIds: async (ids) => events.filter((event) => ids.includes(event.id)) },
     matches: { findBySportEvents: async (ids) => matches.filter((match) => ids.includes(match.sportEventId)) },

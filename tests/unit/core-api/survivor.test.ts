@@ -30,7 +30,7 @@ import {
   SportEventStatus,
   SurvivorWeekOutcome,
   type ContestEntry,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   matchParticipantIds,
   firstCoveredSlotOfEvent,
   storedContestRules,
@@ -76,7 +76,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
   // Week 1 brings the four teams; the later weeks put the same teams in their fields.
   const g1 = games.addGame(week1.id, 1, WEEK_1);
   const g2 = games.addGame(week1.id, 2, later(WEEK_1, 24));
-  const participantOf = (game: SportEventRoundMatch, side: 'home' | 'away') =>
+  const participantOf = (game: SportEventRoundMatchResults, side: 'home' | 'away') =>
     expectDefined(games.field.get(expectDefined(side === 'home' ? homeAwayOf(game).homeSportEventParticipantId : homeAwayOf(game).awaySportEventParticipantId))).participantId;
   const team: Record<TeamName, string> = {
     Bills: participantOf(g1, 'home'),
@@ -105,7 +105,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
   });
 
   /** The field row the team plays the game from. */
-  const sideOf = (game: SportEventRoundMatch, name: TeamName) => {
+  const sideOf = (game: SportEventRoundMatchResults, name: TeamName) => {
     const row = matchParticipantIds(game)
       .find((id) => games.field.get(id)?.participantId === team[name]);
     return expectDefined(row ?? undefined);
@@ -113,7 +113,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
   /** The week's entry slot (#2016): where an entry's status for the week is kept. */
   const slotOf = (sportEventId: string) => expectDefined(entrySlotOfEventInFixture(contest, sportEventId) ?? undefined);
   const users = new Map<string, string>();
-  const enter = (name: string, weeks: Array<{ sportEventId: string; pick: [SportEventRoundMatch, TeamName] | null; submitted: boolean }>) => {
+  const enter = (name: string, weeks: Array<{ sportEventId: string; pick: [SportEventRoundMatchResults, TeamName] | null; submitted: boolean }>) => {
     const user = world.addUser({ email: `${name.toLowerCase()}@example.com` });
     world.addMember(league.id, user.id);
     const squad = world.addSquad(league.id, `${name}'s Survivors`);
@@ -181,15 +181,15 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
     now: () => now,
   }), viaMemberRequest);
 
-  const play = (game: SportEventRoundMatch, winner: MatchSide | null) => {
+  const play = (game: SportEventRoundMatchResults, winner: MatchSide | null) => {
     games.putMatches([withHomeAway(expectDefined(games.matches.get(game.id)), { status: MatchStatus.COMPLETED, winnerSide: winner, homeScore: 20, awayScore: winner === null ? 20 : 10 })]);
   };
-  const cancel = (game: SportEventRoundMatch) => {
+  const cancel = (game: SportEventRoundMatchResults) => {
     games.putMatches([{ ...expectDefined(games.matches.get(game.id)), status: MatchStatus.CANCELLED }]);
   };
   // The feed postpones a game with no new date (#2013): it keeps its old kickoff, now passed. The
   // status change queues the void job (#2016), run here as the job runner would.
-  const postpone = async (game: SportEventRoundMatch) => {
+  const postpone = async (game: SportEventRoundMatchResults) => {
     games.putMatches([{ ...expectDefined(games.matches.get(game.id)), status: MatchStatus.POSTPONED }]);
     await predictions.voidUnplayedGamePicks(game.sportEventId);
     // The void queues the pool's reopen job (#2916), run here as the runner would.
@@ -243,7 +243,7 @@ function survivorWeek(overrides: Partial<SurvivorWeek> & Pick<SurvivorWeek, 'spo
   return { contestSeasonSlotId: `slot-${overrides.sportEventId}`, started: true, cancelled: false, submitted: true, games: [], pick: null, pickedParticipantId: null, ...overrides };
 }
 
-function game(id: string, overrides: HomeAwayFields & Partial<SportEventRoundMatch> = {}): SportEventRoundMatch {
+function game(id: string, overrides: HomeAwayFields & Partial<SportEventRoundMatchResults> = {}): SportEventRoundMatchResults {
   return legacyMatch({
     id, sportEventId: 'week', roundNumber: 1, slot: weekRoundSlot(), matchNumber: 1,
     homeSportEventParticipantId: `${id}-home`, awaySportEventParticipantId: `${id}-away`,
@@ -449,7 +449,7 @@ describe('PredictionService — a survivor week', () => {
       contestSeasonSlotId: context.slotOf(context.week3.id),
       actorUserId: context.userOf(name),
     });
-    const pickOf = (game: SportEventRoundMatch, name: TeamName) => ({ sportEventRoundMatchId: game.id, sportEventParticipantId: context.sideOf(game, name), fedSeasonSeatId: null, confidence: null });
+    const pickOf = (game: SportEventRoundMatchResults, name: TeamName) => ({ sportEventRoundMatchId: game.id, sportEventParticipantId: context.sideOf(game, name), fedSeasonSeatId: null, confidence: null });
     return { ...context, input, pickOf };
   }
 
@@ -1058,7 +1058,7 @@ describe('ContestSettlementService — a survivor contest', () => {
           reads.push(...sportEventIds.map((sportEventId) => `matches:${sportEventId}`));
           return matches.findBySportEvents(sportEventIds);
         },
-        findByGameId: async (gameId) => matches.findByGameId(gameId),
+        findResultsByGameIds: async (gameIds) => matches.findResultsByGameIds(gameIds),
       },
       sportEvents: {
         ...sportEvents,
@@ -1107,7 +1107,7 @@ describe('ContestSettlementService — a survivor contest', () => {
 
 describe('ContestSettlementService — what a survivor week saves (#3969)', () => {
   /** A pick's saved result and points; its saved team is checked on its own below. */
-  const savedPick = (context: Context, entryId: string, game: SportEventRoundMatch) => {
+  const savedPick = (context: Context, entryId: string, game: SportEventRoundMatchResults) => {
     const settled = expectDefined(context.games.predictions.get(`${entryId}:${game.id}`)).settled;
     return settled === null ? null : { result: settled.result, points: settled.points };
   };
@@ -1335,7 +1335,7 @@ describe('A survivor contest with two lives', () => {
     context.setNow(later(WEEK_3, -2));
     const { g5, g6 } = context.gamesByNumber;
     const input = { contestId: context.contest.id, entryId: 'entry-bob', contestSeasonSlotId: context.slotOf(context.week3.id), actorUserId: context.userOf('Bob') };
-    const pickOf = (game: SportEventRoundMatch, name: TeamName) => ({ sportEventRoundMatchId: game.id, sportEventParticipantId: context.sideOf(game, name), fedSeasonSeatId: null, confidence: null });
+    const pickOf = (game: SportEventRoundMatchResults, name: TeamName) => ({ sportEventRoundMatchId: game.id, sportEventParticipantId: context.sideOf(game, name), fedSeasonSeatId: null, confidence: null });
 
     const view = await context.predictions.getGamePicks(input);
     expect(view.survivor?.eliminatedInSlotId).toBeNull();

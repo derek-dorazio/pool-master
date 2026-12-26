@@ -16,7 +16,7 @@ import {
   type BracketSeat,
   type KnockoutRoundPointsSettings,
   type PlayInLink,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
 } from '@poolmaster/shared/domain';
 import {
   contestCoveredGames,
@@ -855,7 +855,7 @@ describe('the fed seats of an event and the team a pick means (10h.2f.2)', () =>
     seat('pi-1-1', 'PI', 1, 1, 'a'), seat('pi-1-2', 'PI', 1, 2, 'b'), seat('pi-2-1', 'PI', 2, 1, 'c'), seat('pi-2-2', 'PI', 2, 2),
     seat('r1-16', 'R1', 1, 2), seat('r1-15', 'R1', 2, 2), seat('r1-14', 'R1', 3, 2), seat('r1-none', 'R1', null, null),
   ];
-  const matches = [1, 2].map((matchNumber) => ({ id: `r1-m${String(matchNumber)}`, matchNumber, slot: { seasonSlotId: 'R1' } }) as Pick<SportEventRoundMatch, 'id' | 'matchNumber' | 'slot'>);
+  const matches = [1, 2].map((matchNumber) => ({ id: `r1-m${String(matchNumber)}`, matchNumber, slot: { seasonSlotId: 'R1' } }) as Pick<SportEventRoundMatchResults, 'id' | 'matchNumber' | 'slot'>);
 
   it('finds each seat a play-in winner fills, on its stored match and side, with its seed and the teams seated behind it', () => {
     expect(fedSeatsOf({ seats, playInLinks: [link(1, toSeat('r1-16')), link(2, toSeat('r1-15'))] }, matches)).toEqual([
@@ -876,7 +876,7 @@ describe('the fed seats of an event and the team a pick means (10h.2f.2)', () =>
   });
 
   it('finds none for a seat whose match number is stored only on another slot, or a seat with a match but no starting side', () => {
-    const onPlayInSlot = { id: 'pi-m3', matchNumber: 3, slot: { seasonSlotId: 'PI' } } as Pick<SportEventRoundMatch, 'id' | 'matchNumber' | 'slot'>;
+    const onPlayInSlot = { id: 'pi-m3', matchNumber: 3, slot: { seasonSlotId: 'PI' } } as Pick<SportEventRoundMatchResults, 'id' | 'matchNumber' | 'slot'>;
 
     expect(fedSeatsOf({ seats: [...seats, seat('r1-no-side', 'R1', 1, null)], playInLinks: [link(1, toSeat('r1-14')), link(2, toSeat('r1-no-side'))] }, [...matches, onPlayInSlot])).toEqual([]);
   });

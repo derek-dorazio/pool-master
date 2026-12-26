@@ -1,4 +1,4 @@
-import type { SportEventRoundMatch } from './sport-catalog-types';
+import type { SportEventRoundMatchStructure } from './sport-catalog-types';
 import { SlotKind } from '@poolmaster/contract';
 
 /** What finding an event's final reads of each of its games: its slot and where its winner goes. */
@@ -33,7 +33,7 @@ export function finalRoundNumbers(games: readonly FinalCandidate[], eventRoundCo
 
 /** `finalRoundNumbers` of an event's stored games. */
 export function finalRoundsOfMatches(
-  matches: ReadonlyArray<Pick<SportEventRoundMatch, 'roundNumber' | 'slot' | 'advancesToMatchId'>>,
+  matches: ReadonlyArray<Pick<SportEventRoundMatchStructure, 'roundNumber' | 'slot' | 'advancesToMatchId'>>,
   eventRoundCount: number | null,
 ): Set<number> {
   return finalRoundNumbers(matches.map((match) => ({ roundNumber: match.roundNumber, slot: match.slot, advances: match.advancesToMatchId !== null })), eventRoundCount);

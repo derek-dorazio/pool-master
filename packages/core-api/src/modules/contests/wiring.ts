@@ -7,7 +7,7 @@ import { FinalBoxScoreWait, type FinalBoxScoreWaitDeps } from '../ingestion/stat
 import type { FastifyBaseLogger } from 'fastify';
 import type { EmailService } from '../email';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
-import { createEventFieldReader } from '../events/wiring';
+import { createEventFieldReader, createEventGamesReader } from '../events/wiring';
 import type { EventFieldCache } from '../events/event-field-cache';
 import type { EventFieldReads } from '../events/event-field-reader';
 import { ContestSettlementService, type ContestSettlementDeps } from './contest-settlement-service';
@@ -117,6 +117,7 @@ export function createContestService(
     now: systemClock,
     ...createContestLeaderboardReadDeps(ports, options.fieldCache),
     contests: ports.contests,
+    eventGames: createEventGamesReader(ports),
     standings: ports.contestEntryStandings,
     slotStandings: ports.contestEntrySlotStandings,
     memberships: ports.leagueMemberships,

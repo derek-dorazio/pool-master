@@ -3,7 +3,7 @@
  * it does not show yet starts. The boards themselves are computed on read and kept by
  * `LeaderboardCache` (#3114), keyed by the versions of what they are computed from.
  */
-import { ContestType, type Contest, type SportEvent, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { ContestType, type Contest, type SportEvent, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 
 /** Which leaderboard a board is: each contest has one, by how its entries pick. */
 export const LeaderboardKind = {
@@ -42,7 +42,7 @@ export function leaderboardKindOf(contest: Pick<Contest, 'contestType'>): Leader
 export function nextKickoffAfter(
   now: Date,
   events: readonly Pick<SportEvent, 'startDate'>[],
-  games: readonly Pick<SportEventRoundMatch, 'scheduledDate'>[],
+  games: readonly Pick<SportEventRoundMatchResults, 'scheduledDate'>[],
 ): Date | null {
   const starts = [...events.map((event) => event.startDate), ...games.flatMap((game) => (game.scheduledDate ? [game.scheduledDate] : []))];
   return starts.reduce<Date | null>((soonest, start) => (start > now && (soonest === null || start < soonest) ? start : soonest), null);
