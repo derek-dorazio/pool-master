@@ -1384,9 +1384,11 @@ shared function, and every consumer reads that.
     and its saved home; one with no home is a Model question before the build. No reader fills
     a missing saved value on its way past: an unsaved value on a final thing is a defect in the
     writer, never a reason to work it out once more.
-  - **Final is the owner's stored status.** A thing is final when its owner has moved its
-    status (settled, crowned, closing or closed), never by a date or a count a reader works
-    out. A read chooses the saved rows or the live function by that status, in one place.
+  - **Final is the owner's stored status.** A thing is final when its owner's writer has
+    stored that it is (a contest `COMPLETED`, a cup `CROWNED`, a league's championship year
+    closed by the year-end write, which saves its values in that same write), never by a date
+    or a count a reader works out. A read chooses the saved rows or the live function by that
+    stored fact, in one place.
   - **A saved value changes only through its owner's writer**, run again on purpose (a
     Re-settle of the slot rewrites everything that slot saved, together). Never by a reader.
   - **What a final thing does not own is not copied into it.** An entry owns its pick's result
