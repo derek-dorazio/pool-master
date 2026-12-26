@@ -14,6 +14,12 @@ const USER_UNIQUE_KEYS: readonly UniqueIndexKey[] = [
 ];
 
 /**
+ * What every read of an account leaves out (#3992): the password hash. `User` never carries it, so
+ * no read here selects it; `PrismaUserCredentialsRepository` is the one place it is read.
+ */
+const USER_ROW_OMIT = { passwordHash: true } as const;
+
+/**
  * Prisma adapter for `UserRepository`.
  *
  * **The port existed with no implementation.** It has been declared in
@@ -35,7 +41,7 @@ export class PrismaUserRepository implements UserRepository {
   /** Remembered for the request (#1355): a join reads the joiner for the check, the team and each email. */
   async findById(id: string): Promise<User | null> {
     return memoizedRead(this.prisma, `${ReadMemoKey.user}${id}`, async () => {
-      const row = await this.prisma.user.findUnique({ where: { id } });
+      const row = await this.prisma.user.findUnique({ where: { id }, omit: USER_ROW_OMIT });
       return row ? mapToUser(row) : null;
     });
   }
@@ -47,7 +53,7 @@ export class PrismaUserRepository implements UserRepository {
   async findByIds(ids: readonly string[]): Promise<User[]> {
     if (ids.length === 0) return [];
     return memoizedReadMany(this.prisma, ReadMemoKey.user, ids, async (missing) => {
-      const rows = await this.prisma.user.findMany({ where: { id: { in: [...missing] } } });
+      const rows = await this.prisma.user.findMany({ where: { id: { in: [...missing] } }, omit: USER_ROW_OMIT });
       return rows.map(mapToUser);
     });
   }
@@ -63,7 +69,7 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   async findByEmail(email: string): Promise<User | null> {
-    const row = await this.prisma.user.findUnique({ where: { email } });
+    const row = await this.prisma.user.findUnique({ where: { email }, omit: USER_ROW_OMIT });
     return row ? mapToUser(row) : null;
   }
 
@@ -71,6 +77,7 @@ export class PrismaUserRepository implements UserRepository {
     const rows = await this.prisma.user.findMany({
       where: { isRootAdmin: true, status: UserStatus.ACTIVE },
       orderBy: { createdAt: 'desc' },
+      omit: USER_ROW_OMIT,
     });
     return rows.map(mapToUser);
   }
@@ -80,6 +87,7 @@ export class PrismaUserRepository implements UserRepository {
     const rows = await this.prisma.user.findMany({
       where: { memberships: { some: { leagueId, status: LeagueMembershipStatus.ACTIVE } } },
       orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
+      omit: USER_ROW_OMIT,
     });
     return rows.map(mapToUser);
   }
@@ -108,6 +116,7 @@ export class PrismaUserRepository implements UserRepository {
         },
       },
       orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
+      omit: USER_ROW_OMIT,
     });
     return rows.map(mapToUser);
   }
@@ -131,6 +140,7 @@ export class PrismaUserRepository implements UserRepository {
     const rows = await this.prisma.user.findMany({
       where: { OR: [{ email: identifier }, { username: identifier }] },
       take: 2,
+      omit: USER_ROW_OMIT,
     });
     const row = rows.find((candidate) => candidate.email === identifier) ?? rows.at(0);
     return row ? mapToUser(row) : null;
@@ -139,6 +149,7 @@ export class PrismaUserRepository implements UserRepository {
   async findHolderOtherThan(identifier: string, exceptUserId: string): Promise<User | null> {
     const row = await this.prisma.user.findFirst({
       where: { id: { not: exceptUserId }, OR: [{ email: identifier }, { username: identifier }] },
+      omit: USER_ROW_OMIT,
     });
     return row ? mapToUser(row) : null;
   }
@@ -173,6 +184,7 @@ export class PrismaUserRepository implements UserRepository {
           ? { timeFormat: toPrismaTimeFormat(user.timeFormat) }
           : {}),
       },
+      omit: USER_ROW_OMIT,
     }));
     return mapToUser(row);
   }
@@ -195,6 +207,7 @@ export class PrismaUserRepository implements UserRepository {
         lastName: profile.lastName,
         ...(profile.username !== undefined && { username: profile.username }),
       },
+      omit: USER_ROW_OMIT,
     })));
     return mapToUser(row);
   }
@@ -217,12 +230,13 @@ export class PrismaUserRepository implements UserRepository {
           colorScheme: preferences.colorScheme === null ? null : COLOR_SCHEME_TO_PRISMA[preferences.colorScheme],
         }),
       },
+      omit: USER_ROW_OMIT,
     }));
     return mapToUser(row);
   }
 
   async setRootAdmin(id: string, isRootAdmin: boolean): Promise<User> {
-    const row = await forgettingReads(ReadMemoKey.user, () => this.prisma.user.update({ where: { id }, data: { isRootAdmin } }));
+    const row = await forgettingReads(ReadMemoKey.user, () => this.prisma.user.update({ where: { id }, data: { isRootAdmin }, omit: USER_ROW_OMIT }));
     return mapToUser(row);
   }
 
@@ -368,8 +382,8 @@ function toPrismaTimeFormat(value: TimeFormat): PrismaUserTimeFormat {
  * unit of work that revokes the account's sessions. Answers the moved row, or null when another
  * writer moved it first.
  */
-async function moveUserStatus(tx: RepositoryTransactionClient, id: string, move: UserStatusMove): Promise<PrismaUser | null> {
-  const rows = await tx.user.updateManyAndReturn({ where: { id, status: { in: [...move.from] } }, data: { status: move.to } });
+async function moveUserStatus(tx: RepositoryTransactionClient, id: string, move: UserStatusMove): Promise<Omit<PrismaUser, 'passwordHash'> | null> {
+  const rows = await tx.user.updateManyAndReturn({ where: { id, status: { in: [...move.from] } }, data: { status: move.to }, omit: USER_ROW_OMIT });
   return rows.at(0) ?? null;
 }
 

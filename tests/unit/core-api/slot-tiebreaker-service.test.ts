@@ -57,6 +57,9 @@ function setup(slots: SlotTiebreakerState[], changedSinceRead: readonly string[]
   const repository: SlotTiebreakerRepository = {
     findBySportEvents: jest.fn(async (sportEventIds: readonly string[]) => slots.filter((slot) => sportEventIds.includes(slot.sportEventId))),
     findTiebreakerGameIds: jest.fn(async () => []),
+    findTiebreakerGame: jest.fn(async () => { throw new Error('The tiebreaker service reads no slot\'s game alone'); }),
+    findChoicesByEvent: jest.fn(async (sportEventId: string) => slots.filter((slot) => slot.sportEventId === sportEventId)),
+    findChoice: jest.fn(async (sportEventId: string, seasonSlotId: string) => slots.find((slot) => slot.sportEventId === sportEventId && slot.seasonSlotId === seasonSlotId) ?? null),
     saveTiebreakerGames: jest.fn(async (writes, followUps) => {
       const written = writes.filter((write) => write.chosen !== null || !changedSinceRead.includes(write.sportEventSlotId));
       for (const write of writes) if ('read' in write) reads.push({ sportEventSlotId: write.sportEventSlotId, read: write.read });

@@ -254,6 +254,9 @@ describe('SlotTiebreakerService.refresh', () => {
           return read;
         },
         findTiebreakerGameIds: (sportEventId) => slots.findTiebreakerGameIds(sportEventId),
+        findChoicesByEvent: (sportEventId) => slots.findChoicesByEvent(sportEventId),
+        findChoice: (sportEventId, seasonSlotId) => slots.findChoice(sportEventId, seasonSlotId),
+        findTiebreakerGame: (sportEventId, seasonSlotId) => slots.findTiebreakerGame(sportEventId, seasonSlotId),
         saveTiebreakerGames: (writes, followUps) => slots.saveTiebreakerGames(writes, followUps),
       },
       // No lock: the race the event's lock now prevents (#3555), made here to show the guarded write holds without it.
@@ -476,5 +479,42 @@ describe('a slot tiebreaker write and a bracket write of one event', () => {
     const games = await getPrisma().sportEventRoundMatchGame.findMany({ where: { sportEventId: event.id }, select: { id: true } });
     expect(await storedTiebreaker(slot.id)).toBe(chosen);
     expect(games.map((game) => game.id)).toContain(chosen);
+  });
+});
+
+describe('PrismaSlotTiebreakerRepository, one slot', () => {
+  it('PrismaSlotTiebreakerRepository.findChoice answers one slot of the event with its Games as the rule reads them, and null for another event\'s slot', async () => {
+    const [mine, other] = [await week(), await week()];
+    const slots = new PrismaSlotTiebreakerRepository(getAppPrisma());
+
+    const found = await slots.findChoice(mine.event.id, mine.slot.sportLeagueSeasonCompetitionSlotId);
+
+    expect(found?.games.map((game) => game.id).sort()).toEqual([0, 1, 2].map(mine.gameOf).sort());
+    expect(await slots.findBySportEvents([mine.event.id])).toMatchObject([found]);
+    await expect(slots.findChoice(mine.event.id, other.slot.sportLeagueSeasonCompetitionSlotId)).resolves.toBeNull();
+  });
+
+  it('PrismaSlotTiebreakerRepository.findChoicesByEvent answers every slot of the event with its Games as the rule reads them, and none of another event\'s', async () => {
+    const [mine, other] = [await week(), await week()];
+    const slots = new PrismaSlotTiebreakerRepository(getAppPrisma());
+
+    const found = await slots.findChoicesByEvent(mine.event.id);
+
+    expect(found.map((slot) => slot.sportEventSlotId)).toEqual([mine.slot.id]);
+    expect(await slots.findBySportEvents([mine.event.id])).toMatchObject(found);
+    expect(found.flatMap((slot) => slot.games.map((game) => game.id))).not.toContain(other.gameOf(0));
+  });
+
+  it('PrismaSlotTiebreakerRepository.findTiebreakerGame answers the game the slot holds with its match\'s kickoff, and null while it holds none and for another event\'s slot', async () => {
+    const [mine, other] = [await week(), await week()];
+    const slots = new PrismaSlotTiebreakerRepository(getAppPrisma());
+    const held = () => slots.findTiebreakerGame(mine.event.id, mine.slot.sportLeagueSeasonCompetitionSlotId);
+    await getPrisma().sportEventSlot.update({ where: { id: mine.slot.id }, data: { tiebreakerGameId: null } });
+    await expect(held()).resolves.toBeNull();
+
+    await getPrisma().sportEventSlot.update({ where: { id: mine.slot.id }, data: { tiebreakerGameId: mine.gameOf(1) } });
+
+    await expect(held()).resolves.toEqual({ gameId: mine.gameOf(1), scheduledDate: SUNDAY_LATE });
+    await expect(slots.findTiebreakerGame(other.event.id, mine.slot.sportLeagueSeasonCompetitionSlotId)).resolves.toBeNull();
   });
 });

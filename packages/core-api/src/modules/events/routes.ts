@@ -17,7 +17,7 @@ import '@poolmaster/shared/dto/errors.dto';
 // Registers the named components this module's routes $ref (#192). ingestion.dto holds the
 // provider sync submission the field refresh returns.
 import '@poolmaster/shared/dto/ingestion.dto';
-import '@poolmaster/shared/dto/events.dto';
+import { MAX_INT32 } from '@poolmaster/shared/dto/events.dto';
 import '@poolmaster/shared/dto/golf-scores.dto';
 import '@poolmaster/shared/dto/bracket.dto';
 import '@poolmaster/shared/dto/sport-catalog.dto';
@@ -64,7 +64,7 @@ const GAME_PARAMS = { type: 'object', required: ['eventId', 'gameId'], propertie
 const ROUND_PARAMS = {
   type: 'object',
   required: ['eventId', 'roundNumber'],
-  properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1 } },
+  properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1, maximum: MAX_INT32 } },
 };
 const NO_CONTENT = { 204: { type: 'null' } };
 
@@ -530,7 +530,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       params: {
         type: 'object',
         required: ['eventId', 'roundNumber', 'sportEventParticipantId'],
-        properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1 }, sportEventParticipantId: uuid },
+        properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1, maximum: MAX_INT32 }, sportEventParticipantId: uuid },
       },
       body: schemaRef('UpdateGolfRoundScoreRequest'),
       response: { 200: schemaRef('GolfRoundEntryResponse'), ...errors(400, 401, 403, 404, 409, 422) },
@@ -556,7 +556,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       params: {
         type: 'object',
         required: ['eventId', 'roundNumber', 'sportEventParticipantId'],
-        properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1 }, sportEventParticipantId: uuid },
+        properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1, maximum: MAX_INT32 }, sportEventParticipantId: uuid },
       },
       body: schemaRef('EnterRaceResultRequest'),
       response: { 200: schemaRef('RaceResultEntryResponse'), ...errors(400, 401, 403, 404, 409, 422) },
@@ -1011,7 +1011,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       params: {
         type: 'object',
         required: ['eventId', 'roundNumber', 'matchNumber'],
-        properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1 }, matchNumber: { type: 'integer', minimum: 1 } },
+        properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1, maximum: MAX_INT32 }, matchNumber: { type: 'integer', minimum: 1 } },
       },
       body: schemaRef('SetMatchSpreadRequest'),
       response: { 200: schemaRef('SportEventRoundMatchResponse'), ...errors(400, 401, 403, 404, 409, 422) },

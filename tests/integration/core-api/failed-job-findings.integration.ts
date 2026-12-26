@@ -9,6 +9,7 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import {
   BackgroundJobStatus,
+  BackgroundJobSubjectKind,
   BackgroundJobType,
   ProviderCode,
   Sport,
@@ -24,6 +25,7 @@ import { activateEventContestsJob } from '../../../packages/core-api/src/modules
 import { resettleContestJob } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
 import { rateLeaguePlayersRequest } from '../../../packages/core-api/src/modules/player-ratings/rate-league-players-job';
 import { asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { expectSameStatementCount } from '../query-scaling';
 import { dueRowClaimsOver } from '../../support/lock-code';
 import { failedJob, succeededJob, systemJobRequests } from '../../support/failed-jobs';
 import { insertTestSportLeague } from '../../support/test-sport-league';
@@ -198,6 +200,36 @@ describe('BackgroundJobRepository.findOpenFailedOfTypes and failed job retention
 
     expect((await repository().findOpenFailedOfTypes(backgroundJobTypesNeedingAdmin())).map((job) => job.id)).toEqual([newer, older]);
     expect(await repository().findOpenFailedOfTypes([])).toEqual([]);
+  });
+
+  it('[open] [leaves-others] BackgroundJobRepository.findSubjectsWithOpenFailure answers the named subjects with an open failed job of the type, leaving a subject not named, one a newer success did and a job of another type', async () => {
+    const [open, unnamed, done, none] = [await golfLeague(), await golfLeague(), await golfLeague(), await golfLeague()];
+    await failedJob(getAppPrisma(), rating(open), JobErrorType.BAD_DATA, daysAgo(3));
+    await failedJob(getAppPrisma(), rating(open), JobErrorType.BAD_DATA, daysAgo(2));
+    await failedJob(getAppPrisma(), rating(unnamed), JobErrorType.BAD_DATA, daysAgo(2));
+    await failedJob(getAppPrisma(), rating(done), JobErrorType.BAD_DATA, daysAgo(2));
+    await succeededJob(getAppPrisma(), rating(done), daysAgo(1));
+    const failuresOf = (ids: readonly string[], type: BackgroundJobType = BackgroundJobType.RATE_LEAGUE_PLAYERS) => repository().findSubjectsWithOpenFailure(type, { kind: BackgroundJobSubjectKind.SPORT_LEAGUE, ids });
+
+    expect(await failuresOf([open, done, none])).toEqual(new Set([open]));
+    expect(await failuresOf([open], BackgroundJobType.SETTLE_SLOT_CONTESTS)).toEqual(new Set());
+    expect(await failuresOf([])).toEqual(new Set());
+  });
+
+  it('BackgroundJobRepository.findSubjectsWithOpenFailure sends the same statements for 2 subjects as for 20', async () => {
+    await expectSameStatementCount({
+      seed: async (leagues) => {
+        const ids = [];
+        for (let index = 0; index < leagues; index += 1) {
+          const id = await golfLeague();
+          await failedJob(getAppPrisma(), rating(id), JobErrorType.BAD_DATA, daysAgo(1));
+          ids.push(id);
+        }
+        return ids;
+      },
+      call: (ids) => repository().findSubjectsWithOpenFailure(BackgroundJobType.RATE_LEAGUE_PLAYERS, { kind: BackgroundJobSubjectKind.SPORT_LEAGUE, ids }),
+      rowsShown: (found) => found.size,
+    });
   });
 
   it('[open] [leaves-others] countOpenFailedOfTypesByScope counts the open failed jobs of the asked types per league and event scope, leaving other types and failures a newer success of their subject did', async () => {

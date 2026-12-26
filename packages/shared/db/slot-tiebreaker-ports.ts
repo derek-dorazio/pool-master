@@ -4,27 +4,28 @@
  */
 import type { BackgroundJobRequest, SlotPollStatus, SlotTiebreakerCandidate } from '../domain';
 
-/** One of a slot's Games as the rule and the slot dialog read it. */
-export interface SlotTiebreakerGame extends SlotTiebreakerCandidate {
+/** One of a slot's Games as a root admin chooses among them. */
+export interface SlotTiebreakerChoiceGame extends Omit<SlotTiebreakerCandidate, 'roundNumber'> {
   /** The match the Game is played in. */
   sportEventRoundMatchId: string;
   /** 1 for a single game; a series' games in the order they are played. */
   gameNumber: number;
+}
+
+/** One of a slot's Games as the rule reads it. */
+export interface SlotTiebreakerGame extends SlotTiebreakerChoiceGame, SlotTiebreakerCandidate {
   /** Whether a side's team is ranked in the slot's stored poll (#2165); false in a slot with no poll. */
   ranked: boolean;
 }
 
-/** One slot of an event with its tiebreaker game and every Game played in it. */
-export interface SlotTiebreakerState {
+/** One slot of an event with its tiebreaker game and every Game played in it, as a root admin's choice reads it. */
+export interface SlotTiebreakerChoice {
   /** The event playing the slot. */
   sportEventId: string;
   /** The event slot row (`sport_event_slots.id`). */
   sportEventSlotId: string;
   /** The Season slot it is, as the event DTO's slots name it. */
   seasonSlotId: string;
-  sportLeagueId: string;
-  /** Whether the slot's games wait on, or are narrowed by, a weekly poll (#2165). */
-  pollStatus: SlotPollStatus;
   tiebreakerGameId: string | null;
   /** Set while a root admin's choice stands; null while the rule's does. */
   chosen: { at: Date; byUserId: string | null } | null;
@@ -34,7 +35,22 @@ export interface SlotTiebreakerState {
    */
   locksAt: Date | null;
   /** The slot's Games, by match and game number. */
+  games: SlotTiebreakerChoiceGame[];
+}
+
+/** One slot of an event as the rule reads it: with its league, its weekly poll and each Game's place in the poll. */
+export interface SlotTiebreakerState extends SlotTiebreakerChoice {
+  sportLeagueId: string;
+  /** Whether the slot's games wait on, or are narrowed by, a weekly poll (#2165). */
+  pollStatus: SlotPollStatus;
   games: SlotTiebreakerGame[];
+}
+
+/** A slot's tiebreaker game as an email about it tells it. */
+export interface TiebreakerGameStart {
+  gameId: string;
+  /** When the Game is scheduled to start; null until the schedule gives it one. */
+  scheduledDate: Date | null;
 }
 
 /** What a run of the rule read of a slot: its tiebreaker game and when a root admin chose it, if one did. */
@@ -74,14 +90,36 @@ export interface SlotTiebreakerGameId {
 export interface SlotTiebreakerRepository {
   /**
    * Every slot of the events with its Games, by event slot id; none for an event that covers no
-   * slot. A fixed number of statements however many events (#3117).
-   * Don't use for: which Game each slot names now (`findTiebreakerGameIds`).
+   * slot. A fixed number of statements however many events (#3117). For the rule, which weighs each
+   * Game's round and the slot's poll.
+   * Don't use for: a root admin's choice in one slot (`findChoice`) or every slot's Games as
+   * they stand (`findChoicesByEvent`), or which Game each slot names now (`findTiebreakerGameIds`).
    */
   findBySportEvents(sportEventIds: readonly string[]): Promise<SlotTiebreakerState[]>;
   /**
+   * One slot of the event with its Games: what a root admin's choice of its tiebreaker game is
+   * decided on and answers with. Null when the event does not cover it.
+   * Don't use for: the rule (`findBySportEvents`), every slot of the event (`findChoicesByEvent`), or
+   * the game the slot holds now (`findTiebreakerGame`).
+   */
+  findChoice(sportEventId: string, seasonSlotId: string): Promise<SlotTiebreakerChoice | null>;
+  /**
+   * Every slot of the event with its tiebreaker game and the Games it could be, by event slot id:
+   * what the root admin's page lists.
+   * Don't use for: the rule, which also weighs rounds and the poll (`findBySportEvents`), or one slot
+   * (`findChoice`).
+   */
+  findChoicesByEvent(sportEventId: string): Promise<SlotTiebreakerChoice[]>;
+  /**
+   * The tiebreaker game one slot of the event holds now, and when it starts: what an email that the
+   * game changed tells. Null when the slot holds none, or the event does not cover it.
+   * Don't use for: the Games it could be (`findChoice`).
+   */
+  findTiebreakerGame(sportEventId: string, seasonSlotId: string): Promise<TiebreakerGameStart | null>;
+  /**
    * The tiebreaker Game of each slot of the event that has one, by event slot id: which of its
    * Games a bracket reload must keep, or clear from its slot.
-   * Don't use for: choosing a slot's tiebreaker game (`findBySportEvents`).
+   * Don't use for: choosing a slot's tiebreaker game (`findBySportEvents`, `findChoice`).
    */
   findTiebreakerGameIds(sportEventId: string): Promise<SlotTiebreakerGameId[]>;
   /**
