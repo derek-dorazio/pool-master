@@ -92,6 +92,10 @@ export class LeagueSetupGuideService {
     this.now = deps.now;
   }
 
+  /**
+   * Which setup steps a commissioner has done and has left, and whether League Home still shows the
+   * guide.
+   */
   async read(leagueId: string): Promise<LeagueSetupGuide> {
     return workOutSetupGuide(await this.factsOf(leagueId));
   }

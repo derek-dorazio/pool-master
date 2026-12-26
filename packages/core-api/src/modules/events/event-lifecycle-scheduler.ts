@@ -71,11 +71,16 @@ export class EventLifecycleScheduler {
     }, () => this.sweep());
   }
 
+  /**
+   * Starts this server task's sweep for events with a contest at its cutoff. Called at server
+   * start.
+   */
   start(): void {
     this.lockedSweep.start();
     this.options.logger?.info('Event lifecycle scheduler started');
   }
 
+  /** Ends the cutoff sweep on this server task, for shutdown. */
   stop(): void {
     this.lockedSweep.stop();
   }

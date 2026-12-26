@@ -690,6 +690,12 @@ export class InvitationService {
   }
 
 
+  /**
+   * What someone holding a league invite code sees before they join: the league's name and whether
+   * the invitation can still be used. Needs no sign-in.
+   * Don't use for: a co-owner's invitation to a team. Use
+   * `SquadOwnerInvitationService.getInvitationPreview`.
+   */
   async getInvitationPreview(inviteCode: string): Promise<InvitationPreview> {
     this.logger?.debug({
       action: 'leagueInvitation.preview.enter',

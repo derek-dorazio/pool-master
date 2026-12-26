@@ -61,11 +61,16 @@ export class SweepstakesAutoDrawScheduler {
     }, () => this.sweep());
   }
 
+  /**
+   * Starts this server task's check for Sweepstakes that reached their lock undrawn. Called at
+   * server start.
+   */
   start(): void {
     this.lockedSweep.start();
     this.options.logger?.info('Sweepstakes automatic draw scheduler started');
   }
 
+  /** Ends the Sweepstakes check on this server task, for shutdown. */
   stop(): void {
     this.lockedSweep.stop();
   }

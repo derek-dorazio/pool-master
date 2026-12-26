@@ -60,11 +60,16 @@ export class SquaresAutoDrawScheduler {
     }, () => this.sweep());
   }
 
+  /**
+   * Starts this server task's check for squares boards that reached their lock undrawn. Called at
+   * server start.
+   */
   start(): void {
     this.lockedSweep.start();
     this.options.logger?.info('Squares automatic draw scheduler started');
   }
 
+  /** Ends the squares check on this server task, for shutdown. */
   stop(): void {
     this.lockedSweep.stop();
   }

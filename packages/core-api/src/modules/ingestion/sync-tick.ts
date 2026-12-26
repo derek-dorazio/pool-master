@@ -145,11 +145,16 @@ export class SyncTick {
     }, () => this.tick().then(() => undefined));
   }
 
+  /**
+   * Starts this server task's minute-by-minute check for provider syncs that are due. Called at
+   * server start.
+   */
   start(): void {
     this.sweep.start();
     this.options.logger?.info('Sync tick started');
   }
 
+  /** Ends the check for due syncs on this server task, for shutdown. */
   stop(): void {
     this.sweep.stop();
   }

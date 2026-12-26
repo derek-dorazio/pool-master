@@ -93,6 +93,10 @@ export interface SyncOrchestratorOptions {
 export class SyncOrchestrator {
   constructor(private readonly options: SyncOrchestratorOptions) {}
 
+  /**
+   * One sync request in the form its run records, whoever asked: a root admin, the schedule or a
+   * webhook. Refuses an actor that does not match the source, no sync kind, or a missing event id.
+   */
   normalizeRequest(request: SyncOrchestratorRequest): NormalizedSyncRequest {
     return normalizeSyncRequest(request, this.options);
   }
