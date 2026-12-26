@@ -40,6 +40,8 @@ import type {
   SlotFinishReach,
   ProviderRowRef,
   ContestWithPreset,
+  ContestWithCoverage,
+  RunningContestShape,
 } from '../domain';
 
 import type { ParticipantRanking } from './sport-catalog-ports';
@@ -1110,6 +1112,13 @@ export interface ContestRepository {
    * (#2089): for a scope check on its league. Not its row: no status, name or type (`findById`).
    */
   findHeadById(id: string): Promise<ContestHead | null>;
+  /**
+   * The contest's own row and the Season slots it covers, in play order (#3986): for a check of
+   * its coverage, such as the starts Change event lists (#3960). One read with no league, sport,
+   * draw or slot detail; null when there is none. Don't use for a screen of the contest or an
+   * entry's pick loader (`findById`), nor for a permission check alone (`findHeadById`).
+   */
+  findWithCoverageById(id: string): Promise<ContestWithCoverage | null>;
   /** The contests under `ids`, in one read, missing ones left out (#1315). */
   findByIds(ids: readonly string[]): Promise<Contest[]>;
   /**
@@ -1145,6 +1154,15 @@ export interface ContestRepository {
    * Due: a draft stops counting as current once its covered slot's lock time passes, as in `findCurrentByLeague`.
    */
   findCurrentWithPresetByLeague(leagueId: string, now: Date): Promise<ContestWithPreset[]>;
+  /**
+   * The league's current contests as `findCurrentByLeague` counts them, each as the
+   * one-contest-per-format rule reads it (`contestsRunningOnSlots`, #3986): id, type, preset,
+   * covered Season slots and Game, newest first. For a check of what the league already runs.
+   * Don't use for: listing contests on a page (`findCurrentByLeague`).
+   *
+   * Due: a draft stops counting as current once its covered slot's lock time passes, as in `findCurrentByLeague`.
+   */
+  findRunningShapesByLeague(leagueId: string, now: Date): Promise<RunningContestShape[]>;
   /** The league's COMPLETED contests of one championship year, however late they went final, latest finish first (#1161, #2021). */
   findFinishedByLeague(leagueId: string, championshipYear: number): Promise<Contest[]>;
   /** Each championship year the league has a COMPLETED contest in, newest first (#1161, #2021). */

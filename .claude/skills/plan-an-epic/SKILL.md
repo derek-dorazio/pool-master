@@ -56,6 +56,11 @@ its cases if its query forks, and which production code sends each case. A metho
 needs yet is not planned, and a case only a test would send is not a case
 (`rules/data-access-rules.md` §1 *The rules and their checks*).
 
+Readers also lists what the slice itself reads: for each piece of data a scope line needs, the
+data call it uses and its owner, or the new named call the owner adds, with its question. Open
+the call before naming it and check its stated purpose is this need; a call that only happens
+to hold the data is not the one (`rules/workflow-rules.md` §1 *A slice ticket is a checklist*).
+
 A scope line that adds a lint rule, a check script or a guard first takes the earliest step
 that can hold the rule instead (the model, the API contract, structure, a type, a startup
 refusal, a real-path test), and says why each earlier one cannot; it is cross-cutting, so it

@@ -27,7 +27,6 @@ function sideResult(sideNumber: number, score: number | null, shootout?: number)
     sportEventRoundMatchSideId: `side-${String(sideNumber)}`,
     sideNumber,
     score,
-    homeAway: HomeAway.NONE,
     position: null,
     startPosition: null,
     scoreToPar: null,
@@ -39,7 +38,7 @@ function sideResult(sideNumber: number, score: number | null, shootout?: number)
 
 const AT = new Date('2027-06-01T00:00:00.000Z');
 
-function game(gameNumber: number, status: MatchStatus, sideResults: readonly SportEventRoundMatchGameSideResult[]): SportEventRoundMatchGame {
+function game(gameNumber: number, status: MatchStatus, sideResults: readonly SportEventRoundMatchGameSideResult[], sides: SportEventRoundMatchGame['sides'] = []): SportEventRoundMatchGame {
   return {
     id: `game-${String(gameNumber)}`,
     sportEventId: 'event',
@@ -53,6 +52,7 @@ function game(gameNumber: number, status: MatchStatus, sideResults: readonly Spo
     completedAt: null,
     movedToGameId: null,
     lastProviderNotificationAt: null,
+    sides,
     sideResults,
     createdAt: AT,
     updatedAt: AT,
@@ -75,20 +75,20 @@ describe('a match\'s sides', () => {
 });
 
 describe('where a side is billed for its match', () => {
-  const placed = (sideNumber: number, homeAway: HomeAway) => ({ ...sideResult(sideNumber, null), homeAway });
+  const placed = (sideNumber: number, homeAway: HomeAway) => ({ sideNumber, homeAway });
 
   it('is where the side played Game 1, whatever a later Game of a series says', () => {
     const games = [
-      game(2, MatchStatus.SCHEDULED, [placed(1, HomeAway.HOME), placed(2, HomeAway.AWAY)]),
-      game(1, MatchStatus.SCHEDULED, [placed(1, HomeAway.AWAY), placed(2, HomeAway.HOME)]),
+      game(2, MatchStatus.SCHEDULED, [], [placed(1, HomeAway.HOME), placed(2, HomeAway.AWAY)]),
+      game(1, MatchStatus.SCHEDULED, [], [placed(1, HomeAway.AWAY), placed(2, HomeAway.HOME)]),
     ];
     expect([matchHomeAwayOf({ games }, 1), matchHomeAwayOf({ games }, 2)]).toEqual([HomeAway.AWAY, HomeAway.HOME]);
   });
 
-  it('is NONE at a neutral site, for a match with no Game 1 yet, and for a side Game 1 has no result for', () => {
-    expect(matchHomeAwayOf({ games: [game(1, MatchStatus.SCHEDULED, [placed(1, HomeAway.NONE)])] }, 1)).toBe(HomeAway.NONE);
+  it('is NONE at a neutral site, for a match with no Game 1 yet, and for a side Game 1 does not have written', () => {
+    expect(matchHomeAwayOf({ games: [game(1, MatchStatus.SCHEDULED, [], [placed(1, HomeAway.NONE)])] }, 1)).toBe(HomeAway.NONE);
     expect(matchHomeAwayOf({ games: [] }, 1)).toBe(HomeAway.NONE);
-    expect(matchHomeAwayOf({ games: [game(1, MatchStatus.SCHEDULED, [placed(1, HomeAway.AWAY)])] }, 2)).toBe(HomeAway.NONE);
+    expect(matchHomeAwayOf({ games: [game(1, MatchStatus.SCHEDULED, [], [placed(1, HomeAway.AWAY)])] }, 2)).toBe(HomeAway.NONE);
   });
 });
 

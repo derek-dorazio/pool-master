@@ -21,7 +21,7 @@ import {
   SurvivorWeekOutcome,
   getSportDefinition,
   type SportConfig,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   HomeAway,
   MatchEnding,
   MatchSideOutcome,
@@ -65,7 +65,7 @@ import { weekRoundSlot } from '../../support/round-slots';
 const AT = new Date('2026-03-01T12:00:00.000Z');
 const ISO = AT.toISOString();
 
-function match(overrides: HomeAwayFields & Partial<SportEventRoundMatch> = {}): SportEventRoundMatch {
+function match(overrides: HomeAwayFields & Partial<SportEventRoundMatchResults> = {}): SportEventRoundMatchResults {
   return legacyMatch({
     id: 'm1',
     sportEventId: 'e1',
