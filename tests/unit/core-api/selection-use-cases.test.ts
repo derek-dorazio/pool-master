@@ -251,9 +251,8 @@ function buildWorld(options: WorldOptions = {}) {
     }),
     participants: fakeParticipantRepo({ findByIds: async () => participants }),
     picks: fakeContestEntryPickRepo({
-      findByEntriesWithParticipant: async (entryIds: readonly string[], options?: { sportEventId?: string }) =>
-        picks.filter((pick) => entryIds.includes(pick.entryId)
-          && (options?.sportEventId === undefined || pick.sportEventId === options.sportEventId)),
+      findByEntriesInEvent: async (entryIds: readonly string[], sportEventId: string) =>
+        picks.filter((pick) => entryIds.includes(pick.entryId) && pick.sportEventId === sportEventId),
     }),
     pickWrites: stubInstance(ContestEntryPickService, {
       // Decides on the entry's picks in the event, then applies the write, as the lock-holding service does.

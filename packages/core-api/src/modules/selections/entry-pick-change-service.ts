@@ -96,7 +96,7 @@ export interface EntryPickChangeServiceDeps {
    */
   tiers: Pick<SportEventTierService, 'getPickSheet' | 'getPickSheetRows' | 'getCheapestOpenRows'>;
   /** The entry's picks in the event, read once after the write for the answer. */
-  picks: Pick<ContestEntryPickRepository, 'findByEntriesWithParticipant'>;
+  picks: Pick<ContestEntryPickRepository, 'findByEntriesInEvent'>;
   /** The single enforced pick-write path (plans/117 §7.1): locks the entry and writes the change. */
   pickWrites: Pick<ContestEntryPickService, 'changeEntryPick'>;
   /** What follows an entry's status moving (#1969): the follow-up work the domain event map gives it. */
@@ -356,7 +356,7 @@ export class EntryPickChangeService {
    */
   private async afterPickChange(change: PickChange, result: EntryChangeResult, followUps: JobsForWrite, values: LockedValues): Promise<SelectionPickResult> {
     if (result.statusChanged) followUps.queued();
-    const picks = await this.deps.picks.findByEntriesWithParticipant([change.entry.id], { sportEventId: change.sportEvent.id, pool: change.pool });
+    const picks = await this.deps.picks.findByEntriesInEvent([change.entry.id], change.sportEvent.id, change.pool);
     const entry = result.statusChanged ? withSlotStatus(change.entry, change.entrySlotId, result) : change.entry;
     // A priced lineup's summary prices its open places at the cheapest rows still open; no other reads any.
     const openPlaces = Math.max(0, change.rosterSize - picks.length);

@@ -583,7 +583,7 @@ export class SelectionService {
     context: Pick<SelectionContext, 'sportEvent' | 'pool'>,
     entryIds: readonly string[],
   ): Promise<ContestEntryPickWithParticipant[]> {
-    return this.deps.picks.findByEntriesWithParticipant(entryIds, { sportEventId: context.sportEvent.id, pool: context.pool });
+    return this.deps.picks.findByEntriesInEvent(entryIds, context.sportEvent.id, context.pool);
   }
 
   /** A DRAFT contest is its league's active commissioners' alone, and root admins' (#117). */

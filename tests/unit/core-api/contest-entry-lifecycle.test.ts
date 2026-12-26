@@ -1,3 +1,4 @@
+import { RosterPickPool } from '@poolmaster/shared/db';
 /**
  * Contest entries end to end through ContestService, against the stateful in-memory world:
  * who may enter, rename, set a tiebreaker on and leave a contest, in which contest statuses,
@@ -438,7 +439,7 @@ describe('ContestService entries — confirmation email', () => {
       valuations: [],
       squadMemberships: await world.squadMembershipRepo().findBySquads([squadId]),
       entries: [expectDefined(await world.entryRepo().findByIdWithSquad(entryId), 'entry')],
-      picks: await world.pickRepo().findByEntriesWithParticipant([entryId], { sportEventId: contest.sportEventIds[0] ?? '' }),
+      picks: await world.pickRepo().findByEntriesInEvent([entryId], contest.sportEventIds[0] ?? '', RosterPickPool.EVENT_FIELD),
     };
   }
 

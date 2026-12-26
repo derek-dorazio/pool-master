@@ -245,20 +245,19 @@ describe('PrismaContestEntryPickRepository over a roster of several Season teams
 
     // The group-stage-only team has no row in the knockout field.
     expect([inMatchday.get(fixture.entryIds[0]), inKnockout.get(fixture.entryIds[0]), inKnockout.has(fixture.entryIds[1])]).toEqual([3, 2, false]);
-    expect(inKnockout.get(fixture.entryIds[0])).toBe((await picks.findByEntriesWithParticipant([fixture.entryIds[0]], { sportEventId: knockout })).length);
+    expect(inKnockout.get(fixture.entryIds[0])).toBe((await picks.findByEntriesInEvent([fixture.entryIds[0]], knockout, RosterPickPool.SEASON_TEAMS)).length);
   });
 
-  it('[one-event-of-pool] findByEntriesWithParticipant with the Season-team pool reads the held teams in the named event alone, as the read of both tables does (#3973)', async () => {
+  it('[season-teams] findByEntriesInEvent reads the held teams in the named event, as their rows in its field, and the field-row table holds none of them (#3973)', async () => {
     const fixture = await seedSeasonRoster();
     const [matchday] = fixture.eventIds;
     for (const [index, seasonTeamId] of fixture.seasonTeamIds.entries()) await addSeasonPick(fixture.entryIds[0], fixture.fieldRowOf(matchday, seasonTeamId), index + 1);
     const picks = integrationAdapters().contestEntryPicks;
 
-    const ofPool = await picks.findByEntriesWithParticipant([fixture.entryIds[0]], { sportEventId: matchday, pool: RosterPickPool.SEASON_TEAMS });
-    const ofField = await picks.findByEntriesWithParticipant([fixture.entryIds[0]], { sportEventId: matchday, pool: RosterPickPool.EVENT_FIELD });
+    const ofPool = await picks.findByEntriesInEvent([fixture.entryIds[0]], matchday, RosterPickPool.SEASON_TEAMS);
+    const ofField = await picks.findByEntriesInEvent([fixture.entryIds[0]], matchday, RosterPickPool.EVENT_FIELD);
 
-    expect(ofPool).toEqual(await picks.findByEntriesWithParticipant([fixture.entryIds[0]], { sportEventId: matchday }));
-    expect(ofPool).toHaveLength(3);
+    expect(ofPool.map((pick) => pick.sportEventParticipantId).sort()).toEqual(fixture.seasonTeamIds.map((id) => fixture.fieldRowOf(matchday, id)).sort());
     expect(ofField).toEqual([]);
   });
 });

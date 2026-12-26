@@ -2113,27 +2113,18 @@ describe('ContestEntryPickRepository — read-only', () => {
     return { event, later, entry, first, second };
   }
 
-  it('[one-event] findByEntriesWithParticipant reads only the named event\'s picks, leaving out the other event\'s (#1196)', async () => {
+  it('[event-field] findByEntriesInEvent reads only the named event\'s field-row picks, leaving out the other event\'s, and the Season-team table holds none of them (#1196, #3973)', async () => {
     const { event, later, entry, first, second } = await seasonPicks();
 
-    const inFirst = await repos().picks.findByEntriesWithParticipant([entry.id], { sportEventId: event.id });
-    const inLater = await repos().picks.findByEntriesWithParticipant([entry.id], { sportEventId: later.event.id });
+    const inFirst = await repos().picks.findByEntriesInEvent([entry.id], event.id, RosterPickPool.EVENT_FIELD);
+    const inLater = await repos().picks.findByEntriesInEvent([entry.id], later.event.id, RosterPickPool.EVENT_FIELD);
 
     expect(inFirst.map((pick) => [pick.id, pick.sportEventId])).toEqual([[first.id, event.id]]);
     expect(inLater.map((pick) => [pick.id, pick.sportEventId])).toEqual([[second.id, later.event.id]]);
+    await expect(repos().picks.findByEntriesInEvent([entry.id], event.id, RosterPickPool.SEASON_TEAMS)).resolves.toEqual([]);
   });
 
-  it('[one-event-of-pool] findByEntriesWithParticipant with the field pool reads the named event\'s field-row picks, and the Season-team pool\'s table holds none of them (#3973)', async () => {
-    const { event, entry, first } = await seasonPicks();
-
-    const ofField = await repos().picks.findByEntriesWithParticipant([entry.id], { sportEventId: event.id, pool: RosterPickPool.EVENT_FIELD });
-    const ofSeasonTeams = await repos().picks.findByEntriesWithParticipant([entry.id], { sportEventId: event.id, pool: RosterPickPool.SEASON_TEAMS });
-
-    expect(ofField.map((pick) => pick.id)).toEqual([first.id]);
-    expect(ofSeasonTeams).toEqual([]);
-  });
-
-  it('[every-event] findByEntriesWithParticipant reads every event\'s picks when no event is named (#1196)', async () => {
+  it('findByEntriesWithParticipant reads every event\'s picks when no event is named (#1196)', async () => {
     const { entry, first, second } = await seasonPicks();
 
     const all = await repos().picks.findByEntriesWithParticipant([entry.id]);

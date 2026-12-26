@@ -832,9 +832,11 @@ export class InMemoryContestWorld {
       left.pickedAt.getTime() - right.pickedAt.getTime() || left.id.localeCompare(right.id));
     return {
       findByEntriesAndEvents: unexercised('ContestEntryPickRepository.findByEntriesAndEvents'),
-      findByEntriesWithParticipant: async (entryIds, options) =>
-        ordered().filter((pick) => entryIds.includes(pick.entryId)
-          && (options?.sportEventId === undefined || pick.sportEventId === options.sportEventId)),
+      findByEntriesWithParticipant: async (entryIds) => ordered().filter((pick) => entryIds.includes(pick.entryId)),
+      findByEntriesInEvent: async (entryIds, sportEventId, pool) => {
+        if (pool === RosterPickPool.SEASON_TEAMS) return unexercised('ContestEntryPickRepository.findByEntriesInEvent season-teams')();
+        return ordered().filter((pick) => entryIds.includes(pick.entryId) && pick.sportEventId === sportEventId);
+      },
       countByEntries: async (entryIds) => {
         const counts = new Map<string, number>();
         for (const pick of this.picks.values()) {
