@@ -1186,7 +1186,7 @@ describe("A league's offerings read their events' games once, without results (#
     }
     const { commissioner, league } = await seedLeagueWithTeams(0);
 
-    const { result, statements } = await recordStatements(() => get(`/api/v1/leagues/${league.id}/contest-management/offerings`, commissioner));
+    const { result, statements } = await recordStatements(() => get(`/api/v1/leagues/${league.id}/contest-management/offerings?sport=${Sport.FOOTBALL}`, commissioner));
 
     const offered = okBody(result, ContestOfferingListResponseSchema).offerings.filter((offering) => offering.sportEventId === event.id);
     // Each check is asked: the bracket and the pick'em are open, and the knockout-scored setup is offered.
