@@ -408,23 +408,38 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     return rows.map(({ sportLeagueSeasonCompetitionId, ...row }) => ({ ...toSlotWithEvent(row), seasonCompetitionId: sportLeagueSeasonCompetitionId }));
   }
 
-  async findSetUpWeekSlots(seasonCompetitionIds: readonly string[]): Promise<CurrentSeasonSlot[]> {
+  async findFirstSetUpWeekSlotIds(seasonCompetitionIds: readonly string[]): Promise<string[]> {
     if (seasonCompetitionIds.length === 0) return [];
-    const rows = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
-      where: {
-        sportLeagueSeasonCompetitionId: { in: [...new Set(seasonCompetitionIds)] },
-        season: { currentOf: { isNot: null } },
-        definition: { slotKind: SlotKind.WEEK, templateSlots: { some: { template: { active: true } } } },
+    const rows = await this.prisma.sportLeagueSeasonCompetition.findMany({
+      where: { id: { in: [...new Set(seasonCompetitionIds)] } },
+      select: {
+        slots: {
+          where: { status: { not: SeasonSlotStatus.CANCELLED }, definition: { slotKind: SlotKind.WEEK, templateSlots: { some: { template: { active: true } } } } },
+          // `firstWeekSlotIds`' order among weeks: week number, then key.
+          orderBy: [{ definition: { weekNumber: 'asc' } }, { definition: { key: 'asc' } }],
+          take: 1,
+          select: { id: true },
+        },
       },
-      select: { ...SLOT_WITH_EVENT_SELECT, sportLeagueSeasonCompetitionId: true },
-      orderBy: { id: 'asc' },
+      relationLoadStrategy: 'join',
     });
-    return rows.map(({ sportLeagueSeasonCompetitionId, ...row }) => ({ ...toSlotWithEvent(row), seasonCompetitionId: sportLeagueSeasonCompetitionId }));
+    return rows.flatMap(({ slots }) => slots.map((slot) => slot.id));
   }
 
   async findDefaultListedSlotsStartingBetween(after: Date, by: Date): Promise<CurrentSeasonSlot[]> {
+    return this.findDefaultListedSlotsStarting({}, after, by);
+  }
+
+  async findDefaultListedSlotsOfSportLeaguesStartingBetween(sportLeagueIds: readonly string[], after: Date, by: Date): Promise<CurrentSeasonSlot[]> {
+    if (sportLeagueIds.length === 0) return [];
+    return this.findDefaultListedSlotsStarting({ sportLeagueId: { in: [...new Set(sportLeagueIds)] } }, after, by);
+  }
+
+  /** The current Season slots `where` picks that an active default setup lists, starting after `after` and by `by`. */
+  private async findDefaultListedSlotsStarting(where: Prisma.SportLeagueSeasonCompetitionSlotWhereInput, after: Date, by: Date): Promise<CurrentSeasonSlot[]> {
     const rows = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
       where: {
+        ...where,
         // Every dated slot has a precision (database check): naming them lets the precision-and-start index serve the window.
         startsAtPrecision: { in: Object.values(PrismaStartPrecision) },
         startsAt: { gt: after, lte: by },

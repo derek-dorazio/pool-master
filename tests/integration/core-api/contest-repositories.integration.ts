@@ -1381,27 +1381,31 @@ describe('ContestConfigTemplateRepository', () => {
     expect(await templates.findActiveDefaultsListing([])).toEqual([]);
   });
 
-  it('findSetUpWeekSlots returns the current Season\'s week slots of the competition that an active setup lists, default or not, leaving out a week only a switched-off setup lists and a week no setup lists (#2020, #3955)', async () => {
+  it('findFirstSetUpWeekSlotIds answers each competition\'s first week that an active setup lists, default or not, passing over a week only a switched-off setup lists and a cancelled week, and nothing for no competitions (#2020, #3955)', async () => {
     const prisma = getPrisma();
     const { pga } = await createGolfLeagues();
     const startsAt = new Date(Date.now() + 30 * 86_400_000);
     const sportLeagueSeasonId = await fixtureSeasonId(prisma, pga.id, startsAt.getUTCFullYear());
     const { event } = await createEventOnRoundSlots(prisma, { sportLeagueId: pga.id, sportLeagueSeasonId, name: `Weeks ${prefix}`, status: 'SCHEDULED' }, [1, 2, 3, 4].map((weekNumber) => ({
-      slotKind: 'WEEK' as const, weekNumber, key: `WEEK_${String(weekNumber)}`, name: `Week ${String(weekNumber)}`, phase: 'REGULAR' as const, startsAt: new Date(startsAt.getTime() + weekNumber * 7 * 86_400_000),
+      slotKind: 'WEEK' as const, weekNumber, key: `WEEK_${String(weekNumber)}`, name: `Week ${String(weekNumber)}`, startsAt: new Date(startsAt.getTime() + weekNumber * 7 * 86_400_000),
     })));
     await makeSeasonCurrent(prisma, pga.id, sportLeagueSeasonId);
     const week = (weekNumber: number) => keyedSlotDefinitionId(prisma, pga.id, `WEEK_${String(weekNumber)}`, { slotKind: 'WEEK', weekNumber });
     await switchOff((await createTemplate('week-1-retired', [await week(1)], 0, pga.id, { pickEm: true })).id);
-    await createTemplate('week-2-default', [await week(2)], 0, pga.id, { isDefault: true, pickEm: true });
-    await createTemplate('week-3-other', [await week(3)], 1, pga.id, { pickEm: true });
+    await createTemplate('week-2-other', [await week(2), await week(3)], 1, pga.id, { pickEm: true });
+    await createTemplate('week-3-default', [await week(3)], 0, pga.id, { isDefault: true, pickEm: true });
     const slots = await prisma.sportLeagueSeasonCompetitionSlot.findMany({ where: { eventSlot: { sportEventId: event.id } }, select: { id: true, sportLeagueSeasonCompetitionId: true, definition: { select: { weekNumber: true } } } });
+    const slotOfWeek = (weekNumber: number) => slots.find((slot) => slot.definition.weekNumber === weekNumber)?.id;
     const competitionIds = [...new Set(slots.map((slot) => slot.sportLeagueSeasonCompetitionId))];
+    const repository = new PrismaSportLeagueSeasonRepository(getAppPrisma());
 
-    const found = await new PrismaSportLeagueSeasonRepository(getAppPrisma()).findSetUpWeekSlots(competitionIds);
+    const first = await repository.findFirstSetUpWeekSlotIds(competitionIds);
+    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: slotOfWeek(2) }, data: { status: 'CANCELLED' } });
+    const afterCancelling = await repository.findFirstSetUpWeekSlotIds(competitionIds);
 
-    expect(found.map((row) => row.slot.weekNumber).sort((left, right) => (left ?? 0) - (right ?? 0))).toEqual([2, 3]);
-    expect(found.map((row) => row.sportEventId)).toEqual([event.id, event.id]);
-    expect(await new PrismaSportLeagueSeasonRepository(getAppPrisma()).findSetUpWeekSlots([])).toEqual([]);
+    expect(first).toEqual([slotOfWeek(2)]);
+    expect(afterCancelling).toEqual([slotOfWeek(3)]);
+    expect(await repository.findFirstSetUpWeekSlotIds([])).toEqual([]);
   });
 
   it('findDefaultListedSlotsStartingBetween returns the current Season\'s slots an active default setup lists that start after the first time and by the second, leaving out one starting later, one only a setup that is not a default lists, and one only a switched-off default lists (#3955)', async () => {
@@ -1425,6 +1429,32 @@ describe('ContestConfigTemplateRepository', () => {
     const found = await new PrismaSportLeagueSeasonRepository(getAppPrisma()).findDefaultListedSlotsStartingBetween(now, inDays(14));
 
     expect(found.filter((row) => row.sportEventId === event.id).map((row) => row.slot.weekNumber)).toEqual([1]);
+  });
+
+  it('findDefaultListedSlotsOfSportLeaguesStartingBetween returns the in-window default-listed slots of the sport leagues named and none of another\'s, and nothing for no sport leagues (#3955)', async () => {
+    const prisma = getPrisma();
+    const { pga, lpga } = await createGolfLeagues();
+    const now = new Date();
+    const inDays = (days: number) => new Date(now.getTime() + days * 86_400_000);
+    const eventOf = async (sportLeagueId: string) => {
+      const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeagueId, inDays(5).getUTCFullYear());
+      const { event } = await createEventOnRoundSlots(prisma, { sportLeagueId, sportLeagueSeasonId, name: `Favored ${prefix} ${sportLeagueId}`, status: 'SCHEDULED' }, [
+        { slotKind: 'WEEK' as const, weekNumber: 1, key: 'WEEK_1', name: 'Week 1', startsAt: inDays(5) },
+      ]);
+      await makeSeasonCurrent(prisma, sportLeagueId, sportLeagueSeasonId);
+      await createTemplate(`default-${sportLeagueId}`, [await keyedSlotDefinitionId(prisma, sportLeagueId, 'WEEK_1', { slotKind: 'WEEK', weekNumber: 1 })], 0, sportLeagueId, { isDefault: true, pickEm: true });
+      return event;
+    };
+    const pgaEvent = await eventOf(pga.id);
+    const lpgaEvent = await eventOf(lpga.id);
+    const repository = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+
+    const found = await repository.findDefaultListedSlotsOfSportLeaguesStartingBetween([pga.id], now, inDays(14));
+
+    expect(found.map((row) => row.sportEventId)).toContain(pgaEvent.id);
+    expect(found.map((row) => row.sportEventId)).not.toContain(lpgaEvent.id);
+    expect(found.every((row) => row.sportLeagueId === pga.id)).toBe(true);
+    expect(await repository.findDefaultListedSlotsOfSportLeaguesStartingBetween([], now, inDays(14))).toEqual([]);
   });
 
   it("refuses a template covering another sport league's slot definition", async () => {

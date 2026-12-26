@@ -142,6 +142,7 @@ export type {
 } from './contest-scoring';
 export type {
   ContestConfigTemplate,
+  OfferedTemplate,
   ContestConfiguration,
   ContestConfigurationWrite,
   ContestTiebreaker,

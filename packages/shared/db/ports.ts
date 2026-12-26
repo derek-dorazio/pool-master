@@ -1043,6 +1043,14 @@ export interface ContestRepository {
    */
   findLeagueContestsOnSportEvents(leagueId: string, sportEventIds: readonly string[]): Promise<Contest[]>;
   /**
+   * One league's completed contests that cover one of these events and no other (#3955), each as
+   * its id and name, oldest first: the contests a C1 or C2 names last year's winners of, on the
+   * event's previous edition. A season contest that included the edition made no one its winner.
+   * Don't use for: a league's contests on the events, any status or coverage
+   * (`findLeagueContestsOnSportEvents`).
+   */
+  findLeagueCompletedOneEventContests(leagueId: string, sportEventIds: readonly string[]): Promise<Array<Pick<Contest, 'id' | 'name'>>>;
+  /**
    * The draft contests created by `createdBy` covering a Season slot, not cancelled, whose stored
    * lock falls after `locksAfter` and by `locksBy` (#1170, #2694, #3078), oldest first, across
    * leagues: never a start or the feed's status. The "contest not open" sweep reads them, never

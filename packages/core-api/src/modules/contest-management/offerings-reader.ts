@@ -4,7 +4,7 @@
  * exported here (`offeredOf`, `checkedAgainstEvents`), so what a commissioner is told of and what
  * Create contest offers cannot differ.
  */
-import { offeredTemplates, picksFromSeasonPool, playerPickLeagueIds, type ContestConfigTemplate, type Sport, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
+import { offeredTemplates, picksFromSeasonPool, playerPickLeagueIds, type ContestConfigTemplate, type OfferedTemplate, type Sport, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import type { ClutchCardOfferingReader, ContestConfigTemplateRepository, CurrentSeasonSlot, EventMatchStructures, SportLeagueRepository, SportLeagueSeasonRepository, SportRepository } from '@poolmaster/shared/db';
 import { requireSport } from '../sport-catalog/sport-row';
@@ -52,7 +52,7 @@ export interface OfferingStepDeps {
 }
 
 /** The templates offered of those read: a player-pick one only in a league offering the Clutch Card (#2030). */
-export async function offeredOf(deps: OfferingStepDeps, active: ContestConfigTemplate[]): Promise<ContestConfigTemplate[]> {
+export async function offeredOf<Template extends OfferedTemplate>(deps: OfferingStepDeps, active: Template[]): Promise<Template[]> {
   return offeredTemplates(active, await deps.clutchCardOffering.findOfferingLeagueIds(playerPickLeagueIds(active)));
 }
 
@@ -64,7 +64,7 @@ export async function offeredOf(deps: OfferingStepDeps, active: ContestConfigTem
  * Only the checks some offering needs are made (`offeringEventChecks`), and no Season pool is
  * read when no offering picks from one.
  */
-export async function checkedAgainstEvents(deps: OfferingStepDeps, offered: ContestOffering[], templates: readonly ContestConfigTemplate[], structures: EventMatchStructures): Promise<ContestOffering[]> {
+export async function checkedAgainstEvents(deps: OfferingStepDeps, offered: ContestOffering[], templates: readonly OfferedTemplate[], structures: EventMatchStructures): Promise<ContestOffering[]> {
   const { bracketEventIds, knockoutEventIds, gamesEventIds } = offeringEventChecks(offered, templates);
   const [bracketProblems, knockoutProblems, eventGames] = await Promise.all([
     bracketEventIds.length === 0 ? new Map<string, string | null>() : deps.sportEvents.findBracketProblems(bracketEventIds, structures),
@@ -74,7 +74,7 @@ export async function checkedAgainstEvents(deps: OfferingStepDeps, offered: Cont
   return withValuedSeasonPools(deps, offeringsCheckedAgainstEvents(offered, templates, bracketProblems, knockoutProblems, eventGames), templates);
 }
 
-async function withValuedSeasonPools(deps: OfferingStepDeps, offerings: ContestOffering[], templates: readonly ContestConfigTemplate[]): Promise<ContestOffering[]> {
+async function withValuedSeasonPools(deps: OfferingStepDeps, offerings: ContestOffering[], templates: readonly OfferedTemplate[]): Promise<ContestOffering[]> {
   const templatesById = new Map(templates.map((template) => [template.id, template]));
   const asked = offerings.flatMap((offering) => {
     const template = templatesById.get(offering.templateId);

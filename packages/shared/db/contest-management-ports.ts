@@ -1,6 +1,7 @@
 import type {
   BackgroundJobRequest,
   ContestConfigTemplate,
+  OfferedTemplate,
   ContestConfiguration,
   ContestConfigurationWrite,
   ContestEntryPick,
@@ -61,9 +62,9 @@ export interface ContestConfigTemplateRepository {
    * commissioner notices tell of, on the slots coming up or on one notice's slot set. None for no
    * definitions. Don't use for: Create contest's choices on an event
    * (`findActiveCoveringSlotDefinitions`, every active template), or How to Play's catalog
-   * (`findActive`).
+   * (`findActive`). Answers each without its rules, which no offering reads.
    */
-  findActiveDefaultsListing(slotDefinitionIds: readonly string[]): Promise<ContestConfigTemplate[]>;
+  findActiveDefaultsListing(slotDefinitionIds: readonly string[]): Promise<OfferedTemplate[]>;
   /**
    * Create contest's choices: the sport league's active templates covering one of the event's
    * slot definitions (#2010). Another league's template is never listed, whatever it covers.

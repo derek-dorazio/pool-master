@@ -1659,20 +1659,30 @@ export interface SportLeagueSeasonRepository {
    */
   findCurrentSeasonSlots(slotDefinitionIds: readonly string[]): Promise<CurrentSeasonSlot[]>;
   /**
-   * The current Season's week slots of these Season competitions that an active setup lists
-   * (#2020, #3955): what the commissioner notices find each competition's first week among, so a
-   * set of weeks is told of only when it holds that week. One read. Don't use for: the slots a
-   * league's offerings are built on (`findCurrentSeasonSlots`).
+   * Each of these Season competitions' first week slot that an active setup lists and that is not
+   * cancelled (#2020, #3955), by week number then key, as `firstWeekSlotIds` orders them: the week a
+   * set of weeks must hold for the commissioner notices to tell of it. One read; a competition with
+   * no such week answers none. Don't use for: the slots an offering is built on
+   * (`findCurrentSeasonSlots`).
    */
-  findSetUpWeekSlots(seasonCompetitionIds: readonly string[]): Promise<CurrentSeasonSlot[]>;
+  findFirstSetUpWeekSlotIds(seasonCompetitionIds: readonly string[]): Promise<string[]>;
   /**
    * The current Season slots an active default setup lists that start after `after` and by `by`
-   * (#3955): where the commissioner notices find which default setups have something coming up.
-   * One read. Don't use for: the slots an offering is built on (`findCurrentSeasonSlots`), or the
-   * weeks a first week is found among (`findSetUpWeekSlots`).
+   * (#3955), every sport league's: where the commissioner notices sweep finds which default setups
+   * have something coming up. One read. Don't use for: a league that hears about only its favorite
+   * sport leagues (`findDefaultListedSlotsOfSportLeaguesStartingBetween`), the slots an offering is
+   * built on (`findCurrentSeasonSlots`).
    * Due: the commissioner notices tell of a set once it starts within their two weeks.
    */
   findDefaultListedSlotsStartingBetween(after: Date, by: Date): Promise<CurrentSeasonSlot[]>;
+  /**
+   * The same slots as `findDefaultListedSlotsStartingBetween`, of these sport leagues only (#3955):
+   * a league's notices job, for a league that hears about only its favorites. None for no sport
+   * leagues. Don't use for: the sweep or a league with no favorites, which hear about every sport
+   * league (`findDefaultListedSlotsStartingBetween`).
+   * Due: the commissioner notices tell of a set once it starts within their two weeks.
+   */
+  findDefaultListedSlotsOfSportLeaguesStartingBetween(sportLeagueIds: readonly string[], after: Date, by: Date): Promise<CurrentSeasonSlot[]>;
   /** Season slots by id, each with its Season and the event on it, in one read; an unknown id is left out (#2006). */
   findSlotsByIds(seasonSlotIds: readonly string[]): Promise<SeasonSlotWithEvent[]>;
   /**

@@ -17,11 +17,10 @@ import type {
 } from '@poolmaster/shared/db';
 import { isActiveLeague,
   type Contest,
-  type ContestConfigTemplate,
   ContestOpening,
   EventEmailDelivery,
-  firstWeekSlotIds,
   type League,
+  type OfferedTemplate,
   type SportEventRoundMatch,
   SlotKind,
   EmailSubjectKind,
@@ -35,7 +34,7 @@ import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailService } from '../email';
 import { easternDayOf } from './overnight-day';
 import { slotSetKey } from '../contest-management/slot-set';
-import type { NoticeOffering, NoticeOfferingsRead, NoticeOfferingsReader } from '../contest-management/notice-offerings-reader';
+import type { NoticeOffering, NoticeOfferingsReader, NoticeSetupsRead, OfferedNoticeSetup } from '../contest-management/notice-offerings-reader';
 import { closesOnAGame, contestClosesAtGiven } from './contest-summary';
 import { COMMISSIONER_NOTICES_PAGE_SIZE } from './commissioner-notices-job';
 
@@ -69,15 +68,16 @@ export interface CommissionerNoticesDueDeps {
   /** A draft contest's first event. */
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
   /** The sweep reads every league's; a league's job reads its own league's only (#2850). */
-  contests: Pick<ContestRepository, 'findBySportEvents' | 'findLeagueContestsOnSportEvents' | 'findDraftsLockingBy' | 'findLeagueDraftsLockingBy'>;
+  contests: Pick<ContestRepository, 'findBySportEvents' | 'findLeagueContestsOnSportEvents' | 'findLeagueCompletedOneEventContests' | 'findDraftsLockingBy' | 'findLeagueDraftsLockingBy'>;
   /** A draft contest's rules, for when its picks close. */
   configurations: Pick<ContestConfigurationRepository, 'findByContests'>;
   /**
    * The default setups' offerings, which C1, C2 and the digest are about (#2020): built by the
    * steps Create contest's offerings are, for only the slot sets starting soon enough to be told
-   * of, or one notice's own set (#3955).
+   * of, of the sport leagues a league's job hears about, or one notice's own set; their events'
+   * games read only for the sets someone is still to be told of (#3955).
    */
-  offerings: Pick<NoticeOfferingsReader, 'readStartingBy' | 'readSlotSet'>;
+  offerings: Pick<NoticeOfferingsReader, 'readStartingBy' | 'readSportLeaguesStartingBy' | 'readSlotSet'>;
   /** The sweep reads the active leagues a page at a time (#2825); a league's job reads its own. */
   leagues: Pick<LeagueRepository, 'findByIds' | 'findPage'>;
   /**
@@ -90,11 +90,8 @@ export interface CommissionerNoticesDueDeps {
   email: Pick<EmailService, 'toldAbout' | 'leaguesToldAbout'>;
 }
 
-/**
- * The default offerings covering one set of Season slots (#2020): what one C1, C2 or digest line is
- * about.
- */
-export interface SlotSet {
+/** One set of Season slots the default setups are offered on (#2020): what one C1, C2 or digest line is about. */
+interface SlotSetFacts {
   /** The set's Season slots, as its emails are about them (#2418). */
   seasonSlotIds: EmailSlotSet;
   /** The set, as an in-memory map key: its slot ids, sorted then hashed. Never stored or parsed. */
@@ -105,55 +102,77 @@ export interface SlotSet {
   /** What the slots are called together, as the offerings name them: "Super Bowl". */
   label: string;
   startsAt: Date;
+}
+
+/**
+ * A slot set as first read (#3955): the default setups offered on it before their events' checks,
+ * which is enough to say whether anyone is still to be told of it. Its games are read only once
+ * that is so (`DueRun.checked`).
+ */
+export interface OfferedSlotSet extends SlotSetFacts {
+  offered: Array<{ template: OfferedTemplate; setup: OfferedNoticeSetup }>;
+}
+
+/** A slot set whose setups have been checked against its event as Create contest would take them: what a notice names. */
+export interface SlotSet extends SlotSetFacts {
   /** The default setups covering exactly these slots, each with its offering, in the order the contest types page shows them. */
   setups: SlotSetSetup[];
 }
 
 /** A default setup and its offering on a slot set. */
 export interface SlotSetSetup {
-  template: ContestConfigTemplate;
+  template: OfferedTemplate;
   offering: NoticeOffering;
 }
 
+/** The contest types page's order, as the template list gives it: sort order, then name, then key. */
+function byTemplateOrder(left: { template: OfferedTemplate }, right: { template: OfferedTemplate }): number {
+  return left.template.sortOrder - right.template.sortOrder
+    || left.template.name.localeCompare(right.template.name)
+    || left.template.templateKey.localeCompare(right.template.templateKey);
+}
+
 /**
- * The slot sets the default setups' offerings cover, each once, in the offerings' order (soonest
+ * The slot sets the default setups are offered on, each once, in the offerings' order (soonest
  * first). A set with no dates yet is left out, and so is a set of week slots that does not hold
  * its competition's first week.
  */
-function slotSetsOf(read: NoticeOfferingsRead): SlotSet[] {
-  const defaults = new Map(read.templates.filter((template) => template.isDefault).map((template) => [template.id, template]));
-  // Among the weeks any active setup lists, as Create contest's offerings would have them (#2020).
-  const firstWeeks = firstWeekSlotIds(read.setUpWeekSlots.map((row) => ({ ...row.slot, seasonCompetitionId: row.seasonCompetitionId })));
+function offeredSlotSetsOf(read: NoticeSetupsRead): OfferedSlotSet[] {
+  const templates = new Map(read.templates.map((template) => [template.id, template]));
   const kinds = new Map(read.seasonSlots.map((row) => [row.slot.id, row.slot.slotKind]));
-  const sets = new Map<string, SlotSet>();
-  for (const offering of read.offerings) {
-    const template = defaults.get(offering.templateId);
-    if (template === undefined || offering.startsAt === null) continue;
-    const weeksOnly = offering.seasonSlotIds.every((id) => kinds.get(id) === SlotKind.WEEK);
-    if (weeksOnly && !offering.seasonSlotIds.some((id) => firstWeeks.has(id))) continue;
-    const key = slotSetKey(offering.seasonSlotIds);
+  const sets = new Map<string, OfferedSlotSet>();
+  for (const setup of read.offered) {
+    const template = templates.get(setup.templateId);
+    if (template === undefined || setup.startsAt === null) continue;
+    const weeksOnly = setup.seasonSlotIds.every((id) => kinds.get(id) === SlotKind.WEEK);
+    if (weeksOnly && !setup.seasonSlotIds.some((id) => read.firstWeekSlotIds.has(id))) continue;
+    const key = slotSetKey(setup.seasonSlotIds);
     const set = sets.get(key);
     if (set) {
-      set.setups.push({ template, offering });
+      set.offered.push({ template, setup });
     } else {
       sets.set(key, {
-        seasonSlotIds: emailSlotSet(offering.seasonSlotIds),
+        seasonSlotIds: emailSlotSet(setup.seasonSlotIds),
         key,
-        sportLeagueId: offering.sportLeagueId,
-        sportEventId: offering.sportEventId,
-        label: offering.label,
-        startsAt: offering.startsAt,
-        setups: [{ template, offering }],
+        sportLeagueId: setup.sportLeagueId,
+        sportEventId: setup.sportEventId,
+        label: setup.label,
+        startsAt: setup.startsAt,
+        offered: [{ template, setup }],
       });
     }
   }
-  // The contest types page's order, as the template list gives it: sort order, then name, then key.
-  for (const set of sets.values()) {
-    set.setups.sort((left, right) => left.template.sortOrder - right.template.sortOrder
-      || left.template.name.localeCompare(right.template.name)
-      || left.template.templateKey.localeCompare(right.template.templateKey));
-  }
+  for (const set of sets.values()) set.offered.sort(byTemplateOrder);
   return [...sets.values()];
+}
+
+/** The set with the setups `checked` keeps of those offered on it, or null when it keeps none. */
+function checkedSetOf({ offered, ...facts }: OfferedSlotSet, checked: readonly NoticeOffering[]): SlotSet | null {
+  const setups = offered.flatMap(({ template }) => {
+    const offering = checked.find((each) => each.templateId === template.id && slotSetKey(each.seasonSlotIds) === facts.key);
+    return offering === undefined ? [] : [{ template, offering }];
+  });
+  return setups.length === 0 ? null : { ...facts, setups };
 }
 
 /** By slot set, the leagues with one of `contests` covering exactly it. */
@@ -169,12 +188,14 @@ export function leagueIdsBySlotSet(contests: readonly Contest[]): Map<string, Se
 /** Which slot set email is due: C1 while the set is more than 7 days out, then C2 once a setup can open. */
 export type EventNoticeKey = 'EVENT_COMING_UP' | 'EVENT_READY_FOR_CONTESTS';
 
-/** The slot set email due for `set` now, or null. */
-function dueSlotSetNotice(set: SlotSet, now: Date): EventNoticeKey | null {
+/**
+ * The slot set email `set`'s start makes due now, or null: C1 while it is more than 7 days out,
+ * C2 after. A C2 is sent only once a setup can open, which its checked offerings say.
+ */
+function noticeByStart(set: SlotSetFacts, now: Date): EventNoticeKey | null {
   const startsIn = set.startsAt.getTime() - now.getTime();
   if (startsIn <= 0 || startsIn > COMING_UP_MS) return null;
-  if (startsIn > READY_MS) return 'EVENT_COMING_UP';
-  return set.setups.some(isOpen) ? 'EVENT_READY_FOR_CONTESTS' : null;
+  return startsIn > READY_MS ? 'EVENT_COMING_UP' : 'EVENT_READY_FOR_CONTESTS';
 }
 
 export function isOpen({ offering }: SlotSetSetup): boolean {
@@ -196,8 +217,16 @@ export interface DueRun {
   now: Date;
   /** The one league the job is for, or null for the sweep. */
   leagueId: string | null;
-  /** The slot sets the default setups' offerings cover, read once a run and only when needed. */
-  slotSets: () => Promise<SlotSet[]>;
+  /** The slot sets the default setups are offered on, before their events' checks: read once a run and only when needed. */
+  offeredSets: () => Promise<OfferedSlotSet[]>;
+  /**
+   * These sets with their setups checked against their events as Create contest would take them
+   * (#3836 rule A): a setup it would refuse is left out, and a set with none left too. Each set is
+   * checked once a run, in one read of the games of the sets not yet checked.
+   */
+  checked: (sets: readonly OfferedSlotSet[]) => Promise<SlotSet[]>;
+  /** The favorite sport leagues of these leagues (#2709): the job's own league's read once a run. */
+  favoritesOf: (leagueIds: readonly string[]) => Promise<ReadonlyMap<string, ReadonlySet<string>>>;
   /** The active leagues the run looks at, read once and only when needed: the sweep's page, or the job's own league. */
   leagues: () => Promise<League[]>;
   /** The leagues the run read, active or not, if it has read them. */
@@ -222,8 +251,8 @@ export interface DigestsDue {
   monday: string;
   due: League[];
   favorites: ReadonlyMap<string, ReadonlySet<string>>;
-  /** The slot sets starting within the digest's two weeks, soonest first. */
-  upcoming: SlotSet[];
+  /** The slot sets starting within the digest's two weeks that a due league hears about, soonest first, before their events' checks. */
+  upcoming: OfferedSlotSet[];
 }
 
 /** C4 due on one draft contest, in its active league. */
@@ -241,8 +270,15 @@ export class CommissionerNoticesDue {
    * at one page of the active leagues, those after `afterLeagueId` in id order (#2825).
    */
   runFor(now: Date, leagueId: string | null, afterLeagueId: string | null = null): DueRun {
-    // Only the default setups' offerings that can start within the notices' look-ahead (#3955).
-    return this.run(now, leagueId, afterLeagueId, () => this.deps.offerings.readStartingBy({ now, startsBy: new Date(now.getTime() + NOTICES_LOOK_AHEAD_MS) }));
+    const startsBy = new Date(now.getTime() + NOTICES_LOOK_AHEAD_MS);
+    // Only the default setups' offerings that can start within the notices' look-ahead (#3955):
+    // the sweep's of every sport league, a league's job's of only the sport leagues it hears about.
+    return this.run(now, leagueId, afterLeagueId, async (favoritesOf) => {
+      const favored = leagueId === null ? undefined : (await favoritesOf([leagueId])).get(leagueId);
+      return favored === undefined
+        ? this.deps.offerings.readStartingBy({ now, startsBy })
+        : this.deps.offerings.readSportLeaguesStartingBy({ now, startsBy, sportLeagueIds: [...favored] });
+    });
   }
 
   /**
@@ -253,19 +289,42 @@ export class CommissionerNoticesDue {
     return this.run(now, leagueId, null, () => this.deps.offerings.readSlotSet({ now, seasonSlotIds }));
   }
 
-  private run(now: Date, leagueId: string | null, afterLeagueId: string | null, readOfferings: () => Promise<NoticeOfferingsRead>): DueRun {
-    let sets: Promise<SlotSet[]> | undefined;
+  private run(
+    now: Date,
+    leagueId: string | null,
+    afterLeagueId: string | null,
+    readOfferings: (favoritesOf: DueRun['favoritesOf']) => Promise<NoticeSetupsRead>,
+  ): DueRun {
+    let read: Promise<NoticeSetupsRead> | undefined;
+    let sets: Promise<OfferedSlotSet[]> | undefined;
+    // Each set's checked setups, by its key, once a run.
+    const checkedSets = new Map<string, Promise<SlotSet | null>>();
     // The leagues read, before only the active ones are kept: a page's length says whether another follows.
-    let read: Promise<League[]> | undefined;
-    const readLeagues = () => (read ??= leagueId === null
+    let leaguesRead: Promise<League[]> | undefined;
+    let ownFavorites: Promise<ReadonlyMap<string, ReadonlySet<string>>> | undefined;
+    const readLeagues = () => (leaguesRead ??= leagueId === null
       ? this.deps.leagues.findPage(afterLeagueId, COMMISSIONER_NOTICES_PAGE_SIZE)
       : this.deps.leagues.findByIds([leagueId]));
+    const favoritesOf = (leagueIds: readonly string[]) => (leagueId !== null && leagueIds.length === 1 && leagueIds[0] === leagueId
+      ? (ownFavorites ??= this.deps.favorites.findByLeagues([leagueId]))
+      : this.deps.favorites.findByLeagues(leagueIds));
+    const readOnce = () => (read ??= readOfferings(favoritesOf));
     return {
       now,
       leagueId,
-      slotSets: () => (sets ??= readOfferings().then(slotSetsOf)),
+      offeredSets: () => (sets ??= readOnce().then(offeredSlotSetsOf)),
+      checked: async (asked) => {
+        const unchecked = asked.filter((set) => !checkedSets.has(set.key));
+        if (unchecked.length > 0) {
+          const offerings = (await readOnce()).checked(unchecked.flatMap((set) => set.offered.map(({ setup }) => setup)));
+          for (const set of unchecked) checkedSets.set(set.key, offerings.then((checked) => checkedSetOf(set, checked)));
+        }
+        const found = await Promise.all(asked.map((set) => checkedSets.get(set.key) ?? Promise.resolve(null)));
+        return found.flatMap((set) => (set === null ? [] : [set]));
+      },
+      favoritesOf,
       leagues: () => readLeagues().then((found) => found.filter(isActiveLeague)),
-      leaguesRead: () => read,
+      leaguesRead: () => leaguesRead,
     };
   }
 
@@ -305,8 +364,10 @@ export class CommissionerNoticesDue {
    */
   async eventNotices(run: DueRun): Promise<EventNoticeDue[]> {
     const { now, leagueId } = run;
-    const due = (await run.slotSets()).flatMap((set) => {
-      const templateKey = dueSlotSetNotice(set, now);
+    // Who is still to be told is asked before any game is read (#3955): only the sets left are
+    // checked against their events, which decides what each names and whether a C2 can go.
+    const due = (await run.offeredSets()).flatMap((set) => {
+      const templateKey = noticeByStart(set, now);
       return templateKey === null ? [] : [{ set, templateKey }];
     });
     if (due.length === 0) return [];
@@ -315,7 +376,7 @@ export class CommissionerNoticesDue {
     const ready = due.filter(({ templateKey }) => templateKey === 'EVENT_READY_FOR_CONTESTS').map(({ set }) => set);
     const comingUp = due.filter(({ templateKey }) => templateKey === 'EVENT_COMING_UP').map(({ set }) => set);
     // The sweep reads every league told of each set; a job only whether its own league was (#2850).
-    const leaguesTold = async (templateKey: EventNoticeKey, sets: readonly SlotSet[]): Promise<Map<string, ReadonlySet<string>>> => {
+    const leaguesTold = async (templateKey: EventNoticeKey, sets: readonly OfferedSlotSet[]): Promise<Map<string, ReadonlySet<string>>> => {
       if (sets.length === 0) return new Map();
       if (leagueId === null) {
         const told = await this.deps.email.leaguesToldAbout(templateKey, sets.map((set) => ({ kind: EmailSubjectKind.LEAGUE_SLOT_SET, seasonSlotIds: set.seasonSlotIds })));
@@ -328,10 +389,10 @@ export class CommissionerNoticesDue {
     const leagues = (await run.leagues())
       .filter((league) => league.eventEmailDelivery === EventEmailDelivery.PER_EVENT);
     if (leagues.length === 0) return [];
-    const favorites = await this.deps.favorites.findByLeagues(leagues.map((league) => league.id));
+    const favorites = await run.favoritesOf(leagues.map((league) => league.id));
     // Read at the first ready set a league is still to be told of, for every ready set.
     let leagueIdsWithContest: Promise<Map<string, Set<string>>> | undefined;
-    const sends: EventNoticeDue[] = [];
+    const untoldOf: Array<{ set: OfferedSlotSet; templateKey: EventNoticeKey; untold: League[] }> = [];
     for (const { set, templateKey } of due) {
       const told = (templateKey === 'EVENT_COMING_UP' ? toldComingUp : toldReady).get(set.key) ?? new Set<string>();
       let untold = leagues.filter((league) => !told.has(league.id) && hearsAbout(favorites, league.id, set.sportLeagueId));
@@ -340,9 +401,16 @@ export class CommissionerNoticesDue {
         const withContest = (await leagueIdsWithContest).get(set.key);
         untold = untold.filter((league) => !withContest?.has(league.id));
       }
-      if (untold.length > 0) sends.push({ set, templateKey, untold });
+      if (untold.length > 0) untoldOf.push({ set, templateKey, untold });
     }
-    return sends;
+    if (untoldOf.length === 0) return [];
+    const checked = new Map((await run.checked(untoldOf.map(({ set }) => set))).map((set) => [set.key, set]));
+    return untoldOf.flatMap(({ set: offered, templateKey, untold }) => {
+      const set = checked.get(offered.key);
+      // C2 goes once one of the set's setups can open.
+      if (set === undefined || (templateKey === 'EVENT_READY_FOR_CONTESTS' && !set.setups.some(isOpen))) return [];
+      return [{ set, templateKey, untold }];
+    });
   }
 
   /**
@@ -357,10 +425,11 @@ export class CommissionerNoticesDue {
     const due = (await run.leagues())
       .filter((league) => league.eventEmailDelivery === EventEmailDelivery.WEEKLY_DIGEST && !told.has(league.id));
     if (due.length === 0) return null;
-    const favorites = await this.deps.favorites.findByLeagues(due.map((league) => league.id));
+    const favorites = await run.favoritesOf(due.map((league) => league.id));
     const windowEnd = now.getTime() + DIGEST_WINDOW_MS;
-    const upcoming = (await run.slotSets())
+    const upcoming = (await run.offeredSets())
       .filter((set) => set.startsAt > now && set.startsAt.getTime() < windowEnd)
+      .filter((set) => due.some((league) => hearsAbout(favorites, league.id, set.sportLeagueId)))
       .sort((left, right) => left.startsAt.getTime() - right.startsAt.getTime());
     return { monday, due, favorites, upcoming };
   }

@@ -5,7 +5,8 @@
  * before its picks close.
  *
  * C1 and C2 are about a set of Season slots (#2020): the slots the default setups' offerings cover
- * (`ContestOfferingsReader`, the read Create contest offers from), so the Super Bowl is told of on
+ * (`NoticeOfferingsReader`, built and checked by the steps Create contest's offerings are, #3955),
+ * so the Super Bowl is told of on
  * its own, apart from the rest of the playoffs. One email per league per slot set lists every
  * default setup covering exactly that set; C2 lists those that can open now. They go to every
  * active commissioner of every active league, for the slot sets of every sport league the league
@@ -37,9 +38,8 @@ import type {
 } from '@poolmaster/shared/db';
 import {
   formatPersonName,
-  type ContestConfigTemplate,
+  type OfferedTemplate,
   ContestOpeningReason,
-  ContestStatus,
   DigestEventState,
   formatParticipantCount,
   type EventPage,
@@ -279,9 +279,11 @@ export class CommissionerNotices {
     const found = await this.due.digests(run);
     if (found === null) return 0;
     const { now } = run;
-    const { monday, due, favorites, upcoming } = found;
+    const { monday, due, favorites } = found;
     const league = due.find((dueLeague) => dueLeague.id === run.leagueId);
     if (league === undefined) return 0;
+    // The sets the league hears about, checked against their events only now that it is to be told (#3955).
+    const upcoming = await run.checked(found.upcoming.filter((set) => hearsAbout(favorites, league.id, set.sportLeagueId)));
     // Every upcoming set's contests in one read, not one per set (#1255).
     const contestLeagues = leagueIdsBySlotSet(await this.due.contestsOn(run, [...new Set(upcoming.map((set) => set.sportEventId))]));
     const { sportEvents, sportLeagueNames } = await this.eventsOf(upcoming);
@@ -290,7 +292,6 @@ export class CommissionerNotices {
     const nextWeekFrom = now.getTime() + DIGEST_WEEK_MS;
     try {
       const listed = upcoming
-        .filter((set) => hearsAbout(favorites, league.id, set.sportLeagueId))
         .flatMap((set): WeeklyDigestEvent[] => {
           const sportEvent = sportEvents.get(set.sportEventId);
           if (sportEvent === undefined) return [];
@@ -398,7 +399,7 @@ export class CommissionerNotices {
     return page ? buildEventPageUrl(this.deps.appBaseUrl, page) : null;
   }
 
-  private setupTile(template: ContestConfigTemplate, url: string): ContestSetupTile {
+  private setupTile(template: OfferedTemplate, url: string): ContestSetupTile {
     return {
       formatName: formatContestTypeName(template.contestType),
       name: template.name,
@@ -414,10 +415,9 @@ export class CommissionerNotices {
     // the last World Cup's, never the latest that started before it. None without one.
     const previous = await this.deps.sportEvents.findPreviousEditionIds(sportEvent.id);
     if (previous.length === 0) return [];
-    // Only the job's league's (#2850): a job never reads another league's contests.
-    const contests = (await this.deps.contests.findLeagueContestsOnSportEvents(leagueId, previous))
-      // A season contest that included the edition didn't make anyone its winner.
-      .filter((contest) => contest.status === ContestStatus.COMPLETED && contest.sportEventIds.length === 1);
+    // Only the job's league's (#2850), and only its completed contests on one of those events alone:
+    // a season contest that included the edition didn't make anyone its winner.
+    const contests = await this.deps.contests.findLeagueCompletedOneEventContests(leagueId, previous);
     if (contests.length === 0) return [];
     // Every contest's winners in one read, not one per contest (#1336).
     const winnersByContest = new Map<string, string[]>();

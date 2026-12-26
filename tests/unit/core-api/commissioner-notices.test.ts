@@ -18,6 +18,7 @@ import { LeagueStatus,
   ContestType,
   SlotKind,
   Sport,
+  firstWeekSlotIds,
   SeasonSlotStatus,
   SportEventStatus,
   TemplateCoverageMode,
@@ -30,7 +31,7 @@ import { LeagueStatus,
   type SportLeagueSeasonSlot,
 } from '@poolmaster/shared/domain';
 import type { ContestOffering } from '../../../packages/core-api/src/modules/contest-management/offerings';
-import type { NoticeOfferingsRead } from '../../../packages/core-api/src/modules/contest-management/notice-offerings-reader';
+import type { NoticeSetupsRead, OfferedNoticeSetup } from '../../../packages/core-api/src/modules/contest-management/notice-offerings-reader';
 import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB, PermanentBackgroundJobError, QueuesJobs, type BackgroundJobAnswer } from '../../../packages/core-api/src/modules/background-jobs';
 import { CommissionerNoticeJobPayloadSchema, CommissionerNoticeOf, CommissionerNoticesJobPayloadSchema, CommissionerNoticesPageJobPayloadSchema, type CommissionerNoticeJobPayload } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job';
 import { commissionerNoticeJobHandler, commissionerNoticesJobHandler, commissionerNoticesPageJobHandler } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job-handler';
@@ -58,6 +59,11 @@ const OFFERED_STATUSES: readonly SportEventStatus[] = [SportEventStatus.DRAFT, S
 const SPORT_LEAGUE_NAMES: Record<string, string> = { 'pga-tour': 'PGA Tour', lpga: 'LPGA Tour', nfl: 'NFL' };
 
 
+/** An offering as the notices' read answers it once checked: no teams. */
+function withoutTeams({ teams: _teams, ...offering }: ContestOffering): Omit<ContestOffering, 'teams'> {
+  return offering;
+}
+
 /** The slot definition an event of this name plays: one per name, so each year's edition shares it. */
 const slotOf = (name: string) => `definition-${name}`;
 /** The PGA TOUR tournaments the tests' setups are offered on. */
@@ -75,6 +81,10 @@ describe('CommissionerNotices', () => {
   let sportLeagueReads: number;
   /** Each league's favorite sport leagues (#2709); a league left out favors none. */
   let favorites: Map<string, Set<string>>;
+  /** The sport leagues each read of only some sport leagues' setups was for. */
+  let sportLeagueReadsAskedFor: string[][];
+  /** The labels of the setups each check against their events' games was asked of. */
+  let checksAsked: string[][];
   /** Each week slot definition's week number, as a weekly league's definitions carry it. */
   let weekNumbers: Map<string, number>;
   /** A slot definition's own name, where an event plays more than one; else its slot takes the event's. */
@@ -86,6 +96,8 @@ describe('CommissionerNotices', () => {
     weekNumbers = new Map();
     slotNames = new Map();
     favorites = new Map();
+    sportLeagueReadsAskedFor = [];
+    checksAsked = [];
     // Each sport league's default setups: a golf tour's on its tournaments, the NFL's on its weeks.
     templates = [
       template({ id: 'pick-6', name: 'Tiered: Pick 6' }),
@@ -122,7 +134,14 @@ describe('CommissionerNotices', () => {
       contests: world.contestRepo(),
       configurations: world.configurationRepo(),
       matches: { findBySportEvents: async () => [] },
-      offerings: { readStartingBy: () => Promise.resolve(offeringsRead()), readSlotSet: () => Promise.resolve(offeringsRead()) },
+      offerings: {
+        readStartingBy: () => Promise.resolve(offeringsRead()),
+        readSportLeaguesStartingBy: ({ sportLeagueIds }) => {
+          sportLeagueReadsAskedFor.push([...sportLeagueIds]);
+          return Promise.resolve(offeringsRead(sportLeagueIds));
+        },
+        readSlotSet: () => Promise.resolve(offeringsRead()),
+      },
       leagues: world.leagueRepo(),
       favorites: { findByLeagues: async (ids) => new Map(ids.flatMap((id) => { const favored = favorites.get(id); return favored ? [[id, favored] as const] : []; })) },
       readConfig: () => config,
@@ -176,7 +195,7 @@ describe('CommissionerNotices', () => {
    * an event's listed slots under ALL_LISTED, named after the slots. A released event's can open
    * now, a draft's waits for its release, and a started or called-off event's is not offered.
    */
-  function offeringsRead(): NoticeOfferingsRead {
+  function offeringsRead(sportLeagueIds?: readonly string[]): NoticeSetupsRead {
     const seasonSlots = [...world.seasonSlots].flatMap(([id, row]): CurrentSeasonSlot[] => {
       const sportEvent = world.sportEvents.get(row.sportEventId);
       const definition = sportEvent?.slotDefinitions.find((candidate) => candidate.id === row.slotDefinitionId);
@@ -201,7 +220,9 @@ describe('CommissionerNotices', () => {
         sportEventId: sportEvent.id,
       }];
     });
-    const offerings = templates.filter((candidate) => candidate.active).flatMap((offered) => {
+    // The real read answers only the active default setups.
+    const defaults = templates.filter((candidate) => candidate.active && candidate.isDefault && (sportLeagueIds?.includes(candidate.sportLeagueId) ?? true));
+    const offerings = defaults.flatMap((offered) => {
       const listed = seasonSlots.filter((row) => {
         const sportEvent = world.sportEvents.get(row.sportEventId ?? '');
         return sportEvent !== undefined && row.sportLeagueId === offered.sportLeagueId
@@ -239,7 +260,21 @@ describe('CommissionerNotices', () => {
     // The week slots any active setup lists, default or not, as the real read finds a first week among.
     const setUpWeekSlots = seasonSlots.filter((row) => row.slot.slotKind === SlotKind.WEEK
       && templates.some((candidate) => candidate.active && candidate.slots.some((listed) => listed.id === row.slot.slotDefinitionId)));
-    return { offerings, templates, seasonSlots, setUpWeekSlots };
+    // Each setup offered stands for its offering, as the real read's do.
+    const offeringOf = new Map<OfferedNoticeSetup, ContestOffering>(offerings.map((offering) => [{ ...offering }, offering]));
+    return {
+      offered: [...offeringOf.keys()],
+      templates: defaults,
+      seasonSlots,
+      firstWeekSlotIds: firstWeekSlotIds(setUpWeekSlots.map((row) => ({ ...row.slot, seasonCompetitionId: row.seasonCompetitionId }))),
+      checked: async (setups) => {
+        checksAsked.push(setups.map((setup) => setup.label));
+        return setups.flatMap((setup) => {
+          const offering = offeringOf.get(setup);
+          return offering === undefined ? [] : [withoutTeams(offering)];
+        });
+      },
+    };
   }
 
   /** The event's one Season slot, where a contest made from an email starts. */
@@ -557,6 +592,53 @@ describe('CommissionerNotices', () => {
       await notices().queueDue(NOW);
 
       expect(sent('EVENT_COMING_UP').map(({ userId, text }) => [userId, text.includes('Week 2 starts')])).toEqual([[casey.id, true]]);
+    });
+  });
+
+  describe('what is read before anyone is still to be told (#3955)', () => {
+    it('checks no setup against its event\'s games in a sweep in which every league has been told, and checks only the sets a league is still to be told of', async () => {
+      const league = world.addLeague({ name: 'Office League' });
+      person(league.id, 'Casey');
+      event({ name: 'The Masters', startDate: inDays(9.5) });
+      event({ name: 'The Open', startDate: inDays(6) });
+      await notices().queueDue(NOW);
+      const firstLabels = checksAsked.flat();
+      checksAsked = [];
+
+      const run = notices();
+      await run.sweep.queueDue(new Date(NOW.getTime() + HOUR));
+      await run.runJobs(new Date(NOW.getTime() + HOUR));
+
+      expect(firstLabels).toEqual(expect.arrayContaining(['The Masters', 'The Open']));
+      expect(checksAsked).toEqual([]);
+    });
+
+    it('checks no setup against its games for a set of weeks that does not hold its competition\'s first week', async () => {
+      const league = world.addLeague();
+      person(league.id, 'Casey');
+      templates = [template({ id: 'weekly', name: "Weekly Pick'em", sportLeagueId: 'nfl', contestType: ContestType.PICK_EM, slots: ['Week 1', 'Week 2'].map((name) => ({ id: slotOf(name), slotKind: SlotKind.WEEK }) as ContestTemplateSlot) })];
+      weekEvent(1, inDays(-1));
+      weekEvent(2, inDays(6));
+
+      await notices().queueDue(NOW);
+
+      expect(checksAsked.flat()).toEqual([]);
+      expect(outbox.rows).toEqual([]);
+    });
+
+    it('reads, for a league that favors some sport leagues, only those sport leagues\' setups, and for one that favors none every sport league\'s', async () => {
+      const racing = world.addLeague({ name: 'Racing League' });
+      const open = world.addLeague({ name: 'Open League' });
+      favorites.set(racing.id, new Set(['nascar']));
+      person(racing.id, 'Casey');
+      person(open.id, 'Riley');
+      event({ name: 'The Masters', startDate: inDays(9.5) });
+      const run = notices();
+
+      await run.service.noticeLeague(racing.id, NOW);
+      await run.service.noticeLeague(open.id, NOW);
+
+      expect(sportLeagueReadsAskedFor).toEqual([['nascar']]);
     });
   });
 

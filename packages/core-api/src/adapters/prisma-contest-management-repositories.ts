@@ -11,6 +11,7 @@ import type {
 } from '@poolmaster/shared/db';
 import type {
   ContestConfigTemplate,
+  OfferedTemplate,
   ContestConfiguration,
   ContestTemplateSlot,
   MatchFormat,
@@ -128,9 +129,16 @@ export class PrismaContestConfigTemplateRepository
     return this.findTemplates({ sportLeagueId: { in: [...new Set(sportLeagueIds)] }, active: true });
   }
 
-  async findActiveDefaultsListing(slotDefinitionIds: readonly string[]): Promise<ContestConfigTemplate[]> {
+  async findActiveDefaultsListing(slotDefinitionIds: readonly string[]): Promise<OfferedTemplate[]> {
     if (slotDefinitionIds.length === 0) return [];
-    return this.findTemplates({ active: true, isDefault: true, slots: { some: { sportLeagueCompetitionSlotId: { in: [...new Set(slotDefinitionIds)] } } } });
+    const rows = await this.prisma.contestConfigTemplate.findMany({
+      where: { active: true, isDefault: true, slots: { some: { sportLeagueCompetitionSlotId: { in: [...new Set(slotDefinitionIds)] } } } },
+      // An offering reads no rules, so the rules configuration is not joined (#3955).
+      include: OFFERED_TEMPLATE_INCLUDE,
+      relationLoadStrategy: 'join',
+      orderBy: TEMPLATE_ORDER,
+    });
+    return rows.map(mapOfferedTemplate);
   }
 
   async findActiveCoveringSlotDefinitions(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<ContestConfigTemplate[]> {
@@ -151,13 +159,7 @@ export class PrismaContestConfigTemplateRepository
       relationLoadStrategy: 'join',
       // The catalog order (#3140): the platform's sport league order (`SPORT_LEAGUE_ORDER`, #3222),
       // then each league's defaults first, then by sort order, so a client lists them as sent.
-      orderBy: [
-        ...BY_SPORT_LEAGUE_ORDER,
-        { isDefault: 'desc' },
-        { sortOrder: 'asc' },
-        { name: 'asc' },
-        { templateKey: 'asc' },
-      ],
+      orderBy: TEMPLATE_ORDER,
     });
     return rows.map(mapContestConfigTemplate);
   }
@@ -277,6 +279,25 @@ interface TemplateSlotDefinitionRow extends SlotPlaceRow {
   matchFormat: MatchFormat;
 }
 
+/**
+ * The catalog order every template read lists in (#3140): the platform's sport league order
+ * (`SPORT_LEAGUE_ORDER`, #3222), then each league's defaults first, then by sort order, so a client
+ * lists them as sent.
+ */
+const TEMPLATE_ORDER = [
+  ...BY_SPORT_LEAGUE_ORDER,
+  { isDefault: 'desc' },
+  { sortOrder: 'asc' },
+  { name: 'asc' },
+  { templateKey: 'asc' },
+] satisfies Prisma.ContestConfigTemplateOrderByWithRelationInput[];
+
+/** What a template read for offerings joins (#3955): the slot definitions it covers and its scoring, not its rules. */
+const OFFERED_TEMPLATE_INCLUDE = {
+  slots: { select: { definition: { select: TEMPLATE_SLOT_DEFINITION_SELECT } } },
+  scoringConfiguration: { include: SCORING_CONFIGURATION_INCLUDE },
+} as const;
+
 /** What every template read joins: the slot definitions it covers (#2010), its scoring and its rules (#2120). The event page adapter maps its offers' templates with it too. */
 export const TEMPLATE_INCLUDE = {
   slots: { select: { definition: { select: TEMPLATE_SLOT_DEFINITION_SELECT } } },
@@ -293,6 +314,28 @@ function mapTemplateSlot(row: TemplateSlotDefinitionRow): ContestTemplateSlot {
     weekNumber: row.weekNumber,
     ...slotPlaceOf(row),
     matchFormat: row.matchFormat,
+  };
+}
+
+/** A template row as the offerings read it (#3955): every column but its rules. */
+function mapOfferedTemplate(row: Omit<Parameters<typeof mapContestConfigTemplate>[0], 'rulesConfiguration'>): OfferedTemplate {
+  return {
+    id: row.id,
+    sportLeagueId: row.sportLeagueId,
+    coverageMode: row.coverageMode,
+    slots: row.slots.map(({ definition }) => mapTemplateSlot(definition)).sort(compareCoveredSlots),
+    contestType: row.contestType,
+    templateKey: row.templateKey,
+    name: row.name,
+    description: row.description,
+    sortOrder: row.sortOrder,
+    isDefault: row.isDefault,
+    active: row.active,
+    maxEntriesPerSquad: row.maxEntriesPerSquad,
+    scoring: mapScoring(row.scoringConfiguration),
+    tiebreaker: mapTiebreaker(row.scoringConfiguration),
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
   };
 }
 

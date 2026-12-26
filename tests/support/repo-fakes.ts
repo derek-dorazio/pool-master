@@ -574,6 +574,7 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
     findDraftsLockingBy: many(),
     findLeagueDraftsLockingBy: many(),
     findLeagueContestsOnSportEvents: many(),
+    findLeagueCompletedOneEventContests: many(),
     findSweepstakesDueForDraw: many(),
     findReminderCheckIdsDue: many(),
     findReminderCheckDue: one(),

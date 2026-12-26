@@ -46,6 +46,8 @@ import { sportEventStillDraftEmailsJobHandler } from '../../../packages/core-api
 import { asJobUnit, cleanupTestData, createTestUser, deliverQueuedIntegrationEmail, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs, integrationBoxScoreScoring, integrationContestService, integrationDrawReceipts, integrationDueSweeps, integrationEmailConfig, integrationEmailOutboxDeps, integrationEventDerivations, integrationEventFieldCache, integrationEventPages, integrationLockTimes, integrationNoticeOfferings, integrationPlayerFieldRows, integrationSettlementWiring, integrationSlotResettles, integrationSyncFindings, integrationTiers, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, HOUR, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
+import { expectSameStatementCount } from '../query-scaling';
+import { CommissionerNoticesDue } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-due';
 import { contestOnEvents, contestTemplateId, entrySlotOfEventRow, standingSlotOfEventRow } from '../../support/contest-rows';
 import { dateSyncedSlot, linkTestSlot, oneEventSlotId } from '../../support/test-slots';
 import { PICK_EM_SCORING, newScoringConfigurationId, newScoringConfigurationIds, templateScoringConfigurationId } from '../../support/scoring-configuration';
@@ -607,6 +609,35 @@ describe('commissioner notices, a page of leagues at a time (#2825)', () => {
 
     expect(jobsOf(first).filter((job) => job.type === 'LEAGUE_COMMISSIONER_NOTICES').map((job) => job.payload)).toContainEqual({ leagueId: league.id });
     expect(jobsOf(second)).toEqual(jobsOf(first));
+  });
+
+  it('finds the slot sets due C1 in the same statements for 2 sport leagues with a default setup coming up as for 20 (#3955)', async () => {
+    const prisma = getAppPrisma();
+    const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
+    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements: integrationPlanEntitlements(prisma), env: process.env, logger: fakeLogger(), wakesSender: false });
+    const adapters = integrationAdapters(prisma);
+    const due = new CommissionerNoticesDue({
+      sportEvents: adapters.sportEvents,
+      contests: adapters.contests,
+      configurations: adapters.contestConfigurations,
+      matches: adapters.sportEventRoundMatches,
+      leagues: adapters.leagues,
+      favorites: adapters.leagueFavoriteSportLeagues,
+      offerings: integrationNoticeOfferings(prisma),
+      readConfig,
+      email,
+    });
+    await seedLeagueWithTeams(0);
+
+    await expectSameStatementCount({
+      seed: async (rows) => {
+        // Each its own sport league's event, coming up in 8.5 days, with that league's default setup on it.
+        for (let index = 0; index < rows; index += 1) await offerDefaultSetup((await seedEventWithField(2, { startsInDays: 8.5, ownSportLeague: true })).event);
+        return new Date();
+      },
+      call: (now) => asJobUnit(() => due.eventNotices(due.runFor(now, null))),
+      rowsShown: (sends) => sends.length,
+    });
   });
 
   it('builds the offerings of only the default setups starting within the notices\' two weeks: an event further out is never read, though its default setup is offered, and the league is still queued its job for the event coming up (#3955)', async () => {
