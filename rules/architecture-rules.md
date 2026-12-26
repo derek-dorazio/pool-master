@@ -787,13 +787,18 @@ where the answer is computed from rows or joins reads, never to forward a call. 
 another owner's facts asks that owner by id and joins the answers in a service or reader class
 (`LeaguePollSizes` asks the sport catalog which provider league a league's events come from, and
 the providers each one's poll size); a return type carries another owner's ids, never its rows. A
-`where` filter on another owner's column is fine; a nested `select` or `include` into another
-owner's table is not, and the compiler cannot see it, so review holds that half
-(`review-triggers.md` §11 *Reviewing data access*). A write that must change another owner's
+`where` filter on another owner's column is fine. Three ways of reaching another owner's table
+from an owned model are not, and the compiler cannot see them, so review holds that half
+(`review-triggers.md` §11 *Reviewing data access*): a nested `select`, `include` or `_count`
+through a relation; a nested write (`data: { relation: { create | update | … } }`), which changes
+the other owner's rows; and a relation call on a query (`findUnique(…).relation()`), which returns
+them. A write that must change another owner's
 table in the same unit of work is handed that owner's named writer by the root. An owner that asks
 another is built after it, so two owners cannot need each other. The move is per kind of data: each
 ticket takes its ports' keys off the flat `Adapters` type, whose remaining keys are the work left,
-and there is no list of exceptions. The week's stored poll (the events owner's `weekPolls` and
+and there is no list of exceptions. Until that type is empty the block is one-sided for a moved
+table: its owner's adapters cannot reach out and nobody else can hold its port, but an adapter
+still built on the whole `RepositoryClient` can still query it, and review refuses a new one. The week's stored poll (the events owner's `weekPolls` and
 `weekPollWriter`) is the built example.
 
 ### Traps in the service layers

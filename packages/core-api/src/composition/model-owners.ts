@@ -256,8 +256,10 @@ type ModelsOf<O extends Owner> = { [Model in Prisma.ModelName]: ModelOwners[Mode
  * The app's full client is assignable to it with no cast, so the composition root passes the one
  * client to every owner's builder.
  *
- * Don't use for: stopping a nested `select` or `include` into another owner's table. Prisma's
- * argument types still allow one from an owned model; that is held by the port's return type
- * (other owners' ids, never their rows) and by review.
+ * Don't use for: stopping what reaches another owner's table through a relation of an owned
+ * model. Prisma's types still allow a nested `select`, `include` or `_count`, a nested write
+ * (`data: { relation: { update } }`) and a relation call (`findUnique(…).relation()`); those are
+ * held by the port's return type (other owners' ids, never their rows) and by review. Nor does it
+ * stop an adapter still built on the whole `RepositoryClient` from querying this owner's tables.
  */
 export type ClientFor<O extends Owner> = OwnedClient<ModelsOf<O>>;

@@ -44,7 +44,7 @@ type OtherDelegates<Models extends Prisma.ModelName> = DelegateOf<Exclude<Prisma
  * `ClientFor<owner>` (`composition/model-owners.ts`); an adapter takes that, never this type with
  * a list of its own.
  */
-export type OwnedClient<Models extends Prisma.ModelName> = Omit<RepositoryClient, OtherDelegates<Models> | '$transaction'> & {
+export type OwnedClient<Models extends Prisma.ModelName> = Guarded & Omit<RepositoryClient, OtherDelegates<Models> | '$transaction'> & {
   $transaction<R>(work: (tx: Omit<RepositoryTransactionClient, OtherDelegates<Models>>) => Promise<R>, options?: { maxWait?: number; timeout?: number }): Promise<R>;
   $transaction<const Operations extends readonly Prisma.PrismaPromise<unknown>[]>(operations: Operations): Promise<{ -readonly [Index in keyof Operations]: Awaited<Operations[Index]> }>;
 };

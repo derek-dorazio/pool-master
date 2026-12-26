@@ -191,7 +191,6 @@ async function contestReachOf(prisma: Pick<RepositoryClient, 'contest' | 'league
   return { contests, leagues };
 }
 
-/** A status filter as a where on a contest's status: empty when it names no status. */
 /** A pick'em that counts only ranked games: its rules name a top N (#2165). */
 const RANKED_PICK_EM = { configuration: { is: { rulesConfiguration: { pickEm: { is: { rankedTopN: { not: null } } } } } } } satisfies Prisma.ContestWhereInput;
 

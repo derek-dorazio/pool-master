@@ -1,8 +1,10 @@
 /**
  * A week's stored poll (#2165), the events owner's (#3975): the rows of
  * `SportLeagueSeasonCompetitionSlotPollRank`, written once by the events sync or a root admin's
- * fill. These two interfaces are everything any code can ask of the poll rows: the composition
- * root builds their adapters in the events owner (`composition/owners.ts`) and hands out only these.
+ * fill. These two interfaces are everything code outside the events owner can ask of the poll rows:
+ * the composition root builds their adapters in the events owner (`composition/owners.ts`) and
+ * hands out only these. Inside the owner, the week's tiebreaker adapter also reads which teams a
+ * week's poll ranks, with the slot it chooses for.
  *
  * Don't use for: how many teams a league's poll ranks, which is a fact of the league's feed, not of
  * a week's rows (`LeaguePollSizes`); or the ranked contests that run on a week, which are the
