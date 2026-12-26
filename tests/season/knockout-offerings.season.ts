@@ -8,7 +8,7 @@
  * is reachable from its seats before play still offers its Bracket setups open, and one creates.
  */
 import { createContest, listContestConfigTemplates, listContestOfferings, releaseEvent, type Client } from '@poolmaster/contract/sdk';
-import { ContestOpening, ContestStatus, ContestType } from '@poolmaster/shared/domain';
+import { ContestOpening, ContestStatus, ContestType, type Sport } from '@poolmaster/shared/domain';
 import { loadCommittedSet } from './committed-set';
 import { must } from './harness';
 import { contestFromSetup, seasonCast } from './journey';
@@ -36,20 +36,20 @@ function started(): SeasonRun {
 }
 
 /** The set's one event, loaded and released, unplayed. */
-async function releasedPostseason(folder: string): Promise<{ sportLeagueId: string; eventId: string }> {
+async function releasedPostseason(folder: string): Promise<{ sportLeagueId: string; sport: Sport; eventId: string }> {
   const a = started().admin;
-  const { sportLeagueId, eventIds } = await loadCommittedSet(a, folder);
+  const { sportLeagueId, sport, eventIds } = await loadCommittedSet(a, folder);
   expect(eventIds).toHaveLength(1);
   const eventId = eventIds[0] ?? '';
   await must(releaseEvent({ client: a, path: { eventId } }), `Release ${folder}`);
-  return { sportLeagueId, eventId };
+  return { sportLeagueId, sport, eventId };
 }
 
 /** The league's offerings on the event, each with its template's key. */
-async function offeringsOn(commissioner: Client, leagueId: string, sportLeagueId: string, eventId: string) {
+async function offeringsOn(commissioner: Client, leagueId: string, { sportLeagueId, sport, eventId }: { sportLeagueId: string; sport: Sport; eventId: string }) {
   const { templates } = await must(listContestConfigTemplates({ client: commissioner, query: { sportLeagueId } }), 'List the setups');
   const keyOf = new Map(templates.map((template) => [template.id, template.templateKey]));
-  const { offerings } = await must(listContestOfferings({ client: commissioner, path: { id: leagueId } }), 'List the offerings');
+  const { offerings } = await must(listContestOfferings({ client: commissioner, path: { id: leagueId }, query: { sport } }), 'List the offerings');
   return offerings.filter((offering) => offering.sportEventId === eventId).map((offering) => ({ ...offering, templateKey: keyOf.get(offering.templateId) ?? '' }));
 }
 
@@ -61,7 +61,7 @@ test('offers no open Bracket setup on a postseason whose final is stated only af
   const c = league.commissioner.client;
 
   // --- The final stated after play: its Bracket setups wait, and Create contest agrees -------------
-  const onLater = await offeringsOn(c, league.leagueId, later.sportLeagueId, later.eventId);
+  const onLater = await offeringsOn(c, league.leagueId, later);
   const laterBrackets = onLater.filter((offering) => offering.contestType === ContestType.BRACKET);
   expect(laterBrackets.length).toBeGreaterThan(0);
   expect(laterBrackets.map((offering) => offering.opening)).toEqual(laterBrackets.map(() => ContestOpening.NOT_YET));
@@ -82,7 +82,7 @@ test('offers no open Bracket setup on a postseason whose final is stated only af
   }
 
   // --- Seated to the final: its Bracket setups are open, and one creates ------------------------------
-  const seatedBrackets = (await offeringsOn(c, league.leagueId, seated.sportLeagueId, seated.eventId)).filter((offering) => offering.contestType === ContestType.BRACKET);
+  const seatedBrackets = (await offeringsOn(c, league.leagueId, seated)).filter((offering) => offering.contestType === ContestType.BRACKET);
   expect(seatedBrackets.length).toBeGreaterThan(0);
   expect(seatedBrackets.map((offering) => offering.opening)).toEqual(seatedBrackets.map(() => ContestOpening.OPEN));
   const seatedBracket = seatedBrackets.at(0);

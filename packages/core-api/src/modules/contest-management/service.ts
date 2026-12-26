@@ -18,7 +18,7 @@ import type { SportEventTierGroup, SportEventTierService } from '../events/sport
 import type { ContestOpenedNotice } from '../notifications/contest-notices';
 import type { DomainEvents } from '../domain-events';
 import { offeringAtSlot, type ContestOffering, type LeagueContestOffering, type OfferingEvent, type OfferingRunning } from './offerings';
-import { ContestOfferingsReader } from './offerings-reader';
+import { ContestOfferingsReader, type ContestOfferingsReaderDeps } from './offerings-reader';
 import { ContestLifecycle } from '../contests/contest-lifecycle';
 import type { CupService } from '../cups/service';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
@@ -266,6 +266,8 @@ export interface ContestManagementServiceDeps {
   sportEventReader: ContestCreateSportEventReader;
   /** The Season slots a new contest's coverage is resolved from (#2014), and a league's offerings (#2020). */
   seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots'>;
+  /** A sport's sport leagues (#3953): a league's offerings are read one sport at a time. */
+  sportCatalog: Pick<ContestOfferingsReaderDeps, 'sports' | 'sportLeagues'>;
   /** Makes the cup a new contest counts toward, when its league has none yet (#841). */
   cups: Pick<CupService, 'ensureCups'>;
   /** The league's plan caps (#947): how many sports leagues a year its contests may use. */
@@ -436,24 +438,24 @@ export class ContestManagementService {
     this.contestOpened = deps.contestOpened;
     this.contestLifecycle = new ContestLifecycle(deps.contests, deps.domainEvents);
     this.now = deps.now;
-    this.offeringsReader = new ContestOfferingsReader({ templates: deps.configTemplates, seasons: deps.seasons, sportEvents: deps.sportEventReader, clutchCardOffering: deps.clutchCardOffering, seasonPools: deps.tiers, now: this.now });
+    this.offeringsReader = new ContestOfferingsReader({ templates: deps.configTemplates, ...deps.sportCatalog, seasons: deps.seasons, sportEvents: deps.sportEventReader, clutchCardOffering: deps.clutchCardOffering, seasonPools: deps.tiers, now: this.now });
   }
 
   /**
-   * What a league's commissioner can make a contest of now (#2020): every active template of every
-   * sport league, with the slots of its league's current Season a contest of it would cover
+   * What a league's commissioner can make a contest of now in one sport (#2020, #3953): every active
+   * template of the sport's sport leagues, with the slots of its league's current Season a contest of it would cover
    * (`offeringsOf`) and the teams seated in them, and each of their events' next slot to start
    * (`offeringEventsOf`), read by `ContestOfferingsReader` in five reads however many templates,
    * slots and events. Each offering names what the league already runs on its slots
    * (`offeringRunning`, #3460, #3468), from one more read of the league's current contests.
    */
-  async listOfferings(leagueId: string): Promise<{ offerings: LeagueContestOffering[]; events: OfferingEvent[] }> {
+  async listOfferings(leagueId: string, sport: Sport): Promise<{ offerings: LeagueContestOffering[]; events: OfferingEvent[] }> {
     const [{ offerings, events, templates }, contests] = await Promise.all([
-      this.offeringsReader.read({}),
+      this.offeringsReader.read({ sport }),
       this.contestRepo.findCurrentWithPresetByLeague(leagueId, this.now()),
     ]);
     const leagueOfferings = offerings.map((offering) => ({ ...offering, ...offeringRunning(contests, offering) }));
-    this.logger.debug({ leagueId, templateCount: templates.length, offeringCount: offerings.length, runningCount: leagueOfferings.filter((offering) => offering.existingContestId !== null).length, sameFormatCount: leagueOfferings.filter((offering) => offering.sameFormatRunning.length > 0).length }, 'contest management offerings listed');
+    this.logger.debug({ leagueId, sport, templateCount: templates.length, offeringCount: offerings.length, runningCount: leagueOfferings.filter((offering) => offering.existingContestId !== null).length, sameFormatCount: leagueOfferings.filter((offering) => offering.sameFormatRunning.length > 0).length }, 'contest management offerings listed');
     return { offerings: leagueOfferings, events };
   }
 

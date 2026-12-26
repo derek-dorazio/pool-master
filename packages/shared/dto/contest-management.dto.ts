@@ -497,9 +497,13 @@ export type ContestOfferingDto = z.infer<typeof ContestOfferingDtoSchema>;
 export const ContestOfferingListResponseSchema = z.object({
   offerings: z.array(ContestOfferingDtoSchema).describe('Every offering that can open now or later, soonest first, then in each league\'s template order.'),
   events: z.array(ContestOfferingEventDtoSchema).describe('Each event the offerings are made on, once, with its next slot still to start: the league\'s favorite sport leagues\' events first (#2722), then the rest, each group in the offerings\' order. Create contest lists events in this order.'),
-  sports: z.array(z.enum(Sport)).describe('Every sport in the order Create contest lists its sport chips (#2722): the league\'s favorites\' sports first, then the rest in display order. Whether a sport is offered is the sport league list\'s isOffered.'),
-}).describe('What a commissioner can make a contest of (#2020).');
+}).describe('What a commissioner can make a contest of in one sport (#2020, #3953). The sports Create contest lists, and their order, are the league\'s favorites read\'s (LeagueFavoriteSportLeaguesResponse.sports).');
 export type ContestOfferingListResponse = z.infer<typeof ContestOfferingListResponseSchema>;
+
+const ListContestOfferingsQuerySchema = z.object({
+  sport: z.enum(Sport).describe('The sport whose sport leagues\' offerings are read (#3953): Create contest\'s chosen sport chip. Required, so no request builds every sport\'s offerings.'),
+}).describe('Names the sport a league\'s offerings are read for.');
+export type ListContestOfferingsQuery = z.infer<typeof ListContestOfferingsQuerySchema>;
 
 const GetContestOfferingAtSlotQuerySchema = z.object({
   templateId: z.uuid().describe('The template (ContestConfigTemplateDto.id), as an event page offer names it.'),
@@ -519,6 +523,7 @@ registerSchema('SameFormatRunningContestDto', SameFormatRunningContestDtoSchema)
 registerSchema('ContestOfferingEventDto', ContestOfferingEventDtoSchema);
 registerSchema('ContestOfferingDto', ContestOfferingDtoSchema);
 registerSchema('ContestOfferingListResponse', ContestOfferingListResponseSchema);
+registerSchema('ListContestOfferingsQuery', ListContestOfferingsQuerySchema);
 registerSchema('GetContestOfferingAtSlotQuery', GetContestOfferingAtSlotQuerySchema);
 registerSchema('ContestOfferingAtSlotResponse', ContestOfferingAtSlotResponseSchema);
 registerSchema('EffectiveTierDto', EffectiveTierDtoSchema);

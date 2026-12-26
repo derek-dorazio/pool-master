@@ -380,7 +380,7 @@ describe('Contest management integration', () => {
     expect(configuration.templateId).toBe(defaultTemplate.id);
 
     // A league runs one contest of a format on the same slots (#3460): the offering names it, and a second is refused.
-    const offeringsRes = await getApp().inject({ method: 'GET', url: `/api/v1/leagues/${leagueId}/contest-management/offerings`, headers: ownerHeaders });
+    const offeringsRes = await getApp().inject({ method: 'GET', url: `/api/v1/leagues/${leagueId}/contest-management/offerings?sport=GOLF`, headers: ownerHeaders });
     expect(offeringsRes.statusCode).toBe(200);
     const running = expectDefined(ContestOfferingListResponseSchema.parse(offeringsRes.json()).offerings
       .find((offering) => offering.templateId === defaultTemplate.id && offering.sportEventId === sportEventId));

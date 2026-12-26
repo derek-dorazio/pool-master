@@ -52,6 +52,7 @@ export function CreateContestPage() {
   const draft = useCreateContestForm(league ?? null);
   const {
     eventsQuery,
+    favoritesQuery,
     form,
     offeringsQuery,
     selectableEvents,
@@ -248,9 +249,10 @@ export function CreateContestPage() {
         contestEvents={draft.contestEvents}
         eventFormats={draft.eventFormats}
         eventsQuery={{
-          isError: eventsQuery.isError || offeringsQuery.isError,
-          isLoading: eventsQuery.isLoading || offeringsQuery.isLoading,
-          refetch: () => Promise.all([eventsQuery.refetch(), offeringsQuery.refetch()]),
+          // The chips and the sport come from the favorites read, the sport's offerings after it (#3953).
+          isError: favoritesQuery.isError || eventsQuery.isError || offeringsQuery.isError,
+          isLoading: favoritesQuery.isLoading || eventsQuery.isLoading || offeringsQuery.isLoading,
+          refetch: () => Promise.all([favoritesQuery.refetch(), eventsQuery.refetch(), offeringsQuery.refetch()]),
         }}
         leagueCode={league.leagueCode}
         lockedEventIds={draft.lockedEventIds}

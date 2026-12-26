@@ -135,7 +135,7 @@ describe('SDK Functional: Full-tournament tiered pool', () => {
     const pool = await seasonPool('Short', ['Gonzaga', 'Duke', 'Houston', 'Vermont']);
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Short Commissioner', leagueName: `Short League ${RUN}` });
     const c = commissioner.client;
-    const offerings = expectMatchesSchema(ContestOfferingListResponseSchema, (await listContestOfferings({ throwOnError: false, client: c, path: { id: league.id } })).data).offerings;
+    const offerings = expectMatchesSchema(ContestOfferingListResponseSchema, (await listContestOfferings({ throwOnError: false, client: c, path: { id: league.id }, query: { sport: Sport.BASKETBALL } })).data).offerings;
     expect(offerings.filter((offering) => offering.templateId === pool.templateId)).toEqual([]);
     expectFunctionalError(
       await createContest({ throwOnError: false, client: c, path: { id: league.id }, body: contestBody(pool) }),
@@ -153,7 +153,7 @@ describe('SDK Functional: Full-tournament tiered pool', () => {
     expect(seasonTeams.map((team) => team.team.name).sort()).toEqual(['Baylor', ...BRACKET.map((team) => team.name)].map((name) => `${name} ${RUN}`).sort());
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Unplaced Commissioner', leagueName: `Unplaced League ${RUN}` });
     const c = commissioner.client;
-    const offerings = expectMatchesSchema(ContestOfferingListResponseSchema, (await listContestOfferings({ throwOnError: false, client: c, path: { id: league.id } })).data).offerings;
+    const offerings = expectMatchesSchema(ContestOfferingListResponseSchema, (await listContestOfferings({ throwOnError: false, client: c, path: { id: league.id }, query: { sport: Sport.BASKETBALL } })).data).offerings;
     expect(offerings.filter((offering) => offering.templateId === pool.templateId)).toEqual([]);
     expectFunctionalError(
       await createContest({ throwOnError: false, client: c, path: { id: league.id }, body: contestBody(pool) }),
@@ -167,7 +167,7 @@ describe('SDK Functional: Full-tournament tiered pool', () => {
     const pool = await seasonPool('Full', BRACKET.map((team) => team.name));
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Full Commissioner', leagueName: `Full League ${RUN}` });
     const c = commissioner.client;
-    const offerings = expectMatchesSchema(ContestOfferingListResponseSchema, (await listContestOfferings({ throwOnError: false, client: c, path: { id: league.id } })).data).offerings;
+    const offerings = expectMatchesSchema(ContestOfferingListResponseSchema, (await listContestOfferings({ throwOnError: false, client: c, path: { id: league.id }, query: { sport: Sport.BASKETBALL } })).data).offerings;
     expect(offerings.some((offering) => offering.templateId === pool.templateId && offering.sportEventId === pool.eventId)).toBe(true);
     const made = await createContest({ throwOnError: false, client: c, path: { id: league.id }, body: contestBody(pool) });
     expect(made.response?.status).toBe(201);
