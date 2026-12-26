@@ -7,7 +7,7 @@ import { LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { cleanupTestData, createTestUser, ensureSeasonCupDefinition, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { fixtureSeasonId, fixtureTourId } from '../../support/event-edition';
-import { CLOSED_ON_DEFAULTS } from '../../support/points-profiles';
+import { CLOSED_YEAR_ROW } from '../../support/points-profiles';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -28,7 +28,7 @@ async function seedLeague() {
   const cupOf = async (year: number) => prisma.cup.create({
     data: { leagueId: league.id, sportLeagueId, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeagueId, year), cupDefinitionId },
   });
-  await prisma.leagueChampionshipYear.create({ data: { leagueId: league.id, championshipYear: 2025, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
+  await prisma.leagueChampionshipYear.create({ data: { leagueId: league.id, championshipYear: 2025, closedAt: new Date(), ...CLOSED_YEAR_ROW } });
   return { league, commissioner, squad, lastYears: await cupOf(2025), thisYears: await cupOf(2026) };
 }
 

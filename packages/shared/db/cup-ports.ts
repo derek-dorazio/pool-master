@@ -122,8 +122,9 @@ export interface CupRepository {
   findStandings(cupIds: readonly string[]): Promise<CupStanding[]>;
   /**
    * Crowns an OPEN cup: freezes its standings, the points profile they were scored on, and its
-   * own record of the contests it counted with each squad's points in each (#3971), in one
-   * transaction, written once. Cases:
+   * own record of the contests it counted with each squad's points in each (#3971), and copies
+   * onto the cup the parts of its name as its Season, sports league and definition read inside
+   * the transaction, all in one transaction, written once. Cases:
    * - crowned: the cup, crowned
    * - notCrowned: it was already crowned, or it is gone, so two crownings never both write
    * - standingsOutOfDate: a team the standings name is gone (#3592); nothing written

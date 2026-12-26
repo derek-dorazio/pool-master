@@ -4,7 +4,7 @@ import { buildLeagueWithCommissioner, buildRegisteredUser, seedContestFixture } 
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { anySeason } from '../support/contest-rows';
-import { CLOSED_ON_DEFAULTS } from '../support/points-profiles';
+import { CLOSED_YEAR_ROW } from '../support/points-profiles';
 
 // The championship calendar (#2021) through the real route: the year the league is in now comes
 // from its contests and closed years, and a new league's from the sport leagues' current Seasons,
@@ -39,7 +39,7 @@ describe('SDK Functional: the championship calendar (#2021)', () => {
     await prisma.contest.update({ where: { id: liveLater.id }, data: { status: 'COMPLETED' } });
     expect((await calendar()).currentYear).toBe(2026);
 
-    await prisma.leagueChampionshipYear.create({ data: { leagueId: league.id, championshipYear: 2026, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
+    await prisma.leagueChampionshipYear.create({ data: { leagueId: league.id, championshipYear: 2026, closedAt: new Date(), ...CLOSED_YEAR_ROW } });
     const closed = await calendar();
     expect(closed.currentYear).toBe(2027);
     expect(closed.years.find((year) => year.championshipYear === 2026)).toEqual({ championshipYear: 2026, isClosed: true, settlesAt: null, closesAfter: [], unfinishedContests: [] });

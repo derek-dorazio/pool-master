@@ -195,3 +195,35 @@ ALTER TABLE league_championship_year_contest_finishes ADD CONSTRAINT league_cham
 
 -- An event is named by its stored name or by its week, never both.
 ALTER TABLE league_championship_year_contests ADD CONSTRAINT league_championship_year_contests_event_name_check CHECK (event_name IS NULL OR event_week_number IS NULL);
+
+-- The championship's name at the close (#3971). A year closed before this takes its league's name
+-- as it reads now; from here on the close copies it.
+ALTER TABLE "league_championship_years" ADD COLUMN "cup_name" TEXT;
+UPDATE "league_championship_years" y SET "cup_name" = l."cup_name" FROM "leagues" l WHERE l."id" = y."league_id";
+ALTER TABLE "league_championship_years" ALTER COLUMN "cup_name" SET NOT NULL;
+
+-- The parts of a crowned cup's name, copied at its crowning (#3971). A cup crowned before this
+-- takes them as they read now; from here on the crowning copies them.
+ALTER TABLE "cups" ADD COLUMN "crowned_championship_year" INTEGER,
+ADD COLUMN "crowned_sport_league_name" VARCHAR(200),
+ADD COLUMN "crowned_name_kind" "PrismaCupName",
+ADD COLUMN "crowned_proper_name" VARCHAR(100);
+UPDATE "cups" c SET
+  "crowned_championship_year" = s."championship_year",
+  "crowned_sport_league_name" = sl."name",
+  "crowned_name_kind" = d."name_kind",
+  "crowned_proper_name" = d."proper_name"
+FROM "sport_league_seasons" s, "sport_leagues" sl, "sport_league_cup_definitions" d
+WHERE s."id" = c."sport_league_season_id" AND sl."id" = c."sport_league_id" AND d."id" = c."cup_definition_id" AND c."status" = 'CROWNED';
+ALTER TABLE "cups" DROP CONSTRAINT "cups_crowned_check";
+ALTER TABLE "cups" ADD CONSTRAINT "cups_crowned_check" CHECK (
+  (("status" = 'CROWNED') = ("crowned_at" IS NOT NULL))
+  AND (("status" = 'CROWNED') = ("crowned_points_profile_id" IS NOT NULL))
+  AND (("status" = 'CROWNED') = ("crowned_championship_year" IS NOT NULL))
+  AND (("status" = 'CROWNED') = ("crowned_sport_league_name" IS NOT NULL))
+  AND (("status" = 'CROWNED') = ("crowned_name_kind" IS NOT NULL))
+  AND ("status" = 'CROWNED' OR "crowned_proper_name" IS NULL)
+);
+
+-- A trophy is named from its setup, so a closed contest keyed to a trophy keeps the setup's name.
+ALTER TABLE "league_championship_year_contests" ADD CONSTRAINT "league_championship_year_contests_trophy_setup_check" CHECK ("trophy_template_id" IS NULL OR "setup_name" IS NOT NULL);

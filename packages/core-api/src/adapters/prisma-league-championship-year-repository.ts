@@ -14,17 +14,13 @@ import type {
   YearCloseContest,
   YearCloseSquad,
 } from '@poolmaster/shared/db';
-import { type BackgroundJobRequest, type ChampionshipCalendarInput, compareCoveredSlots, ContestStatus, CupStatus, NOT_OVER_SEASON_SLOT_STATUSES, previousSeasonIds, soleItem } from '@poolmaster/shared/domain';
+import { type BackgroundJobRequest, type ChampionshipCalendarInput, ContestStatus, CupStatus, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { neverOpeningDraft } from './never-opening-draft';
 import { SLOT_END_SELECT, slotEndsByOf } from './season-slot-select';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
-import { TEMPLATE_COVERAGE_MODE_SELECT } from './prisma-contest-repository';
-import { eventNameIn, eventNamesOf } from './event-names';
+import { TROPHY_CONTEST_PARTS_SELECT, trophyContestPartsOf } from './trophy-contest-parts';
 import type { RepositoryClient } from '../core/repository-client';
-
-/** A slot definition as the close copies it: what keys and names a trophy, and what puts it in play order. */
-const CLOSE_DEFINITION_SELECT = { id: true, key: true, name: true, slotKind: true, weekNumber: true, awardsTrophy: true, ...SLOT_PLACE_SELECT } as const;
 
 /** A Season slot still to play: neither finished nor called off. */
 const UNFINISHED_SLOT_STATUSES = NOT_OVER_SEASON_SLOT_STATUSES;
@@ -153,55 +149,27 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
       where: { leagueId, championshipYear, status: ContestStatus.COMPLETED },
       orderBy: [{ settledAt: 'asc' }, { id: 'asc' }],
       select: {
-        id: true,
+        ...TROPHY_CONTEST_PARTS_SELECT,
         name: true,
-        contestType: true,
         endsAt: true,
         settledAt: true,
-        configuration: { select: { template: { select: { id: true, name: true, ...TEMPLATE_COVERAGE_MODE_SELECT } } } },
-        sportLeagueSeason: { select: { id: true, name: true, sportLeagueId: true, sportLeague: { select: { name: true } } } },
-        seasonSlots: {
-          select: {
-            seasonSlot: {
-              select: {
-                definition: { select: CLOSE_DEFINITION_SELECT },
-                eventSlot: { select: { sportEvent: { select: { id: true, name: true } } } },
-              },
-            },
-          },
-        },
         entries: { select: { squadId: true } },
         squadFinishes: { select: { squadId: true, place: true, tiedCount: true, rankedEntryCount: true }, orderBy: [{ place: 'asc' }, { squadId: 'asc' }] },
       },
     });
-    // Each Season's previous one in its sport league: the next lower championship year.
-    const seasons = rows.length === 0 ? [] : await this.prisma.sportLeagueSeason.findMany({
-      where: { sportLeagueId: { in: [...new Set(rows.map((row) => row.sportLeagueSeason.sportLeagueId))] } },
-      select: { id: true, sportLeagueId: true, championshipYear: true },
-    });
-    const previousSeason = previousSeasonIds(seasons);
-    const eventsOf = (row: (typeof rows)[number]) => row.seasonSlots.flatMap(({ seasonSlot }) => (seasonSlot.eventSlot ? [seasonSlot.eventSlot.sportEvent] : []));
-    const names = await eventNamesOf(this.prisma, rows.flatMap(eventsOf));
+    const parts = await trophyContestPartsOf(this.prisma, rows);
     return rows.map((row): YearCloseContest => {
       // A contest is completed by settlement, which sets the time: one without it is a broken row.
       if (row.settledAt === null) throw new Error(`Contest ${row.id} is completed but has no settled time.`);
-      const definitions = [...new Map(row.seasonSlots.map(({ seasonSlot }) => [seasonSlot.definition.id, seasonSlot.definition])).values()]
-        .map((definition) => ({ ...definition, ...slotPlaceOf(definition) }))
-        .sort(compareCoveredSlots);
-      // The contest's event, named only when it covers exactly one.
-      const onlyEvent = soleItem([...new Map(eventsOf(row).map((event) => [event.id, event])).values()]);
-      const season = row.sportLeagueSeason;
+      const part = parts.get(row.id);
+      if (part === undefined) throw new Error(`Contest ${row.id} has no trophy parts.`);
+      const { season, ...rest } = part;
       return {
         id: row.id,
         name: row.name,
         contestType: row.contestType,
-        template: row.configuration?.template ?? null,
-        slotDefinitions: definitions.map((definition) => ({ id: definition.id, name: definition.name, awardsTrophy: definition.awardsTrophy })),
-        event: onlyEvent === undefined ? null : eventNameIn(names, onlyEvent.id),
-        sportLeagueId: season.sportLeagueId,
-        sportLeagueName: season.sportLeague.name,
+        ...rest,
         season: { id: season.id, name: season.name },
-        previousSeasonId: previousSeason.get(season.id) ?? null,
         endedAt: row.endsAt,
         settledAt: row.settledAt,
         entryCount: row.entries.length,
@@ -214,11 +182,12 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
   async close({ leagueId, championshipYear }: LeagueChampionshipYearKey, closedAt: Date, record: LeagueChampionshipYearRecord, jobs: readonly BackgroundJobRequest[]): Promise<LeagueChampionshipYearCloseResult> {
     // The league's profiles are read in the same transaction as the write (#2035): the record is
     // written only while they are still the ones it was scored on, so the frozen ids and the
-    // frozen points never disagree. The unique key lets one close through; a year closed already
+    // frozen points never disagree; the championship's name is copied from the same read (#3971).
+    // The unique key lets one close through; a year closed already
     // keeps its first close and its record (#2666, #3971), written only with the close that made
     // the row. Each table is one multi-row insert, however many contests and squads.
     return this.prisma.$transaction(async (tx): Promise<LeagueChampionshipYearCloseResult> => {
-      const league = await tx.league.findUniqueOrThrow({ where: { id: leagueId }, select: { platformPointsProfileId: true, platformChampionshipProfileId: true } });
+      const league = await tx.league.findUniqueOrThrow({ where: { id: leagueId }, select: { platformPointsProfileId: true, platformChampionshipProfileId: true, cupName: true } });
       if (league.platformPointsProfileId !== record.platformPointsProfileId || league.platformChampionshipProfileId !== record.platformChampionshipProfileId) {
         return 'profilesChanged';
       }

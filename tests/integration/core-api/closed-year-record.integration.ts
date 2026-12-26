@@ -255,6 +255,7 @@ describe('PrismaLeagueChampionshipYearRepository.close (#3971)', () => {
       select: {
         closedAt: true,
         platformPointsProfileId: true,
+        cupName: true,
         standings: { orderBy: { position: 'asc' }, select: { squadId: true, points: true, placeCounts: true, played: true } },
         contests: {
           select: {
@@ -267,7 +268,8 @@ describe('PrismaLeagueChampionshipYearRepository.close (#3971)', () => {
         },
       },
     });
-    expect(written).toMatchObject({ closedAt: CLOSED_AT, platformPointsProfileId: STANDARD_PROFILE.id });
+    // The championship's name is the league's as it read inside the close.
+    expect(written).toMatchObject({ closedAt: CLOSED_AT, platformPointsProfileId: STANDARD_PROFILE.id, cupName: 'Closed Cup' });
     expect(written.standings).toEqual([
       { squadId: ann, points: 1000, placeCounts: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0], played: 1 },
       { squadId: bo, points: 800, placeCounts: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0], played: 1 },
@@ -303,7 +305,7 @@ describe('PrismaLeagueChampionshipYearRepository.close (#3971)', () => {
     await expect(years().close(key, CLOSED_AT, emptyYearRecord({ ...CLOSED_ON_DEFAULTS, platformPointsProfileId: TOP_TEN_PROFILE.id }), [])).resolves.toBe('closed');
   });
 
-  it('refuses a finish whose outcome and place disagree, and a standing without ten place counts (database checks)', async () => {
+  it('refuses a finish whose outcome and place disagree, a standing without ten place counts, an event name beside a week number, and a trophy key with no setup name (database checks)', async () => {
     const prisma = getPrisma();
     const { league, squadIds, key } = await seedLeague(1);
     const [ann] = squadIds as [string];
@@ -325,6 +327,9 @@ describe('PrismaLeagueChampionshipYearRepository.close (#3971)', () => {
       .rejects.toThrow(/league_championship_year_contest_finishes_outcome_check/);
     await expect(prisma.leagueChampionshipYearContest.update({ where: { id: row.id }, data: { eventWeekNumber: 3 } }))
       .rejects.toThrow(/league_championship_year_contests_event_name_check/);
+    const templateId = await fixtureTemplateId(prisma, { sportLeagueId: season.sportLeagueId, contestType: ContestType.TIERED });
+    await expect(prisma.leagueChampionshipYearContest.update({ where: { id: row.id }, data: { trophyTemplateId: templateId, setupName: null } }))
+      .rejects.toThrow(/league_championship_year_contests_trophy_setup_check/);
   });
 });
 
@@ -378,7 +383,7 @@ describe('the year-end job\'s record (#3971)', () => {
     ]);
   });
 
-  it('leaves a closed year\'s record as the close wrote it when a contest\'s in-season finishes are rewritten afterwards, as a correction\'s Re-settle would', async () => {
+  it('leaves a closed year\'s record as the close wrote it when a contest\'s in-season finishes are rewritten afterwards, as a correction\'s Re-settle would, and when the contest and the championship are renamed', async () => {
     const prisma = getPrisma();
     const { league, squadIds, key } = await seedLeague(2);
     const [ann, bo] = squadIds as [string, string];
@@ -395,6 +400,7 @@ describe('the year-end job\'s record (#3971)', () => {
       leagueId: league.id, championshipYear: YEAR, squadId, contestId, place: index + 1, tiedCount: 1, rankedEntryCount: 2,
     })));
     await prisma.contest.update({ where: { id: contestId }, data: { name: 'Renamed since' } });
+    await prisma.league.update({ where: { id: league.id }, data: { cupName: 'Renamed Cup' } });
     // A second close of the closed year writes nothing either.
     await expect(closer().closeJobYear(key)).resolves.toEqual({ changedCount: 0 });
 
@@ -402,6 +408,7 @@ describe('the year-end job\'s record (#3971)', () => {
     expect(before.map((row) => row.squadId)).toEqual([ann, bo]);
     expect(await standings()).toEqual(standingsBefore);
     expect(await prisma.leagueChampionshipYearContest.findMany({ where: { contestId }, select: { contestName: true } })).toEqual([{ contestName: 'Corrected later' }]);
+    expect(await prisma.leagueChampionshipYear.findMany({ where: { leagueId: league.id }, select: { cupName: true } })).toEqual([{ cupName: 'Closed Cup' }]);
   });
 
   it('keeps the closed year\'s record of a contest when the contest row goes, the contest id cleared', async () => {
@@ -470,7 +477,7 @@ describe('PrismaCupRepository.crown\'s record (#3971)', () => {
     points: await getPrisma().cupStandingContest.count({ where: { cupId } }),
   });
 
-  it('writes with the crowning each contest the cup counted as it was named, and each squad\'s place and points in it; a contest nobody placed in has a row and no points; a second crowning writes nothing', async () => {
+  it('writes with the crowning each contest the cup counted as it was named, and each squad\'s place and points in it; a contest nobody placed in has a row and no points; the parts of the cup\'s name are copied onto it; a second crowning writes nothing', async () => {
     const prisma = getPrisma();
     const { squadIds, cup, crowning } = await seedCup(2);
     const [ann, bo] = squadIds as [string, string];
@@ -491,6 +498,24 @@ describe('PrismaCupRepository.crown\'s record (#3971)', () => {
       { contestId: washout.contestId, contestName: 'Cup contest 2', contestType: 'TIERED', firstEventStartsAt: washout.firstEventStartsAt, endedAt: ENDED, rankedEntryCount: 0, standings: [] },
     ]);
 
+    // The parts of the cup's name are copied onto it with the move, and a later rename of its
+    // sports league changes none of them.
+    const named = { crownedChampionshipYear: true, crownedSportLeagueName: true, crownedNameKind: true, crownedProperName: true } as const;
+    const source = await prisma.cup.findUniqueOrThrow({
+      where: { id: cup.id },
+      select: { sportLeagueId: true, sportLeague: { select: { name: true } }, cupDefinition: { select: { nameKind: true, properName: true } } },
+    });
+    const copied = { crownedChampionshipYear: YEAR, crownedSportLeagueName: source.sportLeague.name, crownedNameKind: source.cupDefinition.nameKind, crownedProperName: source.cupDefinition.properName };
+    expect(await prisma.cup.findUniqueOrThrow({ where: { id: cup.id }, select: named })).toEqual(copied);
+    await prisma.sportLeague.update({ where: { id: source.sportLeagueId }, data: { name: `${source.sportLeague.name} renamed` } });
+    try {
+      expect(await prisma.cup.findUniqueOrThrow({ where: { id: cup.id }, select: named })).toEqual(copied);
+    } finally {
+      await prisma.sportLeague.update({ where: { id: source.sportLeagueId }, data: { name: source.sportLeague.name } });
+    }
+    // An open cup holds none of them, and the database refuses a crowned cup without them.
+    await expect(prisma.cup.update({ where: { id: cup.id }, data: { crownedSportLeagueName: null } })).rejects.toThrow(/cups_crowned_check/);
+
     const before = await cupRowCounts(cup.id);
     await expect(cupRepo().crown(cup.id, record)).resolves.toEqual({ status: 'notCrowned' });
     expect(await cupRowCounts(cup.id)).toEqual(before);
@@ -504,7 +529,8 @@ describe('PrismaCupRepository.crown\'s record (#3971)', () => {
       .rejects.toThrow(/without a standing or a contest row/);
 
     expect(await cupRowCounts(cup.id)).toEqual({ standings: 0, contests: 0, points: 0 });
-    expect(await getPrisma().cup.findUniqueOrThrow({ where: { id: cup.id }, select: { status: true } })).toEqual({ status: 'OPEN' });
+    expect(await getPrisma().cup.findUniqueOrThrow({ where: { id: cup.id }, select: { status: true, crownedChampionshipYear: true, crownedSportLeagueName: true, crownedNameKind: true } }))
+      .toEqual({ status: 'OPEN', crownedChampionshipYear: null, crownedSportLeagueName: null, crownedNameKind: null });
   });
 
   it('crowns a cup of 2 contests and 2 teams and of 20 and 20 in the same statements, every contest and every team\'s points in each written with the crowning', async () => {

@@ -58,7 +58,7 @@ import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/backg
 import { enqueueOneReturning } from '../../support/enqueue-one';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 import { selectSyncProvider } from '../../support/league-sync';
-import { CLOSED_ON_DEFAULTS } from '../../support/points-profiles';
+import { CLOSED_YEAR_ROW } from '../../support/points-profiles';
 import { feedWrite } from '../../support/feed-bracket-load';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
@@ -2278,7 +2278,7 @@ describe('period scores from the feed (#2476)', () => {
         await publish(externalId, [finalWith(teamId, quartersOf([[3, 4], [7, 6], [14, 7], [6, 10]]))]);
         await drainBackgroundJobs();
         const contest = await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId }, select: { leagueId: true, championshipYear: true } });
-        await getPrisma().leagueChampionshipYear.create({ data: { leagueId: contest.leagueId, championshipYear: contest.championshipYear, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
+        await getPrisma().leagueChampionshipYear.create({ data: { leagueId: contest.leagueId, championshipYear: contest.championshipYear, closedAt: new Date(), ...CLOSED_YEAR_ROW } });
         const before = await overrides();
 
         const closed = await read(admin, overrideId);
@@ -2332,7 +2332,7 @@ describe('period scores from the feed (#2476)', () => {
         await drainBackgroundJobs();
         await pastItsSyncWindow(event.id);
         const contest = await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId }, select: { leagueId: true, championshipYear: true } });
-        await getPrisma().leagueChampionshipYear.create({ data: { leagueId: contest.leagueId, championshipYear: contest.championshipYear, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
+        await getPrisma().leagueChampionshipYear.create({ data: { leagueId: contest.leagueId, championshipYear: contest.championshipYear, closedAt: new Date(), ...CLOSED_YEAR_ROW } });
         const pointsBefore = await pointsOf(HOME_SIDE);
 
         const refused = await enter(HOME_SIDE, ADMIN_HOME);
@@ -2348,7 +2348,7 @@ describe('period scores from the feed (#2476)', () => {
         await publish(externalId, [finalWith(teamId, quartersOf([[3, 4], [7, 6], [14, 7], [6, 10]]))]);
         await drainBackgroundJobs();
         const contest = await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId }, select: { leagueId: true, championshipYear: true } });
-        await getPrisma().leagueChampionshipYear.create({ data: { leagueId: contest.leagueId, championshipYear: contest.championshipYear, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
+        await getPrisma().leagueChampionshipYear.create({ data: { leagueId: contest.leagueId, championshipYear: contest.championshipYear, closedAt: new Date(), ...CLOSED_YEAR_ROW } });
         const pointsBefore = await pointsOf(HOME_SIDE);
 
         const refused = await enter(HOME_SIDE, ADMIN_HOME);

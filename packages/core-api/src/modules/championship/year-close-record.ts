@@ -1,8 +1,8 @@
 /**
  * What a league's year close writes (#3971): the closed year's own record, built once from the
  * in-season rows so that nothing reads them for that year again. Pure: every number comes from the
- * one computation that owns it (`countedChampionshipFinishes`, `tallyChampionship` and
- * `rankChampionshipTallies` for the standings, as the open year's page ranks them; `pointsOf` for
+ * one computation that owns it (`countedChampionshipFinishes` and `rankChampionshipYear` for the
+ * standings, the same two the open year's page calls; `pointsOf` for
  * a finish's points; `countsInChampionship` and `contestResultCountOf` for how a contest counted;
  * `trophyKeyOf` for its recurring-contest key).
  * Don't use for: reading a closed year. Its pages read the rows this record became.
@@ -14,11 +14,9 @@ import {
   contestResultCountOf,
   countedChampionshipFinishes,
   countsInChampionship,
-  isActiveSquad,
   pointsOf,
-  rankChampionshipTallies,
+  rankChampionshipYear,
   soleItem,
-  tallyChampionship,
   trophyKeyOf,
   type ChampionshipYearProfiles,
 } from '@poolmaster/shared/domain';
@@ -45,11 +43,7 @@ export function yearCloseRecordOf({ profiles, cupContestIds, squads, contests }:
   };
 }
 
-/**
- * The year's final standings: every active squad, and an inactive one that placed, ranked on the
- * finishes the year's profile counts, in the order their contests settled. Squads level on every
- * count share a place and are listed by name.
- */
+/** The year's final standings as `rankChampionshipYear` ranks them, on the finishes the year's profile counts. */
 function standingsOf(
   profiles: ChampionshipYearProfiles,
   cupContestIds: ReadonlySet<string>,
@@ -61,11 +55,7 @@ function standingsOf(
     contests.flatMap((contest) => contest.finishes.map((finish) => ({ ...finish, contestId: contest.id }))),
     cupContestIds,
   );
-  const placed = new Set(counted.map((finish) => finish.squadId));
-  const ranked = squads
-    .filter((squad) => isActiveSquad(squad) || placed.has(squad.id))
-    .sort((left, right) => left.name.localeCompare(right.name));
-  return rankChampionshipTallies(tallyChampionship(ranked.map((squad) => squad.id), counted)).map((row) => ({
+  return rankChampionshipYear(squads, counted).map((row) => ({
     squadId: row.squadId,
     position: row.position,
     displayPosition: row.displayPosition,

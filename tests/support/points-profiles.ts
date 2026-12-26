@@ -139,6 +139,9 @@ export function scoringOn(points: PointsProfile = STANDARD_PROFILE, championship
 /** The profile ids a closed year a test writes froze: the league defaults, Standard and All contests. */
 export const CLOSED_ON_DEFAULTS = { platformPointsProfileId: STANDARD_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id } as const;
 
+/** A closed year's row as a test writes it directly: the default profiles and a championship name, which the close copies from the league. */
+export const CLOSED_YEAR_ROW = { ...CLOSED_ON_DEFAULTS, cupName: 'Closed Year Cup' } as const;
+
 /** A year's close record with nothing in it, scored on the given profile ids (the league defaults unless told): a close that only closes. */
 export function emptyYearRecord(profiles: { platformPointsProfileId: string; platformChampionshipProfileId: string } = CLOSED_ON_DEFAULTS): LeagueChampionshipYearRecord {
   return { ...profiles, standings: [], contests: [] };
