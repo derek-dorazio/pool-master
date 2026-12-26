@@ -5,21 +5,20 @@
  * slot's findings on its first look, ten minutes on.
  */
 import { expect } from '@jest/globals';
-import type { SlotResettlePreviewResponse, SlotResettleResponse } from '@poolmaster/shared/dto';
-import { BackgroundJobStatus, BackgroundJobType, ContestStatus, EmailTemplateKey, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, matchPlaceOf } from '@poolmaster/shared/domain';
+import type { ProviderSyncFindingListResponse, SlotResettlePreviewResponse, SlotResettleResponse } from '@poolmaster/shared/dto';
+import { BackgroundJobStatus, BackgroundJobType, ContestStatus, EmailTemplateKey, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, matchPlaceOf } from '@poolmaster/shared/domain';
 import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaContestResettleRepository } from '../../../packages/core-api/src/adapters/prisma-contest-resettle-repository';
 import { expectDefined } from '../../support/expect-defined';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { createMatchRow, readMatchRow, rowSideTeam } from '../../support/match-rows';
 import { contestOnEvents } from '../../support/contest-rows';
-import { cleanupTestData, createTestUser, drainBackgroundJobs, endJobAnswer, getApp, getAppPrisma, getPrisma, integrationSlotResettles, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, drainBackgroundJobs, endJobAnswer, getApp, getAppPrisma, getPrisma, integrationSlotResettles, setupIntegrationTests, teardownIntegrationTests, viaJobUnit } from '../helpers';
 import { get } from '../list-route-seeds';
 import { expectConstantQueries, expectSameStatementCount } from '../query-scaling';
 import { ResettleOf } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
-import { expectAtMostStatements, recordStatements } from '../statement-log';
 import { correctResult, GAMES_PER_WEEK, playGames, seasonPlayed, seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
-import { CLOSED_ON_DEFAULTS } from '../../support/points-profiles';
+import { beginClosingYearOf } from '../../support/championship-years';
 import { whileTableRefuses } from '../refused-writes';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { automaticResettlesDueNow } from '../../support/automatic-resettle';
@@ -86,7 +85,7 @@ describe('a root admin re-settles a completed slot whose result changed (18.B)',
     expect(res.statusCode).toBe(200);
     expect(res.json<SlotResettleResponse>()).toEqual({
       seasonSlotId: corrected.week1Slot.seasonSlotId,
-      consequence: { resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 }, undoable: false },
+      consequence: { resettles: { contests: 1, leagues: 1 }, undoable: false },
     });
     await drainWithCloseJob();
 
@@ -232,35 +231,69 @@ describe('a root admin re-settles a completed slot whose result changed (18.B)',
     await expect(findingStatus()).resolves.toEqual([{ status: ProviderSyncFindingStatus.RESOLVED }]);
   });
 
-  it('answers 409 CHAMPIONSHIP_YEAR_CLOSED and changes nothing when the league has closed the contest\'s year', async () => {
+  it('answers 409 CHAMPIONSHIP_YEAR_CLOSED and changes nothing once the championship year has begun to close, before any league has closed it, its preview saying it cannot be re-settled and its finding offering no Re-settle', async () => {
     const corrected = await weekOneCorrected();
     const prisma = getPrisma();
-    const contest = await prisma.contest.findUniqueOrThrow({ where: { id: corrected.contest.id }, select: { leagueId: true, championshipYear: true } });
-    await prisma.leagueChampionshipYear.create({ data: { leagueId: contest.leagueId, championshipYear: contest.championshipYear, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
+    await beginClosingYearOf(prisma, corrected.event.id);
     const before = await corrected.settled();
 
+    const preview = await get(`/api/v1/events/${corrected.event.id}/slots/${corrected.week1Slot.seasonSlotId}/resettle`, corrected.admin);
     const res = await corrected.resettle();
+    const findings = await get('/api/v1/ingestion/sync-findings/', corrected.admin);
+
+    expect(preview.json<SlotResettlePreviewResponse>().canResettle).toBe(false);
     expect(res.statusCode).toBe(409);
     expect(res.json<{ error: { code: string } }>().error.code).toBe('CHAMPIONSHIP_YEAR_CLOSED');
+    const offered = findings.json<ProviderSyncFindingListResponse>().findings.filter((finding) => finding.kind === ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT).map((finding) => finding.actions);
+    expect(offered).toHaveLength(1);
+    expect(offered[0]).not.toContain(ProviderSyncFindingAction.RESETTLE);
     await drainBackgroundJobs();
     expect(await corrected.settled()).toEqual(before);
     await expect(prisma.backgroundJob.count({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS } })).resolves.toBe(0);
     await expect(prisma.providerSyncFinding.count({ where: { status: ProviderSyncFindingStatus.OPEN } })).resolves.toBe(1);
   });
 
-  it('previews what the Re-settle then does: the read answers the same consequence as the request, and the job settles again the contests counted, leaving the closed year\'s standing', async () => {
+  it('ends a Re-settle asked for before the championship year began to close and run after it unchanged: every contest keeps its results, and the finding stays open', async () => {
+    const corrected = await weekOneCorrected();
+    const prisma = getPrisma();
+    const before = await corrected.settled();
+    expect((await corrected.resettle()).statusCode).toBe(200);
+    await beginClosingYearOf(prisma, corrected.event.id);
+
+    await drainWithCloseJob();
+
+    expect(await corrected.settled()).toEqual(before);
+    const { resettledAt } = await prisma.contest.findUniqueOrThrow({ where: { id: corrected.contest.id }, select: { resettledAt: true } });
+    expect(resettledAt).toBeNull();
+    const slotJob = await prisma.backgroundJob.findFirstOrThrow({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS }, select: { status: true, result: true } });
+    expect(slotJob).toEqual({ status: BackgroundJobStatus.SUCCEEDED, result: { yearClosed: true } });
+    await expect(prisma.backgroundJob.count({ where: { type: BackgroundJobType.RESETTLE_CONTEST } })).resolves.toBe(0);
+    await expect(prisma.providerSyncFinding.count({ where: { kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT, status: ProviderSyncFindingStatus.OPEN } })).resolves.toBe(1);
+  });
+
+  it('leaves a contest as it settled when the championship year began to close after its own Re-settle job was queued', async () => {
+    const corrected = await weekOneCorrected();
+    const prisma = getPrisma();
+    const before = await corrected.settled();
+    await beginClosingYearOf(prisma, corrected.event.id);
+
+    const end = await viaJobUnit(() => integrationSlotResettles().resettleContest({ contestId: corrected.contest.id, seasonSlotId: corrected.week1Slot.seasonSlotId, requestedAt: new Date().toISOString() }, { jobId: 'job-1' }));
+
+    expect(end).toEqual({ changedCount: 0, result: { yearClosed: true } });
+    expect(await corrected.settled()).toEqual(before);
+  });
+
+  it('previews what the Re-settle then does: the read answers the same consequence as the request, and the job settles again every contest counted, in every league', async () => {
     const corrected = await weekOneCorrected();
     const prisma = getPrisma();
     const { leagueId } = await prisma.contest.findUniqueOrThrow({ where: { id: corrected.contest.id }, select: { leagueId: true } });
     const contestIn = async (league: string, name: string) => (await prisma.contest.create({
       data: { leagueId: league, ...(await contestOnEvents(prisma, [corrected.event.id])), name, status: ContestStatus.OPEN, contestType: corrected.contest.contestType },
-      select: { id: true, championshipYear: true },
+      select: { id: true },
     }));
-    // A second contest in the corrected contest's league, and one in a league that closed the year.
     const sameLeague = await contestIn(leagueId, 'Second pool');
-    const closedLeague = await prisma.league.create({ data: { cupName: 'Closed Cup', leagueCode: 'CLOSEDRESETTLE', name: 'Closed League' }, select: { id: true } });
-    const standing = await contestIn(closedLeague.id, 'Closed-year pool');
-    await prisma.leagueChampionshipYear.create({ data: { leagueId: closedLeague.id, championshipYear: standing.championshipYear, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
+    const otherLeague = await prisma.league.create({ data: { cupName: 'Other Cup', leagueCode: 'OTHERRESETTLE', name: 'Other League' }, select: { id: true } });
+    const elsewhere = await contestIn(otherLeague.id, 'Other pool');
     const url = `/api/v1/events/${corrected.event.id}/slots/${corrected.week1Slot.seasonSlotId}/resettle`;
 
     const preview = await get(url, corrected.admin);
@@ -268,31 +301,12 @@ describe('a root admin re-settles a completed slot whose result changed (18.B)',
     const res = await corrected.resettle();
     expect(res.statusCode).toBe(200);
 
-    const consequence = { resettles: { contests: 2, leagues: 1 }, standsYearClosed: { contests: 1, leagues: 1 }, undoable: false };
+    const consequence = { resettles: { contests: 3, leagues: 2 }, undoable: false };
     expect(preview.json<SlotResettlePreviewResponse>()).toEqual({ seasonSlotId: corrected.week1Slot.seasonSlotId, canResettle: true, consequence });
     expect(res.json<SlotResettleResponse>()).toEqual({ seasonSlotId: corrected.week1Slot.seasonSlotId, consequence });
     await drainWithCloseJob();
-    // The world matches it: the job reached the two contests counted, never the closed year's, which stands.
     const reached = await prisma.backgroundJob.findMany({ where: { type: BackgroundJobType.RESETTLE_CONTEST }, select: { payload: true } });
-    expect(reached.map((job) => (job.payload as { contestId: string }).contestId).sort()).toEqual([corrected.contest.id, sameLeague.id].sort());
-    const { resettledAt } = await prisma.contest.findUniqueOrThrow({ where: { id: standing.id }, select: { resettledAt: true } });
-    expect(resettledAt).toBeNull();
-  });
-
-  it('previews that a slot every contest of which is in a closed year cannot be re-settled, the request refusing it', async () => {
-    const corrected = await weekOneCorrected();
-    const prisma = getPrisma();
-    const contest = await prisma.contest.findUniqueOrThrow({ where: { id: corrected.contest.id }, select: { leagueId: true, championshipYear: true } });
-    await prisma.leagueChampionshipYear.create({ data: { leagueId: contest.leagueId, championshipYear: contest.championshipYear, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
-
-    const preview = await get(`/api/v1/events/${corrected.event.id}/slots/${corrected.week1Slot.seasonSlotId}/resettle`, corrected.admin);
-
-    expect(preview.json<SlotResettlePreviewResponse>()).toEqual({
-      seasonSlotId: corrected.week1Slot.seasonSlotId,
-      canResettle: false,
-      consequence: { resettles: { contests: 0, leagues: 0 }, standsYearClosed: { contests: 1, leagues: 1 }, undoable: false },
-    });
-    expect((await corrected.resettle()).statusCode).toBe(409);
+    expect(reached.map((job) => (job.payload as { contestId: string }).contestId).sort()).toEqual([corrected.contest.id, sameLeague.id, elsewhere.id].sort());
   });
 
   it('answers 409 SEASON_SLOT_NOT_COMPLETED for a slot still being played', async () => {
@@ -448,63 +462,26 @@ describe('PrismaContestResettleRepository', () => {
       return { seasonSlotId, sportLeagueSeasonId };
     }
 
-    it('[every-started] [leaves-others] counts what findCandidates lists, leaving the draft out, and a league that closed the year apart', async () => {
+    it('[every-started] [leaves-others] counts what findCandidates lists across leagues, leaving the draft out', async () => {
       const { season, seasonSlotId } = await contestsOnWeekOne();
       const prisma = getPrisma();
-      // A contest in a second league that closed the year: it stands, counted apart.
-      const closedLeague = await prisma.league.create({ data: { cupName: 'Closed Cup', leagueCode: 'CLOSEDCOUNT', name: 'Closed League' }, select: { id: true } });
-      const standing = await prisma.contest.create({
-        data: { leagueId: closedLeague.id, ...(await contestOnEvents(prisma, [season.event.id])), name: 'Closed-year pool', status: ContestStatus.COMPLETED, contestType: season.contest.contestType },
-        select: { championshipYear: true },
+      const otherLeague = await prisma.league.create({ data: { cupName: 'Other Cup', leagueCode: 'OTHERCOUNT', name: 'Other League' }, select: { id: true } });
+      await prisma.contest.create({
+        data: { leagueId: otherLeague.id, ...(await contestOnEvents(prisma, [season.event.id])), name: 'Other pool', status: ContestStatus.COMPLETED, contestType: season.contest.contestType },
       });
-      await prisma.leagueChampionshipYear.create({ data: { leagueId: closedLeague.id, championshipYear: standing.championshipYear, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
 
       const counted = await resettles().countCandidates(await slotOfSeason(seasonSlotId));
       const listed = await resettles().findCandidates(seasonSlotId);
 
-      expect(counted).toEqual({ resettles: { contests: 3, leagues: 1 }, standsYearClosed: { contests: 1, leagues: 1 } });
-      expect(listed.filter((candidate) => !candidate.yearClosed)).toHaveLength(counted.resettles.contests);
-      expect(listed.filter((candidate) => candidate.yearClosed)).toHaveLength(counted.standsYearClosed.contests);
+      expect(counted).toEqual({ contests: 4, leagues: 2 });
+      expect(listed).toHaveLength(counted.contests);
     });
 
     it('[one-type-status] counts only the contests of the named type in the named status', async () => {
       const { season, seasonSlotId } = await contestsOnWeekOne();
 
       await expect(resettles().countCandidates(await slotOfSeason(seasonSlotId), { contestType: season.contest.contestType, status: ContestStatus.COMPLETED }))
-        .resolves.toEqual({ resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } });
-    });
-  });
-
-  describe('countCandidatesOfSlots', () => {
-    /** The slot named with its Season, as the service reads it. */
-    async function slotOfSeason(seasonSlotId: string) {
-      const { sportLeagueSeasonId } = await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId }, select: { sportLeagueSeasonId: true } });
-      return { seasonSlotId, sportLeagueSeasonId };
-    }
-
-    it('[every-started] [one-type-status] [mixed] counts each slot\'s contests as countCandidates does for that slot and filter, a closed year\'s apart, in a fixed set of statements however many slots and contests: one grouped count of each filter\'s slot links in an open year and one in a closed year', async () => {
-      const { season, seasonSlotId } = await contestsOnWeekOne();
-      const prisma = getPrisma();
-      const closedLeague = await prisma.league.create({ data: { cupName: 'Closed Cup', leagueCode: 'CLOSEDMANY', name: 'Closed League' }, select: { id: true } });
-      const standing = await prisma.contest.create({
-        data: { leagueId: closedLeague.id, ...(await contestOnEvents(prisma, [season.event.id])), name: 'Closed-year pool', status: ContestStatus.COMPLETED, contestType: season.contest.contestType },
-        select: { championshipYear: true },
-      });
-      await prisma.leagueChampionshipYear.create({ data: { leagueId: closedLeague.id, championshipYear: standing.championshipYear, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
-      const weekOne = await slotOfSeason(seasonSlotId);
-      const weekTwo = await slotOfSeason(expectDefined(season.contest.coveredSlots[1], 'week 2').seasonSlotId);
-      const completedOnly = { contestType: season.contest.contestType, status: ContestStatus.COMPLETED };
-
-      const { result: counted, statements } = await recordStatements(() => resettles().countCandidatesOfSlots({ everyStarted: [weekOne], narrowed: [weekTwo], only: completedOnly }));
-
-      const one = await resettles().countCandidates(weekOne);
-      const two = await resettles().countCandidates(weekTwo, completedOnly);
-      expect(counted.get(weekOne.seasonSlotId)).toEqual({ resettles: one.resettles.contests, standsYearClosed: one.standsYearClosed.contests });
-      expect(counted.get(weekTwo.seasonSlotId)).toEqual({ resettles: two.resettles.contests, standsYearClosed: two.standsYearClosed.contests });
-      expect(counted.get(weekOne.seasonSlotId)).toEqual({ resettles: 3, standsYearClosed: 1 });
-      // Each kind's slot links counted in the database, an open year's and a closed year's apart: no contest row is read.
-      expectAtMostStatements(statements, 4);
-      await expect(resettles().countCandidatesOfSlots({ everyStarted: [], narrowed: [], only: completedOnly })).resolves.toEqual(new Map());
+        .resolves.toEqual({ contests: 1, leagues: 1 });
     });
   });
 

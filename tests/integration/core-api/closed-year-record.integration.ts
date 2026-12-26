@@ -4,6 +4,7 @@
  * read a contest, an entry, a Season or an event of a year that is over.
  */
 import { randomUUID } from 'node:crypto';
+import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import type { ClosedYearContestRecord, CrownedCupContestRecord, LeagueChampionshipYearRecord } from '@poolmaster/shared/db';
 import { ClosedYearFinishOutcome, ContestResultCount, ContestType } from '@poolmaster/shared/domain';
 import { PrismaCupRepository } from '../../../packages/core-api/src/adapters';
@@ -14,7 +15,7 @@ import { anySeason, contestOnEvents, contestTemplateId, fixtureTemplateId } from
 import { testDomainEvents } from '../../support/domain-events';
 import { fixtureSeasonId, freshEventEdition } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
-import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
+import { calledVia } from '../../support/in-memory-background-jobs';
 import { rowLocksOver } from '../../support/lock-code';
 import { CLOSED_ON_DEFAULTS, emptyYearRecord, STANDARD_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
@@ -26,12 +27,15 @@ import {
   cleanupTestData,
   createTestUser,
   ensureSeasonCupDefinition,
+  getApp,
   getAppPrisma,
   getPrisma,
   integrationAdapters,
   integrationBackgroundJobs,
   setupIntegrationTests,
   teardownIntegrationTests,
+  viaJobUnit,
+  withoutJsonBodyHeaders,
 } from '../helpers';
 import { expectSameStatementCount } from '../query-scaling';
 
@@ -341,7 +345,7 @@ const closer = () => calledVia(new ChampionshipYearCloseService({
   cupContests: integrationAdapters().championships,
   domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }),
   now: () => CLOSED_AT,
-}), viaJobHandler);
+}), viaJobUnit);
 
 describe('the year-end job\'s record (#3971)', () => {
   it('closes a year with each final contest as it stood: counted, its setup\'s name, each placed team\'s points under the league\'s profile, and a team that entered and was not ranked', async () => {
@@ -438,6 +442,70 @@ describe('the year-end job\'s record (#3971)', () => {
       // Every contest, and every team's finish in every one: rows squared.
       rowsShown: ({ contests, finishes }) => (finishes === contests * contests ? contests : 0),
     });
+  });
+});
+
+describe('a team or a league the saved history names (#4017)', () => {
+  /** Closes the league's year with `record`'s rows. */
+  const closeWith = async (key: { leagueId: string; championshipYear: number }, record: Partial<LeagueChampionshipYearRecord>) => {
+    await expect(years().close(key, CLOSED_AT, { ...emptyYearRecord(), ...record }, [])).resolves.toBe('closed');
+  };
+  /** The team inactive, asked to be deleted by a root admin through the real route. */
+  const deleteTeam = async (leagueId: string, squadId: string) => {
+    await getPrisma().squad.update({ where: { id: squadId }, data: { status: 'INACTIVE' } });
+    const rootAdmin = await createTestUser({ isRootAdmin: true });
+    return getApp().inject({ method: 'DELETE', url: API_ROUTES.squads.detail(leagueId, squadId), headers: withoutJsonBodyHeaders(rootAdmin.headers) });
+  };
+  /** A crowned cup of the league's year whose one standing is the team's. */
+  const crownWith = async (leagueId: string, squadId: string) => {
+    const { sportLeagueId } = await seasonOf(await finalContest(leagueId, 'Cup contest', [], []));
+    const cup = await cupRepo().ensure({ leagueId, championshipYear: YEAR, sportLeagueId, cupDefinitionId: await ensureSeasonCupDefinition(sportLeagueId, getPrisma()) });
+    await expect(cupRepo().crown(cup.id, { crownedAt: CLOSED_AT, pointsProfileId: STANDARD_PROFILE.id, contests: [], standings: [{ cupId: cup.id, squadId, position: 1, displayPosition: '1', points: 0, wins: 0, podiums: 0, contestsCounted: 0, trophy: null }] }))
+      .resolves.toMatchObject({ status: 'crowned' });
+  };
+
+  it.each([
+    { row: 'a place in a closed year\'s standings', save: async (key: { leagueId: string; championshipYear: number }, squadId: string) => closeWith(key, { standings: [{ squadId, position: 1, displayPosition: '1', points: 0, placeCounts: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], played: 0 }] }) },
+    {
+      row: 'an entry with no place in a closed year\'s contest',
+      save: async (key: { leagueId: string; championshipYear: number }, squadId: string) => {
+        const contestId = await finalContest(key.leagueId, 'Entered only', [], []);
+        await closeWith(key, { contests: [contestRecord(contestId, await seasonOf(contestId), { finishes: [{ squadId, outcome: ClosedYearFinishOutcome.ENTERED_NOT_PLACED }] })] });
+      },
+    },
+    { row: 'a place in a crowned cup', save: async (key: { leagueId: string; championshipYear: number }, squadId: string) => crownWith(key.leagueId, squadId) },
+  ])('refuses to delete an inactive team whose only history is $row, with 400 SQUAD_DELETE_HAS_RESULTS, and deletes its neighbour with none', async ({ save }) => {
+    const { league, squadIds, key } = await seedLeague(2);
+    const [named, unnamed] = squadIds as [string, string];
+    await save(key, named);
+
+    const refused = await deleteTeam(league.id, named);
+    const deleted = await deleteTeam(league.id, unnamed);
+
+    expect([refused.statusCode, refused.json<{ error?: { code: string } }>().error?.code]).toEqual([400, 'SQUAD_DELETE_HAS_RESULTS']);
+    expect(deleted.statusCode).toBe(200);
+    expect((await getPrisma().squad.findMany({ where: { leagueId: league.id }, select: { id: true } })).map((squad) => squad.id)).toEqual([named]);
+  });
+
+  it('[leaves-others] deletes a league whole with its closed year and its crowned cup, leaving another league\'s of both', async () => {
+    const withHistory = async () => {
+      const { league, squadIds, key } = await seedLeague(1);
+      const [team] = squadIds as [string];
+      await crownWith(league.id, team);
+      await finalContest(league.id, 'Closed with its league', [team], [team]);
+      await expect(closer().closeJobYear(key)).resolves.toEqual({ changedCount: 1 });
+      return league.id;
+    };
+    const rowsOf = async (leagueId: string) => ({ ...(await closedRowCounts(leagueId)), cups: await getPrisma().cup.count({ where: { leagueId } }), cupStandings: await getPrisma().cupStanding.count({ where: { cup: { leagueId } } }), squads: await getPrisma().squad.count({ where: { leagueId } }) });
+    const [doomed, other] = [await withHistory(), await withHistory()];
+    const before = await rowsOf(other);
+    await getPrisma().league.update({ where: { id: doomed }, data: { status: 'INACTIVE' } });
+
+    await expect(asWriteRouteCalls(integrationAdapters().leagues).deleteLeagueCascade(doomed)).resolves.toBe(true);
+
+    expect(await rowsOf(doomed)).toEqual({ years: 0, standings: 0, contests: 0, trophySlots: 0, finishes: 0, cups: 0, cupStandings: 0, squads: 0 });
+    expect(before).toMatchObject({ years: 1, standings: 1, cups: 1, cupStandings: 1, squads: 1 });
+    expect(await rowsOf(other)).toEqual(before);
   });
 });
 

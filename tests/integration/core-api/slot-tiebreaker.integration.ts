@@ -87,7 +87,7 @@ function rootAdmin() {
 
 /** The tiebreaker service as the app calls it: its refresh is the REFRESH_SLOT_TIEBREAKERS job's. */
 function service(now: Date) {
-  return calledVia(new SlotTiebreakerService({ eventResults: integrationEventResults(),
+  return calledVia(new SlotTiebreakerService({ years: integrationAdapters().championshipYears, eventResults: integrationEventResults(),
     slots: new PrismaSlotTiebreakerRepository(getAppPrisma()),
     scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks,
     findings: integrationSyncFindings(),
@@ -246,7 +246,7 @@ describe('SlotTiebreakerService.refresh', () => {
     const slots = new PrismaSlotTiebreakerRepository(getAppPrisma());
     // The race, made to happen every time: the refresh reads the slot with no game chosen, then a
     // root admin's choice commits, then the refresh writes what the rule chose.
-    const racing = new SlotTiebreakerService({ eventResults: integrationEventResults(),
+    const racing = new SlotTiebreakerService({ years: integrationAdapters().championshipYears, eventResults: integrationEventResults(),
       slots: {
         findBySportEvents: async (sportEventIds) => {
           const read = await slots.findBySportEvents(sportEventIds);

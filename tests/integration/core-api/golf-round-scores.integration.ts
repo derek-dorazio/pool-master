@@ -314,7 +314,7 @@ describe('Golf round scores — bounded by the event\'s scheduled rounds', () =>
       category: 'GOLF',
       externalEventId: event.externalId,
       rounds: [1, 2, 3, 4].map((round) => update('ext-rory', round)).concat(update('ext-rory', 5), update('ext-jordan', 1, 19)),
-    }, { now: () => new Date(), ports: integrationAdapters(getAppPrisma()), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
+    }, { years: integrationAdapters().championshipYears, now: () => new Date(), ports: integrationAdapters(getAppPrisma()), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
 
     expect(result).toMatchObject({ updatesReturned: 6, updatesPersisted: 4, updatesSkipped: 2 });
     const roundNumbers = (await prisma.sportEventRound.findMany({ where: { sportEventId: event.id } })).map((round) => round.roundNumber).sort((left, right) => left - right);
@@ -359,7 +359,7 @@ describe('Golf round scores — a root admin\'s round on a synced event (#3284)'
       category: 'GOLF',
       externalEventId: event.externalId,
       rounds: [{ participantExternalId: 'ext-rory', round: 1, strokes: 70, scoreToPar: -2, thru: 18, status: 'FINISHED' }],
-    }, { now: () => new Date(), ports: integrationAdapters(getAppPrisma()), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
+    }, { years: integrationAdapters().championshipYears, now: () => new Date(), ports: integrationAdapters(getAppPrisma()), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
     await tick();
     const admin = await createTestUser({ isRootAdmin: true });
     const patch = (payload: Record<string, unknown>) => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}/rounds/1/golf-scores/${rory.sep.id}`, headers: admin.headers, payload });
@@ -392,7 +392,7 @@ describe('Golf round scores — a root admin\'s round on a synced event (#3284)'
       category: 'GOLF',
       externalEventId: event.externalId,
       rounds: [{ round: 1, strokes, scoreToPar }, ...later].map((round) => ({ participantExternalId: 'ext-rory', ...round, thru: 18, status: 'FINISHED' as const })),
-    }, { now: () => new Date(), ports: integrationAdapters(getAppPrisma()), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
+    }, { years: integrationAdapters().championshipYears, now: () => new Date(), ports: integrationAdapters(getAppPrisma()), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
     const admin = await createTestUser({ isRootAdmin: true });
     const patch = (payload: Record<string, unknown>) => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}/rounds/1/golf-scores/${rory.sep.id}`, headers: admin.headers, payload });
     const act = (overrideId: string, action: 'removal' | 'keep', note?: string) => getApp().inject({
@@ -566,7 +566,7 @@ describe('Golf round scores — a root admin\'s round on a synced event (#3284)'
 
     expect(entered.statusCode).toBe(200);
     const { entry } = zGolfRoundEntryResponse.parse(entered.json());
-    expect(entry.automaticResettle).toEqual({ seasonSlotId, resettles: { contests: 0, leagues: 0 }, standsYearClosed: { contests: 0, leagues: 0 } });
+    expect(entry.automaticResettle).toEqual({ seasonSlotId, resettles: { contests: 0, leagues: 0 } });
     const queued = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { runAt: true } });
     expect(queued.map(({ runAt }) => runAt.toISOString())).toEqual(entry.resettleQueued === null ? [] : [entry.resettleQueued.dueAt]);
   });
@@ -625,7 +625,7 @@ describe('Golf round scores — a root admin\'s place on a synced event (#3284)'
       category: 'GOLF',
       externalEventId: event.externalId,
       rounds: [{ participantExternalId: 'ext-rory', round: 1, strokes: 72 + scoreToPar, scoreToPar, thru: 18, status: 'FINISHED' as const, ...(place === null ? {} : { place }) }],
-    }, { now: () => new Date(), ports: integrationAdapters(getAppPrisma()), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
+    }, { years: integrationAdapters().championshipYears, now: () => new Date(), ports: integrationAdapters(getAppPrisma()), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
     const admin = await createTestUser({ isRootAdmin: true });
     const url = `/api/v1/events/${event.id}/participants/${rory.sep.id}/place`;
     const enter = (payload: Record<string, unknown>) => getApp().inject({ method: 'PUT', url, headers: admin.headers, payload });
@@ -794,7 +794,7 @@ describe('Golf round scores — a live sync writes only what changed', () => {
         { participantExternalId: 'ext-rory', round: 1, strokes: 33, scoreToPar: -3, thru: 9, status: null },
         { participantExternalId: 'ext-jordan', round: 1, strokes: 36 + jordanToPar, scoreToPar: jordanToPar, thru: 9, status: null },
       ],
-    }, { now: () => new Date(), ports: integrationAdapters(getAppPrisma()), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
+    }, { years: integrationAdapters().championshipYears, now: () => new Date(), ports: integrationAdapters(getAppPrisma()), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
     const stamps = async (): Promise<Record<string, Array<string | undefined>>> => {
       const byEntry: Record<string, Array<string | undefined>> = {};
       for (const { sep } of [rory, jordan]) {
@@ -851,7 +851,7 @@ describe('Golf round scores — the results version boards read (#1466, #3114)',
       category: 'GOLF',
       externalEventId: event.externalId,
       rounds: [{ participantExternalId: 'ext-rory-live', round: 1, strokes: 33, scoreToPar: -3, thru: 9, status: null }],
-    }, { now: () => new Date(), ports: integrationAdapters(), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
+    }, { years: integrationAdapters().championshipYears, now: () => new Date(), ports: integrationAdapters(), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
 
     await expect(resultsVersion(event.id)).resolves.toBe(before + 1);
   });

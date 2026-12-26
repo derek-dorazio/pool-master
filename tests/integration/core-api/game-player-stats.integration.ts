@@ -137,6 +137,7 @@ function boxScoreSync(lines: () => ProviderPlayerGameStats[]) {
     resolveOfClosedOverrides: jest.fn(async (..._input: unknown[]) => 0),
   };
   const sync = calledVia(readingThenWriting(new GameBoxScoreSync({
+    years: integrationAdapters().championshipYears,
     overrides: integrationAdapters(getAppPrisma()).adminOverrides,
     now: () => new Date(),
     sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
@@ -419,6 +420,7 @@ describe('a provider plan with no player stats (#2686)', () => {
     const { league, games } = await footballWeek(1);
     let refused = true;
     const sync = calledVia(readingThenWriting(new GameBoxScoreSync({
+      years: integrationAdapters().championshipYears,
       overrides: integrationAdapters(getAppPrisma()).adminOverrides,
       now: () => new Date(),
       sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
@@ -973,6 +975,7 @@ describe('SYNC_EVENT_BOX_SCORES job', () => {
     const sync = calledVia(new EventBoxScoreSync({
       sportLeagues: new PrismaSportLeagueRepository(appPrisma, rowLocksOver(appPrisma)),
       boxScores: calledVia(new GameBoxScoreSync({
+        years: integrationAdapters().championshipYears,
         overrides: integrationAdapters(getAppPrisma()).adminOverrides,
         now: () => new Date(),
         sportLeagues: new PrismaSportLeagueRepository(appPrisma, rowLocksOver(appPrisma)),

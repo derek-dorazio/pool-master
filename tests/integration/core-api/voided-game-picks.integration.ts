@@ -180,6 +180,7 @@ function publish(sportEventId: string, games: GameScoreUpdate[]) {
     { category: 'GAME', games },
     { sportEventId },
     {
+      years: integrationAdapters().championshipYears,
       now: () => new Date(),
       ports: integrationAdapters(),
       providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID,
