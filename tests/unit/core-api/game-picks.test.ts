@@ -4,7 +4,7 @@
  */
 import { legacyMatch, MatchSide, type HomeAwayFields } from '../../support/match-sides';
 import { expect } from '@jest/globals';
-import { GamePickBasis, MatchEnding, MatchStatus, PickEmMode, PickOutcome, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { GamePickBasis, MatchEnding, MatchStatus, PickEmMode, PickOutcome, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import { rankPredictionStandings } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/bracket-picks';
 import {
   gameTotalPoints,
@@ -18,7 +18,7 @@ const T0 = new Date('2026-09-01T00:00:00.000Z');
 const SUNDAY = new Date('2026-09-13T17:00:00.000Z');
 const MONDAY = new Date('2026-09-15T00:15:00.000Z');
 
-function game(matchNumber: number, overrides: HomeAwayFields & Partial<SportEventRoundMatch> = {}): SportEventRoundMatch {
+function game(matchNumber: number, overrides: HomeAwayFields & Partial<SportEventRoundMatchResults> = {}): SportEventRoundMatchResults {
   return legacyMatch({
     id: `game-${matchNumber}`,
     sportEventId: 'week-1',

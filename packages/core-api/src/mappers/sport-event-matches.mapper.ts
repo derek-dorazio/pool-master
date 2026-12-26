@@ -11,10 +11,11 @@ import {
   matchScoreOf,
   runningPeriodScores,
   shootoutScoreOf,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   type SportEventRoundMatchGame,
   type SportEventRoundSlot,
   type SquaresGameChoice,
+  homeAwayOf,
 } from '@poolmaster/shared/domain';
 import type { SportEventRoundMatchDto, SportEventRoundMatchGameDto, SportEventRoundMatchupsResponse, SportEventRoundSlotDto, SquaresGameChoicesResponse } from '@poolmaster/shared/dto/bracket.dto';
 import type { RoundMatchup } from '../modules/events/bracket-reseed';
@@ -23,7 +24,7 @@ import type { RoundMatchup } from '../modules/events/bracket-reseed';
  * A match for the wire, on its sides (#2184): each side's score is its Games' (`matchScoreOf`), and
  * each Game's side results carry their running period scores (`runningPeriodScores`).
  */
-export function mapSportEventRoundMatchToDto(match: SportEventRoundMatch): SportEventRoundMatchDto {
+export function mapSportEventRoundMatchToDto(match: SportEventRoundMatchResults): SportEventRoundMatchDto {
   return {
     id: match.id,
     sportEventId: match.sportEventId,
@@ -55,7 +56,7 @@ export function mapSportEventRoundMatchToDto(match: SportEventRoundMatch): Sport
 }
 
 /** One Game of a match, each side's period scores as running totals (a shoot-out is never a period there). */
-function mapMatchGameToDto(game: SportEventRoundMatchGame, match: Pick<SportEventRoundMatch, 'scheduledDate'>): SportEventRoundMatchGameDto {
+function mapMatchGameToDto(game: SportEventRoundMatchGame, match: Pick<SportEventRoundMatchResults, 'scheduledDate'>): SportEventRoundMatchGameDto {
   const periods = runningPeriodScores(game);
   return {
     id: game.id,
@@ -67,7 +68,7 @@ function mapMatchGameToDto(game: SportEventRoundMatchGame, match: Pick<SportEven
     sideResults: game.sideResults.map((result) => ({
       sideNumber: result.sideNumber,
       score: result.score,
-      homeAway: result.homeAway,
+      homeAway: homeAwayOf(game, result.sideNumber),
       shootoutScore: shootoutScoreOf(game, result.sideNumber),
       periodScores: periods.map(({ kind, periodNumber, totals }) => ({ kind, periodNumber, score: totals.get(result.sideNumber) ?? 0 })),
     })),

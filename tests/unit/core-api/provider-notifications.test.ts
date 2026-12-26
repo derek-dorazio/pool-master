@@ -49,9 +49,10 @@ const MAPPED_GAME: ProviderMappedGame = {
     id: 'game-1', sportEventId: LIVE_EVENT_ID, sportEventRoundMatchId: 'match-1', sportEventSlotId: 'event-slot-1', gameNumber: 1,
     scheduledDate: null, scheduledDatePrecision: null, locksAt: null, isNeutralSite: false, status: MatchStatus.IN_PROGRESS, completedAt: null,
     movedToGameId: null, lastProviderNotificationAt: null, createdAt: NOW, updatedAt: NOW,
+    sides: [{ sideNumber: 1, homeAway: HomeAway.AWAY }, { sideNumber: 2, homeAway: HomeAway.HOME }],
     sideResults: [
-      { sportEventRoundMatchSideId: 'match-1-s1', sideNumber: 1, score: 3, homeAway: HomeAway.AWAY, position: null, startPosition: null, scoreToPar: null, periodsCompleted: null, status: null, periodScores: [] },
-      { sportEventRoundMatchSideId: 'match-1-s2', sideNumber: 2, score: 7, homeAway: HomeAway.HOME, position: null, startPosition: null, scoreToPar: null, periodsCompleted: null, status: null, periodScores: [] },
+      { sportEventRoundMatchSideId: 'match-1-s1', sideNumber: 1, score: 3, position: null, startPosition: null, scoreToPar: null, periodsCompleted: null, status: null, periodScores: [] },
+      { sportEventRoundMatchSideId: 'match-1-s2', sideNumber: 2, score: 7, position: null, startPosition: null, scoreToPar: null, periodsCompleted: null, status: null, periodScores: [] },
     ],
   },
 };

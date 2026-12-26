@@ -15,6 +15,7 @@
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestConfigurationRepository, ContestEntryRepository, ContestRepository, LeagueRepository, SquadMembershipRepository } from '@poolmaster/shared/db';
+import type { EventGamesReads } from '../events/event-games-reader';
 import {
   EmailSubjectKind,
   emailDay,
@@ -71,6 +72,8 @@ import { leaderCount } from './live-standings';
 import { errorMessage } from '../../core/error-message';
 
 export interface ContestNoticeDeps extends ContestSummaryDeps, LeagueMemberDeps {
+  /** How many games an event has, for the email that says how it plays. */
+  eventGames: Pick<EventGamesReads, 'gameCounts'>;
   /** A contest's rules, and several contests' in one read: a moved lock reads those of every contest on the event (#3440). */
   configurations: Pick<ContestConfigurationRepository, 'findByContest' | 'findByContests'>;
   contests: Pick<ContestRepository, 'findById' | 'findBySportEvent'>;
@@ -233,7 +236,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
     const submitted = entries.filter((entry) => contestEntrySlotStatus(entry, entrySlotId) === ContestEntryStatus.SUBMITTED);
     const entrants = new Set((await this.deps.squadMemberships.findBySquads([...new Set(submitted.map((entry) => entry.squadId))]))
       .map((owner) => owner.userId));
-    const eventFormat = await describeEventFormat(shared, sportEvent);
+    const eventFormat = await describeEventFormat(this.deps, sportEvent);
     const leaderboardUrl = buildContestUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
     return this.queueEach('CONTEST_STARTED_SUMMARY', await activeLeagueMembers(this.deps, league.id), (user) => ({
       to: emailRecipientOf(user),

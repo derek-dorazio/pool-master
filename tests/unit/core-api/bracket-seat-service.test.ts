@@ -27,7 +27,7 @@ import {
   type PlayInLink,
   type ProviderSyncFindingRaise,
   type SportEvent,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
 } from '@poolmaster/shared/domain';
 import { BracketSeatService } from '../../../packages/core-api/src/modules/events/bracket-seat-service';
 import type { PlayInLinkInput } from '../../../packages/core-api/src/modules/events/play-in-links';
@@ -101,7 +101,7 @@ function harness(options: {
   /** The slot as a second read finds it, after the provider's seeds were read; the first read's otherwise. */
   seasonOnRead?: SeasonSlotBracketSeats;
   providerSeeds?: readonly { externalId: string; seed: number; groupValue: string | null }[];
-  matches?: readonly SportEventRoundMatch[];
+  matches?: readonly SportEventRoundMatchResults[];
 }) {
   const linkWrites: [{ seasonSlotId: string; sportLeagueSeasonCompetitionId: string }, PlayInLink[], PlayInMatchAdvances[]][] = [];
   /** The events given a new schedule version, each write's in order. */
@@ -603,7 +603,7 @@ describe('a root admin\'s Season play-in links (10h.2f.2)', () => {
     slotKind: SlotKind.PLAY_IN,
     slotKinds: new Map([['PI', SlotKind.PLAY_IN], ['SF', SlotKind.SEMIFINAL]]),
   });
-  const match = (id: string, roundNumber: number, matchNumber: number, status: MatchStatus = MatchStatus.SCHEDULED) => ({ id, roundNumber, matchNumber, status }) as SportEventRoundMatch;
+  const match = (id: string, roundNumber: number, matchNumber: number, status: MatchStatus = MatchStatus.SCHEDULED) => ({ id, roundNumber, matchNumber, status }) as SportEventRoundMatchResults;
   const MATCHES = [match('pi-1', 1, 1), match('sf-1', 2, 1), match('sf-2', 2, 2)];
   const winnerToFourSeat: PlayInLinkInput = { matchNumber: 1, outcome: PlayInOutcome.WINNER, toSeatId: FOUR_SEAT, toMatchNumber: null, toSideNumber: null };
   const link: PlayInLink = { slotId: 'PI', matchNumber: 1, outcome: PlayInOutcome.WINNER, target: { kind: PlayInLinkTargetKind.SEAT, seatId: FOUR_SEAT } };

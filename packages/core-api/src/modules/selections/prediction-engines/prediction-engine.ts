@@ -14,7 +14,7 @@ import {
   type ContestScoring,
   type ContestRules,
   type PredictionContestType,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   type SurvivorWeekOutcome,
 } from '@poolmaster/shared/domain';
 import type { PickWindow } from '../../contests/entry-window';
@@ -24,7 +24,7 @@ import type { ReseedBye } from '../../events/bracket-reseed';
 /** What a pick screen's game is ordered by: its kickoff and its place in the event. */
 export interface PickScreenGameOrder {
   kickoff: Date;
-  match: Pick<SportEventRoundMatch, 'roundNumber' | 'matchNumber'>;
+  match: Pick<SportEventRoundMatchResults, 'roundNumber' | 'matchNumber'>;
 }
 
 /** A bracket's games in bracket order: round, then match. */
@@ -154,7 +154,7 @@ export interface PredictionEngine {
    * the slot's tiebreaker (#2048), a bracket's from its FINAL slot; null while there is none. The
    * tiebreaker locks, and is revealed, with that game's pick, and every entry gives one to submit.
    */
-  tiebreakerGame(input: { games: readonly SportEventRoundMatch[] }): SportEventRoundMatch | null;
+  tiebreakerGame(input: { games: readonly SportEventRoundMatchResults[] }): SportEventRoundMatchResults | null;
 
   /**
    * The teams each game offers the entry, and which of its picks stand: the game's own two teams
@@ -162,7 +162,7 @@ export interface PredictionEngine {
    * when it was already saved, and refused when it is being saved.
    */
   resolvePicks<Pick extends WeekPrediction>(input: {
-    games: readonly SportEventRoundMatch[];
+    games: readonly SportEventRoundMatchResults[];
     predictions: readonly Pick[];
     seedOf: ReadonlyMap<string, number | null>;
     /** The field rows withdrawn after the draw (#704), out of their games. */
@@ -198,7 +198,7 @@ export interface PredictionEngine {
    */
   scorePicks(input: {
     configuration: ContestRules | undefined;
-    games: readonly SportEventRoundMatch[];
+    games: readonly SportEventRoundMatchResults[];
     predictions: readonly WeekPrediction[];
     seedOf: ReadonlyMap<string, number | null>;
     withdrawn: ReadonlySet<string>;

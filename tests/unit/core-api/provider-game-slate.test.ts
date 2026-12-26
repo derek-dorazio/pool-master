@@ -155,7 +155,7 @@ const WEEK = [game('g2', 'Packers', 'Vikings', 3), game('g1', 'Bears', 'Lions', 
 /** Where each side of the match numbered `matchNumber` plays its Game 1, as `[side number, HOME | AWAY | NONE]`. */
 function gameOneHomeAway(store: InMemorySportEvents, matchNumber: number) {
   const match = expectDefined(store.matchRows.find((row) => row.matchNumber === matchNumber));
-  return expectDefined(match.games.find((each) => each.gameNumber === 1)).sideResults.map((result) => [result.sideNumber, result.homeAway]);
+  return expectDefined(match.games.find((each) => each.gameNumber === 1)).sides.map((side) => [side.sideNumber, side.homeAway]);
 }
 
 describe('ProviderGameSlateService', () => {
