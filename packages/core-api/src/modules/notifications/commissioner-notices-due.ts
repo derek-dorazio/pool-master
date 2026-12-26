@@ -72,7 +72,7 @@ export interface CommissionerNoticesDueDeps {
   /** A draft contest's rules, for when its picks close. */
   configurations: Pick<ContestConfigurationRepository, 'findByContests'>;
   /** The leagues' offerings, which C1, C2 and the digest are about: the read Create contest offers from. */
-  offerings: Pick<ContestOfferingsReader, 'read'>;
+  offerings: Pick<ContestOfferingsReader, 'ofEveryLeague'>;
   /** The sweep reads the active leagues a page at a time (#2825); a league's job reads its own. */
   leagues: Pick<LeagueRepository, 'findByIds' | 'findPage'>;
   /**
@@ -244,7 +244,7 @@ export class CommissionerNoticesDue {
     return {
       now,
       leagueId,
-      slotSets: () => (sets ??= this.deps.offerings.read({ now }).then(slotSetsOf)),
+      slotSets: () => (sets ??= this.deps.offerings.ofEveryLeague(now).then(slotSetsOf)),
       leagues: () => readLeagues().then((found) => found.filter(isActiveLeague)),
       leaguesRead: () => read,
     };

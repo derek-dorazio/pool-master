@@ -524,7 +524,7 @@ export class ContestManagementService {
       throw new ContestManagementError('That event does not exist.', 'SPORT_EVENT_NOT_FOUND', 404);
     }
     const [{ offerings, events, templates }, contests] = await Promise.all([
-      this.offeringsReader.read({ sportLeagueId: event.sportLeagueId, keep: (offering) => offering.sportEventId === sportEventId }),
+      this.offeringsReader.ofEvent(event.sportLeagueId, sportEventId),
       this.contestRepo.findCurrentWithPresetByLeague(leagueId, this.now()),
     ]);
     const leagueOfferings = offerings.map((offering) => ({ ...offering, ...offeringRunning(contests, offering) }));
@@ -546,10 +546,7 @@ export class ContestManagementService {
       this.logger.debug({ ...input }, 'contest management offering at slot: no such template');
       return { offering: null, ...NOTHING_RUNNING };
     }
-    const { offerings } = await this.offeringsReader.read({
-      sportLeagueId: template.sportLeagueId,
-      keep: (candidate) => candidate.templateId === input.templateId && (candidate.startingSlotId === input.seasonSlotId || candidate.seasonSlotIds.includes(input.seasonSlotId)),
-    });
+    const { offerings } = await this.offeringsReader.ofTemplateAtSlot(template.sportLeagueId, input.templateId, input.seasonSlotId);
     const offering = offeringAtSlot(offerings, input.templateId, input.seasonSlotId);
     if (offering === null) {
       this.logger.debug({ ...input }, 'contest management offering at slot: none on the slot');
