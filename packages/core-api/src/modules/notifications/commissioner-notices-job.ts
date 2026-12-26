@@ -8,8 +8,9 @@
  */
 
 import { z } from 'zod';
-import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobType, emailSlotSet, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { JobRequests } from '../background-jobs/background-job-queue';
+import { slotSetKey } from '../contest-management/slot-set';
 import type { NoticesPageDue } from './commissioner-notices-due';
 
 export const CommissionerNoticesJobPayloadSchema = z.object({
@@ -86,10 +87,16 @@ export const CommissionerNoticeJobPayloadSchema = z.discriminatedUnion('of', [
 ]);
 export type CommissionerNoticeJobPayload = z.infer<typeof CommissionerNoticeJobPayloadSchema>;
 
-/** The notice's own subject within its league, for its dedupe key. */
+/**
+ * The notice's own subject within its league, for its dedupe key. A slot set has no bound on its
+ * slots (a whole season's weeks), so it is named by a digest of the set as its email names it
+ * (`emailSlotSet`: sorted, each once), never by the ids themselves, which overran the key's 200
+ * characters at four slots and failed the league's job with every notice in it. The same set listed
+ * in another order is the same notice (`slotSetKey`, the key the notices group slot sets by).
+ */
 function noticeKeyOf(notice: CommissionerNoticeJobPayload): string {
   switch (notice.of) {
-    case CommissionerNoticeOf.SLOT_SET: return notice.seasonSlotIds.join(',');
+    case CommissionerNoticeOf.SLOT_SET: return slotSetKey(emailSlotSet(notice.seasonSlotIds));
     case CommissionerNoticeOf.WEEKLY_DIGEST: return notice.of;
     case CommissionerNoticeOf.CONTEST_NOT_OPEN: return notice.contestId;
   }
