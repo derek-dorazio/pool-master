@@ -61,7 +61,9 @@ export class ContestOfferingsReader {
    * no score: the slots' teams, the bracket check of the open brackets' events, the knockout check
    * of the knockout-scored offerings' events and the games of the open survivor and pick'em
    * offerings' events (#3851) are all answered from it. Offered as of `now`, the reader's clock by
-   * default; a sweep passes its own.
+   * default; a sweep passes its own. Don't use for the starts one contest in Set up can move to:
+   * Change event's list (`listContestStarts`) checks its template's starts by Set Coverage's own
+   * checks and builds no offering.
    */
   async read(input: OfferingsScope & { now?: Date }): Promise<ContestOfferingsRead> {
     const sportLeagueIds = await this.sportLeagueIdsOf(input);

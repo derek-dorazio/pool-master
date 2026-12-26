@@ -242,6 +242,7 @@ function createContestConfigurationRepo(
 
   return {
     findByContest: jest.fn().mockImplementation(async () => ({ ...state })),
+    findForEditByContest: jest.fn().mockImplementation(async () => ({ ...state })),
     findByContests: jest.fn().mockImplementation(async () => [{ ...state }]),
     editSettings: jest.fn().mockImplementation(async (_id, updates) => {
       Object.assign(state, updates, {
@@ -293,6 +294,7 @@ function coverableSeasons(slot: { status: SeasonSlotStatus; startsAt: Date | nul
       status: slot?.status ?? SeasonSlotStatus.SCHEDULED,
       startsAt: slot?.startsAt ?? null,
       locksAt: slot === null ? null : slot.locksAt ?? slot.startsAt,
+      label: null,
     }))),
   };
 }
@@ -2792,7 +2794,7 @@ describe('ContestManagementService — a contest of several events', () => {
     findCoverableSlots: jest.fn(async (_seasonId: string, slotDefinitionIds: readonly string[]) => [MASTERS, PGA, US_OPEN, LPGA_MAJOR, NEXT_MASTERS]
       .flatMap((sportEventId) => slotDefinitionIds.map((slotDefinitionId) => ({
         // Test slots, standing on their events' timing.
-        id: slotOf(sportEventId), slotDefinitionId, seasonCompetitionId: 'season-competition-regular', sportEventId, isTestData: true, status: SeasonSlotStatus.SCHEDULED, startsAt: null, locksAt: null,
+        id: slotOf(sportEventId), slotDefinitionId, seasonCompetitionId: 'season-competition-regular', sportEventId, isTestData: true, status: SeasonSlotStatus.SCHEDULED, startsAt: null, locksAt: null, label: null,
       })))),
   });
   /** The fixture templates, covering all their listed slots: every slot of the chosen events. */
