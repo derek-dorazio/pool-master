@@ -1354,7 +1354,32 @@ shared function, and every consumer reads that.
   only when the feed does not supply it (composite scores, ratings, standings for a scoring
   family the feed does not rank), and then in one function per fact. Deriving our own value
   beside the feed's makes two answers that drift.
-- **Smell:** `new Date().getFullYear()` or a year worked out from today's date; a set of
+- **A final value is worked out once, saved by its owner, and read from there.** "Stored, or
+  computed by one shared function" above is the choice while the thing is still open: a live
+  board, an open cup's standings and an open championship year are worked out on read, by the
+  one function. Once the owner makes it final (a slot or contest settles, a cup is crowned, a
+  championship year closes) the choice is gone. The owner's one writer saves every value its
+  screens, emails and later readers show of it, in the same write that makes it final, and from
+  then on every reader reads the saved rows. Nobody works a final value out again from picks,
+  finishes, games, scores or any other detailed or raw row, and calling the shared function
+  again is still working it out again: a correction made later would change a result people
+  were already shown, and every open of the page pays for the whole sum.
+  - **Save all of what is shown, not the headline.** A close that saves the place and the
+    points while the page beside them still tallies medals from the finishes has saved part of
+    the answer, and the detail read stays. The plan lists each value the final screens show
+    and its saved home; one with no home is a Model question before the build.
+  - **A saved value changes only through its owner's writer**, run again on purpose (a
+    Re-settle of the slot rewrites everything that slot saved, together). Never by a reader.
+  - **What a final thing does not own is not copied into it.** An entry owns its pick's result
+    and points, never the game's score, odds or spread: those are read from the event by the
+    one who needs to show them (`domain-model-concepts.md` §4 *settle*).
+  - **A value built from saved rows is not a break.** League records and perpetual trophies are
+    worked out on read from closed years' saved rows (Derek, 2026-12-26); they read nothing
+    in-season.
+- **Smell:** a read of a settled contest, a crowned cup or a closed year that loads picks,
+  finishes, games or scores; a "frozen" value overlaid on a freshly computed row; a comment
+  saying "still read from" beside a saved table;
+  `new Date().getFullYear()` or a year worked out from today's date; a set of
   statuses spelt inline (`[FINAL, CANCELLED].includes(…)`); a function whose body matches
   another's under a different name; a web helper that restates a server check; a comment
   saying "keep in sync with …"; a total, position, tie marker or score-to-par computed from
