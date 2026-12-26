@@ -50,22 +50,25 @@ export class PrismaChampionshipYearRepository implements ChampionshipYearReposit
     return status !== undefined && isChampionshipYearFrozen(status);
   }
 
-  /** The status of the place's championship year, through its Season; undefined for a place that is gone. */
+  /**
+   * The status of the place's championship year, through its Season; undefined for a place that is
+   * gone. One joined statement, as every admin write and feed step of an event asks it.
+   */
   private async statusOf(place: ChampionshipYearPlace): Promise<ChampionshipYearStatus | undefined> {
     if ('sportEventId' in place) {
-      return (await this.prisma.sportEvent.findUnique({ where: { id: place.sportEventId }, select: { sportLeagueSeason: { select: YEAR_STATUS } } }))?.sportLeagueSeason.year.status;
+      return (await this.prisma.sportEvent.findUnique({ relationLoadStrategy: 'join', where: { id: place.sportEventId }, select: { sportLeagueSeason: { select: YEAR_STATUS } } }))?.sportLeagueSeason.year.status;
     }
     if ('seasonSlotId' in place) {
-      return (await this.prisma.sportLeagueSeasonCompetitionSlot.findUnique({ where: { id: place.seasonSlotId }, select: { season: { select: YEAR_STATUS } } }))?.season.year.status;
+      return (await this.prisma.sportLeagueSeasonCompetitionSlot.findUnique({ relationLoadStrategy: 'join', where: { id: place.seasonSlotId }, select: { season: { select: YEAR_STATUS } } }))?.season.year.status;
     }
-    return (await this.prisma.sportLeagueSeason.findUnique({ where: { id: place.sportLeagueSeasonId }, select: YEAR_STATUS }))?.year.status;
+    return (await this.prisma.sportLeagueSeason.findUnique({ relationLoadStrategy: 'join', where: { id: place.sportLeagueSeasonId }, select: YEAR_STATUS }))?.year.status;
   }
 
   async findFrozenPlaces(places: ChampionshipYearPlaces): Promise<FrozenChampionshipYearPlaces> {
     const [events, slots, seasons] = await Promise.all([
-      places.sportEventIds.length === 0 ? [] : this.prisma.sportEvent.findMany({ where: { id: { in: [...places.sportEventIds] } }, select: { id: true, sportLeagueSeason: { select: YEAR_STATUS } } }),
-      places.seasonSlotIds.length === 0 ? [] : this.prisma.sportLeagueSeasonCompetitionSlot.findMany({ where: { id: { in: [...places.seasonSlotIds] } }, select: { id: true, season: { select: YEAR_STATUS } } }),
-      places.sportLeagueSeasonIds.length === 0 ? [] : this.prisma.sportLeagueSeason.findMany({ where: { id: { in: [...places.sportLeagueSeasonIds] } }, select: { id: true, ...YEAR_STATUS } }),
+      places.sportEventIds.length === 0 ? [] : this.prisma.sportEvent.findMany({ relationLoadStrategy: 'join', where: { id: { in: [...places.sportEventIds] } }, select: { id: true, sportLeagueSeason: { select: YEAR_STATUS } } }),
+      places.seasonSlotIds.length === 0 ? [] : this.prisma.sportLeagueSeasonCompetitionSlot.findMany({ relationLoadStrategy: 'join', where: { id: { in: [...places.seasonSlotIds] } }, select: { id: true, season: { select: YEAR_STATUS } } }),
+      places.sportLeagueSeasonIds.length === 0 ? [] : this.prisma.sportLeagueSeason.findMany({ relationLoadStrategy: 'join', where: { id: { in: [...places.sportLeagueSeasonIds] } }, select: { id: true, ...YEAR_STATUS } }),
     ]);
     return {
       sportEventIds: new Set(events.filter((event) => isChampionshipYearFrozen(event.sportLeagueSeason.year.status)).map((event) => event.id)),

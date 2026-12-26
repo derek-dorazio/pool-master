@@ -529,7 +529,8 @@ export class SportEventTierService {
    */
   async autoAssignTiers(input: { sportEventId: string; seasonSlotId?: string; tierSize?: number }): Promise<SportEventTierGroup[]> {
     const { event, slot, standing } = await this.requireEditableSetWithOverrides(input.sportEventId, input.seasonSlotId);
-    if (input.tierSize !== undefined && (await this.requirePlatformTierProfile(event)).type === TierProfileType.RANGES) {
+    const profile = await this.requirePlatformTierProfile(event);
+    if (input.tierSize !== undefined && profile.type === TierProfileType.RANGES) {
       throw new SportEventError(
         `Sport event ${event.id}'s league lays its tiers out by ranges, which have no tier size.`,
         'TIER_SIZE_NOT_FOR_RANGES',
@@ -538,7 +539,7 @@ export class SportEventTierService {
     }
     // The field is read once: placing it writes only valuations, so the answer reads the same rows.
     const field = await this.deps.field.findBySportEvent(event.id);
-    if (await this.placeFieldInTiers(event, slot, field, standing, { unordered: 'REFUSE', tierSize: input.tierSize })) await this.fieldVersions.record([slot.sportEventId]);
+    if (await this.placeFieldInTiers(event, slot, field, standing, { unordered: 'REFUSE', tierSize: input.tierSize, profile })) await this.fieldVersions.record([slot.sportEventId]);
     return (await this.getEffectiveTiersAndValuations(input.sportEventId, field, { seasonSlotId: slot.seasonSlotId })).tiers;
   }
 
@@ -546,16 +547,17 @@ export class SportEventTierService {
    * `autoAssignTiers`' placement, for a set already checked editable. `unordered` says what a field
    * with none of the profile's order values does: the button refuses it (409), while a tier list
    * save, which only places again what it can, leaves the field as it is. `standing`: the event's
-   * standing tier and price overrides, read under its lock as the write began.
+   * standing tier and price overrides, read under its lock as the write began. `profile`: the
+   * tier profile of the event's league, which the caller reads.
    */
-  private async placeFieldInTiers(event: SportEvent, slot: SportEventTierSlot, field: readonly SportEventParticipant[], standing: readonly StandingAdminOverride[], options: { unordered: 'REFUSE' | 'LEAVE'; tierSize?: number }): Promise<boolean> {
-    const { tierSize } = options;
+  private async placeFieldInTiers(event: SportEvent, slot: SportEventTierSlot, field: readonly SportEventParticipant[], standing: readonly StandingAdminOverride[], options: { unordered: 'REFUSE' | 'LEAVE'; tierSize?: number; profile: PlatformTierProfile }): Promise<boolean> {
+    const { tierSize, profile } = options;
     const tiers = await this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD);
     if (tiers.length === 0) {
       this.deps.logger?.warn({ sportEventId: event.id }, 'Cannot auto-assign tiers — the event has no tiers yet');
       return false;
     }
-    const [profile, knockedOut] = await Promise.all([this.requirePlatformTierProfile(event), this.knockedOutEntering(event.id, slot)]);
+    const knockedOut = await this.knockedOutEntering(event.id, slot);
     const order = await this.orderedActiveField(event.id, field, profile.sources, knockedOut);
     if (order === 'NO_FIELD') {
       this.deps.logger?.warn({ sportEventId: event.id }, 'Cannot auto-assign tiers — the event has no active field participants');
@@ -635,7 +637,7 @@ export class SportEventTierService {
     // next Auto-assign tiers or field sync places again. A field with no order is left as it is.
     const closed = new Set(dropped.map(({ overrideId }) => overrideId));
     const field = await this.deps.field.findBySportEvent(event.id);
-    await this.placeFieldInTiers(event, slot, field, standing.filter((override) => !closed.has(override.id)), { unordered: 'LEAVE' });
+    await this.placeFieldInTiers(event, slot, field, standing.filter((override) => !closed.has(override.id)), { unordered: 'LEAVE', profile: await this.requirePlatformTierProfile(event) });
     return (await this.getEffectiveTiersAndValuations(input.sportEventId, field, { seasonSlotId: slot.seasonSlotId })).tiers;
   }
 

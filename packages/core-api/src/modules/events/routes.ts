@@ -152,6 +152,11 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
 
   fastify.post('/:eventId/release', {
     ...write,
+    queryCeiling: {
+      statements: 27,
+      why: 'A release judges every ready check of the event (its field, tiers, prices, rounds, bracket, seats and play-ins) from what is stored, asks whether its championship year still takes a change (#4017), '
+        + 'then moves the status and follows the event\'s slots in the same unit of work: a fixed number of statements whatever the field\'s size, held by the scaling case; this number is a bracket event with a play-in.',
+    },
     schema: {
       tags: TAGS,
       summary: 'Release a draft sport event for contests',
@@ -266,7 +271,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   fastify.patch('/:eventId/participants', {
     ...write,
     // #3830: the ceiling only stops the warning; the scaling case holds the growth. It goes when #1308 closes.
-    queryCeiling: { statements: 157, why: 'Each row\'s distinct ranking, seed or odds is one UPDATE (13 statements besides, one the event pages\' clear queued with the save, #3895): Prisma has no update of many rows to different values and raw SQL is ruled out, the case epic #2833 parks with this save (#1308). The scaling case holds the growth to that one write per row; this number is a whole 144-golfer LPGA Tour field\'s odds in one save, the largest field the committed sets hold.' },
+    queryCeiling: { statements: 158, why: 'Each row\'s distinct ranking, seed or odds is one UPDATE (14 statements besides, one the event pages\' clear queued with the save, #3895, and one whether the event\'s championship year still takes a change, #4017): Prisma has no update of many rows to different values and raw SQL is ruled out, the case epic #2833 parks with this save (#1308). The scaling case holds the growth to that one write per row; this number is a whole 144-golfer LPGA Tour field\'s odds in one save, the largest field the committed sets hold.' },
     schema: {
       tags: TAGS,
       summary: 'Update a sport event\'s field',
@@ -520,6 +525,11 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
 
   fastify.patch('/:eventId/rounds/:roundNumber/golf-scores/:sportEventParticipantId', {
     ...write,
+    queryCeiling: {
+      statements: 27,
+      why: 'One golfer\'s round writes the Game, the side result and the standing, with the override and its consequence, and answers the golfer\'s row as it then stands, once the event\'s lock is held and its championship year still takes a change (#4017): '
+        + 'a fixed number of statements whatever the field\'s size, held by the scaling case; this number is a correction of a finished round.',
+    },
     schema: {
       tags: TAGS,
       summary: 'Correct one golfer\'s round',

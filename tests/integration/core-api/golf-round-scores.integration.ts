@@ -23,6 +23,7 @@ import { asJobUnit,
 } from '../helpers';
 import { AdminOverrideCloseReason, AdminOverrideFact, BackgroundJobType, JobTrigger, AdminOverrideKind, AdminOverrideStatus, CompetitionFieldSource, ContestStatus, MatchFormat, SlotKind, MatchStatus, PeriodUnit, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ScoringFamily, SeasonSlotStatus, Sport, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
 import { expectAtMostStatements, recordStatements } from '../statement-log';
+import { expectSameStatementCount } from '../query-scaling';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
 import {
   type GolfRoundScorePatch,
@@ -418,7 +419,34 @@ describe('Golf round scores — a root admin\'s round on a synced event (#3284)'
     // The entry's lock, before the reads it protects; the write under it takes no second one.
     expect(statements.filter(({ sql }) => sql.includes('FROM "sport_events" WHERE id = $1::uuid FOR NO KEY UPDATE'))).toHaveLength(1);
     // The round's slot and its settled status are read once, and the side result's id comes back from the write: 83 statements before #3731.
-    expectAtMostStatements(statements, 67);
+    expectAtMostStatements(statements, 68);
+  });
+
+  // The route declares a query ceiling over the per-request budget (#3830).
+  it('corrects one golfer\'s round in the same statements for a field of 2 as of 20, every golfer of it with a finished round', async () => {
+    await expectSameStatementCount({
+      route: 'PATCH /api/v1/events/{eventId}/rounds/{roundNumber}/golf-scores/{sportEventParticipantId}',
+      seed: async (golfers) => {
+        const prisma = getPrisma();
+        const { event, rory, jordan } = await createField(`field-of-${String(golfers)}`);
+        const sportLeagueId = await fixtureTourId(prisma);
+        const others = await Promise.all(Array.from({ length: golfers - 2 }, async (_, index) => {
+          const { id: participantId } = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId, name: `Field Golfer ${String(index)}`, participantType: 'INDIVIDUAL' } });
+          return prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId } });
+        }));
+        const field = [rory.sep, jordan.sep, ...others];
+        await writeGolfRounds(prisma, event.id, [{ roundNumber: 1, scores: field.map(({ id }) => ({ sportEventParticipantId: id, strokes: 70, scoreToPar: -2 })) }]);
+        return { event, golferId: rory.sep.id, admin: await createTestUser({ isRootAdmin: true }), scored: field.length };
+      },
+      call: async ({ event, golferId, admin, scored }) => ({
+        corrected: await getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}/rounds/1/golf-scores/${golferId}`, headers: admin.headers, payload: { strokes: 69, scoreToPar: -3, note: ROUND_NOTE } }),
+        scored,
+      }),
+      rowsShown: ({ corrected, scored }) => {
+        expect(corrected.statusCode).toBe(200);
+        return scored;
+      },
+    });
   });
 
   it('closes a correction as FEED_AGREED once the feed sends the admin\'s round, which then stands as the feed\'s', async () => {

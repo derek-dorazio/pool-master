@@ -1184,8 +1184,9 @@ describe('game scores from a provider', () => {
       ['SELECT sport_event_slots', 2],
       // The event's lock, taken first, before the event's status is read (#3005), and the event's read;
       // the batch's read of its standing overrides (#3501) asks for the lock again, which the unit
-      // already holds, so that sends nothing (#3731).
-      ['SELECT sport_events', 3],
+      // already holds, so that sends nothing (#3731). And whether the event's championship year still
+      // takes a change (#4017), one joined statement.
+      ['SELECT sport_events', 4],
       ['SELECT sport_league_competition_slots', 2],
       // The event's competition, whose field source says whether its games link by kickoff (10h.2d).
       ['SELECT sport_league_competitions', 1],
@@ -2416,7 +2417,8 @@ describe('period scores from the feed (#2476)', () => {
           rowsShown: (response) => response.json<AdminOverrideResponse>().adminOverride.actions.length,
           // Two of them how a removal brings the feed's value back (#3502): the event's sync state, and
           // the feed scope Sync now's check reads the provider and the event's id there by, each one joined statement.
-          statements: 17,
+          // Two more whether the event's championship year still takes a change (#4017): what the override offers, and whether Sync now runs.
+          statements: 19,
         });
       });
 
