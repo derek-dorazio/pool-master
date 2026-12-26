@@ -191,7 +191,7 @@ export type SportEventDto = z.infer<typeof SportEventDtoSchema>;
  * league's whole list of events: that is the sport league page's own (`listSportLeagueEventOverviews`).
  */
 const SportEventListQuerySchema = z.object({
-  sport: z.enum(Sport).describe('The sport whose events a contest can be made on now, soonest first: what contest setup chooses from. The API decides which events qualify (not finished or called off; for anyone but a root admin, also released and only of sport leagues switched on).'),
+  sport: z.enum(Sport).describe('The sport whose events a contest can be made on now, soonest first: what contest setup chooses from. The API decides which events qualify: only events scheduled or in play, never a draft; for anyone but a root admin, only those of sport leagues switched on, and a root admin\'s list also holds switched-off sport leagues\' (#3142).'),
 }).describe('Which sport\'s events open for contests to list.');
 export type SportEventListQuery = z.infer<typeof SportEventListQuerySchema>;
 

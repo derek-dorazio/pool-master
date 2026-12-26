@@ -423,12 +423,12 @@ export interface SportEventAutoReleaseCandidate {
   autoReleaseDaysBeforeStart: number;
 }
 
+/** One of a sport league's events a provider names by one of its ids (#3974): its id and its status now. */
+export type SportEventAtProviderId = { id: string; status: SportEventStatus };
 /**
  * An event's identity and what names it, read without the rest of the row: `providerId` is the
  * code of its league's sync provider when that provider has an id for it, else null (#2004).
  */
-/** One of a sport league's events a provider names by one of its ids (#3974): its id and its status now. */
-export type SportEventAtProviderId = { id: string; status: SportEventStatus };
 export type SportEventLink = { id: string; name: string | null; weekName: EventWeekName | null; sportLeagueId: string; providerCode: ProviderCode | null };
 
 /**

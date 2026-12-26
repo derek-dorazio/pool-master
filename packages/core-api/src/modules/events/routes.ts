@@ -110,6 +110,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
 
   fastify.get('/at-provider-id', {
     access: { roles: [AccessRole.ROOT_ADMIN] },
+    noScreen: { decision: '#3974', why: 'It is how the test data sender finds the event a loaded document is for, through the API.' },
     schema: {
       tags: TAGS,
       summary: 'Find a sport league\'s events a provider names by one id',
