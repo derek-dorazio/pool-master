@@ -271,7 +271,8 @@ A year that is over is read from the rows its close wrote, and from nothing else
 - **A table says what it is not for.** Each of these tables' model comment names its purpose
   and carries a `Don't use for:` line (a closed table: an open year; `ContestSquadFinish`: a
   closed year). A new table, port method, service function or route that could be mistaken for
-  a neighbour says the same in its own comment.
+  a neighbour says the same in its own comment (`architecture-rules.md` §5 *Every data call says
+  what it is for*).
 
 ### Seasons, phases and slots
 
