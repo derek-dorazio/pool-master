@@ -603,9 +603,15 @@ see:
      that states no purpose, a call chosen because the data happens to be in its answer, and a
      new caller of a call marked as being retired are each a "no".
    - **Does the caller use everything it returns?** Follow the answer through the caller. Every
-     relation, row list and wide or joined value the call loads must be read. An unread one is a
-     "no", and so is a call whose purpose, `select` or return type this diff widened to serve
-     the new caller.
+     relation, joined table and row list the call loads must be read. An unread one is a "no",
+     and so is a call whose purpose this diff widened, or to whose `select` or return type it
+     added a relation, joined table or row list, to serve the new caller. Unused columns of a
+     row the caller reads are not a "no": same row, same read. Two things are always a "no":
+     the caller loads rows it does not need (a call that returns a list, a whole season or a whole event, then a `find`, `filter`,
+     `some` or index on the answer in code, where a call asking the database for exactly those
+     rows is the right one), and the caller loads levels it does not read (the call joins down
+     to child records the caller never uses, where a call that stops at the lowest level read is
+     the right one).
 
    A new or changed call is also read from its own side: it states its purpose, carries
    `Don't use for:` where it has a near neighbour, and a catch-all it replaces is deleted or
