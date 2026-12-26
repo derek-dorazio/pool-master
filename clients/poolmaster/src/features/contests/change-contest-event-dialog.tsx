@@ -1,59 +1,59 @@
 import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
-import { ContestOpening } from '@poolmaster/contract';
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
-import { setContestCoverage, type ContestOfferingDto, type SportEventDto } from '@/lib/api';
+import { listContestStartsOptions, setContestCoverage, type ContestStartDto, type SportEventDto } from '@/lib/api';
+import { readWhenKnown } from '@/lib/api-reads';
 import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { ConfirmDialog, FormField, QueryState, Select, formatDateDisplay, showToast, useDisplayPreferences } from '@/features/shared/ui';
-import { useContestOfferingsQuery } from './use-contest-offerings-query';
 import { leagueContestReads } from './use-league-contests-query';
 import { contestReads } from './use-contest-query';
 import { managedContestReads } from './use-managed-contest-query';
+import { contestStartReads } from './use-contest-offerings-query';
 
 /**
  * "Change event": moves a contest still in Set up to another start of its contest type in its
  * Season (#2014, #2634), for a commissioner who built it on the wrong event or the wrong week of
- * one. It offers what Create contest offers for the contest's template: the league's open
- * offerings, each an event and the slot it starts at, so a season played as one event can move to
- * another of its weeks. The server resolves what the contest covers again from its template, as at
- * create; once the contest opens, what it covers is fixed.
+ * one. It offers the API's starts for the contest (#3960), each an event and the slot it starts at,
+ * so a season played as one event can move to another of its weeks, in the order given and none
+ * filtered here. The server resolves what the contest covers again from its template, as at create;
+ * once the contest opens, what it covers is fixed.
  */
 export function ChangeContestEventDialog({
   contestId,
   currentEvent,
   leagueCode,
-  currentStartingSlotId,
   leagueId,
   onOpenChange,
   open,
-  templateId,
 }: {
   contestId: string;
-  /** The event the contest covers now; the starts offered are of its Season. */
+  /** The event the contest covers now, which the dialog names. */
   currentEvent: SportEventDto;
-  /** The Season slot the contest starts at now (its first covered slot): the one start not offered. */
-  currentStartingSlotId: string | null;
   leagueCode: string;
   leagueId: string;
   onOpenChange: (open: boolean) => void;
   open: boolean;
-  /** The contest's template: only its offerings are starts the contest can move to. */
-  templateId: string;
 }) {
   const logger = useMemo(() => getLogger().child({ feature: 'change-contest-event-dialog' }), []);
   const displayPreferences = useDisplayPreferences();
   const [chosenId, setChosenId] = useState('');
-  // Read once the dialog opens: the league's offerings in the contest's sport, shared with Create contest.
-  const offeringsQuery = useContestOfferingsQuery(open ? leagueId : undefined, currentEvent.sport);
+  // Read once the dialog opens: the starts the API says this contest can move to (#3960).
+  const startsQuery = useQuery({
+    ...readWhenKnown(listContestStartsOptions, open ? { path: { id: leagueId, contestId } } : null),
+    retry: false,
+  });
+  // The starts on screen by the slot each starts at, which the select's value names.
+  const startsBySlot = useMemo(() => new Map((startsQuery.data?.starts ?? []).map((start) => [start.startingSlotId, start])), [startsQuery.data]);
   useEffect(() => {
-    if (offeringsQuery.isError) {
-      logger.warn({ action: 'contest.event.change.offerings.load.failed', data: { leagueCode, contestId }, err: offeringsQuery.error }, 'Change event dialog failed to load the league\'s offerings');
+    if (startsQuery.isError) {
+      logger.warn({ action: 'contest.event.change.starts.load.failed', data: { leagueCode, contestId }, err: startsQuery.error }, 'Change event dialog failed to load the contest\'s starts');
     }
-  }, [contestId, offeringsQuery.error, offeringsQuery.isError, leagueCode, logger]);
+  }, [contestId, startsQuery.error, startsQuery.isError, leagueCode, logger]);
 
   const changeMutation = useInvalidatingMutation({
-    mutationFn: async (offering: ContestOfferingDto) => {
+    mutationFn: async (offering: ContestStartDto) => {
       await setContestCoverage({
         path: { id: leagueId, contestId },
         body: { sportEventIds: [offering.sportEventId], startingSlotId: offering.startingSlotId },
@@ -66,6 +66,7 @@ export function ChangeContestEventDialog({
       showToast({ title: displayString('page.contests.changeEventDone'), tone: 'success' });
     },
     invalidates: [
+      ...contestStartReads(leagueId),
       ...leagueContestReads(leagueId),
       ...contestReads(contestId),
       ...managedContestReads(contestId),
@@ -102,7 +103,7 @@ export function ChangeContestEventDialog({
       isPending={changeMutation.isPending}
       onCancel={closeDialog}
       onConfirm={() => {
-        const chosen = offeringsQuery.data?.offerings.find((offering) => offering.startingSlotId === chosenId);
+        const chosen = startsBySlot.get(chosenId);
         if (chosen !== undefined) void changeMutation.mutateAsync(chosen).catch(() => undefined);
       }}
       // Opened from outside the dialog, so the one change it reports is a close (Escape).
@@ -112,8 +113,8 @@ export function ChangeContestEventDialog({
       testId="contest-change-event-dialog"
       title={displayString('page.contests.changeEvent')}
     >
-      <QueryState loading={displayString('page.contests.changeEventLoading')} query={offeringsQuery} testId="contest-change-event-events">
-        {({ offerings }) => (
+      <QueryState loading={displayString('page.contests.changeEventLoading')} query={startsQuery} testId="contest-change-event-events">
+        {({ starts }) => (
           <FormField help={displayString('page.contests.changeEventHelp')} label={displayString('page.contests.changeEventLabel')}>
             <Select
               data-testid="contest-change-event-select"
@@ -121,20 +122,16 @@ export function ChangeContestEventDialog({
               value={chosenId}
             >
               <option value="">{displayString('page.contests.changeEventChoose')}</option>
-              {/* The contest type's starts in the contest's Season that can open now, in the API's order. */}
-              {offerings
-                .filter((offering) => offering.templateId === templateId
-                  && offering.sportLeagueSeasonId === currentEvent.sportLeagueSeasonId
-                  && offering.opening === ContestOpening.OPEN)
-                .map((offering) => (
-                  <option
-                    disabled={offering.startingSlotId === currentStartingSlotId}
-                    key={offering.startingSlotId}
-                    value={offering.startingSlotId}
-                  >
-                    {offering.startsAt === null ? offering.label : `${offering.label} · ${formatDateDisplay(offering.startsAt, displayPreferences)}`}
-                  </option>
-                ))}
+              {/* The API's starts for the contest, in its order; the current one is shown, not offered. */}
+              {starts.map((start) => (
+                <option
+                  disabled={start.isCurrent}
+                  key={start.startingSlotId}
+                  value={start.startingSlotId}
+                >
+                  {start.startsAt === null ? start.label : `${start.label} · ${formatDateDisplay(start.startsAt, displayPreferences)}`}
+                </option>
+              ))}
             </Select>
           </FormField>
         )}

@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { UpdateContestConfigurationRequestSchema, type UpdateContestConfigurationRequest, type GetContestOfferingAtSlotQuery, type ListContestOfferingsQuery, type SetContestCoverageRequest } from '@poolmaster/shared/dto';
-import { toContestOfferingDto } from '../../mappers/contest-management.mapper';
+import { toContestOfferingDto, toContestStartDto } from '../../mappers/contest-management.mapper';
 import { createRequestContextLogger } from '../../core/logger';
 import { sendValidationIssues } from '../../core/error-handler';
 import {
@@ -16,6 +16,7 @@ export function createContestManagementHandlers(
   return {
     listOfferings,
     getOfferingAtSlot,
+    listContestStarts,
     getContest,
     updateContestConfiguration,
     openContest,
@@ -50,6 +51,18 @@ export function createContestManagementHandlers(
     const { offering, existingContestId, sameFormatRunning } = await contestManagementService.offeringAtSlot({ leagueId: request.params.id, templateId, seasonSlotId });
     logger.info({ leagueId: request.params.id, templateId, seasonSlotId, hasOffering: offering !== null, existingContestId, sameFormatCount: sameFormatRunning.length }, 'contest management offering at slot route completed');
     return reply.send({ existingContestId, sameFormatRunning });
+  }
+
+  async function listContestStarts(
+    request: FastifyRequest<{ Params: { id: string; contestId: string } }>,
+    reply: FastifyReply,
+  ): Promise<void> {
+    const logger = createRequestContextLogger(request);
+    const { id: leagueId, contestId } = request.params;
+    logger.debug({ leagueId, contestId }, 'contest management starts route start');
+    const starts = await contestManagementService.listContestStarts(leagueId, contestId);
+    logger.info({ leagueId, contestId, startCount: starts.length }, 'contest management starts route completed');
+    return reply.send({ starts: starts.map(toContestStartDto) });
   }
 
   async function getContest(

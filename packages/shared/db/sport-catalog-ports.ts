@@ -1604,6 +1604,8 @@ export interface CoverableSeasonSlotRow {
   locksAt: Date | null;
   /** Its first game's start, which orders slots of one definition (`CoverableSeasonSlot`, #2855). */
   startsAt: Date | null;
+  /** Its test label (QA only, #2696), which names it beside its definition on Change event's list (#3960); null for a real slot. */
+  label: string | null;
 }
 
 /**
