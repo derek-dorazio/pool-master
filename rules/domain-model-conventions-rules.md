@@ -423,6 +423,10 @@ it drifts from the schema; the comment changes in the same diff as the column.
   `Source: <SOURCE> (<detail>). Write: <WRITE>.` A field with more than one source lists each,
   separated by ` | `. Relation fields carry no line (their foreign key does), and neither do
   `id`, `createdAt` and `updatedAt`.
+- **A model or field that could be taken for another's home** adds a line `Don't use for: <the
+  wrong use>. Use <the model or field that holds it>.` (a saved week standing: "Don't use for:
+  the live board. Use the contest's leaderboard read."), as every data call does
+  (`architecture-rules.md` §5 *Every data call says what it is for*).
 
 | Source | Meaning | Detail |
 |---|---|---|
@@ -1340,6 +1344,9 @@ events can take a contest, whether tiers are locked — is worked out in **one**
 it is stored (set by the code that owns it, such as the sync) or it is computed by one
 shared function, and every consumer reads that.
 
+- **One home for the fact, not one read for every caller.** Reading a fact from its owner means
+  calling the owner's function for your question, never the widest read that contains it
+  (`architecture-rules.md` §5 *Every data call says what it is for*).
 - **The web app never re-derives what the API knows.** When a screen needs a fact the
   server decides, the API returns it as a field; the screen does not mirror the server's
   rule. Two copies of a rule disagree sooner or later, and the screen then offers what the
