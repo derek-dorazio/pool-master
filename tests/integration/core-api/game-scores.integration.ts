@@ -2272,6 +2272,25 @@ describe('period scores from the feed (#2476)', () => {
         expect(answer.resettleQueued).toEqual({ seasonSlotId, dueAt: expect.any(String) });
       });
 
+      it('refuses a removal its read offered before the championship year began to close with 409 CHAMPIONSHIP_YEAR_CLOSED, changing nothing and queueing no Re-settle', async () => {
+        const { event, externalId, teamId, matches, admin, enterThreeQuarters, overrides } = await gameInPlay();
+        await drawnSquaresOnGameOne(event.id, matches);
+        await enterThreeQuarters();
+        await publish(externalId, [{ providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), state: ProviderGameState.FINAL, homeScore: 30, awayScore: 27 }]);
+        await drainBackgroundJobs();
+        const overrideId = await onlyOverride(event.id, HOME_SIDE, AdminOverrideStatus.OPEN);
+        const offered = (await read(admin, overrideId)).actions.map((each) => each.action);
+        const before = await overrides();
+        await beginClosingYearOf(getPrisma(), event.id);
+
+        const removal = await act(admin, overrideId, 'removal');
+
+        expect(offered).toContain(ProviderSyncFindingAction.REMOVE_OVERRIDE);
+        expect([removal.statusCode, removal.json<{ error: { code: string } }>().error.code]).toEqual([409, 'CHAMPIONSHIP_YEAR_CLOSED']);
+        expect(await overrides()).toEqual(before);
+        expect(await getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS } })).toBe(0);
+      });
+
       it('offers no change of a value once its championship year has begun to close, on the override\'s read and its Findings row alike, and refuses one with 409 CHAMPIONSHIP_YEAR_CLOSED, changing nothing', async () => {
         const { event, externalId, teamId, matches, admin, enterThreeQuarters, overrides } = await gameInPlay({ periodScores: quartersOf(FEED_ONE) });
         await drawnSquaresOnGameOne(event.id, matches);
