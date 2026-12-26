@@ -46,7 +46,7 @@ import { createEmailOutbox, EMAIL_SETTINGS } from '../../../packages/core-api/sr
 import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { ContestLiveStandingsJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/live-standings-job-requests';
-import { CommissionerNoticeJobPayloadSchema, CommissionerNoticeOf, CommissionerNoticesJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job';
+import { CommissionerNoticeJobPayloadSchema, CommissionerNoticeOf, CommissionerNoticesJobPayloadSchema, commissionerNoticeJob } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job';
 import { commissionerNoticeJobHandler, commissionerNoticesJobHandler } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job-handler';
 import { whileTableRefuses } from '../refused-writes';
 import { contestStartedEmailsJob, createCommissionerNotices, createContestEmailJobs, createContestNotices, createEntryReminders, createLiveStandings } from '../../../packages/core-api/src/modules/notifications';
@@ -3020,5 +3020,22 @@ describe('Commissioner notices, a job per league (#2850)', () => {
     const again = await notices.noticeLeague(league.id, NOW);
     expect(again instanceof QueuesJobs ? again.jobs.map((job) => CommissionerNoticeJobPayloadSchema.parse(job.payload)) : [])
       .toEqual([{ of: CommissionerNoticeOf.CONTEST_NOT_OPEN, leagueId: league.id, contestId: refused.id }]);
+  });
+
+  it('queues a slot set notice of a whole season\'s 18 slots as one waiting job, and the same set listed in another order joins it rather than failing its league\'s job', async () => {
+    const leagueId = randomUUID();
+    const seasonSlotIds = Array.from({ length: 18 }, () => randomUUID());
+    const queue = integrationBackgroundJobs().queue;
+    const queueSlotSet = (ids: readonly string[]) => endJobAnswer(async () => new QueuesJobs(
+      [commissionerNoticeJob(queue, { of: CommissionerNoticeOf.SLOT_SET, leagueId, seasonSlotIds: [...ids] })],
+      (queuedCount) => ({ changedCount: queuedCount, result: {} }),
+    ));
+
+    await queueSlotSet(seasonSlotIds);
+    await queueSlotSet([...seasonSlotIds].reverse());
+
+    const waiting = (await getPrisma().backgroundJob.findMany({ where: { type: 'LEAGUE_COMMISSIONER_NOTICE' }, select: { payload: true, status: true } }))
+      .filter(({ payload }) => CommissionerNoticeJobPayloadSchema.parse(payload).leagueId === leagueId);
+    expect(waiting).toEqual([{ payload: { of: CommissionerNoticeOf.SLOT_SET, leagueId, seasonSlotIds }, status: 'QUEUED' }]);
   });
 });
