@@ -79,7 +79,11 @@ export class PgaReader {
     return starts;
   }
 
-  /** A tournament with its field and each golfer's world ranking; null when the vendor has no such tournament. */
+  /**
+   * A tournament with its field and each golfer's world ranking; null when the vendor has no such
+   * tournament.
+   * Don't use for: every golfer of the tour. Use `players`.
+   */
   async tournamentDetails(eventId: string): Promise<SportEventDetail | null> {
     const tournament = await this.findTournament(eventId);
     if (!tournament) {
@@ -110,6 +114,10 @@ export class PgaReader {
     return { category: 'GOLF', externalEventId: eventId, rounds: toGolfRoundUpdates(tournament, results, this.paths.results), final: isTournamentFinal(tournament), cancelled: isTournamentCancelled(tournament) };
   }
 
+  /**
+   * Every active golfer the vendor lists for the tour, to add and match the league's participants.
+   * Don't use for: who is in a tournament. Use `tournamentDetails`.
+   */
   async players(): Promise<ProviderParticipant[]> {
     const players = await this.client.getAllPages(
       this.paths.players,

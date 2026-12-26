@@ -26,6 +26,10 @@ export interface EntryRemindersSweepDeps {
 export class EntryRemindersSweep implements DueNotifications {
   constructor(private readonly deps: EntryRemindersSweepDeps) {}
 
+  /**
+   * Queues a reminder check for each contest whose next check has come by `now`; none when no
+   * reminder hours are set.
+   */
   async queueDue(now: Date): Promise<void> {
     if (this.deps.readConfig().entryReminderHours.length === 0) return;
     // Only the contests whose check has come are read (#1170), not every open and live contest.

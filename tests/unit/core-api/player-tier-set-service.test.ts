@@ -2,6 +2,7 @@ import { expect } from '@jest/globals';
 import type { PlayerSetPlacement, PlayerSetRow, ValuedSlot, SportEventSlotTierDefinition } from '@poolmaster/shared/db';
 import {
   BackgroundJobType,
+  duePlayerSetSlots,
   FieldOrderBasis,
   MatchStatus,
   PlatformTierProfileLastTier,
@@ -108,10 +109,13 @@ function serviceOver(setup: Setup = {}) {
     now: () => NOW,
     sportLeagues: { findById: async () => (setup.league === 'missing' ? null : buildSportLeague({ id: 'league-1', playerPlatformTierProfileId: setup.profileId === undefined ? PROFILE.id : setup.profileId })) },
     platformTierProfiles: { findById: async (id) => (id === PROFILE.id ? { ...PROFILE, sources: setup.sources ?? PROFILE.sources } : null) },
-    sportEvents: { findBySportLeague: async () => [EVENT] },
-    tiers: { findTierSlots: async () => new Map([[EVENT.id, setup.slots ?? [slot('wild-card', SeasonSlotStatus.SCHEDULED)]]]) },
+    // The due slots by the one rule, as the adapter answers them (player-tier-sets.integration).
+    sportEvents: { findPlayerSetDue: async (_sportLeagueId, ratedAsOfSeasonSlotId, now) => {
+      const slots = setup.slots ?? [slot('wild-card', SeasonSlotStatus.SCHEDULED)];
+      return duePlayerSetSlots(EVENT, slots, new Set(setup.built ?? []), ratedAsOfSeasonSlotId, now)
+        .map((due) => ({ id: due.id, sportEventId: due.sportEventId, earlierSeasonSlotIds: slots.slice(0, slots.indexOf(due)).map((earlier) => earlier.seasonSlotId) }));
+    } },
     playerSets: {
-      findBuiltSlotIds: async () => new Set(setup.built ?? []),
       findActivePlayerRows: async () => setup.players ?? [],
       writeSet: async (input) => {
         written.push(input);

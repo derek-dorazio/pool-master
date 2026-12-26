@@ -127,7 +127,10 @@ export class AppSettingsService {
     return this.entries.get(key)?.group ?? null;
   }
 
-  /** The value a group currently resolves to. A copy: changing it changes nothing. */
+  /**
+   * The value a group currently resolves to. A copy: changing it changes nothing.
+   * Don't use for: who saved the group and when. Use `getState`.
+   */
   get<T>(group: SettingsGroup<T>): T {
     return structuredClone(this.entry(group).state.value as T);
   }
@@ -142,6 +145,11 @@ export class AppSettingsService {
     return parsed.success ? parsed.data : null;
   }
 
+  /**
+   * A settings group's value with when and by whom it was last saved, for the root admin's settings
+   * pages and for checking a save against.
+   * Don't use for: reading a setting to act on it. Use `get`.
+   */
   getState<T>(group: SettingsGroup<T>): SettingsState<T> {
     return structuredClone(this.entry(group).state as SettingsState<T>);
   }
@@ -192,6 +200,7 @@ export class AppSettingsService {
     this.timer.unref();
   }
 
+  /** Ends the background refresh on this server task, for shutdown. */
   stop(): void {
     if (this.timer) {
       clearInterval(this.timer);

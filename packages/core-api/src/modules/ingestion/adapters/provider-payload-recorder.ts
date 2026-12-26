@@ -38,6 +38,10 @@ export class ProviderPayloadRecorder implements ProviderPayloadDiagnostics {
     return [];
   }
 
+  /**
+   * Starts one sync run's capture of raw responses: what `run` reads is kept, and
+   * `consumeProviderPayloads` of the session hands it to the run's record once.
+   */
   beginProviderPayloadCapture(): ProviderPayloadCaptureSession {
     const capture: ProviderPayloadCaptureBuffer = { entries: [], keptBytes: 0 };
     return {

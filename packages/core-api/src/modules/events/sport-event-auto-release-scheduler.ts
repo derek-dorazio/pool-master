@@ -57,11 +57,16 @@ export class SportEventAutoReleaseScheduler {
     }, () => this.sweep());
   }
 
+  /**
+   * Starts this server task's hourly check for draft events ready to release on their own. Called
+   * at server start.
+   */
   start(): void {
     this.lockedSweep.start();
     this.options.logger?.info('Sport event automatic release scheduler started');
   }
 
+  /** Ends the automatic release check on this server task, for shutdown. */
   stop(): void {
     this.lockedSweep.stop();
   }

@@ -43,6 +43,10 @@ export interface EmailPreferencesServiceOptions {
 export class EmailPreferencesService {
   constructor(private readonly options: EmailPreferencesServiceOptions) {}
 
+  /**
+   * Which optional categories of email a user gets, and why their address gets none at all when it
+   * bounced or was marked as spam: for their email settings.
+   */
   async read(user: User): Promise<EmailPreferences> {
     const [optedOut, suppression] = await Promise.all([
       this.options.optOuts.findByUser(user.id),
@@ -57,6 +61,11 @@ export class EmailPreferencesService {
     };
   }
 
+  /**
+   * Turns one optional category of email on or off for a user, from their email settings; answers
+   * the settings as they now stand.
+   * Don't use for: the link in an email, which works without signing in. Use `unsubscribe`.
+   */
   async set(user: User, category: OptionalEmailCategory, enabled: boolean, logger = this.options.logger): Promise<EmailPreferences> {
     await this.options.optOuts.setOptedOut(user.id, category, !enabled);
     logger?.info({
@@ -66,7 +75,10 @@ export class EmailPreferencesService {
     return this.read(user);
   }
 
-  /** Turns off the category an unsubscribe link names, for the user it names. */
+  /**
+   * Turns off the category an unsubscribe link names, for the user it names.
+   * Don't use for: a switch on the user's own settings. Use `set`.
+   */
   async unsubscribe(token: string, logger = this.options.logger): Promise<OptionalEmailCategory> {
     const target = this.options.tokens.read(token);
     // A link for an account since deleted is as dead as a forged one.

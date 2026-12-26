@@ -441,6 +441,7 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     findOfferableBySport: many(),
     findReleasedOfferableBySport: many(),
     findBySportLeague: many(),
+    findPlayerSetDue: many(),
     findDraftsWithSlotStartingWithin: many(),
     findPreviousEditionIds: many(),
     createMany: echoCreateMany('sport-event'),

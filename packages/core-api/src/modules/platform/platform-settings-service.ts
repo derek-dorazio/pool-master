@@ -86,6 +86,11 @@ export class PlatformSettingsService {
     return this.view(group, this.deps.settings.getState(group));
   }
 
+  /**
+   * A root admin's save of one whole settings group, with the jobs the change sets off. Refused
+   * when someone saved the group after the version being edited was read.
+   * Don't use for: changing part of the sync schedule. Use `IngestionConfigService.updateConfig`.
+   */
   async save(
     key: string,
     request: { key: string; value: unknown; expectedUpdatedAt: Date | null },
