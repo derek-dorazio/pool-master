@@ -260,7 +260,7 @@ function service(leagueContests: ContestWithPreset[], templates: ContestConfigTe
     seasons: {
       findCurrentSeasonSlots: jest.fn(async (_slotDefinitionIds: readonly string[]) => slots),
       findCoverableSlots: jest.fn(async (_sportLeagueSeasonId: string, _slotDefinitionIds: readonly string[]) => slots.map(({ slot, seasonCompetitionId, sportEventId }) => ({
-        id: slot.id, slotDefinitionId: slot.slotDefinitionId, seasonCompetitionId, sportEventId, isTestData: slot.isTestData, status: slot.status, locksAt: slot.locksAt, startsAt: slot.startsAt,
+        id: slot.id, slotDefinitionId: slot.slotDefinitionId, seasonCompetitionId, sportEventId, isTestData: slot.isTestData, status: slot.status, locksAt: slot.locksAt, startsAt: slot.startsAt, label: slot.label,
       }))),
     },
     sportEventReader: {

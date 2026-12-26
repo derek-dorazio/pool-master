@@ -17,7 +17,7 @@ import type {
 import type { SportEventTierGroup, SportEventTierService } from '../events/sport-event-tier-service';
 import type { ContestOpenedNotice } from '../notifications/contest-notices';
 import type { DomainEvents } from '../domain-events';
-import { offeringAtSlot, type ContestOffering, type LeagueContestOffering, type OfferingEvent, type OfferingRunning } from './offerings';
+import { offeringAtSlot, offeringLabel, startDateOf, startSlotsOf, type ContestOffering, type LeagueContestOffering, type OfferingEvent, type OfferingRunning } from './offerings';
 import { ContestOfferingsReader, type ContestOfferingsReaderDeps } from './offerings-reader';
 import { batchedCoverageReads, type CoverageCheckReads } from './coverage-check-reads';
 import { ContestLifecycle } from '../contests/contest-lifecycle';
@@ -87,7 +87,8 @@ import {
   rankedTopNUnavailable,
   contestRoundCoverage,
   ContestCoverageProblem,
-  ContestOpening,
+  compareSeasonSlots,
+  compareSlotStarts,
   ContestOpeningReason,
   isRosterContestType,
   resolveCoveredSeasonSlots,
@@ -404,7 +405,7 @@ function templateOffersSpread(template: Pick<ContestConfigTemplate, 'scoring'>):
  * path goes through it.
  */
 /** A Season slot a contest could cover, with the status and lock its window runs on (#2639, #3078). */
-type TimedCoverableSlot = CoverableSeasonSlot & Pick<CoverableSeasonSlotRow, 'status' | 'locksAt'>;
+type TimedCoverableSlot = CoverableSeasonSlot & Pick<CoverableSeasonSlotRow, 'status' | 'locksAt' | 'label'> & { name: string | null };
 
 /** The covered slots' timing, from the Season's coverable slots, as a contest's cutoff reads them (#2639). */
 function coveredSlotTimings(coverable: readonly TimedCoverableSlot[], seasonSlotIds: readonly string[]): CoveredSlotTiming[] {
@@ -499,23 +500,24 @@ export class ContestManagementService {
   }
 
   /**
-   * The starts a contest still in Set up can move to (#3960), for Change event: its template's
-   * offerings in its Season that can open now (`offeringsOfTemplate`, the reader Create contest
-   * reads, so each is checked as create checks the template: released, field loaded, not locked,
-   * the bracket, knockout and week-by-week games checks, a whole-Season pool valued), less any
-   * whose slots the league already runs another contest of the same preset on, which Set Coverage
-   * refuses (409 CONTEST_ALREADY_RUNNING), and less any Set Coverage would refuse for the contest's
-   * own configuration (`coverageChangeChecked`, the PUT's own checks: its window over the new
-   * slots, its rules against the new events). Its own start is marked current while it is still
-   * one of them. None for a contest whose coverage cannot change (open, or squares). The same
-   * statements however many starts: the contest, its configuration and template, the template's
-   * offerings' reads, the league's current contests, the Season's coverable slots, and each check's
-   * read once for every start (`batchedCoverageReads`). Not for Create contest
-   * (`listContestOfferings`) or an event page's Start (`offeringAtSlot`), which choose among every
-   * preset rather than move one contest.
+   * The starts a contest still in Set up can move to (#3960), for Change event: each slot of its
+   * Season its template's contest can start at (`startSlotsOf`, the rule Create contest's offerings
+   * start from) that Set Coverage would take, checked by the PUT's own checks and nothing else
+   * (`coverageChangeChecked`: the event released, its field loaded, the contest's window over the
+   * new slots still ahead, its rules against the new events, the bracket, knockout and week-by-week
+   * games checks, a whole-Season pool valued), less any whose slots the league already runs
+   * another contest of the same preset on, which Set Coverage refuses (409 CONTEST_ALREADY_RUNNING).
+   * Each start is labelled and dated as its offering is (`offeringLabel`, `startDateOf`). Its own
+   * start is marked current while it is still one of them. None for a contest whose coverage
+   * cannot change (open, or squares). The same statements however many starts: the contest with
+   * its coverage, its configuration and template, the league's running contests as the duplicate
+   * rule reads them, the Season's coverable slots, and each check's read once for every start, the
+   * events' games read once for all three game checks (`batchedCoverageReads`). Don't use for
+   * Create contest (`listContestOfferings`) or an event page's Start (`offeringAtSlot`), which
+   * choose among every preset rather than move one contest.
    */
   async listContestStarts(leagueId: string, contestId: string): Promise<ContestStart[]> {
-    const contest = await this.contestRepo.findById(contestId);
+    const contest = await this.contestRepo.findWithCoverageById(contestId);
     if (!contest || contest.leagueId !== leagueId) {
       this.logger.warn({ leagueId, contestId }, 'contest management list starts missing contest');
       throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
@@ -524,38 +526,40 @@ export class ContestManagementService {
       this.logger.debug({ contestId, status: contest.status, contestType: contest.contestType }, 'contest management list starts: coverage cannot change');
       return [];
     }
-    const configuration = await this.configurationOf(contestId);
+    const configuration = await this.contestConfigurationRepo.findForEditByContest(contestId);
+    if (!configuration) {
+      this.logger.error({ contestId }, 'contest management found a contest with no configuration');
+      throw new Error(`Contest ${contestId} has no configuration: a contest is created with its configuration`);
+    }
     const template = await this.templateOf(contestId, configuration);
-    const [{ offerings }, contests, coverable] = await Promise.all([
-      this.offeringsReader.offeringsOfTemplate(template),
-      this.contestRepo.findCurrentWithPresetByLeague(leagueId, this.now()),
+    const now = this.now();
+    const [running, coverable] = await Promise.all([
+      this.contestRepo.findRunningShapesByLeague(leagueId, now),
       this.coverableSlots(template, contest.sportLeagueSeasonId),
     ]);
-    const candidates = offerings.filter((offering) => {
-      if (offering.sportLeagueSeasonId !== contest.sportLeagueSeasonId || offering.opening !== ContestOpening.OPEN) return false;
-      const { existingContestId } = offeringRunning(contests, offering);
-      return existingContestId === null || existingContestId === contestId;
-    });
+    const others = running.filter((each) => each.id !== contestId);
+    const slotsById = new Map(coverable.map((slot) => [slot.id, slot]));
     // Every start checked side by side, so each check's read is made once for all of them.
     const reads = batchedCoverageReads(this.coverageReads);
-    const checked = await Promise.all(candidates.map(async (offering) => {
+    const checked = await Promise.all(startSlotsOf(template.coverageMode, coverable, now).map(async (start) => {
+      const sportEventId = start.sportEventId;
+      if (sportEventId === null) return null;
       try {
-        await this.coverageChangeChecked({ contest, configuration, template, coverable }, [offering.sportEventId], offering.startingSlotId, reads);
-        return offering;
+        const { seasonSlotIds } = await this.coverageChangeChecked({ contest, configuration, template, coverable }, [sportEventId], start.id, reads);
+        if (contestsRunningOnSlots(others, { contestType: contest.contestType, templateId: template.id, seasonSlotIds }).samePreset !== null) return null;
+        const covered = seasonSlotIds.flatMap((id) => slotsById.get(id) ?? []);
+        return { sportEventId, startingSlotId: start.id, label: offeringLabel(covered), startsAt: startDateOf(covered), start };
       } catch (error) {
         if (!(error instanceof ContestManagementError)) throw error;
-        this.logger.debug({ contestId, sportEventId: offering.sportEventId, startingSlotId: offering.startingSlotId, code: error.code }, 'contest management list starts: a start the contest cannot move to');
+        this.logger.debug({ contestId, sportEventId, startingSlotId: start.id, code: error.code }, 'contest management list starts: a start the contest cannot move to');
         return null;
       }
     }));
-    const currentSlotId = contest.coveredSlots.at(0)?.seasonSlotId ?? null;
-    const starts = checked.flatMap((offering) => (offering === null ? [] : [{
-      sportEventId: offering.sportEventId,
-      startingSlotId: offering.startingSlotId,
-      label: offering.label,
-      startsAt: offering.startsAt,
-      isCurrent: offering.startingSlotId === currentSlotId,
-    }]));
+    const currentSlotId = contest.coveredSeasonSlotIds.at(0) ?? null;
+    const starts = checked.flatMap((each) => (each === null ? [] : [each]))
+      // In start order, then the starting slots' play order, as the offerings are.
+      .sort((left, right) => compareSlotStarts(left.startsAt, right.startsAt) || compareSeasonSlots(left.start, right.start))
+      .map(({ start: _start, ...each }) => ({ ...each, isCurrent: each.startingSlotId === currentSlotId }));
     this.logger.debug({ leagueId, contestId, templateId: template.id, startCount: starts.length }, 'contest management starts listed');
     return starts;
   }
@@ -1088,6 +1092,7 @@ export class ContestManagementService {
         slotKind: place.slotKind,
         weekNumber: place.weekNumber,
         key: place.key,
+        name: place.name,
       }];
     });
   }

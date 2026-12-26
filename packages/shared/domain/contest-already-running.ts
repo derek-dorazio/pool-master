@@ -17,6 +17,13 @@ import type { Contest } from './types';
 /** A contest with the preset it was made from: its configuration's template, written once. */
 export type ContestWithPreset = Contest & { templateId: string };
 
+/**
+ * What the one-contest-per-format rule (`contestsRunningOnSlots`) reads of a league's running
+ * contest (#3986): its id, type, preset, covered Season slots and Game, and nothing else
+ * (`ContestRepository.findRunningShapesByLeague`).
+ */
+export type RunningContestShape = Pick<ContestWithPreset, 'id' | 'contestType' | 'templateId' | 'coveredSeasonSlotIds' | 'squaresGame'>;
+
 /** The contest a league would make, or an offering it could make: its type, preset, slots and Game. */
 export interface ContestLikeTarget {
   contestType: ContestType;

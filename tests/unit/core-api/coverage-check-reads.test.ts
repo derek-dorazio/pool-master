@@ -37,6 +37,7 @@ function direct() {
   const caps = recordingMap((id) => id.length * 100);
   const polls = recordingMap((id) => id.length);
   const pools: SeasonPoolRequest[][] = [];
+  const structureReads: string[][] = [];
   const cutoffs: Array<[readonly ContestCreateSportEventState[], ContestCutoff]> = [];
   const reads: CoverageCheckReads = {
     events: {
@@ -52,6 +53,10 @@ function direct() {
       findKnockoutProblems: knockout.read,
       findBracketProblems: bracket.read,
       findActiveFieldPrices: prices.read,
+      findMatchStructures: async (ids) => {
+        structureReads.push([...ids]);
+        return { matches: [], slotTeams: new Map([[`slot-of-${ids.join('+')}`, []]]) };
+      },
     },
     tiers: {
       tierSizes: tierSizes.read,
@@ -63,7 +68,7 @@ function direct() {
     },
     polls: { findPollRankCounts: polls.read },
   };
-  return { reads, events, games, knockout, bracket, prices, tierSizes, caps, polls, pools, cutoffs };
+  return { reads, events, games, knockout, bracket, prices, tierSizes, caps, polls, pools, cutoffs, structureReads };
 }
 
 describe('batchedCoverageReads', () => {
@@ -92,6 +97,22 @@ describe('batchedCoverageReads', () => {
       expect(read.calls.map((call) => call.ids)).toEqual([['event-a', 'event-b', 'event-missing']]);
     }
     expect(recorded.events.ids).toHaveLength(1);
+  });
+
+  it('reads the events\' games as their shape once for the bracket, knockout and game-count checks of every start, handing each check what was read', async () => {
+    const recorded = direct();
+    const batched = batchedCoverageReads(recorded.reads);
+
+    await Promise.all([batched.events.findBracketProblems(['event-a']), batched.events.findBracketProblems(['event-b'])]);
+    await Promise.all([batched.events.findKnockoutProblems(['event-a']), batched.events.countEventGames(['event-b'])]);
+    // An event no check asked about yet is read on its own, joined to what was read before.
+    const both = await batched.events.findMatchStructures(['event-a', 'event-c']);
+
+    expect(recorded.structureReads).toEqual([['event-a', 'event-b'], ['event-c']]);
+    expect([...both.slotTeams.keys()]).toEqual(['slot-of-event-a+event-b', 'slot-of-event-c']);
+    for (const read of [recorded.bracket, recorded.knockout, recorded.games]) {
+      expect(read.calls.every((call) => call.options !== undefined)).toBe(true);
+    }
   });
 
   it('reads tiers and caps once for asks under equal options, and apart for asks under other options', async () => {

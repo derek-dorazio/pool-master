@@ -22,7 +22,7 @@ import type {
   ReminderCheck,
   SeasonSlotOfSeason,
 } from '@poolmaster/shared/db';
-import { type LeagueStatus, contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestWithPreset, compareInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SeasonSlotStatus, type SlotKind, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, SquadStatus, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
+import { type LeagueStatus, contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestWithPreset, type ContestWithCoverage, type RunningContestShape, compareInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SeasonSlotStatus, type SlotKind, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, SquadStatus, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
 import { neverOpeningDraft } from './never-opening-draft';
 import { slotLockedWhere, slotLockingWithinWhere } from './prisma-lock';
@@ -238,6 +238,37 @@ export class PrismaContestRepository implements ContestRepository {
     }));
   }
 
+  async findWithCoverageById(id: string): Promise<ContestWithCoverage | null> {
+    const row = await this.prisma.contest.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        leagueId: true,
+        name: true,
+        status: true,
+        contestType: true,
+        sportLeagueSeasonId: true,
+        championshipYear: true,
+        createdAt: true,
+        updatedAt: true,
+        seasonSlots: {
+          select: { sportLeagueSeasonCompetitionSlotId: true, seasonSlot: { select: { ...COVERED_SLOT_PLAY_ORDER_SELECT, sportLeagueCompetitionSlotId: true } } },
+          orderBy: COVERED_SLOT_ORDER,
+        },
+      },
+    });
+    if (row === null) return null;
+    const { seasonSlots, ...own } = row;
+    const covered = inPlayOrder(seasonSlots);
+    return {
+      ...own,
+      // The covered slots' events, each once, in the order the slots are played, as `findById` gives them.
+      sportEventIds: [...new Set(covered.flatMap(({ seasonSlot }) => (seasonSlot.eventSlot ? [seasonSlot.eventSlot.sportEventId] : [])))],
+      coveredSlotDefinitionIds: covered.map(({ seasonSlot }) => seasonSlot.sportLeagueCompetitionSlotId),
+      coveredSeasonSlotIds: covered.map((slot) => slot.sportLeagueSeasonCompetitionSlotId),
+    };
+  }
+
   async findById(id: string): Promise<Contest | null> {
     return memoizedRead(this.prisma, `${ReadMemoKey.contest}${id}`, async () => {
       const row = await this.prisma.contest.findUnique({
@@ -314,6 +345,31 @@ export class PrismaContestRepository implements ContestRepository {
       include: CONTEST_INCLUDE,
     });
     return rows.map(mapToContest);
+  }
+
+  async findRunningShapesByLeague(leagueId: string, now: Date): Promise<RunningContestShape[]> {
+    const rows = await this.prisma.contest.findMany({
+      where: currentOfLeagueWhere(leagueId, now),
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        contestType: true,
+        configuration: { select: { templateId: true } },
+        seasonSlots: { select: { sportLeagueSeasonCompetitionSlotId: true } },
+        squaresGame: { select: { sportEventRoundMatchGameId: true } },
+      },
+    });
+    return rows.map((row) => {
+      // A contest is written with its configuration, all or none (create): one without is a broken row.
+      if (row.configuration === null) throw new Error(`Contest ${row.id} has no configuration.`);
+      return {
+        id: row.id,
+        contestType: row.contestType,
+        templateId: row.configuration.templateId,
+        coveredSeasonSlotIds: row.seasonSlots.map((slot) => slot.sportLeagueSeasonCompetitionSlotId),
+        squaresGame: row.squaresGame ? { sportEventRoundMatchGameId: row.squaresGame.sportEventRoundMatchGameId } : undefined,
+      };
+    });
   }
 
   async findCurrentWithPresetByLeague(leagueId: string, now: Date): Promise<ContestWithPreset[]> {

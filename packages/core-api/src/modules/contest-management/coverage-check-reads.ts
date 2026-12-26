@@ -6,13 +6,13 @@
  * answers each read for all of them at once (`BatchedRead`), so the list costs the same statements
  * for 2 starts as for 20.
  */
-import type { PollRankReader } from '@poolmaster/shared/db';
+import type { EventMatchStructures, PollRankReader } from '@poolmaster/shared/db';
 import { BatchedRead, batchedByIds } from '../../core/batched-read';
 import type { SeasonPoolRequest, SportEventTierService } from '../events/sport-event-tier-service';
 import type { ContestCreateSportEventReader } from './service';
 
 export interface CoverageCheckReads {
-  events: Pick<ContestCreateSportEventReader, 'findByIds' | 'findCutoffTimings' | 'countEventGames' | 'findKnockoutProblems' | 'findBracketProblems' | 'findActiveFieldPrices'>;
+  events: Pick<ContestCreateSportEventReader, 'findByIds' | 'findCutoffTimings' | 'countEventGames' | 'findKnockoutProblems' | 'findBracketProblems' | 'findActiveFieldPrices' | 'findMatchStructures'>;
   tiers: Pick<SportEventTierService, 'tierSizes' | 'salaryCaps' | 'seasonPoolValues'>;
   polls: Pick<PollRankReader, 'findPollRankCounts'>;
 }
@@ -43,6 +43,29 @@ function batchedMap<Value, Options>(read: (ids: readonly string[], options: Opti
 }
 
 /**
+ * The events' games as their shape, read once for each event however many checks ask (#3960): an
+ * ask for events not read yet joins the read of its turn, and each event's answer is kept for
+ * the rest of the list, so the bracket, knockout and game-count checks share one read. An answer
+ * may hold more events than were asked, as the checks allow.
+ */
+function onceReadStructures(read: (ids: readonly string[]) => Promise<EventMatchStructures>) {
+  const batch = new BatchedRead<string, EventMatchStructures>(async (asks) => {
+    const answer = await read([...new Set(asks)]);
+    return asks.map(() => answer);
+  });
+  const byEvent = new Map<string, Promise<EventMatchStructures>>();
+  return async (ids: readonly string[]): Promise<EventMatchStructures> => {
+    for (const id of ids) if (!byEvent.has(id)) byEvent.set(id, batch.load(id));
+    const answers = await Promise.all([...new Set(ids.map((id) => byEvent.get(id) as Promise<EventMatchStructures>))]);
+    if (answers.length === 1 && answers[0] !== undefined) return answers[0];
+    return {
+      matches: answers.flatMap((answer) => answer.matches),
+      slotTeams: new Map(answers.flatMap((answer) => [...answer.slotTeams])),
+    };
+  };
+}
+
+/**
  * The reads, each asked side by side answered from one read (#3960). Build one per list and let it
  * go with it. A cutoff at a covered slot reads nothing (the slots' locks are already read), so the
  * window check is passed through as it is; a coverage change never has a cutoff at one game, since
@@ -50,9 +73,10 @@ function batchedMap<Value, Options>(read: (ids: readonly string[], options: Opti
  */
 export function batchedCoverageReads(direct: CoverageCheckReads): CoverageCheckReads {
   const eventsById = batchedByIds((ids) => direct.events.findByIds(ids), (event) => event.id);
-  const gameCounts = batchedMap((ids: readonly string[]) => direct.events.countEventGames(ids));
-  const knockoutProblems = batchedMap((ids: readonly string[]) => direct.events.findKnockoutProblems(ids));
-  const bracketProblems = batchedMap((ids: readonly string[]) => direct.events.findBracketProblems(ids));
+  const structures = onceReadStructures((ids) => direct.events.findMatchStructures(ids));
+  const gameCounts = batchedMap(async (ids: readonly string[]) => direct.events.countEventGames(ids, await structures(ids)));
+  const knockoutProblems = batchedMap(async (ids: readonly string[]) => direct.events.findKnockoutProblems(ids, await structures(ids)));
+  const bracketProblems = batchedMap(async (ids: readonly string[]) => direct.events.findBracketProblems(ids, await structures(ids)));
   const prices = batchedMap((ids: readonly string[]) => direct.events.findActiveFieldPrices(ids));
   const tierSizes = batchedMap((ids: readonly string[], choice: Parameters<SportEventTierService['tierSizes']>[1]) => direct.tiers.tierSizes(ids, choice));
   const salaryCaps = batchedMap((ids: readonly string[], choice: Parameters<SportEventTierService['salaryCaps']>[1]) => direct.tiers.salaryCaps(ids, choice));
@@ -73,6 +97,7 @@ export function batchedCoverageReads(direct: CoverageCheckReads): CoverageCheckR
       findKnockoutProblems: (ids) => knockoutProblems(ids, undefined),
       findBracketProblems: (ids) => bracketProblems(ids, undefined),
       findActiveFieldPrices: (ids) => prices(ids, undefined),
+      findMatchStructures: (ids) => structures(ids),
     },
     tiers: {
       tierSizes: (ids, choice) => tierSizes(ids, choice),
