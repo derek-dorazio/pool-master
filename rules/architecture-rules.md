@@ -994,8 +994,8 @@ picked the read that was nearest, nothing on the read said what it was for, and 
      never uses. It has to call one that stops at the lowest level the caller reads. Example:
      `SportEventRoundMatchRepository.findBySportEvent`, which loads each match with its sides, Games, side results and
      period scores, to read a kickoff or count the games; or an event read with its rounds,
-     games and scores to show the event's name and start date, where
-     `SportEventRepository.findById` returns only the event.
+     games and scores to show the event's name and start date, where a read that stops at the
+     event is the right one.
 
   Unused columns on a row the caller does need are fine.
 - **The catch-all goes.** A multi-purpose function, read or route that named ones replace is
