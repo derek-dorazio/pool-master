@@ -8,7 +8,7 @@
 
 import type { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import type { FieldGameRepository, FieldGameWrite, FieldResultsApply, FieldResultsWritten, FieldRound, FieldRoundGame, FieldSideResult, FieldSideResultWritten, FieldStanding } from '@poolmaster/shared/db';
+import type { FieldGameRepository, FieldGameSideKey, FieldGameWrite, FieldResultsApply, FieldResultsWritten, FieldRound, FieldRoundGame, FieldSideResult, FieldSideResultWritten, FieldStanding } from '@poolmaster/shared/db';
 import { HomeAway, MatchStatus, isMatchDecided, matchStatusMoveFrom, matchStatusMoveTo, atMostOne, isRoundCalledOff, isTestEvent, MatchFormat, firstAndLastBy } from '@poolmaster/shared/domain';
 import { createGames, createMatches, createMissingSideResults, updateSideResult, moveGamesWhere, moveGameStatus, moveMatchesWhere, moveMatchStatus } from './match-status';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
@@ -30,6 +30,19 @@ interface FieldMatch {
   sides: Array<{ id: string; sideNumber: number; sportEventParticipantId: string | null }>;
 }
 
+/** A round's FIELD Game with its round's number and Season slot. */
+const ROUND_GAME_SELECT = {
+  id: true,
+  sportEventId: true,
+  status: true,
+  match: { select: { sportEventRound: { select: { roundNumber: true, eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } } } } } },
+} as const satisfies Prisma.SportEventRoundMatchGameSelect;
+
+function toFieldRoundGame({ id, sportEventId, status, match }: Prisma.SportEventRoundMatchGameGetPayload<{ select: typeof ROUND_GAME_SELECT }>): FieldRoundGame {
+  const { roundNumber, eventSlot } = match.sportEventRound;
+  return { sportEventId, roundNumber, gameId: id, status, seasonSlotId: eventSlot.sportLeagueSeasonCompetitionSlotId };
+}
+
 export class PrismaFieldGameRepository implements FieldGameRepository {
   constructor(private readonly prisma: RepositoryClient) {}
 
@@ -38,9 +51,9 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
     return memoizedRead(this.prisma, `${ReadMemoKey.sportEventFieldResults}${sportEventId}`, () => this.readResults(sportEventId));
   }
 
-  async findResultsOfGames(gameIds: readonly string[]): Promise<FieldSideResult[]> {
-    if (gameIds.length === 0) return [];
-    return this.readResultsWhere({ sportEventRoundMatchGameId: { in: [...gameIds] } });
+  async findSideResults(sides: readonly FieldGameSideKey[]): Promise<FieldSideResult[]> {
+    if (sides.length === 0) return [];
+    return this.readResultsWhere({ OR: sides.map(({ gameId, sideNumber }) => ({ sportEventRoundMatchGameId: gameId, side: { sideNumber } })) });
   }
 
   private async readResults(sportEventId: string): Promise<FieldSideResult[]> {
@@ -114,10 +127,27 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
     const rows = await this.prisma.sportEventRoundMatchGame.findMany({
       relationLoadStrategy: 'join',
       where: { sportEventId: { in: [...sportEventIds] }, gameNumber: 1, match: FIELD_MATCH_WHERE },
-      select: { id: true, sportEventId: true, status: true, match: { select: { sportEventRound: { select: { roundNumber: true, eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } } } } } } },
+      select: ROUND_GAME_SELECT,
     });
-    return rows.map((row) => ({ sportEventId: row.sportEventId, roundNumber: row.match.sportEventRound.roundNumber, gameId: row.id, status: row.status, seasonSlotId: row.match.sportEventRound.eventSlot.sportLeagueSeasonCompetitionSlotId }))
-      .sort((left, right) => left.sportEventId.localeCompare(right.sportEventId) || left.roundNumber - right.roundNumber);
+    return rows.map(toFieldRoundGame).sort((left, right) => left.sportEventId.localeCompare(right.sportEventId) || left.roundNumber - right.roundNumber);
+  }
+
+  async findRoundGame(sportEventId: string, roundNumber: number): Promise<FieldRoundGame | null> {
+    const row = await this.prisma.sportEventRoundMatchGame.findFirst({
+      relationLoadStrategy: 'join',
+      where: { sportEventId, gameNumber: 1, match: { ...FIELD_MATCH_WHERE, sportEventRound: { roundNumber } } },
+      select: ROUND_GAME_SELECT,
+    });
+    return row === null ? null : toFieldRoundGame(row);
+  }
+
+  async findRoundGameById(sportEventId: string, gameId: string): Promise<FieldRoundGame | null> {
+    const row = await this.prisma.sportEventRoundMatchGame.findUnique({
+      relationLoadStrategy: 'join',
+      where: { id: gameId, sportEventId, gameNumber: 1, match: FIELD_MATCH_WHERE },
+      select: ROUND_GAME_SELECT,
+    });
+    return row === null ? null : toFieldRoundGame(row);
   }
 
   async findStandings(sportEventId: string): Promise<FieldStanding[]> {

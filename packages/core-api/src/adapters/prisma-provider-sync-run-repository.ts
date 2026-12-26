@@ -10,7 +10,7 @@ import type {
   ProviderSyncRunRepository,
   ProviderSyncRunMoveWrite,
 } from '@poolmaster/shared/db';
-import { ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, SYNC_RUN_FAIL, type BackgroundJobRequest, type ProviderCode, type ProviderSyncRun, type ProviderSyncRunCounts, type ProviderSyncRunOutcome, type ProviderSyncRunWithDetails } from '@poolmaster/shared/domain';
+import { ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, SYNC_RUN_FAIL, type BackgroundJobRequest, type ProviderCode, type ProviderSyncKind, type ProviderSyncRun, type ProviderSyncRunCounts, type ProviderSyncRunOutcome, type ProviderSyncRunWithDetails } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { SPORT_LEAGUE_SPORT_SELECT, type SportLeagueSportRow } from './sport-of';
 import { toJsonValue } from './prisma-json-value';
@@ -76,6 +76,26 @@ export class PrismaProviderSyncRunRepository implements ProviderSyncRunRepositor
     if (backgroundJobIds.length === 0) return [];
     const rows = await this.prisma.providerSyncRun.findMany({
       where: { backgroundJobId: { in: [...backgroundJobIds] } },
+      omit: { detailsJson: true },
+      include: RUN_RELATIONS,
+      orderBy: { createdAt: 'asc' },
+    });
+    return rows.map(toProviderSyncRun);
+  }
+
+  async findSubmittedOfJob(backgroundJobId: string, kind: ProviderSyncKind): Promise<ProviderSyncRun | null> {
+    const row = await this.prisma.providerSyncRun.findFirst({
+      where: { backgroundJobId, kind, status: ProviderSyncRunStatus.SUBMITTED },
+      omit: { detailsJson: true },
+      include: RUN_RELATIONS,
+      orderBy: { createdAt: 'asc' },
+    });
+    return row === null ? null : toProviderSyncRun(row);
+  }
+
+  async findInProgressOfJob(backgroundJobId: string): Promise<ProviderSyncRun[]> {
+    const rows = await this.prisma.providerSyncRun.findMany({
+      where: { backgroundJobId, status: ProviderSyncRunStatus.IN_PROGRESS },
       omit: { detailsJson: true },
       include: RUN_RELATIONS,
       orderBy: { createdAt: 'asc' },

@@ -649,9 +649,9 @@ describe('StrokePlayResultService — provider sync', () => {
 
     it('fails the call-off, rather than answering no Game, when its write leaves the round with none', async () => {
       const { service, event, fieldGames } = await callOffSetup();
-      const read = fieldGames.findRoundGames.bind(fieldGames);
+      const read = fieldGames.findRoundGame.bind(fieldGames);
       // Read before the write as the store holds it; after it, as a store that lost the round's Game.
-      jest.spyOn(fieldGames, 'findRoundGames').mockImplementationOnce(read).mockResolvedValueOnce([]);
+      jest.spyOn(fieldGames, 'findRoundGame').mockImplementationOnce(read).mockResolvedValueOnce(null);
 
       await expect(service.callOffRound(event.id, 4, ROOT_ADMIN, AT)).rejects.toThrow(/has no FIELD Game after its call-off wrote one/);
     });

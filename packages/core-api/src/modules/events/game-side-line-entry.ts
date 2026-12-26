@@ -28,7 +28,7 @@ export interface GameSideLineEntryDeps {
   results: Pick<MatchResultService, 'saveSideLine'>;
   /** The bracket as it stands before the entry: what the side's values were. */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
-  games: Pick<SportEventRoundMatchGameRepository, 'findSideResultIds'>;
+  games: Pick<SportEventRoundMatchGameRepository, 'findSideResultId'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverride'>;
   entries: Pick<AdminOverrideEntries, 'record' | 'lockFor'>;
   /** What the entry's change does to a settled slot: refused in a closed year, else the Re-settle it is followed by. */
@@ -62,7 +62,7 @@ export class GameSideLineEntry {
     const game = match?.games.find((each) => each.id === gameId);
     if (match === undefined || game === undefined) throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
     // A side with no result row yet holds no value and no override: the line's write makes the row.
-    const sideResultBefore = (await this.deps.games.findSideResultIds(gameId)).find((each) => each.sideNumber === sideNumber)?.id ?? null;
+    const sideResultBefore = await this.deps.games.findSideResultId(gameId, sideNumber);
     const standingOf = (fact: AdminOverrideFact) => (sideResultBefore === null ? Promise.resolve(null) : this.deps.overrides.standingOverride({ fact, subjectId: sideResultBefore }));
     // One read per value the line sends, two at most: one side of one Game, never a batch.
     const decided: DecidedValue[] = [];
@@ -81,9 +81,9 @@ export class GameSideLineEntry {
     const prepared = await this.deps.consequences.beforeWrite(changes);
 
     const matches = await this.deps.results.saveSideLine(sportEventId, gameId, sideNumber, line, source);
-    const sideResult = sideResultBefore ?? (await this.deps.games.findSideResultIds(gameId)).find((each) => each.sideNumber === sideNumber)?.id;
+    const sideResult = sideResultBefore ?? await this.deps.games.findSideResultId(gameId, sideNumber);
     // The line's write refused a side the Game does not have and made the side's result row, so a side without one is a broken write, not a request to refuse.
-    if (sideResult === undefined) throw new Error(`Game ${gameId} has no result row for side ${String(sideNumber)} after its line was saved.`);
+    if (sideResult === null) throw new Error(`Game ${gameId} has no result row for side ${String(sideNumber)} after its line was saved.`);
     const at = this.deps.now();
     for (const { fact, decision } of decided) {
       // One side's two values at most, each its own override row.

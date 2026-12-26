@@ -148,10 +148,13 @@ describe('ContestNotices', () => {
       sportEvents: world.sportEventRepo(),
       finalStandings: { configurations: world.configurationRepo(), standings: world.standingRepo(), entries: world.entryRepo() },
       matches: { findBySportEvent: async () => [] },
-      slots: { findBySportEvents: async ([sportEventId = '']) => [...tiebreakerGames].map(([seasonSlotId, tiebreakerGameId]) => ({
+      slots: { findSlot: async (sportEventId, seasonSlotId) => {
+        const tiebreakerGameId = tiebreakerGames.get(seasonSlotId);
+        return tiebreakerGameId === undefined ? null : {
         sportEventId, sportEventSlotId: `event-${seasonSlotId}`, seasonSlotId, sportLeagueId: 'sport-league-1', pollStatus: SlotPollStatus.NOT_POLLED, tiebreakerGameId, chosen: null, locksAt: null,
         games: [{ id: tiebreakerGameId, scheduledDate: gameStarts.get(tiebreakerGameId) ?? null, roundNumber: 1, status: MatchStatus.SCHEDULED, moved: false, sportEventRoundMatchId: 'match-1', gameNumber: 1, ranked: false }],
-      })) },
+        };
+      } },
       messages: outbox,
       readEmailConfig: () => ({ rescheduleNoticeGapHours: 24 }),
       notices: notices(),

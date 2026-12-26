@@ -125,7 +125,7 @@ export interface LiveStandingsDeps extends LeagueMemberDeps {
   /** A bracket's games, for when a round finished and when the next one starts. */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   /** An event's rounds, for the round a round's standings email is about (#2418). */
-  rounds: Pick<SportEventRoundRepository, 'findBySportEvent'>;
+  rounds: Pick<SportEventRoundRepository, 'findByNumber'>;
   /** The event's sport league: named on the email, and a bracket's round names in its words. */
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   positions: StandingsEmailPositionRepository;
@@ -453,9 +453,8 @@ export class LiveStandings {
    * round is one of the event's Round rows, so a missing one is a broken event, failed for its contest.
    */
   private async roundIdOf(sportEventId: string, roundNumber: number): Promise<string> {
-    const rounds = await this.deps.rounds.findBySportEvent(sportEventId);
-    const round = rounds.find((row) => row.roundNumber === roundNumber);
-    if (round === undefined) throw new Error(`Event ${sportEventId} has no round ${String(roundNumber)} to report standings after`);
+    const round = await this.deps.rounds.findByNumber(sportEventId, roundNumber);
+    if (round === null) throw new Error(`Event ${sportEventId} has no round ${String(roundNumber)} to report standings after`);
     return round.id;
   }
 

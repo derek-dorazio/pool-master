@@ -39,6 +39,7 @@ function slotStore(slots: SlotStatusState[]) {
   const noEventPlays = new Map<string, SeasonSlotStatusState>();
   const repo: SlotStatusRepository = {
     findBySportEvents: async (sportEventIds) => slots.filter((slot) => sportEventIds.includes(slot.sportEventId)).map((slot) => ({ ...slot, matchStatuses: [...slot.matchStatuses] })),
+    findSlots: async (asked) => slots.filter((slot) => asked.some((each) => each.sportEventId === slot.sportEventId && each.seasonSlotId === slot.seasonSlotId)).map((slot) => ({ ...slot, matchStatuses: [...slot.matchStatuses] })),
     findSeasonSlot: async (seasonSlotId) => {
       const slot = slots.find((each) => each.seasonSlotId === seasonSlotId);
       if (slot !== undefined) return { seasonSlotId, sportLeagueId: slot.sportLeagueId, sportLeagueSeasonId: slot.sportLeagueSeasonId, seasonCompetitionId: slot.seasonCompetitionId, status: slot.status, isTestData: slot.isTestData, sportEventId: slot.sportEventId, seasonScheduleState: null };

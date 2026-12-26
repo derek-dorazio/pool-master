@@ -51,12 +51,28 @@ export interface SlotStatusSetBy {
  */
 export type SeasonSlotStatusMoveWrite = SeasonSlotStatusMove & { movedAt: Date; setBy?: SlotStatusSetBy; startsNow?: Date };
 
+/** One slot of one event, named by its Season slot. */
+export interface EventSlotKey {
+  sportEventId: string;
+  seasonSlotId: string;
+}
+
 export interface SlotStatusRepository {
   /**
    * Every slot of the events with its Matches' statuses, each naming its event, in one read however
-   * many events; empty for events that cover no slot, and for no events.
+   * many events; empty for events that cover no slot, and for no events. For a caller that weighs
+   * the events' slots together, as an event's own status is.
+   * Don't use for: slots the caller can name (`findSlots`).
    */
   findBySportEvents(sportEventIds: readonly string[]): Promise<SlotStatusState[]>;
+  /**
+   * These slots of these events with their Matches' statuses, in one read however many: what a
+   * settle job, a Re-settle and a change to settled results read of the slots they name. A slot
+   * its event does not cover is left out; none for no slots.
+   * Don't use for: every slot of an event (`findBySportEvents`), or a slot no event plays
+   * (`findSeasonSlot`).
+   */
+  findSlots(slots: readonly EventSlotKey[]): Promise<SlotStatusState[]>;
   /**
    * One Season slot by its own id (#2644), as a root admin's move from its Season and the settle job
    * of a slot no event plays read it: its league, Season, status, whether it is a test slot, and the

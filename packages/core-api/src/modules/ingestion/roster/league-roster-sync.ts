@@ -68,7 +68,7 @@ const PERMANENT_SOURCE_ERRORS = new Set(['PROVIDER_NOT_FOUND', 'SPORT_LEAGUE_NOT
 
 export interface LeagueRosterSyncOptions {
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
-  seasons: Pick<SportLeagueSeasonRepository, 'findForSync'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'findSeasonForSync'>;
   rosterSource: Pick<ProviderSeasonScheduleReader, 'listSeasonRoster'>;
   rosters: SportLeagueRosterRepository;
   /** The listed players' own facts, read under their rows' lock with their standing overrides (#3285). */
@@ -123,8 +123,9 @@ export class LeagueRosterSync {
     if (!sportLeague) throw new PermanentBackgroundJobError(`Sport league ${payload.sportLeagueId} no longer exists`);
     const selected = syncProviderOf(sportLeague, ProviderSyncKind.ROSTER);
     if (selected === null) throw new PermanentBackgroundJobError(`No provider syncs ${sportLeague.name} any more`);
-    const seasons = await this.options.seasons.findForSync(sportLeague.id, selected.id);
-    const current = seasons.find((season) => season.id === sportLeague.currentSeasonId);
+    const current = sportLeague.currentSeasonId === null
+      ? null
+      : await this.options.seasons.findSeasonForSync({ sportLeagueId: sportLeague.id, sportLeagueSeasonId: sportLeague.currentSeasonId }, selected.id);
 
     const marked = await this.options.runMarks.start({
       providerCode: selected.providerCode,
@@ -143,7 +144,7 @@ export class LeagueRosterSync {
     };
 
     // Nothing works out a Season from the clock: with no current Season the provider has an id for, nothing is read.
-    if (current === undefined || current.providerSeasonId === null) {
+    if (current === null || current.providerSeasonId === null) {
       return async () => {
         await this.complete(run, startedAt, ProviderSyncRunOutcomeCode.NOTHING_MAPPED, { counts: emptyCounts(), writeDiagnostics: emptySyncWriteDiagnostics() });
         return { changedCount: 0, result: { syncRunId: run.id, ...emptyCounts() } };

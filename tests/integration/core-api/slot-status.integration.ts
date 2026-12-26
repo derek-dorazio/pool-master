@@ -30,6 +30,7 @@ import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-wo
 import { SportEventResponseSchema, type ReleaseEventResponse, type SetSlotStatusResponse, type SlotStatusMovesResponse } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { contestOnEvents } from '../../support/contest-rows';
+import { expectSameStatementCount } from '../query-scaling';
 import { recordStatements, statementCounts } from '../statement-log';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { cancelMatches, createMatchRow, decideMatches, readMatchRow, rowSideTeam } from '../../support/match-rows';
@@ -332,6 +333,39 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     ]));
     expect(statementCounts(both.statements)).toEqual(statementCounts(single.statements));
     await expect(slots.findBySportEvents([])).resolves.toEqual([]);
+  });
+
+  it('PrismaSlotStatusRepository.findSlots answers the slots named with their Matches\' statuses, leaving out an event\'s slot not named and a slot named under an event that does not play it, and none for no slots', async () => {
+    const [one, two, unnamed] = [await week(2), await week(1), await week(1)];
+    const slots = new PrismaSlotStatusRepository(getAppPrisma());
+
+    const found = await slots.findSlots([
+      { sportEventId: one.event.id, seasonSlotId: one.seasonSlotId },
+      { sportEventId: two.event.id, seasonSlotId: two.seasonSlotId },
+      { sportEventId: one.event.id, seasonSlotId: unnamed.seasonSlotId },
+    ]);
+
+    expect(found).toHaveLength(2);
+    expect(found).toEqual(expect.arrayContaining([
+      expect.objectContaining({ sportEventId: one.event.id, seasonSlotId: one.seasonSlotId, status: SeasonSlotStatus.SCHEDULED, matchStatuses: [MatchStatus.SCHEDULED, MatchStatus.SCHEDULED] }),
+      expect.objectContaining({ sportEventId: two.event.id, seasonSlotId: two.seasonSlotId, status: SeasonSlotStatus.SCHEDULED, matchStatuses: [MatchStatus.SCHEDULED] }),
+    ]));
+    await expect(slots.findSlots([])).resolves.toEqual([]);
+  });
+
+  it('PrismaSlotStatusRepository.findSlots sends the same statements for 2 slots as for 20', async () => {
+    await expectSameStatementCount({
+      seed: async (events) => {
+        const named = [];
+        for (let index = 0; index < events; index += 1) {
+          const { event, seasonSlotId } = await week(1);
+          named.push({ sportEventId: event.id, seasonSlotId });
+        }
+        return named;
+      },
+      call: (named) => new PrismaSlotStatusRepository(getAppPrisma()).findSlots(named),
+      rowsShown: (found) => found.length,
+    });
   });
 
   it('derives an event whose every game is decided in the same statements for 2 games as for 20: its slot, the event and its competition each move once (#3111)', async () => {

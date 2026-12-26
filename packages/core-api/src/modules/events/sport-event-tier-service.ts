@@ -980,10 +980,9 @@ export class SportEventTierService {
       await this.fieldVersions.record([slot.sportEventId]);
       return;
     }
-    const [tiers, valuations] = await Promise.all([this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD), this.deps.valuations.findBySlot(slot.id, TierSetKind.FIELD)]);
-    const tier = tiers.find((each) => each.tierKey === value);
+    const [tier] = await this.deps.tiers.findByKeys(slot.id, TierSetKind.FIELD, [String(value)]);
     if (tier === undefined) throw new SportEventError(`Tier ${String(value)} is not one of the slot's tiers.`, 'UNKNOWN_TIER_KEY', 422);
-    const last = Math.max(0, ...valuations.filter((each) => each.sportEventSlotTierId === tier.id && each.sportEventParticipantId !== where.sportEventParticipantId).map((each) => each.tierOrderIndex ?? 0));
+    const last = (await this.deps.valuations.findLastPlaces([tier.id], [where.sportEventParticipantId])).get(tier.id) ?? 0;
     await this.deps.valuations.assignTiers(slot, [{ sportEventParticipantId: where.sportEventParticipantId, sportEventSlotTierId: tier.id, tierOrderIndex: last + 1 }]);
     await this.fieldVersions.record([slot.sportEventId]);
   }

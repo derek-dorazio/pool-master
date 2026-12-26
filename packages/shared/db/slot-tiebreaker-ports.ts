@@ -69,8 +69,15 @@ export interface SlotTiebreakerRepository {
   /**
    * Every slot of the events with its Games, by event slot id; none for an event that covers no
    * slot. A fixed number of statements however many events (#3117).
+   * Don't use for: one slot the caller can name (`findSlot`).
    */
   findBySportEvents(sportEventIds: readonly string[]): Promise<SlotTiebreakerState[]>;
+  /**
+   * One slot of the event with its Games: what a root admin's choice of its tiebreaker game is
+   * decided on, and what an email about that game tells. Null when the event does not cover it.
+   * Don't use for: every slot of an event (`findBySportEvents`).
+   */
+  findSlot(sportEventId: string, seasonSlotId: string): Promise<SlotTiebreakerState | null>;
   /**
    * Writes each slot's tiebreaker game, a rule's write only while its slot still holds what the
    * rule read, and answers the writes made. `followUps` is given those writes and answers their

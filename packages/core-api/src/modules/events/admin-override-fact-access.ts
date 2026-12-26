@@ -45,7 +45,7 @@ export interface AdminOverrideFactReadDeps extends Pick<SettledSlotCorrectionsDe
   /** A field row's facts are read from its row, many in one read. */
   fieldRows: Pick<SportEventParticipantRepository, 'findByIds'>;
   /** A golfer's round is read from its side result in the round's FIELD Game, and a field row's place from its standing, many in one read. */
-  fieldGames: Pick<FieldGameRepository, 'findResultsOfGames' | 'findStandingsOfRows' | 'findRoundGames'>;
+  fieldGames: Pick<FieldGameRepository, 'findSideResults' | 'findStandingsOfRows' | 'findRoundGames'>;
   /** A Season's own facts (whether its schedule is complete, #2644) are read from its row, many in one read. */
   seasons: Pick<SportLeagueSeasonRepository, 'findScheduleStates' | 'findSlotStartTargets'>;
   /** A participant's own facts (its name, nationality and status, #3285) are read from its row, many in one read. */
@@ -55,7 +55,7 @@ export interface AdminOverrideFactReadDeps extends Pick<SettledSlotCorrectionsDe
   /** An event's own facts (its name, venue and location, #3285, #3710) are read from its row, many in one read. */
   events: Pick<SportEventRepository, 'findByIds'>;
   /** A player's box score stats (#3284) are read from their Games' stat rows, many Games in one read. */
-  boxScores: Pick<GamePlayerStatRepository, 'findGameStats'>;
+  boxScores: Pick<GamePlayerStatRepository, 'findStats'>;
   /** A week's poll (#3898) is read from its rank rows, and the weeks whose ranked contests have locked or been entered, many weeks in one read each. */
   polls: Pick<PollRankReader, 'findWeekPolls' | 'findRankedWeeksPastRemoval'>;
   /** The clock a ranked contest's lock is judged by: a week's poll fill is removed only before it. */
@@ -209,10 +209,10 @@ async function settledSlotOfRound(deps: AdminOverrideFactReadDeps, sportEventId:
 /** An override of one stat of a player's box score (#3284). */
 type StatWhere = AdminOverrideWhere<typeof AdminOverrideFact.GAME_PLAYER_STAT>;
 
-/** Each stat override's value: its Games' stated stats in one read; null where the player's stat is not stated (a fill removed, or not yet written). */
+/** Each stat override's value: the stats named, in one read; null where the player's stat is not stated (a fill removed, or not yet written). */
 async function statValuesOf(deps: Pick<AdminOverrideFactReadDeps, 'boxScores'>, overrides: readonly StatWhere[]): Promise<Map<string, number | null>> {
   if (overrides.length === 0) return new Map();
-  const rows = await deps.boxScores.findGameStats([...new Set(overrides.map(({ where }) => where.gameId))]);
+  const rows = await deps.boxScores.findStats(overrides.map(({ where: { gameId, participantId, stat } }) => ({ sportEventRoundMatchGameId: gameId, participantId, stat })));
   return new Map(overrides.map(({ id, where }) => [id, rows.find((row) => row.sportEventRoundMatchGameId === where.gameId && row.participantId === where.participantId && row.stat === where.stat)?.value ?? null] as const));
 }
 
@@ -344,10 +344,10 @@ async function overriddenPlacesOf(deps: Pick<AdminOverrideFactReadDeps, 'fieldGa
 /** An override of a competitor's side in a FIELD Game: a golfer's round, or a runner's race result (#3284). */
 type RoundWhere = AdminOverrideWhere<typeof AdminOverrideFact.STROKE_PLAY_ROUND | typeof AdminOverrideFact.RACE_RESULT>;
 
-/** Each override's round: the side results of their FIELD Games in one read. A round's override goes only with its side result, so a miss is a broken read. */
+/** Each override's round: their side results in one read. A round's override goes only with its side result, so a miss is a broken read. */
 async function overriddenRoundResultsOf(deps: Pick<AdminOverrideFactReadDeps, 'fieldGames'>, overrides: readonly RoundWhere[]): Promise<{ id: string; result: FieldSideResult }[]> {
   if (overrides.length === 0) return [];
-  const results = await deps.fieldGames.findResultsOfGames([...new Set(overrides.map(({ where }) => where.gameId))]);
+  const results = await deps.fieldGames.findSideResults(overrides.map(({ where: { gameId, sideNumber } }) => ({ gameId, sideNumber })));
   return overrides.map(({ id, where }) => {
     const result = results.find((each) => each.gameId === where.gameId && each.sideNumber === where.sideNumber);
     if (result === undefined) throw new Error(`Override ${id} names side ${String(where.sideNumber)} of FIELD Game ${where.gameId}, which has no result.`);

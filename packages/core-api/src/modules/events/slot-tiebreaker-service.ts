@@ -169,9 +169,8 @@ export class SlotTiebreakerService {
     // The event's row first, as `refresh` takes it (#3555).
     await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
     const now = this.now();
-    const slots = await this.deps.slots.findBySportEvents([sportEventId]);
-    const slot = slots.find((each) => each.seasonSlotId === seasonSlotId);
-    if (slot === undefined) {
+    const slot = await this.deps.slots.findSlot(sportEventId, seasonSlotId);
+    if (slot === null) {
       throw new SportEventError(`Sport event ${sportEventId} covers no Season slot ${seasonSlotId}.`, 'SEASON_SLOT_NOT_FOUND', 404);
     }
     const game = slot.games.find((each) => each.id === gameId);

@@ -110,7 +110,7 @@ export class ProviderSyncRunLedger {
   async startRunOfJob(start: JobRunStart, job: { jobId: string; startedAt?: Date }, progress: ProviderSyncRunOutcome = NO_OUTCOME): Promise<StartedRun> {
     const startedAt = job.startedAt ?? this.now();
     const deferred = await this.submittedRunOfJob(job.jobId, start.kind);
-    if (deferred !== undefined) {
+    if (deferred !== null) {
       if (!await this.moveRun(deferred, { move: SYNC_RUN_START, startedAt, completedAt: null, ...progress })) throw new SyncRunAlreadyMovedError(deferred.id);
       return { run: { ...deferred, status: ProviderSyncRunStatus.IN_PROGRESS, startedAt }, startedAt };
     }
@@ -127,8 +127,8 @@ export class ProviderSyncRunLedger {
   }
 
   /** The job's SUBMITTED run of the kind, if any: one a deferred try left for the next (#2617). */
-  async submittedRunOfJob(jobId: string, kind: ProviderSyncKind): Promise<ProviderSyncRun | undefined> {
-    return (await this.syncRuns.findByBackgroundJobIds([jobId])).find((run) => run.status === ProviderSyncRunStatus.SUBMITTED && run.kind === kind);
+  async submittedRunOfJob(jobId: string, kind: ProviderSyncKind): Promise<ProviderSyncRun | null> {
+    return this.syncRuns.findSubmittedOfJob(jobId, kind);
   }
 
   /** A run's counts while it is still in progress. */
@@ -350,8 +350,7 @@ export class ProviderSyncRunLedger {
    * A SUBMITTED run is left: the retry runs it. Answers how many runs it failed.
    */
   async failInterruptedRunsOfJob(jobId: string): Promise<number> {
-    const runs = await this.syncRuns.findByBackgroundJobIds([jobId]);
-    return this.failInterruptedRuns(runs.filter((run) => run.status === ProviderSyncRunStatus.IN_PROGRESS));
+    return this.failInterruptedRuns(await this.syncRuns.findInProgressOfJob(jobId));
   }
 
   /**

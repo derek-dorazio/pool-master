@@ -20,8 +20,8 @@ import { ContestStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, Se
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 
 export interface SettledSlotCorrectionsDeps {
-  /** The event's Season slots and their status: one read per call. */
-  slots: Pick<SlotStatusRepository, 'findBySportEvents'>;
+  /** The changed Season slots and their status: one read per call. */
+  slots: Pick<SlotStatusRepository, 'findSlots'>;
   /** The COMPLETED squares contests on the changed Games: one read per call that names Games. */
   contests: Pick<ContestRepository, 'findSquaresOnGames'>;
   /** Where a change in a COMPLETED slot is raised for a root admin. */
@@ -59,7 +59,7 @@ export interface SettledSlotsAsked {
 /**
  * The slots each change leaves settled contests behind in, in the order of the changes, by the one
  * rule (`SettledSlotCorrections.settledOf`): many changes, across events, in two reads at most (the
- * changed Games' COMPLETED squares contests, and the events' slots), none when nothing is named.
+ * changed Games' COMPLETED squares contests, and the slots changed), none when nothing is named.
  * Its reads are the repositories', so it answers for readers built before the findings service:
  * the Findings page's offered actions (#3349).
  */
@@ -73,9 +73,10 @@ export async function settledSlotsOf(deps: Pick<SettledSlotCorrectionsDeps, 'slo
     changed: new Set(change.seasonSlotIds),
     squaresSlotIds: new Set(change.changedGames.filter((game) => settledGameIds.has(game.id)).map((game) => game.seasonSlotId)),
   }));
-  const reading = asked.filter(({ changed, squaresSlotIds }) => changed.size > 0 || squaresSlotIds.size > 0);
-  if (reading.length === 0) return changes.map(() => []);
-  const slots = await deps.slots.findBySportEvents([...new Set(reading.map((change) => change.sportEventId))]);
+  const named = asked.flatMap(({ sportEventId, changed, squaresSlotIds }) => [...new Set([...changed, ...squaresSlotIds])].map((seasonSlotId) => ({ sportEventId, seasonSlotId })));
+  if (named.length === 0) return changes.map(() => []);
+  // Each slot once, however many of the changes name it.
+  const slots = await deps.slots.findSlots([...new Map(named.map((slot) => [slot.seasonSlotId, slot])).values()]);
   return asked.map(({ sportEventId, changed, squaresSlotIds }) => slots.filter((slot) => slot.sportEventId === sportEventId
     && ((changed.has(slot.seasonSlotId) && slot.status === SeasonSlotStatus.COMPLETED) || squaresSlotIds.has(slot.seasonSlotId))));
 }
@@ -102,7 +103,7 @@ export class SettledSlotCorrections {
 
   /**
    * `raiseIfSettled` for many changes at once (#3800): a feed batch's finals, asked by one read of
-   * the changed Games' contests and one of the events' slots (`settledSlotsOf`), raised together,
+   * the changed Games' contests and one of the changed slots (`settledSlotsOf`), raised together,
    * each slot once. Reads nothing when nothing is named.
    */
   async raiseEachIfSettled(changes: readonly ResultChange[]): Promise<void> {

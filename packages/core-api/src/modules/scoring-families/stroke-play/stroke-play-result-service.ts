@@ -601,6 +601,7 @@ export class StrokePlayResultService {
       );
     }
     const round = read?.round.roundNumber === roundNumber ? read.round : await this.requireRound(sportEventId, roundNumber);
+    // The event's results, not this round alone: the write below totals the event from the same remembered read.
     const existing = (await this.deps.fieldGames.findResults(sportEventId))
       .find((result) => result.sportEventParticipantId === sportEventParticipantId && result.roundNumber === roundNumber);
     const before = existing ? roundValuesOf(existing) : null;
@@ -641,7 +642,7 @@ export class StrokePlayResultService {
    * (#3502). 404 EVENT_PARTICIPANT_NOT_FOUND for a side the Game does not have.
    */
   async correctRound(sportEventId: string, at: { gameId: string; sideNumber: number }, round: StrokePlayRound | null, source: FactSource, when: Date): Promise<void> {
-    const result = (await this.deps.fieldGames.findResultsOfGames([at.gameId])).find((each) => each.sideNumber === at.sideNumber);
+    const [result] = await this.deps.fieldGames.findSideResults([at]);
     if (result === undefined) {
       throw new StrokePlayResultError(`FIELD Game ${at.gameId} of sport event ${sportEventId} has no side ${String(at.sideNumber)}.`, 'EVENT_PARTICIPANT_NOT_FOUND', 404);
     }
@@ -672,8 +673,8 @@ export class StrokePlayResultService {
   async roundToCallOff(sportEventId: string, roundNumber: number): Promise<RoundCallOffPlan> {
     await this.requireGolfScoredEvent(sportEventId);
     await this.requireRound(sportEventId, roundNumber);
-    const game = (await this.deps.fieldGames.findRoundGames([sportEventId])).find((each) => each.roundNumber === roundNumber);
-    if (game === undefined) return { refusal: null, games: [{ gameId: null, status: MATCH_INITIAL_STATUS }] };
+    const game = await this.deps.fieldGames.findRoundGame(sportEventId, roundNumber);
+    if (game === null) return { refusal: null, games: [{ gameId: null, status: MATCH_INITIAL_STATUS }] };
     if (game.status !== MatchStatus.CANCELLED && !isMatchUnplayed(game.status)) {
       return { refusal: { code: 'MATCH_ALREADY_PLAYED', status: 409, message: `Round ${String(roundNumber)} is under way or finished: a round with strokes in it cannot be called off.` }, games: null };
     }
@@ -695,8 +696,8 @@ export class StrokePlayResultService {
       throw new StrokePlayResultError(plan.refusal.message, plan.refusal.code, plan.refusal.status);
     }
     await this.writeRoundStatus(sportEventId, roundNumber, MatchStatus.CANCELLED, source, at);
-    const game = (await this.deps.fieldGames.findRoundGames([sportEventId])).find((each) => each.roundNumber === roundNumber);
-    if (game === undefined) throw new Error(`Round ${String(roundNumber)} of sport event ${sportEventId} has no FIELD Game after its call-off wrote one.`);
+    const game = await this.deps.fieldGames.findRoundGame(sportEventId, roundNumber);
+    if (game === null) throw new Error(`Round ${String(roundNumber)} of sport event ${sportEventId} has no FIELD Game after its call-off wrote one.`);
     this.deps.logger?.info({ sportEventId, roundNumber }, 'Called off a round');
     return { gameIds: [game.gameId] };
   }
@@ -707,8 +708,8 @@ export class StrokePlayResultService {
    * BRACKET_MATCH_NOT_FOUND for a Game that is no round's of the event.
    */
   async writeGameStatus(sportEventId: string, gameId: string, status: MatchStatus, source: FactSource, at: Date): Promise<void> {
-    const game = (await this.deps.fieldGames.findRoundGames([sportEventId])).find((each) => each.gameId === gameId);
-    if (game === undefined) throw new StrokePlayResultError(`Sport event ${sportEventId} has no round of FIELD Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
+    const game = await this.deps.fieldGames.findRoundGameById(sportEventId, gameId);
+    if (game === null) throw new StrokePlayResultError(`Sport event ${sportEventId} has no round of FIELD Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
     await this.writeRoundStatus(sportEventId, game.roundNumber, status, source, at);
   }
 
@@ -719,8 +720,8 @@ export class StrokePlayResultService {
 
   /** The event's round of this number; an admin cannot score a round the event does not have (#375). */
   private async requireRound(sportEventId: string, roundNumber: number): Promise<SportEventRound> {
-    const round = (await this.deps.rounds.findBySportEvent(sportEventId)).find((candidate) => candidate.roundNumber === roundNumber);
-    if (round === undefined) {
+    const round = await this.deps.rounds.findByNumber(sportEventId, roundNumber);
+    if (round === null) {
       throw new StrokePlayResultError(
         `Sport event ${sportEventId} has no round ${roundNumber}.`,
         'ROUND_BEYOND_SCHEDULE',

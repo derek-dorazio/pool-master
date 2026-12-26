@@ -9,6 +9,7 @@ import { NewestProviderDocumentReader } from '../../../packages/core-api/src/mod
 import { ProviderDocumentScopes, type ProviderDocumentQuery } from '../../../packages/core-api/src/modules/ingestion/provider-document-scope';
 import { buildSportEvent, buildSportLeague } from '../../factories';
 import { DOCUMENT_SEASON_ID, eventsDocumentWire, fieldDocumentWire } from '../../support/provider-documents';
+import { seasonForSync } from '../../support/season-for-sync';
 import { syncedBy } from '../../support/selected-mapping';
 
 const LOADED_AT = new Date('2027-03-01T12:00:00.000Z');
@@ -22,9 +23,9 @@ const OWN_EVENT = buildSportEvent({
   providerMappings: [{ providerCode: ProviderCode.POOLMASTER, providerName: 'PoolMaster', externalId: 'open-2026' }],
 });
 const SEASONS = [
-  { id: 'season-2025', providerSeasonId: '2025' },
-  { id: 'season-2026', providerSeasonId: DOCUMENT_SEASON_ID },
-  { id: 'season-2027', providerSeasonId: null },
+  seasonForSync(LEAGUE.id, 'season-2025', '2025'),
+  seasonForSync(LEAGUE.id, 'season-2026', DOCUMENT_SEASON_ID),
+  seasonForSync(LEAGUE.id, 'season-2027', null),
 ];
 
 function stored(document: { shapeVersion: number }, shapeVersion = document.shapeVersion) {
@@ -34,7 +35,7 @@ function stored(document: { shapeVersion: number }, shapeVersion = document.shap
 function readerOver(overrides: { league?: unknown; event?: unknown; feedScope?: unknown; newest?: unknown } = {}) {
   const deps = {
     sportLeagues: { findById: jest.fn().mockResolvedValue(overrides.league === undefined ? LEAGUE : overrides.league) },
-    seasons: { findForSync: jest.fn().mockResolvedValue(SEASONS) },
+    seasons: { findSeasonForSync: jest.fn((at: { sportLeagueId: string; sportLeagueSeasonId: string }, _mappingId: string) => Promise.resolve(SEASONS.find((each) => each.sportLeagueId === at.sportLeagueId && each.id === at.sportLeagueSeasonId) ?? null)) },
     sportEvents: {
       findById: jest.fn().mockResolvedValue(overrides.event === undefined ? OWN_EVENT : overrides.event),
       findFeedScope: jest.fn().mockResolvedValue(overrides.feedScope === undefined ? null : overrides.feedScope),
@@ -56,7 +57,7 @@ describe('NewestProviderDocumentReader.read', () => {
 
     await expect(reader.read(asked())).resolves.toEqual(wire);
 
-    expect(deps.seasons.findForSync).toHaveBeenCalledWith(LEAGUE.id, MAPPING.id);
+    expect(deps.seasons.findSeasonForSync).toHaveBeenCalledWith({ sportLeagueId: LEAGUE.id, sportLeagueSeasonId: 'season-2026' }, MAPPING.id);
     expect(deps.documents.findNewest).toHaveBeenCalledWith(['pl-tour'], { syncKind: ProviderSyncKind.EVENTS, providerSeasonId: DOCUMENT_SEASON_ID });
   });
 

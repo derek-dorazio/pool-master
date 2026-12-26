@@ -80,7 +80,7 @@ export interface EventSettlementDeps {
   /** Reads whether the event's go-live job is still to run (#2927): a read of the job table, never the queue (#3152). */
   activeJobs: Pick<BackgroundJobRepository, 'hasActiveJob'>;
   /** Where a finished slot's job reads whether the slot completed or was cancelled, as it runs (#3014). */
-  slots: Pick<SlotStatusRepository, 'findBySportEvents' | 'findSeasonSlot'>;
+  slots: Pick<SlotStatusRepository, 'findSlots' | 'findSeasonSlot'>;
 }
 
 /** Who drove the transition: an admin by hand, or the lifecycle scheduler. */
@@ -329,7 +329,7 @@ export class EventLifecycleService {
     if (!('sportEventId' in payload)) return this.settleUnplayedSlotContests(payload.seasonSlotId, new Date(payload.settleAt));
     const now = this.now();
     const settleAt = new Date(payload.settleAt);
-    const slot = (await this.settlement.slots.findBySportEvents([payload.sportEventId])).find((row) => row.seasonSlotId === payload.seasonSlotId);
+    const [slot] = await this.settlement.slots.findSlots([{ sportEventId: payload.sportEventId, seasonSlotId: payload.seasonSlotId }]);
     // A slot is settled once it is COMPLETED or CANCELLED, and stays so: only a completed slot's
     // contests wait for their go-live (a cancelled one voids them, live or not).
     if (slot?.status !== SeasonSlotStatus.COMPLETED && slot?.status !== SeasonSlotStatus.CANCELLED) {

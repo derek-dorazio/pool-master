@@ -70,7 +70,7 @@ function setup(options: { contest?: ReturnType<typeof buildContest> | null; spor
       },
     },
     matches: { findBySportEvent: jest.fn(async () => []) },
-    slots: { findBySportEvents: jest.fn(async () => options.slots ?? []) },
+    slots: { findSlot: jest.fn(async (_sportEventId: string, seasonSlotId: string) => (options.slots ?? []).find((slot) => slot.seasonSlotId === seasonSlotId) ?? null) },
     messages,
     readEmailConfig: () => ({ rescheduleNoticeGapHours: 24 }),
     notices,
