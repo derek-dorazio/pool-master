@@ -944,6 +944,49 @@ shapes in one method. The game case kept a filter only the event case needed, so
 synced nothing for any game league. Neither case had its own test. It is now two methods,
 `findNotifiedEventsByProviderId` and `findNotifiedEventsOfGames`, each with its two cases tested.
 
+### Every data call says what it is for
+
+A data call is anything that hands data to another piece of code: a repository port method, a
+reader or service function another module calls, a route, and a model or column of the schema. The 12-26 count that prompted this: one game read that "had
+everything" grew to 80 callers, about 50 of which never read the scores it loaded. Each caller
+picked the read that was nearest, nothing on the read said what it was for, and no review asked.
+
+- **Purpose, on the thing itself.** Each says in one or two sentences the question it answers or
+  the fact it holds, and who it is for: a port method, reader or service function in its doc
+  comment, a route in its OpenAPI description, a model or column in its schema `///`
+  (`domain-model-conventions-rules.md` §9 *Every model and field says where its facts come
+  from*). "Finds matches by event" restates the name and is not a purpose; "Each event's Games
+  with kickoff, lock and status, for a rule over game times" is.
+- **`Don't use for:`, wherever two calls could be confused.** A call with a near neighbour (the
+  same rows at another depth, the same fact at another moment, a list and its by-id detail)
+  carries a line starting `Don't use for:` that names the wrong use and the call to use instead:
+  `Don't use for: scores. Use the game results reader's eventResults.` The neighbour carries the
+  line pointing back. A route's description and a model's `///` carry it the same way.
+- **Pick the call by its purpose, never by what it happens to return.** A caller whose need is
+  not the call's stated purpose does not use it, even when the data is in there. It uses the
+  call that is for its need, or the owner of the data adds a named one. Nobody widens a call's
+  purpose, its `select` or its return type to serve a second caller.
+- **Reuse is for the same question only.** "Call the owner", "one computation per fact" and
+  "name the route and service method it reuses" mean: one place answers each question. They
+  never mean: use the read that already exists because it holds the data. A second question
+  about the same rows is a new named call by the same owner, sharing a private helper where the
+  bodies overlap. "No new repository question is needed" is a reason only when the question is
+  the same one. The same holds inside the owning module and for a service's own loaders: an
+  owner's one `read`, or a `loadContext` behind several actions, is a catch-all like any other,
+  and a mode parameter on it is refused as on a repository method (*One function per
+  question*).
+- **A caller uses everything the call returns.** Every relation, every list of rows and every
+  wide or joined value a call loads is read by the caller that asked. A caller that reads part
+  of an answer has asked the wrong question: it gets a narrower named call. Unread plain columns
+  of the one row a key names are not counted; an unread relation or row list always is.
+- **The catch-all goes.** A multi-purpose function, read or route that named ones replace is
+  deleted in the PR that moves its last caller, never left beside them. Until then its doc
+  comment says it is being retired and names the replacement for each use, and it gains no
+  caller.
+
+Review holds this for every data call a diff adds or changes, and a "no" to either question
+blocks the merge (`review-triggers.md` §11 *Reviewing data access*, item 1).
+
 ### What shares a transaction
 
 **Every write request and every job is one unit of work** (#3005): its writes commit together
