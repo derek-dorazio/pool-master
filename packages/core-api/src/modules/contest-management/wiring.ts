@@ -10,7 +10,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import type { ContestOpeningReader } from './contest-opening';
 import { createBatchedContestOpeningReader, createContestSportEventReader } from './contest-sport-event-reader';
-import { ContestOfferingsReader } from './offerings-reader';
+import { NoticeOfferingsReader } from './notice-offerings-reader';
 import { seasonPoolValues } from '../events/sport-event-tier-service';
 import { ContestManagementService, type ContestManagementServiceDeps } from './service';
 import type {
@@ -118,15 +118,12 @@ export function createContestOpeningReader(ports: Pick<ContestManagementPorts, '
 }
 
 /**
- * The one read of the leagues' offerings (#2020), for a caller outside the service: the commissioner
- * notices are about the offerings Create contest offers, read the same way.
+ * The commissioner notices' read of the default setups' offerings (#3955): built by the steps
+ * Create contest's offerings are, loading only what the notices are about.
  */
-export function createContestOfferingsReader(ports: Pick<ContestManagementPorts, 'bracketSeats' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'playerTierSets' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sports'>): ContestOfferingsReader {
-  return new ContestOfferingsReader({
-    now: systemClock,
+export function createNoticeOfferingsReader(ports: Pick<ContestManagementPorts, 'bracketSeats' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'playerTierSets' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons'>): NoticeOfferingsReader {
+  return new NoticeOfferingsReader({
     templates: ports.contestConfigTemplates,
-    sports: ports.sports,
-    sportLeagues: ports.sportLeagues,
     seasons: ports.sportLeagueSeasons,
     sportEvents: createContestSportEventReader({
       sportEvents: ports.sportEvents,

@@ -1658,6 +1658,13 @@ export interface SportLeagueSeasonRepository {
    * resolved from. One read, however many leagues and definitions.
    */
   findCurrentSeasonSlots(slotDefinitionIds: readonly string[]): Promise<CurrentSeasonSlot[]>;
+  /**
+   * The current Season's week slots of these Season competitions that an active setup lists
+   * (#2020, #3955): what the commissioner notices find each competition's first week among, so a
+   * set of weeks is told of only when it holds that week. One read. Don't use for: the slots a
+   * league's offerings are built on (`findCurrentSeasonSlots`).
+   */
+  findSetUpWeekSlots(seasonCompetitionIds: readonly string[]): Promise<CurrentSeasonSlot[]>;
   /** Season slots by id, each with its Season and the event on it, in one read; an unknown id is left out (#2006). */
   findSlotsByIds(seasonSlotIds: readonly string[]): Promise<SeasonSlotWithEvent[]>;
   /**

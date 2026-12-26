@@ -30,7 +30,7 @@ import { LeagueStatus,
   type SportLeagueSeasonSlot,
 } from '@poolmaster/shared/domain';
 import type { ContestOffering } from '../../../packages/core-api/src/modules/contest-management/offerings';
-import type { DefaultOfferingsRead } from '../../../packages/core-api/src/modules/contest-management/offerings-reader';
+import type { NoticeOfferingsRead } from '../../../packages/core-api/src/modules/contest-management/notice-offerings-reader';
 import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB, PermanentBackgroundJobError, QueuesJobs, type BackgroundJobAnswer } from '../../../packages/core-api/src/modules/background-jobs';
 import { CommissionerNoticeJobPayloadSchema, CommissionerNoticeOf, CommissionerNoticesJobPayloadSchema, CommissionerNoticesPageJobPayloadSchema, type CommissionerNoticeJobPayload } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job';
 import { commissionerNoticeJobHandler, commissionerNoticesJobHandler, commissionerNoticesPageJobHandler } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job-handler';
@@ -122,7 +122,7 @@ describe('CommissionerNotices', () => {
       contests: world.contestRepo(),
       configurations: world.configurationRepo(),
       matches: { findBySportEvents: async () => [] },
-      offerings: { readDefaultsStartingBy: () => Promise.resolve(offeringsRead()) },
+      offerings: { readStartingBy: () => Promise.resolve(offeringsRead()), readSlotSet: () => Promise.resolve(offeringsRead()) },
       leagues: world.leagueRepo(),
       favorites: { findByLeagues: async (ids) => new Map(ids.flatMap((id) => { const favored = favorites.get(id); return favored ? [[id, favored] as const] : []; })) },
       readConfig: () => config,
@@ -176,7 +176,7 @@ describe('CommissionerNotices', () => {
    * an event's listed slots under ALL_LISTED, named after the slots. A released event's can open
    * now, a draft's waits for its release, and a started or called-off event's is not offered.
    */
-  function offeringsRead(): DefaultOfferingsRead {
+  function offeringsRead(): NoticeOfferingsRead {
     const seasonSlots = [...world.seasonSlots].flatMap(([id, row]): CurrentSeasonSlot[] => {
       const sportEvent = world.sportEvents.get(row.sportEventId);
       const definition = sportEvent?.slotDefinitions.find((candidate) => candidate.id === row.slotDefinitionId);
@@ -236,7 +236,10 @@ describe('CommissionerNotices', () => {
         }];
       });
     });
-    return { offerings, templates, seasonSlots };
+    // The week slots any active setup lists, default or not, as the real read finds a first week among.
+    const setUpWeekSlots = seasonSlots.filter((row) => row.slot.slotKind === SlotKind.WEEK
+      && templates.some((candidate) => candidate.active && candidate.slots.some((listed) => listed.id === row.slot.slotDefinitionId)));
+    return { offerings, templates, seasonSlots, setUpWeekSlots };
   }
 
   /** The event's one Season slot, where a contest made from an email starts. */
@@ -519,6 +522,41 @@ describe('CommissionerNotices', () => {
 
       expect(sent('EVENT_COMING_UP')).toHaveLength(1);
       expect(sent('EVENT_COMING_UP')[0]?.userId).toBe(casey.id);
+    });
+  });
+
+  describe('the first week a set of weeks is told of (#2020, #3955)', () => {
+    function weekSetups(weekOneSetup: 'NOT_DEFAULT' | 'NONE') {
+      templates = [
+        template({ id: 'weekly', name: "Weekly Pick'em", sportLeagueId: 'nfl', contestType: ContestType.PICK_EM, slots: [{ id: slotOf('Week 2'), slotKind: SlotKind.WEEK } as ContestTemplateSlot] }),
+        ...(weekOneSetup === 'NOT_DEFAULT'
+          ? [template({ id: 'week-one', name: 'Opening Week', sportLeagueId: 'nfl', contestType: ContestType.PICK_EM, isDefault: false, slots: [{ id: slotOf('Week 1'), slotKind: SlotKind.WEEK } as ContestTemplateSlot] })]
+          : []),
+      ];
+    }
+
+    it('tells nothing of a default setup\'s week 2 when another active setup, not a default, lists week 1: week 1 is the competition\'s first week, as it was when every active setup\'s slots were read', async () => {
+      const league = world.addLeague();
+      person(league.id, 'Casey');
+      weekSetups('NOT_DEFAULT');
+      weekEvent(1, inDays(1));
+      weekEvent(2, inDays(8));
+
+      await notices().queueDue(NOW);
+
+      expect(sent('EVENT_COMING_UP')).toEqual([]);
+    });
+
+    it('tells of a default setup\'s week 2 as the first week when no active setup lists week 1', async () => {
+      const league = world.addLeague();
+      const casey = person(league.id, 'Casey');
+      weekSetups('NONE');
+      weekEvent(1, inDays(1));
+      weekEvent(2, inDays(8));
+
+      await notices().queueDue(NOW);
+
+      expect(sent('EVENT_COMING_UP').map(({ userId, text }) => [userId, text.includes('Week 2 starts')])).toEqual([[casey.id, true]]);
     });
   });
 

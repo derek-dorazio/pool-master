@@ -34,9 +34,8 @@ import { isActiveLeague,
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailService } from '../email';
 import { easternDayOf } from './overnight-day';
-import type { ContestOffering } from '../contest-management/offerings';
 import { slotSetKey } from '../contest-management/slot-set';
-import type { ContestOfferingsReader, DefaultOfferingsRead } from '../contest-management/offerings-reader';
+import type { NoticeOffering, NoticeOfferingsRead, NoticeOfferingsReader } from '../contest-management/notice-offerings-reader';
 import { closesOnAGame, contestClosesAtGiven } from './contest-summary';
 import { COMMISSIONER_NOTICES_PAGE_SIZE } from './commissioner-notices-job';
 
@@ -74,10 +73,11 @@ export interface CommissionerNoticesDueDeps {
   /** A draft contest's rules, for when its picks close. */
   configurations: Pick<ContestConfigurationRepository, 'findByContests'>;
   /**
-   * The default setups' offerings, which C1, C2 and the digest are about: built by the reader
-   * Create contest offers from, for only the slot sets starting soon enough to be told of (#3955).
+   * The default setups' offerings, which C1, C2 and the digest are about (#2020): built by the
+   * steps Create contest's offerings are, for only the slot sets starting soon enough to be told
+   * of, or one notice's own set (#3955).
    */
-  offerings: Pick<ContestOfferingsReader, 'readDefaultsStartingBy'>;
+  offerings: Pick<NoticeOfferingsReader, 'readStartingBy' | 'readSlotSet'>;
   /** The sweep reads the active leagues a page at a time (#2825); a league's job reads its own. */
   leagues: Pick<LeagueRepository, 'findByIds' | 'findPage'>;
   /**
@@ -112,7 +112,7 @@ export interface SlotSet {
 /** A default setup and its offering on a slot set. */
 export interface SlotSetSetup {
   template: ContestConfigTemplate;
-  offering: ContestOffering;
+  offering: NoticeOffering;
 }
 
 /**
@@ -120,9 +120,10 @@ export interface SlotSetSetup {
  * first). A set with no dates yet is left out, and so is a set of week slots that does not hold
  * its competition's first week.
  */
-function slotSetsOf(read: DefaultOfferingsRead): SlotSet[] {
+function slotSetsOf(read: NoticeOfferingsRead): SlotSet[] {
   const defaults = new Map(read.templates.filter((template) => template.isDefault).map((template) => [template.id, template]));
-  const firstWeeks = firstWeekSlotIds(read.seasonSlots.map((row) => ({ ...row.slot, seasonCompetitionId: row.seasonCompetitionId })));
+  // Among the weeks any active setup lists, as Create contest's offerings would have them (#2020).
+  const firstWeeks = firstWeekSlotIds(read.setUpWeekSlots.map((row) => ({ ...row.slot, seasonCompetitionId: row.seasonCompetitionId })));
   const kinds = new Map(read.seasonSlots.map((row) => [row.slot.id, row.slot.slotKind]));
   const sets = new Map<string, SlotSet>();
   for (const offering of read.offerings) {
@@ -240,6 +241,19 @@ export class CommissionerNoticesDue {
    * at one page of the active leagues, those after `afterLeagueId` in id order (#2825).
    */
   runFor(now: Date, leagueId: string | null, afterLeagueId: string | null = null): DueRun {
+    // Only the default setups' offerings that can start within the notices' look-ahead (#3955).
+    return this.run(now, leagueId, afterLeagueId, () => this.deps.offerings.readStartingBy({ now, startsBy: new Date(now.getTime() + NOTICES_LOOK_AHEAD_MS) }));
+  }
+
+  /**
+   * A run for one league's job about one slot set (#3955): it reads only that set's default
+   * setups' offerings, so one C1 or C2 job never builds every set coming up.
+   */
+  runForSlotSet(now: Date, leagueId: string, seasonSlotIds: readonly string[]): DueRun {
+    return this.run(now, leagueId, null, () => this.deps.offerings.readSlotSet({ now, seasonSlotIds }));
+  }
+
+  private run(now: Date, leagueId: string | null, afterLeagueId: string | null, readOfferings: () => Promise<NoticeOfferingsRead>): DueRun {
     let sets: Promise<SlotSet[]> | undefined;
     // The leagues read, before only the active ones are kept: a page's length says whether another follows.
     let read: Promise<League[]> | undefined;
@@ -249,8 +263,7 @@ export class CommissionerNoticesDue {
     return {
       now,
       leagueId,
-      // Only the default setups' offerings that can start within the notices' look-ahead (#3955).
-      slotSets: () => (sets ??= this.deps.offerings.readDefaultsStartingBy({ now, startsBy: new Date(now.getTime() + NOTICES_LOOK_AHEAD_MS) }).then(slotSetsOf)),
+      slotSets: () => (sets ??= readOfferings().then(slotSetsOf)),
       leagues: () => readLeagues().then((found) => found.filter(isActiveLeague)),
       leaguesRead: () => read,
     };

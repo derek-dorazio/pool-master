@@ -696,6 +696,7 @@ export function fakeContestConfigTemplateRepo(
     findActive: many(),
     findActiveOfLeagues: many(),
     findActiveDefaults: many(),
+    findActiveDefaultsListing: many(),
     findActiveCoveringSlotDefinitions: many(),
     edit: echoUpdate(),
     hasContests: async () => false,

@@ -69,7 +69,7 @@ import { LeagueMembershipCache, readLeagueMembershipCacheTtlMs } from '../../pac
 import { createEventFieldCache, type EventFieldCache } from '../../packages/core-api/src/modules/events/event-field-cache';
 import { createEventPageService } from '../../packages/core-api/src/modules/event-pages/wiring';
 import type { EventPageService } from '../../packages/core-api/src/modules/event-pages/service';
-import { createContestOfferingsReader, createContestOpeningReader } from '../../packages/core-api/src/modules/contest-management/wiring';
+import { createContestOpeningReader, createNoticeOfferingsReader } from '../../packages/core-api/src/modules/contest-management/wiring';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../packages/core-api/src/modules/platform/ingestion-config-service';
 import type { EmailConfig, IngestionScheduleConfig } from '@poolmaster/shared/dto/config.dto';
 import { type AppSettingsService } from '../../packages/core-api/src/modules/platform/app-settings-service';
@@ -370,7 +370,7 @@ export function integrationDueSweeps(prisma: AppDatabase, wiring: {
   logger?: FastifyBaseLogger;
 }): Record<DueNotificationKind, DueNotifications> {
   const adapters = integrationAdapters(prisma);
-  const sweeps = createDueNotificationSweeps(adapters, { ...wiring, offerings: integrationOfferings(prisma) });
+  const sweeps = createDueNotificationSweeps(adapters, { ...wiring, offerings: integrationNoticeOfferings(prisma) });
   const all = [...sweeps, { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: new DrawReceiptsSweep({ contests: adapters.contests, jobs: wiring.jobs, logger: wiring.logger }) }];
   const of = (kind: DueNotificationKind): DueNotifications => {
     const found = all.find((due) => due.kind === kind);
@@ -412,9 +412,9 @@ export function integrationSquaresService(prisma: AppDatabase, wiring: Omit<Inte
   });
 }
 
-/** What a contest can be made of now (#2020), the commissioner notices' read, as index.ts gives it. */
-export function integrationOfferings(prisma: AppDatabase = getAppPrisma()) {
-  return createContestOfferingsReader(integrationAdapters(prisma));
+/** The commissioner notices' read of the default setups' offerings (#3955), as index.ts gives it. */
+export function integrationNoticeOfferings(prisma: AppDatabase = getAppPrisma()) {
+  return createNoticeOfferingsReader(integrationAdapters(prisma));
 }
 
 /** The event field writes a field service makes (#2026), as index.ts gives them. */

@@ -43,7 +43,7 @@ import { planPreviewEndingJobHandler } from '../../../packages/core-api/src/modu
 import { memberJoinedNextDayJobHandler } from '../../../packages/core-api/src/modules/notifications/member-joined-job-handler';
 import { commissionerNoticeJobHandler, commissionerNoticesJobHandler } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job-handler';
 import { sportEventStillDraftEmailsJobHandler } from '../../../packages/core-api/src/modules/notifications/draft-event-notices-job-handler';
-import { asJobUnit, cleanupTestData, createTestUser, deliverQueuedIntegrationEmail, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs, integrationBoxScoreScoring, integrationContestService, integrationDrawReceipts, integrationDueSweeps, integrationEmailConfig, integrationEmailOutboxDeps, integrationEventDerivations, integrationEventFieldCache, integrationEventPages, integrationLockTimes, integrationOfferings, integrationPlayerFieldRows, integrationSettlementWiring, integrationSlotResettles, integrationSyncFindings, integrationTiers, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asJobUnit, cleanupTestData, createTestUser, deliverQueuedIntegrationEmail, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs, integrationBoxScoreScoring, integrationContestService, integrationDrawReceipts, integrationDueSweeps, integrationEmailConfig, integrationEmailOutboxDeps, integrationEventDerivations, integrationEventFieldCache, integrationEventPages, integrationLockTimes, integrationNoticeOfferings, integrationPlayerFieldRows, integrationSettlementWiring, integrationSlotResettles, integrationSyncFindings, integrationTiers, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, HOUR, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { contestOnEvents, contestTemplateId, entrySlotOfEventRow, standingSlotOfEventRow } from '../../support/contest-rows';
@@ -136,7 +136,7 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
   const contestEmailJobs = createContestEmailJobs(integrationAdapters(prisma), { readEmailConfig: () => ({ rescheduleNoticeGapHours: 24 }), notices: contestNotices, logger });
   // Each contest's entry reminder check is a job the reminder sweep queues (#2848).
   const entryReminders = createEntryReminders(integrationAdapters(prisma), { tiers: integrationTiers(), email, readConfig, appBaseUrl, logger });
-  const commissionerNotices = createCommissionerNotices(integrationAdapters(prisma), { offerings: integrationOfferings(), email, jobs: jobs.queue, readConfig, appBaseUrl, logger, eventPages: integrationEventPages(prisma) });
+  const commissionerNotices = createCommissionerNotices(integrationAdapters(prisma), { offerings: integrationNoticeOfferings(), email, jobs: jobs.queue, readConfig, appBaseUrl, logger, eventPages: integrationEventPages(prisma) });
   const memberJoined = createMemberJoinedNotices(integrationAdapters(prisma), { email, appBaseUrl, logger });
   const planPreviewNotices = createPlanPreviewNotices(integrationAdapters(prisma), { email, readConfig, appBaseUrl, logger, planEntitlements });
   const plans = new LeaguePlanService({ now: () => now, leagues: integrationAdapters(prisma).leagues, planEntitlements, logger });
@@ -595,7 +595,7 @@ describe('commissioner notices, a page of leagues at a time (#2825)', () => {
     const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements: integrationPlanEntitlements(prisma), env: process.env, logger: fakeLogger(), wakesSender: false });
     // Called as its job handler calls it, so the jobs it asks for know what started them.
     const notices = calledVia(createCommissionerNotices(integrationAdapters(prisma), {
-      offerings: integrationOfferings(), email, jobs: integrationBackgroundJobs(prisma).queue, readConfig, appBaseUrl: 'https://app.example.test', logger: fakeLogger(), eventPages: integrationEventPages(prisma),
+      offerings: integrationNoticeOfferings(), email, jobs: integrationBackgroundJobs(prisma).queue, readConfig, appBaseUrl: 'https://app.example.test', logger: fakeLogger(), eventPages: integrationEventPages(prisma),
     }), viaJobHandler);
     // The page starts at this league: the one before it in id order is the page before's last.
     const before = await getPrisma().league.findFirst({ where: { id: { lt: league.id } }, orderBy: { id: 'desc' }, select: { id: true } });

@@ -361,6 +361,7 @@ function createContestConfigTemplateRepo(scoring: ContestScoringSettings = GOLF_
     findActive: jest.fn().mockResolvedValue([template]),
     findActiveOfLeagues: jest.fn().mockResolvedValue([template]),
     findActiveDefaults: jest.fn().mockResolvedValue([template]),
+    findActiveDefaultsListing: jest.fn().mockResolvedValue([template]),
     findActiveCoveringSlotDefinitions: jest.fn().mockResolvedValue([template]),
     edit: mockFn<ContestConfigTemplateRepository['edit']>(async (_id, updates) => ({
       ...template,

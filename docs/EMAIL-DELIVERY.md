@@ -743,10 +743,11 @@ Commissioner updates category, with no plan feature, so every league's commissio
 
 Commissioner event emails (#845 C1, C2 and C4) are the third kind of clock-driven email,
 in the Commissioner updates category. C1 and C2 are about a **slot set** (#2020): the Season
-slots a default setup's offering covers, read by `ContestOfferingsReader.readDefaultsStartingBy`,
-built by the same rules Create contest offers from. It reads only the default setups, and builds
-only the offerings starting within the next two weeks (the farthest ahead C1, C2 and the digest
-look), so a run never loads every league's offerings (#3955). So the Super Bowl is told of on its own, apart from the rest of the playoffs,
+slots a default setup's offering covers, read by `NoticeOfferingsReader`, which builds and checks
+each offering by the same steps Create contest's `ContestOfferingsReader` uses. The sweep and each
+league's job read only the default setups starting within the next two weeks (the farthest ahead
+C1, C2 and the digest look), loading only their starting slots' events and the matches their
+checks need; one notice's job reads only its own slot set (#3955). So the Super Bowl is told of on its own, apart from the rest of the playoffs,
 in one email listing every default setup covering exactly it, named as the offerings name it
 ("Ready for contests: Super Bowl"). A slot set starts when its first slot does.
 

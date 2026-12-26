@@ -58,10 +58,18 @@ export interface ContestConfigTemplateRepository {
   findActiveOfLeagues(sportLeagueIds: readonly string[]): Promise<ContestConfigTemplate[]>;
   /**
    * Every sport league's active default templates (#3955): the setups the commissioner notices
-   * tell of, and no other. Don't use for: How to Play or any list of what can be set up
-   * (`findActive`), or one sport's or league's offerings (`findActiveOfLeagues`).
+   * tell of, and no other, for finding which slot sets are due. Don't use for: How to Play or any
+   * list of what can be set up (`findActive`), one sport's or league's offerings
+   * (`findActiveOfLeagues`), or one notice's slot set (`findActiveDefaultsListing`).
    */
   findActiveDefaults(): Promise<ContestConfigTemplate[]>;
+  /**
+   * The active default templates listing any of these slot definitions (#3955): the setups one
+   * commissioner notice on a slot set tells of. None for no definitions. Don't use for: Create
+   * contest's choices on an event (`findActiveCoveringSlotDefinitions`, every active template),
+   * or finding which slot sets are due (`findActiveDefaults`).
+   */
+  findActiveDefaultsListing(slotDefinitionIds: readonly string[]): Promise<ContestConfigTemplate[]>;
   /**
    * Create contest's choices: the sport league's active templates covering one of the event's
    * slot definitions (#2010). Another league's template is never listed, whatever it covers.

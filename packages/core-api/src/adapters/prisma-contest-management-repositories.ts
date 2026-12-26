@@ -132,6 +132,11 @@ export class PrismaContestConfigTemplateRepository
     return this.findTemplates({ active: true, isDefault: true });
   }
 
+  async findActiveDefaultsListing(slotDefinitionIds: readonly string[]): Promise<ContestConfigTemplate[]> {
+    if (slotDefinitionIds.length === 0) return [];
+    return this.findTemplates({ active: true, isDefault: true, slots: { some: { sportLeagueCompetitionSlotId: { in: [...new Set(slotDefinitionIds)] } } } });
+  }
+
   async findActiveCoveringSlotDefinitions(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<ContestConfigTemplate[]> {
     if (slotDefinitionIds.length === 0) return [];
     return this.findTemplates({

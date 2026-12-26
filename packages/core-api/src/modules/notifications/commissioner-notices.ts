@@ -194,7 +194,10 @@ export class CommissionerNotices {
    * fails this job alone.
    */
   async sendNotice(notice: CommissionerNoticeJobPayload, now: Date): Promise<BackgroundJobAnswer> {
-    const run = this.runFor(now, notice.leagueId);
+    // A C1 or C2 job reads only its own slot set's setups (#3955).
+    const run = notice.of === CommissionerNoticeOf.SLOT_SET
+      ? this.runFor(now, notice.leagueId, notice.seasonSlotIds)
+      : this.runFor(now, notice.leagueId);
     const emails = await this.sendOne(run, notice);
     return emails === 0 ? DISCARD_BACKGROUND_JOB : { changedCount: emails, result: { emails } };
   }
@@ -213,11 +216,12 @@ export class CommissionerNotices {
     }
   }
 
-  private runFor(now: Date, leagueId: string): NoticeRun {
+  /** A league's run, about every slot set coming up, or with `seasonSlotIds` about that one set only. */
+  private runFor(now: Date, leagueId: string, seasonSlotIds?: readonly string[]): NoticeRun {
     // Read once a run, and only when needed.
     let pages: Promise<Map<string, EventPage>> | undefined;
     return {
-      ...this.due.runFor(now, leagueId),
+      ...(seasonSlotIds === undefined ? this.due.runFor(now, leagueId) : this.due.runForSlotSet(now, leagueId, seasonSlotIds)),
       leagueId,
       commissioners: new LeagueCommissioners(this.deps),
       eventPages: () => (pages ??= this.deps.eventPages.pagesByEvent()),

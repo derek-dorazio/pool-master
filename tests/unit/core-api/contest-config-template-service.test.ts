@@ -70,6 +70,7 @@ function templateStore(rows: ContestConfigTemplate[], definitions: Record<string
     findActive: async () => listed((row) => row.active),
     findActiveOfLeagues: async (sportLeagueIds) => listed((row) => row.active && sportLeagueIds.includes(row.sportLeagueId)),
     findActiveDefaults: async () => listed((row) => row.active && row.isDefault),
+    findActiveDefaultsListing: async (slotDefinitionIds) => listed((row) => row.active && row.isDefault && row.slots.some((covered) => slotDefinitionIds.includes(covered.id))),
     findActiveCoveringSlotDefinitions: async (sportLeagueId, slotDefinitionIds) => listed((row) =>
       row.active && row.sportLeagueId === sportLeagueId && row.slots.some((covered) => slotDefinitionIds.includes(covered.id))),
     edit: async (id, { slotDefinitionIds, ...updates }) => {

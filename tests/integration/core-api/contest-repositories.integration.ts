@@ -29,12 +29,14 @@ import { asJobUnit, asWriteRouteCalls, asWriteRoute, integrationSettlementWiring
   setupIntegrationTests,
   teardownIntegrationTests,
   integrationSyncFindings,
-  endJobAnswer, integrationAdapters, integrationContestService, integrationOfferings, integrationTiers,
+  endJobAnswer, integrationAdapters, integrationContestService, integrationNoticeOfferings, integrationTiers,
   integrationEventFieldCache,
   asRootAdminRequest,
   integrationEmailOutboxDeps,
 } from '../helpers';
-import { fixtureSeasonId, freshEventEdition, keyedSlotDefinitionId } from '../../support/event-edition';
+import { createEventOnRoundSlots, fixtureSeasonId, freshEventEdition, keyedSlotDefinitionId } from '../../support/event-edition';
+import { makeSeasonCurrent } from '../../support/current-season';
+import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { mockFn } from '../../support/mock-fn';
 import { eventLocksAt } from '../../support/lock-rows';
 import { refreshEventLocks } from '../event-locks';
@@ -1376,6 +1378,42 @@ describe('ContestConfigTemplateRepository', () => {
     const defaults = await asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma())).findActiveDefaults();
 
     expect(ours(defaults).map((template) => template.templateKey).sort()).toEqual([`${prefix}lpga-default`, `${prefix}pga-default`]);
+  });
+
+  it('findActiveDefaultsListing returns the active default templates listing any of the slot definitions, leaving out a default listing none of them and one that is not a default (#3955)', async () => {
+    const { pga } = await createGolfLeagues();
+    const masters = await keyedSlotDefinitionId(getPrisma(), pga.id, 'MASTERS');
+    const open = await keyedSlotDefinitionId(getPrisma(), pga.id, 'OPEN');
+    await createTemplate('masters-default', [masters], 0, pga.id, { isDefault: true });
+    await createTemplate('open-default', [open], 1, pga.id, { isDefault: true, pickEm: true });
+    await createTemplate('masters-other', [masters], 2, pga.id);
+    const templates = asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma()));
+
+    expect(ours(await templates.findActiveDefaultsListing([masters])).map((template) => template.templateKey)).toEqual([`${prefix}masters-default`]);
+    expect(await templates.findActiveDefaultsListing([])).toEqual([]);
+  });
+
+  it('findSetUpWeekSlots returns the current Season\'s week slots of the competition that an active setup lists, default or not, leaving out a week only a switched-off setup lists and a week no setup lists (#2020, #3955)', async () => {
+    const prisma = getPrisma();
+    const { pga } = await createGolfLeagues();
+    const startsAt = new Date(Date.now() + 30 * 86_400_000);
+    const sportLeagueSeasonId = await fixtureSeasonId(prisma, pga.id, startsAt.getUTCFullYear());
+    const { event } = await createEventOnRoundSlots(prisma, { sportLeagueId: pga.id, sportLeagueSeasonId, name: `Weeks ${prefix}`, status: 'SCHEDULED' }, [1, 2, 3, 4].map((weekNumber) => ({
+      slotKind: 'WEEK' as const, weekNumber, key: `WEEK_${String(weekNumber)}`, name: `Week ${String(weekNumber)}`, phase: 'REGULAR' as const, startsAt: new Date(startsAt.getTime() + weekNumber * 7 * 86_400_000),
+    })));
+    await makeSeasonCurrent(prisma, pga.id, sportLeagueSeasonId);
+    const week = (weekNumber: number) => keyedSlotDefinitionId(prisma, pga.id, `WEEK_${String(weekNumber)}`, { slotKind: 'WEEK', weekNumber });
+    await switchOff((await createTemplate('week-1-retired', [await week(1)], 0, pga.id, { pickEm: true })).id);
+    await createTemplate('week-2-default', [await week(2)], 0, pga.id, { isDefault: true, pickEm: true });
+    await createTemplate('week-3-other', [await week(3)], 1, pga.id, { pickEm: true });
+    const slots = await prisma.sportLeagueSeasonCompetitionSlot.findMany({ where: { eventSlot: { sportEventId: event.id } }, select: { id: true, sportLeagueSeasonCompetitionId: true, definition: { select: { weekNumber: true } } } });
+    const competitionIds = [...new Set(slots.map((slot) => slot.sportLeagueSeasonCompetitionId))];
+
+    const found = await new PrismaSportLeagueSeasonRepository(getAppPrisma()).findSetUpWeekSlots(competitionIds);
+
+    expect(found.map((row) => row.slot.weekNumber).sort((left, right) => (left ?? 0) - (right ?? 0))).toEqual([2, 3]);
+    expect(found.map((row) => row.sportEventId)).toEqual([event.id, event.id]);
+    expect(await new PrismaSportLeagueSeasonRepository(getAppPrisma()).findSetUpWeekSlots([])).toEqual([]);
   });
 
   it("refuses a template covering another sport league's slot definition", async () => {
@@ -2827,7 +2865,7 @@ describe('Commissioner notices, a job per league (#2850)', () => {
 
   /** The notices, with an in-memory outbox over `send`, or `email` when a test watches the email tables. */
   function commissionerNotices(send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' })), email = emailServiceOver({ providerName: 'smtp', send })) {
-    return calledVia(createCommissionerNotices(integrationAdapters(), { offerings: integrationOfferings(),
+    return calledVia(createCommissionerNotices(integrationAdapters(), { offerings: integrationNoticeOfferings(),
       jobs: integrationBackgroundJobs().queue,
       email,
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
