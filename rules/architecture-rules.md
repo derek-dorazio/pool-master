@@ -975,10 +975,11 @@ picked the read that was nearest, nothing on the read said what it was for, and 
   owner's one `read`, or a `loadContext` behind several actions, is a catch-all like any other,
   and a mode parameter on it is refused as on a repository method (*One function per
   question*).
-- **A caller uses everything the call returns.** Every relation, every list of rows and every
-  wide or joined value a call loads is read by the caller that asked. A caller that reads part
-  of an answer has asked the wrong question: it gets a narrower named call. Unread plain columns
-  of the one row a key names are not counted; an unread relation or row list always is.
+- **A caller uses everything the call returns.** Every relation, every joined table and every
+  list of rows a call loads is read by the caller that asked. A caller that reads part of an
+  answer has asked the wrong question: it gets a narrower named call. Columns of a row the
+  caller does read are not counted, in one row or in each row of a list: it is the same row and
+  the same read. An unread relation, joined table or row list always is counted.
 - **The catch-all goes.** A multi-purpose function, read or route that named ones replace is
   deleted in the PR that moves its last caller, never left beside them. Until then its doc
   comment says it is being retired and names the replacement for each use, and it gains no
