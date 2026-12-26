@@ -1,5 +1,5 @@
 import { expectDefined } from '../../support/expect-defined';
-import { homeAwayOf, legacyMatch, MatchSide } from '../../support/match-sides';
+import { legacyMatch, MatchSide } from '../../support/match-sides';
 import { sportPlay } from '../../support/sport-play';
 import {
   MatchEnding,
@@ -26,7 +26,7 @@ import { bracketRoundSlots, roundSlot, weekRoundSlot } from '../../support/round
 // contest's points per win, round multiplier and upset bonus per seed, and when a team is left unscored.
 
 const family = getScoringFamilyModule(ScoringFamily.HEAD_TO_HEAD);
-const TOURNAMENT: FieldScoringEvent = { sport: Sport.BASKETBALL, ...sportPlay(Sport.BASKETBALL), rounds: [{ roundNumber: 1, calledOff: false }, { roundNumber: 2, calledOff: false }], status: SportEventStatus.IN_PROGRESS, slotDefinitions: [] };
+const TOURNAMENT: FieldScoringEvent = { sport: Sport.BASKETBALL, ...sportPlay(Sport.BASKETBALL), rounds: [{ roundNumber: 1, calledOff: false }, { roundNumber: 2, calledOff: false }], status: SportEventStatus.IN_PROGRESS, slotDefinitions: [], matches: [] };
 /** One point for a first-round win, multiplied by `roundMultiplier` each round after, with `upsetBonusPerSeed` per seed of difference. */
 function knockout(roundMultiplier = 2, upsetBonusPerSeed = 0): ContestScoringSettings {
   return { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier, upsetBonusPerSeed } };
@@ -53,8 +53,14 @@ interface MatchInput {
   status?: MatchStatus;
 }
 
-/** The field of teams, each row carrying the bracket matches it is in, as the field read attaches them. */
-function bracketField(teams: TeamInput[], matchInputs: MatchInput[]): SportEventParticipantView[] {
+/** An event as team scoring reads it: its field rows, and its matches with their results, each once. */
+interface BracketField {
+  rows: SportEventParticipantView[];
+  matches: SportEventRoundMatchResults[];
+}
+
+/** The event's field of teams and its bracket's matches. */
+function bracketField(teams: TeamInput[], matchInputs: MatchInput[]): BracketField {
   const store = new InMemorySportEvents();
   const sport = store.addSport(Sport.BASKETBALL);
   const event = store.addEvent({ sport: Sport.BASKETBALL });
@@ -94,31 +100,45 @@ function bracketField(teams: TeamInput[], matchInputs: MatchInput[]): SportEvent
     createdAt: new Date('2027-03-18T16:00:00.000Z'),
     updatedAt: new Date('2027-03-18T16:00:00.000Z'),
   })));
-  return rows.map(({ entry, participant }) => ({
+  const fieldRows = rows.map(({ entry, participant }) => ({
     entry,
     participant,
     valuation: null,
     handValues: { tierOverrideId: null, priceOverrideId: null },
     standing: null,
-    rounds: [],
     fieldResults: [],
-    matches: matches.filter((match) => homeAwayOf(match).homeSportEventParticipantId === entry.id || homeAwayOf(match).awaySportEventParticipantId === entry.id),
     affiliatedWithSportLeague: true, holdsSeat: null,
   }));
+  return { rows: fieldRows, matches };
+}
+
+/** The field scored as the event's results stand. */
+function scoreField(field: BracketField, scoring: ContestScoringSettings, coverage: ContestRoundCoverage) {
+  return family.scoreField(field.rows, { ...TOURNAMENT, matches: field.matches }, scoring, coverage);
+}
+
+/** The same field with other matches in the event. */
+function withMatches(field: BracketField, change: (matches: SportEventRoundMatchResults[]) => SportEventRoundMatchResults[]): BracketField {
+  return { ...field, matches: change(field.matches) };
+}
+
+/** The same matches with each field row changed. */
+function withRows(field: BracketField, change: (row: SportEventParticipantView) => SportEventParticipantView): BracketField {
+  return { ...field, rows: field.rows.map(change) };
 }
 
 /** A contest covering every round of the field's bracket: every slot definition its games play. */
-function everyRound(field: SportEventParticipantView[]): ContestRoundCoverage {
-  return { slotDefinitionIds: [...new Set(field.flatMap((row) => row.matches).map((match) => match.slot.slotDefinitionId))] };
+function everyRound(field: BracketField): ContestRoundCoverage {
+  return { slotDefinitionIds: [...new Set(field.matches.map((match) => match.slot.slotDefinitionId))] };
 }
 
-function scores(field: SportEventParticipantView[], scoring: ContestScoringSettings, coverage: ContestRoundCoverage = everyRound(field)): Record<string, number | null> {
-  return Object.fromEntries(family.scoreField(field, TOURNAMENT, scoring, coverage).map((row) => [row.name, row.score]));
+function scores(field: BracketField, scoring: ContestScoringSettings, coverage: ContestRoundCoverage = everyRound(field)): Record<string, number | null> {
+  return Object.fromEntries(scoreField(field, scoring, coverage).map((row) => [row.name, row.score]));
 }
 
 /** A contest covering only the given rounds of the field's bracket: the slot definitions its template would list. */
-function coveringRounds(field: SportEventParticipantView[], rounds: number[]): ContestRoundCoverage {
-  const matches = field.flatMap((row) => row.matches).filter((match) => rounds.includes(match.roundNumber));
+function coveringRounds(field: BracketField, rounds: number[]): ContestRoundCoverage {
+  const matches = field.matches.filter((match) => rounds.includes(match.roundNumber));
   return { slotDefinitionIds: [...new Set(matches.map((match) => match.slot.slotDefinitionId))] };
 }
 
@@ -216,7 +236,7 @@ describe('knockout round points — only the rounds the contest covers count', (
 
   it('counts only covered wins in a team\'s record, and still puts a play-in loser out', () => {
     const field = bracketField(PLAY_IN_FIELD, PLAY_IN_BRACKET);
-    const records = Object.fromEntries(family.scoreField(field, TOURNAMENT, knockout(), coveringRounds(field, [2, 3]))
+    const records = Object.fromEntries(scoreField(field, knockout(), coveringRounds(field, [2, 3]))
       .map((row) => [row.name, row.detail]));
 
     expect(records).toMatchObject({
@@ -228,8 +248,8 @@ describe('knockout round points — only the rounds the contest covers count', (
 
   it('lists each team\'s decided games in round order with its opponent and result, and the round a loser went out in', () => {
     const field = bracketField(PLAY_IN_FIELD, PLAY_IN_BRACKET);
-    const nameOf = (id: string | null) => field.find((row) => row.entry.id === id)?.participant.name ?? null;
-    const records = Object.fromEntries(family.scoreField(field, TOURNAMENT, knockout(), coveringRounds(field, [2, 3]))
+    const nameOf = (id: string | null) => field.rows.find((row) => row.entry.id === id)?.participant.name ?? null;
+    const records = Object.fromEntries(scoreField(field, knockout(), coveringRounds(field, [2, 3]))
       .map((row) => [row.name, row.detail]));
     const gamesOf = (name: string) => {
       const detail = participantScoreDetailFor(ScoringFamily.HEAD_TO_HEAD, expectDefined(records[name]));
@@ -248,7 +268,7 @@ describe('knockout round points — only the rounds the contest covers count', (
 
   it('lists a team\'s decided games in round order however the field\'s matches are listed', () => {
     const field = bracketField(PLAY_IN_FIELD, [...PLAY_IN_BRACKET].reverse());
-    const iowa = expectDefined(family.scoreField(field, TOURNAMENT, knockout(), coveringRounds(field, [2, 3])).find((row) => row.name === 'Iowa'));
+    const iowa = expectDefined(scoreField(field, knockout(), coveringRounds(field, [2, 3])).find((row) => row.name === 'Iowa'));
 
     expect(participantScoreDetailFor(ScoringFamily.HEAD_TO_HEAD, iowa.detail).games.map((game) => game.roundNumber)).toEqual([1, 2]);
   });
@@ -260,8 +280,8 @@ describe('knockout round points — only the rounds the contest covers count', (
       PLAY_IN_BRACKET[2],
       { matchNumber: 4, round: 3, home: 'Duke', away: 'Houston' },
     ]);
-    const nameOf = (id: string | null) => field.find((row) => row.entry.id === id)?.participant.name ?? null;
-    const records = Object.fromEntries(family.scoreField(field, TOURNAMENT, knockout(), coveringRounds(field, [2, 3]))
+    const nameOf = (id: string | null) => field.rows.find((row) => row.entry.id === id)?.participant.name ?? null;
+    const records = Object.fromEntries(scoreField(field, knockout(), coveringRounds(field, [2, 3]))
       .map((row) => [row.name, row.detail]));
     const nextOf = (name: string) => {
       const detail = participantScoreDetailFor(ScoringFamily.HEAD_TO_HEAD, expectDefined(records[name]));
@@ -299,8 +319,8 @@ describe('knockout round points — a bye counts as a win', () => {
     { matchNumber: 1, round: 1, home: 'Texas', away: 'Iowa', winner: MatchSide.HOME, advancesTo: 3 },
     { matchNumber: 2, round: 1, home: 'Vermont', away: 'Utah', winner: MatchSide.AWAY, advancesTo: 4 },
   ];
-  const detailsOf = (field: SportEventParticipantView[], scoring: ContestScoringSettings) =>
-    Object.fromEntries(family.scoreField(field, TOURNAMENT, scoring, everyRound(field)).map((row) => [row.name, row.detail]));
+  const detailsOf = (field: BracketField, scoring: ContestScoringSettings) =>
+    Object.fromEntries(scoreField(field, scoring, everyRound(field)).map((row) => [row.name, row.detail]));
 
   it('scores a team on a bye the skipped round\'s value once every game of that round is decided, and counts the bye as a win', () => {
     const field = bracketField(BYES, [
@@ -464,7 +484,7 @@ describe('knockout round points — upset bonus', () => {
       { matchNumber: 3, round: 2, home: 'Vermont', away: 'Houston' },
     ]);
 
-    const details = Object.fromEntries(family.scoreField(field, TOURNAMENT, knockout(2, 1), everyRound(field)).map((row) => [row.name, row.detail]));
+    const details = Object.fromEntries(scoreField(field, knockout(2, 1), everyRound(field)).map((row) => [row.name, row.detail]));
 
     expect(details).toMatchObject({
       Vermont: { scoringFamily: ScoringFamily.HEAD_TO_HEAD, wins: 1, upsetBonusPoints: 3, isAlive: true },
@@ -478,7 +498,7 @@ describe('knockout round points — upset bonus', () => {
       [{ matchNumber: 1, round: 1, home: 'Lucky Loser', away: 'Vermont', winner: MatchSide.HOME }],
     );
 
-    const rows = Object.fromEntries(family.scoreField(field, TOURNAMENT, knockout(), everyRound(field)).map((row) => [row.name, row]));
+    const rows = Object.fromEntries(scoreField(field, knockout(), everyRound(field)).map((row) => [row.name, row]));
 
     expect(rows['Duke']).toMatchObject({ score: 0, detail: { wins: 0, isAlive: false } });
     expect(rows['Lucky Loser']).toMatchObject({ score: 1, detail: { wins: 1, isAlive: true } });
@@ -493,7 +513,7 @@ describe('knockout round points — upset bonus', () => {
       ],
     );
 
-    const rows = Object.fromEntries(family.scoreField(field, TOURNAMENT, knockout(), everyRound(field)).map((row) => [row.name, row]));
+    const rows = Object.fromEntries(scoreField(field, knockout(), everyRound(field)).map((row) => [row.name, row]));
 
     expect(rows['Duke']).toMatchObject({ detail: { wins: 0, isAlive: true } });
   });
@@ -524,7 +544,7 @@ describe('knockout round points — a tournament with a group stage (#2241)', ()
   const FINAL = roundSlot(SlotKind.FINAL);
   const THIRD_PLACE = roundSlot(SlotKind.THIRD_PLACE);
   /** Two matchdays of a group of five, then a semifinal round, a third-place play-off and the final; Erie goes out in the group. */
-  function groupStageField(): SportEventParticipantView[] {
+  function groupStageField(): BracketField {
     return bracketField([{ name: 'Argentina' }, { name: 'Brazil' }, { name: 'Chile' }, { name: 'Denmark' }, { name: 'Erie' }], [
       { matchNumber: 1, round: 1, slot: weekRoundSlot(1), home: 'Argentina', away: 'Brazil', winner: MatchSide.AWAY },
       { matchNumber: 2, round: 1, slot: weekRoundSlot(1), home: 'Chile', away: 'Erie', winner: MatchSide.HOME },
@@ -542,8 +562,8 @@ describe('knockout round points — a tournament with a group stage (#2241)', ()
   });
 
   it('keeps a team that lost a group matchday in the running until it loses a knockout match, and a team no knockout match names too where the event has no seats', () => {
-    const field = groupStageField().map((row) => ({ ...row, matches: row.matches.filter((match) => match.roundNumber <= 3) }));
-    const records = Object.fromEntries(family.scoreField(field, TOURNAMENT, knockout(), everyRound(field)).map((row) => [row.name, row.detail]));
+    const field = withMatches(groupStageField(), (matches) => matches.filter((match) => match.roundNumber <= 3));
+    const records = Object.fromEntries(scoreField(field, knockout(), everyRound(field)).map((row) => [row.name, row.detail]));
 
     expect(records).toMatchObject({
       Argentina: { wins: 1, isAlive: true },
@@ -556,24 +576,21 @@ describe('knockout round points — a tournament with a group stage (#2241)', ()
   });
 
   /** The group stage's field with match 4 (Argentina v Chile, matchday 2) set to `status`, and only matchday 1 and match 4 able to have a result. */
-  function afterMatchdayOne(status: MatchStatus): SportEventParticipantView[] {
-    return groupStageField().map((row) => ({
-      ...row,
-      matches: row.matches.map((match) => {
-        if (match.matchNumber === 4) return { ...match, status };
-        return match.roundNumber === 1 ? match : { ...match, status: MatchStatus.SCHEDULED };
-      }),
+  function afterMatchdayOne(status: MatchStatus): BracketField {
+    return withMatches(groupStageField(), (matches) => matches.map((match) => {
+      if (match.matchNumber === 4) return { ...match, status };
+      return match.roundNumber === 1 ? match : { ...match, status: MatchStatus.SCHEDULED };
     }));
   }
-  function knockoutRecordsOf(field: SportEventParticipantView[]) {
-    const nameOf = (id: string | null) => field.find((row) => row.entry.id === id)?.participant.name ?? null;
-    const records = Object.fromEntries(family.scoreField(field, TOURNAMENT, knockout(), everyRound(field))
+  function knockoutRecordsOf(field: BracketField) {
+    const nameOf = (id: string | null) => field.rows.find((row) => row.entry.id === id)?.participant.name ?? null;
+    const records = Object.fromEntries(scoreField(field, knockout(), everyRound(field))
       .map((row) => [row.name, participantScoreDetailFor(ScoringFamily.HEAD_TO_HEAD, row.detail)]));
     return { nameOf, records };
   }
 
   it('lists a group matchday that ended level as a tie, and keeps the team in with no next game left', () => {
-    const field = groupStageField().map((row) => ({ ...row, matches: row.matches.map((match) => (match.matchNumber === 4 ? { ...match, status: MatchStatus.COMPLETED } : match)) }));
+    const field = withMatches(groupStageField(), (matches) => matches.map((match) => (match.matchNumber === 4 ? { ...match, status: MatchStatus.COMPLETED } : match)));
     const { nameOf, records } = knockoutRecordsOf(field);
     const argentina = expectDefined(records['Argentina']);
 
@@ -609,7 +626,7 @@ describe('knockout round points — a tournament with a group stage (#2241)', ()
   });
 
   it('scores no team while only the group stage has results, as no knockout round is decided', () => {
-    const field = groupStageField().map((row) => ({ ...row, matches: row.matches.filter((match) => match.roundNumber <= 2) }));
+    const field = withMatches(groupStageField(), (matches) => matches.filter((match) => match.roundNumber <= 2));
 
     expect(scores(field, knockout())).toEqual({ Argentina: null, Brazil: null, Chile: null, Denmark: null, Erie: null });
   });
@@ -626,25 +643,22 @@ describe('knockout round points — a tournament with a group stage (#2241)', ()
   });
 
   it('counts a group matchday win among a team\'s wins only where the contest scores it', () => {
-    const winsOf = (scoring: ContestScoringSettings) => Object.fromEntries(family.scoreField(groupStageField(), TOURNAMENT, scoring, everyRound(groupStageField())).map((row) => [row.name, participantScoreDetailFor(ScoringFamily.HEAD_TO_HEAD, row.detail).wins]));
+    const winsOf = (scoring: ContestScoringSettings) => Object.fromEntries(scoreField(groupStageField(), scoring, everyRound(groupStageField())).map((row) => [row.name, participantScoreDetailFor(ScoringFamily.HEAD_TO_HEAD, row.detail).wins]));
 
     expect(winsOf(withGroupWins(1))).toMatchObject({ Argentina: 2, Brazil: 1, Chile: 2, Erie: 0 });
     expect(winsOf(knockout())).toMatchObject({ Argentina: 2, Brazil: 0, Chile: 1, Erie: 0 });
   });
 
   it('scores the field from its first group result where group wins score: a win its points, a loss and a level match 0, a team yet to play 0', () => {
-    const levelMatchdayOnly = groupStageField().map((row) => ({
-      ...row,
-      matches: row.matches.filter((match) => match.matchNumber === 4).map((match) => ({ ...match, status: MatchStatus.COMPLETED })),
-    }));
-    const matchdayOne = groupStageField().map((row) => ({ ...row, matches: row.matches.filter((match) => match.roundNumber === 1) }));
+    const levelMatchdayOnly = withMatches(groupStageField(), (matches) => matches.filter((match) => match.matchNumber === 4).map((match) => ({ ...match, status: MatchStatus.COMPLETED })));
+    const matchdayOne = withMatches(groupStageField(), (matches) => matches.filter((match) => match.roundNumber === 1));
 
     expect(scores(matchdayOne, withGroupWins(1))).toEqual({ Argentina: 0, Brazil: 1, Chile: 1, Denmark: 0, Erie: 0 });
     expect(scores(levelMatchdayOnly, withGroupWins(1), { slotDefinitionIds: [weekRoundSlot(2).slotDefinitionId] })).toEqual({ Argentina: 0, Brazil: 0, Chile: 0, Denmark: 0, Erie: 0 });
   });
 
   it('scores no team where group wins score while the only group match listed is still to be played', () => {
-    const unplayedOnly = groupStageField().map((row) => ({ ...row, matches: row.matches.filter((match) => match.matchNumber === 4) }));
+    const unplayedOnly = withMatches(groupStageField(), (matches) => matches.filter((match) => match.matchNumber === 4));
 
     expect(scores(unplayedOnly, withGroupWins(1), { slotDefinitionIds: [weekRoundSlot(2).slotDefinitionId] })).toEqual({ Argentina: null, Brazil: null, Chile: null, Denmark: null, Erie: null });
   });
@@ -662,21 +676,21 @@ describe('knockout round points — a tournament with a group stage (#2241)', ()
 describe('knockout round points — a seated knockout whose field holds teams with no seat (#2971)', () => {
   const TEAMS = [{ name: 'Argentina' }, { name: 'Brazil' }, { name: 'Chile' }, { name: 'Denmark' }, { name: 'Erie' }];
   /** A semifinal round and a final; every team but Erie holds a seat when the event has seats. */
-  function knockoutField(seated: boolean | null, semifinalAway: string | null = 'Chile'): SportEventParticipantView[] {
-    return bracketField(TEAMS, [
+  function knockoutField(seated: boolean | null, semifinalAway: string | null = 'Chile'): BracketField {
+    return withRows(bracketField(TEAMS, [
       { matchNumber: 1, round: 1, home: 'Argentina', away: 'Denmark', winner: MatchSide.HOME, advancesTo: 3 },
       { matchNumber: 2, round: 1, home: 'Brazil', away: semifinalAway },
       { matchNumber: 3, round: 2, home: 'Argentina', away: null },
-    ]).map((row) => ({ ...row, holdsSeat: seated === null ? null : seated && row.participant.name !== 'Erie' }));
+    ]), (row) => ({ ...row, holdsSeat: seated === null ? null : seated && row.participant.name !== 'Erie' }));
   }
-  const aliveOf = (field: SportEventParticipantView[]) => Object.fromEntries(family.scoreField(field, TOURNAMENT, knockout(), everyRound(field)).map((row) => [row.name, participantScoreDetailFor(ScoringFamily.HEAD_TO_HEAD, row.detail).isAlive]));
+  const aliveOf = (field: BracketField) => Object.fromEntries(scoreField(field, knockout(), everyRound(field)).map((row) => [row.name, participantScoreDetailFor(ScoringFamily.HEAD_TO_HEAD, row.detail).isAlive]));
 
   it('puts out a team holding no seat once the first knockout round is fully drawn, and keeps every seated team in until it loses', () => {
     expect(aliveOf(knockoutField(true))).toEqual({ Argentina: true, Brazil: true, Chile: true, Denmark: false, Erie: false });
   });
 
   it('keeps a team holding no seat in while the first knockout round still has a side to draw', () => {
-    const undrawn = knockoutField(true, null).map((row) => (row.participant.name === 'Chile' ? { ...row, holdsSeat: false } : row));
+    const undrawn = withRows(knockoutField(true, null), (row) => (row.participant.name === 'Chile' ? { ...row, holdsSeat: false } : row));
 
     expect(aliveOf(undrawn)).toMatchObject({ Chile: true, Erie: true });
   });
@@ -687,7 +701,7 @@ describe('knockout round points — a seated knockout whose field holds teams wi
 
   // A fed draw states a round's places only once the feed sends its games (#3837): a team that enters a later round is in until it loses.
   it('keeps a later round\'s entrant on a fed draw in while no match names it, and puts it out in the round of the game it loses', () => {
-    const outOf = (field: SportEventParticipantView[]) => Object.fromEntries(family.scoreField(field, TOURNAMENT, knockout(), everyRound(field)).map((row) => {
+    const outOf = (field: BracketField) => Object.fromEntries(scoreField(field, knockout(), everyRound(field)).map((row) => {
       const detail = participantScoreDetailFor(ScoringFamily.HEAD_TO_HEAD, row.detail);
       return [row.name, [detail.isAlive, detail.outInRoundNumber]];
     }));
@@ -702,29 +716,42 @@ describe('knockout round points — a seated knockout whose field holds teams wi
     expect(outOf(afterItsGame)).toMatchObject({ Erie: [false, 2], Argentina: [true, null] });
   });
 
+  const outWithNoRow = (field: BracketField, event: { status: SportEventStatus }) => isOutWithNoFieldRow(field.rows, field.matches, event);
+
+  // A match neither of whose teams is known is no field row's, and still belongs to its round (#3985).
+  it('keeps a team holding no seat in, and a team with no field row too, while a game of the first knockout round has neither side drawn', () => {
+    const undrawnGame = withRows(bracketField(TEAMS, [
+      { matchNumber: 1, round: 1, home: 'Argentina', away: 'Denmark' },
+      { matchNumber: 2, round: 1, home: null, away: null },
+    ]), (row) => ({ ...row, holdsSeat: row.participant.name !== 'Erie' }));
+
+    expect(aliveOf(undrawnGame)).toMatchObject({ Erie: true });
+    expect(outWithNoRow(undrawnGame, { status: SportEventStatus.SCHEDULED })).toBe(false);
+  });
+
   // A whole-Season contest's team the event's field holds no row for: out only once the field is known to be whole.
   it('says a team with no row in a seated event\'s field is out once the first knockout round is fully drawn, and not before', () => {
-    expect(isOutWithNoFieldRow(knockoutField(true), { status: SportEventStatus.SCHEDULED })).toBe(true);
-    expect(isOutWithNoFieldRow(knockoutField(true, null), { status: SportEventStatus.SCHEDULED })).toBe(false);
+    expect(outWithNoRow(knockoutField(true), { status: SportEventStatus.SCHEDULED })).toBe(true);
+    expect(outWithNoRow(knockoutField(true, null), { status: SportEventStatus.SCHEDULED })).toBe(false);
   });
 
   it('reads an event as seated when any row of its field holds a Season seat, even where other rows state none', () => {
-    const partlySeated = knockoutField(true, null).map((row) => (row.participant.name === 'Erie' ? { ...row, holdsSeat: null } : row));
+    const partlySeated = withRows(knockoutField(true, null), (row) => (row.participant.name === 'Erie' ? { ...row, holdsSeat: null } : row));
 
-    expect(isOutWithNoFieldRow(partlySeated, { status: SportEventStatus.SCHEDULED })).toBe(false);
+    expect(outWithNoRow(partlySeated, { status: SportEventStatus.SCHEDULED })).toBe(false);
   });
 
   it('says no team without a row is out of a seated event whose rows hold no knockout game yet, however their week games are drawn', () => {
-    const weekGamesOnly = knockoutField(true).map((row) => ({ ...row, matches: row.matches.map((match) => ({ ...match, slot: { ...match.slot, slotKind: SlotKind.WEEK } })) }));
+    const weekGamesOnly = withMatches(knockoutField(true), (matches) => matches.map((match) => ({ ...match, slot: { ...match.slot, slotKind: SlotKind.WEEK } })));
 
-    expect(isOutWithNoFieldRow(weekGamesOnly, { status: SportEventStatus.SCHEDULED })).toBe(false);
-    expect(isOutWithNoFieldRow(knockoutField(true).map((row) => ({ ...row, matches: [] })), { status: SportEventStatus.SCHEDULED })).toBe(false);
+    expect(outWithNoRow(weekGamesOnly, { status: SportEventStatus.SCHEDULED })).toBe(false);
+    expect(outWithNoRow(withMatches(knockoutField(true), () => []), { status: SportEventStatus.SCHEDULED })).toBe(false);
   });
 
   it('says a team with no row in the field of an event with no seats is out once the event is released, and not while it is a draft', () => {
-    expect(isOutWithNoFieldRow(knockoutField(null), { status: SportEventStatus.SCHEDULED })).toBe(true);
-    expect(isOutWithNoFieldRow(knockoutField(null), { status: SportEventStatus.DRAFT })).toBe(false);
-    expect(isOutWithNoFieldRow([], { status: SportEventStatus.DRAFT })).toBe(false);
+    expect(outWithNoRow(knockoutField(null), { status: SportEventStatus.SCHEDULED })).toBe(true);
+    expect(outWithNoRow(knockoutField(null), { status: SportEventStatus.DRAFT })).toBe(false);
+    expect(isOutWithNoFieldRow([], [], { status: SportEventStatus.DRAFT })).toBe(false);
   });
 });
 

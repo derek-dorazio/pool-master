@@ -288,7 +288,8 @@ export interface SportEventRoundMatchRepository {
    * every Game with both sides' scores, shoot-out and period scores. One event only: no read
    * answers several events' scores, and a caller that needs kickoffs, locks or statuses asks for
    * the schedule. A golf round's or a race's FIELD match is no part of them: it is read as its
-   * side results (#2008). Called by the result writers (a score write, the bracket's advance) and,
+   * side results (#2008). Called by the result writers (a score write, the bracket's advance), by the
+   * leaderboard and settlement of a contest scoring teams by the games they win (#3985), and,
    * from #3964's game results reader, by standings, settlement and the event results route.
    *
    * Don't use for: a Game's lock (use `findGameLocks`), or any question that reads no score: who

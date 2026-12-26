@@ -57,9 +57,11 @@ import {
 import {
   loadContestScoringConfiguration,
   loadEventField,
+  loadScoredMatches,
   loadEventPicks,
   rankContestEvent,
   scoreContestField,
+  type ScoredMatchesReadDeps,
   submittedLeaderboardEntries,
 } from './contest-leaderboard-reads';
 import { readEventMatchesOnce, readEventsOnce, readOncePerFirstKey, readOncePerKey } from '../events/event-reads';
@@ -116,7 +118,7 @@ export interface ContestSettlementSummary {
 
 export interface ContestSettlementDeps extends BracketStandingsReadDeps {
   predictions: BracketStandingsReadDeps['predictions'] & SurvivorStandingsReadDeps['predictions'];
-  matches: BracketStandingsReadDeps['matches'] & SurvivorStandingsReadDeps['matches'] & Pick<SportEventRoundMatchRepository, 'findResultsByGameIds'>;
+  matches: BracketStandingsReadDeps['matches'] & SurvivorStandingsReadDeps['matches'] & ScoredMatchesReadDeps['matches'] & Pick<SportEventRoundMatchRepository, 'findResultsByGameIds'>;
   /** Its entries, and their teams' key-share locks, taken before a settle reads them (#3547). */
   entries: BracketStandingsReadDeps['entries'] & Pick<ContestEntryRepository, 'lockLeagueAndEnteredTeams'>;
   sportEvents: SportEventRepository;
@@ -602,8 +604,8 @@ export class ContestSettlementService {
       for (const sportEventId of finishedEventIds) {
         const sportEvent = eventOf(run, { sportEventId });
         const contestSeasonSlotId = firstCoveredSlotOfEvent(contest, sportEventId) ?? entrySlotId;
-        const field = await loadEventField(reads, contest, sportEventId);
-        const scores = await scoreContestField(reads, { contestId: contest.id, sportEventId, field, event: sportEvent, scoring: scoring.scoring, coverage: scoring.coverage });
+        const [field, matches] = await Promise.all([loadEventField(reads, contest, sportEventId), loadScoredMatches(this.deps, sportEvent, scoring.scoring)]);
+        const scores = await scoreContestField(reads, { contestId: contest.id, sportEventId, field, matches, event: sportEvent, scoring: scoring.scoring, coverage: scoring.coverage });
         const { rows: rankedEntries, scores: participants } = rankContestEvent({
           field, scores, countingRule, direction: scoring.definition.direction,
           submitted: submittedLeaderboardEntries(entries, { sportEventId, entrySlotId }, picks.inField),

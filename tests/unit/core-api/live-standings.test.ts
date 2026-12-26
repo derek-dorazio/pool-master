@@ -94,7 +94,6 @@ function golfer(id: string, rounds: RoundSpec[], options: { standing?: Participa
       completedAt: round.completedAt === undefined ? null : round.completedAt,
       updatedAt: round.updatedAt ?? new Date(0),
     })),
-    matches: [],
   });
 }
 

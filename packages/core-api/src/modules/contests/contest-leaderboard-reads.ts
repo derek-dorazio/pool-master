@@ -11,8 +11,9 @@ import type {
   ContestEntryWithSquad,
   FieldGameRepository,
   GamePlayerScoreRepository,
+  SportEventRoundMatchRepository,
 } from '@poolmaster/shared/db';
-import { ContestEntryStatus, PLAYER_PICK_CONTEST_TYPES, ScoringDefinition, contestEntrySlotStatus, eventPlaysField, contestEntrySlotTiebreaker, contestRoundCoverage, tiebreakerActual, winningScoreToPar, type Contest, type ContestRoundCoverage, type ContestScoringSettings, type ContestTiebreaker, type ScoreDirection } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, PLAYER_PICK_CONTEST_TYPES, ScoringDefinition, contestEntrySlotStatus, eventPlaysField, contestEntrySlotTiebreaker, contestRoundCoverage, tiebreakerActual, winningScoreToPar, type Contest, type ContestRoundCoverage, type ContestScoringSettings, type ContestTiebreaker, type ScoreDirection, type SportEvent, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import type {
   SportEventParticipantService,
   SportEventParticipantView,
@@ -40,6 +41,11 @@ export interface ContestLeaderboardReadDeps {
   picks: ContestEntryPickRepository;
 }
 
+/** What `loadScoredMatches` reads through: one event's matches with their results (#3985). */
+export interface ScoredMatchesReadDeps {
+  matches: Pick<SportEventRoundMatchRepository, 'findResultsBySportEvent'>;
+}
+
 /**
  * The rows a contest's picks are made from in one event: the event's field, in seed order, as the
  * event publishes it; or, for a contest picking players, the event's player rows (#2030), which
@@ -54,6 +60,24 @@ export async function loadEventField(
     // Valued in the player set the contest picks from, so its lineup size counts that set's tiers.
     ? deps.eventParticipants.listEventPlayers(sportEventId, contest.coveredSlots.filter((slot) => slot.sportEventId === sportEventId).map((slot) => slot.seasonSlotId))
     : deps.eventParticipants.listEventParticipants(sportEventId);
+}
+
+/**
+ * The event's head-to-head matches with their results, as a contest scoring its field reads them:
+ * read once for the event, and none where nothing scores from them (`scoresFromMatches`, or a
+ * composite total, which sums the players' stored Game scores). For the leaderboard and
+ * settlement, each once per event it scores.
+ *
+ * Don't use for: a bracket's or a pick'em's games (`loadBracketStandings` and the pick'em standings
+ * read their own), or any question that reads no score.
+ */
+export async function loadScoredMatches(
+  deps: ScoredMatchesReadDeps,
+  event: Pick<SportEvent, 'id'> & FieldScoringEventRead,
+  scoring: Pick<ContestScoringSettings, 'scoringDefinition'>,
+): Promise<SportEventRoundMatchResults[]> {
+  const scoresFromMatches = scoring.scoringDefinition !== ScoringDefinition.COMPOSITE_TOTAL && scoringFamilyForEvent(event).scoresFromMatches;
+  return scoresFromMatches ? deps.matches.findResultsBySportEvent(event.id) : [];
 }
 
 /**
@@ -75,13 +99,13 @@ export function toParticipantScores(
  * scores under the contest's profile, summed over the Games it covers (one read, however many
  * players), and a player no covered Game has scored yet is unscored; any other definition is the
  * event's scoring family's (`toParticipantScores`). The live leaderboard and settlement both score
- * here, so they cannot drift apart.
+ * here, so they cannot drift apart. `matches` are the event's, from `loadScoredMatches`.
  */
 export async function scoreContestField(
   deps: Pick<ContestLeaderboardReadDeps, 'compositeTotals' | 'fieldGames'>,
-  input: { contestId: string; sportEventId: string; field: readonly SportEventParticipantView[]; event: FieldScoringEventRead; scoring: ContestScoringSettings; coverage: ContestRoundCoverage },
+  input: { contestId: string; sportEventId: string; field: readonly SportEventParticipantView[]; matches: readonly SportEventRoundMatchResults[]; event: FieldScoringEventRead; scoring: ContestScoringSettings; coverage: ContestRoundCoverage },
 ): Promise<ParticipantScore[]> {
-  const { contestId, sportEventId, field, event, scoring, coverage } = input;
+  const { contestId, sportEventId, field, matches, event, scoring, coverage } = input;
   if (scoring.scoringDefinition !== ScoringDefinition.COMPOSITE_TOTAL) {
     // The event's rounds (#3523) and which the feed called off (#3359), read here for scoring
     // alone, and only for an event whose slots play FIELD, as the field read decides it (#2227):
@@ -89,7 +113,7 @@ export async function scoreContestField(
     const rounds = eventPlaysField(event)
       ? (await deps.fieldGames.findFieldRounds([sportEventId])).map(({ roundNumber, calledOff }) => ({ roundNumber, calledOff }))
       : [];
-    return toParticipantScores(field, { ...event, rounds }, scoring, coverage);
+    return toParticipantScores(field, { ...event, rounds, matches }, scoring, coverage);
   }
   const totals = new Map((await deps.compositeTotals.findCompositeTotals({
     contestId,

@@ -1393,10 +1393,6 @@ export class InMemorySportEvents {
           },
           updatedAt: row.updatedAt,
         })),
-      matches: this.matchRows
-        .filter((match) => match.sides.some((side) => side.sportEventParticipantId === entry.id))
-        .sort(compareMatchPlaces)
-        .map(copyMatch),
       affiliatedWithSportLeague: this.participants.some((row) => row.id === entry.participantId && row.sportLeagueId === sportLeagueId),
       holdsSeat: this.seatedTeamsOf(entry.sportEventId)?.has(entry.participantId) ?? null,
     };

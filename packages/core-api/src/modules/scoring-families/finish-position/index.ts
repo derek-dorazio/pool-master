@@ -12,6 +12,7 @@ import { isRaceResultOfficial, raceResultOf, scoreRunner } from './score-runner'
 
 export const finishPositionScoringFamily: ScoringFamilyModule = {
   boardLayout: BoardLayout.FIELD,
+  scoresFromMatches: false,
   scoreField(field, _event, scoring) {
     // Finish position scores only its own definition. A contest ranked by another family's
     // definition cannot be set up (contest management refuses a definition the sport does not

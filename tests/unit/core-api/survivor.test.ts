@@ -1054,6 +1054,10 @@ describe('ContestSettlementService — a survivor contest', () => {
           reads.push(...sportEventIds.map((sportEventId) => `matches:${sportEventId}`));
           return matches.findBySportEvents(sportEventIds);
         },
+        findResultsBySportEvent: async (sportEventId) => {
+          reads.push(`results:${sportEventId}`);
+          return matches.findResultsBySportEvent(sportEventId);
+        },
         findResultsByGameIds: async (gameIds) => matches.findResultsByGameIds(gameIds),
       },
       sportEvents: {
