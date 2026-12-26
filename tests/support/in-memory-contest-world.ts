@@ -140,7 +140,6 @@ export class InMemoryContestWorld {
   readonly picks = new Map<string, ContestEntryPickWithParticipant>();
   /** Settled per-event standings, keyed by entry and event (#713). */
   readonly slotStandings = new Map<string, ContestEntrySlotStandingResult>();
-  /** Each covered slot's settled tiebreaker value (#3969), as `ContestSeasonSlot.tiebreakerActual` holds it. */
   /** What each covered slot's settle saved on it, by covered slot (#3969). */
   readonly settledSlots = new Map<string, Omit<SettledSlot, 'contestSeasonSlotId'>>();
   /** Survivor's settled season row of each entry's standing, by entry (#3969). */
@@ -1036,13 +1035,14 @@ export class InMemoryContestWorld {
           || left.entryName.localeCompare(right.entryName))
         .map(({ contestId, entryName }) => ({ contestId, entryName })),
       // One per entry, keeping an entry's row id, as the adapter's update in place.
-      upsertMany: async (_contestId, writes) => {
+      upsertMany: async (contestId, writes) => {
+        // The contest's champion rows are replaced whole with its standings, by none when no write names one.
+        for (const entryId of this.bracketSeasons.keys()) if (this.standings.get(entryId)?.contestId === contestId) this.bracketSeasons.delete(entryId);
         for (const { survivor, bracket, ...write } of writes) {
           this.standings.set(write.contestEntryId, { id: this.standings.get(write.contestEntryId)?.id ?? this.nextId('standing'), ...write });
           if (survivor === null) this.survivorSeasons.delete(write.contestEntryId);
           else this.survivorSeasons.set(write.contestEntryId, survivor);
-          if (bracket === null) this.bracketSeasons.delete(write.contestEntryId);
-          else this.bracketSeasons.set(write.contestEntryId, bracket);
+          if (bracket !== null) this.bracketSeasons.set(write.contestEntryId, bracket);
         }
       },
     };
@@ -1062,8 +1062,10 @@ export class InMemoryContestWorld {
       saveSettledSlots: async (_contestId, slots) => {
         for (const { contestSeasonSlotId, ...values } of slots) this.settledSlots.set(contestSeasonSlotId, values);
       },
-      upsertMany: async (contestId, writes) => {
-        const slots = new Set(writes.map((write) => write.contestSeasonSlotId));
+      upsertMany: async (contestId, contestSeasonSlotIds, writes) => {
+        const slots = new Set(contestSeasonSlotIds);
+        const outside = writes.find((write) => !slots.has(write.contestSeasonSlotId));
+        if (outside !== undefined) throw new Error(`A slot standing of slot ${outside.contestSeasonSlotId} was written, but that slot is not one being replaced`);
         const written = new Set(writes.map((write) => `${write.contestEntryId}:${write.contestSeasonSlotId}`));
         for (const [key, row] of this.slotStandings) {
           if (row.contestId === contestId && slots.has(row.contestSeasonSlotId) && !written.has(key)) {

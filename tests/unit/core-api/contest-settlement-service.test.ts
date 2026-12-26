@@ -174,7 +174,7 @@ function world({
       .map((row) => row.contestSeasonSlotId)));
 
   const tiebreakerWrites = mockFn<ContestEntrySlotStandingRepository['saveSettledSlots']>(async () => undefined);
-  const eventStandingWrites = mockFn<ContestEntrySlotStandingRepository['upsertMany']>(async (_contestId, writes) => {
+  const eventStandingWrites = mockFn<ContestEntrySlotStandingRepository['upsertMany']>(async (_contestId, _slots, writes) => {
     for (const write of writes) {
       const at = slotStandings.findIndex((row) =>
         row.contestEntryId === write.contestEntryId && row.contestSeasonSlotId === write.contestSeasonSlotId);
@@ -439,7 +439,7 @@ describe('ContestSettlementService.settleContest — a field contest on one even
 
     await settle(w);
 
-    expect(w.eventStandingWrites.mock.calls.map(([, , jobs]) => jobs)).toEqual([[
+    expect(w.eventStandingWrites.mock.calls.map(([, , , jobs]) => jobs)).toEqual([[
       expect.objectContaining({ type: BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, payload: { sportEventId: MASTERS } }),
     ]]);
     expect(w.wakes).toHaveBeenCalledTimes(2);

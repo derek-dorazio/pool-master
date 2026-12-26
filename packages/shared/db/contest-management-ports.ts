@@ -354,7 +354,8 @@ export interface ContestEntryStandingRepository {
    * created, or updated in place when it differs from the stored one, and an unchanged one is
    * not written. Every write is of `contestId`. Survivor's season rows and a bracket's champion
    * rows (#3969) are written in the same transaction and replaced whole with the standings they
-   * belong to. Settlement is the one writer.
+   * belong to: every write of the contest's standings replaces its champion rows, with none when
+   * no write names one. Settlement is the one writer.
    * Don't use for: a live board's standings, which are worked out while the contest plays.
    */
   upsertMany(contestId: string, writes: readonly ContestEntryStandingWrite[]): Promise<void>;
@@ -385,13 +386,15 @@ export interface ContestEntrySlotStandingRepository {
   findSlotsSettled(slots: readonly { contestId: string; contestSeasonSlotId: string }[]): Promise<Set<string>>;
   /**
    * The contest's slot standings, one per entry and slot, written all or none (#1172), as
-   * `ContestEntryStandingRepository.upsertMany` writes. Each slot written is replaced: a row of
-   * an entry the write leaves out of it is removed. Settlement is their one writer, and `jobs`
+   * `ContestEntryStandingRepository.upsertMany` writes. Each slot named in `contestSeasonSlotIds`
+   * is replaced: a row of an entry the write leaves out of it is removed, so a slot named with no
+   * row written is left with none (a survivor week that nobody is left in). Every write must be
+   * in a named slot. Settlement is their one writer, and `jobs`
    * (#1973) are written in the same transaction, rows changed or not. Survivor's week rows
    * (#3969) are written in that transaction too, and replaced whole with their slot's standings.
    * Don't use for: a live board's week standings, which are worked out while the slot plays.
    */
-  upsertMany(contestId: string, writes: readonly ContestEntrySlotStandingWrite[], jobs: readonly BackgroundJobRequest[]): Promise<void>;
+  upsertMany(contestId: string, contestSeasonSlotIds: readonly string[], writes: readonly ContestEntrySlotStandingWrite[], jobs: readonly BackgroundJobRequest[]): Promise<void>;
   /**
    * What each covered slot's settle saved on the contest's slot (#3969): the value its tiebreaker
    * guesses were ranked against and the games it counted (`ContestSeasonSlot.tiebreakerActual`,

@@ -986,7 +986,7 @@ describe('ContestSettlementService — a survivor contest', () => {
 
     await settlement.resettleContest(context.contest.id, { seasonSlotId: week1SeasonSlotId, settleAt: later(WEEK_2, 96) });
 
-    expect(writes.mock.calls.map(([, , jobs]) => jobs.map((job) => [job.type, job.payload]))).toEqual([
+    expect(writes.mock.calls.map(([, , , jobs]) => jobs.map((job) => [job.type, job.payload]))).toEqual([
       [[BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, { sportEventId: context.week1.id }]],
       [[BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, { sportEventId: context.week2.id }]],
     ]);

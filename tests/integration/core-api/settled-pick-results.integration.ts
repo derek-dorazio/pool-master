@@ -162,10 +162,11 @@ describe('settling a pick\'em week — query scaling (#3969)', () => {
 describe('a survivor week that finishes before the week ahead of it (#3969)', () => {
   /**
    * A survivor contest over the two weeks, entered by Alice and Bob, each submitting one home or
-   * away pick a week on the first game: Alice home both weeks, Bob away in week 1 (a loss, one life)
-   * and home in week 2. Both weeks have kicked off; no game is played yet.
+   * away pick a week on the first game: Alice home both weeks unless `aliceWeek1` says otherwise,
+   * Bob away in week 1 (a loss, one life) and home in week 2. Both weeks have kicked off; no game
+   * is played yet. Home wins every game.
    */
-  async function survivorOverTwoWeeks() {
+  async function survivorOverTwoWeeks(aliceWeek1: number = HOME_SIDE) {
     const prisma = getPrisma();
     const season = await seedSeasonOfTwoWeeks();
     const owner = await createTestUser({ displayName: `Survivor Order ${randomUUID().slice(0, 8)}` });
@@ -196,7 +197,7 @@ describe('a survivor week that finishes before the week ahead of it (#3969)', ()
       });
       return entry.id;
     };
-    const alice = await enter('Alice', [HOME_SIDE, HOME_SIDE]);
+    const alice = await enter('Alice', [aliceWeek1, HOME_SIDE]);
     const bob = await enter('Bob', [AWAY_SIDE, HOME_SIDE]);
     for (const slot of stored.coveredSlots) await passSlotKickoffs(prisma, season.event.id, slot.seasonSlotId);
     const admin = (await createTestUser({ isRootAdmin: true })).user.id;
@@ -241,6 +242,18 @@ describe('a survivor week that finishes before the week ahead of it (#3969)', ()
     await finishWeek(week1, games.week1);
     expect(await saved()).toEqual({
       alice: { picks: [['CORRECT', null, true], ['CORRECT', null, true]], weeks: [[1, 'SURVIVED', 0], [2, 'SURVIVED', 0]] },
+      bob: { picks: [['BUSTED', null, true], [null, null, null]], weeks: [[1, 'ELIMINATED', 1]] },
+    });
+  });
+
+  it('leaves week 2 with no row when week 1 finishes after it and puts every entry out, so no week 2 row says SURVIVED beside a pick no longer saved', async () => {
+    const { week1, week2, games, finishWeek, saved } = await survivorOverTwoWeeks(AWAY_SIDE);
+    await finishWeek(week2, games.week2);
+    expect((await saved())['alice']).toEqual({ picks: [[null, null, null], ['CORRECT', null, true]], weeks: [[2, 'SURVIVED', 0]] });
+
+    await finishWeek(week1, games.week1);
+    expect(await saved()).toEqual({
+      alice: { picks: [['BUSTED', null, true], [null, null, null]], weeks: [[1, 'ELIMINATED', 1]] },
       bob: { picks: [['BUSTED', null, true], [null, null, null]], weeks: [[1, 'ELIMINATED', 1]] },
     });
   });

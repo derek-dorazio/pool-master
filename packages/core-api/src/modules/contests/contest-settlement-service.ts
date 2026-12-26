@@ -511,7 +511,7 @@ export class ContestSettlementService {
       });
       // No follow-up job rides this write (#1973): a squares contest's grid is its board, and
       // boards are computed on read (#3089).
-      await this.deps.slotStandings.upsertMany(contest.id, frozen.map((standing) => ({ ...standing, contestSeasonSlotId: onlyEntrySlotOf(contest) })), []);
+      await this.deps.slotStandings.upsertMany(contest.id, [onlyEntrySlotOf(contest)], frozen.map((standing) => ({ ...standing, contestSeasonSlotId: onlyEntrySlotOf(contest) })), []);
       await this.deps.standings.upsertMany(contest.id, frozen.map((standing) => ({ ...standing, bracket: null })));
       standingsUpserted = holders.length;
     }
@@ -635,7 +635,7 @@ export class ContestSettlementService {
       const entrySlotId = onlyEntrySlotOf(contest);
       const entries = await this.deps.entries.findByContestWithSquad(contest.id, { submittedFor: entrySlotId });
       const picks = await loadEventPicks(this.deps, entries.map((entry) => entry.id), finishedEventIds);
-      const frozen: Parameters<ContestEntrySlotStandingRepository['upsertMany']>[1][number][] = [];
+      const frozen: Parameters<ContestEntrySlotStandingRepository['upsertMany']>[2][number][] = [];
       const settledSlots: SettledSlot[] = [];
       for (const sportEventId of finishedEventIds) {
         const sportEvent = eventOf(run, { sportEventId });
@@ -666,7 +666,7 @@ export class ContestSettlementService {
         settledSlots.push({ contestSeasonSlotId, tiebreakerActual, countedGameCount: null });
       }
       // One all-or-none write for the events frozen in this run, with what each sets off (#1973).
-      await this.deps.slotStandings.upsertMany(contest.id, frozen, finishedEventIds.flatMap((sportEventId) => run.frozenFollowUpsOf(sportEventId)));
+      await this.deps.slotStandings.upsertMany(contest.id, settledSlots.map((slot) => slot.contestSeasonSlotId), frozen, finishedEventIds.flatMap((sportEventId) => run.frozenFollowUpsOf(sportEventId)));
       await this.deps.slotStandings.saveSettledSlots(contest.id, settledSlots);
     }
     const slotsSettled = finishedEventIds.length;
@@ -684,11 +684,11 @@ export class ContestSettlementService {
   private async freezeOnlyEntrySlot(
     run: ContestSettlementRun,
     sportEvent: SportEvent,
-    frozen: readonly Omit<Parameters<ContestEntrySlotStandingRepository['upsertMany']>[1][number], 'contestSeasonSlotId'>[],
+    frozen: readonly Omit<Parameters<ContestEntrySlotStandingRepository['upsertMany']>[2][number], 'contestSeasonSlotId'>[],
   ): Promise<number> {
     if (run.toSettle.length === 0) return 0;
     const contestSeasonSlotId = onlyEntrySlotOf(run.contest);
-    await this.deps.slotStandings.upsertMany(run.contest.id, frozen.map((standing) => ({ ...standing, contestSeasonSlotId })), run.frozenFollowUpsOf(sportEvent.id));
+    await this.deps.slotStandings.upsertMany(run.contest.id, [contestSeasonSlotId], frozen.map((standing) => ({ ...standing, contestSeasonSlotId })), run.frozenFollowUpsOf(sportEvent.id));
     return 1;
   }
 
@@ -716,7 +716,7 @@ export class ContestSettlementService {
     for (const slot of run.toSettle) {
       const week = await loadPickEmWeekStandings(reads, contest, slot, eventOf(run, slot), scoring);
       // poolmaster-allow-query-in-loop: each finished week's standings are their own all-or-none write
-      await this.deps.slotStandings.upsertMany(contest.id, week.entries.map((standing) => ({
+      await this.deps.slotStandings.upsertMany(contest.id, [slot.contestSeasonSlotId], week.entries.map((standing) => ({
         contestId: contest.id,
         contestEntryId: standing.entry.id,
         contestSeasonSlotId: slot.contestSeasonSlotId,
@@ -793,7 +793,7 @@ export class ContestSettlementService {
       // Surviving the week ranks above losing it; entries alike share the place (#2632).
       const ranked = rankTallies(decided, (left, right) => right.survived - left.survived);
       // poolmaster-allow-query-in-loop: each finished week's standings are their own all-or-none write
-      await this.deps.slotStandings.upsertMany(contest.id, ranked.map(({ entry, survived, week: settledWeek, pickResult, position, displayPosition }) => ({
+      await this.deps.slotStandings.upsertMany(contest.id, [week.contestSeasonSlotId], ranked.map(({ entry, survived, week: settledWeek, pickResult, position, displayPosition }) => ({
         contestId: contest.id,
         contestEntryId: entry.id,
         contestSeasonSlotId: week.contestSeasonSlotId,

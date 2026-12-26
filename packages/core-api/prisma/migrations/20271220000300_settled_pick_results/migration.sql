@@ -65,9 +65,6 @@ CREATE TABLE "contest_entry_slot_survivor_standings" (
 );
 
 -- CreateIndex
-CREATE INDEX "contest_entry_bracket_standings_contest_id_idx" ON "contest_entry_bracket_standings"("contest_id");
-
--- CreateIndex
 CREATE INDEX "contest_entry_bracket_standings_champion_prediction_id_idx" ON "contest_entry_bracket_standings"("champion_prediction_id");
 
 -- CreateIndex

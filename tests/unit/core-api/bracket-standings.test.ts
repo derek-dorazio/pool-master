@@ -12,9 +12,12 @@ import { calledVia, viaJobHandler, viaMemberRequest } from '../../support/in-mem
 import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
 import { expect } from '@jest/globals';
 import {
+  CompetitionFieldSource,
   ContestEntryStatus,
   ContestStatus,
   PickOutcome,
+  PlayInLinkTargetKind,
+  PlayInOutcome,
   ContestType,
   SportEventStatus,
   contestEntrySlotTiebreaker,
@@ -43,7 +46,8 @@ import { TEST_SCORING, knockoutScoring } from '../../support/scoring-fixtures';
 import { testDomainEvents } from '../../support/domain-events';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
-import { MatchSide } from '../../support/match-sides';
+import { AWAY_SIDE, MatchSide } from '../../support/match-sides';
+import type { EventBracketSeats } from '@poolmaster/shared/db';
 
 const T0 = new Date('2027-03-01T00:00:00.000Z');
 /** The bracket tips off at noon on 18 March; the test's clock is set either side of it. */
@@ -63,7 +67,7 @@ const FINAL_T1_70_66 = new Map<number, GameResult>([[7, { home: 'T1', away: 'T2'
 const CHALK: Array<[number, string]> = [[1, 'T1'], [2, 'T4'], [3, 'T2'], [4, 'T3'], [5, 'T1'], [6, 'T2'], [7, 'T1']];
 const CARA: Array<[number, string]> = [[1, 'T8'], [2, 'T4'], [3, 'T2'], [4, 'T3'], [5, 'T4'], [6, 'T2'], [7, 'T2']];
 
-function setup(options: { scoring?: ContestScoring; contestStatus?: ContestStatus; seeds?: ReadonlyMap<string, number | null> } = {}) {
+function setup(options: { scoring?: ContestScoring; contestStatus?: ContestStatus; seeds?: ReadonlyMap<string, number | null>; seats?: EventBracketSeats } = {}) {
   const world = new InMemoryContestWorld();
   const games = new InMemoryGamePicks(world);
   const league = world.addLeague();
@@ -117,6 +121,7 @@ function setup(options: { scoring?: ContestScoring; contestStatus?: ContestStatu
     predictions: games.predictionRepo(),
     matches: games.matchRepo(),
     now: () => now,
+    ...(options.seats !== undefined && { seats: { findForEvent: async () => options.seats ?? null } }),
   });
   const contestService = calledVia(new ContestService(deps), viaMemberRequest);
   const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, predictions: games.predictionRepo(), matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
@@ -435,6 +440,43 @@ describe('ContestSettlementService — what a bracket saves (#3969)', () => {
     expect(context.world.bracketSeasons.get('entry-cara')).toEqual({ championPredictionId: expectDefined(context.games.predictions.get('entry-cara:m7')).id });
     const caraPicks = [...context.games.predictions.values()].filter((pick) => pick.contestEntryId === 'entry-cara');
     expect(caraPicks.every((pick) => pick.settled?.sportEventParticipantId === pick.sportEventParticipantId)).toBe(true);
+  });
+
+  it('saves a play-in seat pick that wins as the team that filled the seat, with its result and points, and as the entry\'s champion pick when it is the pick on the final', async () => {
+    // A play-in's winner fills game 1's away seat, the 8 seed's: T8 comes through it.
+    const SEAT = 'seat-8';
+    const roundOne = expectDefined(eightTeamBracket('event-for-slot').find((match) => match.matchNumber === 1)).slot.seasonSlotId;
+    const seat = (seatId: string, slotId: string, matchNumber: number, startingSideNumber: number, participantId: string | null) => ({
+      seatId, slotId, seedGroupId: null, seed: slotId === 'PI' ? null : 8, matchNumber, startingSideNumber, participantId, teamSetAt: null,
+    });
+    const seats: EventBracketSeats = {
+      rounds: [], seedGroups: [], fieldSource: CompetitionFieldSource.SEATS,
+      seats: [seat('pi-1', 'PI', 1, 1, 'T8'), seat('pi-2', 'PI', 1, 2, 'T9'), seat(SEAT, roundOne, 1, AWAY_SIDE, null)],
+      playInLinks: [{ slotId: 'PI', matchNumber: 1, outcome: PlayInOutcome.WINNER, target: { kind: PlayInLinkTargetKind.SEAT, seatId: SEAT } }],
+    };
+    const context = setup({ seats });
+    // Erin picks the seat to win games 1, 5 and the final, and the better seed elsewhere.
+    const erin = 'entry-cara';
+    for (const matchNumber of [1, 5, 7]) {
+      const prediction = expectDefined(context.games.predictions.get(`${erin}:m${String(matchNumber)}`));
+      context.games.predictions.set(`${erin}:m${String(matchNumber)}`, { ...prediction, sportEventParticipantId: null, fedSeasonSeatId: SEAT });
+    }
+    context.play(
+      new Map<number, GameResult>([[1, { winner: AWAY }], [2, { winner: HOME }], [3, { winner: HOME }], [4, { winner: HOME }]]),
+      new Map<number, GameResult>([[5, { home: 'T8', away: 'T4', winner: HOME }], [6, { home: 'T2', away: 'T3', winner: HOME }]]),
+      new Map<number, GameResult>([[7, { home: 'T8', away: 'T2', winner: HOME, homeScore: 70, awayScore: 66 }]]),
+    );
+    context.completeEvent();
+    await context.settle();
+
+    const saved = (matchNumber: number) => expectDefined(context.games.predictions.get(`${erin}:m${String(matchNumber)}`)).settled;
+    // T8, through the seat, wins each: right each time, with the round's points, saved as T8.
+    expect([1, 5, 7].map(saved)).toEqual([
+      { result: PickOutcome.CORRECT, points: 1, sportEventParticipantId: 'T8' },
+      { result: PickOutcome.CORRECT, points: 2, sportEventParticipantId: 'T8' },
+      { result: PickOutcome.CORRECT, points: 4, sportEventParticipantId: 'T8' },
+    ]);
+    expect(context.world.bracketSeasons.get(erin)).toEqual({ championPredictionId: `prediction-${erin}-m7` });
   });
 
   it('keeps the saved facts when the final\'s result is corrected with no Re-settle, and rewrites picks, counts, totals and the tiebreaker value together on the Re-settle', async () => {

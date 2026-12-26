@@ -430,7 +430,7 @@ describeRepositoryContract<EntriesWorld>(
         const [a, b] = [await enter(w, contest, squad), await enter(w, contest, squad)];
         const slots = [...entrySlotIdsOf(contest)].sort(byText);
         const rows = slots.flatMap((slotId) => [slotStanding(contest.id, a, 2, slotId), slotStanding(contest.id, b, 1, slotId)]);
-        await w.slotStandings.upsertMany(contest.id, [...rows].reverse(), []);
+        await w.slotStandings.upsertMany(contest.id, slots, [...rows].reverse(), []);
         expect((await w.slotStandings.findByContest(contest.id)).map((row) => [row.contestSeasonSlotId, row.contestEntryId]))
           .toEqual(slots.flatMap((slotId) => [[slotId, b], [slotId, a]]));
       });
@@ -448,10 +448,10 @@ describeRepositoryContract<EntriesWorld>(
         const [rewritten, kept] = entrySlotIdsOf(contest).map((id) => expectDefined(id));
         const otherSlot = expectDefined(entrySlotIdsOf(other)[0]);
         const at = (slotId: string, entryId: string, position: number, contestId = contest.id) => slotStanding(contestId, entryId, position, slotId);
-        await w.slotStandings.upsertMany(contest.id, [at(rewritten, a, 1), at(rewritten, b, 2), at(kept, a, 2), at(kept, b, 1)], []);
-        await w.slotStandings.upsertMany(other.id, [at(otherSlot, otherEntry, 1, other.id)], []);
+        await w.slotStandings.upsertMany(contest.id, [rewritten, kept], [at(rewritten, a, 1), at(rewritten, b, 2), at(kept, a, 2), at(kept, b, 1)], []);
+        await w.slotStandings.upsertMany(other.id, [otherSlot], [at(otherSlot, otherEntry, 1, other.id)], []);
 
-        await w.slotStandings.upsertMany(contest.id, [at(rewritten, b, 1)], []);
+        await w.slotStandings.upsertMany(contest.id, [rewritten], [at(rewritten, b, 1)], []);
 
         const line = (slotId: string, entryId: string, position: number | null) => `${slotId} ${entryId} ${position}`;
         expect((await w.slotStandings.findByContests([contest.id, other.id])).map((row) => line(row.contestSeasonSlotId, row.contestEntryId, row.position)).sort(byText))
@@ -467,7 +467,7 @@ describeRepositoryContract<EntriesWorld>(
         const squad = await w.squad(league);
         for (const contest of contests) {
           const entry = await enter(w, contest, squad);
-          await w.slotStandings.upsertMany(contest.id, [slotStanding(contest.id, entry, 1, expectDefined(entrySlotIdsOf(contest)[0]))], []);
+          await w.slotStandings.upsertMany(contest.id, [expectDefined(entrySlotIdsOf(contest)[0])], [slotStanding(contest.id, entry, 1, expectDefined(entrySlotIdsOf(contest)[0]))], []);
         }
         const [one, two] = contests;
         expect((await w.slotStandings.findByContests([expectDefined(one).id, expectDefined(two).id])).map((row) => row.contestId))
@@ -484,8 +484,8 @@ describeRepositoryContract<EntriesWorld>(
         const squad = await w.squad(league);
         const [settled, open] = entrySlotIdsOf(contest);
         const [otherSettled] = entrySlotIdsOf(other);
-        await w.slotStandings.upsertMany(contest.id, [slotStanding(contest.id, await enter(w, contest, squad), 1, expectDefined(settled))], []);
-        await w.slotStandings.upsertMany(other.id, [slotStanding(other.id, await enter(w, other, squad), 1, expectDefined(otherSettled))], []);
+        await w.slotStandings.upsertMany(contest.id, [expectDefined(settled)], [slotStanding(contest.id, await enter(w, contest, squad), 1, expectDefined(settled))], []);
+        await w.slotStandings.upsertMany(other.id, [expectDefined(otherSettled)], [slotStanding(other.id, await enter(w, other, squad), 1, expectDefined(otherSettled))], []);
         const answered = await w.slotStandings.findSlotsSettled([{ contestId: contest.id, contestSeasonSlotId: expectDefined(settled) }, { contestId: contest.id, contestSeasonSlotId: expectDefined(open) }]);
         expect([...answered]).toEqual([settled]);
       });
