@@ -1366,6 +1366,18 @@ describe('ContestConfigTemplateRepository', () => {
     expect(await templates.findActiveOfLeagues([])).toEqual([]);
   });
 
+  it('findActiveDefaults returns every sport league\'s active default templates, leaving out one that is not a default and a switched-off default (#3955)', async () => {
+    const { pga, lpga } = await createGolfLeagues();
+    await createTemplate('pga-default', [], 1, pga.id, { isDefault: true });
+    await createTemplate('pga-other', [], 0, pga.id);
+    await createTemplate('lpga-default', [], 2, lpga.id, { isDefault: true });
+    await switchOff((await createTemplate('lpga-retired-default', [], 0, lpga.id, { isDefault: true, pickEm: true })).id);
+
+    const defaults = await asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma())).findActiveDefaults();
+
+    expect(ours(defaults).map((template) => template.templateKey).sort()).toEqual([`${prefix}lpga-default`, `${prefix}pga-default`]);
+  });
+
   it("refuses a template covering another sport league's slot definition", async () => {
     const { pga, lpga } = await createGolfLeagues();
     const pgaMajor = await keyedSlotDefinitionId(getPrisma(), pga.id, 'MAJOR');

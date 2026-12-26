@@ -122,7 +122,7 @@ describe('CommissionerNotices', () => {
       contests: world.contestRepo(),
       configurations: world.configurationRepo(),
       matches: { findBySportEvents: async () => [] },
-      offerings: { read: () => Promise.resolve(offeringsRead()) },
+      offerings: { readDefaultsStartingBy: () => Promise.resolve(offeringsRead()) },
       leagues: world.leagueRepo(),
       favorites: { findByLeagues: async (ids) => new Map(ids.flatMap((id) => { const favored = favorites.get(id); return favored ? [[id, favored] as const] : []; })) },
       readConfig: () => config,

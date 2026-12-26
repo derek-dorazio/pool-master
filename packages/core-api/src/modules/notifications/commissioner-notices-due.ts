@@ -54,6 +54,8 @@ const JUST_CREATED_MS = 6 * HOUR_MS;
 /** The digest lists the events starting within this long, the first 7 days as "This week". */
 const DIGEST_WINDOW_MS = 14 * DAY_MS;
 export const DIGEST_WEEK_MS = 7 * DAY_MS;
+/** The farthest ahead any of C1, C2 and the digest looks: a slot set starting later is told of by none yet (#3955). */
+const NOTICES_LOOK_AHEAD_MS = Math.max(COMING_UP_MS, DIGEST_WINDOW_MS);
 
 /** Whether a league hears about a sport league's events (#2709): its favorites while it has any, else every one. */
 export function hearsAbout(favorites: ReadonlyMap<string, ReadonlySet<string>>, leagueId: string, sportLeagueId: string): boolean {
@@ -71,8 +73,11 @@ export interface CommissionerNoticesDueDeps {
   contests: Pick<ContestRepository, 'findBySportEvents' | 'findLeagueContestsOnSportEvents' | 'findDraftsLockingBy' | 'findLeagueDraftsLockingBy'>;
   /** A draft contest's rules, for when its picks close. */
   configurations: Pick<ContestConfigurationRepository, 'findByContests'>;
-  /** The leagues' offerings, which C1, C2 and the digest are about: the read Create contest offers from. */
-  offerings: Pick<ContestOfferingsReader, 'read'>;
+  /**
+   * The default setups' offerings, which C1, C2 and the digest are about: built by the reader
+   * Create contest offers from, for only the slot sets starting soon enough to be told of (#3955).
+   */
+  offerings: Pick<ContestOfferingsReader, 'readDefaultsStartingBy'>;
   /** The sweep reads the active leagues a page at a time (#2825); a league's job reads its own. */
   leagues: Pick<LeagueRepository, 'findByIds' | 'findPage'>;
   /**
@@ -244,7 +249,8 @@ export class CommissionerNoticesDue {
     return {
       now,
       leagueId,
-      slotSets: () => (sets ??= this.deps.offerings.read({ now }).then(slotSetsOf)),
+      // Only the default setups' offerings that can start within the notices' look-ahead (#3955).
+      slotSets: () => (sets ??= this.deps.offerings.readDefaultsStartingBy({ now, startsBy: new Date(now.getTime() + NOTICES_LOOK_AHEAD_MS) }).then(slotSetsOf)),
       leagues: () => readLeagues().then((found) => found.filter(isActiveLeague)),
       leaguesRead: () => read,
     };

@@ -608,4 +608,25 @@ describe('commissioner notices, a page of leagues at a time (#2825)', () => {
     expect(jobsOf(first).filter((job) => job.type === 'LEAGUE_COMMISSIONER_NOTICES').map((job) => job.payload)).toContainEqual({ leagueId: league.id });
     expect(jobsOf(second)).toEqual(jobsOf(first));
   });
+
+  it('builds the offerings of only the default setups starting within the notices\' two weeks: an event further out is never read, though its default setup is offered, and the league is still queued its job for the event coming up (#3955)', async () => {
+    const { league } = await seedLeagueWithTeams(0);
+    const comingUp = await seedEventWithField(2, { startsInDays: 8.5, ownSportLeague: true });
+    await offerDefaultSetup(comingUp.event);
+    const later = await seedEventWithField(2, { startsInDays: 40, ownSportLeague: true });
+    await offerDefaultSetup(later.event);
+    const prisma = getAppPrisma();
+    const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
+    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements: integrationPlanEntitlements(prisma), env: process.env, logger: fakeLogger(), wakesSender: false });
+    const jobs = integrationBackgroundJobs(prisma);
+    const sweeps = integrationDueSweeps(prisma, { jobs: jobs.queue, email, readConfig, logger: fakeLogger() });
+    const queuedSince = new Date();
+
+    const { statements } = await recordStatements(() => asJobUnit(() => sweeps[DueNotificationKind.COMMISSIONER_NOTICES].queueDue(new Date())));
+
+    expect(statements.some((statement) => statement.params.includes(comingUp.event.id))).toBe(true);
+    expect(statements.filter((statement) => statement.params.includes(later.event.id))).toEqual([]);
+    const queued = await getPrisma().backgroundJob.findMany({ where: { createdAt: { gte: queuedSince }, type: 'LEAGUE_COMMISSIONER_NOTICES' }, select: { payload: true } });
+    expect(queued.map(({ payload }) => payload)).toContainEqual({ leagueId: league.id });
+  });
 });

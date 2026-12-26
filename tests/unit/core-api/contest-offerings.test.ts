@@ -428,8 +428,8 @@ describe('ContestOfferingsReader', () => {
     const structures: EventMatchStructures = { matches: [], slotTeams: new Map([['slot-week-1', [{ participantId: 'team-kc', name: 'Kansas City Chiefs' }]]]) };
     const deps = {
       templates: {
-        findActive: jest.fn(async () => templates),
         findActiveOfLeagues: jest.fn(async (_sportLeagueIds: readonly string[]) => templates),
+        findActiveDefaults: jest.fn(async () => templates.filter((each) => each.isDefault)),
       },
       // Football's sport leagues are this league and one more; no other sport is asked of.
       sports: { findBySport: jest.fn(async (sport: Sport) => ({ id: `sport-${sport}`, sport, urlSegment: sport.toLowerCase(), displayOrder: 1, createdAt: NOW, updatedAt: NOW })) },
@@ -469,7 +469,7 @@ describe('ContestOfferingsReader', () => {
 
     expect(deps.templates.findActiveOfLeagues).toHaveBeenCalledWith([LEAGUE]);
     expect(deps.sportLeagues.findAll).not.toHaveBeenCalled();
-    expect(deps.templates.findActive).not.toHaveBeenCalled();
+    expect(deps.templates.findActiveDefaults).not.toHaveBeenCalled();
     expect(deps.seasons.findCurrentSeasonSlots).toHaveBeenCalledWith(['week-1', 'week-2']);
     expect(deps.sportEvents.findByIds).toHaveBeenCalledWith(['event-1', 'event-2']);
     expect(deps.sportEvents.findSlots).toHaveBeenCalledTimes(1);
@@ -630,19 +630,75 @@ describe('ContestOfferingsReader', () => {
     expect(deps.sports.findBySport).toHaveBeenCalledWith(Sport.FOOTBALL);
     expect(deps.sportLeagues.findAll).toHaveBeenCalledWith({ sportId: `sport-${Sport.FOOTBALL}` });
     expect(deps.templates.findActiveOfLeagues).toHaveBeenCalledWith([LEAGUE, 'league-ncaaf']);
-    expect(deps.templates.findActive).not.toHaveBeenCalled();
+    expect(deps.templates.findActiveDefaults).not.toHaveBeenCalled();
   });
 
-  it('reads no event when no listed slot has one yet, offers nothing, and reads every league\'s templates when none is named', async () => {
+  it('reads no event when no listed slot has one yet, and offers nothing', async () => {
     const { deps, offerings } = reader([seasonSlot(WEEK_1, null)], []);
 
-    const read = await offerings.read({});
+    const read = await offerings.read({ sportLeagueId: LEAGUE, now: NOW });
 
-    expect(deps.templates.findActive).toHaveBeenCalledTimes(1);
-    expect(deps.templates.findActiveOfLeagues).not.toHaveBeenCalled();
     expect(deps.sportEvents.findByIds).not.toHaveBeenCalled();
     expect(deps.sportEvents.findSlots).not.toHaveBeenCalled();
     expect(read.offerings).toEqual([]);
     expect(read.events).toEqual([]);
+  });
+
+  describe('the commissioner notices\' read: default setups starting within a window (#3955)', () => {
+    const DAY = 86_400_000;
+    const at = (days: number) => new Date(NOW.getTime() + days * DAY);
+    const startsBy = at(14);
+
+    it('builds only the default templates listing a slot that starts within the window, on those slots\' events alone, and still answers every default template and its slots', async () => {
+      const soon = template('soon', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_1], { isDefault: true });
+      const later = template('later', ContestType.SURVIVOR, TemplateCoverageMode.ONE_SLOT, [WEEK_3], { isDefault: true });
+      const notDefault = template('not-default', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_3], { isDefault: false });
+      const { deps, offerings } = reader(
+        [seasonSlot(WEEK_1, 'event-1', { startsAt: at(5) }), seasonSlot(WEEK_3, 'event-3', { startsAt: at(20) })],
+        [event('event-1', 5), event('event-3', 20)],
+        () => NOW,
+        { templates: [soon, later, notDefault] },
+      );
+
+      const read = await offerings.readDefaultsStartingBy({ now: NOW, startsBy });
+
+      expect(deps.templates.findActiveDefaults).toHaveBeenCalledTimes(1);
+      expect(deps.templates.findActiveOfLeagues).not.toHaveBeenCalled();
+      expect(deps.sportEvents.findByIds).toHaveBeenCalledWith(['event-1']);
+      expect(deps.sportEvents.findMatchStructures).toHaveBeenCalledWith(['event-1']);
+      expect(read.offerings.map((offering) => [offering.templateId, offering.sportEventId])).toEqual([['soon', 'event-1']]);
+      expect(read.templates.map((each) => each.id)).toEqual(['soon', 'later']);
+      expect(read.seasonSlots.map((row) => row.slot.id)).toEqual(['slot-week-1', 'slot-week-3']);
+    });
+
+    it('builds the same offerings for a template in the window as the sport league\'s own read does', async () => {
+      const soon = template('soon', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2], { isDefault: true });
+      const slots = [seasonSlot(WEEK_1, 'event-1', { startsAt: at(5) }), seasonSlot(WEEK_2, 'event-2', { startsAt: at(12) })];
+      const events = [event('event-1', 5), event('event-2', 12)];
+
+      const windowed = await reader(slots, events, () => NOW, { templates: [soon] }).offerings.readDefaultsStartingBy({ now: NOW, startsBy });
+      const whole = await reader(slots, events, () => NOW, { templates: [soon] }).offerings.read({ sportLeagueId: LEAGUE, now: NOW });
+
+      expect(windowed.offerings).toEqual(whole.offerings);
+      expect(windowed.offerings).toHaveLength(2);
+    });
+
+    it('reads no event when no default template lists a slot starting after now and by the window\'s end: one started, one beyond it, one undated', async () => {
+      const started = template('started', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_1], { isDefault: true });
+      const beyond = template('beyond', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_2], { isDefault: true });
+      const undated = template('undated', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_3], { isDefault: true });
+      const { deps, offerings } = reader(
+        [seasonSlot(WEEK_1, 'event-1', { startsAt: NOW }), seasonSlot(WEEK_2, 'event-2', { startsAt: at(15) }), seasonSlot(WEEK_3, 'event-3')],
+        [event('event-1', 0), event('event-2', 15), event('event-3', 30)],
+        () => NOW,
+        { templates: [started, beyond, undated] },
+      );
+
+      const read = await offerings.readDefaultsStartingBy({ now: NOW, startsBy });
+
+      expect(deps.sportEvents.findByIds).not.toHaveBeenCalled();
+      expect(read.offerings).toEqual([]);
+      expect(read.templates).toHaveLength(3);
+    });
   });
 });
