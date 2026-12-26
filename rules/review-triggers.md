@@ -618,3 +618,11 @@ see:
    or storage service) wraps its one transport call in `leavingTheProcess`, which refuses it inside
    a unit of work (`rules/architecture-rules.md` §5 *What shares a transaction*); one that calls out
    unwrapped is a finding.
+8. **History that reads the season.** Does a read behind a past year's standings, results,
+   trophies, records, crowned cup or team history touch a contest, an entry, a pick, a
+   `ContestSquadFinish`, a setup, a Season, a slot, an event or a game? That is a finding: it
+   reads the closed year's and the crowned cup's own rows only, and the one way back is the
+   click that opens one old contest by id (`rules/domain-model-concepts.md` §1 *A closed year is
+   read from its own record*). So is a function that answers for an open and a closed year
+   through a parameter, and a new table or method beside a similar one with no `Don't use for:`
+   line.

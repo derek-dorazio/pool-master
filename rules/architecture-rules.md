@@ -821,6 +821,15 @@ situation silently depends on the code of all the others.
   A private query builder that several named repository methods call, each passing its own
   fixed shape, is that helper and is fine; copying the `where` into each method instead is the
   other failure (`domain-model-conventions-rules.md` §17 *One computation per fact*).
+- **A closed year and an open year are two questions.** History, trophies, records and a
+  crowned cup are read by functions that touch only the rows the year close and the crowning
+  wrote; the year in play is read by others, from the in-season rows. Neither falls back to the
+  other, and no function serves both through a parameter
+  (`domain-model-concepts.md` §1 *A closed year is read from its own record*).
+- **A name says what it is for, and its comment says what it is not for.** A table, port
+  method, service function or route that a reader could take for a neighbour carries a
+  `Don't use for:` line naming the neighbour to use instead. A catch-all function is deleted in
+  the PR that moves its last caller to a named one.
 - **No mode parameters.** A boolean, an optional field or a union that switches which rows, rules
   or side effects apply (`{ externalId } | { sportEventIds }`, `includeScheduled?: boolean`) is two
   functions folded into one. Split them. A parameter that narrows the same question (a date, a

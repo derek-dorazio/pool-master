@@ -697,6 +697,22 @@ enum PrismaCupName {
   NAMED
 }
 
+/// How a final contest of a closed championship year counted in it (#3971), as the close found it.
+/// Mirrors the contract `ContestResultCount`.
+enum PrismaContestResultCount {
+  COUNTED
+  NOT_COUNTED
+  NO_RESULT
+  NOT_IN_CHAMPIONSHIP
+}
+
+/// What a squad that entered a contest of a closed championship year got from it (#3971): a place,
+/// or none (a squares contest, or no ranked entry). Mirrors the contract `ClosedYearFinishOutcome`.
+enum PrismaClosedYearFinishOutcome {
+  PLACED
+  ENTERED_NOT_PLACED
+}
+
 /// The trophy a squad takes from a crowned cup (#841). Mirrors the domain `CupTrophy`.
 enum PrismaCupTrophy {
   CHAMPION
@@ -1465,14 +1481,15 @@ model Squad {
   createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime           @updatedAt @map("updated_at") @db.Timestamptz
 
-  league                    League                           @relation(fields: [leagueId], references: [id])
-  creator                   User                             @relation("SquadCreatedBy", fields: [createdBy], references: [id])
+  league                    League                                @relation(fields: [leagueId], references: [id])
+  creator                   User                                  @relation("SquadCreatedBy", fields: [createdBy], references: [id])
   memberships               SquadMembership[]
   entries                   ContestEntry[]
   ownerInvitations          SquadOwnerInvitation[]
   squadFinishes             ContestSquadFinish[]
   cupStandings              CupStanding[]
   championshipYearStandings LeagueChampionshipYearStanding[]
+  closedYearContestFinishes LeagueChampionshipYearContestFinish[]
 
   @@unique([leagueId, name])
   // The key a row naming a squad of its league points at (#2335): a contest squad finish.
@@ -2758,6 +2775,8 @@ model SportLeague {
   /// The provider each sync kind reads (#3288): one row per kind synced.
   syncProviders               SportLeagueSyncProvider[]
 
+  closedYearContests LeagueChampionshipYearContest[]
+
   @@unique([sportId, name])
   /// A Season is current for at most its own league.
   @@unique([id, currentSeasonId])
@@ -3478,6 +3497,9 @@ model Contest {
   emailSubjectContestSlots     EmailSubjectContestSlot[]
 
   /// The target of a covered slot's composite key, which keeps the slot in the contest's Season.
+  closedYearContest  LeagueChampionshipYearContest?
+  crownedCupContests CupContest[]
+
   @@unique([id, sportLeagueSeasonId])
   /// The scoped target of a squad finish's key (#2022, #2335).
   @@unique([id, leagueId, championshipYear])
@@ -3603,6 +3625,7 @@ model Cup {
   cupDefinition        SportLeagueCupDefinition @relation(fields: [sportLeagueId, cupDefinitionId], references: [sportLeagueId, id], onDelete: Restrict, map: "cups_definition_fkey")
   crownedPointsProfile PlatformPointsProfile?   @relation(fields: [crownedPointsProfileId], references: [id], onDelete: NoAction)
   standings            CupStanding[]
+  contests             CupContest[]
   findings             ProviderSyncFinding[]
 
   @@unique([leagueId, sportLeagueSeasonId, cupDefinitionId])
@@ -3640,12 +3663,87 @@ model CupStanding {
   createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz
 
   // The squad delete guard keeps a squad with results; the cascades let a league go whole.
-  cup   Cup   @relation(fields: [cupId], references: [id], onDelete: Cascade)
-  squad Squad @relation(fields: [squadId], references: [id], onDelete: Cascade)
+  cup      Cup                  @relation(fields: [cupId], references: [id], onDelete: Cascade)
+  squad    Squad                @relation(fields: [squadId], references: [id], onDelete: Cascade)
+  contests CupStandingContest[]
 
   @@unique([cupId, squadId])
+  /// The scoped target of a standing's contest rows: holds no data of its own.
+  @@unique([id, cupId])
   @@index([squadId])
   @@map("cup_standings")
+}
+
+/// One final contest a crowned cup counted (#3971), written once at crowning in the crowning's
+/// write. The crowned cup's own record of the contest: a crowned cup's pages read these rows and
+/// never the contest. A cup is crowned before its year closes, so it copies the name itself. A
+/// contest nobody placed in has a row and no `CupStandingContest`.
+/// Don't use for: an open cup; its contests are the league's contests its definition counts (`contestCountsInCup`).
+/// Definitive for: which contests a crowned cup counted, and what each was called then.
+model CupContest {
+  id                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (Cup). Write: ONCE.
+  cupId              String            @map("cup_id") @db.Uuid
+  /// The contest itself, opened by id from the cup's page. Null only if the contest row ever goes.
+  /// Source: FK (Contest). Write: ONCE.
+  contestId          String?           @map("contest_id") @db.Uuid
+  /// Source: COPY (Contest.name at crowning). Write: ONCE.
+  contestName        String            @map("contest_name") @db.VarChar(200)
+  /// Source: COPY (Contest.contestType). Write: ONCE.
+  contestType        PrismaContestType @map("contest_type")
+  /// When its first event started, which orders a cup's contest list.
+  /// Source: COPY (SportEvent.startDate of its first covered slot's event, at crowning). Write: ONCE.
+  firstEventStartsAt DateTime          @map("first_event_starts_at") @db.Timestamptz
+  /// When it ended, which orders the cup's points race; null for a contest completed before the time was kept.
+  /// Source: COPY (Contest.endsAt). Write: ONCE.
+  endedAt            DateTime?         @map("ended_at") @db.Timestamptz
+  /// Entries ranked in it; 0 when nobody placed.
+  /// Source: COPY (ContestSquadFinish.rankedEntryCount). Write: ONCE.
+  rankedEntryCount   Int               @map("ranked_entry_count")
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz
+
+  cup       Cup                  @relation(fields: [cupId], references: [id], onDelete: Cascade)
+  // The crowned cup does not depend on the contest surviving (#3971).
+  contest   Contest?             @relation(fields: [contestId], references: [id], onDelete: SetNull)
+  standings CupStandingContest[]
+
+  @@unique([cupId, contestId])
+  /// The scoped target of a standing's contest rows: holds no data of its own.
+  @@unique([id, cupId])
+  @@index([contestId])
+  @@map("cup_contests")
+}
+
+/// One squad's finish and points in one contest a crowned cup counted (#3971), written once at
+/// crowning: the squad's cup points, contest by contest. The composite keys keep the standing and
+/// the contest in the same cup.
+/// Don't use for: an open cup; its points are worked out on read from `ContestSquadFinish`.
+/// Definitive for: a squad's finish and points in one contest of a crowned cup.
+model CupStandingContest {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (Cup, held by both scoped keys). Write: ONCE.
+  cupId         String   @map("cup_id") @db.Uuid
+  /// Source: FK (CupStanding). Write: ONCE.
+  cupStandingId String   @map("cup_standing_id") @db.Uuid
+  /// Source: FK (CupContest). Write: ONCE.
+  cupContestId  String   @map("cup_contest_id") @db.Uuid
+  /// The squad's best entry's place, 1 best.
+  /// Source: COPY (ContestSquadFinish.place at crowning). Write: ONCE.
+  place         Int
+  /// Entries sharing the place, the squad's own included.
+  /// Source: COPY (ContestSquadFinish.tiedCount at crowning). Write: ONCE.
+  tiedCount     Int      @map("tied_count")
+  /// Tenths of a point, under the points profile the cup was crowned on.
+  /// Source: COMPUTED (`pointsOf` in `CupService.crowningOf`). Write: ONCE.
+  points        Int
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  standing CupStanding @relation(fields: [cupStandingId, cupId], references: [id, cupId], onDelete: Cascade, map: "cup_standing_contests_standing_fkey")
+  contest  CupContest  @relation(fields: [cupContestId, cupId], references: [id, cupId], onDelete: Cascade, map: "cup_standing_contests_contest_fkey")
+
+  @@unique([cupStandingId, cupContestId])
+  @@index([cupContestId, cupId])
+  @@map("cup_standing_contests")
 }
 
 /// One squad's finish in one settled contest (#863, #2022): from its best entry's frozen place,
@@ -3653,6 +3751,8 @@ model CupStanding {
 /// `ChampionshipService.recordContestFinishes`. A squares contest writes none. Its completion time
 /// is its contest's `settledAt`, not copied here. Read by league and championship year for the
 /// championship matrix, medals and records.
+/// Don't use for: a closed championship year or a crowned cup; read the rows their close and
+/// crowning wrote (`LeagueChampionshipYearContestFinish`, `CupStandingContest`, #3971).
 /// Definitive for: a squad's finish in one settled contest, from its best entry.
 model ContestSquadFinish {
   id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -3742,6 +3842,7 @@ model LeagueChampionshipYear {
   platformPointsProfile       PlatformPointsProfile            @relation(fields: [platformPointsProfileId], references: [id], onDelete: NoAction)
   platformChampionshipProfile PlatformChampionshipProfile      @relation(fields: [platformChampionshipProfileId], references: [id], onDelete: Restrict)
   standings                   LeagueChampionshipYearStanding[]
+  contests                    LeagueChampionshipYearContest[]
 
   @@unique([leagueId, championshipYear])
   @@index([championshipYear])
@@ -3753,6 +3854,7 @@ model LeagueChampionshipYear {
 /// One squad's final place in a league's closed championship year (#2666), written once by the
 /// year-end job in the same write as the close, so a settled year's standings are read, never
 /// worked out again. The champions are the position-1 rows.
+/// Don't use for: an open year; its standings are worked out on read from `ContestSquadFinish`.
 /// Definitive for: a squad's final place in a closed championship year.
 model LeagueChampionshipYearStanding {
   id                       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -3768,6 +3870,14 @@ model LeagueChampionshipYearStanding {
   /// Tenths of a point.
   /// Source: COMPUTED (`ChampionshipService.getYear` at close). Write: ONCE.
   points                   Int
+  /// How many of the year's counted contests the squad finished 1st to 10th in (#3971): ten
+  /// counts, the first its 1sts (database check on the length). Its medals, podiums and top tens
+  /// are sums over these, so they have no column.
+  /// Source: COMPUTED (`ChampionshipService.getYear` at close). Write: ONCE.
+  placeCounts              Int[]    @map("place_counts")
+  /// Counted contests the squad placed in (#3971).
+  /// Source: COMPUTED (`ChampionshipService.getYear` at close). Write: ONCE.
+  played                   Int
   createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   // The squad delete guard keeps a squad with results; the cascades let a league go whole.
@@ -3777,6 +3887,157 @@ model LeagueChampionshipYearStanding {
   @@unique([leagueChampionshipYearId, squadId])
   @@index([squadId])
   @@map("league_championship_year_standings")
+}
+
+/// One final contest of a league's closed championship year (#3971), written once by the year-end
+/// job in the same write as the close. It is the closed year's own record of the contest: History
+/// reads these rows and never the contest, its entries, its Season or its event. Every name here is
+/// as it stood at the close and never follows a rename. A Re-settle cannot reach it, since a closed
+/// year's contests are never settled again (#2021).
+/// Don't use for: an open year; read the in-season rows (`Contest`, `ContestSquadFinish`).
+/// Definitive for: that a contest went final in a closed championship year, what it was called then, and how it counted.
+model LeagueChampionshipYearContest {
+  id                       String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (LeagueChampionshipYear). Write: ONCE.
+  leagueChampionshipYearId String                   @map("league_championship_year_id") @db.Uuid
+  /// The contest itself, which a click from History opens by id (Derek 12-26). Null only if the
+  /// contest row ever goes: the record stands without it.
+  /// Source: FK (Contest). Write: ONCE.
+  contestId                String?                  @unique @map("contest_id") @db.Uuid
+  /// Source: COPY (Contest.name at the close). Write: ONCE.
+  contestName              String                   @map("contest_name") @db.VarChar(200)
+  /// Source: COPY (Contest.contestType). Write: ONCE.
+  contestType              PrismaContestType        @map("contest_type")
+  /// The name of the setup it was made from; null for a contest made from none.
+  /// Source: COPY (ContestConfigTemplate.name at the close). Write: ONCE.
+  setupName                String?                  @map("setup_name") @db.VarChar(200)
+  /// The setup half of its recurring-contest key (`trophyKeyOf` at the close): the contests of a
+  /// league that share it, and the same trophy slots, are one perpetual trophy. Null when the
+  /// contest earns no trophy (a squares contest, a one-slot contest on a week or an early round, a
+  /// contest made from no setup). Decided at the close and never again.
+  /// Source: COMPUTED (`trophyKeyOf` at the close). Write: ONCE.
+  trophyTemplateId         String?                  @map("trophy_template_id") @db.Uuid
+  /// The sports league it was played in, which a team's history is picked by (#1996).
+  /// Source: FK (SportLeague). Write: ONCE.
+  sportLeagueId            String                   @map("sport_league_id") @db.Uuid
+  /// Source: COPY (SportLeague.name at the close). Write: ONCE.
+  sportLeagueName          String                   @map("sport_league_name") @db.VarChar(200)
+  /// Its Season, which a perpetual trophy's plate is for; the composite key keeps it the sports league's own.
+  /// Source: FK (SportLeagueSeason). Write: ONCE.
+  sportLeagueSeasonId      String                   @map("sport_league_season_id") @db.Uuid
+  /// Source: COPY (SportLeagueSeason.name at the close). Write: ONCE.
+  seasonName               String                   @map("season_name") @db.VarChar(100)
+  /// The Season before its own in its sports league (`previousSeasonIds` at the close): a repeat
+  /// win runs only across adjacent Seasons. Null for the sports league's first.
+  /// Source: COMPUTED (`previousSeasonIds` at the close). Write: ONCE.
+  previousSeasonId         String?                  @map("previous_season_id") @db.Uuid
+  /// The stored name of the one event on its covered slots ("Masters Tournament 2026"). Null when
+  /// it covered several events or none, and for a week event, which stores no name
+  /// (`eventWeekNumber` then).
+  /// Source: COPY (SportEvent.name at the close). Write: ONCE.
+  eventName                String?                  @map("event_name") @db.VarChar(200)
+  /// The week number of the one week event on its covered slots, named from it and
+  /// `sportLeagueName` (#2314); null otherwise. Database check: never set with `eventName`.
+  /// Source: COPY (SportLeagueCompetitionSlot.weekNumber). Write: ONCE.
+  eventWeekNumber          Int?                     @map("event_week_number")
+  /// The proper name of the one slot definition it covered ("Masters"); null when it covered
+  /// several, or the slot has no name. A perpetual trophy is named from it.
+  /// Source: COPY (SportLeagueCompetitionSlot.name at the close). Write: ONCE.
+  soleSlotName             String?                  @map("sole_slot_name") @db.VarChar(200)
+  /// When it ended; null for a contest completed before the time was kept.
+  /// Source: COPY (Contest.endsAt). Write: ONCE.
+  endedAt                  DateTime?                @map("ended_at") @db.Timestamptz
+  /// When it completed, which orders the year's contests and dates a record.
+  /// Source: COPY (Contest.settledAt). Write: ONCE.
+  settledAt                DateTime                 @map("settled_at") @db.Timestamptz
+  /// How many entries it had, placed or not.
+  /// Source: COMPUTED (the count of its ContestEntry rows at the close). Write: ONCE.
+  entryCount               Int                      @map("entry_count")
+  /// Entries ranked in it: the field a place was earned against. 0 when nobody placed.
+  /// Source: COPY (ContestSquadFinish.rankedEntryCount). Write: ONCE.
+  rankedEntryCount         Int                      @map("ranked_entry_count")
+  /// How it counted in the championship under the profile the close froze.
+  /// Source: COMPUTED (`countsInChampionship` at the close). Write: ONCE.
+  championshipCount        PrismaContestResultCount @map("championship_count")
+  /// Whether one of the league's cups on its Season counted it (`contestCountsInCup`).
+  /// Source: COMPUTED (`ChampionshipService.scoringOf` at the close). Write: ONCE.
+  countedInCup             Boolean                  @map("counted_in_cup")
+  createdAt                DateTime                 @default(now()) @map("created_at") @db.Timestamptz
+
+  leagueChampionshipYear LeagueChampionshipYear                    @relation(fields: [leagueChampionshipYearId], references: [id], onDelete: Cascade)
+  // History does not depend on the contest surviving (#3971).
+  contest                Contest?                                  @relation(fields: [contestId], references: [id], onDelete: SetNull)
+  // The setup is kept by its contests' configurations; the key outlives nothing it names.
+  trophyTemplate         ContestConfigTemplate?                    @relation(fields: [trophyTemplateId], references: [id], onDelete: Restrict)
+  sportLeague            SportLeague                               @relation(fields: [sportLeagueId], references: [id], onDelete: Restrict)
+  sportLeagueSeason      SportLeagueSeason                         @relation("LeagueChampionshipYearContestSeason", fields: [sportLeagueId, sportLeagueSeasonId], references: [sportLeagueId, id], onDelete: Restrict, map: "league_championship_year_contests_season_fkey")
+  previousSeason         SportLeagueSeason?                        @relation("LeagueChampionshipYearContestPreviousSeason", fields: [sportLeagueId, previousSeasonId], references: [sportLeagueId, id], onDelete: Restrict, map: "league_championship_year_contests_previous_season_fkey")
+  trophySlots            LeagueChampionshipYearContestTrophySlot[]
+  finishes               LeagueChampionshipYearContestFinish[]
+
+  @@index([leagueChampionshipYearId, settledAt])
+  @@index([trophyTemplateId])
+  @@index([sportLeagueId, sportLeagueSeasonId])
+  @@index([sportLeagueId, previousSeasonId])
+  @@map("league_championship_year_contests")
+}
+
+/// A slot definition in a closed year's contest's recurring-contest key (#3971): a one-slot contest
+/// whose every covered slot awards a trophy is keyed by its setup and these (the Masters tiered and
+/// the Memorial tiered are two trophies). A contest keyed by its setup alone has none.
+/// Don't use for: which slots a contest covers (`ContestSeasonSlot`), or an open year's trophy key (`trophyKeyOf`).
+/// Definitive for: which slot definitions are in a closed year's contest's recurring-contest key.
+model LeagueChampionshipYearContestTrophySlot {
+  id                              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (LeagueChampionshipYearContest). Write: ONCE.
+  leagueChampionshipYearContestId String   @map("league_championship_year_contest_id") @db.Uuid
+  /// Source: FK (SportLeagueCompetitionSlot; `trophyKeyOf` at the close). Write: ONCE.
+  sportLeagueCompetitionSlotId    String   @map("sport_league_competition_slot_id") @db.Uuid
+  createdAt                       DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  yearContest    LeagueChampionshipYearContest @relation(fields: [leagueChampionshipYearContestId], references: [id], onDelete: Cascade)
+  slotDefinition SportLeagueCompetitionSlot    @relation(fields: [sportLeagueCompetitionSlotId], references: [id], onDelete: Restrict)
+
+  @@unique([leagueChampionshipYearContestId, sportLeagueCompetitionSlotId])
+  @@index([sportLeagueCompetitionSlotId])
+  @@map("league_championship_year_contest_trophy_slots")
+}
+
+/// One squad that entered a contest of a closed championship year (#3971), written once with the
+/// close. Deliberately its own table and not `ContestSquadFinish` with points added: that row is
+/// the in-season one a Re-settle rewrites, and a closed year's record is a row nothing in season
+/// can write. Database check: place, tied count and points are all set exactly when `outcome` is PLACED.
+/// Don't use for: an open year; read `ContestSquadFinish`, whose points are worked out on read.
+/// Definitive for: a squad's finish and points in a contest of a closed championship year.
+model LeagueChampionshipYearContestFinish {
+  id                              String                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (LeagueChampionshipYearContest). Write: ONCE.
+  leagueChampionshipYearContestId String                        @map("league_championship_year_contest_id") @db.Uuid
+  /// Source: FK (Squad). Write: ONCE.
+  squadId                         String                        @map("squad_id") @db.Uuid
+  /// PLACED when the squad's best entry was ranked; ENTERED_NOT_PLACED when it entered and has no
+  /// place (a squares contest, or no ranked entry).
+  /// Source: COMPUTED (the close, from ContestSquadFinish and ContestEntry). Write: ONCE.
+  outcome                         PrismaClosedYearFinishOutcome
+  /// The squad's best entry's place, 1 best.
+  /// Source: COPY (ContestSquadFinish.place at the close). Write: ONCE.
+  place                           Int?
+  /// Entries sharing the place, the squad's own included.
+  /// Source: COPY (ContestSquadFinish.tiedCount at the close). Write: ONCE.
+  tiedCount                       Int?                          @map("tied_count")
+  /// Tenths of a point the place earns under the points profile the close froze, whether or not
+  /// the contest counted (`LeagueChampionshipYearContest.championshipCount` says that).
+  /// Source: COMPUTED (`pointsOf` at the close). Write: ONCE.
+  points                          Int?
+  createdAt                       DateTime                      @default(now()) @map("created_at") @db.Timestamptz
+
+  yearContest LeagueChampionshipYearContest @relation(fields: [leagueChampionshipYearContestId], references: [id], onDelete: Cascade)
+  // The squad delete guard keeps a squad with a place; the cascades let a league go whole.
+  squad       Squad                         @relation(fields: [squadId], references: [id], onDelete: Cascade)
+
+  @@unique([leagueChampionshipYearContestId, squadId])
+  @@index([squadId])
+  @@map("league_championship_year_contest_finishes")
 }
 
 /// A Season slot a contest covers (#2014, plan §7): the template's listed slots ∩ the chosen event's
@@ -3907,6 +4168,8 @@ model ContestConfigTemplate {
   /// Two leagues' copies of one setup share its template key; a league has each key once per
   /// contest type (#2051). One default per (sport league, contest type) is a partial unique
   /// index the migration adds, which Prisma cannot declare.
+  closedYearTrophyContests LeagueChampionshipYearContest[]
+
   @@unique([sportLeagueId, contestType, templateKey])
   /// The target of a template slot's composite key, which keeps the slot in the template's league.
   @@unique([sportLeagueId, id])
@@ -6761,6 +7024,8 @@ model SportLeagueCompetitionSlot {
   /// The play-in links of a PLAY_IN definition slot (#2369).
   playInLinks      SportLeagueCompetitionPlayInLink[]
 
+  closedYearTrophySlots LeagueChampionshipYearContestTrophySlot[]
+
   @@unique([sportLeagueId, key])
   /// The target of a provider mapping's composite key.
   @@unique([sportLeagueId, id])
@@ -6882,6 +7147,9 @@ model SportLeagueSeason {
   adminOverrides   AdminOverride[]
   /// The SEASON_SCHEDULE_NOT_COMPLETE findings about this Season (#2644).
   syncFindings     ProviderSyncFinding[]
+
+  closedYearContests      LeagueChampionshipYearContest[] @relation("LeagueChampionshipYearContestSeason")
+  closedYearContestsAfter LeagueChampionshipYearContest[] @relation("LeagueChampionshipYearContestPreviousSeason")
 
   @@unique([sportLeagueId, championshipYear])
   /// The target of the composite keys that keep a Season's rows in its own league.

@@ -121,14 +121,46 @@ export interface CupRepository {
   /** The crowned cups' frozen standings, by cup and position; none for an open one. */
   findStandings(cupIds: readonly string[]): Promise<CupStanding[]>;
   /**
-   * Crowns an OPEN cup: freezes its standings and the points profile they were scored on, in one
-   * transaction. Cases:
+   * Crowns an OPEN cup: freezes its standings, the points profile they were scored on, and its
+   * own record of the contests it counted with each squad's points in each (#3971), in one
+   * transaction, written once. Cases:
    * - crowned: the cup, crowned
    * - notCrowned: it was already crowned, or it is gone, so two crownings never both write
    * - standingsOutOfDate: a team the standings name is gone (#3592); nothing written
    */
-  crown(
-    cupId: string,
-    crowning: { crownedAt: Date; pointsProfileId: string; standings: readonly CupStanding[] },
-  ): Promise<CupCrownResult>;
+  crown(cupId: string, crowning: CupCrowningRecord): Promise<CupCrownResult>;
+}
+
+/** One squad's finish and points in a contest a crowned cup counted, as the crowning writes it (#3971). */
+export interface CrownedCupContestFinishRecord {
+  squadId: string;
+  place: number;
+  /** Entries sharing the place, the squad's own included. */
+  tiedCount: number;
+  /** Tenths of a point under the profile the cup is crowned on. */
+  points: number;
+}
+
+/**
+ * One final contest a cup counts at its crowning, as the crowning writes it (#3971): `CupContest`
+ * and its `CupStandingContest` rows. A contest nobody placed in has no finishes.
+ */
+export interface CrownedCupContestRecord {
+  contestId: string;
+  contestName: string;
+  contestType: ContestType;
+  firstEventStartsAt: Date;
+  /** `Contest.endsAt`; null for a contest completed before the time was kept. */
+  endedAt: Date | null;
+  /** Entries ranked in it; 0 when nobody placed. */
+  rankedEntryCount: number;
+  finishes: CrownedCupContestFinishRecord[];
+}
+
+/** Everything a crowning writes: when, the profile it scored on, the frozen standings and the cup's contests. */
+export interface CupCrowningRecord {
+  crownedAt: Date;
+  pointsProfileId: string;
+  standings: readonly CupStanding[];
+  contests: readonly CrownedCupContestRecord[];
 }

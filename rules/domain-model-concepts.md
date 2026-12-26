@@ -235,6 +235,44 @@ Two readings of this chain have both been held at once, so it is worth stating p
   player stops scoring when their team is out. It is scored by the sum of each picked player's
   Game scores (`COMPOSITE_TOTAL`, the league's scoring profile) in every covered Game.
 
+### A closed year is read from its own record
+
+A year that is over is read from the rows its close wrote, and from nothing else (#3971).
+
+- **Two moments write history.** A league's year close writes the closed year whole, in one
+  unit of work: its standings with each squad's place counts
+  (`LeagueChampionshipYearStanding`), every final contest of the year as it stood
+  (`LeagueChampionshipYearContest`, with the trophy it belongs to in
+  `LeagueChampionshipYearContestTrophySlot`) and every squad's finish in each
+  (`LeagueChampionshipYearContestFinish`). A cup's crowning writes the cup whole: its
+  standings (`CupStanding`), the contests it counted (`CupContest`) and each squad's points in
+  each (`CupStandingContest`). Neither is written again.
+- **History reads only those rows.** Past years' standings, results, trophies, records, cups and
+  a team's history are answered from the closed year's and the crowned cup's rows. They never
+  read a contest, an entry, a pick, a `ContestSquadFinish`, a setup, a Season, a slot, an event,
+  a game or a score, and a settled contest of a past year is no exception. The read costs the
+  same statements for two closed years as for twenty.
+- **The open year reads the in-season rows.** The year still being played is worked out on read
+  from `ContestSquadFinish` and its contests, and an open cup from its contests. The closed
+  tables hold no row for it. A page that shows both asks each reader its own question; no
+  function answers for an open and a closed year through a flag or a fallback.
+- **Names are copied at the close.** A contest's name, its setup's name, its sports league's and
+  Season's names, its event's name and its slot's name are kept as they read at the close, so a
+  later rename changes no past year. A squad's name is the one exception, on purpose: it is read
+  from the `Squad` at the time of asking, so a team renamed today is shown under its new name
+  in every year.
+- **One click goes back.** Opening one old contest from history opens that contest's own page,
+  by its id, and its picks load only then. So a contest of a closed year is never deleted. The
+  closed row keeps the contest's id for that link only; nothing is joined through it to build a
+  history page.
+- **A year that has begun to close takes no change.** A closed year is never reopened and its
+  contests are never settled again, so a score corrected afterwards changes no closed row. The
+  correction is refused rather than half applied.
+- **A table says what it is not for.** Each of these tables' model comment names its purpose
+  and carries a `Don't use for:` line (a closed table: an open year; `ContestSquadFinish`: a
+  closed year). A new table, port method, service function or route that could be mistaken for
+  a neighbour says the same in its own comment.
+
 ### Seasons, phases and slots
 
 A league's calendar is model rows, never code or names. **Definitions** are timeless, one set

@@ -174,7 +174,7 @@ describeRepositoryContract<CupsWorld>(
         await w.contest({ championshipYear: 2027, startDate: '2027-04-09T12:00:00.000Z' });
         const mine = await w.cups.ensure(key(w));
         const crowned = await w.cups.ensure(key(w, YEAR, w.otherLeagueId));
-        await w.cups.crown(crowned.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, standings: [] });
+        await w.cups.crown(crowned.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, contests: [], standings: [] });
         await w.cups.ensure(key(w, 2027));
         const seasonId = await w.seasonId(YEAR);
 
@@ -192,7 +192,7 @@ describeRepositoryContract<CupsWorld>(
         await w.contest({ championshipYear: 2027, startDate: '2027-04-09T12:00:00.000Z' });
         const mine = await w.cups.ensure(key(w));
         const crowned = await w.cups.ensure(key(w, YEAR, w.otherLeagueId));
-        await w.cups.crown(crowned.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, standings: [] });
+        await w.cups.crown(crowned.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, contests: [], standings: [] });
         await w.cups.ensure(key(w, 2027));
         expect((await w.cups.findOpenCupsCoveringSlot(seasonSlotId)).map((cup) => cup.id)).toEqual([mine.id]);
         expect(await w.cups.findOpenCupsCoveringSlot(randomUUID())).toEqual([]);
@@ -315,8 +315,8 @@ describeRepositoryContract<CupsWorld>(
         const [eagles, birdies] = [await w.squad(), await w.squad()];
         const cup = await w.cups.ensure(key(w));
         const other = await w.cups.ensure(key(w, YEAR, w.otherLeagueId));
-        await w.cups.crown(cup.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, standings: [standing(cup.id, birdies, 2), standing(cup.id, eagles, 1)] });
-        await w.cups.crown(other.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, standings: [] });
+        await w.cups.crown(cup.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, contests: [], standings: [standing(cup.id, birdies, 2), standing(cup.id, eagles, 1)] });
+        await w.cups.crown(other.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, contests: [], standings: [] });
         expect((await w.cups.findStandings([cup.id])).map((row) => [row.squadId, row.position])).toEqual([[eagles, 1], [birdies, 2]]);
       });
     });
@@ -327,8 +327,8 @@ describeRepositoryContract<CupsWorld>(
         await w.contest({ startDate: '2026-04-09T12:00:00.000Z' });
         const cup = await w.cups.ensure(key(w));
         const other = await w.cups.ensure(key(w, YEAR, w.otherLeagueId));
-        expect((await w.cups.crown(cup.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, standings: [] }))).toMatchObject({ status: 'crowned', cup: { status: 'CROWNED' } });
-        expect(await w.cups.crown(cup.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, standings: [] })).toEqual({ status: 'notCrowned' });
+        expect((await w.cups.crown(cup.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, contests: [], standings: [] }))).toMatchObject({ status: 'crowned', cup: { status: 'CROWNED' } });
+        expect(await w.cups.crown(cup.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, contests: [], standings: [] })).toEqual({ status: 'notCrowned' });
         expect((await w.cups.findById(other.id))?.status).toBe('OPEN');
       });
     });
