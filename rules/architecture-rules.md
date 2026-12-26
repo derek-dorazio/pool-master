@@ -947,8 +947,7 @@ synced nothing for any game league. Neither case had its own test. It is now two
 ### Every data call says what it is for
 
 A data call is anything that hands data to another piece of code: a repository port method, a
-reader or service function another module calls, a route, and a table or column another table's
-writer could be mistaken for. The 12-26 count that prompted this: one game read that "had
+reader or service function another module calls, a route, and a model or column of the schema. The 12-26 count that prompted this: one game read that "had
 everything" grew to 80 callers, about 50 of which never read the scores it loaded. Each caller
 picked the read that was nearest, nothing on the read said what it was for, and no review asked.
 
@@ -967,6 +966,15 @@ picked the read that was nearest, nothing on the read said what it was for, and 
   not the call's stated purpose does not use it, even when the data is in there. It uses the
   call that is for its need, or the owner of the data adds a named one. Nobody widens a call's
   purpose, its `select` or its return type to serve a second caller.
+- **Reuse is for the same question only.** "Call the owner", "one computation per fact" and
+  "name the route and service method it reuses" mean: one place answers each question. They
+  never mean: use the read that already exists because it holds the data. A second question
+  about the same rows is a new named call by the same owner, sharing a private helper where the
+  bodies overlap. "No new repository question is needed" is a reason only when the question is
+  the same one. The same holds inside the owning module and for a service's own loaders: an
+  owner's one `read`, or a `loadContext` behind several actions, is a catch-all like any other,
+  and a mode parameter on it is refused as on a repository method (*One function per
+  question*).
 - **A caller uses everything the call returns.** Every relation, every list of rows and every
   wide or joined value a call loads is read by the caller that asked. A caller that reads part
   of an answer has asked the wrong question: it gets a narrower named call. Unread plain columns

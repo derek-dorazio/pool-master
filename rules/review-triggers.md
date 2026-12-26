@@ -238,6 +238,9 @@ sport event, field, configuration or sport league more than once in one request,
 fan-out, or re-reading event-wide data once per contest inside a loop over contests. The
 multiplier is the number of callers, not the data size. The fix is to pass the loaded object
 down, memoise it for the length of the fan-out, or rely on a request-scoped memo.
+This is about reading the same answer twice. It is never a reason to load one wide object so
+that several different questions can share it (`architecture-rules.md` §5 *Every data call says
+what it is for*).
 
 **A reused helper is counted, not trusted.** When a diff calls an existing helper inside a
 loop, `.map` or `Promise.all`, open the helper and count its queries. A helper that loads one
@@ -623,10 +626,10 @@ see:
    or write adds its row to the page in the same PR, with a check or a stated reason why review
    holds it (`rules/data-access-rules.md` §2 *Adding a decision*). A rule written only in prose is
    a finding.
-5. **A new repository method states its question.** Its name says what it answers and for whom,
-   and a forked one lists its cases; a method whose name or cases would let a second caller's
-   question in is split before it merges (`rules/architecture-rules.md` §5 *One function per
-   question*).
+5. **A new repository method lists its cases, or splits.** Its purpose is item 1's to read. Here,
+   read its forks: a forked method lists its `Cases:`, and a method whose name or cases would let
+   a second caller's question in is split before it merges (`rules/architecture-rules.md` §5
+   *One function per question*).
 6. **Two writers of one value.** Does anything else write this row or value (a feed sync, a job,
    another route), or the status this write checked before writing? Name what holds them apart,
    per `rules/architecture-rules.md` §5 *What shares a transaction*, and the two-connection test
