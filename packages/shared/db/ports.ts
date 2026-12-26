@@ -76,7 +76,8 @@ export type ActorHold = 'WRITE' | 'DELETE_OWN_ACCOUNT';
 
 export interface UserRepository {
   /**
-   * One account's own row, flat: no relation, no computed field. For a check on the account (status,
+   * One account's own row, flat: no relation, no computed field, and never the password hash (only
+   * the credentials port reads it). For a check on the account (status,
    * root admin), its name, email and display settings for a message to them, or proof it exists.
    * It must never grow: a caller that needs more than the account's own columns gets a named read.
    * Don't use for: several users (`findByIds`).
@@ -306,13 +307,15 @@ export interface LeagueRepository {
    * One league's own row, flat: no relation, no computed field. For a status check (`isActiveLeague`),
    * its name and code for a message, its plan and switches for the plan gate, and its profile ids.
    * It must never grow: a caller that needs more than the league's own columns gets a named read.
-   * Don't use for: several leagues (`findByIds`) or joining by invite code (`findByCode`).
+   * Don't use for: several leagues (`findByIds`), a league by its code (`findByCode`), or an invite
+   * code (`LeagueInvitationRepository.findByCode`).
    */
   findById(id: string): Promise<League | null>;
   /** The leagues named, in no particular order; an id with no league is left out (#1255). */
   findByIds(ids: readonly string[]): Promise<League[]>;
   /**
-   * The league holding this league code: create's taken-code check and the join-by-code lookup.
+   * The league holding this league code: create's taken-code check and opening a league by its code
+   * (members only).
    * Don't use for: an invitation's code (`LeagueInvitationRepository.findByCode`).
    */
   findByCode(code: string): Promise<League | null>;
@@ -625,7 +628,8 @@ export interface SquadMembershipRepository {
    */
   findBySquadAndUser(squadId: string, userId: string): Promise<SquadMembership | null>;
   /**
-   * The user's active seat in the league, whichever squad it is on: their entry's squad, the default
+   * The user's seat in the league, whichever squad it is on, whatever its status; the caller checks
+   * the status (the default squad reseats an ended seat from it). For their entry's squad, the default
    * squad, and the checks that a member owns a team. Don't use for: one named squad's seat
    * (`findBySquadAndUser`), or the squad's name too (`findByLeagueAndUserWithSquadName`).
    */
@@ -686,7 +690,9 @@ export interface SquadOwnerInvitationRepository {
   findById(id: string): Promise<SquadOwnerInvitation | null>;
   /**
    * Every owner invitation of the league, any status, for the commissioner's invitation list.
-   * Don't use for: checking a duplicate invite (`findPendingByLeagueAndEmail`).
+   * Don't use for: checking a duplicate invite (`findPendingByLeagueAndEmail`), or one squad's
+   * invitations: `listInvitationsForViewer` filters this list to a team owner's own team today, and
+   * #4003 gives it a one-squad read.
    */
   findByLeague(leagueId: string): Promise<SquadOwnerInvitation[]>;
   /**
@@ -721,8 +727,8 @@ export interface SquadOwnerInvitationRepository {
 
 export interface LeagueInvitationRepository {
   /**
-   * One league invitation, for its revoke and resend and rereading it after a guarded write.
-   * Don't use for: an invitee following their link (`findByCode`).
+   * One league invitation, for its resend, its welcome email and rereading it after a refused accept.
+   * Don't use for: an invite link (`findByCode`).
    */
   findById(id: string): Promise<LeagueInvitation | null>;
   /**
@@ -731,7 +737,7 @@ export interface LeagueInvitationRepository {
    */
   findOutstandingByLeague(leagueId: string): Promise<LeagueInvitation[]>;
   /**
-   * The league invitation behind an invite link, for its preview and accept.
+   * The league invitation behind an invite link, for its preview, its accept and revoking the link.
    * Don't use for: an invitation the caller holds the id of (`findById`), or a league's own code
    * (`LeagueRepository.findByCode`).
    */
@@ -1019,10 +1025,12 @@ export interface ContestLeaderboardInputVersions {
 export interface ContestRepository {
   /**
    * The whole contest with every shared join (Season, league status, covered slots and events, draw,
-   * squares game). Being retired (#3986), and gains no caller: #3986 adds three named reads and a check
-   * on the contest's own row moves to `findRowById`, settlement, boards, opening, coverage and contest emails to
-   * `findWithCoverageById`, and the pick loaders to `findForEntryById`.
-   * Don't use for: the row alone today, which `findHeadById` answers.
+   * squares game). Being retired (#3986), and gains no caller: #3986 adds four named reads and each
+   * use moves to one, a check on the contest's own row to `findRowById`, a caller that wants only the
+   * events covered (the opening notice, the settled email, live standings) to `findCoveredEventIds`,
+   * settlement, boards, opening and coverage edits to `findWithCoverageById`, and the pick loaders
+   * to `findForEntryById`.
+   * Don't use for: a contest's league and version (`findHeadById`).
    */
   findById(id: string): Promise<Contest | null>;
   /**
@@ -1031,7 +1039,10 @@ export interface ContestRepository {
    * whether it holds an unsubmitted entry. One read; empty for a contest that is gone.
    */
   findSquadsYetToEnter(contestId: string): Promise<ContestSquadYetToEnter[]>;
-  /** The contest's own row in one read, remembered for the request; null when there is none (#2089). */
+  /**
+   * The contest's id, league and last change, remembered for the request; null when there is none
+   * (#2089): for a scope check on its league. Not its row: no status, name or type (`findById`).
+   */
   findHeadById(id: string): Promise<ContestHead | null>;
   /** The contests under `ids`, in one read, missing ones left out (#1315). */
   findByIds(ids: readonly string[]): Promise<Contest[]>;
@@ -1645,7 +1656,8 @@ export interface ContestEntryRoundMatchPredictionRepository {
   /**
    * The one write of an entry's game picks for one event: takes the entry's lock, reads the week (and
    * for a survivor week the entry's season) under it, hands it to `decide`, and writes what it
-   * answers. For the prediction service's pick save and tiebreaker.
+   * answers. For the prediction service's pick save and tiebreaker, the week's submit
+   * (`submitGamePicks`) and reopening a voided week.
    */
   save(change: ContestEntryRoundMatchPredictionSave): Promise<ContestEntryRoundMatchPredictionSaveResult>;
 }

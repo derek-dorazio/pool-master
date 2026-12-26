@@ -104,8 +104,8 @@ export interface SportRepository {
    */
   findBySport(sport: Sport): Promise<SportConfig | null>;
   /**
-   * Every sport, for the sports list and the sport league admin's choices. Don't use for: one sport
-   * (`findById`, `findBySport`).
+   * Every sport, for the sports list and for naming each sport league's sport in the sport league
+   * summaries. Don't use for: one sport (`findById`, `findBySport`).
    */
   findAll(): Promise<SportConfig[]>;
 }
@@ -1633,10 +1633,11 @@ export interface SportLeagueSeasonRepository {
   /** The Season's sport league and the kind of participant it holds; null when no such Season exists. */
   findLeagueOfSeason(sportLeagueSeasonId: string): Promise<{ sportLeagueId: string; participantType: ParticipantType } | null>;
   /**
-   * Every Season of the sport league, earliest first, each with its id at this provider mapping: what
-   * an events, roster or document sync matches the feed's seasons against.
-   * Don't use for: the Season's league (`findLeagueOfSeason`), or one Season by id: the events sync's
-   * one-Season checks (`seasonSyncOf`, `syncNowJob`) pick it out of this list today, and get a named read.
+   * Every Season of the sport league, earliest first, each with its id at this provider mapping: for
+   * the events sync (`LeagueEventsSync.parts`) matching the feed's seasons against the league's.
+   * Don't use for: the Season's league (`findLeagueOfSeason`), or one Season (by id, or the current
+   * one). Four callers read the whole list for one Season today, `seasonSyncOf`, `syncNowJob`,
+   * `LeagueRosterSync.fetch` and `ProviderDocumentScopes.seasonScope`; #4003 gives them a one-Season read.
    */
   findForSync(sportLeagueId: string, sportLeagueProviderMappingId: string): Promise<SyncableSportLeagueSeason[]>;
   /**

@@ -39,8 +39,9 @@ export interface ContestConfigurationRepository {
 
 export interface ContestConfigTemplateRepository {
   /**
-   * One contest setup (template) with its settings, for creating a contest from it, checking a
-   * configuration's edit against it, and the root admin's template edit.
+   * One contest setup (template) with its settings, for creating a contest from it, an event page's
+   * offer of it (`offeringAtSlot`), checking a configuration's edit, opening or coverage change
+   * against it, and the root admin's template edit.
    * Don't use for: what a sport league or league offers (`findOfferedContestTypes`, `findActive`).
    */
   findById(id: string): Promise<ContestConfigTemplate | null>;

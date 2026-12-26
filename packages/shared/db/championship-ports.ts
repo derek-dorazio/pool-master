@@ -142,13 +142,15 @@ export interface LeagueChampionshipYearKey {
   championshipYear: number;
 }
 
-/** A league's closed championship years (#2021): read by the year close, history and Create contest. */
+/** A league's closed championship years (#2021): read by the year close, history, championship scoring and the Plan page. */
 export interface LeagueChampionshipYearRepository {
   /**
-   * The league's closed years, newest first, each with the profiles it was frozen on and every squad's
-   * final place: what history and the championship scoring read to show or score a closed year.
-   * Don't use for: whether one year is closed (`isClosed`). Create contest's open-year list reads only
-   * the year numbers from it today and loads the standings for nothing; it gets a named read.
+   * Every closed year of the league, newest first, each with the profiles it was frozen on and every
+   * squad's final place: for championship scoring across all the league's years
+   * (`ChampionshipService.scoringOf` with no year).
+   * Don't use for: whether one year is closed (`isClosed`), one year's frozen profiles, or the closed
+   * year numbers alone. Three callers misuse it today, the Plan page's `listOpenYearSportLeagues` and
+   * `HistoryService.getSummary` (year numbers only) and `scoringOf` for one year; #4006 gives them named reads.
    */
   findClosedYears(leagueId: string): Promise<ClosedChampionshipYear[]>;
   /**
