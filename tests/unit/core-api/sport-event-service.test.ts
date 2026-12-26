@@ -1,4 +1,5 @@
 import { CALCULATED_PRICES } from '../../support/calculated-writes';
+import { EventGamesReader } from '../../../packages/core-api/src/modules/events/event-games-reader';
 import { overrideDepsOf } from '../../support/tier-overrides';
 import { calledVia, viaAdmin, viaJobHandler, adminStart, SYSTEM_START } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
@@ -92,7 +93,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     {
       contests: fakeContestRepo(),
       configurations: fakeContestConfigurationRepo(),
-      matches: store.matchRepo(),
+      eventGames: new EventGamesReader({ matches: store.matchRepo() }),
       findings: { raise: jest.fn(async () => undefined), resolveOfEvent: jest.fn(async () => 0) },
       goLiveJobs: NO_SETTLE_JOBS.jobs,
     },
@@ -117,7 +118,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     templates: { findOfferedContestTypes: async () => new Map() },
     seasons: seasonRepo,
     rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
-    tiers: new SportEventTierService({ ...overrideDepsOf(store).wiring, sportEvents, tiers: store.tierRepo(), valuations: store.valuationRepo(), ...UNCONTENDED_SCOPE_LOCKS, field: store.fieldRepo(), matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo(), now: () => new Date() }),
+    tiers: new SportEventTierService({ ...overrideDepsOf(store).wiring, sportEvents, tiers: store.tierRepo(), valuations: store.valuationRepo(), ...UNCONTENDED_SCOPE_LOCKS, field: store.fieldRepo(), eventGames: new EventGamesReader({ matches: store.matchRepo() }), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo(), now: () => new Date() }),
     bracket: new SportEventBracketService({ derivations, now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
       sportEvents,
       rounds: store.roundRepo(),

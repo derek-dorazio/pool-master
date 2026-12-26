@@ -3,7 +3,7 @@
  * that fails read again by the next contest, and each answer the contest's own to change.
  */
 import { legacyMatch } from '../../support/match-sides';
-import { TierSetKind, type SportEvent, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { TierSetKind, type SportEvent, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import {
   readEventMatchesOnce,
   readEventsOnce,
@@ -16,7 +16,7 @@ function event(id: string): SportEvent {
   return { id, name: `Event ${id}` } as SportEvent;
 }
 
-function match(sportEventId: string, matchNumber: number): SportEventRoundMatch {
+function match(sportEventId: string, matchNumber: number): SportEventRoundMatchResults {
   return legacyMatch({ id: `${sportEventId}-game-${String(matchNumber)}`, sportEventId, matchNumber });
 }
 
@@ -92,7 +92,7 @@ describe('fan-out event reads', () => {
     });
 
     it('answers an event with no matches with none, without reading it again', async () => {
-      const findBySportEvents = jest.fn(async () => [] as SportEventRoundMatch[]);
+      const findBySportEvents = jest.fn(async () => [] as SportEventRoundMatchResults[]);
       const matches = readEventMatchesOnce({ findBySportEvents });
 
       await expect(matches.findBySportEvent('golf-major')).resolves.toEqual([]);

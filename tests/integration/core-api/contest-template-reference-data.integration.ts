@@ -19,7 +19,7 @@ import {
   templateCoverageProblem,
   type ContestRoundCoverage,
   type ContestScoring,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   isRosterContestType,
   PLAYER_PICK_CONTEST_TYPES,
   contestCountsInCup,
@@ -1752,7 +1752,7 @@ function championRun(slotKinds: readonly SlotKind[]): SportEventParticipantView[
   };
   const champion = team('Champion');
   const opponents = slotKinds.map((_, index) => team(`Opponent ${String(index + 1)}`));
-  const matches: SportEventRoundMatch[] = slotKinds.map((slotKind, index) => legacyMatch({
+  const matches: SportEventRoundMatchResults[] = slotKinds.map((slotKind, index) => legacyMatch({
     id: `match-${String(index + 1)}`,
     sportEventId: event.id,
     roundNumber: index + 1,

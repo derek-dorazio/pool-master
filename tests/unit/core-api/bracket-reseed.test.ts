@@ -1,6 +1,6 @@
 import { bracketInput, HOME_SIDE, homeAwayOf, legacyMatch, MatchSide, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
-import { matchIsNeutralSite, matchPlaceOf, MatchEnding, MatchStatus, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { matchIsNeutralSite, matchPlaceOf, MatchEnding, MatchStatus, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import {
   findReseededPlaceGaps,
   findRoundMatchupProblems,
@@ -33,7 +33,7 @@ interface MatchSpec {
   advancesTo?: { matchNumber: number; side: MatchSide };
 }
 
-function nflPlayoff(): SportEventRoundMatch[] {
+function nflPlayoff(): SportEventRoundMatchResults[] {
   const specs: MatchSpec[] = [
     { matchNumber: 1, round: 1, home: 'AFC-2', away: 'AFC-7', region: 'AFC' },
     { matchNumber: 2, round: 1, home: 'AFC-3', away: 'AFC-6', region: 'AFC' },
@@ -79,7 +79,7 @@ function nflPlayoff(): SportEventRoundMatch[] {
 }
 
 /** The bracket after Wild Card weekend, each match won by the side named. */
-function afterWildCard(winners: ReadonlyMap<number, MatchSide>): SportEventRoundMatch[] {
+function afterWildCard(winners: ReadonlyMap<number, MatchSide>): SportEventRoundMatchResults[] {
   return nflPlayoff().map((match) => {
     const winnerSide = winners.get(match.matchNumber);
     return winnerSide === undefined ? match : withHomeAway(match, { status: MatchStatus.COMPLETED, winnerSide });
@@ -167,7 +167,7 @@ describe('proposeRoundMatchups', () => {
 
 describe('an NFL bracket whose conference championships are reseeded too', () => {
   // The Divisional games link nowhere, so the best seed left hosts each conference championship.
-  const unlinkedDivisional = (): SportEventRoundMatch[] => nflPlayoff().map((match) => (match.roundNumber === 2
+  const unlinkedDivisional = (): SportEventRoundMatchResults[] => nflPlayoff().map((match) => (match.roundNumber === 2
     ? withHomeAway(match, { advancesToMatchId: null, advancesToSide: null })
     : match));
 
@@ -232,7 +232,7 @@ describe('findRoundMatchupProblems', () => {
 });
 
 describe('findBracketProblems on a league that reseeds', () => {
-  const asInput = (match: SportEventRoundMatch, _index: number, all: readonly SportEventRoundMatch[]): BracketMatchInput => (bracketInput({
+  const asInput = (match: SportEventRoundMatchResults, _index: number, all: readonly SportEventRoundMatchResults[]): BracketMatchInput => (bracketInput({
     matchNumber: match.matchNumber,
     roundNumber: match.roundNumber,
     homeSportEventParticipantId: homeAwayOf(match).homeSportEventParticipantId,
@@ -412,7 +412,7 @@ describe('findRoundMatchupProblems — wording', () => {
 describe('a reseeded final across seed groups, as the NFL\'s Super Bowl in its seated bracket', () => {
   // The seated bracket leaves the Super Bowl unlinked, since the conference championships' slot
   // reseeds; its one match has no seed group, and each conference's champion comes from its own.
-  const conferenceChampions = (): SportEventRoundMatch[] => nflPlayoff().map((match) => {
+  const conferenceChampions = (): SportEventRoundMatchResults[] => nflPlayoff().map((match) => {
     if (match.roundNumber !== 3) return match;
     const [home, away] = match.matchNumber === 11 ? ['AFC-1', 'AFC-3'] : ['NFC-2', 'NFC-4'];
     return withHomeAway(match, { homeSportEventParticipantId: home, awaySportEventParticipantId: away, advancesToMatchId: null, advancesToSide: null, status: MatchStatus.COMPLETED, winnerSide: match.matchNumber === 11 ? MatchSide.AWAY : MatchSide.HOME });
@@ -445,7 +445,7 @@ describe('a reseeded final across seed groups, as the NFL\'s Super Bowl in its s
 describe('matchesPlaceableAfter: whether a result leaves a match the field sync can now place (#3724, #3734)', () => {
   const [semifinalSlot, finalSlot] = bracketRoundSlots(2);
   /** A fixed bracket: the semifinals' winners meet in the final, whose away side the first semifinal already filled. */
-  const fixed = (secondSemifinal: MatchStatus = MatchStatus.COMPLETED): SportEventRoundMatch[] => [
+  const fixed = (secondSemifinal: MatchStatus = MatchStatus.COMPLETED): SportEventRoundMatchResults[] => [
     legacyMatch({ id: 's1', roundNumber: 1, matchNumber: 1, slot: semifinalSlot, homeSportEventParticipantId: 'a', awaySportEventParticipantId: 'b', status: MatchStatus.COMPLETED }),
     legacyMatch({ id: 's2', roundNumber: 1, matchNumber: 2, slot: semifinalSlot, homeSportEventParticipantId: 'c', awaySportEventParticipantId: 'd', status: secondSemifinal }),
     legacyMatch({ id: 'f', roundNumber: 2, matchNumber: 1, slot: finalSlot, awaySportEventParticipantId: 'a' }),

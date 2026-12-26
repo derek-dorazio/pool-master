@@ -2,7 +2,7 @@ import type { FedFinalRefusalCode, FedGameStatusMove, FedGameStatusOutcome, Matc
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { viaJobHandler, SYSTEM_START } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
-import { BackgroundJobType, CompetitionFieldSource, ProviderSyncFindingKind, ProviderSyncFindingReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, AdminOverrideSubject, HomeAway, MatchStatus, PeriodKind, ProviderCode, ProviderGameState, ParticipantType, SeriesFormat, SyncWriteSubject, type AdminOverrideScope, type BackgroundJobRequest, type SportLeagueParticipantProviderMapping, type SportEventRoundMatch, type StandingAdminOverride, type MatchPlace, type FedFactsWrite } from '@poolmaster/shared/domain';
+import { BackgroundJobType, CompetitionFieldSource, ProviderSyncFindingKind, ProviderSyncFindingReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, AdminOverrideSubject, HomeAway, MatchStatus, PeriodKind, ProviderCode, ProviderGameState, ParticipantType, SeriesFormat, SyncWriteSubject, type AdminOverrideScope, type BackgroundJobRequest, type SportLeagueParticipantProviderMapping, type SportEventRoundMatchResults, type StandingAdminOverride, type MatchPlace, type FedFactsWrite } from '@poolmaster/shared/domain';
 import type { GamePeriodScoreUpdate, GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { GameIdScope, MatchStatusWrite, ProviderMappedGame, ProviderMappingScope, SportEventRoundMatchGameScoreWrite, SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
 import { countGameResultsDiffering, writeGameScores as writeScores, type GameScoreWriterDeps } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/game-score-writer';
@@ -31,24 +31,24 @@ const EVENT = { id: EVENT_ID, fieldSource: CompetitionFieldSource.FEED };
 const LINKS = new Map<string, string | null>();
 beforeEach(() => LINKS.clear());
 
-function linked(match: SportEventRoundMatch, providerGameId: string | null, overrides: HomeAwayFields & Partial<SportEventRoundMatch> = {}): SportEventRoundMatch {
+function linked(match: SportEventRoundMatchResults, providerGameId: string | null, overrides: HomeAwayFields & Partial<SportEventRoundMatchResults> = {}): SportEventRoundMatchResults {
   LINKS.set(match.id, providerGameId);
   return withHomeAway(match, overrides);
 }
 
 /** A match as a sync's write of one of its Games leaves it stored: that Game's status and each side's score, where it played and its shoot-out. */
-function withWrittenGame(match: SportEventRoundMatch, write: SportEventRoundMatchGameScoreWrite): SportEventRoundMatch {
+function withWrittenGame(match: SportEventRoundMatchResults, write: SportEventRoundMatchGameScoreWrite): SportEventRoundMatchResults {
   return {
     ...match,
     games: match.games.map((stored) => (stored.id !== write.id ? stored : {
       ...stored,
       status: write.status,
       completedAt: write.completedAt,
+      sides: write.sides.map(({ sideNumber, homeAway }) => ({ sideNumber, homeAway })),
       sideResults: write.sides.map((side) => ({
         sportEventRoundMatchSideId: `${match.id}-s${String(side.sideNumber)}`,
         sideNumber: side.sideNumber,
         score: side.score,
-        homeAway: side.homeAway,
         position: null,
         startPosition: null,
         scoreToPar: null,
@@ -65,7 +65,7 @@ function scoresOf(applySync: jest.Mock<Promise<void>, [SportEventRoundMatchGameS
   return applySync.mock.calls.flatMap(([sync]) => sync.scores.map((each) => [each.id, each.status, each.sides.map((side) => [side.score, side.homeAway])]));
 }
 
-function bracket(): SportEventRoundMatch[] {
+function bracket(): SportEventRoundMatchResults[] {
   const [first, second, third] = bracketMatches(EVENT_ID, [
     { matchNumber: 1, round: 1, home: 'sep-KC', away: 'sep-BUF' },
     { matchNumber: 2, round: 1, home: 'sep-PHI', away: 'sep-DAL' },
@@ -95,13 +95,13 @@ function isFedFinalRefusal(code: string): code is FedFinalRefusalCode {
 }
 
 /** What the status owner answers for one move, apart from the move itself. */
-type FedAnswer = { written: { after: SportEventRoundMatch[]; wrote: EventWrite[]; decided: boolean } } | { refused: SportEventError };
+type FedAnswer = { written: { after: SportEventRoundMatchResults[]; wrote: EventWrite[]; decided: boolean } } | { refused: SportEventError };
 
-function writer(matches: SportEventRoundMatch[], unmappedTeams: readonly string[] = [], elsewhere: readonly ProviderMappedGame[] = [], standing: readonly StandingAdminOverride[] = []) {
+function writer(matches: SportEventRoundMatchResults[], unmappedTeams: readonly string[] = [], elsewhere: readonly ProviderMappedGame[] = [], standing: readonly StandingAdminOverride[] = []) {
   // Each final the sync's one batch (#3800) writes, as `[event, place, input, facts]`, read off its
   // match as the results before it in the batch answered it. A SportEventError a test queues
   // refuses that final, as the service answers it; any other error fails the batch.
-  const recordResult = jest.fn<Promise<SportEventRoundMatch[]>, [string, MatchPlace, MatchResultInput, FedFactsWrite]>().mockResolvedValue([]);
+  const recordResult = jest.fn<Promise<SportEventRoundMatchResults[]>, [string, MatchPlace, MatchResultInput, FedFactsWrite]>().mockResolvedValue([]);
   // What the batch's results report writing, beyond the result itself: a test sets a filled side (#3913).
   const resultsWrote: EventWrite[] = [];
   const recordResults: GameScoreWriterDeps['results']['recordResults'] = async (sportEventId, finals) => {
@@ -162,7 +162,7 @@ function writer(matches: SportEventRoundMatch[], unmappedTeams: readonly string[
   };
   const deps: GameScoreWriterDeps = {
     providerCode: ProviderCode.BALLDONTLIE,
-    matches: { findBySportEvent: jest.fn(async () => matches), applyStatuses: async (statuses: readonly MatchStatusWrite[], jobs: readonly BackgroundJobRequest[] = []) => { statusJobs.push([...jobs]); await applyStatuses(statuses); } },
+    matches: { findBySportEvent: jest.fn(async () => matches), findResultsBySportEvent: jest.fn(async () => matches), applyStatuses: async (statuses: readonly MatchStatusWrite[], jobs: readonly BackgroundJobRequest[] = []) => { statusJobs.push([...jobs]); await applyStatuses(statuses); } },
     games,
     eventParticipants: { findByIds },
     mappings: { findByProviderExternalIds },
@@ -559,7 +559,7 @@ describe('writeGameScores', () => {
   describe('a competition whose field comes from its seats, whose feed marks no game as its own', () => {
     const SEATS_EVENT = { id: EVENT_ID, fieldSource: CompetitionFieldSource.SEATS };
     const SEATED_AT = new Date('2026-12-06T17:00:00Z');
-    const seated = (match: SportEventRoundMatch, at: Date | null = SEATED_AT): SportEventRoundMatch => ({ ...linked(match, null), sides: match.sides.map((side) => ({ ...side, teamSetAt: at })) });
+    const seated = (match: SportEventRoundMatchResults, at: Date | null = SEATED_AT): SportEventRoundMatchResults => ({ ...linked(match, null), sides: match.sides.map((side) => ({ ...side, teamSetAt: at })) });
     const kickingOff = (each: GameScoreUpdate, at: string): GameScoreUpdate => ({ ...each, scheduledAt: at });
 
     it('links the game that kicks off after both sides were set, never the same two teams\' earlier meeting', async () => {
@@ -803,7 +803,7 @@ describe('writeGameScores', () => {
 
   describe('a tie over two legs (one match whose score is goals over its legs, #3839)', () => {
     /** A one-round knockout of two-legged ties, then a single-game final. */
-    function ties(): SportEventRoundMatch[] {
+    function ties(): SportEventRoundMatchResults[] {
       const slots = bracketRoundSlots(2).map((slot, index) => (index === 0 ? { ...slot, seriesGames: 2, seriesFormat: SeriesFormat.AGGREGATE, canEndTied: true } : slot));
       return bracketMatches(EVENT_ID, [
         { matchNumber: 1, round: 1, home: 'sep-KC', away: 'sep-BUF' },
@@ -841,7 +841,7 @@ describe('writeGameScores', () => {
   describe('a best-of series (one match whose score is games won)', () => {
 
     /** A two-round playoff, each round's best-of length its slot's (#2006): both best of seven unless given. */
-    function series(lengths: readonly [number, number] = [7, 7]): SportEventRoundMatch[] {
+    function series(lengths: readonly [number, number] = [7, 7]): SportEventRoundMatchResults[] {
       const slots = bracketRoundSlots(2).map((slot, index) => ({ ...slot, seriesGames: lengths[index] ?? 1 }));
       return bracketMatches(EVENT_ID, [
         { matchNumber: 1, round: 1, home: 'sep-KC', away: 'sep-BUF' },

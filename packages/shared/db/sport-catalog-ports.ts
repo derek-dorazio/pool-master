@@ -54,7 +54,7 @@ import type {
   SportConfig,
   SportEvent,
   SportEventContest,
-  SportEventRoundMatch,
+  SportEventRoundMatchResults,
   SportEventRoundMatchGameSideResult,
   SportEventParticipant,
   SportEventParticipantStanding,
@@ -888,7 +888,7 @@ export interface SportEventParticipantView {
    */
   fieldResults: FieldGameResultView[];
   /** The head-to-head matches naming this row on either side, in match order: head to head scores from them (#699). FIELD matches are in `fieldResults`. */
-  matches: SportEventRoundMatch[];
+  matches: SportEventRoundMatchResults[];
   /** Whether the participant is affiliated with the event's sport league — false flags an invite from elsewhere. */
   affiliatedWithSportLeague: boolean;
   /**
