@@ -1,6 +1,6 @@
-import { createContest, getContest, getContestOfferingAtSlot, listContestOfferings } from '@poolmaster/contract/sdk';
-import { ContestOpening, ContestType } from '@poolmaster/shared/domain';
-import { ContestOfferingAtSlotResponseSchema, ContestOfferingListResponseSchema } from '@poolmaster/shared/dto';
+import { createContest, getContest, getContestOfferingAtSlot, getLeagueFavoriteSportLeagues, listContestOfferings } from '@poolmaster/contract/sdk';
+import { ContestOpening, ContestType, Sport } from '@poolmaster/shared/domain';
+import { ContestOfferingAtSlotResponseSchema, ContestOfferingListResponseSchema, LeagueFavoriteSportLeaguesResponseSchema } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, contestTemplateFor, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
@@ -42,7 +42,7 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
     for (const contestType of [ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW]) await contestTemplateFor([released, draft], contestType);
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Offer Chief', leagueName: `Offer Row ${RUN}` });
     const c = commissioner.client;
-    const listed = await listContestOfferings({ throwOnError: false, client: c, path: { id: league.id } });
+    const listed = await listContestOfferings({ throwOnError: false, client: c, path: { id: league.id }, query: { sport: Sport.AUTO_RACING } });
     expect(listed.response?.status).toBe(200);
     const { offerings, events } = expectMatchesSchema(ContestOfferingListResponseSchema, listed.data);
 
@@ -63,9 +63,16 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
     // Each race is named once, in the offerings' order, with its one slot still to start next.
     expect(events.map((event) => event.sportEventId).filter((id) => id === released || id === draft)).toEqual([released, draft]);
     expect(events.find((event) => event.sportEventId === released)?.nextSlotName).toBe(tiered.label);
-    // A league with no favorites gets every sport, in the sports' display order (#2722).
+    // A league with no favorites lists the offered sports in the sports' display order, the series' sport among them, and opens on none (#2722, #3953).
     const displayOrder = (await getFunctionalPrisma().sport.findMany({ orderBy: { displayOrder: 'asc' }, select: { sport: true } })).map((row) => row.sport);
-    expect(expectMatchesSchema(ContestOfferingListResponseSchema, listed.data).sports).toEqual(displayOrder);
+    const picker = expectMatchesSchema(LeagueFavoriteSportLeaguesResponseSchema, (await getLeagueFavoriteSportLeagues({ client: c, path: { id: league.id } })).data);
+    expect(picker.sports).toContain(Sport.AUTO_RACING);
+    expect(picker.sports).toEqual(displayOrder.filter((sport) => picker.sports.includes(sport)));
+    expect(picker.preferredSport).toBeNull();
+    // Another sport's offerings leave out the series' races.
+    const otherSport = expectDefined(displayOrder.find((sport) => sport !== Sport.AUTO_RACING));
+    const other = expectMatchesSchema(ContestOfferingListResponseSchema, (await listContestOfferings({ client: c, path: { id: league.id }, query: { sport: otherSport } })).data);
+    expect(other.offerings.filter((offering) => offering.sportEventId === released || offering.sportEventId === draft)).toEqual([]);
     // Start asks for the offering on its slot: none of the league's contests is on it yet.
     const atSlot = (seasonSlotId: string) => getContestOfferingAtSlot({ client: c, path: { id: league.id }, query: { templateId: tiered.templateId, seasonSlotId } });
     const before = await atSlot(tiered.startingSlotId);

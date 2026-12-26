@@ -678,6 +678,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     leagues: adapters.leagues,
     favorites: adapters.leagueFavoriteSportLeagues,
     sportLeagues: adapters.sportLeagues,
+    sportLeagueSummaries: sportEventServices.sportLeagues,
     logger: app.log,
   });
   const leagueFeatureSwitchService = new LeagueFeatureSwitchService({ now: now,
@@ -1128,7 +1129,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   app.register(contestManagementModule, {
     prefix: '/api/v1/leagues/:id/contest-management',
     contestManagementService,
-    leaguePickerOrderReader: new LeaguePickerOrderReader({ favorites: adapters.leagueFavoriteSportLeagues, sports: adapters.sports }),
+    leaguePickerOrderReader: new LeaguePickerOrderReader({ favorites: adapters.leagueFavoriteSportLeagues }),
     leagueMemberships: adapters.leagueMemberships,
   });
   app.register(contestsByIdModule, {

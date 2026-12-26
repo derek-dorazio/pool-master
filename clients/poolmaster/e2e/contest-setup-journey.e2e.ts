@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { ContestType } from '@poolmaster/contract';
-import type { ContestConfigTemplateDto, ContestOfferingListResponse } from '@poolmaster/contract/sdk';
+import type { ContestConfigTemplateDto, ContestOfferingListResponse, LeagueFavoriteSportLeaguesResponse } from '@poolmaster/contract/sdk';
 import { adminApiHeaders, attempt, type Log } from './helpers/admin-api';
 import { logOut, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
 import { isCall, submitAndRead, WRITE_TIMEOUT_MS } from './helpers/browser-writes';
@@ -179,9 +179,16 @@ test('act 2: a new commissioner creates a contest of every served type through C
 
   await test.step('the league\'s offerings name an event for each served type', async () => {
     // The commissioner's own read, signed by the page's session: the one Create contest reads.
-    const answer = await page.request.get(`/api/v1/leagues/${state.leagueId ?? ''}/contest-management/offerings`);
-    expect(answer.ok(), `GET offerings answered ${answer.status()}`).toBe(true);
-    state.rows = rowsFromOfferings(state, ((await answer.json()) as ContestOfferingListResponse).offerings);
+    // Offerings are one sport's (#3953): read them in each sport the league's favorites read lists, as Create contest's chips do.
+    const favorites = await page.request.get(`/api/v1/leagues/${state.leagueId ?? ''}/favorite-sport-leagues`);
+    expect(favorites.ok(), `GET favorite sports answered ${favorites.status()}`).toBe(true);
+    const offerings: ContestOfferingListResponse['offerings'] = [];
+    for (const sport of ((await favorites.json()) as LeagueFavoriteSportLeaguesResponse).sports) {
+      const answer = await page.request.get(`/api/v1/leagues/${state.leagueId ?? ''}/contest-management/offerings?sport=${sport}`);
+      expect(answer.ok(), `GET ${sport} offerings answered ${answer.status()}`).toBe(true);
+      offerings.push(...((await answer.json()) as ContestOfferingListResponse).offerings);
+    }
+    state.rows = rowsFromOfferings(state, offerings);
     console.log(`[contest setup ${state.runId}] rows ${state.rows.map((row) => `${row.contestType} on ${row.offering.label}`).join('; ')}`);
   });
 

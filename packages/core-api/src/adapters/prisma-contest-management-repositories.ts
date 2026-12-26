@@ -123,8 +123,9 @@ export class PrismaContestConfigTemplateRepository
     return this.findTemplates({ active: true });
   }
 
-  async findActiveOfLeague(sportLeagueId: string): Promise<ContestConfigTemplate[]> {
-    return this.findTemplates({ sportLeagueId, active: true });
+  async findActiveOfLeagues(sportLeagueIds: readonly string[]): Promise<ContestConfigTemplate[]> {
+    if (sportLeagueIds.length === 0) return [];
+    return this.findTemplates({ sportLeagueId: { in: [...new Set(sportLeagueIds)] }, active: true });
   }
 
   async findActiveCoveringSlotDefinitions(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<ContestConfigTemplate[]> {

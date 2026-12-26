@@ -2,16 +2,20 @@
  * Reads a league's offerings (#2020): the one read behind List offerings and the commissioner
  * notices, so what a commissioner is told of and what Create contest offers cannot differ.
  */
-import { offeredTemplates, picksFromSeasonPool, playerPickLeagueIds, type ContestConfigTemplate, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
+import { offeredTemplates, picksFromSeasonPool, playerPickLeagueIds, type ContestConfigTemplate, type Sport, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
-import type { ClutchCardOfferingReader, ContestConfigTemplateRepository, CurrentSeasonSlot, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { ClutchCardOfferingReader, ContestConfigTemplateRepository, CurrentSeasonSlot, SportLeagueRepository, SportLeagueSeasonRepository, SportRepository } from '@poolmaster/shared/db';
+import { requireSport } from '../sport-catalog/sport-row';
 import { offeringEventChecks, offeringEventsOf, offeringsCheckedAgainstEvents, offeringsOf, type ContestOffering, type OfferingEvent } from './offerings';
 import type { ContestCreateSportEventReader } from './service';
 import type { SeasonPoolRequest, SeasonPoolValue } from '../events/sport-event-tier-service';
 import type { EventGames } from './event-games';
 
 export interface ContestOfferingsReaderDeps {
-  templates: Pick<ContestConfigTemplateRepository, 'findActive' | 'findActiveOfLeague'>;
+  templates: Pick<ContestConfigTemplateRepository, 'findActive' | 'findActiveOfLeagues'>;
+  /** A sport's sport leagues (#3953): one sport's offerings are its leagues'. */
+  sports: Pick<SportRepository, 'findBySport'>;
+  sportLeagues: Pick<SportLeagueRepository, 'findAll'>;
   seasons: Pick<SportLeagueSeasonRepository, 'findCurrentSeasonSlots'>;
   sportEvents: Pick<ContestCreateSportEventReader, 'findByIds' | 'findSlots' | 'findMatchStructures' | 'findBracketProblems' | 'findKnockoutProblems' | 'countEventGames'>;
   /** Which leagues offer the Clutch Card (#2030): a player-pick template of any other is not offered. */
@@ -31,6 +35,15 @@ export interface ContestOfferingsRead {
   seasonSlots: CurrentSeasonSlot[];
 }
 
+/**
+ * Whose offerings are read: one sport's sport leagues' (Create contest, #3953), one sport league's
+ * (an event page's offer), or every sport league's (the commissioner notices).
+ */
+export type OfferingsScope =
+  | { sport: Sport; sportLeagueId?: never }
+  | { sportLeagueId: string; sport?: never }
+  | { sport?: never; sportLeagueId?: never };
+
 export class ContestOfferingsReader {
   private readonly now: Clock;
 
@@ -39,7 +52,7 @@ export class ContestOfferingsReader {
   }
 
   /**
-   * Every active template, of one sport league or all, with the slots of its league's current
+   * Every active template of the scope's sport leagues (one sport's, one league's, or all), with the slots of its league's current
    * Season a contest of it would cover (`offeringsOf`) and the teams seated in them, and each of
    * their events' next slot to start (`offeringEventsOf`), each as Create contest would take it on
    * its event (`offeringsCheckedAgainstEvents`, #3836). The same reads however many templates,
@@ -50,10 +63,9 @@ export class ContestOfferingsReader {
    * offerings' events (#3851) are all answered from it. Offered as of `now`, the reader's clock by
    * default; a sweep passes its own.
    */
-  async read(input: { sportLeagueId?: string; now?: Date }): Promise<ContestOfferingsRead> {
-    const active = input.sportLeagueId === undefined
-      ? await this.deps.templates.findActive()
-      : await this.deps.templates.findActiveOfLeague(input.sportLeagueId);
+  async read(input: OfferingsScope & { now?: Date }): Promise<ContestOfferingsRead> {
+    const sportLeagueIds = await this.sportLeagueIdsOf(input);
+    const active = sportLeagueIds === null ? await this.deps.templates.findActive() : await this.deps.templates.findActiveOfLeagues(sportLeagueIds);
     const templates = offeredTemplates(active, await this.deps.clutchCardOffering.findOfferingLeagueIds(playerPickLeagueIds(active)));
     const seasonSlots = await this.deps.seasons.findCurrentSeasonSlots([...new Set(templates.flatMap((template) => template.slots.map((slot) => slot.id)))]);
     const sportEventIds = [...new Set(seasonSlots.flatMap((row) => (row.sportEventId === null ? [] : [row.sportEventId])))];
@@ -71,6 +83,14 @@ export class ContestOfferingsReader {
     ]);
     const offerings = await this.withValuedSeasonPools(offeringsCheckedAgainstEvents(offered, templates, bracketProblems, knockoutProblems, eventGames), templates);
     return { offerings, events: offeringEventsOf(offerings, eventSlots, eventsById, now), templates, seasonSlots };
+  }
+
+  /** The sport leagues whose offerings are read, the sport's from the model; null for every one. */
+  private async sportLeagueIdsOf(scope: OfferingsScope): Promise<readonly string[] | null> {
+    if (scope.sportLeagueId !== undefined) return [scope.sportLeagueId];
+    if (scope.sport === undefined) return null;
+    const sport = await requireSport(this.deps.sports, scope.sport);
+    return (await this.deps.sportLeagues.findAll({ sportId: sport.id })).map((sportLeague) => sportLeague.id);
   }
 
   /**

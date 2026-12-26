@@ -6,7 +6,7 @@ import { useSearchParams } from 'react-router';
 import { ContestFormat, ContestOpening, PlanCap, ContestType, type Sport, sportVocabulary } from '@poolmaster/contract';
 import { listContestConfigTemplatesOptions, type ContestConfigTemplateDto, type ContestConfigTemplateListResponse, type LeagueDto, type SportEventDto } from '@/lib/api';
 import { useAuth } from '@/features/auth/auth-context';
-import { useSportContestTypesQuery, useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
+import { useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
 import { useSportLeaguesUsed } from '@/features/plans/use-sport-leagues-used';
 import { useLeagueFavoriteSportLeaguesQuery } from '@/features/leagues/use-league-favorite-sport-leagues-query';
 import {
@@ -96,31 +96,24 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   const requestedStartingSlotId = searchParams.get('slot');
   const requestedEventChosen = useRef(false);
 
-  // The sports a contest can be made in, in the API's display order, as the API says (#2169). A
-  // sport whose every league is switched off (#1812) is not offered; its events are not either.
   const sportLeaguesQuery = useSportLeaguesQuery();
-  const sportsQuery = useSportContestTypesQuery();
-  // What the league can make a contest of (#2020): the API's offerings, each a template plus the
-  // Season slots it would cover, and the order its pickers list sports and events in (#2722).
-  const offeringsQuery = useContestOfferingsQuery(league?.id);
-  // The chips: the offered sports, in the order the API lists them for the league, its favorites' sports first (#2722).
-  const offeredSports = useMemo(() => {
-    const offered = new Set((sportsQuery.data ?? []).filter((entry) => entry.isOffered).map((entry) => entry.sport));
-    return (offeringsQuery.data?.sports ?? []).filter((entry) => offered.has(entry));
-  }, [sportsQuery.data, offeringsQuery.data]);
-  // The league's preferred sport (#2709), the sport of its first favorite as the API says; never
-  // a restriction, only where the form opens.
+  // The chips and where the form opens, as the API says for the league (#2709, #2722, #3953): the
+  // sports a contest can be made in now, its favorites' sports first, and its preferred sport,
+  // always one of them. The chips need no offering, so they show while the offerings load.
   const favoritesQuery = useLeagueFavoriteSportLeaguesQuery(league?.id ?? '');
+  const offeredSports = useMemo(() => favoritesQuery.data?.sports ?? [], [favoritesQuery.data]);
   const preferredSport = favoritesQuery.data?.preferredSport ?? null;
-  // The chosen sport, else the preferred one while it is on offer, else the first on offer; null while none is.
-  const sport = chosenSport ?? (preferredSport !== null && offeredSports.includes(preferredSport) ? preferredSport : null) ?? offeredSports.at(0) ?? null;
+  // The chosen sport, else the preferred one, else the first on offer; null while none is.
+  const sport = chosenSport ?? preferredSport ?? offeredSports.at(0) ?? null;
+  // What the league can make a contest of in that sport (#2020, #3953): the API's offerings, each a
+  // template plus the Season slots it would cover, and its events in the order its pickers list them (#2722).
+  const offeringsQuery = useContestOfferingsQuery(league?.id, sport ?? undefined);
   const eventsQuery = useQuery(sportEventsQueryOptions(sport, auth.isAuthenticated));
-  // Only the offerings on the chosen sport's events that can open now are offered.
-  const openOfferings = useMemo(() => {
-    const sportEventIds = new Set((eventsQuery.data ?? []).map((event) => event.id));
-    return (offeringsQuery.data?.offerings ?? []).filter((offering) => offering.opening === ContestOpening.OPEN
-      && sportEventIds.has(offering.sportEventId) && isCreatableContestType(offering.contestType));
-  }, [eventsQuery.data, offeringsQuery.data]);
+  // Only the chosen sport's offerings that can open now are offered.
+  const openOfferings = useMemo(
+    () => (offeringsQuery.data?.offerings ?? []).filter((offering) => offering.opening === ContestOpening.OPEN && isCreatableContestType(offering.contestType)),
+    [offeringsQuery.data],
+  );
   // Each event's formats that can open on it, in the offerings' order: what its card offers.
   const eventFormats = useMemo(() => {
     const formats = new Map<string, CreatableContestType[]>();
@@ -490,6 +483,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     memberRules,
     nextSlotNames,
     offeredContestTypes,
+    favoritesQuery,
     offeringsQuery,
     offeredSports,
     sport,
