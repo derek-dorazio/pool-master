@@ -712,10 +712,6 @@ export class PrismaSportEventRepository implements SportEventRepository {
     });
   }
 
-  async findBySportLeague(sportLeagueId: string): Promise<SportEvent[]> {
-    return this.findEventsWhere({ sportLeagueSeason: { sportLeagueId } });
-  }
-
   async findPlayerSetDue(sportLeagueId: string, ratedAsOfSeasonSlotId: string | null, now: Date): Promise<PlayerSetDueSlot[]> {
     const events = await this.prisma.sportEvent.findMany({
       relationLoadStrategy: 'join',

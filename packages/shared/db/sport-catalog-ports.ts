@@ -538,12 +538,6 @@ export interface SportEventRepository {
    */
   findReleasedOfferableBySport(sport: Sport): Promise<SportEvent[]>;
   /**
-   * A sport league's events, every Season and status, by start date then name: the root admin's and
-   * the test-data loaders' list. Never paged (§16). Goes with its one caller (#3974).
-   * Don't use for: the slots due a player tier set. Use `findPlayerSetDue`.
-   */
-  findBySportLeague(sportLeagueId: string): Promise<SportEvent[]>;
-  /**
    * The league's event slots due a player tier set now (`duePlayerSetSlots`), given the Season slot
    * its players' ratings are as of (null before one completes): the slot right after it, and any
    * released event's first slot still without a set. For the player tier set build alone. One

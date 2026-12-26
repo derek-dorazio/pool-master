@@ -909,7 +909,6 @@ export class InMemorySportEvents {
       findReleasedOfferableBySport: async (sport) => this.events.filter((row) => row.sport === sport && OFFERABLE_SPORT_EVENT_STATUSES.includes(row.status)
         && row.status !== SportEventStatus.DRAFT && !this.sportLeagues.some((league) => league.id === row.sportLeagueId && !league.isActive))
         .sort(byStartThenName),
-      findBySportLeague: async (sportLeagueId) => this.events.filter((row) => row.sportLeagueId === sportLeagueId).sort(byStartThenName),
       findPlayerSetDue: unexercised('SportEventRepository.findPlayerSetDue'),
       // No event here has Season slot starts: the due read is the repository's, tested on Postgres.
       findDraftsWithSlotStartingWithin: async () => [],
