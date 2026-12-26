@@ -211,14 +211,29 @@ export class SportEventParticipantService implements EventFieldReads {
     return this.fieldReader.listEventParticipants(sportEventId, seasonSlotId);
   }
 
+  /**
+   * The event's field for the pick screens, which poll it: answered from this server task's copy
+   * while nothing in the field has changed.
+   * Don't use for: settling, or answering a write. Use `listEventParticipants`.
+   */
   listCachedEventParticipants(sportEventId: string): Promise<SportEventParticipantView[]> {
     return this.fieldReader.listCachedEventParticipants(sportEventId);
   }
 
+  /**
+   * The players a player-pick contest chooses from on the event, each valued in the set of the
+   * contest's covered slots: for its leaderboard and its settlement.
+   * Don't use for: the teams or golfers in the field. Use `listEventParticipants`.
+   */
   listEventPlayers(sportEventId: string, coveredSeasonSlotIds: readonly string[]): Promise<SportEventParticipantView[]> {
     return this.fieldReader.listEventPlayers(sportEventId, coveredSeasonSlotIds);
   }
 
+  /**
+   * The field reads for work over many contests at once, so the fields asked for together are read
+   * together.
+   * Don't use for: one event's field. Call the reads on this service.
+   */
   batchedFieldReads(): EventFieldReads {
     return this.fieldReader.batchedFieldReads();
   }
@@ -723,6 +738,10 @@ export class SportEventParticipantService implements EventFieldReads {
     await this.deps.derivations.afterResults([{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
   }
 
+  /**
+   * The event a field or contest action names, or 404 EVENT_NOT_FOUND: for a caller that must
+   * refuse an unknown event before it acts.
+   */
   async requireEvent(sportEventId: string): Promise<SportEvent> {
     const event = await this.deps.sportEvents.findById(sportEventId);
     if (!event) {

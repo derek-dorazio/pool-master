@@ -16,6 +16,10 @@ export class SyncFindingRetention implements NightlyCleanupStep {
 
   constructor(private readonly findings: Pick<ProviderSyncFindingRepository, 'deleteResolvedBatchBefore'>) {}
 
+  /**
+   * Deletes the findings resolved more than RESOLVED_SYNC_FINDING_RETENTION_DAYS before `now`, for
+   * the nightly cleanup; answers how many.
+   */
   purge(now: Date): Promise<number> {
     const before = new Date(now.getTime() - RESOLVED_SYNC_FINDING_RETENTION_DAYS * DAY_MS);
     return deleteInBatches((limit) => this.findings.deleteResolvedBatchBefore(before, limit));

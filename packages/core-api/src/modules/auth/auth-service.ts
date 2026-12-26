@@ -204,6 +204,7 @@ export class AuthService {
 
   /**
    * Authenticates a user with username-or-email/password and returns a token pair.
+   * Don't use for: an account just made active again. Use `issueSessionForUser`.
    */
   async login(identifier: string, password: string): Promise<{ user: User; tokens: TokenPair }> {
     const normalizedIdentifier = normalizeIdentifier(identifier);
@@ -342,6 +343,11 @@ export class AuthService {
     }, 'Revoked refresh token');
   }
 
+  /**
+   * A new session for an account that has just been made active again (Come back to the site), so
+   * it can be used at once: its access and refresh tokens. 404 USER_NOT_FOUND.
+   * Don't use for: signing someone in. Use `login`, which checks the password.
+   */
   async issueSessionForUser(userId: string): Promise<TokenPair> {
     this.logger?.debug({
       action: 'authService.issueSession.start',

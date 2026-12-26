@@ -65,6 +65,12 @@ const NOTHING: Omit<RateLeagueResult, 'skipped'> = { playersRated: 0, ratingsCha
 export class PlayerRatingService {
   constructor(private readonly deps: PlayerRatingServiceDeps) {}
 
+  /**
+   * Works out the rating of every player on a sport league's rosters from their latest Games and
+   * stores the ones that changed, for the league's rating job. Queues scoring for Games not scored
+   * yet and raises a finding for each team with no history. Answers why it skipped a league it
+   * cannot rate.
+   */
   async rateLeague(sportLeagueId: string): Promise<RateLeagueResult> {
     const league = await this.deps.ratings.findLeague(sportLeagueId);
     if (league === null) return { ...NOTHING, skipped: 'NO_LEAGUE' };

@@ -592,6 +592,8 @@ export class PredictionService {
    * Saves picks on the event's games, all or none. Refused for another team's entry, outside the
    * pick window, for a game not in the event or already started, for a team not in its game, and
    * for a confidence value the pool does not allow. See the class comment for the week's status.
+   * Don't use for: an entry's name or a roster contest's tiebreaker. Use
+   * `ContestService.updateEntry`.
    */
   async saveGamePicks(input: SaveGamePicksInput): Promise<GamePicksView> {
     const context = await this.loadWeek(input);
