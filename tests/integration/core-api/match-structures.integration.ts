@@ -6,9 +6,11 @@
  */
 import { randomUUID } from 'node:crypto';
 import { expect } from '@jest/globals';
-import { SportEventStatus } from '@poolmaster/shared/domain';
-import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
+import { ProviderCode, SportEventStatus } from '@poolmaster/shared/domain';
+import { PrismaSportEventRoundMatchGameRepository, PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
+import { seedUnit } from '../../support/adapters-over';
 import { expectDefined } from '../../support/expect-defined';
+import { FED_FACTS } from '../../support/fed-facts';
 import { createMatchRow, rowSideTeam } from '../../support/match-rows';
 import { writeGolfRounds } from '../golf-rounds';
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -24,6 +26,7 @@ afterAll(async () => {
 beforeEach(() => cleanupTestData());
 
 const repository = () => new PrismaSportEventRoundMatchRepository(getAppPrisma());
+const games = () => new PrismaSportEventRoundMatchGameRepository(getAppPrisma());
 
 describe('PrismaSportEventRoundMatchRepository.findStructuresBySportEvents', () => {
   it('lists each team seated in an event\'s Season slot games once, in game and side order, leaving out an empty side, and nothing for an event with no games', async () => {
@@ -103,19 +106,101 @@ async function seedWeeks(count: number) {
   return { eventIds, gameIds: games.map((game) => game.id) };
 }
 
+/** A golf event with one round played, whose match is a FIELD match and no head-to-head one. */
+async function seedGolfRound(): Promise<string> {
+  const { event, field } = await seedEventWithField(2);
+  await getPrisma().sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: await oneEventSlotId(getPrisma(), event.id), roundNumber: 1, scheduledDate: event.startDate } });
+  await writeGolfRounds(getPrisma(), event.id, [{ roundNumber: 1, scores: field.map((row, index) => ({ sportEventParticipantId: row.id, strokes: 70 + index, scoreToPar: index - 2 })) }]);
+  return event.id;
+}
+
+/** The feed's ids on an event's Games, each `feed-` and the Game's own id. */
+async function mapGames(sportEventId: string, gameIds: readonly string[]): Promise<void> {
+  await seedUnit(getPrisma(), () => games().applySync({
+    enterableFacts: FED_FACTS, sportEventId, providerCode: ProviderCode.BALLDONTLIE, created: [], moved: [], rescheduled: [], scores: [], periods: [],
+    mapped: gameIds.map((id) => ({ sportEventRoundMatchGameId: id, externalId: `feed-${id}` })),
+  }));
+}
+
+describe('PrismaSportEventRoundMatchRepository.findShapesBySportEvents', () => {
+  it('reads the matches alone, with no Game, result or period score, in one statement for one event as for ten, leaving out a golf round\'s FIELD match', async () => {
+    const { eventIds } = await seedWeeks(10);
+    const golf = await seedGolfRound();
+
+    const one = await recordStatements(() => repository().findShapesBySportEvents(eventIds.slice(0, 1)));
+    const ten = await recordStatements(() => repository().findShapesBySportEvents([...eventIds, golf]));
+
+    expect(one.result).toHaveLength(2);
+    expect(ten.result).toHaveLength(20);
+    for (const { statements } of [one, ten]) {
+      expect(statements).toHaveLength(1);
+      // The slot's tiebreaker match is named by its Game's id: no Game's own facts, result or score is read.
+      expect(expectDefined(statements[0]).sql).not.toContain('"game_number"');
+      expect(expectDefined(statements[0]).sql).not.toContain('sport_event_round_match_game_side_result');
+    }
+  });
+});
+
+describe('PrismaSportEventRoundMatchRepository.findSchedulesBySportEvents', () => {
+  it('reads the matches, their Games and where each side plays, and no score or period score, in one statement for one event as for ten', async () => {
+    const { eventIds } = await seedWeeks(10);
+
+    const one = await recordStatements(() => repository().findSchedulesBySportEvents(eventIds.slice(0, 1)));
+    const ten = await recordStatements(() => repository().findSchedulesBySportEvents(eventIds));
+
+    expect(one.result).toHaveLength(2);
+    expect(ten.result).toHaveLength(20);
+    for (const { statements } of [one, ten]) {
+      expect(statements).toHaveLength(1);
+      const { sql } = expectDefined(statements[0]);
+      expect(sql).toContain('"sport_event_round_match_games"');
+      // The side result rows are read for where each side plays alone.
+      expect(sql).toContain('"home_away"');
+      expect(sql).not.toContain('"score"');
+      expect(sql).not.toContain('sport_event_round_match_game_side_result_period_scores');
+    }
+  });
+
+  it('leaves out a golf round\'s FIELD match', async () => {
+    expect(await repository().findSchedulesBySportEvents([await seedGolfRound()])).toEqual([]);
+  });
+});
+
+describe('PrismaSportEventRoundMatchGameRepository provider ids', () => {
+  it('reads the ids of an event\'s Games in one statement that names no score', async () => {
+    const { eventIds, gameIds } = await seedWeeks(1);
+    const sportEventId = expectDefined(eventIds[0]);
+    await mapGames(sportEventId, gameIds);
+
+    const { result, statements } = await recordStatements(() => games().findProviderIdsBySportEvent(sportEventId, ProviderCode.BALLDONTLIE));
+
+    expect(result).toEqual(gameIds.map((gameId) => ({ gameId, externalId: `feed-${gameId}` })));
+    expect(statements).toHaveLength(1);
+    expect(expectDefined(statements[0]).sql).not.toContain('side_result');
+  });
+
+  it('asks which of twenty ids another event holds in the same one statement as for two', async () => {
+    const { eventIds, gameIds } = await seedWeeks(10);
+    const asking = expectDefined(eventIds[0]);
+
+    const two = await recordStatements(() => games().findProviderIdsHeldElsewhere(asking, ProviderCode.BALLDONTLIE, gameIds.slice(0, 2)));
+    const twenty = await recordStatements(() => games().findProviderIdsHeldElsewhere(asking, ProviderCode.BALLDONTLIE, gameIds));
+
+    expect([two.statements.length, twenty.statements.length]).toEqual([1, 1]);
+  });
+});
+
 describe('PrismaSportEventRoundMatchRepository.findResultsBySportEvent', () => {
   it('reads one event\'s matches as the whole-game read has them, period scores included, and leaves out a golf round\'s FIELD match', async () => {
     const { eventIds } = await seedWeeks(2);
-    const { event, field } = await seedEventWithField(2);
-    await getPrisma().sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: await oneEventSlotId(getPrisma(), event.id), roundNumber: 1, scheduledDate: event.startDate } });
-    await writeGolfRounds(getPrisma(), event.id, [{ roundNumber: 1, scores: field.map((row, index) => ({ sportEventParticipantId: row.id, strokes: 70 + index, scoreToPar: index - 2 })) }]);
+    const golf = await seedGolfRound();
 
     const { result, statements } = await recordStatements(() => repository().findResultsBySportEvent(expectDefined(eventIds[0])));
 
     expect(result).toEqual(await repository().findBySportEvents(eventIds.slice(0, 1)));
     expect(result).toHaveLength(2);
     expect(tablesRead(statements)).toContain('SELECT sport_event_round_match_game_side_result_period_scores');
-    expect(await repository().findResultsBySportEvent(event.id)).toEqual([]);
+    expect(await repository().findResultsBySportEvent(golf)).toEqual([]);
   });
 });
 

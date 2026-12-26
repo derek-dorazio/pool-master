@@ -27,12 +27,14 @@ import {
   type AdminOverrideRecord,
   type BackgroundJobRequest,
   type FactSource,
+  matchPlaceOf,
   type FeedFactSource,
   type Contest,
   type GamePeriodScore,
   type SportEventParticipant,
   type SportEventRoundMatchResults,
 } from '@poolmaster/shared/domain';
+import type { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { AdminOverrideFeedReturn, type AdminOverrideFactAccess, type AdminOverrideFeedReturnOf } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-actions';
 import type { FieldRoundGame, FieldSideResult, FieldStanding, SeasonSlotStartTarget, SlotStatusState, SportEventRoundMatchGameSync, ValuationTierKeyAndPrice } from '@poolmaster/shared/db';
 import type { FieldRowPlace, StrokePlayRound } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
@@ -108,7 +110,7 @@ function setup() {
   const matches = bracket();
   const match = expectDefined(matches.find((each) => each.roundNumber === 1 && each.matchNumber === 1), 'match 1');
   const gameOneId = expectDefined(gameNumbered(match, 1), 'game 1').id;
-  const updateMatch = jest.fn(async () => match);
+  const updateMatch = jest.fn<SportEventBracketService['updateMatch']>().mockResolvedValue(undefined);
   const applySync = jest.fn(async (_sync: SportEventRoundMatchGameSync, _jobs?: readonly BackgroundJobRequest[]) => undefined);
   const saveSidePeriodScores = jest.fn(async () => undefined);
   const saveSideFinal = jest.fn(async () => undefined);
@@ -311,7 +313,7 @@ describe('a Game\'s kickoff, for the override actions', () => {
     await kickoff.write(atGame(), { at: KICKOFF, precision: StartPrecision.DATE_TIME }, ADMIN, AT);
     await kickoff.write(atGame('game-2'), { at: KICKOFF, precision: StartPrecision.DATE_TIME }, ADMIN, AT);
 
-    expect(updateMatch.mock.calls).toEqual([
+    expect(updateMatch.mock.calls.map(([match, edit]) => [match.sportEventId, matchPlaceOf(match), edit])).toEqual([
       [EVENT_ID, { roundNumber: 1, matchNumber: 1 }, { kickoff: { scheduled: null, source: ADMIN } }],
       [EVENT_ID, { roundNumber: 1, matchNumber: 1 }, { kickoff: { scheduled: { at: KICKOFF, precision: StartPrecision.DATE_TIME }, source: ADMIN } }],
     ]);

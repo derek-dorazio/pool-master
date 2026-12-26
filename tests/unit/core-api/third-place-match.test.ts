@@ -63,6 +63,7 @@ async function setup() {
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
     matches: store.matchRepo(),
+    eventGames: store.eventGames(),
     contests: { recheckReminders: async () => undefined },
     ...NO_PICKS_ON_EVENT,
     newId: () => {
@@ -70,7 +71,8 @@ async function setup() {
       return `match-${String(sequence)}`;
     },
   }), viaAdmin());
-  const { matches: loaded } = await brackets.loadBracket(event.id, feedLoad(knockout({ a, b, c, d })));
+  await brackets.loadBracket(event.id, feedLoad(knockout({ a, b, c, d })));
+  const loaded = await store.matchRepo().findBySportEvent(event.id);
   event.status = SportEventStatus.IN_PROGRESS;
   const results = calledVia(new MatchResultService({ ...UNCONTENDED_SCOPE_LOCKS, ...NO_SETTLED_SLOTS, derivations: recordingDerivations(), domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), now: () => AS_OF }), viaAdmin(), { recordResults: viaJobHandler });
   const win = (roundNumber: number, matchNumber: number, winnerSideNumber: number) => recordFinal(results, event.id, { roundNumber, matchNumber }, {

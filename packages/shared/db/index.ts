@@ -144,6 +144,7 @@ export type {
   BracketStandingWrite,
   EventMatchCount,
   EventMatchStructures,
+  GameProviderId,
   GameLock,
   GamePeriodScoresWrite,
   GameSideScoreWrite,

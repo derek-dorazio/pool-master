@@ -141,7 +141,7 @@ export interface EventPorts {
 }
 
 export function createPlayerTierSetService(
-  ports: Pick<EventPorts, 'gamePlayerStats' | 'participants' | 'platformTierProfiles' | 'playerRatings' | 'playerTierSets' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues'>,
+  ports: Pick<EventPorts, 'gamePlayerStats' | 'participants' | 'platformTierProfiles' | 'playerRatings' | 'playerTierSets' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'sportLeagues'>,
   options: {
     /** The box score reads a build waiting on its rated slot's final box scores asks for (#2688). */
     jobs: FinalBoxScoreWaitDeps['jobs'];
@@ -242,6 +242,7 @@ export function createSportEventBracketService(
     rounds: ports.sportEventRounds,
     field: ports.sportEventParticipants,
     matches: ports.sportEventRoundMatches,
+    eventGames: createEventGamesReader(ports),
     scopeLocks: ports.scopeLocks,
     seats: ports.bracketSeats,
     predictions: ports.contestEntryRoundMatchPredictions,
@@ -249,7 +250,7 @@ export function createSportEventBracketService(
     domainEvents,
     derivations,
     seasons: ports.sportLeagueSeasons,
-    held: { overrides: ports.adminOverrides, tiebreakers: ports.slotTiebreakers, games: ports.sportEventRoundMatchGames },
+    held: { overrides: ports.adminOverrides, tiebreakers: ports.slotTiebreakers },
     logger,
   });
 }
@@ -351,8 +352,8 @@ export function createGameScoreWriterDeps(
 }
 
 /** The event's games as every module asks about them (#3964). It becomes the one holder of the match port for a shape or a schedule when #3964's last caller of the retiring reads has moved; until then other services still hold it. */
-export function createEventGamesReader(ports: Pick<EventPorts, 'sportEventRoundMatches'>): EventGamesReader {
-  return new EventGamesReader({ matches: ports.sportEventRoundMatches });
+export function createEventGamesReader(ports: Pick<EventPorts, 'sportEventRoundMatches' | 'sportEventRoundMatchGames'>): EventGamesReader {
+  return new EventGamesReader({ matches: ports.sportEventRoundMatches, games: ports.sportEventRoundMatchGames });
 }
 
 /** The event's field as the contest and email readers read it, on the one field cache (#1163). */
@@ -366,7 +367,7 @@ export function createEventFieldReader(ports: Pick<EventPorts, 'sportEventPartic
 
 /** The event's field as the event admin screens read and write it, on the same field cache. */
 export function createSportEventParticipantService(
-  ports: Pick<EventPorts, 'adminOverrides' | 'contests' | 'participants' | 'scopeLocks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents'>,
+  ports: Pick<EventPorts, 'adminOverrides' | 'contests' | 'participants' | 'scopeLocks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents'>,
   /** The event's derived facts (#3111): a field write's new results version (#3113). */
   derivations: SportEventParticipantServiceDeps['derivations'],
   /** The feed's player field rows write, over the app's client until #3004's B4c moves it behind a port. */
@@ -522,7 +523,7 @@ export function createSportEventServices(
       sportEvents: events,
       derivations,
       unitOfWork: boxScoreScoring.unitOfWork,
-      matches: ports.sportEventRoundMatches,
+      eventGames: createEventGamesReader(ports),
       games: ports.sportEventRoundMatchGames,
       field: ports.sportEventParticipants,
       mappings: ports.participantProviderMappings,
@@ -696,7 +697,7 @@ function buildSportLeagueService(
  * contest modules build them from this one.
  */
 export function createEventLifecycleService(
-  ports: Pick<EventPorts, 'backgroundJobs' | 'contestConfigurations' | 'contests' | 'slotStatuses' | 'sportEventRoundMatches' | 'sportEvents'>,
+  ports: Pick<EventPorts, 'backgroundJobs' | 'contestConfigurations' | 'contests' | 'slotStatuses' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents'>,
   options: {
     /** What follows a status change or a moved start (#1946): the app's one map, built in index.ts. */
     domainEvents: Pick<DomainEvents, 'collect' | 'collectEach' | 'collectAll'>;

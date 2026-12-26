@@ -374,11 +374,12 @@ export interface SportEventRoundMatchStructure extends DomainEntity {
 
 /**
  * A match as its schedule (#3964): its shape and each of its Games' kickoff, lock, status and
- * where each side plays it, in game-number order. No score: a pick window, a reminder or the
- * feed's placement of games reads this, so none of them can read a result.
+ * where each side plays it, in game-number order. No score: the feed's placement of an event's
+ * games and a bracket reload read this, so neither can read a result.
  *
  * Don't use for: a score, or anything worked out from one (take a `SportEventRoundMatchResults`,
- * from the results reads); a check that reads no Game (take a `SportEventRoundMatchStructure`).
+ * from the results reads); a check that reads no Game (take a `SportEventRoundMatchStructure`); a
+ * pick window (its slots' shapes and its Game's lock, `EventGamesReader.slotShapes` and `gameLocks`).
  */
 export interface SportEventRoundMatchSchedule extends SportEventRoundMatchStructure {
   games: readonly SportEventRoundMatchScheduledGame[];
