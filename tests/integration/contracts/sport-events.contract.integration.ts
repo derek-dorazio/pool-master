@@ -328,6 +328,28 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('SportEventRepository.findIdsAtProviderId', () => {
+      it('answers the id and status of each of the league\'s events the provider names by the id, by start, not another league\'s event with the same id, and none for an id nothing has', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const other = await w.sportLeague();
+        const later = await w.event(league, { startsAt: at(9), status: SportEventStatus.DRAFT });
+        const sooner = await w.event(league, { startsAt: at(5), status: SportEventStatus.SCHEDULED });
+        const unnamed = await w.event(league, { startsAt: at(12) });
+        const elsewhere = await w.event(other, { startsAt: at(5) });
+        // One id can name several events, one per competition its games reach (#2154).
+        await w.mapEvent(later, 'E-1');
+        await w.mapEvent(sooner, 'E-1');
+        await w.mapEvent(unnamed, 'E-2');
+        await w.mapEvent(elsewhere, 'E-1');
+        expect(await w.events.findIdsAtProviderId(SOURCE, league.id, 'E-1')).toEqual([
+          { id: sooner, status: SportEventStatus.SCHEDULED },
+          { id: later, status: SportEventStatus.DRAFT },
+        ]);
+        expect(await w.events.findIdsAtProviderId(SOURCE, league.id, 'E-9')).toEqual([]);
+      });
+    });
+
     describe('SportEventRepository.deleteProviderRefs', () => {
       it('[leaves-others] removes the provider\'s ids of the events named and leaves another event\'s id', async () => {
         const w = world();
@@ -389,20 +411,6 @@ describeRepositoryContract<SportEventsWorld>(
         const switchedOff = await w.event(off, { startsAt: at(12) });
         const found = await w.events.findReleasedOfferableBySport(Sport.GOLF);
         expect(among(ids(found), [released, draft, switchedOff])).toEqual([released]);
-      });
-    });
-
-    describe('SportEventRepository.findBySportLeague', () => {
-      it('answers the league\'s events of every Season and status by start then name', async () => {
-        const w = world();
-        const league = await w.sportLeague();
-        const other = await w.sportLeague();
-        const nextSeason = await w.season(league.id, YEAR + 1);
-        const nextYear = await w.event(league, { name: 'Next', startsAt: at(380), seasonId: nextSeason });
-        const draft = await w.event(league, { name: 'B Draft', startsAt: at(10), status: SportEventStatus.DRAFT });
-        const same = await w.event(league, { name: 'A Same', startsAt: at(10) });
-        await w.event(other, { startsAt: at(10) });
-        expect(ids(await w.events.findBySportLeague(league.id))).toEqual([same, draft, nextYear]);
       });
     });
 

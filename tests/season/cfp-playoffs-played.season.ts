@@ -7,11 +7,12 @@
  * time or sent at once through its last moment.
  */
 import { join } from 'node:path';
-import { getEventBracket, listEvents, listSportLeagues } from '@poolmaster/contract/sdk';
+import { getEventBracket, listSportLeagues } from '@poolmaster/contract/sdk';
 import { loadedOffsetOf, playedThrough, readDocumentSet, sendDocumentSet, SendOutcome, WEEK_MS, type DocumentSet, type PlayStep } from '@poolmaster/test-data-documents';
 import { must } from './harness';
 import { SCHEDULE_AHEAD_MS } from './journey';
 import { SeasonRun } from './run';
+import { leagueEventsListed } from '../support/league-event-reads';
 
 const SET = join(__dirname, '..', '..', 'packages', 'test-data-documents', 'sets', 'american-football-2025-cfp', 'ncaamf');
 
@@ -46,7 +47,7 @@ async function playedSet(moments: (committed: DocumentSet) => readonly string[])
   }
   const { sportLeagues } = await must(listSportLeagues({ client: started.admin }), 'List the sport leagues');
   const league = sportLeagues.find((each) => each.urlSegment === committed.manifest.sportLeagueUrlSegment);
-  const { events } = await must(listEvents({ client: started.admin, query: { sportLeagueId: league?.id ?? '' } }), 'List the events');
+  const events = await leagueEventsListed(started.admin, league?.id ?? '');
   const { matches } = await must(getEventBracket({ client: started.admin, path: { eventId: events[0]?.id ?? '' } }), 'Read the bracket');
   return { refused, events, matches };
 }

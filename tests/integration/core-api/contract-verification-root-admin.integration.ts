@@ -37,6 +37,7 @@ import {
   SportLeagueOverviewListResponseSchema,
   SportLeagueSyncListResponseSchema,
   SportLeagueEventOverviewListResponseSchema,
+  SportEventsAtProviderIdResponseSchema,
   SportLeagueParticipantOverviewListResponseSchema,
   SportLeagueStructureResponseSchema,
   SportListResponseSchema,
@@ -59,6 +60,7 @@ import type {
   SportLeagueSeasonSlotResponse,
   SportEventRoundListResponse,
   SportEventPricePreviewResponse,
+  SportLeagueEventOverviewListResponse,
   SportLeagueListResponse,
   SuccessResponse,
   UserResetPasswordResponse,
@@ -469,57 +471,51 @@ describe('Contract verification (root admin)', () => {
     await getPrisma().providerSyncRun.delete({ where: { id: run.id } });
   });
 
-  // #1180 — no searched platform list reads every row: events take a sport or a sport league.
-  // Customers reads every user and league whole.
-  it('refuses the platform lists a root admin asks for without a filter, with stable 400 codes', async () => {
+  // #1180, #3974 — no platform list reads every row: the event list names its sport, which its
+  // query schema requires.
+  it('refuses an event list naming no sport with 400 FST_ERR_VALIDATION, whoever asks', async () => {
     const rootAdmin = await createTestUser({ displayName: 'Root Admin Filter Required', isRootAdmin: true });
-    const refusals: Array<{ url: string; code: string }> = [
-      { url: '/api/v1/events', code: 'SPORT_EVENT_FILTER_REQUIRED' },
-      // #2983 — exactly one list: two lists are never mixed.
-      { url: `/api/v1/events?sportLeagueId=${randomUUID()}&sport=GOLF`, code: 'SPORT_EVENT_FILTER_REQUIRED' },
-    ];
-
-    for (const refusal of refusals) {
-      const response = await getApp().inject({ method: 'GET', url: refusal.url, headers: rootAdmin.headers });
-      expect({ url: refusal.url, status: response.statusCode }).toEqual({ url: refusal.url, status: 400 });
+    const member = await createTestUser({ displayName: 'Member Filter Required' });
+    for (const headers of [rootAdmin.headers, member.headers]) {
+      const response = await getApp().inject({ method: 'GET', url: '/api/v1/events', headers });
       expect(zErrorEnvelope.safeParse(response.json()).success).toBe(true);
-      expect({ url: refusal.url, code: response.json<ErrorEnvelope>().error.code }).toEqual(refusal);
+      expect({ status: response.statusCode, code: response.json<ErrorEnvelope>().error.code }).toEqual({ status: 400, code: 'FST_ERR_VALIDATION' });
     }
   });
 
-  // #1348 — a participant's feed ids and a sport league's events across every year are the root
-  // admin's reads. A league lists only events that can still take a contest (#3142).
-  it('refuses the catalog lists to a non-root-admin with 403 and answers only the bounded event lists', async () => {
+  // #1348 — a participant's feed ids are the root admin's read. The event list is one question for
+  // everyone (#3974): a sport's events a contest can be made on, never with readiness counts.
+  it('refuses a participant\'s feed ids to a non-root-admin with 403, and answers a sport\'s event list to a member and a root admin alike, with no admin counts on any event', async () => {
     const member = await createTestUser({ displayName: 'Contract Non Admin Catalog Reader' });
-    const sportLeagueId = randomUUID();
-    const refused = [
-      `/api/v1/participants/${randomUUID()}/provider-mappings`,
-      `/api/v1/events?sportLeagueId=${sportLeagueId}`,
-    ];
-    for (const url of refused) {
-      const response = await getApp().inject({ method: 'GET', url, headers: member.headers });
-      expect(zErrorEnvelope.safeParse(response.json()).success).toBe(true);
-      expect({ url, status: response.statusCode, code: response.json<ErrorEnvelope>().error.code })
-        .toEqual({ url, status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
-    }
+    const url = `/api/v1/participants/${randomUUID()}/provider-mappings`;
+    const refused = await getApp().inject({ method: 'GET', url, headers: member.headers });
+    expect(zErrorEnvelope.safeParse(refused.json()).success).toBe(true);
+    expect({ status: refused.statusCode, code: refused.json<ErrorEnvelope>().error.code }).toEqual({ status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
 
-    // The same event lists stay open to a root admin: the catalog screens ask for them.
     const rootAdmin = await createTestUser({ displayName: 'Contract Root Admin Catalog Reader', isRootAdmin: true });
-    for (const url of refused.filter((refusedUrl) => refusedUrl.startsWith('/api/v1/events'))) {
-      const response = await getApp().inject({ method: 'GET', url, headers: rootAdmin.headers });
-      expect({ url, status: response.statusCode }).toEqual({ url, status: 200 });
+    // #3142 — a sport's events a contest can be made on: the API decides which.
+    for (const headers of [member.headers, rootAdmin.headers]) {
+      const response = await getApp().inject({ method: 'GET', url: '/api/v1/events?sport=GOLF', headers });
+      expect(response.statusCode).toBe(200);
       expect(SportEventListResponseSchema.safeParse(response.json()).success).toBe(true);
+      expect(response.json<SportEventListResponse>().events.filter((event) => 'adminCounts' in event)).toEqual([]);
     }
+  });
 
-    const answered = [
-      // #3142 — a sport's events a contest can be made on: the API decides which.
-      '/api/v1/events?sport=GOLF',
-    ];
-    for (const url of answered) {
-      const response = await getApp().inject({ method: 'GET', url, headers: member.headers });
-      expect({ url, status: response.statusCode }).toEqual({ url, status: 200 });
-      expect(SportEventListResponseSchema.safeParse(response.json()).success).toBe(true);
-    }
+  // #3974 — how a loader of a provider's documents finds the event a document is for: the root admin's read alone.
+  it('answers a sport league\'s events a provider names by one id with their ids and statuses to a root admin, and 403 to a member', async () => {
+    const rootAdmin = await createTestUser({ displayName: 'Contract Root Admin Provider Id Reader', isRootAdmin: true });
+    const member = await createTestUser({ displayName: 'Contract Member Provider Id Reader' });
+    const url = `/api/v1/events/at-provider-id?sportLeagueId=${randomUUID()}&providerCode=BALLDONTLIE&externalId=nothing-has-it`;
+
+    const answered = await getApp().inject({ method: 'GET', url, headers: rootAdmin.headers });
+    expect(answered.statusCode).toBe(200);
+    expect(SportEventsAtProviderIdResponseSchema.safeParse(answered.json()).success).toBe(true);
+    expect(answered.json()).toEqual({ events: [] });
+
+    const refused = await getApp().inject({ method: 'GET', url, headers: member.headers });
+    expect(zErrorEnvelope.safeParse(refused.json()).success).toBe(true);
+    expect({ status: refused.statusCode, code: refused.json<ErrorEnvelope>().error.code }).toEqual({ status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
   });
 
   it('root-admin user reads match their DTOs on happy paths', async () => {
@@ -1331,17 +1327,18 @@ describe('Contract verification (root admin)', () => {
       expect(SportEventResponseSchema.safeParse(tournamentGetRes.json()).success).toBe(true);
       expect(tournamentGetRes.json<SportEventResponse>().event).toMatchObject({ sportLeagueId: leagueId, sportLeagueSeasonId: currentSeasonId, championshipYear: 2081 });
 
-      // --- listEvents by sport league (200) -----------------------------------
+      // A root admin's read of the one event carries the admin counts a member's never does (#1198, #3974).
+      expect(tournamentGetRes.json<SportEventResponse>().event.adminCounts).toMatchObject({ contestCount: 0 });
+
+      // --- listSportLeagueEventOverviews: the league's own list of its events (200) ----
       const tournamentListRes = await getApp().inject({
         method: 'GET',
-        url: `/api/v1/events?sportLeagueId=${leagueId}`,
+        url: `/api/v1/sport-leagues/${leagueId}/events/overview`,
         headers: rootAdmin.headers,
       });
       expect(tournamentListRes.statusCode).toBe(200);
-      expect(SportEventListResponseSchema.safeParse(tournamentListRes.json()).success).toBe(true);
-      expect(tournamentListRes.json<SportEventListResponse>().events.map((e) => e.id)).toEqual([eventId]);
-      // A root admin's read carries the admin counts a member's never does (#1198).
-      expect(tournamentListRes.json<SportEventListResponse>().events[0]?.adminCounts).toMatchObject({ contestCount: 0 });
+      expect(SportLeagueEventOverviewListResponseSchema.safeParse(tournamentListRes.json()).success).toBe(true);
+      expect(tournamentListRes.json<SportLeagueEventOverviewListResponse>().events.map((e) => e.id)).toEqual([eventId]);
 
       // --- listEventParticipants / listEventSlotTiers / listEventRounds (200) ----
       const fieldRes = await getApp().inject({

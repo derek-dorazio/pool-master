@@ -25,7 +25,7 @@ export type LoadedEventName = {
   readonly eventExternalId: string;
 };
 
-/** A loaded event as the root admin's events list reads it: a week has no name of its own, only its league's week number. */
+/** A loaded event as the root admin's read of it gives it: a week has no name of its own, only its league's week number. */
 export type LoadedEvent = { id: string; name: string | null; weekNumber: number | null; sportLeagueId: string; status: string };
 
 const RELOAD = 'load the browser suite\'s test data first (the CI job\'s load step; run-local-stack, step 3)';
@@ -35,17 +35,23 @@ export function setOf(name: Pick<LoadedEventName, 'set'>): DocumentSet {
   return readCommittedSet(name.set);
 }
 
-/** The loaded event the set's documents name `eventExternalId`, as the root admin's events list reads it. */
+/** The loaded event the set's documents name `eventExternalId`, found by that id (`findSportLeagueEventsAtProviderId`) and read whole (`getEvent`). */
 export async function loadedEvent(api: APIRequestContext, headers: AuthHeaders, name: LoadedEventName): Promise<LoadedEvent> {
   const { sportLeagueUrlSegment } = setOf(name).manifest;
   const leagues = await expectOk(api.get('/api/v1/sport-leagues', { headers }), 'list the sport leagues');
   const { sportLeagues } = (await leagues.json()) as { sportLeagues: Array<{ id: string; urlSegment: string }> };
   const league = sportLeagues.find((each) => each.urlSegment === sportLeagueUrlSegment);
   if (!league) throw new Error(`no sport league has the URL segment "${sportLeagueUrlSegment}"`);
-  const listed = await expectOk(api.get('/api/v1/events', { headers, params: { sportLeagueId: league.id } }), `list ${sportLeagueUrlSegment}'s events`);
-  const { events } = (await listed.json()) as { events: Array<{ id: string; name: string | null; weekName: { weekNumber: number } | null; status: string; providerMappings: Array<{ providerCode: string; externalId: string }> }> };
-  const event = events.find((each) => each.providerMappings.some((mapping) => mapping.providerCode === 'TEST_DATA' && mapping.externalId === name.eventExternalId));
-  if (!event) throw new Error(`no event of ${sportLeagueUrlSegment} is loaded as "${name.eventExternalId}": ${RELOAD}`);
+  // The root admin's read of a sport league's events a provider names by one id (#3974), then the event itself.
+  const found = await expectOk(
+    api.get('/api/v1/events/at-provider-id', { headers, params: { sportLeagueId: league.id, providerCode: 'TEST_DATA', externalId: name.eventExternalId } }),
+    `find ${sportLeagueUrlSegment}'s event "${name.eventExternalId}"`,
+  );
+  const { events: atId } = (await found.json()) as { events: Array<{ id: string }> };
+  const first = atId.at(0);
+  if (!first) throw new Error(`no event of ${sportLeagueUrlSegment} is loaded as "${name.eventExternalId}": ${RELOAD}`);
+  const read = await expectOk(api.get(`/api/v1/events/${first.id}`, { headers }), `read ${sportLeagueUrlSegment}'s event "${name.eventExternalId}"`);
+  const { event } = (await read.json()) as { event: { id: string; name: string | null; weekName: { weekNumber: number } | null; status: string } };
   return { id: event.id, name: event.name, weekNumber: event.weekName?.weekNumber ?? null, sportLeagueId: league.id, status: event.status };
 }
 
