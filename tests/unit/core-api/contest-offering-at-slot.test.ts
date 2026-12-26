@@ -244,7 +244,7 @@ function service(leagueContests: ContestWithPreset[], templates: ContestConfigTe
       findActiveOfLeagues: jest.fn(async (_sportLeagueIds: readonly string[]) => templates),
     }),
     configurations: fakeContestConfigurationRepo({
-      findByContest: jest.fn(async (contestId: string) => ({ id: 'configuration-1', contestId, templateId: FROM_ROUND_CARD.id, rules: testRules(ContestType.CLUTCH_CARD), maxEntriesPerSquad: 1, scoring: CLUTCH_SCORING, tiebreaker: null, createdAt: NOW, updatedAt: NOW })),
+      findByContest: jest.fn(async (contestId: string) => ({ id: 'configuration-1', contestId, templateId: FROM_ROUND_CARD.id, rules: testRules(ContestType.CLUTCH_CARD), maxEntriesPerSquad: 1, scoring: CLUTCH_SCORING, tiebreaker: null, coverageMode: TemplateCoverageMode.FROM_SLOT, createdAt: NOW, updatedAt: NOW })),
     }),
     tiers: stubInstance(SportEventTierService, {}),
     seasons: {
@@ -316,7 +316,7 @@ describe('ContestManagementService.listContestStarts', () => {
     return buildContest({
       id: 'contest-moving', leagueId: 'league-1', contestType: ContestType.CLUTCH_CARD, sportLeagueSeasonId: SEASON, status: ContestStatus.DRAFT,
       coveredSeasonSlotIds: ['slot-wild-card', 'slot-championship', 'slot-super-bowl'],
-      coveredSlots: [{ contestSeasonSlotId: 'contest-slot-1', seasonSlotId: wildCard.id, slotDefinitionId: wildCard.slotDefinitionId, key: wildCard.key, name: wildCard.name, slotKind: wildCard.slotKind, weekNumber: null, status: wildCard.status, startsAt: wildCard.startsAt, endsAt: null, locksAt: wildCard.locksAt }],
+      coveredSlots: [{ contestSeasonSlotId: 'contest-slot-1', seasonSlotId: wildCard.id, slotDefinitionId: wildCard.slotDefinitionId, key: wildCard.key, name: wildCard.name, slotKind: wildCard.slotKind, weekNumber: null, status: wildCard.status, startsAt: wildCard.startsAt, endsAt: null, locksAt: wildCard.locksAt, isTestData: false, sportEventId: PLAYOFFS, competitionCode: 'PLAYOFFS', competitionName: null, playOrder: 0 }],
       ...overrides,
     });
   }

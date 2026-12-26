@@ -397,7 +397,7 @@ const EffectiveTierAssignmentDtoSchema = z.object({
 }).describe("One participant's inherited tier placement for the contest's linked event.");
 export type EffectiveTierAssignmentDto = z.infer<typeof EffectiveTierAssignmentDtoSchema>;
 
-export const EffectiveTierDtoSchema = z.object({
+const EffectiveTierDtoSchema = z.object({
   tierKey: z.string().describe('Stable per-event tier key.'),
   tierNumber: z.number().int().describe('1-based tier ordering.'),
   assignments: z.array(EffectiveTierAssignmentDtoSchema).describe('Participants assigned to this tier, ordered by tierOrderIndex ascending.'),
@@ -527,7 +527,6 @@ const ContestStartDtoSchema = z.object({
 export const ContestStartListResponseSchema = z.object({
   starts: z.array(ContestStartDtoSchema).describe('The starts the contest can move to, soonest first: its template\'s offerings in its Season that can open now, checked as createContest checks them, less any whose slots the league already runs another contest of the same preset on (setContestCoverage refuses those, 409 CONTEST_ALREADY_RUNNING). Its own start is among them, marked isCurrent. Empty for a contest whose coverage cannot change (ContestManagementDetailDto.canChangeCoverage false).'),
 }).describe('The starts a contest can move to (#3960): what Change event offers. A client lists them as given and filters none.');
-export type ContestStartListResponse = z.infer<typeof ContestStartListResponseSchema>;
 export type ContestStartDto = z.infer<typeof ContestStartDtoSchema>;
 
 registerSchema('ContestConfigurationRequest', ContestConfigurationRequestSchema);
