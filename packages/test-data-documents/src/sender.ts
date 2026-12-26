@@ -42,7 +42,7 @@ import { SportEventStatus } from '@poolmaster/contract';
 import { refuseOtherPollSize, SetProvider, type DocumentSet } from './document-set';
 import { seatEvent, type SeatingRow } from './seats';
 import type { DocumentKind, DocumentOf, TestDataDocument } from './documents';
-import { offsetBetween, shiftedDocument, WEEK_MS, weeksFrom, type WeekOffset } from './shift';
+import { firstStartOf, offsetBetween, shiftedDocument, WEEK_MS, weeksFrom, type WeekOffset } from './shift';
 import { supersedingDocument } from './superseding-document';
 
 export const SendOutcome = {
@@ -360,7 +360,7 @@ function forLeague(document: TestDataDocument, providerSeasonId: string | null, 
 export async function loadedOffsetOf(client: Client, set: DocumentSet): Promise<WeekOffset> {
   const league = await sportLeagueAt(client, set.manifest.sportLeagueUrlSegment);
   const events = set.documents.find(({ document }) => document.kind === 'EVENTS')?.document as DocumentOf<'EVENTS'> | undefined;
-  const offset = await offsetReadBack(client, league.id, firstEventOf(events));
+  const offset = await offsetReadBack(client, league.id, firstEventOf(requiredEvents(events)));
   if (offset === null) throw new Error(`${league.name} has not loaded the set's EVENTS document yet`);
   return offset;
 }
@@ -369,16 +369,21 @@ export async function loadedOffsetOf(client: Client, set: DocumentSet): Promise<
  * The set's offset: read back from its EVENTS document as last loaded, or, on the first load,
  * the whole weeks that start its first event `firstStartAfterMs` from now.
  */
-async function offsetOf(client: Client, sportLeagueId: string, events: DocumentOf<'EVENTS'> | undefined, options: SendOptions): Promise<WeekOffset> {
-  const first = firstEventOf(events);
-  return await offsetReadBack(client, sportLeagueId, first) ?? weeksFrom(new Date(first.startDate), new Date(options.now().getTime() + options.firstStartAfterMs));
+async function offsetOf(client: Client, sportLeagueId: string, document: DocumentOf<'EVENTS'> | undefined, options: SendOptions): Promise<WeekOffset> {
+  const events = requiredEvents(document);
+  return await offsetReadBack(client, sportLeagueId, firstEventOf(events)) ?? weeksFrom(firstStartOf(events), new Date(options.now().getTime() + options.firstStartAfterMs));
 }
 
 type SetEvent = DocumentOf<'EVENTS'>['events'][number];
 
-/** The set's first event by start, from its EVENTS document. */
-function firstEventOf(events: DocumentOf<'EVENTS'> | undefined): SetEvent {
+/** The set's EVENTS document, which every set starts with. */
+function requiredEvents(events: DocumentOf<'EVENTS'> | undefined): DocumentOf<'EVENTS'> {
   if (events === undefined) throw new Error('A document set starts with its EVENTS document');
+  return events;
+}
+
+/** The set's first event by start, from its EVENTS document. */
+function firstEventOf(events: DocumentOf<'EVENTS'>): SetEvent {
   const [first] = [...events.events].sort((a, b) => Date.parse(a.startDate) - Date.parse(b.startDate));
   if (first === undefined) throw new Error('The set\'s EVENTS document has no event');
   return first;

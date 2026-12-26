@@ -159,20 +159,18 @@ export interface ProviderPayloadCaptureSession {
   consumeProviderPayloads(): ProviderPayloadCapture[];
 }
 
+/** A provider whose raw responses one sync run can keep, for the run's diagnostics. */
 export interface ProviderPayloadDiagnostics {
-  clearProviderPayloads(): void;
-  consumeProviderPayloads(): ProviderPayloadCapture[];
-  beginProviderPayloadCapture?(): ProviderPayloadCaptureSession;
+  /** Starts one sync run's capture: the session keeps what its `run` reads, and nothing else does. */
+  beginProviderPayloadCapture(): ProviderPayloadCaptureSession;
 }
 
 export function supportsProviderPayloadDiagnostics(
   provider: SportDataProvider,
 ): provider is SportDataProvider & ProviderPayloadDiagnostics {
   return (
-    'clearProviderPayloads' in provider
-    && typeof provider.clearProviderPayloads === 'function'
-    && 'consumeProviderPayloads' in provider
-    && typeof provider.consumeProviderPayloads === 'function'
+    'beginProviderPayloadCapture' in provider
+    && typeof provider.beginProviderPayloadCapture === 'function'
   );
 }
 

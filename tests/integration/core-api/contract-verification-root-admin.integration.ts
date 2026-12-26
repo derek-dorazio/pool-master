@@ -95,6 +95,7 @@ import { activityModule } from '../../../packages/core-api/src/modules/activity/
 import { ActivityService } from '../../../packages/core-api/src/modules/activity/activity-service';
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
+import { ProviderPayloadRecorder } from '../../../packages/core-api/src/modules/ingestion/adapters/provider-payload-recorder';
 import {
   cleanupTestData,
   createTestUser,
@@ -111,7 +112,7 @@ import {
   integrationEventResults,
 } from '../helpers';
 import type {
-  ProviderPayloadCapture,
+  ProviderPayloadCaptureSession,
   ProviderPayloadDiagnostics,
   SportDataProvider,
   SportEvent,
@@ -238,27 +239,14 @@ class OperationalContractProvider implements SportDataProvider {
 class EmptyDiagnosticsProvider extends OperationalContractProvider implements ProviderPayloadDiagnostics {
   override providerCode = ProviderCode.BALLDONTLIE;
   override providerName = 'Empty Diagnostics Provider';
-  private payloads: ProviderPayloadCapture[] = [];
+  private readonly payloads = new ProviderPayloadRecorder('test.scores', () => new Date('2026-04-05T12:00:00.000Z'));
 
-  clearProviderPayloads(): void {
-    this.payloads = [];
-  }
-
-  consumeProviderPayloads(): ProviderPayloadCapture[] {
-    const payloads = this.payloads;
-    this.payloads = [];
-    return payloads;
+  beginProviderPayloadCapture(): ProviderPayloadCaptureSession {
+    return this.payloads.beginProviderPayloadCapture();
   }
 
   override async getLiveScores(): Promise<LiveScoreResult> {
-    this.payloads.push({
-      operation: 'test.scores',
-      path: '/test/scores',
-      capturedAt: '2026-04-05T12:00:00.000Z',
-      raw: {
-        contestants: [],
-      },
-    });
+    this.payloads.record('/test/scores', 18, { contestants: [] });
     return { category: 'GOLF', externalEventId: 'empty-diagnostics-event', rounds: [] };
   }
 }
