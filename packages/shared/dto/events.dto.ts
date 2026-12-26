@@ -190,7 +190,7 @@ export type SportEventDto = z.infer<typeof SportEventDtoSchema>;
  * sport is required, so the list never reads every event (#1180). Don't use it for one sport
  * league's whole list of events: that is the sport league page's own (`listSportLeagueEventOverviews`).
  */
-export const SportEventListQuerySchema = z.object({
+const SportEventListQuerySchema = z.object({
   sport: z.enum(Sport).describe('The sport whose events a contest can be made on now, soonest first: what contest setup chooses from. The API decides which events qualify (not finished or called off; for anyone but a root admin, also released and only of sport leagues switched on).'),
 }).describe('Which sport\'s events open for contests to list.');
 export type SportEventListQuery = z.infer<typeof SportEventListQuerySchema>;
