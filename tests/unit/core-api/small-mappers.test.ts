@@ -580,7 +580,7 @@ describe('toGamePickPreviewResponse', () => {
 describe('toLeaguePlanUsageResponse', () => {
   it('answers no fullest contest and zero use for a league with nothing open, and carries a move\'s warnings through', () => {
     const empty = toLeaguePlanUsageResponse({ years: [], openContests: [] }, []);
-    expect(empty).toEqual({ years: [], openContests: [], fullestOpenContest: null, capUsage: { ENTRIES_PER_CONTEST: 0, SPORTS_LEAGUES_PER_YEAR: 0 }, planChanges: [] });
+    expect(empty).toEqual({ years: [], openContests: [], fullestOpenContest: null, capUsage: { ENTRIES_PER_CONTEST: 0, SPORTS_LEAGUES_PER_YEAR: 0 }, planChanges: [], upgradeTo: null });
 
     const over = { contestId: 'c-1', name: 'Big', entryCount: 40 };
     const dto = toLeaguePlanUsageResponse(

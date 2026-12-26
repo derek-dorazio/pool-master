@@ -1019,6 +1019,7 @@ function primeUsage(overrides: Partial<LeaguePlanUsageResponse> = {}) {
       planChange('PREMIUM', { isUpgrade: true }),
       planChange('PLATINUM', { isUpgrade: true, selectable: false }),
     ],
+    upgradeTo: 'PREMIUM',
     ...overrides,
   } satisfies LeaguePlanUsageResponse));
 }

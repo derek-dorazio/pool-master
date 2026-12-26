@@ -2033,15 +2033,15 @@ describe('Commissioner tools › Contests › Create contest › templates by na
 // #947, #3960 — every league sees every event; a plan with no room for another sports league
 // this year refuses create, and the page sells the next plan up.
 describe('Commissioner tools › Contests › Create contest › the plan\'s sports leagues a year', () => {
-  const planChange = (plan: string, overrides: Record<string, unknown> = {}) => ({ plan, selectable: true, isUpgrade: false, entriesLimit: null, contestsOverEntries: [], sportLeaguesOver: null, hiddenFeatures: [], ...overrides });
-
-  function primeRefusal(planChanges: Array<Record<string, unknown>>) {
+  // The plan the API names to upgrade to; the plan changes list nothing, so the page has nothing to pick from.
+  function primeRefusal(upgradeTo: string | null) {
     primeCommonMocks({ plan: 'PRO', sportLeaguesPerYear: 2 });
     createContestMock.mockResolvedValue({ error: { error: { code: 'PLAN_SPORTS_LEAGUE_LIMIT_REACHED', message: 'Plan limit reached.' } }, status: 409 });
     getLeaguePlanUsageMock.mockResolvedValue({ data: {
       years: [], openContests: [], fullestOpenContest: null,
       capUsage: { ENTRIES_PER_CONTEST: 0, SPORTS_LEAGUES_PER_YEAR: 2 },
-      planChanges,
+      planChanges: [],
+      upgradeTo,
     } });
   }
 
@@ -2064,8 +2064,8 @@ describe('Commissioner tools › Contests › Create contest › the plan\'s spo
     expect(getLeaguePlanUsageMock).not.toHaveBeenCalled();
   });
 
-  it('says the plan\'s sports leagues are used and offers the lowest upgrade the commissioner may choose when the API refuses create for the plan', async () => {
-    primeRefusal([planChange('FREE'), planChange('PREMIUM', { isUpgrade: true }), planChange('PLATINUM', { isUpgrade: true })]);
+  it('says the plan\'s sports leagues are used and offers the plan the API names to upgrade to when the API refuses create for the plan', async () => {
+    primeRefusal('PREMIUM');
 
     renderCreateContestPage();
 
@@ -2078,8 +2078,8 @@ describe('Commissioner tools › Contests › Create contest › the plan\'s spo
     expect(screen.queryByText('Plan limit reached.')).not.toBeInTheDocument();
   });
 
-  it('stops at the cap, offering no upgrade, when no higher plan can be chosen', async () => {
-    primeRefusal([planChange('FREE'), planChange('PLATINUM', { isUpgrade: true, selectable: false })]);
+  it('stops at the cap, offering no upgrade, when the API names no plan to upgrade to', async () => {
+    primeRefusal(null);
 
     renderCreateContestPage();
 
