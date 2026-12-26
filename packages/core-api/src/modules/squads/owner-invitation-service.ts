@@ -114,11 +114,10 @@ export class SquadOwnerInvitationService {
 
   /** The league's co-owner invitations the actor sees: every team's, or an owner their own team's. */
   async listInvitationsForViewer(leagueId: string, actor: SquadActor): Promise<TeamOwnerInvitationDto[]> {
-    const invitations = await this.invitationRepo.findByLeague(leagueId);
-    const visibleInvitations = actor.role === SquadActorRole.OWNER
-      ? invitations.filter((invitation) => invitation.squadId === actor.squadId)
-      : invitations;
-    return this.mapInvitationDtos(leagueId, visibleInvitations);
+    const invitations = actor.role === SquadActorRole.OWNER
+      ? await this.invitationRepo.findBySquad(actor.squadId)
+      : await this.invitationRepo.findByLeague(leagueId);
+    return this.mapInvitationDtos(leagueId, invitations);
   }
 
   /**

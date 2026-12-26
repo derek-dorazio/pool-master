@@ -422,11 +422,18 @@ export type MembershipInLeague = Pick<LeagueMembership, 'id' | 'leagueId'>;
 
 export interface LeagueMembershipRepository {
   /**
-   * The league's ACTIVE memberships, earliest joiner first. Always read from the database, never
-   * the task's cache: `requireCommissionerLeft` reads the commissioners with it under the league
-   * row lock, so it must stay uncached and ACTIVE-only.
+   * The league's ACTIVE memberships, whatever their role, earliest joiner first: its member list.
+   * Don't use for: its commissioners alone (`findCommissioners`).
    */
   findByLeague(leagueId: string): Promise<LeagueMembership[]>;
+  /**
+   * The league's ACTIVE commissioners, earliest joiner first: whom `requireCommissionerLeft` counts
+   * before a write takes one away. Always read from the database, never the task's cache or the
+   * request's memory: it is read under the league row lock (`lockLeague`), so it must see what the
+   * writer before it committed.
+   * Don't use for: whom an email goes to (`findByLeagues` with the role, for several leagues at once).
+   */
+  findCommissioners(leagueId: string): Promise<LeagueMembership[]>;
   /**
    * Takes the league's row lock until the open unit of work ends (#2409), so two writes that each
    * check the league's commissioners, or each seat one account, take turns. The request's
@@ -632,7 +639,17 @@ export interface SeatMove {
 
 export interface SquadOwnerInvitationRepository {
   findById(id: string): Promise<SquadOwnerInvitation | null>;
+  /**
+   * Every team's owner invitations in the league, whatever their status, newest first: what a
+   * commissioner sees.
+   * Don't use for: one team's (`findBySquad`).
+   */
   findByLeague(leagueId: string): Promise<SquadOwnerInvitation[]>;
+  /**
+   * One team's owner invitations, whatever their status, newest first: what an owner sees of
+   * their own team.
+   */
+  findBySquad(squadId: string): Promise<SquadOwnerInvitation[]>;
   findByCode(inviteCode: string): Promise<SquadOwnerInvitation | null>;
   /** Marks the squad's PENDING invitations REVOKED in one write (#1182); answers how many. */
   revokePendingBySquad(squadId: string): Promise<number>;
@@ -1327,6 +1344,9 @@ export interface ContestEntryTotals {
 }
 export type ContestEntryDeleteResult = { status: 'deleted' } | { status: 'contestDrawn' };
 
+/** An entry named by its id and the team it belongs to: whose entry it is, and nothing it holds. */
+export type EntryOfSquad = Pick<ContestEntry, 'id' | 'squadId'>;
+
 export interface ContestEntryRepository {
   findByIdWithSquad(id: string): Promise<ContestEntryWithSquad | null>;
   /**
@@ -1342,6 +1362,24 @@ export interface ContestEntryRepository {
    * - submitted-for: the entries that submitted the named covered slot
    */
   findByContestWithSquad(contestId: string, options?: { submittedFor?: string }): Promise<ContestEntryWithSquad[]>;
+  /**
+   * The entries that submitted at least one slot of the contest, in no order: whom a contest
+   * notice counts as its entrants (#481).
+   * Don't use for: the entrants of one slot (`findEntrantsOfSlot`), or what an entry holds.
+   */
+  findEntrants(contestId: string): Promise<EntryOfSquad[]>;
+  /**
+   * The entries that submitted this one covered slot, in no order: who is in as the slot starts,
+   * and how many. A slot belongs to one contest, so its id names the contest too.
+   * Don't use for: an entry's name, slots or picks.
+   */
+  findEntrantsOfSlot(contestSeasonSlotId: string): Promise<EntryOfSquad[]>;
+  /**
+   * The entries with a tiebreaker guess on this one covered slot, submitted or not, in no order:
+   * who is told that the slot's tiebreaker game changed.
+   * Don't use for: the guesses themselves, which are secret until the slot locks.
+   */
+  findWithTiebreakerGuessOnSlot(contestSeasonSlotId: string): Promise<EntryOfSquad[]>;
   /** Every entry of each contest, in one read (#1315): by contest, then in `findByContestWithSquad`'s order. */
   findByContestsWithSquad(contestIds: readonly string[]): Promise<ContestEntryWithSquad[]>;
   /** The squad's entries in one contest, drafts included, in entry-number order (#1167). */

@@ -35,7 +35,7 @@ describe('ContestExpandedNotices', () => {
     const service = new ContestExpandedNotices({
       leagues: world.leagues,
       memberships: overrides.membersReadFails
-        ? { findByLeagues: async () => { throw new Error('connection reset'); } }
+        ? { ...world.memberships, findByLeagues: async () => { throw new Error('connection reset'); } }
         : world.memberships,
       users: world.users,
       email: emailServiceInto(outbox),

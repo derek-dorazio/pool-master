@@ -715,6 +715,18 @@ export class InMemoryContestWorld {
                 slot.contestSeasonSlotId === options.submittedFor && slot.status === 'SUBMITTED')))
           .sort((left, right) => this.byEntryOrder(left, right))
           .map((entry) => this.withSquad(entry)),
+      findEntrants: async (contestId) =>
+        [...this.entries.values()]
+          .filter((entry) => entry.contestId === contestId && entry.slots.some((slot) => slot.status === 'SUBMITTED'))
+          .map(({ id, squadId }) => ({ id, squadId })),
+      findEntrantsOfSlot: async (contestSeasonSlotId) =>
+        [...this.entries.values()]
+          .filter((entry) => entry.slots.some((slot) => slot.contestSeasonSlotId === contestSeasonSlotId && slot.status === 'SUBMITTED'))
+          .map(({ id, squadId }) => ({ id, squadId })),
+      findWithTiebreakerGuessOnSlot: async (contestSeasonSlotId) =>
+        [...this.entries.values()]
+          .filter((entry) => entry.slots.some((slot) => slot.contestSeasonSlotId === contestSeasonSlotId && slot.tiebreakerValue !== null))
+          .map(({ id, squadId }) => ({ id, squadId })),
       findByContestsWithSquad: async (contestIds) =>
         [...this.entries.values()]
           .filter((entry) => contestIds.includes(entry.contestId))
@@ -837,6 +849,7 @@ export class InMemoryContestWorld {
   membershipRepo(): LeagueMembershipRepository {
     return {
       findByLeague: unexercised('LeagueMembershipRepository.findByLeague'),
+      findCommissioners: unexercised('LeagueMembershipRepository.findCommissioners'),
       // One request at a time here: there is no other writer to wait for.
       lockLeague: async () => undefined,
       findByLeagues: async (leagueIds, roles) =>

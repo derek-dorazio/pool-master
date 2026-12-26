@@ -34,6 +34,14 @@ export class PrismaSquadOwnerInvitationRepository
     return rows.map(mapToInvitation);
   }
 
+  async findBySquad(squadId: string): Promise<SquadOwnerInvitation[]> {
+    const rows = await this.prisma.squadOwnerInvitation.findMany({
+      where: { squadId },
+      orderBy: { createdAt: 'desc' },
+    });
+    return rows.map(mapToInvitation);
+  }
+
   async revokePendingBySquad(squadId: string): Promise<number> {
     const { count } = await this.prisma.squadOwnerInvitation.updateMany({
       where: { squadId, status: { in: [...REVOKE.from] } },

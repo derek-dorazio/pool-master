@@ -31,6 +31,14 @@ export class PrismaLeagueMembershipRepository implements LeagueMembershipReposit
     return rows.map(mapToMembership);
   }
 
+  async findCommissioners(leagueId: string): Promise<LeagueMembership[]> {
+    const rows = await this.prisma.leagueMembership.findMany({
+      where: { leagueId, role: LeagueRole.COMMISSIONER, status: MembershipStatus.ACTIVE },
+      orderBy: { joinedAt: 'asc' },
+    });
+    return rows.map(mapToMembership);
+  }
+
   async lockLeague(leagueId: string): Promise<void> {
     await this.locks.leagueForMembership(leagueId);
     // What the request read before the lock may have changed while it waited for it.

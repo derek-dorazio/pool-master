@@ -286,9 +286,7 @@ export class SquadService {
       throw new SquadNotFoundError(`Active squad membership not found for user ${targetUserId}`);
     }
 
-    const activeMemberships = (await this.squadMembershipRepo.findBySquad(squadId)).filter(
-      (item) => item.status === SquadMembershipStatus.ACTIVE,
-    );
+    const activeMemberships = await this.squadMembershipRepo.findBySquad(squadId);
     if (activeMemberships.length <= 1) {
       this.logger?.warn({
         action: 'squad.removeOwner.requiresMultipleOwners',

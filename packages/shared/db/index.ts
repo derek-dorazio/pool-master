@@ -68,6 +68,7 @@ export type {
   ContestEntryRoundMatchPredictionSidedWrite,
   ContestEntryTotals,
   ContestEntryWithSquad,
+  EntryOfSquad,
   LockedPredictionSeason,
   LockedPredictionWeek,
   ContestHead,

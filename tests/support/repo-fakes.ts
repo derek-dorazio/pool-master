@@ -267,6 +267,7 @@ export function fakeLeagueMembershipRepo(
 ): LeagueMembershipRepository {
   return {
     findByLeague: many(),
+    findCommissioners: many(),
     lockLeague: nothing(),
     findByLeagues: many(),
     findByUser: many(),
@@ -333,6 +334,7 @@ export function fakeSquadOwnerInvitationRepo(
   const repo: SquadOwnerInvitationRepository = {
     findById: one(),
     findByLeague: many(),
+    findBySquad: many(),
     findByCode: one(),
     findPendingByLeagueAndEmail: one(),
     revokePendingBySquad: jest.fn().mockResolvedValue(0),
@@ -611,6 +613,9 @@ export function fakeContestEntryRepo(
     findByContest: many(),
     findByContestWithSquad: many(),
     findByContestsWithSquad: many(),
+    findEntrants: many(),
+    findEntrantsOfSlot: many(),
+    findWithTiebreakerGuessOnSlot: many(),
     findByContestAndSquad: many(),
     findIdsByContestAndSquad: many(),
     findBySquadAndContests: many(),

@@ -307,6 +307,9 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     findByLeague: async (leagueId) =>
       memberships.where((row) => row.leagueId === leagueId && isActiveMembership(row))
         .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime()),
+    findCommissioners: async (leagueId) =>
+      memberships.where((row) => row.leagueId === leagueId && row.role === LeagueRole.COMMISSIONER && isActiveMembership(row))
+        .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime()),
     findByLeagues: async (leagueIds, roles) =>
       memberships.where((row) => leagueIds.includes(row.leagueId) && isActiveMembership(row) && (roles === undefined || roles.includes(row.role)))
         .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime()),
@@ -471,6 +474,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
   const ownerInvitationRepo: SquadOwnerInvitationRepository = {
     findById: async (id) => ownerInvitations.get(id),
     findByLeague: async (leagueId) => ownerInvitations.where((row) => row.leagueId === leagueId).sort(newestFirst),
+    findBySquad: async (squadId) => ownerInvitations.where((row) => row.squadId === squadId).sort(newestFirst),
     findByCode: async (code) => one(ownerInvitations.where((row) => row.inviteCode === code)),
     findPendingByLeagueAndEmail: async (leagueId, email) =>
       one(ownerInvitations.where((row) =>
