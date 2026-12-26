@@ -231,7 +231,7 @@ export class SlotResettleService {
   async resettleSlotContests(payload: ResettleSlotContestsJobPayload): Promise<BackgroundJobAnswer> {
     const { of, seasonSlotId, sportEventId, requestedAt, askedAt } = payload;
     const slot = await this.requireSlot(sportEventId, seasonSlotId);
-    if (of === ResettleOf.CORRECTION && await this.slotPlayedAgain(sportEventId, seasonSlotId)) {
+    if (of === ResettleOf.CORRECTION && await this.slotPlayedAgain(slot)) {
       const now = this.now();
       if (now.getTime() < new Date(askedAt).getTime() + RESETTLE_GIVE_UP_AFTER_MS) {
         // Its next look is the slot's own job again, under the slot's key, so every correction
@@ -365,7 +365,8 @@ export class SlotResettleService {
    * Whether a COMPLETED slot's games no longer complete it (#3060), by its event's scoring family:
    * the slot is being played again, and a Re-settle now would settle half its results.
    */
-  private async slotPlayedAgain(sportEventId: string, seasonSlotId: string): Promise<boolean> {
+  private async slotPlayedAgain({ sportEventId, seasonSlotId, status }: EventSlotState): Promise<boolean> {
+    if (status !== SeasonSlotStatus.COMPLETED) return false;
     const slot = await this.deps.slots.findSlotWithMatchStatuses({ sportEventId, seasonSlotId });
     if (slot?.status !== SeasonSlotStatus.COMPLETED) return false;
     const event = await this.deps.sportEvents.findById(sportEventId);

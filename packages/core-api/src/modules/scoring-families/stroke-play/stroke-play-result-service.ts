@@ -951,12 +951,12 @@ const NO_OVERRIDES_MET: OverridesMet = { heldOut: new Set(), effects: [], flags:
 
 const GAME_STATUS = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_STATUS];
 
-/** What a feed write did to the overrides of its rounds' statuses (#3700): the rounds it leaves as the admin entered them, with the rest. */
 /** A root admin's entry or call-off names a round the event does not have. */
 function roundBeyondSchedule(sportEventId: string, roundNumber: number): StrokePlayResultError {
   return new StrokePlayResultError(`Sport event ${sportEventId} has no round ${String(roundNumber)}.`, 'ROUND_BEYOND_SCHEDULE', 422);
 }
 
+/** What a feed write did to the overrides of its rounds' statuses (#3700): the rounds it leaves as the admin entered them, with the rest. */
 type RoundStatusesMet = OverridesMet & { heldRounds: ReadonlySet<number> };
 
 const NO_ROUND_STATUSES_MET: RoundStatusesMet = { ...NO_OVERRIDES_MET, heldRounds: new Set() };

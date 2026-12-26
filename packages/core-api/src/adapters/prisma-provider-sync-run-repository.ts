@@ -191,7 +191,7 @@ export class PrismaProviderSyncRunRepository implements ProviderSyncRunRepositor
   }
 }
 
-/** What a run reads with its row (#2040): its Provider's name, and its event's id at the provider. */
+/** What a run reads with its row (#2040): its Provider's name and code, and its league's sport. */
 const RUN_OF_JOB_RELATIONS = {
   provider: { select: { name: true, code: true } },
   sportLeague: { select: SPORT_LEAGUE_SPORT_SELECT },
