@@ -25,6 +25,10 @@ export class UnsubscribeTokens {
     this.key = createHmac('sha256', secret).update(PURPOSE).digest();
   }
 
+  /**
+   * The token for an email's "Stop these emails" link, which lets whoever holds it turn off that
+   * one category for that one user.
+   */
   issue(target: UnsubscribeTarget): string {
     const userId = Buffer.from(target.userId, 'utf8').toString('base64url');
     return `${userId}.${target.category}.${this.mac(target).toString('base64url')}`;

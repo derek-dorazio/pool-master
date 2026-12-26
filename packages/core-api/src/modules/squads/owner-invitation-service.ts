@@ -365,6 +365,11 @@ export class SquadOwnerInvitationService {
     return this.mapInvitationDto(revoked);
   }
 
+  /**
+   * What someone holding a co-owner invite code sees before they accept: the team, its league and
+   * whether the invitation can still be used. Needs no sign-in.
+   * Don't use for: an invitation to a league. Use `InvitationService.getInvitationPreview`.
+   */
   async getInvitationPreview(inviteCode: string): Promise<TeamOwnerInvitationPreviewResponse['invitation']> {
     const invitation = await this.invitationRepo.findByCode(inviteCode);
     if (!invitation) {
@@ -448,6 +453,11 @@ export class SquadOwnerInvitationService {
     return { invitation, squad };
   }
 
+  /**
+   * Makes the signed-in user a co-owner of the team that invited them, and so a member of its
+   * league. Refused when the invitation was sent to another email address.
+   * Don't use for: an account registered from the invitation. Use `acceptForRegisteredInvitee`.
+   */
   async acceptInvitation(inviteCode: string, userId: string): Promise<TeamOwnerInvitationDto> {
     const pending = await this.requirePendingInvitation(inviteCode);
 
@@ -465,6 +475,7 @@ export class SquadOwnerInvitationService {
    * Accepts, for the account just registered with its invited address, the invitation that
    * `requireInvitationForRegistration` checked before the account was made: not looked up by its
    * code again, since the read behind the league's lock below catches any change in between.
+   * Don't use for: a user who already had an account. Use `acceptInvitation`.
    */
   async acceptForRegisteredInvitee(pending: PendingOwnerInvitation, userId: string): Promise<TeamOwnerInvitationDto> {
     return this.acceptPending(pending, userId);

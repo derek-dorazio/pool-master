@@ -22,6 +22,11 @@ export class PasswordChangedNotifier {
     private readonly logger?: FastifyBaseLogger,
   ) {}
 
+  /**
+   * Queues the email that tells a person their password changed, in the change's own unit of work:
+   * after a reset by link and after an own password change. Queues nothing for a user who no longer
+   * exists.
+   */
   async notify(userId: string, changedAt: Date): Promise<void> {
     const user = await this.users.findById(userId);
     if (!user) return;

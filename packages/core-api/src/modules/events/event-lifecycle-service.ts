@@ -179,6 +179,11 @@ export class EventLifecycleService {
     this.contestLifecycle = new ContestLifecycle(contestDeps.contests, domainEvents);
   }
 
+  /**
+   * Moves one event to a new status and queues what follows the move, for a release and for the
+   * slots that start, complete or cancel it. Answers the event as it stands, unchanged when another
+   * caller moved it first.
+   */
   async applySportEventStatusTransition(
     input: SportEventStatusTransitionInput,
   ): Promise<SportEventStatusTransitionResult> {

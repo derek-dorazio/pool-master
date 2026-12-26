@@ -19,6 +19,10 @@ export class SyncRunDetailsRetention implements NightlyCleanupStep {
 
   constructor(private readonly syncRuns: Pick<ProviderSyncRunRepository, 'clearDetailsBatchSubmittedBefore'>) {}
 
+  /**
+   * Clears the detailed diagnostics of runs submitted more than SYNC_RUN_DETAILS_KEPT_DAYS before
+   * `now`, for the nightly cleanup; the runs stay. Answers how many it cleared.
+   */
   purge(now: Date): Promise<number> {
     const before = new Date(now.getTime() - SYNC_RUN_DETAILS_KEPT_DAYS * DAY_MS);
     return deleteInBatches((limit) => this.syncRuns.clearDetailsBatchSubmittedBefore(before, limit));
@@ -31,6 +35,10 @@ export class SyncRunRetention implements NightlyCleanupStep {
 
   constructor(private readonly syncRuns: Pick<ProviderSyncRunRepository, 'deleteBatchSubmittedBefore'>) {}
 
+  /**
+   * Deletes the runs submitted more than SYNC_RUNS_KEPT_MONTHS before `now`, for the nightly
+   * cleanup; answers how many.
+   */
   purge(now: Date): Promise<number> {
     // Held at the month's end, never rolled into the next month (Mar 31 less a month is Feb 28).
     const before = addCalendarMonths(now, -SYNC_RUNS_KEPT_MONTHS);

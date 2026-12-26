@@ -73,6 +73,11 @@ export class ClientLogService {
     this.rateLimiter = new SlidingWindowRateLimiter(this.rateLimitPerMinute, 60_000, options.now);
   }
 
+  /**
+   * Writes one batch of a browser's log entries into the server log, each tagged as the client's,
+   * for tracing a problem across the web app and the API. Refuses a batch over the size limits or
+   * an IP over its rate.
+   */
   ingestBatch(params: {
     batch: ClientLogBatch;
     ip: string;

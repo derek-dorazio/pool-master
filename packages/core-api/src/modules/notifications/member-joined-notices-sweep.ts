@@ -30,6 +30,10 @@ export interface MemberJoinedNoticesSweepDeps {
 export class MemberJoinedNoticesSweep implements DueNotifications {
   constructor(private readonly deps: MemberJoinedNoticesSweepDeps) {}
 
+  /**
+   * Queues one email per league for the members who joined yesterday and that no one was told
+   * about, once the day's overnight hour has come.
+   */
   async queueDue(now: Date): Promise<void> {
     const today = easternDayOf(now, this.deps.readConfig().weeklyDigestHour);
     if (today === null) return;

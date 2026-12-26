@@ -25,6 +25,7 @@ export class VersionService {
     private readonly nodeVersion: string,
   ) {}
 
+  /** Which build is running and where, for operators checking what is deployed. */
   getVersion(): ServiceVersionRecord {
     return {
       environment: this.environment,

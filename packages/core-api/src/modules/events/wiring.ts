@@ -141,7 +141,7 @@ export interface EventPorts {
 }
 
 export function createPlayerTierSetService(
-  ports: Pick<EventPorts, 'gamePlayerStats' | 'participants' | 'platformTierProfiles' | 'playerRatings' | 'playerTierSets' | 'sportEventRoundMatches' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagues'>,
+  ports: Pick<EventPorts, 'gamePlayerStats' | 'participants' | 'platformTierProfiles' | 'playerRatings' | 'playerTierSets' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues'>,
   options: {
     /** The box score reads a build waiting on its rated slot's final box scores asks for (#2688). */
     jobs: FinalBoxScoreWaitDeps['jobs'];
@@ -159,7 +159,6 @@ export function createPlayerTierSetService(
     sportLeagues: ports.sportLeagues,
     platformTierProfiles: ports.platformTierProfiles,
     sportEvents: ports.sportEvents,
-    tiers: ports.sportEventSlotTiers,
     playerSets: ports.playerTierSets,
     eventGames: createEventGamesReader(ports),
     participants: ports.participants,

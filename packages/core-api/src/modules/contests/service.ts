@@ -682,6 +682,7 @@ export class ContestService {
    * once it has been submitted for one of the contest's events: a draft shows only to its own
    * squad (#1739). Each lists its picks: all of the requester's own squad's, and only the
    * revealed events' picks of everyone else's.
+   * Don't use for: one entry's page. Use `getEntryDetail`.
    */
   async listEntries(
     contestId: string,
@@ -792,11 +793,6 @@ export class ContestService {
   }
 
   /**
-   * The viewer's squad in the league, while their squad membership is active. Both callers sit
-   * behind the route's active league membership gate, which has already read the league
-   * membership, and leaving a league ends the squad membership with it.
-   */
-  /**
    * Whether the viewer can start an entry in each of a league's contests now (#2633), by the rule
    * `createEntry` applies: the contest's entries are open, the viewer has an active team in the
    * league, the team holds fewer entries than the contest's most entries per team, and the contest
@@ -831,11 +827,22 @@ export class ContestService {
     return canEnter;
   }
 
+  /**
+   * The viewer's squad in the league, while their squad membership is active; null when they have
+   * none. It answers whose entries are "mine", never whether the viewer may read: every caller's
+   * route has already admitted them as an active league member or a root admin, and a root admin
+   * outside the league has no squad here. Leaving a league ends the squad membership with it.
+   */
   private async findActiveSquadId(leagueId: string, userId: string): Promise<string | null> {
     const squadMembership = await this.deps.squadMemberships.findByLeagueAndUser(leagueId, userId);
     return squadMembership?.status === SquadMembershipStatus.ACTIVE ? squadMembership.squadId : null;
   }
 
+  /**
+   * One entry with its lineup, for the page of that entry: all its picks for its own squad, only
+   * the revealed events' picks for anyone else. 404 when the entry is not in the contest.
+   * Don't use for: a contest's entries together. Use `listEntries`.
+   */
   async getEntryDetail(
     contestId: string,
     entryId: string,
@@ -1672,6 +1679,10 @@ export class ContestService {
     return { leaderboard, validUntil };
   }
 
+  /**
+   * Enters the caller's squad in a contest: a new draft entry with a default name and no picks,
+   * while entries are open and neither the squad's nor the contest's entry limit is reached.
+   */
   async createEntry(
     contestId: string,
     userId: string,
@@ -1797,6 +1808,12 @@ export class ContestService {
     this.logger.info({ contestId, entryId, userId }, 'contest entry withdraw completed');
   }
 
+  /**
+   * Changes the name or the roster tiebreaker guess of one of the caller's squad's entries, while
+   * the contest's entries are open.
+   * Don't use for: a prediction contest's tiebreaker, which is saved with its picks. Use
+   * `PredictionService.saveGamePicks`.
+   */
   async updateEntry(
     contestId: string,
     entryId: string,
