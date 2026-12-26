@@ -14,7 +14,7 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "test:e2e:list": "playwright test --list",
-    "test:e2e:smoke": "playwright test --grep @smoke",
+    "test:e2e:deploy-gate": "playwright test --project deploy-gate",
     "e2e:sweep-residue": "tsx e2e/sweep-qa-residue.ts",
     "gallery": "npm run build --workspace @poolmaster/contract && storybook dev -p 6006 --no-open",
     "gallery:build": "npm run build --workspace @poolmaster/contract && storybook build -o storybook-static --quiet"

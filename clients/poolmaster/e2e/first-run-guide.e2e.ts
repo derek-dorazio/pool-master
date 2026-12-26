@@ -12,7 +12,7 @@ import { newRunId, e2eName, e2eEmail, e2eUsername, e2eLeagueCode } from './helpe
  * the commissioner's setup guide. Pasting two emails on Invites ticks the invite step, Looks good
  * on League settings ticks the settings step, and Hide guide takes it away for good.
  *
- * Untagged, so it runs pre-merge against the local stack only and never writes to QA. Every name
+ * Outside the deploy gate, so it runs pre-merge against the local stack only and never writes to QA. Every name
  * carries a per-attempt run id, and `afterAll` removes each attempt's league and user through the
  * API whatever the outcome.
  */

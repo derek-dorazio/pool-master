@@ -19,7 +19,7 @@ import { firstSquaresGameThroughApi } from './helpers/squares-games';
  * a serial file sharing module state between acts, run-unique names, assertions only about what
  * this run created, and teardown of every attempt in `afterAll`. The event is the loaded world's
  * (#3291, `helpers/loaded-world.ts`): this spec only adds its own league and contests to it, so it
- * runs in the first phase. Not tagged `@smoke`.
+ * runs in the first phase. It runs before merge only, never in the deploy gate.
  */
 
 /** The 2025-26 bowl games, one event on the league's BOWLS slot, as the committed set loads them. */

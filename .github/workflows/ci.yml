@@ -10,7 +10,7 @@ on:
     branches: [main, 'ui-batch/**']
   # Deploying QA is on demand: a push to main runs every test and build job,
   # local browser e2e included, and stops there. "Run workflow" on main runs the same jobs and
-  # then publishes the images, migrates QA, rolls the release out and runs the QA smoke. Main's
+  # then publishes the images, migrates QA, rolls the release out and runs the QA deploy gate. Main's
   # red or green is then about the code alone, and a batch of merges reaches QA once, when
   # someone is ready to test it.
   workflow_dispatch:
@@ -1907,10 +1907,6 @@ jobs:
       POOLMASTER_E2E_BASE_URL: https://qa.ultimateofficepoolmanager.com
       POOLMASTER_E2E_ADMIN_IDENTIFIER: ${{ secrets.POOLMASTER_E2E_ADMIN_IDENTIFIER }}
       POOLMASTER_E2E_ADMIN_PASSWORD: ${{ secrets.POOLMASTER_E2E_ADMIN_PASSWORD }}
-      # The loaded golf tournament QA's smoke plays (#3291): the repository variable the QA rebuild
-      # sets (docs/PROVIDER-DOCUMENT-LOADING.md, *The QA smoke's tournament*). No default: unset,
-      # the golden journey fails at once, naming it.
-      POOLMASTER_E2E_GOLDEN_EVENT: ${{ vars.POOLMASTER_E2E_GOLDEN_EVENT }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -1955,14 +1951,14 @@ jobs:
       - name: Install Playwright Chromium
         timeout-minutes: 12
         run: scripts/ci-install-playwright-chromium.sh
-      # Only the @smoke specs. Since #84 and #280 that includes the journey's
-      # acts 1-3, which write a run-named golf catalog, league, contest, entry
-      # and two users to QA and tear them down in afterAll (deleted plans/130 "Owner
-      # ruling": `git show 392c725:plans/130-e2e-browser-suite-evaluation.md`). Act 4 is untagged and does not run here. Traces stay on; the config's
-      # globalTeardown (e2e/redact-artifacts.ts) scrubs credentials and
-      # session tokens from them before the report is built and uploaded.
-      - name: Run PoolMaster browser E2E smoke
-        run: npm run test:poolmaster:browser-e2e:smoke
+      # Only the deploy gate (#3951, rules/testing-rules.md §6): the `deploy-gate` Playwright
+      # project, the `*.deploy-gate.e2e.ts` files, with no dependencies. It proves the deployed
+      # stack boots and its root admin can sign in, writes no domain data and assumes no test set;
+      # every journey runs before merge on the local stack only. Traces stay on; the config's
+      # globalTeardown (e2e/redact-artifacts.ts) scrubs credentials and session tokens from them
+      # before the report is built and uploaded.
+      - name: Run PoolMaster browser E2E deploy gate
+        run: npm run test:poolmaster:browser-e2e:deploy-gate
       - name: Upload PoolMaster browser E2E artifacts
         if: always()
         uses: actions/upload-artifact@v7
@@ -1979,14 +1975,14 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "- Base URL: \`$POOLMASTER_E2E_BASE_URL\`" >> $GITHUB_STEP_SUMMARY
           echo "- Expected release prefix: \`releases/${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
-          echo "- Specs: \`@smoke\` only — unauthenticated guards, admin sign-in smoke (#278), and journey acts 1-3, which create and tear down a run-named golf catalog, league, contest, entry and two users (#84, #280)." >> $GITHUB_STEP_SUMMARY
+          echo "- Specs: the \`deploy-gate\` project only (#3951): unauthenticated guards and the root admin sign-in (#278). No domain data, no test set assumed." >> $GITHUB_STEP_SUMMARY
 
   # Ten failed QA deploys in a row went unnoticed (#191) because a red
   # deploy job on main surfaces nowhere. Keep one open issue while QA is
   # unhealthy — opened on the first failure, commented on each repeat —
   # and close it on the next fully green deploy. poolmaster-browser-e2e is
   # watched with the three deploy jobs because it is the deploy's verification:
-  # a release that lands and then fails its smoke on QA is not a good deploy.
+  # a release that lands and then fails its deploy gate on QA is not a good deploy.
   #
   # The comment carries each failed job's log tail, so "why" is answerable from the issue
   # alone. That matters most for deploy-migrate-qa, whose real error lives in the migrate

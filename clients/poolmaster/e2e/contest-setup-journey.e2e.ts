@@ -29,8 +29,8 @@ import { registerFreshUser, type FreshUser } from './helpers/user-session';
  * one the Create contest page reads: each type on the sport league offering the most served types,
  * and on the next one only for a type the first does not offer. A served type no loaded event
  * offers fails the run. Serial acts share module state; every name carries the run id, assertions
- * are about this run's rows only, and `afterAll` removes the league and users the run made. Not
- * tagged `@smoke`: it writes data only the local stack should see.
+ * are about this run's rows only, and `afterAll` removes the league and users the run made. It writes
+ * data, so it runs before merge only, never in the deploy gate.
  */
 
 const CONTEST_TYPES = Object.values(ContestType);

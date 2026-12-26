@@ -14,7 +14,7 @@ import { newRunId, e2eName, e2eEmail, e2eUsername, e2eLeagueCode } from './helpe
  *
  * Its own file, not a seventh act of the golden journey: deleting a squad deletes its contest
  * entries, which the journey's later acts score and settle, and none of this needs a golf
- * catalog. Untagged, so it runs pre-merge against the local stack only and never writes to QA.
+ * catalog. Outside the deploy gate, so it runs pre-merge against the local stack only and never writes to QA.
  *
  * Each role keeps its own browser context for the whole test. A user registered here never
  * learns their password (`registerFreshUser` discards it), so a role signs in once and stays

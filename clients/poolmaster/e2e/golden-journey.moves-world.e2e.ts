@@ -24,24 +24,19 @@ import { newRunId, e2eName, e2eEmail, e2eUsername, e2eLeagueCode } from './helpe
  * keep the leaderboard page open across each change and assert it follows without a reload
  * (#362).
  *
- * Shape: one `test()` per act in a serial file. Tags select tests, not steps (plans/130 §"What
- * act 1 found when it ran"), so acts 1-3, which run post-deploy, sit in a describe tagged
- * `@smoke`, and acts 4-7, which do not, sit outside it — a tag cannot be removed from a test
- * inside a tagged block. Serial mode keeps every act in one worker, in order, so act 1's ids
- * reach the later acts through module state rather than by re-creating the catalog, and a failure
- * skips the acts after it. The HTML report names the failing act in the test title and the
- * failing stage in its steps.
+ * Shape: one `test()` per act in a serial file. Serial mode keeps every act in one worker, in
+ * order, so act 1's ids reach the later acts through module state rather than by re-creating the
+ * catalog, and a failure skips the acts after it. The HTML report names the failing act in the test
+ * title and the failing stage in its steps. Acts 1-3 share a describe only to group them in the
+ * report.
  *
- * Acts 1-3 run against QA as well as the local stack (plans/130 §"Owner ruling"), so the file is
- * safe against a shared, persistent database by construction rather than by refusing to run
- * there:
+ * It runs before merge on the local stack only, never against a deployed site: it moves the loaded
+ * world, which the deploy gate never does (`rules/testing-rules.md` §6, #3951). Still:
  *
  * - every name it creates carries a per-attempt run id, so two runs never touch each other's
  *   rows and anything left behind is identifiable;
- * - it reads nothing by identity except the root admin, the golf sport row and the seeded PGA
- *   TOUR, whose current Season takes the run's test slots (#2004), and it never changes that tour;
  * - it asserts only the presence of what this run created, never a count or an absence of
- *   anything else, which would pass on an empty local database and fail on QA forever;
+ *   anything else;
  * - teardown removes every attempt's data in `afterAll`, whatever the attempt's outcome.
  *
  * The member joins by invite link, not by email: `POST /leagues/:id/invite-link` returns the code
@@ -145,7 +140,7 @@ function requireJourney(): Required<JourneyState> {
   return journey as Required<JourneyState>;
 }
 
-test.describe('the member journey, acts 1-3', { tag: '@smoke' }, () => {
+test.describe('the member journey, acts 1-3', () => {
   test('act 1: the root admin finds the loaded golf tournament released for contests, its field tiered and priced, and its tiers locked', async ({ page }) => {
     test.setTimeout(180_000);
     const credentials = readAdminCredentials();
@@ -627,10 +622,8 @@ test.describe('the member journey, acts 1-3', { tag: '@smoke' }, () => {
   });
 });
 
-// Act 4 is deliberately OUTSIDE the tagged describe: untagged, so it runs pre-merge only. It
-// writes round scores and moves the event to IN_PROGRESS — the least reversible step in the
-// journey, and one that activates the contest and mails its members. Whether it should also run
-// post-deploy is the owner's call (#280), not this file's.
+// Act 4 writes round scores and moves the event to IN_PROGRESS: the least reversible step in the
+// journey, and one that activates the contest and mails its members.
 test('act 4: the feed reports round 1, which starts the tournament, and the root admin reads every role\'s writes back', async ({ page }) => {
   // The leaderboard page left open across the start waits out one of its own polls.
   test.setTimeout(240_000);
@@ -734,8 +727,7 @@ const CORRECTED_ROUND = 2;
  */
 const CORRECTION_STROKES = 5;
 
-// Act 5 is OUTSIDE the tagged describe for the same reason act 4 is: it writes round scores and
-// drives event state, and a tagged act runs in the QA smoke.
+// Act 5 writes round scores and drives event state, as act 4 does.
 test('act 5: each round of scores moves the leaderboard, and only a counted pick\'s change moves an entry total', async ({ page }) => {
   test.setTimeout(240_000);
   const state = requireJourney();
@@ -841,8 +833,8 @@ test('act 5: each round of scores moves the leaderboard, and only a counted pick
  */
 const ACT_6_FINAL_ROUND = 4;
 
-// Act 6 is OUTSIDE the tagged describe for the reason acts 4 and 5 are, and further: it drives
-// the event to a terminal status, which settles the contest and freezes its result for good.
+// Act 6 drives the event to a terminal status, which settles the contest and freezes its result
+// for good.
 test('act 6: completing the event settles the contest and freezes its standing at the last live reading', async ({ page }) => {
   test.setTimeout(240_000);
   const state = requireJourney();
