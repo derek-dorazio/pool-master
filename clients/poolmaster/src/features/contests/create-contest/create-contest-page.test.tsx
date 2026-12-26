@@ -756,6 +756,18 @@ describe('Commissioner tools › Contests › Create contest', () => {
     await waitFor(() => expect(sportsAsked(listContestOfferingsMock)).toEqual(['FOOTBALL']));
   });
 
+  it('reads the next sport\'s offerings when another chip is chosen (issue 3953)', async () => {
+    primeCommonMocks();
+    getLeagueFavoriteSportLeaguesMock.mockResolvedValue({ data: { favoriteSportLeagueIds: [], sports: ['FOOTBALL', 'GOLF'], preferredSport: null } });
+    renderCreateContestPage();
+    const sportsAsked = () => listContestOfferingsMock.mock.calls.map(([options]) => z.object({ query: z.object({ sport: z.string() }) }).parse(options).query.sport);
+    await waitFor(() => expect(sportsAsked()).toEqual(['FOOTBALL']));
+
+    fireEvent.click(await screen.findByTestId('contest-sport-GOLF'));
+
+    await waitFor(() => expect(sportsAsked()).toEqual(['FOOTBALL', 'GOLF']));
+  });
+
   it('shows the sport chips while the offerings are still loading (issue 3953)', async () => {
     primeCommonMocks();
     listContestOfferingsMock.mockReturnValue(new Promise(() => undefined));

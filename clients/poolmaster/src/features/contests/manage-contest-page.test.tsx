@@ -875,6 +875,17 @@ describe('Commissioner tools › Contests › one contest › what it covers', (
     expect(await within(dialog).findByText('This contest is open now, so its event can no longer change.')).toBeInTheDocument();
   });
 
+  it('reads the offerings of the contest\'s own event\'s sport when Change event opens (issue 3953)', async () => {
+    primeMocks({ event: buildSportEvent({ sport: 'BASKETBALL', name: 'March Madness' }) });
+    listContestOfferingsMock.mockResolvedValue(apiSuccess({ offerings: [templateOffering()], events: [] }));
+
+    renderAt('/league/BIGDAWGS/admin/contests/contest-1');
+    fireEvent.click(await screen.findByTestId('manage-contest-change-event'));
+    await within(await screen.findByTestId('contest-change-event-dialog')).findByTestId('contest-change-event-select');
+
+    expect(listContestOfferingsMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' }, query: { sport: 'BASKETBALL' } }));
+  });
+
   it('keeps Change event unavailable until an event is chosen, and closes the dialog unchanged on Cancel', async () => {
     primeMocks();
     listContestOfferingsMock.mockResolvedValue(apiSuccess({ offerings: [templateOffering()], events: [] }));
