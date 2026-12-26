@@ -229,6 +229,10 @@ export class BackgroundJobRunner {
     this.concurrency = options.concurrency ?? BACKGROUND_JOB_CONCURRENCY;
   }
 
+  /**
+   * Begins claiming due jobs on this server task, at once and then at every poll. Called at server
+   * start; a second call does nothing.
+   */
   start(): void {
     if (this.timer) return;
     this.stopping = false;

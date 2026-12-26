@@ -875,13 +875,6 @@ export class ContestManagementService {
   }
 
   /**
-   * "Open to league" (#117): the commissioner releases a draft contest, DRAFT → OPEN, and
-   * members can enter it. There is no undo. Refused when the contest is not a draft, for any
-   * reason `openingRefusal` gives (its event started, not released or with no field loaded, its
-   * first slot's teams or player tiers not ready), or when its stored configuration no longer
-   * fits the event's tiers.
-   */
-  /**
    * An inactive league is read-only (#2692): a contest's setup changes nothing there. Read from the
    * contest as loaded (`leagueStatus`), so the check costs no query.
    */
@@ -891,6 +884,13 @@ export class ContestManagementService {
     throw new ContestManagementError(LEAGUE_READ_ONLY.message, LEAGUE_READ_ONLY.code, LEAGUE_READ_ONLY.statusCode);
   }
 
+  /**
+   * "Open to league" (#117): the commissioner releases a draft contest, DRAFT → OPEN, and
+   * members can enter it. There is no undo. Refused when the contest is not a draft, for any
+   * reason `openingRefusal` gives (its event started, not released or with no field loaded, its
+   * first slot's teams or player tiers not ready), or when its stored configuration no longer
+   * fits the event's tiers.
+   */
   async openContest(leagueId: string, contestId: string): Promise<ContestManagementDetailDto> {
     this.logger.debug({ leagueId, contestId }, 'contest management open contest start');
     const contest = await this.contestRepo.findById(contestId);
