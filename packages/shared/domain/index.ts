@@ -155,7 +155,10 @@ export type {
 } from './contest-management-types';
 export type {
   Contest,
+  ContestRow,
   ContestWithCoverage,
+  ContestWithDraw,
+  ContestWithSport,
   ContestCoveredSlot,
   ContestSquaresGame,
   Cup,

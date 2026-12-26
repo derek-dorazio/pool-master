@@ -20,7 +20,7 @@ import {
   Sport,
   entrySlotIdsOf,
   sideParticipantId,
-  type Contest,
+  type ContestWithDraw,
   type SportEventRoundMatch,
   StartPrecision,
   contestEntryStatusMoveTo,
@@ -83,7 +83,7 @@ const HOUR = 60 * 60 * 1000;
 const WEEK = 7 * 24 * HOUR;
 const NO_LIMITS = { entriesPerContest: () => null, entriesPerSquad: null };
 
-function entryOf(contest: Contest, entryId: string): Entry {
+function entryOf(contest: ContestWithDraw, entryId: string): Entry {
   return {
     contestId: contest.id,
     entryId,
@@ -158,7 +158,7 @@ async function postgresWorld(): Promise<PicksWorld> {
       return entryOf(contest, result.entry.id);
     },
     anotherEntry: async (of) => {
-      const contest = expectDefined(await contests.findById(of.contestId) ?? undefined);
+      const contest = expectDefined(await contests.findWithDrawById(of.contestId) ?? undefined);
       const result = await entries.create({ contestId: contest.id, squadId: await newSquad(contest.leagueId, expectDefined(squadOf.get(contest.id))), nameOf: () => 'Others', contestSeasonSlotIds: entrySlotIdsOf(contest) }, NO_LIMITS);
       if (result.status !== 'created') throw new Error(`seed: entry refused (${result.status})`);
       return entryOf(contest, result.entry.id);

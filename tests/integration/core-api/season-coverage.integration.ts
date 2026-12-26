@@ -259,7 +259,7 @@ describe('a whole-Season survivor or pick\'em\'s weeks as its events appear (#29
     const seasonSlotId = await coverSlotNoEventHolds(fixture);
     const adapters = integrationAdapters();
     const weeksOf = async () => {
-      const contest = expectDefined(await adapters.contests.findById(fixture.contestId) ?? undefined);
+      const contest = expectDefined(await adapters.contests.findWithDrawById(fixture.contestId) ?? undefined);
       const weeks = await loadSurvivorWeeks({ sportEvents: adapters.sportEvents, matches: adapters.sportEventRoundMatches }, contest, new Date());
       return weeks.map((week) => [week.weekNumber, week.event.id]);
     };
@@ -355,14 +355,14 @@ describe('a contest\'s coverage once made (#2971)', () => {
   it('keeps the slots it covered when it was made: an event and slot added to its Season afterwards are not covered, and its first covered slot does not move', async () => {
     const fixture = await seedSeasonContest();
     const contests = integrationAdapters().contests;
-    const before = expectDefined(await contests.findById(fixture.contestId)).coveredSlots.map((slot) => slot.seasonSlotId);
+    const before = expectDefined(await contests.findWithCoverageById(fixture.contestId)).coveredSlots.map((slot) => slot.seasonSlotId);
 
     // A later load adds a slot to the same Season, earlier than every covered one.
     const added = await createSlottedEvent(getPrisma(), {
       sportLeagueId: fixture.sportLeagueId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, name: `Added later ${randomUUID().slice(0, 8)}`, status: 'SCHEDULED', slots: [{ startsAt: new Date(Date.now() + DAY) }],
     });
 
-    const after = expectDefined(await contests.findById(fixture.contestId)).coveredSlots;
+    const after = expectDefined(await contests.findWithCoverageById(fixture.contestId)).coveredSlots;
     expect(after.map((slot) => slot.seasonSlotId)).toEqual(before);
     expect(before).toHaveLength(2);
     expect(after.map((slot) => slot.sportEventId)).not.toContain(added.id);

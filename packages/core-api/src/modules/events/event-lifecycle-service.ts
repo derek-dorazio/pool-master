@@ -24,7 +24,7 @@ import type {
   SportEventRoundMatchRepository,
   SportEventRepository,
 } from '@poolmaster/shared/db';
-import type { AutoReleaseCheck, BackgroundJobOutcome, BackgroundJobRequest, Contest, SportEvent, SportEventRoundMatch } from '@poolmaster/shared/domain';
+import type { AutoReleaseCheck, BackgroundJobOutcome, BackgroundJobRequest, ContestWithDraw, ContestRow, SportEvent, SportEventRoundMatch } from '@poolmaster/shared/domain';
 import {
   BackgroundJobType,
   CONTEST_GOES_LIVE_FROM,
@@ -495,7 +495,7 @@ export class EventLifecycleService {
 
     // Each contest past its cutoff, by the moment it went live: one guarded write per moment
     // (#1199), since an NFL Sunday can start hundreds of contests on one event.
-    const dueByStart = new Map<number, Array<{ contest: Contest; cutoff: ContestCutoffKind }>>();
+    const dueByStart = new Map<number, Array<{ contest: ContestRow; cutoff: ContestCutoffKind }>>();
     for (const contest of candidates) {
       const cutoff = contestCutoff(contest.contestType === ContestType.SQUARES ? rulesByContest.get(contest.id) : undefined, contest);
       const window: EventTiming = cutoffTiming(
@@ -549,7 +549,7 @@ export class EventLifecycleService {
    */
   private async checkFieldContestsThatCannotOpen(
     sportEvent: SportEvent,
-    drafts: readonly Contest[],
+    drafts: readonly ContestWithDraw[],
     now: Date,
     knownGames: readonly SportEventRoundMatch[] | undefined,
   ): Promise<void> {

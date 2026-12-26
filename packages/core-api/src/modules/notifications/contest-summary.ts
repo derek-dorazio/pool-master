@@ -11,7 +11,7 @@ import type {
   SportLeagueRepository,
 } from '@poolmaster/shared/db';
 import {
-  type Contest,
+  type ContestWithDraw,
   type ContestRules,
   contestRoundCoverage,
   eventSportDefinition,
@@ -74,7 +74,7 @@ export function shareSummaryReads(
 }
 
 /** The contest's summary, or null when its configuration or events are gone. */
-export async function summarizeContest(deps: ContestSummaryDeps, contest: Contest): Promise<ContestSummary | null> {
+export async function summarizeContest(deps: ContestSummaryDeps, contest: ContestWithDraw): Promise<ContestSummary | null> {
   const [configuration, found] = await Promise.all([
     deps.configurations.findByContest(contest.id),
     deps.sportEvents.findByIds(contest.sportEventIds),
@@ -117,7 +117,7 @@ export async function summarizeContest(deps: ContestSummaryDeps, contest: Contes
  */
 async function contestClosesAt(
   deps: { matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'> },
-  contest: Contest,
+  contest: ContestWithDraw,
   rules: ContestRules,
   first: SportEvent,
 ): Promise<Date | null> {
@@ -125,13 +125,13 @@ async function contestClosesAt(
 }
 
 /** Whether the contest's picks close at one of its first event's games, so its close needs the event's games. */
-export function closesOnAGame(contest: Contest, rules: ContestRules): boolean {
+export function closesOnAGame(contest: ContestWithDraw, rules: ContestRules): boolean {
   return contestCutoff(rules, contest).kind === ContestCutoffKind.GAME_START;
 }
 
 /** `contestClosesAt` with the first event's games already read, for a sweep that reads every contest's at once. */
 export function contestClosesAtGiven(
-  contest: Contest,
+  contest: ContestWithDraw,
   rules: ContestRules,
   first: SportEvent,
   games: readonly SportEventRoundMatch[],

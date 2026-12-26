@@ -41,7 +41,7 @@ function batchedByEntriesAndEvents<Row>(
 
 /** `deps` with every per-contest leaderboard read batched across the contests read together. */
 export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestServiceDeps {
-  const contests = batchedByIds((ids) => deps.contests.findByIds(ids), (contest) => contest.id);
+  const contests = batchedByIds((ids) => deps.contests.findWithDrawByIds(ids), (contest) => contest.id);
   const configurations = batchedByIds((contestIds) => deps.configurations.findByContests(contestIds), (configuration) => configuration.contestId);
   const slotStandings = batchedByKey((contestIds) => deps.slotStandings.findByContests(contestIds), (standing) => standing.contestId);
   const entries = batchedByKey((contestIds) => deps.entries.findByContestsWithSquad(contestIds), (entry) => entry.contestId);
@@ -57,7 +57,7 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
   const fieldRows = batchedByIds((ids) => deps.fieldRows.findByIds(ids), (row) => row.id);
   return {
     ...deps,
-    contests: withReads(deps.contests, { findById: async (id) => (await contests.load([id])).at(0) ?? null }),
+    contests: withReads(deps.contests, { findWithDrawById: async (id) => (await contests.load([id])).at(0) ?? null }),
     configurations: withReads(deps.configurations, { findByContest: async (contestId) => (await configurations.load([contestId])).at(0) ?? null }),
     slotStandings: withReads(deps.slotStandings, { findByContest: (contestId) => slotStandings.load(contestId) }),
     entries: withReads(deps.entries, {

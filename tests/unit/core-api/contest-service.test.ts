@@ -463,7 +463,7 @@ describe('ContestService', () => {
     it('deletes a DRAFT contest', async () => {
       const contest = buildContest({ id: 'c-1', status: ContestStatus.DRAFT });
       const contestRepo = createMockContestRepo({
-        findById: jest.fn().mockResolvedValue(contest),
+        findWithSportById: jest.fn().mockResolvedValue(contest),
       });
       const service = buildService({
         contests: contestRepo,
@@ -477,7 +477,7 @@ describe('ContestService', () => {
     it('throws when contest is ACTIVE', async () => {
       const contest = buildContest({ id: 'c-1', status: ContestStatus.ACTIVE });
       const contestRepo = createMockContestRepo({
-        findById: jest.fn().mockResolvedValue(contest),
+        findWithSportById: jest.fn().mockResolvedValue(contest),
       });
       const service = buildService({
         contests: contestRepo,
@@ -497,7 +497,7 @@ describe('ContestService', () => {
     ] as const)('reads a draft contest as missing for anyone but its commissioners: %s finds it = %s', async (_who, role, found) => {
       const service = buildService({
         contests: createMockContestRepo({
-          findById: jest.fn().mockResolvedValue(buildContest({ id: 'draft', status: ContestStatus.DRAFT })),
+          findWithSportById: jest.fn().mockResolvedValue(buildContest({ id: 'draft', status: ContestStatus.DRAFT })),
         }),
         configurations: createMockContestConfigurationRepo(),
         memberships: createMockMembershipRepo({
@@ -846,7 +846,7 @@ describe('ContestService', () => {
     it('returns the contest', async () => {
       const contest = buildContest({ id: 'c-1' });
       const contestRepo = createMockContestRepo({
-        findById: jest.fn().mockResolvedValue(contest),
+        findWithSportById: jest.fn().mockResolvedValue(contest),
       });
       const service = buildService({
         contests: contestRepo,
@@ -873,7 +873,7 @@ describe('ContestService', () => {
       const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.OPEN });
       const membership = buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' });
       const contestRepo = createMockContestRepo({
-        findById: jest.fn().mockResolvedValue(contest),
+        findWithSportById: jest.fn().mockResolvedValue(contest),
       });
       const membershipRepo = createMockMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(membership),
@@ -923,7 +923,7 @@ describe('ContestService', () => {
       });
       const service = buildService({
         contests: createMockContestRepo({
-          findById: jest.fn().mockResolvedValue(contest),
+          findWithSportById: jest.fn().mockResolvedValue(contest),
         }),
         configurations: createMockContestConfigurationRepo(),
         memberships: createMockMembershipRepo({
@@ -967,7 +967,7 @@ describe('ContestService', () => {
       function serviceWithEntries(entries: ContestEntryRepository) {
         return buildService({
           contests: createMockContestRepo({
-            findById: jest.fn().mockResolvedValue(
+            findWithSportById: jest.fn().mockResolvedValue(
               buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.OPEN }),
             ),
           }),
@@ -1019,7 +1019,7 @@ describe('ContestService', () => {
       const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.OPEN });
       const membership = buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' });
       const contestRepo = createMockContestRepo({
-        findById: jest.fn().mockResolvedValue(contest),
+        findWithSportById: jest.fn().mockResolvedValue(contest),
       });
       const membershipRepo = createMockMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(membership),
@@ -1042,7 +1042,7 @@ describe('ContestService', () => {
       const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.OPEN });
       const membership = buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' });
       const contestRepo = createMockContestRepo({
-        findById: jest.fn().mockResolvedValue(contest),
+        findWithSportById: jest.fn().mockResolvedValue(contest),
       });
       const membershipRepo = createMockMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(membership),
@@ -1095,7 +1095,7 @@ describe('ContestService', () => {
       const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.OPEN });
       const membership = buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' });
       const contestRepo = createMockContestRepo({
-        findById: jest.fn().mockResolvedValue(contest),
+        findWithSportById: jest.fn().mockResolvedValue(contest),
       });
       const membershipRepo = createMockMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(membership),
@@ -1155,7 +1155,7 @@ describe('ContestService', () => {
       });
       const membership = buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' });
       const contestRepo = createMockContestRepo({
-        findById: jest.fn().mockResolvedValue(contest),
+        findWithSportById: jest.fn().mockResolvedValue(contest),
       });
       const membershipRepo = createMockMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(membership),
@@ -1200,7 +1200,7 @@ describe('ContestService', () => {
       const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.OPEN });
       const membership = buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' });
       const contestRepo = createMockContestRepo({
-        findById: jest.fn().mockResolvedValue(contest),
+        findWithSportById: jest.fn().mockResolvedValue(contest),
       });
       const membershipRepo = createMockMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(membership),
@@ -1267,7 +1267,7 @@ describe('ContestService', () => {
       const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.DRAFT });
       const membership = buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' });
       const contestRepo = createMockContestRepo({
-        findById: jest.fn().mockResolvedValue(contest),
+        findWithSportById: jest.fn().mockResolvedValue(contest),
       });
       const membershipRepo = createMockMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(membership),
@@ -1300,7 +1300,7 @@ describe('ContestService', () => {
     it('places every entry of a live board with no score yet level, sharing 1st as "T1" with the level score, the one place every screen reads (#1768, #2632)', async () => {
       const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', sportEventIds: ['event-1'], coveredSlots: [coveredSlotOfEvent('event-1', LOCKED_BEFORE_THE_TEST)], status: ContestStatus.ACTIVE });
       const service = buildService({
-        contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(contest) }),
+        contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(contest) }),
         configurations: createMockContestConfigurationRepo({
           findByContest: jest.fn().mockResolvedValue({ id: 'config-1', contestId: 'contest-1', rules: { countedScores: 2 }, scoring: TEST_SCORING }),
         }),
@@ -1333,7 +1333,7 @@ describe('ContestService', () => {
       const eliminated = { id: 'pick-9', entryId: 'entry-2', sportEventId: 'event-1', sportEventParticipantId: null, pickedAt, seasonTeam: { sportLeagueSeasonTeamId: 'season-team-9', participantId: 'team-9', participantName: 'Erie' } };
       const boardWith = async (picks: unknown[], event = STARTED_EVENT) => {
         const service = buildService({
-          contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(contest) }),
+          contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(contest) }),
           configurations: createMockContestConfigurationRepo({
             findByContest: jest.fn().mockResolvedValue({ id: 'config-1', contestId: 'contest-1', rules: { countedScores: 2 }, scoring: TEST_SCORING }),
           }),
@@ -1378,7 +1378,7 @@ describe('ContestService', () => {
         { ...DEFAULT_ENTRY_WITH_SQUAD, id: 'entry-2', entryNumber: 2, name: 'Second', squadId: 'squad-2', squadName: 'Two' },
       ]);
       const service = buildService({
-        contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(contest) }),
+        contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(contest) }),
         configurations: createMockContestConfigurationRepo({
           findByContest: jest.fn().mockResolvedValue({ id: 'config-1', contestId: 'contest-1', rules: { countedScores: 2 }, scoring: TEST_SCORING }),
         }),
@@ -1411,7 +1411,7 @@ describe('ContestService', () => {
         status: ContestStatus.ACTIVE,
       });
       const contestRepo = createMockContestRepo({
-        findById: jest.fn().mockResolvedValue(contest),
+        findWithSportById: jest.fn().mockResolvedValue(contest),
       });
       const membershipRepo = createMockMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(
@@ -1554,7 +1554,7 @@ describe('ContestService', () => {
         { participantId: 'participant-sep-wr', total: 18, gameCount: 1, asOf: new Date('2027-01-10T23:00:00.000Z'), stats: [{ weight: { stat: 'RECEPTIONS', points: 1, perUnits: 1 }, value: 6 }] },
       ]);
       const service = buildService({
-        contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(contest) }),
+        contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(contest) }),
         configurations: createMockContestConfigurationRepo({
           findByContest: jest.fn().mockResolvedValue({
             id: 'config-1', contestId: 'contest-1',
@@ -1599,7 +1599,7 @@ describe('ContestService', () => {
       const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.OPEN });
       const membership = buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' });
       const contestRepo = createMockContestRepo({
-        findById: jest.fn().mockResolvedValue(contest),
+        findWithSportById: jest.fn().mockResolvedValue(contest),
       });
       const membershipRepo = createMockMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(membership),
@@ -1675,7 +1675,7 @@ describe('ContestService', () => {
       const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.OPEN });
       const membership = buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' });
       const contestRepo = createMockContestRepo({
-        findById: jest.fn().mockResolvedValue(contest),
+        findWithSportById: jest.fn().mockResolvedValue(contest),
       });
       const membershipRepo = createMockMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(membership),
@@ -1739,7 +1739,7 @@ describe('ContestService', () => {
       const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.ACTIVE });
       const membership = buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' });
       const contestRepo = createMockContestRepo({
-        findById: jest.fn().mockResolvedValue(contest),
+        findWithSportById: jest.fn().mockResolvedValue(contest),
       });
       const membershipRepo = createMockMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(membership),
@@ -1775,7 +1775,7 @@ describe('ContestService', () => {
       const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.OPEN, coveredSlots: [coveredSlotOfEvent('event-1')] });
       const membership = buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' });
       const contestRepo = createMockContestRepo({
-        findById: jest.fn().mockResolvedValue(contest),
+        findWithSportById: jest.fn().mockResolvedValue(contest),
       });
       const membershipRepo = createMockMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(membership),
@@ -1838,7 +1838,7 @@ describe('ContestService', () => {
         }]),
       });
       const service = buildService({
-        contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(contest) }),
+        contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(contest) }),
         configurations: createMockContestConfigurationRepo({ findByContest: jest.fn().mockResolvedValue(configuration) }),
         memberships: createMockMembershipRepo({
           findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' })),
@@ -1870,7 +1870,7 @@ describe('ContestService', () => {
         send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail-1' })),
       };
       const service = buildService({
-        contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(contest) }),
+        contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(contest) }),
         leagues: fakeLeagueRepo({
           findById: jest.fn().mockResolvedValue({ id: 'league-1', name: 'Mathworks', leagueCode: 'MATHWORKS', plan: LeaguePlan.PLATINUM }),
         }),
@@ -1940,7 +1940,7 @@ describe('ContestService', () => {
         send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail-1' })),
       };
       const service = buildService({
-        contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(contest) }),
+        contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(contest) }),
         leagues: fakeLeagueRepo({
           findById: jest.fn().mockResolvedValue({ id: 'league-1', name: 'Mathworks', leagueCode: 'MATHWORKS', plan: LeaguePlan.PLATINUM }),
         }),
@@ -1989,7 +1989,7 @@ describe('ContestService', () => {
         send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail-1' })),
       };
       const service = buildService({
-        contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(contest) }),
+        contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(contest) }),
         leagues: fakeLeagueRepo({
           findById: jest.fn().mockResolvedValue({ id: 'league-1', name: 'Mathworks', leagueCode: 'MATHWORKS', plan: LeaguePlan.PLATINUM }),
         }),
@@ -2095,7 +2095,7 @@ describe('ContestService', () => {
         send: jest.fn().mockRejectedValue(new Error('SES rejected request')),
       };
       const service = buildService({
-        contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(contest) }),
+        contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(contest) }),
         configurations: createMockContestConfigurationRepo(),
         leagues: fakeLeagueRepo({
           findById: jest.fn().mockResolvedValue({ id: 'league-1', name: 'Mathworks', leagueCode: 'MATHWORKS', plan: LeaguePlan.PLATINUM }),
@@ -2136,7 +2136,7 @@ describe('ContestService', () => {
         send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'ses', messageId: 'mail-1' })),
       };
       const service = buildService({
-        contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(contest) }),
+        contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(contest) }),
         configurations: createMockContestConfigurationRepo({ findByContest: jest.fn().mockResolvedValue(GOLF_TIEBREAKER_CONFIGURATION) }),
         leagues: fakeLeagueRepo({
           findById: jest.fn().mockResolvedValue({ id: 'league-1', name: 'Mathworks', leagueCode: 'MATHWORKS', plan: LeaguePlan.PLATINUM }),
@@ -2169,7 +2169,7 @@ describe('ContestService', () => {
     function lineupService(contestType: ContestType, pickValuesForSportEvents: jest.Mock) {
       return buildService({
         contests: createMockContestRepo({
-          findById: jest.fn().mockResolvedValue(buildContest({ id: 'contest-1', leagueId: 'league-1', contestType, sportEventIds: ['event-1'], coveredSlotDefinitionIds: ['def-1'], status: ContestStatus.ACTIVE })),
+          findWithSportById: jest.fn().mockResolvedValue(buildContest({ id: 'contest-1', leagueId: 'league-1', contestType, sportEventIds: ['event-1'], coveredSlotDefinitionIds: ['def-1'], status: ContestStatus.ACTIVE })),
         }),
         configurations: createMockContestConfigurationRepo(),
         memberships: createMockMembershipRepo({ findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership()) }),
@@ -2244,7 +2244,7 @@ describe('ContestService', () => {
       entries?: ContestEntryRepository;
     }) {
       return buildService({
-        contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(openContest) }),
+        contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(openContest) }),
         memberships: createMockMembershipRepo({
           findByLeagueAndUser: jest.fn().mockResolvedValue(options.league),
         }),
@@ -2268,7 +2268,7 @@ describe('ContestService', () => {
         .mockResolvedValue(inactiveLeague);
       const entries = createMockEntryRepo({ findByContestAndSquad: jest.fn().mockResolvedValue([UNSUBMITTED_ENTRY]) });
       const service = buildService({
-        contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(openContest) }),
+        contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(openContest) }),
         memberships: createMockMembershipRepo({ findByLeagueAndUser: findLeagueMembership }),
         squadMemberships: createMockSquadMembershipRepo({ findByLeagueAndUser: jest.fn().mockResolvedValue(inactiveSquad) }),
         entries,
@@ -2332,7 +2332,7 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
     findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' })),
   });
   const contestRepoFor = (overrides: Parameters<typeof buildContest>[0] = {}) => createMockContestRepo({
-    findById: jest.fn().mockResolvedValue(buildContest({
+    findWithSportById: jest.fn().mockResolvedValue(buildContest({
       id: 'contest-1',
       leagueId: 'league-1',
       sportEventIds: ['event-1'],
@@ -2360,15 +2360,15 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
   });
 
   it('answers a leaderboard for a contest that does not exist with ContestNotFoundError', async () => {
-    const service = buildService({ contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(null) }), memberships: member() });
+    const service = buildService({ contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(null) }), memberships: member() });
 
     await expect(service.getLeaderboard('contest-1', 'user-1')).rejects.toThrow(ContestNotFoundError);
   });
 
   it('answers ContestNotFoundError when the contest is deleted between reading its row and reading it whole to build the board', async () => {
     const contests = contestRepoFor();
-    contests.findHeadById = jest.fn().mockResolvedValue({ id: 'contest-1', leagueId: 'league-1', updatedAt: new Date() });
-    contests.findById = jest.fn().mockResolvedValue(null);
+    contests.findRowById = jest.fn().mockResolvedValue({ id: 'contest-1', leagueId: 'league-1', updatedAt: new Date() });
+    contests.findWithDrawById = jest.fn().mockResolvedValue(null);
     const service = buildService({ contests, memberships: member() });
 
     await expect(service.getLeaderboard('contest-1', 'user-1')).rejects.toThrow(ContestNotFoundError);
@@ -2655,7 +2655,7 @@ describe('ContestService entry reads after a write, and readers with no team', (
     });
     const service = buildService({
       // Its event has not been read as started, so its entries can still be renamed.
-      contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.OPEN })) }),
+      contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.OPEN })) }),
       memberships: memberOf(),
       squadMemberships: createMockSquadMembershipRepo({ findByLeagueAndUser: jest.fn().mockResolvedValue(ACTIVE_SQUAD_MEMBERSHIP) }),
       entries: entryRepo,
@@ -2668,7 +2668,7 @@ describe('ContestService entry reads after a write, and readers with no team', (
 
   it('shows a league member with no team an entry of a live contest, picks revealed', async () => {
     const service = buildService({
-      contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue({ ...OPEN_CONTEST, status: ContestStatus.ACTIVE }) }),
+      contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue({ ...OPEN_CONTEST, status: ContestStatus.ACTIVE }) }),
       memberships: memberOf(),
       squadMemberships: createMockSquadMembershipRepo({ findByLeagueAndUser: jest.fn().mockResolvedValue(null) }),
     });
@@ -2820,7 +2820,7 @@ describe('ContestService boards read for emails and my entries', () => {
     it('gives no place in a live contest whose picks are not revealed yet', async () => {
       const notStarted = { ...STARTED_EVENT, status: SportEventStatus.SCHEDULED, startDate: new Date('2099-06-01T12:00:00.000Z') } as SportEvent;
       const service = myEntriesService({
-        contests: createMockContestRepo({ findByLeague: jest.fn().mockResolvedValue([activeContest()]), findById: jest.fn().mockResolvedValue(activeContest()) }),
+        contests: createMockContestRepo({ findByLeague: jest.fn().mockResolvedValue([activeContest()]), findWithSportById: jest.fn().mockResolvedValue(activeContest()) }),
         sportEvents: fakeSportEventRepo({ findByIds: jest.fn().mockResolvedValue([notStarted]) }),
       });
 
@@ -2837,7 +2837,7 @@ describe('ContestService boards read for emails and my entries', () => {
       const logger = fakeLogger();
       const live = activeContest({ coveredSlots: [coveredSlotOfEvent('event-1', LOCKED_BEFORE_THE_TEST)] });
       const service = myEntriesService({
-        contests: createMockContestRepo({ findByLeague: jest.fn().mockResolvedValue([live]), findById: jest.fn().mockResolvedValue(live) }),
+        contests: createMockContestRepo({ findByLeague: jest.fn().mockResolvedValue([live]), findWithSportById: jest.fn().mockResolvedValue(live) }),
         sportEvents: fakeSportEventRepo({ findByIds: jest.fn().mockResolvedValue([STARTED_EVENT]) }),
         configurations: createMockContestConfigurationRepo({
           findByContest: jest.fn().mockResolvedValue(UNRANKABLE_CONFIGURATION),
@@ -2855,7 +2855,7 @@ describe('ContestService boards read for emails and my entries', () => {
 
     it('fails the read when a live contest\'s board fails for a reason that is not the contest\'s', async () => {
       const service = myEntriesService({
-        contests: createMockContestRepo({ findByLeague: jest.fn().mockResolvedValue([activeContest()]), findById: jest.fn().mockResolvedValue(activeContest()) }),
+        contests: createMockContestRepo({ findByLeague: jest.fn().mockResolvedValue([activeContest()]), findWithSportById: jest.fn().mockResolvedValue(activeContest()) }),
         sportEvents: fakeSportEventRepo({ findByIds: jest.fn().mockRejectedValue(new Error('connection reset')) }),
       });
 
@@ -2866,7 +2866,7 @@ describe('ContestService boards read for emails and my entries', () => {
   it('lists an entry\'s slot rows in its contest\'s covered-slot order, with a slot the contest no longer covers last', async () => {
     const coveredSlots = ['1', '2'].map((number) => buildCoveredSlot({ seasonSlotId: `season-slot-${number}`, sportEventId: `event-${number}` }));
     const service = buildService({
-      contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(activeContest({ contestType: ContestType.PICK_EM, sportEventIds: ['event-1', 'event-2'], coveredSlots })) }),
+      contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(activeContest({ contestType: ContestType.PICK_EM, sportEventIds: ['event-1', 'event-2'], coveredSlots })) }),
       memberships: createMockMembershipRepo({ findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership({ leagueId: 'league-1', userId: 'user-1' })) }),
       entries: createMockEntryRepo({
         findByIdWithSquad: jest.fn().mockResolvedValue({
@@ -3158,7 +3158,7 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
       legacyMatch({ id: 'game-1', sportEventId: STARTED_EVENT.id, roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.SCHEDULED, scheduledDate: KICKOFF }),
     ]);
     const listAt = (now: Date) => buildService({
-      contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(live) }),
+      contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(live) }),
       configurations: createMockContestConfigurationRepo({ findByContest }),
       matches: { findBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents },
       memberships: createMockMembershipRepo({

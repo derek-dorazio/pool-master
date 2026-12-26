@@ -5,7 +5,7 @@
  */
 
 import type {
-  Contest,
+  ContestWithDraw,
   RosterContestType,
   ContestConfiguration,
   ContestTiebreaker,
@@ -60,7 +60,7 @@ export interface ParticipantValuation {
  * it (plans/124 §4.6b).
  */
 export interface SelectionContext {
-  contest: Contest;
+  contest: ContestWithDraw;
   /** The contest's type: the room serves roster contests only (#716). */
   contestType: RosterContestType;
   /** Which table holds its entries' picks (`rosterPickPoolOf`, #3075): read once, with the contest. */
@@ -155,7 +155,7 @@ export interface SelectionGroup {
  * submission response and the state response have always been the same shape.
  */
 export interface SelectionView {
-  contest: Contest;
+  contest: ContestWithDraw;
   /** The contest's type: the room serves roster contests only (#716). */
   contestType: RosterContestType;
   /** The event the room shows (#713). */

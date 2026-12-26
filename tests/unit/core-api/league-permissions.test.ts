@@ -266,8 +266,8 @@ describe('contest-scoped league permissions (#193)', () => {
     } = {},
   ) {
     const findByLeagueAndUser = jest.fn().mockResolvedValue(options.membership ?? null);
-    const findById = jest.fn().mockResolvedValue(options.contestFound === false ? null : contest);
-    const hook = gate(fakeContestRepo({ findById }), fakeLeagueMembershipRepo({ findByLeagueAndUser }));
+    const findRowById = jest.fn().mockResolvedValue(options.contestFound === false ? null : contest);
+    const hook = gate(fakeContestRepo({ findRowById }), fakeLeagueMembershipRepo({ findByLeagueAndUser }));
     const reply = createReply();
     const authUser = options.authUser === undefined
       ? { userId: 'user-1', isRootAdmin: false }
@@ -286,7 +286,7 @@ describe('contest-scoped league permissions (#193)', () => {
       }),
       reply,
     );
-    return { reply, findById, findByLeagueAndUser };
+    return { reply, findRowById, findByLeagueAndUser };
   }
 
   // The member gate takes the league resolver; for these cases it resolves through the contest.
@@ -295,12 +295,12 @@ describe('contest-scoped league permissions (#193)', () => {
 
   describe('the LEAGUE_MEMBER role with the contest\'s league', () => {
     it('admits an active member who is not a commissioner, reading membership in the contest\'s league', async () => {
-      const { reply, findById, findByLeagueAndUser } = await runContestGate(memberOfContestLeague, {
+      const { reply, findRowById, findByLeagueAndUser } = await runContestGate(memberOfContestLeague, {
         membership: buildMembership({ role: LeagueRole.MEMBER }),
       });
       expect(reply.statusCode).toBe(200);
       expect(payloadOf(reply)).toBeUndefined();
-      expect(findById).toHaveBeenCalledWith('contest-1');
+      expect(findRowById).toHaveBeenCalledWith('contest-1');
       expect(findByLeagueAndUser).toHaveBeenCalledWith('league-1', 'user-1');
     });
 
@@ -340,10 +340,10 @@ describe('contest-scoped league permissions (#193)', () => {
     });
 
     it('rejects a request without a session with 401', async () => {
-      const { reply, findById } = await runContestGate(memberOfContestLeague, { authUser: null });
+      const { reply, findRowById } = await runContestGate(memberOfContestLeague, { authUser: null });
       expect(reply.statusCode).toBe(401);
       expectReplyError(reply, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
-      expect(findById).not.toHaveBeenCalled();
+      expect(findRowById).not.toHaveBeenCalled();
     });
 
     it('fails as a fault (a 500), reading no contest, when declared on a route with no contest id', async () => {

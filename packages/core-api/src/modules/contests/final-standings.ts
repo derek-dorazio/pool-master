@@ -1,5 +1,5 @@
 import type { ContestEntryRepository, ContestEntryStandingRepository } from '@poolmaster/shared/db';
-import { isRosterContestType, type Contest, type ParticipantScoringDefinitionId } from '@poolmaster/shared/domain';
+import { isRosterContestType, type ContestWithCoverage, type ParticipantScoringDefinitionId } from '@poolmaster/shared/domain';
 import { loadContestScoringConfiguration, type ContestLeaderboardReadDeps } from './contest-leaderboard-reads';
 import { resolveContestScoringDefinition } from './contest-leaderboard-calculator';
 
@@ -23,7 +23,7 @@ export type FinalStandingsReadDeps = Pick<ContestLeaderboardReadDeps, 'configura
  * format writes its totals; every other format's totals are counts (points, weeks survived,
  * quarters won).
  */
-export async function readFinalStandings(deps: FinalStandingsReadDeps, contest: Contest): Promise<ContestFinalStandings> {
+export async function readFinalStandings(deps: FinalStandingsReadDeps, contest: ContestWithCoverage): Promise<ContestFinalStandings> {
   const [standings, entries] = await Promise.all([
     deps.standings.findByContest(contest.id),
     deps.entries.findByContestWithSquad(contest.id),

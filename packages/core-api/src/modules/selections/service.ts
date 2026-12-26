@@ -836,7 +836,7 @@ export class SelectionService {
     requestedSportEventId?: string,
     options?: { fallBackToCurrent?: boolean; entrySlotId?: string; onEntrySlotEvent?: boolean },
   ): Promise<SelectionContext> {
-    const contest = await this.deps.contests.findById(contestId);
+    const contest = await this.deps.contests.findWithDrawById(contestId);
     if (!contest) throw selectionErrors.contestNotFound(contestId);
     const { contestType } = contest;
     if (contestType === ContestType.SQUARES) {

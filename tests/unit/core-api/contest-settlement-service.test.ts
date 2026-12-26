@@ -206,7 +206,7 @@ function world({
       findByIds: mockFn<SportEventRepository['findByIds']>(async (ids) => ids.flatMap((id) => events.get(id) ?? [])),
     }),
     contests: fakeContestRepo({
-      findById: mockFn<ContestRepository['findById']>(async (id) => contests.get(id) ?? null),
+      findWithSportById: mockFn<ContestRepository['findWithSportById']>(async (id) => contests.get(id) ?? null),
       findIdsCoveringSeasonSlot: coveringReads,
       findBySportEvent: mockFn<ContestRepository['findBySportEvent']>(async (sportEventId, statuses) =>
         [...contests.values()].filter((contest) => contest.sportEventIds.includes(sportEventId) && statuses.includes(contest.status))),

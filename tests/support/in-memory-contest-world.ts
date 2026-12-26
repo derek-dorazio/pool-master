@@ -71,8 +71,8 @@ import {
   fakeLeagueRepo,
   fakeSportEventRepo,
   fakeUserRepo,
-  runningShapeOf,
-  withCoverageOf,
+  
+  rowOf, withCoverageOf, withDrawOf,
 } from './repo-fakes';
 import { CORRECT_PICK_SCORING, DOUBLING_KNOCKOUT_SCORING, PICK_EM_SCORING, SQUARES_SCORING, TEST_SCORING } from './scoring-fixtures';
 import type { PlanConfig } from '@poolmaster/shared/dto';
@@ -301,6 +301,10 @@ export class InMemoryContestWorld {
       championshipYear: 2026,
       status: ContestStatus.OPEN,
       contestType: ContestType.TIERED,
+      sport: Sport.GOLF,
+      sportUrlSegment: sportRowKeys(Sport.GOLF).urlSegment,
+      drawnAt: undefined,
+      squaresGame: undefined,
       createdAt: T0,
       updatedAt: T0,
       ...overrides,
@@ -495,14 +499,17 @@ export class InMemoryContestWorld {
   }
   contestRepo(): ContestRepository {
     return {
-      findById: async (id) => this.contests.get(id) ?? null,
+      findRowById: async (id) => rowOf(this.contests.get(id) ?? null),
       // The world's contests are made from no template it keeps, so none covers a whole Season.
       findWithCoverageById: async (id) => withCoverageOf(this.contests.get(id) ?? null),
-      findHeadById: async (id) => {
+      findWithDrawById: async (id) => withDrawOf(this.contests.get(id) ?? null),
+      findWithSportById: async (id) => {
         const contest = this.contests.get(id);
-        return contest ? { id: contest.id, leagueId: contest.leagueId, updatedAt: contest.updatedAt } : null;
+        const withDraw = withDrawOf(contest ?? null);
+        return contest === undefined || withDraw === null ? null : { ...withDraw, sport: contest.sport, sportUrlSegment: contest.sportUrlSegment };
       },
-      findByIds: async (ids) => ids.flatMap((id) => this.contests.get(id) ?? []),
+      findRowsByIds: async (ids) => ids.flatMap((id) => rowOf(this.contests.get(id) ?? null) ?? []),
+      findWithDrawByIds: async (ids) => ids.flatMap((id) => withDrawOf(this.contests.get(id) ?? null) ?? []),
       // The world tracks no results versions (its tests keep matches and scores in fixtures of
       // their own), so each key read reports results newer than the last: with no late board sent
       // (`leaderboardCacheMaxStaleMs` 0 below), every read computes its board, as the world's tests
@@ -536,16 +543,11 @@ export class InMemoryContestWorld {
         [...this.contests.values()].filter((contest) => contest.leagueId === leagueId
           && contest.status !== ContestStatus.COMPLETED
           && !(contest.status === ContestStatus.DRAFT && this.canNeverOpen(contest, now))).sort(newestFirst),
-      findCurrentWithPresetByLeague: async (leagueId, now) =>
-        [...this.contests.values()].filter((contest) => contest.leagueId === leagueId
-          && contest.status !== ContestStatus.COMPLETED
-          && !(contest.status === ContestStatus.DRAFT && this.canNeverOpen(contest, now))).sort(newestFirst)
-          .map((contest) => ({ ...contest, templateId: this.presetOf(contest.id) })),
       findRunningShapesByLeague: async (leagueId, now) =>
         [...this.contests.values()].filter((contest) => contest.leagueId === leagueId
           && contest.status !== ContestStatus.COMPLETED
           && !(contest.status === ContestStatus.DRAFT && this.canNeverOpen(contest, now))).sort(newestFirst)
-          .map((contest) => runningShapeOf({ ...contest, templateId: this.presetOf(contest.id) })),
+          .map(({ id, contestType, coveredSeasonSlotIds, squaresGame }) => ({ id, contestType, coveredSeasonSlotIds, squaresGame, templateId: this.presetOf(id) })),
       findFinishedByLeague: unexercised('ContestRepository.findFinishedByLeague'),
       findFinishedYearsByLeague: unexercised('ContestRepository.findFinishedYearsByLeague'),
       findOpenByLeague: unexercised('ContestRepository.findOpenByLeague'),
@@ -554,10 +556,14 @@ export class InMemoryContestWorld {
       findBySportEvent: async (sportEventId, statuses) =>
         [...this.contests.values()].filter((contest) =>
           contest.sportEventIds.includes(sportEventId) && statuses.includes(contest.status)).sort(oldestFirst),
+      findLiveIdsOnEvent: async (sportEventId, contestTypes) =>
+        [...this.contests.values()].filter((contest) => contest.sportEventIds.includes(sportEventId)
+          && contest.status === ContestStatus.ACTIVE && contestTypes.includes(contest.contestType)).sort(oldestFirst).map((contest) => contest.id),
       findSquaresOnGames: async (gameIds, statuses) =>
         [...this.contests.values()].filter((contest) =>
           contest.squaresGame !== undefined && gameIds.includes(contest.squaresGame.sportEventRoundMatchGameId)
-          && statuses.includes(contest.status)).sort(oldestFirst),
+          && statuses.includes(contest.status)).sort(oldestFirst)
+          .flatMap(({ id, squaresGame }) => (squaresGame === undefined ? [] : [{ id, sportEventRoundMatchGameId: squaresGame.sportEventRoundMatchGameId }])),
       countCancellationReach: unexercised('ContestRepository.countCancellationReach'),
       findIdsCoveringSeasonSlot: unexercised('ContestRepository.findIdsCoveringSeasonSlot'),
       countCoveringSeasonSlot: unexercised('ContestRepository.countCoveringSeasonSlot'),

@@ -141,7 +141,7 @@ async function enteredContest(contestType: typeof ContestType.PICK_EM | typeof C
         : { contestType, lives: 1, reuseTeamsOnceAllUsed: true }),
     },
   });
-  const stored = expectDefined(await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findById(contest.id));
+  const stored = expectDefined(await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findWithDrawById(contest.id));
   const slotOf = (week: Week) => expectDefined(entrySlotOfEventInFixture(stored, week.event.id));
   const entry = await prisma.contestEntry.create({
     data: {

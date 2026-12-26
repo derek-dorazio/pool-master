@@ -28,7 +28,6 @@ import {
   type BackgroundJobRequest,
   type FactSource,
   type FeedFactSource,
-  type Contest,
   type GamePeriodScore,
   type SportEventParticipant,
   type SportEventRoundMatch,
@@ -125,7 +124,7 @@ function setup() {
   const writePlace = jest.fn(async (_sportEventId: string, _rowId: string, _place: FieldRowPlace | null, _source: unknown, _when: Date) => undefined);
   // The decided match's slot is COMPLETED, and a COMPLETED squares contest was played on its Game 1.
   const slotsOf = jest.fn(async (_ids: readonly string[]) => [{ ...SETTLED_SLOT, seasonSlotId: match.slot.seasonSlotId }]);
-  const squaresOn = jest.fn(async (gameIds: readonly string[]) => gameIds.includes(gameOneId) ? [{ squaresGame: { sportEventRoundMatchGameId: gameOneId } } as Contest] : []);
+  const squaresOn = jest.fn(async (gameIds: readonly string[]) => gameIds.includes(gameOneId) ? [{ id: 'contest-1', sportEventRoundMatchGameId: gameOneId }] : []);
   const fieldRows: SportEventParticipant[] = [FIELD_ROW];
   const findByIds = jest.fn(async (ids: readonly string[]) => fieldRows.filter((row) => ids.includes(row.id)));
   const writeNumberValue = jest.fn(async () => undefined);

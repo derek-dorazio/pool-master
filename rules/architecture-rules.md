@@ -986,7 +986,7 @@ picked the read that was nearest, nothing on the read said what it was for, and 
      season or a whole event, then picks out one row or filters the list in code. It has to
      call one that asks the database for exactly those rows. Example: `ContestRepository.findByLeague`
      for every contest of a league, then `.find(...)` for the one to show, where
-     `ContestRepository.findById` asks for that one; or
+     `ContestRepository.findWithDrawById` asks for that one; or
      `SportLeagueSeasonRepository.findForSync` for all of a league's Seasons, then `.find((season) => season.id === id)`. Regrouping the answer of a read that
      was asked by exactly the ids needed (one batched read for several events, grouped back per
      event) is not this.

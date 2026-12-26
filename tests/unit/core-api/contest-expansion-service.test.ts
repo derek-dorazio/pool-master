@@ -18,7 +18,7 @@ function setup(options: { status?: ContestStatus; entriesOpen?: boolean; config?
   const writes: ContestExpansionWrite[] = [];
   const told: ContestExpansionNotice[] = [];
   const service = new ContestExpansionService({
-    contests: { findById: async (id) => (id === contest.id ? contest : null) },
+    contests: { findWithDrawById: async (id) => (id === contest.id ? contest : null) },
     leagues: { findById: async (id) => (id === league.id ? league : null) },
     expansions: {
       findState: async () => ({ expandedTo, entryCount: 20, paidCents: 0 }),

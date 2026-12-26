@@ -28,7 +28,9 @@ import {
   contestEntrySlotTiebreaker,
   hasSubmittedAnySlot,
   type BackgroundJobRequest,
-  type Contest,
+  type ContestRow,
+  type ContestWithCoverage,
+  type ContestWithDraw,
   type League,
   type SportEvent,
   type User,
@@ -73,7 +75,7 @@ import { errorMessage } from '../../core/error-message';
 export interface ContestNoticeDeps extends ContestSummaryDeps, LeagueMemberDeps {
   /** A contest's rules, and several contests' in one read: a moved lock reads those of every contest on the event (#3440). */
   configurations: Pick<ContestConfigurationRepository, 'findByContest' | 'findByContests'>;
-  contests: Pick<ContestRepository, 'findById' | 'findBySportEvent'>;
+  contests: Pick<ContestRepository, 'findWithDrawById' | 'findBySportEvent'>;
   leagues: Pick<LeagueRepository, 'findById'>;
   entries: Pick<ContestEntryRepository, 'findByContest'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
@@ -181,7 +183,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
 
   /** D1: tells every active member the contest is open, with its rules and when picks close. */
   async contestOpened(contestId: string): Promise<void> {
-    const contest = await this.deps.contests.findById(contestId);
+    const contest = await this.deps.contests.findWithDrawById(contestId);
     if (!contest) return;
     const [league, summary] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
@@ -216,7 +218,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
    * event, the rules and how many entries are in. No entry list: the leaderboard has it. A
    * failure to queue throws, for its job to retry. Answers how many it queued (#1861).
    */
-  async contestStarted(contest: Contest, sportEvent: SportEvent): Promise<number> {
+  async contestStarted(contest: ContestWithDraw, sportEvent: SportEvent): Promise<number> {
     const shared = shareSummaryReads(this.deps, [sportEvent]);
     const [league, summary, entries] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
@@ -262,7 +264,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
    * commissioners and the members with an entry, when the contest ended with no scores. A
    * failure to queue throws, for its job to retry. Answers how many it queued (#1861).
    */
-  async contestSettled(contest: Contest, final: ContestFinalStandings): Promise<number> {
+  async contestSettled(contest: ContestWithCoverage, final: ContestFinalStandings): Promise<number> {
     const [league, members] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
       activeLeagueMembersWithRoles(this.deps, contest.leagueId),
@@ -382,7 +384,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
   }
 
   /** The one rule of who the lock-moved email tells: each pick window, of each open or live contest on the event, whose close the moved locks change. */
-  private async lockMovedWindows(moved: ContestLocksMoved): Promise<Array<{ contest: Contest; window: LockMovedWindow }>> {
+  private async lockMovedWindows(moved: ContestLocksMoved): Promise<Array<{ contest: ContestRow; window: LockMovedWindow }>> {
     const [contests, sportEvents] = await Promise.all([
       this.deps.contests.findBySportEvent(moved.sportEventId, TOLD_OF_EVENT_CHANGES),
       this.deps.sportEvents.findByIds([moved.sportEventId]),
@@ -393,7 +395,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
     const rulesOf = new Map((await this.deps.configurations.findByContests(contests.map((contest) => contest.id))).map((configuration) => [configuration.contestId, configuration.rules] as const));
     const now = this.deps.now();
     const slotLocks = new Map(moved.slotLocks.map((lock) => [lock.seasonSlotId, lock]));
-    const atLocks = (contest: Contest, which: 'previousLocksAt' | 'locksAt') => contestPickWindows(
+    const atLocks = (contest: ContestWithDraw, which: 'previousLocksAt' | 'locksAt') => contestPickWindows(
       {
         ...contest,
         coveredSlots: contest.coveredSlots.map((slot) => {
@@ -434,7 +436,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
    * queue throws, for its job to retry; the outbox key is the contest, the change and the person,
    * so a retry queues only what the failed try did not. Answers how many it queued (#1861).
    */
-  async contestEventChanged(contest: Contest, sportEvent: SportEvent, change: ToldSportEventChange): Promise<number> {
+  async contestEventChanged(contest: ContestWithCoverage, sportEvent: SportEvent, change: ToldSportEventChange): Promise<number> {
     const [league, sportLeague, members, told] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
       this.deps.sportLeagues.findById(sportEvent.sportLeagueId),
@@ -465,7 +467,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
    * Null when the contest no longer covers the slot the change names.
    */
   private async toldOfChange(
-    contest: Contest,
+    contest: ContestWithCoverage,
     sportEvent: SportEvent,
     change: ToldSportEventChange,
   ): Promise<{ change: ContestEventChange; recipient: (userId: string, role: LeagueRole) => boolean } | null> {
@@ -511,7 +513,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
    * (#3060, `about`): a feed correcting a slot again and again re-settles it each time, and tells
    * them once that day. A failure to queue throws, for its job to retry. Answers how many it queued.
    */
-  async contestResultsCorrected(contest: Contest, slot: { seasonSlotId: string; name: string }, now: Date): Promise<number> {
+  async contestResultsCorrected(contest: ContestRow, slot: { seasonSlotId: string; name: string }, now: Date): Promise<number> {
     const [league, members] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
       activeLeagueMembersWithRoles(this.deps, contest.leagueId),
@@ -531,7 +533,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
   }
 
   /** The contests with an event besides `sportEventId` that isn't cancelled, so they go on. */
-  private async stillToPlay(contests: Contest[], sportEventId: string): Promise<Contest[]> {
+  private async stillToPlay(contests: ContestWithCoverage[], sportEventId: string): Promise<ContestRow[]> {
     const others = [...new Set(contests.flatMap((contest) => contest.sportEventIds))].filter((id) => id !== sportEventId);
     const playable = new Set((await this.deps.sportEvents.findByIds(others))
       .filter((other) => other.status !== SportEventStatus.CANCELLED)
@@ -540,7 +542,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
   }
 
   /** The people owning an entry submitted for any of the contest's events, as E1 counts entrants. */
-  private async entrantsOf(contest: Contest): Promise<Set<string>> {
+  private async entrantsOf(contest: ContestRow): Promise<Set<string>> {
     const submitted = (await this.deps.entries.findByContest(contest.id)).filter(hasSubmittedAnySlot);
     const owners = await this.deps.squadMemberships.findBySquads([...new Set(submitted.map((entry) => entry.squadId))]);
     return new Set(owners.map((owner) => owner.userId));
@@ -567,7 +569,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
    */
   private async sendEach<Key extends SystemEmailTemplateKey>(
     templateKey: Key,
-    contest: Contest,
+    contest: ContestRow,
     league: League,
     recipients: User[],
     inputFor: (user: User) => EmailSendInput<Key>,
@@ -582,7 +584,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
     }
   }
 
-  private skipped(action: string, contest: Contest, message: string): void {
+  private skipped(action: string, contest: ContestRow, message: string): void {
     this.deps.logger?.warn({ action, data: { contestId: contest.id, leagueId: contest.leagueId } }, message);
   }
 }

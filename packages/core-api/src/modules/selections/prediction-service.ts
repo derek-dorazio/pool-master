@@ -49,6 +49,8 @@ import { LeagueStatus,
   isPredictionContestType,
   type BracketContestRules,
   type Contest,
+  type ContestWithCoverage,
+  type ContestWithDraw,
   type ContestConfiguration,
   type ContestEntry,
   type ContestEntryRoundMatchPrediction,
@@ -125,7 +127,7 @@ import { DomainEventType, type DomainEvents } from '../domain-events';
 import { isLeagueReadOnly } from '../leagues/league-read-only';
 
 export interface PredictionServiceDeps {
-  contests: Pick<ContestRepository, 'findById'>;
+  contests: Pick<ContestRepository, 'findWithCoverageById' | 'findWithDrawById'>;
   configurations: Pick<ContestConfigurationRepository, 'findByContest'>;
   entries: Pick<ContestEntryRepository, 'findByIdWithSquad'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
@@ -493,7 +495,7 @@ interface WeekSetup {
 }
 
 interface WeekContext extends WeekSetup {
-  contest: Contest;
+  contest: ContestWithDraw;
   /** The covered slot whose entry row holds the week's status and tiebreaker (#2016). */
   entrySlotId: string;
   configuration: ContestConfiguration | null;
@@ -803,7 +805,7 @@ export class PredictionService {
    */
   private async reopenVoidedWeek(contestEntryId: string, seasonSlotId: string): Promise<boolean> {
     const entry = await this.deps.entries.findByIdWithSquad(contestEntryId);
-    const contest = entry === null ? null : await this.deps.contests.findById(entry.contestId);
+    const contest = entry === null ? null : await this.deps.contests.findWithCoverageById(entry.contestId);
     const covered = contest?.coveredSlots.find((slot) => slot.seasonSlotId === seasonSlotId);
     const contestSeasonSlotId = contest === null || covered === undefined ? null : entrySlotOfCoveredSlot(contest, covered.contestSeasonSlotId);
     if (contest === null || contestSeasonSlotId === null) return false;
@@ -1078,7 +1080,7 @@ export class PredictionService {
 
   private async loadWeek(input: GamePicksInput): Promise<WeekContext> {
     const { contestId, entryId, contestSeasonSlotId, actorUserId } = input;
-    const contest = await this.deps.contests.findById(contestId);
+    const contest = await this.deps.contests.findWithDrawById(contestId);
     if (!contest) throw selectionErrors.contestNotFound(contestId);
     const { contestType } = contest;
     if (contestType === ContestType.SQUARES) {
@@ -1186,7 +1188,7 @@ export class PredictionService {
       againstTheSpread: pickBasis === GamePickBasis.AGAINST_THE_SPREAD,
       sportEvent,
       // The week's own covered slots close it (#2016, 18.A0): a later week of an event under way is still open.
-      window: cutoffTiming(contestCutoff(rules, { coveredSlots }), sportEvent, matches),
+      window: cutoffTiming(contestCutoff(rules, { squaresGame: undefined, coveredSlots }), sportEvent, matches),
       openingRound: openingRoundNumber(matches),
       field,
       seedOf: knockoutSeeds(field),
@@ -1214,7 +1216,7 @@ export class PredictionService {
    * (#1201).
    */
   private async loadSeason(
-    contest: Contest,
+    contest: ContestWithCoverage,
     entry: ContestEntry,
     contestSeasonSlotId: string,
     week: { sportEvent: SportEvent; matches: readonly SportEventRoundMatch[] },

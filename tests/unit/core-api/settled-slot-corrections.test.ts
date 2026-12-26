@@ -7,7 +7,6 @@
 import { expect } from '@jest/globals';
 import { MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus } from '@poolmaster/shared/domain';
 import type { SlotStatusState } from '@poolmaster/shared/db';
-import type { Contest } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
 import { fakeLogger } from '../../support/fake-logger';
 import { SettledSlotCorrections, settledSlotsOf } from '../../../packages/core-api/src/modules/scoring-families/settled-slot-corrections';
@@ -25,7 +24,7 @@ function setup(slots: SlotStatusState[], settledSquaresGameIds: readonly string[
     contests: {
       findSquaresOnGames: (gameIds, statuses) => {
         reads.push(`squares:${gameIds.join(',')}:${statuses.join(',')}`);
-        return Promise.resolve(gameIds.filter((id) => settledSquaresGameIds.includes(id)).map((id) => ({ id: `contest-on-${id}`, squaresGame: { sportEventRoundMatchGameId: id } }) as Contest));
+        return Promise.resolve(gameIds.filter((id) => settledSquaresGameIds.includes(id)).map((id) => ({ id: `contest-on-${id}`, sportEventRoundMatchGameId: id })));
       },
     },
     slots: { findBySportEvents: (sportEventIds) => { reads.push(...sportEventIds); return Promise.resolve(slots); } },
@@ -103,21 +102,6 @@ describe('SettledSlotCorrections', () => {
     expect(raised).toEqual([]);
   });
 
-  it('raises nothing, and reads no slot, when the COMPLETED contest found on a changed Game names no squares Game of its own', async () => {
-    const reads: string[] = [];
-    const raised: ProviderSyncFindingRaise[] = [];
-    const step = new SettledSlotCorrections({
-      contests: { findSquaresOnGames: () => Promise.resolve([{ id: 'contest-without-game' } as Contest]) },
-      slots: { findBySportEvents: (sportEventIds) => { reads.push(...sportEventIds); return Promise.resolve([slot('finals', SeasonSlotStatus.IN_PROGRESS)]); } },
-      findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } },
-    });
-
-    await step.raiseIfSettled('event-1', [], [{ id: 'game-3', seasonSlotId: 'finals' }]);
-
-    expect(reads).toEqual([]);
-    expect(raised).toEqual([]);
-  });
-
   it('reads no slot and raises nothing when no result changed', async () => {
     const { step, reads, raised } = setup([slot('week-1', SeasonSlotStatus.COMPLETED)]);
 
@@ -144,7 +128,7 @@ describe('settledSlotsOf, many changes at once (#3349)', () => {
     const reads: string[] = [];
     const slots = [slot('week-1', SeasonSlotStatus.COMPLETED), { ...slot('week-2', SeasonSlotStatus.IN_PROGRESS), sportEventId: 'event-2' }];
     const deps = {
-      contests: { findSquaresOnGames: (gameIds: readonly string[]) => { reads.push('squares'); return Promise.resolve(gameIds.filter((id) => settledSquaresGameIds.includes(id)).map((id) => ({ squaresGame: { sportEventRoundMatchGameId: id } }) as Contest)); } },
+      contests: { findSquaresOnGames: (gameIds: readonly string[]) => { reads.push('squares'); return Promise.resolve(gameIds.filter((id) => settledSquaresGameIds.includes(id)).map((id) => ({ id: `contest-on-${id}`, sportEventRoundMatchGameId: id }))); } },
       slots: { findBySportEvents: (ids: readonly string[]) => { reads.push(`slots:${ids.join(',')}`); return Promise.resolve(slots.filter((each) => ids.includes(each.sportEventId))); } },
     };
     return { deps, reads };

@@ -59,12 +59,12 @@ export type ContestCutoff =
  */
 export function contestCutoff(
   rules: ContestRulesInput | undefined,
-  contest: { squaresGame?: Pick<ContestSquaresGame, 'sportEventRoundMatchGameId'>; coveredSlots?: readonly CoveredSlotTiming[] } = {},
+  contest: { squaresGame: Pick<ContestSquaresGame, 'sportEventRoundMatchGameId'> | undefined; coveredSlots: readonly CoveredSlotTiming[] },
 ): ContestCutoff {
   if (rules?.contestType === ContestType.SQUARES && contest.squaresGame !== undefined) {
     return { kind: ContestCutoffKind.GAME_START, sportEventRoundMatchGameId: contest.squaresGame.sportEventRoundMatchGameId };
   }
-  return { kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots: contest.coveredSlots ?? [] };
+  return { kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots: contest.coveredSlots };
 }
 
 /**

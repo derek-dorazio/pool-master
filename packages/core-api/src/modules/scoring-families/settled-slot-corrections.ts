@@ -67,7 +67,7 @@ export async function settledSlotsOf(deps: Pick<SettledSlotCorrectionsDeps, 'slo
   const gameIds = [...new Set(changes.flatMap((change) => change.changedGames.map((game) => game.id)))];
   if (gameIds.length === 0 && changes.every((change) => change.seasonSlotIds.length === 0)) return changes.map(() => []);
   const squaresSettled = gameIds.length === 0 ? [] : await deps.contests.findSquaresOnGames(gameIds, [ContestStatus.COMPLETED]);
-  const settledGameIds = new Set(squaresSettled.flatMap((contest) => contest.squaresGame === undefined ? [] : [contest.squaresGame.sportEventRoundMatchGameId]));
+  const settledGameIds = new Set(squaresSettled.map((contest) => contest.sportEventRoundMatchGameId));
   const asked = changes.map((change) => ({
     sportEventId: change.sportEventId,
     changed: new Set(change.seasonSlotIds),

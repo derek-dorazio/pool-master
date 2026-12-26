@@ -44,7 +44,8 @@ import {
   squaresScoringMoments,
   squaresWinners,
   isLocked,
-  type Contest,
+  type ContestRow,
+  type ContestWithDraw,
   type ContestEntrySquare,
   type ContestSquaresDraw,
   type SlotPeriods,
@@ -75,7 +76,7 @@ type SquaresReader = SquaresActor | typeof AUTOMATIC_DRAW;
 const AUTOMATIC_DRAW = Symbol('automatic squares draw');
 
 export interface SquaresServiceDeps {
-  contests: Pick<ContestRepository, 'findById'>;
+  contests: Pick<ContestRepository, 'findWithDrawById'>;
   configurations: Pick<ContestConfigurationRepository, 'findByContest'>;
   entries: Pick<ContestEntryRepository, 'findByContestWithSquad'>;
   memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
@@ -130,7 +131,7 @@ export interface SquaresBoardEntry {
 
 /** The grid as the board read answers it. */
 export interface SquaresBoard {
-  contest: Contest;
+  contest: ContestRow;
   maxSquaresPerEntry: number;
   /** The periods the game is played in, its slot's (#2047): its scoring moments are each period's end. */
   periods: SlotPeriods;
@@ -156,7 +157,7 @@ export interface SquaresBoard {
 
 /** Everything one squares operation reads about its contest. */
 interface SquaresContext {
-  contest: Contest;
+  contest: ContestWithDraw;
   maxSquaresPerEntry: number;
   sportEvent: SportEvent;
   match: SportEventRoundMatch;
@@ -342,7 +343,7 @@ export class SquaresService {
   }
 
   private async loadContext(contestId: string, actor: SquaresReader): Promise<SquaresContext> {
-    const contest = await this.deps.contests.findById(contestId);
+    const contest = await this.deps.contests.findWithDrawById(contestId);
     if (!contest) throw selectionErrors.contestNotFound(contestId);
     if (contest.contestType !== ContestType.SQUARES) throw squaresErrors.notSquares(contestId);
     const isCommissioner = await this.isCommissioner(contest, actor);
@@ -474,7 +475,7 @@ export class SquaresService {
   }
 
   /** An active commissioner of the contest's league, or a root admin, who may act for anyone. */
-  private async isCommissioner(contest: Contest, actor: SquaresReader): Promise<boolean> {
+  private async isCommissioner(contest: ContestRow, actor: SquaresReader): Promise<boolean> {
     if (actor === AUTOMATIC_DRAW || actor.isRootAdmin) return true;
     return managesLeague(actor, await this.deps.memberships.findByLeagueAndUser(contest.leagueId, actor.userId));
   }

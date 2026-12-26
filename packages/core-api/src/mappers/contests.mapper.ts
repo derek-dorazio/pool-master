@@ -60,8 +60,8 @@ interface ContestRow {
   name: string;
   status: ContestStatus;
   contestType: ContestType;
-  sport?: Contest['sport'] | null;
-  sportUrlSegment?: string | null;
+  sport: Contest['sport'];
+  sportUrlSegment: string;
   endsAt?: Date | null;
   drawnAt?: Date | null;
   createdAt: Date;
@@ -261,8 +261,8 @@ export function toContestDto(
     coveredSlots: contest.coveredSlots.map((slot) => toContestCoveredSlotDto(contest, slot, opts.detail?.pickWindows?.get(slot.contestSeasonSlotId))),
     currentSlotId: opts.currentSlotId,
     ...(opts.openPickSlotId === undefined ? {} : { openPickSlotId: opts.openPickSlotId }),
-    sport: contest.sport ?? null,
-    sportUrlSegment: contest.sportUrlSegment ?? null,
+    sport: contest.sport,
+    sportUrlSegment: contest.sportUrlSegment,
     entryCount: opts.detail?.totals.submittedEntryCount ?? opts.entryCount,
     enteredSquadCount: opts.detail?.totals.enteredSquadCount,
     allEntryCount,

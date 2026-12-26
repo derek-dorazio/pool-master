@@ -24,7 +24,7 @@ import {
   EmailSubjectKind,
   isActiveAccount,
   formatPersonName,
-  type Contest,
+  type ContestRow,
   formatSpread,
   type League,
   PickEmMode,
@@ -78,7 +78,7 @@ export interface EntryReceiptDeps {
 
 /** The submitted week as PredictionService already holds it: the contest, the entry, the event and the entry's owners. */
 export interface SubmittedWeek {
-  contest: Contest;
+  contest: ContestRow;
   entry: ContestEntryWithSquad;
   sportEvent: SportEvent;
   /** The active memberships of the entry's squad, as the submit read them: not read again (#2600). */
@@ -204,7 +204,7 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
    * read once however many entries there are (#1201). The memberships come from the caller, which
    * read them already or reads them alongside (#2600). Null when the league is gone.
    */
-  private async loadSetting(contest: Contest, sportEvent: SportEvent, memberships: readonly SquadMembership[]): Promise<ReceiptSetting | null> {
+  private async loadSetting(contest: ContestRow, sportEvent: SportEvent, memberships: readonly SquadMembership[]): Promise<ReceiptSetting | null> {
     const [league, sportLeague] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
       this.deps.sportLeagues.findById(sportEvent.sportLeagueId),
@@ -224,7 +224,7 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
 
   /** The receipt for every active owner of the entry's squad, to queue in one batch with the others. */
   private ownerEmails(setting: ReceiptSetting, input: {
-    contest: Contest;
+    contest: ContestRow;
     entry: ContestEntryWithSquad;
     sportEvent: SportEvent;
     about: EmailSubjectByTemplate[typeof TEMPLATE_KEY];

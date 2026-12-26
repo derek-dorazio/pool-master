@@ -24,7 +24,7 @@ import { LeagueStatus,
   LeagueRole,
   SquadMembershipStatus,
   entrySlotIdsOf,
-  type Contest,
+  type ContestWithDraw,
 } from '@poolmaster/shared/domain';
 import {
   PrismaContestEntryPickRepository,
@@ -61,7 +61,7 @@ interface EntriesWorld {
   squad(leagueId: string, name?: string): Promise<string>;
   seat(squadId: string, leagueId: string, userId: string, options?: { status?: SquadMembershipStatus; joinedAt?: Date }): Promise<string>;
   /** A contest on two events of its own, each its own slot. */
-  contest(leagueId: string): Promise<{ contest: Contest; eventIds: [string, string] }>;
+  contest(leagueId: string): Promise<{ contest: ContestWithDraw; eventIds: [string, string] }>;
   submit(entryId: string, contestSeasonSlotId: string): Promise<void>;
   /** A pick of a new field row of the event. */
   pick(entryId: string, sportEventId: string): Promise<string>;
@@ -117,7 +117,7 @@ async function postgresWorld(): Promise<EntriesWorld> {
       const first = await seedEvent({ startDate: day(400) });
       const second = await seedEvent({ startDate: day(407) });
       const contestId = await seedContest(leagueId, [first, second], { contestType: ContestType.PICK_EM, status: ContestStatus.OPEN });
-      return { contest: expectDefined(await contests.findById(contestId) ?? undefined), eventIds: [first, second] };
+      return { contest: expectDefined(await contests.findWithDrawById(contestId) ?? undefined), eventIds: [first, second] };
     },
     submit: async (entryId, contestSeasonSlotId) => {
       await prisma.contestEntrySlot.update({ where: { contestEntryId_contestSeasonSlotId: { contestEntryId: entryId, contestSeasonSlotId } }, data: { status: ContestEntryStatus.SUBMITTED, submittedAt: JOINED } });
@@ -162,7 +162,7 @@ function inMemoryWorld(): EntriesWorld {
   };
 }
 
-async function enter(w: EntriesWorld, contest: Contest, squadId: string): Promise<string> {
+async function enter(w: EntriesWorld, contest: ContestWithDraw, squadId: string): Promise<string> {
   const result = await w.entries.create({ contestId: contest.id, squadId, nameOf: (n) => `Entry ${String(n)}`, contestSeasonSlotIds: entrySlotIdsOf(contest) }, NO_LIMITS);
   if (result.status !== 'created') throw new Error(`seed: entry refused (${result.status})`);
   await tick();

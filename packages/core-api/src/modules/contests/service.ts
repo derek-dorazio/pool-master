@@ -18,7 +18,6 @@ import type {
   ContestEntrySlotStandingRepository,
   ContestEntrySlotStandingResult,
   ContestEntryStandingRepository,
-  ContestHead,
   ContestRepository,
   ContestEntryRepository,
   ContestEntryTotals,
@@ -42,6 +41,10 @@ import type {
 } from '@poolmaster/shared/db';
 import type {
   Contest,
+  ContestRow,
+  ContestWithCoverage,
+  ContestWithDraw,
+  ContestWithSport,
   ContestConfiguration,
   ContestEntry,
   ContestEntryRoundMatchPrediction,
@@ -196,7 +199,7 @@ export interface ContestViewer {
  * reads none of it again.
  */
 export interface EntrySubmittedReceiptInput {
-  contest: Contest;
+  contest: ContestWithDraw;
   sportEvent: SportEvent;
   configuration: ContestConfiguration | null;
   /** The contest's salary cap, as the room read it with its set (#2050); null unless priced. */
@@ -356,9 +359,9 @@ export class ContestService {
   async getContest(
     contestId: string,
     viewer?: ContestViewer,
-  ): Promise<Contest | null> {
+  ): Promise<ContestWithSport | null> {
     this.logger.debug({ contestId }, 'contest get start');
-    const contest = await this.deps.contests.findById(contestId);
+    const contest = await this.deps.contests.findWithSportById(contestId);
     if (!contest) {
       this.logger.warn({ contestId }, 'contest get missing contest');
       return null;
@@ -380,7 +383,7 @@ export class ContestService {
    * `finishedYear`, the ones that went final in that championship year. DRAFT contests only for
    * its commissioners (#117).
    */
-  async listByLeague(leagueId: string, viewer: ContestViewer, finishedYear?: number): Promise<Contest[]> {
+  async listByLeague(leagueId: string, viewer: ContestViewer, finishedYear?: number): Promise<ContestWithSport[]> {
     const contests = finishedYear === undefined
       ? await this.deps.contests.findCurrentByLeague(leagueId, this.now())
       : await this.deps.contests.findFinishedByLeague(leagueId, finishedYear);
@@ -420,7 +423,7 @@ export class ContestService {
   }
 
   /** The contests' sport events, by id, read once each (#577); every event of each contest (#713). */
-  async findEventsForContests(contests: readonly Contest[]): Promise<Map<string, SportEvent>> {
+  async findEventsForContests(contests: readonly ContestWithCoverage[]): Promise<Map<string, SportEvent>> {
     const eventIds = [...new Set(contests.flatMap((contest) => contest.sportEventIds))];
     const events = await this.deps.sportEvents.findByIds(eventIds);
     return new Map(events.map((event) => [event.id, event]));
@@ -431,7 +434,7 @@ export class ContestService {
    * (#2044, `contestTierSetSlot`): the first slot the contest covers holding a set. Empty for a
    * contest of another contest type, which picks from no set.
    */
-  async findTierSetSeasonSlots(contest: Contest): Promise<Map<string, string>> {
+  async findTierSetSeasonSlots(contest: ContestWithCoverage): Promise<Map<string, string>> {
     if (tierSetKindOf(contest.contestType) === null) return new Map();
     const slots = await this.deps.tiers.tierSetSlots(contest.sportEventIds, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds));
     return new Map([...slots].map(([sportEventId, slot]) => [sportEventId, slot.seasonSlotId]));
@@ -442,7 +445,7 @@ export class ContestService {
    * (`findTierSetSeasonSlots`'s), by event, for `entryLineup` (#3140). One read of the sets however
    * many entries the picks belong to; none for a contest whose picks show neither.
    */
-  private async lineupValuesOf(contest: Contest, picks: readonly ContestEntryPickWithParticipant[]): Promise<Map<string, EventPickValues>> {
+  private async lineupValuesOf(contest: ContestWithCoverage, picks: readonly ContestEntryPickWithParticipant[]): Promise<Map<string, EventPickValues>> {
     const sportEventIds = [...new Set(picks.map((pick) => pick.sportEventId))];
     return lineupValueShown(contest.contestType) === null || sportEventIds.length === 0
       ? new Map<string, EventPickValues>()
@@ -450,7 +453,7 @@ export class ContestService {
   }
 
   /** The contest's events, in its sequence order. */
-  private async findContestEvents(contest: Contest): Promise<SportEvent[]> {
+  private async findContestEvents(contest: ContestWithCoverage): Promise<SportEvent[]> {
     const eventsById = await this.findEventsForContests([contest]);
     return contest.sportEventIds.flatMap((sportEventId) => eventsById.get(sportEventId) ?? []);
   }
@@ -459,7 +462,7 @@ export class ContestService {
    * Each event's timing as the contest's window runs on it (#721): its first covered Game's
    * (#2013), or for squares its Game's kickoff (#711). Only squares reads its rules for it.
    */
-  private async findContestWindows<Event extends SportEvent>(contest: Contest, events: readonly Event[]): Promise<Array<EventWindow<Event>>> {
+  private async findContestWindows<Event extends SportEvent>(contest: ContestWithDraw, events: readonly Event[]): Promise<Array<EventWindow<Event>>> {
     const cutoff = (await this.findCutoffs([contest])).get(contest.id);
     const games = cutoff === undefined || events.length === 0 ? [] : await this.deps.matches.findBySportEvents(events.map((event) => event.id));
     return eventWindows(events, contest, cutoff ?? contestCutoff(undefined, contest), games);
@@ -470,9 +473,9 @@ export class ContestService {
    * there are (#1248): their rules in one read and their cutoff games in one more. `eventsOf`
    * gives each contest's events, already read.
    */
-  private async findWindowsOfContests<Event extends SportEvent>(
-    contests: readonly Contest[],
-    eventsOf: (contest: Contest) => readonly Event[],
+  private async findWindowsOfContests<Event extends SportEvent, C extends ContestWithDraw>(
+    contests: readonly C[],
+    eventsOf: (contest: C) => readonly Event[],
   ): Promise<Map<string, Array<EventWindow<Event>>>> {
     const cutoffs = await this.findCutoffs(contests);
     const gameEventIds = contests.filter((contest) => cutoffs.has(contest.id)).flatMap((contest) => eventsOf(contest).map((event) => event.id));
@@ -484,7 +487,7 @@ export class ContestService {
    * The cutoff of each contest whose window closes at one Game's kickoff, by contest id: a squares
    * grid's (#711). Every other contest's closes at its first covered Game, which needs no Game read. Only squares reads its rules for it, a lone contest through its remembered point read (#1176) and several in one read.
    */
-  private async findCutoffs(contests: readonly Contest[]): Promise<Map<string, ContestCutoff>> {
+  private async findCutoffs(contests: readonly ContestWithDraw[]): Promise<Map<string, ContestCutoff>> {
     const ruled = contests.filter((contest) => contest.contestType === ContestType.SQUARES);
     const onlyRuled = soleItem(ruled);
     const configurations = onlyRuled !== undefined
@@ -498,7 +501,7 @@ export class ContestService {
   }
 
   /** The ids of the contest's events whose picks everyone may see as of now (#713). */
-  private async findRevealedEventIds(contest: Contest): Promise<Set<string>> {
+  private async findRevealedEventIds(contest: ContestWithDraw): Promise<Set<string>> {
     const now = this.now();
     const windows = await this.findContestWindows(contest, await this.findContestEvents(contest));
     return new Set(windows.filter(({ window }) => areEventPicksRevealed(contest, window, now)).map(({ event }) => event.id));
@@ -508,7 +511,7 @@ export class ContestService {
    * Each contest's entry cap (#987): its league plan's, raised by its expansion. Read for showing;
    * an entry is checked against the cap under the contest's lock (`createEntry`).
    */
-  async findEntryCaps(contests: readonly Contest[]): Promise<Map<string, number | null>> {
+  async findEntryCaps(contests: readonly ContestRow[]): Promise<Map<string, number | null>> {
     // Each league's entitlements read once, however many of its contests are named.
     const ofLeague = new Map<string, Promise<PlanEntitlements>>();
     const entitlementsOf = (leagueId: string): Promise<PlanEntitlements> => {
@@ -544,7 +547,7 @@ export class ContestService {
    * stored on the contest; do not add a column. The same few reads however many contests
    * (`findWindowsOfContests`).
    */
-  async findContestTimes(contests: readonly Contest[], eventsById: ReadonlyMap<string, SportEvent>): Promise<Map<string, ContestTimes>> {
+  async findContestTimes(contests: readonly ContestWithDraw[], eventsById: ReadonlyMap<string, SportEvent>): Promise<Map<string, ContestTimes>> {
     const windows = await this.findWindowsOfContests(contests, (contest) => contest.sportEventIds.flatMap((sportEventId) => eventsById.get(sportEventId) ?? []));
     return new Map(contests.map((contest) => [contest.id, contestTimesOf(windows.get(contest.id) ?? [])]));
   }
@@ -554,7 +557,7 @@ export class ContestService {
    * `currentCoveredSlot` at this service's clock, by the covered slots' locks; a contest covering
    * no slot is left out.
    */
-  findCurrentSlotIds(contests: readonly Contest[]): Map<string, string> {
+  findCurrentSlotIds(contests: readonly ContestWithCoverage[]): Map<string, string> {
     const now = this.now();
     return new Map(contests.flatMap((contest) => {
       const current = currentCoveredSlot(contest.coveredSlots, now);
@@ -568,7 +571,7 @@ export class ContestService {
    * its cutoff, plus one read of its events' games for whether each slot's matchups are known.
    * `eventsById` holds the contest's events, already read.
    */
-  async findSlotPickWindows(contest: Contest, eventsById: ReadonlyMap<string, SportEvent>): Promise<{ pickWindows: Map<string, SlotPickWindow>; isPickingOver: boolean }> {
+  async findSlotPickWindows(contest: ContestWithDraw, eventsById: ReadonlyMap<string, SportEvent>): Promise<{ pickWindows: Map<string, SlotPickWindow>; isPickingOver: boolean }> {
     const now = this.now();
     const [cutoffs, matches] = await Promise.all([
       this.findCutoffs([contest]),
@@ -595,7 +598,7 @@ export class ContestService {
    * contests, and one with no slot open, are left out. One read of games for every such contest,
    * however many are listed.
    */
-  async findOpenPickSlots(contests: readonly Contest[], eventsById: ReadonlyMap<string, SportEvent>): Promise<Map<string, string>> {
+  async findOpenPickSlots(contests: readonly ContestWithDraw[], eventsById: ReadonlyMap<string, SportEvent>): Promise<Map<string, string>> {
     const weekly = contests.filter((contest) => contest.status === ContestStatus.ACTIVE && picksSlotBySlot(contest));
     if (weekly.length === 0) return new Map();
     const now = this.now();
@@ -621,7 +624,7 @@ export class ContestService {
    * the list and the one-contest read share: its first covered slot whose window (`pickWindows`, by
    * `contestSeasonSlotId`) is open. Null for any other contest, and while no slot is open.
    */
-  openPickSlotOf(contest: Contest, pickWindows: ReadonlyMap<string, Pick<SlotPickWindow, 'isOpen'>>): string | null {
+  openPickSlotOf(contest: ContestWithCoverage, pickWindows: ReadonlyMap<string, Pick<SlotPickWindow, 'isOpen'>>): string | null {
     if (contest.status !== ContestStatus.ACTIVE || !picksSlotBySlot(contest)) return null;
     return contest.coveredSlots.find((slot) => pickWindows.get(slot.contestSeasonSlotId)?.isOpen === true)?.contestSeasonSlotId ?? null;
   }
@@ -631,7 +634,7 @@ export class ContestService {
    * covered slots, with one read of games for the one-slot prediction contests among them,
    * however many there are.
    */
-  async findLiveProgress(contests: readonly Contest[]): Promise<Map<string, ContestProgress>> {
+  async findLiveProgress(contests: readonly ContestWithCoverage[]): Promise<Map<string, ContestProgress>> {
     const gameEventIds = [...new Set(contests.flatMap((contest) => slotCountedByGames(contest)?.sportEventId ?? []))];
     const games = gameEventIds.length === 0 ? [] : await this.deps.matches.findBySportEvents(gameEventIds);
     const gamesByEvent = new Map<string, SportEventRoundMatch[]>();
@@ -650,7 +653,7 @@ export class ContestService {
   /** Deletes a contest. Only allowed when status is DRAFT. */
   async deleteContest(contestId: string): Promise<void> {
     this.logger.debug({ contestId }, 'contest delete start');
-    const contest = await this.deps.contests.findById(contestId);
+    const contest = await this.deps.contests.findRowById(contestId);
     if (!contest) {
       this.logger.warn({ contestId }, 'contest delete missing contest');
       throw new ContestNotFoundError(contestId);
@@ -699,7 +702,7 @@ export class ContestService {
    * an active squad in the league has none.
    */
   async getContestEntrySummary(
-    contest: Contest,
+    contest: ContestRow,
     userId: string,
   ): Promise<{ totals: ContestEntryTotals; myEntryIds: string[] }> {
     const [totals, myEntryIds] = await Promise.all([
@@ -743,7 +746,7 @@ export class ContestService {
    * the ones not kept computed side by side on reads batched across them (#1315), as a cup's
    * projection does. An entry the board does not rank is left out.
    */
-  private async placesOfEntries(contests: readonly Contest[], entryIds: ReadonlySet<string>): Promise<ContestEntryPlaceDto[]> {
+  private async placesOfEntries(contests: readonly ContestRow[], entryIds: ReadonlySet<string>): Promise<ContestEntryPlaceDto[]> {
     if (contests.length === 0) return [];
     const boards = await this.liveBoardsOf(contests, { picksHidden: 'debug' });
     return boards.flatMap(({ rows }) => rows.flatMap(({ entryId, position, tied, displayPosition, isOut }) => (
@@ -789,11 +792,11 @@ export class ContestService {
    * web offers to start or add an entry only on this answer. A few reads however many contests.
    */
   async findCanEnter(
-    contests: readonly Contest[],
+    contests: readonly ContestWithDraw[],
     userId: string | undefined,
     counts: { allEntryCounts: ReadonlyMap<string, number>; entryCaps: ReadonlyMap<string, number | null> },
     /** The contests whose entries are open, when the caller has already read them (`findEntryChoices`). */
-    entriesOpen?: readonly Contest[],
+    entriesOpen?: readonly ContestRow[],
   ): Promise<Map<string, boolean>> {
     const canEnter = new Map(contests.map((contest) => [contest.id, false]));
     const leagueId = contests.at(0)?.leagueId;
@@ -894,7 +897,7 @@ export class ContestService {
    * the viewer's team is read only when My entries is asked.
    */
   private async narrowedRead<Board extends { entries: Array<{ squadId: string; entryName: string; squadName: string }> }>(
-    head: ContestHead,
+    head: ContestRow,
     requesterUserId: string,
     read: LeaderboardRead<Board>,
     narrowing: { mine?: boolean; search?: string },
@@ -905,10 +908,10 @@ export class ContestService {
   }
 
   /** The roster board of the shown event: `sportEventId`, else the default board of the latest revealed one. */
-  private async rosterBoardOf(head: ContestHead, requestedSportEventId: string | undefined): Promise<LeaderboardRead<ContestLeaderboardResponse>> {
+  private async rosterBoardOf(head: ContestRow, requestedSportEventId: string | undefined): Promise<LeaderboardRead<ContestLeaderboardResponse>> {
     if (requestedSportEventId === undefined) return this.cachedLeaderboardOf(head, LeaderboardKind.ROSTER, DEFAULT_BOARD);
     // An event's board is kept on its first covered slot (#2016), until slots are shown by id (#2016 part C).
-    const shownSlot = firstCoveredSlotOfEvent(await this.contestOfHead(head), requestedSportEventId);
+    const shownSlot = firstCoveredSlotOfEvent(await this.coverageOfHead(head), requestedSportEventId);
     if (shownSlot === null) throw eventNotInContest();
     return this.cachedLeaderboardOf(head, LeaderboardKind.ROSTER, shownSlot);
   }
@@ -918,14 +921,14 @@ export class ContestService {
    * inputs' key is unchanged and no start has revealed picks since, else computed now. A contest
    * whose board is not of `kind` computes, which refuses it as that leaderboard's read does.
    */
-  private async cachedLeaderboardOf<Kind extends LeaderboardKind>(head: ContestHead, kind: Kind, shownSlot: string | null): Promise<LeaderboardRead<StoredBoardOf<Kind>>> {
+  private async cachedLeaderboardOf<Kind extends LeaderboardKind>(head: ContestRow, kind: Kind, shownSlot: string | null): Promise<LeaderboardRead<StoredBoardOf<Kind>>> {
     const read = await this.leaderboards.get({ contestId: head.id, kind, shownSlot });
     return { etag: read.etag, board: boardOfKind(head.id, read.board.stored, kind) };
   }
 
   /** One board as the cache computes it: the contest read afresh, after the key (#3114). */
   private async computeBoardOf(subject: BoardSubject): Promise<ComputedLeaderboard> {
-    const contest = await this.deps.contests.findById(subject.contestId);
+    const contest = await this.deps.contests.findWithDrawById(subject.contestId);
     if (!contest) throw new ContestNotFoundError(subject.contestId);
     const { board, validUntil } = await this.computeStoredLeaderboard(contest, subject.kind, subject.shownSlot);
     return { stored: board, validUntil };
@@ -937,7 +940,7 @@ export class ContestService {
    * survivor board's next event or game to start, whose picks it reveals. A bracket reveals every
    * pick when it starts, so only a result changes its board after.
    */
-  private async computeStoredLeaderboard(contest: Contest, kind: LeaderboardKind, shownSlot: string | null): Promise<{ board: StoredLeaderboard; validUntil: Date | null }> {
+  private async computeStoredLeaderboard(contest: ContestWithDraw, kind: LeaderboardKind, shownSlot: string | null): Promise<{ board: StoredLeaderboard; validUntil: Date | null }> {
     switch (kind) {
       case LeaderboardKind.ROSTER: {
         const shownEvent = shownSlot === DEFAULT_BOARD ? undefined : eventOfCoveredSlot(contest, shownSlot);
@@ -969,12 +972,12 @@ export class ContestService {
    * standings emails read (#877), computed afresh from fields read now, so an email never
    * reports a board older than the scores that queued it.
    */
-  async leaderboardOf(contest: Contest, requestedSportEventId?: string): Promise<ContestLeaderboardModel> {
+  async leaderboardOf(contest: ContestWithDraw, requestedSportEventId?: string): Promise<ContestLeaderboardModel> {
     return (await this.boardOf(contest, requestedSportEventId, (sportEventId) => loadEventField(this.deps, contest, sportEventId))).leaderboard;
   }
 
   private async boardOf(
-    contest: Contest,
+    contest: ContestWithDraw,
     requestedSportEventId: string | undefined,
     readField: (sportEventId: string) => Promise<SportEventParticipantView[]>,
   ): Promise<{ leaderboard: ContestLeaderboardModel; validUntil: Date | null }> {
@@ -1193,7 +1196,7 @@ export class ContestService {
    * The same bracket leaderboard for a contest already in hand, with no reader to check: what the
    * bracket round emails read (#877), each entry's champion pick among them.
    */
-  async bracketStandingsOf(contest: Contest): Promise<{ leaderboard: BracketLeaderboardModel }> {
+  async bracketStandingsOf(contest: ContestWithDraw): Promise<{ leaderboard: BracketLeaderboardModel }> {
     const contestId = contest.id;
     if (contest.contestType !== ContestType.BRACKET) {
       throw new ContestOperationError(
@@ -1262,7 +1265,7 @@ export class ContestService {
    * (#3114).
    */
   async livePositionsOfMany(contestIds: readonly string[]): Promise<Map<string, RankedContestEntry[]>> {
-    const contests = new Map((await this.deps.contests.findByIds(contestIds)).map((contest) => [contest.id, contest]));
+    const contests = new Map((await this.deps.contests.findRowsByIds(contestIds)).map((contest) => [contest.id, contest]));
     const boards = await this.liveBoardsOf(contestIds.map((contestId) => {
       const contest = contests.get(contestId);
       if (contest === undefined) throw new ContestNotFoundError(contestId);
@@ -1284,12 +1287,12 @@ export class ContestService {
   }
 
   /** The same pick'em leaderboard for a contest already in hand, with no reader to check: what the week results emails read (#877). */
-  async pickEmLeaderboardOf(contest: Contest): Promise<PickEmLeaderboardModel> {
+  async pickEmLeaderboardOf(contest: ContestWithDraw): Promise<PickEmLeaderboardModel> {
     return (await this.pickEmBoardOf(contest)).leaderboard;
   }
 
   /** The pick'em leaderboard, with the next kickoff of the season's games, whose picks it reveals (#1435). */
-  private async pickEmBoardOf(contest: Contest): Promise<{ leaderboard: PickEmLeaderboardModel; validUntil: Date | null }> {
+  private async pickEmBoardOf(contest: ContestWithDraw): Promise<{ leaderboard: PickEmLeaderboardModel; validUntil: Date | null }> {
     const contestId = contest.id;
     if (contest.contestType !== ContestType.PICK_EM) {
       throw new ContestOperationError(
@@ -1323,7 +1326,7 @@ export class ContestService {
     const eventsById = new Map(events.map((event) => [event.id, event]));
     const contestWeeks = contestWeeksOf(contest, eventsById).map((week) => {
       const eventMatches = matchesByEvent.get(week.event.id) ?? [];
-      const window = cutoffTiming(contestCutoff(undefined, { coveredSlots: [week.slot] }), week.event, eventMatches);
+      const window = cutoffTiming(contestCutoff(undefined, { squaresGame: undefined, coveredSlots: [week.slot] }), week.event, eventMatches);
       return { ...week, eventMatches, started: areEventPicksRevealed(contest, window, now) };
     });
     const weekOfMatch = new Map<string, string>();
@@ -1529,12 +1532,12 @@ export class ContestService {
   }
 
   /** The same survivor leaderboard for a contest already in hand, with no reader to check: what the week results emails read (#877). */
-  async survivorLeaderboardOf(contest: Contest): Promise<SurvivorLeaderboardModel> {
+  async survivorLeaderboardOf(contest: ContestWithDraw): Promise<SurvivorLeaderboardModel> {
     return (await this.survivorBoardOf(contest)).leaderboard;
   }
 
   /** The survivor leaderboard, with the next kickoff of the season's games, whose picks it reveals (#1435). */
-  private async survivorBoardOf(contest: Contest): Promise<{ leaderboard: SurvivorLeaderboardModel; validUntil: Date | null }> {
+  private async survivorBoardOf(contest: ContestWithDraw): Promise<{ leaderboard: SurvivorLeaderboardModel; validUntil: Date | null }> {
     const contestId = contest.id;
     if (contest.contestType !== ContestType.SURVIVOR) {
       throw new ContestOperationError(
@@ -1752,7 +1755,7 @@ export class ContestService {
    * is that answer too: the web offers ✎ on the viewer's own entries only on it.
    */
   async findEntryChoices(
-    contest: Contest,
+    contest: ContestWithDraw,
     userId: string | undefined,
     counts: { allEntryCounts: ReadonlyMap<string, number>; entryCaps: ReadonlyMap<string, number | null> },
     myEntryIds: readonly string[],
@@ -2033,8 +2036,8 @@ export class ContestService {
    * A leaderboard's contest as a poll needs it (#2089): its own row alone, which says whether a
    * kept board is current. The route's gate has checked the reader is a member of its league.
    */
-  private async leaderboardContest(contestId: string, requesterUserId: string): Promise<ContestHead> {
-    const head = await this.deps.contests.findHeadById(contestId);
+  private async leaderboardContest(contestId: string, requesterUserId: string): Promise<ContestRow> {
+    const head = await this.deps.contests.findRowById(contestId);
     if (!head) {
       this.logger.warn({ contestId, userId: requesterUserId }, 'contest leaderboard missing contest');
       throw new ContestNotFoundError(contestId);
@@ -2042,9 +2045,9 @@ export class ContestService {
     return head;
   }
 
-  /** The whole contest a leaderboard's row names, read when its board is computed or an event is shown. */
-  private async contestOfHead(head: ContestHead): Promise<Contest> {
-    const contest = await this.deps.contests.findById(head.id);
+  /** The slots a leaderboard's contest covers, read only when an event's board is asked for. */
+  private async coverageOfHead(head: ContestRow): Promise<ContestWithCoverage> {
+    const contest = await this.deps.contests.findWithCoverageById(head.id);
     if (!contest) throw new ContestNotFoundError(head.id);
     return contest;
   }
@@ -2070,11 +2073,11 @@ export class ContestService {
     userId: string,
     access: 'read' | 'act',
   ): Promise<{
-    contest: Contest;
+    contest: ContestWithDraw;
     membership: LeagueMembership | null;
     squadMembership: SquadMembership | null;
   }> {
-    const contest = await this.deps.contests.findById(contestId);
+    const contest = await this.deps.contests.findWithDrawById(contestId);
     if (!contest) {
       this.logger.warn({ contestId, userId }, 'contest entry context missing contest');
       throw new ContestNotFoundError(contestId);
@@ -2118,7 +2121,7 @@ export class ContestService {
    * Whether entries can be created, renamed or left now: see entry-window.ts. Also how long the
    * contest can be expanded (#987).
    */
-  async areEntriesOpen(contest: Contest): Promise<boolean> {
+  async areEntriesOpen(contest: ContestWithDraw): Promise<boolean> {
     return (await this.filterEntriesOpen([contest])).length > 0;
   }
 
@@ -2127,7 +2130,7 @@ export class ContestService {
    * reads however many there are (#1248). Only an OPEN contest's events and rules are read: no
    * other takes entries.
    */
-  async filterEntriesOpen(contests: readonly Contest[]): Promise<Contest[]> {
+  async filterEntriesOpen<C extends ContestWithDraw>(contests: readonly C[]): Promise<C[]> {
     const facts = await this.entryFactsOf(contests);
     return contests.filter((contest) => facts.get(contest.id)?.entriesOpen === true);
   }
@@ -2138,7 +2141,7 @@ export class ContestService {
    * `contestTimesOf`. Only an OPEN contest's events and rules are read; any other is answered
    * closed with no lock, as no other takes entries.
    */
-  private async entryFactsOf(contests: readonly Contest[]): Promise<Map<string, { entriesOpen: boolean; locksAt: Date | null }>> {
+  private async entryFactsOf(contests: readonly ContestWithDraw[]): Promise<Map<string, { entriesOpen: boolean; locksAt: Date | null }>> {
     const open = contests.filter((contest) => contest.status === ContestStatus.OPEN);
     const eventsById = open.length === 0 ? new Map<string, SportEvent>() : await this.findEventsForContests(open);
     const now = this.now();
@@ -2184,7 +2187,7 @@ export class ContestService {
   }
 
   private async loadEntryDetailDtos(
-    contest: Contest,
+    contest: ContestWithCoverage,
     options: { requesterSquadId: string | null; revealedEventIds: ReadonlySet<string> },
   ): Promise<ContestEntryDto[]> {
     const rows = (await this.deps.entries.findByContestWithSquad(contest.id)).filter((row) => (
@@ -2241,7 +2244,7 @@ export class ContestService {
   }
 
   /** An entry waits on its contest's first event's field: entering before any golfer is known is refused. */
-  private async assertEntryFieldReady(contest: Contest, userId: string): Promise<void> {
+  private async assertEntryFieldReady(contest: ContestWithCoverage, userId: string): Promise<void> {
     const firstSportEventId = contest.sportEventIds.at(0);
     if (!firstSportEventId) {
       return;

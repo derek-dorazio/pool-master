@@ -9,14 +9,14 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueRepository } from '@poolmaster/shared/db';
-import { isActiveLeague, EmailSubjectKind, LeagueRole, type Contest, formatPersonName } from '@poolmaster/shared/domain';
+import { isActiveLeague, EmailSubjectKind, LeagueRole, type ContestRow, formatPersonName } from '@poolmaster/shared/domain';
 import { emailRecipientOf, buildContestAdminUrl, type EmailService } from '../email';
 import { activeLeagueMembersWithRoles, type LeagueMemberDeps } from './league-members';
 import { errorMessage } from '../../core/error-message';
 
 /** One expansion, as the email tells it. */
 export interface ContestExpansionNotice {
-  contest: Contest;
+  contest: ContestRow;
   /** The contest's entry cap now. */
   entriesPerContest: number;
   /** Who expanded it; they are not told of their own expansion. */

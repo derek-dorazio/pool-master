@@ -360,7 +360,7 @@ describe('SquaresService claiming boxes', () => {
 
   it('answers a claim or a clear with the board after reading only the boxes again, not the whole contest', async () => {
     const context = setup();
-    const contestReads = jest.spyOn(context.repos.contests, 'findById');
+    const contestReads = jest.spyOn(context.repos.contests, 'findWithDrawById');
     const boxReads = jest.spyOn(context.repos.squares, 'findSquares');
     const claimed = await context.service.claim(context.contest.id, 2, 3, context.alice.id, context.actor('Alice'));
     expect(claimed.boxes.map((box) => [box.rowIndex, box.columnIndex])).toEqual([[2, 3]]);
@@ -473,7 +473,7 @@ describe('SquaresService drawing the numbers', () => {
   it('answers a draw reading the contest and the boxes once, taking the boxes as drawn from the draw itself, and only the entries again after it, its drawn digits those the draw stored', async () => {
     const context = setup();
     context.squares.addBox(context.contest.id, context.alice.id, 0, 0);
-    const contestReads = jest.spyOn(context.repos.contests, 'findById');
+    const contestReads = jest.spyOn(context.repos.contests, 'findWithDrawById');
     const entryReads = jest.spyOn(context.repos.entries, 'findByContestWithSquad');
     const boxReads = jest.spyOn(context.repos.squares, 'findSquares');
     const board = await context.service.draw(context.contest.id, context.actor('Carol'));
