@@ -17,11 +17,14 @@ sender share it and neither can reach the database through it.
 | `src/send-sets.ts`, `src/cli.ts` | The *Load test data* run: chooses sets by folder (a folder of sets stands for each beneath it), refuses two sets of one sport league, reads and checks every chosen set before anything is sent, signs in as a root admin, sends each set and writes a Markdown report. `npm run test-data:send`; how to run it is in `docs/PROVIDER-DOCUMENT-LOADING.md` *Loading the committed sets*. |
 | `src/rate-limited-fetch.ts` | The run's fetch: a 429 from the request limit waits out its Retry-After and sends again. |
 | `src/play.ts` | Playing a loaded set ahead of real time: `playedThrough` restates each game, and each tournament or race slot, that starts by a moment as started just past, in each EVENTS, FIELD and SCORES document that states it, so contests lock by it and its score loads through the scores sync as a feed's would. It is the one function that restates a start: suites and the browser stack call it, never a clock or a kickoff route. `loadedOffsetOf` (in the sender) reads back the move the set's first load chose. |
-| `sets/` | The committed sets, one folder per test data file and sport league, with last season's dates. |
+| `sets/` | The committed sets, one folder per test data file and sport league, with last season's dates; a set of real events as played (its documents name the PoolMaster provider) keeps its real dates. |
 
 ## How the sender runs
 
-1. It makes the test data provider and the set's provider league where they are missing.
+1. It makes the test data provider and the set's provider league where they are missing. A set of
+   real events as played (`DocumentSet.provider` is `POOLMASTER`) makes its provider league under the
+   PoolMaster provider instead, is never moved (step 4) and makes no test slot: its places name the
+   Season's real slots (docs/PROVIDER-DOCUMENT-LOADING.md *Real events as played*).
 2. For each kind the set holds, it looks at what the sport league's sync of that kind reads:
    - nothing: it selects the test data provider league for it and writes the identity mappings;
    - the set's provider league: nothing to set up;
@@ -37,7 +40,8 @@ sender share it and neither can reach the database through it.
    date stays at the start of its day and every game keeps its weekday; across a clock change a
    local start drifts by an hour, which test data accepts.
 5. Where the set has `seats.json`, once the EVENTS (and ROSTER) documents have loaded and before
-   anything else, it seats each event's teams through the seat routes, writing only seats, names
+   anything else, it seats each event's teams through the seat routes (with the event's
+   `teamsSetAt`, moved, where the set states when the bracket was announced), writing only seats, names
    and links that differ (never removing a seat), and stops, naming the event, when the event's
    SEATS_FILLED ready check still fails: a short `seats.json` is a set to fix.
 6. It sends each document in order, unless:

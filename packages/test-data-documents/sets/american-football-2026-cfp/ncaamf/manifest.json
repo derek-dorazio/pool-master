@@ -1,0 +1,27 @@
+{
+  "provenance": "NCAA Men's Football, the 2026-27 College Football Playoff as it is played: real events, loaded under the PoolMaster provider with their own dates, never moved. Seeds from the committee's final rankings of 2026-12-06 (Georgia, Utah, Notre Dame and Wake Forest with byes; Boise State the 12th seed as the best-ranked conference champion outside the top 25, USC first out). First round as played (home team the better seed, on campus): Indiana at BYU 2026-12-18 8 p.m. ET, BYU 31-21; Iowa at Tennessee 2026-12-19 noon ET, Iowa 25-24; Boise State at Texas 2026-12-19 3:30 p.m. ET, Texas 44-18; Texas Tech at Miami 2026-12-19 7:30 p.m. ET, Miami 35-33 in two overtimes. Quarterfinals: Fiesta (Utah v Miami) 2026-12-30 7:30 p.m. ET; Cotton (Notre Dame v Iowa) 2027-01-01 noon ET; Peach (Georgia v BYU) 4 p.m. ET; Rose (Wake Forest v Texas) 8 p.m. ET. Semifinals: Orange (Peach winner v Rose winner) 2027-01-14 7:30 p.m. ET; Sugar (Fiesta winner v Cotton winner) 2027-01-15 7:30 p.m. ET. National Championship 2027-01-25 7:30 p.m. ET, Las Vegas. At a neutral site the better seed is named home. The EVENTS document lists the rounds from the quarterfinals: it was first loaded after the first round was played, and the events sync makes no event whose start has passed (#1821). The one-event competition's event takes the first round beside them, and its games and finals load as played; seats.json states when the bracket was announced, so those games link to their matches. Each later round's games and each final score are added to this set as they are played, from the sources below. Gathered 2026-12-25 by web search; the sources agree on every seed, pairing, time and score, except that one listing gives BYU v Indiana at 5 p.m. ET against the official 8 p.m. ET. Sources: collegefootballplayoff.com first-round previews and recaps (2026-12-12, 2026-12-19, 2026-12-20); NCAA.com final CFP rankings (2026-12-06) and CFP bracket, schedule, scores (2026-12-19); fbschedules.com, CFP sets 2026-27 schedule, kickoff times; Fox Sports 2026-27 CFP schedule; CBS Sports CFP schedule and scores 2026-27; Fox Sports Iowa v Tennessee box score.",
+  "sportLeagueUrlSegment": "ncaamf",
+  "providerLeague": {
+    "code": "ncaamf",
+    "name": "NCAA Men's Football, entered by PoolMaster",
+    "quietAfterMinutes": 110,
+    "typicalGameMinutes": 210,
+    "statCorrectionHours": 48
+  },
+  "documents": [
+    {
+      "file": "01-events.json"
+    },
+    {
+      "file": "02-field.json"
+    },
+    {
+      "file": "03-scores.json",
+      "dueAt": "2026-12-20T04:30:00.000Z"
+    },
+    {
+      "file": "04-field.json",
+      "dueAt": "2026-12-20T04:30:00.000Z"
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+[
+  {
+    "eventExternalId": "cfp-2026-27",
+    "seats": [
+      {
+        "teamExternalId": "georgia-bulldogs",
+        "seedGroupCode": null,
+        "conferenceCode": "SEC",
+        "seed": 1,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "utah-utes",
+        "seedGroupCode": null,
+        "conferenceCode": "BIG_12",
+        "seed": 2,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "notre-dame-fighting-irish",
+        "seedGroupCode": null,
+        "conferenceCode": "FBS_INDEPENDENTS",
+        "seed": 3,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "wake-forest-demon-deacons",
+        "seedGroupCode": null,
+        "conferenceCode": "ACC",
+        "seed": 4,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "texas-longhorns",
+        "seedGroupCode": null,
+        "conferenceCode": "SEC",
+        "seed": 5,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "tennessee-volunteers",
+        "seedGroupCode": null,
+        "conferenceCode": "SEC",
+        "seed": 6,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "miami-hurricanes",
+        "seedGroupCode": null,
+        "conferenceCode": "ACC",
+        "seed": 7,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "byu-cougars",
+        "seedGroupCode": null,
+        "conferenceCode": "BIG_12",
+        "seed": 8,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "indiana-hoosiers",
+        "seedGroupCode": null,
+        "conferenceCode": "BIG_TEN",
+        "seed": 9,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "texas-tech-red-raiders",
+        "seedGroupCode": null,
+        "conferenceCode": "BIG_12",
+        "seed": 10,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "iowa-hawkeyes",
+        "seedGroupCode": null,
+        "conferenceCode": "BIG_TEN",
+        "seed": 11,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "boise-state-broncos",
+        "seedGroupCode": null,
+        "conferenceCode": "PAC_12",
+        "seed": 12,
+        "playIn": null
+      }
+    ],
+    "seedGroupNames": [],
+    "teamsSetAt": "2026-12-06T17:00:00.000Z",
+    "playInLinks": []
+  }
+]

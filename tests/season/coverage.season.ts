@@ -16,10 +16,12 @@
  * for this file alone and no other row shares it. The vendor here serves nothing: the syncs the
  * tick starts in the guard's few seconds read nothing, and nothing here reads what they did.
  */
-import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { getSportLeagueStructure, listContestConfigTemplates, listPlatformTierProfiles, listSportLeagues, selectSyncProviders, type Client } from '@poolmaster/contract/sdk';
+import { SetProvider } from '@poolmaster/test-data-documents/document-set';
+import { COMMITTED_SETS, readCommittedSet } from '@poolmaster/test-data-documents/read-set';
 import { must } from './harness';
 import { PENDING, PENDING_SETS, ROWS, type PlayedSetup } from './rows';
 import { SeasonRun } from './run';
@@ -65,15 +67,19 @@ async function closedTickets(): Promise<string[]> {
   return problems;
 }
 
-const SETS = path.join(__dirname, '..', '..', 'packages', 'test-data-documents', 'sets');
-const manifestSchema = z.object({ sportLeagueUrlSegment: z.string() });
-
-/** Every committed set, by its folder under `sets` (a set family's league folder holding a manifest), with the league it feeds. */
+/**
+ * Every committed test-data set, by its folder under `sets` (a set family's league folder holding a
+ * manifest), with the league it feeds. A set of real events as played (one naming the PoolMaster
+ * provider) is left out: it is never moved in time, so its started events cannot be played again,
+ * and its later rounds are added only as they are played.
+ */
 function committedSets(): Array<{ folder: string; league: string }> {
-  return readdirSync(SETS)
-    .flatMap((family) => readdirSync(path.join(SETS, family)).map((league) => `${family}/${league}`))
-    .filter((folder) => existsSync(path.join(SETS, folder, 'manifest.json')))
-    .map((folder) => ({ folder, league: manifestSchema.parse(JSON.parse(readFileSync(path.join(SETS, folder, 'manifest.json'), 'utf8'))).sportLeagueUrlSegment }))
+  return readdirSync(COMMITTED_SETS)
+    .flatMap((family) => readdirSync(path.join(COMMITTED_SETS, family)).map((league) => `${family}/${league}`))
+    .filter((folder) => existsSync(path.join(COMMITTED_SETS, folder, 'manifest.json')))
+    .map((folder) => ({ folder, set: readCommittedSet(folder) }))
+    .filter(({ set }) => set.provider === SetProvider.TEST_DATA)
+    .map(({ folder, set }) => ({ folder, league: set.manifest.sportLeagueUrlSegment }))
     .sort((a, b) => a.folder.localeCompare(b.folder));
 }
 
