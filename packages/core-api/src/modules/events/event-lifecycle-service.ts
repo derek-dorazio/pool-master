@@ -556,7 +556,7 @@ export class EventLifecycleService {
     });
     if (pastCutoff.length === 0) return;
     const slots = [...new Set(pastCutoff)];
-    const games = await this.contestDeps.eventGames.slotShapes(sportEvent.id, slots);
+    const games = await this.contestDeps.eventGames.slotShapes([sportEvent.id], slots);
     const undecided = slots.filter((seasonSlotId) => !isSlotFieldDecided(games, seasonSlotId));
     const subject = { kind: ProviderSyncFindingKind.FIELD_CONTEST_CANNOT_OPEN, sportLeagueId: sportEvent.sportLeagueId, sportEventId: sportEvent.id };
     if (undecided.length === 0) {

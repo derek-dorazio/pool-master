@@ -103,33 +103,6 @@ async function seedWeeks(count: number) {
   return { eventIds, gameIds: games.map((game) => game.id) };
 }
 
-describe('PrismaSportEventRoundMatchRepository.findSchedulesBySportEvents', () => {
-  it('reads the matches, their Games and each side\'s home or away, and no period score, in the same statements for one event as for ten', async () => {
-    const { eventIds } = await seedWeeks(10);
-
-    const one = await recordStatements(() => repository().findSchedulesBySportEvents(eventIds.slice(0, 1)));
-    const ten = await recordStatements(() => repository().findSchedulesBySportEvents(eventIds));
-
-    expect(one.result).toHaveLength(2);
-    expect(ten.result).toHaveLength(20);
-    expect(statementCounts(ten.statements)).toEqual(statementCounts(one.statements));
-    expect(tablesRead(ten.statements)).toContain('SELECT sport_event_round_match_games');
-    expect(tablesRead(ten.statements)).not.toContain('SELECT sport_event_round_match_game_side_result_period_scores');
-    // The side result rows are read for where each side plays alone: no score column is selected.
-    const sideResultReads = ten.statements.filter(({ sql }) => sql.includes('FROM "public"."sport_event_round_match_game_side_results"'));
-    expect(sideResultReads.length).toBeGreaterThan(0);
-    expect(sideResultReads.every(({ sql }) => sql.includes('"home_away"') && !sql.includes('"score"'))).toBe(true);
-  });
-
-  it('leaves out a golf round\'s FIELD match', async () => {
-    const { event, field } = await seedEventWithField(2);
-    await getPrisma().sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: await oneEventSlotId(getPrisma(), event.id), roundNumber: 1, scheduledDate: event.startDate } });
-    await writeGolfRounds(getPrisma(), event.id, [{ roundNumber: 1, scores: field.map((row, index) => ({ sportEventParticipantId: row.id, strokes: 70 + index, scoreToPar: index - 2 })) }]);
-
-    expect(await repository().findSchedulesBySportEvents([event.id])).toEqual([]);
-  });
-});
-
 describe('PrismaSportEventRoundMatchRepository.findResultsBySportEvent', () => {
   it('reads one event\'s matches as the whole-game read has them, period scores included, and leaves out a golf round\'s FIELD match', async () => {
     const { eventIds } = await seedWeeks(2);
@@ -201,7 +174,7 @@ describe('PrismaSportEventRoundMatchRepository.findSeatedFieldRowIds', () => {
 });
 
 describe('PrismaSportEventRoundMatchRepository.findShapesInSeasonSlots', () => {
-  it('reads only the named slots\' matches of the event, in one statement that reads no Game or result, the same for one slot as for ten', async () => {
+  it('reads only the named slots\' matches of the asked events, in one statement that reads no Game or result, the same for one event and slot as for ten', async () => {
     const { eventIds } = await seedWeeks(10);
     const sportEventId = expectDefined(eventIds[0]);
     const every = (await repository().findStructuresBySportEvents(eventIds)).matches;
@@ -209,14 +182,20 @@ describe('PrismaSportEventRoundMatchRepository.findShapesInSeasonSlots', () => {
     const mySlot = expectDefined(mine[0]).slot.seasonSlotId;
     const slotIds = [...new Set(every.map((match) => match.slot.seasonSlotId))];
 
-    const one = await recordStatements(() => repository().findShapesInSeasonSlots(sportEventId, [mySlot]));
-    const ten = await recordStatements(() => repository().findShapesInSeasonSlots(sportEventId, slotIds));
-    const others = await repository().findShapesInSeasonSlots(sportEventId, slotIds.filter((id) => id !== mySlot));
+    const one = await recordStatements(() => repository().findShapesInSeasonSlots([sportEventId], [mySlot]));
+    const ten = await recordStatements(() => repository().findShapesInSeasonSlots([sportEventId], slotIds));
+    const tenEvents = await recordStatements(() => repository().findShapesInSeasonSlots(eventIds, slotIds));
+    const others = await repository().findShapesInSeasonSlots([sportEventId], slotIds.filter((id) => id !== mySlot));
 
     expect(slotIds).toHaveLength(10);
     expect(one.result).toEqual(mine);
     expect(ten.result).toEqual(mine);
     expect(others).toEqual([]);
+    // Ten events' slots in one ask: every match, each event's in order, still one statement.
+    expect(tenEvents.result).toHaveLength(every.length);
+    expect(tenEvents.result.filter((match) => match.sportEventId === sportEventId)).toEqual(mine);
+    expect(tenEvents.statements).toHaveLength(1);
+    expect(statementCounts(tenEvents.statements)).toEqual(statementCounts(one.statements));
     expect(ten.statements).toHaveLength(1);
     expect(statementCounts(ten.statements)).toEqual(statementCounts(one.statements));
     expect(tablesRead(ten.statements)).not.toContain('SELECT sport_event_round_match_games');

@@ -1559,7 +1559,7 @@ export class InMemorySportEvents {
       findMovedToSlots: async (ids) => movedToSlotsOf(this.matchRows, ids),
       findBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
       findBySportEvents,
-      // As the Prisma adapter answers them (#3964): one event's matches with their results; the Games a row names, each with its match's shape; and the matches with their Games less every score.
+      // As the Prisma adapter answers them (#3964): one event's matches with their results; and the Games a row names, each with its match's shape.
       findResultsBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
       findResultsByGameIds: async (gameIds) => [...new Set(gameIds)].sort().flatMap((gameId) => {
         const row = this.matchRows.find((each) => each.games.some((game) => game.id === gameId));
@@ -1567,8 +1567,6 @@ export class InMemorySportEvents {
         const { games, ...match } = copyMatch(row);
         return games.filter((game) => game.id === gameId).map((game) => ({ match, game }));
       }),
-      findSchedulesBySportEvents: async (sportEventIds) => (await findBySportEvents([...new Set(sportEventIds)]))
-        .map((match) => ({ ...match, games: match.games.map(({ sideResults: _sideResults, ...game }) => game) })),
       // As the Prisma adapter answers them (#3964): a count per event that has a head-to-head match; the asked field rows on a side of one; the named slots' matches less their Games; and the named Games' locks in id order.
       countBySportEvents: async (sportEventIds) => {
         const matches = await findBySportEvents([...new Set(sportEventIds)]);
@@ -1579,7 +1577,7 @@ export class InMemorySportEvents {
         const seated = new Set((await findBySportEvents([sportEventId])).flatMap((match) => match.sides.flatMap((side) => (side.sportEventParticipantId === null ? [] : [side.sportEventParticipantId]))));
         return [...new Set(sportEventParticipantIds)].filter((id) => seated.has(id)).sort();
       },
-      findShapesInSeasonSlots: async (sportEventId, seasonSlotIds) => (await findBySportEvents([sportEventId]))
+      findShapesInSeasonSlots: async (sportEventIds, seasonSlotIds) => (await findBySportEvents([...new Set(sportEventIds)]))
         .filter((match) => seasonSlotIds.includes(match.slot.seasonSlotId))
         .map(({ games: _games, ...match }) => match),
       findGameLocks: async (gameIds) => [...new Set(gameIds)].sort().flatMap((gameId) => this.matchRows.flatMap((row) => row.games)

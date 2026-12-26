@@ -228,7 +228,7 @@ function buildService(deps: Partial<ContestServiceDeps> = {}): ContestService {
     polls: NO_POLLS,
     compositeTotals: { findCompositeTotals: async () => [] },
     fieldGames: { findFieldRounds: async () => [] },
-    eventGames: { gameSchedules: async () => [] },
+    eventGames: { slotShapes: async () => [], gameLocks: async () => [] },
     contests: createMockContestRepo(),
     configurations: createMockContestConfigurationRepo(),
     entries: createMockEntryRepo(),
@@ -629,8 +629,9 @@ describe('ContestService', () => {
         sportEventId, status: MatchStatus.SCHEDULED, games: [], slot: { seasonSlotId },
         sides: [{ sideNumber: 1, sportEventParticipantId: `${seasonSlotId}-home` }, { sideNumber: 2, sportEventParticipantId: `${seasonSlotId}-away` }],
       });
-      const gameSchedules = jest.fn().mockResolvedValue([game('event-14', 'week-14'), game('event-15', 'week-15')]);
-      const service = buildService({ eventGames: { gameSchedules }, now: () => now });
+      const slotShapes = jest.fn().mockResolvedValue([game('event-14', 'week-14'), game('event-15', 'week-15')]);
+      const gameLocks = jest.fn();
+      const service = buildService({ eventGames: { slotShapes, gameLocks }, now: () => now });
       const eventOf = (id: string, startDate: Date, definitionId: string, status: SharedDomainEnums.SportEventStatus) => ({
         id, status, startDate, slotDefinitions: [{ id: definitionId, matchFormat: SharedDomainEnums.MatchFormat.HEAD_TO_HEAD }],
       });
@@ -642,7 +643,9 @@ describe('ContestService', () => {
 
       const { pickWindows, isPickingOver } = await service.findSlotPickWindows(contest, eventsById);
 
-      expect(gameSchedules.mock.calls).toEqual([[['event-14', 'event-15']]]);
+      // One read of both weeks' matchups, by the slots whose windows are worked out, and no Game's lock: the cutoff is no one Game's.
+      expect(slotShapes.mock.calls).toEqual([[['event-14', 'event-15'], ['week-14', 'week-15']]]);
+      expect(gameLocks).not.toHaveBeenCalled();
       expect(pickWindows).toEqual(new Map([
         [weeks[0].contestSeasonSlotId, { closesAt: week14Start, isOpen: false, isRevealed: true, hasClosed: true }],
         [weeks[1].contestSeasonSlotId, { closesAt: week15Start, isOpen: true, isRevealed: false, hasClosed: false }],
@@ -666,18 +669,46 @@ describe('ContestService', () => {
         slotDefinitions: definitions.map((id) => ({ id, slotKind: SlotKind.FINAL, canEndTied: false, periods: null, matchFormat: SharedDomainEnums.MatchFormat.HEAD_TO_HEAD })),
       });
       const bracket = buildContest({ id: 'bracket', contestType: ContestType.BRACKET, status: ContestStatus.OPEN, sportEventIds: ['playoffs'], coveredSlots: rounds });
+      // The reader answers the slots it is asked about: the second round, a team still unknown, is never asked for.
+      const slotShapes = jest.fn().mockImplementation(async (_events: readonly string[], seasonSlotIds: readonly string[]) => [wildCard, divisional].filter((match) => seasonSlotIds.includes(match.slot.seasonSlotId)));
       const windowsAt = async (now: Date) => buildService({
-        eventGames: { gameSchedules: jest.fn().mockResolvedValue([wildCard, divisional]) },
+        eventGames: { slotShapes, gameLocks: jest.fn() },
         now: () => now,
       }).findSlotPickWindows(bracket, new Map([['playoffs', playoffs]]));
 
       const atOpen = await windowsAt(new Date(firstKickoff.getTime() - 60 * 60_000));
       expect([...atOpen.pickWindows.values()]).toEqual(rounds.map(() => ({ closesAt: firstKickoff, isOpen: true, isRevealed: false, hasClosed: false })));
       expect(atOpen.isPickingOver).toBe(false);
+      // A contest picked once asks for its first slot's matchups alone.
+      expect(slotShapes.mock.calls).toEqual([[['playoffs'], ['round-1']]]);
 
       const afterKickoff = await windowsAt(new Date(firstKickoff.getTime() + 60_000));
       expect([...afterKickoff.pickWindows.values()].map((window) => window.isOpen)).toEqual([false, false, false, false]);
       expect(afterKickoff.isPickingOver).toBe(true);
+    });
+
+    it('closes a squares contest\'s window at its one Game\'s lock, read by that Game\'s id alone', async () => {
+      const lock = new Date('2027-02-14T23:30:00.000Z');
+      const slot = buildCoveredSlot({ seasonSlotId: 'final', slotDefinitionId: 'def-final', sportEventId: 'title-game', startsAt: lock });
+      const titleGame = buildSportEvent({
+        id: 'title-game', sport: Sport.FOOTBALL, status: SharedDomainEnums.SportEventStatus.SCHEDULED, startDate: new Date('2027-02-01T00:00:00.000Z'),
+        slotDefinitions: [{ id: 'def-final', slotKind: SlotKind.FINAL, canEndTied: false, periods: null, matchFormat: SharedDomainEnums.MatchFormat.HEAD_TO_HEAD }],
+      });
+      const squares = buildContest({ id: 'squares', contestType: ContestType.SQUARES, status: ContestStatus.OPEN, sportEventIds: ['title-game'], coveredSlots: [slot], squaresGame: squaresGameOf('final-1') });
+      const final = { sportEventId: 'title-game', status: MatchStatus.SCHEDULED, slot: { seasonSlotId: 'final' }, sides: [{ sideNumber: 1, sportEventParticipantId: 'a' }, { sideNumber: 2, sportEventParticipantId: 'b' }] };
+      const gameLocks = jest.fn().mockResolvedValue([{ id: 'final-1-g1', locksAt: lock }]);
+      const windowsAt = async (now: Date) => buildService({
+        configurations: createMockContestConfigurationRepo({ findByContest: jest.fn().mockResolvedValue({ contestId: 'squares', rules: { contestType: ContestType.SQUARES } }) }),
+        eventGames: { slotShapes: jest.fn().mockResolvedValue([final]), gameLocks },
+        now: () => now,
+      }).findSlotPickWindows(squares, new Map([['title-game', titleGame]]));
+
+      const before = await windowsAt(new Date(lock.getTime() - 60_000));
+      const after = await windowsAt(new Date(lock.getTime() + 60_000));
+
+      expect([...before.pickWindows.values()].map((window) => [window.closesAt, window.isOpen])).toEqual([[lock, true]]);
+      expect([...after.pickWindows.values()].map((window) => window.isOpen)).toEqual([false]);
+      expect(gameLocks.mock.calls).toEqual([[['final-1-g1']], [['final-1-g1']]]);
     });
 
     it('gives a two-slot tiered contest one window, closing at its first slot\'s start', async () => {
@@ -690,7 +721,7 @@ describe('ContestService', () => {
         id: 'masters', status: SharedDomainEnums.SportEventStatus.SCHEDULED, startDate: firstStart,
         slotDefinitions: ['def-r1', 'def-r2'].map((id) => ({ id, slotKind: SlotKind.TOURNAMENT, canEndTied: true, periods: null, matchFormat: SharedDomainEnums.MatchFormat.FIELD })),
       });
-      const service = buildService({ eventGames: { gameSchedules: jest.fn().mockResolvedValue([]) }, now: () => new Date(firstStart.getTime() - 60_000) });
+      const service = buildService({ eventGames: { slotShapes: jest.fn().mockResolvedValue([]), gameLocks: jest.fn() }, now: () => new Date(firstStart.getTime() - 60_000) });
 
       const { pickWindows } = await service.findSlotPickWindows(
         buildContest({ id: 'tiered', contestType: ContestType.TIERED, status: ContestStatus.OPEN, sportEventIds: ['masters'], coveredSlots: slots }),
@@ -704,13 +735,13 @@ describe('ContestService', () => {
     });
 
     it('reads no games for a contest no event plays yet, and gives its slot no window', async () => {
-      const gameSchedules = jest.fn();
-      const service = buildService({ eventGames: { gameSchedules } });
+      const slotShapes = jest.fn();
+      const service = buildService({ eventGames: { slotShapes, gameLocks: jest.fn() } });
       const slot = buildCoveredSlot({ seasonSlotId: 'wild-card', sportEventId: null });
 
       const { pickWindows } = await service.findSlotPickWindows(buildContest({ id: 'waiting', sportEventIds: [], coveredSlots: [slot] }), new Map());
 
-      expect(gameSchedules).not.toHaveBeenCalled();
+      expect(slotShapes).not.toHaveBeenCalled();
       expect(pickWindows).toEqual(new Map([[slot.contestSeasonSlotId, { closesAt: null, isOpen: false, isRevealed: false, hasClosed: false }]]));
     });
   });

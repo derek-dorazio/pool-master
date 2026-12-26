@@ -524,7 +524,7 @@ function openedWindow(
   const windows = contest.coveredSlots.map((slot) => {
     const sportEvent = slot.sportEventId === null ? undefined : eventsById.get(slot.sportEventId);
     const ofEvent = sportEvent === undefined ? [] : games.filter((game) => game.sportEventId === sportEvent.id);
-    return { slot, window: slotPickWindow(contest, cutoff, slot, sportEvent, ofEvent, now, PickWindowScope.SLOT) };
+    return { slot, window: slotPickWindow(contest, cutoff, slot, sportEvent, ofEvent, ofEvent.flatMap((match) => match.games), now, PickWindowScope.SLOT) };
   });
   if (!windows.some(({ window }) => window.hasClosed)) return null;
   const open = windows.flatMap(({ slot, window }) => (window.isOpen && window.closesAt !== null ? [{ slot, closesAt: window.closesAt }] : []));
