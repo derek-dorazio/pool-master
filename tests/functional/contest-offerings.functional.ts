@@ -1,6 +1,6 @@
-import { createContest, getContest, getContestOfferingAtSlot, getLeagueFavoriteSportLeagues, listContestOfferings } from '@poolmaster/contract/sdk';
+import { createContest, getContest, getContestOfferingAtSlot, getLeagueFavoriteSportLeagues, listContestOfferings, listContestStarts } from '@poolmaster/contract/sdk';
 import { ContestOpening, ContestType, Sport } from '@poolmaster/shared/domain';
-import { ContestOfferingAtSlotResponseSchema, ContestOfferingListResponseSchema, LeagueFavoriteSportLeaguesResponseSchema } from '@poolmaster/shared/dto';
+import { ContestOfferingAtSlotResponseSchema, ContestOfferingListResponseSchema, ContestStartListResponseSchema, LeagueFavoriteSportLeaguesResponseSchema } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, contestTemplateFor, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
@@ -98,5 +98,15 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
     expect(contest.coveredSlots.map((slot) => slot.name)).toEqual([tiered.label]);
     // Now the league has a contest on exactly the offering's slots, which Start shows as View.
     expect(expectMatchesSchema(ContestOfferingAtSlotResponseSchema, (await atSlot(tiered.startingSlotId)).data).existingContestId).toBe(contest.id);
+    // Change event lists the contest's starts (#3960): its own, marked current, and not the draft race, which cannot open yet.
+    const startsOf = async () => {
+      const answer = await listContestStarts({ throwOnError: false, client: c, path: { id: league.id, contestId: contest.id } });
+      expect(answer.response?.status).toBe(200);
+      return expectMatchesSchema(ContestStartListResponseSchema, answer.data).starts;
+    };
+    expect(await startsOf()).toEqual([{ sportEventId: released, startingSlotId: tiered.startingSlotId, label: tiered.label, startsAt: tiered.startsAt, isCurrent: true }]);
+    // Once the draft race is released it is a start the contest can move to, after its own.
+    await releaseRace(a, draft);
+    expect((await startsOf()).map((start) => [start.sportEventId, start.isCurrent])).toEqual([[released, true], [draft, false]]);
   });
 });

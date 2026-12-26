@@ -59,6 +59,25 @@ export function contestManagementModule(fastify: FastifyInstance, opts: ContestM
     handler: handlers.getOfferingAtSlot,
   });
 
+  fastify.get('/contests/:contestId/starts', {
+    schema: {
+      tags: ['Contest Management'],
+      summary: 'List the starts a contest in Set up can move to',
+      description:
+        'What Change event offers (#3960): the starts of the contest\'s template in its Season that can open now, from the reader listContestOfferings reads, each checked as createContest checks it (released, field loaded, not locked; a bracket\'s games, knockout rounds, a week\'s games and spreads; a whole-Season pool valued), less any whose slots the league already runs another contest of the same preset on, which setContestCoverage refuses. The contest\'s own start is marked current. Empty while its coverage cannot change (open, or a squares contest). Commissioner only. The same reads however many starts: the contest, its configuration and template, the offerings\' reads of its sport league, and the league\'s current contests.',
+      operationId: 'listContestStarts',
+      response: {
+        200: schemaRef('ContestStartListResponse'),
+        400: schemaRef('ErrorEnvelope'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+        404: schemaRef('ErrorEnvelope'),
+      },
+    },
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
+    handler: handlers.listContestStarts,
+  });
+
   fastify.get('/contests/:contestId', {
     schema: {
       tags: ['Contest Management'],

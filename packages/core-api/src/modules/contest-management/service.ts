@@ -86,6 +86,7 @@ import {
   rankedTopNUnavailable,
   contestRoundCoverage,
   ContestCoverageProblem,
+  ContestOpening,
   ContestOpeningReason,
   isRosterContestType,
   resolveCoveredSeasonSlots,
@@ -250,6 +251,16 @@ function createNoopLogger(): LifecycleLogger {
     error: noop,
     fatal: noop,
   };
+}
+
+/** A start a contest in Set up can move to (#3960): an offering of its template, as Change event lists it. */
+export interface ContestStart {
+  sportEventId: string;
+  startingSlotId: string;
+  label: string;
+  startsAt: Date | null;
+  /** Whether it is the start the contest has now. */
+  isCurrent: boolean;
 }
 
 /** A championship year's sports leagues used, and which offered ones a new contest would put over the cap. */
@@ -481,6 +492,43 @@ export class ContestManagementService {
     const running = offeringRunning(await this.contestRepo.findCurrentWithPresetByLeague(input.leagueId, this.now()), offering);
     this.logger.debug({ ...input, existingContestId: running.existingContestId, sameFormatCount: running.sameFormatRunning.length }, 'contest management offering at slot read');
     return { offering, ...running };
+  }
+
+  /**
+   * The starts a contest still in Set up can move to (#3960), for Change event: its template's
+   * offerings in its Season that can open now (`ContestOfferingsReader`, the reader Create contest
+   * reads, so each start is checked as create checks it: released, field loaded, not locked, the
+   * bracket, knockout and week-by-week games checks, a whole-Season pool valued), less any whose
+   * slots the league already runs another contest of the same preset on, which setContestCoverage
+   * refuses (409 CONTEST_ALREADY_RUNNING). The contest's own start is in it, marked current. None
+   * for a contest whose coverage cannot change (open, or squares). The same reads however many
+   * starts: the contest, its configuration and template, the offerings' reads of its sport league,
+   * and the league's current contests.
+   */
+  async listContestStarts(leagueId: string, contestId: string): Promise<ContestStart[]> {
+    const contest = await this.contestRepo.findById(contestId);
+    if (!contest || contest.leagueId !== leagueId) {
+      this.logger.warn({ leagueId, contestId }, 'contest management list starts missing contest');
+      throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
+    }
+    if (coverageChangeRefusal(contest) !== null) {
+      this.logger.debug({ contestId, status: contest.status, contestType: contest.contestType }, 'contest management list starts: coverage cannot change');
+      return [];
+    }
+    const template = await this.templateOf(contestId, await this.configurationOf(contestId));
+    const [{ offerings }, contests] = await Promise.all([
+      this.offeringsReader.read({ sportLeagueId: template.sportLeagueId }),
+      this.contestRepo.findCurrentWithPresetByLeague(leagueId, this.now()),
+    ]);
+    const currentSlotId = contest.coveredSlots.at(0)?.seasonSlotId ?? null;
+    const starts = offerings.flatMap((offering) => {
+      if (offering.templateId !== template.id || offering.sportLeagueSeasonId !== contest.sportLeagueSeasonId || offering.opening !== ContestOpening.OPEN) return [];
+      const { existingContestId } = offeringRunning(contests, offering);
+      if (existingContestId !== null && existingContestId !== contestId) return [];
+      return [{ sportEventId: offering.sportEventId, startingSlotId: offering.startingSlotId, label: offering.label, startsAt: offering.startsAt, isCurrent: offering.startingSlotId === currentSlotId }];
+    });
+    this.logger.debug({ leagueId, contestId, templateId: template.id, startCount: starts.length }, 'contest management starts listed');
+    return starts;
   }
 
   /**

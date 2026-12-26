@@ -516,6 +516,20 @@ export const ContestOfferingAtSlotResponseSchema = z.object({
   sameFormatRunning: z.array(SameFormatRunningContestDtoSchema).describe('The league\'s current contests of the offering\'s contest type from other presets on its slots, as ContestOfferingDto.sameFormatRunning gives them (#3468): Start warns of them before Set up. Empty when there are none, or the template has no offering on the slot now.'),
 }).describe('The league\'s contest already on a template\'s offering on one Season slot (#2693).');
 
+const ContestStartDtoSchema = z.object({
+  sportEventId: z.uuid().describe('The event the contest would cover from this start (setContestCoverage\'s sportEventIds).'),
+  startingSlotId: z.uuid().describe('The Season slot it would start at, which setContestCoverage takes as startingSlotId.'),
+  label: z.string().describe('What the contest would cover from it, as its offering names it ("Week 5", "Wild Card to Super Bowl").'),
+  startsAt: z.iso.datetime().nullable().describe('The covered slots\' earliest start; null until one has its games.'),
+  isCurrent: z.boolean().describe('Whether it is the start the contest has now: Change event shows it and does not offer it.'),
+}).describe('A start a contest in Set up can move to (#3960).');
+
+export const ContestStartListResponseSchema = z.object({
+  starts: z.array(ContestStartDtoSchema).describe('The starts the contest can move to, soonest first: its template\'s offerings in its Season that can open now, checked as createContest checks them, less any whose slots the league already runs another contest of the same preset on (setContestCoverage refuses those, 409 CONTEST_ALREADY_RUNNING). Its own start is among them, marked isCurrent. Empty for a contest whose coverage cannot change (ContestManagementDetailDto.canChangeCoverage false).'),
+}).describe('The starts a contest can move to (#3960): what Change event offers. A client lists them as given and filters none.');
+export type ContestStartListResponse = z.infer<typeof ContestStartListResponseSchema>;
+export type ContestStartDto = z.infer<typeof ContestStartDtoSchema>;
+
 registerSchema('ContestConfigurationRequest', ContestConfigurationRequestSchema);
 registerSchema('UpdateContestConfigurationRequest', UpdateContestConfigurationRequestSchema);
 registerSchema('ContestOfferingTeamDto', ContestOfferingTeamDtoSchema);
@@ -526,6 +540,8 @@ registerSchema('ContestOfferingListResponse', ContestOfferingListResponseSchema)
 registerSchema('ListContestOfferingsQuery', ListContestOfferingsQuerySchema);
 registerSchema('GetContestOfferingAtSlotQuery', GetContestOfferingAtSlotQuerySchema);
 registerSchema('ContestOfferingAtSlotResponse', ContestOfferingAtSlotResponseSchema);
+registerSchema('ContestStartDto', ContestStartDtoSchema);
+registerSchema('ContestStartListResponse', ContestStartListResponseSchema);
 registerSchema('EffectiveTierDto', EffectiveTierDtoSchema);
 registerSchema('ContestManagementSportEventDto', ContestManagementSportEventDtoSchema);
 registerSchema('ContestManagementDetailDto', ContestManagementDetailDtoSchema);
