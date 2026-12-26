@@ -45,8 +45,9 @@ export class ParticipantService {
   ) {}
 
   /**
-   * The participant an id names, for a root admin action on it to check first: listing its provider
-   * identities, or linking a finding to it. Null when there is none.
+   * The participant an id names: what the participant read answers any signed-in user with, and
+   * the check before a root admin lists its provider identities or links a finding to it. Null when
+   * there is none.
    */
   async findById(id: string): Promise<SportLeagueParticipant | null> {
     return this.participantRepo.findById(id);

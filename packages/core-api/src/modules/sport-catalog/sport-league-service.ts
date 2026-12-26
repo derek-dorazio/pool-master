@@ -291,8 +291,11 @@ export class SportLeagueService {
   }
 
   /**
-   * One sport league with its sport, its participant and event counts and the contest types it
-   * offers, for that league's page. Null when there is none.
+   * One sport league's settings, for the root admin dialogs that open on one league: its settings
+   * dialog, the price auto-assign (its pricing profile) and the upcoming start dialog (its time
+   * zone). Null when there is none.
+   * Being split: it also loads participant and event counts and contest types that none of them
+   * reads (#4022). Takes no new caller.
    * Don't use for: several sport leagues. Use `listSportLeagues`.
    */
   async getSportLeague(sportLeagueId: string): Promise<SportLeagueSummary | null> {

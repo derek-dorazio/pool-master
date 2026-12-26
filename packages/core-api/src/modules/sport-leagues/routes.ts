@@ -125,7 +125,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
     schema: {
       tags: TAGS,
       summary: 'Get a sport league',
-      description: 'One sport league by id, on or off, with its participant and event counts and the contest types it offers: what its League page opens with. Any signed-in user may read it. 404 SPORT_LEAGUE_NOT_FOUND. Don\'t use for: several sport leagues. Use listSportLeagues.',
+      description: 'One sport league by id, on or off: its settings, for the root admin dialogs that open on one league (its settings, the price auto-assign and the upcoming start). Also carries its participant and event counts and contest types, which no screen reads from here and which leave this read (#4022). Any signed-in user may read it. 404 SPORT_LEAGUE_NOT_FOUND. Don\'t use for: several sport leagues. Use listSportLeagues.',
       operationId: 'getSportLeague',
       params: SPORT_LEAGUE_PARAMS,
       response: { 200: schemaRef('SportLeagueResponse'), ...errors(404) },

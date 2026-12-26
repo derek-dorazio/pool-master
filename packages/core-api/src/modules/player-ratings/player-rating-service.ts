@@ -68,8 +68,8 @@ export class PlayerRatingService {
   /**
    * Works out the rating of every player on a sport league's rosters from their latest Games and
    * stores the ones that changed, for the league's rating job. Queues scoring for Games not scored
-   * yet and raises a finding for each team with no history. Answers why it skipped a league it
-   * cannot rate.
+   * yet and raises a finding for each team with a Game in the rating window that has no stats.
+   * Answers why it skipped a league it cannot rate.
    */
   async rateLeague(sportLeagueId: string): Promise<RateLeagueResult> {
     const league = await this.deps.ratings.findLeague(sportLeagueId);

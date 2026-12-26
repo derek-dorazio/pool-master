@@ -817,9 +817,10 @@ export class ContestService {
   }
 
   /**
-   * The viewer's squad in the league, while their squad membership is active. Both callers sit
-   * behind the route's active league membership gate, which has already read the league
-   * membership, and leaving a league ends the squad membership with it.
+   * The viewer's squad in the league, while their squad membership is active; null when they have
+   * none. It answers whose entries are "mine", never whether the viewer may read: every caller's
+   * route has already admitted them as an active league member or a root admin, and a root admin
+   * outside the league has no squad here. Leaving a league ends the squad membership with it.
    */
   private async findActiveSquadId(leagueId: string, userId: string): Promise<string | null> {
     const squadMembership = await this.deps.squadMemberships.findByLeagueAndUser(leagueId, userId);
