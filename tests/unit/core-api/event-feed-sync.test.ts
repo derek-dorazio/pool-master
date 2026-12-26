@@ -71,20 +71,9 @@ class DeferredPayloadCaptureProvider implements SportDataProvider, ProviderPaylo
     return true;
   }
   private readonly captureStorage = new AsyncLocalStorage<ProviderPayloadCapture[]>();
-  private legacyPayloads: ProviderPayloadCapture[] = [];
   private callCount = 0;
   private readonly callResolvers: Array<() => void> = [];
   private readonly releaseResolvers = new Map<string, () => void>();
-
-  clearProviderPayloads(): void {
-    this.legacyPayloads = [];
-  }
-
-  consumeProviderPayloads(): ProviderPayloadCapture[] {
-    const payloads = this.legacyPayloads;
-    this.legacyPayloads = [];
-    return payloads;
-  }
 
   beginProviderPayloadCapture() {
     const payloads: ProviderPayloadCapture[] = [];
@@ -142,12 +131,7 @@ class DeferredPayloadCaptureProvider implements SportDataProvider, ProviderPaylo
       capturedAt: new Date('2026-05-30T12:00:00.000Z').toISOString(),
       raw: { path },
     };
-    const activeCapture = this.captureStorage.getStore();
-    if (activeCapture) {
-      activeCapture.push(payload);
-      return;
-    }
-    this.legacyPayloads.push(payload);
+    this.captureStorage.getStore()?.push(payload);
   }
 }
 
@@ -308,8 +292,6 @@ describe('EventFeedSync', () => {
         { operation: 'mock-contest-feed.request', path: '/v1/scenarios/pga-tour-2026/events/e1/scores', capturedAt, rawOmitted: true, bytes: 5_000_000 },
       ];
       const provider: SportDataProvider & ProviderPayloadDiagnostics = Object.assign(fakeSportDataProvider(), {
-        clearProviderPayloads: () => undefined,
-        consumeProviderPayloads: () => [],
         beginProviderPayloadCapture: () => ({
           run: async <T>(work: () => Promise<T>): Promise<T> => work(),
           consumeProviderPayloads: () => captured,
@@ -658,20 +640,13 @@ describe('EventFeedSync with two providers running', () => {
   });
 });
 
-describe('EventFeedSync with a provider that keeps its own payloads', () => {
-  it('clears a provider\'s kept payloads before a run, and reports the ones the run kept, when the provider opens no capture session', async () => {
-    const capturedAt = '2026-05-30T12:00:00.000Z';
-    const kept: ProviderPayloadCapture[] = [{ operation: 'provider.request', path: '/v1/scores', capturedAt, raw: { scores: [] }, bytes: 12 }];
-    const clearProviderPayloads = jest.fn();
-    const provider: SportDataProvider & ProviderPayloadDiagnostics = Object.assign(fakeSportDataProvider(), {
-      clearProviderPayloads,
-      consumeProviderPayloads: () => kept,
-    });
-    const scheduler = new EventFeedSync(createMockRegistry(provider), createMockCallbacks(), () => new Date());
+describe('EventFeedSync with a provider that opens no capture session', () => {
+  it('completes the run and records that no raw provider response was kept', async () => {
+    const scheduler = new EventFeedSync(createMockRegistry(fakeSportDataProvider()), createMockCallbacks(), () => new Date());
 
     const [job] = await runEventFeeds(scheduler, { sport: 'GOLF', providerCode: ProviderCode.BALLDONTLIE, eventId: 'e1', sportEventId: 'sport-event-e1', scope: OWN_ID_SCOPE, kinds: ['SCORES'] });
 
-    expect(clearProviderPayloads).toHaveBeenCalledTimes(1);
-    expect(job.providerPayload).toEqual({ rawCaptured: true, rawTruncated: false, raw: kept });
+    expect(job.status).toBe('COMPLETED');
+    expect(job.providerPayload).toEqual({ rawCaptured: false, rawTruncated: false });
   });
 });
