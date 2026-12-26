@@ -102,14 +102,39 @@ export interface OfferingEvent {
  * contests run on from their start, not locked either, by the one rule (`isLocked`, #3078): its
  * lock has not passed, whatever its start says.
  */
-function canStartAt(coverageMode: TemplateCoverageMode, slot: SportLeagueSeasonSlot, now: Date): boolean {
+function canStartAt(coverageMode: TemplateCoverageMode, slot: Pick<SportLeagueSeasonSlot, 'status' | 'locksAt'>, now: Date): boolean {
   if (!NOT_OVER_SEASON_SLOT_STATUSES.includes(slot.status)) return false;
   const runsOnFromStart = coverageMode === TemplateCoverageMode.FROM_SLOT || coverageMode === TemplateCoverageMode.SEASON;
   return !runsOnFromStart || !isLocked(slot, now);
 }
 
-/** What the covered slots are called together: one slot's name, a run of weeks, or first to last. */
-function offeringLabel(slots: readonly SportLeagueSeasonSlot[]): string {
+/** What a start's label and date are read from of each slot it covers (`offeringLabel`, `startDateOf`). */
+export type StartLabelSlot = Pick<SportLeagueSeasonSlot, 'name' | 'label' | 'slotKind' | 'weekNumber' | 'key' | 'isTestData' | 'startsAt'>;
+
+/**
+ * The slots a template's contest can start at, of the slots it lists (#2971, #3960): under
+ * ONE_SLOT and ALL_LISTED any not finished, under FROM_SLOT and SEASON any not locked either
+ * (`canStartAt`), and under ALL_LISTED only the first of each event's, as it covers the event's
+ * listed slots whichever one it starts from. Create contest's offerings and Change event's starts
+ * both take their starts from it. Don't use for whether a contest may start there: coverage
+ * (`resolveCoveredSeasonSlots`) and the event's checks decide that.
+ */
+export function startSlotsOf<Slot extends Pick<SportLeagueSeasonSlot, 'status' | 'locksAt'> & { sportEventId: string | null }>(
+  coverageMode: TemplateCoverageMode,
+  slots: readonly Slot[],
+  now: Date,
+): Slot[] {
+  const starts = slots.filter((slot) => canStartAt(coverageMode, slot, now));
+  return coverageMode === TemplateCoverageMode.ALL_LISTED
+    ? starts.filter((slot, index) => starts.findIndex((other) => other.sportEventId === slot.sportEventId) === index)
+    : starts;
+}
+
+/**
+ * What the covered slots are called together: one slot's name, a run of weeks, or first to last.
+ * The one label of a start, on an offering and on Change event's list (#3960).
+ */
+export function offeringLabel(slots: readonly StartLabelSlot[]): string {
   // The run's ends by the slots' own play order.
   const ends = firstAndLastBy(slots, compareSeasonSlots);
   if (ends === undefined) throw new Error('An offering covers at least one slot.');
@@ -124,6 +149,11 @@ function offeringLabel(slots: readonly SportLeagueSeasonSlot[]): string {
 /** The contest name an offering suggests: what it covers, then its contest type. */
 function offeringSuggestedName(label: string, contestType: ContestType): string {
   return displayString('word.offeringName', { slots: label, contestType: formatContestTypeName(contestType) });
+}
+
+/** When a start's covered slots begin: the earliest of their starts, on an offering and on Change event's list. */
+export function startDateOf(slots: readonly Pick<StartLabelSlot, 'startsAt'>[]): Date | null {
+  return earliest(slots.map((slot) => slot.startsAt));
 }
 
 function earliest(dates: readonly (Date | null)[]): Date | null {
@@ -172,16 +202,12 @@ export function offeringsOf(
   const slotsById = new Map(seasonSlots.map((row) => [row.slot.id, row]));
   const offerings = templates.filter((template) => template.active).flatMap((template, templateIndex) => {
     const coverable = coverableSlots(template, seasonSlots);
-    const starts = coverable.filter((slot) => {
+    const timed = coverable.flatMap((slot) => {
       const row = slotsById.get(slot.id);
       const event = slot.sportEventId === null ? undefined : events.get(slot.sportEventId);
-      return row !== undefined && event !== undefined && canStartAt(template.coverageMode, row.slot, now);
+      return row === undefined || event === undefined ? [] : [{ ...slot, status: row.slot.status, locksAt: row.slot.locksAt }];
     });
-    // ALL_LISTED covers an event's listed slots whichever one it starts from: one offering per event.
-    const candidates = template.coverageMode === TemplateCoverageMode.ALL_LISTED
-      ? starts.filter((slot, index) => starts.findIndex((other) => other.sportEventId === slot.sportEventId) === index)
-      : starts;
-    return candidates.flatMap((start) => {
+    return startSlotsOf(template.coverageMode, timed, now).flatMap((start) => {
       const sportEventId = start.sportEventId;
       const event = sportEventId === null ? undefined : events.get(sportEventId);
       if (sportEventId === null || event === undefined) return [];
@@ -212,7 +238,7 @@ export function offeringsOf(
         seasonSlotIds: resolved.seasonSlotIds,
         label,
         suggestedName: offeringSuggestedName(label, template.contestType),
-        startsAt: earliest(covered.map((row) => row.slot.startsAt)),
+        startsAt: startDateOf(covered.map((row) => row.slot)),
         endsAt: latest(covered.map((row) => row.slot.endsAt)),
         opening: opening.opening,
         openingReason: opening.reason,

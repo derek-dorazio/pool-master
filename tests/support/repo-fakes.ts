@@ -81,7 +81,7 @@ import type {
   UserCredentialsRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
-import type { Contest, ContestEntry, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
+import type { Contest, ContestEntry, ContestWithCoverage, ContestWithPreset, LeagueInvitation, RunningContestShape, SquadOwnerInvitation } from '@poolmaster/shared/domain';
 import { InvitationStatus, ProviderCode, LeagueMembershipStatus, LeagueRole, SquadMembershipStatus, SquadOwnerInvitationStatus, SquadStatus, LeagueStatus, type UserStatusMove } from '@poolmaster/shared/domain';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from './balldontlie-provider-rows';
 
@@ -439,6 +439,7 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     findOfferableBySport: many(),
     findReleasedOfferableBySport: many(),
     findBySportLeague: many(),
+    findPlayerSetDue: many(),
     findDraftsWithSlotStartingWithin: many(),
     findPreviousEditionIds: many(),
     createMany: echoCreateMany('sport-event'),
@@ -544,7 +545,7 @@ export function fakeParticipantProviderMappingRepo(
 }
 
 export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): ContestRepository {
-  const repo: Omit<ContestRepository, 'findHeadById' | 'findByIds'> & Partial<ContestRepository> = {
+  const repo: Omit<ContestRepository, 'findHeadById' | 'findByIds' | 'findWithCoverageById' | 'findRunningShapesByLeague'> & Partial<ContestRepository> = {
     findById: one(),
     findSquadsYetToEnter: many(),
     // Each contest asked about, with results newer on every read: a fake service computes every
@@ -594,10 +595,25 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
   // The head is the stubbed contest's own fields unless a test stubs it.
   return {
     findHeadById: async (id: string) => headOf(await repo.findById(id)),
+    // The narrow reads answer from the stubbed whole contests unless a test stubs them.
+    findWithCoverageById: async (id: string) => withCoverageOf(await repo.findById(id)),
+    findRunningShapesByLeague: async (leagueId: string, now: Date) => (await repo.findCurrentWithPresetByLeague(leagueId, now)).map(runningShapeOf),
     // The contests `findById` answers, as a batched read of them does (#3114: a board's computation reads its contest that way).
     ...repo,
     findByIds: repo.findByIds ?? jest.fn(async (ids: readonly string[]) => (await Promise.all(ids.map((id) => repo.findById(id)))).flatMap((contest) => (contest ? [contest] : []))),
   };
+}
+
+/** The contest as `findWithCoverageById` reads it: its own row and covered slots, nothing joined. */
+export function withCoverageOf(contest: Contest | null): ContestWithCoverage | null {
+  if (contest === null) return null;
+  const { id, leagueId, name, status, contestType, sportLeagueSeasonId, championshipYear, createdAt, updatedAt, sportEventIds, coveredSlotDefinitionIds, coveredSeasonSlotIds } = contest;
+  return { id, leagueId, name, status, contestType, sportLeagueSeasonId, championshipYear, createdAt, updatedAt, sportEventIds, coveredSlotDefinitionIds, coveredSeasonSlotIds };
+}
+
+/** The contest as `findRunningShapesByLeague` reads it: what the one-contest-per-format rule compares. */
+export function runningShapeOf({ id, contestType, templateId, coveredSeasonSlotIds, squaresGame }: ContestWithPreset): RunningContestShape {
+  return { id, contestType, templateId, coveredSeasonSlotIds, squaresGame };
 }
 
 function headOf(contest: Contest | null): ContestHead | null {
@@ -679,12 +695,14 @@ export function fakeContestEntrySlotStandingRepo(
 export function fakeContestConfigurationRepo(
   overrides: Partial<ContestConfigurationRepository> = {},
 ): ContestConfigurationRepository {
-  return {
+  const repo: Omit<ContestConfigurationRepository, 'findForEditByContest'> & Partial<ContestConfigurationRepository> = {
     findByContest: one(),
     findByContests: many(),
     editSettings: echoUpdate(),
     ...overrides,
   };
+  // The same configuration `findByContest` answers, unless a test stubs it.
+  return { findForEditByContest: (contestId: string) => repo.findByContest(contestId), ...repo };
 }
 
 export function fakeContestConfigTemplateRepo(

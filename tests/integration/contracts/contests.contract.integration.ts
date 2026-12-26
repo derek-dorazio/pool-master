@@ -208,6 +208,51 @@ describeRepositoryContract<ContestsWorld>(
       });
     });
 
+    describe('ContestRepository.findRunningShapesByLeague', () => {
+      it('answers the league\'s current contests newest first as the duplicate rule reads them: id, type, preset, covered slots and Game, nothing more', async () => {
+        const w = world();
+        const league = await w.league();
+        const ahead = await w.event({ startDate: new Date(Date.now() + 48 * HOUR) });
+        const finished = await w.event({ startDate: new Date(Date.now() - 96 * HOUR), status: SportEventStatus.COMPLETED, slotStatus: SeasonSlotStatus.COMPLETED });
+        const open = await w.contest(league, [ahead.id]);
+        const draft = await w.contest(league, [ahead.id], { status: ContestStatus.DRAFT });
+        const closed = await w.contest(league, [finished.id], { status: ContestStatus.DRAFT });
+        const elsewhere = await w.contest(await w.league(), [ahead.id]);
+        for (const contestId of [open, draft, closed, elsewhere]) await w.configure(contestId);
+
+        const running = await w.contests.findRunningShapesByLeague(league, new Date());
+
+        expect(ids(running)).toEqual([draft, open]);
+        const whole = await w.contests.findById(open);
+        const shape = running.find((each) => each.id === open);
+        expect(shape && Object.keys(shape).sort()).toEqual(['contestType', 'coveredSeasonSlotIds', 'id', 'squaresGame', 'templateId']);
+        expect(shape?.coveredSeasonSlotIds).toEqual(whole?.coveredSeasonSlotIds);
+        expect(shape?.templateId.length).toBeGreaterThan(0);
+      });
+    });
+
+    describe('ContestRepository.findWithCoverageById', () => {
+      it('answers the contest\'s own row and its covered slots as the whole contest has them, with nothing joined, and null for none', async () => {
+        const w = world();
+        const league = await w.league();
+        const event = await w.event({ startDate: at(48) });
+        const contestId = await w.contest(league, [event.id], { status: ContestStatus.DRAFT });
+
+        const covered = await w.contests.findWithCoverageById(contestId);
+        const whole = await w.contests.findById(contestId);
+
+        expect(covered && Object.keys(covered).sort()).toEqual([
+          'championshipYear', 'contestType', 'coveredSeasonSlotIds', 'coveredSlotDefinitionIds', 'createdAt', 'id', 'leagueId', 'name', 'sportEventIds', 'sportLeagueSeasonId', 'status', 'updatedAt',
+        ]);
+        expect(covered).toEqual({
+          id: whole?.id, leagueId: whole?.leagueId, name: whole?.name, status: ContestStatus.DRAFT, contestType: whole?.contestType, sportLeagueSeasonId: whole?.sportLeagueSeasonId,
+          championshipYear: whole?.championshipYear, createdAt: whole?.createdAt, updatedAt: whole?.updatedAt,
+          sportEventIds: [event.id], coveredSlotDefinitionIds: whole?.coveredSlotDefinitionIds, coveredSeasonSlotIds: whole?.coveredSeasonSlotIds,
+        });
+        expect(await w.contests.findWithCoverageById(randomUUID())).toBeNull();
+      });
+    });
+
     describe('ContestRepository.findBySportEvent', () => {
       it('answers the contests covering the event in the statuses named, oldest first', async () => {
         const w = world();
@@ -348,6 +393,23 @@ describeRepositoryContract<ContestsWorld>(
       });
     });
 
+    describe('ContestConfigurationRepository.findForEditByContest', () => {
+      it('answers the contest\'s whole configuration with its template, as the edit page and a coverage change read it, and null for a contest with none', async () => {
+        const w = world();
+        const league = await w.league();
+        const event = await w.event({ startDate: at(48) });
+        const configured = await w.contest(league, [event.id]);
+        const bare = await w.contest(league, [event.id]);
+        const configuration = await w.configure(configured);
+
+        const forEdit = await w.configurations.findForEditByContest(configured);
+
+        expect(forEdit?.id).toBe(configuration);
+        expect(forEdit).toEqual(await w.configurations.findByContest(configured));
+        expect(await w.configurations.findForEditByContest(bare)).toBeNull();
+      });
+    });
+
     describe('ContestConfigurationRepository.findByContest', () => {
       it('answers the contest\'s configuration, and null for a contest with none', async () => {
         const w = world();
@@ -397,13 +459,12 @@ describeRepositoryContract<ContestsWorld>(
     });
 
     describe('SportEventRepository.findBySportLeague', () => {
-      it('answers the sport league\'s events by start, narrowed to the statuses named', async () => {
+      it('answers the sport league\'s events by start, whatever their status', async () => {
         const w = world();
         const later = await w.event({ startDate: at(72) });
         const sooner = await w.event({ startDate: at(24), status: SportEventStatus.IN_PROGRESS });
         const mine = [later.id, sooner.id];
         expect(among(ids(await w.events.findBySportLeague(later.sportLeagueId)), mine)).toEqual([sooner.id, later.id]);
-        expect(among(ids(await w.events.findBySportLeague(later.sportLeagueId, [SportEventStatus.SCHEDULED])), mine)).toEqual([later.id]);
       });
     });
 

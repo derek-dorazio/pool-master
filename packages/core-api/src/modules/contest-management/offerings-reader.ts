@@ -109,7 +109,9 @@ export class ContestOfferingsReader {
    *
    * Use for: Create contest's offerings of one sport, and a setup's offer at one slot in one sport
    * league. Don't use for: the commissioner notices (`NoticeOfferingsReader`), which tell of only
-   * the default setups starting soon.
+   * the default setups starting soon; or the starts one contest in Set up can move to: Change
+   * event's list (`listContestStarts`) checks its template's starts by Set Coverage's own checks
+   * and builds no offering.
    */
   async read(input: OfferingsScope & { now?: Date }): Promise<ContestOfferingsRead> {
     const sportLeagueIds = await this.sportLeagueIdsOf(input);

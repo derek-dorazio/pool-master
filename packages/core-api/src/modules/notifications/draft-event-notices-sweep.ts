@@ -25,6 +25,10 @@ export interface DraftEventNoticesSweepDeps extends DraftsDueDeps {
 export class DraftEventNoticesSweep implements DueNotifications {
   constructor(private readonly deps: DraftEventNoticesSweepDeps) {}
 
+  /**
+   * Queues today's warning to the root admins for each draft event close to its start that they
+   * were not warned about today.
+   */
   async queueDue(now: Date): Promise<void> {
     const due = await draftsDue(this.deps, now, {});
     if (due.length === 0) return;

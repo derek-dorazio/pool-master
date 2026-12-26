@@ -1,4 +1,4 @@
-import type { ContestConfigTemplateDto, ContestOfferingDto, ContestTemplateConfigurationDto, EffectiveTierDto } from '@poolmaster/shared/dto';
+import type { ContestConfigTemplateDto, ContestOfferingDto, ContestStartDto, ContestTemplateConfigurationDto, EffectiveTierDto } from '@poolmaster/shared/dto';
 import {
   byeCountsAsWin,
   contestRulesLimits,
@@ -15,6 +15,7 @@ import {
 } from '@poolmaster/shared/domain';
 import type { SportEventTierGroup } from '../modules/events/sport-event-tier-service';
 import type { LeagueContestOffering } from '../modules/contest-management/offerings';
+import type { ContestStart } from '../modules/contest-management/service';
 
 /**
  * A stored scoring its contest type cannot take (#3379): every write pairs them (the template's
@@ -111,6 +112,17 @@ export function toContestOfferingDto(offering: LeagueContestOffering): ContestOf
     teams: offering.teams.map((team) => ({ ...team })),
     existingContestId: offering.existingContestId,
     sameFormatRunning: offering.sameFormatRunning.map((running) => ({ contestId: running.contestId, templateId: running.templateId })),
+  };
+}
+
+/** A start Change event lists (#3960). */
+export function toContestStartDto(start: ContestStart): ContestStartDto {
+  return {
+    sportEventId: start.sportEventId,
+    startingSlotId: start.startingSlotId,
+    label: start.label,
+    startsAt: start.startsAt?.toISOString() ?? null,
+    isCurrent: start.isCurrent,
   };
 }
 

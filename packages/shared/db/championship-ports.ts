@@ -142,9 +142,21 @@ export interface LeagueChampionshipYearKey {
   championshipYear: number;
 }
 
-/** A league's closed championship years (#2021): read by the year close, history and Create contest. */
+/** A league's closed championship years (#2021): read by the year close, history, championship scoring and the Plan page. */
 export interface LeagueChampionshipYearRepository {
+  /**
+   * Every closed year of the league, newest first, each with the profiles it was frozen on and every
+   * squad's final place: for championship scoring across all the league's years
+   * (`ChampionshipService.scoringOf` with no year).
+   * Don't use for: whether one year is closed (`isClosed`), one year's frozen profiles, or the closed
+   * year numbers alone. Three callers misuse it today, the Plan page's `listOpenYearSportLeagues` and
+   * `HistoryService.getSummary` (year numbers only) and `scoringOf` for one year; #4006 gives them named reads.
+   */
   findClosedYears(leagueId: string): Promise<ClosedChampionshipYear[]>;
+  /**
+   * Whether the league's year is closed, one indexed row: for the year close (not twice) and the plan
+   * gate on a closed year's pages. Don't use for: anything a closed year holds (`findClosedYears`).
+   */
   isClosed(key: LeagueChampionshipYearKey): Promise<boolean>;
   /**
    * The year's state, drafts that can never open aside.
@@ -229,6 +241,11 @@ export interface PointsProfileRepository {
   findForLeague(leagueId: string): Promise<PointsProfile[]>;
   /** Every platform profile, by code, with its places: what the root admin's Profiles page lists (#2483). */
   findPlatform(): Promise<PlatformPointsProfile[]>;
+  /**
+   * The named points profiles with their places, for scoring the years and cups that name them (the
+   * championship and cup scoring). Don't use for: what a league may pick (`findForLeague`) or the root
+   * admin's list (`findPlatform`).
+   */
   findByIds(ids: readonly string[]): Promise<PointsProfile[]>;
   /** The league's own profile with exactly these places, made when it has none. */
   findOrCreateForLeague(leagueId: string, places: readonly PointsProfilePlace[]): Promise<PointsProfile>;
@@ -238,6 +255,14 @@ export interface PointsProfileRepository {
 
 /** Championship profiles (#2035): seeded by migration, select-only. */
 export interface ChampionshipProfileRepository {
+  /**
+   * Every championship profile: the root admin's Profiles list and the league settings' choices.
+   * Don't use for: the profiles a league or its closed years name (`findByIds`).
+   */
   findAll(): Promise<ChampionshipProfile[]>;
+  /**
+   * The named championship profiles, for scoring the years that name them and checking a league's
+   * pick exists. Don't use for: listing the choices (`findAll`).
+   */
   findByIds(ids: readonly string[]): Promise<ChampionshipProfile[]>;
 }

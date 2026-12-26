@@ -38,6 +38,11 @@ export class SportLeagueOverviewService {
     now: Clock;
   }) {}
 
+  /**
+   * How every sport league is doing: sync health, what needs attention, current Season and next
+   * event, for the root admin's Sports page.
+   * Don't use for: choosing or naming a sport league. Use `SportLeagueService.listSportLeagues`.
+   */
   async listOverviews(): Promise<SportLeagueOverview[]> {
     const now = this.deps.now();
     const [facts, needingAction] = await Promise.all([this.deps.reader.readFacts(now), this.deps.findings.countNeedingAction()]);

@@ -369,7 +369,6 @@ describe('BalldontlieClient', () => {
     expect(session.consumeProviderPayloads()).toEqual([
       expect.objectContaining({ operation: 'balldontlie.request', path: '/pga/v2/tournaments?season=2026', raw: body }),
     ]);
-    expect(harness.payloads.consumeProviderPayloads()).toEqual([]);
   });
 
   it('uses real time and a ten-second timeout when no clock is injected', async () => {

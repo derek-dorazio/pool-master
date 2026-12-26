@@ -106,6 +106,11 @@ export class EventPageService {
     this.logger = deps.logger;
   }
 
+  /**
+   * One event page by its web address, with its offers and the page that comes next, for that
+   * landing page. A retired page answers with no offers. 404 EVENT_PAGE_NOT_FOUND.
+   * Don't use for: the rows of coming pages. Use `listUpcomingPages`.
+   */
   async getPage(lookup: EventPageLookup): Promise<EventPageReadView> {
     this.logger?.debug({ action: 'eventPages.get.enter', ...lookup }, 'Getting event page');
     const page = await this.pages.findByUrlSegments(lookup);
@@ -128,6 +133,7 @@ export class EventPageService {
    * and an event page's next up show (#1202). With `contestType`, only that type's offers, and only
    * the pages left with one, each dated by its soonest such offer: the Clutch Card page's calendar
    * (#2507). The route's one question (#3136).
+   * Don't use for: one page by its address. Use `getPage`.
    */
   async listUpcomingPages(sport?: Sport, contestType?: ContestType): Promise<EventPageView[]> {
     this.logger?.debug({ action: 'eventPages.listUpcoming.enter', sport, contestType }, 'Listing upcoming event pages');
