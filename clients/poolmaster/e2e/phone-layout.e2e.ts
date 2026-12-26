@@ -132,7 +132,7 @@ test('a commissioner signs up, creates a league and starts a contest on a phone 
     await page.getByTestId('league-menu-commissioner-tools').click();
     await page.getByTestId('commissioner-tools-menu-contests').click();
     await page.getByTestId('manage-contests-create-link').click();
-    await expect(page.getByTestId('create-contest-page')).toBeVisible();
+    await expect(page.getByTestId('create-contest-list-page')).toBeVisible();
     await expectFitsPhone(page);
     await expectFitsNarrowestPhone(page);
     await expectNoZoomingFields(page);

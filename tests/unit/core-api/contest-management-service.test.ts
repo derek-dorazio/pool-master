@@ -106,10 +106,12 @@ import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { InMemorySportEvents, NO_BRACKET_SEATS } from '../../support/in-memory-sport-events';
 import { roundSlot, weekRoundSlot } from '../../support/round-slots';
 import { planEntitlementsOver, platinumEntitlements } from '../../support/plan-entitlements';
-import { buildContest, buildCoveredSlot, buildLeague, buildSportEventTierGroup, buildSportEventParticipant, buildSportLeague } from '../../factories';
+import { buildContest, buildCoveredSlot, buildLeague, buildSportEventTierGroup, buildSportEventParticipant } from '../../factories';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { testDomainEvents } from '../../support/domain-events';
 import { stubInstance } from '../../support/stub-instance';
+import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
+import type { ContestEventListing } from '../../../packages/core-api/src/modules/contest-management/event-list';
 import { instanceOf, codeOf } from '../../support/narrow';
 import { gamesOnEverySlot } from '../../support/event-games';
 import type { EventGames, SlotGameCounts } from '../../../packages/core-api/src/modules/contest-management/event-games';
@@ -153,11 +155,8 @@ function pollRankCounts(counts: Readonly<Record<string, number>> = {}, seasonPol
 
 /** No championship year of the league is closed (#2021): creation's closed-year check passes. */
 const noClosedYears = { isClosed: jest.fn().mockResolvedValue(false) , findClosedYears: jest.fn().mockResolvedValue([]) };
-/** The sport catalog a sport's offerings are scoped by (#3953): every sport league is the template fixture's. */
-const sportCatalog: ContestManagementServiceDeps['sportCatalog'] = {
-  sports: { findBySport: jest.fn(async (sport) => ({ id: `sport-${sport}`, sport, urlSegment: sport.toLowerCase(), displayOrder: 1, createdAt: CONTEST_MANAGEMENT_TEST_NOW, updatedAt: CONTEST_MANAGEMENT_TEST_NOW })) },
-  sportLeagues: { findAll: jest.fn(async () => [buildSportLeague({ id: PGA_TOUR_LEAGUE_ID })]) },
-};
+/** The event lists' cache (#3960): a fresh one per service, so no test reads another's list. */
+const eventLists = (): ContestManagementServiceDeps['eventLists'] => new ReadCache<ContestEventListing[]>(30_000);
 
 const CONTEST_MANAGEMENT_TEST_NOW = new Date('2026-04-23T12:00:00.000Z');
 /** What a Platinum league's contests are made and moved under: its 50 sports leagues a year (#947, #986). */
@@ -527,7 +526,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(cupsAsked),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     const result = await service.createContest(
@@ -591,7 +590,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     await expect(
@@ -634,7 +633,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     await expect(
@@ -679,7 +678,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     await expect(service.createContest({ leagueId: 'league-1' }, {
@@ -717,7 +716,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     await expect(
@@ -773,7 +772,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
     const contest = await contestCoreRepo.findById('contest-1');
 
@@ -805,7 +804,7 @@ describe('ContestManagementService', () => {
         cups: createCupKeeper(),
         planEntitlements: platinumEntitlements(),
         championshipYears: noClosedYears,
-        sportCatalog,
+        eventLists: eventLists(),
       }), COMMISSIONER_ROUTES);
       const created = service.createContest({ leagueId: 'league-1' }, {
         name: 'Major Pick 6',
@@ -889,7 +888,7 @@ describe('ContestManagementService', () => {
         cups: createCupKeeper(),
         planEntitlements: platinumEntitlements(),
         championshipYears: noClosedYears,
-        sportCatalog,
+        eventLists: eventLists(),
       }), COMMISSIONER_ROUTES);
       return { service, contestCoreRepo, configurations, tiers, polls };
     }
@@ -1261,7 +1260,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     const result = await service.updateContestConfiguration('league-1', 'contest-1', {
@@ -1306,7 +1305,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     const result = await service.updateContestConfiguration('league-1', 'contest-1', {
@@ -1344,7 +1343,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     await expect(
@@ -1379,7 +1378,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     const result = await service.updateContestConfiguration('league-1', 'contest-1', {
@@ -1411,7 +1410,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     const result = await service.getContest('league-1', 'contest-1');
@@ -1443,7 +1442,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     const result = await service.getContest('league-1', 'contest-1');
@@ -1505,7 +1504,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     const result = await service.getContest('league-1', 'contest-1');
@@ -1539,7 +1538,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     const result = await service.createContest(
@@ -1589,7 +1588,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     await expect(service.createContest({ leagueId: 'league-1' }, {
@@ -1621,7 +1620,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     await service.createContest(
@@ -1665,7 +1664,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     await expect(
@@ -1706,7 +1705,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     await expect(
@@ -1744,7 +1743,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     let thrown: unknown;
@@ -1784,7 +1783,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     let thrown: unknown;
@@ -1817,7 +1816,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     await expect(service.createContest(
@@ -1870,7 +1869,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     await expect(service.createContest(
@@ -1906,7 +1905,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
       now: () => new Date(),
     }), COMMISSIONER_ROUTES);
 
@@ -1969,7 +1968,7 @@ describe('ContestManagementService', () => {
         cups: createCupKeeper(),
         planEntitlements: platinumEntitlements(),
         championshipYears: noClosedYears,
-        sportCatalog,
+        eventLists: eventLists(),
         now: () => CONTEST_MANAGEMENT_TEST_NOW,
       }), COMMISSIONER_ROUTES);
 
@@ -2013,7 +2012,7 @@ describe('ContestManagementService', () => {
         cups: createCupKeeper(),
         planEntitlements: platinumEntitlements(),
         championshipYears: noClosedYears,
-        sportCatalog,
+        eventLists: eventLists(),
         now: () => CONTEST_MANAGEMENT_TEST_NOW,
       }), COMMISSIONER_ROUTES);
 
@@ -2062,7 +2061,7 @@ describe('ContestManagementService', () => {
         cups: createCupKeeper(),
         planEntitlements: platinumEntitlements(),
         championshipYears: options.championshipYears ?? noClosedYears,
-        sportCatalog,
+        eventLists: eventLists(),
       }), COMMISSIONER_ROUTES);
       return { service, contestRepo, configurationRepo };
     }
@@ -2238,7 +2237,7 @@ describe('ContestManagementService whole-Season tiered and budget pools (#3075)'
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
       logger,
     }), COMMISSIONER_ROUTES);
     const create = () => service.createContest({ leagueId: 'league-1' }, {
@@ -2317,7 +2316,7 @@ describe('ContestManagementService budget rules (#93)', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
     return { contestCoreRepo, contestConfigurationRepo, service };
   }
@@ -2496,7 +2495,7 @@ describe('ContestManagementService random-draw rules (#601)', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
     return { contestCoreRepo, contestConfigurationRepo, service };
   }
@@ -2585,7 +2584,7 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
     return { contestCoreRepo, configurations, service, templateRepo };
   }
@@ -2652,7 +2651,7 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
     return { contestCoreRepo, configurations, service };
   }
@@ -2881,7 +2880,7 @@ describe('ContestManagementService — a contest of several events', () => {
       cups: createCupKeeper(cupsAsked),
       planEntitlements: options.planEntitlements ?? platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
       logger,
     }), COMMISSIONER_ROUTES);
     return { service, contestRepo, configurationRepo, cupsAsked, logger };
@@ -3211,7 +3210,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
     return { contestCoreRepo, contestConfigurationRepo, reader, service, templateRepo };
   }
@@ -3515,7 +3514,7 @@ describe('ContestManagementService bracket rules (#721)', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
     return { contestCoreRepo, contestConfigurationRepo, service };
   }
@@ -3614,7 +3613,7 @@ describe('ContestManagementService — a bracket on a knockout already under way
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
     const request = (): CreateContestRequest => ({
       templateId: templateIdFor(ContestType.BRACKET),
@@ -3704,7 +3703,7 @@ describe('ContestManagementService squares rules (#711)', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
     return { contestCoreRepo, contestConfigurationRepo, reader, service };
   }
@@ -3923,7 +3922,7 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
       cups: createCupKeeper(cupsAsked),
       planEntitlements: planEntitlementsOver({ findById: async (id) => buildLeague({ id, plan: LeaguePlan.FREE }) }),
       championshipYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
     return { service, contests, configurations, cupsAsked };
   }
@@ -4018,7 +4017,7 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
         () => ({ ...defaults, caps: { ...defaults.caps, SPORTS_LEAGUES_PER_YEAR: { ...defaults.caps.SPORTS_LEAGUES_PER_YEAR, PLATINUM: null } } }),
       ),
       championshipYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     await service.createContest({ leagueId: 'league-1' }, MASTERS_CONTEST);

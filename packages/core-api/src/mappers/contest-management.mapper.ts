@@ -1,4 +1,4 @@
-import type { ContestConfigTemplateDto, ContestOfferingDto, ContestStartDto, ContestTemplateConfigurationDto, EffectiveTierDto } from '@poolmaster/shared/dto';
+import type { ContestConfigTemplateDto, ContestEventListResponse, ContestOfferingDto, ContestStartDto, ContestTemplateConfigurationDto, EffectiveTierDto } from '@poolmaster/shared/dto';
 import {
   byeCountsAsWin,
   contestRulesLimits,
@@ -6,6 +6,8 @@ import {
   contestFormatForContestType,
   contestScoringBounds,
   ContestType,
+  ContestEventGroupOrder,
+  explicitOrderValues,
   isParticipantScoring,
   isPickEmScoring,
   ScoringDefinition,
@@ -15,7 +17,7 @@ import {
 } from '@poolmaster/shared/domain';
 import type { SportEventTierGroup } from '../modules/events/sport-event-tier-service';
 import type { LeagueContestOffering } from '../modules/contest-management/offerings';
-import type { ContestStart } from '../modules/contest-management/service';
+import type { ContestStart, LeagueContestEventListing } from '../modules/contest-management/service';
 
 /**
  * A stored scoring its contest type cannot take (#3379): every write pairs them (the template's
@@ -109,9 +111,26 @@ export function toContestOfferingDto(offering: LeagueContestOffering): ContestOf
     startsAt: offering.startsAt?.toISOString() ?? null,
     endsAt: offering.endsAt?.toISOString() ?? null,
     opening: offering.opening,
+    openingReason: offering.openingReason,
     teams: offering.teams.map((team) => ({ ...team })),
     existingContestId: offering.existingContestId,
     sameFormatRunning: offering.sameFormatRunning.map((running) => ({ contestId: running.contestId, templateId: running.templateId })),
+  };
+}
+
+/** Create contest's event list (#3960): the listings in their groups, each group once, READY first. */
+export function toContestEventListResponse(listings: readonly LeagueContestEventListing[]): ContestEventListResponse {
+  return {
+    groups: explicitOrderValues(ContestEventGroupOrder).flatMap((group) => {
+      const events = listings.filter((listing) => listing.group === group).map(({ event, contestTypes }) => ({
+        sportEventId: event.id,
+        name: event.name,
+        weekName: event.weekName,
+        startDate: event.startDate.toISOString(),
+        contestTypes: contestTypes.map((type) => ({ contestType: type.contestType, runningContestIds: [...type.runningContestIds] })),
+      }));
+      return events.length === 0 ? [] : [{ group, events }];
+    }),
   };
 }
 

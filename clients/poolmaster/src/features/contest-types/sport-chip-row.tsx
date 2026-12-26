@@ -7,10 +7,12 @@ import { sportLeagueChoiceLabel, sportLeagueChoiceSearch, type FilterableSport, 
  * (picked in the "Every league you can run" card) stands in its sport's place as one chip, "NHL",
  * whose × goes back to the sport.
  */
-export function SportChipRow({ choice, className, onPick, sports, testId }: {
+export function SportChipRow({ choice, className, onPick, sports, testId, withAllSports = true }: {
   choice: Pick<SportLeagueChoice<FilterableSport>, 'sport' | 'league'>;
   className?: string;
   onPick?: () => void;
+  /** Whether the row offers "All sports" first: not where a page always shows one league (Create contest's event list). */
+  withAllSports?: boolean;
   sports: readonly FilterableSport[];
   testId: string;
 }) {
@@ -21,7 +23,7 @@ export function SportChipRow({ choice, className, onPick, sports, testId }: {
         aria-label={displayString('page.contestTypes.sportChipSport')}
         clearable={choice.sport && label ? { label, replaces: sportLeagueChoiceSearch(choice.sport.urlSegment), testId: `${testId}-clear` } : undefined}
         items={[
-          { isChosen: choice.sport === null, label: displayString('page.contestTypes.allSports'), onClick: onPick, testId: `${testId}-all`, to: '?' },
+          ...(withAllSports ? [{ isChosen: choice.sport === null, label: displayString('page.contestTypes.allSports'), onClick: onPick, testId: `${testId}-all`, to: '?' }] : []),
           ...sports.map(({ sport, urlSegment, name }) => ({
             isChosen: choice.sport?.sport === sport,
             label: name,

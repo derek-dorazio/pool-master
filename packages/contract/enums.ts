@@ -1046,6 +1046,22 @@ export const ContestOpeningOrder = explicitOrder<ContestOpening>({
 });
 
 /**
+ * Which group of Create contest's event list an event is in (#3960). READY: a contest can be set
+ * up on it now (`eventOpening` opens a setup of the league on it). COMING_SOON: none can yet, and
+ * it starts within the coming-soon window. Any other event is not listed.
+ */
+export const ContestEventGroup = {
+  READY: 'READY',
+  COMING_SOON: 'COMING_SOON',
+} as const;
+export type ContestEventGroup = (typeof ContestEventGroup)[keyof typeof ContestEventGroup];
+/** Ready first, then coming soon. */
+export const ContestEventGroupOrder = explicitOrder<ContestEventGroup>({
+  [ContestEventGroup.READY]: 0,
+  [ContestEventGroup.COMING_SOON]: 1,
+});
+
+/**
  * Why a contest of one setup does not open on an event now (#2015, #1932): the wait or the close
  * behind a NOT_YET or CLOSED `ContestOpening`. NOT_YET: EVENT_NOT_RELEASED (the event is a draft),
  * FIELD_NOT_LOADED (no field yet), FIELD_NOT_DECIDED (a contest picking from the field starts at a

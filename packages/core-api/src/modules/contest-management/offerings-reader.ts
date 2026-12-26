@@ -1,21 +1,18 @@
 /**
- * Reads a league's offerings (#2020): the one read behind List offerings and the commissioner
- * notices, so what a commissioner is told of and what Create contest offers cannot differ.
+ * Reads a league's offerings (#2020): the one read behind Create contest's event list and Set up,
+ * Change event, an event page's offer and the commissioner notices, so what a commissioner is told
+ * of and what Create contest offers cannot differ.
  */
-import { offeredTemplates, picksFromSeasonPool, playerPickLeagueIds, type ContestConfigTemplate, type Sport, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
+import { offeredTemplates, picksFromSeasonPool, playerPickLeagueIds, type ContestConfigTemplate, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
-import type { ClutchCardOfferingReader, ContestConfigTemplateRepository, CurrentSeasonSlot, SportLeagueRepository, SportLeagueSeasonRepository, SportRepository } from '@poolmaster/shared/db';
-import { requireSport } from '../sport-catalog/sport-row';
-import { offeringEventChecks, offeringEventsOf, offeringsCheckedAgainstEvents, offeringsOf, type ContestOffering, type OfferingEvent } from './offerings';
-import type { ContestCreateSportEventReader } from './service';
+import type { ClutchCardOfferingReader, ContestConfigTemplateRepository, CurrentSeasonSlot, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import { eventLevelOfferingsOf, offeringEventChecks, offeringEventsOf, offeringsCheckedAgainstEvents, withTeams, type ContestOffering, type EventLevelOffering, type OfferingEvent } from './offerings';
+import type { ContestCreateSportEventReader, ContestCreateSportEventState } from './service';
 import type { SeasonPoolRequest, SeasonPoolValue } from '../events/sport-event-tier-service';
 import type { EventGames } from './event-games';
 
 export interface ContestOfferingsReaderDeps {
   templates: Pick<ContestConfigTemplateRepository, 'findActive' | 'findActiveOfLeagues'>;
-  /** A sport's sport leagues (#3953): one sport's offerings are its leagues'. */
-  sports: Pick<SportRepository, 'findBySport'>;
-  sportLeagues: Pick<SportLeagueRepository, 'findAll'>;
   seasons: Pick<SportLeagueSeasonRepository, 'findCurrentSeasonSlots'>;
   sportEvents: Pick<ContestCreateSportEventReader, 'findByIds' | 'findSlots' | 'findMatchStructures' | 'findBracketProblems' | 'findKnockoutProblems' | 'countEventGames'>;
   /** Which leagues offer the Clutch Card (#2030): a player-pick template of any other is not offered. */
@@ -35,14 +32,22 @@ export interface ContestOfferingsRead {
   seasonSlots: CurrentSeasonSlot[];
 }
 
+/** One sport league's offerings by the event-level step alone (#3960), and the events they are made on. */
+export interface EventLevelOfferingsRead {
+  offerings: EventLevelOffering[];
+  /** The events the Season slots hold, by id: each offering's event among them. */
+  events: ReadonlyMap<string, ContestCreateSportEventState>;
+}
+
 /**
- * Whose offerings are read: one sport's sport leagues' (Create contest, #3953), one sport league's
- * (an event page's offer), or every sport league's (the commissioner notices).
+ * Whose offerings are read: one sport league's, narrowed to the offerings `keep` takes (one event's
+ * for Create contest's Set up, one template's for Change event or an event page's offer, #3960),
+ * or every sport league's (the commissioner notices). The event checks and the games they read are
+ * asked only of the offerings kept.
  */
 export type OfferingsScope =
-  | { sport: Sport; sportLeagueId?: never }
-  | { sportLeagueId: string; sport?: never }
-  | { sport?: never; sportLeagueId?: never };
+  | { sportLeagueId: string; keep?: (offering: EventLevelOffering) => boolean }
+  | { sportLeagueId?: never; keep?: never };
 
 export class ContestOfferingsReader {
   private readonly now: Clock;
@@ -52,31 +57,35 @@ export class ContestOfferingsReader {
   }
 
   /**
-   * Every active template of the scope's sport leagues (one sport's, one league's, or all), with the slots of its league's current
-   * Season a contest of it would cover (`offeringsOf`) and the teams seated in them, and each of
-   * their events' next slot to start (`offeringEventsOf`), each as Create contest would take it on
-   * its event (`offeringsCheckedAgainstEvents`, #3836). The same reads however many templates,
-   * slots and events: the templates, their slots in the current Seasons, those slots' events, the
-   * events' own slots, and one read of the events' matches as their shape (#3953), with no Game and
-   * no score: the slots' teams, the bracket check of the open brackets' events, the knockout check
-   * of the knockout-scored offerings' events and the games of the open survivor and pick'em
-   * offerings' events (#3851) are all answered from it. Offered as of `now`, the reader's clock by
-   * default; a sweep passes its own. Don't use for the starts one contest in Set up can move to:
-   * Change event's list (`listContestStarts`) checks its template's starts by Set Coverage's own
-   * checks and builds no offering.
+   * Every active template of the scope's sport leagues (one league's, or all), with the slots of its
+   * league's current Season a contest of it would cover (`eventLevelOfferingsOf`), those the scope
+   * keeps, with the teams seated in them and each of their events' next slot to start
+   * (`offeringEventsOf`), each as Create contest would take it on its event
+   * (`offeringsCheckedAgainstEvents`, #3836). The same reads however many templates, slots and
+   * events: the templates, their slots in the current Seasons, those slots' events, the kept
+   * offerings' events' own slots, and one read of the matches of the events the kept offerings cover
+   * as their shape (#3953), with no Game and no score: the slots' teams, the bracket check of the
+   * open brackets' events, the knockout check of the knockout-scored offerings' events and the
+   * games of the open survivor and pick'em offerings' events (#3851) are all answered from it.
+   * Offered as of `now`, the reader's clock by default; a sweep passes its own.
+   * Don't use for the starts one contest in Set up can move to: Change event's list
+   * (`listContestStarts`) checks its template's starts by Set Coverage's own checks and builds no
+   * offering.
    */
   async read(input: OfferingsScope & { now?: Date }): Promise<ContestOfferingsRead> {
-    const sportLeagueIds = await this.sportLeagueIdsOf(input);
-    const active = sportLeagueIds === null ? await this.deps.templates.findActive() : await this.deps.templates.findActiveOfLeagues(sportLeagueIds);
-    const templates = offeredTemplates(active, await this.deps.clutchCardOffering.findOfferingLeagueIds(playerPickLeagueIds(active)));
-    const seasonSlots = await this.deps.seasons.findCurrentSeasonSlots([...new Set(templates.flatMap((template) => template.slots.map((slot) => slot.id)))]);
-    const sportEventIds = [...new Set(seasonSlots.flatMap((row) => (row.sportEventId === null ? [] : [row.sportEventId])))];
-    const events = sportEventIds.length === 0 ? [] : await this.deps.sportEvents.findByIds(sportEventIds);
-    const eventSlots = sportEventIds.length === 0 ? new Map<string, SportLeagueSeasonSlot[]>() : await this.deps.sportEvents.findSlots(sportEventIds);
-    const structures = await this.deps.sportEvents.findMatchStructures(sportEventIds);
-    const eventsById = new Map(events.map((event) => [event.id, event]));
     const now = input.now ?? this.now();
-    const offered = offeringsOf(templates, seasonSlots, eventsById, structures.slotTeams, now);
+    const { templates, seasonSlots, events, offerings: eventLevel } = await this.eventLevel(input.sportLeagueId ?? null, now);
+    const kept = input.keep === undefined ? eventLevel : eventLevel.filter(input.keep);
+    // The events the kept offerings cover: their games name the teams and answer the checks.
+    const eventOfSlot = new Map(seasonSlots.map((row) => [row.slot.id, row.sportEventId]));
+    const coveredEventIds = [...new Set(kept.flatMap((offering) => offering.seasonSlotIds.flatMap((id) => {
+      const sportEventId = eventOfSlot.get(id);
+      return sportEventId === undefined || sportEventId === null ? [] : [sportEventId];
+    })))];
+    const offeredEventIds = [...new Set(kept.map((offering) => offering.sportEventId))];
+    const eventSlots = offeredEventIds.length === 0 ? new Map<string, SportLeagueSeasonSlot[]>() : await this.deps.sportEvents.findSlots(offeredEventIds);
+    const structures = await this.deps.sportEvents.findMatchStructures(coveredEventIds);
+    const offered = withTeams(kept, structures.slotTeams);
     const { bracketEventIds, knockoutEventIds, gamesEventIds } = offeringEventChecks(offered, templates);
     const [bracketProblems, knockoutProblems, eventGames] = await Promise.all([
       bracketEventIds.length === 0 ? new Map<string, string | null>() : this.deps.sportEvents.findBracketProblems(bracketEventIds, structures),
@@ -84,15 +93,27 @@ export class ContestOfferingsReader {
       gamesEventIds.length === 0 ? new Map<string, EventGames>() : this.deps.sportEvents.countEventGames(gamesEventIds, structures),
     ]);
     const offerings = await this.withValuedSeasonPools(offeringsCheckedAgainstEvents(offered, templates, bracketProblems, knockoutProblems, eventGames), templates);
-    return { offerings, events: offeringEventsOf(offerings, eventSlots, eventsById, now), templates, seasonSlots };
+    return { offerings, events: offeringEventsOf(offerings, eventSlots, events, now), templates, seasonSlots };
   }
 
-  /** The sport leagues whose offerings are read, the sport's from the model; null for every one. */
-  private async sportLeagueIdsOf(scope: OfferingsScope): Promise<readonly string[] | null> {
-    if (scope.sportLeagueId !== undefined) return [scope.sportLeagueId];
-    if (scope.sport === undefined) return null;
-    const sport = await requireSport(this.deps.sports, scope.sport);
-    return (await this.deps.sportLeagues.findAll({ sportId: sport.id })).map((sportLeague) => sportLeague.id);
+  /**
+   * One sport league's offerings by the event-level step alone (#3960): the templates, their slots
+   * in the current Season and those slots' events, four reads however many, and no game. What
+   * Create contest's event list lists each event's contest types from.
+   */
+  async readEventLevel(sportLeagueId: string, now: Date): Promise<EventLevelOfferingsRead> {
+    const { offerings, events } = await this.eventLevel(sportLeagueId, now);
+    return { offerings, events };
+  }
+
+  /** The templates, their current Season slots and events, and the offerings by the event-level step. */
+  private async eventLevel(sportLeagueId: string | null, now: Date) {
+    const active = sportLeagueId === null ? await this.deps.templates.findActive() : await this.deps.templates.findActiveOfLeagues([sportLeagueId]);
+    const templates = offeredTemplates(active, await this.deps.clutchCardOffering.findOfferingLeagueIds(playerPickLeagueIds(active)));
+    const seasonSlots = await this.deps.seasons.findCurrentSeasonSlots([...new Set(templates.flatMap((template) => template.slots.map((slot) => slot.id)))]);
+    const sportEventIds = [...new Set(seasonSlots.flatMap((row) => (row.sportEventId === null ? [] : [row.sportEventId])))];
+    const events = new Map((sportEventIds.length === 0 ? [] : await this.deps.sportEvents.findByIds(sportEventIds)).map((event) => [event.id, event]));
+    return { templates, seasonSlots, events, offerings: eventLevelOfferingsOf(templates, seasonSlots, events, now) };
   }
 
   /**

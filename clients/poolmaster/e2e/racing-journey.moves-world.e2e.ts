@@ -190,18 +190,14 @@ test('act 2: a new commissioner creates a tiered racing contest on the race with
     await expect(page.getByTestId('league-home')).toBeVisible();
   });
 
-  await test.step('choose auto racing and the race', async () => {
-    await page.goto(`/league/${run.leagueCode}/admin/contests/new`);
+  await test.step('open the race\'s Set up page', async () => {
+    await page.goto(`/league/${run.leagueCode}/admin/contests/new/${state.raceId}`);
     await expect(page.getByTestId('create-contest-page')).toBeVisible();
-    await page.getByTestId('contest-sport-AUTO_RACING').click();
-    const raceChoice = page.getByTestId(`contest-event-${state.raceId}`);
-    await expect(raceChoice).toContainText(state.raceName);
-    await raceChoice.click();
-    await expect(raceChoice).toBeChecked();
+    await expect(page.getByRole('heading', { name: state.raceName })).toBeVisible();
   });
 
   await test.step(`choose tiers, one driver a tier, all of them count, nothing for not finishing, the points table ${POINTS_TABLE.join(', ')}, name the contest, and create it`, async () => {
-    // The series' first contest setup is a budget one; this contest is tiered.
+    // No format is chosen until the commissioner picks one; this contest is tiered.
     await page.getByTestId('contest-format-TIERED').click();
     await page.getByTestId('contest-tiered-picks-per-tier').fill('1');
     await page.getByTestId('contest-tiered-counted-scores').fill(String(state.picks.length));

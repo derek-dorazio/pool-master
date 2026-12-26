@@ -17,7 +17,8 @@ export interface FilterableSport {
   urlSegment: string;
   name: string;
   leagues: readonly FilterableLeague[];
-  count: number;
+  /** Left out where the page has no count to give before a league is chosen (Create contest's event list). */
+  count?: number;
 }
 
 /** What a page's link has chosen: a whole sport, or one of its leagues. */

@@ -29,8 +29,6 @@ import type {
   SportEventSlotParticipantValuationRepository,
   SportEventSlotTierRepository,
   SportLeagueSeasonRepository,
-  SportLeagueRepository,
-  SportRepository,
 } from '@poolmaster/shared/db';
 
 /** The ports this module's factories read, named as the composition root names them (#3004). */
@@ -50,12 +48,10 @@ export interface ContestManagementPorts {
   readonly sportEventSlotTiers: SportEventSlotTierRepository;
   readonly sportEvents: SportEventRepository;
   readonly sportLeagueSeasons: SportLeagueSeasonRepository;
-  readonly sportLeagues: SportLeagueRepository;
-  readonly sports: SportRepository;
 }
 
 export function createContestManagementService(
-  ports: Pick<ContestManagementPorts, 'bracketSeats' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestConfigurations' | 'contests' | 'leagueChampionshipYears' | 'playerTierSets' | 'pollRanks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sports'>,
+  ports: Pick<ContestManagementPorts, 'bracketSeats' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestConfigurations' | 'contests' | 'leagueChampionshipYears' | 'playerTierSets' | 'pollRanks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons'>,
   logger: FastifyBaseLogger,
   planEntitlements: PlanEntitlementsService,
   options: {
@@ -67,6 +63,8 @@ export function createContestManagementService(
     cups: ContestManagementServiceDeps['cups'];
     /** The app's one tier service (#3004). */
     tiers: ContestManagementServiceDeps['tiers'];
+    /** Create contest's event lists per sport league (#3960), built in the composition root with the public reads' lifetime. */
+    eventLists: ContestManagementServiceDeps['eventLists'];
   },
 ): ContestManagementService {
   return new ContestManagementService({
@@ -77,7 +75,7 @@ export function createContestManagementService(
     tiers: options.tiers,
     logger,
     seasons: ports.sportLeagueSeasons,
-    sportCatalog: { sports: ports.sports, sportLeagues: ports.sportLeagues },
+    eventLists: options.eventLists,
     sportEventReader: createContestSportEventReader({
       sportEvents: ports.sportEvents,
       field: ports.sportEventParticipants,
@@ -121,12 +119,10 @@ export function createContestOpeningReader(ports: Pick<ContestManagementPorts, '
  * The one read of the leagues' offerings (#2020), for a caller outside the service: the commissioner
  * notices are about the offerings Create contest offers, read the same way.
  */
-export function createContestOfferingsReader(ports: Pick<ContestManagementPorts, 'bracketSeats' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'playerTierSets' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sports'>): ContestOfferingsReader {
+export function createContestOfferingsReader(ports: Pick<ContestManagementPorts, 'bracketSeats' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'playerTierSets' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons'>): ContestOfferingsReader {
   return new ContestOfferingsReader({
     now: systemClock,
     templates: ports.contestConfigTemplates,
-    sports: ports.sports,
-    sportLeagues: ports.sportLeagues,
     seasons: ports.sportLeagueSeasons,
     sportEvents: createContestSportEventReader({
       sportEvents: ports.sportEvents,

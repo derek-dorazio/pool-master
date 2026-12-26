@@ -71,6 +71,9 @@ export interface ContestOffering {
   teams: SeasonSlotTeam[];
 }
 
+/** An offering by the event-level step alone: everything but the teams, which need the games read. */
+export type EventLevelOffering = Omit<ContestOffering, 'teams'>;
+
 /** A league's contest of an offering's format from another preset, on the same slots (#3468). */
 export interface SameFormatRunningContest {
   contestId: string;
@@ -199,6 +202,25 @@ export function offeringsOf(
   teamsBySlot: ReadonlyMap<string, readonly SeasonSlotTeam[]>,
   now: Date,
 ): ContestOffering[] {
+  return withTeams(eventLevelOfferingsOf(templates, seasonSlots, events, now), teamsBySlot);
+}
+
+/** The offerings with the teams seated in their covered slots' games. */
+export function withTeams(offerings: readonly EventLevelOffering[], teamsBySlot: ReadonlyMap<string, readonly SeasonSlotTeam[]>): ContestOffering[] {
+  return offerings.map((offering) => ({ ...offering, teams: teamsOf(offering.seasonSlotIds, teamsBySlot) }));
+}
+
+/**
+ * The offerings by the event-level step alone (#3960): `offeringsOf` without the teams, from the
+ * templates, the Season slots and the events' rows, reading no game. Create contest's event list
+ * lists each event's contest types from it; the detail adds the teams and the event checks.
+ */
+export function eventLevelOfferingsOf(
+  templates: readonly ContestConfigTemplate[],
+  seasonSlots: readonly OfferableSeasonSlot[],
+  events: ReadonlyMap<string, OfferableEvent>,
+  now: Date,
+): EventLevelOffering[] {
   const slotsById = new Map(seasonSlots.map((row) => [row.slot.id, row]));
   const offerings = templates.filter((template) => template.active).flatMap((template, templateIndex) => {
     const coverable = coverableSlots(template, seasonSlots);
@@ -228,7 +250,7 @@ export function offeringsOf(
       const startRow = slotsById.get(start.id);
       if (startRow === undefined) return [];
       const label = offeringLabel(covered.map((row) => row.slot));
-      const offering: ContestOffering = {
+      const offering: EventLevelOffering = {
         templateId: template.id,
         contestType: template.contestType,
         sportLeagueId: template.sportLeagueId,
@@ -242,7 +264,6 @@ export function offeringsOf(
         endsAt: latest(covered.map((row) => row.slot.endsAt)),
         opening: opening.opening,
         openingReason: opening.reason,
-        teams: teamsOf(resolved.seasonSlotIds, teamsBySlot),
       };
       return [{ offering, templateIndex, startSlot: startRow.slot }];
     });
