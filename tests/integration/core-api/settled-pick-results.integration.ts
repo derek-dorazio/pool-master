@@ -6,7 +6,7 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, ContestEntryStatus, SeasonSlotStatus, matchPlaceOf } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestEntryStatus, ContestStatus, ContestType, SeasonSlotStatus, matchPlaceOf, storedContestRules } from '@poolmaster/shared/domain';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { automaticResettlesDueNow } from '../../support/automatic-resettle';
@@ -15,6 +15,10 @@ import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { rowSideId, rowSideTeam } from '../../support/match-rows';
 import { testDomainEvents } from '../../support/domain-events';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
+import { passSlotKickoffs } from '../../support/clock-passes';
+import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
+import { templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { newRulesConfigurationId } from '../../support/rules-configuration';
 import {
   asJobUnit, cleanupTestData, createTestUser, drainBackgroundJobs, getAppPrisma, getPrisma, integrationAdapters, integrationSettlementWiring,
   setupIntegrationTests, teardownIntegrationTests,
@@ -152,5 +156,92 @@ describe('settling a pick\'em week — query scaling (#3969)', () => {
     // Home won every game: the home pickers' picks CORRECT, the away pickers' BUSTED, the seeded entry's none.
     expect(settledTwo.saved).toEqual({ CORRECT: 2, BUSTED: 2 });
     expect(settledTwenty.saved).toEqual({ CORRECT: 20, BUSTED: 20 });
+  });
+});
+
+describe('a survivor week that finishes before the week ahead of it (#3969)', () => {
+  /**
+   * A survivor contest over the two weeks, entered by Alice and Bob, each submitting one home or
+   * away pick a week on the first game: Alice home both weeks, Bob away in week 1 (a loss, one life)
+   * and home in week 2. Both weeks have kicked off; no game is played yet.
+   */
+  async function survivorOverTwoWeeks() {
+    const prisma = getPrisma();
+    const season = await seedSeasonOfTwoWeeks();
+    const owner = await createTestUser({ displayName: `Survivor Order ${randomUUID().slice(0, 8)}` });
+    const contest = await prisma.contest.create({
+      data: { leagueId: season.contest.leagueId, ...(await contestOnEvents(prisma, [season.event.id])), name: `Survivor order ${randomUUID().slice(0, 8)}`, status: ContestStatus.OPEN, contestType: ContestType.SURVIVOR },
+    });
+    const templateId = await contestTemplateId(prisma, contest.id);
+    await prisma.contestConfiguration.create({
+      data: {
+        contestId: contest.id, templateId, scoringConfigurationId: await templateScoringConfigurationId(prisma, templateId),
+        rulesConfigurationId: await newRulesConfigurationId(prisma, storedContestRules({ contestType: ContestType.SURVIVOR })),
+      },
+    });
+    const stored = expectDefined(await integrationAdapters(getAppPrisma()).contests.findById(contest.id));
+    const [week1, week2] = stored.coveredSlots;
+    const firstGame = (week: typeof season.week1) => expectDefined(week.games[0]);
+    const enter = async (name: string, sides: readonly [number, number]) => {
+      const squad = await prisma.squad.create({ data: { leagueId: contest.leagueId, createdBy: owner.user.id, name: `${name} ${randomUUID().slice(0, 8)}` } });
+      const entry = await prisma.contestEntry.create({
+        data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, slots: { create: stored.coveredSlots.map((slot) => ({ contestSeasonSlotId: slot.contestSeasonSlotId, status: ContestEntryStatus.SUBMITTED, submittedAt: new Date() })) } },
+      });
+      await prisma.contestEntryRoundMatchPrediction.createMany({
+        data: [season.week1, season.week2].map((week, index) => {
+          const game = firstGame(week);
+          const side = sides[index] ?? HOME_SIDE;
+          return { contestEntryId: entry.id, sportEventRoundMatchId: game.id, sportEventRoundMatchSideId: rowSideId(game, side), sportEventParticipantId: rowSideTeam(game, side), pickedAt: new Date() };
+        }),
+      });
+      return entry.id;
+    };
+    const alice = await enter('Alice', [HOME_SIDE, HOME_SIDE]);
+    const bob = await enter('Bob', [AWAY_SIDE, HOME_SIDE]);
+    for (const slot of stored.coveredSlots) await passSlotKickoffs(prisma, season.event.id, slot.seasonSlotId);
+    const admin = (await createTestUser({ isRootAdmin: true })).user.id;
+    const settlement = calledVia(createContestSettlementService(integrationAdapters(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() }), viaJobHandler);
+    /** The week's games played, home winning each, its slot completed, and the contest settled as its slots stand. */
+    const finishWeek = async (week: typeof week1, games: typeof season.week1.games) => {
+      await playGames(season.event.id, games.map((game) => game.id));
+      await setSlotStatusByHand(prisma, [expectDefined(week).seasonSlotId], SeasonSlotStatus.COMPLETED, admin);
+      await asJobUnit(() => settlement.settleContest(contest.id, { settleAt: new Date() }));
+    };
+    /** Each entry's saved picks by week as [result, points, the saved team is the one picked], and its saved week rows as [week, outcome, lives lost by then]. */
+    const saved = async () => {
+      const weekOf = (slotId: string) => stored.coveredSlots.findIndex((slot) => slot.contestSeasonSlotId === slotId) + 1;
+      const [picks, weeks] = await Promise.all([
+        prisma.contestEntryRoundMatchPrediction.findMany({ where: { contestEntry: { contestId: contest.id } }, select: { contestEntryId: true, sportEventRoundMatchId: true, sportEventParticipantId: true, settledResult: true, settledPoints: true, settledSportEventParticipantId: true } }),
+        prisma.contestEntrySlotStanding.findMany({ where: { contestId: contest.id }, select: { contestEntryId: true, contestSeasonSlotId: true, survivorWeek: { select: { outcome: true, livesLost: true } } } }),
+      ]);
+      const week1Game = firstGame(season.week1).id;
+      return Object.fromEntries([alice, bob].map((entryId) => [entryId === alice ? 'alice' : 'bob', {
+        // Week 1's pick first.
+        picks: picks.filter((pick) => pick.contestEntryId === entryId)
+          .map((pick) => ({ week: pick.sportEventRoundMatchId === week1Game ? 1 : 2, pick }))
+          .sort((left, right) => left.week - right.week)
+          .map(({ pick }) => [pick.settledResult, pick.settledPoints, pick.settledResult === null ? null : pick.settledSportEventParticipantId === pick.sportEventParticipantId]),
+        weeks: weeks.filter((week) => week.contestEntryId === entryId)
+          .map((week) => [weekOf(week.contestSeasonSlotId), week.survivorWeek?.outcome ?? null, week.survivorWeek?.livesLost ?? null])
+          .sort((left, right) => Number(left[0]) - Number(right[0])),
+      }]));
+    };
+    return { week1, week2, games: { week1: season.week1.games, week2: season.week2.games }, finishWeek, saved };
+  }
+
+  it('saves week 2 when it finishes first, then saves it again when week 1 finishes and puts Bob out: his week 2 pick is no longer saved CORRECT and his week 2 row goes', async () => {
+    const { week1, week2, games, finishWeek, saved } = await survivorOverTwoWeeks();
+
+    await finishWeek(week2, games.week2);
+    expect(await saved()).toEqual({
+      alice: { picks: [[null, null, null], ['CORRECT', null, true]], weeks: [[2, 'SURVIVED', 0]] },
+      bob: { picks: [[null, null, null], ['CORRECT', null, true]], weeks: [[2, 'SURVIVED', 0]] },
+    });
+
+    await finishWeek(week1, games.week1);
+    expect(await saved()).toEqual({
+      alice: { picks: [['CORRECT', null, true], ['CORRECT', null, true]], weeks: [[1, 'SURVIVED', 0], [2, 'SURVIVED', 0]] },
+      bob: { picks: [['BUSTED', null, true], [null, null, null]], weeks: [[1, 'ELIMINATED', 1]] },
+    });
   });
 });

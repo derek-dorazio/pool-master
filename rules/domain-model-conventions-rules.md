@@ -1361,14 +1361,9 @@ shared function, and every consumer reads that.
   only when the feed does not supply it (composite scores, ratings, standings for a scoring
   family the feed does not rank), and then in one function per fact. Deriving our own value
   beside the feed's makes two answers that drift.
-- **A settled fact is saved by the settle step and read, never worked out again (#3969).**
-  Settling saves every fact the entry and its picks own (each pick's result and points, each
-  standing's total, place and correct pick count, a survivor's outcome and week out, each
-  covered slot's tiebreaker actual), and a Re-settle of the slot writes them all again together.
-  A settled board, history page, trophy or cup reads those saved rows only: it never reads a
-  game, match or score to compute one, and no read fills in a missing saved value ("compute if
-  null"). Scores, odds and spreads belong to the event, not the entry, so settling never copies
-  them (`domain-model-concepts.md` §4 *Not in the model*, "History reads only what settlement saved").
+- **A settled fact is saved by the settle step and read, never worked out again**; what it
+  saves and who reads it is `domain-model-concepts.md` §4 *settle* and *Not in the model*
+  ("History reads only what settlement saved").
 - **Smell:** `new Date().getFullYear()` or a year worked out from today's date; a set of
   statuses spelt inline (`[FINAL, CANCELLED].includes(…)`); a function whose body matches
   another's under a different name; a web helper that restates a server check; a comment

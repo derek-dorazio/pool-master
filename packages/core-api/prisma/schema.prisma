@@ -4653,6 +4653,8 @@ model ContestEntryBracketStanding {
 
   /// Prisma's one-to-one over the composite key needs it unique; the id alone already is.
   @@unique([contestEntryStandingId, contestId])
+  // A settle replaces a contest's champion rows whole: they are found by contest.
+  @@index([contestId])
   @@index([championPredictionId])
   @@map("contest_entry_bracket_standings")
 }

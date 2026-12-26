@@ -66,7 +66,8 @@ import { newRulesConfigurationId, templateRulesConfigurationId } from '../../sup
 import { createEventRounds, createSlottedEvent } from '../../support/slotted-events';
 import { dateSyncedSlot } from '../../support/test-slots';
 import { setEventSlotsStatusByHand, setSlotStatusByHand } from '../../support/slot-status-by-hand';
-import { createMatchRow } from '../../support/match-rows';
+import { createMatchRow, rowSideId, rowSideTeam } from '../../support/match-rows';
+import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { enqueueOne } from '../../support/enqueue-one';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 import { standingsEmailPositionHeldOpen } from '../../support/unreachable-states';
@@ -2450,6 +2451,33 @@ describe('What settlement saves of a survivor contest and a slot\'s tiebreaker (
       [out.id]: [0, { weeksSurvived: 0, outContestSeasonSlotId: firstSlot }],
     });
     expect((await savedSurvivorSeasons(other.contest.id)).map((row) => row.survivor)).toEqual([otherSeason]);
+  });
+
+  it('[leaves-others] ContestEntryStandingRepository.upsertMany writes a bracket entry\'s champion pick with its contest standing, replaces it on a re-settle, writes none for an entry with no pick on the final, and leaves another contest\'s alone', async () => {
+    const prisma = getPrisma();
+    const { contest, alive, out, base } = await twoWeeks('Bracket champions');
+    const other = await twoWeeks('Other bracket champions');
+    // One game of the first event, and each entry's pick of either side of it.
+    const eventId = expectDefined(expectDefined(await repos().contests.findById(contest.id)).sportEventIds[0]);
+    await createEventRounds(prisma, eventId, 1);
+    const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: eventId, roundNumber: 1 } } });
+    const [home, away] = await prisma.sportEventParticipant.findMany({ where: { sportEventId: eventId }, take: 2, orderBy: { id: 'asc' } });
+    const game = await createMatchRow(prisma, { sportEventId: eventId, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1, teams: [expectDefined(away).id, expectDefined(home).id], isNeutralSite: false });
+    const pick = (contestEntryId: string, side: number) => prisma.contestEntryRoundMatchPrediction.create({
+      data: { contestEntryId, sportEventRoundMatchId: game.id, sportEventRoundMatchSideId: rowSideId(game, side), sportEventParticipantId: rowSideTeam(game, side), pickedAt: new Date() },
+    });
+    const [alivePick, outPick, otherPick] = [await pick(alive.id, HOME_SIDE), await pick(out.id, AWAY_SIDE), await pick(other.alive.id, HOME_SIDE)];
+    const standing = (contestEntryId: string, championPredictionId: string | null) => ({ ...base, contestEntryId, correctPickCount: 1, totalScore: 1, survivor: null, bracket: championPredictionId === null ? null : { championPredictionId } });
+    await repos().standings.upsertMany(other.contest.id, [{ ...other.base, contestEntryId: other.alive.id, correctPickCount: 1, totalScore: 1, survivor: null, bracket: { championPredictionId: otherPick.id } }]);
+    await repos().standings.upsertMany(contest.id, [standing(alive.id, alivePick.id), standing(out.id, outPick.id)]);
+
+    // The re-settle finds the second entry's pick no longer on the final: it has no champion row.
+    await repos().standings.upsertMany(contest.id, [standing(alive.id, alivePick.id), standing(out.id, null)]);
+
+    const champions = async (contestId: string) => Object.fromEntries((await prisma.contestEntryStanding.findMany({ where: { contestId }, select: { contestEntryId: true, bracket: { select: { championPredictionId: true } } } }))
+      .map((row) => [row.contestEntryId, row.bracket?.championPredictionId ?? null]));
+    expect(await champions(contest.id)).toEqual({ [alive.id]: alivePick.id, [out.id]: null });
+    expect(await champions(other.contest.id)).toEqual({ [other.alive.id]: otherPick.id });
   });
 
   it('writes no survivor row for a format with no outputs of its own', async () => {
