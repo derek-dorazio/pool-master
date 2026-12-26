@@ -965,7 +965,8 @@ picked the read that was nearest, nothing on the read said what it was for, and 
 - **Pick the call by its purpose, never by what it happens to return.** A caller whose need is
   not the call's stated purpose does not use it, even when the data is in there. It uses the
   call that is for its need, or the owner of the data adds a named one. Nobody widens a call's
-  purpose, its `select` or its return type to serve a second caller.
+  purpose, or adds a relation, joined table or row list to its `select` or return type, to
+  serve a second caller. Adding a column of the same row is fine.
 - **Reuse is for the same question only.** "Call the owner", "one computation per fact" and
   "name the route and service method it reuses" mean: one place answers each question. They
   never mean: use the read that already exists because it holds the data. A second question
@@ -975,10 +976,28 @@ picked the read that was nearest, nothing on the read said what it was for, and 
   owner's one `read`, or a `loadContext` behind several actions, is a catch-all like any other,
   and a mode parameter on it is refused as on a repository method (*One function per
   question*).
-- **A caller uses everything the call returns.** Every relation, every list of rows and every
-  wide or joined value a call loads is read by the caller that asked. A caller that reads part
-  of an answer has asked the wrong question: it gets a narrower named call. Unread plain columns
-  of the one row a key names are not counted; an unread relation or row list always is.
+- **A caller uses everything the call returns.** Every relation, every joined table and every
+  list of rows a call loads is read by the caller that asked. A caller that reads part of an
+  answer has asked the wrong question: it gets a narrower named call. Columns of a row the
+  caller does read are not counted, in one row or in each row of a list: it is the same row and
+  the same read. An unread relation, joined table or row list always is counted.
+- **Two things always fail the second question**, whatever else is true of the call:
+  1. **It loads rows it does not need.** The caller uses a call that returns a list, a whole
+     season or a whole event, then picks out one row or filters the list in code. It has to
+     call one that asks the database for exactly those rows. Example: `ContestRepository.findByLeague`
+     for every contest of a league, then `.find(...)` for the one to show, where
+     `ContestRepository.findById` asks for that one; or
+     `SportLeagueSeasonRepository.findForSync` for all of a league's Seasons, then `.find((season) => season.id === id)`. Regrouping the answer of a read that
+     was asked by exactly the ids needed (one batched read for several events, grouped back per
+     event) is not this.
+  2. **It loads levels it does not read.** The call joins down to child records the caller
+     never uses. It has to call one that stops at the lowest level the caller reads. Example:
+     `SportEventRoundMatchRepository.findBySportEvent`, which loads each match with its sides, Games, side results and
+     period scores, to read a kickoff or count the games; or an event read with its rounds,
+     games and scores to show the event's name and start date, where a read that stops at the
+     event is the right one.
+
+  Unused columns on a row the caller does need are fine.
 - **The catch-all goes.** A multi-purpose function, read or route that named ones replace is
   deleted in the PR that moves its last caller, never left beside them. Until then its doc
   comment says it is being retired and names the replacement for each use, and it gains no
