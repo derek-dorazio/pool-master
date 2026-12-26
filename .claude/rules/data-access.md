@@ -12,6 +12,11 @@ them. The full list, each rule beside the check that holds it, is `rules/data-ac
 §1 *The rules and their checks*; each line here cites its one canonical statement, which wins if
 this summary ever disagrees.
 
+- **Every data call states its purpose and, where another call could be confused with it, a
+  `Don't use for:` line. Call the one meant for your need and use everything it returns; never
+  widen a call for a second caller; a replaced catch-all is deleted with its last caller.** A
+  review blocks on either. `rules/architecture-rules.md` §5 *Every data call says what it is
+  for*.
 - **One method per question, at most two optional selectors, no fork inside a where-builder
   helper, no value that may be undefined in a `where`, `findUnique` for a unique key.**
   `rules/architecture-rules.md` §5 *One function per question*.
