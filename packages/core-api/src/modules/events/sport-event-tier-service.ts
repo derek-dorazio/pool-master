@@ -489,7 +489,8 @@ export class SportEventTierService {
    * rows otherwise). No row is read here: a pick change reads the rows it checks by id
    * (`getPickSheetRows`). Two statements however large the field: the event's slots and the set's
    * tiers. An event holding no set answers no tiers and no cap.
-   * Use it for: `EntryPickChangeService`'s select and unselect, and nothing else.
+   * Use it for: `EntryPickChangeService`'s select and unselect, and a drawn contest's receipts
+   * (`SelectionService.loadReceipts`), and nothing else.
    * Don't use it for: the selection room or a pick preview, which show the field by name
    * (`getEffectiveTiersAndValuations`), or anything shown on a screen.
    */
@@ -507,7 +508,8 @@ export class SportEventTierService {
   /**
    * The named rows of a pick sheet (#3973), each with its tier and price in the set; an id that is
    * not a row of the sheet is left out. One statement, growing with the ids asked, never the field.
-   * Use it for: a pick change's picked row, and the rows its entry holds read under the entry's lock.
+   * Use it for: a pick change's picked row, and the rows its entry holds read under the entry's lock;
+   * and a drawn contest's receipts, for the dealt rows' tier and price (`SelectionService.loadReceipts`).
    * Don't use it for: a budget's cheapest open places (`getCheapestOpenRows`), or the room.
    */
   async getPickSheetRows(sheet: PickSheet, ids: readonly string[]): Promise<PickSheetRow[]> {
@@ -1305,7 +1307,6 @@ function pricePlacements(
     .map(({ id, price }) => ({ sportEventParticipantId: id, price, source }));
 }
 
-/** The tiers with the field rows placed in each, in tier order; a valuation in no tier given is left out. */
 /** A pick sheet's rows as read, each with its tier's number in the sheet's set. */
 function pickSheetRows(sheet: PickSheet, rows: readonly PickSheetFieldRow[]): PickSheetRow[] {
   const tierNumberById = new Map(sheet.tiers.map((tier) => [tier.id, tier.tierNumber]));
@@ -1335,6 +1336,7 @@ export function pickSheetTierGroups(sheet: PickSheet, rows: readonly PickSheetRo
   }));
 }
 
+/** The tiers with the field rows placed in each, in tier order; a valuation in no tier given is left out. */
 function tierGroups(
   tiers: readonly SetTier[],
   valuations: readonly Pick<SportEventSlotParticipantValuation, 'sportEventParticipantId' | 'sportEventSlotTierId' | 'tierOrderIndex' | 'price'>[],
