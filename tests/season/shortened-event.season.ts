@@ -8,14 +8,14 @@
  * is charged for it. The event keeps every round, and the first's EVENT_ROUNDS_MISMATCH stays open.
  * See `season.season.ts` for what the suite proves and `README.md` for how a run is built.
  */
-import { getContestLeaderboard, setEventSlotStatus } from '@poolmaster/contract/sdk';
+import { getContestLeaderboard, getEvent, setEventSlotStatus } from '@poolmaster/contract/sdk';
 import { awaitJobsIdle, must } from './harness';
 import { contestFromSetup, enter, entrySlotOf, keysLeaning, openFindings, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, type Member } from './journey';
 import { GOLFERS, loadedGolfLeague, PAR, strokesOf } from './loaded-golf';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { scoreOfText } from '../support/score-text';
-import { leagueEventReads } from '../support/league-event-reads';
+import { leagueEventAtProviderId } from '../support/league-event-reads';
 
 const TIERED = 'golf-tiered-pick-6-all-count';
 const HELD = [1, 2, 3, 4] as const;
@@ -30,7 +30,7 @@ afterAll(async () => {
 test('a four-round tournament played to three rounds settles its contests on the three, whether the feed calls it final or the root admin completes its slot, charging no golfer for the fourth', async () => {
   run = await SeasonRun.start([], () => ({}));
   const admin = run.admin;
-  const { league, year, load, eventsDocument, fieldDocument, scoresDocument } = await loadedGolfLeague(run, 'season-suite-shortened');
+  const { league, year, providerCode, load, eventsDocument, fieldDocument, scoresDocument } = await loadedGolfLeague(run, 'season-suite-shortened');
   const [firstSlot, secondSlot] = league.slots;
   const feedFinal = { externalId: 'season-suite-feed-final', name: 'Feed Final Open', slotKey: firstSlot.key };
   const adminComplete = { externalId: 'season-suite-admin-complete', name: 'Admin Complete Open', slotKey: secondSlot.key };
@@ -45,14 +45,13 @@ test('a four-round tournament played to three rounds settles its contests on the
   const since = new Date();
   await run.whileStopped(runAutoReleaseSweep);
   await awaitJobsIdle(admin, since);
-  const events = await leagueEventReads(admin, league.id);
   // Each tournament's event by the feed's id for it (an event takes its name from its slot).
-  const eventOf = ({ externalId }: { externalId: string }) => {
-    const event = events.find((each) => each.status !== 'DRAFT' && each.providerMappings.some((mapping) => mapping.externalId === externalId));
-    if (!event) throw new Error(`${externalId} was not released: ${JSON.stringify(events.map((each) => [each.providerMappings.map((mapping) => mapping.externalId), each.status]))}`);
+  const eventOf = async ({ externalId }: { externalId: string }) => {
+    const event = await leagueEventAtProviderId(admin, league.id, providerCode, externalId);
+    if (event === undefined || event.status === 'DRAFT') throw new Error(`${externalId} was not released: ${JSON.stringify(event ?? null)}`);
     return event;
   };
-  const [feedFinalEvent, adminCompleteEvent] = [eventOf(feedFinal), eventOf(adminComplete)];
+  const [feedFinalEvent, adminCompleteEvent] = [await eventOf(feedFinal), await eventOf(adminComplete)];
 
   const cast = await seasonCast(run, 'Season Suite Shortened');
   // The winner's score over the three rounds played: what a league's tie breaker guesses.
@@ -99,9 +98,11 @@ test('a four-round tournament played to three rounds settles its contests on the
 
   // The events keep every round; the feed stating three rounds for the first stays a warning until
   // the fourth is called off.
-  const after = await leagueEventReads(admin, league.id);
-  const heldNow = (id: string) => after.filter((each) => each.id === id).map((each) => [each.roundCount, each.status]);
-  expect([heldNow(feedFinalEvent.id), heldNow(adminCompleteEvent.id)]).toEqual([[[HELD.length, 'COMPLETED']], [[HELD.length, 'COMPLETED']]]);
+  const heldNow = async (id: string) => {
+    const { event } = await must(getEvent({ client: admin, path: { eventId: id } }), 'Read the event');
+    return [event.roundCount, event.status];
+  };
+  expect([await heldNow(feedFinalEvent.id), await heldNow(adminCompleteEvent.id)]).toEqual([[HELD.length, 'COMPLETED'], [HELD.length, 'COMPLETED']]);
   expect(await openFindings(admin)).toContainEqual(expect.objectContaining({ kind: 'EVENT_ROUNDS_MISMATCH', reasonCount: PLAYED.length }));
   expect([run.vendor.unscripted, run.vendor.violations, run.vendor.failures]).toEqual([[], [], []]);
 });

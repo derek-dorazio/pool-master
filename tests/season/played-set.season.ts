@@ -17,7 +17,7 @@ import { must } from './harness';
 import { openFindings } from './journey';
 import { ROSTER_CONTEST_TYPES, rosterJourneysOn } from './roster-journeys';
 import { SeasonRun } from './run';
-import { leagueEventReads } from '../support/league-event-reads';
+import { leagueEventsListed } from '../support/league-event-reads';
 
 /** Each set, and the sport whose roster contests it settles here, where this row is where they run. */
 const SETS: ReadonlyArray<readonly [string, Sport | null]> = [
@@ -45,7 +45,7 @@ test.each(SETS)('a loaded and released set played through its last document has 
   // the API did not take, and checks every event of the league is final and no finding of it open.
   await playCommittedSet(started.admin, committed, dueMomentsOf(committed).slice(-1));
 
-  const events = await leagueEventReads(started.admin, sportLeagueId);
+  const events = await leagueEventsListed(started.admin, sportLeagueId);
   expect(events).toHaveLength(new Set(committed.documents.flatMap(({ document }) => (document.kind === 'EVENTS' ? document.events.map((event) => event.externalId) : []))).size);
   for (const event of events) {
     const { matches } = await must(getEventBracket({ client: started.admin, path: { eventId: event.id } }), `Read the matches of ${event.name}`);

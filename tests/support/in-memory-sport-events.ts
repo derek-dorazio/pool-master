@@ -878,6 +878,10 @@ export class InMemorySportEvents {
       findLiveScoreTarget: unexercised('SportEventRepository.findLiveScoreTarget'),
       findSyncState: unexercised('SportEventRepository.findSyncState'),
       findFieldSyncTarget: unexercised('SportEventRepository.findFieldSyncTarget'),
+      findIdsAtProviderId: async (providerCode, sportLeagueId, externalId) => this.events
+        .filter((row) => row.sportLeagueId === sportLeagueId && this.externalIdAt(row.id, providerCode) === externalId)
+        .sort((left, right) => left.startDate.getTime() - right.startDate.getTime() || left.id.localeCompare(right.id))
+        .map((row) => ({ id: row.id, status: row.status })),
       findByProviderRefs: async (providerCode, sportLeagueId, externalIds) => this.events.filter((row) => row.sportLeagueId === sportLeagueId && externalIds.includes(this.externalIdAt(row.id, providerCode) ?? '')),
       deleteProviderRefs: async (providerCode, sportEventIds) => {
         this.events = this.events.map((row) => (!sportEventIds.includes(row.id) ? row

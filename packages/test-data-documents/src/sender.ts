@@ -24,13 +24,12 @@ import {
   createProviderLeague,
   createTestDataProvider,
   createTestSlot,
-  getEvent,
+  findSportLeagueEventsAtProviderId,
   getNewestProviderDocument,
   getSportLeagueStructure,
   listActivity,
   listProviders,
   listSportLeagues,
-  listSportLeagueEventOverviews,
   listSportLeagueSeasons,
   loadProviderDocument,
   releaseEvent,
@@ -408,23 +407,15 @@ interface LeagueEvent {
 type LeagueEvents = (provider: SetProvider, externalId: string) => Promise<LeagueEvent | undefined>;
 
 /**
- * Finds one sport league's events by the set's provider's id for them (#3974), through the routes
- * the root admin's screens use: the sport league page's list of its events
- * (`listSportLeagueEventOverviews`) for their ids and statuses as they stand, and each event's own
- * read (`getEvent`) once for its provider ids, which never change. Each find reads the list again,
- * since a load can make events and a release moves a status, and reads only the events new since.
- *
- * Don't use for: anything but finding an event by its provider id in one sender run.
+ * Finds one sport league's events by the set's provider's id for them (#3974), through the API's
+ * read for exactly that (`findSportLeagueEventsAtProviderId`): each event's id and its status now,
+ * read at each find, since a load can make events and a release moves a status. The first the
+ * provider names by the id is the document's event.
  */
 function leagueEventsOf(client: Client, sportLeagueId: string): LeagueEvents {
-  const providerIdsOf = new Map<string, ReadonlyArray<{ providerCode: string; externalId: string }>>();
   return async (provider, externalId) => {
-    const { events } = await must(listSportLeagueEventOverviews({ client, path: { sportLeagueId } }), 'List the league\'s events');
-    const unread = events.filter(({ id }) => !providerIdsOf.has(id));
-    const reads = await Promise.all(unread.map(({ id }) => must(getEvent({ client, path: { eventId: id } }), 'Read one of the league\'s events')));
-    for (const { event } of reads) providerIdsOf.set(event.id, event.providerMappings);
-    const found = events.find(({ id }) => providerIdsOf.get(id)?.some((mapping) => mapping.providerCode === provider && mapping.externalId === externalId) === true);
-    return found === undefined ? undefined : { id: found.id, status: found.status };
+    const { events } = await must(findSportLeagueEventsAtProviderId({ client, query: { sportLeagueId, providerCode: provider, externalId } }), `Find the league's event read as "${externalId}"`);
+    return events.at(0);
   };
 }
 

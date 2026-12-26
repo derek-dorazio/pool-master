@@ -10,6 +10,8 @@ import type {
   ReplaceSportEventTierAssignmentsRequest,
   ReplaceSportEventTiersRequest,
   SportEventListQuery,
+  SportEventsAtProviderIdQuery,
+  SportEventsAtProviderIdResponse,
   SportEventListResponse,
   SportEventParticipantListResponse,
   SportEventParticipantResponse,
@@ -172,6 +174,12 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
         data: { count: events.length, contestEligibleCount: events.filter((event) => event.contestEligible).length, upcomingCount: upcoming.length },
       }, 'Listed sport events');
       return { events, upcoming };
+    },
+
+    /** The sport league's events a provider names by one id (#3974), for a loader of its documents. */
+    findSportLeagueEventsAtProviderId: async (request: FastifyRequest<{ Querystring: SportEventsAtProviderIdQuery }>): Promise<SportEventsAtProviderIdResponse> => {
+      const { sportLeagueId, providerCode, externalId } = request.query;
+      return { events: await sportEvents.findSportLeagueEventsAtProviderId(sportLeagueId, providerCode, externalId) };
     },
 
     getEvent: async (request: FastifyRequest<EventParams>): Promise<SportEventResponse> => {

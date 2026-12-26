@@ -431,6 +431,7 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     findByIds: many(),
     findLinks: many(),
     findByProviderRefs: many(),
+    findIdsAtProviderId: many(),
     deleteProviderRefs: async () => undefined,
     findCoveredAtProvider: many(),
     findFieldFeedIds: async () => new Map(),

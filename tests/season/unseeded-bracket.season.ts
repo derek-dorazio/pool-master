@@ -14,7 +14,7 @@ import { loadedOffsetOf, playedThrough, readDocumentSet, sendDocumentSet, SendOu
 import { must } from './harness';
 import { contestFromSetup, coveredSlots, enter, openFindings, pickBySeed, SCHEDULE_AHEAD_MS, seasonCast } from './journey';
 import { SeasonRun } from './run';
-import { leagueEventReads } from '../support/league-event-reads';
+import { leagueEventsListed } from '../support/league-event-reads';
 
 const SETS_FOLDER = join(__dirname, '..', '..', 'packages', 'test-data-documents', 'sets');
 const SETS = {
@@ -59,7 +59,7 @@ async function playsToChampion({ set, bracket, seeds, unseeded, matches: matchCo
   const { sportLeagues } = await must(listSportLeagues({ client: started.admin }), 'List the sport leagues');
   const league = sportLeagues.find((each) => each.urlSegment === committed.manifest.sportLeagueUrlSegment);
   if (league === undefined) throw new Error(`No sport league ${committed.manifest.sportLeagueUrlSegment}`);
-  const events = await leagueEventReads(started.admin, league.id);
+  const events = await leagueEventsListed(started.admin, league.id);
   expect(events.map((event) => event.status)).toEqual(['SCHEDULED']);
   const eventId = events[0]?.id ?? '';
 

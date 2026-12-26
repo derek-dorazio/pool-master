@@ -21,6 +21,7 @@ import type {
   AdminOverrideRepository,
   ContestConfigTemplateRepository,
   ContestRepository,
+  SportEventAtProviderId,
   SportEventCreate,
   SportEventRoundSchedule,
   SportEventRepository,
@@ -533,6 +534,19 @@ export class SportEventService {
   async listOfferableEventsForRootAdmin(sport: Sport): Promise<SportEventSummary[]> {
     const events = await this.deps.sportEvents.findOfferableBySport(sport);
     return this.listed(sport, await this.summarize(events));
+  }
+
+  /**
+   * The sport league's events a provider names by one id, each its id and status, by start (#3974):
+   * how a loader of that provider's documents (the test data sender) finds the event a document is
+   * for, and whether it is still a draft to release. One id can name several events, one per
+   * competition its games reach (#2154). Empty where none, an unknown league's too.
+   *
+   * Don't use for: an event's own read (`requireAdminSummaryWithReleaseChecks`); a sport league's
+   * whole list of events (the sport league page's `listEvents`).
+   */
+  async findSportLeagueEventsAtProviderId(sportLeagueId: string, providerCode: ProviderCode, externalId: string): Promise<SportEventAtProviderId[]> {
+    return this.deps.sportEvents.findIdsAtProviderId(providerCode, sportLeagueId, externalId);
   }
 
   private listed(sport: Sport, summaries: SportEventSummary[]): SportEventSummary[] {

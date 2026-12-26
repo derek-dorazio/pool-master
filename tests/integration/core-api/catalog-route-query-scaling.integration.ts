@@ -9,11 +9,12 @@
  * needs one.
  */
 import { randomUUID } from 'crypto';
-import { AdminOverrideFact, AdminOverrideKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, ProviderCode, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import {
   SportLeagueParticipantListResponseSchema,
   SportEventBracketResponseSchema,
   SportEventListResponseSchema,
+  SportEventsAtProviderIdResponseSchema,
   SportEventResponseSchema,
   SportEventRoundListResponseSchema,
   SportEventRoundMatchupsResponseSchema,
@@ -38,7 +39,7 @@ import { zSportEventTiersReplacePreviewResponse } from '@poolmaster/contract/sdk
 import { recordStatements, statementCounts } from '../statement-log';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
-import { createEventOnRoundSlots, fixtureSeasonId } from '../../support/event-edition';
+import { createEventOnRoundSlots, fixtureSeasonId, mapEventToProvider } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 import { createMatchRow } from '../../support/match-rows';
 import { HOME_SIDE } from '../../support/match-sides';
@@ -235,6 +236,21 @@ describe('sport catalog reads cost the same statements for 2 rows as for 20', ()
         for (const event of events) expect(event.slots).toHaveLength(1);
         return events.length;
       },
+    });
+  });
+
+  it("GET a sport league's events a provider names by one id: the same statements for 2 events as for 20 (#3974)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/events/at-provider-id',
+      seed: async (events) => {
+        const { sportLeague, rootAdmin } = await seedSportLeagueEvents(events);
+        // One id can name several events, one per competition its games reach (#2154): here every one.
+        const rows = await getPrisma().sportEvent.findMany({ where: { sportLeagueSeason: { sportLeagueId: sportLeague.id } }, select: { id: true } });
+        for (const { id } of rows) await mapEventToProvider(getPrisma(), id, { providerCode: ProviderCode.BALLDONTLIE, externalId: 'scaling-provider-id' });
+        return { sportLeague, rootAdmin };
+      },
+      call: ({ sportLeague, rootAdmin }) => get(`/api/v1/events/at-provider-id?sportLeagueId=${sportLeague.id}&providerCode=${ProviderCode.BALLDONTLIE}&externalId=scaling-provider-id`, rootAdmin),
+      rowsShown: (response) => okBody(response, SportEventsAtProviderIdResponseSchema).events.length,
     });
   });
 

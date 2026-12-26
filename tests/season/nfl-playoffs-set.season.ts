@@ -21,7 +21,7 @@ import { awaitPickRoom, contestFromSetup, enter, entrySlotOf, openFindings, pick
 import { ROSTER_CONTEST_TYPES, rosterJourneysOn } from './roster-journeys';
 import { SeasonRun } from './run';
 import { scoreOfText } from '../support/score-text';
-import { leagueEventReads } from '../support/league-event-reads';
+import { leagueEventAtProviderId } from '../support/league-event-reads';
 
 const SET = 'american-football-2026-nfl-playoffs/nfl';
 const PLAYOFFS = 'nfl-playoffs-2025-season';
@@ -57,10 +57,9 @@ test('scores and settles an entry on the played NFL playoffs from the NFL\'s def
   const nfl = sportLeagues.find((league) => league.urlSegment === committed.manifest.sportLeagueUrlSegment);
   if (nfl === undefined) throw new Error('The reference data has no NFL');
   const eventOf = async () => {
-    const events = await leagueEventReads(a, nfl.id);
-    const event = events.find((each) => each.providerMappings.some((mapping) => mapping.externalId === PLAYOFFS));
-    if (event === undefined) throw new Error('The playoffs did not load');
-    return event;
+    const found = await leagueEventAtProviderId(a, nfl.id, committed.provider, PLAYOFFS);
+    if (found === undefined) throw new Error('The playoffs did not load');
+    return (await must(getEvent({ client: a, path: { eventId: found.id } }), 'Read the playoffs')).event;
   };
   const draft = await eventOf();
   const eventId = draft.id;

@@ -37,6 +37,7 @@ import type {
   SportEventParticipantView,
   FieldReadEvent,
   FieldGameResultView,
+  SportEventAtProviderId,
   SportEventLink,
   CoveredProviderEvent,
   SportEventProviderSummary,
@@ -521,6 +522,15 @@ export class PrismaSportEventRepository implements SportEventRepository {
       include: SPORT_EVENT_INCLUDE,
     });
     return rows.map(toSportEvent);
+  }
+
+  async findIdsAtProviderId(providerCode: ProviderCode, sportLeagueId: string, externalId: string): Promise<SportEventAtProviderId[]> {
+    const code = providerCode;
+    return this.prisma.sportEvent.findMany({
+      where: { sportLeagueSeason: { sportLeagueId }, providerMappings: { some: { provider: { code }, externalId } } },
+      select: { id: true, status: true },
+      orderBy: [{ startDate: 'asc' }, { id: 'asc' }],
+    });
   }
 
   async deleteProviderRefs(providerCode: ProviderCode, sportEventIds: readonly string[]): Promise<void> {

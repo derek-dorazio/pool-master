@@ -210,7 +210,7 @@ export type UpcomingSportEventDto = z.infer<typeof UpcomingSportEventDtoSchema>;
  * counts, which only the one-event read (`getEvent`) carries. Don't use it for an event's
  * readiness: read `getEvent` (SportEventDto.adminCounts).
  */
-export const SportEventListItemDtoSchema = SportEventDtoSchema.omit({ adminCounts: true })
+const SportEventListItemDtoSchema = SportEventDtoSchema.omit({ adminCounts: true })
   .describe('An event a contest can be made on now, as the event list gives it: an event read without the root admin\'s readiness counts, which only getEvent carries.');
 export type SportEventListItemDto = z.infer<typeof SportEventListItemDtoSchema>;
 
@@ -219,6 +219,22 @@ export const SportEventListResponseSchema = z.object({
   upcoming: z.array(UpcomingSportEventDtoSchema).describe('The sport\'s events coming up but not yet open for contest set-up, soonest start first, which Create contest lists when none is open. Empty for a sport with none.'),
 }).describe('A sport\'s events open for contests, and those coming up.');
 export type SportEventListResponse = z.infer<typeof SportEventListResponseSchema>;
+
+/** Which of a sport league's events a provider names by one id (#3974): what a loader of its documents asks. */
+const SportEventsAtProviderIdQuerySchema = z.object({
+  sportLeagueId: z.uuid().describe('The sport league whose events are looked through.'),
+  providerCode: z.enum(ProviderCode).describe('The provider whose id it is.'),
+  externalId: z.string().min(1).describe('The provider\'s own id for the event, as its documents name it.'),
+}).describe('A provider\'s id for an event of one sport league.');
+export type SportEventsAtProviderIdQuery = z.infer<typeof SportEventsAtProviderIdQuerySchema>;
+
+export const SportEventsAtProviderIdResponseSchema = z.object({
+  events: z.array(z.object({
+    id: z.uuid().describe('The event (SportEventDto).'),
+    status: EventStatusDtoSchema.describe('Its status now.'),
+  }).describe('One event the provider names by the id.')).describe('The sport league\'s events the provider names by the id, by start, earliest first: one per competition its games reach, so usually one. Empty where none.'),
+}).describe('The sport league\'s events a provider names by one id, each its id and status only.');
+export type SportEventsAtProviderIdResponse = z.infer<typeof SportEventsAtProviderIdResponseSchema>;
 
 export const SportEventResponseSchema = z.object({
   event: SportEventDtoSchema,
@@ -515,6 +531,8 @@ registerSchema('SportEventListItemDto', SportEventListItemDtoSchema);
 registerSchema('UpcomingSportEventDto', UpcomingSportEventDtoSchema);
 registerSchema('SportEventListResponse', SportEventListResponseSchema);
 registerSchema('SportEventResponse', SportEventResponseSchema);
+registerSchema('SportEventsAtProviderIdQuery', SportEventsAtProviderIdQuerySchema);
+registerSchema('SportEventsAtProviderIdResponse', SportEventsAtProviderIdResponseSchema);
 registerSchema('UpdateSportEventRequest', UpdateSportEventRequestSchema);
 registerSchema('SportEventRoundDto', SportEventRoundDtoSchema);
 registerSchema('SportEventRoundListResponse', SportEventRoundListResponseSchema);

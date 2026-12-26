@@ -427,6 +427,8 @@ export interface SportEventAutoReleaseCandidate {
  * An event's identity and what names it, read without the rest of the row: `providerId` is the
  * code of its league's sync provider when that provider has an id for it, else null (#2004).
  */
+/** One of a sport league's events a provider names by one of its ids (#3974): its id and its status now. */
+export type SportEventAtProviderId = { id: string; status: SportEventStatus };
 export type SportEventLink = { id: string; name: string | null; weekName: EventWeekName | null; sportLeagueId: string; providerCode: ProviderCode | null };
 
 /**
@@ -480,9 +482,21 @@ export interface SportEventRepository {
   /**
    * The sport league's events a provider knows by any of these identities, in one read (#1253). One
    * identity can name several events, one per competition its games reach (#2154); another league
-   * mapped to the same provider league never shares them (#2182).
+   * mapped to the same provider league never shares them (#2182). What the events sync matches a
+   * slate's events by, each whole.
+   *
+   * Don't use for: finding which event a provider document is for: `findIdsAtProviderId`.
    */
   findByProviderRefs(providerCode: ProviderCode, sportLeagueId: string, externalIds: readonly string[]): Promise<SportEvent[]>;
+  /**
+   * The sport league's events a provider names by one id, each its id and status only, in one read,
+   * by start: what a loader of that provider's documents finds a document's event by (#3974; the
+   * test data sender, through `findSportLeagueEventsAtProviderId`). One id can name several events,
+   * one per competition its games reach (#2154). Empty where none.
+   *
+   * Don't use for: the events sync's matching, which needs each whole event (`findByProviderRefs`).
+   */
+  findIdsAtProviderId(providerCode: ProviderCode, sportLeagueId: string, externalId: string): Promise<SportEventAtProviderId[]>;
   /**
    * Deletes these events' ids at a provider, in one write (#2338): an event a Season slate reaches by
    * its slots is found by Season and slot, so any id it still holds there (an older slate's, a week's)

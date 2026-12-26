@@ -108,6 +108,22 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     handler: handler.listEvents,
   });
 
+  fastify.get('/at-provider-id', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
+    schema: {
+      tags: TAGS,
+      summary: 'Find a sport league\'s events a provider names by one id',
+      description:
+        'The sport league\'s events a provider names by one of its ids, each its id and status only, by start (#3974): how a loader of that provider\'s documents (the test data sender) finds the event a document is for, and whether it is still a draft to release. '
+        + 'One id can name several events, one per competition its games reach; empty where none. Root admin only. '
+        + 'Don\'t use for: an event\'s own read (getEvent); a sport league\'s whole list of events (listSportLeagueEventOverviews); the events a contest can be set up on (listEvents).',
+      operationId: 'findSportLeagueEventsAtProviderId',
+      querystring: schemaRef('SportEventsAtProviderIdQuery'),
+      response: { 200: schemaRef('SportEventsAtProviderIdResponse'), ...errors(400, 401, 403) },
+    },
+    handler: handler.findSportLeagueEventsAtProviderId,
+  });
+
   fastify.get('/:eventId', {
     access: { roles: [AccessRole.SIGNED_IN] },
     schema: {

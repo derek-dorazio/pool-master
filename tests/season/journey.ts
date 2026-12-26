@@ -9,7 +9,7 @@ import { type ContestStatus, SquadStatus } from '@poolmaster/contract';
 import { awaitJobsIdle, awaitMail, moveSeasonToNow, must, sdkClient, signIn, sleep } from './harness';
 import type { SeasonRun } from './run';
 import { runCurrentSeasonRecompute } from './sweeps';
-import { leagueEventReads } from '../support/league-event-reads';
+import { leagueEventsListed } from '../support/league-event-reads';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -143,7 +143,7 @@ export async function syncAndRelease(run: SeasonRun, league: SyncedLeague, runRe
   let since = new Date();
   await must(syncLeagueEvents({ client: run.admin, path: { sportLeagueId: league.id }, body: {} }), `Sync ${league.name}'s events`);
   await awaitJobsIdle(run.admin, since);
-  const events = await leagueEventReads(run.admin, league.id);
+  const events = await leagueEventsListed(run.admin, league.id);
   since = new Date();
   for (const event of events) {
     await must(submitEventSync({ client: run.admin, path: { eventId: event.id }, body: { kinds: ['FIELD'] } }), `Sync ${event.id}'s field`);
@@ -152,7 +152,7 @@ export async function syncAndRelease(run: SeasonRun, league: SyncedLeague, runRe
   since = new Date();
   await run.whileStopped(runReleaseSweep);
   await awaitJobsIdle(run.admin, since);
-  return leagueEventReads(run.admin, league.id);
+  return leagueEventsListed(run.admin, league.id);
 }
 
 /** Sync every Season of the league now for its events (dates and status), waiting for what follows. */

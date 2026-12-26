@@ -12,7 +12,7 @@ import { PrismaClient } from '@prisma/client';
 import { awaitJobsIdle, must, SEASON_DATABASE_URL } from './harness';
 import { leftOpenBy, notePlayedToEnd } from './declared-setups';
 import { openFindings, SCHEDULE_AHEAD_MS } from './journey';
-import { leagueEventReads } from '../support/league-event-reads';
+import { leagueEventAtProviderId, leagueEventsListed } from '../support/league-event-reads';
 
 /** What a document may answer once its moment is played: taken, the same as one taken, or not due yet. */
 const TAKEN = new Set<string>([SendOutcome.LOADED, SendOutcome.UNCHANGED, SendOutcome.SUPERSEDED, SendOutcome.RELEASED, SendOutcome.NOT_DUE]);
@@ -32,16 +32,23 @@ export async function loadCommittedSet(admin: Client, folder: string, { onlyEven
   if (league === undefined) throw new Error(`The reference data has no league at ${committed.manifest.sportLeagueUrlSegment}`);
   if (onlyEvent === undefined) loaded.set(committed, { folder, sportLeagueId: league.id });
   await sendDocumentSet(committed, { client: admin, now: () => new Date(), firstStartAfterMs: SCHEDULE_AHEAD_MS });
-  const events = await leagueEventReads(admin, league.id);
+  const events = await leagueEventsListed(admin, league.id);
+  // Each of the set's events by the set's provider's id for it.
+  const externalIds = [...new Set(committed.documents.flatMap(({ document }) => (document.kind === 'EVENTS' ? document.events.map((event) => event.externalId) : [])))];
+  const idOf = new Map<string, string>();
+  for (const externalId of externalIds) {
+    const event = await leagueEventAtProviderId(admin, league.id, committed.provider, externalId);
+    if (event !== undefined) idOf.set(externalId, event.id);
+  }
   return {
     committed,
     sportLeagueId: league.id,
     sport: league.sport,
     eventIds: events.map((each) => each.id),
     eventIdOf: (externalId) => {
-      const event = events.find((each) => each.providerMappings.some((mapping) => mapping.externalId === externalId));
-      if (event === undefined) throw new Error(`The set made no event ${externalId}`);
-      return event.id;
+      const id = idOf.get(externalId);
+      if (id === undefined) throw new Error(`The set made no event ${externalId}`);
+      return id;
     },
   };
 }
@@ -78,7 +85,7 @@ export async function playCommittedSet(admin: Client, committed: DocumentSet, mo
   if (set !== undefined && moments.length > 0 && moments.at(-1) === dueMomentsOf(committed).at(-1)) {
     // Played to its end: every event of its league is final, and no finding of its league is
     // left open but the one kind its row declares.
-    const events = await leagueEventReads(admin, set.sportLeagueId);
+    const events = await leagueEventsListed(admin, set.sportLeagueId);
     const unfinished = events.filter((event) => event.status !== SportEventStatus.COMPLETED);
     if (unfinished.length > 0) throw new Error(`Playing ${set.folder} to its end left events unfinished: ${unfinished.map((event) => `${event.name ?? event.id} ${event.status}`).join(', ')}`);
     const allowed = leftOpenBy(set.folder);

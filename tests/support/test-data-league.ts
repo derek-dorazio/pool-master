@@ -50,7 +50,7 @@ import type { Sport } from '@poolmaster/shared/domain';
 import { unmappedSlotFor } from './sync-slots';
 import { deleteTestSportLeagues } from './test-slots';
 import { insertTestSportLeague } from './test-sport-league';
-import { leagueEventReads } from './league-event-reads';
+import { leagueEventAtProviderId } from './league-event-reads';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_MS = 7 * DAY_MS;
@@ -197,8 +197,7 @@ export function sendTestData(client: Client, set: DocumentSet, calendar: TestDat
 
 /** The id of the league's event its documents name `externalId`. */
 export async function loadedEventId(client: Client, league: TestDataLeague, externalId: string): Promise<string> {
-  const events = await leagueEventReads(client, league.sportLeagueId);
-  const event = events.find((each) => each.providerMappings.some((mapping) => mapping.providerCode === league.source.providerCode && mapping.externalId === externalId));
+  const event = await leagueEventAtProviderId(client, league.sportLeagueId, league.source.providerCode, externalId);
   if (event === undefined) throw new Error(`No event of the league is read by "${externalId}"`);
   return event.id;
 }

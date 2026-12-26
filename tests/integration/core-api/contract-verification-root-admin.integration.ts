@@ -37,6 +37,7 @@ import {
   SportLeagueOverviewListResponseSchema,
   SportLeagueSyncListResponseSchema,
   SportLeagueEventOverviewListResponseSchema,
+  SportEventsAtProviderIdResponseSchema,
   SportLeagueParticipantOverviewListResponseSchema,
   SportLeagueStructureResponseSchema,
   SportListResponseSchema,
@@ -511,6 +512,22 @@ describe('Contract verification (root admin)', () => {
       expect(SportEventListResponseSchema.safeParse(response.json()).success).toBe(true);
       expect(response.json<SportEventListResponse>().events.filter((event) => 'adminCounts' in event)).toEqual([]);
     }
+  });
+
+  // #3974 — how a loader of a provider's documents finds the event a document is for: the root admin's read alone.
+  it('answers a sport league\'s events a provider names by one id with their ids and statuses to a root admin, and 403 to a member', async () => {
+    const rootAdmin = await createTestUser({ displayName: 'Contract Root Admin Provider Id Reader', isRootAdmin: true });
+    const member = await createTestUser({ displayName: 'Contract Member Provider Id Reader' });
+    const url = `/api/v1/events/at-provider-id?sportLeagueId=${randomUUID()}&providerCode=BALLDONTLIE&externalId=nothing-has-it`;
+
+    const answered = await getApp().inject({ method: 'GET', url, headers: rootAdmin.headers });
+    expect(answered.statusCode).toBe(200);
+    expect(SportEventsAtProviderIdResponseSchema.safeParse(answered.json()).success).toBe(true);
+    expect(answered.json()).toEqual({ events: [] });
+
+    const refused = await getApp().inject({ method: 'GET', url, headers: member.headers });
+    expect(zErrorEnvelope.safeParse(refused.json()).success).toBe(true);
+    expect({ status: refused.statusCode, code: refused.json<ErrorEnvelope>().error.code }).toEqual({ status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
   });
 
   it('root-admin user reads match their DTOs on happy paths', async () => {

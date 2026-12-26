@@ -12,7 +12,7 @@ import { loadedOffsetOf, playedThrough, readDocumentSet, sendDocumentSet, SendOu
 import { must } from './harness';
 import { SCHEDULE_AHEAD_MS } from './journey';
 import { SeasonRun } from './run';
-import { leagueEventReads } from '../support/league-event-reads';
+import { leagueEventsListed } from '../support/league-event-reads';
 
 const SET = join(__dirname, '..', '..', 'packages', 'test-data-documents', 'sets', 'american-football-2025-cfp', 'ncaamf');
 
@@ -47,7 +47,7 @@ async function playedSet(moments: (committed: DocumentSet) => readonly string[])
   }
   const { sportLeagues } = await must(listSportLeagues({ client: started.admin }), 'List the sport leagues');
   const league = sportLeagues.find((each) => each.urlSegment === committed.manifest.sportLeagueUrlSegment);
-  const events = await leagueEventReads(started.admin, league?.id ?? '');
+  const events = await leagueEventsListed(started.admin, league?.id ?? '');
   const { matches } = await must(getEventBracket({ client: started.admin, path: { eventId: events[0]?.id ?? '' } }), 'Read the bracket');
   return { refused, events, matches };
 }
