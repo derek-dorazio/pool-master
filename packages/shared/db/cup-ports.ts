@@ -96,6 +96,10 @@ export interface CupRepository {
   findOpenCupsCoveringSlot(seasonSlotId: string): Promise<Cup[]>;
   /** One contest as a cup reads it, with its league and Season; null when it is gone. */
   findLeagueContest(contestId: string): Promise<LeagueCupContest | null>;
+  /**
+   * One cup's own row, for its page, its crowning job and the plan gate's year. Don't use for: the
+   * league's cups of a season (`findByLeagueSeason`) or the contests a cup counts (`findLeagueContest`).
+   */
   findById(id: string): Promise<Cup | null>;
   /** The league's cups of one season, oldest first. */
   findByLeagueSeason(leagueId: string, championshipYear: number): Promise<Cup[]>;
