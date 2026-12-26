@@ -1475,6 +1475,38 @@ describe('ContestConfigTemplateRepository', () => {
   });
 });
 
+describe('ContestRepository.findLeaderboardInputVersions — the teams in its key', () => {
+  it('keys a contest on the latest change to a team with an entry in it, not on a team of its league with none', async () => {
+    const prisma = getPrisma();
+    const { league, squads: [entered, idle], event } = await createLeagueAndEvent();
+    const contest = await createContest(league.id, event.id, 'Team key');
+    await prisma.contestEntry.create({ data: { contestId: contest.id, squadId: entered.id, entryNumber: 1, name: 'Entered' } });
+    const enteredAt = new Date('2026-06-07T20:00:00.000Z');
+    await prisma.squad.update({ where: { id: entered.id }, data: { updatedAt: enteredAt } });
+    await prisma.squad.update({ where: { id: idle.id }, data: { updatedAt: new Date('2026-06-07T21:00:00.000Z') } });
+
+    const [versions] = await repos().contests.findLeaderboardInputVersions([contest.id]);
+
+    expect(versions.latestTeamUpdatedAt).toEqual(enteredAt);
+  });
+
+  it('keys a contest on its latest changed entry and team, not on the first one stored', async () => {
+    const prisma = getPrisma();
+    const { league, squads: [first, second], event } = await createLeagueAndEvent();
+    const contest = await createContest(league.id, event.id, 'Latest key');
+    const earlier = new Date('2026-06-07T20:00:00.000Z');
+    const later = new Date('2026-06-07T21:00:00.000Z');
+    await prisma.contestEntry.create({ data: { contestId: contest.id, squadId: first.id, entryNumber: 1, name: 'First', updatedAt: earlier } });
+    await prisma.contestEntry.create({ data: { contestId: contest.id, squadId: second.id, entryNumber: 1, name: 'Second', updatedAt: later } });
+    await prisma.squad.update({ where: { id: first.id }, data: { updatedAt: earlier } });
+    await prisma.squad.update({ where: { id: second.id }, data: { updatedAt: later } });
+
+    const [versions] = await repos().contests.findLeaderboardInputVersions([contest.id]);
+
+    expect([versions.latestEntryUpdatedAt, versions.latestTeamUpdatedAt]).toEqual([later, later]);
+  });
+});
+
 describe('ContestEntryRepository — the order entries are read in', () => {
   const at = (minute: number) => new Date(Date.UTC(2026, 5, 7, 20, minute));
 
