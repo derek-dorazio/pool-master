@@ -538,13 +538,21 @@ export interface SportEventRepository {
    */
   findReleasedOfferableBySport(sport: Sport): Promise<SportEvent[]>;
   /**
-   * A sport league's events, every Season, by start date then name: the root admin's and the
-   * test-data loaders' list, and the player tier sets' build. Never paged (§16).
-   * Cases:
-   * - every-status: every event of the league
-   * - in-statuses: only those in one of the statuses
+   * A sport league's events, every Season and status, by start date then name: the root admin's and
+   * the test-data loaders' list. Never paged (§16). Goes with its one caller (#3974).
+   * Don't use for: the slots due a player tier set. Use `findPlayerSetDue`.
    */
-  findBySportLeague(sportLeagueId: string, statuses?: readonly SportEventStatus[]): Promise<SportEvent[]>;
+  findBySportLeague(sportLeagueId: string): Promise<SportEvent[]>;
+  /**
+   * The league's event slots due a player tier set now (`duePlayerSetSlots`), given the Season slot
+   * its players' ratings are as of (null before one completes): the slot right after it, and any
+   * released event's first slot still without a set. For the player tier set build alone. One
+   * read, which reaches only the events with a player-set slot still to build, by start date then
+   * name, each event's slots in play order.
+   * Don't use for: listing a league's events, or a slot's tiers. Use `findTierSlots` for how each
+   * slot of an event is tiered, and `findBuiltSlotIds` for whether a named slot holds a player set.
+   */
+  findPlayerSetDue(sportLeagueId: string, ratedAsOfSeasonSlotId: string | null, now: Date): Promise<PlayerSetDueSlot[]>;
   /**
    * DRAFT events with a Season slot still to start (by its status) after `after` and by `by`
    * (#2049), by start date then name. The caller judges the next slot to start
@@ -1032,6 +1040,7 @@ export interface SportEventSlotTierRepository {
    * Each event's slots as their team tier sets read them (#2044), in play order
    * (`compareSeasonSlots`) with the first marked, for each id asked about (empty where none), in a
    * fixed number of reads however many events.
+   * Don't use for: finding the slots due a player set. Use `SportEventRepository.findPlayerSetDue`.
    */
   findTierSlots(sportEventIds: readonly string[]): Promise<Map<string, SportEventTierSlot[]>>;
   /** The tiers of the slot's set of `setKind` (#2030), ordered by tier number. */
@@ -1092,6 +1101,12 @@ export interface ValuationTierKeyAndPrice {
 
 /** The slot a valuation write is on: its id, and its event's, which its field rows are of. */
 export type ValuedSlot = Pick<SportEventTierSlot, 'id' | 'sportEventId'>;
+
+/** An event slot due a player tier set (`SportEventRepository.findPlayerSetDue`), as its build reads it. */
+export interface PlayerSetDueSlot extends ValuedSlot {
+  /** The event's Season slots before it in play order: a team that lost a decided match in one is out of the set. */
+  earlierSeasonSlotIds: string[];
+}
 
 export interface SportEventSlotParticipantValuationRepository {
   /** Every valuation in the slot's set of `setKind` (#2030), with or without a tier. */
@@ -1160,7 +1175,10 @@ export interface PlayerSetPlacement {
  * one reader and writer of that set. A set is written once, whole, and kept as it is.
  */
 export interface PlayerTierSetRepository {
-  /** Which of these event slots hold a player set already. One read, however many. */
+  /**
+   * Which of these event slots hold a player set already, for a contest that picks from one. One read, however many.
+   * Don't use for: finding the slots due a set. Use `SportEventRepository.findPlayerSetDue`.
+   */
   findBuiltSlotIds(sportEventSlotIds: readonly string[]): Promise<Set<string>>;
   /** The event's ACTIVE player rows, in no set order. One read, however many. */
   findActivePlayerRows(sportEventId: string): Promise<PlayerSetRow[]>;

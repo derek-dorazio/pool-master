@@ -26,6 +26,11 @@ export class BackgroundJobRetention implements NightlyCleanupStep {
 
   constructor(private readonly jobs: Pick<BackgroundJobRepository, 'deleteBatchCompletedBefore' | 'deleteBatchFailedOfTypesBefore' | 'deletePageDoneFailedBefore'>) {}
 
+  /**
+   * Deletes the finished jobs past FINISHED_BACKGROUND_JOBS_KEPT_DAYS as of `now`, for the nightly
+   * cleanup; answers how many. A failed job that needs a root admin stays while it is open on
+   * Findings.
+   */
   async purge(now: Date): Promise<number> {
     const cutoff = new Date(now.getTime() - FINISHED_BACKGROUND_JOBS_KEPT_DAYS * DAY_MS);
     const succeeded = await deleteInBatches((limit) =>

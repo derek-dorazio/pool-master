@@ -179,6 +179,11 @@ export class StrokePlayResultService {
   // Sync path (score-publisher.ts).
   // ===========================================================================
 
+  /**
+   * Stores the golfers' rounds a provider sent for an event, for the score sync; answers what
+   * changed.
+   * Don't use for: a root admin's correction. Use `updateRoundScore`.
+   */
   async persistRoundUpdatesForSportEvent(
     sportEventId: string,
     rounds: readonly GolfRoundUpdate[],
@@ -589,6 +594,7 @@ export class StrokePlayResultService {
    * never fills either in (#116, #398). A root admin's entry passes what it read under the event's
    * lock (`read`), which the write reads no second time (#3731). Answers the golfer's side result as
    * written: null where the round was the one stored, and nothing was written.
+   * Don't use for: the feed's rounds. Use `persistRoundUpdatesForSportEvent`.
    */
   async updateRoundScore(sportEventId: string, roundNumber: number, sportEventParticipantId: string, patch: GolfRoundScorePatch, source: HandSource, read?: RoundEntryRead): Promise<{ sideResultId: string | null }> {
     await this.requireGolfScoredEvent(sportEventId);

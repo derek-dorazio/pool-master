@@ -74,6 +74,10 @@ export class EmailSender {
     this.sleep = options.sleep ?? ((ms) => new Promise((resolve) => { setTimeout(resolve, ms); }));
   }
 
+  /**
+   * Begins sending due outbox emails from this server task, at once and then on a timer. Called at
+   * server start; a second call does nothing.
+   */
   start(): void {
     if (this.timer) return;
     this.timer = setInterval(() => { void this.drain(); }, this.options.tickMs ?? TICK_MS);
@@ -82,6 +86,7 @@ export class EmailSender {
     this.options.logger?.info({ action: 'email.sender.start' }, 'Email sender started');
   }
 
+  /** Ends the sending timer on this server task, for shutdown. */
   stop(): void {
     if (this.timer) {
       clearInterval(this.timer);

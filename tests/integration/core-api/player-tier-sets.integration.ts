@@ -9,14 +9,17 @@ import { testDomainEvents } from '../../support/domain-events';
 import { adaptersOver, seedUnit } from '../../support/adapters-over';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
+import type { Prisma } from '@prisma/client';
+import type { AppDatabase } from '../../../packages/core-api/src/core/unit-of-work';
 import { BackgroundJobType, ContestType, ParticipantType, SeasonSlotStatus, Sport, SportEventStatus, TierSetKind, ValuationSource } from '@poolmaster/shared/domain';
-import { PrismaPlayerTierSetRepository, PrismaSportEventParticipantRepository, PrismaSportEventSlotParticipantValuationRepository, PrismaSportEventSlotTierRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaPlayerTierSetRepository, PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventSlotParticipantValuationRepository, PrismaSportEventSlotTierRepository } from '../../../packages/core-api/src/adapters';
 import { createPlayerTierSetService } from '../../../packages/core-api/src/modules/events/wiring';
 import { freshEventEdition, createEventOnRoundSlots } from '../../support/event-edition';
 import { createMatchRow } from '../../support/match-rows';
 import { playerPickTemplate } from '../../support/player-pick-template';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { expectSameStatementCount } from '../query-scaling';
+import { recordStatements, statementShape } from '../statement-log';
 import { asJobUnit, asRootAdminRequest, cleanupTestData, createTestUser, endJobAnswer, getAppPrisma, getPrisma, integrationAdapters, integrationEventLifecycle, integrationSettlementWiring, integrationSportEventServices, integrationTiers, setupIntegrationTests, teardownIntegrationTests, viaJobUnit } from '../helpers';
 import { mapSportEventToDto } from '../../../packages/core-api/src/mappers/sport-events.mapper';
 import { PrismaSportLeaguePageReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-page-reader';
@@ -107,7 +110,20 @@ async function clutchPlayoff(input: { teams: number; playersPerTeam: number; onB
   };
   /** The players of the teams knocked out in the semifinals: those of team 2k+1. */
   const losers = new Set(Array.from({ length: input.teams / 2 }, (_, pair) => teamRowOf(pair * 2 + 1)));
-  return { league, event, semifinalSlotId, finalSlotId, semifinalSeasonSlotId: seasonSlotOf(semifinalSlotId), playerRows, losers, byeTeamRow: input.onBye ? teamRowOf(input.teams) : null, playSemifinals };
+  return { league, edition, event, semifinalSlotId, finalSlotId, semifinalSeasonSlotId: seasonSlotOf(semifinalSlotId), playerRows, losers, byeTeamRow: input.onBye ? teamRowOf(input.teams) : null, playSemifinals };
+}
+
+/** `prisma`, and the id of each sport event its `sportEvent.findMany` calls load, as they come. */
+function watchingEventsLoaded(prisma: AppDatabase): { client: AppDatabase; eventIdsLoaded: string[] } {
+  const eventIdsLoaded: string[] = [];
+  const watched = <Target extends object>(target: Target, name: string, value: () => unknown): Target =>
+    new Proxy(target, { get: (over, key) => (key === name ? value() : Reflect.get(over, key, over) as unknown) });
+  const findMany = async (args: Prisma.SportEventFindManyArgs) => {
+    const rows = await prisma.sportEvent.findMany(args);
+    eventIdsLoaded.push(...rows.map((row) => row.id));
+    return rows;
+  };
+  return { client: watched(prisma, 'sportEvent', () => watched(prisma.sportEvent, 'findMany', () => findMany)), eventIdsLoaded };
 }
 
 function playerSetOf(sportEventSlotId: string) {
@@ -313,6 +329,74 @@ describe('Player tier sets (#2030)', () => {
       call: (playoff) => calledVia(createPlayerTierSetService(integrationAdapters(), { ...integrationSettlementWiring(), domainEvents: testDomainEvents() }), viaJobUnit).buildDue(playoff.league.id, null).then(() => playerSetOf(playoff.semifinalSlotId)),
       rowsShown: (set) => set.length,
     });
+  });
+});
+
+describe('SportEventRepository.findPlayerSetDue (#4010)', () => {
+  type Playoff = Awaited<ReturnType<typeof clutchPlayoff>>;
+  const due = (playoff: Playoff, ratedAsOfSeasonSlotId: string | null, now = new Date()) =>
+    new PrismaSportEventRepository(getAppPrisma()).findPlayerSetDue(playoff.league.id, ratedAsOfSeasonSlotId, now);
+
+  /** Another released event of the playoff's league, on one slot: the semifinal's definition, which the Clutch Card template lists, unless another kind is asked for. */
+  async function otherEvent(playoff: Playoff, input: { slotKind?: 'SEMIFINAL' | 'QUARTERFINAL'; status?: SportEventStatus; daysAfterKickoff?: number } = {}) {
+    const { event, eventSlotIds: [slotId] } = await createEventOnRoundSlots(getPrisma(), { ...playoff.edition, name: `Other ${randomUUID().slice(0, 8)}`, status: input.status ?? SportEventStatus.SCHEDULED }, [
+      { slotKind: input.slotKind ?? 'SEMIFINAL', startsAt: new Date(KICKOFF.getTime() + (input.daysAfterKickoff ?? 1) * 24 * 60 * 60 * 1000) },
+    ]);
+    return { id: event.id, slotId };
+  }
+
+  it('answers the slot right after the rated one with the slots before it, never the rated slot nor, before that slot completes, a later one', async () => {
+    const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 1 });
+    const semifinal = { id: playoff.semifinalSlotId, sportEventId: playoff.event.id, earlierSeasonSlotIds: [] };
+
+    // Nothing played: the first slot is due whatever the ratings are as of, and the final is not.
+    expect([await due(playoff, null), await due(playoff, playoff.semifinalSeasonSlotId)]).toEqual([[semifinal], [semifinal]]);
+    await calledVia(createPlayerTierSetService(integrationAdapters(), { ...integrationSettlementWiring(), domainEvents: testDomainEvents() }), viaJobUnit).buildDue(playoff.league.id, null);
+    expect(await due(playoff, playoff.semifinalSeasonSlotId)).toEqual([]);
+
+    await playoff.playSemifinals();
+    expect(await due(playoff, null)).toEqual([]);
+    expect(await due(playoff, playoff.semifinalSeasonSlotId)).toEqual([{ id: playoff.finalSlotId, sportEventId: playoff.event.id, earlierSeasonSlotIds: [playoff.semifinalSeasonSlotId] }]);
+  });
+
+  it('answers the first slot of every released event of the league still without a set, by start, and none of another league', async () => {
+    const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 1 });
+    const later = await otherEvent(playoff, { daysAfterKickoff: 2 });
+    const sooner = await otherEvent(playoff, { daysAfterKickoff: -2 });
+    await clutchPlayoff({ teams: 2, playersPerTeam: 1 });
+
+    expect((await due(playoff, null)).map((slot) => slot.id)).toEqual([sooner.slotId, playoff.semifinalSlotId, later.slotId]);
+  });
+
+  it('leaves out an event that is a draft, completed or cancelled, a slot no player-pick template lists, a slot whose lock has passed and a cancelled slot', async () => {
+    const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 1 });
+    for (const status of [SportEventStatus.DRAFT, SportEventStatus.COMPLETED, SportEventStatus.CANCELLED]) await otherEvent(playoff, { status });
+    await otherEvent(playoff, { slotKind: 'QUARTERFINAL' });
+    const locked = await otherEvent(playoff);
+    const cancelled = await otherEvent(playoff);
+    const now = new Date();
+    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: locked.id } }, data: { locksAt: now, lockSource: 'START_TIME' } });
+    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: cancelled.id } }, data: { status: SeasonSlotStatus.CANCELLED } });
+
+    expect((await due(playoff, null, now)).map((slot) => slot.id)).toEqual([playoff.semifinalSlotId]);
+  });
+
+  it('building a slot\'s player tier set reads no other event of the league: the build loads the event due a set alone, in the same statements beside ten events whose set is built as beside none', async () => {
+    const build = async (otherEvents: number) => {
+      const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 1 });
+      for (let index = 0; index < otherEvents; index += 1) {
+        const built = await otherEvent(playoff);
+        await getPrisma().sportEventSlotTier.create({ data: { sportEventSlotId: built.slotId, setKind: TierSetKind.PLAYER, tierKey: 'tier-1', tierNumber: 1 } });
+      }
+      const { client, eventIdsLoaded } = watchingEventsLoaded(getAppPrisma());
+      const service = calledVia(createPlayerTierSetService(integrationAdapters(client), { ...integrationSettlementWiring(), domainEvents: testDomainEvents() }), viaJobUnit);
+      const { result, statements } = await recordStatements(() => service.buildDue(playoff.league.id, null));
+      expect(result.sportEventSlotIds).toEqual([playoff.semifinalSlotId]);
+      expect(eventIdsLoaded).toEqual([playoff.event.id]);
+      return statements.map(({ sql }) => statementShape(sql));
+    };
+
+    expect(await build(10)).toEqual(await build(0));
   });
 });
 
