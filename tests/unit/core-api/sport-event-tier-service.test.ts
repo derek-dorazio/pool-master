@@ -921,7 +921,7 @@ describe('SportEventTierService pick sheet reads — what a pick change checks a
     const findCheapestOpenRows = jest.fn(async () => rows);
     const service = new SportEventTierService({ ...overrideDepsOf(store).wiring,
       now: () => new Date(), sportEvents: store.sportEventRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(), ...UNCONTENDED_SCOPE_LOCKS,
-      field: { ...store.fieldRepo(), findPickSheetRows, findCheapestOpenRows }, matches: store.matchRepo(), participants: store.participantRepo(),
+      field: { ...store.fieldRepo(), findPickSheetRows, findCheapestOpenRows }, eventGames: new EventGamesReader({ matches: store.matchRepo() }), participants: store.participantRepo(),
       platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
     return { service, findPickSheetRows, findCheapestOpenRows };
   }
