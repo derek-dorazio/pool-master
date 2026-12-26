@@ -400,7 +400,7 @@ describe('ContestRepository', () => {
     const drafts = await repos().contests.findLeagueDraftsLockingBy(league.id, query);
 
     expect(drafts.map((contest) => contest.id)).toEqual([higherId, lowerId]);
-    expect((await repos().contests.findDraftsLockingBy(query)).map((contest) => contest.id).filter((id) => [lowerId, higherId].includes(id))).toEqual([higherId, lowerId]);
+    expect((await repos().contests.findDraftsLockingBy(query)).map((contest) => contest.id).filter((id) => id === lowerId || id === higherId)).toEqual([higherId, lowerId]);
   });
 
   it('finds one league\'s contests on any of the events, each once, oldest first, and never another league\'s (#2850)', async () => {
