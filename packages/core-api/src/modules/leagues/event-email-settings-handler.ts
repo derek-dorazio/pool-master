@@ -20,8 +20,7 @@ export function createLeagueEventEmailSettingsHandlers(
     request: FastifyRequest<{ Params: { id: string } }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const favorites = await settings.favoritesOf(request.params.id);
-    return reply.send(toLeagueFavoriteSportLeaguesDto(favorites));
+    return reply.send(toLeagueFavoriteSportLeaguesDto(await settings.pickerSportsOf(request.params.id)));
   }
 
   async function updateLeagueEventEmailSettings(

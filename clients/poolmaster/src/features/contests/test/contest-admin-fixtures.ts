@@ -1,6 +1,6 @@
 import { eventNameLabel } from '@poolmaster/contract/display-strings';
 import { withCoverage } from './covered-slots';
-import { ContestOpening, ContestOpeningReason, ContestType, formatContestTypeName, Sport, TierSetKind } from '@poolmaster/contract';
+import { ContestOpening, ContestOpeningReason, ContestType, formatContestTypeName, TierSetKind, type Sport } from '@poolmaster/contract';
 import { sportContestTypes, sportPlay } from '@/test/sport-play';
 import { RULES_LIMITS, SCORING_BOUNDS, tieredChoices } from '@/test/rules-bounds';
 import type {
@@ -348,20 +348,23 @@ export function offeringFixture(
  * serves: each template its event's slot read returns, on each event of the sports, while the
  * event opens to its contest type now or later. Read through the mocks' own implementations, so
  * deriving them records no call of either. Each offering covers its event as one slot named for
- * the event, and suggests the event's name and the contest type.
+ * the event, and suggests the event's name and the contest type. Given the offerings read's own
+ * options (`asked`), only the sport it asks for is served, as the API answers one sport (#3953).
  */
 export async function offeringsServedFrom(
-  { listEvents, listTemplates, sports, pickerSports = Object.values(Sport) }: {
+  { listEvents, listTemplates, sports, asked }: {
     listEvents: MockRead;
     listTemplates: MockRead;
     sports: readonly SportEventDto['sport'][];
-    /** The sports in the order the league's chips list them (#2722): every sport in the catalog's order, as for a league with no favorites. */
-    pickerSports?: readonly Sport[];
+    /** The offerings read's options, `{ query: { sport } }`: the one sport served. */
+    asked?: unknown;
   },
-): Promise<{ data: { offerings: ContestOfferingDto[]; events: ContestOfferingEventDto[]; sports: Sport[] } }> {
+): Promise<{ data: { offerings: ContestOfferingDto[]; events: ContestOfferingEventDto[] } }> {
+  const askedSport = (asked as { query?: { sport?: Sport } } | undefined)?.query?.sport;
+  const servedSports = askedSport === undefined ? sports : sports.filter((sport) => sport === askedSport);
   const offerings: ContestOfferingDto[] = [];
   const startOf = new Map<string, number>();
-  for (const sport of sports) {
+  for (const sport of servedSports) {
     const served = withEventOpenings(await listEvents?.({ query: { sport } })) as { data?: { events?: ServedEvent[] } } | undefined;
     // A read that answers every sport alike serves each event under its own sport only.
     for (const event of (served?.data?.events ?? []).filter((each) => each.sport === sport)) {
@@ -379,7 +382,7 @@ export async function offeringsServedFrom(
   // The events soonest first, as the API lists a league's with no favorites.
   const eventIds = [...new Set(offerings.map((offering) => offering.sportEventId))]
     .sort((left, right) => (startOf.get(left) ?? 0) - (startOf.get(right) ?? 0));
-  return { data: { offerings, events: eventIds.map((sportEventId) => ({ sportEventId, nextSlotName: null })), sports: [...pickerSports] } };
+  return { data: { offerings, events: eventIds.map((sportEventId) => ({ sportEventId, nextSlotName: null })) } };
 }
 
 /**

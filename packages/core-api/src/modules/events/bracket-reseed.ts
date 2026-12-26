@@ -17,7 +17,7 @@
  * only while no side of its round names it, so a set round never counts it twice.
  */
 
-import { isMatchUnplayed, reseedsNextSlot, MatchStatus, sideParticipantId, winnerParticipantId, type SportEventRoundMatch, hasPeriodScores, itemAt } from '@poolmaster/shared/domain';
+import { isMatchUnplayed, reseedsNextSlot, MatchStatus, sideParticipantId, winnerParticipantId, type SportEventRoundMatch, type SportEventRoundMatchStructure, hasPeriodScores, itemAt } from '@poolmaster/shared/domain';
 
 /** Both sides of one match of a reseeded round, as the admin sets them: the host on side 2. */
 export interface RoundMatchup {
@@ -103,12 +103,12 @@ function sideOf(match: Pick<SportEventRoundMatch, 'id' | 'sides'>, sideNumber: n
   return sideParticipantId(match, sideNumber);
 }
 
-function winnerOf(match: SportEventRoundMatch): string | null {
+function winnerOf(match: SportEventRoundMatchStructure): string | null {
   return match.status === MatchStatus.COMPLETED ? winnerParticipantId(match) : null;
 }
 
 /** Each side a link fills, as the match it fills and that side. */
-function linkedSides(matches: readonly SportEventRoundMatch[]): { matchId: string; sideNumber: number }[] {
+function linkedSides(matches: readonly SportEventRoundMatchStructure[]): { matchId: string; sideNumber: number }[] {
   return matches.flatMap((match) => (match.advancesToMatchId === null || match.advancesToSideNumber === null ? [] : [{ matchId: match.advancesToMatchId, sideNumber: match.advancesToSideNumber }]));
 }
 
@@ -349,9 +349,9 @@ export function roundPlacementBlocker(bracket: readonly SportEventRoundMatch[], 
  * region; a team named in the round that did not play the round before is a bye, and a side a
  * link fills keeps its winner. Both hold their place.
  */
-function enteringTeams(bracket: readonly SportEventRoundMatch[], roundNumber: number, seedOf: ReadonlyMap<string, number | null>, byes: readonly ReseedBye[]): EnteringTeam[] {
+function enteringTeams(bracket: readonly SportEventRoundMatchStructure[], roundNumber: number, seedOf: ReadonlyMap<string, number | null>, byes: readonly ReseedBye[]): EnteringTeam[] {
   // In match-number order: the order the round's groupless matches are filled in, and which of two equal seeds hosts.
-  const byMatchNumber = (left: SportEventRoundMatch, right: SportEventRoundMatch) => left.matchNumber - right.matchNumber;
+  const byMatchNumber = (left: SportEventRoundMatchStructure, right: SportEventRoundMatchStructure) => left.matchNumber - right.matchNumber;
   const previous = bracket.filter((match) => match.roundNumber === roundNumber - 1).sort(byMatchNumber);
   const round = bracket.filter((match) => match.roundNumber === roundNumber).sort(byMatchNumber);
   const playedBefore = new Set(previous.flatMap((match) => SIDES.map((side) => sideOf(match, side))).filter((id): id is string => id !== null));
@@ -391,7 +391,7 @@ function enteringTeams(bracket: readonly SportEventRoundMatch[], roundNumber: nu
  * order.
  */
 export function proposeRoundMatchups(
-  bracket: readonly SportEventRoundMatch[],
+  bracket: readonly SportEventRoundMatchStructure[],
   roundNumber: number,
   seedOf: ReadonlyMap<string, number | null>,
   byes: readonly ReseedBye[] = [],

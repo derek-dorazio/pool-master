@@ -1382,15 +1382,16 @@ describe('ContestConfigTemplateRepository', () => {
     expect(ours(active).map((template) => template.templateKey).sort()).toEqual([`${prefix}lpga`, `${prefix}pga`]);
   });
 
-  it('findActiveOfLeague returns one sport league\'s active templates, leaving out a switched-off one and another league\'s', async () => {
+  it('findActiveOfLeagues returns the named sport leagues\' active templates, leaving out a switched-off one and another league\'s', async () => {
     const { pga, lpga } = await createGolfLeagues();
     await createTemplate('lpga', [], 1, lpga.id);
     await createTemplate('pga', [], 2, pga.id);
     await switchOff((await createTemplate('pga-retired', [], 0, pga.id)).id);
+    const templates = asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma()));
 
-    const offered = await asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma())).findActiveOfLeague(pga.id);
-
-    expect(ours(offered).map((template) => template.templateKey)).toEqual([`${prefix}pga`]);
+    expect(ours(await templates.findActiveOfLeagues([pga.id])).map((template) => template.templateKey)).toEqual([`${prefix}pga`]);
+    expect(ours(await templates.findActiveOfLeagues([pga.id, lpga.id])).map((template) => template.templateKey).sort()).toEqual([`${prefix}lpga`, `${prefix}pga`]);
+    expect(await templates.findActiveOfLeagues([])).toEqual([]);
   });
 
   it("refuses a template covering another sport league's slot definition", async () => {

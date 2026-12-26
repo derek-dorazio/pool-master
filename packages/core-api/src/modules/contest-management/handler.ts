@@ -1,5 +1,5 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { UpdateContestConfigurationRequestSchema, type UpdateContestConfigurationRequest, type GetContestOfferingAtSlotQuery, type SetContestCoverageRequest } from '@poolmaster/shared/dto';
+import { UpdateContestConfigurationRequestSchema, type UpdateContestConfigurationRequest, type GetContestOfferingAtSlotQuery, type ListContestOfferingsQuery, type SetContestCoverageRequest } from '@poolmaster/shared/dto';
 import { toContestOfferingDto } from '../../mappers/contest-management.mapper';
 import { createRequestContextLogger } from '../../core/logger';
 import { sendValidationIssues } from '../../core/error-handler';
@@ -23,20 +23,20 @@ export function createContestManagementHandlers(
   };
 
   async function listOfferings(
-    request: FastifyRequest<{ Params: { id: string } }>,
+    request: FastifyRequest<{ Params: { id: string }; Querystring: ListContestOfferingsQuery }>,
     reply: FastifyReply,
   ): Promise<void> {
     const logger = createRequestContextLogger(request);
-    logger.debug({ leagueId: request.params.id }, 'contest management offerings route start');
+    const { sport } = request.query;
+    logger.debug({ leagueId: request.params.id, sport }, 'contest management offerings route start');
     const [{ offerings, events }, order] = await Promise.all([
-      contestManagementService.listOfferings(request.params.id),
+      contestManagementService.listOfferings(request.params.id, sport),
       pickerOrder.read(request.params.id),
     ]);
-    logger.info({ leagueId: request.params.id, offeringCount: offerings.length, favoriteCount: order.favoriteSportLeagueIds.size }, 'contest management offerings route completed');
+    logger.info({ leagueId: request.params.id, sport, offeringCount: offerings.length, favoriteCount: order.favoriteSportLeagueIds.size }, 'contest management offerings route completed');
     return reply.send({
       offerings: offerings.map(toContestOfferingDto),
       events: order.eventsInPickerOrder({ offerings, events }),
-      sports: order.sports,
     });
   }
 

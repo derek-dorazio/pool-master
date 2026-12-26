@@ -128,8 +128,9 @@ export type UpdateLeagueEventEmailSettingsRequest = z.infer<typeof UpdateLeagueE
 
 export const LeagueFavoriteSportLeaguesResponseSchema = z.object({
   favoriteSportLeagueIds: z.array(z.uuid()).describe('The league\'s favorite sport leagues (#2709), in the platform\'s sport league order (its sport\'s place, then name). Empty: no favorites, and the commissioners hear about every sport league.'),
-  preferredSport: z.enum(Sport).nullable().describe('The sport of the league\'s first favorite: Create contest opens on it while it is on offer. Null with no favorites.'),
-}).describe('A league\'s favorite sport leagues (#2709). Favorites never restrict anything.');
+  sports: z.array(z.enum(Sport)).describe('The sports Create contest lists for the league, as its sport chips, in their order (#2722, #3953): each sport a contest can be made in now (one of its sport leagues is on), the league\'s favorites\' sports first, then the rest in the platform\'s display order. Empty when no sport is offered. Anything else that shows a league\'s sport chips reads this.'),
+  preferredSport: z.enum(Sport).nullable().describe('The sport Create contest opens on: the league\'s first favorite whose sport is offered, always one of `sports`. Null with no favorites, or none of their sports offered.'),
+}).describe('A league\'s favorite sport leagues (#2709) and the sports Create contest lists for it (#3953). Favorites never restrict anything: they only come first.');
 export type LeagueFavoriteSportLeaguesResponse = z.infer<typeof LeagueFavoriteSportLeaguesResponseSchema>;
 
 export const SendLeagueInvitationsRequestSchema = z.object({

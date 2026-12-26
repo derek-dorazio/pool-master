@@ -44,8 +44,8 @@ export function ChangeContestEventDialog({
   const logger = useMemo(() => getLogger().child({ feature: 'change-contest-event-dialog' }), []);
   const displayPreferences = useDisplayPreferences();
   const [chosenId, setChosenId] = useState('');
-  // Read once the dialog opens; the league's offerings are shared with Create contest.
-  const offeringsQuery = useContestOfferingsQuery(open ? leagueId : undefined);
+  // Read once the dialog opens: the league's offerings in the contest's sport, shared with Create contest.
+  const offeringsQuery = useContestOfferingsQuery(open ? leagueId : undefined, currentEvent.sport);
   useEffect(() => {
     if (offeringsQuery.isError) {
       logger.warn({ action: 'contest.event.change.offerings.load.failed', data: { leagueCode, contestId }, err: offeringsQuery.error }, 'Change event dialog failed to load the league\'s offerings');

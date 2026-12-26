@@ -20,17 +20,13 @@ import { fakeUserRepo } from '../../support/repo-fakes';
 import { stubInstance } from '../../support/stub-instance';
 
 const boom = new Error('database down');
-/** The picker order a reader answers for a league with these favorites, sports in this display order. */
-function pickerOrderFor(favorites: { sportLeagueId: string; sport: Sport }[], displayOrder: Sport[]): Promise<LeaguePickerOrder> {
-  const at = new Date('2026-12-07T09:00:00Z');
-  return new LeaguePickerOrderReader({
-    favorites: { findByLeague: async () => favorites },
-    sports: { findAll: async () => displayOrder.map((sport, order) => ({ id: `sport-${sport}`, sport, urlSegment: sport.toLowerCase(), displayOrder: order, createdAt: at, updatedAt: at })) },
-  }).read('league-1');
+/** The picker order a reader answers for a league with these favorites. */
+function pickerOrderFor(favorites: { sportLeagueId: string; sport: Sport }[]): Promise<LeaguePickerOrder> {
+  return new LeaguePickerOrderReader({ favorites: { findByLeague: async () => favorites } }).read('league-1');
 }
 
-/** A league with no favorites: sports in display order. */
-const noFavorites = { read: (_leagueId: string): Promise<LeaguePickerOrder> => pickerOrderFor([], [Sport.FOOTBALL, Sport.GOLF]) };
+/** A league with no favorites. */
+const noFavorites = { read: (_leagueId: string): Promise<LeaguePickerOrder> => pickerOrderFor([]) };
 
 describe('league member handlers', () => {
   const member = buildUser({ id: 'user-2' });
@@ -183,19 +179,19 @@ describe('contest management handlers', () => {
     await expect(callHandler(handlers[name], requests[name]())).rejects.toBe(boom);
   });
 
-  it('lists every sport league\'s offerings, with their dates as ISO strings, and the events they draw on', async () => {
+  it('lists the asked sport\'s offerings, with their dates as ISO strings, and the events they draw on (#3953)', async () => {
     const events = [{ sportEventId: 'event-1', nextSlotName: null }];
     const offering = buildContestOffering({ templateId: 't1', seasonSlotIds: ['slot-1'], teams: [], startsAt: new Date('2027-04-08T12:00:00.000Z'), endsAt: null });
     const listOfferings = jest.fn((..._args: unknown[]) => Promise.resolve({ offerings: [offering], events }));
     const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { listOfferings }), noFavorites);
 
-    const reply = await callHandler(handlers.listOfferings, stubRequest({ params: { id: 'league-1' } }));
+    const reply = await callHandler(handlers.listOfferings, stubRequest({ params: { id: 'league-1' }, query: { sport: Sport.GOLF } }));
 
-    expect(listOfferings).toHaveBeenCalledWith('league-1');
-    expect(reply.body).toEqual({ offerings: [{ ...offering, openingReason: undefined, startsAt: '2027-04-08T12:00:00.000Z', endsAt: null }], events, sports: [Sport.FOOTBALL, Sport.GOLF] });
+    expect(listOfferings).toHaveBeenCalledWith('league-1', Sport.GOLF);
+    expect(reply.body).toEqual({ offerings: [{ ...offering, openingReason: undefined, startsAt: '2027-04-08T12:00:00.000Z', endsAt: null }], events });
   });
 
-  it('lists the league\'s favorite sport leagues\' events first and its sports in picker order, reading the order for the league asked about (#2722)', async () => {
+  it('lists the league\'s favorite sport leagues\' events first, reading the order for the league asked about (#2722)', async () => {
     const listOfferings = jest.fn((..._args: unknown[]) => Promise.resolve({
       offerings: [
         buildContestOffering({ templateId: 'nfl-t', sportLeagueId: 'nfl', sportEventId: 'nfl-e', seasonSlotIds: ['s1'], teams: [], startsAt: null, endsAt: null }),
@@ -203,13 +199,14 @@ describe('contest management handlers', () => {
       ],
       events: [{ sportEventId: 'nfl-e', nextSlotName: null }, { sportEventId: 'pga-e', nextSlotName: null }],
     }));
-    const read = jest.fn((_leagueId: string): Promise<LeaguePickerOrder> => pickerOrderFor([{ sportLeagueId: 'pga', sport: Sport.GOLF }], [Sport.FOOTBALL, Sport.GOLF]));
+    const read = jest.fn((_leagueId: string): Promise<LeaguePickerOrder> => pickerOrderFor([{ sportLeagueId: 'pga', sport: Sport.GOLF }]));
     const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { listOfferings }), { read });
 
-    const reply = await callHandler(handlers.listOfferings, stubRequest({ params: { id: 'league-1' } }));
+    const reply = await callHandler(handlers.listOfferings, stubRequest({ params: { id: 'league-1' }, query: { sport: Sport.FOOTBALL } }));
 
     expect(read).toHaveBeenCalledWith('league-1');
-    expect(reply.body).toMatchObject({ events: [{ sportEventId: 'pga-e' }, { sportEventId: 'nfl-e' }], sports: [Sport.GOLF, Sport.FOOTBALL] });
+    expect(reply.body).toEqual(expect.objectContaining({ events: [{ sportEventId: 'pga-e', nextSlotName: null }, { sportEventId: 'nfl-e', nextSlotName: null }] }));
+    expect(reply.body).not.toHaveProperty('sports');
   });
 
   it('answers with only what the league already runs on a template\'s offering on a slot, and nothing when it runs none', async () => {

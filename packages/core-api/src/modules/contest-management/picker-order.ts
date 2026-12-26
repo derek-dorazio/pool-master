@@ -1,17 +1,14 @@
 /**
- * The order a league's Create contest pickers list sports and events in (#2722): its favorite
- * sport leagues first (`favorite-sports`), read through the favorites' owner. The web shows the
- * order it is given and sorts nothing.
+ * The order a league's Create contest picker lists events in (#2722): its favorite sport leagues'
+ * first (`favorite-sports`), read through the favorites' owner. The web shows the order it is
+ * given and sorts nothing. The sports' order is the favorites read's (#3953).
  */
-import type { LeagueFavoriteSportLeagueRepository, SportRepository } from '@poolmaster/shared/db';
-import type { Sport } from '@poolmaster/shared/domain';
-import { favoritesFirst, sportsInPickerOrder } from '../leagues/favorite-sports';
+import type { LeagueFavoriteSportLeagueRepository } from '@poolmaster/shared/db';
+import { favoritesFirst } from '../leagues/favorite-sports';
 
 export interface LeaguePickerOrder {
   /** The league's favorite sport leagues, whose events come first. */
   favoriteSportLeagueIds: ReadonlySet<string>;
-  /** Every sport, the favorites' sports first, then the rest in display order. */
-  sports: Sport[];
   /** The listing's events with the favorite sport leagues' events first, each by its offerings' sport league. */
   eventsInPickerOrder<Event extends { sportEventId: string }>(listing: PickerListing<Event>): Event[];
 }
@@ -22,11 +19,10 @@ interface PickerListing<Event extends { sportEventId: string }> {
   events: readonly Event[];
 }
 
-/** The picker order for a league whose favorites and sports are known. */
-function pickerOrderOf(favoriteSportLeagueIds: ReadonlySet<string>, sports: Sport[]): LeaguePickerOrder {
+/** The picker order for a league whose favorites are known. */
+function pickerOrderOf(favoriteSportLeagueIds: ReadonlySet<string>): LeaguePickerOrder {
   return {
     favoriteSportLeagueIds,
-    sports,
     eventsInPickerOrder: ({ offerings, events }) => {
       const sportLeagueOfEvent = new Map(offerings.map((offering) => [offering.sportEventId, offering.sportLeagueId]));
       return favoritesFirst(events, (event) => sportLeagueOfEvent.get(event.sportEventId), favoriteSportLeagueIds);
@@ -36,18 +32,14 @@ function pickerOrderOf(favoriteSportLeagueIds: ReadonlySet<string>, sports: Spor
 
 export interface LeaguePickerOrderReaderDeps {
   favorites: Pick<LeagueFavoriteSportLeagueRepository, 'findByLeague'>;
-  sports: Pick<SportRepository, 'findAll'>;
 }
 
 export class LeaguePickerOrderReader {
   constructor(private readonly deps: LeaguePickerOrderReaderDeps) {}
 
-  /** Two reads: the league's favorites and the sports in display order. */
+  /** One read: the league's favorites. */
   async read(leagueId: string): Promise<LeaguePickerOrder> {
-    const [favorites, sports] = await Promise.all([this.deps.favorites.findByLeague(leagueId), this.deps.sports.findAll()]);
-    return pickerOrderOf(
-      new Set(favorites.map((favorite) => favorite.sportLeagueId)),
-      sportsInPickerOrder(favorites, sports.map((sport) => sport.sport)),
-    );
+    const favorites = await this.deps.favorites.findByLeague(leagueId);
+    return pickerOrderOf(new Set(favorites.map((favorite) => favorite.sportLeagueId)));
   }
 }

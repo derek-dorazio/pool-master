@@ -199,6 +199,41 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('SportEventRoundMatchRepository.findStructuresBySportEvents', () => {
+      it('answers the events\' matches as the full read has them less their Games, and each slot\'s seated teams once in match and side order, no empty side among them', async () => {
+        const w = world();
+        const league = await w.sportLeague({ sport: Sport.FOOTBALL });
+        const mine = await h2hEvent(w, league, ['A', 'B', 'C', 'D']);
+        const theirs = await h2hEvent(w, league, ['E', 'F'], { startsInDays: 30 });
+        await fourTeamBracket(w, mine.event, mine.rowOf);
+        await w.matches.replaceBracket(theirs.event, feedWrite([matchWrite(1, 1, [theirs.rowOf('E'), theirs.rowOf('F')])]));
+        const whole = await w.matches.findBySportEvents([mine.event, theirs.event]);
+
+        const { matches, slotTeams } = await w.matches.findStructuresBySportEvents([mine.event, theirs.event]);
+
+        expect(matches).toEqual(whole.map(({ games: _games, ...match }) => match));
+        // The event's rounds are played in its one slot: the final, its sides still empty, adds no team.
+        const slotOf = (event: string) => whole.find((match) => match.sportEventId === event)?.slot.seasonSlotId ?? '';
+        expect([mine.event, theirs.event].map((event) => slotTeams.get(slotOf(event))?.map((team) => team.name.split(' ')[0]))).toEqual([['A', 'B', 'C', 'D'], ['E', 'F']]);
+      });
+
+      it('seats a golf round\'s competitors as its slot\'s teams, each once, and answers its FIELD match as no match', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event, rowOf } = await fieldEvent(w, league, ['Amy', 'Bob'], 2);
+        await w.fieldGames.applyResults(event, { standingsBefore: await w.fieldGames.findStandings(event), writtenAt: new Date(), standings: [], games: [
+          { roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(rowOf('Amy'), 70, 1), fieldSide(rowOf('Bob'), 71, 2)] },
+          { roundNumber: 2, status: MatchStatus.COMPLETED, completedAt: at(8.5), sides: [fieldSide(rowOf('Amy'), 69, 1), fieldSide(rowOf('Bob'), 72, 2)] },
+        ] });
+        const slots = [...new Set((await w.rounds.findBySportEvent(event)).map((round) => round.slot.seasonSlotId))];
+
+        const { matches, slotTeams } = await w.matches.findStructuresBySportEvents([event]);
+
+        expect(matches).toEqual([]);
+        expect(slots.map((slot) => slotTeams.get(slot)?.map((team) => team.name))).toEqual(slots.map(() => ['Amy', 'Bob']));
+      });
+    });
+
     describe('SportEventRoundMatchRepository.addMatches', () => {
       it('adds matches beside the stored ones, leaving them as they are', async () => {
         const w = world();
