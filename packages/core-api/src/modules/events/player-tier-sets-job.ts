@@ -1,7 +1,7 @@
 /**
  * The job that builds a sport league's due player tier sets (#2030): its payload, its request and
  * the handlers that collect it. Its handler is `PlayerTierSetService.buildDue`, which reads the
- * league's events and their slots as they stand when the job runs; a set once built is kept, so
+ * league's slots due a set as they stand when the job runs, and no other; a set once built is kept, so
  * the job may run any number of times. One waits per league and rating slot: the dedupe key holds it.
  */
 
