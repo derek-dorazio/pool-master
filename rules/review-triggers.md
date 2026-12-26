@@ -559,7 +559,9 @@ every review of a ticketed slice also reads the ticket against the whole branch:
    with the file or commit that does it. A line with no matching change and no linked
    deferral ticket is a blocking finding, however good the diff is. A ticket that still
    carries review comments not folded into its body is read with them, and the finding is
-   also that the body is stale.
+   also that the body is stale. The *Readers* lines that name what the slice reads are ticked
+   the same way: each data call the diff adds is the one its ticket names, and a call the
+   ticket does not name is a finding against the ticket as well as the diff.
 2. **Each named test layer exists.** For each *Tests* line, a test at that layer covers the
    behaviour (`testing-rules.md` §2 *Each slice names its layers*). A list GET the slice adds
    or changes has its query scaling case (`testing-rules.md` §9B *Query Scaling Tests*),

@@ -253,6 +253,12 @@ sections, each a list of lines the PR can tick:
   changes, and every web or server copy of its computation. A change to a fact (a response
   field, a route, or a server rule a screen shows) is one full-stack change, made in one PR
   (`architecture-principles.md` §2 principle 3, *One computation per fact*).
+  **Readers also runs the other way: what this slice reads.** For each piece of data a Scope
+  line needs, the section names the data call it uses and that call's owner, or the new named
+  call the owner adds for it, with the question it answers. "Reads the event's games" names no
+  call and is not written yet. Fourteen PRs added callers to one whole-game read in December
+  and not one of their tickets named a read, so each builder took the nearest
+  (`architecture-rules.md` §5 *One function per question*).
 - **Facts**, on a ticket that changes only one side — one line saying why nothing on the
   other side changes. A web-only ticket also names each fact its screens show or decide and
   the DTO field or route it reads it from. Web-only is for layout, copy, display strings and
@@ -769,6 +775,16 @@ When a slice surfaces friction, avoidable rework, or a defect class:
   slice's closing comment.
 - **If the same pattern keeps appearing across slices**, track the cleanup as an epic so it
   is remediated in a batch rather than as isolated one-off defects.
+
+**A rule that review holds lands with a count of what already breaks it.** A check starts at
+zero because it fails on the first run. A rule only a reviewer holds fails nothing, so the code
+that already breaks it stays unseen: *One function per question* landed on 2026-12-08 over 63
+callers of one whole-game read, nobody counted them, and 18 more were added before it was found.
+So the PR that adds or tightens a rule with no check searches `main` once for what breaks it and
+writes the count and the search in the PR body. Each hit is fixed in that PR or has a ticket
+linked from it. The count is a search done once: no file keeps it, and it is no baseline or
+allow list (`architecture-principles.md` §3 *How a rule is enforced*). A rule whose breaks
+cannot be searched for says so, and names the wide scan that will read for them.
 
 Per-slice validation catches what a slice broke. This catches what the slices are
 collectively drifting toward, and it is worth a deliberate look after a large refactor, a
