@@ -981,16 +981,23 @@ picked the read that was nearest, nothing on the read said what it was for, and 
   answer has asked the wrong question: it gets a narrower named call. Columns of a row the
   caller does read are not counted, in one row or in each row of a list: it is the same row and
   the same read. An unread relation, joined table or row list always is counted.
-- **Two reuses are never fine, whatever else the call returns** (the owner's words, 12-26):
-  - *A call meant for a collection, a whole season or a set, when one item or a smaller subset
-    is needed.* Loading a contest's every entry to find one squad's, a season's every week to
-    show this week, or a list that is then filtered or searched in code, is the wrong call. The
-    caller asks for the one or the subset by its key, and the owner adds that named read if it
-    does not exist.
-  - *A call meant for granular data, when only the basics several joins above it are needed.*
-    Loading an event's games with their side results and period scores to learn the event's
-    kickoff, or a contest with its entries and picks to read its status, is the wrong call. The
-    caller asks at the level it needs.
+- **Two things always fail the second question**, whatever else is true of the call:
+  1. **It loads rows it does not need.** The caller uses a call that returns a list, a whole
+     season or a whole event, then picks out one row or filters the list in code. It has to
+     call one that asks the database for exactly those rows. Example: `contests.findByLeague`
+     for every contest of a league, then `.find(...)` for the one to show, where
+     `contests.findById` asks for that one; or `seasons.findForSync` for all of a league's
+     Seasons, then `.find((season) => season.id === id)`. Regrouping the answer of a read that
+     was asked by exactly the ids needed (one batched read for several events, grouped back per
+     event) is not this.
+  2. **It loads levels it does not read.** The call joins down to child records the caller
+     never uses. It has to call one that stops at the lowest level the caller reads. Example:
+     `matches.findBySportEvent`, which loads each match with its sides, Games, side results and
+     period scores, to read a kickoff or count the games; or an event read with its rounds,
+     games and scores to show the event's name and start date, where `sportEvents.findById`
+     returns only the event.
+
+  Unused columns on a row the caller does need are fine.
 - **The catch-all goes.** A multi-purpose function, read or route that named ones replace is
   deleted in the PR that moves its last caller, never left beside them. Until then its doc
   comment says it is being retired and names the replacement for each use, and it gains no

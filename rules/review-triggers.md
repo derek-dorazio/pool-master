@@ -606,11 +606,12 @@ see:
      relation, joined table and row list the call loads must be read. An unread one is a "no",
      and so is a call whose purpose this diff widened, or to whose `select` or return type it
      added a relation, joined table or row list, to serve the new caller. Unused columns of a
-     row the caller reads are not a "no": same row, same read. Two shapes are always a "no": a
-     call meant for a collection, a season or a set when the caller needs one item or a subset
-     (look for a `find`, `filter`, `some` or index on the answer, or a map built to pick one
-     entry), and a call meant for granular data when the caller needs only the basics several
-     joins above it (scores loaded to read a kickoff).
+     row the caller reads are not a "no": same row, same read. Two things are always a "no":
+     the caller loads rows it does not need (a call that returns a list, a whole season or a whole event, then a `find`, `filter`,
+     `some` or index on the answer in code, where a call asking the database for exactly those
+     rows is the right one), and the caller loads levels it does not read (the call joins down
+     to child records the caller never uses, where a call that stops at the lowest level read is
+     the right one).
 
    A new or changed call is also read from its own side: it states its purpose, carries
    `Don't use for:` where it has a near neighbour, and a catch-all it replaces is deleted or
