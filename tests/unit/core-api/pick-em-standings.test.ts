@@ -23,7 +23,7 @@ import {
   ContestType,
   SportEventStatus,
   type ContestEntry,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   firstCoveredSlotOfEvent,
   TiebreakerKind,
 } from '@poolmaster/shared/domain';
@@ -79,7 +79,7 @@ function setup() {
   const slotOf = (sportEventId: string) => expectDefined(entrySlotOfEventInFixture(contest, sportEventId) ?? undefined);
   /** Week 1's covered slot: the week the standings are read for (18.A0). */
   const week1Slot = () => expectDefined(contest.coveredSlots.find((slot) => slot.sportEventId === week1.id));
-  const enter = (name: string, weeks: Array<{ sportEventId: string; picks: Array<[SportEventRoundMatch, Side]>; tiebreakerValue?: number; submitted: boolean }>) => {
+  const enter = (name: string, weeks: Array<{ sportEventId: string; picks: Array<[SportEventRoundMatchResults, Side]>; tiebreakerValue?: number; submitted: boolean }>) => {
     const squad = world.addSquad(league.id, `${name}'s Pickers`);
     const entry: ContestEntry = {
       id: `entry-${name.toLowerCase()}`, contestId: contest.id, squadId: squad.id, entryNumber: 1, name,
@@ -130,12 +130,12 @@ function setup() {
   const contestService = calledVia(new ContestService(deps), viaMemberRequest);
   const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
 
-  const play = (game: SportEventRoundMatch, winner: MatchSide | null, homeScore: number, awayScore: number) => {
+  const play = (game: SportEventRoundMatchResults, winner: MatchSide | null, homeScore: number, awayScore: number) => {
     games.putMatches([withHomeAway(expectDefined(games.matches.get(game.id)), { status: MatchStatus.COMPLETED, winnerSide: winner, homeScore, awayScore })]);
   };
   // A weekly league's event moves its one slot with it.
   const setEventStatus = (sportEventId: string, status: SportEventStatus) => world.setEventStatus(sportEventId, status);
-  const cancel = (game: SportEventRoundMatch) => {
+  const cancel = (game: SportEventRoundMatchResults) => {
     games.putMatches([{ ...expectDefined(games.matches.get(game.id)), status: MatchStatus.CANCELLED }]);
   };
   return {

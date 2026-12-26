@@ -253,6 +253,13 @@ sections, each a list of lines the PR can tick:
   changes, and every web or server copy of its computation. A change to a fact (a response
   field, a route, or a server rule a screen shows) is one full-stack change, made in one PR
   (`architecture-principles.md` §2 principle 3, *One computation per fact*).
+  **Readers also runs the other way: what this slice reads.** For each piece of data a Scope
+  line needs, the section names the data call it uses and that call's owner, or the new named
+  call the owner adds for it, with the question it answers. "Reads the event's games" names no
+  call and is not written yet. Fourteen PRs added callers to one whole-game read in December
+  and not one of their tickets named a read, so each builder took the nearest
+  (`architecture-rules.md` §5 *Every data call says what it is for* and *One function per
+  question*).
 - **Facts**, on a ticket that changes only one side — one line saying why nothing on the
   other side changes. A web-only ticket also names each fact its screens show or decide and
   the DTO field or route it reads it from. Web-only is for layout, copy, display strings and
@@ -769,6 +776,28 @@ When a slice surfaces friction, avoidable rework, or a defect class:
   slice's closing comment.
 - **If the same pattern keeps appearing across slices**, track the cleanup as an epic so it
   is remediated in a batch rather than as isolated one-off defects.
+
+**A new rule lands with every break of it listed and ticketed.** Code that breaks a rule gives
+the next session permission to do the same: it reads the code beside it, sees the pattern in
+use, and copies it. A rule with breaks left standing is a rule nobody holds. A check starts at
+zero because it fails on its first run, but a rule only a reviewer holds fails nothing, so its
+breaks stay unseen: *One function per question* landed on 2026-12-08 over 63 callers of one
+whole-game read, nobody listed them, and 18 more were added before it was found. So the task
+that adds or tightens a rule, with a check or without one, also does this, before it is done:
+
+- **Inventory.** Search `main` for everything that breaks the rule and list every place, by
+  file and function, with the search that found them, on the rule's issue. A count alone is
+  not an inventory.
+- **Fix or ticket each one.** Each place is fixed in the rule's PR, or is in a ticket filed as
+  part of the same task and linked from the rule's PR and issue. The tickets refactor the code
+  to conform; none records a break as accepted, and the rule's task is not done while a listed
+  place has neither a fix nor a ticket.
+- **Nothing is kept as allowed.** The inventory is working state on the issue. No file holds it,
+  and it is no baseline or allow list (`architecture-principles.md` §3 *How a rule is
+  enforced*).
+
+A rule whose breaks cannot be searched for says so, and names the wide scan that will read for
+them.
 
 Per-slice validation catches what a slice broke. This catches what the slices are
 collectively drifting toward, and it is worth a deliberate look after a large refactor, a

@@ -880,6 +880,12 @@ extra text answers:
    `DetailsPeek` in the feature folder that owns the thing (`EntryDetailsPeek`,
    `EntryStatusPeek`).
 
+7. **Detail a viewer opens is loaded when it is opened.** A list, board or grid row shows a
+   summary from the list's own answer. What a `DetailsPeek` or an `ExpandableRow` adds about
+   one thing (one game's score, one entry's picks) is read by that thing's id when it opens,
+   never sent ahead for every row (`architecture-rules.md` §2 *Contract-First API
+   Architecture*).
+
 The `poolmaster/no-ad-hoc-more-info` ESLint rule fails feature code that imports
 `InfoPopover` or sets a `title=` attribute on a DOM element.
 

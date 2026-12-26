@@ -11,7 +11,7 @@ import {
   type MatchSideOutcome,
   type SportLeagueParticipant,
   type SportEventParticipant,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
 } from '@poolmaster/shared/domain';
 import { byKickoffThenPlace } from './prediction-engines/prediction-engine';
 
@@ -40,7 +40,7 @@ export function gamePickTeamOf(
 }
 
 /** The field rows a week's games seat, each once; a side still to be decided seats none. */
-export function weekGameFieldRowIds(matches: readonly Pick<SportEventRoundMatch, 'sides'>[]): string[] {
+export function weekGameFieldRowIds(matches: readonly Pick<SportEventRoundMatchResults, 'sides'>[]): string[] {
   return [...new Set(matches.flatMap((match) => match.sides.flatMap((side) => side.sportEventParticipantId ?? [])))];
 }
 
@@ -63,7 +63,7 @@ export interface WeekGameSide {
 
 /** A game's sides, side 1 then side 2, each with its team by `teamOf` (null for a side still to be decided). */
 export function weekGameSidesOf(
-  match: Pick<SportEventRoundMatch, 'sides' | 'games' | 'slot'>,
+  match: Pick<SportEventRoundMatchResults, 'sides' | 'games' | 'slot'>,
   teamOf: (fieldRowId: string | null) => GamePickTeam | null,
 ): WeekGameSide[] {
   return [...match.sides].sort((left, right) => left.sideNumber - right.sideNumber).map((side) => ({
@@ -82,7 +82,7 @@ export function weekGameSidesOf(
  * the board keeps a postponed game so it shows with its Postponed chip (#1791) while its picks are
  * voided; a game moved to another week shows in that week's slot instead.
  */
-export function boardWeekGames<Match extends Pick<SportEventRoundMatch, 'status' | 'slot' | 'scheduledDate' | 'matchNumber' | 'roundNumber'>>(
+export function boardWeekGames<Match extends Pick<SportEventRoundMatchResults, 'status' | 'slot' | 'scheduledDate' | 'matchNumber' | 'roundNumber'>>(
   matches: readonly Match[],
   seasonSlotId: string,
   eventStart: Date,
@@ -94,6 +94,6 @@ export function boardWeekGames<Match extends Pick<SportEventRoundMatch, 'status'
 }
 
 /** When a game starts as a week's games show it: its scheduled time, else its event's start. */
-export function weekGameKickoff(match: Pick<SportEventRoundMatch, 'scheduledDate'>, eventStart: Date): { kickoff: Date; kickoffScheduled: boolean } {
+export function weekGameKickoff(match: Pick<SportEventRoundMatchResults, 'scheduledDate'>, eventStart: Date): { kickoff: Date; kickoffScheduled: boolean } {
   return { kickoff: match.scheduledDate ?? eventStart, kickoffScheduled: match.scheduledDate !== null };
 }

@@ -60,7 +60,7 @@ import {
   type ContestRules,
   type League,
   type SportEvent,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   type User,
   hasSportEventStarted,
   contestSetChoice,
@@ -266,7 +266,7 @@ export class EntryReminders {
     // Each window closes at the contest's cutoff on it: a squares grid's is its game's kickoff. A
     // contest picked slot by slot has a window per covered slot, its week (18.A0); any other one per
     // event. A slot's window opens once its matchups are known (`slotPickWindow`), read from its games.
-    const games: SportEventRoundMatch[] = pickWindowsReadMatches(contest, rules)
+    const games: SportEventRoundMatchResults[] = pickWindowsReadMatches(contest, rules)
       ? await deps.matches.findBySportEvents(contestEvents.map((sportEvent) => sportEvent.id))
       : [];
     const windows = contestPickWindows(contest, rules, contestEvents, games);
@@ -517,14 +517,14 @@ function openedWindow(
   contest: Contest,
   cutoff: ContestCutoff,
   eventsById: ReadonlyMap<string, SportEvent>,
-  games: readonly SportEventRoundMatch[],
+  games: readonly SportEventRoundMatchResults[],
   now: Date,
 ): { slot: ContestCoveredSlot; closesAt: Date } | null {
   if (!picksSlotBySlot(contest)) return null;
   const windows = contest.coveredSlots.map((slot) => {
     const sportEvent = slot.sportEventId === null ? undefined : eventsById.get(slot.sportEventId);
     const ofEvent = sportEvent === undefined ? [] : games.filter((game) => game.sportEventId === sportEvent.id);
-    return { slot, window: slotPickWindow(contest, cutoff, slot, sportEvent, ofEvent, now, PickWindowScope.SLOT) };
+    return { slot, window: slotPickWindow(contest, cutoff, slot, sportEvent, ofEvent, ofEvent.flatMap((match) => match.games), now, PickWindowScope.SLOT) };
   });
   if (!windows.some(({ window }) => window.hasClosed)) return null;
   const open = windows.flatMap(({ slot, window }) => (window.isOpen && window.closesAt !== null ? [{ slot, closesAt: window.closesAt }] : []));
