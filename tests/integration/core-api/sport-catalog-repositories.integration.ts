@@ -552,14 +552,9 @@ describe('PrismaSportEventRepository event lists (#2983)', () => {
     expect(fixture.ours(await events().findReleasedOfferableBySport(Sport.GOLF))).toEqual([fixture.slotted, fixture.nextSeason]);
   });
 
-  it('[every-status] findBySportLeague lists the league\'s events in every Season and status, another league\'s left out', async () => {
+  it('findBySportLeague lists the league\'s events in every Season and status, another league\'s left out', async () => {
     const fixture = await catalog();
     expect(fixture.ours(await events().findBySportLeague(fixture.active.id))).toEqual([fixture.slotted, fixture.draft, fixture.nextSeason]);
-  });
-
-  it('[in-statuses] findBySportLeague lists only the league\'s events in the statuses', async () => {
-    const fixture = await catalog();
-    expect(fixture.ours(await events().findBySportLeague(fixture.active.id, ['IN_PROGRESS', 'DRAFT']))).toEqual([fixture.draft, fixture.nextSeason]);
   });
 
   it('findDraftsWithSlotStartingWithin lists a DRAFT event with a slot starting in the window, never a released one with a slot there nor a draft with none', async () => {

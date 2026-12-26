@@ -22,26 +22,22 @@ import type {
   SportLeagueParticipantRepository,
   PlatformTierProfileRepository,
   PlayerRatingRepository,
+  PlayerSetDueSlot,
   PlayerSetPlacement,
   PlayerSetRow,
   PlayerTierSetRepository,
   SportEventRepository,
   SportEventRoundMatchRepository,
-  SportEventSlotTierRepository,
   SportLeagueRepository,
 } from '@poolmaster/shared/db';
 import {
-  duePlayerSetSlots,
   FieldOrderBasis,
   fieldOrderValue,
   knockedOutBefore,
   orderField,
-  PLAYER_SET_EVENT_STATUSES,
   placeByLayout,
   tierCountOf,
   type PlatformTierProfile,
-  type SportEvent,
-  type SportEventTierSlot,
   itemAt,
 } from '@poolmaster/shared/domain';
 import { SOURCE_BY_BASIS } from './sport-event-tier-service';
@@ -50,9 +46,9 @@ import type { FinalBoxScoreWait, FinalBoxScoreWaiting } from '../ingestion/stats
 export interface PlayerTierSetServiceDeps {
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   platformTierProfiles: Pick<PlatformTierProfileRepository, 'findById'>;
-  sportEvents: Pick<SportEventRepository, 'findBySportLeague'>;
-  tiers: Pick<SportEventSlotTierRepository, 'findTierSlots'>;
-  playerSets: PlayerTierSetRepository;
+  /** The slots due a set: the one read of the league's events a build makes. */
+  sportEvents: Pick<SportEventRepository, 'findPlayerSetDue'>;
+  playerSets: Pick<PlayerTierSetRepository, 'findActivePlayerRows' | 'writeSet'>;
   /** The event's matches, whose results say which teams are out before a slot. */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   /** The players' names, the order's last tie-break. */
@@ -86,9 +82,10 @@ export class PlayerTierSetService {
 
   /**
    * Builds every due player set (`duePlayerSetSlots`) of the league's released events still to
-   * finish, from ratings as of `ratedAsOfSeasonSlotId` (null at an event's release). A league with no player tier profile builds none. The events, their slots and which
-   * slots hold a set are three reads however many events; each set built reads its event's
-   * players, matches, ratings and names once, however many players.
+   * finish, from ratings as of `ratedAsOfSeasonSlotId` (null at an event's release). A league with
+   * no player tier profile builds none. The due slots are one read, which answers them alone and
+   * never the league's other events (#4010); each set built reads its event's players, matches,
+   * ratings and names once, however many players.
    */
   async buildDue(sportLeagueId: string, ratedAsOfSeasonSlotId: string | null, ratedAt: Date | null = null): Promise<PlayerTierSetsBuilt> {
     const league = await this.deps.sportLeagues.findById(sportLeagueId);
@@ -105,56 +102,48 @@ export class PlayerTierSetService {
         return { ...NOTHING_BUILT, ratedBeforeFinalBoxScores: true };
       }
     }
-    const [profile, events] = await Promise.all([
+    const [profile, due] = await Promise.all([
       this.deps.platformTierProfiles.findById(league.playerPlatformTierProfileId),
-      this.deps.sportEvents.findBySportLeague(sportLeagueId, PLAYER_SET_EVENT_STATUSES),
+      this.deps.sportEvents.findPlayerSetDue(sportLeagueId, ratedAsOfSeasonSlotId, this.deps.now()),
     ]);
     if (profile === null) {
       throw new Error(`Player tier profile ${league.playerPlatformTierProfileId} of sport league ${sportLeagueId} was not found.`);
     }
-    const slotsByEvent = await this.deps.tiers.findTierSlots(events.map((event) => event.id));
-    const built = await this.deps.playerSets.findBuiltSlotIds([...slotsByEvent.values()].flat().filter((slot) => slot.holdsPlayerSet).map((slot) => slot.id));
     const written: string[] = [];
-    for (const event of events) {
-      const slots = slotsByEvent.get(event.id) ?? [];
-      for (const slot of duePlayerSetSlots(event, slots, built, ratedAsOfSeasonSlotId, this.deps.now())) {
-        // One set per due slot, a few in a playoff round at most.
-        if (await this.build(event, slots, slot, profile)) written.push(slot.id);
-      }
+    for (const slot of due) {
+      // One set per due slot, a few in a playoff round at most.
+      if (await this.build(slot, profile)) written.push(slot.id);
     }
     return { ...NOTHING_BUILT, sportEventSlotIds: written };
   }
 
   /** Writes one slot's set; false when there is no one to place, no rating to order them by, or the set was written first elsewhere. */
-  private async build(event: SportEvent, slotsInPlayOrder: readonly SportEventTierSlot[], slot: SportEventTierSlot, profile: PlatformTierProfile): Promise<boolean> {
+  private async build(slot: PlayerSetDueSlot, profile: PlatformTierProfile): Promise<boolean> {
+    const { sportEventId } = slot;
     // The slots before it in play order: a team that lost a decided match in one is out.
-    const earlier = new Set<string>();
-    for (const candidate of slotsInPlayOrder) {
-      if (candidate.id === slot.id) break;
-      earlier.add(candidate.seasonSlotId);
-    }
+    const earlier = new Set(slot.earlierSeasonSlotIds);
     const [players, knockedOut] = await Promise.all([
-      this.deps.playerSets.findActivePlayerRows(event.id),
-      earlier.size === 0 ? Promise.resolve(new Set<string>()) : this.deps.matches.findBySportEvent(event.id).then((matches) => knockedOutBefore(matches, earlier)),
+      this.deps.playerSets.findActivePlayerRows(sportEventId),
+      earlier.size === 0 ? Promise.resolve(new Set<string>()) : this.deps.matches.findBySportEvent(sportEventId).then((matches) => knockedOutBefore(matches, earlier)),
     ]);
     const stillIn = players.filter((player) => !knockedOut.has(player.teamSportEventParticipantId));
     if (stillIn.length === 0) {
-      this.deps.logger?.warn({ sportEventId: event.id, sportEventSlotId: slot.id }, 'Built no player tier set: no player of a team still in');
+      this.deps.logger?.warn({ sportEventId, sportEventSlotId: slot.id }, 'Built no player tier set: no player of a team still in');
       return false;
     }
-    const placements = await this.placements(event.id, stillIn, profile);
+    const placements = await this.placements(sportEventId, stillIn, profile);
     if (placements === null) {
-      this.deps.logger?.warn({ sportEventId: event.id, sportEventSlotId: slot.id }, 'Built no player tier set: no player of a team still in has a value its profile orders by');
+      this.deps.logger?.warn({ sportEventId, sportEventSlotId: slot.id }, 'Built no player tier set: no player of a team still in has a value its profile orders by');
       return false;
     }
     const tiers = Array.from({ length: tierCountOf(profile) }, (_, index) => ({ tierKey: `tier-${index + 1}`, tierNumber: index + 1 }));
     // A tiered or budget offer opens on this set (#3921): its change rides with the write, and is
     // queued only when the write lands, never when another run built the set first.
-    const built = await this.deps.domainEvents.collect({ type: DomainEventType.PLAYER_TIER_SET_BUILT, sportEventId: event.id, sportEventSlotId: slot.id });
+    const built = await this.deps.domainEvents.collect({ type: DomainEventType.PLAYER_TIER_SET_BUILT, sportEventId, sportEventSlotId: slot.id });
     const wrote = await this.deps.playerSets.writeSet({ slot, tiers, placements, jobs: built.jobs });
     if (wrote) built.queued();
     this.deps.logger?.info(
-      { sportEventId: event.id, sportEventSlotId: slot.id, platformTierProfileId: profile.id, playerCount: placements.length, wrote },
+      { sportEventId, sportEventSlotId: slot.id, platformTierProfileId: profile.id, playerCount: placements.length, wrote },
       wrote ? 'Built a player tier set' : 'Left a player tier set another run built first',
     );
     return wrote;
