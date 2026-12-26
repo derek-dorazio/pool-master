@@ -55,6 +55,10 @@ export class ChampionshipCalendarService {
     this.now = deps.now;
   }
 
+  /**
+   * Which championship years a league has, which is current, what holds each open one open and when
+   * it settles, and the years its year picker offers under its plan: for the championship screens.
+   */
   async getCalendar(leagueId: string): Promise<ChampionshipCalendarView> {
     const [input, entitlements] = await Promise.all([
       this.deps.years.readCalendarInput(leagueId, this.now()),

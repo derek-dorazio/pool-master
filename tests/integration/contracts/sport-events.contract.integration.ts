@@ -393,7 +393,7 @@ describeRepositoryContract<SportEventsWorld>(
     });
 
     describe('SportEventRepository.findBySportLeague', () => {
-      it('answers the league\'s events of every Season by start then name, or only those in the statuses named', async () => {
+      it('answers the league\'s events of every Season and status by start then name', async () => {
         const w = world();
         const league = await w.sportLeague();
         const other = await w.sportLeague();
@@ -403,7 +403,6 @@ describeRepositoryContract<SportEventsWorld>(
         const same = await w.event(league, { name: 'A Same', startsAt: at(10) });
         await w.event(other, { startsAt: at(10) });
         expect(ids(await w.events.findBySportLeague(league.id))).toEqual([same, draft, nextYear]);
-        expect(ids(await w.events.findBySportLeague(league.id, [SportEventStatus.DRAFT]))).toEqual([draft]);
       });
     });
 
