@@ -837,6 +837,8 @@ situation silently depends on the code of all the others.
   `SportEventRoundMatchStructure`, `SportEventRoundMatchSchedule` and
   `SportEventRoundMatchResults` are three types, a score helper takes only the last, and only
   a read of one event's results, or of the Games a row names, answers with it.
+  How each read states its purpose and its `Don't use for:` line is *Every data call says what
+  it is for*, below.
 - **No mode parameters.** A boolean, an optional field or a union that switches which rows, rules
   or side effects apply (`{ externalId } | { sportEventIds }`, `includeScheduled?: boolean`) is two
   functions folded into one. Split them. A parameter that narrows the same question (a date, a
