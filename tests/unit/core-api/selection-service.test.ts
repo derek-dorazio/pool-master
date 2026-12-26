@@ -566,7 +566,7 @@ describe('#324 SelectionService.getSelectionState', () => {
 
     expect(deps.picks.findByEntriesWithParticipant).toHaveBeenCalledTimes(1);
     expect(deps.picks.findByEntriesWithParticipant).toHaveBeenCalledWith([ENTRY_ID], { sportEventId: EVENT_ID });
-    expect(deps.picks.countByEntriesInEvent).toHaveBeenCalledWith([ENTRY_ID, OTHER_ENTRY_ID], EVENT_ID);
+    expect(deps.picks.countByEntriesInEvent).toHaveBeenCalledWith([ENTRY_ID, OTHER_ENTRY_ID], EVENT_ID, RosterPickPool.EVENT_FIELD);
     expect(view.entries.map((row) => [row.id, row.pickCount])).toEqual([[ENTRY_ID, 1], [OTHER_ENTRY_ID, 2]]);
     expect(view.picks.map((row) => row.sportEventParticipantId)).toEqual(['sep-a']);
   });

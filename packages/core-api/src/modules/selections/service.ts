@@ -564,7 +564,7 @@ export class SelectionService {
    * other teams' picks it hides.
    */
   private async readRoomPicks(
-    context: Pick<SelectionContext, 'sportEvent' | 'entries' | 'picksRevealed'>,
+    context: Pick<SelectionContext, 'sportEvent' | 'entries' | 'picksRevealed' | 'pool'>,
     actorEntryIds: ReadonlySet<string>,
   ): Promise<RoomPicks> {
     if (context.picksRevealed) {
@@ -573,7 +573,7 @@ export class SelectionService {
     }
     const [picks, pickCounts] = await Promise.all([
       actorEntryIds.size === 0 ? Promise.resolve([]) : this.findEventPicks(context, [...actorEntryIds]),
-      this.deps.picks.countByEntriesInEvent(context.entries.map((entry) => entry.id), context.sportEvent.id),
+      this.deps.picks.countByEntriesInEvent(context.entries.map((entry) => entry.id), context.sportEvent.id, context.pool),
     ]);
     return { picks, pickCounts };
   }

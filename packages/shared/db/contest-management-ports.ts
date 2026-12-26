@@ -139,11 +139,15 @@ export interface ContestEntryPickRepository {
    * team has a row in the event's field, as findByEntriesWithParticipant lists them there: a room
    * whose picks are hidden reads only the viewer's picks, and these counts alone decide whether
    * every entry is full (the room's `isComplete` and status); the answer carries no count. An entry with
-   * none is absent from the map. A fixed number of statements however many entries.
+   * none is absent from the map. One statement however many entries: only the table of the
+   * contest's pick pool (`rosterPickPoolOf`) is counted, since an entry holds picks of that kind alone.
+   * Cases:
+   * - event-field: the entries' field-row picks in the event
+   * - season-teams: the entries' Season-team picks whose team has a row in the event's field
    * Don't use for: the picks themselves (findByEntriesWithParticipant), or counts across every
    * event (countByEntries).
    */
-  countByEntriesInEvent(entryIds: readonly string[], sportEventId: string): Promise<Map<string, number>>;
+  countByEntriesInEvent(entryIds: readonly string[], sportEventId: string, pool: RosterPickPool): Promise<Map<string, number>>;
 }
 
 /** One of an entry's picks in an event, as a pick change reads it under the entry's lock (#1259). */

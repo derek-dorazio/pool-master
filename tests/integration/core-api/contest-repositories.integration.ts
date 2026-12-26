@@ -2,7 +2,7 @@ import { asTestLaidJob, viaJobHandler, calledVia, TEST_JOB_START } from '../../s
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
 import { BackgroundJobStatus, BackgroundJobType, ContestStatus, entrySlotIdsOf, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, SeasonSlotStatus, Sport, TemplateCoverageMode, SportEventParticipantStatus, type ContestScoring, EmailSubjectKind, emailSlotSet, type EmailSubject } from '@poolmaster/shared/domain';
-import type { ContestCreate, EmailMessageRecord } from '@poolmaster/shared/db';
+import { RosterPickPool, type ContestCreate, type EmailMessageRecord } from '@poolmaster/shared/db';
 import {
   PrismaContestConfigTemplateRepository,
   PrismaContestConfigurationRepository,
@@ -2131,13 +2131,13 @@ describe('ContestEntryPickRepository — read-only', () => {
     expect(all.map((pick) => pick.id)).toEqual([first.id, second.id]);
   });
 
-  it('countByEntriesInEvent counts each entry\'s picks in the named event only, leaving an entry with none there out (#3973)', async () => {
+  it('[event-field] countByEntriesInEvent counts each entry\'s picks in the named event only, leaving an entry with none there out (#3973)', async () => {
     const { event, later, entry } = await seasonPicks();
     const other = await getPrisma().contestEntry.create({ data: { contestId: entry.contestId, squadId: entry.squadId, entryNumber: 2, name: 'Other' } });
 
-    await expect(repos().picks.countByEntriesInEvent([entry.id, other.id], event.id)).resolves.toEqual(new Map([[entry.id, 1]]));
-    await expect(repos().picks.countByEntriesInEvent([entry.id], later.event.id)).resolves.toEqual(new Map([[entry.id, 1]]));
-    await expect(repos().picks.countByEntriesInEvent([], event.id)).resolves.toEqual(new Map());
+    await expect(repos().picks.countByEntriesInEvent([entry.id, other.id], event.id, RosterPickPool.EVENT_FIELD)).resolves.toEqual(new Map([[entry.id, 1]]));
+    await expect(repos().picks.countByEntriesInEvent([entry.id], later.event.id, RosterPickPool.EVENT_FIELD)).resolves.toEqual(new Map([[entry.id, 1]]));
+    await expect(repos().picks.countByEntriesInEvent([], event.id, RosterPickPool.EVENT_FIELD)).resolves.toEqual(new Map());
   });
 
   it('has no write method, so ContestEntryPickService stays the only way a pick is inserted or deleted (plans/117 §7.1)', () => {

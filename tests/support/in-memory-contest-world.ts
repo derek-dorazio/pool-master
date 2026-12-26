@@ -11,6 +11,7 @@
  *
  * Scaffolding only: no assertions and no test-specific data here.
  */
+import { RosterPickPool } from '@poolmaster/shared/db';
 import { unexercised } from './unexercised';
 import { NO_BRACKET_SEATS } from './no-bracket-seats';
 import { NO_POLLS } from './poll-ranks';
@@ -833,7 +834,8 @@ export class InMemoryContestWorld {
         }
         return counts;
       },
-      countByEntriesInEvent: async (entryIds, sportEventId) => {
+      countByEntriesInEvent: async (entryIds, sportEventId, pool) => {
+        if (pool === RosterPickPool.SEASON_TEAMS) return unexercised('ContestEntryPickRepository.countByEntriesInEvent season-teams')();
         const counts = new Map<string, number>();
         for (const pick of this.picks.values()) {
           if (entryIds.includes(pick.entryId) && pick.sportEventId === sportEventId) {
