@@ -816,6 +816,13 @@ canonical DTO — and is recorded here; it is never a second DTO.
 No shadow or derived object may be created — no per-page DTO, no projection, no "just
 for this view" shape, no `AdminXDto` beside an `XDto`.
 
+A read or route that answers a different question is not a shadow object. An event's schedule,
+an event's results and one game's result by id are three questions, each with its own name, its
+own stated purpose and one shape for every caller
+(`architecture-rules.md` §5 *Every data call says what it is for*). What this section refuses
+is a second shape for the same question, cut for one page or one audience. It never asks every
+caller to load the widest object because only one shape may exist.
+
 If the model appears to lack something, that is not licence to work around it. Bring it
 back as a question: **what is the new concept, and where does it fit in the core domain
 model?** The answer either changes the model — a new entity, edge, field or operation —
