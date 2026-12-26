@@ -355,7 +355,6 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
         },
       },
       leagues: world.leagueRepo(),
-      memberships: world.membershipRepo(),
       squadMemberships: world.squadMembershipRepo(),
       users: world.userRepo(),
       email,

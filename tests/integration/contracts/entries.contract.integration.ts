@@ -55,7 +55,7 @@ interface EntriesWorld {
   memberships: Pick<LeagueMembershipRepository, 'findByLeagues' | 'findByLeagueAndUser'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads' | 'findByLeagueAndUser'>;
   leagues: Pick<LeagueRepository, 'findPage'>;
-  users: Pick<UserRepository, 'findByIds' | 'findActiveByLeagues'>;
+  users: Pick<UserRepository, 'findByIds' | 'findActiveByLeagues' | 'findActiveCommissionersAnd' | 'findActiveMembersAmong'>;
   league(options?: { isActive?: boolean }): Promise<string>;
   user(name?: { firstName: string; lastName: string }): Promise<string>;
   member(leagueId: string, userId: string, options?: { status?: LeagueMembershipStatus; role?: LeagueRole; joinedAt?: Date }): Promise<string>;
@@ -632,6 +632,23 @@ describeRepositoryContract<EntriesWorld>(
         await w.member(one, removed, { status: LeagueMembershipStatus.INACTIVE });
         expect(ids(await w.users.findActiveByLeagues([one, two]))).toEqual([amy, zed]);
         expect(ids(await w.users.findActiveByLeagues([one, two], [LeagueRole.COMMISSIONER]))).toEqual([zed]);
+      });
+    });
+
+    describe('UserRepository.findActiveCommissionersAnd and UserRepository.findActiveMembersAmong', () => {
+      it('answer the commissioners with the named members, and the named members alone, by name, leaving out a member not named, a removed one and a person of another league', async () => {
+        const w = world();
+        const home = await w.league();
+        const boss = await w.user({ firstName: 'Bo', lastName: 'Boss' });
+        const named = await w.user({ firstName: 'Al', lastName: 'Able' });
+        const [unnamed, removed, elsewhere] = [await w.user(), await w.user(), await w.user()];
+        await w.member(home, boss, { role: LeagueRole.COMMISSIONER });
+        await w.member(home, named);
+        await w.member(home, unnamed);
+        await w.member(home, removed, { status: LeagueMembershipStatus.INACTIVE });
+        await w.member(await w.league(), elsewhere, { role: LeagueRole.COMMISSIONER });
+        expect(ids(await w.users.findActiveCommissionersAnd(home, [named, removed, elsewhere]))).toEqual([named, boss]);
+        expect(ids(await w.users.findActiveMembersAmong(home, [named, removed, elsewhere]))).toEqual([named]);
       });
     });
   },

@@ -117,7 +117,7 @@ export class SquadOwnerInvitationService {
     const invitations = actor.role === SquadActorRole.OWNER
       ? await this.invitationRepo.findBySquad(actor.squadId)
       : await this.invitationRepo.findByLeague(leagueId);
-    return this.mapInvitationDtos(leagueId, invitations);
+    return this.mapInvitationDtos(invitations);
   }
 
   /**
@@ -624,14 +624,14 @@ export class SquadOwnerInvitationService {
   }
 
   /** One read of the league's squads for the whole list, not one per invitation (#1182). */
+  /** The invitations, each with its team, reading only the teams they name. */
   private async mapInvitationDtos(
-    leagueId: string,
     invitations: SquadOwnerInvitation[],
   ): Promise<TeamOwnerInvitationDto[]> {
     if (invitations.length === 0) {
       return [];
     }
-    const squads = new Map((await this.squadRepo.findByLeague(leagueId, true)).map((squad) => [squad.id, squad]));
+    const squads = new Map((await this.squadRepo.findByIds(invitations.map((invitation) => invitation.squadId))).map((squad) => [squad.id, squad]));
     const now = this.now();
     return invitations.map((invitation) => toInvitationDto(invitation, squads.get(invitation.squadId), now));
   }

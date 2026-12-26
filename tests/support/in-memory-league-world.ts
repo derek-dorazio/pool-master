@@ -55,6 +55,7 @@ import {
   LeagueIconKey,
   LeagueMembershipStatus,
   LeagueRole,
+  isActiveAccount,
   SquadMembershipStatus,
   SquadStatus,
   SquadOwnerInvitationStatus,
@@ -197,6 +198,16 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
         .where((row) => leagueIds.includes(row.leagueId) && isActiveMembership(row) && (roles === undefined || roles.includes(row.role)))
         .map((row) => row.userId));
       return users.where((row) => userIds.has(row.id)).sort(byName);
+    },
+    findActiveCommissionersAnd: async (leagueId, userIds) => {
+      const told = new Set(memberships
+        .where((row) => row.leagueId === leagueId && isActiveMembership(row) && (row.role === LeagueRole.COMMISSIONER || userIds.includes(row.userId)))
+        .map((row) => row.userId));
+      return users.where((row) => told.has(row.id) && isActiveAccount(row)).sort(byName);
+    },
+    findActiveMembersAmong: async (leagueId, userIds) => {
+      const members = new Set(memberships.where((row) => row.leagueId === leagueId && isActiveMembership(row)).map((row) => row.userId));
+      return users.where((row) => userIds.includes(row.id) && members.has(row.id) && isActiveAccount(row)).sort(byName);
     },
     findByIdentifier: unexercised('UserRepository.findByIdentifier'),
     findHolderOtherThan: unexercised('UserRepository.findHolderOtherThan'),
@@ -371,6 +382,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     squads.where((row) => row.leagueId === leagueId && row.name.toLowerCase() === name.toLowerCase() && row.id !== exceptId).length > 0;
   const squadRepo: SquadRepository = {
     findById: async (id) => squads.get(id),
+    findByIds: async (ids) => squads.where((row) => ids.includes(row.id)),
     findByLeague: async (leagueId, includeInactive = false) =>
       squads.where((row) => row.leagueId === leagueId && (includeInactive || isActiveSquad(row))),
     findDetailsById: async (id) => {

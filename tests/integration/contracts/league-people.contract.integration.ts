@@ -26,6 +26,7 @@ import { LeagueStatus,
   SquadStatus,
   SquadOwnerInvitationStatus,
   TeamIconKey,
+  UserStatus,
   type League,
   type LeagueMembership,
   type Squad,
@@ -58,6 +59,8 @@ export interface LeaguePeople {
   ownerInvitations: SquadOwnerInvitationRepository;
   /** Sets a league's plan and renewal as billing and the plan moves leave them; `update` writes neither. */
   setPlan(leagueId: string, plan: LeaguePlan, planRenewsAt: Date): Promise<void>;
+  /** Closes a person's account, as the account's own status move leaves it. */
+  closeAccount(userId: string): Promise<void>;
 }
 
 beforeAll(() => setupIntegrationTests());
@@ -101,6 +104,23 @@ async function league(w: LeaguePeople, { status, ...overrides }: Partial<Pick<Le
 async function join(w: LeaguePeople, inLeague: League, who: User, { status, ...overrides }: Partial<Pick<LeagueMembership, 'role' | 'status' | 'joinedAt'>> = {}): Promise<LeagueMembership> {
   const created = await w.memberships.create({ leagueId: inLeague.id, userId: who.id, role: LeagueRole.MEMBER, joinedAt: JOINED, ...overrides });
   return status === LeagueMembershipStatus.INACTIVE ? expectDefined(await w.memberships.inactivate(created), 'removed membership') : created;
+}
+
+/** A league with a commissioner, a member, and the people an email to them must leave out: one removed from it, one whose account is closed, a closed commissioner, and one of another league. */
+async function toldLeague(w: LeaguePeople) {
+  const home = await league(w);
+  const named = await user(w, { lastName: 'Able' });
+  const boss = await user(w, { lastName: 'Boss' });
+  const unnamed = await user(w, { lastName: 'Unnamed' });
+  const [removed, closed, closedBoss, elsewhere] = [await user(w), await user(w), await user(w), await user(w)];
+  await join(w, home, boss, { role: LeagueRole.COMMISSIONER });
+  for (const member of [named, unnamed, closed]) await join(w, home, member);
+  await join(w, home, removed, { status: LeagueMembershipStatus.INACTIVE });
+  await join(w, home, closedBoss, { role: LeagueRole.COMMISSIONER });
+  await join(w, await league(w), elsewhere, { role: LeagueRole.COMMISSIONER });
+  await w.closeAccount(closed.id);
+  await w.closeAccount(closedBoss.id);
+  return { home, named, boss, unnamed, gone: [removed, closed, closedBoss, elsewhere] };
 }
 
 /** Creates the squad ACTIVE, as every squad is created; `status: INACTIVE` then ends it, ownerless, through the repository's own move. */
@@ -158,6 +178,9 @@ export function postgresLeaguePeople(): LeaguePeople {
     setPlan: async (leagueId, plan, planRenewsAt) => {
       await getPrisma().league.update({ where: { id: leagueId }, data: { plan, planRenewsAt } });
     },
+    closeAccount: async (userId) => {
+      await getPrisma().user.update({ where: { id: userId }, data: { status: UserStatus.INACTIVE } });
+    },
   };
 }
 
@@ -177,6 +200,9 @@ describeRepositoryContract<LeaguePeople>(
         ownerInvitations: world.ownerInvitations,
         setPlan: async (leagueId, plan, planRenewsAt) => {
           world.tables.leagues.patch(leagueId, { plan, planRenewsAt });
+        },
+        closeAccount: async (userId) => {
+          world.tables.users.patch(userId, { status: UserStatus.INACTIVE });
         },
       };
     },
@@ -245,6 +271,25 @@ describeRepositoryContract<LeaguePeople>(
         await join(w, one, boss, { role: LeagueRole.COMMISSIONER });
         await join(w, one, member);
         expect(ids(await w.users.findActiveByLeagues([one.id], [LeagueRole.COMMISSIONER]))).toEqual([boss.id]);
+      });
+    });
+
+    describe('UserRepository.findActiveCommissionersAnd', () => {
+      it('answers the league\'s active commissioners and the named active members once each by name, not another member, a removed one, a closed account or a person of another league', async () => {
+        const w = world();
+        const { home, boss, named, gone } = await toldLeague(w);
+        expect(ids(await w.users.findActiveCommissionersAnd(home.id, ids([boss, named, ...gone])))).toEqual([named.id, boss.id]);
+        expect(ids(await w.users.findActiveCommissionersAnd(home.id, []))).toEqual([boss.id]);
+      });
+    });
+
+    describe('UserRepository.findActiveMembersAmong', () => {
+      it('answers only the named people who are active members with an open account, by name, and no commissioner who is not named', async () => {
+        const w = world();
+        const { home, boss, named, unnamed, gone } = await toldLeague(w);
+        expect(ids(await w.users.findActiveMembersAmong(home.id, ids([named, ...gone])))).toEqual([named.id]);
+        expect(ids(await w.users.findActiveMembersAmong(home.id, ids([unnamed, boss, named])))).toEqual(ids([named, boss, unnamed]));
+        expect(await w.users.findActiveMembersAmong(home.id, [])).toEqual([]);
       });
     });
 
@@ -608,6 +653,19 @@ describeRepositoryContract<LeaguePeople>(
         expect((await w.memberships.inactivate(mine))?.status).toBe(LeagueMembershipStatus.INACTIVE);
         expect(await w.memberships.inactivate(mine)).toBeNull();
         expect((await w.memberships.findByLeagueAndUser(home.id, other.userId))?.status).toBe(LeagueMembershipStatus.ACTIVE);
+      });
+    });
+
+    describe('SquadRepository.findByIds', () => {
+      it('answers the named squads, an inactive one too, and leaves out the league\'s others and an unknown id', async () => {
+        const w = world();
+        const home = await league(w);
+        const owner = await user(w);
+        const mine = await squad(w, home, owner);
+        const retired = await squad(w, home, owner, { status: SquadStatus.INACTIVE });
+        await squad(w, home, owner);
+        expect(ids(await w.squads.findByIds([mine.id, retired.id, mine.id, randomUUID()])).sort()).toEqual([mine.id, retired.id].sort());
+        expect(await w.squads.findByIds([])).toEqual([]);
       });
     });
 
@@ -1101,23 +1159,29 @@ describe('League people list reads, however many rows they answer', () => {
     const w = postgresLeaguePeople();
     const home = await league(w);
     const mine = await squad(w, home, await user(w));
+    const named: string[] = [];
     for (let row = 0; row < rows; row += 1) {
       await join(w, home, await user(w), { joinedAt: day(200) });
       await join(w, home, await user(w), { role: LeagueRole.COMMISSIONER });
       await ownerInvite(w, mine, `${String(row)}-${tag()}@integration.test`);
+      named.push((await squad(w, home, await user(w))).id);
     }
-    return { w, home, mine };
+    const members = (await w.memberships.findByLeague(home.id)).map(({ userId }) => userId);
+    return { w, home, mine, named, members };
   };
 
-  it('LeagueMembershipRepository.findCommissioners, findMembersJoinedBetween and findLeagueMembersJoinedBetween, and SquadOwnerInvitationRepository.findBySquad, send the same statements for 2 rows as for 20', async () => {
+  it('LeagueMembershipRepository.findCommissioners, findMembersJoinedBetween and findLeagueMembersJoinedBetween, SquadOwnerInvitationRepository.findBySquad, UserRepository.findActiveCommissionersAnd and findActiveMembersAmong, and SquadRepository.findByIds, send the same statements for 2 rows as for 20', async () => {
     const window = { from: day(200), to: day(201) };
     await expectSameStatementCount({
       seed: joinedLeague,
-      call: async ({ w, home, mine }) => [
+      call: async ({ w, home, mine, named, members }) => [
         ...await w.memberships.findCommissioners(home.id),
         ...(await w.memberships.findMembersJoinedBetween(window)).filter(({ leagueId }) => leagueId === home.id),
         ...await w.memberships.findLeagueMembersJoinedBetween(home.id, window),
         ...await w.ownerInvitations.findBySquad(mine.id),
+        ...await w.users.findActiveCommissionersAnd(home.id, members),
+        ...await w.users.findActiveMembersAmong(home.id, members),
+        ...await w.squads.findByIds(named),
       ],
       rowsShown: (found) => found.length,
     });

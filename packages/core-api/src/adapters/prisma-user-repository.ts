@@ -1,6 +1,6 @@
 import type { Prisma, User as PrismaUser, UserAuthProvider as PrismaUserAuthProvider, UserTimeFormat as PrismaUserTimeFormat, UserColorScheme as PrismaUserColorScheme } from '@prisma/client';
 import type { ActorHold, UserDeleteHold, UserPreferencesWrite, UserProfileEdit, UserRepository } from '@poolmaster/shared/db';
-import { AuthProvider, ColorScheme, LeagueMembershipStatus, TimeFormat, USER_INITIAL_STATUS, UserStatus, type LeagueRole, type User, type UserStatusMove } from '@poolmaster/shared/domain';
+import { AuthProvider, ColorScheme, LeagueMembershipStatus, LeagueRole, TimeFormat, USER_INITIAL_STATUS, UserStatus, type User, type UserStatusMove } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { refusingTakenKeys, takenKeyOf, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
 import type { WithoutStatus } from './without-status';
@@ -92,6 +92,36 @@ export class PrismaUserRepository implements UserRepository {
         memberships: {
           some: { leagueId: { in: [...new Set(leagueIds)] }, status: LeagueMembershipStatus.ACTIVE, ...(roles && { role: { in: [...roles] } }) },
         },
+      },
+      orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
+    });
+    return rows.map(mapToUser);
+  }
+
+  async findActiveCommissionersAnd(leagueId: string, userIds: readonly string[]): Promise<User[]> {
+    const rows = await this.prisma.user.findMany({
+      where: {
+        status: UserStatus.ACTIVE,
+        memberships: {
+          some: {
+            leagueId,
+            status: LeagueMembershipStatus.ACTIVE,
+            OR: [{ role: LeagueRole.COMMISSIONER }, { userId: { in: [...new Set(userIds)] } }],
+          },
+        },
+      },
+      orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
+    });
+    return rows.map(mapToUser);
+  }
+
+  async findActiveMembersAmong(leagueId: string, userIds: readonly string[]): Promise<User[]> {
+    if (userIds.length === 0) return [];
+    const rows = await this.prisma.user.findMany({
+      where: {
+        id: { in: [...new Set(userIds)] },
+        status: UserStatus.ACTIVE,
+        memberships: { some: { leagueId, status: LeagueMembershipStatus.ACTIVE } },
       },
       orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
     });

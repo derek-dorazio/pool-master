@@ -57,6 +57,7 @@ import { LeagueStatus,
   ContestStatus,
   LeagueMembershipStatus,
   LeagueRole,
+  isActiveAccount,
   SeasonSlotStatus,
   ContestType,
   TemplateCoverageMode,
@@ -881,6 +882,7 @@ export class InMemoryContestWorld {
   squadRepo(): SquadRepository {
     return {
       findById: async (id) => this.squads.get(id) ?? null,
+      findByIds: unexercised('SquadRepository.findByIds'),
       findByLeague: unexercised('SquadRepository.findByLeague'),
       findDetailsById: unexercised('SquadRepository.findDetailsById'),
       findDetailsByLeague: unexercised('SquadRepository.findDetailsByLeague'),
@@ -944,6 +946,11 @@ export class InMemoryContestWorld {
     });
   }
 
+  private usersByName(isAsked: (user: User) => boolean): User[] {
+    return [...this.users.values()].filter(isAsked)
+      .sort((left, right) => left.lastName.localeCompare(right.lastName) || left.firstName.localeCompare(right.firstName));
+  }
+
   userRepo(): UserRepository {
     return fakeUserRepo({
       findById: async (id) => this.users.get(id) ?? null,
@@ -955,8 +962,20 @@ export class InMemoryContestWorld {
           .filter((membership) => leagueIds.includes(membership.leagueId) && membership.status === LeagueMembershipStatus.ACTIVE
             && (roles === undefined || roles.includes(membership.role)))
           .map((membership) => membership.userId));
-        return [...this.users.values()].filter((user) => memberIds.has(user.id))
-          .sort((left, right) => left.lastName.localeCompare(right.lastName) || left.firstName.localeCompare(right.firstName));
+        return this.usersByName((user) => memberIds.has(user.id));
+      },
+      findActiveCommissionersAnd: async (leagueId, userIds) => {
+        const told = new Set([...this.memberships.values()]
+          .filter((membership) => membership.leagueId === leagueId && membership.status === LeagueMembershipStatus.ACTIVE
+            && (membership.role === LeagueRole.COMMISSIONER || userIds.includes(membership.userId)))
+          .map((membership) => membership.userId));
+        return this.usersByName((user) => told.has(user.id) && isActiveAccount(user));
+      },
+      findActiveMembersAmong: async (leagueId, userIds) => {
+        const members = new Set([...this.memberships.values()]
+          .filter((membership) => membership.leagueId === leagueId && membership.status === LeagueMembershipStatus.ACTIVE)
+          .map((membership) => membership.userId));
+        return this.usersByName((user) => userIds.includes(user.id) && members.has(user.id) && isActiveAccount(user));
       },
     });
   }

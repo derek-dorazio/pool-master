@@ -53,6 +53,7 @@ import type {
   SportLeagueRepository,
   SquadMembershipRepository,
   StandingsEmailPositionRepository,
+  UserRepository,
 } from '@poolmaster/shared/db';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import {
@@ -103,7 +104,6 @@ import { scoredRoundsOf } from '../scoring-families/stroke-play/scored-rounds';
 import { lastFinishedMatchRound } from '../scoring-families/head-to-head/finished-rounds';
 import { lastFinishedRound } from '../scoring-families/stroke-play/finished-rounds';
 import { holesPerRound } from '../scoring-families/stroke-play/unplayed-rounds';
-import { activeLeagueMembersWithRoles, commissionersAndEntrants, type LeagueMemberDeps } from './league-members';
 import { errorMessage } from '../../core/error-message';
 
 /** How late a standings email may still go after its time, as for entry reminders. */
@@ -112,7 +112,9 @@ const STANDINGS_GRACE_MS = 60 * 60_000;
 /** How many leaders a standings email lists, before anyone tied with the last of them. */
 const STANDINGS_LEADERS = 10;
 
-export interface LiveStandingsDeps extends LeagueMemberDeps {
+export interface LiveStandingsDeps {
+  /** The league's commissioners and entrants, whom the email goes to. */
+  users: Pick<UserRepository, 'findActiveCommissionersAnd'>;
   contests: Pick<ContestRepository, 'findById' | 'findBySportEvent'>;
   /** Where a results write's event job queues each live contest's check (#2849). */
   jobs: JobRequests;
@@ -755,16 +757,13 @@ export class LiveStandings {
 
   /** The league's active commissioners and the active members who own an entry on the board, each once. */
   private async recipients(league: League, rows: readonly StandingsBoardRow[]): Promise<Array<{ user: User; squadIds: Set<string> }>> {
-    const [members, owners] = await Promise.all([
-      activeLeagueMembersWithRoles(this.deps, league.id),
-      this.deps.squadMemberships.findBySquads([...new Set(rows.map((row) => row.squadId))]),
-    ]);
+    const owners = await this.deps.squadMemberships.findBySquads([...new Set(rows.map((row) => row.squadId))]);
     const squadsByOwner = new Map<string, Set<string>>();
     for (const owner of owners) {
       squadsByOwner.set(owner.userId, (squadsByOwner.get(owner.userId) ?? new Set<string>()).add(owner.squadId));
     }
-    return commissionersAndEntrants(members, squadsByOwner)
-      .map(({ user }) => ({ user, squadIds: squadsByOwner.get(user.id) ?? new Set<string>() }));
+    return (await this.deps.users.findActiveCommissionersAnd(league.id, [...squadsByOwner.keys()]))
+      .map((user) => ({ user, squadIds: squadsByOwner.get(user.id) ?? new Set<string>() }));
   }
 }
 

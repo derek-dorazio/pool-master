@@ -111,6 +111,20 @@ export interface UserRepository {
    * - named-roles: only the active members holding one of the named roles
    */
   findActiveByLeagues(leagueIds: readonly string[], roles?: readonly LeagueRole[]): Promise<User[]>;
+  /**
+   * Whom an email for a contest's commissioners and entrants goes to (#2413, #4003): the league's
+   * active commissioners, and those of `userIds` (the owners of the contest's entries) who are its
+   * active members, each once, by name. Only people whose own account is active. The one copy of
+   * that rule.
+   * Don't use for: only the named people. Use `findActiveMembersAmong`.
+   */
+  findActiveCommissionersAnd(leagueId: string, userIds: readonly string[]): Promise<User[]>;
+  /**
+   * Those of `userIds` who are active members of the league and whose own account is active, by name
+   * (#4003): the entry owners an email goes to when it is for them alone.
+   * Don't use for: an email the commissioners get too. Use `findActiveCommissionersAnd`.
+   */
+  findActiveMembersAmong(leagueId: string, userIds: readonly string[]): Promise<User[]>;
 
   /**
    * Resolves a user by an identifier that may be either their email or their username.
@@ -548,6 +562,12 @@ export interface SquadMembershipWithSquadName extends SquadMembership {
 
 export interface SquadRepository {
   findById(id: string): Promise<Squad | null>;
+  /**
+   * The squads with these ids, active or not, in no order (#4003): the teams a list names. An id
+   * with no squad is left out.
+   * Don't use for: a league's squads. Use `findByLeague`.
+   */
+  findByIds(ids: readonly string[]): Promise<Squad[]>;
   /**
    * The league's squads, oldest first.
    * Cases:

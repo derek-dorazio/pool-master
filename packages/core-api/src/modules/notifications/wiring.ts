@@ -258,7 +258,6 @@ export function createLiveStandings(ports: Pick<NotificationPorts, 'sportEventPa
     sportLeagues: ports.sportLeagues,
     positions: ports.standingsEmailPositions,
     leagues: ports.leagues,
-    memberships: ports.leagueMemberships,
     squadMemberships: ports.squadMemberships,
     users: ports.users,
     ...options,

@@ -173,6 +173,8 @@ export function fakeUserRepo(overrides: Partial<UserRepository> = {}): UserRepos
     findActiveRootAdmins: many(),
     findActiveByLeague: many(),
     findActiveByLeagues: many(),
+    findActiveCommissionersAnd: many(),
+    findActiveMembersAmong: many(),
     findByIdentifier: one(),
     findHolderOtherThan: one(),
     create: echoCreate('user'),
@@ -287,6 +289,7 @@ export function fakeLeagueMembershipRepo(
 export function fakeSquadRepo(overrides: Partial<SquadRepository> = {}): SquadRepository {
   return {
     findById: one(),
+    findByIds: many(),
     findByLeague: many(),
     findDetailsById: one(),
     findDetailsByLeague: many(),

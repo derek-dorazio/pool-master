@@ -40,6 +40,7 @@ import type {
   SportEventRepository,
   SportLeagueRepository,
   SquadMembershipRepository,
+  UserRepository,
 } from '@poolmaster/shared/db';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import {
@@ -147,6 +148,8 @@ export interface EntryReminderDeps extends LeagueMemberDeps {
   squares: Pick<ContestSquaresRepository, 'findSquares'>;
   leagues: Pick<LeagueRepository, 'findById'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
+  /** The people told: every member while entries are open, later the owners of the drafts. */
+  users: Pick<UserRepository, 'findActiveByLeagues' | 'findActiveMembersAmong'>;
   email: Pick<EmailService, 'send'>;
   readConfig: () => Pick<EmailConfig, 'entryReminderHours'>;
   appBaseUrl: string;
@@ -354,7 +357,6 @@ export class EntryReminders {
 
   /** The active members to remind, each once, with why they are told. */
   private async recipients(deps: EntryReminderDeps, due: DueReminder, league: League, entries: ContestEntry[]): Promise<Recipient[]> {
-    const members = await activeLeagueMembers(this.deps, league.id);
     const owners = await this.deps.squadMemberships.findBySquads([...new Set(entries.map((entry) => entry.squadId))]);
     const ownersBySquad = new Map<string, string[]>();
     for (const owner of owners) {
@@ -366,7 +368,7 @@ export class EntryReminders {
       case ContestType.RANDOM_DRAW: {
         if (!due.entriesOpen) return [];
         const joined = new Set(entries.flatMap(ownersOf));
-        return members
+        return (await activeLeagueMembers(this.deps, league.id))
           .filter((user) => !joined.has(user.id))
           .map((user) => ({ user, standing: { kind: EntryReminderKind.NOT_JOINED } }));
       }
@@ -377,7 +379,7 @@ export class EntryReminders {
         if (boxes.length >= SQUARES_GRID_SIZE * SQUARES_GRID_SIZE) return [];
         const boxEntryIds = new Set(boxes.map((box) => box.contestEntryId));
         const holding = new Set(entries.filter((entry) => boxEntryIds.has(entry.id)).flatMap(ownersOf));
-        return members
+        return (await activeLeagueMembers(this.deps, league.id))
           .filter((user) => !holding.has(user.id))
           .map((user) => ({ user, standing: { kind: EntryReminderKind.NO_BOX } }));
       }
@@ -387,7 +389,7 @@ export class EntryReminders {
       case ContestType.BRACKET:
       case ContestType.SURVIVOR:
       case ContestType.CLUTCH_CARD:
-        return this.pickingRecipients(deps, due, members, entries, ownersOf);
+        return this.pickingRecipients(deps, due, league, entries, ownersOf);
     }
   }
 
@@ -398,7 +400,7 @@ export class EntryReminders {
   private async pickingRecipients(
     deps: EntryReminderDeps,
     due: DueReminder,
-    members: User[],
+    league: League,
     entries: ContestEntry[],
     ownersOf: (entry: ContestEntry) => string[],
   ): Promise<Recipient[]> {
@@ -415,9 +417,9 @@ export class EntryReminders {
       }
     }
 
-    const told = members
-      .filter((user) => !submitted.has(user.id))
-      .filter((user) => due.entriesOpen || drafts.has(user.id));
+    const told = due.entriesOpen
+      ? (await activeLeagueMembers(this.deps, league.id)).filter((user) => !submitted.has(user.id))
+      : await this.deps.users.findActiveMembersAmong(league.id, [...drafts.keys()].filter((userId) => !submitted.has(userId)));
     const progress = await this.draftProgress(deps, due, told.flatMap((user) => {
       const own = drafts.get(user.id) ?? [];
       return own.length === 1 ? own : [];

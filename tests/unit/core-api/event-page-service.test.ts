@@ -460,7 +460,7 @@ describe('EventPageService', () => {
     ]);
   });
 
-  it('answers only the events asked about, though their page shows another event, and asks for no offer or slot when no page shows them', async () => {
+  it('answers only the events asked about, though their page shows another event, reads no scoring profile, and asks for no offer or slot when no page shows them', async () => {
     const { service, reads } = build({
       offers: [TIERED],
       slots: { 'conference-championships': [nextSlot('cw-2027', '2027-01-24T20:00:00.000Z'), nextSlot('cw-2028', '2028-01-23T20:00:00.000Z')] },
@@ -471,5 +471,6 @@ describe('EventPageService', () => {
     expect(reads.slots).toBe(1);
     await expect(service.pagesByEvent(['another-event'])).resolves.toEqual(new Map());
     expect(reads.slots).toBe(1);
+    expect(reads.profiles).toBe(0);
   });
 });

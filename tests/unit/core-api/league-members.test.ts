@@ -1,12 +1,12 @@
 import { LeagueRole } from '@poolmaster/shared/domain';
-import { activeCommissionersByLeague, activeLeagueMembersWithRoles } from '../../../packages/core-api/src/modules/notifications/league-members';
+import { activeCommissionersByLeague, activeLeagueMembers } from '../../../packages/core-api/src/modules/notifications/league-members';
 import { buildMembership, buildUser } from '../../factories';
 
 // Who a league email goes to (#1255): each active account once per league
-// it holds an active membership in, with its role there.
+// it holds an active membership in.
 
-describe('activeLeagueMembersWithRoles', () => {
-  it('lists each active account with its role in the league, leaving out a closed account and an account with no membership', async () => {
+describe('activeLeagueMembers', () => {
+  it('lists each active account of the league, its commissioners included, leaving out a closed account and an account with no membership', async () => {
     const [boss, member, closed, stray] = [buildUser(), buildUser(), buildUser({ status: 'INACTIVE' }), buildUser()];
     const deps = {
       memberships: { findByLeagues: async () => [
@@ -17,9 +17,9 @@ describe('activeLeagueMembersWithRoles', () => {
       users: { findActiveByLeagues: async () => [boss, member, closed, stray] },
     };
 
-    const members = await activeLeagueMembersWithRoles(deps, 'league-1');
+    const members = await activeLeagueMembers(deps, 'league-1');
 
-    expect(members.map(({ user, role }) => [user.id, role])).toEqual([[boss.id, LeagueRole.COMMISSIONER], [member.id, LeagueRole.MEMBER]]);
+    expect(members.map(({ id }) => id)).toEqual([boss.id, member.id]);
   });
 });
 
