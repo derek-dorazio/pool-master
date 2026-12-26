@@ -70,7 +70,7 @@ async function postgresWorld(): Promise<ChampionshipWorld> {
           championshipYear,
           closedAt: new Date(Date.UTC(championshipYear + 1, 0, 1)),
           ...CLOSED_ON_DEFAULTS,
-          standings: { create: standings.map(([squadId, position, points]) => ({ squadId, position, displayPosition: String(position), points })) },
+          standings: { create: standings.map(([squadId, position, points]) => ({ squadId, position, displayPosition: String(position), points, placeCounts: Array.from({ length: 10 }, () => 0), played: 0 })) },
         },
       });
     },

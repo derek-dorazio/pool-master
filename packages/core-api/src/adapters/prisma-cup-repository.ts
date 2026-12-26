@@ -3,7 +3,7 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import type { CupContest, CupContestFinish, CupCrownResult, CupKey, CupRepository, CupSeason, CupSeasonSlot, LeagueCupContest } from '@poolmaster/shared/db';
+import type { CupContest, CupContestFinish, CupCrownResult, CupCrowningRecord, CupKey, CupRepository, CupSeason, CupSeasonSlot, LeagueCupContest } from '@poolmaster/shared/db';
 import { ContestStatus, CUP_INITIAL_STATUS, CupCoverage, CupStatus, type Cup, type CupDefinition, type CupStanding, type CupStatusMove } from '@poolmaster/shared/domain';
 import { COVERED_SLOT_ORDER } from './prisma-contest-repository';
 import { SLOT_END_SELECT, slotEndsByOf } from './season-slot-select';
@@ -305,10 +305,7 @@ export class PrismaCupRepository implements CupRepository {
     });
   }
 
-  async crown(
-    cupId: string,
-    crowning: { crownedAt: Date; pointsProfileId: string; standings: readonly CupStanding[] },
-  ): Promise<CupCrownResult> {
+  async crown(cupId: string, crowning: CupCrowningRecord): Promise<CupCrownResult> {
     return this.prisma.$transaction(async (tx): Promise<CupCrownResult> => {
       // The league and the teams its standings name first, by key share, before the cup (#3572):
       // a league's delete holds the league and then its teams, then takes its cups, so a crowning
@@ -323,7 +320,23 @@ export class PrismaCupRepository implements CupRepository {
       // Guarded on OPEN, so of two crownings racing only one writes.
       const moved = await moveCupStatus(tx, cupId, CROWN, { crownedAt: crowning.crownedAt, crownedPointsProfileId: crowning.pointsProfileId });
       if (!moved) return NOT_CROWNED;
-      await tx.cupStanding.createMany({ data: crowning.standings.map((standing) => ({ ...standing, cupId })) });
+      // The cup's whole record with the move (#3971): one multi-row insert per table, however many
+      // squads and contests, so a crowned cup's pages never go back to its contests.
+      const standings = await tx.cupStanding.createManyAndReturn({ data: crowning.standings.map((standing) => ({ ...standing, cupId })), select: { id: true, squadId: true } });
+      const contests = await tx.cupContest.createManyAndReturn({
+        data: crowning.contests.map(({ finishes: _finishes, ...contest }) => ({ ...contest, cupId })),
+        select: { id: true, contestId: true },
+      });
+      const standingIdOf = new Map(standings.map((row) => [row.squadId, row.id]));
+      const contestRowIdOf = new Map(contests.map((row) => [row.contestId, row.id]));
+      const finishes = crowning.contests.flatMap((contest) => contest.finishes.map(({ squadId, ...finish }) => {
+        const cupStandingId = standingIdOf.get(squadId);
+        const cupContestId = contestRowIdOf.get(contest.contestId);
+        // Every squad placed in a counted contest has a standing (`cupSquads`): a miss is a broken crowning, and nothing is written.
+        if (cupStandingId === undefined || cupContestId === undefined) throw new Error(`Cup ${cupId}'s crowning names squad ${squadId} in contest ${contest.contestId} without a standing or a contest row.`);
+        return { cupId, cupStandingId, cupContestId, ...finish };
+      }));
+      if (finishes.length > 0) await tx.cupStandingContest.createMany({ data: finishes });
       return { status: 'crowned', cup: toCup(await tx.cup.findUniqueOrThrow({ where: { id: cupId }, select: CUP_SELECT })) };
     });
   }

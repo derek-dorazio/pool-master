@@ -2,7 +2,7 @@
  * The league championship (#863): every counted contest of every sport, in its Season's
  * championship year (#2021). Pure, so the championship service and the pages read alike.
  */
-import { assertNever, ChampionshipCounting, ChampionshipTile, RecordType } from '@poolmaster/contract';
+import { assertNever, ChampionshipCounting, ChampionshipTile, ContestResultCount, ContestType, RecordType } from '@poolmaster/contract';
 import { pointsOf, rankTallies, type PointsProfile, type Ranked } from './cup-points';
 import type { ContestSquadFinish } from './types';
 import { itemAt } from './list-picks';
@@ -48,6 +48,18 @@ export function countsInChampionship(profile: ChampionshipProfile, contestId: st
     default:
       return assertNever(profile.counting);
   }
+}
+
+/**
+ * How a final contest counts in its championship year (#837, #2022, #2035): a squares contest
+ * never does (it has winners but no finishing order); one nobody placed in has no result; any
+ * other counts when the year's championship profile counts it (`countsInChampionship`). The one
+ * computation, read by a year's contest list and saved by the year close.
+ */
+export function contestResultCountOf(contest: { contestType: ContestType; finishCount: number; counted: boolean }): ContestResultCount {
+  if (contest.contestType === ContestType.SQUARES) return ContestResultCount.NOT_IN_CHAMPIONSHIP;
+  if (contest.finishCount === 0) return ContestResultCount.NO_RESULT;
+  return contest.counted ? ContestResultCount.COUNTED : ContestResultCount.NOT_COUNTED;
 }
 
 /** The finish matrix's columns: 1st to 10th. */

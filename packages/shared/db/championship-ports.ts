@@ -1,4 +1,4 @@
-import type { BackgroundJobRequest, ChampionshipCalendarInput, ChampionshipYearSeasonSlots, ChampionshipYearStatus, ChampionshipProfile, ContestSquadFinish, ContestStatus, ContestType, EventNameFields, PlatformPointsProfile, PointsProfile, PointsProfilePlace, SettledContestSquadFinish, TemplateCoverageMode } from '../domain';
+import type { BackgroundJobRequest, ChampionshipCalendarInput, ChampionshipYearSeasonSlots, ChampionshipYearStatus, ChampionshipProfile, ClosedYearFinishOutcome, ContestResultCount, ContestSquadFinish, ContestStatus, ContestType, EventNameFields, PlatformPointsProfile, PointsProfile, PointsProfilePlace, SettledContestSquadFinish, SquadStatus, TemplateCoverageMode } from '../domain';
 
 /** A contest that went final, as a year's contest list names it (#837). */
 export interface FinalContest {
@@ -162,14 +162,36 @@ export interface LeagueChampionshipYearRepository {
    */
   readCalendarInput(leagueId: string, now: Date): Promise<ChampionshipCalendarInput>;
   /**
-   * Closes the year, freezing the league's points and championship profiles as they stand (#2035),
-   * with its standings and the close's follow-up jobs in the same transaction; false, with no jobs
-   * written, when it was already closed, which a close never undoes.
+   * The year's final contests, each with everything the close copies of it into the closed year's
+   * record (#3971): its names, its Season, what keys its trophy, its entries' squads and its
+   * squads' finishes, in the order they settled. Called once, by the year close
+   * (`ChampionshipYearCloseService.closeYear`), in the close's unit of work.
+   * Don't use for: a page or a list. An open year's pages read `ChampionshipRepository`; a closed
+   * year's read the rows the close wrote.
    */
-  close(key: LeagueChampionshipYearKey, closedAt: Date, standings: readonly LeagueChampionshipYearStandingRow[], jobs: readonly BackgroundJobRequest[]): Promise<boolean>;
+  readCloseContests(key: LeagueChampionshipYearKey): Promise<YearCloseContest[]>;
+  /**
+   * The league's squads the year close ranks (#3971): each one's id, its name (equal squads are
+   * listed by name) and its status (an inactive squad is ranked only when it placed). Called
+   * once, by the year close (`ChampionshipYearCloseService.closeYear`).
+   * Don't use for: a page, a squad list or an open year's standings. Those read the squads module.
+   */
+  readCloseSquads(leagueId: string): Promise<YearCloseSquad[]>;
+  /**
+   * Closes the year and writes its whole record in one transaction: the year row with the
+   * profiles the record was scored on (#2035), its standings, its contests with their trophy
+   * slots and finishes (#3971), and the close's follow-up jobs. Written once and never again:
+   * `alreadyClosed` writes nothing, which a close never undoes. `profilesChanged` also writes
+   * nothing: the league's profiles are no longer the ones the record was scored on (a settings
+   * save slipped between the scoring and the write), so the next check closes it on the new ones.
+   */
+  close(key: LeagueChampionshipYearKey, closedAt: Date, record: LeagueChampionshipYearRecord, jobs: readonly BackgroundJobRequest[]): Promise<LeagueChampionshipYearCloseResult>;
 }
 
-/** One squad's final place in a closed year, as the close writes it (#2666). */
+/** `LeagueChampionshipYearRepository.close`'s answer. */
+export type LeagueChampionshipYearCloseResult = 'closed' | 'alreadyClosed' | 'profilesChanged';
+
+/** One squad's final place in a closed year, as its close stored it (#2666). */
 export interface LeagueChampionshipYearStandingRow {
   squadId: string;
   position: number;
@@ -177,6 +199,104 @@ export interface LeagueChampionshipYearStandingRow {
   displayPosition: string;
   /** Tenths of a point. */
   points: number;
+}
+
+/** One squad's final place in a closed year with its tallies, as the close writes it (#3971). */
+export interface LeagueChampionshipYearStandingRecord extends LeagueChampionshipYearStandingRow {
+  /** Its counted finishes in 1st to 10th, ten counts, the first its 1sts. */
+  placeCounts: number[];
+  /** Counted contests it placed in. */
+  played: number;
+}
+
+/**
+ * A final contest of a league's championship year as the close reads it (#3971): the in-season
+ * rows the close copies from, read once so the closed year never reads them again.
+ */
+export interface YearCloseContest {
+  id: string;
+  name: string;
+  contestType: ContestType;
+  /** The setup it was made from; null for a contest made from none, which earns no trophy. */
+  template: { id: string; name: string; coverageMode: TemplateCoverageMode } | null;
+  /** The definitions of the Season slots it covers, each once, in play order. */
+  slotDefinitions: TrophySlotDefinition[];
+  /** The name of the event on its covered slots when there is exactly one; else null. */
+  event: EventNameFields | null;
+  sportLeagueId: string;
+  sportLeagueName: string;
+  season: { id: string; name: string };
+  /** The Season before its own in its sport league's order (`previousSeasonIds`); null for the first. */
+  previousSeasonId: string | null;
+  /** `Contest.endsAt`; null for a contest completed before the time was kept. */
+  endedAt: Date | null;
+  /** `Contest.settledAt`: when it completed. */
+  settledAt: Date;
+  /** How many entries it has, placed or not. */
+  entryCount: number;
+  /** The squads with an entry in it, each once. */
+  enteredSquadIds: string[];
+  /** Its squads' finishes as settlement wrote them; none for a squares contest or when nobody placed. */
+  finishes: Array<Pick<ContestSquadFinish, 'squadId' | 'place' | 'tiedCount' | 'rankedEntryCount'>>;
+}
+
+/** A squad of the league as the year close ranks it (`readCloseSquads`, #3971). */
+export interface YearCloseSquad {
+  id: string;
+  name: string;
+  status: SquadStatus;
+}
+
+/** One squad that entered a closed year's contest, as the close writes it (#3971). */
+export type ClosedYearContestFinishRecord =
+  | {
+    squadId: string;
+    outcome: typeof ClosedYearFinishOutcome.PLACED;
+    place: number;
+    /** Entries sharing the place, the squad's own included. */
+    tiedCount: number;
+    /** Tenths of a point under the year's frozen points profile, whether or not the contest counted. */
+    points: number;
+  }
+  | { squadId: string; outcome: typeof ClosedYearFinishOutcome.ENTERED_NOT_PLACED };
+
+/** One final contest of a closed year, as the close writes it (#3971): `LeagueChampionshipYearContest` and its children. */
+export interface ClosedYearContestRecord {
+  contestId: string;
+  contestName: string;
+  contestType: ContestType;
+  setupName: string | null;
+  /** The recurring-contest key (`trophyKeyOf`): its template, or null for no trophy. */
+  trophyTemplateId: string | null;
+  /** The key's slot definitions; empty for a key of the template alone, and for no trophy. */
+  trophySlotDefinitionIds: string[];
+  sportLeagueId: string;
+  sportLeagueName: string;
+  sportLeagueSeasonId: string;
+  seasonName: string;
+  previousSeasonId: string | null;
+  /** The one event's stored name; null with `eventWeekNumber` set for a week event, and both null for no single event. */
+  eventName: string | null;
+  eventWeekNumber: number | null;
+  /** The proper name of the one slot definition it covered; null for several or none. */
+  soleSlotName: string | null;
+  endedAt: Date | null;
+  settledAt: Date;
+  entryCount: number;
+  rankedEntryCount: number;
+  championshipCount: ContestResultCount;
+  countedInCup: boolean;
+  finishes: ClosedYearContestFinishRecord[];
+}
+
+/** Everything a year's close writes (#3971), scored on the two profiles it names. */
+export interface LeagueChampionshipYearRecord {
+  /** The league's points profile the standings and finishes were scored on, which the close freezes. */
+  platformPointsProfileId: string;
+  /** The league's championship profile that decided which contests count, which the close freezes. */
+  platformChampionshipProfileId: string;
+  standings: LeagueChampionshipYearStandingRecord[];
+  contests: ClosedYearContestRecord[];
 }
 
 /** A contest a championship year counts that is not final yet. */

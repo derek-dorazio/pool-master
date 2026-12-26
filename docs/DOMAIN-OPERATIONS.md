@@ -1426,7 +1426,10 @@ guarded on `OPEN` so it lands once. A slot's run reaches every office league's o
 the slot, so it crowns none itself: it queues one `CROWN_DUE_CUPS` run per cup (dedupe key
 `CROWN_DUE_CUPS:CUP:<cupId>`) in one insert, and each crowns its own cup, so one league's cup
 waiting or failing never holds another's (#2915). A cup with nobody placed still crowns,
-with zero standings. The crowning write carries `CUP_CROWNED`'s follow-up, `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR`:
+with zero standings. The crowning writes the cup's whole record with the move (#3971): its
+`cup_standings`, one `cup_contests` row per final contest it counted (named as it read then), and
+one `cup_standing_contests` row per squad placed in each (place and points under the cup's
+profile), so a crowned cup's pages read no contest. The crowning write carries `CUP_CROWNED`'s follow-up, `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR`:
 a championship year closes only once every cup of the year has crowned. A root admin's Re-settle of a
 contest a crowned cup counts (`CONTEST_RESULTS_CORRECTED`) queues `FLAG_CROWNED_CUP_CORRECTION`, which
 raises a `CUP_CHANGED_AFTER_CROWNING` finding naming the re-settled slot and the cup; the crowned
@@ -1476,7 +1479,15 @@ year not yet closed, and once every such league has closed it marks the year `SE
 counted contest is `COMPLETED` and every cup of the year is crowned: it writes a
 `league_championship_years` row with `closedAt` and the frozen profiles, and one
 `league_championship_year_standings` row per squad (position, "T2" label, points) in the same
-write; neither is ever removed or rewritten. The close says so (`LEAGUE_CHAMPIONSHIP_YEAR_CLOSED`),
+write, each with the squad's count of every place and the contests it played. The same write
+keeps the year's contests (#3971): one `league_championship_year_contests` row per final contest
+with its names as they read at the close, its entry counts and whether it counted, its trophy's
+slot definitions in `league_championship_year_contest_trophy_slots`, and one
+`league_championship_year_contest_finishes` row per squad that entered (its place and points, or
+entered and not placed). History reads these rows and never the contests
+(`rules/domain-model-concepts.md` §1 *A closed year is read from its own record*). A league whose
+points profiles changed between the job's read and its write closes nothing, and the
+next hourly check closes it. None of it is ever removed or rewritten. The close says so (`LEAGUE_CHAMPIONSHIP_YEAR_CLOSED`),
 and its follow-up, a `YEAR_IN_REVIEW_EMAILS` job that sends the year in review, lands in the same
 write (#2666); storing the places of a year closed before they were stored is no close and sends
 none. No event closes a year. A contest can still be made
