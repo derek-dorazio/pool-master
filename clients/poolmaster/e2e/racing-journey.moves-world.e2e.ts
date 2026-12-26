@@ -25,7 +25,7 @@ import { newRunId, e2eName, e2eEmail, e2eUsername, e2eLeagueCode } from './helpe
  * full): a serial file sharing module state between acts, run-unique names, assertions only about
  * what this run created, and teardown of every attempt in `afterAll`. Act 4 plays the loaded race
  * (#3291, `helpers/loaded-world.ts`), so the file is a world-moving spec, run in the second phase.
- * Nothing here is tagged `@smoke`.
+ * It runs before merge only, never in the deploy gate.
  */
 
 /** The F1 season's first race, as the committed set loads it. */

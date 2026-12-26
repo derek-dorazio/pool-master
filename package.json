@@ -62,7 +62,7 @@
     "test:poolmaster:unit": "npm run -s api:refresh && npm run test --workspace @poolmaster/poolmaster",
     "test:poolmaster:browser-e2e": "npm run -s api:refresh && npm run test:e2e --workspace @poolmaster/poolmaster",
     "test:poolmaster:browser-e2e:list": "npm run test:e2e:list --workspace @poolmaster/poolmaster",
-    "test:poolmaster:browser-e2e:smoke": "npm run test:e2e:smoke --workspace @poolmaster/poolmaster",
+    "test:poolmaster:browser-e2e:deploy-gate": "npm run test:e2e:deploy-gate --workspace @poolmaster/poolmaster",
     "test:coverage:service:unit": "npm run -s api:refresh && jest --config tests/jest.config.js --coverage --coverageDirectory coverage/service-unit --coverageReporters=json-summary --coverageReporters=json --coverageReporters=lcovonly --coverageReporters=clover --coverageReporters=text-summary --forceExit",
     "test:coverage:service:integration": "npm run -s api:refresh && jest --config tests/integration/jest.config.js --coverage --coverageDirectory coverage/service-integration --coverageReporters=json-summary --coverageReporters=json --coverageReporters=lcovonly --coverageReporters=clover --coverageReporters=text-summary --forceExit",
     "coverage:floors:check": "node scripts/check-coverage-floors.mjs coverage/service-integration/coverage-final.json",

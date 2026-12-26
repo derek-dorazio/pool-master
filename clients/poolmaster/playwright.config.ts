@@ -4,6 +4,12 @@ const browserChannel = process.env.POOLMASTER_E2E_BROWSER_CHANNEL;
 const device = { ...devices['Desktop Chrome'], ...(browserChannel ? { channel: browserChannel } : {}) };
 /** A spec that moves the loaded world forward: it starts or plays a loaded event's games. */
 const MOVES_WORLD = /.*\.moves-world\.e2e\.ts/;
+/**
+ * A deploy-gate spec (#3951, `rules/testing-rules.md` §6): it proves a deployed site boots and its
+ * root admin can sign in, writes no domain data and assumes no test set. The run against QA runs
+ * only this project.
+ */
+const DEPLOY_GATE = /.*\.deploy-gate\.e2e\.ts/;
 
 export default defineConfig({
   testDir: './e2e',
@@ -33,15 +39,21 @@ export default defineConfig({
   // in file order, and only when they pass. The job is not sharded, so a project dependency orders them.
   projects: [
     {
+      // The deploy gate: no dependencies, so `--project deploy-gate` runs these files and nothing else.
+      name: 'deploy-gate',
+      testMatch: DEPLOY_GATE,
+      use: device,
+    },
+    {
       name: 'chromium',
       testMatch: /.*\.e2e\.ts/,
-      testIgnore: MOVES_WORLD,
+      testIgnore: [MOVES_WORLD, DEPLOY_GATE],
       use: device,
     },
     {
       name: 'moves-world',
       testMatch: MOVES_WORLD,
-      dependencies: ['chromium'],
+      dependencies: ['deploy-gate', 'chromium'],
       // No retry (#3813): a retry starts on the world its first attempt moved, which it refuses, so
       // it could never pass and would only hide whether the first failure was the screen's.
       retries: 0,

@@ -15,7 +15,7 @@ import { generatePassword } from './helpers/user-session';
  * It skips its own teardown and runs the sweep on its run id alone (parallel specs' live runs are
  * never touched), then reads each thing back.
  *
- * Untagged, so it runs pre-merge against the local stack only; the nightly workflow runs the
+ * Outside the deploy gate, so it runs pre-merge against the local stack only; the nightly workflow runs the
  * sweep itself against QA.
  */
 

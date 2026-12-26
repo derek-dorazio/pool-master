@@ -25,7 +25,7 @@ import { newRunId, e2eName, e2eEmail, e2eUsername, e2eLeagueCode } from './helpe
  * full): a serial file sharing module state between acts, run-unique names, assertions only about
  * what this run created, and teardown of every attempt in `afterAll`. Act 4 plays the loaded event,
  * so the file runs in the world-moving phase (`rules/testing-rules.md` §6 *Two phases over the
- * loaded world*). Nothing here is tagged `@smoke`.
+ * loaded world*). It runs before merge only, never in the deploy gate.
  */
 
 /** The NBA playoffs as the committed set loads them: a league that offers one team a tier. */

@@ -410,21 +410,13 @@ makes the same calls the set-up table above lists, so a reset league is meant to
 by hand first: every set loads on a fresh site, a tournament league's Season with no slots yet and
 a one-game round included (#3290 P1b, #3692). The `load-test-data` skill is the same routine for an agent.
 
-**The QA smoke's tournament.** The QA smoke (the golden journey's acts 1-3, run after each deploy)
-plays one loaded golf tournament, named by the repository variable `POOLMASTER_E2E_GOLDEN_EVENT`
-as `<set folder>#<event id>`, such as `golf-2026/pga#pga-tour-2026-biltmore-championship-asheville`.
-It has no default and nothing falls back to a hand-made event: unset, or naming an event the site
-has not loaded, the smoke fails at once and says which. So a rebuild that keeps the smoke
-running does two more things, once the league is chosen: it loads and releases that league's set
-(*Load test data* with `send` and `release`, or locally `npm run test-data:send -- --release --set
-<set folder>`), and it sets the variable (*Settings → Secrets and variables → Actions →
-Variables*). The tournament must not have started: the smoke creates contests on it. The sender
-dates a set a few days ahead of the moment it is loaded, and a loaded tournament then moves on with
-real time, so the smoke keeps passing only until its tournament starts. Choose the set's event that
-starts latest within the smoke's reach (its `startDate` in the set's EVENTS document, as loaded),
-and once that tournament has started, set the variable to the next unstarted event, or reload the
-set after a QA reset. The local
-browser stack sets the same variable in `ci.yml` to the PGA set its load step sends.
+**The golden journey's tournament.** The golden journey plays one loaded golf tournament, named by
+the setting `POOLMASTER_E2E_GOLDEN_EVENT` as `<set folder>#<event id>`, such as
+`golf-2026/pga#pga-tour-2026-biltmore-championship-asheville`. It has no default and nothing falls
+back to a hand-made event: unset, or naming an event the stack has not loaded, the journey fails at
+once and says which. The journey runs before merge on the local stack only, which sets the variable
+in `ci.yml` to the PGA set its load step sends. The QA deploy gate plays no tournament and needs no
+test set (#3951, `rules/testing-rules.md` §6), so a QA rebuild sets no variable for it.
 
 ## Checking a league end to end on QA
 
