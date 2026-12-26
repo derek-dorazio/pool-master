@@ -56,7 +56,7 @@ Usage:
 Default mode is a read-only report: the migration history, and a row count per table.
 
 Apply mode DESTROYS EVERY ROW in the target database:
-  1. prisma migrate reset --force --skip-seed  (drops the schema, re-applies every migration)
+  1. prisma migrate reset --force --skip-seed --skip-generate  (drops the schema, re-applies every migration)
   2. verifies the recorded history is exactly this image's migrations, all applied
 
 The sport catalog needs nothing here: sports, sport leagues and contest templates are
@@ -70,6 +70,13 @@ Afterwards QA still runs the previous release. Deploy current main (Actions -> C
 workflow on main), or re-run the failed jobs of the deploy run whose migrate step failed.
 `);
 }
+
+/**
+ * The `prisma migrate reset` arguments: no seed, and no generate, since the image already carries
+ * its generated client and regenerating it in the migrate task's memory once killed the task after
+ * the reset itself had finished.
+ */
+export const MIGRATE_RESET_ARGS = ['migrate', 'reset', '--force', '--skip-seed', '--skip-generate', '--schema', SCHEMA_PATH];
 
 function runPrisma(argsToRun) {
   const result = spawnSync('npx', ['prisma', ...argsToRun], {
@@ -165,8 +172,8 @@ async function main() {
     await prisma.$disconnect();
   }
 
-  console.log('Resetting: prisma migrate reset --force --skip-seed ...');
-  const reset = runPrisma(['migrate', 'reset', '--force', '--skip-seed', '--schema', SCHEMA_PATH]);
+  console.log('Resetting: prisma migrate reset --force --skip-seed --skip-generate ...');
+  const reset = runPrisma(MIGRATE_RESET_ARGS);
   if (reset.status !== 0) {
     throw new Error('prisma migrate reset failed. The database may be partially reset — re-run this script.');
   }

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   assertQaDatabaseUrl,
+  MIGRATE_RESET_ARGS,
   migrationsInImage,
 } from './reset-qa-database.mjs';
 
@@ -51,5 +52,15 @@ describe('reset-qa-database image inventory', () => {
     assert.equal(names[0], '20271220000000_baseline_schema', 'the squashed baseline comes first');
     assert.ok(names.includes('20271220000100_baseline_reference_data'));
     assert.ok(!names.includes('migration_lock.toml'), 'files are not migrations');
+  });
+});
+
+describe('reset-qa-database reset command', () => {
+  // The QA migrate task once ran out of memory in Prisma's generate step after the reset had
+  // finished, and reported the whole reset as failed.
+  it('resets without seeding or regenerating the client the image already carries', () => {
+    assert.deepEqual(MIGRATE_RESET_ARGS.slice(0, 3), ['migrate', 'reset', '--force']);
+    assert.ok(MIGRATE_RESET_ARGS.includes('--skip-seed'), 'no seed runs on QA');
+    assert.ok(MIGRATE_RESET_ARGS.includes('--skip-generate'), 'no client is generated in the migrate task');
   });
 });
