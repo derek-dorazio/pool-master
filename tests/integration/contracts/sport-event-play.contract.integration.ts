@@ -234,6 +234,78 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('SportEventRoundMatchRepository.countBySportEvents', () => {
+      it('counts each event\'s matches, one row per event that has any in event id order, and nothing for an event with none or for no events', async () => {
+        const w = world();
+        const league = await w.sportLeague({ sport: Sport.FOOTBALL });
+        const mine = await h2hEvent(w, league, ['A', 'B', 'C', 'D']);
+        const theirs = await h2hEvent(w, league, ['E', 'F'], { startsInDays: 30 });
+        const empty = await h2hEvent(w, league, ['G', 'H'], { startsInDays: 40 });
+        await fourTeamBracket(w, mine.event, mine.rowOf);
+        await w.matches.replaceBracket(theirs.event, feedWrite([matchWrite(1, 1, [theirs.rowOf('E'), theirs.rowOf('F')])]));
+
+        const counts = await w.matches.countBySportEvents([theirs.event, mine.event, mine.event, empty.event]);
+
+        expect(counts).toEqual([{ sportEventId: mine.event, matches: 3 }, { sportEventId: theirs.event, matches: 1 }].sort((left, right) => left.sportEventId.localeCompare(right.sportEventId)));
+        expect(await w.matches.countBySportEvents([])).toEqual([]);
+      });
+    });
+
+    describe('SportEventRoundMatchRepository.findSeatedFieldRowIds', () => {
+      it('answers which of the field rows asked about are on a side of the event\'s matches, each once in id order, and leaves out an unseated row, another event\'s and a row not asked about', async () => {
+        const w = world();
+        const league = await w.sportLeague({ sport: Sport.FOOTBALL });
+        const mine = await h2hEvent(w, league, ['A', 'B', 'C', 'D', 'Spare']);
+        const theirs = await h2hEvent(w, league, ['E', 'F'], { startsInDays: 30 });
+        await fourTeamBracket(w, mine.event, mine.rowOf);
+        await w.matches.replaceBracket(theirs.event, feedWrite([matchWrite(1, 1, [theirs.rowOf('E'), theirs.rowOf('F')])]));
+
+        const seated = await w.matches.findSeatedFieldRowIds(mine.event, [mine.rowOf('C'), mine.rowOf('A'), mine.rowOf('A'), mine.rowOf('Spare'), theirs.rowOf('E')]);
+
+        expect(seated).toEqual([mine.rowOf('A'), mine.rowOf('C')].sort());
+        expect(await w.matches.findSeatedFieldRowIds(mine.event, [])).toEqual([]);
+      });
+    });
+
+    describe('SportEventRoundMatchRepository.findShapesInSeasonSlots', () => {
+      it('answers the event\'s matches played in the named Season slots as the full read has them, less their Games, and nothing for another event\'s slot or for no slots', async () => {
+        const w = world();
+        const league = await w.sportLeague({ sport: Sport.FOOTBALL });
+        const mine = await h2hEvent(w, league, ['A', 'B', 'C', 'D']);
+        const theirs = await h2hEvent(w, league, ['E', 'F'], { startsInDays: 30 });
+        await fourTeamBracket(w, mine.event, mine.rowOf);
+        await w.matches.replaceBracket(theirs.event, feedWrite([matchWrite(1, 1, [theirs.rowOf('E'), theirs.rowOf('F')])]));
+        const whole = await w.matches.findBySportEvent(mine.event);
+        const mySlot = whole[0].slot.seasonSlotId;
+        const theirSlot = (await w.matches.findBySportEvent(theirs.event))[0].slot.seasonSlotId;
+        const shapeOf = ({ games: _games, ...shape }: (typeof whole)[number]) => shape;
+
+        const named = await w.matches.findShapesInSeasonSlots(mine.event, [theirSlot, mySlot, mySlot]);
+
+        expect(mySlot).not.toBe(theirSlot);
+        expect(named).toEqual(whole.filter((match) => match.slot.seasonSlotId === mySlot).map(shapeOf));
+        expect(named.length).toBeGreaterThan(0);
+        expect(named.every((match) => !('games' in match))).toBe(true);
+        expect(await w.matches.findShapesInSeasonSlots(mine.event, [theirSlot])).toEqual([]);
+        expect(await w.matches.findShapesInSeasonSlots(mine.event, [])).toEqual([]);
+      });
+    });
+
+    describe('SportEventRoundMatchRepository.findGameLocks', () => {
+      it('answers when each named Game locks, in id order, and leaves out an id with no Game', async () => {
+        const w = world();
+        const league = await w.sportLeague({ sport: Sport.FOOTBALL });
+        const mine = await h2hEvent(w, league, ['A', 'B', 'C', 'D']);
+        await fourTeamBracket(w, mine.event, mine.rowOf);
+        const games = (await w.matches.findBySportEvent(mine.event)).flatMap((match) => match.games).sort((left, right) => left.id.localeCompare(right.id));
+
+        const locks = await w.matches.findGameLocks([games[1].id, games[0].id, games[0].id, randomUUID()]);
+
+        expect(locks).toEqual(games.slice(0, 2).map((game) => ({ id: game.id, locksAt: game.locksAt })));
+        expect(await w.matches.findGameLocks([])).toEqual([]);
+      });
+    });
+
     describe('SportEventRoundMatchRepository.findSchedulesBySportEvents', () => {
       it('answers the events\' matches as the full read has them, each Game with its kickoff, lock, status and where each side plays, and no result on any Game', async () => {
         const w = world();

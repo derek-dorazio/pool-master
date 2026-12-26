@@ -34,6 +34,7 @@ import {
   CONTEST_SETTLES_FROM,
   CONTEST_STATUS_MOVES,
   isDeclaredStatusMove,
+  atMostOne,
   type GameResult,
 } from '@poolmaster/shared/domain';
 import type { FinalBoxScoreWait, FinalBoxScoreWaiting } from '../ingestion/stats/final-box-score-wait';
@@ -148,7 +149,6 @@ function isDecidedSurvivorWeek(outcome: SurvivorWeekOutcome | null): boolean {
  * The reads of one contest's settlement (#1199): its events, their matches and fields, each read
  * once however many of its slots settle.
  */
-/** A squares contest's Game and the match it is a Game of (#2019). */
 type SettlementReads = Omit<ContestSettlementDeps, 'sportEvents' | 'matches'> & {
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
   /** The event reads a slot's settlement shares; a squares contest reads its one Game by id instead. */
@@ -302,7 +302,7 @@ export class ContestSettlementService {
 
   /** A squares contest's Game, the one its contest row names, with the match it is a Game of; null when there is none. */
   private async squaresGameOf(gameId: string): Promise<GameResult | null> {
-    return (await this.deps.matches.findResultsByGameIds([gameId])).at(0) ?? null;
+    return atMostOne(await this.deps.matches.findResultsByGameIds([gameId]), 'a squares contest\'s Game') ?? null;
   }
 
   /**

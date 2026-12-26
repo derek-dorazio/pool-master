@@ -1569,6 +1569,22 @@ export class InMemorySportEvents {
       }),
       findSchedulesBySportEvents: async (sportEventIds) => (await findBySportEvents([...new Set(sportEventIds)]))
         .map((match) => ({ ...match, games: match.games.map(({ sideResults: _sideResults, ...game }) => game) })),
+      // As the Prisma adapter answers them (#3964): a count per event that has a head-to-head match; the asked field rows on a side of one; the named slots' matches less their Games; and the named Games' locks in id order.
+      countBySportEvents: async (sportEventIds) => {
+        const matches = await findBySportEvents([...new Set(sportEventIds)]);
+        return [...new Set(matches.map((match) => match.sportEventId))].sort()
+          .map((sportEventId) => ({ sportEventId, matches: matches.filter((match) => match.sportEventId === sportEventId).length }));
+      },
+      findSeatedFieldRowIds: async (sportEventId, sportEventParticipantIds) => {
+        const seated = new Set((await findBySportEvents([sportEventId])).flatMap((match) => match.sides.flatMap((side) => (side.sportEventParticipantId === null ? [] : [side.sportEventParticipantId]))));
+        return [...new Set(sportEventParticipantIds)].filter((id) => seated.has(id)).sort();
+      },
+      findShapesInSeasonSlots: async (sportEventId, seasonSlotIds) => (await findBySportEvents([sportEventId]))
+        .filter((match) => seasonSlotIds.includes(match.slot.seasonSlotId))
+        .map(({ games: _games, ...match }) => match),
+      findGameLocks: async (gameIds) => [...new Set(gameIds)].sort().flatMap((gameId) => this.matchRows.flatMap((row) => row.games)
+        .filter((game) => game.id === gameId)
+        .map((game) => ({ id: game.id, locksAt: game.locksAt }))),
       // As the Prisma adapter answers it (#3953): the matches less their Games, and each slot's seated teams in round, match and side order.
       findStructuresBySportEvents: async (sportEventIds) => {
         const matches = (await findBySportEvents(sportEventIds)).map(({ games: _games, ...match }) => match);

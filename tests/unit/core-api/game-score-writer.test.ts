@@ -162,7 +162,7 @@ function writer(matches: SportEventRoundMatchResults[], unmappedTeams: readonly 
   };
   const deps: GameScoreWriterDeps = {
     providerCode: ProviderCode.BALLDONTLIE,
-    matches: { findResultsBySportEvent: jest.fn(async () => matches), applyStatuses: async (statuses: readonly MatchStatusWrite[], jobs: readonly BackgroundJobRequest[] = []) => { statusJobs.push([...jobs]); await applyStatuses(statuses); } },
+    matches: { findBySportEvent: jest.fn(async () => matches), findResultsBySportEvent: jest.fn(async () => matches), applyStatuses: async (statuses: readonly MatchStatusWrite[], jobs: readonly BackgroundJobRequest[] = []) => { statusJobs.push([...jobs]); await applyStatuses(statuses); } },
     games,
     eventParticipants: { findByIds },
     mappings: { findByProviderExternalIds },

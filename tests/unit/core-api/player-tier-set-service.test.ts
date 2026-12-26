@@ -1,5 +1,4 @@
 import { expect } from '@jest/globals';
-import { EventGamesReader } from '../../../packages/core-api/src/modules/events/event-games-reader';
 import type { PlayerSetPlacement, PlayerSetRow, ValuedSlot, SportEventSlotTierDefinition } from '@poolmaster/shared/db';
 import {
   BackgroundJobType,
@@ -16,6 +15,7 @@ import {
   type SportEvent,
   type SportEventRoundMatchResults,
   type SportEventTierSlot,
+  knockedOutBefore,
 } from '@poolmaster/shared/domain';
 import { PlayerTierSetService, type PlayerTierSetServiceDeps } from '../../../packages/core-api/src/modules/events/player-tier-set-service';
 import type { FinalBoxScoreWaiting } from '../../../packages/core-api/src/modules/ingestion/stats/final-box-score-wait';
@@ -119,7 +119,7 @@ function serviceOver(setup: Setup = {}) {
         return setup.writes ?? true;
       },
     },
-    eventGames: new EventGamesReader({ matches: { findStructuresBySportEvents: async () => ({ matches: setup.matches ?? [], slotTeams: new Map() }), findSchedulesBySportEvents: async () => setup.matches ?? [] } }),
+    eventGames: { knockedOutBefore: async (_sportEventId, earlierSeasonSlotIds) => knockedOutBefore(setup.matches ?? [], earlierSeasonSlotIds) },
     participants: { findByIds: async (ids) => ids.map((id) => buildParticipant({ id, name: `Player ${id}` })) },
     ratings: { findFieldRatings: async () => new Map(Object.entries(setup.ratings ?? {})) },
     finalBoxScores: { waitingOn: async () => setup.waiting ?? null },

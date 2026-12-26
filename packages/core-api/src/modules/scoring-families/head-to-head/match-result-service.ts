@@ -180,7 +180,7 @@ interface RecordedResults {
 
 export interface MatchResultServiceDeps {
   sportEvents: Pick<SportEventRepository, 'findById'>;
-  matches: Pick<SportEventRoundMatchRepository, 'findResultsBySportEvent' | 'applyResults' | 'saveGamePeriodScores'>;
+  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findResultsBySportEvent' | 'applyResults' | 'saveGamePeriodScores'>;
   /** A side's final score in a Game that is not a decided single game's result, written as the feed's Game scores are (#3284). */
   /** And the Games' ids at the field's provider, which say whether a match a result completes is linked to a feed game yet (#3734). */
   games: Pick<SportEventRoundMatchGameRepository, 'applySync' | 'findBySportEvent'>;
@@ -687,7 +687,7 @@ export class MatchResultService {
    */
   async roundToCallOff(sportEventId: string, roundNumber: number): Promise<RoundCallOffPlan> {
     const event = await this.requireReleasedBracketEvent(sportEventId);
-    const round = (await this.deps.matches.findResultsBySportEvent(sportEventId)).filter((match) => match.roundNumber === roundNumber);
+    const round = (await this.deps.matches.findBySportEvent(sportEventId)).filter((match) => match.roundNumber === roundNumber);
     const games = round.map((match) => ({ gameId: gameNumbered(match, 1)?.id ?? null, status: match.status }));
     // A round already called off is answered as it stands, though the event it finished takes no more scores.
     if (isRoundOfMatchesCalledOff(round.map((match) => match.status))) return { refusal: null, games };
@@ -828,7 +828,7 @@ export class MatchResultService {
     await this.lockEvent(sportEventId);
     // A root admin's entry is taken where the feed's would be, and past the event's correction window too (`eventTakesAdminResults`, #3798).
     this.requireTakesAdminResults(await this.requireBracketEvent(sportEventId));
-    const { match, game } = this.requireGame(sportEventId, await this.deps.matches.findResultsBySportEvent(sportEventId), gameId);
+    const { match, game } = this.requireGame(sportEventId, await this.deps.matches.findBySportEvent(sportEventId), gameId);
     const place = matchPlaceOf(match);
     if (!match.sides.some((side) => side.sideNumber === sideNumber)) {
       throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} has no side ${String(sideNumber)}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
@@ -855,7 +855,7 @@ export class MatchResultService {
     // The periods first: a lower final is then read against the periods it comes with.
     if (line.periodScores !== undefined) await this.saveSidePeriodScores(sportEventId, gameId, sideNumber, line.periodScores, source);
     if (line.final !== undefined) await this.saveSideFinal(sportEventId, gameId, sideNumber, line.final, source);
-    return this.deps.matches.findResultsBySportEvent(sportEventId);
+    return this.deps.matches.findBySportEvent(sportEventId);
   }
 
   /**
@@ -871,7 +871,7 @@ export class MatchResultService {
     // None clears the side's score: a root admin's removed fill.
     const written = final ?? { score: null, shootoutScore: null };
     await this.lockEvent(sportEventId);
-    const { match, game } = this.requireGame(sportEventId, await this.deps.matches.findResultsBySportEvent(sportEventId), gameId);
+    const { match, game } = this.requireGame(sportEventId, await this.deps.matches.findBySportEvent(sportEventId), gameId);
     if (match.slot.seriesGames === 1 && match.status === MatchStatus.COMPLETED) {
       const sides = match.sides.map((side) => (side.sideNumber === sideNumber
         ? { sideNumber, score: written.score, shootoutScore: written.shootoutScore }
@@ -942,7 +942,7 @@ export class MatchResultService {
    */
   async saveSidePeriodScores(sportEventId: string, gameId: string, sideNumber: number, periodScores: readonly GamePeriodScore[], source: FactSource): Promise<void> {
     await this.lockEvent(sportEventId);
-    const match = (await this.deps.matches.findResultsBySportEvent(sportEventId)).find((candidate) => candidate.games.some((game) => game.id === gameId));
+    const match = (await this.deps.matches.findBySportEvent(sportEventId)).find((candidate) => candidate.games.some((game) => game.id === gameId));
     if (match === undefined) throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
     const change = sidePeriodScoresChangeOf(match, gameId);
     if (change !== null) await this.deps.settledSlots.raiseIfSettled(sportEventId, change.seasonSlotIds, change.changedGames);

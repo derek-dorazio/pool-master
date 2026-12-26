@@ -167,6 +167,7 @@ import {
   slotPickWindow,
   type SlotPickWindow,
 } from './entry-window';
+import type { EventGamesReads } from '../events/event-games-reader';
 import type { EventFieldReads, SportEventParticipantView } from '../events/sport-event-participant-service';
 import { batchedLeaderboardDeps } from './batched-leaderboard-reads';
 import type { EventPickValues, ParticipantValuationView, SportEventTierService } from '../events/sport-event-tier-service';
@@ -245,6 +246,8 @@ export interface ContestServiceDeps {
   /** A week's stored poll (#2165), which sets a ranked pick'em's slate; read only for a ranked pick'em. */
   polls: Pick<PollRankReader, 'findForEvents'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
+  /** The events' matchups and game times, for the pick windows (#3964). */
+  eventGames: Pick<EventGamesReads, 'gameSchedules'>;
   /** A survivor leaderboard's picked teams' and their opponents' names (#719, #1757). */
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   /** A survivor leaderboard's opponents' field rows, for their teams (#1757). */
@@ -572,7 +575,7 @@ export class ContestService {
     const now = this.now();
     const [cutoffs, matches] = await Promise.all([
       this.findCutoffs([contest]),
-      contest.sportEventIds.length === 0 ? Promise.resolve([]) : this.deps.matches.findBySportEvents(contest.sportEventIds),
+      contest.sportEventIds.length === 0 ? Promise.resolve([]) : this.deps.eventGames.gameSchedules(contest.sportEventIds),
     ]);
     const cutoff = cutoffs.get(contest.id) ?? contestCutoff(undefined, contest);
     const windowOf = (slot: ContestCoveredSlot, scope: PickWindowScope) => {

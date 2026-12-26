@@ -351,7 +351,7 @@ export function createGameScoreWriterDeps(
   };
 }
 
-/** The event's games as every module asks about them (#3964): the one holder of the match port for a shape or a schedule. */
+/** The event's games as every module asks about them (#3964). It becomes the one holder of the match port for a shape or a schedule when #3964's last caller of the retiring reads has moved; until then other services still hold it. */
 export function createEventGamesReader(ports: Pick<EventPorts, 'sportEventRoundMatches'>): EventGamesReader {
   return new EventGamesReader({ matches: ports.sportEventRoundMatches });
 }

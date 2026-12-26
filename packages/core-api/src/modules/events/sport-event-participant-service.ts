@@ -622,7 +622,7 @@ export class SportEventParticipantService implements EventFieldReads {
         409,
       );
     }
-    const inBracket = (await this.deps.eventGames.seatedFieldRows(sportEventId)).has(sportEventParticipantId);
+    const inBracket = (await this.deps.eventGames.seatedFieldRows(sportEventId, [sportEventParticipantId])).has(sportEventParticipantId);
     if (inBracket) {
       throw new SportEventError(
         `Field row ${sportEventParticipantId} is in the event's bracket and cannot be removed — take it out of its match first.`,
@@ -689,9 +689,8 @@ export class SportEventParticipantService implements EventFieldReads {
 
   /** Which of these field rows something holds: a contest entry's pick, or a side of one of the event's matches. */
   private async heldRows(sportEventId: string, ids: readonly string[]): Promise<Set<string>> {
-    const [picked, seated] = await Promise.all([this.deps.field.findPicked(ids), this.deps.eventGames.seatedFieldRows(sportEventId)]);
-    const sided = ids.filter((id) => seated.has(id));
-    return new Set([...picked, ...sided]);
+    const [picked, seated] = await Promise.all([this.deps.field.findPicked(ids), this.deps.eventGames.seatedFieldRows(sportEventId, ids)]);
+    return new Set([...picked, ...seated]);
   }
 
   /**

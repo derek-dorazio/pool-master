@@ -105,7 +105,7 @@ import { standingOverridesToWrite } from '../../admin-overrides/scope-locks';
 
 export interface GameScoreWriterDeps {
   providerCode: ProviderCode;
-  matches: Pick<SportEventRoundMatchRepository, 'findResultsBySportEvent' | 'applyStatuses'>;
+  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findResultsBySportEvent' | 'applyStatuses'>;
   games: Pick<SportEventRoundMatchGameRepository, 'findBySportEvent' | 'findByProviderExternalIds' | 'applySync'>;
   eventParticipants: Pick<SportEventParticipantRepository, 'findByIds'>;
   mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
@@ -668,7 +668,7 @@ export async function countGameResultsDiffering(
 ): Promise<number> {
   const finals = games.filter((game) => game.state === ProviderGameState.FINAL);
   if (finals.length === 0) return 0;
-  const [loaded, storedGames] = await Promise.all([deps.matches.findResultsBySportEvent(event.id), deps.games.findBySportEvent(event.id, deps.providerCode)]);
+  const [loaded, storedGames] = await Promise.all([deps.matches.findBySportEvent(event.id), deps.games.findBySportEvent(event.id, deps.providerCode)]);
   const matchById = new Map(loaded.map((match) => [match.id, match]));
   const storedByExternalId = new Map(storedGames.flatMap((each) => (each.externalId === null ? [] : [[each.externalId, each.game] as const])));
   const placed = finals.flatMap((feed) => {

@@ -81,8 +81,8 @@ export function contestCutoff(
 export function cutoffTiming(
   cutoff: ContestCutoff,
   sportEvent: EventTiming & { id: string },
-  /** The event's matches' Games: read only for a cutoff at one Game. */
-  matches: readonly { games: readonly GameTiming[] }[],
+  /** The event's matches' Games, or the locks of the Games asked about: read only for a cutoff at one Game. */
+  matches: readonly { games: readonly Pick<GameTiming, 'id' | 'locksAt'>[] }[],
 ): EventTiming {
   if (isSportEventStatusFinished(sportEvent.status)) {
     return sportEvent;
