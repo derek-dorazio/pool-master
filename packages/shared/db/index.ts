@@ -190,6 +190,7 @@ export type {
   SportEventParticipantPatch,
   FieldRowLink,
   PickSheetFieldRow,
+  SportEventPickTiming,
   PickSheetRowsQuery,
   FedFieldRow,
   FedFieldValues,

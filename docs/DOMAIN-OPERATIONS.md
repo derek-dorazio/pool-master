@@ -1190,7 +1190,9 @@ availability, persistence) for the room, a submit and a draw, and `EntryPickChan
 pick (#3973), reading only the one entry, the actor's seat on its squad, the field row's one event and
 that event's pick sheet (`SportEventTierService.getPickSheet`: each row's tier and price, no names).
 Each of the room's loaders reads its one event and is named for the one operation it serves
-(`loadRoom`, `loadEntrySlotRoom`, `loadDrawRoom`, `loadDraw`, `loadReceipts`). What varies by contest type, including the tiered
+(`loadRoom`, `loadEntrySlotRoom`, `loadDrawRoom`, `loadDraw`, `loadReceipts`). Until the event's picks are
+revealed the room reads only the viewer's own entries' picks and every entry's pick count
+(`countByEntriesInEvent`), never the other teams' picks it hides. What varies by contest type, including the tiered
 replace-on-full rule, is a `SelectionEngine` looked up by `ContestType`
 (`selections/selection-engines/`, #198). The registry is exhaustive: every contest type has an engine (#605).
 

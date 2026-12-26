@@ -385,7 +385,13 @@ function setup(options: SetupOptions = {}) {
       findBySquadAndUser: jest.fn(async (squadId: string, userId: string) =>
         (options.squadMemberships ?? [squadMembership(SQUAD_ID, OWNER_USER_ID)]).find((row) => row.squadId === squadId && row.userId === userId) ?? null),
     },
-    sportEvents: deps.sportEvents,
+    // The event's status and start, as the room's event read has it now (tests move its start there).
+    sportEvents: {
+      findPickTiming: jest.fn(async (id: string) => {
+        const found = (await currentEvents()).find((event) => event.id === id);
+        return found ? { id: found.id, status: found.status, startDate: found.startDate } : null;
+      }),
+    },
     // Which event a row is in, as the room's field row read has it (a test that moves a row moves it here too).
     field: { findSportEventIdOf: jest.fn(async (id: string) => (await deps.field.findById(id))?.sportEventId ?? null) },
     tiers: { getPickSheet: jest.fn().mockImplementation(async (_sportEventId: string, choice?: TierSetChoice) => pickSheetOf(options, choice)) },
@@ -524,6 +530,45 @@ describe('#324 SelectionService.getSelectionState', () => {
     expect(unknown.selectedEntryId).toBe(ENTRY_ID);
     // No entry of the contest is one the viewer may see, so the API says so (#3133).
     expect(unknown.askedEntryHidden).toBe(true);
+  });
+
+  it('reads only the viewer\'s own entry\'s picks while picks are hidden, and every other entry\'s pick count without its picks', async () => {
+    const entries = [entry(ENTRY_ID, SQUAD_ID), entry(OTHER_ENTRY_ID, 'squad-2', 'Challenger')];
+    const { service, deps } = setup({
+      entries,
+      squadMemberships: [squadMembership(SQUAD_ID, OWNER_USER_ID), squadMembership('squad-2', 'user-challenger')],
+      picks: [
+        pick('pick-a', 'p-a', 'sep-a'),
+        pick('pick-b', 'p-b', 'sep-b', { entryId: OTHER_ENTRY_ID }),
+        pick('pick-c', 'p-c', 'sep-c', { entryId: OTHER_ENTRY_ID }),
+      ],
+    });
+
+    const view = await service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
+
+    expect(deps.picks.findByEntriesWithParticipant).toHaveBeenCalledTimes(1);
+    expect(deps.picks.findByEntriesWithParticipant).toHaveBeenCalledWith([ENTRY_ID], { sportEventId: EVENT_ID });
+    expect(deps.picks.countByEntriesInEvent).toHaveBeenCalledWith([ENTRY_ID, OTHER_ENTRY_ID], EVENT_ID);
+    expect(view.entries.map((row) => [row.id, row.pickCount])).toEqual([[ENTRY_ID, 1], [OTHER_ENTRY_ID, 2]]);
+    expect(view.picks.map((row) => row.sportEventParticipantId)).toEqual(['sep-a']);
+  });
+
+  it('reads every entry\'s picks once picks are revealed, counting them from that one read', async () => {
+    const entries = [entry(ENTRY_ID, SQUAD_ID), entry(OTHER_ENTRY_ID, 'squad-2', 'Challenger')];
+    const room = setup({
+      contest: { status: ContestStatus.ACTIVE },
+      entries,
+      squadMemberships: [squadMembership(SQUAD_ID, OWNER_USER_ID), squadMembership('squad-2', 'user-challenger')],
+      picks: [pick('pick-a', 'p-a', 'sep-a'), pick('pick-b', 'p-b', 'sep-b', { entryId: OTHER_ENTRY_ID })],
+    });
+    (room.deps.sportEvents.findByIds as jest.Mock).mockResolvedValue([eventStarting(new Date('2000-01-01T00:00:00.000Z'))]);
+
+    const view = await room.service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
+
+    expect(room.deps.picks.findByEntriesWithParticipant).toHaveBeenCalledWith([ENTRY_ID, OTHER_ENTRY_ID], { sportEventId: EVENT_ID });
+    expect(room.deps.picks.countByEntriesInEvent).not.toHaveBeenCalled();
+    expect(view.entries.map((row) => row.pickCount)).toEqual([1, 1]);
+    expect(view.picks.map((row) => row.sportEventParticipantId).sort()).toEqual(['sep-a', 'sep-b']);
   });
 
   it('marks the room complete once every entry holds a full roster', async () => {
@@ -1829,7 +1874,7 @@ describe('SelectionService Clutch Card rooms (#2030): one player per tier of the
 });
 
 describe('EntryPickChangeService — what one pick reads (#1196, #3973)', () => {
-  it('reads the event\'s pick sheet once per pick, for the set the contest picks from, and never the room\'s whole field, names or every entry (#3973)', async () => {
+  it('reads the event\'s pick sheet once per pick, for the set the contest picks from, and never the room\'s whole field, names, every entry or the whole event (#3973)', async () => {
     const { pickChanges, deps, pickChangeDeps } = setup();
 
     await pickChanges.selectPick(pickChange({ sportEventParticipantId: 'sep-a' }));
@@ -1840,7 +1885,9 @@ describe('EntryPickChangeService — what one pick reads (#1196, #3973)', () => 
     expect(deps.field.findBySportEvent).not.toHaveBeenCalled();
     expect(deps.participants.findByIds).not.toHaveBeenCalled();
     expect(deps.entries.findByContest).not.toHaveBeenCalled();
-    expect(deps.sportEvents.findByIds).toHaveBeenCalledWith([EVENT_ID]);
+    // The event's status and start alone, never the whole event read.
+    expect(pickChangeDeps.sportEvents.findPickTiming).toHaveBeenCalledWith(EVENT_ID);
+    expect(deps.sportEvents.findByIds).not.toHaveBeenCalled();
   });
 
   it('asks for only the event\'s picks on every pick read, so other events\' picks are filtered in the query', async () => {

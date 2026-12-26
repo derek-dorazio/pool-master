@@ -303,7 +303,7 @@ function buildWorld(options: WorldOptions = {}) {
     entries: { findById: async (id: string) => entries.find((row) => row.id === id) ?? null },
     squadMemberships: { findBySquadAndUser: async (squadId: string, userId: string) =>
       squadMemberships.find((m) => m.squadId === squadId && m.userId === userId) ?? null },
-    sportEvents: deps.sportEvents,
+    sportEvents: { findPickTiming: async (id: string) => (id === EVENT_ID ? { id, status: sportEvent.status, startDate: sportEvent.startDate } : null) },
     field: { findSportEventIdOf: async (id: string) => fieldRowById.get(id)?.sportEventId ?? null },
     tiers: { getPickSheet: async () => ({
       rows: field.map((row) => {

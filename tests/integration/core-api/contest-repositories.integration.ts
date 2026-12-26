@@ -2101,6 +2101,15 @@ describe('ContestEntryPickRepository — read-only', () => {
     expect(all.map((pick) => pick.id)).toEqual([first.id, second.id]);
   });
 
+  it('countByEntriesInEvent counts each entry\'s picks in the named event only, leaving an entry with none there out (#3973)', async () => {
+    const { event, later, entry } = await seasonPicks();
+    const other = await getPrisma().contestEntry.create({ data: { contestId: entry.contestId, squadId: entry.squadId, entryNumber: 2, name: 'Other' } });
+
+    await expect(repos().picks.countByEntriesInEvent([entry.id, other.id], event.id)).resolves.toEqual(new Map([[entry.id, 1]]));
+    await expect(repos().picks.countByEntriesInEvent([entry.id], later.event.id)).resolves.toEqual(new Map([[entry.id, 1]]));
+    await expect(repos().picks.countByEntriesInEvent([], event.id)).resolves.toEqual(new Map());
+  });
+
   it('has no write method, so ContestEntryPickService stays the only way a pick is inserted or deleted (plans/117 §7.1)', () => {
     const port = repos().picks;
     for (const write of ['create', 'createMany', 'upsert', 'update', 'delete']) {

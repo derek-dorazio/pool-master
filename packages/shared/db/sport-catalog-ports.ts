@@ -452,8 +452,25 @@ export interface CoveredProviderEvent {
   status: SportEventStatus;
 }
 
+/** One event's status and start, as a pick change's window check reads them (#3973). */
+export interface SportEventPickTiming {
+  id: string;
+  status: SportEventStatus;
+  startDate: Date | null;
+}
+
 export interface SportEventRepository {
+  /**
+   * One event, whole: its season and sport league, slots, provider mappings and sync counts.
+   * Don't use for: whether a pick change on it is still open. Use findPickTiming.
+   */
   findById(id: string): Promise<SportEvent | null>;
+  /**
+   * One event's status and start, for the window check of a pick change (#3973): whether picks on
+   * the event are still open. Null for an unknown event. One row, no relations.
+   * Don't use for: anything shown of the event, or its slots, league or providers. Use findById.
+   */
+  findPickTiming(id: string): Promise<SportEventPickTiming | null>;
   /**
    * The event a provider's live scores are written to (#2182), by our id, with what decides whether
    * it takes them now and which scoring family writes them: its status and end, its provider's

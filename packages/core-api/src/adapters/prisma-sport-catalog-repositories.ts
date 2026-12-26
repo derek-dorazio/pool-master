@@ -29,6 +29,7 @@ import type {
   SportEventParticipantPatch,
   FieldRowLink,
   PickSheetFieldRow,
+  SportEventPickTiming,
   PickSheetRowsQuery,
   FedFieldRow,
   FedFieldWrite,
@@ -482,6 +483,11 @@ export class PrismaSportEventRepository implements SportEventRepository {
       const row = await this.prisma.sportEvent.findUnique({ relationLoadStrategy: 'join', where: { id }, include: SPORT_EVENT_INCLUDE });
       return row ? toSportEvent(row) : null;
     });
+  }
+
+  async findPickTiming(id: string): Promise<SportEventPickTiming | null> {
+    const row = await this.prisma.sportEvent.findUnique({ where: { id }, select: { id: true, status: true, startDate: true } });
+    return row ? { id: row.id, status: row.status, startDate: row.startDate } : null;
   }
 
   async findByIds(ids: readonly string[]): Promise<SportEvent[]> {

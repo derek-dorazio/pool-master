@@ -123,13 +123,26 @@ export interface ContestEntryPickRepository {
    * Cases:
    * - every-event: the entries' picks in every event
    * - one-event: only the picks in the named event
+   * Don't use for: other teams' pick counts in a room whose picks are hidden. Use countByEntriesInEvent.
    */
   findByEntriesWithParticipant(
     entryIds: readonly string[],
     options?: { sportEventId?: string },
   ): Promise<ContestEntryPickWithParticipant[]>;
-  /** Picks per entry; an entry with none is absent from the map. */
+  /**
+   * Picks per entry across every event; an entry with none is absent from the map.
+   * Don't use for: one event's pick counts (a room's). Use countByEntriesInEvent.
+   */
   countByEntries(entryIds: readonly string[]): Promise<Map<string, number>>;
+  /**
+   * How many picks each entry holds in one event (#3973), Season-team picks counted where the
+   * team has a row in the event's field, as findByEntriesWithParticipant lists them there: a room
+   * whose picks are hidden shows every team's count but only the viewer's picks. An entry with
+   * none is absent from the map. A fixed number of statements however many entries.
+   * Don't use for: the picks themselves (findByEntriesWithParticipant), or counts across every
+   * event (countByEntries).
+   */
+  countByEntriesInEvent(entryIds: readonly string[], sportEventId: string): Promise<Map<string, number>>;
 }
 
 /** One of an entry's picks in an event, as a pick change reads it under the entry's lock (#1259). */

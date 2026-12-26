@@ -559,6 +559,27 @@ export class SelectionService {
     await this.deps.entryReceipts?.sendEntrySubmittedEmails(receiptInput(context, entryIds, picks));
   }
 
+  /**
+   * The picks a room shows, and every entry's pick count, in the room's event (#3973). Once the
+   * event's picks are revealed, every entry's picks, counted from them; until then only the
+   * viewer's entries' picks, and the counts by one grouped read, so the room never loads the
+   * other teams' picks it hides.
+   */
+  private async readRoomPicks(
+    context: Pick<SelectionContext, 'sportEvent' | 'entries' | 'picksRevealed'>,
+    actorEntryIds: ReadonlySet<string>,
+  ): Promise<{ picks: readonly ContestEntryPickWithParticipant[]; pickCounts: ReadonlyMap<string, number> }> {
+    if (context.picksRevealed) {
+      const picks = await this.findEventPicks(context, context.entries.map((entry) => entry.id));
+      return { picks, pickCounts: countPicks(picks) };
+    }
+    const [picks, pickCounts] = await Promise.all([
+      actorEntryIds.size === 0 ? Promise.resolve([]) : this.findEventPicks(context, [...actorEntryIds]),
+      this.deps.picks.countByEntriesInEvent(context.entries.map((entry) => entry.id), context.sportEvent.id),
+    ]);
+    return { picks, pickCounts };
+  }
+
   /** The entries' picks in the context's event (#713): a lineup is one event's picks. */
   private findEventPicks(
     context: Pick<SelectionContext, 'sportEvent'>,
@@ -786,9 +807,6 @@ export class SelectionService {
   }): Promise<SelectionView> {
     const { context, engine, actorUserId } = input;
     const { contest, configuration, tiers, entries: contestEntries } = context;
-    const entryIds = contestEntries.map((entry) => entry.id);
-
-    const picks = await (input.picks ?? this.findEventPicks(context, entryIds));
 
     const rosterSize = engine.rosterSize({ configuration, tiers });
     const entryUserIdMap = buildEntryUserIdMap(contestEntries, context.squadMemberships);
@@ -811,10 +829,13 @@ export class SelectionService {
     const actorEntryIds = new Set(
       contestEntries.filter((entry) => actorSquadIds.has(entry.squadId)).map((entry) => entry.id),
     );
+    const { picks, pickCounts } = input.picks === undefined
+      ? await this.readRoomPicks(context, actorEntryIds)
+      : { picks: input.picks, pickCounts: countPicks(input.picks) };
     const visiblePicks = picksRevealed ? picks : picks.filter((pick) => actorEntryIds.has(pick.entryId));
 
     const picksByEntry = new Map<string, ContestEntryPickWithParticipant[]>();
-    for (const pick of picks) {
+    for (const pick of visiblePicks) {
       const existing = picksByEntry.get(pick.entryId) ?? [];
       existing.push(pick);
       picksByEntry.set(pick.entryId, existing);
@@ -824,7 +845,7 @@ export class SelectionService {
       id: entry.id,
       userId: entryUserIdMap.get(entry.id) ?? '',
       name: entry.name,
-      pickCount: picksByEntry.get(entry.id)?.length ?? 0,
+      pickCount: pickCounts.get(entry.id) ?? 0,
       status: contestEntrySlotStatus(entry, context.entrySlotId),
     }));
 
@@ -893,6 +914,13 @@ export class SelectionService {
     };
   }
 
+}
+
+/** Each entry's number of picks among `picks`, for a room that read every entry's picks. */
+function countPicks(picks: readonly ContestEntryPickWithParticipant[]): ReadonlyMap<string, number> {
+  const counts = new Map<string, number>();
+  for (const pick of picks) counts.set(pick.entryId, (counts.get(pick.entryId) ?? 0) + 1);
+  return counts;
 }
 
 /**

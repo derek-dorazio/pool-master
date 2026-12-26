@@ -6,7 +6,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ParticipantType, Sport, SportEventParticipantStatus, SportEventStatus, TierSetKind } from '@poolmaster/shared/domain';
-import { PrismaSportEventParticipantRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaSportEventParticipantRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { freshEventEdition, createEventOnRoundSlots } from '../../support/event-edition';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { expectDefined } from '../../support/expect-defined';
@@ -117,5 +117,15 @@ describe('PrismaSportEventParticipantRepository.findSportEventIdOf', () => {
     await expect(repo.findSportEventIdOf(expectDefined(world.teamRows[1]).id)).resolves.toBe(world.event.id);
     await expect(repo.findSportEventIdOf(expectDefined(world.playerRows[0]).id)).resolves.toBe(world.event.id);
     await expect(repo.findSportEventIdOf(randomUUID())).resolves.toBeNull();
+  });
+});
+
+describe('PrismaSportEventRepository.findPickTiming', () => {
+  it('answers one event\'s status and start alone, and null for an unknown event', async () => {
+    const world = await eventWithSets(2);
+    const repo = new PrismaSportEventRepository(getAppPrisma());
+
+    await expect(repo.findPickTiming(world.event.id)).resolves.toEqual({ id: world.event.id, status: SportEventStatus.SCHEDULED, startDate: world.event.startDate });
+    await expect(repo.findPickTiming(randomUUID())).resolves.toBeNull();
   });
 });

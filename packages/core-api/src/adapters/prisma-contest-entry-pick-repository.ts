@@ -178,6 +178,18 @@ export class PrismaContestEntryPickRepository implements ContestEntryPickReposit
     return counts;
   }
 
+  async countByEntriesInEvent(entryIds: readonly string[], sportEventId: string): Promise<Map<string, number>> {
+    if (entryIds.length === 0) return new Map();
+    const ofEntries = { entryId: { in: [...entryIds] } };
+    const [picks, seasonTeamPicks] = await Promise.all([
+      this.prisma.contestEntryPick.groupBy({ by: ['entryId'], where: { ...ofEntries, sportEventParticipant: { sportEventId } }, _count: { id: true } }),
+      this.prisma.contestEntrySeasonTeamPick.groupBy({ by: ['entryId'], where: { ...ofEntries, seasonTeam: { team: { sportEventParticipants: { some: { sportEventId } } } } }, _count: { id: true } }),
+    ]);
+    const counts = new Map<string, number>();
+    for (const row of [...picks, ...seasonTeamPicks]) counts.set(row.entryId, (counts.get(row.entryId) ?? 0) + row._count.id);
+    return counts;
+  }
+
   /** The entries' picks in the events `inEvents` names, of both kinds, in the one pick order (`comparePicks`). */
   private async picksIn(entryIds: readonly string[], inEvents: Prisma.SportEventParticipantWhereInput): Promise<PickRow[]> {
     const [picks, seasonTeamPicks] = await Promise.all([

@@ -832,6 +832,15 @@ export class InMemoryContestWorld {
         }
         return counts;
       },
+      countByEntriesInEvent: async (entryIds, sportEventId) => {
+        const counts = new Map<string, number>();
+        for (const pick of this.picks.values()) {
+          if (entryIds.includes(pick.entryId) && pick.sportEventId === sportEventId) {
+            counts.set(pick.entryId, (counts.get(pick.entryId) ?? 0) + 1);
+          }
+        }
+        return counts;
+      },
     };
   }
 
