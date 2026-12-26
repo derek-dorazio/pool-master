@@ -15,8 +15,6 @@ import {
   LeagueMembershipStatus,
   LeagueRole,
   ContestType,
-  MatchStatus,
-  SlotPollStatus,
   Sport,
   SportEventStatus,
   type SportEvent,
@@ -148,12 +146,9 @@ describe('ContestNotices', () => {
       sportEvents: world.sportEventRepo(),
       finalStandings: { configurations: world.configurationRepo(), standings: world.standingRepo(), entries: world.entryRepo() },
       matches: { findBySportEvent: async () => [] },
-      slots: { findSlot: async (sportEventId, seasonSlotId) => {
-        const tiebreakerGameId = tiebreakerGames.get(seasonSlotId);
-        return tiebreakerGameId === undefined ? null : {
-        sportEventId, sportEventSlotId: `event-${seasonSlotId}`, seasonSlotId, sportLeagueId: 'sport-league-1', pollStatus: SlotPollStatus.NOT_POLLED, tiebreakerGameId, chosen: null, locksAt: null,
-        games: [{ id: tiebreakerGameId, scheduledDate: gameStarts.get(tiebreakerGameId) ?? null, roundNumber: 1, status: MatchStatus.SCHEDULED, moved: false, sportEventRoundMatchId: 'match-1', gameNumber: 1, ranked: false }],
-        };
+      slots: { findTiebreakerGame: async (_sportEventId, seasonSlotId) => {
+        const gameId = tiebreakerGames.get(seasonSlotId);
+        return gameId === undefined ? null : { gameId, scheduledDate: gameStarts.get(gameId) ?? null };
       } },
       messages: outbox,
       readEmailConfig: () => ({ rescheduleNoticeGapHours: 24 }),

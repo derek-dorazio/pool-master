@@ -131,7 +131,10 @@ export interface FieldRoundGame {
   roundNumber: number;
   gameId: string;
   status: MatchStatus;
-  /** The Season slot the round is played in: what a change to the Game's status settles. */
+}
+
+/** A round's FIELD Game with the Season slot the round is played in: what a change to the Game's status settles. */
+export interface FieldRoundGameInSlot extends FieldRoundGame {
   seasonSlotId: string;
 }
 
@@ -178,17 +181,22 @@ export interface FieldGameRepository {
    */
   findFieldRounds(sportEventIds: readonly string[]): Promise<FieldRound[]>;
   /**
-   * Each of the events' rounds that has a FIELD Game, by event then round number (#3700): its Game 1,
-   * the Game's status and the round's slot. A round never played has none until a result or a
-   * call-off creates it. One statement however many events. For a feed's write, which decides every
-   * round's status, and for the overrides of several events' rounds.
-   * Don't use for: one round's Game (`findRoundGame`, or `findRoundGameById` from its Game's id).
+   * The rounds whose FIELD Game 1 these are, by round number, in one statement however many (#3700):
+   * what a feed's write decides each standing override of a round's status against. A Game that is no
+   * round's FIELD Game (a bracket's) is left out; none for no ids.
+   * Don't use for: what a status settles (`findRoundGamesInSlots`), or one round (`findRoundGame`).
    */
-  findRoundGames(sportEventIds: readonly string[]): Promise<FieldRoundGame[]>;
+  findRoundGamesByIds(gameIds: readonly string[]): Promise<FieldRoundGame[]>;
+  /**
+   * `findRoundGamesByIds` with the Season slot each round is played in, of any events, in one
+   * statement however many: what overrides of Games' statuses show and settle.
+   * Don't use for: a caller that does not read the slot (`findRoundGamesByIds`).
+   */
+  findRoundGamesInSlots(gameIds: readonly string[]): Promise<FieldRoundGameInSlot[]>;
   /**
    * One round's FIELD Game, by the round's number (#3700): what a call-off of the round reads. Null
-   * for a round never played, which has none yet.
-   * Don't use for: several rounds (`findRoundGames`), or a Game known by its id (`findRoundGameById`).
+   * for a round never played, which has none yet, and for a round of head-to-head matches.
+   * Don't use for: a Game known by its id (`findRoundGameById`).
    */
   findRoundGame(sportEventId: string, roundNumber: number): Promise<FieldRoundGame | null>;
   /**

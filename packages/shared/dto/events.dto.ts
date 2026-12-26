@@ -424,8 +424,8 @@ export const SportEventParticipantListResponseSchema = z.object({
 }).describe('An event\'s field.');
 export type SportEventParticipantListResponse = z.infer<typeof SportEventParticipantListResponseSchema>;
 
-/** The largest value the 32-bit integer columns behind ranking and seed number can hold (#437). */
-const MAX_INT32 = 2147483647;
+/** The largest value a 32-bit integer column (a ranking, a seed, a round number) can hold (#437). */
+export const MAX_INT32 = 2147483647;
 
 /** The field-row values a root admin's grid save patches. */
 const SportEventParticipantPatchShape = {

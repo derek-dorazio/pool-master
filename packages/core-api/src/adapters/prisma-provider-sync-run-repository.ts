@@ -9,6 +9,7 @@ import type {
   ProviderSyncRunCreate,
   ProviderSyncRunRepository,
   ProviderSyncRunMoveWrite,
+  ProviderSyncRunOfJob,
 } from '@poolmaster/shared/db';
 import { ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, SYNC_RUN_FAIL, type BackgroundJobRequest, type ProviderCode, type ProviderSyncKind, type ProviderSyncRun, type ProviderSyncRunCounts, type ProviderSyncRunOutcome, type ProviderSyncRunWithDetails } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
@@ -83,24 +84,24 @@ export class PrismaProviderSyncRunRepository implements ProviderSyncRunRepositor
     return rows.map(toProviderSyncRun);
   }
 
-  async findSubmittedOfJob(backgroundJobId: string, kind: ProviderSyncKind): Promise<ProviderSyncRun | null> {
+  async findSubmittedOfJob(backgroundJobId: string, kind: ProviderSyncKind): Promise<ProviderSyncRunOfJob | null> {
     const row = await this.prisma.providerSyncRun.findFirst({
       where: { backgroundJobId, kind, status: ProviderSyncRunStatus.SUBMITTED },
       omit: { detailsJson: true },
-      include: RUN_RELATIONS,
+      include: RUN_OF_JOB_RELATIONS,
       orderBy: { createdAt: 'asc' },
     });
-    return row === null ? null : toProviderSyncRun(row);
+    return row === null ? null : toProviderSyncRunOfJob(row);
   }
 
-  async findInProgressOfJob(backgroundJobId: string): Promise<ProviderSyncRun[]> {
+  async findInProgressOfJob(backgroundJobId: string): Promise<ProviderSyncRunOfJob[]> {
     const rows = await this.prisma.providerSyncRun.findMany({
       where: { backgroundJobId, status: ProviderSyncRunStatus.IN_PROGRESS },
       omit: { detailsJson: true },
-      include: RUN_RELATIONS,
+      include: RUN_OF_JOB_RELATIONS,
       orderBy: { createdAt: 'asc' },
     });
-    return rows.map(toProviderSyncRun);
+    return rows.map(toProviderSyncRunOfJob);
   }
 
   /** The one move of a run's status besides the sweep's (#3160): guarded by the statuses the move starts from. */
@@ -191,26 +192,40 @@ export class PrismaProviderSyncRunRepository implements ProviderSyncRunRepositor
 }
 
 /** What a run reads with its row (#2040): its Provider's name, and its event's id at the provider. */
-const RUN_RELATIONS = {
+const RUN_OF_JOB_RELATIONS = {
   provider: { select: { name: true, code: true } },
-  sportEvent: { select: { providerMappings: { select: { providerId: true, externalId: true } } } },
   sportLeague: { select: SPORT_LEAGUE_SPORT_SELECT },
 } as const;
 
-type RunRow = Omit<ProviderSyncRunRow, 'detailsJson'> & {
+/** The same with the event's ids at its providers, one of which a run list shows. */
+const RUN_RELATIONS = {
+  ...RUN_OF_JOB_RELATIONS,
+  sportEvent: { select: { providerMappings: { select: { providerId: true, externalId: true } } } },
+} as const;
+
+type RunOfJobRow = Omit<ProviderSyncRunRow, 'detailsJson'> & {
   provider: { name: string; code: ProviderCode };
-  sportEvent: { providerMappings: Array<{ providerId: string; externalId: string }> } | null;
   sportLeague: SportLeagueSportRow | null;
 };
 
+type RunRow = RunOfJobRow & {
+  sportEvent: { providerMappings: Array<{ providerId: string; externalId: string }> } | null;
+};
+
 function toProviderSyncRun(row: RunRow): ProviderSyncRun {
+  return {
+    ...toProviderSyncRunOfJob(row),
+    eventId: row.sportEvent?.providerMappings.find((mapping) => mapping.providerId === row.providerId)?.externalId ?? null,
+  };
+}
+
+function toProviderSyncRunOfJob(row: RunOfJobRow): ProviderSyncRunOfJob {
   return {
     id: row.id,
     providerId: row.providerId,
     providerCode: row.provider.code,
     providerName: row.provider.name,
     sport: row.sportLeague?.sport.sport ?? null,
-    eventId: row.sportEvent?.providerMappings.find((mapping) => mapping.providerId === row.providerId)?.externalId ?? null,
     kind: row.kind,
     trigger: row.trigger,
     sportLeagueId: row.sportLeagueId,

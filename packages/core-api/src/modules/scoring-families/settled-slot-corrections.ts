@@ -15,7 +15,7 @@
  * Re-settle is due half an hour after the raise, by when the write has landed.
  */
 import type { FastifyBaseLogger } from 'fastify';
-import type { ContestRepository, SlotStatusRepository, SlotStatusState } from '@poolmaster/shared/db';
+import type { ContestRepository, SlotStatusRepository, EventSlotState } from '@poolmaster/shared/db';
 import { ContestStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 
@@ -53,7 +53,7 @@ export interface SettledSlotsAsked {
   readonly seasonSlotIds: readonly string[];
   readonly gameIds: readonly string[];
   /** Of the slots asked, the ones the change leaves settled contests behind in (`settledSlotsOf`). */
-  readonly settled: readonly SlotStatusState[];
+  readonly settled: readonly EventSlotState[];
 }
 
 /**
@@ -63,7 +63,7 @@ export interface SettledSlotsAsked {
  * Its reads are the repositories', so it answers for readers built before the findings service:
  * the Findings page's offered actions (#3349).
  */
-export async function settledSlotsOf(deps: Pick<SettledSlotCorrectionsDeps, 'slots' | 'contests'>, changes: readonly ResultChange[]): Promise<SlotStatusState[][]> {
+export async function settledSlotsOf(deps: Pick<SettledSlotCorrectionsDeps, 'slots' | 'contests'>, changes: readonly ResultChange[]): Promise<EventSlotState[][]> {
   const gameIds = [...new Set(changes.flatMap((change) => change.changedGames.map((game) => game.id)))];
   if (gameIds.length === 0 && changes.every((change) => change.seasonSlotIds.length === 0)) return changes.map(() => []);
   const squaresSettled = gameIds.length === 0 ? [] : await deps.contests.findSquaresOnGames(gameIds, [ContestStatus.COMPLETED]);
@@ -90,7 +90,7 @@ export class SettledSlotCorrections {
    * played on, whatever the slot's status. The one rule `raiseIfSettled` raises by, and what a
    * root admin is told before a change by hand (#3281). Reads nothing when nothing is named.
    */
-  async settledOf(sportEventId: string, seasonSlotIds: Iterable<string>, changedGames: readonly ChangedGame[], asked?: SettledSlotsAsked): Promise<SlotStatusState[]> {
+  async settledOf(sportEventId: string, seasonSlotIds: Iterable<string>, changedGames: readonly ChangedGame[], asked?: SettledSlotsAsked): Promise<EventSlotState[]> {
     const slotIds = [...seasonSlotIds];
     // Asked already under the event's lock, by the entry that calls this write (#3731): no second read.
     if (asked !== undefined && asked.sportEventId === sportEventId
@@ -108,7 +108,7 @@ export class SettledSlotCorrections {
    */
   async raiseEachIfSettled(changes: readonly ResultChange[]): Promise<void> {
     const byChange = await settledSlotsOf(this.deps, changes);
-    const settled = new Map<string, { sportEventId: string; slot: SlotStatusState }>();
+    const settled = new Map<string, { sportEventId: string; slot: EventSlotState }>();
     changes.forEach((change, index) => {
       for (const slot of byChange[index] ?? []) settled.set(`${change.sportEventId}:${slot.seasonSlotId}`, { sportEventId: change.sportEventId, slot });
     });
@@ -128,7 +128,7 @@ export class SettledSlotCorrections {
   }
 
   /** RESULT_CHANGED_AFTER_SETTLEMENT for each settled slot of an event's changed results, for a root admin. */
-  private async raise(settled: readonly { sportEventId: string; slot: SlotStatusState }[]): Promise<void> {
+  private async raise(settled: readonly { sportEventId: string; slot: EventSlotState }[]): Promise<void> {
     if (settled.length === 0) return;
     this.deps.logger?.warn(
       { action: 'results.changedAfterSettlement', sportEventId: settled[0]?.sportEventId, seasonSlotIds: settled.map(({ slot }) => slot.seasonSlotId) },

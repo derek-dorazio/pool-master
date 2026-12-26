@@ -748,11 +748,17 @@ export interface SportEventRoundRepository {
    */
   findBySportEvent(sportEventId: string): Promise<SportEventRound[]>;
   /**
-   * The event's round of this number: what an entry, a call-off or an email about one round reads.
-   * Null when the event has no such round.
-   * Don't use for: the event's rounds together (`findBySportEvent`).
+   * The event's round of this number with its slot and schedule: what a score entered for the round
+   * is checked on. Null when the event has no such round.
+   * Don't use for: whether the event has the round, or its id (`findIdByNumber`), or the event's
+   * rounds together (`findBySportEvent`).
    */
   findByNumber(sportEventId: string, roundNumber: number): Promise<SportEventRound | null>;
+  /**
+   * The id of the event's round of this number, null when the event has none: what a call-off checks
+   * the round it names by, and what an email about a round is keyed on.
+   */
+  findIdByNumber(sportEventId: string, roundNumber: number): Promise<string | null>;
   /** Every round of the events, in one read however many events (#3745): by event, then round number. */
   findBySportEvents(sportEventIds: readonly string[]): Promise<SportEventRound[]>;
   /** Creates the given rounds, of one event or several, in one insert (#1253). */
@@ -880,6 +886,12 @@ export interface SportEventParticipantRepository {
    * Don't use for: a row of any kind by its id alone (`findById`), or the whole field (`findBySportEvent`).
    */
   findOnField(sportEventId: string, sportEventParticipantId: string): Promise<SportEventParticipant | null>;
+  /**
+   * The status of the row of this id on the event's field, with no seat read: what a root admin's
+   * move of its status starts from. Null where `findOnField` is.
+   * Don't use for: a change that reads the row's seed (`findOnField`).
+   */
+  findFieldRowStatus(sportEventId: string, sportEventParticipantId: string): Promise<SportEventParticipantStatus | null>;
   /** The rows with these ids, in no set order; an id with no row is left out (#1201). */
   findByIds(ids: readonly string[]): Promise<SportEventParticipant[]>;
   /**
@@ -1136,12 +1148,19 @@ export interface SportEventSlotParticipantValuationRepository {
   findTierKeysAndPrices(valuationIds: readonly string[]): Promise<ValuationTierKeyAndPrice[]>;
   /**
    * What the slot's set of `setKind` holds of these field rows, each by its row, in one read: the
-   * values a root admin's save of those rows is compared with, and the valuations its overrides are
-   * keyed by. A row with no valuation is left out; none for no rows.
-   * Don't use for: the whole set (`findBySlot`), or valuations known by their own ids
-   * (`findTierKeysAndPrices`).
+   * values a root admin's save of those rows is compared with. A row with no valuation is left out;
+   * none for no rows.
+   * Don't use for: the whole set (`findBySlot`), valuations known by their own ids
+   * (`findTierKeysAndPrices`), or the ids alone (`findIdsOfRows`).
    */
   findOfRows(sportEventSlotId: string, setKind: TierSetKind, sportEventParticipantIds: readonly string[]): Promise<RowValuation[]>;
+  /**
+   * The ids of these field rows' valuations in the slot's set of `setKind`, by field row, in one
+   * read: what the overrides a save opens are keyed by, once the save has written each row's
+   * valuation. A row with no valuation is left out; none for no rows.
+   * Don't use for: what the valuations hold (`findOfRows`).
+   */
+  findIdsOfRows(sportEventSlotId: string, setKind: TierSetKind, sportEventParticipantIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
   /**
    * A root admin's hand placements of field rows in the slot's tiers, all or none (#3287): each
    * row's tier and place, its source left as the calculation wrote it. Prices are untouched.

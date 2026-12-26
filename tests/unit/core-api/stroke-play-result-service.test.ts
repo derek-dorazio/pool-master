@@ -627,7 +627,7 @@ describe('StrokePlayResultService — provider sync', () => {
       const sync = await syncSetup({ standingOverridesToWrite: (_scope, facts) => Promise.resolve(standing.filter((each) => facts.includes(each.fact))) });
       await sync.store.addRounds(sync.event.id, fourRounds);
       await sync.service.persistRoundUpdatesForSportEvent(sync.event.id, [update('ext-ana', 1, -1), update('ext-ben', 1, 2)], ProviderCode.BALLDONTLIE);
-      const gameOf = async (roundNumber: number) => expectDefined((await sync.fieldGames.findRoundGames([sync.event.id])).find((each) => each.roundNumber === roundNumber));
+      const gameOf = async (roundNumber: number) => expectDefined(await sync.fieldGames.findRoundGame(sync.event.id, roundNumber) ?? undefined);
       /** The admin's correction holding the round's Game CANCELLED, as the call-off's entry records it. */
       const correct = async (roundNumber: number) => {
         const { gameId } = await gameOf(roundNumber);

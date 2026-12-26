@@ -698,7 +698,7 @@ export class SportEventTierService {
     await this.fieldVersions.record([slot.sportEventId]);
     if (source !== null && entered.length > 0) {
       // A row placed for the first time has its valuation only now: the overrides are keyed by it.
-      const valuationIdOf = new Map((await this.deps.valuations.findBySlot(slot.id, TierSetKind.FIELD)).map((valuation) => [valuation.sportEventParticipantId, valuation.id]));
+      const valuationIdOf = await this.deps.valuations.findIdsOfRows(slot.id, TierSetKind.FIELD, entered.map(({ sportEventParticipantId }) => sportEventParticipantId));
       await this.deps.entries.recordMany(lock, entered.map(({ sportEventParticipantId, decision }) => ({
         subject: { fact: AdminOverrideFact.SLOT_VALUATION_TIER, subjectId: requireValuationId(valuationIdOf, sportEventParticipantId) },
         decision,

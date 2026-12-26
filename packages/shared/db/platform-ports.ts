@@ -39,6 +39,9 @@ export interface ProviderSyncRunMoveWrite extends ProviderSyncRunOutcome {
   backgroundJobId?: string;
 }
 
+/** A run as its own job reads it to carry on or to fail it: without the event's id at the provider, which a run list shows. */
+export type ProviderSyncRunOfJob = Omit<ProviderSyncRun, 'eventId'>;
+
 export interface ProviderSyncRunRepository {
   create(input: ProviderSyncRunCreate): Promise<ProviderSyncRun>;
   /**
@@ -67,13 +70,13 @@ export interface ProviderSyncRunRepository {
    * deferred try left for the next. Null when it left none.
    * Don't use for: every run of a job (`findByBackgroundJobIds`).
    */
-  findSubmittedOfJob(backgroundJobId: string, kind: ProviderSyncKind): Promise<ProviderSyncRun | null>;
+  findSubmittedOfJob(backgroundJobId: string, kind: ProviderSyncKind): Promise<ProviderSyncRunOfJob | null>;
   /**
    * The runs an earlier try of the job left IN_PROGRESS, earliest first, without the detailed
    * diagnostics (#1828): what its retry fails before it runs again.
    * Don't use for: every run of a job (`findByBackgroundJobIds`).
    */
-  findInProgressOfJob(backgroundJobId: string): Promise<ProviderSyncRun[]>;
+  findInProgressOfJob(backgroundJobId: string): Promise<ProviderSyncRunOfJob[]>;
   /**
    * The runs these background jobs ran, in one read, without the detailed diagnostics (#1819).
    * Don't use for: a job's runs of one status (`findSubmittedOfJob`, `findInProgressOfJob`).

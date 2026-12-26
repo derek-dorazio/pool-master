@@ -97,6 +97,20 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('SportEventParticipantRepository.findFieldRowStatus', () => {
+      it('answers the status of the event\'s field row of the id, and null for another event\'s row and for an id no row has', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event, rowOf } = await fieldOf(w, league, ['Amy', 'Bob']);
+        const other = await fieldOf(w, league, ['Elsewhere'], 12);
+        await w.field.updateMany({ enterableFacts: ADMIN_FIELD_FACTS, entries: [{ id: rowOf('Amy'), updates: { status: SportEventParticipantStatus.WITHDRAWN } }] });
+
+        expect(await w.field.findFieldRowStatus(event, rowOf('Amy'))).toBe(SportEventParticipantStatus.WITHDRAWN);
+        expect(await w.field.findFieldRowStatus(event, other.rowOf('Elsewhere'))).toBeNull();
+        expect(await w.field.findFieldRowStatus(event, randomUUID())).toBeNull();
+      });
+    });
+
     describe('SportEventParticipantRepository.findBySportEvent', () => {
       it('answers the event\'s field by seed, rows with no seed last by name, not another event\'s', async () => {
         const w = world();
@@ -442,6 +456,23 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('SportEventSlotParticipantValuationRepository.findIdsOfRows', () => {
+      it('answers the id of each named row\'s valuation in the slot by its row, leaving out a row not named, a row with none and another slot\'s, and none for no rows', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event, rowOf } = await fieldOf(w, league, ['Amy', 'Bob', 'Unvalued']);
+        const other = await fieldOf(w, league, ['Elsewhere'], 12);
+        const [slot, otherSlot] = [await setSlotOf(w, event), await setSlotOf(w, other.event)];
+        const tierId = (await tiersIn(w, slot.id, 1)).get('T1') ?? '';
+        await w.valuations.assignTiers(slot, ['Amy', 'Bob'].map((name) => handPlace(rowOf(name), tierId, 1)));
+        const idOf = new Map((await w.valuations.findBySlot(slot.id, TierSetKind.FIELD)).map((row) => [row.sportEventParticipantId, row.id]));
+
+        expect(await w.valuations.findIdsOfRows(slot.id, TierSetKind.FIELD, [rowOf('Amy'), rowOf('Unvalued')])).toEqual(new Map([[rowOf('Amy'), idOf.get(rowOf('Amy'))]]));
+        expect(await w.valuations.findIdsOfRows(otherSlot.id, TierSetKind.FIELD, [rowOf('Amy')])).toEqual(new Map());
+        expect(await w.valuations.findIdsOfRows(slot.id, TierSetKind.FIELD, [])).toEqual(new Map());
+      });
+    });
+
     describe('SportEventSlotParticipantValuationRepository.findTierKeysAndPrices', () => {
       it('answers each named valuation\'s tier by its key and its price, null for none, leaving out a valuation not named (#3287)', async () => {
         const w = world();
@@ -603,5 +634,9 @@ describe('one slot\'s tiers and valuations read by name, however many are named'
 
   it('SportEventSlotParticipantValuationRepository.findOfRows sends the same statements for 2 rows as for 20', async () => {
     await expectSameStatementCount({ seed: eachRowInItsTier, call: ({ w, slot, rowIds }) => w.valuations.findOfRows(slot.id, TierSetKind.FIELD, rowIds), rowsShown: (found) => found.length });
+  });
+
+  it('SportEventSlotParticipantValuationRepository.findIdsOfRows sends the same statements for 2 rows as for 20', async () => {
+    await expectSameStatementCount({ seed: eachRowInItsTier, call: ({ w, slot, rowIds }) => w.valuations.findIdsOfRows(slot.id, TierSetKind.FIELD, rowIds), rowsShown: (found) => found.size });
   });
 });

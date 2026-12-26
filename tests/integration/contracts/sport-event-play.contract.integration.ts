@@ -124,6 +124,19 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('SportEventRoundRepository.findIdByNumber', () => {
+      it('answers the id of the event\'s round of the number, and null for a number only another event has', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const event = await w.event(league, { startsAt: at(7) });
+        const other = await w.event(league, { startsAt: at(14) });
+        await w.roundsOn(event, 2);
+        await w.roundsOn(other, 3);
+        expect(await w.rounds.findIdByNumber(event, 2)).toBe((await w.rounds.findBySportEvent(event)).find((round) => round.roundNumber === 2)?.id);
+        expect(await w.rounds.findIdByNumber(event, 3)).toBeNull();
+      });
+    });
+
     describe('SportEventRoundRepository.createMany', () => {
       it('creates rounds in the event\'s own slot, and refuses a round in a slot the event does not play', async () => {
         const w = world();
@@ -548,16 +561,29 @@ describeRepositoryContract<SportEventsWorld>(
           { roundNumber: 2, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [fieldSide(rowOf('Amy'), 36, 1)] },
         ] });
         await w.fieldGames.applyResults(other.event, { standingsBefore: await w.fieldGames.findStandings(other.event), writtenAt: new Date(), standings: [], games: [{ roundNumber: 3, status: MatchStatus.COMPLETED, completedAt: at(9.5), sides: [fieldSide(other.rowOf('Cat'), 70, 1)] }] });
-        const [slot] = (await w.events.findSlots([event])).get(event) ?? [];
         const second = await w.fieldGames.findRoundGame(event, 2);
         const elsewhere = await w.fieldGames.findRoundGame(other.event, 3);
         if (second === null || elsewhere === null) throw new Error('a round\'s Game was not written');
 
-        expect(second).toEqual({ sportEventId: event, roundNumber: 2, gameId: second.gameId, status: MatchStatus.IN_PROGRESS, seasonSlotId: slot.id });
+        expect(second).toEqual({ sportEventId: event, roundNumber: 2, gameId: second.gameId, status: MatchStatus.IN_PROGRESS });
         expect(await w.fieldGames.findRoundGameById(event, second.gameId)).toEqual(second);
         expect(await w.fieldGames.findRoundGame(event, 3)).toBeNull();
         expect(await w.fieldGames.findRoundGameById(event, elsewhere.gameId)).toBeNull();
         expect(await w.fieldGames.findRoundGameById(event, randomUUID())).toBeNull();
+      });
+
+      it('answers null for a round that holds only head-to-head matches, by its number and by its match\'s Game id', async () => {
+        const w = world();
+        const league = await w.sportLeague({ sport: Sport.FOOTBALL });
+        const { event, rowOf } = await h2hEvent(w, league, ['A', 'B', 'C', 'D']);
+        await fourTeamBracket(w, event, rowOf);
+        const gameIds = (await w.matches.findBySportEvent(event)).filter((match) => match.roundNumber === 1).flatMap((match) => match.games.map((game) => game.id));
+
+        expect(gameIds).toHaveLength(2);
+        expect(await w.fieldGames.findRoundGame(event, 1)).toBeNull();
+        expect(await w.fieldGames.findRoundGameById(event, gameIds[0] ?? '')).toBeNull();
+        expect(await w.fieldGames.findRoundGamesByIds(gameIds)).toEqual([]);
+        expect(await w.fieldGames.findRoundGamesInSlots(gameIds)).toEqual([]);
       });
     });
 
@@ -610,25 +636,30 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('FieldGameRepository.findRoundGames', () => {
-      it('answers each round that has a FIELD Game, by event then round number, with its Game and status: a round never played has none until a result or a call-off creates it, and an event not asked for is left out (#3700)', async () => {
+    describe('FieldGameRepository.findRoundGamesByIds and FieldGameRepository.findRoundGamesInSlots', () => {
+      it('answers the rounds the asked FIELD Games are of, of several events, by round number, the second with the slot each is played in: not a Game no one asked for, an id no Game has, or any for no ids', async () => {
         const w = world();
         const league = await w.sportLeague();
         const { event, rowOf } = await fieldEvent(w, league, ['Amy'], 3);
-        const other = await fieldEvent(w, league, ['Cat'], 1);
-        expect(await w.fieldGames.findRoundGames([event])).toEqual([]);
+        const other = await fieldEvent(w, league, ['Cat'], 3);
+        await w.fieldGames.applyResults(event, { standingsBefore: await w.fieldGames.findStandings(event), writtenAt: new Date(), standings: [], games: [
+          { roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(rowOf('Amy'), 70, 1)] },
+          { roundNumber: 3, status: MatchStatus.CANCELLED, completedAt: null, sides: [] },
+        ] });
+        await w.fieldGames.applyResults(other.event, { standingsBefore: await w.fieldGames.findStandings(other.event), writtenAt: new Date(), standings: [], games: [{ roundNumber: 2, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [fieldSide(other.rowOf('Cat'), 35, 1)] }] });
+        const gameOf = async (sportEventId: string, roundNumber: number) => (await w.fieldGames.findRoundGame(sportEventId, roundNumber))?.gameId ?? '';
+        const slotOf = async (sportEventId: string, roundNumber: number) => (await w.rounds.findByNumber(sportEventId, roundNumber))?.slot.seasonSlotId;
+        const third = { sportEventId: event, roundNumber: 3, gameId: await gameOf(event, 3), status: MatchStatus.CANCELLED };
+        const elsewhere = { sportEventId: other.event, roundNumber: 2, gameId: await gameOf(other.event, 2), status: MatchStatus.IN_PROGRESS };
+        const asked = [third.gameId, elsewhere.gameId, randomUUID()];
 
-        await w.fieldGames.applyResults(event, { standingsBefore: await w.fieldGames.findStandings(event), writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(rowOf('Amy'), 70, 1)] }], standings: [] });
-        await w.fieldGames.applyResults(event, { standingsBefore: await w.fieldGames.findStandings(event), writtenAt: new Date(), games: [{ roundNumber: 3, status: MatchStatus.CANCELLED, completedAt: null, sides: [] }], standings: [] });
-        await w.fieldGames.applyResults(other.event, { standingsBefore: await w.fieldGames.findStandings(other.event), writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [fieldSide(other.rowOf('Cat'), 35, 1)] }], standings: [] });
-        const games = await w.fieldGames.findRoundGames([event]);
-
-        expect(games.map(({ roundNumber, status }) => [roundNumber, status])).toEqual([[1, MatchStatus.COMPLETED], [3, MatchStatus.CANCELLED]]);
-        expect(new Set(games.map(({ gameId }) => gameId)).size).toBe(2);
-        // Both events at once, each event's rounds together and in round order.
-        const both = await w.fieldGames.findRoundGames([other.event, event]);
-        expect(both.map(({ sportEventId, roundNumber }) => `${sportEventId}:${roundNumber}`)).toEqual([`${event}:1`, `${event}:3`, `${other.event}:1`].sort(byText));
-        expect((await w.fieldGames.findResults(event)).map(({ gameId }) => gameId)).toEqual([games[0]?.gameId]);
+        expect(await w.fieldGames.findRoundGamesByIds(asked)).toEqual([elsewhere, third]);
+        expect(await w.fieldGames.findRoundGamesInSlots(asked)).toEqual([
+          { ...elsewhere, seasonSlotId: await slotOf(other.event, 2) },
+          { ...third, seasonSlotId: await slotOf(event, 3) },
+        ]);
+        expect(await w.fieldGames.findRoundGamesByIds([])).toEqual([]);
+        expect(await w.fieldGames.findRoundGamesInSlots([])).toEqual([]);
       });
     });
 
@@ -804,6 +835,24 @@ describeRepositoryContract<SportEventsWorld>(
     });
   },
 );
+
+describe('FieldGameRepository.findRoundGamesByIds and FieldGameRepository.findRoundGamesInSlots, however many Games are named', () => {
+  const eachRoundPlayed = async (rounds: number) => {
+    const w = await postgresSportEvents();
+    const { event, rowOf } = await fieldEvent(w, await w.sportLeague(), ['Amy'], rounds);
+    const numbers = Array.from({ length: rounds }, (_, index) => index + 1);
+    await w.fieldGames.applyResults(event, { standingsBefore: [], writtenAt: new Date(), standings: [], games: numbers.map((roundNumber) => ({ roundNumber, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(rowOf('Amy'), 70, 1)] })) });
+    return { w, gameIds: [...new Set((await w.fieldGames.findResults(event)).map(({ gameId }) => gameId))] };
+  };
+
+  it('FieldGameRepository.findRoundGamesByIds sends the same statements for 2 Games as for 20', async () => {
+    await expectSameStatementCount({ seed: eachRoundPlayed, call: ({ w, gameIds }) => w.fieldGames.findRoundGamesByIds(gameIds), rowsShown: (found) => found.length });
+  });
+
+  it('FieldGameRepository.findRoundGamesInSlots sends the same statements for 2 Games as for 20', async () => {
+    await expectSameStatementCount({ seed: eachRoundPlayed, call: ({ w, gameIds }) => w.fieldGames.findRoundGamesInSlots(gameIds), rowsShown: (found) => found.length });
+  });
+});
 
 describe('FieldGameRepository.findSideResults, however many sides are named', () => {
   it('sends the same statements for 2 sides as for 20', async () => {

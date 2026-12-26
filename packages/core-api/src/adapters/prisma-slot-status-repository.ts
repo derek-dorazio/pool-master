@@ -5,25 +5,30 @@
  */
 
 import { PrismaSeasonSlotStatus, PrismaStartPrecision, type Prisma } from '@prisma/client';
-import type { EventSlotKey, SeasonSlotStatusMoveWrite, SeasonSlotStatusState, SlotStatusRepository, SlotStatusState, UnplayedSlotCandidate } from '@poolmaster/shared/db';
+import type { EventSlotKey, EventSlotState, SeasonSlotStatusMoveWrite, SeasonSlotStatusState, SlotStatusRepository, SlotStatusState, UnplayedSlotCandidate } from '@poolmaster/shared/db';
 import { SeasonSlotStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { moveSeasonSlotStatus, updateSeasonSlotsWhere } from './season-slot-status';
 import { updateGamesWhere, updateMatchesWhere } from './match-status';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
-/** A slot's own facts and its rounds' Match statuses (#2371), read with it. */
-const SLOT_STATUS_SELECT = {
+/** A slot's own facts and its Season slot's. */
+const EVENT_SLOT_SELECT = {
   id: true,
   sportEventId: true,
   sportLeagueSeasonCompetitionSlotId: true,
   sportLeagueSeasonId: true,
   feedFinalAt: true,
   seasonSlot: { select: { status: true, sportLeagueId: true, isTestData: true, sportLeagueSeasonCompetitionId: true } },
+} as const satisfies Prisma.SportEventSlotSelect;
+
+/** The same with its rounds' Match statuses (#2371), read with it. */
+const SLOT_STATUS_SELECT = {
+  ...EVENT_SLOT_SELECT,
   rounds: { select: { matches: { select: { status: true } } } },
 } as const satisfies Prisma.SportEventSlotSelect;
 
-function toSlotStatusState(slot: Prisma.SportEventSlotGetPayload<{ select: typeof SLOT_STATUS_SELECT }>): SlotStatusState {
+function toEventSlotState(slot: Prisma.SportEventSlotGetPayload<{ select: typeof EVENT_SLOT_SELECT }>): EventSlotState {
   return {
     sportEventId: slot.sportEventId,
     seasonSlotId: slot.sportLeagueSeasonCompetitionSlotId,
@@ -33,8 +38,11 @@ function toSlotStatusState(slot: Prisma.SportEventSlotGetPayload<{ select: typeo
     status: slot.seasonSlot.status,
     isTestData: slot.seasonSlot.isTestData,
     feedFinal: slot.feedFinalAt !== null,
-    matchStatuses: slot.rounds.flatMap((round) => round.matches.map((match) => match.status)),
   };
+}
+
+function toSlotStatusState(slot: Prisma.SportEventSlotGetPayload<{ select: typeof SLOT_STATUS_SELECT }>): SlotStatusState {
+  return { ...toEventSlotState(slot), matchStatuses: slot.rounds.flatMap((round) => round.matches.map((match) => match.status)) };
 }
 
 export class PrismaSlotStatusRepository implements SlotStatusRepository {
@@ -47,14 +55,19 @@ export class PrismaSlotStatusRepository implements SlotStatusRepository {
     return slots.map(toSlotStatusState);
   }
 
-  async findSlots(slots: readonly EventSlotKey[]): Promise<SlotStatusState[]> {
+  async findSlots(slots: readonly EventSlotKey[]): Promise<EventSlotState[]> {
     if (slots.length === 0) return [];
     const rows = await this.prisma.sportEventSlot.findMany({
       where: { OR: slots.map(({ sportEventId, seasonSlotId }) => ({ sportEventId, sportLeagueSeasonCompetitionSlotId: seasonSlotId })) },
-      select: SLOT_STATUS_SELECT,
+      select: EVENT_SLOT_SELECT,
       orderBy: { id: 'asc' },
     });
-    return rows.map(toSlotStatusState);
+    return rows.map(toEventSlotState);
+  }
+
+  async findSlotWithMatchStatuses({ sportEventId, seasonSlotId }: EventSlotKey): Promise<SlotStatusState | null> {
+    const slot = await this.prisma.sportEventSlot.findFirst({ where: { sportEventId, sportLeagueSeasonCompetitionSlotId: seasonSlotId }, select: SLOT_STATUS_SELECT });
+    return slot === null ? null : toSlotStatusState(slot);
   }
 
   async moveStatus(seasonSlotId: string, { movedAt, setBy, startsNow, ...move }: SeasonSlotStatusMoveWrite, jobs: readonly BackgroundJobRequest[]): Promise<boolean> {

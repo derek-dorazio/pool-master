@@ -4,8 +4,8 @@
  */
 import type { BackgroundJobRequest, MatchStatus, SeasonScheduleState, SeasonSlotStatus, SeasonSlotStatusMove } from '../domain';
 
-/** One slot of an event as its status is computed from it. */
-export interface SlotStatusState {
+/** One slot of an event with its status, and none of the play in it. */
+export interface EventSlotState {
   /** The event that plays the slot. */
   sportEventId: string;
   /** The Season slot (`SportLeagueSeasonCompetitionSlot`), whose status this is. */
@@ -21,6 +21,10 @@ export interface SlotStatusState {
   isTestData: boolean;
   /** The provider's feed called the slot's play final. */
   feedFinal: boolean;
+}
+
+/** One slot of an event as its status is computed from it. */
+export interface SlotStatusState extends EventSlotState {
   /** The status of each Match played in the slot. */
   matchStatuses: MatchStatus[];
 }
@@ -66,13 +70,19 @@ export interface SlotStatusRepository {
    */
   findBySportEvents(sportEventIds: readonly string[]): Promise<SlotStatusState[]>;
   /**
-   * These slots of these events with their Matches' statuses, in one read however many: what a
-   * settle job, a Re-settle and a change to settled results read of the slots they name. A slot
-   * its event does not cover is left out; none for no slots.
-   * Don't use for: every slot of an event (`findBySportEvents`), or a slot no event plays
-   * (`findSeasonSlot`).
+   * These slots of these events, in one read however many: what a settle job, a Re-settle and a
+   * change to settled results read of the slots they name. A slot its event does not cover is left
+   * out; none for no slots.
+   * Don't use for: whether a slot's play still completes it (`findSlotWithMatchStatuses`), every
+   * slot of an event (`findBySportEvents`), or a slot no event plays (`findSeasonSlot`).
    */
-  findSlots(slots: readonly EventSlotKey[]): Promise<SlotStatusState[]>;
+  findSlots(slots: readonly EventSlotKey[]): Promise<EventSlotState[]>;
+  /**
+   * One slot of one event with its Matches' statuses: what the Re-settle job weighs whether a
+   * completed slot is being played again on. Null when the event does not cover it.
+   * Don't use for: a slot's status alone (`findSlots`).
+   */
+  findSlotWithMatchStatuses(slot: EventSlotKey): Promise<SlotStatusState | null>;
   /**
    * One Season slot by its own id (#2644), as a root admin's move from its Season and the settle job
    * of a slot no event plays read it: its league, Season, status, whether it is a test slot, and the

@@ -95,7 +95,7 @@ export interface RaceResultServiceDeps {
   /** The session types the event's league plays as Rounds: its session type provider mappings. */
   sessionTypes: Pick<SportLeagueSeasonRepository, 'findEventPlayedSessions'>;
   /** The race's FIELD Game: its side results and status (#2008). */
-  fieldGames: Pick<FieldGameRepository, 'findResults' | 'findSideResults' | 'findStandings' | 'applyResults'>;
+  fieldGames: Pick<FieldGameRepository, 'findResults' | 'findStandings' | 'applyResults'>;
   /** The standing overrides of the runners' results a feed write meets (#3284): read once per write, under the event's lock. */
   overrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
   /**
@@ -295,11 +295,12 @@ export class RaceResultService {
     await this.requireRaceScoredEvent(sportEventId);
     // The event's lock before the results the write is decided on are read (#3113).
     await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
-    const [side] = await this.deps.fieldGames.findSideResults([at]);
+    // The event's results, which rank its standing again: the runner's side is one of them.
+    const stored = await this.deps.fieldGames.findResults(sportEventId);
+    const side = stored.find((each) => each.gameId === at.gameId && each.sideNumber === at.sideNumber);
     if (side === undefined) {
       throw new RaceResultError(`FIELD Game ${at.gameId} of sport event ${sportEventId} has no side ${String(at.sideNumber)}.`, 'EVENT_PARTICIPANT_NOT_FOUND', 404);
     }
-    const stored = await this.deps.fieldGames.findResults(sportEventId);
     const write: FieldSideWrite = {
       sportEventParticipantId: side.sportEventParticipantId,
       status: result?.status ?? null,

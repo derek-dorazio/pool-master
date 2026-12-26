@@ -1384,6 +1384,11 @@ export class PrismaSportEventRoundRepository implements SportEventRoundRepositor
     return row === null ? null : toSportEventRound(row);
   }
 
+  async findIdByNumber(sportEventId: string, roundNumber: number): Promise<string | null> {
+    const row = await this.prisma.sportEventRound.findUnique({ where: { sportEventId_roundNumber: { sportEventId, roundNumber } }, select: { id: true } });
+    return row?.id ?? null;
+  }
+
   async findBySportEvents(sportEventIds: readonly string[]): Promise<SportEventRound[]> {
     if (sportEventIds.length === 0) return [];
     const rows = await this.prisma.sportEventRound.findMany({
@@ -1638,6 +1643,11 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
   async findOnField(sportEventId: string, sportEventParticipantId: string): Promise<SportEventParticipant | null> {
     const row = await this.prisma.sportEventParticipant.findUnique({ where: { id: sportEventParticipantId, sportEventId, ...FIELD_ROWS } });
     return row === null ? null : toSportEventParticipant(seededBySeat(row, await readSeatSeeds(this.prisma, [sportEventId])));
+  }
+
+  async findFieldRowStatus(sportEventId: string, sportEventParticipantId: string): Promise<SportEventParticipantStatus | null> {
+    const row = await this.prisma.sportEventParticipant.findUnique({ where: { id: sportEventParticipantId, sportEventId, ...FIELD_ROWS }, select: { status: true } });
+    return row?.status ?? null;
   }
 
   async findByIds(ids: readonly string[]): Promise<SportEventParticipant[]> {
@@ -2215,6 +2225,15 @@ export class PrismaSportEventSlotParticipantValuationRepository implements Sport
       relationLoadStrategy: 'join',
     });
     return rows.map(({ id, sportEventParticipantId, price, tier }) => ({ id, sportEventParticipantId, tierKey: tier?.tierKey ?? null, price: price === null ? null : Number(price) }));
+  }
+
+  async findIdsOfRows(sportEventSlotId: string, setKind: TierSetKind, sportEventParticipantIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    if (sportEventParticipantIds.length === 0) return new Map();
+    const rows = await this.prisma.sportEventSlotParticipantValuation.findMany({
+      where: { sportEventSlotId, setKind, sportEventParticipantId: { in: [...sportEventParticipantIds] } },
+      select: { id: true, sportEventParticipantId: true },
+    });
+    return new Map(rows.map((row) => [row.sportEventParticipantId, row.id]));
   }
 
   async assignTiers(slot: ValuedSlot, placements: readonly HandTierPlacement[]): Promise<void> {

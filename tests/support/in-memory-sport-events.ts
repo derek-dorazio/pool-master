@@ -1083,6 +1083,7 @@ export class InMemorySportEvents {
         .filter((row) => row.sportEventId === sportEventId)
         .sort((left, right) => left.roundNumber - right.roundNumber),
       findByNumber: async (sportEventId, roundNumber) => this.roundRows.find((row) => row.sportEventId === sportEventId && row.roundNumber === roundNumber) ?? null,
+      findIdByNumber: async (sportEventId, roundNumber) => this.roundRows.find((row) => row.sportEventId === sportEventId && row.roundNumber === roundNumber)?.id ?? null,
       findBySportEvents: async (sportEventIds) => this.roundRows
         .filter((row) => sportEventIds.includes(row.sportEventId))
         .sort((left, right) => left.sportEventId.localeCompare(right.sportEventId) || left.roundNumber - right.roundNumber),
@@ -1157,6 +1158,7 @@ export class InMemorySportEvents {
       findBySportEvent: async (sportEventId) => bySeed(sportEventId),
       // The store holds team and golfer rows only, never a player row (#2025).
       findOnField: async (sportEventId, sportEventParticipantId) => bySeed(sportEventId).find((row) => row.id === sportEventParticipantId) ?? null,
+      findFieldRowStatus: async (sportEventId, sportEventParticipantId) => bySeed(sportEventId).find((row) => row.id === sportEventParticipantId)?.status ?? null,
       findPlayersBySportEvent: async () => [],
       findPlayersBySportEvents: async () => [],
       findPlayerFieldForEvent: async () => [],
@@ -1351,6 +1353,9 @@ export class InMemorySportEvents {
       findOfRows: async (slotId, _setKind, rowIds) => this.valuationRows
         .filter((row) => row.sportEventSlotId === slotId && rowIds.includes(row.sportEventParticipantId))
         .map((row) => ({ id: row.id, sportEventParticipantId: row.sportEventParticipantId, tierKey: this.tierRows.find((tier) => tier.id === row.sportEventSlotTierId)?.tierKey ?? null, price: row.price })),
+      findIdsOfRows: async (slotId, _setKind, rowIds) => new Map(this.valuationRows
+        .filter((row) => row.sportEventSlotId === slotId && rowIds.includes(row.sportEventParticipantId))
+        .map((row) => [row.sportEventParticipantId, row.id])),
       findSeasonPoolSets: async () => {
         throw new Error('in-memory sport events do not model Season teams');
       },
@@ -1667,9 +1672,10 @@ export class InMemorySportEvents {
   /** The FIELD Game port (#2008): a race's or a golf round's side results, and the event's standings. */
   fieldGameRepo(): FieldGameRepository {
     const entryIdsOf = (sportEventId: string) => new Set(this.field.filter((row) => row.sportEventId === sportEventId).map((row) => row.id));
-    const roundGamesOf = (sportEventIds: readonly string[]) => this.roundRows
-      .filter((round) => sportEventIds.includes(round.sportEventId) && this.fieldMatchStatusByRound.has(round.id))
-      .map((round) => ({ sportEventId: round.sportEventId, roundNumber: round.roundNumber, gameId: `field-game-${round.id}`, status: this.fieldMatchStatusByRound.get(round.id) ?? MatchStatus.SCHEDULED, seasonSlotId: round.slot.seasonSlotId }));
+    const roundGames = () => this.roundRows
+      .filter((round) => this.fieldMatchStatusByRound.has(round.id))
+      .map((round) => ({ seasonSlotId: round.slot.seasonSlotId, game: { sportEventId: round.sportEventId, roundNumber: round.roundNumber, gameId: `field-game-${round.id}`, status: this.fieldMatchStatusByRound.get(round.id) ?? MatchStatus.SCHEDULED } }))
+      .sort((left, right) => left.game.roundNumber - right.game.roundNumber || left.game.gameId.localeCompare(right.game.gameId));
     return {
       findResults: async (sportEventId) => this.fieldSideRows
         .filter((row) => row.sportEventId === sportEventId)
@@ -1696,10 +1702,10 @@ export class InMemorySportEvents {
         .filter((round) => sportEventIds.includes(round.sportEventId))
         .map((round) => ({ sportEventId: round.sportEventId, roundNumber: round.roundNumber, calledOff: ((status) => status !== undefined && isRoundCalledOff(status))(this.fieldMatchStatusByRound.get(round.id)) }))
         .sort((left, right) => left.sportEventId.localeCompare(right.sportEventId) || left.roundNumber - right.roundNumber),
-      findRoundGame: async (sportEventId, roundNumber) => roundGamesOf([sportEventId]).find((game) => game.roundNumber === roundNumber) ?? null,
-      findRoundGameById: async (sportEventId, gameId) => roundGamesOf([sportEventId]).find((game) => game.gameId === gameId) ?? null,
-      findRoundGames: async (sportEventIds) => roundGamesOf(sportEventIds)
-        .sort((left, right) => left.sportEventId.localeCompare(right.sportEventId) || left.roundNumber - right.roundNumber),
+      findRoundGame: async (sportEventId, roundNumber) => roundGames().find(({ game }) => game.sportEventId === sportEventId && game.roundNumber === roundNumber)?.game ?? null,
+      findRoundGameById: async (sportEventId, gameId) => roundGames().find(({ game }) => game.sportEventId === sportEventId && game.gameId === gameId)?.game ?? null,
+      findRoundGamesByIds: async (gameIds) => roundGames().flatMap(({ game }) => (gameIds.includes(game.gameId) ? [game] : [])),
+      findRoundGamesInSlots: async (gameIds) => roundGames().flatMap(({ game, seasonSlotId }) => (gameIds.includes(game.gameId) ? [{ ...game, seasonSlotId }] : [])),
       applyResults: async (sportEventId, { games, standings, jobs, feedFinalAt, cancelUnfinished }) => {
         const entryIds = entryIdsOf(sportEventId);
         if ([...games.flatMap((game) => game.sides), ...standings].some((write) => !entryIds.has(write.sportEventParticipantId))) {

@@ -298,7 +298,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       sportEvents: world.sportEventRepo(),
       eventParticipants: { listEventParticipants: async (sportEventId) => fields.get(sportEventId) ?? [] },
       slotStandings: world.slotStandingRepo(),
-      rounds: { findByNumber: async (sportEventId, roundNumber) => roundsOf(sportEventId).find((round) => round.roundNumber === roundNumber) ?? null },
+      rounds: { findIdByNumber: async (sportEventId, roundNumber) => roundsOf(sportEventId).find((round) => round.roundNumber === roundNumber)?.id ?? null },
       leaderboards: {
         leaderboardOf: async (contest: Contest, sportEventId?: string): Promise<ContestLeaderboardModel> => {
           if (contest.id === failingContestId) throw failure;

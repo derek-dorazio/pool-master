@@ -404,7 +404,7 @@ export class StrokePlayResultService {
     const standingStatuses = standingOverrides.filter((override) => override.fact === AdminOverrideFact.GAME_STATUS);
     const decidedStatuses = feed === undefined || standingStatuses.length === 0
       ? NO_ROUND_STATUSES_MET
-      : decideRoundStatuses(sent, stored, await this.deps.fieldGames.findRoundGames([sportEventId]), standingStatuses, { cancelled, providerCode: feed.providerCode, asOf });
+      : decideRoundStatuses(sent, stored, await this.deps.fieldGames.findRoundGamesByIds(standingStatuses.map((override) => override.subjectId)), standingStatuses, { cancelled, providerCode: feed.providerCode, asOf });
     const writes = decidedStatuses.heldRounds.size === 0 ? sent : sent.filter((write) => !decidedStatuses.heldRounds.has(write.round.roundNumber));
 
     const sideWrites = writes.map((write) => ({ write, side: sideWriteOf(write), before: storedByKey.get(roundKey(write.sportEventParticipantId, write.round.roundNumber)) }));
@@ -672,7 +672,7 @@ export class StrokePlayResultService {
    */
   async roundToCallOff(sportEventId: string, roundNumber: number): Promise<RoundCallOffPlan> {
     await this.requireGolfScoredEvent(sportEventId);
-    await this.requireRound(sportEventId, roundNumber);
+    if (await this.deps.rounds.findIdByNumber(sportEventId, roundNumber) === null) throw roundBeyondSchedule(sportEventId, roundNumber);
     const game = await this.deps.fieldGames.findRoundGame(sportEventId, roundNumber);
     if (game === null) return { refusal: null, games: [{ gameId: null, status: MATCH_INITIAL_STATUS }] };
     if (game.status !== MatchStatus.CANCELLED && !isMatchUnplayed(game.status)) {
@@ -721,13 +721,7 @@ export class StrokePlayResultService {
   /** The event's round of this number; an admin cannot score a round the event does not have (#375). */
   private async requireRound(sportEventId: string, roundNumber: number): Promise<SportEventRound> {
     const round = await this.deps.rounds.findByNumber(sportEventId, roundNumber);
-    if (round === null) {
-      throw new StrokePlayResultError(
-        `Sport event ${sportEventId} has no round ${roundNumber}.`,
-        'ROUND_BEYOND_SCHEDULE',
-        422,
-      );
-    }
+    if (round === null) throw roundBeyondSchedule(sportEventId, roundNumber);
     return round;
   }
 
@@ -952,6 +946,11 @@ const NO_OVERRIDES_MET: OverridesMet = { heldOut: new Set(), effects: [], flags:
 const GAME_STATUS = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_STATUS];
 
 /** What a feed write did to the overrides of its rounds' statuses (#3700): the rounds it leaves as the admin entered them, with the rest. */
+/** A root admin's entry or call-off names a round the event does not have. */
+function roundBeyondSchedule(sportEventId: string, roundNumber: number): StrokePlayResultError {
+  return new StrokePlayResultError(`Sport event ${sportEventId} has no round ${String(roundNumber)}.`, 'ROUND_BEYOND_SCHEDULE', 422);
+}
+
 type RoundStatusesMet = OverridesMet & { heldRounds: ReadonlySet<number> };
 
 const NO_ROUND_STATUSES_MET: RoundStatusesMet = { ...NO_OVERRIDES_MET, heldRounds: new Set() };

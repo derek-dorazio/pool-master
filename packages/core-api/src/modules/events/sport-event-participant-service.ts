@@ -66,7 +66,7 @@ import {
 import { EventFieldVersions, type EventDerivations } from './event-derivations';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { NO_JOBS_FOR_WRITE, type JobsForWrite } from '../background-jobs/background-job-queue';
-import { notInFieldError, SportEventError } from './errors';
+import { notInFieldError, notOnFieldError, SportEventError } from './errors';
 import type { EventFieldCache } from './event-field-cache';
 import { EventFieldReader, fieldReadEventOf, type EventFieldReads } from './event-field-reader';
 import { assertTierSetEditable, requireTierSetSlot } from './sport-event-tier-service';
@@ -156,7 +156,7 @@ export interface SportEventParticipantServiceDeps {
    * tiers and valuations, read when a save moves a participant into another tier.
    */
   tiers: Pick<SportEventSlotTierRepository, 'findTierSlots' | 'findByKeys'>;
-  valuations: Pick<SportEventSlotParticipantValuationRepository, 'findLastPlaces' | 'findOfRows'>;
+  valuations: Pick<SportEventSlotParticipantValuationRepository, 'findLastPlaces' | 'findOfRows' | 'findIdsOfRows'>;
   /** The fields read lately: the app's one cache, which every field write forgets. */
   fieldCache: EventFieldCache;
   /** The contests on an event whose boards a field row's status move changes, for its consequence (#3300). */
@@ -327,7 +327,7 @@ export class SportEventParticipantService implements EventFieldReads {
       if (entered.length > 0) await this.deps.entries.recordMany(lock, entered.map(({ entry, decision }) => ({ subject: { fact: FIELD_ROW_NUMBER_FACTS[entry.column], subjectId: entry.rowId }, decision })), source, at);
       if (valued !== null && enteredValuations.length > 0) {
         // A row valued for the first time has its valuation only now: its overrides are keyed by it.
-        const valuationIdOf = new Map((await this.deps.valuations.findOfRows(valued.id, TierSetKind.FIELD, enteredValuations.map(({ change }) => change.rowId))).map((valuation) => [valuation.sportEventParticipantId, valuation.id]));
+        const valuationIdOf = await this.deps.valuations.findIdsOfRows(valued.id, TierSetKind.FIELD, enteredValuations.map(({ change }) => change.rowId));
         await this.deps.entries.recordMany(lock, enteredValuations.map(({ change, decision }) => ({ subject: { fact: change.fact, subjectId: valuationIdOf.get(change.rowId) ?? missingValuation(change.rowId) }, decision })), source, at);
       }
       this.deps.logger?.info({ sportEventId, entered: entered.length, valuationsHeldByHand: enteredValuations.length }, 'A root admin entered field values: fills the feed\'s first values replace, and tiers and prices held against the calculation');
@@ -454,26 +454,27 @@ export class SportEventParticipantService implements EventFieldReads {
   async setStatus(sportEventId: string, sportEventParticipantId: string, toStatus: SportEventParticipantStatus, admin: FieldRowAdmin): Promise<FieldRowStatusConsequence | null> {
     // The event's lock first, before the row is read (#3501): the field sync's write waits for the move, or the move for it.
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.FIELD_ROW_STATUS], { sportEventId });
-    const row = await this.requireFieldRow(sportEventId, sportEventParticipantId);
-    if (row.status === toStatus) return null;
+    const fromStatus = await this.deps.field.findFieldRowStatus(sportEventId, sportEventParticipantId);
+    if (fromStatus === null) throw notOnFieldError(sportEventId, sportEventParticipantId);
+    if (fromStatus === toStatus) return null;
     const event = await this.requireEvent(sportEventId);
     const source = await this.handSourceOf(sportEventId, admin);
-    const subject = { fact: AdminOverrideFact.FIELD_ROW_STATUS, subjectId: row.id } as const;
-    const decision = statusDecision(await this.deps.overrides.standingOverride(subject), row.status, toStatus);
+    const subject = { fact: AdminOverrideFact.FIELD_ROW_STATUS, subjectId: sportEventParticipantId } as const;
+    const decision = statusDecision(await this.deps.overrides.standingOverride(subject), fromStatus, toStatus);
     if (decision.refused !== null) {
       throw refusalError(decision.refused, {
         // A move back to what removing the standing correction writes is that removal's (#3510).
-        [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => removeToRestore(`Field row ${row.id}'s status`),
+        [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => removeToRestore(`Field row ${sportEventParticipantId}'s status`),
         // A move to the row's own status returned above, and a status may always be corrected.
-        [AdminEntryRefusal.SAME_VALUE]: () => new Error(`Field row ${row.id}'s status move to ${toStatus} was refused as the same value.`),
-        [AdminEntryRefusal.FEED_STATES_IT]: () => new Error(`Field row ${row.id}'s status move to ${toStatus} was refused as fed in full.`),
+        [AdminEntryRefusal.SAME_VALUE]: () => new Error(`Field row ${sportEventParticipantId}'s status move to ${toStatus} was refused as the same value.`),
+        [AdminEntryRefusal.FEED_STATES_IT]: () => new Error(`Field row ${sportEventParticipantId}'s status move to ${toStatus} was refused as fed in full.`),
       });
     }
     const consequence = onlyOne(await this.consequencesOf(sportEventId, [toStatus]), 'field row status consequence');
     const at = this.deps.now();
-    await this.writeStatus(event, row.id, toStatus, source, at);
+    await this.writeStatus(event, sportEventParticipantId, toStatus, source, at);
     await this.deps.entries.record(lock, subject, decision, source, at);
-    this.deps.logger?.info({ action: 'events.fieldRow.statusSet', data: { sportEventId, sportEventParticipantId, fromStatus: row.status, toStatus } }, 'A root admin moved a field row\'s status');
+    this.deps.logger?.info({ action: 'events.fieldRow.statusSet', data: { sportEventId, sportEventParticipantId, fromStatus, toStatus } }, 'A root admin moved a field row\'s status');
     return consequence;
   }
 
@@ -535,9 +536,7 @@ export class SportEventParticipantService implements EventFieldReads {
    */
   private async requireFieldRow(sportEventId: string, sportEventParticipantId: string): Promise<SportEventParticipant> {
     const row = await this.deps.field.findOnField(sportEventId, sportEventParticipantId);
-    if (row === null) {
-      throw new SportEventError(`Not on sport event ${sportEventId}'s field: ${sportEventParticipantId}.`, 'EVENT_PARTICIPANT_NOT_FOUND', 404);
-    }
+    if (row === null) throw notOnFieldError(sportEventId, sportEventParticipantId);
     return row;
   }
 

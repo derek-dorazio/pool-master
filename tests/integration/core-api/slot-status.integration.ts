@@ -335,7 +335,7 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     await expect(slots.findBySportEvents([])).resolves.toEqual([]);
   });
 
-  it('PrismaSlotStatusRepository.findSlots answers the slots named with their Matches\' statuses, leaving out an event\'s slot not named and a slot named under an event that does not play it, and none for no slots', async () => {
+  it('PrismaSlotStatusRepository.findSlots answers the slots named with their status, leaving out an event\'s slot not named and a slot named under an event that does not play it, and none for no slots', async () => {
     const [one, two, unnamed] = [await week(2), await week(1), await week(1)];
     const slots = new PrismaSlotStatusRepository(getAppPrisma());
 
@@ -347,10 +347,19 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
 
     expect(found).toHaveLength(2);
     expect(found).toEqual(expect.arrayContaining([
-      expect.objectContaining({ sportEventId: one.event.id, seasonSlotId: one.seasonSlotId, status: SeasonSlotStatus.SCHEDULED, matchStatuses: [MatchStatus.SCHEDULED, MatchStatus.SCHEDULED] }),
-      expect.objectContaining({ sportEventId: two.event.id, seasonSlotId: two.seasonSlotId, status: SeasonSlotStatus.SCHEDULED, matchStatuses: [MatchStatus.SCHEDULED] }),
+      expect.objectContaining({ sportEventId: one.event.id, seasonSlotId: one.seasonSlotId, status: SeasonSlotStatus.SCHEDULED }),
+      expect.objectContaining({ sportEventId: two.event.id, seasonSlotId: two.seasonSlotId, status: SeasonSlotStatus.SCHEDULED }),
     ]));
     await expect(slots.findSlots([])).resolves.toEqual([]);
+  });
+
+  it('PrismaSlotStatusRepository.findSlotWithMatchStatuses answers one slot of an event with each of its Matches\' statuses, and null for a slot the event does not play', async () => {
+    const [mine, other] = [await week(2), await week(1)];
+    const slots = new PrismaSlotStatusRepository(getAppPrisma());
+
+    await expect(slots.findSlotWithMatchStatuses({ sportEventId: mine.event.id, seasonSlotId: mine.seasonSlotId })).resolves
+      .toMatchObject({ sportEventId: mine.event.id, seasonSlotId: mine.seasonSlotId, status: SeasonSlotStatus.SCHEDULED, matchStatuses: [MatchStatus.SCHEDULED, MatchStatus.SCHEDULED] });
+    await expect(slots.findSlotWithMatchStatuses({ sportEventId: mine.event.id, seasonSlotId: other.seasonSlotId })).resolves.toBeNull();
   });
 
   it('PrismaSlotStatusRepository.findSlots sends the same statements for 2 slots as for 20', async () => {

@@ -70,7 +70,11 @@ function setup(options: { contest?: ReturnType<typeof buildContest> | null; spor
       },
     },
     matches: { findBySportEvent: jest.fn(async () => []) },
-    slots: { findSlot: jest.fn(async (_sportEventId: string, seasonSlotId: string) => (options.slots ?? []).find((slot) => slot.seasonSlotId === seasonSlotId) ?? null) },
+    slots: { findTiebreakerGame: jest.fn(async (_sportEventId: string, seasonSlotId: string) => {
+      const slot = (options.slots ?? []).find((each) => each.seasonSlotId === seasonSlotId);
+      const game = slot?.games.find((each) => each.id === slot.tiebreakerGameId);
+      return game === undefined ? null : { gameId: game.id, scheduledDate: game.scheduledDate };
+    }) },
     messages,
     readEmailConfig: () => ({ rescheduleNoticeGapHours: 24 }),
     notices,
