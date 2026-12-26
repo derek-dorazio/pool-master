@@ -604,8 +604,13 @@ see:
      new caller of a call marked as being retired are each a "no".
    - **Does the caller use everything it returns?** Follow the answer through the caller. Every
      relation, joined table and row list the call loads must be read. An unread one is a "no",
-     and so is a call whose purpose, `select` or return type this diff widened to serve the new
-     caller. Unused columns of a row the caller reads are not a "no": same row, same read.
+     and so is a call whose purpose this diff widened, or to whose `select` or return type it
+     added a relation, joined table or row list, to serve the new caller. Unused columns of a
+     row the caller reads are not a "no": same row, same read. Two shapes are always a "no": a
+     call meant for a collection, a season or a set when the caller needs one item or a subset
+     (look for a `find`, `filter`, `some` or index on the answer, or a map built to pick one
+     entry), and a call meant for granular data when the caller needs only the basics several
+     joins above it (scores loaded to read a kickoff).
 
    A new or changed call is also read from its own side: it states its purpose, carries
    `Don't use for:` where it has a near neighbour, and a catch-all it replaces is deleted or

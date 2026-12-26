@@ -965,7 +965,8 @@ picked the read that was nearest, nothing on the read said what it was for, and 
 - **Pick the call by its purpose, never by what it happens to return.** A caller whose need is
   not the call's stated purpose does not use it, even when the data is in there. It uses the
   call that is for its need, or the owner of the data adds a named one. Nobody widens a call's
-  purpose, its `select` or its return type to serve a second caller.
+  purpose, or adds a relation, joined table or row list to its `select` or return type, to
+  serve a second caller. Adding a column of the same row is fine.
 - **Reuse is for the same question only.** "Call the owner", "one computation per fact" and
   "name the route and service method it reuses" mean: one place answers each question. They
   never mean: use the read that already exists because it holds the data. A second question
@@ -980,6 +981,16 @@ picked the read that was nearest, nothing on the read said what it was for, and 
   answer has asked the wrong question: it gets a narrower named call. Columns of a row the
   caller does read are not counted, in one row or in each row of a list: it is the same row and
   the same read. An unread relation, joined table or row list always is counted.
+- **Two reuses are never fine, whatever else the call returns** (the owner's words, 12-26):
+  - *A call meant for a collection, a whole season or a set, when one item or a smaller subset
+    is needed.* Loading a contest's every entry to find one squad's, a season's every week to
+    show this week, or a list that is then filtered or searched in code, is the wrong call. The
+    caller asks for the one or the subset by its key, and the owner adds that named read if it
+    does not exist.
+  - *A call meant for granular data, when only the basics several joins above it are needed.*
+    Loading an event's games with their side results and period scores to learn the event's
+    kickoff, or a contest with its entries and picks to read its status, is the wrong call. The
+    caller asks at the level it needs.
 - **The catch-all goes.** A multi-purpose function, read or route that named ones replace is
   deleted in the PR that moves its last caller, never left beside them. Until then its doc
   comment says it is being retired and names the replacement for each use, and it gains no
