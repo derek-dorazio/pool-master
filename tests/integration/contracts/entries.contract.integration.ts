@@ -381,6 +381,22 @@ describeRepositoryContract<EntriesWorld>(
         expect(ids(await w.picks.findByEntriesWithParticipant([entry, other], { sportEventId: second }))).toEqual([picked[1], picked[2]]);
         expect(await w.picks.findByEntriesWithParticipant([])).toEqual([]);
       });
+
+      it('answers only the asked entries\' picks in the asked event, leaving out another entry\'s pick there and the entry\'s own pick in another event', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest, eventIds: [first, second] } = await w.contest(league);
+        const squad = await w.squad(league);
+        const entry = await enter(w, contest, squad);
+        const other = await enter(w, contest, squad);
+        const inFirst = await w.pick(entry, first);
+        const otherInSecond = await w.pick(other, second);
+        await w.pick(entry, second);
+        await w.pick(other, first);
+
+        expect(ids(await w.picks.findByEntriesWithParticipant([other], { sportEventId: second }))).toEqual([otherInSecond]);
+        expect(ids(await w.picks.findByEntriesWithParticipant([entry], { sportEventId: first }))).toEqual([inFirst]);
+      });
     });
 
     describe('ContestEntryStandingRepository.findByContest', () => {

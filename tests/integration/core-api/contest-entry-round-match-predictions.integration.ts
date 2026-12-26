@@ -679,7 +679,8 @@ describe('PrismaContestEntryRoundMatchPredictionRepository — several entries a
     const { contest, entry: first } = await createPickEmEntry([week1.event.id, week2.event.id]);
     const second = await secondEntry(contest, 'Second');
     const third = await secondEntry(contest, 'Third');
-    for (const entry of [first, second, third]) {
+    // Saved highest id first, so only the read's own order puts them in id order.
+    for (const entry of [first, second, third].sort((a, b) => (a.id < b.id ? 1 : -1))) {
       await writePicks(repos().predictions, {
         contestEntryId: entry.id, sportEventId: week1.event.id, clearedMatchIds: [], slotStatus: null, at: AT,
         saves: [homePick(week1.game(2)), homePick(week1.game(1))],
@@ -698,6 +699,26 @@ describe('PrismaContestEntryRoundMatchPredictionRepository — several entries a
       [week1.game(1).id, higher],
       [week1.game(2).id, higher],
     ]);
+  });
+
+  it('reads a contest\'s voided picks entry by entry in id order, each by game id, whatever order they were saved and voided in', async () => {
+    const week1 = await createWeek('Week 1', AT);
+    const { contest, entry: first } = await createPickEmEntry([week1.event.id]);
+    const second = await secondEntry(contest, 'Second');
+    const games = [week1.game(1), week1.game(2)];
+    // Saved highest id first, games last id first, so only the read's own order sorts them.
+    for (const entry of [first, second].sort((a, b) => (a.id < b.id ? 1 : -1))) {
+      await writePicks(repos().predictions, {
+        contestEntryId: entry.id, sportEventId: week1.event.id, clearedMatchIds: [], slotStatus: null, at: AT,
+        saves: [...games].sort((a, b) => (a.id < b.id ? 1 : -1)).map(homePick),
+      });
+    }
+    await repos().predictions.voidOnMatches(games.map((game) => ({ sportEventRoundMatchId: game.id, reason: PredictionVoidReason.GAME_POSTPONED })), [contest.id], AT, () => []);
+
+    const voided = await repos().predictions.findVoidedOnMatches(games.map((game) => game.id), contest.id);
+
+    const expected = [first.id, second.id].sort().flatMap((contestEntryId) => games.map((game) => game.id).sort().map((sportEventRoundMatchId) => ({ contestId: contest.id, contestEntryId, sportEventRoundMatchId })));
+    expect(voided).toEqual(expected);
   });
 
   it('reads several entries\' picks across the asked-about events, each with its event and its team, leaving out other entries and events (#719)', async () => {
@@ -876,7 +897,7 @@ describe('contest_entry_round_match_predictions constraints', () => {
 });
 
 describe('PrismaContestRepository.replaceCoveredSlots with game picks', () => {
-  it('removes an event from a pick\'em contest with the entry\'s picks on its games, keeping the other week\'s picks', async () => {
+  it('[leaves-others] removes an event from a pick\'em contest with the entry\'s picks on its games, keeping the other week\'s picks and another contest\'s picks on the removed games', async () => {
     const week1 = await createWeek('Week 1', AT);
     const week2 = await createWeek('Week 2', LATER);
     const { contest, entry } = await createPickEmEntry([week1.event.id, week2.event.id]);
@@ -893,12 +914,25 @@ describe('PrismaContestRepository.replaceCoveredSlots with game picks', () => {
       });
     }
 
+    // Another league's contest on the same weeks, its entry picking the removed week's first game.
+    const neighbour = await createPickEmEntry([week1.event.id, week2.event.id]);
+    await writePicks(repos().predictions, {
+      contestEntryId: neighbour.entry.id, sportEventId: week1.event.id, clearedMatchIds: [], slotStatus: null, at: AT,
+      saves: [{
+        sportEventRoundMatchId: week1.game(1).id,
+        sportEventParticipantId: expectDefined(sideParticipantId(week1.game(1), 2)), fedSeasonSeatId: null, sideNumber: 2,
+        confidence: 1,
+      }],
+    });
+
     await expect(repos().contests.replaceCoveredSlots(contest.id, contest.leagueId, (await coverageOfEvents(getPrisma(), [week2.event.id])).seasonSlotIds, [contest.status], new Date(), [])).resolves.toEqual({ status: 'replaced' });
 
     await expect(repos().predictions.findByEntryAndEvent(entry.id, week1.event.id)).resolves.toEqual([]);
+    expect((await repos().predictions.findByEntryAndEvent(neighbour.entry.id, week1.event.id)).map((pick) => pick.sportEventRoundMatchId)).toEqual([week1.game(1).id]);
     expect((await repos().predictions.findByEntryAndEvent(entry.id, week2.event.id)).map((pick) => pick.sportEventRoundMatchId))
       .toEqual([week2.game(1).id, week2.game(2).id]);
-    // With its picks gone, the removed week's games can be deleted.
+    // With the shrunk contest's picks gone, only the other contest's pick holds the removed week's games.
+    await getPrisma().contestEntryRoundMatchPrediction.deleteMany({ where: { contestEntryId: neighbour.entry.id } });
     await expect(getPrisma().sportEventRoundMatch.deleteMany({ where: { sportEventId: week1.event.id } })).resolves.toMatchObject({ count: 3 });
   });
 });

@@ -425,7 +425,7 @@ function canonical(value: unknown): string {
 }
 
 /** Waits until the league's jobs since `since` have run: its own and its events', never another league's. */
-async function awaitJobsIdle(client: Client, sportLeagueId: string, since: Date, timeoutMs: number): Promise<void> {
+export async function awaitJobsIdle(client: Client, sportLeagueId: string, since: Date, timeoutMs: number): Promise<void> {
   const started = Date.now();
   for (;;) {
     const { jobs } = await must(listActivity({ client, query: { sportLeagueId, from: since.toISOString(), view: 'ALL' } }), 'Read the league\'s Activity');
