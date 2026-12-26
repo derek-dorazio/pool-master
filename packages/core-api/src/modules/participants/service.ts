@@ -44,11 +44,15 @@ export class ParticipantService {
     private readonly logger?: FastifyBaseLogger,
   ) {}
 
+  /**
+   * The participant an id names: what the participant read answers any signed-in user with, and
+   * the check before a root admin lists its provider identities or links a finding to it. Null when
+   * there is none.
+   */
   async findById(id: string): Promise<SportLeagueParticipant | null> {
     return this.participantRepo.findById(id);
   }
 
-  /** The whole result for the query and filters — narrowed, never paged (§16). */
   /**
    * A root admin's edit (#3285): the participant's short name and ranking are written as sent; its
    * name, nationality and status are entered as corrections of the fed values
@@ -136,6 +140,11 @@ export class ParticipantService {
 
   // --- Provider Mappings ---
 
+  /**
+   * How each provider knows one participant, for the root admin's look at what its synced data is
+   * matched by.
+   * Don't use for: every identity in a sport league. Use `listSportLeagueProviderMappings`.
+   */
   async getProviderMappings(participantId: string): Promise<SportLeagueParticipantProviderMapping[]> {
     return this.providerMappingRepo.findByParticipant(participantId);
   }
@@ -144,6 +153,7 @@ export class ParticipantService {
    * Every identity a provider has for a sport league's participants (#1853): how the Load test
    * data run finds the participant a test player's feed id is already mapped to in that league,
    * so it never makes a second one beside the sync's.
+   * Don't use for: one participant's identities. Use `getProviderMappings`.
    */
   async listSportLeagueProviderMappings(providerId: string, sportLeagueId: string): Promise<SportLeagueParticipantProviderMapping[]> {
     const mappings = await this.providerMappingRepo.findByProviderAndSportLeague(providerId, sportLeagueId);

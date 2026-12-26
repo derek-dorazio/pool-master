@@ -60,6 +60,10 @@ export interface LeaguePlanActor {
 export class LeaguePlanService {
   constructor(private readonly deps: LeaguePlanServiceDeps) {}
 
+  /**
+   * Moves a league to another plan and records who did it: a commissioner to a plan on offer, a
+   * root admin to any. Refused for an inactive league, or when someone else changed the plan first.
+   */
   async changePlan(leagueId: string, plan: LeaguePlan, actor: LeaguePlanActor): Promise<League> {
     const { leagues, logger } = this.deps;
     logger?.debug({ action: 'leaguePlan.change.enter', data: { leagueId, plan } }, 'Changing league plan');

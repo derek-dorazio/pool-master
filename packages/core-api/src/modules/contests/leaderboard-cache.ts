@@ -128,6 +128,10 @@ export class InMemoryLeaderboardStore<Board> implements LeaderboardStore<Board> 
 
   constructor(private readonly maxBoards: number) {}
 
+  /**
+   * The board kept for a contest's leaderboard, for the cache to answer a read from; counts as a
+   * read, so the board is dropped later. Null when none is kept.
+   */
   find(subject: BoardSubject): Promise<KeptLeaderboard<Board> | null> {
     const place = placeOf(subject);
     const kept = this.boards.get(place);
@@ -137,6 +141,11 @@ export class InMemoryLeaderboardStore<Board> implements LeaderboardStore<Board> 
     return Promise.resolve(kept);
   }
 
+  /**
+   * Keeps a board the cache just computed, dropping the least recently read past `maxBoards`. A
+   * board that began computing earlier never replaces a later one.
+   * Don't use for: marking a kept board as still current. Use `confirm`.
+   */
   keep(subject: BoardSubject, kept: KeptLeaderboard<Board>): Promise<void> {
     const place = placeOf(subject);
     const held = this.boards.get(place);
@@ -150,6 +159,11 @@ export class InMemoryLeaderboardStore<Board> implements LeaderboardStore<Board> 
     return Promise.resolve();
   }
 
+  /**
+   * Records that the kept board was still current at `at`, when a read's key matched it. Does
+   * nothing when another board has replaced the one `etag` names.
+   * Don't use for: storing a new board. Use `keep`.
+   */
   confirm(subject: BoardSubject, etag: string, at: Date): Promise<void> {
     const place = placeOf(subject);
     const held = this.boards.get(place);

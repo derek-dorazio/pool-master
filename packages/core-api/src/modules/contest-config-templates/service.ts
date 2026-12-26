@@ -182,6 +182,10 @@ export class ContestConfigTemplateService {
     throw new ContestConfigTemplateListQueryError();
   }
 
+  /**
+   * A root admin's edit of one contest setup: its texts, order, rules, scoring settings, slots and
+   * whether it is active or the default. Refused when no contest could be made from the result.
+   */
   async updateTemplate(
     templateId: string,
     input: UpdateContestConfigTemplateRequest,
