@@ -3,7 +3,6 @@ import type { LiveScoreResult, GolfRoundUpdate } from '@poolmaster/shared/dto';
 import type {
   DateRange,
   ProviderParticipant,
-  ProviderPayloadCapture,
   ProviderPayloadCaptureSession,
   ProviderPayloadDiagnostics,
   SportDataProvider,
@@ -108,14 +107,6 @@ export class MockContestFeedAdapter implements SportDataProvider, ProviderPayloa
   /** Answers the event as the mock feed loads it again. */
   clearEventState(eventId: string): void {
     this.pinnedStates.delete(eventId);
-  }
-
-  clearProviderPayloads(): void {
-    this.payloads.clearProviderPayloads();
-  }
-
-  consumeProviderPayloads(): ProviderPayloadCapture[] {
-    return this.payloads.consumeProviderPayloads();
   }
 
   beginProviderPayloadCapture(): ProviderPayloadCaptureSession {
