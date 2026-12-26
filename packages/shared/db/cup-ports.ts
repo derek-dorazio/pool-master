@@ -106,8 +106,9 @@ export interface CupRepository {
    */
   findLeagueContest(contestId: string): Promise<LeagueCupContest | null>;
   /**
-   * One cup's own row, for its page, its crowning job and the plan gate's year. Don't use for: the
-   * league's cups of a season (`findByLeagueSeason`) or the contests a cup counts (`findLeagueContest`).
+   * One cup's own row, for its page, its crowning job and the plan gate's year.
+   * Don't use for: the league's cups of a season (`findByLeagueSeason`), or the contests a cup
+   * counts (`findContests`).
    */
   findById(id: string): Promise<Cup | null>;
   /**
@@ -125,6 +126,8 @@ export interface CupRepository {
   /**
    * The league's contests of the cup's Season, drafts left out, by first event start: every one,
    * which the service narrows to those the cup's definition counts.
+   * Don't use for: every cup's contests in one read (`findLeagueContests`), or one contest
+   * (`findLeagueContest`).
    */
   findContests(key: Pick<CupKey, 'leagueId' | 'championshipYear' | 'sportLeagueId'>): Promise<CupContest[]>;
   /**
@@ -134,7 +137,7 @@ export interface CupRepository {
    * - every-year: the contests of every season's cups
    * - one-year: one championship year's alone
    *
-   * Don't use for: one contest (`findLeagueContest`).
+   * Don't use for: one cup's Season (`findContests`), or one contest (`findLeagueContest`).
    */
   findLeagueContests(leagueId: string, championshipYear?: number): Promise<LeagueCupContest[]>;
   /** Each squad's settled finish in the contests, from its best entry. */

@@ -3660,6 +3660,8 @@ model CupStanding {
 /// is its contest's `settledAt`, not copied here. Read by league and championship year for the
 /// championship matrix, medals and records.
 /// Definitive for: a squad's finish in one settled contest, from its best entry.
+/// Don't use for: an entry's place (ContestEntryStanding), or a running contest, which has no rows
+/// here (ContestService leaderboardOf).
 model ContestSquadFinish {
   id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: COPY (Contest.leagueId, held by the scoped key to the contest). Write: ONCE.
@@ -3727,6 +3729,8 @@ model ChampionshipYear {
 /// contest in the year is final (drafts that can never open aside). A year with no row is open; a
 /// row is never deleted, so a year never reopens, and no contest is created into it.
 /// Definitive for: that a league's championship year is closed.
+/// Don't use for: the league's current profiles. Its profile ids are frozen at the close; the
+/// league's own are on League (platformPointsProfileId, platformChampionshipProfileId).
 model LeagueChampionshipYear {
   id                            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (League). Write: ONCE.
@@ -4722,6 +4726,8 @@ model ContestSquaresDraw {
 /// score, overtime included, which `isFinal` names. The moment's score is the Game's, read from its
 /// period scores, never copied here. No entry when nobody held the box.
 /// Definitive for: a squares contest's settled winning box per scoring moment.
+/// Don't use for: a running board's winning boxes, which has no rows here: they are worked out from
+/// the Game's period scores (SquaresService getBoard).
 model ContestSquaresWinner {
   id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (Contest). Write: ONCE.
@@ -6803,8 +6809,8 @@ model SportLeagueCompetitionSlot {
 /// PROVIDER_CODE and NAME_PATTERN; `providerSeasonType` is set exactly for SEASON_PLACE, and
 /// `providerPlace` only for SEASON_PLACE.
 /// Definitive for: none, a provider mapping of SportLeagueCompetitionSlot.
-/// Don't use for: anything about the SportLeagueCompetitionSlot but its id at a provider. Use
-/// SportLeagueCompetitionSlot.
+/// Don't use for: anything about the SportLeagueCompetitionSlot but how a provider's games are
+/// matched to it. Use SportLeagueCompetitionSlot.
 model SportLeagueCompetitionSlotProviderMapping {
   id                           String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (SportLeague). Write: ONCE.

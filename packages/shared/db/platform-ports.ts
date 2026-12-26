@@ -65,7 +65,8 @@ export interface ProviderSyncRunRepository {
   findById(id: string): Promise<ProviderSyncRunWithDetails | null>;
   /**
    * The runs with these ids that exist, in one read, without the detailed diagnostics.
-   * Don't use for: the runs of known background jobs (`findByBackgroundJobIds`).
+   * Don't use for: the runs of known background jobs (`findByBackgroundJobIds`), or one run with
+   * its diagnostics (`findById`).
    */
   findManyByIds(ids: readonly string[]): Promise<ProviderSyncRun[]>;
   /**

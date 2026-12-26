@@ -916,7 +916,8 @@ export interface FieldReadEvent {
 export interface SportEventParticipantRepository {
   /**
    * One field row of an event with its seed, for a place, status or pick write that names the row.
-   * Don't use for: an event's field (`findBySportEvent`) or several rows (`findByIds`).
+   * Don't use for: an event's field (`findBySportEvent`), one row read as the field reads it
+   * (`findFieldRow`), or several rows (`findByIds`).
    */
   findById(id: string): Promise<SportEventParticipant | null>;
   /**
@@ -927,16 +928,17 @@ export interface SportEventParticipantRepository {
   /**
    * Ordered by seed, unseeded last. A seated event's rows carry their Season seats' seeds (#2182,
    * 10h.2c.5), as every read of a field row does.
-   * Don't use for: several events (`findBySportEvents`), only the player rows
-   * (`findPlayersBySportEvent`), or the field with its standings, valuations and results
+   * Don't use for: several events (`findBySportEvents`), the player rows, which this leaves out
+   * (`findPlayersBySportEvent`), or the field with its standings and valuations
    * (`findFieldForEvent`).
    */
   findBySportEvent(sportEventId: string): Promise<SportEventParticipant[]>;
   /**
    * The event's player rows (#2025, #2030): the rows a contest picking players picks from, each
    * pointing at its team's row. In no set order; one read.
-   * Don't use for: several events (`findPlayersBySportEvents`), or the player rows with their
-   * valuations (`findPlayerFieldForEvent`).
+   * Don't use for: the team rows, which this leaves out (`findBySportEvent`), several events
+   * (`findPlayersBySportEvents`), or the player rows with their valuations
+   * (`findPlayerFieldForEvent`).
    */
   findPlayersBySportEvent(sportEventId: string): Promise<SportEventParticipant[]>;
   /**
@@ -964,7 +966,8 @@ export interface SportEventParticipantRepository {
    * last. Every scoring family's rows come along; a family's empty ones cost nothing.
    * Each row's valuation is its event's tier-set slot's (#2044), or the one played in `seasonSlotId`'s.
    * Don't use for: several events (`findFieldsForEvents`), one row (`findFieldRow`), the player
-   * rows (`findPlayerFieldForEvent`), or the rows and seeds alone (`findBySportEvent`).
+   * rows (`findPlayerFieldForEvent`), or the rows and seeds alone (`findBySportEvent`). Nor for
+   * scores: until #3985 it also carries every team's games.
    */
   findFieldForEvent(event: FieldReadEvent, seasonSlotId?: string): Promise<SportEventParticipantView[]>;
   /**
@@ -1038,7 +1041,7 @@ export interface SportEventParticipantRepository {
   findTeamRowsWithFeedIds(sportEventId: string, providerCode: ProviderCode): Promise<FedFieldRow[]>;
   /**
    * The event's rows of these participants, in one read.
-   * Don't use for: the whole field (`findTeamRows`).
+   * Don't use for: every team row (`findTeamRows`).
    */
   findRowsOfParticipants(sportEventId: string, participantIds: readonly string[]): Promise<FedFieldRow[]>;
   /**

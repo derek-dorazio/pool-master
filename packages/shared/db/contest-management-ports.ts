@@ -78,7 +78,8 @@ export interface ContestConfigTemplateRepository {
   /**
    * Create contest's choices: the sport league's active templates covering one of the event's
    * slot definitions (#2010). Another league's template is never listed, whatever it covers.
-   * Don't use for: a league's whole offering (`findActiveOfLeagues`), or one template (`findById`).
+   * Don't use for: a league's whole offering (`findActiveOfLeagues`), every sport league
+   * (`findActive`), or one template (`findById`).
    */
   findActiveCoveringSlotDefinitions(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<ContestConfigTemplate[]>;
   /**

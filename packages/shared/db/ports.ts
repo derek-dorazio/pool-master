@@ -335,7 +335,8 @@ export interface LeagueRepository {
   /**
    * The league holding this league code: create's taken-code check and opening a league by its code
    * (members only).
-   * Don't use for: an invitation's code (`LeagueInvitationRepository.findByCode`).
+   * Don't use for: an invitation's code (`LeagueInvitationRepository.findByCode`), or a league
+   * known by id (`findById`).
    */
   findByCode(code: string): Promise<League | null>;
 
@@ -472,8 +473,9 @@ export interface LeagueMembershipRepository {
    * The league's ACTIVE memberships, earliest joiner first. Always read from the database, never
    * the task's cache: `requireCommissionerLeft` reads the commissioners with it under the league
    * row lock, so it must stay uncached and ACTIVE-only.
-   * Don't use for: several leagues (`findByLeagues`), one user's seat or a removed member's, since
-   * it reads active seats only (`findByLeagueAndUser`).
+   * Don't use for: several leagues (`findByLeagues`), the members' accounts
+   * (`UserRepository.findActiveByLeague`), or one user's seat or a removed member's, since it reads
+   * active seats only (`findByLeagueAndUser`).
    */
   findByLeague(leagueId: string): Promise<LeagueMembership[]>;
   /**
@@ -491,7 +493,7 @@ export interface LeagueMembershipRepository {
    * - every-role: the leagues' active memberships, whatever their role
    * - named-roles: only the active memberships with one of the named roles
    *
-   * Don't use for: one league read under its row lock (`findByLeague`, never cached).
+   * Don't use for: one league (`findByLeague`, which is never cached).
    */
   findByLeagues(leagueIds: readonly string[], roles?: readonly LeagueRole[]): Promise<LeagueMembership[]>;
   /**
@@ -585,8 +587,9 @@ export interface SquadRepository {
   /**
    * One squad's own row, flat: no relation, no computed field. For its league (a scope check), its
    * status, or its name and icon for an invitation. It must never grow: a caller that needs more than
-   * the squad's own columns gets a named read. Don't use for: the squad with its owners
-   * (`findDetailsById`).
+   * the squad's own columns gets a named read.
+   * Don't use for: the squad with its owners (`findDetailsById`), or the league's squads
+   * (`findByLeague`).
    */
   findById(id: string): Promise<Squad | null>;
   /**
@@ -595,12 +598,14 @@ export interface SquadRepository {
    * - active-only: the league's active squads (the default)
    * - with-inactive: every squad of the league, inactive ones too
    *
-   * Don't use for: the squads with their owners (`findDetailsByLeague`), or one squad (`findById`).
+   * Don't use for: the squads with their owners (`findDetailsByLeague`), one squad (`findById`), or
+   * how many are active (`countActiveByLeague`).
    */
   findByLeague(leagueId: string, includeInactive?: boolean): Promise<Squad[]>;
   /**
-   * One squad with its owners, for the squad's page. Don't use for: a check on the squad alone, its
-   * league or name (`findById`).
+   * One squad with its owners, for the squad's page.
+   * Don't use for: a check on the squad alone, its league or name (`findById`), or the Teams page
+   * (`findDetailsByLeague`).
    */
   findDetailsById(id: string): Promise<SquadDetails | null>;
   /**
@@ -775,7 +780,8 @@ export interface SquadOwnerInvitationRepository {
 export interface LeagueInvitationRepository {
   /**
    * One league invitation, for its resend, its welcome email and rereading it after a refused accept.
-   * Don't use for: an invite link (`findByCode`).
+   * Don't use for: an invite link (`findByCode`), or the league's invitation list
+   * (`findOutstandingByLeague`).
    */
   findById(id: string): Promise<LeagueInvitation | null>;
   /**
@@ -1499,12 +1505,16 @@ export type ContestEntryDeleteResult = { status: 'deleted' } | { status: 'contes
 export interface ContestEntryRepository {
   /**
    * One entry with its squad's name, for an entry's own page and edits and the pick writes that check
-   * whose entry it is. Don't use for: a contest's entries (`findByContest`).
+   * whose entry it is.
+   * Don't use for: a contest's entries (`findByContestWithSquad`), or one squad's entries
+   * (`findBySquadAndContests`).
    */
   findByIdWithSquad(id: string): Promise<ContestEntryWithSquad | null>;
   /**
    * In creation order, then id, each with its squad's name in the same read, so a caller that
-   * shows whose entry it is reads no entry again (#2600).
+   * shows whose entry it is reads no entry again (#2600). Read today by the selection room, which
+   * lists entries in this order (#324), and by four emails that use no order: the entry reminder,
+   * the contest-is-live email, a change notice and the entrants of a contest (#3990 moves them).
    * Don't use for: a board, settlement or the entries that submitted a slot, which list in
    * entry-number order (`findByContestWithSquad`), or several contests (`findByContestsWithSquad`).
    */
@@ -1541,8 +1551,8 @@ export interface ContestEntryRepository {
   countForContest(contestId: string): Promise<ContestEntryTotals>;
   /**
    * Every entry each contest holds, drafts included, by contest id (#972); 0 for one with none.
-   * Don't use for: entries that count, since a draft is not one until submitted
-   * (`countSubmittedByContests`).
+   * Don't use for: the number of entries shown for a contest, which leaves drafts out
+   * (`countSubmittedByContests`), or one contest's totals (`countForContest`).
    */
   countByContests(contestIds: readonly string[]): Promise<Map<string, number>>;
   /**

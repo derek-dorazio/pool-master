@@ -138,7 +138,8 @@ export interface BackgroundJobRepository {
    * - open: a failed job of a listed type with no newer success of its subject is in it
    * - leaves-others: a job of another type or status, one a newer success of its subject did, and one whose subject's success is older, are judged apart
    *
-   * Don't use for: the Activity grid (`findActivity`, `findAttentionActivity`).
+   * Don't use for: the Activity grid (`findActivity`, `findAttentionActivity`), or how many are
+   * open per scope, the Findings count (`countOpenFailedOfTypesByScope`).
    */
   findOpenFailedOfTypes(types: readonly BackgroundJobType[]): Promise<BackgroundJob[]>;
   /**
