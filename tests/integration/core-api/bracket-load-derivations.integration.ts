@@ -251,6 +251,24 @@ describe('A feed\'s bracket load (SportEventBracketService.loadBracket)', () => 
     await expect(sidesOf(neighbour.event.id)).resolves.toEqual(neighbourSides);
   });
 
+  it('a reload that keeps a held match and its teams leaves each side holding its team with the time it was set (#3500)', async () => {
+    const { event, field, startsAt, rootAdmin } = await draftEvent({ teams: 4, rounds: 1 });
+    await loadBracket(event.id, rootAdmin, roundsOfGames(field, { rounds: 1, games: 2 }, startsAt));
+    const held = await gameOf(event.id, 1);
+    await getPrisma().adminOverride.create({ data: { fact: 'GAME_KICKOFF', kind: 'FILL', note: 'Held', enteredAt: new Date(), sportEventRoundMatchGameId: held.id } });
+    const setAt = new Date('2026-01-02T03:04:05.000Z');
+    const heldMatch = { match: { sportEventId: event.id, matchNumber: 1 } };
+    await getPrisma().sportEventRoundMatchSide.updateMany({ where: heldMatch, data: { teamSetAt: setAt } });
+    const sidesOf = () => getPrisma().sportEventRoundMatchSide.findMany({ where: heldMatch, select: { sideNumber: true, sportEventParticipantId: true, teamSetAt: true }, orderBy: { sideNumber: 'asc' } });
+    const before = await sidesOf();
+
+    await loadBracket(event.id, rootAdmin, roundsOfGames(field, { rounds: 1, games: 2 }, startsAt));
+
+    expect((await gameOf(event.id, 1)).id).toBe(held.id);
+    expect(before.map((side) => side.teamSetAt)).toEqual([setAt, setAt]);
+    await expect(sidesOf()).resolves.toEqual(before);
+  });
+
   it("deletes an event whose Games and side results carry overrides, removing the overrides first as the named step, though their keys refuse a delete (#3500)", async () => {
     const { event, field, startsAt, rootAdmin } = await draftEvent({ teams: 4, rounds: 1 });
     await loadBracket(event.id, rootAdmin, roundsOfGames(field, { rounds: 1, games: 2 }, startsAt));

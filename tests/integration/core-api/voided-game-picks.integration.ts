@@ -75,10 +75,11 @@ import { resultsVersionsSince } from '../results-version';
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
 
-/** Two weeks of one season far ahead, so no pick has locked. */
+/** Weeks of one season far ahead, so no pick has locked. */
 const WEEK_1 = new Date('2099-10-04T17:00:00.000Z');
 const HOUR_MS = 60 * 60_000;
 const WEEK_2 = new Date('2099-10-11T17:00:00.000Z');
+const WEEK_3 = new Date('2099-10-18T17:00:00.000Z');
 
 beforeAll(async () => { await setupIntegrationTests(); PROVIDER_ROW_ID = await providerRowIdOf(ProviderCode.BALLDONTLIE); });
 afterAll(async () => {
@@ -254,6 +255,28 @@ describe('picks on a game the provider postpones or moves are voided (#2016)', (
 
 
 describe('the slot a moved game went to, read for voided picks (#2016)', () => {
+  it('names a series by the slot its earliest moved Game went to, whatever order its Games were stored in, and answers only the matches asked', async () => {
+    const prisma = getPrisma();
+    const matches = new PrismaSportEventRoundMatchRepository(getAppPrisma());
+    const from = await seedFootballWeek({ games: 2, startDate: WEEK_1, status: SportEventStatus.SCHEDULED, championshipYear: WEEK_1.getUTCFullYear() });
+    const second = await seedFootballWeek({ games: 1, startDate: WEEK_2, status: SportEventStatus.SCHEDULED, championshipYear: WEEK_2.getUTCFullYear() });
+    const third = await seedFootballWeek({ games: 1, startDate: WEEK_3, status: SportEventStatus.SCHEDULED, championshipYear: WEEK_3.getUTCFullYear() });
+    const gameOf = async (sportEventId: string) => prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId } });
+    const [series, other] = from.games;
+    const gameOne = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: series.id } });
+    // The series' Game 3 stored before its Game 2, and moved to a later week than Game 2; Game 1 not moved.
+    const later = { sportEventId: gameOne.sportEventId, sportEventRoundMatchId: series.id, sportEventSlotId: gameOne.sportEventSlotId };
+    await prisma.sportEventRoundMatchGame.create({ data: { ...later, gameNumber: 3, movedToGameId: (await gameOf(third.event.id)).id } });
+    await prisma.sportEventRoundMatchGame.create({ data: { ...later, gameNumber: 2, movedToGameId: (await gameOf(second.event.id)).id } });
+    // Another match of the week, moved too, and not asked for.
+    await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: other.id }, data: { movedToGameId: (await gameOf(third.event.id)).id } });
+    const secondWeekSlot = expectDefined((await matches.findBySportEvent(second.event.id)).at(0)).slot;
+
+    const slots = await matches.findMovedToSlots([series.id]);
+
+    expect([...slots]).toEqual([[series.id, secondWeekSlot]]);
+  });
+
   it('reads the slots of 2 and of 20 moved games in the same statements', async () => {
     const prisma = getPrisma();
     const matches = new PrismaSportEventRoundMatchRepository(getAppPrisma());
