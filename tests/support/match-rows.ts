@@ -10,7 +10,7 @@ import { HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, gameN
 import { mapGameAtProvider } from './game-provider-mappings';
 import { refreshEventLockRows } from './lock-rows';
 import { timedPrecisionOf } from './timed-starts';
-import type { FedFactsWrite, MatchPlace, SportEventRoundMatch } from '@poolmaster/shared/domain';
+import type { FedFactsWrite, MatchPlace, SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import { recordingDerivations } from './event-derivations';
 import { calledVia } from './in-memory-background-jobs';
 import { JOB_UNIT_OF_WORK, unitOfWork } from '../../packages/core-api/src/core/unit-of-work';
@@ -156,7 +156,7 @@ export async function readMatchRow(prisma: PrismaClient, id: string) {
  * One feed final written through the batch (`recordResults` of one, #3800), its refusal thrown as
  * the admin's single entry throws it: the bracket as the write left it.
  */
-export async function recordFinal(results: Pick<MatchResultService, 'recordResults'>, sportEventId: string, place: MatchPlace, input: MatchResultInput, facts: FedFactsWrite): Promise<SportEventRoundMatch[]> {
+export async function recordFinal(results: Pick<MatchResultService, 'recordResults'>, sportEventId: string, place: MatchPlace, input: MatchResultInput, facts: FedFactsWrite): Promise<SportEventRoundMatchResults[]> {
   const { bracket, recorded: [only] } = await results.recordResults(sportEventId, [{ place, resultOn: () => ({ input, facts }) }]);
   if (only.outcome === 'REFUSED') throw only.refusal;
   return bracket;
@@ -202,7 +202,7 @@ export async function cancelMatches(prisma: PrismaClient, ids: readonly string[]
 }
 
 /** A single-game match's COMPLETED result as the result writer writes it: each side's outcome (both TIED in a draw) and Game 1's side scores. */
-export function singleGameResult(match: Pick<SportEventRoundMatch, 'id' | 'games'>, { winnerSideNumber, scores, completedAt = new Date() }: MatchRowResult): MatchResultWrite {
+export function singleGameResult(match: Pick<SportEventRoundMatchResults, 'id' | 'games'>, { winnerSideNumber, scores, completedAt = new Date() }: MatchRowResult): MatchResultWrite {
   const gameOne = gameNumbered(match, 1);
   if (!gameOne) throw new Error(`Match ${match.id} has no Game 1`);
   return {
@@ -222,7 +222,7 @@ export function singleGameResult(match: Pick<SportEventRoundMatch, 'id' | 'games
  * One head-to-head match as its event's read answers it, found by id: the repository reads matches
  * by event, never one by id, so a test that holds a match id reads its event's matches.
  */
-export async function readMatchById(prisma: PrismaClient, matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>, id: string): Promise<SportEventRoundMatch | null> {
+export async function readMatchById(prisma: PrismaClient, matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>, id: string): Promise<SportEventRoundMatchResults | null> {
   const row = await prisma.sportEventRoundMatch.findUnique({ where: { id }, select: { sportEventId: true } });
   if (row === null) return null;
   return (await matches.findBySportEvent(row.sportEventId)).find((match) => match.id === id) ?? null;

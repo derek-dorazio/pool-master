@@ -19,7 +19,7 @@
  * - **The score** is the weeks survived: entries out in the same week tie, and entries still
  *   standing at the end with the same lives left share the win.
  */
-import { MatchStatus, SurvivorWeekOutcome, winnerParticipantId, type PredictionVoid, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { MatchStatus, SurvivorWeekOutcome, winnerParticipantId, type PredictionVoid, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 
 /** One week of the entry's season, as its read sees it. */
 export interface SurvivorWeek {
@@ -33,7 +33,7 @@ export interface SurvivorWeek {
   /** Whether the entry submitted the week: each week, a playoff's rounds included, is submitted on its own slot (18.A0). */
   submitted: boolean;
   /** The week's games, cancelled ones included: a pick on a cancelled game survives. */
-  games: readonly SportEventRoundMatch[];
+  games: readonly SportEventRoundMatchResults[];
   /** The entry's pick in the week, when it has one: the game, the team's field row, and whether it was voided. */
   pick: { sportEventRoundMatchId: string; sportEventParticipantId: string; void: PredictionVoid | null } | null;
   /** The picked team's participant, which "each team once" is checked on; null for a voided pick, whose team is not used up. */
@@ -65,7 +65,7 @@ export interface SurvivorRun {
 
 /** How a submitted pick stands against its game. */
 export function survivorPickOutcome(
-  games: readonly SportEventRoundMatch[],
+  games: readonly SportEventRoundMatchResults[],
   pick: { sportEventRoundMatchId: string; sportEventParticipantId: string; void: PredictionVoid | null },
 ): SurvivorWeekOutcome {
   // A pick voided because its game was postponed or moved away (#2016) has nothing to lose.

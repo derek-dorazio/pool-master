@@ -3,7 +3,7 @@
  * now comes from a mapper, and these say what each mapper sends.
  */
 import { expect } from '@jest/globals';
-import { MatchStatus, type SportEventRoundMatch, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
+import { MatchStatus, type SportEventRoundMatchResults, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
 import { errorResponses } from '../../../packages/core-api/src/plugins/schema-components';
 import { toSeasonSeatChanges } from '../../../packages/core-api/src/mappers/bracket-seats.mapper';
 import { toLeagueOpenContestsDtos } from '../../../packages/core-api/src/mappers/leagues-extra.mapper';
@@ -16,7 +16,7 @@ import { weekRoundSlot } from '../../support/round-slots';
 const KICKOFF = new Date('2026-03-01T12:00:00.000Z');
 const GAME_2_START = new Date('2026-03-03T19:00:00.000Z');
 
-function seriesMatch(): SportEventRoundMatch {
+function seriesMatch(): SportEventRoundMatchResults {
   return legacyMatch({
     id: 'match-1', sportEventId: 'event-1', roundNumber: 1, slot: weekRoundSlot(), matchNumber: 1,
     homeSportEventParticipantId: 'home', awaySportEventParticipantId: 'away', scheduledDate: KICKOFF, status: MatchStatus.SCHEDULED,

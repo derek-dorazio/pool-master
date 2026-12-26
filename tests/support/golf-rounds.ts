@@ -1,5 +1,5 @@
 import type { FieldGameResultView } from '../../packages/shared/db';
-import { GameSideStatus, HomeAway, MatchStatus, ParticipantStandingStatus, type SportEventParticipantStanding } from '../../packages/shared/domain';
+import { GameSideStatus, MatchStatus, ParticipantStandingStatus, type SportEventParticipantStanding } from '../../packages/shared/domain';
 
 /**
  * A golfer's round as the field read returns it (#2008): their side result in that round's FIELD
@@ -27,7 +27,6 @@ export function golfRound(input: {
       sportEventRoundMatchSideId: `side-${String(input.roundNumber)}`,
       sideNumber: 1,
       score: input.strokes,
-      homeAway: HomeAway.NONE,
       position: null,
       startPosition: null,
       scoreToPar: input.scoreToPar,
