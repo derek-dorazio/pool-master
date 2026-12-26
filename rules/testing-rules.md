@@ -583,7 +583,7 @@ each test type says how to write it.
 | Web integration | Page test with MSW (§5) | A page's loading, empty and error states, forms and mutations against the generated client's real shapes | Whether the API really answers that | adds or changes a page or a flow on it | every push |
 | Browser | Journey (§6 *Browser E2E Tests*) | A real user completes a use case through the built app and the real API | Every branch or state of a screen | adds or changes a user journey | pre-merge, local stack with a throwaway DB |
 | Browser | Screen-matches-API row (`clients/poolmaster/e2e/screen-matches-api.moves-world.e2e.ts`; §6 *Browser E2E Tests*) | For each contest type and state, a member's and a commissioner's pages show no error card, raw key or failed request, and offer exactly the actions the API allows | The rules behind those actions (unit, route) | adds a contest type or state, adds an action control (it carries `data-action` and its rule in `e2e/helpers/screen-actions.ts`), or changes which actions a page offers | pre-merge, local stack with a throwaway DB |
-| Browser | `@smoke` deploy gate (§6 *Browser E2E Tests*) | The deployed stack boots and a root admin can sign in | Any product behaviour; it writes no data | changes deployment, boot or sign-in | after a QA deploy |
+| Browser | Deploy gate, the `deploy-gate` project (§6 *Browser E2E Tests*) | The deployed stack boots and a root admin can sign in | Any product behaviour; it writes no data | changes deployment, boot or sign-in | after a QA deploy |
 | Any | Failing-first defect test (§3 *Defect Verification Protocol*) | The defect fails on the old code and passes on the fix, in the row where the defect lived | Anything beyond the defect | fixes a defect | with that row |
 
 **Season coverage is by situation, not by league.** The season suite has a row for every way a
@@ -1150,7 +1150,7 @@ Redundancy between suites is acceptable when each suite is true to its purpose. 
 
 - Browser E2E should target only the PoolMaster web app.
 - The current active browser lane is intentionally tiny and runs after a manual QA deploy succeeds; a push to `main` does not deploy QA.
-- The deploy-gate lane runs only specs tagged `@smoke`, which create no domain data: today the boot ping and a root-admin sign-in that reaches `/manage` and logs out. Specs that write data run pre-merge, against the production build on a local stack with a throwaway database (`poolmaster-browser-e2e-local`). One spec set selected by tag, never two copies.
+- The deploy-gate lane runs only the `deploy-gate` Playwright project: the specs named `*.deploy-gate.e2e.ts`, a project with no dependencies, which create no domain data: today the boot ping and a root-admin sign-in that reaches `/manage` and logs out (#3951). The gate assumes nothing about which leagues the site feeds or which test sets it holds. Specs that write data, every journey included, run pre-merge, against the production build on a local stack with a throwaway database (`poolmaster-browser-e2e-local`). A spec is in the gate by its file name, never by a tag; one spec set, never two copies.
 - Do not expand this deploy-gate lane into deeper product coverage until those product surfaces are intentionally designed and stabilized.
 
 **Every browser test asserts something a user would notice if it broke.** A test that only

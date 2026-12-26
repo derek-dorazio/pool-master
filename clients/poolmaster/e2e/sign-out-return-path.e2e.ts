@@ -10,7 +10,7 @@ import { registerFreshUser } from './helpers/user-session';
  * page; the root admin signs in next in the same tab and lands on Manage, not on the member's
  * league shell with "We couldn't load this league".
  *
- * Untagged, so it runs pre-merge against the local stack only and never writes to QA. It
+ * Outside the deploy gate, so it runs pre-merge against the local stack only and never writes to QA. It
  * registers one member, whom `afterAll` removes through the API whatever the outcome. The
  * league in the address is never created: the member route guard reacts to the path, not to the
  * league, so a code nothing uses shows the defect without creating any league data.

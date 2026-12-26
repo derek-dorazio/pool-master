@@ -20,7 +20,7 @@ import { newRunId, e2eName, e2eEmail, e2eUsername, e2eLeagueCode } from './helpe
  * a serial file sharing module state between acts, run-unique names, assertions only about what
  * this run created, and teardown of every attempt in `afterAll`. The weeks are the loaded world's
  * (#3291, `helpers/loaded-world.ts`): this spec only adds its own league and contest to them, so it
- * runs in the first phase. Not tagged `@smoke`.
+ * runs in the first phase. It runs before merge only, never in the deploy gate.
  */
 
 /** The set's first two matchweeks, as the committed set loads them: the contest is on the first. */

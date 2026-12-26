@@ -45,8 +45,8 @@ import { generatePassword } from './helpers/user-session';
  * statuses be checked. Its Live and Final steps start and play the loaded events, so it is a
  * world-moving spec (the `.moves-world.e2e.ts` suffix): it runs after every other spec, and a second
  * run needs the test data loaded again, which it says when it finds an event already played
- * (`rules/testing-rules.md` §6 *Two phases over the loaded world*). Not tagged `@smoke`: it writes
- * data, which only the local stack should see.
+ * (`rules/testing-rules.md` §6 *Two phases over the loaded world*). It writes
+ * data, so it runs before merge only, never in the deploy gate.
  */
 
 const CONTEST_TYPES = Object.values(ContestType);

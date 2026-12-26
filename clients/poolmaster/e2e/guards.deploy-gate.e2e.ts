@@ -4,7 +4,8 @@ import { expect, test } from '@playwright/test';
 /**
  * #84 — the unauthenticated surface: the router guards and the error states a visitor without
  * a session can reach. Credential-free and data-free, so it is safe anywhere and runs both
- * pre-merge and post-deploy. The not-found case is why it is tagged rather than local-only:
+ * pre-merge and post-deploy (the `deploy-gate` project, by its file name, #3951). The not-found
+ * case is why it is in the deploy gate rather than local-only:
  * against QA it depends on CloudFront rewriting an unknown path to index.html, a deploy-only
  * failure no local run can see.
  *
@@ -13,7 +14,7 @@ import { expect, test } from '@playwright/test';
 
 const unique = () => randomBytes(6).toString('hex');
 
-test.describe('unauthenticated guards', { tag: '@smoke' }, () => {
+test.describe('unauthenticated guards', () => {
   test('a protected member route sends a visitor without a session to sign-in', async ({ page }) => {
     await page.goto('/welcome');
     await expect(page.getByTestId('auth-login-identifier')).toBeVisible();

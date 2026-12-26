@@ -119,9 +119,9 @@ export function scoresDueOf(name: LoadedEventName): string[] {
 export const GOLDEN_EVENT_SETTING = 'POOLMASTER_E2E_GOLDEN_EVENT';
 
 /**
- * The loaded tournament the golden journey plays, the one the QA smoke plays too: named by one
- * setting, with no default, since a site plays the league it loaded (the rebuild steps in
- * `docs/PROVIDER-DOCUMENT-LOADING.md` name it). Throws when the setting is missing or malformed.
+ * The loaded tournament the golden journey plays: named by one setting, with no default, since a
+ * stack plays the league it loaded (`docs/PROVIDER-DOCUMENT-LOADING.md`, *The golden journey's
+ * tournament*). Throws when the setting is missing or malformed.
  */
 export function goldenEventName(): LoadedEventName {
   const value = process.env[GOLDEN_EVENT_SETTING];
