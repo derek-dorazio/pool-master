@@ -52,7 +52,7 @@ import {
 } from '../helpers';
 import { DAY, HOUR, get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
 import { expectConstantQueries } from '../query-scaling';
-import { recordStatements, statementsOn, StatementVerb } from '../statement-log';
+import { recordStatements, statementCounts, statementsOn, StatementVerb } from '../statement-log';
 import { oneEventSlotId } from '../../support/test-slots';
 import { seasonTeamIdOf } from '../../support/season-team';
 import { makeSeasonCurrent } from '../../support/current-season';
@@ -60,7 +60,7 @@ import { HOME_SIDE } from '../../support/match-sides';
 import { rowSideTeam } from '../../support/match-rows';
 import { anySeason, contestOnEvents, contestTemplateId, entrySlotIdsOfRow, entrySlotsCreate, standingSlotOfEventRow, entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { squaresGameCreate } from '../../support/squares-game-row';
-import { newScoringConfigurationId, newScoringConfigurationIds, templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { newScoringConfigurationId, newScoringConfigurationIds, PICK_EM_SCORING, templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { rowLocksOver } from '../../support/lock-code';
@@ -1113,6 +1113,57 @@ describe('A league\'s offerings list its favorites first (#2722)', () => {
     expect(favored.events[0]?.sportEventId).toBe(laterEvent);
     expect(favored.events.map((event) => event.sportEventId).sort()).toEqual([...plainIds].sort());
     expect(favored.sports).toEqual([Sport.GOLF, ...displayOrder.filter((sport) => sport !== Sport.GOLF)]);
+  });
+});
+
+/**
+ * An event's games are read once for every offering checked on it (#3953), as their shape: the
+ * bracket check, the knockout check, the week-by-week game count and the slots' teams all read the
+ * same matches, and none of them reads a score.
+ */
+describe("A league's offerings read their events' games once, without results (#3953)", () => {
+  it('answers an open bracket, a knockout-scored and an open pick\'em offering on one event with one read of its matches and no read of game results or period scores', async () => {
+    const prisma = getPrisma();
+    // Two semifinals advancing into a final, a month ahead: every setup on it opens.
+    const { event } = await seedFootballWeek({ games: 2, startDate: new Date(Date.now() + 30 * DAY), status: SportEventStatus.SCHEDULED, rounds: 2, final: true });
+    await makeSeasonCurrent(prisma, event.sportLeagueId, event.sportLeagueSeasonId);
+    const definitionIds = (await prisma.sportEventSlot.findMany({ where: { sportEventId: event.id }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } }))
+      .map((slot) => slot.seasonSlot.sportLeagueCompetitionSlotId);
+    const setups = [
+      { contestType: ContestType.BRACKET, coverageMode: 'ALL_LISTED' as const, rules: { contestType: ContestType.BRACKET }, scoring: { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } } },
+      { contestType: ContestType.TIERED, coverageMode: 'ALL_LISTED' as const, rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 }, scoring: { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } } },
+      { contestType: ContestType.PICK_EM, coverageMode: 'ONE_SLOT' as const, rules: RULES_OF[ContestType.PICK_EM], scoring: PICK_EM_SCORING },
+    ] as const;
+    for (const [index, setup] of setups.entries()) {
+      await prisma.contestConfigTemplate.create({
+        data: {
+          scoringConfigurationId: await newScoringConfigurationId(prisma, setup.scoring),
+          rulesConfigurationId: await newRulesConfigurationId(prisma, setup.rules),
+          sportLeagueId: event.sportLeagueId,
+          coverageMode: setup.coverageMode,
+          contestType: setup.contestType,
+          templateKey: `${SCALING_TEMPLATE_KEY}-games-once-${String(index)}`,
+          name: `Games Once ${String(index)}`,
+          description: 'A games-read fixture.',
+          sortOrder: index,
+          slots: { create: definitionIds.map((sportLeagueCompetitionSlotId) => ({ sportLeagueCompetitionSlotId })) },
+        },
+      });
+    }
+    const { commissioner, league } = await seedLeagueWithTeams(0);
+
+    const { result, statements } = await recordStatements(() => get(`/api/v1/leagues/${league.id}/contest-management/offerings`, commissioner));
+
+    const offered = okBody(result, ContestOfferingListResponseSchema).offerings.filter((offering) => offering.sportEventId === event.id);
+    // Each check is asked: the bracket and the pick'em are open, and the knockout-scored setup is offered.
+    expect([...new Set(offered.filter((offering) => offering.opening === 'OPEN').map((offering) => offering.contestType))].sort()).toEqual([ContestType.BRACKET, ContestType.PICK_EM, ContestType.TIERED]);
+    const counts = new Map(statementCounts(statements));
+    expect({
+      matches: counts.get('SELECT sport_event_round_matches'),
+      games: counts.get('SELECT sport_event_round_match_games'),
+      sideResults: counts.get('SELECT sport_event_round_match_game_side_results'),
+      periodScores: counts.get('SELECT sport_event_round_match_game_side_result_period_scores'),
+    }).toEqual({ matches: 1, games: undefined, sideResults: undefined, periodScores: undefined });
   });
 });
 

@@ -25,14 +25,15 @@ import type {
   SportEventRoundMatchEdit,
   SportEventRoundMatchRepository,
   SportEventRoundMatchWrite,
+  EventMatchStructures,
   FeedBracketWrite,
   HeldBracket,
   KeptBracketMatch,
 } from '@poolmaster/shared/db';
-import { MATCH_INITIAL_STATUS, MatchStatus, isTestEvent, PeriodKind, UNPLAYED_MATCH_STATUSES, matchStatusMoveFrom, matchStatusMoveTo, seedGroupNameOf } from '@poolmaster/shared/domain';
+import { MATCH_INITIAL_STATUS, MatchFormat, MatchStatus, isTestEvent, PeriodKind, UNPLAYED_MATCH_STATUSES, matchStatusMoveFrom, matchStatusMoveTo, seedGroupNameOf } from '@poolmaster/shared/domain';
 import { createGames, createMatches, createSideResults, createSideResultsAndReturn, moveGameStatus, moveMatchStatus, updateGame, updateGamesWhere, updateMatch, updateMatchesWhere, updateSideResult, updateSideResultsWhere, type MatchColumns } from './match-status';
-import type { BackgroundJobRequest, FactSource, HomeAway, ProviderCode, SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundMatchGameSideResult, SportEventRoundSlot } from '@poolmaster/shared/domain';
-import { FIELD_MATCH_WHERE, ROUND_EVENT_SLOT_SELECT, toRoundSlot } from './season-slot-select';
+import type { BackgroundJobRequest, FactSource, HomeAway, ProviderCode, SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundMatchStructure, SportEventRoundMatchGameSideResult, SportEventRoundSlot } from '@poolmaster/shared/domain';
+import { FIELD_MATCH_WHERE, ROUND_EVENT_SLOT_SELECT, SEASON_SLOT_SELECT, toRoundSlot } from './season-slot-select';
 import { findStandingsOf, rewriteStandings } from './prisma-standing-rewrite';
 import { dayOnlyGamesDueForScoresInBand, gameInPlayWhere } from './prisma-game-in-play';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
@@ -58,6 +59,27 @@ export const MATCH_INCLUDE = {
   seedGroup: { select: { code: true, name: true, seasonNames: { select: { sportLeagueSeasonCompetitionId: true, name: true } } } },
   sides: { orderBy: { sideNumber: 'asc' } },
   games: { include: GAME_SIDE_RESULTS_INCLUDE, orderBy: { gameNumber: 'asc' } },
+} satisfies Prisma.SportEventRoundMatchInclude;
+
+/**
+ * What a match's shape is read with (#3953): `MATCH_INCLUDE` less its Games, its round's slot
+ * with the slot definition's match format (a FIELD round's match is no head-to-head one), and each
+ * side's team, for the slots' teams.
+ */
+const MATCH_STRUCTURE_INCLUDE = {
+  sportEventRound: {
+    select: {
+      roundNumber: true,
+      eventSlot: {
+        select: {
+          ...ROUND_EVENT_SLOT_SELECT.select,
+          seasonSlot: { select: { ...ROUND_EVENT_SLOT_SELECT.select.seasonSlot.select, definition: { select: { ...SEASON_SLOT_SELECT.definition.select, matchFormat: true } } } },
+        },
+      },
+    },
+  },
+  seedGroup: MATCH_INCLUDE.seedGroup,
+  sides: { orderBy: { sideNumber: 'asc' }, include: { sportEventParticipant: { select: { participant: { select: { id: true, name: true } } } } } },
 } satisfies Prisma.SportEventRoundMatchInclude;
 
 type Db = RepositoryTransactionClient | RepositoryClient;
@@ -86,6 +108,28 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       orderBy: [{ sportEventId: 'asc' }, { sportEventRound: { roundNumber: 'asc' } }, { matchNumber: 'asc' }],
     });
     return rows.map(toSportEventRoundMatch);
+  }
+
+  async findStructuresBySportEvents(sportEventIds: readonly string[]): Promise<EventMatchStructures> {
+    const structures: EventMatchStructures = { matches: [], slotTeams: new Map() };
+    if (sportEventIds.length === 0) return structures;
+    const rows = await this.prisma.sportEventRoundMatch.findMany({
+      relationLoadStrategy: 'join',
+      where: { sportEventId: { in: [...new Set(sportEventIds)] } },
+      include: MATCH_STRUCTURE_INCLUDE,
+      orderBy: [{ sportEventId: 'asc' }, { sportEventRound: { roundNumber: 'asc' } }, { matchNumber: 'asc' }],
+    });
+    for (const row of rows) {
+      const seasonSlotId = row.sportEventRound.eventSlot.seasonSlot.id;
+      const slotTeams = structures.slotTeams.get(seasonSlotId) ?? [];
+      for (const { participant } of row.sides.flatMap((side) => (side.sportEventParticipant === null ? [] : [side.sportEventParticipant]))) {
+        if (!slotTeams.some((team) => team.participantId === participant.id)) slotTeams.push({ participantId: participant.id, name: participant.name });
+      }
+      structures.slotTeams.set(seasonSlotId, slotTeams);
+      // Head-to-head matches only, as `findBySportEvents` reads them: a FIELD match seats its teams and is no game of a check (#2008).
+      if (row.sportEventRound.eventSlot.seasonSlot.definition.matchFormat !== MatchFormat.FIELD) structures.matches.push(toSportEventRoundMatchStructure(row));
+    }
+    return structures;
   }
 
   async findMovedToSlots(sportEventRoundMatchIds: readonly string[]): Promise<Map<string, SportEventRoundSlot>> {
@@ -496,9 +540,14 @@ export function toGameSideResult(result: GameRow['sideResults'][number]): SportE
   };
 }
 
-export function toSportEventRoundMatch(
-  { sportEventRound, sportEventRoundId: _roundId, sides, games, seedGroup, ...row }: Prisma.SportEventRoundMatchGetPayload<{ include: typeof MATCH_INCLUDE }>,
-): SportEventRoundMatch {
+export function toSportEventRoundMatch({ games, ...row }: Prisma.SportEventRoundMatchGetPayload<{ include: typeof MATCH_INCLUDE }>): SportEventRoundMatch {
+  return { ...toSportEventRoundMatchStructure(row), games: games.map(toGame) };
+}
+
+/** A match row as its shape (#3953): everything `toSportEventRoundMatch` maps but its Games. */
+function toSportEventRoundMatchStructure(
+  { sportEventRound, sportEventRoundId: _roundId, sides, seedGroup, ...row }: Omit<Prisma.SportEventRoundMatchGetPayload<{ include: typeof MATCH_INCLUDE }>, 'games'>,
+): SportEventRoundMatchStructure {
   const { sportLeagueSeasonCompetitionId } = sportEventRound.eventSlot.seasonSlot;
   return {
     ...row,
@@ -516,7 +565,6 @@ export function toSportEventRoundMatch(
       outcome: side.outcome,
       teamSetAt: side.teamSetAt,
     })),
-    games: games.map(toGame),
   };
 }
 
