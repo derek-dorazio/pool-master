@@ -51,6 +51,13 @@ export type ContestExpansionWriteResult =
   | { status: 'leagueNotIn'; leagueStatus: LeagueStatus };
 
 export interface ContestExpansionRepository {
+  /**
+   * The contest's entry cap inputs for its expansion page (#931): its highest band, how many entries
+   * it holds (drafts included) and what its expansions were paid. For `ContestExpansionService`
+   * answering what a commissioner may buy next.
+   * Don't use for: several contests' bands (`findHighestBands`), or counting entries for anything
+   * but the cap (`ContestEntryRepository.countForContest`).
+   */
   findState(contestId: string): Promise<ContestExpansionState>;
   /** Each listed contest's highest expansion band; a contest never expanded is absent. */
   findHighestBands(contestIds: readonly string[]): Promise<Map<string, number>>;

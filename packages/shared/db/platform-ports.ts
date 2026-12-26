@@ -43,6 +43,10 @@ export interface ProviderSyncRunMoveWrite extends ProviderSyncRunOutcome {
 export type ProviderSyncRunOfJob = Omit<ProviderSyncRun, 'eventId'>;
 
 export interface ProviderSyncRunRepository {
+  /**
+   * Writes one sync run for the run ledger, the one place that starts runs. Don't use for: a sync
+   * request's runs with the job that runs them (`createWithJob`).
+   */
   create(input: ProviderSyncRunCreate): Promise<ProviderSyncRun>;
   /**
    * Writes the runs, in order, and the background job `job` builds from them, in one transaction
