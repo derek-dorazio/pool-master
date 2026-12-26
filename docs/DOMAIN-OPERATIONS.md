@@ -1186,7 +1186,11 @@ transaction so the per-format unique indexes hold (plans/117 §7.1, deleted with
 `git show c0191969^:plans/117-league-contest-substrate-redesign.md`). Its port, `ContestEntryPickRepository`, is read-only by
 design (#247), so no adapter or fake can become a second way in. The selection operations
 themselves are the selection room's: `SelectionService` is the shared handler (auth, the pick window,
-availability, persistence), and what varies by contest type, including the tiered
+availability, persistence) for the room, a submit and a draw, and `EntryPickChangeService` saves one
+pick (#3973), reading only the one entry, the actor's seat on its squad, the field row's one event and
+that event's pick sheet (`SportEventTierService.getPickSheet`: each row's tier and price, no names).
+Each of the room's loaders reads its one event and is named for the one operation it serves
+(`loadRoom`, `loadEntrySlotRoom`, `loadDrawRoom`, `loadDraw`, `loadReceipts`). What varies by contest type, including the tiered
 replace-on-full rule, is a `SelectionEngine` looked up by `ContestType`
 (`selections/selection-engines/`, #198). The registry is exhaustive: every contest type has an engine (#605).
 

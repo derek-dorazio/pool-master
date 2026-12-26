@@ -241,6 +241,7 @@ import {
   buildUnplacedGamesRead,
   buildSeasonSlotWindowService,
   buildSelectionService,
+  buildEntryPickChangeService,
   buildSlotResettleService,
   buildSlotStatusService,
   buildAdminSlotStatusService,
@@ -568,12 +569,21 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   });
   // A Sweepstakes nobody has drawn is dealt at its lock, or as soon after as it can be (#2700, #3107), in a job of its own.
   // The one selection service (#324): the selection room, the preview, the automatic draw and its receipts.
+  // The one pick-write path (plans/117 §7.1), shared by the room and a pick change.
+  const pickWrites = buildContestEntryPickService(adapters, app.log);
   const selectionService = buildSelectionService(adapters, {
     now,
-    // The one pick-write path (plans/117 §7.1); B4b moves its Prisma reads behind a port.
-    pickWrites: buildContestEntryPickService(adapters, app.log),
+    pickWrites,
     tiers,
     entryReceipts: contestService,
+    domainEvents,
+    logger: app.log,
+  });
+  // Saving one pick (#3973): its own service, reading one entry and the event's pick sheet.
+  const entryPickChangeService = buildEntryPickChangeService(adapters, {
+    now,
+    pickWrites,
+    tiers,
     domainEvents,
     logger: app.log,
   });
@@ -1280,6 +1290,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   app.register(selectionsModule, {
     prefix: '/api/v1/selections',
     selectionService,
+    entryPickChangeService,
     predictionService,
     squaresService,
     contests: adapters.contests,

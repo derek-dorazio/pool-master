@@ -1146,6 +1146,7 @@ export class InMemorySportEvents {
       .sort((left, right) => (left.seedNumber ?? Infinity) - (right.seedNumber ?? Infinity) || compareText(nameOf(left.participantId), nameOf(right.participantId)));
     return {
       findById: async (id) => this.field.find((row) => row.id === id) ?? null,
+      findSportEventIdOf: unexercised('SportEventParticipantRepository.findSportEventIdOf'),
       findByIds: unexercised('SportEventParticipantRepository.findByIds'),
       findRowLinks: unexercised('SportEventParticipantRepository.findRowLinks'),
       writePlayerRows: unexercised('SportEventParticipantRepository.writePlayerRows'),
@@ -1168,6 +1169,7 @@ export class InMemorySportEvents {
         return entry ? this.fieldRow(entry, sportLeagueId) : null;
       },
       countDistinctParticipants: unexercised('SportEventParticipantRepository.countDistinctParticipants'),
+      findPickSheetRows: unexercised('SportEventParticipantRepository.findPickSheetRows'),
       createMany: async (sportEventId, rows: readonly SportEventParticipantCreate[], jobs) => {
         this.backgroundJobs.push(...(jobs ?? []));
         for (const { participantId } of rows) this.addToField(sportEventId, participantId);

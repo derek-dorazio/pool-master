@@ -1583,6 +1583,22 @@ describe('ContestEntryRepository', () => {
     expect(entry.slots.every((row) => row.submittedAt === undefined)).toBe(true);
   });
 
+  describe('PrismaContestEntryRepository.findById (#3973)', () => {
+    it('reads one entry with its slot rows and no squad name, and answers null for an unknown id', async () => {
+      const { league, squads, event } = await createLeagueAndEvent();
+      const contest = await createContest(league.id, [event.id], 'One entry', ContestStatus.ACTIVE, ContestType.PICK_EM);
+      const entry = await createEntry(contest.id, squads[0].id, 1, 'Only');
+      await submitEntryEvent(entry.id, event.id, new Date());
+
+      const found = expectDefined(await repos().entries.findById(entry.id));
+
+      expect(found).toEqual(expect.objectContaining({ id: entry.id, contestId: contest.id, squadId: squads[0].id, entryNumber: 1 }));
+      expect(found).not.toHaveProperty('squadName');
+      expect(found.slots.map((slot) => slot.status)).toEqual(['SUBMITTED']);
+      await expect(repos().entries.findById(randomUUID())).resolves.toBeNull();
+    });
+  });
+
   describe('PrismaContestEntryRepository.findByContestWithSquad', () => {
     /** A pick'em on two events with three entries made out of number order, two submitted on the first event and one on the later one. */
     async function entriesOnTwoEvents() {

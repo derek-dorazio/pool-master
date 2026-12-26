@@ -28,6 +28,8 @@ import type {
   SportEventParticipantFieldUpdate,
   SportEventParticipantPatch,
   FieldRowLink,
+  PickSheetFieldRow,
+  PickSheetRowsQuery,
   FedFieldRow,
   FedFieldWrite,
   FieldSyncTarget,
@@ -1629,6 +1631,11 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
     return row ? toSportEventParticipant(seededBySeat(row, await readSeatSeeds(this.prisma, [row.sportEventId]))) : null;
   }
 
+  async findSportEventIdOf(id: string): Promise<string | null> {
+    const row = await this.prisma.sportEventParticipant.findUnique({ where: { id }, select: { sportEventId: true } });
+    return row?.sportEventId ?? null;
+  }
+
   async findByIds(ids: readonly string[]): Promise<SportEventParticipant[]> {
     if (ids.length === 0) return [];
     const rows = await this.prisma.sportEventParticipant.findMany({ where: { id: { in: [...ids] } } });
@@ -1729,6 +1736,36 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
     ]);
     const { seatSeeds, seated } = seedsAndSeated(seats);
     return toFieldRow(seededBySeat(row, seatSeeds), event.sportLeagueId, fieldResults, seated);
+  }
+
+  async findPickSheetRows({ sportEventId, setKind, sportEventSlotId }: PickSheetRowsQuery): Promise<PickSheetFieldRow[]> {
+    const rows = await this.prisma.sportEventParticipant.findMany({
+      relationLoadStrategy: 'join',
+      where: { sportEventId, ...(setKind === TierSetKind.PLAYER ? { teamSportEventParticipantId: { not: null } } : FIELD_ROWS) },
+      select: {
+        id: true,
+        participantId: true,
+        status: true,
+        // A row has at most one valuation per slot and set kind; with no slot there is none to read.
+        valuations: {
+          where: { sportEventSlotId: sportEventSlotId ?? { in: [] }, setKind },
+          select: { sportEventSlotTierId: true, price: true },
+          take: 1,
+        },
+      },
+    });
+    return rows.map((row) => {
+      const valuation = row.valuations.at(0);
+      return {
+        id: row.id,
+        participantId: row.participantId,
+        status: row.status,
+        valuation: valuation === undefined ? null : {
+          sportEventSlotTierId: valuation.sportEventSlotTierId,
+          price: valuation.price === null ? null : Number(valuation.price),
+        },
+      };
+    });
   }
 
   async countDistinctParticipants(sportEventIds: readonly string[]): Promise<number> {

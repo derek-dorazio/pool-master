@@ -21,6 +21,7 @@ import { createSelectionHandlers } from './handler';
 import { createSquaresHandlers } from './squares-handler';
 import type { PredictionService } from './prediction-service';
 import type { SelectionService } from './service';
+import type { EntryPickChangeService } from './entry-pick-change-service';
 import type { SquaresService } from './squares-service';
 import { AccessRole } from '../../plugins/route-access';
 
@@ -87,6 +88,8 @@ const SQUARES_REFUSALS = '404 CONTEST_NOT_FOUND (a draft is shown only to its co
 
 export interface SelectionsModuleOptions extends LeagueScopedModuleOptions {
   selectionService: SelectionService;
+  /** The two pick routes' service (#3973): one pick saved, reading only what the change checks. */
+  entryPickChangeService: EntryPickChangeService;
   predictionService: PredictionService;
   squaresService: SquaresService;
   /** The contest a route's path names: its league is the route's access scope. */
@@ -97,7 +100,7 @@ export interface SelectionsModuleOptions extends LeagueScopedModuleOptions {
 export function selectionsModule(fastify: FastifyInstance, opts: SelectionsModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const handlers = createSelectionHandlers(opts.selectionService, opts.predictionService);
+  const handlers = createSelectionHandlers(opts.selectionService, opts.entryPickChangeService, opts.predictionService);
   // #291 — the selection room shows every entry's picks, so reading it needs membership of the
   // contest's league, as every other contest read does.
   const { leagueMemberships: membershipRepo, contests: contestRepo } = opts;

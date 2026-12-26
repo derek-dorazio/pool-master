@@ -481,6 +481,7 @@ export function fakeSportEventParticipantRepo(
 ): SportEventParticipantRepository {
   return {
     findById: one(),
+    findSportEventIdOf: one(),
     findByIds: many(),
     findBySportEvent: many(),
     findPlayersBySportEvent: many(),
@@ -493,6 +494,7 @@ export function fakeSportEventParticipantRepo(
     findFieldsForEvents: many(),
     findFieldRow: one(),
     countDistinctParticipants: jest.fn().mockResolvedValue(0),
+    findPickSheetRows: many(),
     createMany: nothing(),
     updateMany: nothing(),
     delete: nothing(),
@@ -607,6 +609,7 @@ export function fakeContestEntryRepo(
   overrides: Partial<ContestEntryRepository> = {},
 ): ContestEntryRepository {
   return {
+    findById: one(),
     findByIdWithSquad: one(),
     findByContest: many(),
     findByContestWithSquad: many(),

@@ -189,6 +189,8 @@ export type {
   SportEventParticipantFieldUpdate,
   SportEventParticipantPatch,
   FieldRowLink,
+  PickSheetFieldRow,
+  PickSheetRowsQuery,
   FedFieldRow,
   FedFieldValues,
   FedFieldWrite,

@@ -63,6 +63,7 @@ import {
   type SportEvent,
   type SportLeague,
   type SportEventParticipant,
+  type SportEventParticipantStatus,
   type SportEventSlotParticipantValuation,
   type SportEventSlotTier,
   type SportEventTierSlot,
@@ -109,6 +110,23 @@ export interface SportEventTierGroup extends SetTier {
 }
 
 /** One field row's effective tier and price; the tier fields and the price are independently nullable. */
+/** One row of a pick sheet (`getPickSheet`, #3973): what a pick change checks about a field row, and no name. */
+export interface PickSheetRow {
+  sportEventParticipantId: string;
+  participantId: string;
+  status: SportEventParticipantStatus;
+  /** Its tier's number in the set; null while untiered. */
+  tierNumber: number | null;
+  price: number | null;
+}
+
+/** What a pick change checks a lineup against (`getPickSheet`, #3973). */
+export interface PickSheet {
+  rows: PickSheetRow[];
+  tiers: SportEventTierGroup[];
+  salaryCap: number | null;
+}
+
 /** A price preview (#2107): who the slot's prices would go to, and the best and worst of them. */
 export interface PricePreview {
   activeParticipantCount: number;
@@ -455,6 +473,42 @@ export class SportEventTierService {
           price: valuation.price,
         };
       }),
+    };
+  }
+
+  /**
+   * What a pick change checks a lineup against (#3973): each row of the set `choice` names (the
+   * event's player rows for a PLAYER set, its team rows otherwise) with its tier number and price
+   * there, the set's tiers with the participants placed in each (in no order), and its salary cap. No
+   * names, rankings, seeds or results: a pick change answers with names from its picks read. Three
+   * statements whatever the field's size: the event's slots, the set's tiers, and the rows with
+   * their valuations. An event holding no set answers its rows unvalued, no tiers and no cap.
+   * Use it for: `EntryPickChangeService`'s select and unselect, and nothing else.
+   * Don't use it for: the selection room or a pick preview, which show the field by name
+   * (`getEffectiveTiersAndValuations`), or anything shown on a screen.
+   */
+  async getPickSheet(sportEventId: string, choice?: TierSetChoice): Promise<PickSheet> {
+    const slot = await this.tierSetSlot(sportEventId, choice);
+    const setKind = setKindOf(choice);
+    const [slotTiers, rows] = await Promise.all([
+      slot === undefined ? Promise.resolve([]) : this.deps.tiers.findBySlot(slot.id, setKind),
+      this.deps.field.findPickSheetRows({ sportEventId, setKind, sportEventSlotId: slot?.id ?? null }),
+    ]);
+    const tierNumberById = new Map(slotTiers.map((tier) => [tier.id, tier.tierNumber]));
+    const sheetRows = rows.map((row): PickSheetRow => ({
+      sportEventParticipantId: row.id,
+      participantId: row.participantId,
+      status: row.status,
+      tierNumber: row.valuation?.sportEventSlotTierId == null ? null : tierNumberById.get(row.valuation.sportEventSlotTierId) ?? null,
+      price: row.valuation?.price ?? null,
+    }));
+    const participantIdByRow = new Map(rows.map((row) => [row.id, row.participantId]));
+    // A pick change checks which tier a row is in, never its order there, so the sheet's tiers hold their rows unordered.
+    const valuations = rows.flatMap((row) => (row.valuation === null ? [] : [{ sportEventParticipantId: row.id, tierOrderIndex: null, ...row.valuation }]));
+    return {
+      rows: sheetRows,
+      tiers: slot === undefined ? [] : tierGroups(setTiers(slot, slotTiers), valuations, participantIdByRow),
+      salaryCap: slot?.pricing?.salaryCap ?? null,
     };
   }
 
@@ -1241,7 +1295,7 @@ function pricePlacements(
 /** The tiers with the field rows placed in each, in tier order; a valuation in no tier given is left out. */
 function tierGroups(
   tiers: readonly SetTier[],
-  valuations: readonly SportEventSlotParticipantValuation[],
+  valuations: readonly Pick<SportEventSlotParticipantValuation, 'sportEventParticipantId' | 'sportEventSlotTierId' | 'tierOrderIndex' | 'price'>[],
   participantIdByEntry: ReadonlyMap<string, string>,
 ): SportEventTierGroup[] {
   return tiers.map((tier) => ({

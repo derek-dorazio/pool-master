@@ -37,6 +37,7 @@ import { OverrideFindings } from '../modules/ingestion/findings/override-finding
 import { PredictionService, type PredictionServiceDeps } from '../modules/selections/prediction-service';
 import { SquaresService, type SquaresServiceDeps } from '../modules/selections/squares-service';
 import { SelectionService, type SelectionServiceDeps } from '../modules/selections/service';
+import { EntryPickChangeService, type EntryPickChangeServiceDeps } from '../modules/selections/entry-pick-change-service';
 import { ChampionshipService, type ChampionshipServiceDeps } from '../modules/championship/service';
 import { SlotResettleService, type SlotResettleServiceDeps } from '../modules/events/slot-resettle-service';
 import { SlotStatusService, type SlotStatusServiceDeps } from '../modules/events/slot-status-service';
@@ -105,7 +106,7 @@ export function buildSquaresService(adapters: Adapters, deps: Omit<SquaresServic
   });
 }
 
-export function buildSelectionService(adapters: Adapters, deps: Omit<SelectionServiceDeps, 'contests' | 'configurations' | 'entries' | 'memberships' | 'squadMemberships' | 'field' | 'participants' | 'picks' | 'sportEvents' | 'matches' | 'seasonTeams'>): SelectionService {
+export function buildSelectionService(adapters: Adapters, deps: Omit<SelectionServiceDeps, 'contests' | 'configurations' | 'entries' | 'memberships' | 'squadMemberships' | 'field' | 'participants' | 'picks' | 'sportEvents' | 'seasonTeams'>): SelectionService {
   return new SelectionService({
     ...deps,
     contests: adapters.contests,
@@ -117,8 +118,21 @@ export function buildSelectionService(adapters: Adapters, deps: Omit<SelectionSe
     participants: adapters.participants,
     picks: adapters.contestEntryPicks,
     sportEvents: adapters.sportEvents,
-    matches: adapters.sportEventRoundMatches,
     seasonTeams: adapters.bracketSeats,
+  });
+}
+
+/** Saving one pick (#3973): its dependencies are the reads a pick change makes, and no more. */
+export function buildEntryPickChangeService(adapters: Adapters, deps: Omit<EntryPickChangeServiceDeps, 'contests' | 'configurations' | 'entries' | 'squadMemberships' | 'sportEvents' | 'field' | 'picks'>): EntryPickChangeService {
+  return new EntryPickChangeService({
+    ...deps,
+    contests: adapters.contests,
+    configurations: adapters.contestConfigurations,
+    entries: adapters.contestEntries,
+    squadMemberships: adapters.squadMemberships,
+    sportEvents: adapters.sportEvents,
+    field: adapters.sportEventParticipants,
+    picks: adapters.contestEntryPicks,
   });
 }
 

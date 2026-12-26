@@ -1328,6 +1328,16 @@ export interface ContestEntryTotals {
 export type ContestEntryDeleteResult = { status: 'deleted' } | { status: 'contestDrawn' };
 
 export interface ContestEntryRepository {
+  /**
+   * One entry with its slot rows (its status per covered slot), and no squad: what a pick change
+   * checks the entry against (#3973).
+   * Don't use for: anything that shows whose entry it is. Use `findByIdWithSquad`.
+   */
+  findById(id: string): Promise<ContestEntry | null>;
+  /**
+   * One entry with its slot rows and its squad's name, for a read that shows whose entry it is.
+   * Don't use for: a check that never shows the squad (a pick change). Use `findById`.
+   */
   findByIdWithSquad(id: string): Promise<ContestEntryWithSquad | null>;
   /**
    * In creation order, then id, each with its squad's name in the same read, so a caller that
