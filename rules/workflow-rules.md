@@ -258,7 +258,8 @@ sections, each a list of lines the PR can tick:
   call the owner adds for it, with the question it answers. "Reads the event's games" names no
   call and is not written yet. Fourteen PRs added callers to one whole-game read in December
   and not one of their tickets named a read, so each builder took the nearest
-  (`architecture-rules.md` §5 *One function per question*).
+  (`architecture-rules.md` §5 *Every data call says what it is for* and *One function per
+  question*).
 - **Facts**, on a ticket that changes only one side — one line saying why nothing on the
   other side changes. A web-only ticket also names each fact its screens show or decide and
   the DTO field or route it reads it from. Web-only is for layout, copy, display strings and
