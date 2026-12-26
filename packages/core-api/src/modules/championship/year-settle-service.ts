@@ -56,11 +56,16 @@ export class ChampionshipYearSettleScheduler {
     });
   }
 
+  /**
+   * Starts this server task's hourly check for championship years past their settle date. Called at
+   * server start.
+   */
   start(): void {
     this.lockedSweep.start();
     this.options.logger?.info('Championship year check started');
   }
 
+  /** Ends the hourly check on this server task, for shutdown. */
   stop(): void {
     this.lockedSweep.stop();
   }

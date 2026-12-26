@@ -873,14 +873,6 @@ export class ProviderSyncFindingService {
   }
 
   /**
-   * "Link to existing" on an OPEN SLOT_NAME_UNMATCHED finding (#2011): adds the tournament's
-   * normalized name as a NAME_PATTERN mapping of the chosen slot definition and resolves the
-   * finding, so the next events sync links the tournament there. 404 SYNC_FINDING_NOT_FOUND or
-   * SLOT_DEFINITION_NOT_FOUND (not one of the definitions offered); 409
-   * SYNC_FINDING_ACTION_NOT_OFFERED, or SLOT_NAME_PATTERN_TAKEN when the name already places a
-   * tournament.
-   */
-  /**
    * An OPEN PLAYER_RATING_HISTORY_MISSING finding's Re-run (#2028): the finding, and its league's
    * rating job, one waiting at a time, for its route to start (#3152). The finding stays OPEN; the
    * run resolves it once it finds the history. 404 SYNC_FINDING_NOT_FOUND; 409
@@ -896,6 +888,14 @@ export class ProviderSyncFindingService {
     return { finding: await this.viewOf(finding), job: rateLeaguePlayersRequest(this.deps.jobs, finding.sportLeague.id) };
   }
 
+  /**
+   * "Link to existing" on an OPEN SLOT_NAME_UNMATCHED finding (#2011): adds the tournament's
+   * normalized name as a NAME_PATTERN mapping of the chosen slot definition and resolves the
+   * finding, so the next events sync links the tournament there. 404 SYNC_FINDING_NOT_FOUND or
+   * SLOT_DEFINITION_NOT_FOUND (not one of the definitions offered); 409
+   * SYNC_FINDING_ACTION_NOT_OFFERED, or SLOT_NAME_PATTERN_TAKEN when the name already places a
+   * tournament.
+   */
   async linkSlot(findingId: string, input: { slotDefinitionId: string; userId: string }): Promise<ProviderSyncFindingView> {
     const finding = await this.require(findingId);
     this.assertOffered(finding, ProviderSyncFindingAction.LINK_SLOT);

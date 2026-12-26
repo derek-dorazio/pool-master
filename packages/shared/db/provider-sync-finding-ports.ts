@@ -265,6 +265,11 @@ export interface ProviderSyncFindingRepository {
    * gives them, most recently seen first (#2375): one read however many; none for none.
    */
   findOpenOfLeagueValues(questions: readonly ProviderSyncFindingLeagueValues[]): Promise<ProviderSyncFinding[]>;
+  /**
+   * One finding with its league, event, Provider and changer, for the root admin's finding page and
+   * before each status change or action on it.
+   * Don't use for: the Findings list (`findAll`).
+   */
   findById(id: string): Promise<ProviderSyncFinding | null>;
   /**
    * Sets one finding's status as a root admin, only while it still holds `change.from`, the status

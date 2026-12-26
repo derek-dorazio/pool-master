@@ -1,6 +1,7 @@
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { readDocumentSet } from '@poolmaster/test-data-documents/read-set';
+import { firstStartOf, shiftedDocument, WEEK_MS, weeksFrom } from '@poolmaster/test-data-documents/shift';
 
 const SETS = join(__dirname, '../../../packages/test-data-documents/sets');
 const setFolders = readdirSync(SETS).flatMap((file) => readdirSync(join(SETS, file)).map((league) => join(SETS, file, league))).filter((folder) => statSync(folder).isDirectory());
@@ -43,5 +44,21 @@ describe('the committed test data document sets', () => {
       expect(eventIds.has(seated.eventExternalId)).toBe(true);
       expect(seated.seats.filter((seat) => !teamIds.has(seat.teamExternalId))).toEqual([]);
     }
+  });
+
+  it.each(setFolders)('%s starts nothing before the moment asked for, whatever hour of the week it is first sent (#4028)', (folder) => {
+    const events = readDocumentSet(folder).documents.at(0)?.document;
+    if (events?.kind !== 'EVENTS') throw new Error('The first document is the EVENTS one');
+    const HALF_HOUR_MS = 30 * 60_000;
+    const early: string[] = [];
+    for (let asked = Date.parse('2026-12-21T00:00:00.000Z'); asked < Date.parse('2026-12-21T00:00:00.000Z') + WEEK_MS; asked += HALF_HOUR_MS) {
+      const moved = shiftedDocument({ ...events, leagueParticipants: undefined }, weeksFrom(firstStartOf(events), new Date(asked)));
+      if (moved.kind !== 'EVENTS') throw new Error('The kind is kept');
+      for (const event of moved.events) {
+        const starts = [event.startDate, ...event.providerSlots.map((slot) => slot.startsAt), ...(event.sessions ?? []).map((session) => session.startsAt)];
+        for (const start of starts) if (start !== null && Date.parse(start) < asked) early.push(`${event.externalId} at ${start}, asked for ${new Date(asked).toISOString()}`);
+      }
+    }
+    expect(early).toEqual([]);
   });
 });

@@ -109,7 +109,11 @@ export class StoredDocumentProvider implements SportDataProvider {
     return dateRange === undefined ? events : events.filter((event) => event.startDate >= dateRange.from && event.startDate <= dateRange.to);
   }
 
-  /** The league's teams as the Season's EVENTS document states them; none when it was loaded without them. */
+  /**
+   * The league's teams as the Season's EVENTS document states them; none when it was loaded without
+   * them.
+   * Don't use for: the teams' players. Use `getRoster`.
+   */
   async getLeagueParticipants(sport: Sport, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<ProviderParticipant[]> {
     const league = enabledLeagueOf(sport, options.providerLeague);
     const document = await this.seasonDocument(options.providerLeague, ProviderSyncKind.EVENTS, options.providerSeasonId);
@@ -146,6 +150,11 @@ export class StoredDocumentProvider implements SportDataProvider {
     return (document.regularSeasonGames ?? []).filter((game) => startsIn(game.startsAt, span));
   }
 
+  /**
+   * The players of the Season's loaded ROSTER document, each with their team and position, for the
+   * roster sync. Throws when none is loaded.
+   * Don't use for: the league's teams. Use `getLeagueParticipants`.
+   */
   async getRoster(sport: Sport, options: Omit<ProviderEventListOptions, 'seasonTypes'>): Promise<ProviderRosterPlayer[]> {
     enabledLeagueOf(sport, options.providerLeague);
     return (await this.seasonDocument(options.providerLeague, ProviderSyncKind.ROSTER, options.providerSeasonId)).players;

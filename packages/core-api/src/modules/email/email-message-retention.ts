@@ -18,6 +18,10 @@ export class EmailMessageRetention implements NightlyCleanupStep {
 
   constructor(private readonly messages: Pick<EmailMessageRepository, 'deleteBatchCreatedBefore'>) {}
 
+  /**
+   * Deletes the outbox rows created more than EMAIL_MESSAGES_KEPT_DAYS before `now`, for the
+   * nightly cleanup; answers how many.
+   */
   purge(now: Date): Promise<number> {
     const cutoff = new Date(now.getTime() - EMAIL_MESSAGES_KEPT_DAYS * DAY_MS);
     return deleteInBatches((limit) => this.messages.deleteBatchCreatedBefore(cutoff, limit));

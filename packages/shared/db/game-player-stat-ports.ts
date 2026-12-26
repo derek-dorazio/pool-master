@@ -110,6 +110,13 @@ export interface GamePlayerStatRepository {
   /** The latest `finalBoxScoreAt` of these Season slots' Games (#2688); null when none has one. One read. */
   findLatestFinalBoxScoreAt(seasonSlotIds: readonly string[]): Promise<Date | null>;
   /**
+   * Empties one stat row's value (#3284): a removed fill's stat, which the feed never sent. The row
+   * stays, with the overrides that keyed it, as their history's subject; only a deliberate delete
+   * of its Game or its player deletes it, removing those overrides first. Under the Game's box
+   * score lock, as `replaceGameStats`.
+   */
+  emptyStatValue(input: { sportEventRoundMatchGameId: string; statRowId: string }): Promise<void>;
+  /**
    * Replaces the Games' stat rows with these: each Game named keeps only the rows given for it,
    * except a row an override (of any status) has keyed (#3284): its key refuses the delete, so it is
    * written in place with the value given, and emptied where none is given. Whether the
@@ -118,12 +125,5 @@ export interface GamePlayerStatRepository {
    * the same transaction. With no Game named it writes nothing. The database refuses a side that
    * is not one of its Game's Match's. The writer scores the Games in the same unit of work (#3118).
    */
-  /**
-   * Empties one stat row's value (#3284): a removed fill's stat, which the feed never sent. The row
-   * stays, with the overrides that keyed it, as their history's subject; only a deliberate delete
-   * of its Game or its player deletes it, removing those overrides first. Under the Game's box
-   * score lock, as `replaceGameStats`.
-   */
-  emptyStatValue(input: { sportEventRoundMatchGameId: string; statRowId: string }): Promise<void>;
   replaceGameStats(input: { sportLeagueId: string; sportEventRoundMatchGameIds: readonly string[]; rows: readonly GamePlayerStatRow[]; enterableFacts?: EnterableFactsWrite }): Promise<void>;
 }

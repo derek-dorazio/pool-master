@@ -93,8 +93,20 @@ import type {
 } from '../domain';
 
 export interface SportRepository {
+  /**
+   * One sport's row by id: its code for a sport league that names it. Don't use for: a sport by its
+   * code (`findBySport`) or the sports list (`findAll`).
+   */
   findById(id: string): Promise<SportConfig | null>;
+  /**
+   * One sport's row by its code, for code that knows the sport and needs its id or address.
+   * Don't use for: the sports list (`findAll`).
+   */
   findBySport(sport: Sport): Promise<SportConfig | null>;
+  /**
+   * Every sport, for the sports list and for naming each sport league's sport in the sport league
+   * summaries. Don't use for: one sport (`findById`, `findBySport`).
+   */
   findAll(): Promise<SportConfig[]>;
 }
 
@@ -160,6 +172,11 @@ export interface EventSyncedLeague extends SportLeague {
 }
 
 export interface SportLeagueRepository {
+  /**
+   * One sport league with its sync providers. Being retired (#3981), and gains no caller: #3981 adds
+   * named reads by question, the league's sync providers (`findSyncProviders`) and its names
+   * (`findNames`), and the narrow reads its other callers need, and each use moves to one of them.
+   */
   findById(id: string): Promise<SportLeague | null>;
   /** The sports leagues with these ids that exist. */
   findByIds(ids: readonly string[]): Promise<SportLeague[]>;
@@ -453,6 +470,14 @@ export interface CoveredProviderEvent {
 }
 
 export interface SportEventRepository {
+  /**
+   * One event with its Season, sport league, sync providers, provider mappings, slot definitions and
+   * round schedule. Being retired (#3981), and gains no caller: #3981 adds how the event is fed
+   * (`findSyncDetail`) and the narrow reads its other callers need (exists, status and times, scoring
+   * family, name and league, Season and slot), and each use moves to one of them.
+   * Don't use for: an event's name (`findLinks`), its feed scope (`findFeedScope`), or where live
+   * scores go (`findLiveScoreTarget`).
+   */
   findById(id: string): Promise<SportEvent | null>;
   /**
    * The event a provider's live scores are written to (#2182), by our id, with what decides whether
@@ -524,13 +549,21 @@ export interface SportEventRepository {
    */
   findReleasedOfferableBySport(sport: Sport): Promise<SportEvent[]>;
   /**
-   * A sport league's events, every Season, by start date then name: the root admin's and the
-   * test-data loaders' list, and the player tier sets' build. Never paged (§16).
-   * Cases:
-   * - every-status: every event of the league
-   * - in-statuses: only those in one of the statuses
+   * A sport league's events, every Season and status, by start date then name: the root admin's and
+   * the test-data loaders' list. Never paged (§16). Goes with its one caller (#3974).
+   * Don't use for: the slots due a player tier set. Use `findPlayerSetDue`.
    */
-  findBySportLeague(sportLeagueId: string, statuses?: readonly SportEventStatus[]): Promise<SportEvent[]>;
+  findBySportLeague(sportLeagueId: string): Promise<SportEvent[]>;
+  /**
+   * The league's event slots due a player tier set now (`duePlayerSetSlots`), given the Season slot
+   * its players' ratings are as of (null before one completes): the slot right after it, and any
+   * released event's first slot still without a set. For the player tier set build alone. One
+   * read, which reaches only the events with a player-set slot still to build, by start date then
+   * name, each event's slots in play order.
+   * Don't use for: listing a league's events, or a slot's tiers. Use `findTierSlots` for how each
+   * slot of an event is tiered, and `findBuiltSlotIds` for whether a named slot holds a player set.
+   */
+  findPlayerSetDue(sportLeagueId: string, ratedAsOfSeasonSlotId: string | null, now: Date): Promise<PlayerSetDueSlot[]>;
   /**
    * DRAFT events with a Season slot still to start (by its status) after `after` and by `by`
    * (#2049), by start date then name. The caller judges the next slot to start
@@ -863,6 +896,10 @@ export interface FieldReadEvent {
 }
 
 export interface SportEventParticipantRepository {
+  /**
+   * One field row of an event with its seed, for a place, status or pick write that names the row.
+   * Don't use for: an event's field (`findBySportEvent`) or several rows (`findByIds`).
+   */
   findById(id: string): Promise<SportEventParticipant | null>;
   /** The rows with these ids, in no set order; an id with no row is left out (#1201). */
   findByIds(ids: readonly string[]): Promise<SportEventParticipant[]>;
@@ -1016,6 +1053,7 @@ export interface SportEventSlotTierRepository {
    * Each event's slots as their team tier sets read them (#2044), in play order
    * (`compareSeasonSlots`) with the first marked, for each id asked about (empty where none), in a
    * fixed number of reads however many events.
+   * Don't use for: finding the slots due a player set. Use `SportEventRepository.findPlayerSetDue`.
    */
   findTierSlots(sportEventIds: readonly string[]): Promise<Map<string, SportEventTierSlot[]>>;
   /** The tiers of the slot's set of `setKind` (#2030), ordered by tier number. */
@@ -1076,6 +1114,12 @@ export interface ValuationTierKeyAndPrice {
 
 /** The slot a valuation write is on: its id, and its event's, which its field rows are of. */
 export type ValuedSlot = Pick<SportEventTierSlot, 'id' | 'sportEventId'>;
+
+/** An event slot due a player tier set (`SportEventRepository.findPlayerSetDue`), as its build reads it. */
+export interface PlayerSetDueSlot extends ValuedSlot {
+  /** The event's Season slots before it in play order: a team that lost a decided match in one is out of the set. */
+  earlierSeasonSlotIds: string[];
+}
 
 export interface SportEventSlotParticipantValuationRepository {
   /** Every valuation in the slot's set of `setKind` (#2030), with or without a tier. */
@@ -1144,7 +1188,10 @@ export interface PlayerSetPlacement {
  * one reader and writer of that set. A set is written once, whole, and kept as it is.
  */
 export interface PlayerTierSetRepository {
-  /** Which of these event slots hold a player set already. One read, however many. */
+  /**
+   * Which of these event slots hold a player set already, for a contest that picks from one. One read, however many.
+   * Don't use for: finding the slots due a set. Use `SportEventRepository.findPlayerSetDue`.
+   */
   findBuiltSlotIds(sportEventSlotIds: readonly string[]): Promise<Set<string>>;
   /** The event's ACTIVE player rows, in no set order. One read, however many. */
   findActivePlayerRows(sportEventId: string): Promise<PlayerSetRow[]>;
@@ -1472,6 +1519,11 @@ export type ProfileTaken = 'codeTaken' | 'nameTaken';
 export interface ProfileRepository<TProfile, TWrite> {
   /** Every profile, by name. */
   findAll(): Promise<TProfile[]>;
+  /**
+   * One profile of this kind by id: a tier or pricing profile a sport league names, for tier and price
+   * set-up and the root admin's sport league edit. Don't use for: the profile a sport league names
+   * when only the league is known (`findBySportLeague`).
+   */
   findById(id: string): Promise<TProfile | null>;
   /** The profile the sport league names. Null when no such sport league exists. */
   findBySportLeague(sportLeagueId: string): Promise<TProfile | null>;
@@ -1598,6 +1650,13 @@ export interface SportLeagueSeasonRepository {
   writeScheduleState(write: SeasonScheduleStateWrite, jobs: readonly BackgroundJobRequest[]): Promise<void>;
   /** The Season's sport league and the kind of participant it holds; null when no such Season exists. */
   findLeagueOfSeason(sportLeagueSeasonId: string): Promise<{ sportLeagueId: string; participantType: ParticipantType } | null>;
+  /**
+   * Every Season of the sport league, earliest first, each with its id at this provider mapping: for
+   * the events sync (`LeagueEventsSync.parts`) matching the feed's seasons against the league's.
+   * Don't use for: the Season's league (`findLeagueOfSeason`), or one Season (by id, or the current
+   * one). Four callers read the whole list for one Season today, `seasonSyncOf`, `syncNowJob`,
+   * `LeagueRosterSync.fetch` and `ProviderDocumentScopes.seasonScope`; #4003 gives them a one-Season read.
+   */
   findForSync(sportLeagueId: string, sportLeagueProviderMappingId: string): Promise<SyncableSportLeagueSeason[]>;
   /**
    * The league's Season competitions whose first game is still to be read (#2142, slice 26.4): of
