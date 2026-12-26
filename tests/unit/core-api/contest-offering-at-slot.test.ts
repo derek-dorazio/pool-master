@@ -100,6 +100,8 @@ const SUPER_BOWL_CARD = template('clutch-super-bowl', ContestType.CLUTCH_CARD, T
 const ROUND_PICK_EM = template('pick-em-round', ContestType.PICK_EM, TemplateCoverageMode.FROM_SLOT, [WILD_CARD, CHAMPIONSHIP, SUPER_BOWL]);
 /** A Clutch Card from any round on: a start per round, none waiting on games. */
 const FROM_ROUND_CARD = template('clutch-from-round', ContestType.CLUTCH_CARD, TemplateCoverageMode.FROM_SLOT, [WILD_CARD, CHAMPIONSHIP, SUPER_BOWL]);
+/** A Clutch Card on any one round. */
+const ONE_ROUND_CARD = template('clutch-one-round', ContestType.CLUTCH_CARD, TemplateCoverageMode.ONE_SLOT, [WILD_CARD, CHAMPIONSHIP, SUPER_BOWL]);
 /** A budget contest on any one round. */
 const ROUND_BUDGET = { ...template('budget-round', ContestType.BUDGET_PICK, TemplateCoverageMode.ONE_SLOT, [WILD_CARD, CHAMPIONSHIP, SUPER_BOWL]), rules: testRules(ContestType.BUDGET_PICK) };
 
@@ -224,9 +226,9 @@ describe('unconfirmedOtherPresets', () => {
 });
 
 /** The offerings service over the playoffs: the league's contests, its templates, and one contest it can find with its configuration. */
-function service(leagueContests: ContestWithPreset[], templates: ContestConfigTemplate[] = [WHOLE_PLAYOFF, SUPER_BOWL_CARD], options: { eventStatus?: SportEventStatus; found?: Contest | null; configured?: Pick<ContestConfiguration, 'templateId' | 'rules'>; salaryCaps?: Readonly<Record<string, number>>; prices?: number[]; superBowlEventId?: string } = {}) {
+function service(leagueContests: ContestWithPreset[], templates: ContestConfigTemplate[] = [WHOLE_PLAYOFF, SUPER_BOWL_CARD], options: { eventStatus?: SportEventStatus; found?: Contest | null; configured?: Pick<ContestConfiguration, 'templateId' | 'rules'>; salaryCaps?: Readonly<Record<string, number>>; prices?: number[]; superBowlEventId?: string; slots?: OfferableSeasonSlot[] } = {}) {
   // The Super Bowl on an event of its own, where a case needs a second event.
-  const slots = SLOTS.map((row) => (options.superBowlEventId !== undefined && row.slot.id === 'slot-super-bowl' ? { ...row, sportEventId: options.superBowlEventId } : row));
+  const slots = (options.slots ?? SLOTS).map((row) => (options.superBowlEventId !== undefined && row.slot.id === 'slot-super-bowl' ? { ...row, sportEventId: options.superBowlEventId } : row));
   // The event store behind the reader holds nothing: the two reads offerings make answer the playoffs.
   const store = new InMemorySportEvents();
   const reader = createContestSportEventReader({
@@ -361,6 +363,38 @@ describe('ContestManagementService.listContestStarts', () => {
     const starts = await management.listContestStarts('league-1', 'contest-moving');
 
     expect(starts.map((start) => [start.startingSlotId, start.isCurrent])).toEqual([['slot-wild-card', true], ['slot-championship', false]]);
+  });
+
+  it('lists starts that begin together in their starting slots\' play order', async () => {
+    const together = [...SLOTS].reverse().map((row) => ({ ...row, slot: { ...row.slot, startsAt: SLOTS[0].slot.startsAt, locksAt: SLOTS[0].slot.locksAt } }));
+    const { service: management } = service([], [ONE_ROUND_CARD], { found: moving(), configured: { templateId: ONE_ROUND_CARD.id, rules: testRules(ContestType.CLUTCH_CARD) }, slots: together });
+
+    const starts = await management.listContestStarts('league-1', 'contest-moving');
+
+    expect(starts.map((start) => start.startingSlotId)).toEqual(['slot-wild-card', 'slot-championship', 'slot-super-bowl']);
+  });
+
+  it('lists no start on a slot no event plays yet', async () => {
+    const unplayed = SLOTS.map((row) => (row.slot.id === 'slot-super-bowl' ? { ...row, sportEventId: null } : row));
+    const { service: management } = service([], [ONE_ROUND_CARD], { found: moving(), configured: { templateId: ONE_ROUND_CARD.id, rules: testRules(ContestType.CLUTCH_CARD) }, slots: unplayed });
+
+    const starts = await management.listContestStarts('league-1', 'contest-moving');
+
+    expect(starts.map((start) => start.startingSlotId)).toEqual(['slot-wild-card', 'slot-championship']);
+  });
+
+  it('fails the read, rather than leaving a start out, when a check fails for a reason that is no refusal', async () => {
+    const { deps, service: management } = service([], [FROM_ROUND_CARD], { found: moving() });
+    jest.mocked(deps.tiers.tierSizes).mockRejectedValue(new Error('tiers unreadable'));
+
+    await expect(management.listContestStarts('league-1', 'contest-moving')).rejects.toThrow('tiers unreadable');
+  });
+
+  it('fails the read for a contest with no configuration, which every contest is created with', async () => {
+    const { deps, service: management } = service([], [FROM_ROUND_CARD], { found: moving() });
+    jest.mocked(deps.configurations.findByContest).mockResolvedValue(null);
+
+    await expect(management.listContestStarts('league-1', 'contest-moving')).rejects.toThrow('Contest contest-moving has no configuration');
   });
 
   it('lists none while the event cannot take a contest yet, nor for a contest of another Season', async () => {

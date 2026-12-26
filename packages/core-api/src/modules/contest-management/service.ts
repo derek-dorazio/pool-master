@@ -538,7 +538,6 @@ export class ContestManagementService {
       this.coverableSlots(template, contest.sportLeagueSeasonId),
     ]);
     const others = running.filter((each) => each.id !== contestId);
-    const slotsById = new Map(coverable.map((slot) => [slot.id, slot]));
     // Every start checked side by side, so each check's read is made once for all of them.
     const reads = batchedCoverageReads(this.coverageReads);
     const checked = await Promise.all(startSlotsOf(template.coverageMode, coverable, now).map(async (start) => {
@@ -547,7 +546,7 @@ export class ContestManagementService {
       try {
         const { seasonSlotIds } = await this.coverageChangeChecked({ contest, configuration, template, coverable }, [sportEventId], start.id, reads);
         if (contestsRunningOnSlots(others, { contestType: contest.contestType, templateId: template.id, seasonSlotIds }).samePreset !== null) return null;
-        const covered = seasonSlotIds.flatMap((id) => slotsById.get(id) ?? []);
+        const covered = coverable.filter((slot) => seasonSlotIds.includes(slot.id));
         return { sportEventId, startingSlotId: start.id, label: offeringLabel(covered), startsAt: startDateOf(covered), start };
       } catch (error) {
         if (!(error instanceof ContestManagementError)) throw error;
@@ -555,11 +554,10 @@ export class ContestManagementService {
         return null;
       }
     }));
-    const currentSlotId = contest.coveredSeasonSlotIds.at(0) ?? null;
     const starts = checked.flatMap((each) => (each === null ? [] : [each]))
       // In start order, then the starting slots' play order, as the offerings are.
       .sort((left, right) => compareSlotStarts(left.startsAt, right.startsAt) || compareSeasonSlots(left.start, right.start))
-      .map(({ start: _start, ...each }) => ({ ...each, isCurrent: each.startingSlotId === currentSlotId }));
+      .map(({ start: _start, ...each }) => ({ ...each, isCurrent: each.startingSlotId === contest.coveredSeasonSlotIds[0] }));
     this.logger.debug({ leagueId, contestId, templateId: template.id, startCount: starts.length }, 'contest management starts listed');
     return starts;
   }
