@@ -24,6 +24,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID, balldontlieLeague } from '../../support/b
 import { moveEventStatus } from '../../support/sport-event-status';
 import { post, reg } from '../../support/provider-places';
 import { dateOnly, timed } from '../../support/timed-starts';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 /** The Provider row (`providers.id`) the sync read, as its findings are raised under it (#3406). */
 const PROVIDER_ROW_ID = '0b3c1f9e-6d1a-4c55-9a5e-2f1d8e7c6b40';
@@ -77,7 +78,7 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
     return [name, store.addToField(event.id, team.id).id];
   })) as Record<(typeof TEAMS)[number], string>;
   let sequence = 0;
-  const bracket = new SportEventBracketService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+  const bracket = new SportEventBracketService({ years: OPEN_CHAMPIONSHIP_YEARS, derivations: recordingDerivations(), now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
@@ -103,7 +104,7 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
     mappings: store.mappingRepo(),
     seats: NO_SEATS,
     bracket,
-    rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
+    rounds: new SportEventRoundService({ years: OPEN_CHAMPIONSHIP_YEARS, rounds: store.roundRepo() }),
     overrides: holds.overrides,
     findings: holds.findings,
     now: () => KICKOFF,
@@ -598,7 +599,7 @@ describe('ProviderGameSlateService', () => {
         followLoadedBracket: () => Promise.resolve(), isSeatsFed: () => Promise.resolve(false),
       };
       let sequence = 0;
-      const bracket = new SportEventBracketService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+      const bracket = new SportEventBracketService({ years: OPEN_CHAMPIONSHIP_YEARS, derivations: recordingDerivations(), now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
         sportEvents: store.sportEventRepo(),
         rounds: store.roundRepo(),
         field: store.fieldRepo(),
@@ -621,7 +622,7 @@ describe('ProviderGameSlateService', () => {
         mappings: store.mappingRepo(),
         seats,
         bracket,
-        rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
+        rounds: new SportEventRoundService({ years: OPEN_CHAMPIONSHIP_YEARS, rounds: store.roundRepo() }),
         overrides: kickoffHolds().overrides,
         findings: playoffHolds.findings,
         now: () => KICKOFF,
@@ -968,7 +969,7 @@ describe('ProviderGameSlateService', () => {
         return [name, store.addToField(event.id, side.id).id];
       })) as Field;
       let sequence = 0;
-      const bracket = new SportEventBracketService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+      const bracket = new SportEventBracketService({ years: OPEN_CHAMPIONSHIP_YEARS, derivations: recordingDerivations(), now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
         sportEvents: store.sportEventRepo(),
         rounds: store.roundRepo(),
         field: store.fieldRepo(),
@@ -990,7 +991,7 @@ describe('ProviderGameSlateService', () => {
         mappings: store.mappingRepo(),
         seats: seats(field),
         bracket,
-        rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
+        rounds: new SportEventRoundService({ years: OPEN_CHAMPIONSHIP_YEARS, rounds: store.roundRepo() }),
         overrides: kickoffHolds().overrides,
         findings: kickoffHolds().findings,
         now: () => KICKOFF,

@@ -9,6 +9,7 @@ import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 import { NOTHING_SETTLED, recordingEntryConsequences, settledAskedOf } from '../../support/admin-entry-consequences';
 import type { SettledSlotsAsked } from '../../../packages/core-api/src/modules/scoring-families/settled-slot-corrections';
 import type { SettledResultEntryConsequence } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry-consequence';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 // A root admin's result for one runner in one session of a race (#3284): on every event, a test
 // event included (#3870), a correction over the feed, or a fill where
@@ -58,7 +59,7 @@ function entry({ isTest = false, stored = true, standing = null, consequence = N
       findResults: async () => { steps.push('read sides'); return sides; },
     },
     overrides,
-    entries: new AdminOverrideEntries({ overrides, scopeLocks: overrides }),
+    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides, scopeLocks: overrides }),
     consequences: settled.consequences,
     now: () => NOW,
   });
@@ -108,7 +109,7 @@ describe('RaceResultEntry', () => {
   });
 
   it('asks the settled-slot step about the session\'s own Season slot before it writes, and answers what the entry did', async () => {
-    const resettle = { reach: AdminEntryReach.SETTLED_RESULT, automaticResettle: { seasonSlotId: SLOT_ID, resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } }, resettleQueued: { seasonSlotId: SLOT_ID, dueAt: NOW } };
+    const resettle = { reach: AdminEntryReach.SETTLED_RESULT, automaticResettle: { seasonSlotId: SLOT_ID, resettles: { contests: 1, leagues: 1 } }, resettleQueued: { seasonSlotId: SLOT_ID, dueAt: NOW } };
     const { raceResultEntry, asked } = entry({ consequence: resettle });
 
     await expect(raceResultEntry.enter(EVENT_ID, 1, RUNNER, THIRD, ADMIN)).resolves.toEqual(resettle);

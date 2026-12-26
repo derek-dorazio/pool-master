@@ -21,6 +21,7 @@ import { buildParticipant } from '../../factories';
 import { recordingDerivations } from '../../support/event-derivations';
 import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 // A root admin's poll for a week whose feed sends none (#3898): checked against the league's poll
 // size and teams, written through the poll's one writer with a FILL on the week's Season slot, the
@@ -68,6 +69,7 @@ function fill({ slot = target(), pollRankCount = POLL_SIZE, stored = null, stand
   const derivations = recordingDerivations();
   const countContests = jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, contests] as const)));
   const service = calledVia(new WeekPollFillService({
+    years: OPEN_CHAMPIONSHIP_YEARS,
     seasons: { findSlotStartTargets: async () => (slot === null ? [] : [slot]) },
     polls: {
       findPollRankCountOfSeason: async () => pollRankCount,
@@ -88,7 +90,7 @@ function fill({ slot = target(), pollRankCount = POLL_SIZE, stored = null, stand
     },
     sportEvents: { countContests },
     overrides,
-    entries: new AdminOverrideEntries({ overrides, scopeLocks: overrides }),
+    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides, scopeLocks: overrides }),
     scopeLocks: { lockEach: async (kind: AdminOverrideLockScope, ids: readonly string[]) => { steps.push(`lock ${kind} ${ids.join(',')}`); } },
     findings: { resolveOfSeasonSlot: async (finding: { kind: ProviderSyncFindingKind; seasonSlotId: string }) => { resolved.push(finding); return 1; } },
     derivations,

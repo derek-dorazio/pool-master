@@ -35,6 +35,7 @@ import { calledVia, viaAdmin, viaJobHandler, type TestEntryPoints } from '../../
 import { routeUnitOfWorkOverADouble } from '../../support/unit-of-work';
 import { testDomainEvents } from '../../support/domain-events';
 import { inUnitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 const EVENT_ID = 'event-1';
 const LEAGUE_ID = 'league-1';
@@ -124,6 +125,7 @@ function harness(options: {
   const reads: string[] = [];
   const event = { id: EVENT_ID, sportLeagueId: LEAGUE_ID, status: SportEventStatus.DRAFT } as SportEvent;
   const service = calledVia(new BracketSeatService({
+    years: OPEN_CHAMPIONSHIP_YEARS,
     now: () => new Date(),
     seats: {
       findForEvent: () => Promise.resolve(options.seats),

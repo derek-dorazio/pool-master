@@ -255,7 +255,7 @@ export const EMAIL_TEMPLATE_FIXTURES: { [Key in SystemEmailTemplateKey]: SystemE
     outcome: 'RESETTLED',
     contests: [
       { contestName: 'Sunday Pick\'em', leagueName: 'Office League', state: 'RESETTLED' },
-      { contestName: 'Survivor', leagueName: 'Family League', state: 'YEAR_CLOSED' },
+      { contestName: 'Survivor', leagueName: 'Family League', state: 'NOT_RESETTLED' },
     ],
     eventAdminUrl: `${QA_HOST}/manage/sports/football/events/event-1`,
   },

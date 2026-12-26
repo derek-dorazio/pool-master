@@ -25,6 +25,7 @@ import { SeasonScheduleStateService } from '../../../packages/core-api/src/modul
 import { testDomainEvents } from '../../support/domain-events';
 import { calledVia, viaAdmin, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { standingOverrideOn } from '../../support/standing-overrides';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 const LEAGUE = 'league-1';
 const SEASON = 'season-1';
@@ -74,10 +75,11 @@ function build({ scheduleState = null, standing = false, league = true, kind = A
     closeManyByAdmin: async () => [],
   };
   const service = calledVia(new SeasonScheduleStateService({
+    years: OPEN_CHAMPIONSHIP_YEARS,
     seasons,
     cups: { countOpenAllSlotsCupsOfSeason: async () => 2 },
     overrides,
-    entries: new AdminOverrideEntries({ overrides, scopeLocks: { lock: async (scope: AdminOverrideScope) => { locked.push({ scope, readsBefore: reads }); } } }),
+    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides, scopeLocks: { lock: async (scope: AdminOverrideScope) => { locked.push({ scope, readsBefore: reads }); } } }),
     unitOfWork: { run: (work) => { units += 1; return work(); } },
     domainEvents: testDomainEvents(),
     now: () => NOW,

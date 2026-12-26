@@ -8,6 +8,7 @@ import { recordingSportEventChangedNotice } from '../../support/sport-event-chan
 import { fakeLogger } from '../../support/fake-logger';
 import { expectDefined } from '../../support/expect-defined';
 import { testEventResults } from '../../support/event-results';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 // An event slot's tiebreaker game (#2048) over an in-memory slot store: the rule's runs, a root
 // admin's choice and its refusals, and the view the Slots tab reads. Real Postgres is in
@@ -68,7 +69,7 @@ function setup(slots: SlotTiebreakerState[], changedSinceRead: readonly string[]
   const raise = jest.fn(async (_raises: readonly ProviderSyncFindingRaise[]) => undefined);
   const notice = recordingSportEventChangedNotice();
   const eventResults = testEventResults();
-  const service = calledVia(new SlotTiebreakerService({ eventResults, slots: repository, scopeLocks: { lock: async () => undefined, lockEach: async () => undefined }, findings: { raise }, domainEvents: testDomainEvents({ sportEventChanged: notice }), now: () => NOW, logger: fakeLogger() }), viaJobHandler);
+  const service = calledVia(new SlotTiebreakerService({ years: OPEN_CHAMPIONSHIP_YEARS, eventResults, slots: repository, scopeLocks: { lock: async () => undefined, lockEach: async () => undefined }, findings: { raise }, domainEvents: testDomainEvents({ sportEventChanged: notice }), now: () => NOW, logger: fakeLogger() }), viaJobHandler);
   // The event's new results version and its board rebuild, from the results step after the write (#3113).
   const resultJobs = () => eventResults.jobs.flat().map((job) => job.type);
   return { service, saved, reads, raise, notice, eventResults, resultJobs };

@@ -58,7 +58,7 @@ const SLOT_START_CONSEQUENCE = { contestCount: 2, locksAt: AT, locksAtOnce: fals
 /** What a Re-settle of slot-1 does: one contest settled again, its year open. */
 const RESETTLE_PREVIEW: SlotResettlePreview = {
   canResettle: true,
-  consequence: { resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 }, undoable: false },
+  consequence: { resettles: { contests: 1, leagues: 1 }, undoable: false },
 };
 /** What releasing the draft does: one slot to start, its tiers locking. */
 const RELEASE_CONSEQUENCE = { eventBecomes: SportEventStatus.SCHEDULED, slotsToStart: 1, slotsStarted: 0, locksTiers: true, locksSeeds: false, undoable: false };

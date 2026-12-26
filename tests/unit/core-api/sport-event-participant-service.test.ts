@@ -18,6 +18,7 @@ import { VersionedReadCache } from '../../../packages/core-api/src/core/read-cac
 import type { SportEventParticipantView } from '@poolmaster/shared/db';
 import { roundSlot } from '../../support/round-slots';
 import { UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 // The field's rules against an in-memory store: the one read every field screen uses,
 // seeding from the sport league, adding anyone, the all-or-none grid save, and removal.
@@ -56,6 +57,7 @@ function setup(sportName: Sport = Sport.GOLF, status: SportEventStatus = SportEv
   const raisedFlags: Array<{ sportEventId: string | null; flags: readonly { overrideId: string; flag: string }[] }> = [];
   const findings = { raiseOverrideFlags: async (input: { sportEventId: string | null; flags: readonly { overrideId: string; flag: string }[] }) => { raisedFlags.push({ sportEventId: input.sportEventId, flags: input.flags }); } };
   const service = calledVia(new SportEventParticipantService({
+    years: OPEN_CHAMPIONSHIP_YEARS,
     overrides, entries, findings, domainEvents,
     now: () => new Date(),
     fieldCache: new VersionedReadCache<SportEventParticipantView[]>(100),
@@ -125,7 +127,7 @@ describe('SportEventParticipantService — the field viewers share', () => {
   function sharing() {
     const context = setup();
     const fieldCache = new VersionedReadCache<SportEventParticipantView[]>(100);
-    const serviceSharing = () => calledVia(new SportEventParticipantService({ ...UNCONTENDED_SCOPE_LOCKS, derivations: recordingDerivations(), ...overridesOver(context.store), findings: NO_FINDINGS, domainEvents: testDomainEvents(),
+    const serviceSharing = () => calledVia(new SportEventParticipantService({ years: OPEN_CHAMPIONSHIP_YEARS, ...UNCONTENDED_SCOPE_LOCKS, derivations: recordingDerivations(), ...overridesOver(context.store), findings: NO_FINDINGS, domainEvents: testDomainEvents(),
       sportEvents: context.store.sportEventRepo(),
       field: context.store.fieldRepo(),
       participants: context.store.participantRepo(),
@@ -237,7 +239,7 @@ describe('SportEventParticipantService — changing the field', () => {
     store.eventSlotOf(event.id, { isTestData: true });
     const field = store.fieldRepo();
     const updateMany = jest.spyOn(field, 'updateMany');
-    const service = calledVia(new SportEventParticipantService({ now: () => new Date(), ...UNCONTENDED_SCOPE_LOCKS, derivations: recordingDerivations(), fieldCache: new VersionedReadCache<SportEventParticipantView[]>(100), ...overridesOver(store), findings: NO_FINDINGS, domainEvents: testDomainEvents(),
+    const service = calledVia(new SportEventParticipantService({ years: OPEN_CHAMPIONSHIP_YEARS, now: () => new Date(), ...UNCONTENDED_SCOPE_LOCKS, derivations: recordingDerivations(), fieldCache: new VersionedReadCache<SportEventParticipantView[]>(100), ...overridesOver(store), findings: NO_FINDINGS, domainEvents: testDomainEvents(),
       sportEvents: store.sportEventRepo(), field, participants: store.participantRepo(),
       matches: store.matchRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(), playerFieldRows: async () => undefined, contests: CONTESTS,
     }), viaAdmin(), { followSeats: viaJobHandler });

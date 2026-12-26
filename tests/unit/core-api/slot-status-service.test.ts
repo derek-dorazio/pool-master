@@ -22,6 +22,7 @@ import { SlotStatusService } from '../../../packages/core-api/src/modules/events
 import { AdminSlotStatusService } from '../../../packages/core-api/src/modules/events/admin-slot-status-service';
 import { EventDerivations } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { testDomainEvents } from '../../support/domain-events';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 const EVENT_ID = 'event-1';
 /** What the contest counts answer: a start takes 2 contests of 1 league live; a finish settles 5 in 3 leagues and finishes 4 in 2. */
@@ -117,6 +118,7 @@ function service(slots: SlotStatusState[], event: SportEvent | null = eventOf(),
   });
   const scopeLocks = { lock: jest.fn(async () => undefined) };
   const admin = calledVia(new AdminSlotStatusService({
+    years: OPEN_CHAMPIONSHIP_YEARS,
     now,
     slots: store.repo,
     contests,

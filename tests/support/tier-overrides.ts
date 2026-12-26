@@ -7,6 +7,7 @@ import { AdminOverrideEntries } from '../../packages/core-api/src/modules/admin-
 import { expectDefined } from './expect-defined';
 import { InMemoryFieldRowOverrides } from './in-memory-admin-overrides';
 import type { InMemorySportEvents } from './in-memory-sport-events';
+import { OPEN_CHAMPIONSHIP_YEARS } from './open-championship-years';
 
 export function overrideDepsOf(store: InMemorySportEvents) {
   const overrides = new InMemoryFieldRowOverrides(
@@ -26,7 +27,7 @@ export function overrideDepsOf(store: InMemorySportEvents) {
     raisedFlags,
     wiring: {
       overrides,
-      entries: new AdminOverrideEntries({ overrides, scopeLocks: overrides }),
+      entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides, scopeLocks: overrides }),
       overrideFindings: {
         raiseOverrideFlags: async (input: { flags: readonly unknown[] }) => { raisedFlags.push(...input.flags); },
         resolveOfClosedOverrides: async (ids: readonly string[]) => { resolvedOfClosed.push([...ids]); return ids.length; },

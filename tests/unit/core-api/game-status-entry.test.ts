@@ -21,6 +21,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 import { recordingEntryConsequences } from '../../support/admin-entry-consequences';
 import { standingOverrideOn } from '../../support/standing-overrides';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 // A root admin calls a single game off (#3284): written through the status owner's move, with an
 // AdminOverride on the Game on every event, a test event included (#3870), answering what the cancellation reaches.
@@ -61,7 +62,7 @@ function entry({ isTest = false, status = MatchStatus.SCHEDULED }: { isTest?: bo
     matches: { findBySportEvent: async () => bracket },
     contests: { countCancellationReach },
     overrides,
-    entries: new AdminOverrideEntries({ overrides, scopeLocks: overrides }),
+    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides, scopeLocks: overrides }),
     consequences: recording.consequences,
     now: () => NOW,
   }), viaAdmin());

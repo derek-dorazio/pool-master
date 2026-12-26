@@ -18,6 +18,7 @@ import { RoundCallOffEntry } from '../../../packages/core-api/src/modules/events
 import type { RoundCallOffGame, RoundCallOffOwner, RoundCallOffPlan } from '../../../packages/core-api/src/modules/scoring-families/round-call-off';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 // A root admin calls off one round of an event (#3700): the event's scoring family resolves the
 // round to its Games through its declared owner, a family with none is refused, and on a synced
@@ -63,6 +64,7 @@ function entry({ family = ScoringFamily.HEAD_TO_HEAD, isTest = false, plan = { r
   const scoringEvent = { id: EVENT_ID, scoringFamily: family } satisfies Pick<SportEvent, 'id' | 'scoringFamily'>;
   const countOnEvent = jest.fn(async (_eventId: string, _statuses: readonly ContestStatus[]): Promise<ContestReach> => ({ contests: 2, leagues: 1 }));
   const callOffs = new RoundCallOffEntry({
+    years: OPEN_CHAMPIONSHIP_YEARS,
     sportEvents: {
       findById: async (id) => (event && id === EVENT_ID ? { ...scoringEvent } as SportEvent : null),
       findHandEntryState: async () => ({ testEvent: isTest, fedKinds: isTest ? [] : [ProviderSyncKind.SCORES] }),
@@ -71,7 +73,7 @@ function entry({ family = ScoringFamily.HEAD_TO_HEAD, isTest = false, plan = { r
     owners: { [ScoringFamily.HEAD_TO_HEAD]: owner, [ScoringFamily.STROKE_PLAY]: owner, [ScoringFamily.FINISH_POSITION]: null },
     contests: { countOnEvent },
     overrides: { standingOverridesOf: async (keys) => standing.filter((each) => keys.some((key) => key.subjectId === each.subjectId)) },
-    entries: new AdminOverrideEntries({ overrides, scopeLocks: overrides }),
+    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides, scopeLocks: overrides }),
     now: () => NOW,
   });
   return { callOffs, callOffRound, opened, steps, countOnEvent };

@@ -226,6 +226,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
 
   const leagueRepo: LeagueRepository = {
     findById: async (id) => leagues.get(id),
+    lockForYearClose: async (id) => leagues.get(id) !== null,
     findByIds: unexercised('LeagueRepository.findByIds'),
     deleteLeagueCascade: unexercised('LeagueRepository.deleteLeagueCascade'),
     findByCode: async (code) => one(leagues.where((row) => row.leagueCode === code)),
