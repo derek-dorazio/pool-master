@@ -7,10 +7,10 @@
  * since sends nothing.
  */
 
-import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { BackgroundJobType, emailSlotSet, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { JobRequests } from '../background-jobs/background-job-queue';
+import { slotSetKey } from '../contest-management/slot-set';
 import type { NoticesPageDue } from './commissioner-notices-due';
 
 export const CommissionerNoticesJobPayloadSchema = z.object({
@@ -92,11 +92,11 @@ export type CommissionerNoticeJobPayload = z.infer<typeof CommissionerNoticeJobP
  * slots (a whole season's weeks), so it is named by a digest of the set as its email names it
  * (`emailSlotSet`: sorted, each once), never by the ids themselves, which overran the key's 200
  * characters at four slots and failed the league's job with every notice in it. The same set listed
- * in another order is the same notice.
+ * in another order is the same notice (`slotSetKey`, the key the notices group slot sets by).
  */
 function noticeKeyOf(notice: CommissionerNoticeJobPayload): string {
   switch (notice.of) {
-    case CommissionerNoticeOf.SLOT_SET: return createHash('sha256').update(emailSlotSet(notice.seasonSlotIds).join(',')).digest('hex');
+    case CommissionerNoticeOf.SLOT_SET: return slotSetKey(emailSlotSet(notice.seasonSlotIds));
     case CommissionerNoticeOf.WEEKLY_DIGEST: return notice.of;
     case CommissionerNoticeOf.CONTEST_NOT_OPEN: return notice.contestId;
   }

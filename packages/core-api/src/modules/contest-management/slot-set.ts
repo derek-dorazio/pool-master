@@ -6,7 +6,10 @@
  */
 import { createHash } from 'node:crypto';
 
-/** A slot set as a map key in memory: the same for any order of the same slots, never stored or parsed. */
+/**
+ * A slot set as a key: the same for any order of the same slots. It keys maps in memory, and names
+ * the set in a commissioner notice job's dedupe key (#3963), which is stored but never parsed.
+ */
 export function slotSetKey(seasonSlotIds: readonly string[]): string {
   return createHash('sha256').update([...seasonSlotIds].sort().join(',')).digest('hex');
 }
