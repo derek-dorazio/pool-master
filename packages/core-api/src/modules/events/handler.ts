@@ -158,14 +158,13 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
   return {
     /**
      * A sport's events a contest can be made on now, and those coming up (#3974): one question,
-     * whoever asks. A root admin's list holds switched-off sport leagues' events too (#3142); the
-     * audience picks one of two named service reads, both without readiness counts.
+     * whoever asks. The service decides from the caller's access which events they see.
      */
     listEvents: async (request: FastifyRequest<{ Querystring: SportEventListQuery }>): Promise<SportEventListResponse> => {
       const logger = request.contextLogger;
       const { sport } = request.query;
       const asOf = now();
-      const summaries = isRootAdmin(request) ? await sportEvents.listOfferableEventsForRootAdmin(sport) : await sportEvents.listReleasedEvents(sport);
+      const summaries = await sportEvents.listOfferableEvents(sport, { isRootAdmin: isRootAdmin(request) });
       const events = summaries.map((summary) => mapSportEventListItemToDto(summary, asOf));
       // What is coming up but not yet open (#3458), for Create contest.
       const upcoming = (await eventOverviews.listUpcomingEvents(sport)).map(mapUpcomingSportEventToDto);

@@ -172,8 +172,7 @@ function fakes() {
   };
   const services = {
     sportEvents: {
-      listReleasedEvents: fn([summary]),
-      listOfferableEventsForRootAdmin: fn([summary]),
+      listOfferableEvents: fn([summary]),
       requireReleasedSummary: fn(summary),
       requireAdminSummaryWithReleaseChecks: fn(adminSummary),
       requireAdminSummary: fn(adminSummary),
@@ -294,25 +293,23 @@ const LOCK_AT = new Date('2099-10-04T16:55:00.000Z');
 const LOCK_OPTIONS = { lock: { locksAt: LOCK_AT, lockSource: LockSource.START_TIME }, adjustRefusal: null, latestLocksAt: LOCK_AT, clear: { refusal: 'LOCK_NOT_SET_BY_ADMIN' as const, consequence: null } };
 
 describe('event reads: drafts and admin counts are a root admin\'s', () => {
-  it('lists a sport\'s offerable events for a root admin through the root admin\'s read, each without admin counts', async () => {
+  it('lists a sport\'s offerable events for a root admin by telling the service the viewer is a root admin, each without admin counts', async () => {
     const { services, handlers } = fakes();
 
     const reply = await callHandler(handlers.listEvents, stubRequest({ query: { sport: 'GOLF' }, authUser: admin }));
 
-    expect(services.sportEvents.listOfferableEventsForRootAdmin.mock.calls).toEqual([['GOLF']]);
-    expect(services.sportEvents.listReleasedEvents).not.toHaveBeenCalled();
+    expect(services.sportEvents.listOfferableEvents.mock.calls).toEqual([['GOLF', { isRootAdmin: true }]]);
     expect(reply.body).toMatchObject({ events: [{ id: EVENT_ID }] });
     // Not even a null: the list item has no such field (#3974).
     expect(JSON.stringify(reply.body)).not.toContain('"adminCounts"');
   });
 
-  it('lets a member list a sport\'s events open for contests through the member\'s read, without counts', async () => {
+  it('lets a member list a sport\'s events open for contests by telling the service the viewer is not a root admin', async () => {
     const { services, handlers } = fakes();
 
     await callHandler(handlers.listEvents, stubRequest({ query: { sport: 'GOLF' }, authUser: member }));
 
-    expect(services.sportEvents.listReleasedEvents.mock.calls).toEqual([['GOLF']]);
-    expect(services.sportEvents.listOfferableEventsForRootAdmin).not.toHaveBeenCalled();
+    expect(services.sportEvents.listOfferableEvents.mock.calls).toEqual([['GOLF', { isRootAdmin: false }]]);
   });
 
   it('adds the sport\'s events coming up but not yet open to its list (#3458)', async () => {

@@ -203,6 +203,11 @@ export interface SportEventReleaseResult {
 /** An event summary with the root admin's counts filled in. */
 export type SportEventAdminSummary = SportEventSummary & { adminCounts: SportEventAdminCounts };
 
+/** Who reads the event list, for which events they may see (#3974): a root admin sees switched-off sport leagues' too. */
+export interface SportEventListViewer {
+  isRootAdmin: boolean;
+}
+
 /** A test event (#2004): made by hand on a free test slot of its league's current Season. */
 export interface CreateSportEventInput {
   /** The test slots it covers, in one Season; their Season and league are the event's, and their dates the event's. */
@@ -507,33 +512,24 @@ export class SportEventService {
   constructor(private readonly deps: SportEventServiceDeps) {}
 
   /**
-   * A member's list of a sport's events a contest can be made on now, soonest first (#3142: the
-   * API decides which, not the caller), never paged (§16): released events only (#431), of sport
-   * leagues switched on (#1812). What Create contest and the contest types page choose from
-   * (`listEvents`). Each event carries what every reader of an event needs (`summarize`), never a
-   * root admin's readiness counts (#3974).
+   * A sport's events a contest can be made on now, soonest first (#3142: the API decides which, not
+   * the caller), never paged (§16): what Create contest and the contest types page choose from
+   * (`listEvents`). What the viewer may see is decided here from their access (#3974): anyone sees
+   * released events of sport leagues switched on (#431, #1812); a root admin also sees switched-off
+   * sport leagues' events. Each event carries what every reader of an event needs (`summarize`),
+   * never a root admin's readiness counts, which no list shows (#3974).
    *
-   * Don't use for: a root admin's list (`listOfferableEventsForRootAdmin`); one sport league's
-   * whole list of events (the sport league page's `listEvents`); one event's readiness
-   * (`requireAdminSummaryWithReleaseChecks`).
+   * Don't use for: one sport league's whole list of events (the sport league page's `listEvents`);
+   * one event's readiness (`requireAdminSummaryWithReleaseChecks`); finding the event a provider
+   * names by its id (`findSportLeagueEventsAtProviderId`).
    */
-  async listReleasedEvents(sport: Sport): Promise<SportEventSummary[]> {
-    const events = await this.deps.sportEvents.findReleasedOfferableBySport(sport);
-    return this.listed(sport, await this.summarize(events));
-  }
-
-  /**
-   * A root admin's list of a sport's events a contest can be made on now, soonest first: as a
-   * member's (`listReleasedEvents`), with switched-off sport leagues' events too (#3142). Each
-   * event carries what every reader of an event needs (`summarize`) and no readiness
-   * counts, which no list shows (#3974).
-   *
-   * Don't use for: a member's list (`listReleasedEvents`); one event's readiness counts or release
-   * checks (`requireAdminSummaryWithReleaseChecks`, through `adminSummaryOf`).
-   */
-  async listOfferableEventsForRootAdmin(sport: Sport): Promise<SportEventSummary[]> {
-    const events = await this.deps.sportEvents.findOfferableBySport(sport);
-    return this.listed(sport, await this.summarize(events));
+  async listOfferableEvents(sport: Sport, viewer: SportEventListViewer): Promise<SportEventSummary[]> {
+    const events = viewer.isRootAdmin
+      ? await this.deps.sportEvents.findOfferableBySport(sport)
+      : await this.deps.sportEvents.findReleasedOfferableBySport(sport);
+    const summaries = await this.summarize(events);
+    this.deps.logger?.info({ action: 'events.list.success', data: { sport, isRootAdmin: viewer.isRootAdmin, count: summaries.length } }, 'Listed sport events');
+    return summaries;
   }
 
   /**
@@ -547,11 +543,6 @@ export class SportEventService {
    */
   async findSportLeagueEventsAtProviderId(sportLeagueId: string, providerCode: ProviderCode, externalId: string): Promise<SportEventAtProviderId[]> {
     return this.deps.sportEvents.findIdsAtProviderId(providerCode, sportLeagueId, externalId);
-  }
-
-  private listed(sport: Sport, summaries: SportEventSummary[]): SportEventSummary[] {
-    this.deps.logger?.info({ action: 'events.list.success', data: { sport, count: summaries.length } }, 'Listed sport events');
-    return summaries;
   }
 
   /**

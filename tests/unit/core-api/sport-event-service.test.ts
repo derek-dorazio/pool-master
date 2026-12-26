@@ -1597,8 +1597,8 @@ describe('SportEventService — read, update, delete', () => {
   // #1198, #3974 — the admin counts are grouped reads of each event's whole field and count
   // contests across every league, and no list shows them: neither audience's list runs them.
   it.each([
-    ['a member', (service: SportEventService) => service.listReleasedEvents(Sport.GOLF)],
-    ['a root admin', (service: SportEventService) => service.listOfferableEventsForRootAdmin(Sport.GOLF)],
+    ['a member', (service: SportEventService) => service.listOfferableEvents(Sport.GOLF, { isRootAdmin: false })],
+    ['a root admin', (service: SportEventService) => service.listOfferableEvents(Sport.GOLF, { isRootAdmin: true })],
   ])('lists events for %s with only the field and tier counts, never running the admin counts', async (_audience, list) => {
     const { store, service, sportEvents } = setup();
     const event = store.addEvent();
@@ -1625,7 +1625,7 @@ describe('SportEventService — read, update, delete', () => {
     const live = store.addEvent({ status: SportEventStatus.IN_PROGRESS });
     store.addEvent({ status: SportEventStatus.COMPLETED });
 
-    const listed = await service.listReleasedEvents(Sport.GOLF);
+    const listed = await service.listOfferableEvents(Sport.GOLF, { isRootAdmin: false });
 
     expect(listed.map(({ event }) => event.id).sort()).toEqual([scheduled.id, live.id].sort());
   });
@@ -1640,8 +1640,8 @@ describe('SportEventService — read, update, delete', () => {
     const draft = store.addEvent({ status: SportEventStatus.DRAFT, sportLeagueId: on.id });
     const switchedOff = store.addEvent({ status: SportEventStatus.SCHEDULED, sportLeagueId: off.id });
 
-    const forMember = await service.listReleasedEvents(Sport.GOLF);
-    const forRootAdmin = await service.listOfferableEventsForRootAdmin(Sport.GOLF);
+    const forMember = await service.listOfferableEvents(Sport.GOLF, { isRootAdmin: false });
+    const forRootAdmin = await service.listOfferableEvents(Sport.GOLF, { isRootAdmin: true });
 
     expect(forMember.map(({ event }) => event.id)).toEqual([offered.id]);
     expect(forRootAdmin.map(({ event }) => event.id).sort()).toEqual([offered.id, switchedOff.id].sort());
