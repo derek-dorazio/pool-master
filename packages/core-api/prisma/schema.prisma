@@ -5584,6 +5584,11 @@ model SportEventRoundMatchGameSideResult {
   sportEventRoundMatchSideId String          @map("sport_event_round_match_side_id") @db.Uuid
   /// Source: FEED (the game's score) | ADMIN (test slots). Write: SYNCED.
   score                      Int?
+  /// Where the side plays this Game. Written with the Game when its match is loaded, before any
+  /// score, so a schedule read selects this column alone from the row (#3964).
+  /// PENDING REFACTOR #3965: a fact of the Game's schedule, not of its result, so it should not
+  /// live on the result row; do not copy or re-derive it elsewhere, read it through the match
+  /// schedule (`SportEventRoundMatchScheduledGame.sides`).
   /// Source: FEED (home or away team) | COPY (NONE where SportEventRoundMatchGame.isNeutralSite) | ADMIN (test slots). Write: SYNCED.
   homeAway                   PrismaHomeAway  @default(NONE) @map("home_away")
   /// A FIELD Game's finishing place (#2008), as the feed sends it: 1 the winner, a dead heat

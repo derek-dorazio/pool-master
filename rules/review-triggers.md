@@ -232,6 +232,14 @@ one row or one number. The fix is the single-item endpoint, a filter parameter p
 SQL, or a count returned by the server. `poolmaster/no-list-lookup` catches the screen shape;
 the service shape is still a reviewer's catch.
 
+**A read deeper than its question is a finding.** A caller that asks for a thing's results to
+read its shape or its schedule, a shared read that loads every depth for every caller, or a
+list answer that carries detail a viewer has not opened: each caller pays for rows no one
+reads. The fix is the read named for the question, with its own return type
+(`architecture-rules.md` §5 *One function per question*), and the detail behind its own by-id
+route (`architecture-rules.md` §2 *Contract-First API Architecture*). A statement count does
+not show this: the count stays flat while the rows and bytes grow.
+
 **Shared data read again is a finding.** Reading the same contest, league, membership,
 sport event, field, configuration or sport league more than once in one request, job or
 fan-out, or re-reading event-wide data once per contest inside a loop over contests. The

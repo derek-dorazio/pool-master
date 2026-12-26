@@ -17,7 +17,7 @@ import {
   SportEventStatus,
   type Contest,
   type SportEvent,
-  type SportEventRoundMatch, ProviderCode, BackgroundJobSubjectKind } from '@poolmaster/shared/domain';
+  type SportEventRoundMatchResults, ProviderCode, BackgroundJobSubjectKind } from '@poolmaster/shared/domain';
 import {
   EventLifecycleService,
   type EventLifecycleContestDeps,
@@ -76,7 +76,7 @@ function contestDeps(options: { startedContest?: boolean; transitioned?: boolean
       moveStatus: guardedMove(options.written ?? [], (ids) => (options.transitioned ?? true ? [...ids] : [])),
     }),
     configurations: fakeContestConfigurationRepo(),
-    matches: { findBySportEvent: jest.fn().mockResolvedValue([]) },
+    eventGames: { gameSchedules: jest.fn().mockResolvedValue([]), bracketShapes: jest.fn().mockResolvedValue([]) },
     findings: { raise: jest.fn(), resolveOfEvent: jest.fn(async () => 0) },
   };
 }
@@ -687,8 +687,9 @@ describe('EventLifecycleService taking contests live', () => {
     contests.configurations = fakeContestConfigurationRepo({
       findByContests: jest.fn().mockResolvedValue([{ contestId: squares.id, rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 } }]),
     });
-    contests.matches = {
-      findBySportEvent: jest.fn().mockResolvedValue([
+    contests.eventGames = {
+      bracketShapes: jest.fn().mockResolvedValue([]),
+      gameSchedules: jest.fn().mockResolvedValue([
         legacyMatch({ id: 'game-1', sportEventId: 'sport-event-1', roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.IN_PROGRESS, scheduledDate: kickoff }),
       ]),
     };
@@ -724,8 +725,9 @@ describe('EventLifecycleService taking contests live', () => {
     contests.configurations = fakeContestConfigurationRepo({
       findByContests: jest.fn().mockResolvedValue([{ contestId: squares.id, rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 } }]),
     });
-    contests.matches = {
-      findBySportEvent: jest.fn().mockResolvedValue([
+    contests.eventGames = {
+      bracketShapes: jest.fn().mockResolvedValue([]),
+      gameSchedules: jest.fn().mockResolvedValue([
         legacyMatch({ id: 'game-1', sportEventId: 'sport-event-1', roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.SCHEDULED, scheduledDate: kickoff }),
       ]),
     };
@@ -754,8 +756,9 @@ describe('EventLifecycleService taking contests live', () => {
     contests.configurations = fakeContestConfigurationRepo({
       findByContests: jest.fn().mockResolvedValue([{ contestId: squares.id, rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 } }]),
     });
-    contests.matches = {
-      findBySportEvent: jest.fn().mockResolvedValue([
+    contests.eventGames = {
+      bracketShapes: jest.fn().mockResolvedValue([]),
+      gameSchedules: jest.fn().mockResolvedValue([
         legacyMatch({ id: 'game-1', sportEventId: 'sport-event-1', roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.POSTPONED, scheduledDate: kickoff }),
       ]),
     };
@@ -1210,13 +1213,13 @@ describe('EventLifecycleService field contests that can never open (#2015)', () 
     ];
   }
 
-  function serviceOver(drafts: Contest[], games: SportEventRoundMatch[]) {
+  function serviceOver(drafts: Contest[], games: SportEventRoundMatchResults[]) {
     // Two rounds of games, in play order: the first round's games decide the second's teams.
     const slotDefinitions = [slotOfRound(1), SECOND_ROUND].map((slot) => ({ id: slot.slotDefinitionId, slotKind: SlotKind.QUARTERFINAL, canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD }));
     const { sportEvents } = seededEvents({ status: SportEventStatus.IN_PROGRESS, sportLeagueId: 'sport-league-1', slotDefinitions });
     const contests = contestDeps();
     contests.contests.findBySportEvent = jest.fn().mockResolvedValue(drafts);
-    contests.matches = { findBySportEvent: jest.fn().mockResolvedValue(games) };
+    contests.eventGames = { gameSchedules: jest.fn().mockResolvedValue(games), bracketShapes: jest.fn().mockResolvedValue(games) };
     const raise = mockFn<EventLifecycleContestDeps['findings']['raise']>(async () => undefined);
     const resolveOfEvent = mockFn<EventLifecycleContestDeps['findings']['resolveOfEvent']>(async () => 1);
     contests.findings = { raise, resolveOfEvent };
@@ -1259,7 +1262,8 @@ describe('EventLifecycleService field contests that can never open (#2015)', () 
     await service.activateEventContests({ sportEventId: 'sport-event-1' });
 
     expect(raise).not.toHaveBeenCalled();
-    expect(contests.matches.findBySportEvent).not.toHaveBeenCalled();
+    expect(contests.eventGames.gameSchedules).not.toHaveBeenCalled();
+    expect(contests.eventGames.bracketShapes).not.toHaveBeenCalled();
   });
 
   it('reads no games, and raises and resolves nothing, for a draft field contest whose first round has not started yet', async () => {
@@ -1270,6 +1274,7 @@ describe('EventLifecycleService field contests that can never open (#2015)', () 
 
     expect(raise).not.toHaveBeenCalled();
     expect(resolveOfEvent).not.toHaveBeenCalled();
-    expect(contests.matches.findBySportEvent).not.toHaveBeenCalled();
+    expect(contests.eventGames.gameSchedules).not.toHaveBeenCalled();
+    expect(contests.eventGames.bracketShapes).not.toHaveBeenCalled();
   });
 });

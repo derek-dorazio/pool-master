@@ -1,4 +1,5 @@
 import { expect } from '@jest/globals';
+import { EventGamesReader } from '../../../packages/core-api/src/modules/events/event-games-reader';
 import type { PlayerSetPlacement, PlayerSetRow, ValuedSlot, SportEventSlotTierDefinition } from '@poolmaster/shared/db';
 import {
   BackgroundJobType,
@@ -13,7 +14,7 @@ import {
   type BackgroundJobRequest,
   type PlatformTierProfile,
   type SportEvent,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   type SportEventTierSlot,
 } from '@poolmaster/shared/domain';
 import { PlayerTierSetService, type PlayerTierSetServiceDeps } from '../../../packages/core-api/src/modules/events/player-tier-set-service';
@@ -59,7 +60,7 @@ function player(participantId: string, team: string): PlayerSetRow {
 
 /** A completed match of the slot `slotId` that `winner` won over `loser`. */
 /** A completed game of the slot: `winner` won it, so `loser` is out. */
-function decided(slotId: string, winner: string, loser: string): SportEventRoundMatch {
+function decided(slotId: string, winner: string, loser: string): SportEventRoundMatchResults {
   return legacyMatch({
     id: `match-${winner}-${loser}`,
     sportEventId: EVENT.id,
@@ -90,7 +91,7 @@ interface Setup {
   slots?: SportEventTierSlot[];
   built?: string[];
   players?: PlayerSetRow[];
-  matches?: SportEventRoundMatch[];
+  matches?: SportEventRoundMatchResults[];
   ratings?: Record<string, number>;
   writes?: boolean;
   /** What the rated slot still waits on (#2688): none unless a test says so. */
@@ -118,7 +119,7 @@ function serviceOver(setup: Setup = {}) {
         return setup.writes ?? true;
       },
     },
-    matches: { findBySportEvent: async () => setup.matches ?? [] },
+    eventGames: new EventGamesReader({ matches: { findStructuresBySportEvents: async () => ({ matches: setup.matches ?? [], slotTeams: new Map() }), findSchedulesBySportEvents: async () => setup.matches ?? [] } }),
     participants: { findByIds: async (ids) => ids.map((id) => buildParticipant({ id, name: `Player ${id}` })) },
     ratings: { findFieldRatings: async () => new Map(Object.entries(setup.ratings ?? {})) },
     finalBoxScores: { waitingOn: async () => setup.waiting ?? null },

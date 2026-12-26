@@ -136,7 +136,7 @@ describe('field row mappers', () => {
         roundNumber: 1,
         gameStatus: 'COMPLETED',
         gameCompletedAt: null,
-        result: { sportEventRoundMatchSideId: 'side-1', sideNumber: 1, score: null, homeAway: 'NONE', position: 2, startPosition: 5, scoreToPar: null, periodsCompleted: null, status: 'FINISHED', periodScores: [] },
+        result: { sportEventRoundMatchSideId: 'side-1', sideNumber: 1, score: null, position: 2, startPosition: 5, scoreToPar: null, periodsCompleted: null, status: 'FINISHED', periodScores: [] },
         updatedAt: new Date('2026-04-12T20:00:00.000Z'),
       }],
       matches: [],

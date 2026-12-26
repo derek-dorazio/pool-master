@@ -1,5 +1,5 @@
 import { MatchStatus, PredictionVoidReason } from '@poolmaster/contract';
-import type { SportEventRoundMatch } from './sport-catalog-types';
+import type { SportEventRoundMatchResults } from './sport-catalog-types';
 import type { PredictionVoid } from './types';
 import { statusMoveTo, type AnyStatusMove, type StatusMove, type StatusMoves } from './status-moves';
 
@@ -106,7 +106,7 @@ export type RoundCallOffRefusalCode = (typeof ROUND_CALL_OFF_REFUSALS)[number];
  * postponed it (only on its POSTPONED, never on silence), or moved it to another slot, its every
  * Game played elsewhere now. A bracket's postponed game is still played, so a bracket voids nothing.
  */
-export function gamePickVoidReasonOf(match: Pick<SportEventRoundMatch, 'status' | 'games'>): PredictionVoidReason | null {
+export function gamePickVoidReasonOf(match: Pick<SportEventRoundMatchResults, 'status' | 'games'>): PredictionVoidReason | null {
   if (match.status === MatchStatus.POSTPONED) return PredictionVoidReason.GAME_POSTPONED;
   if (match.games.length > 0 && match.games.every((game) => game.movedToGameId !== null)) return PredictionVoidReason.GAME_MOVED;
   return null;

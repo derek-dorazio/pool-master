@@ -4,6 +4,7 @@
  * (C6, C7). The contest world is in memory; the email service is the real one over an in-memory
  * outbox, so the tests assert on the emails recorded.
  */
+import { EventGamesReader } from '../../../packages/core-api/src/modules/events/event-games-reader';
 import { legacyMatch } from '../../support/match-sides';
 import { slotLabel } from '@poolmaster/shared/display-strings';
 import { expectDefined } from '../../support/expect-defined';
@@ -20,7 +21,7 @@ import {
   Sport,
   SportEventStatus,
   type SportEvent,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   UserStatus,
   ContestEventChangeKind,
 } from '@poolmaster/shared/domain';
@@ -46,7 +47,7 @@ const NOW = new Date('2026-04-02T11:40:00.000Z');
 describe('ContestNotices', () => {
   let world: InMemoryContestWorld;
   let outbox: InMemoryEmailMessages;
-  let matches: SportEventRoundMatch[];
+  let matches: SportEventRoundMatchResults[];
   let tierCount: number;
   /** The cap of every event's covered slot, as the tier service reads it from the slot's pricing. */
   let salaryCap: number | null;
@@ -116,6 +117,16 @@ describe('ContestNotices', () => {
           return matches.filter((match) => sportEventIds.includes(match.sportEventId));
         },
       },
+      // How many games an event has, asked of the event games reader over the same matches (#3964).
+      eventGames: new EventGamesReader({
+        matches: {
+          findStructuresBySportEvents: async (sportEventIds) => {
+            eventReads.push(...sportEventIds.map((sportEventId) => `gameShapes:${sportEventId}`));
+            return { matches: matches.filter((match) => sportEventIds.includes(match.sportEventId)), slotTeams: new Map() };
+          },
+          findSchedulesBySportEvents: async (sportEventIds) => matches.filter((match) => sportEventIds.includes(match.sportEventId)),
+        },
+      }),
       tiers: {
         listTiers: async (sportEventId) => {
           eventReads.push(`tiers:${sportEventId}`);
@@ -363,7 +374,7 @@ describe('ContestNotices', () => {
 
       expect(outbox.rows).toHaveLength(1);
       expect(outbox.rows[0]?.textBody).toContain('Event: 2 games');
-      expect(eventReads.sort()).toEqual([`matches:${event.id}`, `sportLeague:${event.sportLeagueId}`, `tiers:${event.id}`]);
+      expect(eventReads.sort()).toEqual([`gameShapes:${event.id}`, `sportLeague:${event.sportLeagueId}`, `tiers:${event.id}`]);
     });
 
     it('throws when the good luck email cannot be queued, so the job that asked retries it', async () => {

@@ -26,15 +26,14 @@ import type {
   PlayerSetRow,
   PlayerTierSetRepository,
   SportEventRepository,
-  SportEventRoundMatchRepository,
   SportEventSlotTierRepository,
   SportLeagueRepository,
 } from '@poolmaster/shared/db';
+import type { EventGamesReads } from './event-games-reader';
 import {
   duePlayerSetSlots,
   FieldOrderBasis,
   fieldOrderValue,
-  knockedOutBefore,
   orderField,
   PLAYER_SET_EVENT_STATUSES,
   placeByLayout,
@@ -53,8 +52,8 @@ export interface PlayerTierSetServiceDeps {
   sportEvents: Pick<SportEventRepository, 'findBySportLeague'>;
   tiers: Pick<SportEventSlotTierRepository, 'findTierSlots'>;
   playerSets: PlayerTierSetRepository;
-  /** The event's matches, whose results say which teams are out before a slot. */
-  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
+  /** The event's games, which say which teams are out before a slot. */
+  eventGames: Pick<EventGamesReads, 'knockedOutBefore'>;
   /** The players' names, the order's last tie-break. */
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   /** The players' stored ratings (#2028): the order. */
@@ -135,7 +134,7 @@ export class PlayerTierSetService {
     }
     const [players, knockedOut] = await Promise.all([
       this.deps.playerSets.findActivePlayerRows(event.id),
-      earlier.size === 0 ? Promise.resolve(new Set<string>()) : this.deps.matches.findBySportEvent(event.id).then((matches) => knockedOutBefore(matches, earlier)),
+      earlier.size === 0 ? Promise.resolve(new Set<string>()) : this.deps.eventGames.knockedOutBefore(event.id, earlier),
     ]);
     const stillIn = players.filter((player) => !knockedOut.has(player.teamSportEventParticipantId));
     if (stillIn.length === 0) {

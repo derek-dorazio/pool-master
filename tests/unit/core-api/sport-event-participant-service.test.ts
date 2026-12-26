@@ -1,4 +1,5 @@
 import { overrideDepsOf } from '../../support/tier-overrides';
+import { EventGamesReader } from '../../../packages/core-api/src/modules/events/event-games-reader';
 import { CALCULATED_PRICES } from '../../support/calculated-writes';
 import { calledVia, viaAdmin, viaJobHandler, adminStart, SYSTEM_START } from '../../support/in-memory-background-jobs';
 import { legacyMatch } from '../../support/match-sides';
@@ -62,7 +63,7 @@ function setup(sportName: Sport = Sport.GOLF, status: SportEventStatus = SportEv
     sportEvents: store.sportEventRepo(),
     field: store.fieldRepo(),
     participants: store.participantRepo(),
-    matches: store.matchRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(),
+    eventGames: new EventGamesReader({ matches: store.matchRepo() }), tiers: store.tierRepo(), valuations: store.valuationRepo(),
     playerFieldRows: async ({ sportEventId }) => { rosterFollows.push(sportEventId); },
     contests: CONTESTS,
     ...UNCONTENDED_SCOPE_LOCKS, derivations,
@@ -129,7 +130,7 @@ describe('SportEventParticipantService — the field viewers share', () => {
       sportEvents: context.store.sportEventRepo(),
       field: context.store.fieldRepo(),
       participants: context.store.participantRepo(),
-      matches: context.store.matchRepo(), tiers: context.store.tierRepo(), valuations: context.store.valuationRepo(), playerFieldRows: async () => undefined, contests: CONTESTS,
+      eventGames: new EventGamesReader({ matches: context.store.matchRepo() }), tiers: context.store.tierRepo(), valuations: context.store.valuationRepo(), playerFieldRows: async () => undefined, contests: CONTESTS,
       fieldCache,
       now: () => T0,
     }), viaAdmin(), { followSeats: viaJobHandler });
@@ -239,7 +240,7 @@ describe('SportEventParticipantService — changing the field', () => {
     const updateMany = jest.spyOn(field, 'updateMany');
     const service = calledVia(new SportEventParticipantService({ now: () => new Date(), ...UNCONTENDED_SCOPE_LOCKS, derivations: recordingDerivations(), fieldCache: new VersionedReadCache<SportEventParticipantView[]>(100), ...overridesOver(store), findings: NO_FINDINGS, domainEvents: testDomainEvents(),
       sportEvents: store.sportEventRepo(), field, participants: store.participantRepo(),
-      matches: store.matchRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(), playerFieldRows: async () => undefined, contests: CONTESTS,
+      eventGames: new EventGamesReader({ matches: store.matchRepo() }), tiers: store.tierRepo(), valuations: store.valuationRepo(), playerFieldRows: async () => undefined, contests: CONTESTS,
     }), viaAdmin(), { followSeats: viaJobHandler });
     const same = store.addToField(event.id, store.addParticipant(sport.id, 'Same').id, { ranking: 4, oddsToWin: 20 });
     const moved = store.addToField(event.id, store.addParticipant(sport.id, 'Moved').id, { oddsToWin: 30 });

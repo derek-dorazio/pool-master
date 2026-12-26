@@ -48,7 +48,7 @@ import type {
   LeagueMembership,
   RankedContestEntry,
   SportEvent,
-  SportEventRoundMatch,
+  SportEventRoundMatchResults,
   SquadMembership,
   ContestCoveredSlot,
 } from '@poolmaster/shared/domain';
@@ -634,7 +634,7 @@ export class ContestService {
   async findLiveProgress(contests: readonly Contest[]): Promise<Map<string, ContestProgress>> {
     const gameEventIds = [...new Set(contests.flatMap((contest) => slotCountedByGames(contest)?.sportEventId ?? []))];
     const games = gameEventIds.length === 0 ? [] : await this.deps.matches.findBySportEvents(gameEventIds);
-    const gamesByEvent = new Map<string, SportEventRoundMatch[]>();
+    const gamesByEvent = new Map<string, SportEventRoundMatchResults[]>();
     for (const game of games) {
       const ofEvent = gamesByEvent.get(game.sportEventId);
       if (ofEvent) ofEvent.push(game);
@@ -1300,7 +1300,7 @@ export class ContestService {
     const counted = entries.filter(hasSubmittedAnySlot);
     // Every week's games in one read (#762): a week's game count and tiebreaker total need no more.
     // A ranked pick'em's polls too, in one read for every week (#2165).
-    const matchesByEvent = new Map<string, SportEventRoundMatch[]>();
+    const matchesByEvent = new Map<string, SportEventRoundMatchResults[]>();
     const [seasonMatches, polls] = await Promise.all([
       this.deps.matches.findBySportEvents(events.map((event) => event.id)),
       loadPickEmPolls(this.deps, scoring, events.map((event) => event.id)),
@@ -2314,7 +2314,7 @@ function eventWindows<Event extends SportEvent>(
   events: readonly Event[],
   contest: Pick<Contest, 'coveredSlots'>,
   cutoff: ContestCutoff,
-  games: readonly SportEventRoundMatch[],
+  games: readonly SportEventRoundMatchResults[],
 ): Array<EventWindow<Event>> {
   return events.map((event) => {
     const ofEvent = games.filter((game) => game.sportEventId === event.id);
@@ -2478,7 +2478,7 @@ function revealedWeekPicks(
   week: { games: PickEmWeekGames },
   picks: readonly TeamPick<ContestEntryRoundMatchPrediction>[],
   score: BracketScore | undefined,
-  isRevealed: (game: SportEventRoundMatch) => boolean,
+  isRevealed: (game: SportEventRoundMatchResults) => boolean,
 ): PickEmLeaderboardEntryPickRow[] {
   const pickOf = new Map(picks.map((pick) => [pick.sportEventRoundMatchId, pick]));
   return week.games.games.flatMap((game) => {

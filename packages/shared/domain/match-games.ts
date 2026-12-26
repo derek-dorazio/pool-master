@@ -4,9 +4,9 @@
  */
 
 import { MatchStatus } from '@poolmaster/contract';
-import type { SportEventRoundMatch } from './sport-catalog-types';
+import type { SportEventRoundMatchResults } from './sport-catalog-types';
 
-type MatchWithGames = Pick<SportEventRoundMatch, 'status' | 'games'>;
+type MatchWithGames = Pick<SportEventRoundMatchResults, 'status' | 'games'>;
 
 /**
  * When the match's result was recorded: the latest completion time among its Games, once the
@@ -19,6 +19,6 @@ export function matchCompletedAt(match: MatchWithGames): Date | null {
 }
 
 /** Neither side is at home in any of the match's Games: screens then say "vs" rather than "at". */
-export function matchIsNeutralSite(match: Pick<SportEventRoundMatch, 'games'>): boolean {
+export function matchIsNeutralSite(match: Pick<SportEventRoundMatchResults, 'games'>): boolean {
   return match.games.length > 0 && match.games.every((game) => game.isNeutralSite);
 }
