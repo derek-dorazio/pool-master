@@ -179,7 +179,8 @@ export interface LeagueChampionshipYearRepository {
   readCloseSquads(leagueId: string): Promise<YearCloseSquad[]>;
   /**
    * Closes the year and writes its whole record in one transaction: the year row with the
-   * profiles the record was scored on (#2035), its standings, its contests with their trophy
+   * profiles the record was scored on (#2035) and the championship's name as the league row
+   * reads inside the transaction, its standings, its contests with their trophy
    * slots and finishes (#3971), and the close's follow-up jobs. Written once and never again:
    * `alreadyClosed` writes nothing, which a close never undoes. `profilesChanged` also writes
    * nothing: the league's profiles are no longer the ones the record was scored on (a settings

@@ -1429,7 +1429,9 @@ waiting or failing never holds another's (#2915). A cup with nobody placed still
 with zero standings. The crowning writes the cup's whole record with the move (#3971): its
 `cup_standings`, one `cup_contests` row per final contest it counted (named as it read then), and
 one `cup_standing_contests` row per squad placed in each (place and points under the cup's
-profile), so a crowned cup's pages read no contest. The crowning write carries `CUP_CROWNED`'s follow-up, `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR`:
+profile), and copies onto the cup the parts of its name as they read then (its championship year,
+its sports league's name, its name kind and proper name), so a crowned cup's pages read no contest,
+Season, sports league or cup definition. The crowning write carries `CUP_CROWNED`'s follow-up, `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR`:
 a championship year closes only once every cup of the year has crowned. A root admin's Re-settle of a
 contest a crowned cup counts (`CONTEST_RESULTS_CORRECTED`) queues `FLAG_CROWNED_CUP_CORRECTION`, which
 raises a `CUP_CHANGED_AFTER_CROWNING` finding naming the re-settled slot and the cup; the crowned
@@ -1478,7 +1480,8 @@ year not yet closed, and once every such league has closed it marks the year `SE
 (`settledAt`) and resolves those findings. A root admin reads every year, newest first, on the Sports page's Championship years tab (`listPlatformChampionshipYears`, `GET /championship-years`): its status, settle date, `settledAt` and, until it is SETTLED, the counted contests not final yet (drafts that can never open left out), in three reads whatever the count. Nothing there changes a year.
 From `CLOSING` on, nothing changes the year's Seasons, slots, events or results (#4017, `rules/domain-model-concepts.md` §1 *A closed year is read from its own record*): every root admin route that would is refused 409 `CHAMPIONSHIP_YEAR_CLOSED`, and its offer goes from the read that made it. The feed's syncs still run and write nothing: each row left is `YEAR_CLOSED` on the run, and a result that differs raises `FEED_RESULT_NOT_APPLIED`, which a root admin can only waive (`docs/LIVE-SPORTS-DATA-SYNC.md`). The year-end job takes its league's row first, so it and a Re-settle of one of the league's contests never run through each other. It closes a league's year once every
 counted contest is `COMPLETED` and every cup of the year is crowned: it writes a
-`league_championship_years` row with `closedAt` and the frozen profiles, and one
+`league_championship_years` row with `closedAt`, the frozen profiles and the championship's name
+as the league has it then, and one
 `league_championship_year_standings` row per squad (position, "T2" label, points) in the same
 write, each with the squad's count of every place and the contests it played. The same write
 keeps the year's contests (#3971): one `league_championship_year_contests` row per final contest
@@ -1490,8 +1493,7 @@ entered and not placed). History reads these rows and never the contests
 points profiles changed between the job's read and its write closes nothing, and the
 next hourly check closes it. None of it is ever removed or rewritten. The close says so (`LEAGUE_CHAMPIONSHIP_YEAR_CLOSED`),
 and its follow-up, a `YEAR_IN_REVIEW_EMAILS` job that sends the year in review, lands in the same
-write (#2666); storing the places of a year closed before they were stored is no close and sends
-none. No event closes a year. A contest can still be made
+write (#2666). No event closes a year. A contest can still be made
 in a closed year (#2657). Unlike a cup it is stored: as a contest goes final, settlement calls
 `ChampionshipService.recordContestFinishes`, the one writer, before completing it, which writes a
 `ContestSquadFinish` per squad from its best entry (place, tie and ranked field; its points

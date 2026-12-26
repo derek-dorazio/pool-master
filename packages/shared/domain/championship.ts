@@ -2,10 +2,11 @@
  * The league championship (#863): every counted contest of every sport, in its Season's
  * championship year (#2021). Pure, so the championship service and the pages read alike.
  */
-import { assertNever, ChampionshipCounting, ChampionshipTile, ContestResultCount, ContestType, RecordType } from '@poolmaster/contract';
+import { assertNever, ChampionshipCounting, ChampionshipTile, ContestResultCount, ContestType, RecordType, type SquadStatus } from '@poolmaster/contract';
 import { pointsOf, rankTallies, type PointsProfile, type Ranked } from './cup-points';
 import type { ContestSquadFinish } from './types';
 import { itemAt } from './list-picks';
+import { isActiveSquad } from './squad-status';
 
 /**
  * Which finishes a league championship counts (#2035): a platform profile the league picks, which a
@@ -137,6 +138,40 @@ export function rankChampionshipTallies<T extends ChampionshipTally>(tallies: re
     right.points - left.points
     || itemAt(right.finishes, 0, '1sts count') - itemAt(left.finishes, 0, '1sts count')
     || itemAt(right.finishes, 1, '2nds count') - itemAt(left.finishes, 1, '2nds count'));
+}
+
+/** A squad as a championship year ranks it: named, and active or not. */
+export interface ChampionshipYearSquad {
+  id: string;
+  name: string;
+  status: SquadStatus;
+}
+
+/**
+ * The squads a championship year ranks while it is worked out from its finishes, in name order:
+ * every active squad, at 0 until it places, and an inactive one once it has placed in a counted
+ * contest. The one rule for who is in a year's standings, shared by the open year's page and the
+ * year close, so a year's standings do not move at the moment it closes.
+ * Don't use for: a closed year. Its squads are the ones its close stored.
+ */
+export function championshipYearSquads<T extends ChampionshipYearSquad>(squads: readonly T[], counted: readonly Pick<ContestSquadFinish, 'squadId'>[]): T[] {
+  const placed = new Set(counted.map((finish) => finish.squadId));
+  return squads
+    .filter((squad) => isActiveSquad(squad) || placed.has(squad.id))
+    .sort((left, right) => left.name.localeCompare(right.name));
+}
+
+/**
+ * A championship year's standings from its counted finishes (in the order their contests settled):
+ * `championshipYearSquads` tallied and ranked. Squads level on every count share a place and are
+ * listed by name.
+ * Don't use for: a closed year. Its places are the ones its close stored.
+ */
+export function rankChampionshipYear(
+  squads: readonly ChampionshipYearSquad[],
+  counted: readonly (Pick<ContestSquadFinish, 'squadId' | 'place'> & { points: number })[],
+): Ranked<ChampionshipTally>[] {
+  return rankChampionshipTallies(tallyChampionship(championshipYearSquads(squads, counted).map((squad) => squad.id), counted));
 }
 
 /** One medal tile: the most any squad has of its count, and every squad holding it. */

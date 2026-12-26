@@ -18,7 +18,7 @@ import { expectDefined } from '../support/expect-defined';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { deleteTestDataLeagues } from '../support/test-data-league';
 import { loadedRaces, releaseRace } from './loaded-race';
-import { CLOSED_ON_DEFAULTS } from '../support/points-profiles';
+import { CLOSED_YEAR_ROW } from '../support/points-profiles';
 import { ensureChampionshipYears } from '../support/championship-years';
 
 // A plan's caps end to end (#947). With Free's sports leagues a year saved as one, a league's year's
@@ -149,7 +149,7 @@ describe('SDK Functional: plan caps (#947)', () => {
       // Once the league's 2099 championship year is closed, as the year close job leaves it (#2021),
       // a contest is still made in it: a contest is never refused for its year (#2657).
       await ensureChampionshipYears(getFunctionalPrisma(), [SEASON]);
-      await getFunctionalPrisma().leagueChampionshipYear.create({ data: { leagueId: league.id, championshipYear: SEASON, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
+      await getFunctionalPrisma().leagueChampionshipYear.create({ data: { leagueId: league.id, championshipYear: SEASON, closedAt: new Date(), ...CLOSED_YEAR_ROW } });
       const late = await releasedRace(lateId);
       expect((await create('Late Picks', late, menTemplate)).response?.status).toBe(201);
       // The Plan page counts open years only, so it no longer counts the closed one.

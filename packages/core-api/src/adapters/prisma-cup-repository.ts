@@ -312,13 +312,30 @@ export class PrismaCupRepository implements CupRepository {
       // and a delete take turns there (`architecture-rules.md` §5). A league a delete took first is
       // gone with its cup: nothing to crown. A team its standings name that a delete took first
       // (#3592) leaves them out of date: nothing written, and the caller works them out again.
-      const cup = await tx.cup.findUnique({ where: { id: cupId }, select: { leagueId: true } });
+      // With the cup, the four parts of its name as they read now (#3971), which the move copies
+      // onto it so a crowned cup's pages read no Season, sports league or cup definition.
+      const cup = await tx.cup.findUnique({
+        where: { id: cupId },
+        select: {
+          leagueId: true,
+          sportLeagueSeason: { select: { championshipYear: true } },
+          sportLeague: { select: { name: true } },
+          cupDefinition: { select: { nameKind: true, properName: true } },
+        },
+      });
       if (cup === null) return NOT_CROWNED;
       const held = await this.locks.leagueAndTeams(cup.leagueId, crowning.standings.map((standing) => standing.squadId));
       if (!held.league) return NOT_CROWNED;
       if (held.goneSquadIds.length > 0) return { status: 'standingsOutOfDate' };
       // Guarded on OPEN, so of two crownings racing only one writes.
-      const moved = await moveCupStatus(tx, cupId, CROWN, { crownedAt: crowning.crownedAt, crownedPointsProfileId: crowning.pointsProfileId });
+      const moved = await moveCupStatus(tx, cupId, CROWN, {
+        crownedAt: crowning.crownedAt,
+        crownedPointsProfileId: crowning.pointsProfileId,
+        crownedChampionshipYear: cup.sportLeagueSeason.championshipYear,
+        crownedSportLeagueName: cup.sportLeague.name,
+        crownedNameKind: cup.cupDefinition.nameKind,
+        crownedProperName: cup.cupDefinition.properName,
+      });
       if (!moved) return NOT_CROWNED;
       // The cup's whole record with the move (#3971): one multi-row insert per table, however many
       // squads and contests, so a crowned cup's pages never go back to its contests.
@@ -350,7 +367,7 @@ async function moveCupStatus(
   tx: RepositoryTransactionClient,
   cupId: string,
   move: CupStatusMove,
-  riders: { crownedAt: Date; crownedPointsProfileId: string },
+  riders: Required<Pick<Prisma.CupUncheckedUpdateManyInput, 'crownedAt' | 'crownedPointsProfileId' | 'crownedChampionshipYear' | 'crownedSportLeagueName' | 'crownedNameKind' | 'crownedProperName'>>,
 ): Promise<boolean> {
   const { count } = await tx.cup.updateMany({ where: { id: cupId, status: { in: [...move.from] } }, data: { status: move.to, ...riders } });
   return count === 1;

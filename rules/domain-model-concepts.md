@@ -256,11 +256,14 @@ A year that is over is read from the rows its close wrote, and from nothing else
   from `ContestSquadFinish` and its contests, and an open cup from its contests. The closed
   tables hold no row for it. A page that shows both asks each reader its own question; no
   function answers for an open and a closed year through a flag or a fallback.
-- **Names are copied at the close.** A contest's name, its setup's name, its sports league's and
-  Season's names, its event's name and its slot's name are kept as they read at the close, so a
-  later rename changes no past year. A squad's name is the one exception, on purpose: it is read
-  from the `Squad` at the time of asking, so a team renamed today is shown under its new name
-  in every year.
+- **Names are copied when the year or the cup ends.** At the close: the championship's own
+  name (`League.cupName`, which a commissioner can change), and each contest's name, its
+  setup's name, its sports league's and Season's names, its event's name and its slot's name.
+  At the crowning: the parts of the cup's name (its championship year, its sports league's name,
+  its name kind and proper name). A later rename changes no past year and no crowned cup. The
+  squad is the one exception, on purpose: its name, icon and status are read from the `Squad`
+  at the time of asking, so a team renamed today is shown under its new name and icon in every
+  year. Nothing else about a past year is read live.
 - **One click goes back.** Opening one old contest from history opens that contest's own page,
   by its id, and its picks load only then. So a contest of a closed year is never deleted. The
   closed row keeps the contest's id for that link only; nothing is joined through it to build a
