@@ -28,3 +28,23 @@ export type RepositoryClient = Guarded & Omit<AppDatabase, RawStatementMethod | 
   $transaction<R>(work: (tx: RepositoryTransactionClient) => Promise<R>, options?: { maxWait?: number; timeout?: number }): Promise<R>;
   $transaction<const Operations extends readonly Prisma.PrismaPromise<unknown>[]>(operations: Operations): Promise<{ -readonly [Index in keyof Operations]: Awaited<Operations[Index]> }>;
 };
+
+/** The client's delegate of a model: its name with a lower-case first letter (`SportEvent` is read at `sportEvent`). */
+type DelegateOf<Model extends Prisma.ModelName> = Uncapitalize<Model>;
+
+/** The delegates of every model outside `Models`. */
+type OtherDelegates<Models extends Prisma.ModelName> = DelegateOf<Exclude<Prisma.ModelName, Models>>;
+
+/**
+ * The repository client with the delegates of `Models` and of no other model (#3975), on the
+ * client and on the transaction client `$transaction` hands its callback: a query on a model left
+ * out does not compile. Leaving delegates out keeps the full client assignable with no cast.
+ *
+ * The composition root names an owner's models and hands its adapters this type as
+ * `ClientFor<owner>` (`composition/model-owners.ts`); an adapter takes that, never this type with
+ * a list of its own.
+ */
+export type OwnedClient<Models extends Prisma.ModelName> = Omit<RepositoryClient, OtherDelegates<Models> | '$transaction'> & {
+  $transaction<R>(work: (tx: Omit<RepositoryTransactionClient, OtherDelegates<Models>>) => Promise<R>, options?: { maxWait?: number; timeout?: number }): Promise<R>;
+  $transaction<const Operations extends readonly Prisma.PrismaPromise<unknown>[]>(operations: Operations): Promise<{ -readonly [Index in keyof Operations]: Awaited<Operations[Index]> }>;
+};

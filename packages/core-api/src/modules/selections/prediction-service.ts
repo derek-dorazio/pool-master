@@ -91,7 +91,7 @@ import type {
   ContestEntrySeasonPrediction,
   LockedPredictionWeek,
   SportLeagueParticipantRepository,
-  PollRankReader,
+  WeekPollReader,
   SportEventRoundMatchRepository,
   SportEventParticipantRepository,
   SportEventRepository,
@@ -137,7 +137,7 @@ export interface PredictionServiceDeps {
   /** A bracket's seats and play-in links, for its play-in-fed seats (10h.2f.2); read only for a bracket. */
   seats: Pick<BracketSeatRepository, 'findForEvent'>;
   /** A week's stored poll (#2165), which sets a ranked pick'em's slate; read only for a ranked pick'em. */
-  polls: Pick<PollRankReader, 'findForEvents'>;
+  polls: Pick<WeekPollReader, 'findForEvents'>;
   /** Sends the entry's owners a receipt of a submitted week (#867); none sends nothing. */
   receipts?: GamePicksReceiptNotice;
   /**

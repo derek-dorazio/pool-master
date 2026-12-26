@@ -16,7 +16,7 @@ import { ChampionshipYearSettleScheduler } from '../../packages/core-api/src/mod
 import { ChampionshipYearCheck } from '../../packages/core-api/src/modules/championship/year-check-service';
 import { CheckChampionshipYearJobPayloadSchema } from '../../packages/core-api/src/modules/championship/year-check-job-requests';
 import { buildAdminOverrideOffers, buildBackgroundJobQueue, buildParticipantService, buildProviderSyncFindingService } from '../../packages/core-api/src/composition/services';
-import { adaptersOver, appClientOver, seedUnit } from '../support/adapters-over';
+import { adaptersOver, appClientOver, ownersOver, seedUnit } from '../support/adapters-over';
 import { PrismaUnitOfWork } from '../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { JOB_UNIT_OF_WORK, unitOfWork } from '../../packages/core-api/src/core/unit-of-work';
 import { testDomainEvents } from '../support/domain-events';
@@ -68,7 +68,7 @@ export async function runChampionshipYearCheck(at: Date): Promise<void> {
     const adapters = adaptersOver(prisma);
     const providerRows = await adapters.providerSettings.findAll();
     const findings = buildProviderSyncFindingService(adapters, {
-      offers: buildAdminOverrideOffers(adapters, () => at),
+      offers: buildAdminOverrideOffers(adapters, ownersOver(prisma), () => at),
       domainEvents: testDomainEvents({ queue: jobs }),
       providers: providerRowsReading(providerRows),
       participants: buildParticipantService(adapters, { domainEvents: testDomainEvents({ queue: jobs }), now: () => new Date() }),

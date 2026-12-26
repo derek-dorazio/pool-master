@@ -66,6 +66,7 @@ whose file, `§` number or section name does not resolve. It lists the pending r
 | Rule | Stated in | Check |
 |---|---|---|
 | Prisma is used only in repository adapters | `rules/architecture-rules.md` §5 *The service, layer by layer* | `npm run lint`: the `eslint.config.js` block for `modules/` and `plugins/` refuses `@prisma/client` (types included), the adapters and the composition root (`no-restricted-imports`, `import-x/no-restricted-paths`), with no exceptions |
+| One owner loads each kind of data: an adapter queries only its owner's tables, and nothing outside the owner's builder holds its adapters | `rules/architecture-rules.md` §5 *The service, layer by layer* | `npm run typecheck`: the adapter's client type (`ClientFor`, `packages/core-api/src/composition/model-owners.ts`) has no delegate for another owner's model, `ModelOwners` does not compile with a model missing, and a port moved to its owner is no longer a key of the flat `Adapters` type (`packages/core-api/src/composition/adapters.ts`), so `adapters.<port>` does not compile. A nested `select` or `include` into another owner's table: Review holds it, because Prisma's argument types allow one from an owned model |
 | An in-memory fake passes the contract suite its Prisma adapter passes | `rules/testing-rules.md` §2 *In-memory fakes* | `npm run rules:check:fake-contracts` |
 
 ## 2. Adding a decision

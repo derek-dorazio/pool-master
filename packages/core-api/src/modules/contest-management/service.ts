@@ -12,7 +12,6 @@ import type {
   LeagueChampionshipYearRepository,
   SportLeagueSeasonRepository,
   ClutchCardOfferingReader,
-  PollRankReader,
 } from '@poolmaster/shared/db';
 import type { SportEventTierGroup, SportEventTierService } from '../events/sport-event-tier-service';
 import type { ContestOpenedNotice } from '../notifications/contest-notices';
@@ -130,6 +129,8 @@ import { eventOpening, scoresKnockoutRounds, type EventOpeningReason } from './c
 import { weeklyGamesWait, type EventGames, type WeeklyGamesWait } from './event-games';
 import { ContestCutoffKind, contestCutoff, slotWaitsForFeedingGames, type ContestCutoff, type CoveredSlotTiming, type EventTiming } from '../contests/entry-window';
 import { errorMessage } from '../../core/error-message';
+import type { LeaguePollSizes } from '../sport-catalog/league-poll-sizes';
+
 import { contestRulesProblemRefusal } from './contest-rules-problem';
 
 interface CreateContestManagementContext {
@@ -275,7 +276,7 @@ export interface ContestManagementServiceDeps {
   /** Which sport leagues offer the Clutch Card (#2030): a player-pick contest is made only on one. */
   clutchCardOffering: Pick<ClutchCardOfferingReader, 'findOfferingLeagueIds' | 'holdOfferedScoringProfileId'>;
   /** How many teams a league's weekly poll ranks (#2165): a ranked pick'em is offered only where it has one, and bounded by it. */
-  polls: Pick<PollRankReader, 'findPollRankCounts' | 'findPollRankCountOfSeason'>;
+  pollSizes: Pick<LeaguePollSizes, 'ofLeagues' | 'ofSeason'>;
   /** The league's closed championship years (#2021), which the Plan page's open-year count leaves out. */
   championshipYears: Pick<LeagueChampionshipYearRepository, 'findClosedYears'>;
   logger?: LifecycleLogger;
@@ -413,7 +414,7 @@ export class ContestManagementService {
   private readonly planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>;
   private readonly championshipYears: Pick<LeagueChampionshipYearRepository, 'findClosedYears'>;
   private readonly clutchCardOffering: ContestManagementServiceDeps['clutchCardOffering'];
-  private readonly polls: ContestManagementServiceDeps['polls'];
+  private readonly pollSizes: ContestManagementServiceDeps['pollSizes'];
   private readonly logger: LifecycleLogger;
   private readonly contestOpened?: ContestOpenedNotice;
   /** The one writer of a contest's status (#1949). */
@@ -433,7 +434,7 @@ export class ContestManagementService {
     this.planEntitlements = deps.planEntitlements;
     this.championshipYears = deps.championshipYears;
     this.clutchCardOffering = deps.clutchCardOffering;
-    this.polls = deps.polls;
+    this.pollSizes = deps.pollSizes;
     this.logger = deps.logger ?? createNoopLogger();
     this.contestOpened = deps.contestOpened;
     this.contestLifecycle = new ContestLifecycle(deps.contests, deps.domainEvents);
@@ -676,7 +677,7 @@ export class ContestManagementService {
 
   /** The league's weekly poll size, bounding a pick'em's top N (#2165); read only for a pick'em, the one contest type it bounds. */
   private async pollRankCountOf(contest: Contest): Promise<number | null> {
-    return contest.contestType === ContestType.PICK_EM ? this.polls.findPollRankCountOfSeason(contest.sportLeagueSeasonId) : null;
+    return contest.contestType === ContestType.PICK_EM ? this.pollSizes.ofSeason(contest.sportLeagueSeasonId) : null;
   }
 
   /**
@@ -1358,7 +1359,7 @@ export class ContestManagementService {
       // Picks against the spread need every game's spread before the week joins the contest (#720).
       for (const each of sportEvents) this.refuseWeeklyGamesWait(each.id, weeklyGamesWait(setup, eventGamesOf(counts, each.id)), ContestOpeningReason.SPREADS_NOT_SET);
       // A ranked pick'em (#2165) only where the league's feed sends a weekly poll, at most its size.
-      const pollRankCount = (await this.polls.findPollRankCounts([sportEvent.sportLeagueId])).get(sportEvent.sportLeagueId) ?? null;
+      const pollRankCount = (await this.pollSizes.ofLeagues([sportEvent.sportLeagueId])).get(sportEvent.sportLeagueId) ?? null;
       if (rankedTopNUnavailable(rules, contestRulesLimits(pollRankCount))) {
         this.logger.warn({ sportLeagueId: sportEvent.sportLeagueId, rankedTopN: rules.rankedTopN, pollRankCount }, 'contest management rules refused a ranked top N the league cannot take');
         throw new ContestManagementError(

@@ -38,7 +38,7 @@ import type {
   BracketSeatRepository,
   FieldGameRepository,
   GamePlayerScoreRepository,
-  PollRankReader,
+  WeekPollReader,
 } from '@poolmaster/shared/db';
 import type {
   Contest,
@@ -243,7 +243,7 @@ export interface ContestServiceDeps {
   /** A bracket's seats and play-in links (10h.2f.2): its play-in-fed sides. */
   seats: Pick<BracketSeatRepository, 'findForEvent'>;
   /** A week's stored poll (#2165), which sets a ranked pick'em's slate; read only for a ranked pick'em. */
-  polls: Pick<PollRankReader, 'findForEvents'>;
+  polls: Pick<WeekPollReader, 'findForEvents'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
   /** A survivor leaderboard's picked teams' and their opponents' names (#719, #1757). */
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;

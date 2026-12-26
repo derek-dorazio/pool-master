@@ -24,8 +24,9 @@ import type {
   SportRepository,
   PlatformTierProfileRepository,
   ProviderRemapRepository,
+  ProviderSettingsRepository,
+  ContestRepository,
   ProviderSyncFindingRepository,
-  PollRankReader,
   AdminOverrideRepository,
   UnfinishedRankedContest,
   ClutchCardOfferingReader,
@@ -182,8 +183,10 @@ export interface SportLeagueServiceDeps {
   findings: Pick<ProviderSyncFindingRepository, 'countOpen' | 'resolveOpenBelowError'>;
   /** The re-map onto the provider league a switch waits to have finished, and the provider leagues a re-map may target (#2032). */
   remapRuns: Pick<ProviderRemapRepository, 'findLatestRemap'>;
-  /** The poll a switch's provider league sends, and the open ranked pick'em contests that wait on one (#2567). */
-  polls: Pick<PollRankReader, 'findPollRankCountOfProviderLeague' | 'findUnfinishedRankedContests'>;
+  /** The open ranked pick'em contests that wait on the league's poll (#2567), asked of the contests owner. */
+  rankedContests: Pick<ContestRepository, 'findUnfinishedRankedContests'>;
+  /** How many teams the poll of a switch's provider league ranks (#2567), asked of the providers' owner. */
+  providerPollSizes: Pick<ProviderSettingsRepository, 'findPollRankCounts'>;
   /** The standing overrides a switch of the syncs that write their facts reaches (#3288). */
   overrides: Pick<AdminOverrideRepository, 'standingOverridesOfLeague'>;
   /** A league's unfinished player-pick contests, which keep the profiles its Clutch Card offer reads (#3520). */
@@ -610,9 +613,9 @@ export class SportLeagueService {
    * root admin: contests made from them are refused until it is.
    */
   private async strandedRankedContests(sportLeague: SportLeague, providerLeagueId: string): Promise<UnfinishedRankedContest[]> {
-    const ranked = await this.deps.polls.findUnfinishedRankedContests(sportLeague.id);
+    const ranked = await this.deps.rankedContests.findUnfinishedRankedContests(sportLeague.id);
     if (ranked.length === 0) return [];
-    const pollRankCount = await this.deps.polls.findPollRankCountOfProviderLeague(providerLeagueId);
+    const pollRankCount = (await this.deps.providerPollSizes.findPollRankCounts([providerLeagueId])).get(providerLeagueId) ?? null;
     return ranked.filter((contest) => rankedTopNBeyondPoll(contest.rankedTopN, pollRankCount));
   }
 

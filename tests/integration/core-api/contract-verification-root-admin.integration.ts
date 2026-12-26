@@ -139,7 +139,7 @@ import { adaptersOver, seedUnit } from '../../support/adapters-over';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 import { requestJobStart } from '../../../packages/core-api/src/plugins/request-job-start';
 import { testJobStarts } from '../../support/in-memory-background-jobs';
-import { NO_WEEK_POLLS } from '../../support/poll-ranks';
+import { NO_WEEK_POLLS } from '../../support/week-polls';
 
 function emptyLiveScorePersistenceResult() {
   return {

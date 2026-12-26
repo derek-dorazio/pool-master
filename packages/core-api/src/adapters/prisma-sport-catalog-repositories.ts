@@ -312,6 +312,16 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
     return { namesPositions: positionCode !== null, offersPlayerPicks: playerPickTemplate !== null };
   }
 
+  async findEventsProviderLeagueIds(sportLeagueIds: readonly string[]): Promise<Map<string, string>> {
+    if (sportLeagueIds.length === 0) return new Map();
+    // By the sync rows' own key (league, kind): a league whose events are not synced has no row.
+    const rows = await this.prisma.sportLeagueSyncProvider.findMany({
+      where: { sportLeagueId: { in: [...new Set(sportLeagueIds)] }, syncKind: ProviderSyncKind.EVENTS },
+      select: { sportLeagueId: true, sportLeagueProviderMapping: { select: { providerLeagueId: true } } },
+    });
+    return new Map(rows.map((row) => [row.sportLeagueId, row.sportLeagueProviderMapping.providerLeagueId]));
+  }
+
   async deleteUnlessUsed(id: string): Promise<SportLeagueUses | null> {
     return forgettingReads(ReadMemoKey.sportLeague, () => this.prisma.$transaction(async (tx) => {
       // FOR UPDATE conflicts with the FOR KEY SHARE a child insert takes on the row it references:

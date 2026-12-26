@@ -4,7 +4,7 @@
  * stored picks and the week's status rather than the calls that wrote them.
  */
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
-import { pollRanksOf } from '../../support/poll-ranks';
+import { weekPollsOf } from '../../support/week-polls';
 import { AWAY_SIDE, HOME_SIDE, pickSideOf, withHomeAway, homeAwayOf } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import type { ContestEntryRoundMatchPredictionWrite } from '@poolmaster/shared/db';
@@ -107,7 +107,7 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
   const eventResults = testEventResults(testDomainEvents({ queue: jobQueue }));
   const service = calledVia(new PredictionService({ eventResults, ...UNCONTENDED_SCOPE_LOCKS,
     seats: NO_BRACKET_SEATS,
-    polls: pollRanksOf(polls),
+    polls: weekPollsOf(polls),
     contests: world.contestRepo(),
     configurations: world.configurationRepo(),
     entries: world.entryRepo(),

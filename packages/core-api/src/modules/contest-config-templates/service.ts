@@ -4,11 +4,12 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { ClutchCardOfferingReader, ContestConfigTemplateRepository, ContestConfigTemplateEdit, PollRankReader } from '@poolmaster/shared/db';
+import type { ClutchCardOfferingReader, ContestConfigTemplateRepository, ContestConfigTemplateEdit } from '@poolmaster/shared/db';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { UpdateContestConfigTemplateRequest, ContestConfigTemplateDto, ListContestConfigTemplatesQuery } from '@poolmaster/shared/dto';
 import { keepingUnsentSettings, contestRulesLimits, contestRulesProblem, isParticipantScoring, isPickEmScoring, offeredTemplates, playerPickLeagueIds, rankedTopNUnavailable, templateCoverageProblem, TemplateCoverageProblem, type ContestConfigTemplate, type ContestRulesRequest, storedContestRules } from '@poolmaster/shared/domain';
 import { mapContestConfigTemplateDto } from '../../mappers/contest-management.mapper';
+import type { LeaguePollSizes } from '../sport-catalog/league-poll-sizes';
 import { contestRulesProblemRefusal } from '../contest-management/contest-rules-problem';
 
 function createNoopLogger(): Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn' | 'error' | 'fatal'> {
@@ -137,7 +138,7 @@ export class ContestConfigTemplateService {
     /** Which leagues offer the Clutch Card (#2030): a player-pick template of any other is not listed. */
     private readonly clutchCardOffering: Pick<ClutchCardOfferingReader, 'findOfferingLeagueIds'>,
     /** How many teams each league's weekly poll ranks (#2165): a ranked pick'em's top N is bounded by it. */
-    private readonly polls: Pick<PollRankReader, 'findPollRankCounts'>,
+    private readonly pollSizes: Pick<LeaguePollSizes, 'ofLeagues'>,
     private readonly logger: Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn' | 'error' | 'fatal'> = createNoopLogger(),
   ) {}
 
@@ -158,7 +159,7 @@ export class ContestConfigTemplateService {
       templateCount: offered.length,
       notOfferedCount: templates.length - offered.length,
     }, 'contest template list completed');
-    const pollRankCounts = await this.polls.findPollRankCounts([...new Set(offered.map((template) => template.sportLeagueId))]);
+    const pollRankCounts = await this.pollSizes.ofLeagues([...new Set(offered.map((template) => template.sportLeagueId))]);
     return offered.map((template) => mapContestConfigTemplateDto(template, pollRankCounts.get(template.sportLeagueId) ?? null));
   }
 
@@ -204,7 +205,7 @@ export class ContestConfigTemplateService {
     }
 
     await this.assertCoverageFits(existing, input);
-    const pollRankCount = (await this.polls.findPollRankCounts([existing.sportLeagueId])).get(existing.sportLeagueId) ?? null;
+    const pollRankCount = (await this.pollSizes.ofLeagues([existing.sportLeagueId])).get(existing.sportLeagueId) ?? null;
     if (input.configuration !== undefined && rankedTopNUnavailable(input.configuration, contestRulesLimits(pollRankCount))) {
       this.logger.warn({ templateId, pollRankCount }, 'contest template admin update refused for a ranked top N its league cannot take');
       throw new ContestConfigTemplateRankedTopNError(pollRankCount);

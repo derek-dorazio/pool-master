@@ -210,6 +210,15 @@ export interface SportLeagueRepository {
    */
   findSyncKindOffer(id: string, providerLeagueId: string): Promise<SyncKindOffer>;
   /**
+   * The provider league each of these sport leagues' events sync reads, by sport league id (#3288);
+   * a league whose events are not synced is left out. One read of the leagues' sync rows and one of
+   * the mappings they name, however many leagues.
+   * Called by: `LeaguePollSizes`, which asks the providers' owner for each one's poll size.
+   * Don't use for: the provider a sync will call, with its connection (`findFeedSource`); this
+   * answers an id and nothing of the provider.
+   */
+  findEventsProviderLeagueIds(sportLeagueIds: readonly string[]): Promise<Map<string, string>>;
+  /**
    * Deletes the sport league unless something still uses it (#1400), in one transaction that locks
    * it first, so nothing can start using it between the count and the delete. Every league that
    * muted its event emails forgets it. Returns what uses it, counted under the lock: all zero means it was deleted. Null when no
@@ -1580,6 +1589,13 @@ export interface SeasonScheduleStateWrite {
 }
 
 export interface SportLeagueSeasonRepository {
+  /**
+   * The provider league the events sync of the Season's sport league reads (#3288); null when the
+   * league's events are not synced or there is no such Season. One read.
+   * Called by: `LeaguePollSizes.ofSeason`, for a caller that holds a Season and not its league.
+   * Don't use for: several leagues at once (`SportLeagueRepository.findEventsProviderLeagueIds`).
+   */
+  findEventsProviderLeagueIdOfSeason(sportLeagueSeasonId: string): Promise<string | null>;
   /**
    * The league's Seasons, each with its id at the given provider mapping (null where the Season
    * has none), in date order. One read.

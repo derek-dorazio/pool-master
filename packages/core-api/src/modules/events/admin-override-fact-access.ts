@@ -10,7 +10,7 @@
  * Built once, in the composition root.
  */
 import type { RoundCallOffOwner, RoundCallOffOwners } from '../scoring-families/round-call-off';
-import type { FieldGameRepository, FieldSideResult, GamePlayerStatRepository, SportLeagueParticipantRepository, PollRankReader, SlotStatusState, SportEventParticipantRepository, SportEventFactValues, SportEventRepository, SportEventRoundMatchRepository, SportLeagueRepository, SportLeagueSeasonRepository, SportEventSlotParticipantValuationRepository, ValuationTierKeyAndPrice } from '@poolmaster/shared/db';
+import type { FieldGameRepository, FieldSideResult, GamePlayerStatRepository, SportLeagueParticipantRepository, WeekPollReader, ContestRepository, SlotStatusState, SportEventParticipantRepository, SportEventFactValues, SportEventRepository, SportEventRoundMatchRepository, SportLeagueRepository, SportLeagueSeasonRepository, SportEventSlotParticipantValuationRepository, ValuationTierKeyAndPrice } from '@poolmaster/shared/db';
 import { AdminOverrideFact, ContestStatus, gameKickoffWithPrecisionOf, ProviderSyncKind, MATCH_INITIAL_STATUS, SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS, syncProviderOf, type StartWithPrecision, type AdminOverrideFactsOf, type AdminOverrideRecord, type AdminOverrideSubject, type FactSource, type MatchStatus, type SportLeagueParticipant, type SportEvent, type SportEventParticipant, type SportEventRoundMatch, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
 import { AdminOverrideFeedReturn, type AdminOverrideFactAccess, type AdminOverrideFactAccesses, type AdminOverrideFactReads, type AdminOverrideFactReadsByFact, type AdminOverrideWhere } from '../admin-overrides/admin-override-actions';
 import type { SportEventParticipantService } from './sport-event-participant-service';
@@ -56,8 +56,10 @@ export interface AdminOverrideFactReadDeps extends Pick<SettledSlotCorrectionsDe
   events: Pick<SportEventRepository, 'findByIds'>;
   /** A player's box score stats (#3284) are read from their Games' stat rows, many Games in one read. */
   boxScores: Pick<GamePlayerStatRepository, 'findGameStats'>;
-  /** A week's poll (#3898) is read from its rank rows, and the weeks whose ranked contests have locked or been entered, many weeks in one read each. */
-  polls: Pick<PollRankReader, 'findWeekPolls' | 'findRankedWeeksPastRemoval'>;
+  /** A week's poll (#3898) is read from its rank rows, many weeks in one read. */
+  polls: Pick<WeekPollReader, 'findWeekPolls'>;
+  /** The weeks whose ranked contests have locked or been entered (#3898), asked of the contests owner, many weeks in one read. */
+  rankedContests: Pick<ContestRepository, 'findRankedWeeksPastRemoval'>;
   /** The clock a ranked contest's lock is judged by: a week's poll fill is removed only before it. */
   now: Clock;
 }
@@ -499,7 +501,7 @@ export function createAdminOverrideFactReads(deps: AdminOverrideFactReadDeps): A
       // A fill's removal ends once a ranked contest on the week has locked or holds an entry (the #3898 verdict): its poll was played on.
       // The verdict's "holds a pick" is read as "holds an entry": a ranked week takes no pick until its poll is stored, so an entry is play's first sign.
       removalsEndedOf: async (overrides) => {
-        const ended = await deps.polls.findRankedWeeksPastRemoval(overrides.map(({ where }) => ({ sportLeagueSeasonId: where.sportLeagueSeasonId, seasonSlotId: where.seasonSlotId })), deps.now());
+        const ended = await deps.rankedContests.findRankedWeeksPastRemoval(overrides.map(({ where }) => ({ sportLeagueSeasonId: where.sportLeagueSeasonId, seasonSlotId: where.seasonSlotId })), deps.now());
         return new Set(overrides.flatMap(({ id, where }) => (ended.has(where.seasonSlotId) ? [id] : [])));
       },
     },

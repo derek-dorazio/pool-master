@@ -13,7 +13,7 @@
  */
 import { unexercised } from './unexercised';
 import { NO_BRACKET_SEATS } from './no-bracket-seats';
-import { NO_POLLS } from './poll-ranks';
+import { NO_POLLS } from './week-polls';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   ContestConfigurationRepository,
@@ -594,6 +594,10 @@ export class InMemoryContestWorld {
         this.contests.delete(id);
       },
       // A draft ages by its covered slots' own starts, never its events' (#2976); this world's slots are synced.
+      // The world holds no ranked pick'em: none waits on a poll, and no week has one to lock.
+      findUnfinishedRankedContests: unexercised('ContestRepository.findUnfinishedRankedContests'),
+      findRankedWeeksPastRemoval: unexercised('ContestRepository.findRankedWeeksPastRemoval'),
+      lockRankedContestsOfWeek: unexercised('ContestRepository.lockRankedContestsOfWeek'),
       deleteAbandonedDraftsBatch: async (lastSlotStartedBefore, limit) => {
         const abandoned = [...this.contests.values()]
           .filter((contest) => contest.status === ContestStatus.DRAFT
