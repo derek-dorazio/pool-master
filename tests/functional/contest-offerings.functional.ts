@@ -107,6 +107,15 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
     expect(await startsOf()).toEqual([{ sportEventId: released, startingSlotId: tiered.startingSlotId, label: tiered.label, startsAt: tiered.startsAt, isCurrent: true }]);
     // Once the draft race is released it is a start the contest can move to, after its own.
     await releaseRace(a, draft);
-    expect((await startsOf()).map((start) => [start.sportEventId, start.isCurrent])).toEqual([[released, true], [draft, false]]);
+    const moved = await startsOf();
+    expect(moved.map((start) => [start.sportEventId, start.isCurrent])).toEqual([[released, true], [draft, false]]);
+    // Each start is labelled and dated as Create contest's offering on the same slot is, though the two read them apart.
+    const offered = expectMatchesSchema(ContestOfferingListResponseSchema, (await listContestOfferings({ client: c, path: { id: league.id }, query: { sport: Sport.AUTO_RACING } })).data).offerings
+      .filter((offering) => offering.templateId === tiered.templateId);
+    expect(moved.map((start) => [start.startingSlotId, start.label, start.startsAt]))
+      .toEqual(moved.map((start) => {
+        const offering = expectDefined(offered.find((each) => each.startingSlotId === start.startingSlotId));
+        return [offering.startingSlotId, offering.label, offering.startsAt];
+      }));
   });
 });
