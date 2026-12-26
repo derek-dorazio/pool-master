@@ -199,6 +199,25 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('SportEventRoundMatchRepository.findStructuresBySportEvents', () => {
+      it('answers the events\' matches as the full read has them less their Games, and each slot\'s seated teams once in match and side order, no empty side among them', async () => {
+        const w = world();
+        const league = await w.sportLeague({ sport: Sport.FOOTBALL });
+        const mine = await h2hEvent(w, league, ['A', 'B', 'C', 'D']);
+        const theirs = await h2hEvent(w, league, ['E', 'F'], { startsInDays: 30 });
+        await fourTeamBracket(w, mine.event, mine.rowOf);
+        await w.matches.replaceBracket(theirs.event, feedWrite([matchWrite(1, 1, [theirs.rowOf('E'), theirs.rowOf('F')])]));
+        const whole = await w.matches.findBySportEvents([mine.event, theirs.event]);
+
+        const { matches, slotTeams } = await w.matches.findStructuresBySportEvents([mine.event, theirs.event]);
+
+        expect(matches).toEqual(whole.map(({ games: _games, ...match }) => match));
+        // The event's rounds are played in its one slot: the final, its sides still empty, adds no team.
+        const slotOf = (event: string) => whole.find((match) => match.sportEventId === event)?.slot.seasonSlotId ?? '';
+        expect([mine.event, theirs.event].map((event) => slotTeams.get(slotOf(event))?.map((team) => team.name.split(' ')[0]))).toEqual([['A', 'B', 'C', 'D'], ['E', 'F']]);
+      });
+    });
+
     describe('SportEventRoundMatchRepository.addMatches', () => {
       it('adds matches beside the stored ones, leaving them as they are', async () => {
         const w = world();

@@ -50,7 +50,7 @@ import type {
   PlatformTierProfileRepository,
   ScopeLocks,
 } from '@poolmaster/shared/db';
-import type { AdminOverrideEntry } from '@poolmaster/shared/db';
+import type { AdminOverrideEntry, SeasonSlotTeam } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import type { SportEventServiceDeps } from '../../packages/core-api/src/modules/events/service';
@@ -1554,6 +1554,20 @@ export class InMemorySportEvents {
       findMovedToSlots: async (ids) => movedToSlotsOf(this.matchRows, ids),
       findBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
       findBySportEvents,
+      // As the Prisma adapter answers it (#3953): the matches less their Games, and each slot's seated teams in round, match and side order.
+      findStructuresBySportEvents: async (sportEventIds) => {
+        const matches = (await findBySportEvents(sportEventIds)).map(({ games: _games, ...match }) => match);
+        const slotTeams = new Map<string, SeasonSlotTeam[]>();
+        for (const match of matches) {
+          const teams = slotTeams.get(match.slot.seasonSlotId) ?? [];
+          for (const side of match.sides) {
+            const participant = this.participants.find((each) => each.id === this.field.find((entry) => entry.id === side.sportEventParticipantId)?.participantId);
+            if (participant !== undefined && !teams.some((team) => team.participantId === participant.id)) teams.push({ participantId: participant.id, name: participant.name });
+          }
+          slotTeams.set(match.slot.seasonSlotId, teams);
+        }
+        return { matches, slotTeams };
+      },
       replaceBracket: async (sportEventId, write, jobs) => {
         this.backgroundJobs.push(...(jobs ?? []));
         const added = matchRowsOf(sportEventId, write.matches);

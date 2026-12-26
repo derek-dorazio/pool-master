@@ -241,7 +241,6 @@ describe('ContestManagementService.offeringAtSlot', () => {
       tiers: stubInstance(SportEventTierService, {}),
       seasons: {
         findCurrentSeasonSlots: jest.fn(async (_slotDefinitionIds: readonly string[]) => SLOTS),
-        findEventSlotTeams: jest.fn(async () => new Map()),
         findCoverableSlots: jest.fn(),
       },
       sportEventReader: {

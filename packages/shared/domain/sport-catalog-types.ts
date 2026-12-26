@@ -365,6 +365,14 @@ export interface SportEventRoundMatch extends DomainEntity {
 }
 
 /**
+ * A match as its shape (#3953): its round, slot, place, status, links, seed group and sides,
+ * without its Games or their results. What a check of an event's games reads (whether they form a
+ * bracket, play a knockout round, or how many a slot has and how many lack a spread), so such a
+ * check can never read a score.
+ */
+export type SportEventRoundMatchStructure = Omit<SportEventRoundMatch, 'games'>;
+
+/**
  * One side of a match (#2046): its fixed place, set by whoever created the match (the sync puts the
  * away team on side 1 and the home team on side 2), and the field row playing it, null until known.
  */
