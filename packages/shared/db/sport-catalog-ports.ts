@@ -733,15 +733,9 @@ export interface SportEventRepository {
   recordAutoReleaseCheck(sportEventId: string, check: AutoReleaseCheck | null): Promise<void>;
   /** The event's latest automatic release check (#1847), or null before its first. */
   findAutoReleaseCheck(sportEventId: string): Promise<AutoReleaseCheck | null>;
-  /**
-   * Contests run on each event, for each id asked about (0 where none).
-   * Don't use for: events per sport league (`countBySportLeagues`).
-   */
+  /** Contests run on each event, for each id asked about (0 where none). */
   countContests(sportEventIds: readonly string[]): Promise<Map<string, number>>;
-  /**
-   * Events per sport league, for each id asked about (0 where none).
-   * Don't use for: contests per event (`countContests`).
-   */
+  /** Events per sport league, for each id asked about (0 where none). */
   countBySportLeagues(sportLeagueIds: readonly string[]): Promise<Map<string, number>>;
   /**
    * Per provider asked about: its `SCHEDULED` or `IN_PROGRESS` events, and when any of its

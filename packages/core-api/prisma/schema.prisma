@@ -3619,8 +3619,8 @@ model Cup {
 
 /// One squad's frozen place in a crowned cup (#841), written once at crowning.
 /// Definitive for: a squad's frozen place in a crowned cup.
-/// Don't use for: an open cup, which has no rows here. Its points and places are worked out while
-/// it runs (CupService getSquadPoints, getProjection).
+/// Don't use for: an open cup, which has no rows here. Its points and places are worked out from
+/// its contests' settled finishes (ContestSquadFinish; CupService getSquadPoints, getProjection).
 model CupStanding {
   id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (Cup). Write: ONCE.
