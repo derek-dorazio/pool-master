@@ -123,6 +123,7 @@ export class UserService {
    * written; each identifier is checked before the first write. A save sent at the same moment as
    * another account's that took the same email or username first passed the check too (#3211): it
    * answers as the check does, by running it again, email first, as register does.
+   * Don't use for: how the site shows things to them. Use `updatePreferences`.
    */
   async updateProfile(
     actor: UserWriteActor,
@@ -167,6 +168,11 @@ export class UserService {
     return updated;
   }
 
+  /**
+   * Changes how the site shows things to one user: time zone, language, time format and color
+   * scheme. What is left out stays as it is; null clears it.
+   * Don't use for: their name, email or username. Use `updateProfile`.
+   */
   async updatePreferences(
     actor: UserWriteActor,
     targetUserId: string,

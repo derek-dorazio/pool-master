@@ -53,7 +53,6 @@ import {
   type ProviderRegularSeasonGame,
   type ProviderPlayoffSeed,
   type ProviderRosterPlayer,
-  type ProviderPayloadCapture,
   type ProviderPayloadCaptureSession,
   type ProviderPayloadDiagnostics,
   type SportDataProvider,
@@ -422,14 +421,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
     return { league, reader };
   }
 
-  clearProviderPayloads(): void {
-    this.payloads.clearProviderPayloads();
-  }
-
-  consumeProviderPayloads(): ProviderPayloadCapture[] {
-    return this.payloads.consumeProviderPayloads();
-  }
-
+  /** Starts keeping the raw BALLDONTLIE responses one sync run reads, for the run's diagnostics. */
   beginProviderPayloadCapture(): ProviderPayloadCaptureSession {
     return this.payloads.beginProviderPayloadCapture();
   }

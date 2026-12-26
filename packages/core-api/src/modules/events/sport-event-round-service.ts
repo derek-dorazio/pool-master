@@ -73,11 +73,19 @@ export interface SportEventRoundServiceDeps {
 export class SportEventRoundService {
   constructor(private readonly deps: SportEventRoundServiceDeps) {}
 
+  /**
+   * The event's rounds as scheduled, for the provider sync to place games in.
+   * Don't use for: showing how far each round has got. Use `listRoundViews`.
+   */
   listRounds(sportEventId: string): Promise<SportEventRound[]> {
     return this.deps.rounds.findBySportEvent(sportEventId);
   }
 
-  /** The event's rounds, each with its status, result count and completion time read off its results. */
+  /**
+   * The event's rounds, each with its status, result count and completion time read off its
+   * results.
+   * Don't use for: the schedule alone. Use `listRounds`.
+   */
   async listRoundViews(sportEventId: string): Promise<SportEventRoundView[]> {
     const [rounds, facts] = await Promise.all([this.deps.rounds.findBySportEvent(sportEventId), this.deps.rounds.findResultFacts(sportEventId)]);
     return rounds.map((round) => ({ ...round, progress: roundProgressOf(facts.get(round.id) ?? NO_ROUND_RESULTS) }));
