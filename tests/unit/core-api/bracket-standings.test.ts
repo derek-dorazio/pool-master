@@ -423,7 +423,8 @@ describe('ContestSettlementService — what a bracket saves (#3969)', () => {
       { result: BUSTED, points: 0 }, { result: CORRECT, points: 2 }, { result: BUSTED, points: 0 },
     ]);
     expect(savedPicks(context, 'entry-cara').reduce((sum, pick) => sum + (pick?.points ?? 0), 0)).toBe(slotRow(context, 'entry-cara').totalScore);
-    expect(slotRow(context, 'entry-cara')).toMatchObject({ totalScore: 5, correctPickCount: 4, survivor: null });
+    expect(slotRow(context, 'entry-cara')).toMatchObject({ totalScore: 5, correctPickCount: 4 });
+    expect(context.world.survivorWeeks.size).toBe(0);
     expect(expectDefined(context.world.standings.get('entry-alice'))).toMatchObject({ totalScore: 12, correctPickCount: 7 });
     expect(context.world.slotTiebreakerActuals.get(context.entrySlotId)).toBe(136);
   });

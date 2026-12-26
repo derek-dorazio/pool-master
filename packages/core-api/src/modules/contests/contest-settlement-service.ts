@@ -22,7 +22,6 @@ import {
   SurvivorWeekOutcome,
   PickOutcome,
   settledPickResultOf,
-  settledSurvivorWeekOutcomeOf,
   type SettledSurvivorWeekOutcome,
   type ContestEntryRoundMatchPrediction,
   survivorLivesOf,
@@ -152,7 +151,7 @@ export interface ContestSettlementDeps extends BracketStandingsReadDeps {
 }
 
 /** A survivor week whose game is decided for the entry: survived, a life lost (#1754), or out. */
-function isDecidedSurvivorWeek(outcome: SurvivorWeekOutcome | null): boolean {
+function isDecidedSurvivorWeek(outcome: SurvivorWeekOutcome | null): outcome is SettledSurvivorWeekOutcome {
   return outcome === SurvivorWeekOutcome.SURVIVED || outcome === SurvivorWeekOutcome.LIFE_LOST || outcome === SurvivorWeekOutcome.ELIMINATED;
 }
 
@@ -774,7 +773,7 @@ export class ContestSettlementService {
         return [{
           entry,
           survived: outcome === SurvivorWeekOutcome.SURVIVED ? 1 : 0,
-          week: { outcome: settledWeekOutcomeOf(result.outcome), cause: result.cause, livesLost: result.livesLost },
+          week: { outcome, cause: result.cause, livesLost: result.livesLost },
           pick: entryPicks.get(week.contestSeasonSlotId) ?? null,
           pickResult: result.pickResult === null ? null : settledPickResultOf(result.pickResult),
         }];
@@ -975,13 +974,6 @@ function settledPicksOf(
     const result = scored === undefined ? null : settledPickResultOf(scored.outcome);
     return scored === undefined || result === null ? [] : [{ predictionId: prediction.id, settled: { result, points: scored.points } }];
   });
-}
-
-/** A decided survivor week's outcome as it is saved; a week the settle writes is always decided. */
-function settledWeekOutcomeOf(outcome: SurvivorWeekOutcome | null): SettledSurvivorWeekOutcome {
-  const settled = outcome === null ? null : settledSurvivorWeekOutcomeOf(outcome);
-  if (settled === null) throw new Error('A survivor week still to be decided was settled');
-  return settled;
 }
 
 /** The event a covered slot of the run's contest is played in, read once for the run. */

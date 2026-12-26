@@ -4,7 +4,7 @@
  * a Re-settle of the slot writes it again, and no read works it out from the games' scores
  * (`domain-model-concepts.md` *settle*).
  */
-import { PickOutcome, SurvivorWeekOutcome } from '@poolmaster/contract';
+import { PickOutcome, type SurvivorWeekOutcome } from '@poolmaster/contract';
 
 /** How a game pick settled: its outcome once decided. PENDING is never saved. */
 export type SettledPickResult = Exclude<PickOutcome, typeof PickOutcome.PENDING>;
@@ -34,9 +34,4 @@ export interface SettledPick {
 /** A pick's outcome as it is saved: null while it is still to be decided, which is never saved. */
 export function settledPickResultOf(outcome: PickOutcome): SettledPickResult | null {
   return outcome === PickOutcome.PENDING ? null : outcome;
-}
-
-/** A survivor week's outcome as it is saved: null while it is still to be decided, which is never saved. */
-export function settledSurvivorWeekOutcomeOf(outcome: SurvivorWeekOutcome): SettledSurvivorWeekOutcome | null {
-  return outcome === SurvivorWeekOutcome.PENDING ? null : outcome;
 }

@@ -453,7 +453,8 @@ describe('ContestSettlementService — what a pick\'em week saves (#3969)', () =
       [g3.id]: { result: PickOutcome.BUSTED, points: 0 },
     });
     const alice = await weekRow(context, 'entry-alice', context.week1.id);
-    expect(alice).toMatchObject({ totalScore: 2, correctPickCount: 2, scoredPickCount: 3, survivor: null });
+    expect(alice).toMatchObject({ totalScore: 2, correctPickCount: 2, scoredPickCount: 3 });
+    expect(context.world.survivorWeeks.size).toBe(0);
     const week1Picks = [g1, g2, g3].map((game) => savedPicks(context, 'entry-alice')[game.id]);
     expect(week1Picks.reduce((sum, pick) => sum + (pick?.points ?? 0), 0)).toBe(alice.totalScore);
     // Monday's game 3 ended 21-20.

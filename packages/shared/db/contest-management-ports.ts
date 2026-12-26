@@ -280,7 +280,7 @@ export interface ContestEntryPickWriter {
 }
 
 /** What a settled standing holds, of the contest or of one covered slot. */
-interface SettledStandingFacts {
+export interface SettledStandingFacts {
   id: string;
   contestId: string;
   contestEntryId: string;
@@ -312,12 +312,14 @@ export interface SurvivorSettledWeek {
 }
 
 /** A settled entry standing, with the total its position was ranked from. */
-export interface ContestEntryStandingResult extends SettledStandingFacts {
-  /** Survivor's own season outputs; null in every other format. */
-  survivor: SurvivorSettledSeason | null;
-}
+export type ContestEntryStandingResult = SettledStandingFacts;
 
-export type ContestEntryStandingWrite = Omit<ContestEntryStandingResult, 'id'>;
+/**
+ * A settled entry standing as settlement writes it, with survivor's own season outputs (null in
+ * every other format), saved in their own row beside it. No standings read returns them: a read
+ * that needs them is its own named call (#3964 slice 3).
+ */
+export type ContestEntryStandingWrite = Omit<ContestEntryStandingResult, 'id'> & { survivor: SurvivorSettledSeason | null };
 
 /** An entry that finished first in its contest, named as the contest's standings name it. */
 export interface ContestWinner {
@@ -352,11 +354,14 @@ export interface ContestEntryStandingRepository {
  */
 export interface ContestEntrySlotStandingResult extends SettledStandingFacts {
   contestSeasonSlotId: string;
-  /** Survivor's own week outputs; null in every other format. */
-  survivor: SurvivorSettledWeek | null;
 }
 
-export type ContestEntrySlotStandingWrite = Omit<ContestEntrySlotStandingResult, 'id'>;
+/**
+ * A settled slot standing as settlement writes it, with survivor's own week outputs (null in every
+ * other format), saved in their own row beside it. No slot standings read returns them: a read that
+ * needs them is its own named call (#3964 slice 3).
+ */
+export type ContestEntrySlotStandingWrite = Omit<ContestEntrySlotStandingResult, 'id'> & { survivor: SurvivorSettledWeek | null };
 
 /** The frozen per-slot entry standing (#713, #2016): written by settlement when the slot's play completes. */
 export interface ContestEntrySlotStandingRepository {

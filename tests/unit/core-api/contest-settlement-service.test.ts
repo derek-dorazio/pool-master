@@ -349,7 +349,7 @@ describe('ContestSettlementService.settleContest — a field contest on one even
     await settle(w);
 
     expect(w.tiebreakerWrites.mock.calls).toEqual([['majors', [{ contestSeasonSlotId: ENTRY_SLOT, tiebreakerActual: -6 }]]]);
-    expect(w.slotStandings.map((row) => [row.correctPickCount, row.survivor])).toEqual([[null, null], [null, null]]);
+    expect(w.slotStandings.map((row) => row.correctPickCount)).toEqual([null, null]);
     expect(w.standings.map((row) => row.correctPickCount)).toEqual([null, null]);
   });
 
@@ -743,8 +743,8 @@ describe('ContestSettlementService.settleContest — a cancelled slot counts for
   it('hands the championship only the entries the final standings place', async () => {
     const w = world({ contestType: ContestType.BRACKET });
     w.standings.push(
-      { id: 'standing-entry-a', contestId: 'majors', contestEntryId: 'entry-a', position: 1, displayPosition: '1', scoredPickCount: 1, totalScore: 10, asOf: T, settledAt: T, correctPickCount: null, survivor: null },
-      { id: 'standing-entry-b', contestId: 'majors', contestEntryId: 'entry-b', position: null, displayPosition: null, scoredPickCount: 0, totalScore: null, asOf: T, settledAt: T, correctPickCount: null, survivor: null },
+      { id: 'standing-entry-a', contestId: 'majors', contestEntryId: 'entry-a', position: 1, displayPosition: '1', scoredPickCount: 1, totalScore: 10, asOf: T, settledAt: T, correctPickCount: null },
+      { id: 'standing-entry-b', contestId: 'majors', contestEntryId: 'entry-b', position: null, displayPosition: null, scoredPickCount: 0, totalScore: null, asOf: T, settledAt: T, correctPickCount: null },
     );
     w.finish(SLOT, SeasonSlotStatus.CANCELLED);
 

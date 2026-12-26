@@ -40,7 +40,7 @@ import {
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { ContestOperationError, ContestService } from '../../../packages/core-api/src/modules/contests/service';
 import { loadSurvivorWeeks } from '../../../packages/core-api/src/modules/contests/survivor-standings';
-import { survivorPickOutcome, survivorRun, survivorTeamsUsedInCycle, type SurvivorWeek } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/survivor';
+import { survivorPickResult, survivorRun, survivorTeamsUsedInCycle, type SurvivorWeek } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/survivor';
 import { PredictionIssueKind } from '../../../packages/core-api/src/modules/selections/prediction-engines/prediction-engine';
 import { survivorPredictionEngine } from '../../../packages/core-api/src/modules/selections/prediction-engines/survivor';
 import { PredictionService } from '../../../packages/core-api/src/modules/selections/prediction-service';
@@ -259,18 +259,20 @@ function seasonWeeksOf(context: { week1: { id: string }; week2: { id: string }; 
   }));
 }
 
-describe('survivorPickOutcome', () => {
+describe('survivorPickResult', () => {
   const pick = { sportEventRoundMatchId: 'g', sportEventParticipantId: 'g-home', void: null };
 
-  it('survives when the picked team wins, and is out when it loses or ties', () => {
-    expect(survivorPickOutcome([game('g', { status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME })], pick)).toBe(SurvivorWeekOutcome.SURVIVED);
-    expect(survivorPickOutcome([game('g', { status: MatchStatus.COMPLETED, winnerSide: MatchSide.AWAY })], pick)).toBe(SurvivorWeekOutcome.ELIMINATED);
-    expect(survivorPickOutcome([game('g', { status: MatchStatus.COMPLETED, winnerSide: null })], pick)).toBe(SurvivorWeekOutcome.ELIMINATED);
+  it('is CORRECT when the picked team wins, and BUSTED when it loses or ties', () => {
+    expect(survivorPickResult([game('g', { status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME })], pick)).toBe(PickOutcome.CORRECT);
+    expect(survivorPickResult([game('g', { status: MatchStatus.COMPLETED, winnerSide: MatchSide.AWAY })], pick)).toBe(PickOutcome.BUSTED);
+    expect(survivorPickResult([game('g', { status: MatchStatus.COMPLETED, winnerSide: null })], pick)).toBe(PickOutcome.BUSTED);
   });
 
-  it('survives a cancelled game, and stays pending while the game is unplayed', () => {
-    expect(survivorPickOutcome([game('g', { status: MatchStatus.CANCELLED })], pick)).toBe(SurvivorWeekOutcome.SURVIVED);
-    expect(survivorPickOutcome([game('g', { status: MatchStatus.IN_PROGRESS })], pick)).toBe(SurvivorWeekOutcome.PENDING);
+  it('is PUSH for a cancelled game or one no longer in the week, PENDING while the game is unplayed, and none for a voided pick', () => {
+    expect(survivorPickResult([game('g', { status: MatchStatus.CANCELLED })], pick)).toBe(PickOutcome.PUSH);
+    expect(survivorPickResult([], pick)).toBe(PickOutcome.PUSH);
+    expect(survivorPickResult([game('g', { status: MatchStatus.IN_PROGRESS })], pick)).toBe(PickOutcome.PENDING);
+    expect(survivorPickResult([game('g', { status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME })], { ...pick, void: { at: new Date(0), reason: PredictionVoidReason.GAME_POSTPONED } })).toBeNull();
   });
 });
 
@@ -1109,7 +1111,7 @@ describe('ContestSettlementService — what a survivor week saves (#3969)', () =
   /** Each entry's saved week row, by entry: its outcome, cause and lives lost, and its correct pick count. */
   const savedWeek = async (context: Context, sportEventId: string) => Object.fromEntries((await context.world.slotStandingRepo().findByContest(context.contest.id))
     .filter((row) => row.contestSeasonSlotId === context.slotOf(sportEventId))
-    .map((row) => [row.contestEntryId, { ...row.survivor, correctPickCount: row.correctPickCount }]));
+    .map((row) => [row.contestEntryId, { ...context.world.survivorWeeks.get(`${row.contestEntryId}:${row.contestSeasonSlotId}`), correctPickCount: row.correctPickCount }]));
   const settleWeeks1And2 = async (context: Context) => {
     context.playWeek1();
     await settle(context, context.week1.id, later(WEEK_1, 48));
@@ -1148,7 +1150,7 @@ describe('ContestSettlementService — what a survivor week saves (#3969)', () =
     await settle(context, context.week3.id, later(WEEK_3, 48));
 
     const season = Object.fromEntries((await context.world.standingRepo().findByContest(context.contest.id))
-      .map((row) => [row.contestEntryId, { ...row.survivor, correctPickCount: row.correctPickCount }]));
+      .map((row) => [row.contestEntryId, { ...context.world.survivorSeasons.get(row.contestEntryId), correctPickCount: row.correctPickCount }]));
     // Alice picks nothing in week 3, so she goes out there.
     expect(season).toEqual({
       'entry-alice': { weeksSurvived: 2, outContestSeasonSlotId: context.slotOf(context.week3.id), correctPickCount: 2 },

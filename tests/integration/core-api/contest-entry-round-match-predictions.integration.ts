@@ -562,7 +562,7 @@ describe('PrismaContestEntryRoundMatchPredictionRepository.voidOnMatches — pic
 });
 
 describe('PrismaContestEntryRoundMatchPredictionRepository.saveSettled — a settle\'s saved pick results (#3969)', () => {
-  it('[leaves-others] saves each named pick\'s result and points, clears the contest\'s other picks on the settled games, and leaves other games\' and other contests\' picks alone', async () => {
+  it('[leaves-others] saveSettled (settledGroupUpdate) saves each named pick\'s result and points, clears the contest\'s other picks on the settled games, and leaves other games\' and other contests\' picks alone', async () => {
     const { event, game } = await createWeek('Week 1', AT);
     const { contest, entry } = await createPickEmEntry([event.id]);
     const { contest: other, entry: otherEntry } = await createPickEmEntry([event.id]);

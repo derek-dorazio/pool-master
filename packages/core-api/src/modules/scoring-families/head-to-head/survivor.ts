@@ -76,7 +76,7 @@ type SurvivorPick = { sportEventRoundMatchId: string; sportEventParticipantId: s
  * BUSTED when it lost or tied, PUSH when its game was cancelled or is no longer in the week (it
  * neither won nor lost), PENDING until its game is played. Null for a voided pick, which counts
  * for nothing (#2016). Settlement saves it as the pick's result; don't use for: a settled week
- * (read the pick's saved result), or the week's outcome (`survivorPickOutcome`).
+ * (read the pick's saved result), or the week's outcome (`survivorRun`).
  */
 export function survivorPickResult(games: readonly SportEventRoundMatch[], pick: SurvivorPick): PickOutcome | null {
   if (pick.void !== null) return null;
@@ -87,10 +87,6 @@ export function survivorPickResult(games: readonly SportEventRoundMatch[], pick:
 }
 
 /** How a submitted pick decides its week, from how the pick stands (`survivorPickResult`). */
-export function survivorPickOutcome(games: readonly SportEventRoundMatch[], pick: SurvivorPick): SurvivorWeekOutcome {
-  return weekOutcomeOfPick(survivorPickResult(games, pick));
-}
-
 function weekOutcomeOfPick(result: PickOutcome | null): SurvivorWeekOutcome {
   switch (result) {
     // A voided pick (its game postponed or moved away, #2016), a cancelled game, or a game no

@@ -23,7 +23,6 @@ export class PrismaContestEntryStandingRepository implements ContestEntryStandin
   async findByContest(contestId: string): Promise<ContestEntryStandingResult[]> {
     const rows = await this.prisma.contestEntryStanding.findMany({
       where: { contestId },
-      include: { survivor: { select: { weeksSurvived: true, outContestSeasonSlotId: true } } },
       orderBy: [{ position: { sort: 'asc', nulls: 'last' } }, { contestEntryId: 'asc' }],
     });
     return rows.map((row) => ({
@@ -37,7 +36,6 @@ export class PrismaContestEntryStandingRepository implements ContestEntryStandin
       asOf: row.asOf,
       settledAt: row.settledAt,
       totalScore: row.totalScore,
-      survivor: row.survivor,
     }));
   }
 
@@ -103,7 +101,6 @@ export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlo
     if (contestIds.length === 0) return [];
     const rows = await this.prisma.contestEntrySlotStanding.findMany({
       where: { contestId: { in: [...contestIds] } },
-      include: { survivorWeek: { select: { outcome: true, cause: true, livesLost: true } } },
       orderBy: [{ contestId: 'asc' }, { contestSeasonSlotId: 'asc' }, { position: { sort: 'asc', nulls: 'last' } }, { contestEntryId: 'asc' }],
     });
     return rows.map((row) => ({
@@ -118,7 +115,6 @@ export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlo
       asOf: row.asOf,
       settledAt: row.settledAt,
       totalScore: row.totalScore,
-      survivor: row.survivorWeek,
     }));
   }
 

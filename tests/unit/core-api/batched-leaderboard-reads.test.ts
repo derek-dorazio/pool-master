@@ -33,7 +33,7 @@ function prediction(id: string, contestEntryId: string, sportEventId: string): C
 
 const STANDING: ContestEntrySlotStandingResult = {
   id: 'standing-1', contestId: 'c2', contestEntryId: 'e3', contestSeasonSlotId: 'week-2', position: 1, displayPosition: '1',
-  scoredPickCount: 1, totalScore: 3, asOf: T, settledAt: T, correctPickCount: null, survivor: null,
+  scoredPickCount: 1, totalScore: 3, asOf: T, settledAt: T, correctPickCount: null,
 };
 
 function ports() {

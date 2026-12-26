@@ -1338,7 +1338,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     const firstAt = new Date('2026-04-13T00:00:00.000Z');
     await settle(contest.id, masters.id, 'e1', firstAt);
     // The slot is written whole, so the later entry's write keeps the first one's row.
-    const first = (await world.slotStandingRepo().findByContest(contest.id)).map(({ id: _id, ...standing }) => standing);
+    const first = (await world.slotStandingRepo().findByContest(contest.id)).map(({ id: _id, ...standing }) => ({ ...standing, survivor: null }));
     await world.slotStandingRepo().upsertMany(contest.id, [...first, {
       contestId: contest.id, contestEntryId: 'e2', contestSeasonSlotId: slotOf(world, contest.id, masters.id), position: 2, displayPosition: '2',
       scoredPickCount: 4, correctPickCount: null, survivor: null, totalScore: -3, asOf: after(firstAt, 90), settledAt: after(firstAt, 90),

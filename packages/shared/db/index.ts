@@ -35,6 +35,7 @@ export type {
   ContestEntryStandingResult,
   ContestEntryStandingWrite,
   ContestWinner,
+  SettledStandingFacts,
   SlotTiebreakerActual,
   SurvivorSettledSeason,
   SurvivorSettledWeek,

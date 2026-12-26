@@ -540,6 +540,7 @@ export type ContestEntryRoundMatchPrediction = DomainEntity & {
   /**
    * How the pick settled, saved by its slot's settle (#3969); null while its slot is not settled and
    * for a pick the settle scores nothing for (a voided pick, a game outside the contest).
+   * Don't use for: a pick still in play, whose outcome the board works out from its game.
    */
   settled: SettledPick | null;
 };
