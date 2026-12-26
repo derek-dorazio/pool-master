@@ -20,6 +20,14 @@ export type ContestConfigurationEdit = Pick<ContestConfigurationWrite, 'rules' |
   & { contestName?: string };
 
 export interface ContestConfigurationRepository {
+  /**
+   * The contest's whole configuration, every per-type rules table and every scoring table joined.
+   * Being retired (#3987), and gains no caller: #3987 adds a named read per part and each use moves to
+   * the one for its part, the
+   * rules (`findRulesByContest`), the scoring setup (`findScoringSetupByContest`), the tiebreaker
+   * (`findTiebreakerByContest`), the entry limit (`findEntryLimitByContest`), or the commissioner's
+   * edit page (`findForEditByContest`).
+   */
   findByContest(contestId: string): Promise<ContestConfiguration | null>;
   /** Several contests' configurations in one read; a contest with none is left out. */
   findByContests(contestIds: readonly string[]): Promise<ContestConfiguration[]>;
@@ -32,6 +40,12 @@ export interface ContestConfigurationRepository {
 }
 
 export interface ContestConfigTemplateRepository {
+  /**
+   * One contest setup (template) with its settings, for creating a contest from it, an event page's
+   * offer of it (`offeringAtSlot`), checking a configuration's edit, opening or coverage change
+   * against it, and the root admin's template edit.
+   * Don't use for: what a sport league or league offers (`findOfferedContestTypes`, `findActive`).
+   */
   findById(id: string): Promise<ContestConfigTemplate | null>;
   /**
    * The contest types each sport league offers (#2020): those of its active templates, in the
@@ -245,6 +259,11 @@ export interface ContestEntryPickWriter {
    * holds no row for the team.
    */
   findEntryEvent(entryId: string, at: { sportEventId: string; contestSeasonSlotId: string; pool: RosterPickPool }): Promise<EntryEventUnderLock | null>;
+  /**
+   * Deletes one roster pick from its pool's table: a member's change to a roster entry, called by
+   * `ContestEntryPickService` only, under the entry's lock. Don't use for: a whole entry's picks
+   * (withdrawing the entry deletes them) or a draw's picks.
+   */
   removePick(removal: MemberPickRemoval): Promise<void>;
   /**
    * Adds the pick and answers its id. The pick table's unique index keeps a participant (or Season
@@ -338,6 +357,11 @@ export interface ContestWinner {
 
 /** The frozen contest-entry standing (#246): written by settlement, read by a settled contest. */
 export interface ContestEntryStandingRepository {
+  /**
+   * The contest's frozen standings, best place first: what settlement wrote, for a settled contest's
+   * board, its final standings and a settled squares contest. Don't use for: a live board (the
+   * contest's leaderboard reads) or only each contest's winners (`findWinnersByContests`).
+   */
   findByContest(contestId: string): Promise<ContestEntryStandingResult[]>;
   /**
    * The entries in first place in each of several contests, in one read (#1336): by contest, in
