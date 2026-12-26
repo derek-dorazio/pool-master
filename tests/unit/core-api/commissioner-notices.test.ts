@@ -71,7 +71,8 @@ describe('CommissionerNotices', () => {
   let outbox: InMemoryEmailMessages;
   let templates: ContestConfigTemplate[];
   let eventPages: Map<string, EventPage>;
-  let eventPageReads: number;
+  /** The events each read of the pages asked about. */
+  let eventPageReads: string[][];
   let sportLeagueReads: number;
   /** Each league's favorite sport leagues (#2709); a league left out favors none. */
   let favorites: Map<string, Set<string>>;
@@ -92,7 +93,7 @@ describe('CommissionerNotices', () => {
       template({ id: 'weekly', name: "Weekly Pick'em", sportLeagueId: 'nfl', contestType: ContestType.PICK_EM, slots: ['Week 1', 'Week 2'].map((name) => ({ id: slotOf(name), slotKind: SlotKind.WEEK }) as ContestTemplateSlot) }),
     ];
     eventPages = new Map();
-    eventPageReads = 0;
+    eventPageReads = [];
     sportLeagueReads = 0;
   });
 
@@ -134,7 +135,7 @@ describe('CommissionerNotices', () => {
       },
       memberships: world.membershipRepo(),
       users: world.userRepo(),
-      eventPages: { pagesByEvent: () => { eventPageReads += 1; return Promise.resolve(eventPages); } },
+      eventPages: { pagesByEvent: (ids) => { eventPageReads.push([...ids]); return Promise.resolve(new Map([...eventPages].filter(([id]) => ids.includes(id)))); } },
       standings: world.standingRepo(),
       email: wrapEmail(email),
       appBaseUrl: 'https://app.example.test/',
@@ -613,8 +614,9 @@ describe('CommissionerNotices', () => {
       expect(comingUp.filter((text) => text.includes('Tiered: Pick 6: https://app.example.test/play/golf/pga/the-open'))).toHaveLength(1);
       expect(comingUp.filter((text) => text.includes('Tiered: Pick 6: https://app.example.test/league/OFFICE24/admin/contest-types'))).toHaveLength(1);
       expect(comingUp.some((text) => text.includes('See every way to play'))).toBe(false);
-      // Three notices, each a job of its own (#3069).
-      expect(eventPageReads).toBe(3);
+      // Three notices, each a job of its own (#3069) that asks only about its own event.
+      expect(eventPageReads.map((ids) => ids.length)).toEqual([1, 1, 1]);
+      expect(new Set(eventPageReads.flat()).size).toBe(3);
     });
 
     it("tells a league with favorite sports only of its favorites, coming up or ready, so a league favoring racing hears nothing of golf while one favoring golf is told", async () => {
@@ -1039,6 +1041,18 @@ describe('CommissionerNotices', () => {
       await expect(service.sendNotice({ of: CommissionerNoticeOf.WEEKLY_DIGEST, leagueId: office.id }, MONDAY)).resolves.toBe(DISCARD_BACKGROUND_JOB);
 
       expect(sent('EVENT_WEEKLY_DIGEST')).toEqual([]);
+    });
+
+    it('reads the events, sport leagues and pages only of the sets the digest league hears about, and sends nothing when it hears of none', async () => {
+      const office = world.addLeague({ name: 'Office League', eventEmailDelivery: EventEmailDelivery.WEEKLY_DIGEST });
+      person(office.id, 'Casey');
+      favorites.set(office.id, new Set(['nascar']));
+      event({ name: 'The Masters', startDate: mondayPlus(2) });
+      const { service } = notices();
+
+      await expect(service.sendNotice({ of: CommissionerNoticeOf.WEEKLY_DIGEST, leagueId: office.id }, MONDAY)).resolves.toBe(DISCARD_BACKGROUND_JOB);
+
+      expect([sportLeagueReads, eventPageReads.flat(), sent('EVENT_WEEKLY_DIGEST')]).toEqual([0, [], []]);
     });
 
     it('sends nothing from a league\'s job run again once it has been told, or after the league closed', async () => {

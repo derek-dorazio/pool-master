@@ -143,7 +143,6 @@ class LeagueCommissioners {
 interface NoticeRun extends DueRun {
   leagueId: string;
   commissioners: LeagueCommissioners;
-  eventPages: () => Promise<Map<string, EventPage>>;
 }
 
 export class CommissionerNotices {
@@ -214,13 +213,10 @@ export class CommissionerNotices {
   }
 
   private runFor(now: Date, leagueId: string): NoticeRun {
-    // Read once a run, and only when needed.
-    let pages: Promise<Map<string, EventPage>> | undefined;
     return {
       ...this.due.runFor(now, leagueId),
       leagueId,
       commissioners: new LeagueCommissioners(this.deps),
-      eventPages: () => (pages ??= this.deps.eventPages.pagesByEvent()),
     };
   }
 
@@ -236,13 +232,14 @@ export class CommissionerNotices {
       await run.commissioners.load([run.leagueId]);
       const sportEvent = sportEvents.get(set.sportEventId);
       if (sportEvent === undefined) return 0;
+      const pages = await this.deps.eventPages.pagesByEvent([set.sportEventId]);
       const about = { set, sportEvent, sportLeagueName: sportLeagueNames.get(set.sportLeagueId) ?? '' };
       // A job's run has its one league to tell.
       const league = onlyOne(untold, 'league to tell');
       // One per email sent, not per notice: a league with no active commissioner sends none.
       return templateKey === 'EVENT_COMING_UP'
-        ? await this.sendComingUp(about, league, run.commissioners, await run.eventPages())
-        : await this.sendReadyForContests(about, league, run.commissioners, await run.eventPages());
+        ? await this.sendComingUp(about, league, run.commissioners, pages)
+        : await this.sendReadyForContests(about, league, run.commissioners, pages);
     } catch (error) {
       this.failedEventNotices(set, templateKey, error);
       throw error;
@@ -275,19 +272,19 @@ export class CommissionerNotices {
     const found = await this.due.digests(run);
     if (found === null) return 0;
     const { now } = run;
-    const { monday, due, favorites, upcoming } = found;
+    const { monday, due, favorites } = found;
     const league = due.find((dueLeague) => dueLeague.id === run.leagueId);
     if (league === undefined) return 0;
+    // Only the sets this league hears about, so nothing is read for the others.
+    const upcoming = found.upcoming.filter((set) => hearsAbout(favorites, league.id, set.sportLeagueId));
+    const upcomingEventIds = [...new Set(upcoming.map((set) => set.sportEventId))];
     // Every upcoming set's contests in one read, not one per set (#1255).
-    const contestLeagues = leagueIdsBySlotSet(await this.due.contestsOn(run, [...new Set(upcoming.map((set) => set.sportEventId))]));
+    const contestLeagues = leagueIdsBySlotSet(await this.due.contestsOn(run, upcomingEventIds));
     const { sportEvents, sportLeagueNames } = await this.eventsOf(upcoming);
-
-    const pages = await run.eventPages();
+    const pages = await this.deps.eventPages.pagesByEvent(upcomingEventIds);
     const nextWeekFrom = now.getTime() + DIGEST_WEEK_MS;
     try {
-      const listed = upcoming
-        .filter((set) => hearsAbout(favorites, league.id, set.sportLeagueId))
-        .flatMap((set): WeeklyDigestEvent[] => {
+      const listed = upcoming.flatMap((set): WeeklyDigestEvent[] => {
           const sportEvent = sportEvents.get(set.sportEventId);
           if (sportEvent === undefined) return [];
           const base = {

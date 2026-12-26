@@ -168,7 +168,7 @@ export type {
 } from './match-ports';
 export type { UnfinishedRankedContest, PollRankReader, PollRankWriter, WeekPollFillEffects, WeekPollWrite } from './poll-rank-ports';
 export type { ScopeLocks } from './scope-lock-ports';
-export type { SlotTiebreakerGame, SlotTiebreakerRepository, SlotTiebreakerRuleWrite, SlotTiebreakerState, SlotTiebreakerWrite } from './slot-tiebreaker-ports';
+export type { SlotTiebreakerGame, SlotTiebreakerGameId, SlotTiebreakerRepository, SlotTiebreakerRuleWrite, SlotTiebreakerState, SlotTiebreakerWrite } from './slot-tiebreaker-ports';
 export type { BracketMatchHolder, BracketSeatRepository, ConferenceCode, ConferenceCodes, BracketSeatTeam, EventBracketRound, EventBracketSeats, EventSeedGroup, PlayInMatchAdvances, PlayInSeatPickVoids, SeasonSeatGroup, SeasonSeatTeam, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow } from './bracket-seat-ports';
 export type { SeasonSlotStatusMoveWrite, SeasonSlotStatusState, SlotStatusRepository, SlotStatusSetBy, SlotStatusState, UnplayedSlotCandidate } from './slot-status-ports';
 export type { SeasonCompetitionMove, SeasonCompetitionStatusRepository, SeasonCompetitionStatusState, SeasonPhaseStatusState } from './season-competition-status-ports';

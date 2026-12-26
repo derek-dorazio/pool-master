@@ -4,7 +4,7 @@
  * names each slot's tiebreaker game.
  */
 
-import type { SlotTiebreakerRepository, SlotTiebreakerState, SlotTiebreakerWrite } from '@poolmaster/shared/db';
+import type { SlotTiebreakerGameId, SlotTiebreakerRepository, SlotTiebreakerState, SlotTiebreakerWrite } from '@poolmaster/shared/db';
 import { kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
 import { gameKickoffOf, MatchStatus, ProviderSyncKind, slotTakesPoll, type SlotKind, SlotPollStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
@@ -76,6 +76,15 @@ export class PrismaSlotTiebreakerRepository implements SlotTiebreakerRepository 
         })),
       };
     });
+  }
+
+  async findTiebreakerGameIds(sportEventId: string): Promise<SlotTiebreakerGameId[]> {
+    const slots = await this.prisma.sportEventSlot.findMany({
+      where: { sportEventId, tiebreakerGameId: { not: null } },
+      select: { id: true, tiebreakerGameId: true },
+      orderBy: { id: 'asc' },
+    });
+    return slots.flatMap(({ id, tiebreakerGameId }) => (tiebreakerGameId === null ? [] : [{ sportEventSlotId: id, gameId: tiebreakerGameId }]));
   }
 
   async saveTiebreakerGames<W extends SlotTiebreakerWrite>(

@@ -17,8 +17,8 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { LeagueMembershipRepository, LeagueRepository, SquadMembershipRepository } from '@poolmaster/shared/db';
-import { isActiveLeague, EmailSubjectKind, emailDay, LeagueRole, type EmailSubjectOf, type League, type LeagueMembership, formatPersonName, itemAt, onlyOne } from '@poolmaster/shared/domain';
+import type { LeagueMembershipRepository, LeagueRepository, SquadMembershipRepository, UserRepository } from '@poolmaster/shared/db';
+import { isActiveLeague, EmailSubjectKind, emailDay, LeagueMembershipStatus, LeagueRole, type EmailSubjectOf, type League, type LeagueMembership, formatPersonName, itemAt, onlyOne } from '@poolmaster/shared/domain';
 import type { EmailSubjectByTemplate } from '../email/email-subjects';
 import {
   emailRecipientOf,
@@ -27,16 +27,13 @@ import {
   type EmailService,
   type JoinedMember,
 } from '../email';
-import { leagueMembersOf, type LeagueMemberDeps, type LeagueMemberWithRole } from './league-members';
-import { easternDateOf } from './overnight-day';
+import { activeCommissionersByLeague, type LeagueMemberDeps } from './league-members';
+import { easternDateOf, easternDayBounds } from './overnight-day';
 import { errorMessage } from '../../core/error-message';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 
 /** The first this many joins of a league's day are told at once; the rest wait for the next day. */
 const AT_ONCE_PER_DAY = 3;
-/** Far enough back to cover all of yesterday in US Eastern time. */
-export const LOOKBACK_MS = 72 * 60 * 60_000;
-const DAY_MS = 24 * 60 * 60_000;
 
 /** The at-once emails a join sends, and the next day's job's handler (#2851). The sweep is `MemberJoinedNoticesSweep`. */
 export interface MemberJoinedNoticeDeps extends LeagueMemberDeps {
@@ -45,7 +42,9 @@ export interface MemberJoinedNoticeDeps extends LeagueMemberDeps {
    * decide what to send from what the other sent, so whichever runs second waits for the first to
    * commit and sees its email (#3526). Joins take the same lock.
    */
-  memberships: Pick<LeagueMembershipRepository, 'findByLeagues' | 'countActiveByLeagues' | 'lockLeague'>;
+  memberships: Pick<LeagueMembershipRepository, 'findByLeagues' | 'findByLeagueAndUser' | 'countMemberJoinsBefore' | 'findLeagueMembersJoinedBetween' | 'countActiveByLeagues' | 'lockLeague'>;
+  /** The league's commissioners, whom the email goes to, and the joiners, whom it names. */
+  users: Pick<UserRepository, 'findActiveByLeagues' | 'findByIds'>;
   leagues: Pick<LeagueRepository, 'findById'>;
   /** Each joiner's squad, by name. */
   squadMemberships: Pick<SquadMembershipRepository, 'findByLeagueUsersWithSquadName'>;
@@ -66,18 +65,6 @@ interface JoinNotice {
 /** The at-once email's subject for one join: the membership and when it joined, as a rejoin is a new join. */
 function atOnceAbout(membership: LeagueMembership): EmailSubjectOf<typeof EmailSubjectKind.LEAGUE_MEMBERSHIP> {
   return { kind: EmailSubjectKind.LEAGUE_MEMBERSHIP, leagueMembershipId: membership.id, joinedAt: membership.joinedAt };
-}
-
-/** The day before `date` (YYYY-MM-DD), as YYYY-MM-DD. */
-export function dayBefore(date: string): string {
-  return new Date(Date.parse(`${date}T00:00:00.000Z`) - DAY_MS).toISOString().slice(0, 10);
-}
-
-/** The memberships among `memberships` that count as joins on `date`, in the order they joined. */
-export function joinsOn(memberships: LeagueMembership[], date: string): LeagueMembership[] {
-  return memberships
-    .filter((membership) => membership.role === LeagueRole.MEMBER && easternDateOf(membership.joinedAt) === date)
-    .sort((left, right) => left.joinedAt.getTime() - right.joinedAt.getTime() || left.id.localeCompare(right.id));
 }
 
 /**
@@ -119,21 +106,17 @@ export class MemberJoinedNotices {
     if (!league || !isActiveLeague(league)) return DISCARD_BACKGROUND_JOB;
     // Before the told read, so a next day job running at the same moment waits for this one (#3526).
     await this.deps.memberships.lockLeague(league.id);
-    // The league's memberships say whether this join is one of the day's first three, and then
-    // name the members the email goes to, so they are read once (#1355).
-    const memberships = await this.deps.memberships.findByLeagues([league.id]);
-    const membership = memberships.find((join) => join.userId === userId);
-    if (membership === undefined) return DISCARD_BACKGROUND_JOB;
-    const today = joinsOn(memberships, easternDateOf(membership.joinedAt));
-    const position = today.findIndex((join) => join.id === membership.id);
-    if (position < 0 || position >= AT_ONCE_PER_DAY) return DISCARD_BACKGROUND_JOB;
+    // Behind the lock, so never the task's remembered membership.
+    const membership = await this.deps.memberships.findByLeagueAndUser(league.id, userId, { fresh: true });
+    if (membership?.status !== LeagueMembershipStatus.ACTIVE || membership.role !== LeagueRole.MEMBER) return DISCARD_BACKGROUND_JOB;
+    const joinedBefore = await this.deps.memberships.countMemberJoinsBefore(membership, easternDayBounds(easternDateOf(membership.joinedAt)).from);
+    if (joinedBefore >= AT_ONCE_PER_DAY) return DISCARD_BACKGROUND_JOB;
     const about = atOnceAbout(membership);
     // A retry that comes after the day's next day email listed this join, as not told at once,
     // tells nobody twice.
     const nextDay = { kind: EmailSubjectKind.LEAGUE_DAY, leagueId: league.id, day: emailDay(easternDateOf(membership.joinedAt)) } as const;
     if ((await this.deps.email.toldAbout('LEAGUE_MEMBER_JOINED', [about, nextDay])).some(Boolean)) return DISCARD_BACKGROUND_JOB;
-    const members = leagueMembersOf([league.id], memberships, await this.deps.users.findActiveByLeagues([league.id]));
-    await this.sendNotice({ league, timing: MemberJoinedTiming.AT_ONCE, joins: [membership], about }, members);
+    await this.sendNotice({ league, timing: MemberJoinedTiming.AT_ONCE, joins: [membership], about });
     return { changedCount: 1, result: { joins: 1 } };
   }
 
@@ -148,16 +131,15 @@ export class MemberJoinedNotices {
       // Before the told read, so an at-once job running at the same moment waits for this one, or
       // this one for it (#3526).
       await this.deps.memberships.lockLeague(leagueId);
-      const [league, memberships] = await Promise.all([
+      const [league, joins] = await Promise.all([
         this.deps.leagues.findById(leagueId),
-        this.deps.memberships.findByLeagues([leagueId]),
+        this.deps.memberships.findLeagueMembersJoinedBetween(leagueId, easternDayBounds(day)),
       ]);
       if (!league || !isActiveLeague(league)) return DISCARD_BACKGROUND_JOB;
-      const due = (await untoldJoins(this.deps.email, [{ leagueId, joins: joinsOn(memberships, day) }], day)).at(0);
+      const due = (await untoldJoins(this.deps.email, [{ leagueId, joins }], day)).at(0);
       if (due === undefined) return DISCARD_BACKGROUND_JOB;
       const notice: JoinNotice = { league, timing: MemberJoinedTiming.NEXT_DAY, joins: due.untold, about: { kind: EmailSubjectKind.LEAGUE_DAY, leagueId, day: emailDay(day) } };
-      const members = leagueMembersOf([leagueId], memberships, await this.deps.users.findActiveByLeagues([leagueId]));
-      await this.sendNotice(notice, members);
+      await this.sendNotice(notice);
       return { changedCount: due.untold.length, result: { joins: due.untold.length } };
     } catch (error) {
       this.deps.logger?.error({
@@ -169,32 +151,21 @@ export class MemberJoinedNotices {
   }
 
   /**
-   * One notice's email to its league's commissioners, given the league's members. The member count
-   * and the joiners' squads are read once for it, not once per joiner (#1336). A send that fails
-   * throws to the caller (#3069).
+   * One notice's email to its league's commissioners. The commissioners, the member count and the
+   * joiners' accounts and squads are each read once for it, not once per joiner (#1336). A send
+   * that fails throws to the caller (#3069).
    */
-  private async sendNotice(notice: JoinNotice, membersByLeague: ReadonlyMap<string, LeagueMemberWithRole[]>): Promise<void> {
-    const leagueId = notice.league.id;
-    const [counts, squadNames] = await Promise.all([
-      this.deps.memberships.countActiveByLeagues([leagueId]),
-      this.joinersSquadNames(leagueId, notice.joins),
+  private async sendNotice({ league, timing, joins, about }: JoinNotice): Promise<void> {
+    const joinerIds = joins.map((join) => join.userId);
+    const [commissioners, joiners, counts, squads] = await Promise.all([
+      activeCommissionersByLeague(this.deps, [league.id]),
+      this.deps.users.findByIds(joinerIds),
+      this.deps.memberships.countActiveByLeagues([league.id]),
+      this.deps.squadMemberships.findByLeagueUsersWithSquadName(joinerIds.map((userId) => ({ leagueId: league.id, userId }))),
     ]);
-    await this.send(notice, membersByLeague.get(leagueId) ?? [], counts.get(leagueId) ?? 0, squadNames);
-  }
-
-  private async joinersSquadNames(leagueId: string, joins: readonly LeagueMembership[]): Promise<ReadonlyMap<string, string>> {
-    const squads = await this.deps.squadMemberships.findByLeagueUsersWithSquadName(joins.map((join) => ({ leagueId, userId: join.userId })));
+    const names = new Map(joiners.map((user) => [user.id, formatPersonName(user)]));
     // One notice is one league's, so a joiner's team is found by who they are.
-    return new Map(squads.map((squad) => [squad.userId, squad.squadName]));
-  }
-
-  private async send(
-    { league, timing, joins, about }: JoinNotice,
-    members: readonly LeagueMemberWithRole[],
-    memberCount: number,
-    squadNames: ReadonlyMap<string, string>,
-  ): Promise<void> {
-    const names = new Map(members.map(({ user }) => [user.id, formatPersonName(user)]));
+    const squadNames = new Map(squads.map((squad) => [squad.userId, squad.squadName]));
     const joined = joins.map((join): JoinedMember => ({
       name: names.get(join.userId) ?? '',
       squadName: squadNames.get(join.userId) ?? null,
@@ -202,7 +173,7 @@ export class MemberJoinedNotices {
     const membersUrl = buildLeagueMembersAdminUrl(this.deps.appBaseUrl, league.leagueCode);
     // Every commissioner's email in one write (#3003): all are recorded or none is, so a failure
     // never leaves the notice told to some and the rest lost to the told check.
-    await this.deps.email.sendMany('LEAGUE_MEMBER_JOINED', members.filter(({ role }) => role === LeagueRole.COMMISSIONER).map(({ user }) => ({
+    await this.deps.email.sendMany('LEAGUE_MEMBER_JOINED', (commissioners.get(league.id) ?? []).map((user) => ({
       to: emailRecipientOf(user),
       about,
       league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
@@ -211,7 +182,7 @@ export class MemberJoinedNotices {
         leagueName: league.name,
         timing,
         joined,
-        memberCount,
+        memberCount: counts.get(league.id) ?? 0,
         membersUrl,
       },
     })));

@@ -52,6 +52,7 @@ import type {
 import { LeagueStatus,
   entrySlotIdsOf,
   hasSportEventStarted,
+  contestEntrySlotTiebreaker,
   ContestEntryStatus,
   ContestStatus,
   LeagueMembershipStatus,
@@ -725,7 +726,7 @@ export class InMemoryContestWorld {
           .map(({ id, squadId }) => ({ id, squadId })),
       findWithTiebreakerGuessOnSlot: async (contestSeasonSlotId) =>
         [...this.entries.values()]
-          .filter((entry) => entry.slots.some((slot) => slot.contestSeasonSlotId === contestSeasonSlotId && slot.tiebreakerValue !== null))
+          .filter((entry) => contestEntrySlotTiebreaker(entry, contestSeasonSlotId) !== null)
           .map(({ id, squadId }) => ({ id, squadId })),
       findByContestsWithSquad: async (contestIds) =>
         [...this.entries.values()]
@@ -858,7 +859,9 @@ export class InMemoryContestWorld {
           .sort((left, right) => left.joinedAt.getTime() - right.joinedAt.getTime() || compareIds(left.id, right.id)),
       findByUser: unexercised('LeagueMembershipRepository.findByUser'),
       countActiveByLeagues: async () => new Map(),
-      findActiveJoinedSince: unexercised('LeagueMembershipRepository.findActiveJoinedSince'),
+      findMembersJoinedBetween: unexercised('LeagueMembershipRepository.findMembersJoinedBetween'),
+      findLeagueMembersJoinedBetween: unexercised('LeagueMembershipRepository.findLeagueMembersJoinedBetween'),
+      countMemberJoinsBefore: unexercised('LeagueMembershipRepository.countMemberJoinsBefore'),
       findByLeagueAndUser: async (leagueId, userId) =>
         [...this.memberships.values()].find((row) =>
           row.leagueId === leagueId && row.userId === userId) ?? null,

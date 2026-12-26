@@ -62,19 +62,7 @@ async function activeLeagueMembersByLeague(
     deps.memberships.findByLeagues(ids, roles),
     deps.users.findActiveByLeagues(ids, roles),
   ]);
-  return leagueMembersOf(ids, memberships, users);
-}
-
-/**
- * `activeLeagueMembersByLeague` from rows already read: `memberships` the leagues' active
- * memberships and `users` their accounts. For a caller that needed the memberships first (#1355).
- */
-export function leagueMembersOf(
-  leagueIds: readonly string[],
-  memberships: readonly LeagueMembership[],
-  users: readonly User[],
-): Map<string, LeagueMemberWithRole[]> {
-  const byLeague = new Map([...new Set(leagueIds)].map((leagueId): [string, LeagueMemberWithRole[]] => [leagueId, []]));
+  const byLeague = new Map(ids.map((leagueId): [string, LeagueMemberWithRole[]] => [leagueId, []]));
   const membershipsByUser = new Map<string, LeagueMembership[]>();
   for (const membership of memberships) {
     membershipsByUser.set(membership.userId, [...(membershipsByUser.get(membership.userId) ?? []), membership]);

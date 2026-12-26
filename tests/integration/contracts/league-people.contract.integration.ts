@@ -43,6 +43,7 @@ import {
 import { inMemoryLeagueWorld } from '../../support/in-memory-league-world';
 import { takenKeyOf, UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { asWriteRouteCalls, cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, leagueMembershipCache } from '../helpers';
+import { expectSameStatementCount } from '../query-scaling';
 import { describeRepositoryContract } from '../repository-contract';
 import { expectDefined } from '../../support/expect-defined';
 import { rowLocksOver } from '../../support/lock-code';
@@ -188,6 +189,16 @@ describeRepositoryContract<LeaguePeople>(
         await user(w);
         expect((await w.users.findByEmail(ann.email))?.id).toBe(ann.id);
         expect(await w.users.findByEmail(`nobody-${tag()}@integration.test`)).toBeNull();
+      });
+    });
+
+    describe('UserRepository.findByIds', () => {
+      it('answers the users asked for only, and none for an id nobody has', async () => {
+        const w = world();
+        const [ann, ben] = [await user(w), await user(w)];
+        await user(w);
+        expect(ids(await w.users.findByIds([ann.id, ben.id, randomUUID()])).sort()).toEqual(ids([ann, ben]).sort());
+        expect(await w.users.findByIds([])).toEqual([]);
       });
     });
 
@@ -494,16 +505,61 @@ describeRepositoryContract<LeaguePeople>(
       });
     });
 
-    describe('LeagueMembershipRepository.findActiveJoinedSince', () => {
-      it('answers the active memberships joined at or after the time, earliest first', async () => {
+    /** A league's joins around the window from day 100 up to day 102, and another league's inside it. */
+    async function joinsAroundWindow(w: LeaguePeople) {
+      const home = await league(w);
+      const away = await league(w);
+      const atStart = await join(w, home, await user(w), { joinedAt: day(100) });
+      const later = await join(w, home, await user(w), { joinedAt: day(101) });
+      const elsewhere = await join(w, away, await user(w), { joinedAt: day(100.5) });
+      const left = [
+        await join(w, home, await user(w), { joinedAt: day(99) }),
+        await join(w, home, await user(w), { joinedAt: day(102) }),
+        await join(w, home, await user(w), { joinedAt: day(100.2), status: LeagueMembershipStatus.INACTIVE }),
+        await join(w, home, await user(w), { joinedAt: day(100.3), role: LeagueRole.COMMISSIONER }),
+      ];
+      return { home, away, atStart, later, elsewhere, mine: new Set(ids([atStart, later, elsewhere, ...left])) };
+    }
+    const WINDOW = { from: day(100), to: day(102) };
+
+    describe('LeagueMembershipRepository.findMembersJoinedBetween', () => {
+      it('answers every league\'s active members joined from the start up to but not at the end, earliest first, leaving out one who left and a commissioner', async () => {
+        const w = world();
+        const { atStart, elsewhere, later, mine } = await joinsAroundWindow(w);
+        expect(ids(await w.memberships.findMembersJoinedBetween(WINDOW)).filter((id) => mine.has(id))).toEqual([atStart.id, elsewhere.id, later.id]);
+      });
+    });
+
+    describe('LeagueMembershipRepository.findLeagueMembersJoinedBetween', () => {
+      it('answers that league\'s active members joined in the window only, not another league\'s, one outside it, one who left or a commissioner', async () => {
+        const w = world();
+        const { home, away, atStart, elsewhere, later } = await joinsAroundWindow(w);
+        expect(ids(await w.memberships.findLeagueMembersJoinedBetween(home.id, WINDOW))).toEqual([atStart.id, later.id]);
+        expect(ids(await w.memberships.findLeagueMembersJoinedBetween(away.id, WINDOW))).toEqual([elsewhere.id]);
+      });
+    });
+
+    describe('LeagueMembershipRepository.countMemberJoinsBefore', () => {
+      it('counts the league\'s active members who joined since the time and before the join, by id when at the same moment, not another league\'s, an earlier one, one who left or a commissioner', async () => {
+        const w = world();
+        const { home, atStart, later } = await joinsAroundWindow(w);
+        const twin = await join(w, home, await user(w), { joinedAt: later.joinedAt });
+        const [first, second] = [later, twin].sort((left, right) => left.id.localeCompare(right.id));
+        const before = (joined: LeagueMembership | undefined) => w.memberships.countMemberJoinsBefore(expectDefined(joined), WINDOW.from);
+        expect([await before(atStart), await before(first), await before(second)]).toEqual([0, 1, 2]);
+      });
+    });
+
+    describe('LeagueMembershipRepository.findCommissioners', () => {
+      it('answers that league\'s active commissioners, earliest joiner first, not a member, a removed commissioner or another league\'s', async () => {
         const w = world();
         const home = await league(w);
-        const atStart = await join(w, home, await user(w), { joinedAt: day(100) });
-        const later = await join(w, home, await user(w), { joinedAt: day(101) });
-        const before = await join(w, home, await user(w), { joinedAt: day(99) });
-        const removed = await join(w, home, await user(w), { joinedAt: day(102), status: LeagueMembershipStatus.INACTIVE });
-        const mine = new Set([atStart.id, later.id, before.id, removed.id]);
-        expect(ids(await w.memberships.findActiveJoinedSince(day(100))).filter((id) => mine.has(id))).toEqual([atStart.id, later.id]);
+        const later = await join(w, home, await user(w), { role: LeagueRole.COMMISSIONER, joinedAt: day(2) });
+        const first = await join(w, home, await user(w), { role: LeagueRole.COMMISSIONER, joinedAt: day(1) });
+        await join(w, home, await user(w));
+        await join(w, home, await user(w), { role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.INACTIVE });
+        await join(w, await league(w), await user(w), { role: LeagueRole.COMMISSIONER });
+        expect(ids(await w.memberships.findCommissioners(home.id))).toEqual([first.id, later.id]);
       });
     });
 
@@ -958,6 +1014,19 @@ describeRepositoryContract<LeaguePeople>(
       });
     });
 
+    describe('SquadOwnerInvitationRepository.findBySquad', () => {
+      it('answers every owner invitation of the team, newest first, whatever its status, not another team\'s of the league', async () => {
+        const w = world();
+        const home = await league(w);
+        const mine = await squad(w, home, await user(w));
+        const older = await ownerInvite(w, mine, `a-${tag()}@integration.test`, SquadOwnerInvitationStatus.REVOKED);
+        await tick();
+        const newer = await ownerInvite(w, mine, `b-${tag()}@integration.test`);
+        await ownerInvite(w, await squad(w, home, await user(w)), `c-${tag()}@integration.test`);
+        expect(ids(await w.ownerInvitations.findBySquad(mine.id))).toEqual([newer.id, older.id]);
+      });
+    });
+
     describe('SquadOwnerInvitationRepository.findByCode', () => {
       it('answers the owner invitation with that code, and null for a code none has', async () => {
         const w = world();
@@ -1026,3 +1095,31 @@ describeRepositoryContract<LeaguePeople>(
     });
   },
 );
+
+describe('League people list reads, however many rows they answer', () => {
+  const joinedLeague = async (rows: number) => {
+    const w = postgresLeaguePeople();
+    const home = await league(w);
+    const mine = await squad(w, home, await user(w));
+    for (let row = 0; row < rows; row += 1) {
+      await join(w, home, await user(w), { joinedAt: day(200) });
+      await join(w, home, await user(w), { role: LeagueRole.COMMISSIONER });
+      await ownerInvite(w, mine, `${String(row)}-${tag()}@integration.test`);
+    }
+    return { w, home, mine };
+  };
+
+  it('LeagueMembershipRepository.findCommissioners, findMembersJoinedBetween and findLeagueMembersJoinedBetween, and SquadOwnerInvitationRepository.findBySquad, send the same statements for 2 rows as for 20', async () => {
+    const window = { from: day(200), to: day(201) };
+    await expectSameStatementCount({
+      seed: joinedLeague,
+      call: async ({ w, home, mine }) => [
+        ...await w.memberships.findCommissioners(home.id),
+        ...(await w.memberships.findMembersJoinedBetween(window)).filter(({ leagueId }) => leagueId === home.id),
+        ...await w.memberships.findLeagueMembersJoinedBetween(home.id, window),
+        ...await w.ownerInvitations.findBySquad(mine.id),
+      ],
+      rowsShown: (found) => found.length,
+    });
+  });
+});

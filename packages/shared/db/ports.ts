@@ -470,11 +470,27 @@ export interface LeagueMembershipRepository {
    */
   findByLeagueAndUser(leagueId: string, userId: string, options?: MembershipReadOptions): Promise<LeagueMembership | null>;
   /**
-   * Every league's active memberships that joined at or after `since`, in the order they joined:
-   * the next day's "New member joined" email lists a busy day's joins (#903).
-   * Due: a since-window: the members who joined since the digest's last run.
+   * Every league's ACTIVE MEMBER memberships that joined from `from` up to but not at `to`, in the
+   * order they joined, then by id: the sweep finds each league with joins on a day (#903). A
+   * commissioner's membership is no join.
+   * Due: a closed window: yesterday's joins, whose next day email the sweep queues.
+   * Don't use for: one league's joins (`findLeagueMembersJoinedBetween`).
    */
-  findActiveJoinedSince(since: Date): Promise<LeagueMembership[]>;
+  findMembersJoinedBetween(window: { from: Date; to: Date }): Promise<LeagueMembership[]>;
+  /**
+   * One league's ACTIVE MEMBER memberships that joined from `from` up to but not at `to`, in the
+   * order they joined, then by id: whom a day's "New member joined" email can list (#903).
+   * Due: a closed window: the joins of the day the league's email is about.
+   * Don't use for: the league's members (`findByLeague`), or every league's joins (`findMembersJoinedBetween`).
+   */
+  findLeagueMembersJoinedBetween(leagueId: string, window: { from: Date; to: Date }): Promise<LeagueMembership[]>;
+  /**
+   * How many ACTIVE MEMBER memberships of `join`'s league joined from `since` on and before it, by
+   * when they joined, then by id: whether a join is one of its day's first few, who are told of at once.
+   * Due: a since-window: the joins of the same day, which began at `since`.
+   * Don't use for: who joined (`findLeagueMembersJoinedBetween`).
+   */
+  countMemberJoinsBefore(join: Pick<LeagueMembership, 'id' | 'leagueId' | 'joinedAt'>, since: Date): Promise<number>;
   /**
    * Creates the membership in `LEAGUE_MEMBERSHIP_INITIAL_STATUS` (ACTIVE). This, the role change
    * and the two status moves below take the league's membership lock (`lockLeague`) themselves before they write

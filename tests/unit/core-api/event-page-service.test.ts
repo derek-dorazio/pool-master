@@ -103,6 +103,8 @@ function build(options: {
       && (lookup.sportLeagueUrlSegment === null || page.sportLeagueUrlSegment === lookup.sportLeagueUrlSegment)
       && page.urlSegment === lookup.urlSegment) ?? null),
     findActive: (sport) => Promise.resolve(pages.filter((page) => page.isActive && (sport === undefined || page.sport === sport))),
+    findActiveOfEvents: (sportEventIds) => Promise.resolve(pages.filter((page) => page.isActive
+      && (options.slots?.[page.sportLeagueCompetitionSlotId] ?? []).some((slot) => sportEventIds.includes(slot.sportEventId)))),
     findOffers: (ids) => Promise.resolve(offers.filter((each) => ids.includes(each.eventPageId))),
     findSlotsNotOver: (definitionIds) => {
       reads.slots += 1;
@@ -451,10 +453,23 @@ describe('EventPageService', () => {
       },
     });
 
-    const pages = await service.pagesByEvent();
+    const pages = await service.pagesByEvent(['cw-2027', 'cw-2028']);
 
     expect([...pages].map(([sportEventId, page]) => [sportEventId, page.id])).toEqual([
       ['cw-2027', PAGE.id],
     ]);
+  });
+
+  it('answers only the events asked about, though their page shows another event, and asks for no offer or slot when no page shows them', async () => {
+    const { service, reads } = build({
+      offers: [TIERED],
+      slots: { 'conference-championships': [nextSlot('cw-2027', '2027-01-24T20:00:00.000Z'), nextSlot('cw-2028', '2028-01-23T20:00:00.000Z')] },
+    });
+
+    // The page shows the 2027 event now, so the 2028 one is offered on no page yet.
+    await expect(service.pagesByEvent(['cw-2028'])).resolves.toEqual(new Map());
+    expect(reads.slots).toBe(1);
+    await expect(service.pagesByEvent(['another-event'])).resolves.toEqual(new Map());
+    expect(reads.slots).toBe(1);
   });
 });

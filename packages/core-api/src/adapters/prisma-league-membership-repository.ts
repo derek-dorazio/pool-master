@@ -16,6 +16,9 @@ import type { RowLocks } from './row-locks';
 /** A join that lost to the same person's join sent at the same moment names the membership (#2869). */
 const LEAGUE_MEMBERSHIP_UNIQUE_KEYS: readonly UniqueIndexKey[] = [{ columns: ['league_id', 'user_id'], key: UniqueKey.LEAGUE_MEMBERSHIP }];
 
+/** A join: an ACTIVE membership that is not a commissioner's. */
+const ACTIVE_MEMBER = { role: LeagueRole.MEMBER, status: MembershipStatus.ACTIVE } as const;
+
 export class PrismaLeagueMembershipRepository implements LeagueMembershipRepository {
   constructor(
     private readonly prisma: RepositoryClient | RepositoryTransactionClient,
@@ -95,12 +98,26 @@ export class PrismaLeagueMembershipRepository implements LeagueMembershipReposit
       this.cache.read(leagueId, userId, load));
   }
 
-  async findActiveJoinedSince(since: Date): Promise<LeagueMembership[]> {
+  async findMembersJoinedBetween({ from, to }: { from: Date; to: Date }): Promise<LeagueMembership[]> {
     const rows = await this.prisma.leagueMembership.findMany({
-      where: { status: MembershipStatus.ACTIVE, joinedAt: { gte: since } },
+      where: { ...ACTIVE_MEMBER, joinedAt: { gte: from, lt: to } },
       orderBy: [{ joinedAt: 'asc' }, { id: 'asc' }],
     });
     return rows.map(mapToMembership);
+  }
+
+  async findLeagueMembersJoinedBetween(leagueId: string, { from, to }: { from: Date; to: Date }): Promise<LeagueMembership[]> {
+    const rows = await this.prisma.leagueMembership.findMany({
+      where: { leagueId, ...ACTIVE_MEMBER, joinedAt: { gte: from, lt: to } },
+      orderBy: [{ joinedAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map(mapToMembership);
+  }
+
+  countMemberJoinsBefore({ id, leagueId, joinedAt }: Pick<LeagueMembership, 'id' | 'leagueId' | 'joinedAt'>, since: Date): Promise<number> {
+    return this.prisma.leagueMembership.count({
+      where: { leagueId, ...ACTIVE_MEMBER, joinedAt: { gte: since }, OR: [{ joinedAt: { lt: joinedAt } }, { joinedAt, id: { lt: id } }] },
+    });
   }
 
   async create(

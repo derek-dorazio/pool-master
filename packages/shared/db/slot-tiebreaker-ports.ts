@@ -65,12 +65,25 @@ interface SlotTiebreakerAdminWrite {
 /** One slot's new tiebreaker game, and whether a root admin chose it. */
 export type SlotTiebreakerWrite = SlotTiebreakerRuleWrite | SlotTiebreakerAdminWrite;
 
+/** A slot and the Game its tiebreaker is guessed on. */
+export interface SlotTiebreakerGameId {
+  sportEventSlotId: string;
+  gameId: string;
+}
+
 export interface SlotTiebreakerRepository {
   /**
    * Every slot of the events with its Games, by event slot id; none for an event that covers no
    * slot. A fixed number of statements however many events (#3117).
+   * Don't use for: which Game each slot names now (`findTiebreakerGameIds`).
    */
   findBySportEvents(sportEventIds: readonly string[]): Promise<SlotTiebreakerState[]>;
+  /**
+   * The tiebreaker Game of each slot of the event that has one, by event slot id: which of its
+   * Games a bracket reload must keep, or clear from its slot.
+   * Don't use for: choosing a slot's tiebreaker game (`findBySportEvents`).
+   */
+  findTiebreakerGameIds(sportEventId: string): Promise<SlotTiebreakerGameId[]>;
   /**
    * Writes each slot's tiebreaker game, a rule's write only while its slot still holds what the
    * rule read, and answers the writes made. `followUps` is given those writes and answers their

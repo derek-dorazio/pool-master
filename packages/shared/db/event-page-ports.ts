@@ -13,8 +13,15 @@ export interface EventPageRepository {
    * Cases:
    * - every-sport: every sport's active pages, a retired page left out
    * - one-sport: only the named sport's active pages
+   * Don't use for: the pages of events the caller can name (`findActiveOfEvents`).
    */
   findActive(sport?: Sport): Promise<EventPage[]>;
+  /**
+   * The active pages showing a slot definition one of these events' Season slots is of, by sport
+   * then display order: the pages an event's own page is one of. None for no events.
+   * Don't use for: a list of pages to show (`findActive`).
+   */
+  findActiveOfEvents(sportEventIds: readonly string[]): Promise<EventPage[]>;
   /** The pages' offers whose setup is active, each page's in sort order. */
   findOffers(eventPageIds: readonly string[]): Promise<EventPageOffer[]>;
   /**

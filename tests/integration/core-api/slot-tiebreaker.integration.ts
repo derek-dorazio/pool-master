@@ -253,6 +253,7 @@ describe('SlotTiebreakerService.refresh', () => {
           await asAdmin(admin.id)(() => service(SATURDAY).chooseTiebreakerGame(event.id, slot.sportLeagueSeasonCompetitionSlotId, gameOf(1), admin.id));
           return read;
         },
+        findTiebreakerGameIds: (sportEventId) => slots.findTiebreakerGameIds(sportEventId),
         saveTiebreakerGames: (writes, followUps) => slots.saveTiebreakerGames(writes, followUps),
       },
       // No lock: the race the event's lock now prevents (#3555), made here to show the guarded write holds without it.
@@ -278,6 +279,20 @@ describe('SlotTiebreakerService.refresh', () => {
     expect(await tiebreakers.refresh([event.id])).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(0));
+  });
+});
+
+describe('SlotTiebreakerRepository.findTiebreakerGameIds', () => {
+  it('answers the event\'s slot with the Game its tiebreaker is on, none before one is chosen, and not another event\'s', async () => {
+    const slots = new PrismaSlotTiebreakerRepository(getAppPrisma());
+    const { event, gameOf, slot } = await week();
+    const other = await week();
+    await service(SUNDAY_EARLY).refresh([other.event.id]);
+    await expect(slots.findTiebreakerGameIds(event.id)).resolves.toEqual([]);
+
+    await service(SUNDAY_EARLY).refresh([event.id]);
+
+    await expect(slots.findTiebreakerGameIds(event.id)).resolves.toEqual([{ sportEventSlotId: slot.id, gameId: gameOf(2) }]);
   });
 });
 

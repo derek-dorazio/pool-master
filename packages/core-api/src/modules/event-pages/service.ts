@@ -158,15 +158,20 @@ export class EventPageService {
   }
 
   /**
-   * The active page each event is offered on, by sport event id: the event an offer shows now
-   * (its next Season slot's, still taking the contest). Where two pages offer one event, the
-   * first in display order wins. Emails about an event link to its page.
+   * The active page each of these events is offered on, by sport event id: the event an offer shows
+   * now (its next Season slot's, still taking the contest); an event no page shows is left out.
+   * Where two pages offer one event, the first in display order wins. Emails about an event link to
+   * its page. Reads only the pages showing one of the events' slots.
    */
-  async pagesByEvent(): Promise<Map<string, EventPage>> {
+  async pagesByEvent(sportEventIds: readonly string[]): Promise<Map<string, EventPage>> {
+    const asked = new Set(sportEventIds);
+    const pages = await this.pages.findActiveOfEvents([...asked]);
+    if (pages.length === 0) return new Map();
+    const { offersOf } = await this.pageViews(pages);
     const byEvent = new Map<string, EventPage>();
-    for (const view of await this.activePageViews()) {
-      for (const offer of view.offers) {
-        if (!byEvent.has(offer.nextSlot.sportEventId)) byEvent.set(offer.nextSlot.sportEventId, view.page);
+    for (const page of pages) {
+      for (const { nextSlot } of offersOf(page)) {
+        if (asked.has(nextSlot.sportEventId) && !byEvent.has(nextSlot.sportEventId)) byEvent.set(nextSlot.sportEventId, page);
       }
     }
     return byEvent;

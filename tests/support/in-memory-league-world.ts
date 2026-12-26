@@ -184,7 +184,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
 
   const userRepo: UserRepository = {
     findById: async (id) => users.get(id),
-    findByIds: unexercised('UserRepository.findByIds'),
+    findByIds: async (ids) => users.where((row) => ids.includes(row.id)),
     findByEmail: async (email) => one(users.where((row) => row.email === email)),
     findActiveRootAdmins: unexercised('UserRepository.findActiveRootAdmins'),
     holdActor: unexercised('UserRepository.holdActor'),
@@ -301,6 +301,11 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       }),
   };
 
+  /** The active members who joined in the window, a commissioner being no join, in the order they joined. */
+  const joinsIn = ({ from, to }: { from: Date; to: Date }) => memberships
+    .where((row) => isActiveMembership(row) && row.role === LeagueRole.MEMBER && row.joinedAt >= from && row.joinedAt < to)
+    .sort((left, right) => left.joinedAt.getTime() - right.joinedAt.getTime() || left.id.localeCompare(right.id));
+
   const membershipRepo: LeagueMembershipRepository = {
     // One test at a time here: there is no other writer to wait for.
     lockLeague: async () => undefined,
@@ -325,9 +330,10 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     },
     findByLeagueAndUser: async (leagueId, userId) =>
       one(memberships.where((row) => row.leagueId === leagueId && row.userId === userId)),
-    findActiveJoinedSince: async (since) => memberships
-      .where((row) => isActiveMembership(row) && row.joinedAt >= since)
-      .sort((left, right) => left.joinedAt.getTime() - right.joinedAt.getTime() || left.id.localeCompare(right.id)),
+    findMembersJoinedBetween: async (window) => joinsIn(window),
+    findLeagueMembersJoinedBetween: async (leagueId, window) => joinsIn(window).filter((row) => row.leagueId === leagueId),
+    countMemberJoinsBefore: async (join, since) => joinsIn({ from: since, to: new Date(join.joinedAt.getTime() + 1) })
+      .filter((row) => row.leagueId === join.leagueId && (row.joinedAt < join.joinedAt || row.id.localeCompare(join.id) < 0)).length,
     create: async (row, jobs = []) => {
       if (memberships.where((item) => item.leagueId === row.leagueId && item.userId === row.userId).length) {
         throw new Error(`Unique constraint: membership for ${row.userId} in ${row.leagueId} exists`);

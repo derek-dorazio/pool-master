@@ -183,7 +183,8 @@ data holds the code (`rules/ux-rules.md` §14 *System Email* item 10).
 ### Layout and Pictures
 
 An event's page is the active event page with an offer showing that event now
-(`EventPageService.pagesByEvent`, read once a run; the first page in display order when two do).
+(`EventPageService.pagesByEvent`, asked for the events an email names; the first page in display
+order when two do).
 
 The rules for how an email looks and what it may say are `rules/ux-rules.md` §14 *System
 Email*; adding one is the `add-email` skill. Every email opens with a slim navy brand bar: the
