@@ -1,12 +1,17 @@
 import { useQuery, type QueryKey } from '@tanstack/react-query';
-import { getContestOfferingAtSlotQueryKey, listContestOfferingsOptions, listContestOfferingsQueryKey } from '@/lib/api';
+import { getContestOfferingAtSlotQueryKey, listContestOfferingsOptions, listContestOfferingsQueryKey, listContestStartsQueryKey } from '@/lib/api';
 import { readsOf, readWhenKnown } from '@/lib/api-reads';
 import type { Sport } from '@poolmaster/contract';
 
 /** A league's offerings and its offerings on one slot (#2020, #2693): what a new or changed contest in the league makes stale. */
 export function contestOfferingReads(leagueId: string): QueryKey[] {
   const path = { path: { id: leagueId } };
-  return [readsOf(listContestOfferingsQueryKey, path), readsOf(getContestOfferingAtSlotQueryKey, path)];
+  return [readsOf(listContestOfferingsQueryKey, path), readsOf(getContestOfferingAtSlotQueryKey, path), ...contestStartReads(leagueId)];
+}
+
+/** Every contest's starts in the league (#3960): what a new, moved or deleted contest of the league makes stale. */
+export function contestStartReads(leagueId: string): QueryKey[] {
+  return [readsOf(listContestStartsQueryKey, { path: { id: leagueId } })];
 }
 
 /**

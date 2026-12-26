@@ -8,7 +8,7 @@ import { sideLineBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
-import { BackgroundJobType, ContestStatus, LockSource, JobTrigger, type BackgroundJobRequest, StartPrecision, RoundStatus, SportEventStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportStat, SportEventParticipantStatus, type FieldRowEntryOffers, type FieldRowStatusConsequence, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview, type UpcomingSportEvent, ProviderCode, PeriodKind, MatchStatus, AdminEntryReach, ScoringFamily, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, LockSource, JobTrigger, type BackgroundJobRequest, StartPrecision, RoundStatus, SportEventStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportStat, SportEventParticipantStatus, type FieldRowEntryOffers, type FieldRowStatusConsequence, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview, type UpcomingSportEvent, ProviderCode, PeriodKind, MatchStatus, AdminEntryReach, ScoringFamily, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import { expectDefined } from '../../support/expect-defined';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
 import { createEventFieldCache } from '../../../packages/core-api/src/modules/events/event-field-cache';
@@ -228,7 +228,7 @@ function fakes() {
       setSpread: fn(legacyMatch({ id: 'm1', slot: weekRoundSlot() })),
       proposeRoundMatchups: fn([{ matchNumber: 1, sides: [{ sideNumber: 1, sportEventParticipantId: 'row-a' }, { sideNumber: 2, sportEventParticipantId: 'row-b' }] }]),
       setRoundMatchups: fn([]),
-      listSquaresGameChoices: fn<Array<{ game: SportEventRoundMatch['games'][number]; match: SportEventRoundMatch }>>([]),
+      listSquaresGameChoices: fn<Array<{ game: SportEventRoundMatchResults['games'][number]; match: SportEventRoundMatchResults }>>([]),
     },
     seats: {
       seasonSlotSeats: fn(SEASON_SLOT_SEATS),

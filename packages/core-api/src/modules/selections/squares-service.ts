@@ -49,7 +49,7 @@ import {
   type ContestSquaresDraw,
   type SlotPeriods,
   type SportEvent,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   type SportEventRoundMatchGame,
   type SquaresLiveBox,
   type SquaresScoreLines,
@@ -135,7 +135,7 @@ export interface SquaresBoard {
   /** The periods the game is played in, its slot's (#2047): its scoring moments are each period's end. */
   periods: SlotPeriods;
   /** The match the contest's Game is a Game of, with its sides and every Game. */
-  match: SportEventRoundMatch;
+  match: SportEventRoundMatchResults;
   /** The Game the contest is played on. */
   game: SportEventRoundMatchGame;
   /** The Game's score by period, side 1's and side 2's, and the period being played (#2019). */
@@ -159,7 +159,7 @@ interface SquaresContext {
   contest: Contest;
   maxSquaresPerEntry: number;
   sportEvent: SportEvent;
-  match: SportEventRoundMatch;
+  match: SportEventRoundMatchResults;
   game: SportEventRoundMatchGame;
   periods: SlotPeriods;
   entries: ContestEntryWithSquad[];
@@ -428,7 +428,7 @@ export class SquaresService {
   }
 
   /** The match's two teams' names, side 1's down the side and side 2's across the top, from their two field rows alone (#1201). */
-  private async findTeamNames(game: SportEventRoundMatch): Promise<{ row: string | null; column: string | null }> {
+  private async findTeamNames(game: SportEventRoundMatchResults): Promise<{ row: string | null; column: string | null }> {
     const field = await this.deps.field.findByIds(matchParticipantIds(game));
     const fieldRowOn = (sideNumber: number) => field.find((row) => row.id === sideParticipantId(game, sideNumber));
     const [row, column] = [fieldRowOn(1), fieldRowOn(2)];

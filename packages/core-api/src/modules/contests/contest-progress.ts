@@ -1,5 +1,5 @@
 import { ContestStatus, ContestType, isPredictionContestType, MatchStatus, SeasonSlotStatus, SlotKind, soleItem } from '@poolmaster/shared/domain';
-import type { Contest, ContestCoveredSlot, SportEventRoundMatch, SportEventRoundSlot } from '@poolmaster/shared/domain';
+import type { Contest, ContestCoveredSlot, SportEventRoundMatchResults, SportEventRoundSlot } from '@poolmaster/shared/domain';
 
 /** What a live contest's progress counts: its one slot's games, or its covered slots as weeks, rounds or events. */
 export type ContestProgressUnit = 'GAMES' | 'WEEKS' | 'ROUNDS' | 'EVENTS';
@@ -52,7 +52,7 @@ export function slotCountedByGames(contest: ProgressContest): Pick<ContestCovere
  * than two games to count.
  * `games` are the event games the caller read for `slotCountedByGames`; only that slot's are counted.
  */
-export function describeContestProgress(contest: ProgressContest, games: readonly (Pick<SportEventRoundMatch, 'status'> & { slot: Pick<SportEventRoundSlot, 'seasonSlotId'> })[]): ContestProgress | null {
+export function describeContestProgress(contest: ProgressContest, games: readonly (Pick<SportEventRoundMatchResults, 'status'> & { slot: Pick<SportEventRoundSlot, 'seasonSlotId'> })[]): ContestProgress | null {
   if (contest.status !== ContestStatus.ACTIVE) return null;
   const counted = countedSlots(contest);
   if (counted.length > 1) {

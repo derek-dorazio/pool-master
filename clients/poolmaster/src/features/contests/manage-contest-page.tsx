@@ -341,16 +341,14 @@ export function ManageContestPage() {
         </SectionCard>
       ) : null}
 
-      {isNotOpen && canChangeEvent && managedContest.templateId ? (
+      {isNotOpen && canChangeEvent ? (
         <ChangeContestEventDialog
           contestId={contestId}
           currentEvent={event}
-          currentStartingSlotId={contest.coveredSlots.at(0)?.seasonSlotId ?? null}
           leagueCode={leagueCode}
           leagueId={leagueId}
           onOpenChange={setIsChangeEventOpen}
           open={isChangeEventOpen}
-          templateId={managedContest.templateId}
         />
       ) : null}
 

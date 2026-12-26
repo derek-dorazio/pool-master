@@ -18,7 +18,7 @@ import { LeagueStatus,
   SportEventStatus,
   type Contest,
   type ContestEntrySquare,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   UserStatus,
 } from '@poolmaster/shared/domain';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
@@ -72,7 +72,7 @@ describe('dueReminderHours', () => {
 describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => {
   let world: InMemoryContestWorld;
   let outbox: InMemoryEmailMessages;
-  let matches: SportEventRoundMatch[];
+  let matches: SportEventRoundMatchResults[];
   /** Batched match reads: the cutoff windows of a contest's events come from one. */
   let predictions: ContestEntrySeasonPrediction[];
   let boxes: ContestEntrySquare[];

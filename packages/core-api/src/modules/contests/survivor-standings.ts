@@ -22,7 +22,7 @@ import {
   type Contest,
   type ContestEntry,
   type SportEvent,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   isLocked,
   isSportEventStatusFinished,
   rankTallies,
@@ -71,7 +71,7 @@ export interface SurvivorSeasonWeek {
   started: boolean;
   /** A cancelled week counts for nothing (#743): nobody is out for it. */
   cancelled: boolean;
-  games: SportEventRoundMatch[];
+  games: SportEventRoundMatchResults[];
 }
 
 export interface SurvivorEntryStanding {
@@ -103,7 +103,7 @@ export async function loadSurvivorWeeks(
   deps: Pick<SurvivorStandingsReadDeps, 'sportEvents' | 'matches'>,
   contest: Pick<Contest, 'sportEventIds' | 'contestType' | 'coveredSlots'>,
   now: Date,
-  loaded?: { sportEvent: SportEvent; matches: readonly SportEventRoundMatch[] },
+  loaded?: { sportEvent: SportEvent; matches: readonly SportEventRoundMatchResults[] },
 ): Promise<SurvivorSeasonWeek[]> {
   const otherIds = contest.sportEventIds.filter((id) => id !== loaded?.sportEvent.id);
   const [otherEvents, otherMatches] = otherIds.length === 0
