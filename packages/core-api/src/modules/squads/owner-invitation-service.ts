@@ -623,8 +623,7 @@ export class SquadOwnerInvitationService {
     return membership;
   }
 
-  /** One read of the league's squads for the whole list, not one per invitation (#1182). */
-  /** The invitations, each with its team, reading only the teams they name. */
+  /** The invitations, each with its team, the teams they name in one read (#1182). */
   private async mapInvitationDtos(
     invitations: SquadOwnerInvitation[],
   ): Promise<TeamOwnerInvitationDto[]> {

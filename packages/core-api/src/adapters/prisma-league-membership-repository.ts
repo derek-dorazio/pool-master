@@ -48,15 +48,6 @@ export class PrismaLeagueMembershipRepository implements LeagueMembershipReposit
     for (const read of [ReadMemoKey.leagueMembership, ReadMemoKey.squad, ReadMemoKey.squadMembership]) forgetReads(read);
   }
 
-  async findByLeagues(leagueIds: readonly string[], roles?: readonly LeagueRole[]): Promise<LeagueMembership[]> {
-    if (leagueIds.length === 0) return [];
-    const rows = await this.prisma.leagueMembership.findMany({
-      where: { leagueId: { in: [...new Set(leagueIds)] }, status: MembershipStatus.ACTIVE, ...(roles && { role: { in: [...roles] } }) },
-      orderBy: [{ joinedAt: 'asc' }, { id: 'asc' }],
-    });
-    return rows.map(mapToMembership);
-  }
-
   async countActiveByLeagues(leagueIds: string[]): Promise<Map<string, number>> {
     if (leagueIds.length === 0) {
       return new Map();

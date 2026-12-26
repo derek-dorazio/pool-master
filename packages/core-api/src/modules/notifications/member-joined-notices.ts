@@ -27,7 +27,6 @@ import {
   type EmailService,
   type JoinedMember,
 } from '../email';
-import { activeCommissionersByLeague, type LeagueMemberDeps } from './league-members';
 import { easternDateOf, easternDayBounds } from './overnight-day';
 import { errorMessage } from '../../core/error-message';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
@@ -36,15 +35,15 @@ import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-
 const AT_ONCE_PER_DAY = 3;
 
 /** The at-once emails a join sends, and the next day's job's handler (#2851). The sweep is `MemberJoinedNoticesSweep`. */
-export interface MemberJoinedNoticeDeps extends LeagueMemberDeps {
+export interface MemberJoinedNoticeDeps {
   /**
    * `lockLeague` comes before each job's told read: the at-once job and the next day job each
    * decide what to send from what the other sent, so whichever runs second waits for the first to
    * commit and sees its email (#3526). Joins take the same lock.
    */
-  memberships: Pick<LeagueMembershipRepository, 'findByLeagues' | 'findByLeagueAndUser' | 'countMemberJoinsBefore' | 'findLeagueMembersJoinedBetween' | 'countActiveByLeagues' | 'lockLeague'>;
+  memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser' | 'countMemberJoinsBefore' | 'findLeagueMembersJoinedBetween' | 'countActiveByLeagues' | 'lockLeague'>;
   /** The league's commissioners, whom the email goes to, and the joiners, whom it names. */
-  users: Pick<UserRepository, 'findActiveByLeagues' | 'findByIds'>;
+  users: Pick<UserRepository, 'findActiveCommissioners' | 'findByIds'>;
   leagues: Pick<LeagueRepository, 'findById'>;
   /** Each joiner's squad, by name. */
   squadMemberships: Pick<SquadMembershipRepository, 'findByLeagueUsersWithSquadName'>;
@@ -158,7 +157,7 @@ export class MemberJoinedNotices {
   private async sendNotice({ league, timing, joins, about }: JoinNotice): Promise<void> {
     const joinerIds = joins.map((join) => join.userId);
     const [commissioners, joiners, counts, squads] = await Promise.all([
-      activeCommissionersByLeague(this.deps, [league.id]),
+      this.deps.users.findActiveCommissioners(league.id),
       this.deps.users.findByIds(joinerIds),
       this.deps.memberships.countActiveByLeagues([league.id]),
       this.deps.squadMemberships.findByLeagueUsersWithSquadName(joinerIds.map((userId) => ({ leagueId: league.id, userId }))),
@@ -173,7 +172,7 @@ export class MemberJoinedNotices {
     const membersUrl = buildLeagueMembersAdminUrl(this.deps.appBaseUrl, league.leagueCode);
     // Every commissioner's email in one write (#3003): all are recorded or none is, so a failure
     // never leaves the notice told to some and the rest lost to the told check.
-    await this.deps.email.sendMany('LEAGUE_MEMBER_JOINED', (commissioners.get(league.id) ?? []).map((user) => ({
+    await this.deps.email.sendMany('LEAGUE_MEMBER_JOINED', commissioners.map((user) => ({
       to: emailRecipientOf(user),
       about,
       league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },

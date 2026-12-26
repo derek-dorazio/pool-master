@@ -30,14 +30,14 @@ describe('ContestExpandedNotices', () => {
     world.addMember({ league, user: world.addUser({ firstName: 'Morgan', email: 'morgan@example.com' }) });
   });
 
-  function notices(overrides: { membersReadFails?: boolean } = {}) {
+  function notices(overrides: { commissionersReadFail?: boolean } = {}) {
     const logger = fakeLogger();
     const service = new ContestExpandedNotices({
       leagues: world.leagues,
-      memberships: overrides.membersReadFails
-        ? { ...world.memberships, findByLeagues: async () => { throw new Error('connection reset'); } }
-        : world.memberships,
-      users: world.users,
+      memberships: world.memberships,
+      users: overrides.commissionersReadFail
+        ? { ...world.users, findActiveCommissioners: async () => { throw new Error('connection reset'); } }
+        : world.users,
       email: emailServiceInto(outbox),
       appBaseUrl: 'https://app.example.test',
       logger,
@@ -85,7 +85,7 @@ describe('ContestExpandedNotices', () => {
   });
 
   it('logs rather than throws when the commissioners can\'t be read, since the expansion has already been written', async () => {
-    const { service, logger } = notices({ membersReadFails: true });
+    const { service, logger } = notices({ commissionersReadFail: true });
 
     await expect(service.tellExpanded({ contest: contest(), entriesPerContest: 50, expandedById: sam.id, granted: false })).resolves.toBeUndefined();
 

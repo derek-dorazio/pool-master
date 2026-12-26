@@ -84,14 +84,11 @@ export class PrismaUserRepository implements UserRepository {
     return rows.map(mapToUser);
   }
 
-  async findActiveByLeagues(leagueIds: readonly string[], roles?: readonly LeagueRole[]): Promise<User[]> {
-    if (leagueIds.length === 0) return [];
-    // The leagues' join is the scope, as for one league.
+  async findActiveCommissioners(leagueId: string): Promise<User[]> {
     const rows = await this.prisma.user.findMany({
       where: {
-        memberships: {
-          some: { leagueId: { in: [...new Set(leagueIds)] }, status: LeagueMembershipStatus.ACTIVE, ...(roles && { role: { in: [...roles] } }) },
-        },
+        status: UserStatus.ACTIVE,
+        memberships: { some: { leagueId, status: LeagueMembershipStatus.ACTIVE, role: LeagueRole.COMMISSIONER } },
       },
       orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
     });

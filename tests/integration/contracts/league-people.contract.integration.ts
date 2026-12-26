@@ -245,32 +245,14 @@ describeRepositoryContract<LeaguePeople>(
       });
     });
 
-    describe('UserRepository.findActiveByLeagues', () => {
-      it('[every-role] answers each active member of the leagues once, by name', async () => {
+    describe('UserRepository.findActiveCommissioners', () => {
+      it('answers the league\'s active commissioners with an open account by name, not a member, a removed or closed commissioner, or another league\'s', async () => {
         const w = world();
-        const one = await league(w);
-        const two = await league(w);
-        const other = await league(w);
-        const both = await user(w, { firstName: 'Bo', lastName: 'Both' });
-        const first = await user(w, { firstName: 'Al', lastName: 'Alpha' });
-        const removed = await user(w);
-        const elsewhere = await user(w);
-        await join(w, one, both);
-        await join(w, two, both, { role: LeagueRole.COMMISSIONER });
-        await join(w, two, first);
-        await join(w, one, removed, { status: LeagueMembershipStatus.INACTIVE });
-        await join(w, other, elsewhere);
-        expect(ids(await w.users.findActiveByLeagues([one.id, two.id]))).toEqual([first.id, both.id]);
-      });
-
-      it('[named-roles] answers only the active members holding one of the roles', async () => {
-        const w = world();
-        const one = await league(w);
-        const boss = await user(w);
-        const member = await user(w);
-        await join(w, one, boss, { role: LeagueRole.COMMISSIONER });
-        await join(w, one, member);
-        expect(ids(await w.users.findActiveByLeagues([one.id], [LeagueRole.COMMISSIONER]))).toEqual([boss.id]);
+        const { home, boss } = await toldLeague(w);
+        const first = await user(w, { lastName: 'Able' });
+        await join(w, home, first, { role: LeagueRole.COMMISSIONER });
+        await join(w, home, await user(w), { role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.INACTIVE });
+        expect(ids(await w.users.findActiveCommissioners(home.id))).toEqual([first.id, boss.id]);
       });
     });
 
@@ -495,20 +477,6 @@ describeRepositoryContract<LeaguePeople>(
         await join(w, home, await user(w), { status: LeagueMembershipStatus.INACTIVE });
         await join(w, await league(w), await user(w));
         expect(ids(await w.memberships.findByLeague(home.id))).toEqual([first.id, later.id]);
-      });
-    });
-
-    describe('LeagueMembershipRepository.findByLeagues', () => {
-      it('answers the leagues\' active memberships by join date, narrowed to the roles named', async () => {
-        const w = world();
-        const one = await league(w);
-        const two = await league(w);
-        const boss = await join(w, two, await user(w), { joinedAt: day(1), role: LeagueRole.COMMISSIONER });
-        const member = await join(w, one, await user(w), { joinedAt: day(2) });
-        await join(w, one, await user(w), { status: LeagueMembershipStatus.INACTIVE });
-        await join(w, await league(w), await user(w));
-        expect(ids(await w.memberships.findByLeagues([one.id, two.id]))).toEqual([boss.id, member.id]);
-        expect(ids(await w.memberships.findByLeagues([one.id, two.id], [LeagueRole.COMMISSIONER]))).toEqual([boss.id]);
       });
     });
 
@@ -1170,7 +1138,7 @@ describe('League people list reads, however many rows they answer', () => {
     return { w, home, mine, named, members };
   };
 
-  it('LeagueMembershipRepository.findCommissioners, findMembersJoinedBetween and findLeagueMembersJoinedBetween, SquadOwnerInvitationRepository.findBySquad, UserRepository.findActiveCommissionersAnd and findActiveMembersAmong, and SquadRepository.findByIds, send the same statements for 2 rows as for 20', async () => {
+  it('LeagueMembershipRepository.findCommissioners, findMembersJoinedBetween and findLeagueMembersJoinedBetween, SquadOwnerInvitationRepository.findBySquad, UserRepository.findActiveCommissioners, findActiveCommissionersAnd and findActiveMembersAmong, and SquadRepository.findByIds, send the same statements for 2 rows as for 20', async () => {
     const window = { from: day(200), to: day(201) };
     await expectSameStatementCount({
       seed: joinedLeague,
@@ -1179,6 +1147,7 @@ describe('League people list reads, however many rows they answer', () => {
         ...(await w.memberships.findMembersJoinedBetween(window)).filter(({ leagueId }) => leagueId === home.id),
         ...await w.memberships.findLeagueMembersJoinedBetween(home.id, window),
         ...await w.ownerInvitations.findBySquad(mine.id),
+        ...await w.users.findActiveCommissioners(home.id),
         ...await w.users.findActiveCommissionersAnd(home.id, members),
         ...await w.users.findActiveMembersAmong(home.id, members),
         ...await w.squads.findByIds(named),

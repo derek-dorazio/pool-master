@@ -854,10 +854,6 @@ export class InMemoryContestWorld {
       findCommissioners: unexercised('LeagueMembershipRepository.findCommissioners'),
       // One request at a time here: there is no other writer to wait for.
       lockLeague: async () => undefined,
-      findByLeagues: async (leagueIds, roles) =>
-        [...this.memberships.values()].filter((row) => leagueIds.includes(row.leagueId) && row.status === LeagueMembershipStatus.ACTIVE
-          && (roles === undefined || roles.includes(row.role)))
-          .sort((left, right) => left.joinedAt.getTime() - right.joinedAt.getTime() || compareIds(left.id, right.id)),
       findByUser: unexercised('LeagueMembershipRepository.findByUser'),
       countActiveByLeagues: async () => new Map(),
       findMembersJoinedBetween: unexercised('LeagueMembershipRepository.findMembersJoinedBetween'),
@@ -946,8 +942,14 @@ export class InMemoryContestWorld {
     });
   }
 
-  private usersByName(isAsked: (user: User) => boolean): User[] {
-    return [...this.users.values()].filter(isAsked)
+  /** The people holding an ACTIVE membership in the league that `isAsked` wants, by name. */
+  private membersByName(leagueId: string, isAsked: (member: { user: User; role: LeagueRole }) => boolean): User[] {
+    return [...this.memberships.values()]
+      .filter((membership) => membership.leagueId === leagueId && membership.status === LeagueMembershipStatus.ACTIVE)
+      .flatMap(({ userId, role }) => {
+        const user = this.users.get(userId);
+        return user !== undefined && isAsked({ user, role }) ? [user] : [];
+      })
       .sort((left, right) => left.lastName.localeCompare(right.lastName) || left.firstName.localeCompare(right.firstName));
   }
 
@@ -956,27 +958,11 @@ export class InMemoryContestWorld {
       findById: async (id) => this.users.get(id) ?? null,
       findByIds: async (ids) => [...this.users.values()].filter((user) => ids.includes(user.id)),
       // ACTIVE memberships only, as the port says.
-      findActiveByLeague: unexercised('UserRepository.findActiveByLeague'),
-      findActiveByLeagues: async (leagueIds, roles) => {
-        const memberIds = new Set([...this.memberships.values()]
-          .filter((membership) => leagueIds.includes(membership.leagueId) && membership.status === LeagueMembershipStatus.ACTIVE
-            && (roles === undefined || roles.includes(membership.role)))
-          .map((membership) => membership.userId));
-        return this.usersByName((user) => memberIds.has(user.id));
-      },
-      findActiveCommissionersAnd: async (leagueId, userIds) => {
-        const told = new Set([...this.memberships.values()]
-          .filter((membership) => membership.leagueId === leagueId && membership.status === LeagueMembershipStatus.ACTIVE
-            && (membership.role === LeagueRole.COMMISSIONER || userIds.includes(membership.userId)))
-          .map((membership) => membership.userId));
-        return this.usersByName((user) => told.has(user.id) && isActiveAccount(user));
-      },
-      findActiveMembersAmong: async (leagueId, userIds) => {
-        const members = new Set([...this.memberships.values()]
-          .filter((membership) => membership.leagueId === leagueId && membership.status === LeagueMembershipStatus.ACTIVE)
-          .map((membership) => membership.userId));
-        return this.usersByName((user) => userIds.includes(user.id) && members.has(user.id) && isActiveAccount(user));
-      },
+      findActiveByLeague: async (leagueId) => this.membersByName(leagueId, () => true),
+      findActiveCommissioners: async (leagueId) => this.membersByName(leagueId, ({ user, role }) => role === LeagueRole.COMMISSIONER && isActiveAccount(user)),
+      findActiveCommissionersAnd: async (leagueId, userIds) =>
+        this.membersByName(leagueId, ({ user, role }) => (role === LeagueRole.COMMISSIONER || userIds.includes(user.id)) && isActiveAccount(user)),
+      findActiveMembersAmong: async (leagueId, userIds) => this.membersByName(leagueId, ({ user }) => userIds.includes(user.id) && isActiveAccount(user)),
     });
   }
 

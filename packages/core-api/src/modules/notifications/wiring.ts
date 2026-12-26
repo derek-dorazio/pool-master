@@ -81,7 +81,7 @@ export interface NotificationPorts {
   readonly users: UserRepository;
 }
 
-export function createEntryReminders(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contests' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'squares' | 'users'>, options: {
+export function createEntryReminders(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contests' | 'leagues' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'squares' | 'users'>, options: {
   email: EmailService;
   readConfig: () => EmailConfig;
   appBaseUrl: string;
@@ -100,14 +100,13 @@ export function createEntryReminders(ports: Pick<NotificationPorts, 'contestConf
     sportLeagues: ports.sportLeagues,
     squares: ports.squares,
     leagues: ports.leagues,
-    memberships: ports.leagueMemberships,
     squadMemberships: ports.squadMemberships,
     users: ports.users,
     ...options,
   });
 }
 
-export function createContestNotices(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntries' | 'contests' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'users'>, options: {
+export function createContestNotices(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntries' | 'contests' | 'leagues' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'users'>, options: {
   email: EmailService;
   /** Builds each contest's email job an event change writes (#1458); only the app's own notices tell event changes. */
   jobs?: JobRequests;
@@ -124,7 +123,6 @@ export function createContestNotices(ports: Pick<NotificationPorts, 'contestConf
     matches: ports.sportEventRoundMatches,
     entries: ports.contestEntries,
     leagues: ports.leagues,
-    memberships: ports.leagueMemberships,
     squadMemberships: ports.squadMemberships,
     users: ports.users,
     ...options,
@@ -153,7 +151,7 @@ export function createContestEmailJobs(ports: Pick<NotificationPorts, 'contestCo
   });
 }
 
-export function createCommissionerNotices(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntryStandings' | 'contests' | 'leagueFavoriteSportLeagues' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues' | 'users'>, options: {
+export function createCommissionerNotices(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntryStandings' | 'contests' | 'leagueFavoriteSportLeagues' | 'leagues' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues' | 'users'>, options: {
   email: EmailService;
   /** Where a league's job queues one job per notice due (#3069). */
   jobs: JobRequests;
@@ -173,7 +171,6 @@ export function createCommissionerNotices(ports: Pick<NotificationPorts, 'contes
     leagues: ports.leagues,
     favorites: ports.leagueFavoriteSportLeagues,
     sportLeagues: ports.sportLeagues,
-    memberships: ports.leagueMemberships,
     users: ports.users,
     standings: ports.contestEntryStandings,
     ...options,
@@ -236,7 +233,7 @@ export function createEntryReceipts(ports: Pick<NotificationPorts, 'leagues' | '
 }
 
 /** Live standings (#877), told by jobs a results write queues (#2849), not by a sweep. */
-export function createLiveStandings(ports: Pick<NotificationPorts, 'sportEventParticipants' | 'contestEntrySlotStandings' | 'contests' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'standingsEmailPositions' | 'users'>, options: {
+export function createLiveStandings(ports: Pick<NotificationPorts, 'sportEventParticipants' | 'contestEntrySlotStandings' | 'contests' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'standingsEmailPositions' | 'users'>, options: {
   email: EmailService;
   jobs: JobRequests;
   readConfig: () => EmailConfig;
@@ -278,7 +275,7 @@ export function createMemberJoinedNotices(ports: Pick<NotificationPorts, 'league
   });
 }
 
-export function createPlanPreviewNotices(ports: Pick<NotificationPorts, 'leagueMemberships' | 'leagues' | 'users'>, options: {
+export function createPlanPreviewNotices(ports: Pick<NotificationPorts, 'leagues' | 'users'>, options: {
   email: EmailService;
   readConfig: () => EmailConfig;
   appBaseUrl: string;
@@ -287,7 +284,6 @@ export function createPlanPreviewNotices(ports: Pick<NotificationPorts, 'leagueM
 }): PlanPreviewNotices {
   return new PlanPreviewNotices({
     leagues: ports.leagues,
-    memberships: ports.leagueMemberships,
     users: ports.users,
     ...options,
   });

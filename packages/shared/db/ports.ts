@@ -104,13 +104,13 @@ export interface UserRepository {
    */
   findActiveByLeague(leagueId: string): Promise<User[]>;
   /**
-   * `findActiveByLeague` for several leagues in one read (#1255): each user once, in the same
-   * order. Given `roles`, only the members holding one of them in one of the leagues (#1336).
-   * Cases:
-   * - every-role: the leagues' active members, whatever their role
-   * - named-roles: only the active members holding one of the named roles
+   * The league's active commissioners whose own account is active, by name (#1336, #4003): whom a
+   * commissioner-only email goes to.
+   * Don't use for: a check on who may still commission the league
+   * (`LeagueMembershipRepository.findCommissioners`), or an email the contest's entrants get too
+   * (`findActiveCommissionersAnd`).
    */
-  findActiveByLeagues(leagueIds: readonly string[], roles?: readonly LeagueRole[]): Promise<User[]>;
+  findActiveCommissioners(leagueId: string): Promise<User[]>;
   /**
    * Whom an email for a contest's commissioners and entrants goes to (#2413, #4003): the league's
    * active commissioners, and those of `userIds` (the owners of the contest's entries) who are its
@@ -445,7 +445,7 @@ export interface LeagueMembershipRepository {
    * before a write takes one away. Always read from the database, never the task's cache or the
    * request's memory: it is read under the league row lock (`lockLeague`), so it must see what the
    * writer before it committed.
-   * Don't use for: whom an email goes to (`findByLeagues` with the role, for several leagues at once).
+   * Don't use for: whom an email goes to (`UserRepository.findActiveCommissioners`).
    */
   findCommissioners(leagueId: string): Promise<LeagueMembership[]>;
   /**
@@ -456,14 +456,6 @@ export interface LeagueMembershipRepository {
    * before it. Throws with no unit of work open, where the lock would be released at once.
    */
   lockLeague(leagueId: string): Promise<void>;
-  /**
-   * Several leagues' ACTIVE memberships in one read, earliest joiner first (#1255). Given
-   * `roles`, only the memberships with one of them (#1336).
-   * Cases:
-   * - every-role: the leagues' active memberships, whatever their role
-   * - named-roles: only the active memberships with one of the named roles
-   */
-  findByLeagues(leagueIds: readonly string[], roles?: readonly LeagueRole[]): Promise<LeagueMembership[]>;
   findByUser(userId: string): Promise<LeagueMembership[]>;
 
   /**

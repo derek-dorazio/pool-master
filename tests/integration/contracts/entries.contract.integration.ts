@@ -52,10 +52,10 @@ interface EntriesWorld {
   picks: Pick<ContestEntryPickRepository, 'findByEntriesWithParticipant'>;
   standings: ContestEntryStandingRepository;
   slotStandings: ContestEntrySlotStandingRepository;
-  memberships: Pick<LeagueMembershipRepository, 'findByLeagues' | 'findByLeagueAndUser'>;
+  memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads' | 'findByLeagueAndUser'>;
   leagues: Pick<LeagueRepository, 'findPage'>;
-  users: Pick<UserRepository, 'findByIds' | 'findActiveByLeagues' | 'findActiveCommissionersAnd' | 'findActiveMembersAmong'>;
+  users: Pick<UserRepository, 'findByIds' | 'findActiveByLeague' | 'findActiveCommissioners' | 'findActiveCommissionersAnd' | 'findActiveMembersAmong'>;
   league(options?: { isActive?: boolean }): Promise<string>;
   user(name?: { firstName: string; lastName: string }): Promise<string>;
   member(leagueId: string, userId: string, options?: { status?: LeagueMembershipStatus; role?: LeagueRole; joinedAt?: Date }): Promise<string>;
@@ -545,20 +545,6 @@ describeRepositoryContract<EntriesWorld>(
       });
     });
 
-    describe('LeagueMembershipRepository.findByLeagues', () => {
-      it('answers the leagues\' active memberships by join date, narrowed to the roles named', async () => {
-        const w = world();
-        const one = await w.league();
-        const two = await w.league();
-        const boss = await w.member(two, await w.user(), { joinedAt: day(1), role: LeagueRole.COMMISSIONER });
-        const member = await w.member(one, await w.user(), { joinedAt: day(2) });
-        await w.member(one, await w.user(), { status: LeagueMembershipStatus.INACTIVE });
-        await w.member(await w.league(), await w.user());
-        expect(ids(await w.memberships.findByLeagues([one, two]))).toEqual([boss, member]);
-        expect(ids(await w.memberships.findByLeagues([one, two], [LeagueRole.COMMISSIONER]))).toEqual([boss]);
-      });
-    });
-
     describe('LeagueMembershipRepository.findByLeagueAndUser', () => {
       it('answers the user\'s membership of that league whatever its status, and null in another league', async () => {
         const w = world();
@@ -618,35 +604,20 @@ describeRepositoryContract<EntriesWorld>(
       });
     });
 
-    describe('UserRepository.findActiveByLeagues', () => {
-      it('answers each active member of the leagues once, by last then first name, narrowed to the roles named', async () => {
-        const w = world();
-        const one = await w.league();
-        const two = await w.league();
-        const zed = await w.user({ firstName: 'Ann', lastName: 'Zed' });
-        const amy = await w.user({ firstName: 'Amy', lastName: 'Able' });
-        const removed = await w.user();
-        await w.member(one, zed, { role: LeagueRole.COMMISSIONER });
-        await w.member(two, zed);
-        await w.member(two, amy);
-        await w.member(one, removed, { status: LeagueMembershipStatus.INACTIVE });
-        expect(ids(await w.users.findActiveByLeagues([one, two]))).toEqual([amy, zed]);
-        expect(ids(await w.users.findActiveByLeagues([one, two], [LeagueRole.COMMISSIONER]))).toEqual([zed]);
-      });
-    });
-
-    describe('UserRepository.findActiveCommissionersAnd and UserRepository.findActiveMembersAmong', () => {
-      it('answer the commissioners with the named members, and the named members alone, by name, leaving out a member not named, a removed one and a person of another league', async () => {
+    describe('UserRepository.findActiveByLeague, UserRepository.findActiveCommissioners, UserRepository.findActiveCommissionersAnd and UserRepository.findActiveMembersAmong', () => {
+      it('answer every member, the commissioners, the commissioners with the named members, and the named members alone, by name, leaving out a member not named, a removed one and a person of another league', async () => {
         const w = world();
         const home = await w.league();
         const boss = await w.user({ firstName: 'Bo', lastName: 'Boss' });
         const named = await w.user({ firstName: 'Al', lastName: 'Able' });
-        const [unnamed, removed, elsewhere] = [await w.user(), await w.user(), await w.user()];
+        const [unnamed, removed, elsewhere] = [await w.user({ firstName: 'Cy', lastName: 'Cole' }), await w.user(), await w.user()];
         await w.member(home, boss, { role: LeagueRole.COMMISSIONER });
         await w.member(home, named);
         await w.member(home, unnamed);
         await w.member(home, removed, { status: LeagueMembershipStatus.INACTIVE });
         await w.member(await w.league(), elsewhere, { role: LeagueRole.COMMISSIONER });
+        expect(ids(await w.users.findActiveByLeague(home))).toEqual([named, boss, unnamed]);
+        expect(ids(await w.users.findActiveCommissioners(home))).toEqual([boss]);
         expect(ids(await w.users.findActiveCommissionersAnd(home, [named, removed, elsewhere]))).toEqual([named, boss]);
         expect(ids(await w.users.findActiveMembersAmong(home, [named, removed, elsewhere]))).toEqual([named]);
       });

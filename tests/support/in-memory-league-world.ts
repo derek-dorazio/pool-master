@@ -193,11 +193,9 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       const userIds = new Set(memberships.where((row) => row.leagueId === leagueId && isActiveMembership(row)).map((row) => row.userId));
       return users.where((row) => userIds.has(row.id)).sort(byName);
     },
-    findActiveByLeagues: async (leagueIds, roles) => {
-      const userIds = new Set(memberships
-        .where((row) => leagueIds.includes(row.leagueId) && isActiveMembership(row) && (roles === undefined || roles.includes(row.role)))
-        .map((row) => row.userId));
-      return users.where((row) => userIds.has(row.id)).sort(byName);
+    findActiveCommissioners: async (leagueId) => {
+      const bosses = new Set(memberships.where((row) => row.leagueId === leagueId && isActiveMembership(row) && row.role === LeagueRole.COMMISSIONER).map((row) => row.userId));
+      return users.where((row) => bosses.has(row.id) && isActiveAccount(row)).sort(byName);
     },
     findActiveCommissionersAnd: async (leagueId, userIds) => {
       const told = new Set(memberships
@@ -325,9 +323,6 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
         .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime()),
     findCommissioners: async (leagueId) =>
       memberships.where((row) => row.leagueId === leagueId && row.role === LeagueRole.COMMISSIONER && isActiveMembership(row))
-        .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime()),
-    findByLeagues: async (leagueIds, roles) =>
-      memberships.where((row) => leagueIds.includes(row.leagueId) && isActiveMembership(row) && (roles === undefined || roles.includes(row.role)))
         .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime()),
     findByUser: async (userId) =>
       memberships.where((row) => row.userId === userId && isActiveMembership(row))

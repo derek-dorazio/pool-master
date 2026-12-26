@@ -56,8 +56,7 @@ describe('PlanPreviewNotices', () => {
     const service = new PlanPreviewNotices({
       leagues,
       planEntitlements,
-      memberships: world.memberships,
-      users: overrides.commissionerReadFails ? { ...world.users, findActiveByLeagues: async () => { throw new Error('connection reset'); } } : world.users,
+      users: overrides.commissionerReadFails ? { ...world.users, findActiveCommissioners: async () => { throw new Error('connection reset'); } } : world.users,
       email,
       readConfig,
       appBaseUrl: 'https://app.example.test',
@@ -136,7 +135,7 @@ describe('PlanPreviewNotices', () => {
     }
     const told = jest.spyOn(outbox, 'findLeaguesTold');
     const toldOwn = jest.spyOn(outbox, 'findTold');
-    const users = jest.spyOn(world.users, 'findActiveByLeagues');
+    const users = jest.spyOn(world.users, 'findActiveCommissioners');
     const { sweep, jobRows } = notices();
 
     await sweep(overnight('04-17'));
@@ -147,14 +146,14 @@ describe('PlanPreviewNotices', () => {
     // The sweep's one told check for every league; each league's job asks after its own league only.
     expect(told).toHaveBeenCalledTimes(1);
     expect(toldOwn).toHaveBeenCalledTimes(leagues.length);
-    // Each job's read answers again with the same leagues, to see whom it read.
-    const readUsers = (await Promise.all(users.mock.calls.map((args) => world.users.findActiveByLeagues(...args)))).flat();
+    // Each job's read answers again for the same league, to see whom it read.
+    const readUsers = (await Promise.all(users.mock.calls.map((args) => world.users.findActiveCommissioners(...args)))).flat();
     expect(new Set(readUsers.map((user) => user.id))).toEqual(new Set(commissioners.map((user) => user.id)));
   });
 
   it('reads no commissioners on a sweep where every ending league has already been reminded (#1336)', async () => {
     await notices().sweep(overnight('04-17'));
-    const memberReads = jest.spyOn(world.memberships, 'findByLeagues');
+    const memberReads = jest.spyOn(world.users, 'findActiveCommissioners');
 
     await notices().sweep(new Date(overnight('04-17').getTime() + HOUR));
 
