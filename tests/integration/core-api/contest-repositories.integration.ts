@@ -374,20 +374,33 @@ describe('ContestRepository', () => {
     expect(drafts.filter((contest) => contest.leagueId === league.id).map((contest) => contest.id)).toEqual([soon.id]);
   });
 
-  it('finds one league\'s drafts locking by the time asked, as the every-league read does, and never another league\'s (#2850)', async () => {
+  it('finds one league\'s drafts locking by the time asked, oldest first, as the every-league read does, never its other contests and never another league\'s (#2850)', async () => {
     const { league, event } = await createLeagueAndEvent();
     const other = await createLeagueAndEvent();
     const mine = await createContest(league.id, event.id, 'Mine', ContestStatus.DRAFT);
     const theirs = await createContest(other.league.id, event.id, 'Theirs', ContestStatus.DRAFT);
-    await getPrisma().contest.updateMany({ where: { id: { in: [mine.id, theirs.id] } }, data: { createdAt: new Date('2026-06-01T00:00:00.000Z') } });
-
-    const drafts = await repos().contests.findLeagueDraftsLockingBy(league.id, {
+    await getPrisma().contest.updateMany({ where: { id: { in: [mine.id, theirs.id] } }, data: { createdAt: new Date('2026-06-01T01:00:00.000Z') } });
+    // Created earlier though stored later, so it is read first.
+    const mineEarlier = await createContest(league.id, event.id, 'Mine, created earlier', ContestStatus.DRAFT);
+    await getPrisma().contest.update({ where: { id: mineEarlier.id }, data: { createdAt: new Date('2026-06-01T00:00:00.000Z') } });
+    // And the higher id, so only its creation time puts it first.
+    const [lowerId, higherId] = [randomUUID(), randomUUID()].sort((left, right) => left.localeCompare(right));
+    await getPrisma().$executeRaw`UPDATE contests SET id = ${lowerId}::uuid WHERE id = ${mine.id}::uuid`;
+    await getPrisma().$executeRaw`UPDATE contests SET id = ${higherId}::uuid WHERE id = ${mineEarlier.id}::uuid`;
+    // The league's own contests that are not drafts locking by the time: one open, one too young.
+    const open = await createContest(league.id, event.id, 'Open', ContestStatus.OPEN);
+    await getPrisma().contest.update({ where: { id: open.id }, data: { createdAt: new Date('2026-06-01T00:00:00.000Z') } });
+    await createContest(league.id, event.id, 'Young', ContestStatus.DRAFT);
+    const query = {
       locksAfter: new Date('2026-06-03T00:00:00.000Z'),
       locksBy: new Date('2026-06-05T00:00:00.000Z'),
       createdBy: new Date('2026-06-02T00:00:00.000Z'),
-    });
+    };
 
-    expect(drafts.map((contest) => contest.id)).toEqual([mine.id]);
+    const drafts = await repos().contests.findLeagueDraftsLockingBy(league.id, query);
+
+    expect(drafts.map((contest) => contest.id)).toEqual([higherId, lowerId]);
+    expect((await repos().contests.findDraftsLockingBy(query)).map((contest) => contest.id).filter((id) => [lowerId, higherId].includes(id))).toEqual([higherId, lowerId]);
   });
 
   it('finds one league\'s contests on any of the events, each once, oldest first, and never another league\'s (#2850)', async () => {
@@ -626,26 +639,41 @@ describe('ContestRepository', () => {
   });
 
   it("lists a league's completed contests of a championship year however late they went final, latest finish first, and the championship years it has them in (#1161, #2021)", async () => {
-    const { league, event } = await createLeagueAndEvent();
+    const { league, event, suffix } = await createLeagueAndEvent();
     const other = await createLeagueAndEvent();
     const finishAt = async (name: string, endsAt: Date, status: ContestStatus = ContestStatus.COMPLETED) => {
       const contest = await createContest(league.id, event.id, name, status);
       await getPrisma().contest.update({ where: { id: contest.id }, data: { endsAt } });
       return contest;
     };
-    const spring = await finishAt('Spring', new Date('2025-04-14T00:00:00.000Z'));
+    // In a Season of the year before, and stored first.
+    const yearBefore = await createLaterEvent(suffix, new Date('2025-07-16T12:00:00.000Z'));
+    const earlierYear = await createContest(league.id, yearBefore.event.id, 'A year before', ContestStatus.COMPLETED);
+    await getPrisma().contest.update({ where: { id: earlierYear.id }, data: { endsAt: new Date('2025-07-20T00:00:00.000Z') } });
+    const spring = await finishAt('Spring', new Date('2026-04-14T00:00:00.000Z'));
     const year = (await getPrisma().contest.findUniqueOrThrow({ where: { id: spring.id }, select: { championshipYear: true } })).championshipYear;
     // Went final well into the next calendar year, as a Super Bowl pool does: still its Season's year.
     const nextFebruary = await finishAt('Next February', new Date(`${String(year + 1)}-02-09T04:00:00.000Z`));
-    await finishAt('Live, ends later', new Date('2025-06-01T00:00:00.000Z'), ContestStatus.ACTIVE);
-    const elsewhere = await createContest(other.league.id, other.event.id, 'Elsewhere', ContestStatus.COMPLETED);
-    await getPrisma().contest.update({ where: { id: elsewhere.id }, data: { endsAt: new Date('2024-05-01T00:00:00.000Z') } });
+    const summer = await finishAt('Summer', new Date('2026-07-20T00:00:00.000Z'));
+    await finishAt('Live, ends later', new Date('2026-06-01T00:00:00.000Z'), ContestStatus.ACTIVE);
+    // Two that went final at the same moment: the lower id first, though stored second.
+    const [tiedLowerId, tiedHigherId] = [randomUUID(), randomUUID()].sort((left, right) => left.localeCompare(right));
+    for (const [id, name] of [[tiedHigherId, 'Tied, higher id'], [tiedLowerId, 'Tied, lower id']] as const) {
+      const contest = await finishAt(name, new Date('2026-05-01T00:00:00.000Z'));
+      await getPrisma().$executeRaw`UPDATE contests SET id = ${id}::uuid WHERE id = ${contest.id}::uuid`;
+    }
+    // A live contest and another league's finished one, each in a year of their own, so neither year is the league's.
+    const laterYear = await createLaterEvent(suffix, new Date('2028-07-16T12:00:00.000Z'));
+    await createContest(league.id, laterYear.event.id, 'Live, a later year', ContestStatus.ACTIVE);
+    const elsewhereYear = await createLaterEvent(other.suffix, new Date('2027-07-16T12:00:00.000Z'));
+    const elsewhere = await createContest(other.league.id, elsewhereYear.event.id, 'Elsewhere', ContestStatus.COMPLETED);
+    await getPrisma().contest.update({ where: { id: elsewhere.id }, data: { endsAt: new Date('2027-08-01T00:00:00.000Z') } });
 
     const finished = await repos().contests.findFinishedByLeague(league.id, year);
 
-    expect(finished.map((contest) => contest.id)).toEqual([nextFebruary.id, spring.id]);
+    expect(finished.map((contest) => contest.id)).toEqual([nextFebruary.id, summer.id, tiedLowerId, tiedHigherId, spring.id]);
     await expect(repos().contests.findFinishedByLeague(league.id, year + 1)).resolves.toEqual([]);
-    await expect(repos().contests.findFinishedYearsByLeague(league.id)).resolves.toEqual([year]);
+    await expect(repos().contests.findFinishedYearsByLeague(league.id)).resolves.toEqual([year, year - 1]);
   });
 
   it('transitions a contest only from the given statuses: the second run changes nothing and says so', async () => {
@@ -1490,20 +1518,84 @@ describe('ContestRepository.findLeaderboardInputVersions — the teams in its ke
     expect(versions.latestTeamUpdatedAt).toEqual(enteredAt);
   });
 
+  // Every row of a kind is stored lowest id first, holding the earlier time, so whatever order a
+  // read without its sort met them in, the first one met is the earlier: only the sort finds the later.
+  const sortedIds = (count: number) => Array.from({ length: count }, () => randomUUID()).sort((left, right) => left.localeCompare(right));
+
   it('keys a contest on its latest changed entry and team, not on the first one stored', async () => {
     const prisma = getPrisma();
-    const { league, squads: [first, second], event } = await createLeagueAndEvent();
+    const { league, owner, event } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, 'Latest key');
     const earlier = new Date('2026-06-07T20:00:00.000Z');
     const later = new Date('2026-06-07T21:00:00.000Z');
-    await prisma.contestEntry.create({ data: { contestId: contest.id, squadId: first.id, entryNumber: 1, name: 'First', updatedAt: earlier } });
-    await prisma.contestEntry.create({ data: { contestId: contest.id, squadId: second.id, entryNumber: 1, name: 'Second', updatedAt: later } });
-    await prisma.squad.update({ where: { id: first.id }, data: { updatedAt: earlier } });
-    await prisma.squad.update({ where: { id: second.id }, data: { updatedAt: later } });
+    const [firstSquadId, secondSquadId] = sortedIds(2);
+    const [firstEntryId, secondEntryId] = sortedIds(2);
+    for (const [squadId, entryId, updatedAt] of [[firstSquadId, firstEntryId, earlier], [secondSquadId, secondEntryId, later]] as const) {
+      await prisma.squad.create({ data: { id: squadId, leagueId: league.id, createdBy: owner.user.id, name: `Keyed ${squadId.slice(0, 8)}` } });
+      await prisma.contestEntry.create({ data: { id: entryId, contestId: contest.id, squadId, entryNumber: 1, name: 'Keyed', updatedAt } });
+      await prisma.squad.update({ where: { id: squadId }, data: { updatedAt } });
+    }
 
     const [versions] = await repos().contests.findLeaderboardInputVersions([contest.id]);
 
     expect([versions.latestEntryUpdatedAt, versions.latestTeamUpdatedAt]).toEqual([later, later]);
+  });
+
+  it('keys a contest on its latest changed standing, entry slot and slot standing, not on the first one stored', async () => {
+    const prisma = getPrisma();
+    const { league, squads: [first, second], event } = await createLeagueAndEvent();
+    const totals = await createContest(league.id, event.id, 'Totals key');
+    const slots = await createContest(league.id, event.id, 'Slots key');
+    const earlier = new Date('2026-06-07T20:00:00.000Z');
+    const later = new Date('2026-06-07T21:00:00.000Z');
+    const settled = { position: 1, displayPosition: '1', scoredPickCount: 1, totalScore: 1, asOf: earlier, settledAt: earlier };
+    const [totalsEntryIds, standingIds, slotsEntryIds, entrySlotIds, slotStandingIds] = [sortedIds(2), sortedIds(2), sortedIds(2), sortedIds(2), sortedIds(2)];
+    const slotId = await standingSlotOfEventRow(prisma, slots.id, event.id);
+    for (const [index, [squad, updatedAt]] of ([[first, earlier], [second, later]] as const).entries()) {
+      const totalsEntry = await prisma.contestEntry.create({ data: { id: totalsEntryIds[index], contestId: totals.id, squadId: squad.id, entryNumber: 1, name: 'Totals', updatedAt: earlier } });
+      await prisma.contestEntryStanding.create({ data: { ...settled, id: standingIds[index], contestId: totals.id, contestEntryId: totalsEntry.id, updatedAt } });
+      const slotsEntry = await prisma.contestEntry.create({ data: { id: slotsEntryIds[index], contestId: slots.id, squadId: squad.id, entryNumber: 1, name: 'Slots', updatedAt: earlier } });
+      await prisma.contestEntrySlot.create({ data: { id: entrySlotIds[index], contestId: slots.id, contestEntryId: slotsEntry.id, contestSeasonSlotId: slotId, updatedAt } });
+      await prisma.contestEntrySlotStanding.create({ data: { ...settled, id: slotStandingIds[index], contestId: slots.id, contestEntryId: slotsEntry.id, contestSeasonSlotId: slotId, updatedAt } });
+    }
+
+    const versions = await repos().contests.findLeaderboardInputVersions([totals.id, slots.id]);
+    const of = (contestId: string) => expectDefined(versions.find((each) => each.contestId === contestId));
+
+    expect(of(totals.id).latestStandingUpdatedAt).toEqual(later);
+    expect([of(slots.id).latestEntrySlotUpdatedAt, of(slots.id).latestStandingUpdatedAt]).toEqual([later, later]);
+  });
+});
+
+describe('ContestRepository — the order contests are read in', () => {
+  it('reads an event\'s contests oldest first, and those created at the same moment by id, whatever order they were stored in, and a league\'s contests the same', async () => {
+    const prisma = getPrisma();
+    const { league, event } = await createLeagueAndEvent();
+    const stored = [
+      await createContest(league.id, event.id, 'Stored first', ContestStatus.OPEN),
+      await createContest(league.id, event.id, 'Stored second', ContestStatus.OPEN),
+      await createContest(league.id, event.id, 'Stored third', ContestStatus.OPEN),
+    ];
+    // Created last stored first, so only the read's order sorts them.
+    for (const [index, contest] of stored.entries()) {
+      await prisma.contest.update({ where: { id: contest.id }, data: { createdAt: new Date(Date.UTC(2026, 5, 7, 20, 10 - index)) } });
+    }
+    // Two created at the same moment, after the rest: the lower id first, though stored second.
+    const [lowerId, higherId] = [randomUUID(), randomUUID()].sort((left, right) => left.localeCompare(right));
+    const sameMoment = new Date(Date.UTC(2026, 5, 7, 20, 30));
+    for (const [id, name] of [[higherId, 'Same moment, higher id'], [lowerId, 'Same moment, lower id']] as const) {
+      const contest = await createContest(league.id, event.id, name, ContestStatus.OPEN);
+      await prisma.$executeRaw`UPDATE contests SET id = ${id}::uuid, created_at = ${sameMoment} WHERE id = ${contest.id}::uuid`;
+    }
+    const oldestFirst = [...[...stored].reverse().map((contest) => contest.id), lowerId, higherId];
+
+    expect((await repos().contests.findBySportEvent(event.id, [ContestStatus.OPEN])).map((contest) => contest.id)).toEqual(oldestFirst);
+    expect((await repos().contests.findOpenByLeague(league.id)).map((contest) => contest.id)).toEqual(oldestFirst);
+    expect((await repos().contests.findByLeagues([league.id], [ContestStatus.OPEN])).map((contest) => contest.id)).toEqual(oldestFirst);
+    expect((await repos().contests.findBySportEvents([event.id])).map((contest) => contest.id)).toEqual(oldestFirst);
+    expect((await repos().contests.findLeagueContestsOnSportEvents(league.id, [event.id])).map((contest) => contest.id)).toEqual(oldestFirst);
+    const [seasonSlotId] = (await coverageOfEvents(prisma, [event.id])).seasonSlotIds;
+    await expect(repos().contests.findIdsCoveringSeasonSlot(expectDefined(seasonSlotId), [ContestStatus.OPEN])).resolves.toEqual(oldestFirst);
   });
 });
 

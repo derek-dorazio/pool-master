@@ -897,7 +897,7 @@ describe('contest_entry_round_match_predictions constraints', () => {
 });
 
 describe('PrismaContestRepository.replaceCoveredSlots with game picks', () => {
-  it('removes an event from a pick\'em contest with the entry\'s picks on its games, keeping the other week\'s picks', async () => {
+  it('[leaves-others] removes an event from a pick\'em contest with the entry\'s picks on its games, keeping the other week\'s picks and another contest\'s picks on the removed games', async () => {
     const week1 = await createWeek('Week 1', AT);
     const week2 = await createWeek('Week 2', LATER);
     const { contest, entry } = await createPickEmEntry([week1.event.id, week2.event.id]);
@@ -914,12 +914,25 @@ describe('PrismaContestRepository.replaceCoveredSlots with game picks', () => {
       });
     }
 
+    // Another league's contest on the same weeks, its entry picking the removed week's first game.
+    const neighbour = await createPickEmEntry([week1.event.id, week2.event.id]);
+    await writePicks(repos().predictions, {
+      contestEntryId: neighbour.entry.id, sportEventId: week1.event.id, clearedMatchIds: [], slotStatus: null, at: AT,
+      saves: [{
+        sportEventRoundMatchId: week1.game(1).id,
+        sportEventParticipantId: expectDefined(sideParticipantId(week1.game(1), 2)), fedSeasonSeatId: null, sideNumber: 2,
+        confidence: 1,
+      }],
+    });
+
     await expect(repos().contests.replaceCoveredSlots(contest.id, contest.leagueId, (await coverageOfEvents(getPrisma(), [week2.event.id])).seasonSlotIds, [contest.status], new Date(), [])).resolves.toEqual({ status: 'replaced' });
 
     await expect(repos().predictions.findByEntryAndEvent(entry.id, week1.event.id)).resolves.toEqual([]);
+    expect((await repos().predictions.findByEntryAndEvent(neighbour.entry.id, week1.event.id)).map((pick) => pick.sportEventRoundMatchId)).toEqual([week1.game(1).id]);
     expect((await repos().predictions.findByEntryAndEvent(entry.id, week2.event.id)).map((pick) => pick.sportEventRoundMatchId))
       .toEqual([week2.game(1).id, week2.game(2).id]);
-    // With its picks gone, the removed week's games can be deleted.
+    // With the shrunk contest's picks gone, only the other contest's pick holds the removed week's games.
+    await getPrisma().contestEntryRoundMatchPrediction.deleteMany({ where: { contestEntryId: neighbour.entry.id } });
     await expect(getPrisma().sportEventRoundMatch.deleteMany({ where: { sportEventId: week1.event.id } })).resolves.toMatchObject({ count: 3 });
   });
 });
