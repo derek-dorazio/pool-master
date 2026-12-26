@@ -199,6 +199,7 @@ export type {
   PlayerRowsWrite,
   SportEventParticipantRepository,
   SportEventSlotParticipantValuationRepository,
+  PlayerSetDueSlot,
   ValuedSlot,
   SportEventParticipantView,
   FieldReadEvent,

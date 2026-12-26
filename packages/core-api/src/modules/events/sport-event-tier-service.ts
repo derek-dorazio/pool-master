@@ -736,14 +736,6 @@ export class SportEventTierService {
   }
 
   /**
-   * Prices the active field on the budget curve (#93) with `pricing`'s values, in the field's one
-   * order, the same auto-assigned tiers use (#1807), and records those values and their profile on
-   * the event's tier-set slot (#2044), in one write. A separate, later action from seeding (plans/124
-   * §4.7a), repeatable with other values until release. Tiers are untouched. 422
-   * PRICING_CONFIG_INVALID when the values contradict each other; 404
-   * PLATFORM_PRICING_PROFILE_NOT_FOUND when the profile named is not one.
-   */
-  /**
    * What pricing the slot's set with `pricing` would charge its best and worst participant
    * (#2107): the price dialog's preview, over the field `autoAssignPrices` prices and on the same
    * curve, so the web app computes no price. Values the write would refuse are refused the same
@@ -763,6 +755,14 @@ export class SportEventTierService {
       : { activeParticipantCount: fieldSize, bestPrice: priceOnBudgetCurve(pricing, 0, fieldSize), worstPrice: priceOnBudgetCurve(pricing, fieldSize - 1, fieldSize) };
   }
 
+  /**
+   * Prices the active field on the budget curve (#93) with `pricing`'s values, in the field's one
+   * order, the same auto-assigned tiers use (#1807), and records those values and their profile on
+   * the event's tier-set slot (#2044), in one write. A separate, later action from seeding (plans/124
+   * §4.7a), repeatable with other values until release. Tiers are untouched. 422
+   * PRICING_CONFIG_INVALID when the values contradict each other; 404
+   * PLATFORM_PRICING_PROFILE_NOT_FOUND when the profile named is not one.
+   */
   async autoAssignPrices(input: { sportEventId: string; seasonSlotId?: string; pricing: SlotPricing }): Promise<ParticipantValuationView[]> {
     const { sportEventId, pricing } = input;
     const { event, slot, standing } = await this.requireEditableSetWithOverrides(sportEventId, input.seasonSlotId);

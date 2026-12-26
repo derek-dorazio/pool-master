@@ -78,6 +78,10 @@ export class IngestionConfigService {
 
   // The reads return promises for the sync tick's and the routes' sake; the read itself is
   // synchronous. Each is built in an executor so a throw still arrives as a rejection.
+  /**
+   * How often each provider sync runs and whether it is on, for the sync jobs and checks that
+   * follow the schedule and for the root admin's schedule settings.
+   */
   getConfig(): Promise<IngestionScheduleConfig> {
     return new Promise((resolve) => {
       this.logger?.debug({
@@ -91,6 +95,11 @@ export class IngestionConfigService {
     });
   }
 
+  /**
+   * A root admin's change to part of the sync schedule: what is left out keeps the value stored
+   * now.
+   * Don't use for: replacing a whole settings group. Use `PlatformSettingsService.save`.
+   */
   async updateConfig(
     partial: IngestionScheduleConfigPatch,
     rootAdminUserId: string,

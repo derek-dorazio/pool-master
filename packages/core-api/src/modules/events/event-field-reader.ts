@@ -15,7 +15,11 @@ export function fieldReadEventOf(event: Pick<SportEvent, 'id' | 'sportLeagueId' 
   return { sportEventId: event.id, sportLeagueId: event.sportLeagueId, playsField: eventPlaysField(event) };
 }
 
-/** An event's field as readers read it: now, from this container's cache, or batched for a fan-out. */
+/**
+ * An event's field as readers read it: now, from this container's cache, or batched for a fan-out.
+ * Being retired: each answers the whole field view, which is split into one read per question
+ * (#3985). None takes a new caller.
+ */
 export interface EventFieldReads {
   listEventParticipants(sportEventId: string): Promise<SportEventParticipantView[]>;
   /**

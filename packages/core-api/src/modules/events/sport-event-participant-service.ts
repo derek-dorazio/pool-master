@@ -211,14 +211,33 @@ export class SportEventParticipantService implements EventFieldReads {
     return this.fieldReader.listEventParticipants(sportEventId, seasonSlotId);
   }
 
+  /**
+   * The event's whole field for the screens that poll it, answered from this server task's copy
+   * while nothing in the field has changed: the survivor pick, the squares game choices, and the
+   * root admin's field tab, slot dialog and matches card.
+   * Being retired: the whole field view is split into one read per question (#3985). Takes no new
+   * caller.
+   */
   listCachedEventParticipants(sportEventId: string): Promise<SportEventParticipantView[]> {
     return this.fieldReader.listCachedEventParticipants(sportEventId);
   }
 
+  /**
+   * The players a player-pick contest chooses from on the event, each valued in the set of the
+   * contest's covered slots: for its leaderboard and its settlement.
+   * Being retired: the whole field view is split into one read per question (#3985). Takes no new
+   * caller.
+   */
   listEventPlayers(sportEventId: string, coveredSeasonSlotIds: readonly string[]): Promise<SportEventParticipantView[]> {
     return this.fieldReader.listEventPlayers(sportEventId, coveredSeasonSlotIds);
   }
 
+  /**
+   * The whole field reads for work over many contests' leaderboards at once, so the fields asked
+   * for together are read together.
+   * Being retired with the reads it batches: the whole field view is split into one read per
+   * question (#3985). Takes no new caller.
+   */
   batchedFieldReads(): EventFieldReads {
     return this.fieldReader.batchedFieldReads();
   }
@@ -713,6 +732,11 @@ export class SportEventParticipantService implements EventFieldReads {
     await this.deps.derivations.afterResults([{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
   }
 
+  /**
+   * The event a field write names, or 404 EVENT_NOT_FOUND: for this service's own edits, and for a
+   * root admin's override of a field row's status.
+   * Don't use for: a read or action outside the field. Use `SportEventService.requireEvent`.
+   */
   async requireEvent(sportEventId: string): Promise<SportEvent> {
     const event = await this.deps.sportEvents.findById(sportEventId);
     if (!event) {

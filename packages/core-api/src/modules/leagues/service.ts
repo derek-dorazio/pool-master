@@ -187,6 +187,11 @@ export class LeagueService {
     return { league, membership };
   }
 
+  /**
+   * The league a code in a web address names, in any letter case, for the route's access check.
+   * Null when there is none.
+   * Don't use for: showing the league. Use `getLeagueByCodeForViewer`.
+   */
   async findByCode(leagueCode: string): Promise<League | null> {
     return this.deps.leagues.findByCode(leagueCode.toUpperCase());
   }
@@ -257,6 +262,10 @@ export class LeagueService {
     return { memberCounts, activeContestCounts };
   }
 
+  /**
+   * Closes an active league: it becomes read-only and stays, and `activateLeague` brings it back.
+   * Refused when it is already inactive.
+   */
   async inactivateLeague(leagueId: string): Promise<League> {
     this.logger?.debug({
       action: 'league.inactivate.enter',
@@ -294,6 +303,10 @@ export class LeagueService {
     return updatedLeague;
   }
 
+  /**
+   * Brings an inactive league back into use, with everything it held. Refused when it is already
+   * active.
+   */
   async activateLeague(leagueId: string): Promise<League> {
     this.logger?.debug({
       action: 'league.activate.enter',
@@ -330,6 +343,10 @@ export class LeagueService {
     return updatedLeague;
   }
 
+  /**
+   * A commissioner's one save of an active league's name, description and icon, replaced together:
+   * a description left out is cleared.
+   */
   async updateLeagueDetails(leagueId: string, updates: UpdateLeagueDetailsInput): Promise<League> {
     this.logger?.debug({
       action: 'league.updateDetails.enter',
@@ -483,6 +500,10 @@ export class LeagueService {
     throw new LeagueOperationError('Pick a points profile or give custom points, not both.', 'CUP_CUSTOM_POINTS_INVALID');
   }
 
+  /**
+   * Permanently deletes a league and everything in it, keeping its members' accounts. Refused
+   * unless it is already inactive and the caller typed its exact code.
+   */
   async deleteInactiveLeague(
     leagueId: string,
     confirmationLeagueCode: string,
@@ -549,11 +570,17 @@ export class LeagueService {
   /**
    * The league and the viewer's own membership in it, of any status, for the league-context read.
    * One row for the viewer rather than the whole member list (#1219). Null for an unknown league.
+   * Don't use for: a league named by its code. Use `getLeagueByCodeForViewer`.
    */
   async getLeagueForViewer(leagueId: string, userId: string): Promise<LeagueForViewer | null> {
     return this.withViewerMembership(await this.deps.leagues.findById(leagueId), userId);
   }
 
+  /**
+   * The league a web address names, with the viewer's own membership in it, for opening
+   * `/league/<code>`. Null for an unknown code.
+   * Don't use for: a league known by id. Use `getLeagueForViewer`.
+   */
   async getLeagueByCodeForViewer(leagueCode: string, userId: string): Promise<LeagueForViewer | null> {
     return this.withViewerMembership(await this.findByCode(leagueCode), userId);
   }
