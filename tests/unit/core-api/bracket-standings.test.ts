@@ -101,7 +101,7 @@ function setup(options: { scoring?: ContestScoring; contestStatus?: ContestStatu
     for (const [matchNumber, team] of picks) {
       games.predictions.set(`${entry.id}:m${matchNumber}`, {
         id: `prediction-${entry.id}-m${matchNumber}`, contestEntryId: entry.id, sportEventRoundMatchId: `m${matchNumber}`,
-        sportEventParticipantId: team, fedSeasonSeatId: null, confidence: null, pickedAt: T0, void: null, createdAt: T0, updatedAt: T0,
+        sportEventParticipantId: team, fedSeasonSeatId: null, confidence: null, pickedAt: T0, void: null, settled: null, createdAt: T0, updatedAt: T0,
       });
     }
     return entry;
@@ -119,7 +119,7 @@ function setup(options: { scoring?: ContestScoring; contestStatus?: ContestStatu
     now: () => now,
   });
   const contestService = calledVia(new ContestService(deps), viaMemberRequest);
-  const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
+  const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, predictions: games.predictionRepo(), matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
 
   return {
     entrySlotId,
@@ -291,7 +291,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     context.completeEvent();
     let failNext = true;
     const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
-      domainEvents: testDomainEvents(), ...context.deps, matches: context.games.matchRepo(), contests: context.world.contestRepo(), sportEvents: context.world.sportEventRepo(), squares: fakeSquaresRepo(),
+      domainEvents: testDomainEvents(), ...context.deps, predictions: context.games.predictionRepo(), matches: context.games.matchRepo(), contests: context.world.contestRepo(), sportEvents: context.world.sportEventRepo(), squares: fakeSquaresRepo(),
       championship: {
         recordContestFinishes: async () => {
           if (!failNext) return 0;
@@ -341,7 +341,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     const field = context.games.fieldService();
     const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
       domainEvents: testDomainEvents(),
-      ...context.deps,
+      ...context.deps, predictions: context.games.predictionRepo(),
       matches: {
         findBySportEvent: async (sportEventId) => {
           reads.push(`matches:${sportEventId}`);
@@ -402,6 +402,51 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     expect([context.world.standings.size, context.world.slotStandings.size]).toEqual([0, 0]);
     expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.COMPLETED);
     expect(summary).toMatchObject({ completed: true, standingsUpserted: 0 });
+  });
+});
+
+describe('ContestSettlementService — what a bracket saves (#3969)', () => {
+  const savedPicks = (context: ReturnType<typeof setup>, entryId: string) =>
+    [1, 2, 3, 4, 5, 6, 7].map((matchNumber) => expectDefined(context.games.predictions.get(`${entryId}:m${matchNumber}`)).settled);
+  const slotRow = (context: ReturnType<typeof setup>, entryId: string) =>
+    expectDefined([...context.world.slotStandings.values()].find((row) => row.contestEntryId === entryId));
+
+  it('saves each pick\'s result and round points, each entry\'s correct pick count, and the final\'s total the tiebreakers ranked against', async () => {
+    const context = setup();
+    context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK, FINAL_T1_70_66);
+    context.completeEvent();
+    await context.settle();
+
+    const { CORRECT, BUSTED } = PickOutcome;
+    expect(savedPicks(context, 'entry-cara')).toEqual([
+      { result: BUSTED, points: 0 }, { result: CORRECT, points: 1 }, { result: CORRECT, points: 1 }, { result: CORRECT, points: 1 },
+      { result: BUSTED, points: 0 }, { result: CORRECT, points: 2 }, { result: BUSTED, points: 0 },
+    ]);
+    expect(savedPicks(context, 'entry-cara').reduce((sum, pick) => sum + (pick?.points ?? 0), 0)).toBe(slotRow(context, 'entry-cara').totalScore);
+    expect(slotRow(context, 'entry-cara')).toMatchObject({ totalScore: 5, correctPickCount: 4, survivor: null });
+    expect(expectDefined(context.world.standings.get('entry-alice'))).toMatchObject({ totalScore: 12, correctPickCount: 7 });
+    expect(context.world.slotTiebreakerActuals.get(context.entrySlotId)).toBe(136);
+  });
+
+  it('keeps the saved facts when the final\'s result is corrected with no Re-settle, and rewrites picks, counts, totals and the tiebreaker value together on the Re-settle', async () => {
+    const context = setup();
+    context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK, FINAL_T1_70_66);
+    context.completeEvent();
+    await context.settle();
+    context.play(new Map<number, GameResult>([[7, { home: 'T1', away: 'T2', winner: AWAY, homeScore: 66, awayScore: 71 }]]));
+    await context.settle();
+
+    expect(savedPicks(context, 'entry-alice')[6]).toEqual({ result: PickOutcome.CORRECT, points: 4 });
+    expect(context.world.slotTiebreakerActuals.get(context.entrySlotId)).toBe(136);
+
+    const seasonSlotId = expectDefined(context.contest.coveredSlots[0]).seasonSlotId;
+    await context.settlement.resettleContest(context.contest.id, { seasonSlotId, settleAt: SETTLED_AT });
+
+    expect(savedPicks(context, 'entry-alice')[6]).toEqual({ result: PickOutcome.BUSTED, points: 0 });
+    expect(savedPicks(context, 'entry-cara')[6]).toEqual({ result: PickOutcome.CORRECT, points: 4 });
+    expect(slotRow(context, 'entry-cara')).toMatchObject({ totalScore: 9, correctPickCount: 5 });
+    expect(expectDefined(context.world.standings.get('entry-cara'))).toMatchObject({ totalScore: 9, correctPickCount: 5 });
+    expect(context.world.slotTiebreakerActuals.get(context.entrySlotId)).toBe(137);
   });
 });
 

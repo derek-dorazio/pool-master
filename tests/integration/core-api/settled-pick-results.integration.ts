@@ -1,0 +1,156 @@
+/**
+ * What settlement saves of each pick and each standing (#3969), on the real settle path: each
+ * pick's result and points, the week's tiebreaker actual on its covered slot, and each standing's
+ * correct pick count. Only the settle step writes them; a correction leaves them as they were
+ * until the slot's Re-settle writes them again together (`domain-model-concepts.md` *settle*).
+ */
+import { expect } from '@jest/globals';
+import { randomUUID } from 'node:crypto';
+import { BackgroundJobType, ContestEntryStatus, SeasonSlotStatus, matchPlaceOf } from '@poolmaster/shared/domain';
+import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
+import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
+import { automaticResettlesDueNow } from '../../support/automatic-resettle';
+import { expectDefined } from '../../support/expect-defined';
+import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
+import { rowSideId, rowSideTeam } from '../../support/match-rows';
+import { testDomainEvents } from '../../support/domain-events';
+import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
+import {
+  asJobUnit, cleanupTestData, createTestUser, drainBackgroundJobs, getAppPrisma, getPrisma, integrationAdapters, integrationSettlementWiring,
+  setupIntegrationTests, teardownIntegrationTests,
+} from '../helpers';
+import { expectJobQueuedAgainWritesNothing } from '../run-twice';
+import { recordStatements, statementCounts } from '../statement-log';
+import { correctResult, playGames, seasonSettled, seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
+
+beforeAll(() => setupIntegrationTests());
+afterAll(async () => {
+  await cleanupTestData();
+  await teardownIntegrationTests();
+});
+beforeEach(() => cleanupTestData());
+
+/** A fixed order for the rows read below, which the database answers in any order. */
+const byText = (left: unknown, right: unknown) => JSON.stringify(left).localeCompare(JSON.stringify(right));
+
+/** Every saved fact of the contest, by week: each pick's result and points, each week's tiebreaker actual and correct pick count, and the season's. */
+async function savedFacts(contest: { id: string; coveredSlots: readonly { contestSeasonSlotId: string }[] }) {
+  const prisma = getPrisma();
+  const contestId = contest.id;
+  const [picks, slots, weekStandings, seasonStandings] = await Promise.all([
+    prisma.contestEntryRoundMatchPrediction.findMany({
+      where: { contestEntry: { contestId } },
+      select: { settledResult: true, settledPoints: true, sportEventRoundMatch: { select: { matchNumber: true, sportEventRound: { select: { roundNumber: true } } } } },
+    }),
+    prisma.contestSeasonSlot.findMany({ where: { contestId }, select: { id: true, tiebreakerActual: true } }),
+    prisma.contestEntrySlotStanding.findMany({ where: { contestId }, select: { contestSeasonSlotId: true, correctPickCount: true, totalScore: true } }),
+    prisma.contestEntryStanding.findMany({ where: { contestId }, select: { correctPickCount: true, totalScore: true } }),
+  ]);
+  // Weeks in the contest's play order of its covered slots.
+  const week = (contestSeasonSlotId: string) => contest.coveredSlots.findIndex((slot) => slot.contestSeasonSlotId === contestSeasonSlotId) + 1;
+  return {
+    picks: picks.map((pick) => [pick.sportEventRoundMatch.sportEventRound.roundNumber, pick.sportEventRoundMatch.matchNumber, pick.settledResult, pick.settledPoints]).sort(byText),
+    tiebreakers: contest.coveredSlots.map((covered) => slots.find((slot) => slot.id === covered.contestSeasonSlotId)?.tiebreakerActual),
+    weeks: weekStandings.map((standing) => [week(standing.contestSeasonSlotId), standing.correctPickCount, standing.totalScore]).sort(byText),
+    season: seasonStandings.map((standing) => [standing.correctPickCount, standing.totalScore]),
+  };
+}
+
+describe('a pick\'em season settled through its jobs saves what it decided (#3969)', () => {
+  it('saves each pick CORRECT for a point, each week\'s tiebreaker total of 37 and two correct picks a week; a correction alone changes none of it, and the slot\'s Re-settle saves the corrected pick BUSTED for no points', async () => {
+    const season = await seasonSettled();
+    const settled = {
+      picks: [[1, 1, 'CORRECT', 1], [1, 2, 'CORRECT', 1], [2, 1, 'CORRECT', 1], [2, 2, 'CORRECT', 1]],
+      tiebreakers: [37, 37],
+      weeks: [[1, 2, 2], [2, 2, 2]],
+      season: [[4, 4]],
+    };
+    expect(await savedFacts(season.contest)).toEqual(settled);
+
+    // Week 1's first game corrected so the away team won: the saved facts wait for the Re-settle.
+    const game = expectDefined((await integrationAdapters(getAppPrisma()).sportEventRoundMatches.findBySportEvent(season.event.id)).find((match) => match.id === season.week1.games[0]?.id));
+    await correctResult(season.event.id, matchPlaceOf(game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 24 }, { sideNumber: HOME_SIDE, score: 20 }] });
+    await drainBackgroundJobs();
+    expect(await savedFacts(season.contest)).toEqual(settled);
+
+    await createTestUser({ displayName: 'Settled Facts Re-settle Admin', isRootAdmin: true });
+    await automaticResettlesDueNow(getPrisma(), { sportEventId: season.event.id });
+    await drainBackgroundJobs();
+
+    // Week 1's tiebreaker game is its last kickoff, the second game, so its total stays 37.
+    expect(await savedFacts(season.contest)).toEqual({
+      picks: [[1, 1, 'BUSTED', 0], [1, 2, 'CORRECT', 1], [2, 1, 'CORRECT', 1], [2, 2, 'CORRECT', 1]],
+      tiebreakers: [37, 37],
+      weeks: [[1, 1, 1], [2, 2, 2]],
+      season: [[3, 3]],
+    });
+  });
+
+  it('[run-twice] the settle job queued again for the settled season writes nothing: every pick\'s saved result, each week\'s tiebreaker and each count read as the first run left them', async () => {
+    const season = await seasonSettled();
+    const saved = await savedFacts(season.contest);
+    expect(saved.picks.every(([, , result]) => result === 'CORRECT')).toBe(true);
+
+    await expectJobQueuedAgainWritesNothing(BackgroundJobType.SETTLE_CONTEST, {});
+    expect(await savedFacts(season.contest)).toEqual(saved);
+  });
+
+  it('a second Re-settle of the same week on the same results saves the same facts again, adding no row', async () => {
+    const season = await seasonSettled();
+    const settlement = calledVia(createContestSettlementService(integrationAdapters(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() }), viaJobHandler);
+    const week1 = expectDefined(season.contest.coveredSlots[0]);
+    const saved = await savedFacts(season.contest);
+
+    for (let run = 0; run < 2; run += 1) {
+      await asJobUnit(() => settlement.resettleContest(season.contest.id, { seasonSlotId: week1.seasonSlotId, settleAt: new Date() }));
+      expect(await savedFacts(season.contest)).toEqual(saved);
+    }
+  });
+});
+
+describe('settling a pick\'em week — query scaling (#3969)', () => {
+  /** The season with `entries` submitted entries, half picking home and half away on every week-1 game, the games played and week 1 completed. */
+  async function weekOfEntries(entries: number) {
+    const prisma = getPrisma();
+    const season = await seedSeasonOfTwoWeeks();
+    const owner = await createTestUser({ displayName: `Scaling Picks ${randomUUID().slice(0, 8)}` });
+    const week1 = expectDefined(season.contest.coveredSlots[0]);
+    const games = await integrationAdapters(getAppPrisma()).sportEventRoundMatches.findBySportEvent(season.event.id);
+    const weekGames = games.filter((game) => season.week1.games.some((created) => created.id === game.id));
+    for (let number = 1; number <= entries; number += 1) {
+      const squad = await prisma.squad.create({ data: { leagueId: season.contest.leagueId, createdBy: owner.user.id, name: `Scaling ${String(number)} ${randomUUID().slice(0, 8)}` } });
+      const entry = await prisma.contestEntry.create({
+        data: {
+          contestId: season.contest.id, squadId: squad.id, entryNumber: 1, name: squad.name,
+          slots: { create: season.contest.coveredSlots.map((slot) => ({ contestSeasonSlotId: slot.contestSeasonSlotId, ...(slot === week1 && { status: ContestEntryStatus.SUBMITTED, submittedAt: new Date(), tiebreakerValue: 30 + number }) })) },
+        },
+      });
+      const side = number % 2 === 0 ? HOME_SIDE : AWAY_SIDE;
+      await prisma.contestEntryRoundMatchPrediction.createMany({
+        data: weekGames.map((game) => ({
+          contestEntryId: entry.id, sportEventRoundMatchId: game.id, sportEventRoundMatchSideId: rowSideId(game, side),
+          sportEventParticipantId: rowSideTeam(game, side), pickedAt: new Date(),
+        })),
+      });
+    }
+    await playGames(season.event.id, season.week1.games.map((game) => game.id));
+    await setSlotStatusByHand(prisma, [week1.seasonSlotId], SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
+    return season;
+  }
+
+  it('reads and writes the same statements to settle a week of 20 entries as one of 2, saving each pick\'s result in one statement per result and points', async () => {
+    const settlement = calledVia(createContestSettlementService(integrationAdapters(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() }), viaJobHandler);
+    const settle = async (season: Awaited<ReturnType<typeof weekOfEntries>>) => {
+      const { statements } = await recordStatements(() => asJobUnit(() => settlement.settleContest(season.contest.id, { settleAt: new Date() })));
+      const saved = await getPrisma().contestEntryRoundMatchPrediction.groupBy({ by: ['settledResult'], where: { contestEntry: { contestId: season.contest.id } }, _count: true });
+      return { counts: statementCounts(statements), saved: Object.fromEntries(saved.map((group) => [String(group.settledResult), group._count])) };
+    };
+    const [two, twenty] = [await weekOfEntries(2), await weekOfEntries(20)];
+
+    const [settledTwo, settledTwenty] = [await settle(two), await settle(twenty)];
+    expect(settledTwenty.counts).toEqual(settledTwo.counts);
+    // Home won every game: the home pickers' picks CORRECT, the away pickers' BUSTED, the seeded entry's none.
+    expect(settledTwo.saved).toEqual({ CORRECT: 2, BUSTED: 2 });
+    expect(settledTwenty.saved).toEqual({ CORRECT: 20, BUSTED: 20 });
+  });
+});

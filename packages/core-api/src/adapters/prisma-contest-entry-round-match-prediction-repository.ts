@@ -8,6 +8,7 @@ import type {
   GamePickVoid,
   LockedPredictionSeason,
   LockedPredictionWeek,
+  SettledPicksWrite,
   VoidedGamePick,
 } from '@poolmaster/shared/db';
 import {
@@ -16,6 +17,7 @@ import {
   type ContestType,
   type ContestEntryRoundMatchPrediction,
   type MatchPlace,
+  type SettledPick,
 } from '@poolmaster/shared/domain';
 import { toEntrySlotStatus } from './prisma-contest-entry-repository';
 import { moveEntrySlotStatusOf, writeEntrySlotTiebreaker } from './contest-entry-slot-status';
@@ -56,9 +58,25 @@ function toPrediction(row: PredictionRow): ContestEntryRoundMatchPrediction {
     pickedAt: row.pickedAt,
     // The database keeps the two set together.
     void: row.voidedAt === null || row.voidReason === null ? null : { at: row.voidedAt, reason: row.voidReason },
+    settled: row.settledResult === null ? null : { result: row.settledResult, points: row.settledPoints },
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
+}
+
+/**
+ * The one statement that saves a group of picks' shared result and points (#3969). Its picks are
+ * held to the settled games of the contest, so a stray id writes nothing.
+ */
+function settledGroupUpdate(
+  prisma: RepositoryClient,
+  settledGames: Prisma.ContestEntryRoundMatchPredictionWhereInput,
+  { settled, predictionIds }: { settled: SettledPick; predictionIds: readonly string[] },
+) {
+  return prisma.contestEntryRoundMatchPrediction.updateMany({
+    where: { ...settledGames, id: { in: [...predictionIds] } },
+    data: { settledResult: settled.result, settledPoints: settled.points },
+  });
 }
 
 /** A prediction contest entry's game picks (#716). */
@@ -103,6 +121,27 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
   async hasAnyOnMatch(sportEventRoundMatchId: string): Promise<boolean> {
     const row = await this.prisma.contestEntryRoundMatchPrediction.findFirst({ where: { sportEventRoundMatchId }, select: { id: true } });
     return row !== null;
+  }
+
+  async saveSettled(write: SettledPicksWrite): Promise<void> {
+    if (write.sportEventRoundMatchIds.length === 0) return;
+    const settledGames = { contestEntry: { contestId: write.contestId }, sportEventRoundMatchId: { in: [...new Set(write.sportEventRoundMatchIds)] } };
+    // One statement per distinct result and points pair over the pick ids, never one per pick.
+    const groups = new Map<string, { settled: SettledPick; predictionIds: string[] }>();
+    for (const { predictionId, settled } of write.picks) {
+      const key = `${settled.result}:${settled.points ?? ''}`;
+      const group = groups.get(key);
+      if (group) group.predictionIds.push(predictionId);
+      else groups.set(key, { settled, predictionIds: [predictionId] });
+    }
+    // The games' picks the settle names no result for are cleared, so a Re-settle replaces them whole.
+    await this.prisma.$transaction([
+      this.prisma.contestEntryRoundMatchPrediction.updateMany({
+        where: { ...settledGames, id: { notIn: write.picks.map((pick) => pick.predictionId) } },
+        data: { settledResult: null, settledPoints: null },
+      }),
+      ...[...groups.values()].map((group) => settledGroupUpdate(this.prisma, settledGames, group)),
+    ]);
   }
 
   async findContestsToVoid(sportEventRoundMatchIds: readonly string[], contestTypes: readonly ContestType[]): Promise<string[]> {

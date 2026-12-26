@@ -169,8 +169,9 @@ async function enter(w: EntriesWorld, contest: Contest, squadId: string): Promis
   return result.entry.id;
 }
 
-function standing(contestId: string, contestEntryId: string, position: number | null): ContestEntryStandingWrite {
-  return { contestId, contestEntryId, position, displayPosition: position === null ? null : String(position), scoredPickCount: 0, asOf: null, settledAt: JOINED, totalScore: null };
+/** A standing of a format with no outputs of its own, so it fits a contest standing and a slot standing alike. */
+function standing(contestId: string, contestEntryId: string, position: number | null): Omit<ContestEntryStandingWrite, 'survivor'> & { survivor: null } {
+  return { contestId, contestEntryId, position, displayPosition: position === null ? null : String(position), scoredPickCount: 0, correctPickCount: null, asOf: null, settledAt: JOINED, totalScore: null, survivor: null };
 }
 
 const ids = (rows: ReadonlyArray<{ id: string }>) => rows.map((row) => row.id);

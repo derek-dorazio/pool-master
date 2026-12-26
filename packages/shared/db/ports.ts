@@ -40,6 +40,7 @@ import type {
   SlotFinishReach,
   ProviderRowRef,
   ContestWithPreset,
+  SettledPick,
 } from '../domain';
 
 import type { ParticipantRanking } from './sport-catalog-ports';
@@ -1500,6 +1501,14 @@ export interface VoidedGamePick {
   sportEventRoundMatchId: string;
 }
 
+/** A settle's saved pick results on some of a contest's games (#3969). */
+export interface SettledPicksWrite {
+  contestId: string;
+  /** The games settled: each pick of the contest's entries on them not named in `picks` is cleared. */
+  sportEventRoundMatchIds: readonly string[];
+  picks: readonly { predictionId: string; settled: SettledPick }[];
+}
+
 export interface ContestEntryRoundMatchPredictionRepository {
   /** The entry's picks on the event's games. */
   findByEntryAndEvent(contestEntryId: string, sportEventId: string): Promise<ContestEntryRoundMatchPrediction[]>;
@@ -1534,6 +1543,15 @@ export interface ContestEntryRoundMatchPredictionRepository {
   findVoidedOnMatches(sportEventRoundMatchIds: readonly string[], contestId: string): Promise<VoidedGamePick[]>;
   /** Whether any entry, in any contest, has a pick on the game: its spread is then fixed (#720). */
   hasAnyOnMatch(sportEventRoundMatchId: string): Promise<boolean>;
+  /**
+   * Saves how the picks of a contest's settled games settled (#3969): every pick of the contest's
+   * entries on `write.sportEventRoundMatchIds` is written, each named in `write.picks` with its
+   * result and points and every other one cleared, so a Re-settle replaces the games' saved
+   * results whole. Settlement is the one writer. One statement per distinct result and points
+   * pair, and one to clear; picks of other contests and other games are left alone.
+   * Don't use for: a member's pick (`save`), or voiding a pick (its void reason, never a result).
+   */
+  saveSettled(write: SettledPicksWrite): Promise<void>;
   save(change: ContestEntryRoundMatchPredictionSave): Promise<ContestEntryRoundMatchPredictionSaveResult>;
 }
 

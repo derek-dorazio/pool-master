@@ -590,7 +590,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       contestSeasonSlotId: slotOf(world, contest.id, masters.id),
       position: 2,
       displayPosition: 'T2',
-      scoredPickCount: 4,
+      scoredPickCount: 4, correctPickCount: null, survivor: null,
       totalScore: -9,
       asOf: settledAt,
       settledAt,
@@ -615,7 +615,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       contestSeasonSlotId: slotOf(world, contest.id, pga.id),
       position: 1,
       displayPosition: '1',
-      scoredPickCount: 4,
+      scoredPickCount: 4, correctPickCount: null, survivor: null,
       totalScore: -5,
       asOf: pgaSettledAt,
       settledAt: pgaSettledAt,
@@ -684,7 +684,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       contestSeasonSlotId: slotOf(world, contestId, sportEventId),
       position: 1,
       displayPosition: '1',
-      scoredPickCount: 1,
+      scoredPickCount: 1, correctPickCount: null, survivor: null,
       totalScore: 1,
       asOf: settledAt,
       settledAt,
@@ -812,7 +812,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       contestSeasonSlotId,
       position: 1,
       displayPosition: '1',
-      scoredPickCount: 1,
+      scoredPickCount: 1, correctPickCount: null, survivor: null,
       totalScore: 1,
       asOf: settledAt,
       settledAt,
@@ -1341,7 +1341,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     const first = (await world.slotStandingRepo().findByContest(contest.id)).map(({ id: _id, ...standing }) => standing);
     await world.slotStandingRepo().upsertMany(contest.id, [...first, {
       contestId: contest.id, contestEntryId: 'e2', contestSeasonSlotId: slotOf(world, contest.id, masters.id), position: 2, displayPosition: '2',
-      scoredPickCount: 4, totalScore: -3, asOf: after(firstAt, 90), settledAt: after(firstAt, 90),
+      scoredPickCount: 4, correctPickCount: null, survivor: null, totalScore: -3, asOf: after(firstAt, 90), settledAt: after(firstAt, 90),
     }], []);
     boards.set(contest.id, [row('e1', ana.squad, 1, -9)]);
 
@@ -1362,7 +1362,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     await settle(added.id, masters.id, 'e1', settledAt);
     await world.slotStandingRepo().upsertMany(added.id, [{
       contestId: added.id, contestEntryId: 'e1', contestSeasonSlotId: unlinked.contestSeasonSlotId, position: 1, displayPosition: '1',
-      scoredPickCount: 1, totalScore: 1, asOf: after(settledAt, 10), settledAt: after(settledAt, 10),
+      scoredPickCount: 1, correctPickCount: null, survivor: null, totalScore: 1, asOf: after(settledAt, 10), settledAt: after(settledAt, 10),
     }], []);
     boards.set(added.id, [row('e1', ana.squad, 1, -9)]);
 

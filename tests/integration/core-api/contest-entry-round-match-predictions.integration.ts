@@ -2,7 +2,7 @@ import { TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import type { LockedPredictionWeek } from '@poolmaster/shared/db';
 import { randomUUID } from 'node:crypto';
-import { ContestEntryStatus, ContestStatus, ContestType, HomeAway, PredictionVoidReason, Sport, contestEntrySlotStatus, contestEntrySlotTiebreaker, entrySlotIdsOf, sideOf, sideParticipantId, StartPrecision, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType, HomeAway, PickOutcome, PredictionVoidReason, Sport, contestEntrySlotStatus, contestEntrySlotTiebreaker, entrySlotIdsOf, sideOf, sideParticipantId, StartPrecision, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
 import type { Contest, SportEventRoundMatch } from '@poolmaster/shared/domain';
 import {
   PrismaContestEntryRoundMatchPredictionRepository,
@@ -558,6 +558,63 @@ describe('PrismaContestEntryRoundMatchPredictionRepository.voidOnMatches — pic
     await repos().predictions.voidOnMatches(voids, [contest.id], AT, () => [job]);
     await expect(getPrisma().backgroundJob.findMany({ where: { dedupeKey: job.dedupeKey }, select: { type: true, status: true } }))
       .resolves.toEqual([{ type: job.type, status: 'QUEUED' }]);
+  });
+});
+
+describe('PrismaContestEntryRoundMatchPredictionRepository.saveSettled — a settle\'s saved pick results (#3969)', () => {
+  it('[leaves-others] saves each named pick\'s result and points, clears the contest\'s other picks on the settled games, and leaves other games\' and other contests\' picks alone', async () => {
+    const { event, game } = await createWeek('Week 1', AT);
+    const { contest, entry } = await createPickEmEntry([event.id]);
+    const { contest: other, entry: otherEntry } = await createPickEmEntry([event.id]);
+    await pickAll(entry.id, event.id, game);
+    await pickAll(otherEntry.id, event.id, game);
+    const pickOn = async (entryId: string, matchNumber: number) =>
+      expectDefined((await repos().predictions.findByEntryAndEvent(entryId, event.id)).find((pick) => pick.sportEventRoundMatchId === game(matchNumber).id));
+    await asWriteRouteCalls(repos().predictions).saveSettled({ contestId: other.id, sportEventRoundMatchIds: [game(1).id], picks: [{ predictionId: (await pickOn(otherEntry.id, 1)).id, settled: { result: PickOutcome.CORRECT, points: 3 } }] });
+    // An earlier settle saved game 2's pick; this one names it no result, so it is cleared.
+    await asWriteRouteCalls(repos().predictions).saveSettled({ contestId: contest.id, sportEventRoundMatchIds: [game(2).id], picks: [{ predictionId: (await pickOn(entry.id, 2)).id, settled: { result: PickOutcome.CORRECT, points: 1 } }] });
+
+    await asWriteRouteCalls(repos().predictions).saveSettled({
+      contestId: contest.id,
+      sportEventRoundMatchIds: [game(1).id, game(2).id],
+      picks: [
+        { predictionId: (await pickOn(entry.id, 1)).id, settled: { result: PickOutcome.BUSTED, points: 0 } },
+        // Another contest's pick named here is held to this contest's, so it is not written.
+        { predictionId: (await pickOn(otherEntry.id, 1)).id, settled: { result: PickOutcome.PUSH, points: 0 } },
+      ],
+    });
+
+    expect((await repos().predictions.findByEntryAndEvent(entry.id, event.id)).map((pick) => pick.settled)).toEqual([
+      { result: PickOutcome.BUSTED, points: 0 },
+      null,
+      null,
+    ]);
+    expect((await repos().predictions.findByEntryAndEvent(otherEntry.id, event.id)).map((pick) => pick.settled)).toEqual([
+      { result: PickOutcome.CORRECT, points: 3 },
+      null,
+      null,
+    ]);
+  });
+
+  it('saves a whole week in one statement per distinct result and points pair and one to clear, however many picks', async () => {
+    const { event, game } = await createWeek('Week 1', AT);
+    const { contest, entry } = await createPickEmEntry([event.id]);
+    await pickAll(entry.id, event.id, game);
+    const picks = await repos().predictions.findByEntryAndEvent(entry.id, event.id);
+    const settled = (result: typeof PickOutcome.CORRECT | typeof PickOutcome.BUSTED, points: number) => ({ result, points });
+
+    const { statements } = await recordStatements(() => asWriteRouteCalls(repos().predictions).saveSettled({
+      contestId: contest.id,
+      sportEventRoundMatchIds: picks.map((pick) => pick.sportEventRoundMatchId),
+      picks: picks.map((pick, index) => ({ predictionId: pick.id, settled: index === 0 ? settled(PickOutcome.BUSTED, 0) : settled(PickOutcome.CORRECT, 1) })),
+    }));
+
+    expect(statementsOn(statements, StatementVerb.UPDATE, 'contest_entry_round_match_predictions')).toHaveLength(3);
+  });
+
+  it('writes nothing for no settled games', async () => {
+    const { statements } = await recordStatements(() => asWriteRouteCalls(repos().predictions).saveSettled({ contestId: randomUUID(), sportEventRoundMatchIds: [], picks: [] }));
+    expect(statements.filter((statement) => statement.sql.includes('contest_entry_round_match_predictions'))).toEqual([]);
   });
 });
 

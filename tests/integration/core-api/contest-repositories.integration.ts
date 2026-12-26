@@ -1,8 +1,8 @@
 import { asTestLaidJob, viaJobHandler, calledVia, TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobStatus, BackgroundJobType, ContestStatus, entrySlotIdsOf, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, SeasonSlotStatus, Sport, TemplateCoverageMode, SportEventParticipantStatus, type ContestScoring, EmailSubjectKind, emailSlotSet, type EmailSubject } from '@poolmaster/shared/domain';
-import type { ContestCreate, EmailMessageRecord } from '@poolmaster/shared/db';
+import { BackgroundJobStatus, BackgroundJobType, ContestStatus, entrySlotIdsOf, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, SeasonSlotStatus, Sport, TemplateCoverageMode, SportEventParticipantStatus, type ContestScoring, EmailSubjectKind, emailSlotSet, type EmailSubject, SurvivorWeekOutcome, SurvivorWeekCause } from '@poolmaster/shared/domain';
+import type { ContestCreate, EmailMessageRecord, SurvivorSettledSeason, SurvivorSettledWeek } from '@poolmaster/shared/db';
 import {
   PrismaContestConfigTemplateRepository,
   PrismaContestConfigurationRepository,
@@ -761,7 +761,7 @@ describe('ContestRepository', () => {
       contestEntryId: entry.id,
       position: 1,
       displayPosition: '1',
-      scoredPickCount: 1,
+      scoredPickCount: 1, correctPickCount: null, survivor: null,
       asOf: null,
       settledAt: new Date(),
       totalScore: -3,
@@ -2107,6 +2107,8 @@ describe('ContestEntryStandingRepository', () => {
       contestId: contest.id,
       asOf: new Date('2026-06-07T21:00:00.000Z'),
       settledAt,
+      correctPickCount: null,
+      survivor: null,
     };
     return { contest, event, ranked, unranked, settledAt, base };
   }
@@ -2131,7 +2133,7 @@ describe('ContestEntryStandingRepository', () => {
         [ranked.id, 1, '1', -4],
         [unranked.id, null, null, null],
       ]);
-    expect(standings[0]).toEqual(expect.objectContaining({ scoredPickCount: 2, settledAt }));
+    expect(standings[0]).toEqual(expect.objectContaining({ scoredPickCount: 2, correctPickCount: null, survivor: null, settledAt }));
     expect(new Map(standings.map((standing) => [standing.contestEntryId, standing.id])))
       .toEqual(new Map(firstIds.map((standing) => [standing.contestEntryId, standing.id])));
     await expect(prisma.contestEntryStanding.count({ where: { contestId: contest.id } })).resolves.toBe(2);
@@ -2190,7 +2192,7 @@ describe('ContestEntryStandingRepository', () => {
         contestEntryId: entry.id,
         position: index + 1,
         displayPosition: String(index + 1),
-        scoredPickCount: 2,
+        scoredPickCount: 2, correctPickCount: null, survivor: null,
         asOf: new Date('2026-06-07T21:00:00.000Z'),
         settledAt: new Date('2026-06-07T22:00:00.000Z'),
         totalScore: index,
@@ -2272,7 +2274,7 @@ describe('ContestEntrySlotStandingRepository', () => {
       contestEntryId: entry.id,
       position: 2,
       displayPosition: '2',
-      scoredPickCount: 16,
+      scoredPickCount: 16, correctPickCount: null, survivor: null,
       asOf: new Date('2026-06-07T21:00:00.000Z'),
       settledAt: new Date('2026-06-07T22:00:00.000Z'),
       totalScore: 9,
@@ -2297,7 +2299,7 @@ describe('ContestEntrySlotStandingRepository', () => {
     const firstSlot = await standingSlotOfEventRow(prisma, contest.id, event.id);
     const secondSlot = await standingSlotOfEventRow(prisma, contest.id, second.id);
     const write = (contestEntryId: string, contestSeasonSlotId: string, position: number) => ({
-      contestId: contest.id, contestEntryId, contestSeasonSlotId, position, displayPosition: String(position), scoredPickCount: 4,
+      contestId: contest.id, contestEntryId, contestSeasonSlotId, position, displayPosition: String(position), scoredPickCount: 4, correctPickCount: null, survivor: null,
       asOf: new Date('2026-06-07T21:00:00.000Z'), settledAt: new Date('2026-06-07T22:00:00.000Z'), totalScore: 10 - position,
     });
     await asWriteRoute(() => repos().slotStandings.upsertMany(contest.id, [write(kept.id, firstSlot, 1), write(dropped.id, firstSlot, 2), write(dropped.id, secondSlot, 1)], []));
@@ -2324,7 +2326,7 @@ describe('ContestEntrySlotStandingRepository', () => {
       contestSeasonSlotId: await standingSlotOfEventRow(prisma, contest.id, event.id),
       position: 1,
       displayPosition: '1',
-      scoredPickCount: 4,
+      scoredPickCount: 4, correctPickCount: null, survivor: null,
       asOf: new Date('2026-06-07T21:00:00.000Z'),
       settledAt: new Date('2026-06-07T22:00:00.000Z'),
       totalScore: 7,
@@ -2356,7 +2358,7 @@ describe('ContestEntrySlotStandingRepository', () => {
     const write = {
       position: 1,
       displayPosition: '1',
-      scoredPickCount: 2,
+      scoredPickCount: 2, correctPickCount: null, survivor: null,
       asOf: new Date('2026-06-07T21:00:00.000Z'),
       settledAt: new Date('2026-06-07T22:00:00.000Z'),
       totalScore: 3,
@@ -2381,6 +2383,78 @@ describe('ContestEntrySlotStandingRepository', () => {
 
     expect([...settled]).toEqual([here]);
     await expect(repos().slotStandings.findSlotsSettled([])).resolves.toEqual(new Set());
+  });
+});
+
+describe('What settlement saves of a survivor contest and a slot\'s tiebreaker (#3969)', () => {
+  const AS_OF = new Date('2026-06-07T21:00:00.000Z');
+  const SETTLED = new Date('2026-06-07T22:00:00.000Z');
+
+  async function twoWeeks(name: string) {
+    const prisma = getPrisma();
+    const { league, squads, event, suffix } = await createLeagueAndEvent();
+    const { event: second } = await createLaterEvent(suffix);
+    const contest = await createContest(league.id, [event.id, second.id], name);
+    const [alive, out] = await Promise.all(squads.map((squad, index) => prisma.contestEntry.create({ data: { contestId: contest.id, squadId: squad.id, entryNumber: index + 1, name: `Survivor ${String(index + 1)}` } })));
+    const firstSlot = await standingSlotOfEventRow(prisma, contest.id, event.id);
+    const secondSlot = await standingSlotOfEventRow(prisma, contest.id, second.id);
+    const base = { contestId: contest.id, displayPosition: '1', position: 1, scoredPickCount: 1, asOf: AS_OF, settledAt: SETTLED };
+    return { contest, alive: expectDefined(alive), out: expectDefined(out), firstSlot, secondSlot, base };
+  }
+
+  it('writes a survivor week\'s outcome, cause and lives lost with its slot standing, reads them back, and replaces them whole on a re-settle of the slot, keeping another slot\'s', async () => {
+    const { contest, alive, out, firstSlot, secondSlot, base } = await twoWeeks('Survivor weeks');
+    const week = (contestEntryId: string, contestSeasonSlotId: string, survivor: SurvivorSettledWeek) =>
+      ({ ...base, contestEntryId, contestSeasonSlotId, correctPickCount: survivor.outcome === SurvivorWeekOutcome.SURVIVED ? 1 : 0, totalScore: survivor.outcome === SurvivorWeekOutcome.SURVIVED ? 1 : 0, survivor });
+    const survived = { outcome: SurvivorWeekOutcome.SURVIVED, cause: SurvivorWeekCause.PICK, livesLost: 0 } as const;
+    await repos().slotStandings.upsertMany(contest.id, [week(alive.id, firstSlot, survived), week(out.id, firstSlot, survived), week(alive.id, secondSlot, survived)], []);
+
+    // The re-settle of week 1 puts the second entry out there with no pick.
+    await repos().slotStandings.upsertMany(contest.id, [week(alive.id, firstSlot, survived), week(out.id, firstSlot, { outcome: SurvivorWeekOutcome.ELIMINATED, cause: SurvivorWeekCause.NO_PICK, livesLost: 1 })], []);
+
+    const rows = await repos().slotStandings.findByContest(contest.id);
+    const weekOf = (row: (typeof rows)[number]) => (row.contestSeasonSlotId === firstSlot ? 'week 1' : 'week 2');
+    expect(Object.fromEntries(rows.map((row) => [`${weekOf(row)} ${row.contestEntryId}`, [row.correctPickCount, row.survivor]]))).toEqual({
+      [`week 1 ${alive.id}`]: [1, survived],
+      [`week 1 ${out.id}`]: [0, { outcome: SurvivorWeekOutcome.ELIMINATED, cause: SurvivorWeekCause.NO_PICK, livesLost: 1 }],
+      [`week 2 ${alive.id}`]: [1, survived],
+    });
+    await expect(getPrisma().contestEntrySlotSurvivorStanding.count({ where: { slotStanding: { contestId: contest.id } } })).resolves.toBe(3);
+  });
+
+  it('writes a survivor entry\'s weeks survived and week out with its contest standing, and replaces them on a re-settle', async () => {
+    const { contest, alive, out, firstSlot, base } = await twoWeeks('Survivor season');
+    const standing = (contestEntryId: string, survivor: SurvivorSettledSeason) => ({ ...base, contestEntryId, correctPickCount: survivor.weeksSurvived, totalScore: survivor.weeksSurvived, survivor });
+    await repos().standings.upsertMany(contest.id, [standing(alive.id, { weeksSurvived: 2, outContestSeasonSlotId: null }), standing(out.id, { weeksSurvived: 1, outContestSeasonSlotId: null })]);
+
+    await repos().standings.upsertMany(contest.id, [standing(alive.id, { weeksSurvived: 2, outContestSeasonSlotId: null }), standing(out.id, { weeksSurvived: 0, outContestSeasonSlotId: firstSlot })]);
+
+    const rows = await repos().standings.findByContest(contest.id);
+    expect(Object.fromEntries(rows.map((row) => [row.contestEntryId, [row.correctPickCount, row.survivor]]))).toEqual({
+      [alive.id]: [2, { weeksSurvived: 2, outContestSeasonSlotId: null }],
+      [out.id]: [0, { weeksSurvived: 0, outContestSeasonSlotId: firstSlot }],
+    });
+  });
+
+  it('writes no survivor row for a format with no outputs of its own', async () => {
+    const { contest, alive, firstSlot, base } = await twoWeeks('Pick em weeks');
+    await repos().slotStandings.upsertMany(contest.id, [{ ...base, contestEntryId: alive.id, contestSeasonSlotId: firstSlot, correctPickCount: 3, totalScore: 3, survivor: null }], []);
+    await repos().standings.upsertMany(contest.id, [{ ...base, contestEntryId: alive.id, correctPickCount: 3, totalScore: 3, survivor: null }]);
+
+    expect((await repos().slotStandings.findByContest(contest.id)).map((row) => [row.correctPickCount, row.survivor])).toEqual([[3, null]]);
+    expect((await repos().standings.findByContest(contest.id)).map((row) => [row.correctPickCount, row.survivor])).toEqual([[3, null]]);
+  });
+
+  it('[leaves-others] saves each covered slot\'s tiebreaker value, null clearing one, and leaves another contest\'s slots alone', async () => {
+    const { contest, firstSlot, secondSlot } = await twoWeeks('Tiebreakers');
+    const { contest: other, firstSlot: otherSlot, secondSlot: otherSecondSlot } = await twoWeeks('Other tiebreakers');
+    await repos().slotStandings.saveTiebreakerActuals(other.id, [{ contestSeasonSlotId: otherSlot, tiebreakerActual: 51 }]);
+    await repos().slotStandings.saveTiebreakerActuals(contest.id, [{ contestSeasonSlotId: firstSlot, tiebreakerActual: 41 }, { contestSeasonSlotId: secondSlot, tiebreakerActual: 41 }]);
+
+    await repos().slotStandings.saveTiebreakerActuals(contest.id, [{ contestSeasonSlotId: secondSlot, tiebreakerActual: null }, { contestSeasonSlotId: otherSlot, tiebreakerActual: 7 }]);
+
+    const saved = await getPrisma().contestSeasonSlot.findMany({ where: { contestId: { in: [contest.id, other.id] } }, select: { id: true, tiebreakerActual: true } });
+    expect(Object.fromEntries(saved.map((slot) => [slot.id, slot.tiebreakerActual]))).toEqual({ [firstSlot]: 41, [secondSlot]: null, [otherSlot]: 51, [otherSecondSlot]: null });
   });
 });
 

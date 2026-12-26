@@ -9,6 +9,8 @@ import type {
   ContestTemplateSlot,
   ContestType,
   SportEventParticipantStatus,
+  SettledSurvivorWeekOutcome,
+  SurvivorWeekCause,
 } from '../domain';
 import { TemplateCoverageMode } from '../domain';
 
@@ -277,18 +279,42 @@ export interface ContestEntryPickWriter {
   moveDealtEntries(contestEntryIds: readonly string[], move: ContestEntryStatusMove, at: Date, jobs: readonly BackgroundJobRequest[]): Promise<void>;
 }
 
-/** A settled entry standing, with the total its position was ranked from. */
-export interface ContestEntryStandingResult {
+/** What a settled standing holds, of the contest or of one covered slot. */
+interface SettledStandingFacts {
   id: string;
   contestId: string;
   contestEntryId: string;
   position: number | null;
   displayPosition: string | null;
+  /** The entry's picks decided, right or wrong. */
   scoredPickCount: number;
+  /** The entry's picks that settled CORRECT (#3969); null in a format whose picks have no result (roster contests, squares). */
+  correctPickCount: number | null;
   asOf: Date | null;
   settledAt: Date;
   /** The entry's settled total in the contest's scoring-definition unit (golf's to-par, a race's points); null while unscored. */
   totalScore: number | null;
+}
+
+/** A survivor entry's settled season (#3969): the outputs only survivor's contest standing has. */
+export interface SurvivorSettledSeason {
+  weeksSurvived: number;
+  /** The covered slot of the week that put the entry out; null for an entry still in at the end. */
+  outContestSeasonSlotId: string | null;
+}
+
+/** A survivor entry's settled week (#3969): the outputs only survivor's slot standing has. */
+export interface SurvivorSettledWeek {
+  outcome: SettledSurvivorWeekOutcome;
+  cause: SurvivorWeekCause;
+  /** The lives the entry had lost by the end of the week, this week's included. */
+  livesLost: number;
+}
+
+/** A settled entry standing, with the total its position was ranked from. */
+export interface ContestEntryStandingResult extends SettledStandingFacts {
+  /** Survivor's own season outputs; null in every other format. */
+  survivor: SurvivorSettledSeason | null;
 }
 
 export type ContestEntryStandingWrite = Omit<ContestEntryStandingResult, 'id'>;
@@ -324,8 +350,10 @@ export interface ContestEntryStandingRepository {
  * An entry's settled result in one covered slot of its contest (#713, #2016): the contest standing,
  * narrowed to the slot.
  */
-export interface ContestEntrySlotStandingResult extends ContestEntryStandingResult {
+export interface ContestEntrySlotStandingResult extends SettledStandingFacts {
   contestSeasonSlotId: string;
+  /** Survivor's own week outputs; null in every other format. */
+  survivor: SurvivorSettledWeek | null;
 }
 
 export type ContestEntrySlotStandingWrite = Omit<ContestEntrySlotStandingResult, 'id'>;
@@ -345,6 +373,20 @@ export interface ContestEntrySlotStandingRepository {
    * (#1973) are written in the same transaction, rows changed or not.
    */
   upsertMany(contestId: string, writes: readonly ContestEntrySlotStandingWrite[], jobs: readonly BackgroundJobRequest[]): Promise<void>;
+  /**
+   * The value each covered slot's tiebreaker guesses were ranked against by its settle (#3969),
+   * kept on the contest's slot (`ContestSeasonSlot.tiebreakerActual`); null clears it. Settlement
+   * is its one writer, and a Re-settle writes it again. One statement per distinct value.
+   * Don't use for: an entry's own guess (`ContestEntrySlot.tiebreakerValue`), or a live board's
+   * tiebreaker while the slot plays.
+   */
+  saveTiebreakerActuals(contestId: string, actuals: readonly SlotTiebreakerActual[]): Promise<void>;
+}
+
+/** A covered slot's settled tiebreaker value (#3969): what its entries' guesses were ranked against. */
+export interface SlotTiebreakerActual {
+  contestSeasonSlotId: string;
+  tiebreakerActual: number | null;
 }
 
 /** A template edit (#2010): undefined leaves a field alone. */

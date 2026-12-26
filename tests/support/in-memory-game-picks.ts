@@ -239,6 +239,14 @@ export class InMemoryGamePicks {
           || compareMatchPlaces(this.matchOf(left), this.matchOf(right))),
       findByEntriesAndEvents: async (contestEntryIds, sportEventIds) => seasonPredictions(contestEntryIds, sportEventIds),
       hasAnyOnMatch: unexercised('ContestEntryRoundMatchPredictionRepository.hasAnyOnMatch'),
+      // Mirrors the adapter: every pick of the contest's entries on the games is written, one not named cleared.
+      saveSettled: async ({ contestId, sportEventRoundMatchIds, picks }) => {
+        const settledOf = new Map(picks.map((pick) => [pick.predictionId, pick.settled]));
+        for (const [rowKey, row] of this.predictions) {
+          if (!sportEventRoundMatchIds.includes(row.sportEventRoundMatchId) || this.world.entries.get(row.contestEntryId)?.contestId !== contestId) continue;
+          this.predictions.set(rowKey, { ...row, settled: settledOf.get(row.id) ?? null });
+        }
+      },
       // Mirrors the adapter: the contests of the given types with a standing pick on the games.
       findContestsToVoid: async (sportEventRoundMatchIds, contestTypes) => [...new Set([...this.predictions.values()].flatMap((row) => {
         const contestId = this.world.entries.get(row.contestEntryId)?.contestId;
@@ -293,6 +301,7 @@ export class InMemoryGamePicks {
             ...save,
             pickedAt: when,
             void: null,
+            settled: existing?.settled ?? null,
             createdAt: existing?.createdAt ?? when,
             updatedAt: when,
           });

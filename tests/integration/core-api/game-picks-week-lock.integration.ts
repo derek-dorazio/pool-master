@@ -70,6 +70,7 @@ function predictionService(before: () => Promise<void> = async () => {}) {
     findContestsToVoid: (...args) => real.findContestsToVoid(...args),
     voidOnMatches: (...args) => real.voidOnMatches(...args),
     findVoidedOnMatches: (...args) => real.findVoidedOnMatches(...args),
+    saveSettled: (...args) => real.saveSettled(...args),
     save: async (change) => {
       await before();
       return real.save(change);

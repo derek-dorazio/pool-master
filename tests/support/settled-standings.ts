@@ -11,13 +11,14 @@ import type { ContestSquadFinish } from '@poolmaster/shared/domain';
 import { adaptersOver, seedUnit } from './adapters-over';
 
 /** An entry's settled place; the rest of its frozen standing defaults to a settled board's. */
-export type SettledPlace = Pick<ContestEntryStandingWrite, 'contestEntryId' | 'position'> & Partial<Omit<ContestEntryStandingWrite, 'contestId' | 'contestEntryId' | 'position'>>;
+export type SettledPlace = Pick<ContestEntryStandingWrite, 'contestEntryId' | 'position'> & Partial<Omit<ContestEntryStandingWrite, 'contestId' | 'contestEntryId' | 'position' | 'survivor'>>;
 
-function standingOf(contestId: string, place: SettledPlace): ContestEntryStandingWrite {
+function standingOf(contestId: string, place: SettledPlace): Omit<ContestEntryStandingWrite, 'survivor'> {
   return {
     contestId,
     displayPosition: place.position === null ? null : String(place.position),
     scoredPickCount: 0,
+    correctPickCount: null,
     asOf: null,
     settledAt: new Date(),
     totalScore: null,
@@ -27,7 +28,7 @@ function standingOf(contestId: string, place: SettledPlace): ContestEntryStandin
 
 /** Writes the entries' frozen contest standings, as settlement writes them (`ContestEntryStandingRepository.upsertMany`). */
 export async function writeSettledStandings(prisma: PrismaClient, contestId: string, places: readonly SettledPlace[]): Promise<void> {
-  await seedUnit(prisma, async () => adaptersOver(prisma).contestEntryStandings.upsertMany(contestId, places.map((place) => standingOf(contestId, place))));
+  await seedUnit(prisma, async () => adaptersOver(prisma).contestEntryStandings.upsertMany(contestId, places.map((place) => ({ ...standingOf(contestId, place), survivor: null }))));
 }
 
 /**
@@ -36,7 +37,7 @@ export async function writeSettledStandings(prisma: PrismaClient, contestId: str
  * places go in one call.
  */
 export async function writeSettledSlotStandings(prisma: PrismaClient, contestId: string, contestSeasonSlotId: string, places: readonly SettledPlace[]): Promise<void> {
-  const writes: ContestEntrySlotStandingWrite[] = places.map((place) => ({ ...standingOf(contestId, place), contestSeasonSlotId }));
+  const writes: ContestEntrySlotStandingWrite[] = places.map((place) => ({ ...standingOf(contestId, place), contestSeasonSlotId, survivor: null }));
   await seedUnit(prisma, async () => adaptersOver(prisma).contestEntrySlotStandings.upsertMany(contestId, writes, []));
 }
 

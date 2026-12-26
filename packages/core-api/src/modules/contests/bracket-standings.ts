@@ -10,7 +10,7 @@ import type {
   ContestEntryWithSquad,
   SportEventRoundMatchRepository,
 } from '@poolmaster/shared/db';
-import { PickOutcome, ScoringDefinition, SportEventStatus, contestEntrySlotTiebreaker, entryOnlySlotOf, tiebreakerActual, type Contest, type SportEvent } from '@poolmaster/shared/domain';
+import { PickOutcome, ScoringDefinition, SportEventStatus, contestEntrySlotTiebreaker, entryOnlySlotOf, tiebreakerActual, type Contest, type ContestEntryRoundMatchPrediction, type SportEvent } from '@poolmaster/shared/domain';
 import {
   bracketFinal,
   contestCoveredGames,
@@ -65,6 +65,12 @@ export interface BracketStandings {
   finalTotalPoints: number | null;
   /** The bracket's games, cancelled ones left out (all of them when the event was cancelled): an entry picks each one. */
   gameCount: number;
+  /** The value the entries' tiebreaker guesses were ranked against, by the contest's tiebreaker kind; null with none (#3969). */
+  tiebreakerActual: number | null;
+  /** Every game of the event: every pick a settle of the bracket saves or clears (#3969). */
+  eventMatchIds: string[];
+  /** The entries' picks on the event: what their scores key the picks' outcomes by game (#3969). */
+  picks: ContestEntryRoundMatchPrediction[];
   /** Ranked, best first. */
   entries: BracketEntryStanding[];
 }
@@ -143,18 +149,22 @@ export async function loadBracketStandings(
     return { entry, score, champion };
   });
   const finalTotal = finalTotalPoints(games);
+  const actual = tiebreakerActual(configuration?.tiebreaker ?? null, {
+    // A bracket reads Games, not a field's strokes, so a winning score against par is not among its facts.
+    winningScoreToPar: null,
+    tiebreakerGameTotalPoints: finalTotal,
+  });
   const ranked = rankPredictionStandings(
     scored.map((standing) => ({ ...standing, entryId: standing.entry.id, points: standing.score.points, tiebreakerValue: contestEntrySlotTiebreaker(standing.entry, entrySlotId) })),
-    tiebreakerActual(configuration?.tiebreaker ?? null, {
-      // A bracket reads Games, not a field's strokes, so a winning score against par is not among its facts.
-      winningScoreToPar: null,
-      tiebreakerGameTotalPoints: finalTotal,
-    }),
+    actual,
   );
   return {
     eventCancelled,
     finalTotalPoints: finalTotal,
     gameCount: games.length,
+    tiebreakerActual: actual,
+    eventMatchIds: matches.map((match) => match.id),
+    picks: predictions,
     entries: ranked
       .map(({ entry, score, champion, position, displayPosition }) => ({ entry, score, champion, position, displayPosition }))
       .sort((left, right) => left.position - right.position || left.entry.entryNumber - right.entry.entryNumber || left.entry.name.localeCompare(right.entry.name)),

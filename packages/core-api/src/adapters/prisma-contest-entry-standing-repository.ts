@@ -12,8 +12,9 @@ import type {
   ContestEntryStandingResult,
   ContestEntryStandingWrite,
   ContestWinner,
+  SlotTiebreakerActual,
 } from '@poolmaster/shared/db';
-import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
+import { insertBackgroundJobs } from './prisma-background-job-repository';
 import type { RepositoryClient } from '../core/repository-client';
 
 export class PrismaContestEntryStandingRepository implements ContestEntryStandingRepository {
@@ -22,6 +23,7 @@ export class PrismaContestEntryStandingRepository implements ContestEntryStandin
   async findByContest(contestId: string): Promise<ContestEntryStandingResult[]> {
     const rows = await this.prisma.contestEntryStanding.findMany({
       where: { contestId },
+      include: { survivor: { select: { weeksSurvived: true, outContestSeasonSlotId: true } } },
       orderBy: [{ position: { sort: 'asc', nulls: 'last' } }, { contestEntryId: 'asc' }],
     });
     return rows.map((row) => ({
@@ -31,9 +33,11 @@ export class PrismaContestEntryStandingRepository implements ContestEntryStandin
       position: row.position,
       displayPosition: row.displayPosition,
       scoredPickCount: row.scoredPickCount,
+      correctPickCount: row.correctPickCount,
       asOf: row.asOf,
       settledAt: row.settledAt,
       totalScore: row.totalScore,
+      survivor: row.survivor,
     }));
   }
 
@@ -59,15 +63,31 @@ export class PrismaContestEntryStandingRepository implements ContestEntryStandin
     const stored = new Map((await this.prisma.contestEntryStanding.findMany({ where: { contestId } }))
       .map((row) => [row.contestEntryId, row]));
     const { creates, updates } = planStandingWrites(writes, (write) => stored.get(write.contestEntryId));
-    if (creates.length === 0 && updates.length === 0) return;
-    // Skipping duplicates keeps two settlements of the event at once safe, as the per-row upsert's
-    // ON CONFLICT was: both read no row, and both would create the same frozen standing.
-    await this.prisma.$transaction([
-      ...updates.map(({ id, write: { contestEntryId: _entry, ...standing } }) =>
-        // poolmaster-allow-query-in-loop: only the changed rows, sent together in one transaction (#1172), each row its own value (waits on #2837)
-        this.prisma.contestEntryStanding.update({ where: { id }, data: standing })),
-      ...(creates.length > 0 ? [this.prisma.contestEntryStanding.createMany({ data: creates, skipDuplicates: true })] : []),
-    ]);
+    const survivors = writes.flatMap((write) => (write.survivor === null ? [] : [{ contestEntryId: write.contestEntryId, ...write.survivor }]));
+    if (creates.length === 0 && updates.length === 0 && survivors.length === 0) return;
+    await this.prisma.$transaction(async (tx) => {
+      if (creates.length > 0 || updates.length > 0) {
+        // Skipping duplicates keeps two settlements of the event at once safe, as the per-row upsert's
+        // ON CONFLICT was: both read no row, and both would create the same frozen standing.
+        await Promise.all(updates.map(({ id, write: { contestEntryId: _entry, survivor: _survivor, ...standing } }) =>
+          // poolmaster-allow-query-in-loop: only the changed rows, sent together in one transaction (#1172), each row its own value (waits on #2837)
+          tx.contestEntryStanding.update({ where: { id }, data: standing })));
+        if (creates.length > 0) await tx.contestEntryStanding.createMany({ data: creates.map(({ survivor: _survivor, ...standing }) => standing), skipDuplicates: true });
+      }
+      if (survivors.length === 0) return;
+      // Survivor's season rows are replaced whole with the standings they belong to (#3969).
+      const idOf = new Map((await tx.contestEntryStanding.findMany({ where: { contestId }, select: { id: true, contestEntryId: true } }))
+        .map((row) => [row.contestEntryId, row.id]));
+      await tx.contestEntrySurvivorStanding.deleteMany({ where: { contestId } });
+      await tx.contestEntrySurvivorStanding.createMany({
+        data: survivors.map(({ contestEntryId, weeksSurvived, outContestSeasonSlotId }) => ({
+          contestEntryStandingId: standingIdOf(idOf, contestEntryId),
+          contestId,
+          weeksSurvived,
+          outContestSeasonSlotId,
+        })),
+      });
+    });
   }
 }
 
@@ -83,6 +103,7 @@ export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlo
     if (contestIds.length === 0) return [];
     const rows = await this.prisma.contestEntrySlotStanding.findMany({
       where: { contestId: { in: [...contestIds] } },
+      include: { survivorWeek: { select: { outcome: true, cause: true, livesLost: true } } },
       orderBy: [{ contestId: 'asc' }, { contestSeasonSlotId: 'asc' }, { position: { sort: 'asc', nulls: 'last' } }, { contestEntryId: 'asc' }],
     });
     return rows.map((row) => ({
@@ -93,9 +114,11 @@ export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlo
       position: row.position,
       displayPosition: row.displayPosition,
       scoredPickCount: row.scoredPickCount,
+      correctPickCount: row.correctPickCount,
       asOf: row.asOf,
       settledAt: row.settledAt,
       totalScore: row.totalScore,
+      survivor: row.survivorWeek,
     }));
   }
 
@@ -128,19 +151,53 @@ export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlo
     // result put it out before that week) has no row left in that slot.
     const written = new Set(writes.map(keyOf));
     const staleIds = [...stored.entries()].filter(([key]) => !written.has(key)).map(([, row]) => row.id);
-    if (creates.length === 0 && updates.length === 0 && staleIds.length === 0) {
+    const survivors = writes.flatMap((write) => (write.survivor === null ? [] : [{ key: keyOf(write), ...write.survivor }]));
+    if (creates.length === 0 && updates.length === 0 && staleIds.length === 0 && survivors.length === 0) {
       await insertBackgroundJobs(this.prisma, jobs);
       return;
     }
-    await this.prisma.$transaction([
-      ...(staleIds.length > 0 ? [this.prisma.contestEntrySlotStanding.deleteMany({ where: { id: { in: staleIds } } })] : []),
-      ...updates.map(({ id, write: { contestEntryId: _entry, contestSeasonSlotId: _slot, ...standing } }) =>
+    const slotIds = [...new Set(writes.map((write) => write.contestSeasonSlotId))];
+    await this.prisma.$transaction(async (tx) => {
+      if (staleIds.length > 0) await tx.contestEntrySlotStanding.deleteMany({ where: { id: { in: staleIds } } });
+      await Promise.all(updates.map(({ id, write: { contestEntryId: _entry, contestSeasonSlotId: _slot, survivor: _survivor, ...standing } }) =>
         // poolmaster-allow-query-in-loop: only the changed rows, sent together in one transaction (#1172), each row its own value (waits on #2837)
-        this.prisma.contestEntrySlotStanding.update({ where: { id }, data: standing })),
-      ...(creates.length > 0 ? [this.prisma.contestEntrySlotStanding.createMany({ data: creates, skipDuplicates: true })] : []),
-      ...(jobs.length > 0 ? [backgroundJobsInsert(this.prisma, jobs)] : []),
-    ]);
+        tx.contestEntrySlotStanding.update({ where: { id }, data: standing })));
+      if (creates.length > 0) await tx.contestEntrySlotStanding.createMany({ data: creates.map(({ survivor: _survivor, ...standing }) => standing), skipDuplicates: true });
+      await insertBackgroundJobs(tx, jobs);
+      if (survivors.length === 0) return;
+      // Survivor's week rows of the written slots are replaced whole with their standings (#3969).
+      const idOf = new Map((await tx.contestEntrySlotStanding.findMany({
+        where: { contestId, contestSeasonSlotId: { in: slotIds } },
+        select: { id: true, contestEntryId: true, contestSeasonSlotId: true },
+      })).map((row) => [keyOf(row), row.id]));
+      await tx.contestEntrySlotSurvivorStanding.deleteMany({ where: { slotStanding: { contestId, contestSeasonSlotId: { in: slotIds } } } });
+      await tx.contestEntrySlotSurvivorStanding.createMany({
+        data: survivors.map(({ key, outcome, cause, livesLost }) => ({ contestEntrySlotStandingId: standingIdOf(idOf, key), outcome, cause, livesLost })),
+      });
+    });
   }
+
+  async saveTiebreakerActuals(contestId: string, actuals: readonly SlotTiebreakerActual[]): Promise<void> {
+    if (actuals.length === 0) return;
+    // One statement per distinct value, never one per slot.
+    const slotsOf = new Map<number | null, string[]>();
+    for (const { contestSeasonSlotId, tiebreakerActual } of actuals) {
+      slotsOf.set(tiebreakerActual, [...(slotsOf.get(tiebreakerActual) ?? []), contestSeasonSlotId]);
+    }
+    await this.prisma.$transaction([...slotsOf.entries()].map(([tiebreakerActual, slotIds]) => tiebreakerActualUpdate(this.prisma, contestId, slotIds, tiebreakerActual)));
+  }
+}
+
+/** The one statement that saves a tiebreaker value on several of a contest's covered slots (#3969). */
+function tiebreakerActualUpdate(prisma: RepositoryClient, contestId: string, contestSeasonSlotIds: readonly string[], tiebreakerActual: number | null) {
+  return prisma.contestSeasonSlot.updateMany({ where: { contestId, id: { in: [...contestSeasonSlotIds] } }, data: { tiebreakerActual } });
+}
+
+/** The id of a standing the same transaction wrote, which is there: its write precedes this read. */
+function standingIdOf(idOf: ReadonlyMap<string, string>, key: string): string {
+  const id = idOf.get(key);
+  if (id === undefined) throw new Error(`The standing ${key} was written but is not there to hang its survivor row on`);
+  return id;
 }
 
 /** What a standing's settlement sets, compared to tell whether a write changes the stored row. */
@@ -148,6 +205,7 @@ const SETTLED_FIELDS = [
   'position',
   'displayPosition',
   'scoredPickCount',
+  'correctPickCount',
   'asOf',
   'settledAt',
   'totalScore',

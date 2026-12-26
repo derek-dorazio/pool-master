@@ -136,6 +136,8 @@ export class InMemoryContestWorld {
   readonly picks = new Map<string, ContestEntryPickWithParticipant>();
   /** Settled per-event standings, keyed by entry and event (#713). */
   readonly slotStandings = new Map<string, ContestEntrySlotStandingResult>();
+  /** Each covered slot's settled tiebreaker value (#3969), as `ContestSeasonSlot.tiebreakerActual` holds it. */
+  readonly slotTiebreakerActuals = new Map<string, number | null>();
   /** Settled contest standings, one per entry. */
   readonly standings = new Map<string, ContestEntryStandingResult>();
   readonly leagues = new Map<string, League>();
@@ -1042,6 +1044,9 @@ export class InMemoryContestWorld {
       findSlotsSettled: async (slots) => new Set([...this.slotStandings.values()]
         .filter((row) => slots.some((slot) => slot.contestId === row.contestId && slot.contestSeasonSlotId === row.contestSeasonSlotId))
         .map((row) => row.contestSeasonSlotId)),
+      saveTiebreakerActuals: async (_contestId, actuals) => {
+        for (const { contestSeasonSlotId, tiebreakerActual } of actuals) this.slotTiebreakerActuals.set(contestSeasonSlotId, tiebreakerActual);
+      },
       upsertMany: async (contestId, writes) => {
         const slots = new Set(writes.map((write) => write.contestSeasonSlotId));
         const written = new Set(writes.map((write) => `${write.contestEntryId}:${write.contestSeasonSlotId}`));

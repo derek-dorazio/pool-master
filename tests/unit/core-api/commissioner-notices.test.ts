@@ -1186,6 +1186,8 @@ describe('CommissionerNotices', () => {
         displayPosition: String(position),
        
         scoredPickCount: 0,
+        correctPickCount: null,
+        survivor: null,
         asOf: null,
         settledAt: NOW,
         totalScore: null,

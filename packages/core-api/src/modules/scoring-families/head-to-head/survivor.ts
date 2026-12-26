@@ -19,7 +19,7 @@
  * - **The score** is the weeks survived: entries out in the same week tie, and entries still
  *   standing at the end with the same lives left share the win.
  */
-import { MatchStatus, SurvivorWeekOutcome, winnerParticipantId, type PredictionVoid, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { MatchStatus, PickOutcome, SurvivorWeekCause, SurvivorWeekOutcome, winnerParticipantId, type PredictionVoid, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 
 /** One week of the entry's season, as its read sees it. */
 export interface SurvivorWeek {
@@ -45,6 +45,12 @@ export interface SurvivorWeekResult {
   /** The covered slot the week is (#2016). */
   contestSeasonSlotId: string;
   outcome: SurvivorWeekOutcome | null;
+  /** What decided the week (#3969): its pick, or no pick submitted; null where `outcome` is. */
+  cause: SurvivorWeekCause | null;
+  /** How the week's pick stands (`survivorPickResult`); null with no pick, or a voided one, or where `outcome` is null. */
+  pickResult: PickOutcome | null;
+  /** The lives the entry had lost by the end of the week, this week's included. */
+  livesLost: number;
 }
 
 export interface SurvivorRun {
@@ -63,19 +69,41 @@ export interface SurvivorRun {
   usedParticipantIds: Set<string>;
 }
 
-/** How a submitted pick stands against its game. */
-export function survivorPickOutcome(
-  games: readonly SportEventRoundMatch[],
-  pick: { sportEventRoundMatchId: string; sportEventParticipantId: string; void: PredictionVoid | null },
-): SurvivorWeekOutcome {
-  // A pick voided because its game was postponed or moved away (#2016) has nothing to lose.
-  if (pick.void !== null) return SurvivorWeekOutcome.SURVIVED;
+type SurvivorPick = { sportEventRoundMatchId: string; sportEventParticipantId: string; void: PredictionVoid | null };
+
+/**
+ * How a submitted pick stands against its game, as a pick (#3969): CORRECT when its team won,
+ * BUSTED when it lost or tied, PUSH when its game was cancelled or is no longer in the week (it
+ * neither won nor lost), PENDING until its game is played. Null for a voided pick, which counts
+ * for nothing (#2016). Settlement saves it as the pick's result; don't use for: a settled week
+ * (read the pick's saved result), or the week's outcome (`survivorPickOutcome`).
+ */
+export function survivorPickResult(games: readonly SportEventRoundMatch[], pick: SurvivorPick): PickOutcome | null {
+  if (pick.void !== null) return null;
   const game = games.find((candidate) => candidate.id === pick.sportEventRoundMatchId);
-  // A pick on a game no longer in the week (moved away before release) has nothing to lose.
-  if (!game || game.status === MatchStatus.CANCELLED) return SurvivorWeekOutcome.SURVIVED;
-  if (game.status !== MatchStatus.COMPLETED) return SurvivorWeekOutcome.PENDING;
-  const winner = winnerParticipantId(game);
-  return winner === pick.sportEventParticipantId ? SurvivorWeekOutcome.SURVIVED : SurvivorWeekOutcome.ELIMINATED;
+  if (!game || game.status === MatchStatus.CANCELLED) return PickOutcome.PUSH;
+  if (game.status !== MatchStatus.COMPLETED) return PickOutcome.PENDING;
+  return winnerParticipantId(game) === pick.sportEventParticipantId ? PickOutcome.CORRECT : PickOutcome.BUSTED;
+}
+
+/** How a submitted pick decides its week, from how the pick stands (`survivorPickResult`). */
+export function survivorPickOutcome(games: readonly SportEventRoundMatch[], pick: SurvivorPick): SurvivorWeekOutcome {
+  return weekOutcomeOfPick(survivorPickResult(games, pick));
+}
+
+function weekOutcomeOfPick(result: PickOutcome | null): SurvivorWeekOutcome {
+  switch (result) {
+    // A voided pick (its game postponed or moved away, #2016), a cancelled game, or a game no
+    // longer in the week: the entry has nothing to lose.
+    case null:
+    case PickOutcome.PUSH:
+    case PickOutcome.CORRECT:
+      return SurvivorWeekOutcome.SURVIVED;
+    case PickOutcome.PENDING:
+      return SurvivorWeekOutcome.PENDING;
+    case PickOutcome.BUSTED:
+      return SurvivorWeekOutcome.ELIMINATED;
+  }
 }
 
 /** The entry's season so far, its weeks in week order, with the contest's `lives` (`survivorLivesOf`). */
@@ -88,19 +116,24 @@ export function survivorRun(weeks: readonly SurvivorWeek[], lives: number): Surv
   let livesLost = 0;
   for (const week of weeks) {
     if (eliminatedAt !== null || week.cancelled) {
-      results.push({ contestSeasonSlotId: week.contestSeasonSlotId, outcome: null });
+      results.push({ contestSeasonSlotId: week.contestSeasonSlotId, outcome: null, cause: null, pickResult: null, livesLost });
       continue;
     }
     if (week.submitted && week.pickedParticipantId !== null) {
       usedParticipantIds.add(week.pickedParticipantId);
     }
     let outcome: SurvivorWeekOutcome | null;
+    let cause: SurvivorWeekCause | null = null;
+    let pickResult: PickOutcome | null = null;
     if (!week.started) {
       outcome = null;
     } else if (!week.submitted || week.pick === null) {
       outcome = SurvivorWeekOutcome.ELIMINATED;
+      cause = SurvivorWeekCause.NO_PICK;
     } else {
-      outcome = survivorPickOutcome(week.games, week.pick);
+      pickResult = survivorPickResult(week.games, week.pick);
+      outcome = weekOutcomeOfPick(pickResult);
+      cause = SurvivorWeekCause.PICK;
     }
     if (outcome === SurvivorWeekOutcome.SURVIVED) weeksSurvived += 1;
     if (outcome === SurvivorWeekOutcome.ELIMINATED) {
@@ -112,7 +145,7 @@ export function survivorRun(weeks: readonly SurvivorWeek[], lives: number): Surv
         eliminatedInSlotId = week.contestSeasonSlotId;
       }
     }
-    results.push({ contestSeasonSlotId: week.contestSeasonSlotId, outcome });
+    results.push({ contestSeasonSlotId: week.contestSeasonSlotId, outcome, cause, pickResult, livesLost });
   }
   return { weeks: results, eliminatedAt, eliminatedInSlotId, weeksSurvived, livesLost, livesLeft: Math.max(lives - livesLost, 0), usedParticipantIds };
 }
