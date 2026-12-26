@@ -216,6 +216,22 @@ describeRepositoryContract<SportEventsWorld>(
         const slotOf = (event: string) => whole.find((match) => match.sportEventId === event)?.slot.seasonSlotId ?? '';
         expect([mine.event, theirs.event].map((event) => slotTeams.get(slotOf(event))?.map((team) => team.name.split(' ')[0]))).toEqual([['A', 'B', 'C', 'D'], ['E', 'F']]);
       });
+
+      it('seats a golf round\'s competitors as its slot\'s teams, each once, and answers its FIELD match as no match', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event, rowOf } = await fieldEvent(w, league, ['Amy', 'Bob'], 2);
+        await w.fieldGames.applyResults(event, { standingsBefore: await w.fieldGames.findStandings(event), writtenAt: new Date(), standings: [], games: [
+          { roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(rowOf('Amy'), 70, 1), fieldSide(rowOf('Bob'), 71, 2)] },
+          { roundNumber: 2, status: MatchStatus.COMPLETED, completedAt: at(8.5), sides: [fieldSide(rowOf('Amy'), 69, 1), fieldSide(rowOf('Bob'), 72, 2)] },
+        ] });
+        const slots = [...new Set((await w.rounds.findBySportEvent(event)).map((round) => round.slot.seasonSlotId))];
+
+        const { matches, slotTeams } = await w.matches.findStructuresBySportEvents([event]);
+
+        expect(matches).toEqual([]);
+        expect(slots.map((slot) => slotTeams.get(slot)?.map((team) => team.name))).toEqual(slots.map(() => ['Amy', 'Bob']));
+      });
     });
 
     describe('SportEventRoundMatchRepository.addMatches', () => {
