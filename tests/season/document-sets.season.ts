@@ -12,7 +12,7 @@
  * `README.md` for how a run is built.
  */
 import { join } from 'node:path';
-import { createProviderLeague, createTestDataProvider, getContest, getContestLeaderboard, listEventParticipants, listEvents, listProviders, releaseEvent, runContestDraw, writeSportLeagueProviderIdentityMappings } from '@poolmaster/contract/sdk';
+import { createProviderLeague, createTestDataProvider, getContest, getContestLeaderboard, listEventParticipants, listProviders, releaseEvent, runContestDraw, writeSportLeagueProviderIdentityMappings } from '@poolmaster/contract/sdk';
 import { scoreRankOf } from '@poolmaster/shared/domain';
 import { readDocumentSet, sendDocumentSet, SendOutcome, WEEK_MS, type DocumentSet, type SendRow } from '@poolmaster/test-data-documents';
 import { playedThrough } from '@poolmaster/test-data-documents/play';
@@ -20,6 +20,7 @@ import { loadedOffsetOf } from '@poolmaster/test-data-documents/sender';
 import { must, sleep } from './harness';
 import { addSeasonSyncedFrom, championshipYearOfItsOwn, contestFromSetup, enter, entrySlotOf, openFindings, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, settledWinners, type CastLeague, type SyncedLeague } from './journey';
 import { SeasonRun } from './run';
+import { leagueEventReads } from '../support/league-event-reads';
 
 const SETS = join(__dirname, '..', '..', 'packages', 'test-data-documents', 'sets', 'golf-2026');
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -115,7 +116,7 @@ test('the PGA TOUR\'s committed test data set loads through the sender with its 
     // The first run loads the Season's events and every field; no round is due yet.
     const first = await sendAt(set, startedAt);
     expect(outcomes(first)).toEqual(set.documents.map(({ document }) => [document.kind, document.kind === 'SCORES' ? SendOutcome.NOT_DUE : SendOutcome.LOADED]));
-    const { events } = await must(listEvents({ client: run.admin, query: { sportLeagueId: league.id } }), `List ${league.name}'s events`);
+    const events = await leagueEventReads(run.admin, league.id);
     const loadedOf = (externalId: string) => events.find((event) => event.providerMappings.some((mapping) => mapping.providerCode === 'TEST_DATA' && mapping.externalId === externalId));
     // Every event of the set is there, each moved by the same whole number of weeks, its first starting ahead.
     const moves = committed.map((event) => {

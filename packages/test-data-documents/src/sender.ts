@@ -24,12 +24,13 @@ import {
   createProviderLeague,
   createTestDataProvider,
   createTestSlot,
+  getEvent,
   getNewestProviderDocument,
   getSportLeagueStructure,
   listActivity,
-  listEvents,
   listProviders,
   listSportLeagues,
+  listSportLeagueEventOverviews,
   listSportLeagueSeasons,
   loadProviderDocument,
   releaseEvent,
@@ -127,6 +128,7 @@ export async function sendDocumentSet(set: DocumentSet, options: SendOptions): P
   const movedDueAt = (dueAt: string | null) => (dueAt === null ? null : Date.parse(dueAt) + offset.weeks * WEEK_MS);
   const isDue = (dueAt: string | null) => { const at = movedDueAt(dueAt); return at === null || at <= options.now().getTime(); };
   const rows: SendRow[] = [];
+  const leagueEvents = leagueEventsOf(client, league.id);
   let seated = set.seats.length === 0;
   // What the API last took for each document's sync, read once a document's event can exist.
   const loadedStates = new Map<number, LoadedState>();
@@ -136,7 +138,7 @@ export async function sendDocumentSet(set: DocumentSet, options: SendOptions): P
     const committed = set.documents[index]?.document;
     if (committed === undefined) throw new Error(`The set has no document ${String(index)}`);
     const document = forLeague(shiftedDocument(committed, offset), seasonId, testSlots);
-    const event = await eventOf(client, league.id, document, set.provider);
+    const event = await eventOf(leagueEvents, document, set.provider);
     // An event's document whose event is not made yet has nothing loaded before it.
     const newest = 'eventReadId' in document && event === undefined ? null : await newestLoaded(client, league.id, committed.kind, event?.id);
     const state = { document, sent: newest !== null && sameDocument(newest, document) };
@@ -157,7 +159,7 @@ export async function sendDocumentSet(set: DocumentSet, options: SendOptions): P
     const { kind } = committed;
     if (!seated && kind !== 'EVENTS' && kind !== 'ROSTER') {
       // Seats go in once the EVENTS document has made the events, before any field or score loads.
-      for (const seating of await seatEvents(client, league.id, set, providerId, offset)) {
+      for (const seating of await seatEvents(client, leagueEvents, league.id, set, providerId, offset)) {
         rows.push({ file: 'seats.json', kind: 'FIELD', outcome: seating.seatsWritten + seating.namesWritten > 0 || seating.linksWritten ? SendOutcome.LOADED : SendOutcome.UNCHANGED, detail: `${seating.event}: ${String(seating.seatsWritten)} seats, ${String(seating.namesWritten)} group names written` });
       }
       seated = true;
@@ -180,7 +182,7 @@ export async function sendDocumentSet(set: DocumentSet, options: SendOptions): P
     if (sent) {
       rows.push({ file, kind, outcome: SendOutcome.UNCHANGED, detail: 'equal to the document last loaded for its sync' });
       // A run that loaded the field without releasing leaves its event to a later run that releases.
-      if (options.release === true && document.kind === 'FIELD') rows.push(...await released(client, league.id, file, document, set.provider));
+      if (options.release === true && document.kind === 'FIELD') rows.push(...await released(client, leagueEvents, file, document, set.provider));
       continue;
     }
     // Activity is read by the clock the jobs run on, whatever moment the run's due checks take as now.
@@ -198,15 +200,15 @@ export async function sendDocumentSet(set: DocumentSet, options: SendOptions): P
     loadedStates.clear();
     await awaitJobsIdle(client, league.id, since, options.jobsTimeoutMs ?? 300_000);
     rows.push({ file, kind, outcome: SendOutcome.LOADED, detail: `${String(loaded.syncsQueued)} syncs queued` });
-    if (options.release === true && document.kind === 'FIELD') rows.push(...await released(client, league.id, file, document, set.provider));
+    if (options.release === true && document.kind === 'FIELD') rows.push(...await released(client, leagueEvents, file, document, set.provider));
   }
   return rows;
 }
 
 /** Releases the event a FIELD document is read for while it is a draft; answers the row for it, or none. */
-async function released(client: Client, sportLeagueId: string, file: string, document: DocumentOf<'FIELD'>, provider: SetProvider): Promise<SendRow[]> {
+async function released(client: Client, leagueEvents: LeagueEvents, file: string, document: DocumentOf<'FIELD'>, provider: SetProvider): Promise<SendRow[]> {
   const { eventReadId } = document;
-  const event = await eventOf(client, sportLeagueId, document, provider);
+  const event = await eventOf(leagueEvents, document, provider);
   if (event === undefined) throw new Error(`${file}: no event of the league is read by "${eventReadId}"`);
   if (event.status !== SportEventStatus.DRAFT) return [];
   const { consequence } = await must(releaseEvent({ client, path: { eventId: event.id } }), `Release the event read as "${eventReadId}"`);
@@ -214,11 +216,10 @@ async function released(client: Client, sportLeagueId: string, file: string, doc
 }
 
 /** Seats each event the set states seats for; its event must exist, made by the EVENTS document. */
-async function seatEvents(client: Client, sportLeagueId: string, set: DocumentSet, providerId: string, offset: WeekOffset): Promise<SeatingRow[]> {
-  const { events } = await must(listEvents({ client, query: { sportLeagueId } }), 'List the league\'s events');
+async function seatEvents(client: Client, leagueEvents: LeagueEvents, sportLeagueId: string, set: DocumentSet, providerId: string, offset: WeekOffset): Promise<SeatingRow[]> {
   const rows: SeatingRow[] = [];
   for (const seats of set.seats) {
-    const event = events.find((each) => each.providerMappings.some((mapping) => mapping.providerCode === set.provider && mapping.externalId === seats.eventExternalId));
+    const event = await leagueEvents(set.provider, seats.eventExternalId);
     if (event === undefined) throw new Error(`seats.json: no event of the league is read by "${seats.eventExternalId}"; its EVENTS document makes it`);
     const teamsSetAt = seats.teamsSetAt === undefined ? undefined : new Date(Date.parse(seats.teamsSetAt) + offset.weeks * WEEK_MS).toISOString();
     rows.push(await seatEvent(client, { sportEventId: event.id, sportLeagueId, seats, providerId, ...(teamsSetAt !== undefined && { teamsSetAt }) }));
@@ -392,10 +393,39 @@ async function offsetReadBack(client: Client, sportLeagueId: string, first: SetE
 }
 
 /** The event a FIELD, SCORES or BOX_SCORES document is read for, found by the set's provider's id for it. */
-async function eventOf(client: Client, sportLeagueId: string, document: TestDataDocument, provider: SetProvider) {
+async function eventOf(leagueEvents: LeagueEvents, document: TestDataDocument, provider: SetProvider): Promise<LeagueEvent | undefined> {
   if (!('eventReadId' in document)) return undefined;
-  const { events } = await must(listEvents({ client, query: { sportLeagueId } }), 'List the league\'s events');
-  return events.find((event) => event.providerMappings.some((mapping) => mapping.providerCode === provider && mapping.externalId === document.eventReadId));
+  return leagueEvents(provider, document.eventReadId);
+}
+
+/** One of the league's events as the run reads it: its id, and its status as it stands now. */
+interface LeagueEvent {
+  id: string;
+  status: SportEventStatus;
+}
+
+/** The league's event the set's provider names `externalId`, or none while no load has made it. */
+type LeagueEvents = (provider: SetProvider, externalId: string) => Promise<LeagueEvent | undefined>;
+
+/**
+ * Finds one sport league's events by the set's provider's id for them (#3974), through the routes
+ * the root admin's screens use: the sport league page's list of its events
+ * (`listSportLeagueEventOverviews`) for their ids and statuses as they stand, and each event's own
+ * read (`getEvent`) once for its provider ids, which never change. Each find reads the list again,
+ * since a load can make events and a release moves a status, and reads only the events new since.
+ *
+ * Don't use for: anything but finding an event by its provider id in one sender run.
+ */
+function leagueEventsOf(client: Client, sportLeagueId: string): LeagueEvents {
+  const providerIdsOf = new Map<string, ReadonlyArray<{ providerCode: string; externalId: string }>>();
+  return async (provider, externalId) => {
+    const { events } = await must(listSportLeagueEventOverviews({ client, path: { sportLeagueId } }), 'List the league\'s events');
+    const unread = events.filter(({ id }) => !providerIdsOf.has(id));
+    const reads = await Promise.all(unread.map(({ id }) => must(getEvent({ client, path: { eventId: id } }), 'Read one of the league\'s events')));
+    for (const { event } of reads) providerIdsOf.set(event.id, event.providerMappings);
+    const found = events.find(({ id }) => providerIdsOf.get(id)?.some((mapping) => mapping.providerCode === provider && mapping.externalId === externalId) === true);
+    return found === undefined ? undefined : { id: found.id, status: found.status };
+  };
 }
 
 /** The document last loaded for the league's sync of `kind`, of the event given for a document read for an event. */

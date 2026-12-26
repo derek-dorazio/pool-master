@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { listEvents, type Client } from '@poolmaster/contract/sdk';
+import type { Client } from '@poolmaster/contract/sdk';
 import { documentSetOf, headToHeadDocuments, sendDocumentSet, SendOutcome, type DocumentSet, type EventSeats, type HeadToHeadGame, type TestDataDocument } from '@poolmaster/test-data-documents';
 import { Sport } from '@poolmaster/shared/domain';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma, getFunctionalRunId } from './setup';
 import { unmappedRoundSlotsFor } from '../support/sync-slots';
 import { deleteTestDataLeagues, testDataLeague } from '../support/test-data-league';
+import { leagueEventReads } from '../support/league-event-reads';
 
 // Real events as played, sent as a set whose documents name the PoolMaster provider: the sender
 // moves none of its dates and makes no test slot, so the event lands on its Season's real slots
@@ -163,7 +164,7 @@ describe('SDK Functional: real events as played, sent under the PoolMaster provi
       `R2M1 locks by its kickoff real slot: ${name(3)} PENDING v ${name(1)} PENDING`,
     ].sort());
     // The event is the PoolMaster provider's, and ends at the final's real kickoff, never moved.
-    const { events } = (await listEvents({ client, throwOnError: true, query: { sportLeagueId } })).data;
+    const events = await leagueEventReads(client, sportLeagueId);
     expect(events.map((event) => [event.providerMappings.map((mapping) => mapping.providerCode), event.endDate])).toEqual([[['POOLMASTER'], kickoffs.final]]);
 
     // A second run sends nothing again.

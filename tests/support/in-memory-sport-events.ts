@@ -971,25 +971,25 @@ export class InMemorySportEvents {
         this.events = this.events.filter((row) => row.id !== id);
       },
       countParticipants: async (ids) => count(ids, (id) => this.field.filter((row) => row.sportEventId === id).length),
-      countUntieredActiveParticipants: async (slots: readonly ValuedSlot[]) => new Map(slots.map((slot) => [slot.id, this.field.filter((row) => (
+      countUntieredActiveParticipants: async (slot: ValuedSlot) => this.field.filter((row) => (
         row.sportEventId === slot.sportEventId
         && row.status === SportEventParticipantStatus.ACTIVE
         && !this.valuationRows.some((valuation) => valuation.sportEventSlotId === slot.id && valuation.sportEventParticipantId === row.id && (valuation.sportEventSlotTierId || valuation.tierAssignedSource))
-      )).length])),
-      countUnpricedActiveParticipants: async (slots: readonly ValuedSlot[]) => new Map(slots.map((slot) => [slot.id, this.field.filter((row) => (
+      )).length,
+      countUnpricedActiveParticipants: async (slot: ValuedSlot) => this.field.filter((row) => (
         row.sportEventId === slot.sportEventId
         && row.status === SportEventParticipantStatus.ACTIVE
         && !this.valuationRows.some((valuation) => valuation.sportEventSlotId === slot.id && valuation.sportEventParticipantId === row.id && valuation.price !== null)
-      )).length])),
+      )).length,
       // The fake keeps team (FIELD) sets only, as its tier reads do.
       countTiers: async (ids, setKinds) => new Map(setKinds.map((setKind) => [setKind, count(ids, (id) => (setKind === TierSetKind.FIELD ? this.tierRows.filter((row) => row.sportEventSlotId === id).length : 0))] as const)),
-      findEmptyTierNumbers: async (ids) => new Map(ids.map((id) => [id, this.tierRows
+      findEmptyTierNumbers: async (id) => this.tierRows
         .filter((tier) => tier.sportEventSlotId === id && !this.valuationRows.some((valuation) => (
           valuation.sportEventSlotTierId === tier.id
           && this.field.some((row) => row.id === valuation.sportEventParticipantId && row.status === SportEventParticipantStatus.ACTIVE)
         )))
         .sort((left, right) => left.tierNumber - right.tierNumber)
-        .map((tier) => tier.tierNumber)])),
+        .map((tier) => tier.tierNumber),
       countContests: async (ids) => count(ids, (id) => this.contestsByEvent.get(id) ?? 0),
       // As the adapter: in the one play order, each slot placed in its phase's one competition.
       findSlots: async (ids) => new Map(ids.map((id) => [id, [...(this.slotsByEvent.get(id) ?? [])].sort((left, right) => compareInPlayOrder(this.playPlaceOf(left), this.playPlaceOf(right)))])),

@@ -3,7 +3,7 @@
  * league's own reference rows against played data loads and plays its set with. The set is sent by
  * the package's sender and played by its `playedThrough`; nothing here writes a fact of its own.
  */
-import { listEvents, listSportLeagues, type Client } from '@poolmaster/contract/sdk';
+import { listSportLeagues, type Client } from '@poolmaster/contract/sdk';
 import { loadedOffsetOf, playedThrough, readCommittedSet, sendDocumentSet, SendOutcome, WEEK_MS, type DocumentSet, type PlayStep } from '@poolmaster/test-data-documents';
 import { oneEventOfSet } from '@poolmaster/test-data-documents/part-of-set';
 import { SportEventStatus, type Sport } from '@poolmaster/contract';
@@ -12,6 +12,7 @@ import { PrismaClient } from '@prisma/client';
 import { awaitJobsIdle, must, SEASON_DATABASE_URL } from './harness';
 import { leftOpenBy, notePlayedToEnd } from './declared-setups';
 import { openFindings, SCHEDULE_AHEAD_MS } from './journey';
+import { leagueEventReads } from '../support/league-event-reads';
 
 /** What a document may answer once its moment is played: taken, the same as one taken, or not due yet. */
 const TAKEN = new Set<string>([SendOutcome.LOADED, SendOutcome.UNCHANGED, SendOutcome.SUPERSEDED, SendOutcome.RELEASED, SendOutcome.NOT_DUE]);
@@ -31,7 +32,7 @@ export async function loadCommittedSet(admin: Client, folder: string, { onlyEven
   if (league === undefined) throw new Error(`The reference data has no league at ${committed.manifest.sportLeagueUrlSegment}`);
   if (onlyEvent === undefined) loaded.set(committed, { folder, sportLeagueId: league.id });
   await sendDocumentSet(committed, { client: admin, now: () => new Date(), firstStartAfterMs: SCHEDULE_AHEAD_MS });
-  const { events } = await must(listEvents({ client: admin, query: { sportLeagueId: league.id } }), 'List the league\'s events');
+  const events = await leagueEventReads(admin, league.id);
   return {
     committed,
     sportLeagueId: league.id,
@@ -77,7 +78,7 @@ export async function playCommittedSet(admin: Client, committed: DocumentSet, mo
   if (set !== undefined && moments.length > 0 && moments.at(-1) === dueMomentsOf(committed).at(-1)) {
     // Played to its end: every event of its league is final, and no finding of its league is
     // left open but the one kind its row declares.
-    const { events } = await must(listEvents({ client: admin, query: { sportLeagueId: set.sportLeagueId } }), 'List the league\'s events');
+    const events = await leagueEventReads(admin, set.sportLeagueId);
     const unfinished = events.filter((event) => event.status !== SportEventStatus.COMPLETED);
     if (unfinished.length > 0) throw new Error(`Playing ${set.folder} to its end left events unfinished: ${unfinished.map((event) => `${event.name ?? event.id} ${event.status}`).join(', ')}`);
     const allowed = leftOpenBy(set.folder);

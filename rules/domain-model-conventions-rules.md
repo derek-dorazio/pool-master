@@ -907,9 +907,9 @@ future log-like read.
 
 **A platform-wide list requires its filter.** The lists that cross leagues — every sport
 event, every participant — grow with the platform, not with a league, so none of them may be
-read whole (#1180). An event list names exactly one Season, one sport league, or a sport with
-the statuses wanted, each its own named repository read (#2983; `SPORT_EVENT_FILTER_REQUIRED`
-otherwise); participants are listed one sport league at a time, which the list's query schema
+read whole (#1180). The event list a contest is set up from names its sport, which its query
+schema requires (#3974); one sport league's events are its page's own list, a route of their
+own, never a second filter on the same route; participants are listed one sport league at a time, which the list's query schema
 requires. A background job that must
 reach every row has its own named read, a page at a time, such as `LeagueRepository.findPage` for
 the commissioner notices (#1313, #2825; `architecture-rules.md` §4 *A sweep finds and queues*). A Manage page over one of these lists asks for the filter

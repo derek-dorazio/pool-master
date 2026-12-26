@@ -538,7 +538,7 @@ describe('SportEventTierService — assignment', () => {
       platformTierProfileId: league.platformTierProfileId, type: 'EQUAL_GROUPS', tierCount: 3, tierSize: 2, spread: 'FIXED_SIZE', lastTier: 'CAPPED', lastTierMax: 2,
     });
     const slot = store.tierSetSlotOf(event.id);
-    await expect(store.sportEventRepo().countUntieredActiveParticipants([slot])).resolves.toEqual(new Map([[slot.id, 0]]));
+    await expect(store.sportEventRepo().countUntieredActiveParticipants(slot)).resolves.toBe(0);
   });
 
   it('tiers with the profile its own sport league names, not the first profile there is, and records that profile by id', async () => {

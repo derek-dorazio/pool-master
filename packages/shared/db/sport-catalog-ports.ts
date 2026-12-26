@@ -583,18 +583,19 @@ export interface SportEventRepository {
   /** Event participants per event, for each id asked about (0 where none). */
   countParticipants(sportEventIds: readonly string[]): Promise<Map<string, number>>;
   /**
-   * Active field rows with no tier in each event slot's set (#2044), per slot id, for each slot
-   * asked about (0 where none); at most one slot of an event. An event can't be released while
-   * any remain in its first slot's set (#431). One auto-tiering placed beyond a capped last tier
-   * (no tier, but a tier source) is not counted: the league's layout leaves it out (#1844).
+   * Active field rows with no tier in one event slot's set (#2044): a root admin's readiness count
+   * of the one event they open (#3974). An event can't be released while any remain in its first
+   * slot's set (#431). One auto-tiering placed beyond a capped last tier (no tier, but a tier
+   * source) is not counted: the league's layout leaves it out (#1844). Don't use for a list of
+   * events: no list shows it.
    */
-  countUntieredActiveParticipants(slots: readonly ValuedSlot[]): Promise<Map<string, number>>;
+  countUntieredActiveParticipants(slot: ValuedSlot): Promise<number>;
   /**
-   * Active field rows with no price in each event slot's set (#2044), per slot id, for each slot
-   * asked about (0 where none); at most one slot of an event. An event can't be released while
-   * any remain in its first slot's set (#93).
+   * Active field rows with no price in one event slot's set (#2044): a root admin's readiness
+   * count of the one event they open (#3974). An event can't be released while any remain in its
+   * first slot's set (#93). Don't use for a list of events: no list shows it.
    */
-  countUnpricedActiveParticipants(slots: readonly ValuedSlot[]): Promise<Map<string, number>>;
+  countUnpricedActiveParticipants(slot: ValuedSlot): Promise<number>;
   /**
    * Tiers in each event slot's set of each kind asked (#2044, #2054): by set kind, then slot id,
    * for every kind and slot asked about (0 where none), in one grouped read however many.
@@ -668,11 +669,12 @@ export interface SportEventRepository {
    */
   writeFacts(write: SportEventFactsWrite): Promise<void>;
   /**
-   * The numbers of the tiers no active field row is in, per event slot id (#2044), in tier order,
-   * for each slot asked about (empty where none). An event can't be released while its first
-   * slot's set has any: no entry could pick from them.
+   * The numbers of the tiers no active field row is in, in one event slot's set (#2044), in tier
+   * order (empty where none): a root admin's readiness count of the one event they open (#3974).
+   * An event can't be released while its first slot's set has any: no entry could pick from them.
+   * Don't use for a list of events: no list shows it.
    */
-  findEmptyTierNumbers(sportEventSlotIds: readonly string[]): Promise<Map<string, number[]>>;
+  findEmptyTierNumbers(sportEventSlotId: string): Promise<number[]>;
   /**
    * What only a release's ready checks read of one event (#1823), each a count: its scheduled
    * rounds, and the active contest setups its sport league offers.

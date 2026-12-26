@@ -185,11 +185,14 @@ export const SportEventDtoSchema = z.object({
 }).describe('A real-world event a contest can be run on — a golf tournament, a race, a match.');
 export type SportEventDto = z.infer<typeof SportEventDtoSchema>;
 
-/** Which events to list, never paged (§16): exactly one list, a sport league or a sport (#1180, #2983, #3142). */
+/**
+ * The one list `listEvents` answers (#3974): a sport's events a contest can be made on now. The
+ * sport is required, so the list never reads every event (#1180). Don't use it for one sport
+ * league's whole list of events: that is the sport league page's own (`listSportLeagueEventOverviews`).
+ */
 export const SportEventListQuerySchema = z.object({
-  sport: z.enum(Sport).optional().describe('A sport\'s events a contest can be made on now, soonest first: what contest setup chooses from. The API decides which events qualify (not finished or called off; for anyone but a root admin, also released and only of sport leagues switched on).'),
-  sportLeagueId: z.uuid().optional().describe('One sport league\'s events, every Season (root admin only).'),
-}).describe('Which events to list: exactly one of a sport league or a sport; 400 SPORT_EVENT_FILTER_REQUIRED otherwise.');
+  sport: z.enum(Sport).describe('The sport whose events a contest can be made on now, soonest first: what contest setup chooses from. The API decides which events qualify (not finished or called off; for anyone but a root admin, also released and only of sport leagues switched on).'),
+}).describe('Which sport\'s events open for contests to list.');
 export type SportEventListQuery = z.infer<typeof SportEventListQuerySchema>;
 
 const UpcomingSportEventDtoSchema = z.object({
@@ -202,10 +205,19 @@ const UpcomingSportEventDtoSchema = z.object({
 }).describe('An event coming up that is not yet open for contest set-up (#3458): a draft of a switched-on sport league of the sport with a dated slot still to start.');
 export type UpcomingSportEventDto = z.infer<typeof UpcomingSportEventDtoSchema>;
 
+/**
+ * One event of `listEvents` (#3974): every field of an event read but a root admin's readiness
+ * counts, which only the one-event read (`getEvent`) carries. Don't use it for an event's
+ * readiness: read `getEvent` (SportEventDto.adminCounts).
+ */
+export const SportEventListItemDtoSchema = SportEventDtoSchema.omit({ adminCounts: true })
+  .describe('An event a contest can be made on now, as the event list gives it: an event read without the root admin\'s readiness counts, which only getEvent carries.');
+export type SportEventListItemDto = z.infer<typeof SportEventListItemDtoSchema>;
+
 export const SportEventListResponseSchema = z.object({
-  events: z.array(SportEventDtoSchema).describe('Matching events, earliest start first.'),
-  upcoming: z.array(UpcomingSportEventDtoSchema).describe('For a sport\'s list (`sport`) only: its events coming up but not yet open for contest set-up, soonest start first, which Create contest lists when none is open. Empty for every other list, and for a sport with none.'),
-}).describe('Sport events matching the filters.');
+  events: z.array(SportEventListItemDtoSchema).describe('The sport\'s events a contest can be made on now, earliest start first.'),
+  upcoming: z.array(UpcomingSportEventDtoSchema).describe('The sport\'s events coming up but not yet open for contest set-up, soonest start first, which Create contest lists when none is open. Empty for a sport with none.'),
+}).describe('A sport\'s events open for contests, and those coming up.');
 export type SportEventListResponse = z.infer<typeof SportEventListResponseSchema>;
 
 export const SportEventResponseSchema = z.object({
@@ -499,6 +511,7 @@ registerSchema('SportEventProviderMappingDto', SportEventProviderMappingDtoSchem
 registerSchema('SportEventTierSetDto', SportEventTierSetDtoSchema);
 registerSchema('SportEventDto', SportEventDtoSchema);
 registerSchema('SportEventListQuery', SportEventListQuerySchema);
+registerSchema('SportEventListItemDto', SportEventListItemDtoSchema);
 registerSchema('UpcomingSportEventDto', UpcomingSportEventDtoSchema);
 registerSchema('SportEventListResponse', SportEventListResponseSchema);
 registerSchema('SportEventResponse', SportEventResponseSchema);

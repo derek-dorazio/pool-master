@@ -223,18 +223,31 @@ describe('sport catalog reads cost the same statements for 2 rows as for 20', ()
     });
   });
 
-  it("GET a sport league's events: the same statements for 2 events as for 20", async () => {
+  it("GET a sport's events for a root admin: the same statements for 2 of a league's events as for 20", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/events/',
       seed: seedSportLeagueEvents,
-      call: ({ sportLeague, rootAdmin }) => get(`/api/v1/events/?sportLeagueId=${sportLeague.id}`, rootAdmin),
-      rowsShown: (response) => {
-        const { events } = okBody(response, SportEventListResponseSchema);
+      // The sport's list holds other tests' events too: only the seeded league's are counted.
+      call: async ({ sportLeague, rootAdmin }) => ({ response: await get(`/api/v1/events/?sport=${Sport.GOLF}`, rootAdmin), sportLeagueId: sportLeague.id }),
+      rowsShown: ({ response, sportLeagueId }) => {
+        const events = okBody(response, SportEventListResponseSchema).events.filter((event) => event.sportLeagueId === sportLeagueId);
         // Every event lists the slot it covers, so a read that skipped one would show here.
         for (const event of events) expect(event.slots).toHaveLength(1);
         return events.length;
       },
     });
+  });
+
+  // #1198, #3974 — no list shows a root admin's readiness counts, each a grouped read of the
+  // events' whole fields: a root admin's list is a member's, with drafts and switched-off leagues.
+  it("a root admin's event list reads no per-event readiness counts: the same statements as a member's", async () => {
+    const { sportLeague, rootAdmin } = await seedSportLeagueEvents(3);
+    const member = await createTestUser();
+    const asRootAdmin = await recordStatements(() => get(`/api/v1/events/?sport=${Sport.GOLF}`, rootAdmin));
+    const asMember = await recordStatements(() => get(`/api/v1/events/?sport=${Sport.GOLF}`, member));
+    const ours = (response: Parameters<typeof okBody>[0]) => okBody(response, SportEventListResponseSchema).events.filter((event) => event.sportLeagueId === sportLeague.id).length;
+    expect([ours(asRootAdmin.result), ours(asMember.result)]).toEqual([4, 4]);
+    expect(asRootAdmin.statements.length).toBe(asMember.statements.length);
   });
 
   it("GET a sport's events: the same statements for 2 events coming up but not yet open as for 20 (#3458)", async () => {
@@ -256,19 +269,18 @@ describe('sport catalog reads cost the same statements for 2 rows as for 20', ()
     });
   });
 
-  it("GET a sport league's events: one event with its slot costs a fixed set of statements, its slot definitions in one read and its Season slots in three", async () => {
-    // The league's own event only.
+  it("GET a sport's events: each event with its slot costs a fixed set of statements, its slot definitions in one read and its Season slots in two", async () => {
     const { sportLeague, rootAdmin } = await seedSportLeagueEvents(0);
-    const { result, statements } = await recordStatements(() => get(`/api/v1/events/?sportLeagueId=${sportLeague.id}`, rootAdmin));
-    expect(okBody(result, SportEventListResponseSchema).events.map((each) => each.slots.length)).toEqual([1]);
+    const { result, statements } = await recordStatements(() => get(`/api/v1/events/?sport=${Sport.GOLF}`, rootAdmin));
+    expect(okBody(result, SportEventListResponseSchema).events.filter((each) => each.sportLeagueId === sportLeague.id).map((each) => each.slots.length)).toEqual([1]);
     // The listed slots are read once (#2004), joined to their definitions and places so they come
     // in the one play order (#2971); the event read joins the slot definitions it covers (#2010)
     // into its own statement (#3290); the second Season-slot read is the events' tier slots, in
-    // play order with their status, for tiers and prices (#2044); a third is the contest count,
-    // through the Season slots contests cover (#2014).
+    // play order with their status, for tiers and prices (#2044). No contest count is read: that is
+    // a root admin's readiness count of one event (getEvent), which no list shows (#3974).
     expect(statementCounts(statements).filter(([statement]) => statement.includes('sport_league_season_competition_slots') || statement.includes('sport_league_competition_slots'))).toEqual([
       ['SELECT sport_league_competition_slots', 1],
-      ['SELECT sport_league_season_competition_slots', 3],
+      ['SELECT sport_league_season_competition_slots', 2],
     ]);
   });
 
