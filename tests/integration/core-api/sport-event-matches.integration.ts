@@ -1,8 +1,8 @@
 import { TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, HomeAway, ProviderCode, JobTrigger, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, matchCompletedAt, matchIsNeutralSite, Sport, gameNumbered, matchSpread, shootoutScoreOf, sideParticipantId, gameScoreOf, StartPrecision } from '@poolmaster/shared/domain';
-import type { SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { BackgroundJobType, HomeAway, ProviderCode, JobTrigger, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, matchCompletedAt, matchIsNeutralSite, Sport, gameNumbered, homeAwayOf, matchSpread, shootoutScoreOf, sideParticipantId, gameScoreOf, StartPrecision } from '@poolmaster/shared/domain';
+import type { SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import type { MatchResultWrite, MatchSideWrite, SportEventRoundMatchWrite } from '@poolmaster/shared/db';
 import { expectDefined } from '../../support/expect-defined';
 import { createFieldRows } from '../../support/field-row-seeds';
@@ -125,12 +125,12 @@ function fourTeamBracket(entryOf: (name: string) => { id: string }): SportEventR
 }
 
 /** The match's Game 1, which every loaded match has. */
-function gameOneOf(match: SportEventRoundMatch) {
+function gameOneOf(match: SportEventRoundMatchResults) {
   return expectDefined(gameNumbered(match, 1), `Game 1 of match ${match.matchNumber}`);
 }
 
 /** Each side's own points per period of Game 1, as the read gives them. */
-function periodScoresOf(match: SportEventRoundMatch) {
+function periodScoresOf(match: SportEventRoundMatchResults) {
   return gameOneOf(match).sideResults.map((result) => ({ sideNumber: result.sideNumber, periodScores: result.periodScores }));
 }
 
@@ -156,7 +156,7 @@ interface ResultRequest {
 }
 
 /** A single-game match's result, written to its Game 1. */
-function resultOf(match: SportEventRoundMatch, { status = MatchStatus.COMPLETED, outcomes, scores, shootout, ending = MatchEnding.PLAYED }: ResultRequest): MatchResultWrite {
+function resultOf(match: SportEventRoundMatchResults, { status = MatchStatus.COMPLETED, outcomes, scores, shootout, ending = MatchEnding.PLAYED }: ResultRequest): MatchResultWrite {
   return {
     id: match.id,
     status,
@@ -172,7 +172,7 @@ function resultOf(match: SportEventRoundMatch, { status = MatchStatus.COMPLETED,
 }
 
 /** The result cleared: SCHEDULED, both sides PENDING, Game 1 unscored. */
-function clearedResultOf(match: SportEventRoundMatch): MatchResultWrite {
+function clearedResultOf(match: SportEventRoundMatchResults): MatchResultWrite {
   return resultOf(match, { status: MatchStatus.SCHEDULED, outcomes: [MatchSideOutcome.PENDING, MatchSideOutcome.PENDING], scores: [null, null] });
 }
 
@@ -221,7 +221,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
       [[1, MatchStatus.SCHEDULED, null]],
       [[1, MatchStatus.SCHEDULED, null]],
     ]);
-    expect(matches.map((match) => gameOneOf(match).sideResults.map((result) => [result.sideNumber, result.homeAway, result.score]))).toEqual([
+    expect(matches.map((match) => gameOneOf(match).sideResults.map((result) => [result.sideNumber, homeAwayOf(gameOneOf(match), result.sideNumber), result.score]))).toEqual([
       [[1, HomeAway.NONE, null], [2, HomeAway.NONE, null]],
       [[1, HomeAway.AWAY, null], [2, HomeAway.HOME, null]],
       [[1, HomeAway.NONE, null], [2, HomeAway.NONE, null]],
@@ -369,7 +369,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     await repos().matches.edit(first.id, { isNeutralSite: false, gameOneHomeAway: [{ sideNumber: 1, homeAway: HomeAway.HOME }, { sideNumber: 2, homeAway: HomeAway.AWAY }] }, new Date());
 
     const [edited] = await repos().matches.findBySportEvent(event.id);
-    expect(gameOneOf(edited).sideResults.map((result) => [result.sideNumber, result.homeAway])).toEqual([[1, HomeAway.HOME], [2, HomeAway.AWAY]]);
+    expect(gameOneOf(edited).sides.map((side) => [side.sideNumber, side.homeAway])).toEqual([[1, HomeAway.HOME], [2, HomeAway.AWAY]]);
     expect([sideParticipantId(edited, 1), sideParticipantId(edited, 2)]).toEqual([entryOf('Vermont').id, entryOf('Duke').id]);
   });
 

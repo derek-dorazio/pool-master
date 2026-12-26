@@ -9,7 +9,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailService } from '../email';
 import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
-import { createEventFieldReader } from '../events/wiring';
+import { createEventFieldReader, createEventGamesReader } from '../events/wiring';
 import type { EventFieldCache } from '../events/event-field-cache';
 import { CommissionerNotices, type CommissionerNoticeDeps } from './commissioner-notices';
 import { ContestExpandedNotices } from './contest-expanded-notices';
@@ -122,6 +122,7 @@ export function createContestNotices(ports: Pick<NotificationPorts, 'contestConf
     sportEvents: ports.sportEvents,
     sportLeagues: ports.sportLeagues,
     matches: ports.sportEventRoundMatches,
+    eventGames: createEventGamesReader(ports),
     entries: ports.contestEntries,
     leagues: ports.leagues,
     memberships: ports.leagueMemberships,
