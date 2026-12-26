@@ -143,6 +143,8 @@ export type {
 export type {
   BracketStandingWrite,
   EventMatchStructures,
+  EventGames,
+  SlotGameCounts,
   GamePeriodScoresWrite,
   GameSideScoreWrite,
   MatchResultApply,

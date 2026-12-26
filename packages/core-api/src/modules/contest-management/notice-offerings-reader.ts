@@ -50,7 +50,8 @@ export interface NoticeSetupsRead {
   /**
    * These setups' offerings as Create contest would take each on its event (`checkedAgainstEvents`,
    * #3836): one it would refuse is left out, and each says whether it can open now. One read of the
-   * matches of only the events a check is made of. Use for: the sets someone is still to be told
+   * matches of only the events a bracket or knockout check is made of, and a database count of the
+   * games of those a week-by-week check is made of. Use for: the sets someone is still to be told
    * of, and nothing else, since it reads games.
    */
   checked(setups: readonly OfferedNoticeSetup[]): Promise<NoticeOffering[]>;
@@ -158,11 +159,12 @@ export class NoticeOfferingsReader {
     };
   }
 
-  /** The offerings as Create contest would take them, from one read of the matches of the events a check is made of. */
+  /** The offerings as Create contest would take them, from one read of the matches of the events a bracket or knockout check is made of. */
   private async checked(templates: readonly OfferedTemplate[], offerings: ContestOffering[]): Promise<NoticeOffering[]> {
     if (offerings.length === 0) return [];
-    const { bracketEventIds, knockoutEventIds, gamesEventIds } = offeringEventChecks(offerings, templates);
-    const checkedEventIds = [...new Set([...bracketEventIds, ...knockoutEventIds, ...gamesEventIds])];
+    // The week-by-week games are counted by the database (`countEventGames`), so only the bracket and knockout checks read matches.
+    const { bracketEventIds, knockoutEventIds } = offeringEventChecks(offerings, templates);
+    const checkedEventIds = [...new Set([...bracketEventIds, ...knockoutEventIds])];
     const structures = checkedEventIds.length === 0 ? NO_STRUCTURES : await this.deps.sportEvents.findMatchStructures(checkedEventIds);
     return (await checkedAgainstEvents(this.deps, offerings, templates, structures)).map(withoutTeams);
   }

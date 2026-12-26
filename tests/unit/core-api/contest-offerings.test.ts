@@ -594,14 +594,14 @@ describe('ContestOfferingsReader', () => {
       });
 
       it('opens both once the event\'s games are stated, asking the games of every open one\'s event in one read', async () => {
-        const { deps, structures, offerings } = reader(week, [event('event-1', 1)], () => NOW, { templates: [weekly, straightUp] });
+        const { deps, offerings } = reader(week, [event('event-1', 1)], () => NOW, { templates: [weekly, straightUp] });
 
         expect(shown(await offerings.read({ sportLeagueId: LEAGUE, now: NOW }))).toEqual([
           ['survivor-weekly', ContestOpening.OPEN, null],
           ['pick-em', ContestOpening.OPEN, null],
         ]);
         expect(deps.sportEvents.countEventGames).toHaveBeenCalledTimes(1);
-        expect(deps.sportEvents.countEventGames).toHaveBeenCalledWith(['event-1'], structures);
+        expect(deps.sportEvents.countEventGames).toHaveBeenCalledWith(['event-1']);
       });
 
       it('keeps a pick\'em against the spread waiting while a game has no spread, and leaves a straight-up one open', async () => {
@@ -708,7 +708,7 @@ describe('ContestOfferingsReader', () => {
       expect(deps.sportEvents.findMatchStructures).not.toHaveBeenCalled();
     });
 
-    it('checks to the same offerings, less their teams, as Create contest\'s read for a setup in the window, leaving out its offering starting beyond it, and reads matches only for the events of the setups it is asked to check', async () => {
+    it('checks to the same offerings, less their teams, as Create contest\'s read for a setup in the window, leaving out its offering starting beyond it, and counts the games of only the events of the setups it is asked to check, reading no match', async () => {
       const weekly = pickEm('weekly', [WEEK_1, WEEK_2, WEEK_3]);
       const slots = [seasonSlot(WEEK_1, 'event-1', { startsAt: at(5) }), seasonSlot(WEEK_2, 'event-2', { startsAt: at(12) }), seasonSlot(WEEK_3, 'event-3', { startsAt: at(19) })];
       const events = [event('event-1', 5), event('event-2', 12), event('event-3', 19)];
@@ -724,9 +724,10 @@ describe('ContestOfferingsReader', () => {
       expect(read.offered.map((setup) => setup.sportEventId)).toEqual(['event-1', 'event-2']);
       expect(both).toEqual(whole.offerings.slice(0, 2).map(withoutTeams));
       expect(firstOnly).toEqual(whole.offerings.slice(0, 1).map(withoutTeams));
-      // The open pick'em offerings' games are checked, so their events' matches are read: only those asked of.
+      // The open pick'em offerings' games are counted, of only the setups asked of, and no match is read for it.
       expect(noticesReader.deps.sportEvents.findByIds).toHaveBeenCalledWith(['event-1', 'event-2']);
-      expect(noticesReader.deps.sportEvents.findMatchStructures.mock.calls).toEqual([[['event-1']], [['event-1', 'event-2']]]);
+      expect(noticesReader.deps.sportEvents.countEventGames.mock.calls).toEqual([[['event-1']], [['event-1', 'event-2']]]);
+      expect(noticesReader.deps.sportEvents.findMatchStructures).not.toHaveBeenCalled();
     });
 
     it('leaves out on checking a setup Create contest refuses on its event: one scored by knockout rounds on an event that plays none', async () => {

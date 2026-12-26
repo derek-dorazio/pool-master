@@ -179,11 +179,10 @@ export interface ContestCreateSportEventReader {
    * Each event's games as the week-by-week checks count them (`EventGames`), read together whatever
    * the number of events (#3738), cancelled games left out: by slot definition, so each contest
    * counts the rounds it covers (`gamesCovered`, #716, #2241) from one read, whatever each covers
-   * (#3851). Every event asked about has an entry, empty for one with no games. Answered from
-   * `structures` when given (`findMatchStructures`' answer for these events and maybe more, #3953),
-   * with no read of the games.
+   * (#3851). Every event asked about has an entry, empty for one with no games. Counted by the
+   * database (`countWeekGamesBySportEvents`, #3956): no game row is read.
    */
-  countEventGames(sportEventIds: readonly string[], structures?: EventMatchStructures): Promise<Map<string, EventGames>>;
+  countEventGames(sportEventIds: readonly string[]): Promise<Map<string, EventGames>>;
   /**
    * Why each event's games cannot be filled in as a bracket, or null when they can (#721), read
    * together whatever the number of events (#3836): what Create contest refuses a bracket on, and

@@ -69,7 +69,7 @@ export async function checkedAgainstEvents(deps: OfferingStepDeps, offered: Cont
   const [bracketProblems, knockoutProblems, eventGames] = await Promise.all([
     bracketEventIds.length === 0 ? new Map<string, string | null>() : deps.sportEvents.findBracketProblems(bracketEventIds, structures),
     knockoutEventIds.length === 0 ? new Map<string, string | null>() : deps.sportEvents.findKnockoutProblems(knockoutEventIds, structures),
-    gamesEventIds.length === 0 ? new Map<string, EventGames>() : deps.sportEvents.countEventGames(gamesEventIds, structures),
+    gamesEventIds.length === 0 ? new Map<string, EventGames>() : deps.sportEvents.countEventGames(gamesEventIds),
   ]);
   return withValuedSeasonPools(deps, offeringsCheckedAgainstEvents(offered, templates, bracketProblems, knockoutProblems, eventGames), templates);
 }

@@ -216,6 +216,28 @@ export interface EventMatchStructures {
   slotTeams: Map<string, SeasonSlotTeam[]>;
 }
 
+/** An event's games of one slot definition, cancelled ones left out. */
+export interface SlotGameCounts {
+  games: number;
+  /** Those with no spread yet (#720). */
+  withoutSpread: number;
+}
+
+/**
+ * An event's head-to-head games as the week-by-week checks read them (#3851): by slot definition,
+ * and its opening round's games with a team still to be decided. Counted by the database (#3956).
+ */
+export interface EventGames {
+  /** The event's games of each slot definition it plays, cancelled ones left out. */
+  bySlotDefinition: ReadonlyMap<string, SlotGameCounts>;
+  /**
+   * The games of the event's opening round (its lowest round with a game not cancelled), whatever
+   * a contest covers, with a team still to be decided: a pool picked round by round needs only its
+   * first round's teams known (#785, #2971).
+   */
+  undecidedOpeningRound: number;
+}
+
 export interface SportEventRoundMatchRepository {
   /**
    * The match one Game belongs to, with its sides and every Game, or null when there is no such
@@ -235,6 +257,17 @@ export interface SportEventRoundMatchRepository {
    * events, an event with no match leaving nothing.
    */
   findStructuresBySportEvents(sportEventIds: readonly string[]): Promise<EventMatchStructures>;
+  /**
+   * Each of these events' head-to-head games as the week-by-week checks count them (#3851, #3956),
+   * counted by the database: by slot definition, those of them without a spread, and the opening
+   * round's undecided ones; a cancelled game or a FIELD match is not counted. Every event asked
+   * about is in the answer, one with no game with nothing counted. Four statements however many
+   * events. Use for: whether Create contest takes a survivor or pick'em setup on an event
+   * (`countEventGames`). Don't use for: the shape of an event's matches, which the bracket and
+   * knockout checks read (`findStructuresBySportEvents`); a number of matches to show
+   * (`countBySportEvents` once it lands).
+   */
+  countWeekGamesBySportEvents(sportEventIds: readonly string[]): Promise<Map<string, EventGames>>;
   /**
    * The slot each of these matches was moved to (#2016): the slot of the Game its Game was moved
    * to, by the moved match's id, in one read. A match not moved is left out.

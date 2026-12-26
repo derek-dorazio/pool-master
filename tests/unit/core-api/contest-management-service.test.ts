@@ -103,7 +103,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { expectDefined } from '../../support/expect-defined';
 import { EIGHT_SEEDS, bracketMatches, eightTeamBracket, withResults } from '../../support/bracket-fixtures';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
-import { InMemorySportEvents, NO_BRACKET_SEATS } from '../../support/in-memory-sport-events';
+import { countWeekGames, InMemorySportEvents, NO_BRACKET_SEATS } from '../../support/in-memory-sport-events';
 import { roundSlot, weekRoundSlot } from '../../support/round-slots';
 import { planEntitlementsOver, platinumEntitlements } from '../../support/plan-entitlements';
 import { buildContest, buildCoveredSlot, buildLeague, buildSportEventTierGroup, buildSportEventParticipant, buildSportLeague } from '../../factories';
@@ -4068,7 +4068,7 @@ describe('createContestSportEventReader field, game and price reads', () => {
       tiers: { findTierSlots: async () => new Map([[EVENT, [{ id: 'event-slot-1', sportEventId: EVENT, seasonSlotId: 'season-slot-1', slotDefinitionId: 'slot-definition-1', seasonSlotStatus: SeasonSlotStatus.SCHEDULED, locksAt: null, holdsTierSet: true, isTierSetSlot: true, holdsPlayerSet: false, tierLayout: null, pricing: null }]]]) },
       valuations: { findBySlots: async () => (ports.valuations ?? []).map(valuation) },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids.filter((id) => ports.builtPlayerSetSlotIds?.includes(id) ?? true)) },
-      matches: { ...store.matchRepo(), findBySportEvent: async () => ports.games ?? [], findBySportEvents: async () => (ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT })), findStructuresBySportEvents: async () => structuresOf((ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT }))) },
+      matches: { ...store.matchRepo(), findBySportEvent: async () => ports.games ?? [], findBySportEvents: async () => (ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT })), findStructuresBySportEvents: async () => structuresOf((ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT }))), countWeekGamesBySportEvents: async (ids) => countWeekGames((ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT })), ids) },
       rounds: { findBySportEvents: async () => [] },
       seats: NO_EVENT_SEATS,
     });
@@ -4170,7 +4170,7 @@ describe('createContestSportEventReader knockout reads over a tournament with gr
       tiers: { findTierSlots: async () => new Map() },
       valuations: { findBySlots: async () => [] },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
-      matches: { ...store.matchRepo(), findBySportEvent: async () => games, findBySportEvents: async () => games, findStructuresBySportEvents: async () => structuresOf(games) },
+      matches: { ...store.matchRepo(), findBySportEvent: async () => games, findBySportEvents: async () => games, findStructuresBySportEvents: async () => structuresOf(games), countWeekGamesBySportEvents: async (ids) => countWeekGames(games, ids) },
       rounds: { findBySportEvents: findRounds },
       seats: NO_EVENT_SEATS,
     });
@@ -4405,7 +4405,7 @@ describe('createBatchedContestOpeningReader', () => {
     expect(findBySportEvents).not.toHaveBeenCalled();
   });
 
-  it('answers the bracket, knockout and game-count checks from the match shapes a caller already read, reading no games itself (#3953)', async () => {
+  it('answers the bracket and knockout checks from the match shapes a caller already read, and the game counts from the database\'s count, reading no games itself (#3953, #3956)', async () => {
     const store = new InMemorySportEvents();
     const [first, second] = [store.addEvent({}), store.addEvent({})];
     addGame(store, first.id, 'first-final', 1, new Date('2026-09-12T00:00:00Z'));
@@ -4426,7 +4426,7 @@ describe('createBatchedContestOpeningReader', () => {
     const [bracket, knockout, games] = await Promise.all([
       reader.findBracketProblems([first.id, second.id], structures),
       reader.findKnockoutProblems([first.id, second.id], structures),
-      reader.countEventGames([first.id, second.id], structures),
+      reader.countEventGames([first.id, second.id]),
     ]);
 
     expect([bracket.get(first.id), bracket.get(second.id)]).toEqual([null, 'it has no games']);

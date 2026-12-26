@@ -15,7 +15,7 @@ import type {
   EventBracketSeats,
   EventMatchStructures,
 } from '@poolmaster/shared/db';
-import { tierSetSlotOf, TierSetKind, type SportLeagueSeasonSlot, MatchStatus, SportEventParticipantStatus, eventPlaysMatches, squaresGameChoices, hasSportEventStarted, matchSpread, coversMatchRound, openingRoundNumber, type ContestRoundCoverage, type SportEventRound, type SportEventRoundMatch, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
+import { tierSetSlotOf, TierSetKind, type SportLeagueSeasonSlot, MatchStatus, SportEventParticipantStatus, eventPlaysMatches, squaresGameChoices, hasSportEventStarted, coversMatchRound, type ContestRoundCoverage, type SportEventRound, type SportEventRoundMatch, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import { reseededRounds } from '../events/bracket-reseed';
 import { reseedByesOf } from '../events/seeded-bracket';
 import { fedSeatsOf, findBracketProblem, findKnockoutProblem, isPlayInGame, knockoutGames } from '../scoring-families/head-to-head/bracket-picks';
@@ -23,13 +23,8 @@ import { ContestCutoffKind, cutoffTiming, isSlotFieldDecided } from '../contests
 import { knockoutSeeds } from '../scoring-families/head-to-head/score-team';
 import { BatchedRead, batchedByIds, batchedByKey, withReads } from '../../core/batched-read';
 import type { ContestOpeningReader } from './contest-opening';
-import type { EventGames, SlotGameCounts } from './event-games';
+import type { EventGames } from './event-games';
 import type { ContestCreateSportEventReader, ContestCreateSportEventState } from './service';
-
-/** A game with a team still to be decided. */
-function isUndecided(match: SportEventRoundMatchStructure): boolean {
-  return match.sides.some((side) => side.sportEventParticipantId === null);
-}
 
 /**
  * What contest creation and opening need to know about the event: its status and start time,
@@ -87,16 +82,6 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
    */
   const coveredGames = <Match extends SportEventRoundMatchStructure>(games: readonly Match[], coverage: ContestRoundCoverage | null) =>
     games.filter((match) => match.status !== MatchStatus.CANCELLED && (coverage === null || coversMatchRound(coverage, match)));
-  /** An event's played games as the week-by-week checks count them (`EventGames`): by slot definition, and its opening round's undecided ones. */
-  const eventGamesOf = (played: readonly SportEventRoundMatchStructure[]): EventGames => {
-    const openingRound = openingRoundNumber(played);
-    const bySlotDefinition = new Map<string, SlotGameCounts>();
-    for (const match of played) {
-      const counts = bySlotDefinition.get(match.slot.slotDefinitionId) ?? { games: 0, withoutSpread: 0 };
-      bySlotDefinition.set(match.slot.slotDefinitionId, { games: counts.games + 1, withoutSpread: counts.withoutSpread + (matchSpread(match) === null ? 1 : 0) });
-    }
-    return { bySlotDefinition, undecidedOpeningRound: played.filter((match) => match.roundNumber === openingRound && isUndecided(match)).length };
-  };
   /**
    * Each event's games as their shape, from `structures` when the caller has read them (the
    * offerings, #3953), else from one read of every event's, with no Game and no score (#3738); an
@@ -161,10 +146,7 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
       return prices;
     },
     findMatchStructures: (sportEventIds) => matches.findStructuresBySportEvents(sportEventIds),
-    countEventGames: async (sportEventIds, structures) => {
-      const gamesOf = await structuresOfEvents(sportEventIds, structures);
-      return new Map(sportEventIds.map((sportEventId) => [sportEventId, eventGamesOf(coveredGames(gamesOf.get(sportEventId) ?? [], null))] as const));
-    },
+    countEventGames: (sportEventIds) => matches.countWeekGamesBySportEvents(sportEventIds),
     findBracketProblems: bracketProblemsOf,
     isSlotFieldDecided: async (sportEventId, seasonSlotId) => isSlotFieldDecided(await matches.findBySportEvent(sportEventId), seasonSlotId),
     isPlayerSetBuilt: async (sportEventId, seasonSlotId) => {
@@ -247,7 +229,8 @@ export function createBatchedContestOpeningReader({ sportEvents, field, tiers, v
   return {
     ...reader,
     // Structures already read are answered from as they are; only a check asked one event at a time is batched.
-    countEventGames: async (sportEventIds, structures) => structures !== undefined ? reader.countEventGames(sportEventIds, structures) : new Map((await Promise.all(sportEventIds.map(async (sportEventId) => [sportEventId, await eventGames.load(sportEventId)] as const)))
+    // The games counts are the database's, batched likewise.
+    countEventGames: async (sportEventIds) => new Map((await Promise.all(sportEventIds.map(async (sportEventId) => [sportEventId, await eventGames.load(sportEventId)] as const)))
       .flatMap(([sportEventId, games]) => (games === null ? [] : [[sportEventId, games] as const]))),
     findBracketProblems: async (sportEventIds, structures) => structures !== undefined ? reader.findBracketProblems(sportEventIds, structures) : new Map(await Promise.all(sportEventIds.map(async (sportEventId) => [sportEventId, await bracketProblems.load(sportEventId)] as const))),
     findKnockoutProblems: async (sportEventIds, structures) => structures !== undefined ? reader.findKnockoutProblems(sportEventIds, structures) : new Map(await Promise.all(sportEventIds.map(async (sportEventId) => [sportEventId, await knockoutProblems.load(sportEventId)] as const))),
