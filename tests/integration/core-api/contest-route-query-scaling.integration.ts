@@ -27,6 +27,7 @@ import {
   ContestLeaderboardResponseSchema,
   ContestOfferingAtSlotResponseSchema,
   ContestOfferingListResponseSchema,
+  LeagueFavoriteSportLeaguesResponseSchema,
   ContestManagementResponseSchema,
   ContestResponseSchema,
   GamePicksResponseSchema,
@@ -52,7 +53,7 @@ import {
 } from '../helpers';
 import { DAY, HOUR, get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
 import { expectConstantQueries } from '../query-scaling';
-import { recordStatements, statementsOn, StatementVerb } from '../statement-log';
+import { recordStatements, statementCounts, statementsOn, StatementVerb } from '../statement-log';
 import { oneEventSlotId } from '../../support/test-slots';
 import { seasonTeamIdOf } from '../../support/season-team';
 import { makeSeasonCurrent } from '../../support/current-season';
@@ -60,7 +61,7 @@ import { HOME_SIDE } from '../../support/match-sides';
 import { rowSideTeam } from '../../support/match-rows';
 import { anySeason, contestOnEvents, contestTemplateId, entrySlotIdsOfRow, entrySlotsCreate, standingSlotOfEventRow, entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { squaresGameCreate } from '../../support/squares-game-row';
-import { newScoringConfigurationId, newScoringConfigurationIds, templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { newScoringConfigurationId, newScoringConfigurationIds, PICK_EM_SCORING, templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { rowLocksOver } from '../../support/lock-code';
@@ -905,10 +906,11 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
   it("GET a league's offerings, for a league with no favorites: the same statements for 2 templates as for 20 (#2020, #2722)", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/leagues/{id}/contest-management/offerings',
-      // Offerings are every sport league's, so each run also reads the earlier seeds' events: two
-      // events a seed keeps both runs on the many-events reads.
+      // Offerings are one sport's, and every seed adds a golf sport league of its own, so each run
+      // also reads the earlier seeds' leagues and events: the same statements for one golf league
+      // as for several (#3953). Two events a seed keeps both runs on the many-events reads.
       seed: (templates) => seedOfferings({ templates, events: 2 }),
-      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/contest-management/offerings`, commissioner),
+      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/contest-management/offerings?sport=${Sport.GOLF}`, commissioner),
       rowsShown: (response) => okBody(response, ContestOfferingListResponseSchema).offerings.length,
     });
   });
@@ -921,7 +923,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
         await getPrisma().leagueFavoriteSportLeague.create({ data: { leagueId: seeded.league.id, sportLeagueId: seeded.sportLeagueId } });
         return seeded;
       },
-      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/contest-management/offerings`, commissioner),
+      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/contest-management/offerings?sport=${Sport.GOLF}`, commissioner),
       rowsShown: (response) => okBody(response, ContestOfferingListResponseSchema).offerings.length,
     });
   });
@@ -1093,26 +1095,109 @@ describe('A poll of a kept prediction leaderboard (#1435, #3114)', () => {
 });
 
 describe('A league\'s offerings list its favorites first (#2722)', () => {
-  it('lists a favorite sport league\'s event ahead of a sooner one, and the favorites\' sport first among the sports; a league with no favorites gets the offerings\' order and the sports\' display order', async () => {
+  it('lists a favorite sport league\'s event ahead of a sooner one; a league with no favorites gets the offerings\' order', async () => {
     const prisma = getPrisma();
     const sooner = await seedOfferings({ templates: 1, events: 1 });
     const later = await seedOfferings({ templates: 1, events: 1 });
     const eventOf = async (sportLeagueId: string) => (await prisma.sportEvent.findFirstOrThrow({ where: { sportLeagueId }, select: { id: true } })).id;
     const [soonerEvent, laterEvent] = [await eventOf(sooner.sportLeagueId), await eventOf(later.sportLeagueId)];
-    const displayOrder = (await prisma.sport.findMany({ orderBy: { displayOrder: 'asc' }, select: { sport: true } })).map((row) => row.sport);
-    const read = async () => okBody(await get(`/api/v1/leagues/${sooner.league.id}/contest-management/offerings`, sooner.commissioner), ContestOfferingListResponseSchema);
+    const read = async () => okBody(await get(`/api/v1/leagues/${sooner.league.id}/contest-management/offerings?sport=${Sport.GOLF}`, sooner.commissioner), ContestOfferingListResponseSchema);
 
     const plain = await read();
     const plainIds = plain.events.map((event) => event.sportEventId);
     expect(plainIds.indexOf(soonerEvent)).toBeLessThan(plainIds.indexOf(laterEvent));
-    expect(plain.sports).toEqual(displayOrder);
 
     await prisma.leagueFavoriteSportLeague.create({ data: { leagueId: sooner.league.id, sportLeagueId: later.sportLeagueId } });
     const favored = await read();
 
     expect(favored.events[0]?.sportEventId).toBe(laterEvent);
     expect(favored.events.map((event) => event.sportEventId).sort()).toEqual([...plainIds].sort());
-    expect(favored.sports).toEqual([Sport.GOLF, ...displayOrder.filter((sport) => sport !== Sport.GOLF)]);
+  });
+});
+
+describe('A league\'s offerings are one sport\'s, and its favorites read lists the sports (#3953)', () => {
+  it('refuses an offerings read with no sport, or one that is not a sport, with a 400', async () => {
+    const { league, commissioner } = await seedOfferings({ templates: 1, events: 1 });
+
+    expect((await get(`/api/v1/leagues/${league.id}/contest-management/offerings`, commissioner)).statusCode).toBe(400);
+    expect((await get(`/api/v1/leagues/${league.id}/contest-management/offerings?sport=CURLING`, commissioner)).statusCode).toBe(400);
+  });
+
+  it('leaves out another sport\'s offerings', async () => {
+    const { league, commissioner, sportLeagueId } = await seedOfferings({ templates: 1, events: 1 });
+    const read = async (sport: Sport) => okBody(await get(`/api/v1/leagues/${league.id}/contest-management/offerings?sport=${sport}`, commissioner), ContestOfferingListResponseSchema);
+
+    expect((await read(Sport.GOLF)).offerings.some((offering) => offering.sportLeagueId === sportLeagueId)).toBe(true);
+    expect((await read(Sport.FOOTBALL)).offerings.filter((offering) => offering.sportLeagueId === sportLeagueId)).toEqual([]);
+  });
+
+  it('lists the offered sports in display order, the favorites\' sport first, and opens on it', async () => {
+    const prisma = getPrisma();
+    const { league, commissioner, sportLeagueId } = await seedOfferings({ templates: 1, events: 1 });
+    const displayOrder = (await prisma.sport.findMany({ orderBy: { displayOrder: 'asc' }, select: { sport: true } })).map((row) => row.sport);
+    const read = async () => okBody(await get(`/api/v1/leagues/${league.id}/favorite-sport-leagues`, commissioner), LeagueFavoriteSportLeaguesResponseSchema);
+
+    const plain = await read();
+    expect(plain.sports).toContain(Sport.GOLF);
+    expect(plain.sports).toEqual(displayOrder.filter((sport) => plain.sports.includes(sport)));
+    expect(plain.preferredSport).toBeNull();
+
+    await prisma.leagueFavoriteSportLeague.create({ data: { leagueId: league.id, sportLeagueId } });
+    const favored = await read();
+
+    expect(favored.sports).toEqual([Sport.GOLF, ...plain.sports.filter((sport) => sport !== Sport.GOLF)]);
+    expect(favored.preferredSport).toBe(Sport.GOLF);
+  });
+});
+
+/**
+ * An event's games are read once for every offering checked on it (#3953), as their shape: the
+ * bracket check, the knockout check, the week-by-week game count and the slots' teams all read the
+ * same matches, and none of them reads a score.
+ */
+describe("A league's offerings read their events' games once, without results (#3953)", () => {
+  it('answers an open bracket, a knockout-scored and an open pick\'em offering on one event with one read of its matches and no read of game results or period scores', async () => {
+    const prisma = getPrisma();
+    // Two semifinals advancing into a final, a month ahead: every setup on it opens.
+    const { event } = await seedFootballWeek({ games: 2, startDate: new Date(Date.now() + 30 * DAY), status: SportEventStatus.SCHEDULED, rounds: 2, final: true });
+    await makeSeasonCurrent(prisma, event.sportLeagueId, event.sportLeagueSeasonId);
+    const definitionIds = (await prisma.sportEventSlot.findMany({ where: { sportEventId: event.id }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } }))
+      .map((slot) => slot.seasonSlot.sportLeagueCompetitionSlotId);
+    const setups = [
+      { contestType: ContestType.BRACKET, coverageMode: 'ALL_LISTED' as const, rules: { contestType: ContestType.BRACKET }, scoring: { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } } },
+      { contestType: ContestType.TIERED, coverageMode: 'ALL_LISTED' as const, rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 }, scoring: { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } } },
+      { contestType: ContestType.PICK_EM, coverageMode: 'ONE_SLOT' as const, rules: RULES_OF[ContestType.PICK_EM], scoring: PICK_EM_SCORING },
+    ] as const;
+    for (const [index, setup] of setups.entries()) {
+      await prisma.contestConfigTemplate.create({
+        data: {
+          scoringConfigurationId: await newScoringConfigurationId(prisma, setup.scoring),
+          rulesConfigurationId: await newRulesConfigurationId(prisma, setup.rules),
+          sportLeagueId: event.sportLeagueId,
+          coverageMode: setup.coverageMode,
+          contestType: setup.contestType,
+          templateKey: `${SCALING_TEMPLATE_KEY}-games-once-${String(index)}`,
+          name: `Games Once ${String(index)}`,
+          description: 'A games-read fixture.',
+          sortOrder: index,
+          slots: { create: definitionIds.map((sportLeagueCompetitionSlotId) => ({ sportLeagueCompetitionSlotId })) },
+        },
+      });
+    }
+    const { commissioner, league } = await seedLeagueWithTeams(0);
+
+    const { result, statements } = await recordStatements(() => get(`/api/v1/leagues/${league.id}/contest-management/offerings?sport=${Sport.FOOTBALL}`, commissioner));
+
+    const offered = okBody(result, ContestOfferingListResponseSchema).offerings.filter((offering) => offering.sportEventId === event.id);
+    // Each check is asked: the bracket and the pick'em are open, and the knockout-scored setup is offered.
+    expect([...new Set(offered.filter((offering) => offering.opening === 'OPEN').map((offering) => offering.contestType))].sort()).toEqual([ContestType.BRACKET, ContestType.PICK_EM, ContestType.TIERED]);
+    const counts = new Map(statementCounts(statements));
+    expect({
+      matches: counts.get('SELECT sport_event_round_matches'),
+      games: counts.get('SELECT sport_event_round_match_games'),
+      sideResults: counts.get('SELECT sport_event_round_match_game_side_results'),
+      periodScores: counts.get('SELECT sport_event_round_match_game_side_result_period_scores'),
+    }).toEqual({ matches: 1, games: undefined, sideResults: undefined, periodScores: undefined });
   });
 });
 

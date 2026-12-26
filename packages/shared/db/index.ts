@@ -142,6 +142,7 @@ export type {
 } from './field-game-ports';
 export type {
   BracketStandingWrite,
+  EventMatchStructures,
   GamePeriodScoresWrite,
   GameSideScoreWrite,
   MatchResultApply,

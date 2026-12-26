@@ -25,7 +25,7 @@ afterAll(async () => {
 });
 
 describe('SDK Functional: league favorite sports and event email settings (#851, #2709)', () => {
-  it('lets the commissioner favor sport leagues and choose the weekly digest, reads the favorites back in the platform\'s order with the first one\'s sport, and refuses an unknown sport league and a plain member', async () => {
+  it('lets the commissioner favor sport leagues and choose the weekly digest, reads the favorites back in the platform\'s order with the offered sports, theirs first, and the first one\'s sport, and refuses an unknown sport league and a plain member', async () => {
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Favorite Bell', leagueName: `Favorite Leagues ${RUN}` });
     const member = await buildRegisteredUser({ displayName: 'Plain Member' });
     const invite = await generateInviteLink({ client: commissioner.client, path: { id: league.id }, body: { maxUses: 1 } });
@@ -37,7 +37,9 @@ describe('SDK Functional: league favorite sports and event email settings (#851,
     const last = expectDefined(ordered.at(-1));
 
     const none = LeagueFavoriteSportLeaguesResponseSchema.parse(expectDefined((await getLeagueFavoriteSportLeagues({ client: commissioner.client, path: { id: league.id } })).data));
-    expect(none).toEqual({ favoriteSportLeagueIds: [], preferredSport: null });
+    // The sports Create contest lists (#3953): each with a sport league on, in the sports' display order while there are no favorites.
+    const offered = [...new Set(ordered.filter((sportLeague) => sportLeague.isActive).map((sportLeague) => sportLeague.sport))];
+    expect(none).toEqual({ favoriteSportLeagueIds: [], sports: offered, preferredSport: null });
 
     const saved = await updateLeagueEventEmailSettings({
       throwOnError: false,
@@ -53,7 +55,13 @@ describe('SDK Functional: league favorite sports and event email settings (#851,
     expect(await getFunctionalPrisma().leagueFavoriteSportLeague.count({ where: { leagueId: league.id } })).toBe(2);
 
     const favorites = LeagueFavoriteSportLeaguesResponseSchema.parse(expectDefined((await getLeagueFavoriteSportLeagues({ client: commissioner.client, path: { id: league.id } })).data));
-    expect(favorites).toEqual({ favoriteSportLeagueIds: [first.id, last.id], preferredSport: first.sport });
+    // The favorites' offered sports come first, and the form opens on the first of them.
+    const favoredSports = [...new Set([first.sport, last.sport])].filter((sport) => offered.includes(sport));
+    expect(favorites).toEqual({
+      favoriteSportLeagueIds: [first.id, last.id],
+      sports: [...favoredSports, ...offered.filter((sport) => !favoredSports.includes(sport))],
+      preferredSport: favoredSports.at(0) ?? null,
+    });
 
     const unknown = await updateLeagueEventEmailSettings({
       throwOnError: false,

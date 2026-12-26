@@ -6,6 +6,9 @@
 import { LeagueStatus, EventEmailDelivery, Sport } from '@poolmaster/shared/domain';
 import type { LeagueFavoriteSportLeagueRepository } from '@poolmaster/shared/db';
 import { buildSportLeague } from '../../factories';
+import type { SportLeagueSummary } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
+
+const summariesOrder: Sport[] = [Sport.FOOTBALL, Sport.HOCKEY, Sport.GOLF];
 import { LeagueEventEmailSettingsService } from '../../../packages/core-api/src/modules/leagues/event-email-settings-service';
 import { LeagueNotFoundError } from '../../../packages/core-api/src/modules/leagues/service';
 import { inMemoryLeagueWorld } from '../../support/in-memory-league-world';
@@ -18,7 +21,7 @@ describe('LeagueEventEmailSettingsService', () => {
     const world = inMemoryLeagueWorld();
     const saved = new Map<string, string[]>();
     const favorites: LeagueFavoriteSportLeagueRepository = {
-      findByLeague: async (leagueId) => (saved.get(leagueId) ?? []).map((sportLeagueId) => ({ sportLeagueId, sport: Sport.GOLF })),
+      findByLeague: async (leagueId) => (saved.get(leagueId) ?? []).map((sportLeagueId) => ({ sportLeagueId, sport: summaries.find((each) => each.id === sportLeagueId)?.sport ?? Sport.GOLF })),
       findByLeagues: async () => new Map(),
       saveEventEmailSettings: async (leagueId, settings) => {
         saved.set(leagueId, [...settings.favoriteSportLeagueIds]);
@@ -29,14 +32,56 @@ describe('LeagueEventEmailSettingsService', () => {
       leagues: world.leagues,
       favorites,
       sportLeagues: { findAll: async () => [pgaTour, nascar] },
+      sportLeagueSummaries: { listSportLeagues: async () => summaries },
     });
     return { world, saved, settings };
   }
 
+  /** The sport leagues as `listSportLeagues` answers them, in sport display order: football on, hockey off, golf on. */
+  const summaries: SportLeagueSummary[] = [
+    summary(Sport.FOOTBALL, 'nfl', true),
+    summary(Sport.HOCKEY, 'nhl', false),
+    summary(Sport.GOLF, pgaTour.id, true),
+  ];
+  function summary(sport: Sport, id: string, isActive: boolean): SportLeagueSummary {
+    return { ...buildSportLeague({ id, isActive }), sport, sportUrlSegment: sport.toLowerCase(), sportDisplayOrder: summariesOrder.indexOf(sport), participantCount: 0, sportEventCount: 0, contestTypes: [] };
+  }
+
+  describe('the sports Create contest lists for a league (#3953)', () => {
+    it('lists only the offered sports, its favorites\' sports first, and opens on the first favorite whose sport is offered', async () => {
+      const { world, saved, settings } = setup();
+      const league = world.addLeague();
+      saved.set(league.id, [pgaTour.id]);
+
+      await expect(settings.pickerSportsOf(league.id)).resolves.toEqual({
+        favorites: [{ sportLeagueId: pgaTour.id, sport: Sport.GOLF }],
+        sports: [Sport.GOLF, Sport.FOOTBALL],
+        preferredSport: Sport.GOLF,
+      });
+    });
+
+    it('lists the offered sports in display order and opens on none when the league has no favorites', async () => {
+      const { world, settings } = setup();
+      const league = world.addLeague();
+
+      await expect(settings.pickerSportsOf(league.id)).resolves.toEqual({ favorites: [], sports: [Sport.FOOTBALL, Sport.GOLF], preferredSport: null });
+    });
+
+    it('never opens on a favorite whose sport has no league switched on, nor lists that sport', async () => {
+      const { world, saved, settings } = setup();
+      const league = world.addLeague();
+      saved.set(league.id, ['nhl']);
+      const read = await settings.pickerSportsOf(league.id);
+
+      expect(read.sports).toEqual([Sport.FOOTBALL, Sport.GOLF]);
+      expect(read.preferredSport).toBeNull();
+    });
+  });
+
   it('starts a league with no favorites, one email per event, and replaces its favorites whole, each sport league once, and its delivery', async () => {
     const { world, saved, settings } = setup();
     const league = world.addLeague();
-    expect(await settings.favoritesOf(league.id)).toEqual([]);
+    expect((await settings.pickerSportsOf(league.id)).favorites).toEqual([]);
     expect(league.eventEmailDelivery).toBe(EventEmailDelivery.PER_EVENT);
 
     const updated = await settings.update(league.id, { favoriteSportLeagueIds: [nascar.id, pgaTour.id, nascar.id], eventEmailDelivery: EventEmailDelivery.WEEKLY_DIGEST });

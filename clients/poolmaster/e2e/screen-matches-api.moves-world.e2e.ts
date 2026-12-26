@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { ContestStatus, ContestType } from '@poolmaster/contract';
-import type { ContestConfigTemplateDto, ContestManagementResponse, ContestOfferingListResponse, ContestResponse, SelectionStateResponse, SquaresBoardResponse } from '@poolmaster/contract/sdk';
+import type { ContestConfigTemplateDto, ContestManagementResponse, ContestOfferingListResponse, ContestResponse, LeagueFavoriteSportLeaguesResponse, SelectionStateResponse, SquaresBoardResponse } from '@poolmaster/contract/sdk';
 import { adminApiHeaders, attempt, type AuthHeaders, type Log } from './helpers/admin-api';
 import { adminSignIn, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
 import {
@@ -172,7 +172,10 @@ async function buildWorld(api: APIRequestContext, browser: Browser, baseURL: str
 
   // Every row's league reads the same offerings: the first league's read chooses each row's.
   const leagues = await Promise.all(servedTypes.map((contestType, index) => leagueOf(index, contestType)));
-  const { offerings } = await commissioner.call<ContestOfferingListResponse>('get', `/api/v1/leagues/${leagues.at(0)?.leagueId ?? ''}/contest-management/offerings`);
+  // Offerings are one sport's (#3953): the first league's in each sport its favorites read lists.
+  const firstLeagueId = leagues.at(0)?.leagueId ?? '';
+  const { sports } = await commissioner.call<LeagueFavoriteSportLeaguesResponse>('get', `/api/v1/leagues/${firstLeagueId}/favorite-sport-leagues`);
+  const offerings = (await Promise.all(sports.map(async (sport) => (await commissioner.call<ContestOfferingListResponse>('get', `/api/v1/leagues/${firstLeagueId}/contest-management/offerings?sport=${sport}`)).offerings))).flat();
   const events = new Map<string, WorldEvent>();
   for (const name of WORLD_EVENTS) {
     const loaded = await loadedEvent(api, adminHeaders, name);

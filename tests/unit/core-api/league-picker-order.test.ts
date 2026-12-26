@@ -1,15 +1,13 @@
 /**
  * A league's favorite sports first in its pickers (#2722): the one computation of the favorites'
  * sports, behind both the sport Create contest opens on and the order of its sport chips; the
- * favorite sport leagues' events first; and the two reads the order needs.
+ * favorite sport leagues' events first; and the read the order needs.
  */
 import { expect } from '@jest/globals';
 import { Sport } from '@poolmaster/shared/domain';
-import { toLeagueFavoriteSportLeaguesDto } from '../../../packages/core-api/src/mappers/leagues.mapper';
 import { favoriteSportsOf, favoritesFirst, sportsInPickerOrder } from '../../../packages/core-api/src/modules/leagues/favorite-sports';
 import { LeaguePickerOrderReader } from '../../../packages/core-api/src/modules/contest-management/picker-order';
 
-const NOW = new Date('2026-12-07T09:00:00Z');
 const DISPLAY_ORDER = [Sport.FOOTBALL, Sport.BASKETBALL, Sport.HOCKEY, Sport.GOLF];
 
 describe('the favorites\' sports (#2709, #2722)', () => {
@@ -26,13 +24,6 @@ describe('the favorites\' sports (#2709, #2722)', () => {
 
   it('lists the sports in display order for a league with no favorites', () => {
     expect(sportsInPickerOrder([], DISPLAY_ORDER)).toEqual(DISPLAY_ORDER);
-  });
-
-  it('makes the preferred sport the first sport in the pickers, so Create contest opens on its first chip', () => {
-    const favorites = [{ sportLeagueId: 'nhl', sport: Sport.HOCKEY }, { sportLeagueId: 'pga', sport: Sport.GOLF }];
-
-    expect(toLeagueFavoriteSportLeaguesDto(favorites).preferredSport).toBe(sportsInPickerOrder(favorites, DISPLAY_ORDER)[0]);
-    expect(toLeagueFavoriteSportLeaguesDto([]).preferredSport).toBeNull();
   });
 });
 
@@ -57,26 +48,20 @@ describe('favoritesFirst (#2722)', () => {
 });
 
 describe('LeaguePickerOrderReader (#2722)', () => {
-  it('reads the league\'s favorites and the sports, and answers the favorite sport league ids and the sports in picker order', async () => {
+  it('reads the league\'s favorites once and answers the favorite sport league ids', async () => {
     const findByLeague = jest.fn(async (_leagueId: string) => [{ sportLeagueId: 'pga', sport: Sport.GOLF }]);
-    const reader = new LeaguePickerOrderReader({
-      favorites: { findByLeague },
-      sports: { findAll: async () => DISPLAY_ORDER.map((sport, displayOrder) => ({ id: `sport-${sport}`, sport, urlSegment: sport.toLowerCase(), displayOrder, createdAt: NOW, updatedAt: NOW })) },
-    });
+    const reader = new LeaguePickerOrderReader({ favorites: { findByLeague } });
 
     const order = await reader.read('league-1');
 
+    expect(findByLeague).toHaveBeenCalledTimes(1);
     expect(findByLeague).toHaveBeenCalledWith('league-1');
     expect([...order.favoriteSportLeagueIds]).toEqual(['pga']);
-    expect(order.sports).toEqual([Sport.GOLF, Sport.FOOTBALL, Sport.BASKETBALL, Sport.HOCKEY]);
   });
 });
 
 function pickerOrderFor(favorites: { sportLeagueId: string; sport: Sport }[]) {
-  return new LeaguePickerOrderReader({
-    favorites: { findByLeague: async () => favorites },
-    sports: { findAll: async () => DISPLAY_ORDER.map((sport, displayOrder) => ({ id: `sport-${sport}`, sport, urlSegment: sport.toLowerCase(), displayOrder, createdAt: NOW, updatedAt: NOW })) },
-  }).read('league-1');
+  return new LeaguePickerOrderReader({ favorites: { findByLeague: async () => favorites } }).read('league-1');
 }
 
 describe('eventsInPickerOrder (#2722)', () => {

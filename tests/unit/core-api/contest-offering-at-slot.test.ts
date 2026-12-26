@@ -235,13 +235,12 @@ describe('ContestManagementService.offeringAtSlot', () => {
       contests: fakeContestRepo({ findCurrentWithPresetByLeague: jest.fn(async (_leagueId: string, _now: Date) => leagueContests) }),
       configTemplates: fakeContestConfigTemplateRepo({
         findById: jest.fn(async (id: string) => templates.find((each) => each.id === id) ?? null),
-        findActiveOfLeague: jest.fn(async (_sportLeagueId: string) => templates),
+        findActiveOfLeagues: jest.fn(async (_sportLeagueIds: readonly string[]) => templates),
       }),
       configurations: fakeContestConfigurationRepo(),
       tiers: stubInstance(SportEventTierService, {}),
       seasons: {
         findCurrentSeasonSlots: jest.fn(async (_slotDefinitionIds: readonly string[]) => SLOTS),
-        findEventSlotTeams: jest.fn(async () => new Map()),
         findCoverableSlots: jest.fn(),
       },
       sportEventReader: {
@@ -257,6 +256,7 @@ describe('ContestManagementService.offeringAtSlot', () => {
       clutchCardOffering: { findOfferingLeagueIds: jest.fn(async (ids: readonly string[]) => new Set(ids)), holdOfferedScoringProfileId: async () => null },
       polls: { findPollRankCounts: async () => new Map<string, number>(), findPollRankCountOfSeason: async () => null },
       championshipYears: { findClosedYears: async () => [] },
+      sportCatalog: { sports: { findBySport: jest.fn() }, sportLeagues: { findAll: jest.fn() } },
       domainEvents: testDomainEvents(),
       now: () => NOW,
     } satisfies ContestManagementServiceDeps;
@@ -270,7 +270,7 @@ describe('ContestManagementService.offeringAtSlot', () => {
 
     expect(read.offering?.seasonSlotIds).toEqual(['slot-super-bowl']);
     expect(read.existingContestId).toBeNull();
-    expect(deps.configTemplates.findActiveOfLeague).toHaveBeenCalledWith(NFL);
+    expect(deps.configTemplates.findActiveOfLeagues).toHaveBeenCalledWith([NFL]);
     expect(deps.contests.findCurrentWithPresetByLeague).toHaveBeenCalledWith('league-1', NOW);
   });
 

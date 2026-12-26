@@ -50,6 +50,7 @@ import {
   type ContestRoundCoverage,
   type KnockoutRoundPointsSettings,
   type SportEventRoundMatch,
+  type SportEventRoundMatchStructure,
   compareTieOrders,
   rankSortedStandings,
   tiebreakerDistance,
@@ -200,7 +201,7 @@ function reseedIdOf(holder: PickHolder | null): string | null {
 }
 
 /** The game as the entry's picks play it: its predicted holders, and the side number the entry picked to win, if any. */
-function withSides(match: SportEventRoundMatch, sides: PredictedSides, winnerNumber: number | null = null): SportEventRoundMatch {
+function withSides(match: SportEventRoundMatchStructure, sides: PredictedSides, winnerNumber: number | null = null): SportEventRoundMatchStructure {
   return {
     ...match,
     sides: match.sides.map((side) => ({
@@ -221,7 +222,7 @@ function withSides(match: SportEventRoundMatch, sides: PredictedSides, winnerNum
  * that round's reseeding until a side of it names the team.
  */
 export function resolveBracketPicks<Pick extends BracketPick>(
-  bracket: readonly SportEventRoundMatch[],
+  bracket: readonly SportEventRoundMatchStructure[],
   picks: readonly Pick[],
   seedOf: ReadonlyMap<string, number | null>,
   withdrawn: ReadonlySet<string> = new Set(),
@@ -239,7 +240,7 @@ export function resolveBracketPicks<Pick extends BracketPick>(
   const kept: Pick[] = [];
   const stranded: Pick[] = [];
   // The bracket as the entry's picks play it: each game it picked is decided for its team.
-  const predicted: SportEventRoundMatch[] = [];
+  const predicted: SportEventRoundMatchStructure[] = [];
   const keptHolderByMatchId = new Map<string, PickHolder>();
   /** Who the entry's picks say loses a game (#3853): the holder across from the one it picked, once both are known. */
   const predictedLoserOf = (matchId: string): PickHolder | null => {
@@ -259,7 +260,7 @@ export function resolveBracketPicks<Pick extends BracketPick>(
     const round = bracket
       .filter((match) => match.roundNumber === roundNumber)
       .sort((left, right) => left.matchNumber - right.matchNumber);
-    const placeSides = (match: SportEventRoundMatch): PredictedSides => {
+    const placeSides = (match: SportEventRoundMatchStructure): PredictedSides => {
       const placed = new Map<number, PickHolder | null>();
       for (const { sideNumber } of match.sides) {
         const team = sideParticipantId(match, sideNumber);
@@ -341,7 +342,7 @@ export function resolveBracketPicks<Pick extends BracketPick>(
  * its winner filling the side it advances to (a First Four on an event with no seats).
  */
 export function findBracketProblem(
-  games: readonly SportEventRoundMatch[],
+  games: readonly SportEventRoundMatchStructure[],
   seedOf: ReadonlyMap<string, number | null>,
   reseedByes: readonly ReseedBye[] = [],
   fedSeats: readonly FedSeat[] = [],

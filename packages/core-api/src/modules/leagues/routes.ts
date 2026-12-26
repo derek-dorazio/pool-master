@@ -274,9 +274,9 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
   fastify.get('/:id/favorite-sport-leagues', {
     schema: {
       tags: ['Leagues'],
-      summary: 'Read a league\'s favorite sports',
+      summary: 'Read a league\'s favorite sports and the sports Create contest lists for it',
       description:
-        'The league\'s favorite sport leagues (#2709), in the platform\'s sport league order, and the sport of the first, which Create contest opens on. Favorites never restrict anything: they come first and aim the commissioners\' event emails. Set with updateLeagueEventEmailSettings. Commissioners only.',
+        'The league\'s favorite sport leagues (#2709), in the platform\'s sport league order; the sports a contest can be made in now (one of whose sport leagues is on), its favorites\' sports first and then the rest in display order, which Create contest lists as its sport chips (#2722, #3953); and the sport Create contest opens on, the first favorite\'s whose sport is offered, always one of `sports`, or null. Create contest then reads listContestOfferings for one of `sports`. Favorites never restrict anything: they come first and aim the commissioners\' event emails. Set with updateLeagueEventEmailSettings. Commissioners only.',
       operationId: 'getLeagueFavoriteSportLeagues',
       response: {
         200: schemaRef('LeagueFavoriteSportLeaguesResponse'),

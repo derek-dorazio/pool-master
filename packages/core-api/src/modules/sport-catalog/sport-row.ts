@@ -8,7 +8,7 @@
 import type { SportRepository } from '@poolmaster/shared/db';
 import type { Sport, SportConfig } from '@poolmaster/shared/domain';
 
-export async function requireSport(sports: SportRepository, sport: Sport): Promise<SportConfig> {
+export async function requireSport(sports: Pick<SportRepository, 'findBySport'>, sport: Sport): Promise<SportConfig> {
   const sportRow = await sports.findBySport(sport);
   // A migration writes a row for every Sport value, and none is ever deleted: a missing one is a
   // broken install (a 500), not a refusal.

@@ -4,7 +4,8 @@
  * the head-to-head family.
  */
 
-import type { BackgroundJobRequest, EnterableFactsWrite, FactSource, GamePeriodScore, HomeAway, LockTime, MatchEnding, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, ProviderCode, SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundSlot, StartPrecision } from '../domain';
+import type { BackgroundJobRequest, EnterableFactsWrite, FactSource, GamePeriodScore, HomeAway, LockTime, MatchEnding, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, ProviderCode, SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundMatchStructure, SportEventRoundSlot, StartPrecision } from '../domain';
+import type { SeasonSlotTeam } from './sport-catalog-ports';
 
 /** One side of a match being created (#2046): its fixed number, its team or none yet, and where it plays Game 1. */
 export interface MatchSideWrite {
@@ -200,6 +201,21 @@ export interface GamePeriodScoresWrite {
   sides: readonly { sideNumber: number; periodScores: readonly GamePeriodScore[] }[];
 }
 
+/**
+ * Several events' matches as their shape (#3953), from one read of them: what the offerings' event
+ * checks and their teams are answered from, with no Game and no result in it.
+ */
+export interface EventMatchStructures {
+  /** Each event's head-to-head matches, as `findBySportEvents` orders them, without their Games. */
+  matches: SportEventRoundMatchStructure[];
+  /**
+   * The teams seated in each Season slot's matches, by the Season slot's id, FIELD ones too (a golf
+   * round or a race seats every competitor): each team once, in round, match and side order; a
+   * match still waiting on a side adds only the side it has. A slot with no match is not in the map.
+   */
+  slotTeams: Map<string, SeasonSlotTeam[]>;
+}
+
 export interface SportEventRoundMatchRepository {
   /**
    * The match one Game belongs to, with its sides and every Game, or null when there is no such
@@ -213,6 +229,12 @@ export interface SportEventRoundMatchRepository {
   findBySportEvent(sportEventId: string): Promise<SportEventRoundMatch[]>;
   /** Several events' head-to-head matches in one read (#762), each event's in match-number order. */
   findBySportEvents(sportEventIds: readonly string[]): Promise<SportEventRoundMatch[]>;
+  /**
+   * Several events' matches as their shape (#3953): no Game, no side result and no period score is
+   * read, so a check of the games' structure never pays for their scores. One read however many
+   * events, an event with no match leaving nothing.
+   */
+  findStructuresBySportEvents(sportEventIds: readonly string[]): Promise<EventMatchStructures>;
   /**
    * The slot each of these matches was moved to (#2016): the slot of the Game its Game was moved
    * to, by the moved match's id, in one read. A match not moved is left out.

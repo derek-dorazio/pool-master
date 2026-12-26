@@ -47,8 +47,8 @@ export interface ContestConfigTemplateRepository {
   findOfLeague(sportLeagueId: string): Promise<ContestConfigTemplate[]>;
   /** Every active template of every sport league: How to Play and the offerings of all leagues. */
   findActive(): Promise<ContestConfigTemplate[]>;
-  /** One sport league's active templates: its offerings. */
-  findActiveOfLeague(sportLeagueId: string): Promise<ContestConfigTemplate[]>;
+  /** These sport leagues' active templates: one sport's offerings, or one league's (#3953). None for no leagues. */
+  findActiveOfLeagues(sportLeagueIds: readonly string[]): Promise<ContestConfigTemplate[]>;
   /**
    * Create contest's choices: the sport league's active templates covering one of the event's
    * slot definitions (#2010). Another league's template is never listed, whatever it covers.
