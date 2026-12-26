@@ -666,21 +666,25 @@ describe('ContestOfferingsReader', () => {
       expect(deps.templates.findActiveOfLeagues).not.toHaveBeenCalled();
       expect(deps.sportEvents.findByIds).toHaveBeenCalledWith(['event-1']);
       expect(deps.sportEvents.findMatchStructures).toHaveBeenCalledWith(['event-1']);
+      // No notice shows an event's next slot, so the events' own slots are not read.
+      expect(deps.sportEvents.findSlots).not.toHaveBeenCalled();
       expect(read.offerings.map((offering) => [offering.templateId, offering.sportEventId])).toEqual([['soon', 'event-1']]);
       expect(read.templates.map((each) => each.id)).toEqual(['soon', 'later']);
       expect(read.seasonSlots.map((row) => row.slot.id)).toEqual(['slot-week-1', 'slot-week-3']);
     });
 
-    it('builds the same offerings for a template in the window as the sport league\'s own read does', async () => {
-      const soon = template('soon', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2], { isDefault: true });
-      const slots = [seasonSlot(WEEK_1, 'event-1', { startsAt: at(5) }), seasonSlot(WEEK_2, 'event-2', { startsAt: at(12) })];
-      const events = [event('event-1', 5), event('event-2', 12)];
+    it('builds the same offerings for a template in the window as the sport league\'s own read does, leaving out its offering that starts beyond the window and reading no match of that offering\'s event', async () => {
+      const soonAndLater = template('soon-and-later', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2, WEEK_3], { isDefault: true });
+      const slots = [seasonSlot(WEEK_1, 'event-1', { startsAt: at(5) }), seasonSlot(WEEK_2, 'event-2', { startsAt: at(12) }), seasonSlot(WEEK_3, 'event-3', { startsAt: at(19) })];
+      const events = [event('event-1', 5), event('event-2', 12), event('event-3', 19)];
+      const windowedReader = reader(slots, events, () => NOW, { templates: [soonAndLater] });
 
-      const windowed = await reader(slots, events, () => NOW, { templates: [soon] }).offerings.readDefaultsStartingBy({ now: NOW, startsBy });
-      const whole = await reader(slots, events, () => NOW, { templates: [soon] }).offerings.read({ sportLeagueId: LEAGUE, now: NOW });
+      const windowed = await windowedReader.offerings.readDefaultsStartingBy({ now: NOW, startsBy });
+      const whole = await reader(slots, events, () => NOW, { templates: [soonAndLater] }).offerings.read({ sportLeagueId: LEAGUE, now: NOW });
 
-      expect(windowed.offerings).toEqual(whole.offerings);
-      expect(windowed.offerings).toHaveLength(2);
+      expect(whole.offerings.map((offering) => offering.sportEventId)).toEqual(['event-1', 'event-2', 'event-3']);
+      expect(windowed.offerings).toEqual(whole.offerings.slice(0, 2));
+      expect(windowedReader.deps.sportEvents.findMatchStructures).toHaveBeenCalledWith(['event-1', 'event-2']);
     });
 
     it('reads no event when no default template lists a slot starting after now and by the window\'s end: one started, one beyond it, one undated', async () => {

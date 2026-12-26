@@ -36,7 +36,7 @@ import type { EmailService } from '../email';
 import { easternDayOf } from './overnight-day';
 import type { ContestOffering } from '../contest-management/offerings';
 import { slotSetKey } from '../contest-management/slot-set';
-import type { ContestOfferingsRead, ContestOfferingsReader } from '../contest-management/offerings-reader';
+import type { ContestOfferingsReader, DefaultOfferingsRead } from '../contest-management/offerings-reader';
 import { closesOnAGame, contestClosesAtGiven } from './contest-summary';
 import { COMMISSIONER_NOTICES_PAGE_SIZE } from './commissioner-notices-job';
 
@@ -120,7 +120,7 @@ export interface SlotSetSetup {
  * first). A set with no dates yet is left out, and so is a set of week slots that does not hold
  * its competition's first week.
  */
-function slotSetsOf(read: ContestOfferingsRead): SlotSet[] {
+function slotSetsOf(read: DefaultOfferingsRead): SlotSet[] {
   const defaults = new Map(read.templates.filter((template) => template.isDefault).map((template) => [template.id, template]));
   const firstWeeks = firstWeekSlotIds(read.seasonSlots.map((row) => ({ ...row.slot, seasonCompetitionId: row.seasonCompetitionId })));
   const kinds = new Map(read.seasonSlots.map((row) => [row.slot.id, row.slot.slotKind]));

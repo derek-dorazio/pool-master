@@ -30,7 +30,7 @@ import { LeagueStatus,
   type SportLeagueSeasonSlot,
 } from '@poolmaster/shared/domain';
 import type { ContestOffering } from '../../../packages/core-api/src/modules/contest-management/offerings';
-import type { ContestOfferingsRead } from '../../../packages/core-api/src/modules/contest-management/offerings-reader';
+import type { DefaultOfferingsRead } from '../../../packages/core-api/src/modules/contest-management/offerings-reader';
 import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB, PermanentBackgroundJobError, QueuesJobs, type BackgroundJobAnswer } from '../../../packages/core-api/src/modules/background-jobs';
 import { CommissionerNoticeJobPayloadSchema, CommissionerNoticeOf, CommissionerNoticesJobPayloadSchema, CommissionerNoticesPageJobPayloadSchema, type CommissionerNoticeJobPayload } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job';
 import { commissionerNoticeJobHandler, commissionerNoticesJobHandler, commissionerNoticesPageJobHandler } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job-handler';
@@ -176,7 +176,7 @@ describe('CommissionerNotices', () => {
    * an event's listed slots under ALL_LISTED, named after the slots. A released event's can open
    * now, a draft's waits for its release, and a started or called-off event's is not offered.
    */
-  function offeringsRead(): ContestOfferingsRead {
+  function offeringsRead(): DefaultOfferingsRead {
     const seasonSlots = [...world.seasonSlots].flatMap(([id, row]): CurrentSeasonSlot[] => {
       const sportEvent = world.sportEvents.get(row.sportEventId);
       const definition = sportEvent?.slotDefinitions.find((candidate) => candidate.id === row.slotDefinitionId);
@@ -236,7 +236,7 @@ describe('CommissionerNotices', () => {
         }];
       });
     });
-    return { offerings, events: [], templates, seasonSlots };
+    return { offerings, templates, seasonSlots };
   }
 
   /** The event's one Season slot, where a contest made from an email starts. */

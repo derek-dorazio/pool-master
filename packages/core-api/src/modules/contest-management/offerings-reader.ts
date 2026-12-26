@@ -4,10 +4,10 @@
  */
 import { offeredTemplates, picksFromSeasonPool, playerPickLeagueIds, type ContestConfigTemplate, type Sport, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
-import type { ClutchCardOfferingReader, ContestConfigTemplateRepository, CurrentSeasonSlot, SportLeagueRepository, SportLeagueSeasonRepository, SportRepository } from '@poolmaster/shared/db';
+import type { ClutchCardOfferingReader, ContestConfigTemplateRepository, CurrentSeasonSlot, EventMatchStructures, SportLeagueRepository, SportLeagueSeasonRepository, SportRepository } from '@poolmaster/shared/db';
 import { requireSport } from '../sport-catalog/sport-row';
 import { offeringEventChecks, offeringEventsOf, offeringsCheckedAgainstEvents, offeringsOf, type ContestOffering, type OfferingEvent } from './offerings';
-import type { ContestCreateSportEventReader } from './service';
+import type { ContestCreateSportEventReader, ContestCreateSportEventState } from './service';
 import type { SeasonPoolRequest, SeasonPoolValue } from '../events/sport-event-tier-service';
 import type { EventGames } from './event-games';
 
@@ -36,6 +36,12 @@ export interface ContestOfferingsRead {
 }
 
 /**
+ * The commissioner notices' read (#3955): the default setups' offerings starting soon, with every
+ * default template and its current Season slots. No events' next slots: no notice shows them.
+ */
+export type DefaultOfferingsRead = Omit<ContestOfferingsRead, 'events'>;
+
+/**
  * Whose offerings are read: one sport's sport leagues' (Create contest, #3953) or one sport
  * league's (an event page's offer). The commissioner notices read theirs by
  * `readDefaultsStartingBy` (#3955).
@@ -43,6 +49,20 @@ export interface ContestOfferingsRead {
 export type OfferingsScope =
   | { sport: Sport; sportLeagueId?: never }
   | { sportLeagueId: string; sport?: never };
+
+/** The events the Season slots are on, each once. */
+function eventIdsOf(seasonSlots: readonly CurrentSeasonSlot[]): string[] {
+  return [...new Set(seasonSlots.flatMap((row) => (row.sportEventId === null ? [] : [row.sportEventId])))];
+}
+
+/** The events of the offerings' covered Season slots, each once: where their teams and checks are read from. */
+function coveredEventIdsOf(offerings: readonly ContestOffering[], seasonSlots: readonly CurrentSeasonSlot[]): string[] {
+  const eventOfSlot = new Map(seasonSlots.map((row) => [row.slot.id, row.sportEventId]));
+  return [...new Set(offerings.flatMap((offering) => [offering.sportEventId, ...offering.seasonSlotIds.flatMap((id) => {
+    const sportEventId = eventOfSlot.get(id);
+    return sportEventId === undefined || sportEventId === null ? [] : [sportEventId];
+  })]))];
+}
 
 export class ContestOfferingsReader {
   private readonly now: Clock;
@@ -71,7 +91,13 @@ export class ContestOfferingsReader {
     const sportLeagueIds = await this.sportLeagueIdsOf(input);
     const templates = await this.offeredOf(await this.deps.templates.findActiveOfLeagues(sportLeagueIds));
     const seasonSlots = await this.seasonSlotsOf(templates);
-    return this.offeringsOn(templates, seasonSlots, input.now ?? this.now());
+    const now = input.now ?? this.now();
+    const sportEventIds = eventIdsOf(seasonSlots);
+    const eventsById = await this.eventsOf(sportEventIds);
+    const eventSlots = sportEventIds.length === 0 ? new Map<string, SportLeagueSeasonSlot[]>() : await this.deps.sportEvents.findSlots(sportEventIds);
+    const structures = await this.deps.sportEvents.findMatchStructures(sportEventIds);
+    const offerings = await this.checkedAgainstEvents(offeringsOf(templates, seasonSlots, eventsById, structures.slotTeams, now), templates, structures);
+    return { offerings, events: offeringEventsOf(offerings, eventSlots, eventsById, now), templates, seasonSlots };
   }
 
   /**
@@ -86,7 +112,7 @@ export class ContestOfferingsReader {
    * Use for: the commissioner notices (C1, C2, the weekly digest) only. Don't use for: what Create
    * contest offers (`read`), which lists every setup, default or not, whenever it starts.
    */
-  async readDefaultsStartingBy({ now, startsBy }: { now: Date; startsBy: Date }): Promise<ContestOfferingsRead> {
+  async readDefaultsStartingBy({ now, startsBy }: { now: Date; startsBy: Date }): Promise<DefaultOfferingsRead> {
     const templates = await this.offeredOf(await this.deps.templates.findActiveDefaults());
     const seasonSlots = await this.seasonSlotsOf(templates);
     const startsIn = (startsAt: Date | null) => startsAt !== null && startsAt > now && startsAt <= startsBy;
@@ -94,8 +120,14 @@ export class ContestOfferingsReader {
     // A slot definition is its own sport league's, so its Season slots are that league's too.
     const built = templates.filter((template) => template.slots.some((slot) => startingIn.has(slot.id)));
     const listed = new Set(built.flatMap((template) => template.slots.map((slot) => slot.id)));
-    const read = await this.offeringsOn(built, seasonSlots.filter(({ slot }) => listed.has(slot.slotDefinitionId)), now, (offering) => startsIn(offering.startsAt));
-    return { ...read, templates, seasonSlots };
+    const builtSlots = seasonSlots.filter(({ slot }) => listed.has(slot.slotDefinitionId));
+    const eventsById = await this.eventsOf(eventIdsOf(builtSlots));
+    // Built once with no teams to know which start in the window, so only their events' matches
+    // are read; then again with those matches' teams, by the same rules.
+    const starting = offeringsOf(built, builtSlots, eventsById, new Map(), now).filter((offering) => startsIn(offering.startsAt));
+    const structures = await this.deps.sportEvents.findMatchStructures(coveredEventIdsOf(starting, builtSlots));
+    const offered = offeringsOf(built, builtSlots, eventsById, structures.slotTeams, now).filter((offering) => startsIn(offering.startsAt));
+    return { offerings: await this.checkedAgainstEvents(offered, built, structures), templates, seasonSlots };
   }
 
   /** The templates offered of those read: a player-pick one only in a league offering the Clutch Card (#2030). */
@@ -108,39 +140,25 @@ export class ContestOfferingsReader {
     return this.deps.seasons.findCurrentSeasonSlots([...new Set(templates.flatMap((template) => template.slots.map((slot) => slot.id)))]);
   }
 
-  /**
-   * The templates' offerings on the Season slots, as of `now`, built and checked as `read`
-   * describes; with `kept`, only the offerings it keeps, and the matches of only their covered
-   * slots' events are read. They are built twice then: once with no teams, to know which are kept
-   * and so which events' matches to read, and once with those matches' teams, by the same rules.
-   */
-  private async offeringsOn(templates: ContestConfigTemplate[], seasonSlots: CurrentSeasonSlot[], now: Date, kept?: (offering: ContestOffering) => boolean): Promise<ContestOfferingsRead> {
-    const sportEventIds = [...new Set(seasonSlots.flatMap((row) => (row.sportEventId === null ? [] : [row.sportEventId])))];
+  /** The events, by id, read once; none is read for no ids. */
+  private async eventsOf(sportEventIds: readonly string[]): Promise<Map<string, ContestCreateSportEventState>> {
     const events = sportEventIds.length === 0 ? [] : await this.deps.sportEvents.findByIds(sportEventIds);
-    const eventSlots = sportEventIds.length === 0 ? new Map<string, SportLeagueSeasonSlot[]>() : await this.deps.sportEvents.findSlots(sportEventIds);
-    const eventsById = new Map(events.map((event) => [event.id, event]));
-    const structures = await this.deps.sportEvents.findMatchStructures(kept === undefined
-      ? sportEventIds
-      : this.coveredEventIds(offeringsOf(templates, seasonSlots, eventsById, new Map(), now).filter(kept), seasonSlots));
-    const built = offeringsOf(templates, seasonSlots, eventsById, structures.slotTeams, now);
-    const offered = kept === undefined ? built : built.filter(kept);
+    return new Map(events.map((event) => [event.id, event]));
+  }
+
+  /**
+   * The offerings as Create contest would take each on its event (`offeringsCheckedAgainstEvents`,
+   * #3836), answered from `structures`, which hold every one of their events, less any whose
+   * Season pool is not valued. Only the checks some offering needs are made.
+   */
+  private async checkedAgainstEvents(offered: ContestOffering[], templates: readonly ContestConfigTemplate[], structures: EventMatchStructures): Promise<ContestOffering[]> {
     const { bracketEventIds, knockoutEventIds, gamesEventIds } = offeringEventChecks(offered, templates);
     const [bracketProblems, knockoutProblems, eventGames] = await Promise.all([
       bracketEventIds.length === 0 ? new Map<string, string | null>() : this.deps.sportEvents.findBracketProblems(bracketEventIds, structures),
       knockoutEventIds.length === 0 ? new Map<string, string | null>() : this.deps.sportEvents.findKnockoutProblems(knockoutEventIds, structures),
       gamesEventIds.length === 0 ? new Map<string, EventGames>() : this.deps.sportEvents.countEventGames(gamesEventIds, structures),
     ]);
-    const offerings = await this.withValuedSeasonPools(offeringsCheckedAgainstEvents(offered, templates, bracketProblems, knockoutProblems, eventGames), templates);
-    return { offerings, events: offeringEventsOf(offerings, eventSlots, eventsById, now), templates, seasonSlots };
-  }
-
-  /** The events of the offerings' covered Season slots, each once: those whose matches their teams and checks are read from. */
-  private coveredEventIds(offerings: readonly ContestOffering[], seasonSlots: readonly CurrentSeasonSlot[]): string[] {
-    const eventOfSlot = new Map(seasonSlots.map((row) => [row.slot.id, row.sportEventId]));
-    return [...new Set(offerings.flatMap((offering) => [offering.sportEventId, ...offering.seasonSlotIds.flatMap((id) => {
-      const sportEventId = eventOfSlot.get(id);
-      return sportEventId === undefined || sportEventId === null ? [] : [sportEventId];
-    })]))];
+    return this.withValuedSeasonPools(offeringsCheckedAgainstEvents(offered, templates, bracketProblems, knockoutProblems, eventGames), templates);
   }
 
   /** The sport leagues whose offerings are read, the sport's from the model. */

@@ -51,7 +51,10 @@ export interface ContestConfigTemplateRepository {
    * for the commissioner notices).
    */
   findActive(): Promise<ContestConfigTemplate[]>;
-  /** These sport leagues' active templates: one sport's offerings, or one league's (#3953). None for no leagues. */
+  /**
+   * These sport leagues' active templates: one sport's offerings, or one league's (#3953). None for
+   * no leagues. Don't use for: the commissioner notices' setups (`findActiveDefaults`).
+   */
   findActiveOfLeagues(sportLeagueIds: readonly string[]): Promise<ContestConfigTemplate[]>;
   /**
    * Every sport league's active default templates (#3955): the setups the commissioner notices
