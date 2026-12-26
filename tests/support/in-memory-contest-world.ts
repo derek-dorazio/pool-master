@@ -1102,6 +1102,7 @@ export class InMemoryContestWorld {
       participants: { findByIds: async () => [] },
       fieldRows: { findByIds: async () => [] },
       matches: { findBySportEvent: async () => [], findBySportEvents: async () => [] },
+      eventGames: { slotShapes: async () => [], gameLocks: async () => [] },
       // The boards a task keeps (#3114). No late board is sent: see `findLeaderboardInputVersions`.
       leaderboardStore: new InMemoryLeaderboardStore<ComputedLeaderboard>(readLeaderboardCacheMaxBoards({})),
       leaderboardCacheMaxStaleMs: 0,

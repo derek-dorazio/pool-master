@@ -15,7 +15,7 @@ import {
   SlotPairing,
   type BracketSeat,
   type PlayInLink,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
 } from '@poolmaster/shared/domain';
 import {
   changedPlayInMatches,
@@ -158,7 +158,7 @@ describe('playInAdvancesOf', () => {
     fieldSource: CompetitionFieldSource.SEATS,
     playInLinks: [],
   };
-  const match = (id: string, roundNumber: number, matchNumber: number, status = MatchStatus.SCHEDULED) => ({ id, roundNumber, matchNumber, status }) as SportEventRoundMatch;
+  const match = (id: string, roundNumber: number, matchNumber: number, status = MatchStatus.SCHEDULED) => ({ id, roundNumber, matchNumber, status }) as SportEventRoundMatchResults;
   const stored = [match('pi-1', 1, 1), match('pi-2', 1, 2), match('pi-3', 1, 3), match('r1-m1', 2, 1), match('r1-m2', 2, 2)];
   const draft = { isDraft: true, seats: eventSeats };
   const released = { isDraft: false, seats: eventSeats };

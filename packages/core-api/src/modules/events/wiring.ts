@@ -48,6 +48,7 @@ import { ProviderGameSlateService } from './provider-game-slate';
 import type { EventFieldCache } from './event-field-cache';
 import { SportEventParticipantService, type SportEventParticipantServiceDeps } from './sport-event-participant-service';
 import { EventFieldReader } from './event-field-reader';
+import { EventGamesReader } from './event-games-reader';
 import { SportEventRoundService } from './sport-event-round-service';
 import { SportEventContestService } from './sport-event-contest-service';
 import { SettledSlotCorrections } from '../scoring-families/settled-slot-corrections';
@@ -166,7 +167,7 @@ export function createPlayerTierSetService(
     platformTierProfiles: ports.platformTierProfiles,
     sportEvents: ports.sportEvents,
     playerSets: ports.playerTierSets,
-    matches: ports.sportEventRoundMatches,
+    eventGames: createEventGamesReader(ports),
     participants: ports.participants,
     ratings: ports.playerRatings,
     now: systemClock,
@@ -356,6 +357,11 @@ export function createGameScoreWriterDeps(
   };
 }
 
+/** The event's games as every module asks about them (#3964). It becomes the one holder of the match port for a shape or a schedule when #3964's last caller of the retiring reads has moved; until then other services still hold it. */
+export function createEventGamesReader(ports: Pick<EventPorts, 'sportEventRoundMatches'>): EventGamesReader {
+  return new EventGamesReader({ matches: ports.sportEventRoundMatches });
+}
+
 /** The event's field as the contest and email readers read it, on the one field cache (#1163). */
 export function createEventFieldReader(ports: Pick<EventPorts, 'sportEventParticipants' | 'sportEvents'>, fieldCache: EventFieldCache): EventFieldReader {
   return new EventFieldReader({
@@ -388,7 +394,7 @@ export function createSportEventParticipantService(
     entries: new AdminOverrideEntries({ overrides: ports.adminOverrides, scopeLocks: ports.scopeLocks }),
     field: ports.sportEventParticipants,
     participants: ports.participants,
-    matches: ports.sportEventRoundMatches,
+    eventGames: createEventGamesReader(ports),
     tiers: ports.sportEventSlotTiers,
     valuations: ports.sportEventSlotParticipantValuations,
     contests: ports.contests,
@@ -720,7 +726,7 @@ export function createEventLifecycleService(
     {
       contests: ports.contests,
       configurations: ports.contestConfigurations,
-      matches: ports.sportEventRoundMatches,
+      eventGames: createEventGamesReader(ports),
       findings: options.findings,
       goLiveJobs: options.goLiveJobs,
     },

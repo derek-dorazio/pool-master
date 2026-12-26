@@ -1,6 +1,6 @@
 import { AdminEntryReach, ProviderSyncKind } from '@poolmaster/shared/domain';
 import { jest } from '@jest/globals';
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, gameNumbered, MatchStatus, PeriodKind, type AdminOverrideScope, type AdminOverrideStoredValue, type AdminOverrideKey, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, gameNumbered, MatchStatus, PeriodKind, type AdminOverrideScope, type AdminOverrideStoredValue, type AdminOverrideKey, type SportEventRoundMatchResults, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { GameSideLineEntry } from '../../../packages/core-api/src/modules/events/game-side-line-entry';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
@@ -27,7 +27,7 @@ const FINAL = { score: 17, shootoutScore: null };
 interface SideHolds { firstPeriod: number | null; score: number | null }
 
 /** The bracket with match 1's Game 1 side 1 holding `holds`. */
-function bracketWith({ firstPeriod, score }: SideHolds): SportEventRoundMatch[] {
+function bracketWith({ firstPeriod, score }: SideHolds): SportEventRoundMatchResults[] {
   return eightTeamBracket(EVENT_ID).map((match) => {
     if (match.matchNumber !== 1 || match.roundNumber !== 1) return match;
     return {
@@ -100,7 +100,7 @@ function entry({ isTest = false, before = { firstPeriod: null, score: null }, st
 const subjectOf = (fact: AdminOverrideFact) => ({ fact, subjectId: 'side-result-1' });
 
 /** The bracket with match 1 and its Games COMPLETED. */
-function completeMatchOne(bracket: SportEventRoundMatch[]): SportEventRoundMatch[] {
+function completeMatchOne(bracket: SportEventRoundMatchResults[]): SportEventRoundMatchResults[] {
   return bracket.map((match) => (match.matchNumber !== 1 || match.roundNumber !== 1 ? match : {
     ...match, status: MatchStatus.COMPLETED, games: match.games.map((game) => ({ ...game, status: MatchStatus.COMPLETED })),
   }));

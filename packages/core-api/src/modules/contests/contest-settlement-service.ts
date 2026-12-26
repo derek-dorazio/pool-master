@@ -23,8 +23,6 @@ import {
   type Contest,
   type ContestCoveredSlot,
   type SportEvent,
-  type SportEventRoundMatch,
-  type SportEventRoundMatchGame,
   entryOnlySlotOf,
   firstCoveredSlotOfEvent,
   picksSlotBySlot,
@@ -36,6 +34,8 @@ import {
   CONTEST_SETTLES_FROM,
   CONTEST_STATUS_MOVES,
   isDeclaredStatusMove,
+  atMostOne,
+  type GameResult,
 } from '@poolmaster/shared/domain';
 import type { FinalBoxScoreWait, FinalBoxScoreWaiting } from '../ingestion/stats/final-box-score-wait';
 import { loadPickEmScoring, loadPickEmWeekStandings, PickEmRulesMissingError } from './pick-em-standings';
@@ -116,7 +116,7 @@ export interface ContestSettlementSummary {
 
 export interface ContestSettlementDeps extends BracketStandingsReadDeps {
   predictions: BracketStandingsReadDeps['predictions'] & SurvivorStandingsReadDeps['predictions'];
-  matches: BracketStandingsReadDeps['matches'] & SurvivorStandingsReadDeps['matches'] & Pick<SportEventRoundMatchRepository, 'findByGameId'>;
+  matches: BracketStandingsReadDeps['matches'] & SurvivorStandingsReadDeps['matches'] & Pick<SportEventRoundMatchRepository, 'findResultsByGameIds'>;
   /** Its entries, and their teams' key-share locks, taken before a settle reads them (#3547). */
   entries: BracketStandingsReadDeps['entries'] & Pick<ContestEntryRepository, 'lockLeagueAndEnteredTeams'>;
   sportEvents: SportEventRepository;
@@ -149,12 +149,6 @@ function isDecidedSurvivorWeek(outcome: SurvivorWeekOutcome | null): boolean {
  * The reads of one contest's settlement (#1199): its events, their matches and fields, each read
  * once however many of its slots settle.
  */
-/** A squares contest's Game and the match it is a Game of (#2019). */
-interface SquaresPlayedGame {
-  match: SportEventRoundMatch;
-  game: SportEventRoundMatchGame;
-}
-
 type SettlementReads = Omit<ContestSettlementDeps, 'sportEvents' | 'matches'> & {
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
   /** The event reads a slot's settlement shares; a squares contest reads its one Game by id instead. */
@@ -306,11 +300,9 @@ export class ContestSettlementService {
     return { contestId: contest.id, slotsSettled: 1, ...settled, waiting: null };
   }
 
-  /** A squares contest's Game, by its id, with the match it is a Game of; null when there is none. */
-  private async squaresGameOf(gameId: string): Promise<SquaresPlayedGame | null> {
-    const match = await this.deps.matches.findByGameId(gameId);
-    const game = match?.games.find((candidate) => candidate.id === gameId);
-    return match === null || game === undefined ? null : { match, game };
+  /** A squares contest's Game, the one its contest row names, with the match it is a Game of; null when there is none. */
+  private async squaresGameOf(gameId: string): Promise<GameResult | null> {
+    return atMostOne(await this.deps.matches.findResultsByGameIds([gameId]), 'a squares contest\'s Game') ?? null;
   }
 
   /**
@@ -450,7 +442,7 @@ export class ContestSettlementService {
   private async settleSquaresContest(
     contest: Contest,
     sportEvent: SportEvent,
-    { match, game }: SquaresPlayedGame,
+    { match, game }: GameResult,
     completedAt: Date,
   ): Promise<{ standingsUpserted: number; completed: boolean }> {
     const settledAt = this.now();

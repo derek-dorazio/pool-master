@@ -11,7 +11,7 @@
  */
 import type { RoundCallOffOwner, RoundCallOffOwners } from '../scoring-families/round-call-off';
 import type { FieldGameRepository, FieldSideResult, GamePlayerStatRepository, SportLeagueParticipantRepository, WeekPollReader, ContestRepository, SlotStatusState, SportEventParticipantRepository, SportEventFactValues, SportEventRepository, SportEventRoundMatchRepository, SportLeagueRepository, SportLeagueSeasonRepository, SportEventSlotParticipantValuationRepository, ValuationTierKeyAndPrice } from '@poolmaster/shared/db';
-import { AdminOverrideFact, ContestStatus, gameKickoffWithPrecisionOf, ProviderSyncKind, MATCH_INITIAL_STATUS, SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS, syncProviderOf, type StartWithPrecision, type AdminOverrideFactsOf, type AdminOverrideRecord, type AdminOverrideSubject, type FactSource, type MatchStatus, type SportLeagueParticipant, type SportEvent, type SportEventParticipant, type SportEventRoundMatch, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, ContestStatus, gameKickoffWithPrecisionOf, ProviderSyncKind, MATCH_INITIAL_STATUS, SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS, syncProviderOf, type StartWithPrecision, type AdminOverrideFactsOf, type AdminOverrideRecord, type AdminOverrideSubject, type FactSource, type MatchStatus, type SportLeagueParticipant, type SportEvent, type SportEventParticipant, type SportEventRoundMatchResults, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
 import { AdminOverrideFeedReturn, type AdminOverrideFactAccess, type AdminOverrideFactAccesses, type AdminOverrideFactReads, type AdminOverrideFactReadsByFact, type AdminOverrideWhere } from '../admin-overrides/admin-override-actions';
 import type { SportEventParticipantService } from './sport-event-participant-service';
 import type { SportEventTierService, ValuationFact } from './sport-event-tier-service';
@@ -155,7 +155,7 @@ type GameOverride = AdminOverrideRecord<GameFact>;
 type GameWhere = AdminOverrideWhere<GameFact>;
 
 /** The override's Game in its event's bracket. An override's Game goes only with the override, so a miss is a broken read. */
-async function gameOf(deps: Pick<AdminOverrideFactReadDeps, 'matches'>, { where }: GameOverride): Promise<{ match: SportEventRoundMatch; game: SportEventRoundMatchGame }> {
+async function gameOf(deps: Pick<AdminOverrideFactReadDeps, 'matches'>, { where }: GameOverride): Promise<{ match: SportEventRoundMatchResults; game: SportEventRoundMatchGame }> {
   for (const match of await deps.matches.findBySportEvent(where.sportEventId)) {
     const game = match.games.find((each) => each.id === where.gameId);
     if (game !== undefined) return { match, game };
@@ -168,7 +168,7 @@ async function gameOf(deps: Pick<AdminOverrideFactReadDeps, 'matches'>, { where 
  * read. An override's Game goes only with the override, so a miss is a broken row, which fails
  * the read rather than answering for every override it reads.
  */
-async function gamesOf<Where extends GameWhere>(deps: Pick<AdminOverrideFactReadDeps, 'matches'>, overrides: readonly Where[]): Promise<{ override: Where; match: SportEventRoundMatch; game: SportEventRoundMatchGame }[]> {
+async function gamesOf<Where extends GameWhere>(deps: Pick<AdminOverrideFactReadDeps, 'matches'>, overrides: readonly Where[]): Promise<{ override: Where; match: SportEventRoundMatchResults; game: SportEventRoundMatchGame }[]> {
   if (overrides.length === 0) return [];
   const matches = await deps.matches.findBySportEvents([...new Set(overrides.map(({ where }) => where.sportEventId))]);
   const gameById = new Map(matches.flatMap((match) => match.games.map((game) => [game.id, { match, game }] as const)));
@@ -184,7 +184,7 @@ async function gamesOf<Where extends GameWhere>(deps: Pick<AdminOverrideFactRead
  * none): the brackets in one read, then what the write would change (`changeOf`, the writer's own
  * rule) answered for them all by the one settled rule (`settledSlotsOf`), in two reads at most.
  */
-async function settledSlotsOfChanges(deps: AdminOverrideFactReadDeps, overrides: readonly GameWhere[], changeOf: (match: SportEventRoundMatch, gameId: string) => ResultChange | null): Promise<ReadonlyMap<string, SlotStatusState | null>> {
+async function settledSlotsOfChanges(deps: AdminOverrideFactReadDeps, overrides: readonly GameWhere[], changeOf: (match: SportEventRoundMatchResults, gameId: string) => ResultChange | null): Promise<ReadonlyMap<string, SlotStatusState | null>> {
   const changing = (await gamesOf(deps, overrides)).flatMap(({ override, match, game }) => {
     const change = changeOf(match, game.id);
     return change === null ? [] : [{ override, match, change }];
@@ -196,7 +196,7 @@ async function settledSlotsOfChanges(deps: AdminOverrideFactReadDeps, overrides:
 }
 
 /** The settled slot a write to the Game's value leaves behind, from the bracket a read already holds: the same rule as `settledSlotsOfChanges`. */
-async function settledSlotOfChange(deps: AdminOverrideFactReadDeps, change: ResultChange | null, match: SportEventRoundMatch): Promise<SlotStatusState | null> {
+async function settledSlotOfChange(deps: AdminOverrideFactReadDeps, change: ResultChange | null, match: SportEventRoundMatchResults): Promise<SlotStatusState | null> {
   if (change === null) return null;
   const [settled] = await settledSlotsOf(deps, [change]);
   return settled?.find((slot) => slot.seasonSlotId === match.slot.seasonSlotId) ?? null;
@@ -224,7 +224,7 @@ async function statValuesOf(deps: Pick<AdminOverrideFactReadDeps, 'boxScores'>, 
  * is played on.
  */
 function statChangeOf(sportEventId: string) {
-  return (match: SportEventRoundMatch): ResultChange => ({ sportEventId, seasonSlotIds: [match.slot.seasonSlotId], changedGames: [] });
+  return (match: SportEventRoundMatchResults): ResultChange => ({ sportEventId, seasonSlotIds: [match.slot.seasonSlotId], changedGames: [] });
 }
 
 /** No settled slot for any override: a fact no contest settles on. Reads nothing. */
