@@ -1665,6 +1665,14 @@ export interface SportLeagueSeasonRepository {
    * league's offerings are built on (`findCurrentSeasonSlots`).
    */
   findSetUpWeekSlots(seasonCompetitionIds: readonly string[]): Promise<CurrentSeasonSlot[]>;
+  /**
+   * The current Season slots an active default setup lists that start after `after` and by `by`
+   * (#3955): where the commissioner notices find which default setups have something coming up.
+   * One read. Don't use for: the slots an offering is built on (`findCurrentSeasonSlots`), or the
+   * weeks a first week is found among (`findSetUpWeekSlots`).
+   * Due: the commissioner notices tell of a set once it starts within their two weeks.
+   */
+  findDefaultListedSlotsStartingBetween(after: Date, by: Date): Promise<CurrentSeasonSlot[]>;
   /** Season slots by id, each with its Season and the event on it, in one read; an unknown id is left out (#2006). */
   findSlotsByIds(seasonSlotIds: readonly string[]): Promise<SeasonSlotWithEvent[]>;
   /**

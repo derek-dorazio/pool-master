@@ -695,7 +695,6 @@ export function fakeContestConfigTemplateRepo(
     findOfLeague: many(),
     findActive: many(),
     findActiveOfLeagues: many(),
-    findActiveDefaults: many(),
     findActiveDefaultsListing: many(),
     findActiveCoveringSlotDefinitions: many(),
     edit: echoUpdate(),

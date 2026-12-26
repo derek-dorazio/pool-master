@@ -47,27 +47,21 @@ export interface ContestConfigTemplateRepository {
   findOfLeague(sportLeagueId: string): Promise<ContestConfigTemplate[]>;
   /**
    * Every active template of every sport league: the How to Play and Contest types catalog.
-   * Don't use for: offerings (`findActiveOfLeagues` for a sport's or league's, `findActiveDefaults`
-   * for the commissioner notices).
+   * Don't use for: offerings (`findActiveOfLeagues` for a sport's or league's,
+   * `findActiveDefaultsListing` for the commissioner notices).
    */
   findActive(): Promise<ContestConfigTemplate[]>;
   /**
    * These sport leagues' active templates: one sport's offerings, or one league's (#3953). None for
-   * no leagues. Don't use for: the commissioner notices' setups (`findActiveDefaults`).
+   * no leagues. Don't use for: the commissioner notices' setups (`findActiveDefaultsListing`).
    */
   findActiveOfLeagues(sportLeagueIds: readonly string[]): Promise<ContestConfigTemplate[]>;
   /**
-   * Every sport league's active default templates (#3955): the setups the commissioner notices
-   * tell of, and no other, for finding which slot sets are due. Don't use for: How to Play or any
-   * list of what can be set up (`findActive`), one sport's or league's offerings
-   * (`findActiveOfLeagues`), or one notice's slot set (`findActiveDefaultsListing`).
-   */
-  findActiveDefaults(): Promise<ContestConfigTemplate[]>;
-  /**
-   * The active default templates listing any of these slot definitions (#3955): the setups one
-   * commissioner notice on a slot set tells of. None for no definitions. Don't use for: Create
-   * contest's choices on an event (`findActiveCoveringSlotDefinitions`, every active template),
-   * or finding which slot sets are due (`findActiveDefaults`).
+   * The active default templates listing any of these slot definitions (#3955): the setups the
+   * commissioner notices tell of, on the slots coming up or on one notice's slot set. None for no
+   * definitions. Don't use for: Create contest's choices on an event
+   * (`findActiveCoveringSlotDefinitions`, every active template), or How to Play's catalog
+   * (`findActive`).
    */
   findActiveDefaultsListing(slotDefinitionIds: readonly string[]): Promise<ContestConfigTemplate[]>;
   /**

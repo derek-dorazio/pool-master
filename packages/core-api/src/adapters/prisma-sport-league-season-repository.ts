@@ -4,7 +4,7 @@
  * Seasons are added by migration, so nothing here creates one; a labelled test slot is added here
  * (#2004).
  */
-import { Prisma, PrismaParticipantType, PrismaSlotProviderMatchType } from '@prisma/client';
+import { Prisma, PrismaParticipantType, PrismaSlotProviderMatchType, PrismaStartPrecision } from '@prisma/client';
 import { lockOf, notLockedWhere } from './prisma-lock';
 import type {
   CoverableSeasonSlotRow,
@@ -415,6 +415,21 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         sportLeagueSeasonCompetitionId: { in: [...new Set(seasonCompetitionIds)] },
         season: { currentOf: { isNot: null } },
         definition: { slotKind: SlotKind.WEEK, templateSlots: { some: { template: { active: true } } } },
+      },
+      select: { ...SLOT_WITH_EVENT_SELECT, sportLeagueSeasonCompetitionId: true },
+      orderBy: { id: 'asc' },
+    });
+    return rows.map(({ sportLeagueSeasonCompetitionId, ...row }) => ({ ...toSlotWithEvent(row), seasonCompetitionId: sportLeagueSeasonCompetitionId }));
+  }
+
+  async findDefaultListedSlotsStartingBetween(after: Date, by: Date): Promise<CurrentSeasonSlot[]> {
+    const rows = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
+      where: {
+        // Every dated slot has a precision (database check): naming them lets the precision-and-start index serve the window.
+        startsAtPrecision: { in: Object.values(PrismaStartPrecision) },
+        startsAt: { gt: after, lte: by },
+        season: { currentOf: { isNot: null } },
+        definition: { templateSlots: { some: { template: { active: true, isDefault: true } } } },
       },
       select: { ...SLOT_WITH_EVENT_SELECT, sportLeagueSeasonCompetitionId: true },
       orderBy: { id: 'asc' },

@@ -16,8 +16,8 @@ import type { ContestCreateSportEventReader } from './service';
 import { slotSetKey } from './slot-set';
 
 export interface NoticeOfferingsReaderDeps extends OfferingStepDeps {
-  templates: Pick<ContestConfigTemplateRepository, 'findActiveDefaults' | 'findActiveDefaultsListing'>;
-  seasons: Pick<SportLeagueSeasonRepository, 'findCurrentSeasonSlots' | 'findSlotsByIds' | 'findSetUpWeekSlots'>;
+  templates: Pick<ContestConfigTemplateRepository, 'findActiveDefaultsListing'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'findDefaultListedSlotsStartingBetween' | 'findCurrentSeasonSlots' | 'findSlotsByIds' | 'findSetUpWeekSlots'>;
   sportEvents: Pick<ContestCreateSportEventReader, 'findByIds' | 'findMatchStructures' | 'findBracketProblems' | 'findKnockoutProblems' | 'countEventGames'>;
 }
 
@@ -54,17 +54,19 @@ export class NoticeOfferingsReader {
   /**
    * Every sport league's default setups' offerings starting after `now` and by `startsBy`, the
    * farthest ahead a notice looks: built only for the default templates listing a current Season
-   * slot that starts in that window (an offering starts at the earliest slot it covers).
+   * slot that starts in that window (an offering starts at the earliest slot it covers), asked of
+   * the database as exactly those slots, then the templates listing them.
    *
    * Use for: the commissioner notices sweep and a league's notices job (C1, C2, the weekly
    * digest). Don't use for: one notice's own job (`readSlotSet`), or what Create contest offers
    * (`ContestOfferingsReader.read`), which lists every setup, default or not, whenever it starts.
    */
   async readStartingBy({ now, startsBy }: { now: Date; startsBy: Date }): Promise<NoticeOfferingsRead> {
-    const templates = await offeredOf(this.deps, await this.deps.templates.findActiveDefaults());
+    const starts = await this.deps.seasons.findDefaultListedSlotsStartingBetween(now, startsBy);
+    const templates = await offeredOf(this.deps, await this.deps.templates.findActiveDefaultsListing([...new Set(starts.map(({ slot }) => slot.slotDefinitionId))]));
     const seasonSlots = await this.seasonSlotsOf(templates);
     const startsIn = (startsAt: Date | null) => startsAt !== null && startsAt > now && startsAt <= startsBy;
-    return this.offeringsStartingAt(templates, seasonSlots, seasonSlots.filter(({ slot }) => startsIn(slot.startsAt)), now, (offering) => startsIn(offering.startsAt));
+    return this.offeringsStartingAt(templates, seasonSlots, starts, now, (offering) => startsIn(offering.startsAt));
   }
 
   /**

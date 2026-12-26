@@ -430,7 +430,6 @@ describe('ContestOfferingsReader', () => {
     const deps = {
       templates: {
         findActiveOfLeagues: jest.fn(async (_sportLeagueIds: readonly string[]) => templates),
-        findActiveDefaults: jest.fn(async () => templates.filter((each) => each.isDefault)),
         findActiveDefaultsListing: jest.fn(async (ids: readonly string[]) => templates.filter((each) => each.isDefault && each.slots.some((slot) => ids.includes(slot.id)))),
       },
       // Football's sport leagues are this league and one more; no other sport is asked of.
@@ -439,6 +438,8 @@ describe('ContestOfferingsReader', () => {
       seasons: {
         findCurrentSeasonSlots: jest.fn(async (_slotDefinitionIds: readonly string[]) => seasonSlots),
         findSlotsByIds: jest.fn(async (ids: readonly string[]) => seasonSlots.filter((row) => ids.includes(row.slot.id))),
+        findDefaultListedSlotsStartingBetween: jest.fn(async (after: Date, by: Date) => seasonSlots.filter((row) => row.slot.startsAt !== null && row.slot.startsAt > after && row.slot.startsAt <= by
+          && templates.some((each) => each.active && each.isDefault && each.slots.some((slot) => slot.id === row.slot.slotDefinitionId)))),
         // Every week slot in the fake is listed by an active setup.
         findSetUpWeekSlots: jest.fn(async (competitionIds: readonly string[]) => seasonSlots.filter((row) => row.slot.slotKind === SlotKind.WEEK && competitionIds.includes(row.seasonCompetitionId))),
       },
@@ -474,7 +475,7 @@ describe('ContestOfferingsReader', () => {
 
     expect(deps.templates.findActiveOfLeagues).toHaveBeenCalledWith([LEAGUE]);
     expect(deps.sportLeagues.findAll).not.toHaveBeenCalled();
-    expect(deps.templates.findActiveDefaults).not.toHaveBeenCalled();
+    expect(deps.templates.findActiveDefaultsListing).not.toHaveBeenCalled();
     expect(deps.seasons.findCurrentSeasonSlots).toHaveBeenCalledWith(['week-1', 'week-2']);
     expect(deps.sportEvents.findByIds).toHaveBeenCalledWith(['event-1', 'event-2']);
     expect(deps.sportEvents.findSlots).toHaveBeenCalledTimes(1);
@@ -635,7 +636,7 @@ describe('ContestOfferingsReader', () => {
     expect(deps.sports.findBySport).toHaveBeenCalledWith(Sport.FOOTBALL);
     expect(deps.sportLeagues.findAll).toHaveBeenCalledWith({ sportId: `sport-${Sport.FOOTBALL}` });
     expect(deps.templates.findActiveOfLeagues).toHaveBeenCalledWith([LEAGUE, 'league-ncaaf']);
-    expect(deps.templates.findActiveDefaults).not.toHaveBeenCalled();
+    expect(deps.templates.findActiveDefaultsListing).not.toHaveBeenCalled();
   });
 
   it('reads no event when no listed slot has one yet, and offers nothing', async () => {
@@ -670,7 +671,8 @@ describe('ContestOfferingsReader', () => {
 
       const read = await notices.readStartingBy({ now: NOW, startsBy });
 
-      expect(deps.templates.findActiveDefaults).toHaveBeenCalledTimes(1);
+      expect(deps.seasons.findDefaultListedSlotsStartingBetween).toHaveBeenCalledWith(NOW, startsBy);
+      expect(deps.templates.findActiveDefaultsListing).toHaveBeenCalledWith(['week-1']);
       expect(deps.templates.findActiveOfLeagues).not.toHaveBeenCalled();
       expect(deps.sportEvents.findByIds).toHaveBeenCalledWith(['event-1']);
       expect(deps.sportEvents.findSlots).not.toHaveBeenCalled();
@@ -731,7 +733,7 @@ describe('ContestOfferingsReader', () => {
       const read = await notices.readSlotSet({ now: NOW, seasonSlotIds: ['slot-week-2'] });
 
       expect(deps.templates.findActiveDefaultsListing).toHaveBeenCalledWith(['week-2']);
-      expect(deps.templates.findActiveDefaults).not.toHaveBeenCalled();
+      expect(deps.seasons.findDefaultListedSlotsStartingBetween).not.toHaveBeenCalled();
       expect(deps.sportEvents.findByIds).toHaveBeenCalledWith(['event-2']);
       expect(read.offerings.map((offering) => [offering.templateId, offering.seasonSlotIds])).toEqual([['weekly', ['slot-week-2']]]);
     });
