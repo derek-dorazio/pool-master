@@ -435,7 +435,11 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     return this.findDefaultListedSlotsStarting({ sportLeagueId: { in: [...new Set(sportLeagueIds)] } }, after, by);
   }
 
-  /** The current Season slots `where` picks that an active default setup lists, starting after `after` and by `by`. */
+  /**
+   * The current Season slots `where` picks that an active default setup lists, starting after `after` and by `by`.
+   *
+   * Due: the commissioner notices, coming up and ready for contests, for setups starting in the window.
+   */
   private async findDefaultListedSlotsStarting(where: Prisma.SportLeagueSeasonCompetitionSlotWhereInput, after: Date, by: Date): Promise<CurrentSeasonSlot[]> {
     const rows = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
       where: {

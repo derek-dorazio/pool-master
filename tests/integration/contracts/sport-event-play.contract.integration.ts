@@ -234,6 +234,29 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('SportEventRoundMatchRepository.countWeekGamesBySportEvents', () => {
+      it('counts each asked event\'s games by slot definition and its opening round\'s undecided games, not another event\'s, and a golf event\'s as none', async () => {
+        const w = world();
+        const league = await w.sportLeague({ sport: Sport.FOOTBALL });
+        const mine = await h2hEvent(w, league, ['A', 'B', 'C', 'D']);
+        const theirs = await h2hEvent(w, league, ['E', 'F'], { startsInDays: 30 });
+        const other = await h2hEvent(w, league, ['G', 'H'], { startsInDays: 60 });
+        await fourTeamBracket(w, mine.event, mine.rowOf);
+        await w.matches.replaceBracket(theirs.event, feedWrite([matchWrite(1, 1, [theirs.rowOf('E'), null])]));
+        await w.matches.replaceBracket(other.event, feedWrite([matchWrite(1, 1, [other.rowOf('G'), other.rowOf('H')])]));
+        const golf = await fieldEvent(w, await w.sportLeague(), ['Amy', 'Bob'], 1);
+        const definitionOf = async (event: string) => (await w.matches.findBySportEvent(event))[0]?.slot.slotDefinitionId ?? '';
+
+        const counts = await w.matches.countWeekGamesBySportEvents([mine.event, theirs.event, golf.event]);
+
+        expect([...counts.keys()].sort()).toEqual([mine.event, theirs.event, golf.event].sort());
+        // The final's empty sides are no undecided game: only the opening round's are counted.
+        expect(counts.get(mine.event)).toEqual({ bySlotDefinition: new Map([[await definitionOf(mine.event), { games: 3, withoutSpread: 3 }]]), undecidedOpeningRound: 0 });
+        expect(counts.get(theirs.event)).toEqual({ bySlotDefinition: new Map([[await definitionOf(theirs.event), { games: 1, withoutSpread: 1 }]]), undecidedOpeningRound: 1 });
+        expect(counts.get(golf.event)).toEqual({ bySlotDefinition: new Map(), undecidedOpeningRound: 0 });
+      });
+    });
+
     describe('SportEventRoundMatchRepository.addMatches', () => {
       it('adds matches beside the stored ones, leaving them as they are', async () => {
         const w = world();
