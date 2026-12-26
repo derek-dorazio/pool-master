@@ -247,6 +247,20 @@ describe('PrismaContestEntryPickRepository over a roster of several Season teams
     expect([inMatchday.get(fixture.entryIds[0]), inKnockout.get(fixture.entryIds[0]), inKnockout.has(fixture.entryIds[1])]).toEqual([3, 2, false]);
     expect(inKnockout.get(fixture.entryIds[0])).toBe((await picks.findByEntriesWithParticipant([fixture.entryIds[0]], { sportEventId: knockout })).length);
   });
+
+  it('[one-event-of-pool] findByEntriesWithParticipant with the Season-team pool reads the held teams in the named event alone, as the read of both tables does (#3973)', async () => {
+    const fixture = await seedSeasonRoster();
+    const [matchday] = fixture.eventIds;
+    for (const [index, seasonTeamId] of fixture.seasonTeamIds.entries()) await addSeasonPick(fixture.entryIds[0], fixture.fieldRowOf(matchday, seasonTeamId), index + 1);
+    const picks = integrationAdapters().contestEntryPicks;
+
+    const ofPool = await picks.findByEntriesWithParticipant([fixture.entryIds[0]], { sportEventId: matchday, pool: RosterPickPool.SEASON_TEAMS });
+    const ofField = await picks.findByEntriesWithParticipant([fixture.entryIds[0]], { sportEventId: matchday, pool: RosterPickPool.EVENT_FIELD });
+
+    expect(ofPool).toEqual(await picks.findByEntriesWithParticipant([fixture.entryIds[0]], { sportEventId: matchday }));
+    expect(ofPool).toHaveLength(3);
+    expect(ofField).toEqual([]);
+  });
 });
 
 /** Rows in one order whatever order they were read in. */

@@ -2123,6 +2123,16 @@ describe('ContestEntryPickRepository — read-only', () => {
     expect(inLater.map((pick) => [pick.id, pick.sportEventId])).toEqual([[second.id, later.event.id]]);
   });
 
+  it('[one-event-of-pool] findByEntriesWithParticipant with the field pool reads the named event\'s field-row picks, and the Season-team pool\'s table holds none of them (#3973)', async () => {
+    const { event, entry, first } = await seasonPicks();
+
+    const ofField = await repos().picks.findByEntriesWithParticipant([entry.id], { sportEventId: event.id, pool: RosterPickPool.EVENT_FIELD });
+    const ofSeasonTeams = await repos().picks.findByEntriesWithParticipant([entry.id], { sportEventId: event.id, pool: RosterPickPool.SEASON_TEAMS });
+
+    expect(ofField.map((pick) => pick.id)).toEqual([first.id]);
+    expect(ofSeasonTeams).toEqual([]);
+  });
+
   it('[every-event] findByEntriesWithParticipant reads every event\'s picks when no event is named (#1196)', async () => {
     const { entry, first, second } = await seasonPicks();
 

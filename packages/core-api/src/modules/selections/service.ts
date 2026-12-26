@@ -580,10 +580,10 @@ export class SelectionService {
 
   /** The entries' picks in the context's event (#713): a lineup is one event's picks. */
   private findEventPicks(
-    context: Pick<SelectionContext, 'sportEvent'>,
+    context: Pick<SelectionContext, 'sportEvent' | 'pool'>,
     entryIds: readonly string[],
   ): Promise<ContestEntryPickWithParticipant[]> {
-    return this.deps.picks.findByEntriesWithParticipant(entryIds, { sportEventId: context.sportEvent.id });
+    return this.deps.picks.findByEntriesWithParticipant(entryIds, { sportEventId: context.sportEvent.id, pool: context.pool });
   }
 
   /** A DRAFT contest is its league's active commissioners' alone, and root admins' (#117). */
@@ -666,7 +666,7 @@ export class SelectionService {
     ]);
     const [squadMemberships, picks] = await Promise.all([
       this.deps.squadMemberships.findBySquads([...new Set(entries.map((entry) => entry.squadId))]),
-      this.findEventPicks({ sportEvent }, entries.map((entry) => entry.id)),
+      this.findEventPicks({ sportEvent, pool: rosterPickPoolOf(configuration?.coverageMode ?? null) }, entries.map((entry) => entry.id)),
     ]);
     const pickRows = await this.deps.tiers.getPickSheetRows(sheet, picks.map((pick) => pick.sportEventParticipantId));
     return {

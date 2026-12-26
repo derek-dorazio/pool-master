@@ -120,14 +120,17 @@ export interface ContestEntryPickRepository {
    * The entries' picks with their field rows. With a `sportEventId`, only the picks in that one
    * event, filtered in the query (#1196): a lineup is one event's picks (#713), and a season
    * contest holds every week's.
+   * With a `pool` too, only that pool's table is read (one statement): an entry holds picks of
+   * its contest's pool alone (`rosterPickPoolOf`), so a caller that knows the pool asks for it.
    * Cases:
    * - every-event: the entries' picks in every event
    * - one-event: only the picks in the named event
+   * - one-event-of-pool: only the picks in the named event, from the pool's one table
    * Don't use for: other teams' pick counts in a room whose picks are hidden. Use countByEntriesInEvent.
    */
   findByEntriesWithParticipant(
     entryIds: readonly string[],
-    options?: { sportEventId?: string },
+    options?: { sportEventId?: string; pool?: RosterPickPool },
   ): Promise<ContestEntryPickWithParticipant[]>;
   /**
    * Picks per entry across every event; an entry with none is absent from the map.

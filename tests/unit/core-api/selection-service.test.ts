@@ -565,7 +565,7 @@ describe('#324 SelectionService.getSelectionState', () => {
     const view = await service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
 
     expect(deps.picks.findByEntriesWithParticipant).toHaveBeenCalledTimes(1);
-    expect(deps.picks.findByEntriesWithParticipant).toHaveBeenCalledWith([ENTRY_ID], { sportEventId: EVENT_ID });
+    expect(deps.picks.findByEntriesWithParticipant).toHaveBeenCalledWith([ENTRY_ID], { sportEventId: EVENT_ID, pool: RosterPickPool.EVENT_FIELD });
     expect(deps.picks.countByEntriesInEvent).toHaveBeenCalledWith([ENTRY_ID, OTHER_ENTRY_ID], EVENT_ID, RosterPickPool.EVENT_FIELD);
     expect(view.entries.map((row) => [row.id, row.pickCount])).toEqual([[ENTRY_ID, 1], [OTHER_ENTRY_ID, 2]]);
     expect(view.picks.map((row) => row.sportEventParticipantId)).toEqual(['sep-a']);
@@ -583,7 +583,7 @@ describe('#324 SelectionService.getSelectionState', () => {
 
     const view = await room.service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
 
-    expect(room.deps.picks.findByEntriesWithParticipant).toHaveBeenCalledWith([ENTRY_ID, OTHER_ENTRY_ID], { sportEventId: EVENT_ID });
+    expect(room.deps.picks.findByEntriesWithParticipant).toHaveBeenCalledWith([ENTRY_ID, OTHER_ENTRY_ID], { sportEventId: EVENT_ID, pool: RosterPickPool.EVENT_FIELD });
     expect(room.deps.picks.countByEntriesInEvent).not.toHaveBeenCalled();
     expect(view.entries.map((row) => row.pickCount)).toEqual([1, 1]);
     expect(view.picks.map((row) => row.sportEventParticipantId).sort()).toEqual(['sep-a', 'sep-b']);

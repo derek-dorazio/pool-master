@@ -356,7 +356,7 @@ export class EntryPickChangeService {
    */
   private async afterPickChange(change: PickChange, result: EntryChangeResult, followUps: JobsForWrite, values: LockedValues): Promise<SelectionPickResult> {
     if (result.statusChanged) followUps.queued();
-    const picks = await this.deps.picks.findByEntriesWithParticipant([change.entry.id], { sportEventId: change.sportEvent.id });
+    const picks = await this.deps.picks.findByEntriesWithParticipant([change.entry.id], { sportEventId: change.sportEvent.id, pool: change.pool });
     const entry = result.statusChanged ? withSlotStatus(change.entry, change.entrySlotId, result) : change.entry;
     // A priced lineup's summary prices its open places at the cheapest rows still open; no other reads any.
     const openPlaces = Math.max(0, change.rosterSize - picks.length);

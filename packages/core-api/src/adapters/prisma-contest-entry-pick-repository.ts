@@ -138,11 +138,11 @@ export class PrismaContestEntryPickRepository implements ContestEntryPickReposit
 
   async findByEntriesWithParticipant(
     entryIds: readonly string[],
-    options?: { sportEventId?: string },
+    options?: { sportEventId?: string; pool?: RosterPickPool },
   ): Promise<ContestEntryPickWithParticipant[]> {
     if (entryIds.length === 0) return [];
     if (options?.sportEventId !== undefined) {
-      return (await this.picksIn(entryIds, { sportEventId: options.sportEventId })).map(withParticipant);
+      return (await this.picksIn(entryIds, { sportEventId: options.sportEventId }, options.pool)).map(withParticipant);
     }
     // Every event: a Season-team pick is listed once, as its team's row in the first event of its
     // contest, in play order, whose field holds the team.
@@ -189,14 +189,17 @@ export class PrismaContestEntryPickRepository implements ContestEntryPickReposit
     return new Map(rows.map((row) => [row.entryId, row._count.id]));
   }
 
-  /** The entries' picks in the events `inEvents` names, of both kinds, in the one pick order (`comparePicks`). */
-  private async picksIn(entryIds: readonly string[], inEvents: Prisma.SportEventParticipantWhereInput): Promise<PickRow[]> {
+  /**
+   * The entries' picks in the events `inEvents` names, in the one pick order (`comparePicks`): of
+   * both kinds, or of the one kind `pool` names, whose table alone is then read.
+   */
+  private async picksIn(entryIds: readonly string[], inEvents: Prisma.SportEventParticipantWhereInput, pool?: RosterPickPool): Promise<PickRow[]> {
     const [picks, seasonTeamPicks] = await Promise.all([
-      this.prisma.contestEntryPick.findMany({
+      pool === RosterPickPool.SEASON_TEAMS ? [] : this.prisma.contestEntryPick.findMany({
         where: { entryId: { in: [...entryIds] }, sportEventParticipant: inEvents },
         include: { sportEventParticipant: { select: FIELD_ROW_SELECT } },
       }),
-      this.prisma.contestEntrySeasonTeamPick.findMany({ where: { entryId: { in: [...entryIds] } }, select: seasonTeamPickSelect(inEvents) }),
+      pool === RosterPickPool.EVENT_FIELD ? [] : this.prisma.contestEntrySeasonTeamPick.findMany({ where: { entryId: { in: [...entryIds] } }, select: seasonTeamPickSelect(inEvents) }),
     ]);
     return [
       ...picks,
