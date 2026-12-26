@@ -5,10 +5,15 @@
  * not offer (a sync kind, seats no definition has), or a sender step a league's setup refuses,
  * stops the row naming the set. No finding is left open. What a set's documents then do is each
  * sport's own row's.
+ *
+ * A set of real events as played (one naming the PoolMaster provider) is left out. It is never
+ * moved in time, so once its first event starts it can no longer load on a fresh site, and a site
+ * holds one source per league, which here is that league's test-data sets.
+ * `tests/functional/as-played-documents.functional.ts` loads an as-played set on its own.
  */
 import { readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { readDocumentSet, sendDocumentSet, SendOutcome } from '@poolmaster/test-data-documents';
+import { readDocumentSet, sendDocumentSet, SendOutcome, SetProvider } from '@poolmaster/test-data-documents';
 import { openFindings, SCHEDULE_AHEAD_MS } from './journey';
 import { SeasonRun } from './run';
 
@@ -33,7 +38,9 @@ test('every committed test data set loads through the sender on a fresh site: ea
   for (const folder of FOLDERS) {
     const name = folder.slice(SETS.length + 1);
     try {
-      const rows = await sendDocumentSet(readDocumentSet(folder), { client: started.admin, now: () => new Date(startedAt), firstStartAfterMs: SCHEDULE_AHEAD_MS });
+      const set = readDocumentSet(folder);
+      if (set.provider !== SetProvider.TEST_DATA) continue;
+      const rows = await sendDocumentSet(set, { client: started.admin, now: () => new Date(startedAt), firstStartAfterMs: SCHEDULE_AHEAD_MS });
       for (const row of rows) if (row.outcome !== SendOutcome.LOADED && row.outcome !== SendOutcome.NOT_DUE) notLoaded.push(`${name}: ${row.kind} ${row.outcome}`);
     } catch (error) {
       refused.push(`${name}: ${error instanceof Error ? error.message : String(error)}`);
