@@ -1,3 +1,4 @@
+import { fakePickSheet, type FakePickSheet, type PickSheetFixtureTier } from '../../support/fake-pick-sheet';
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportEventSlots } from '../../support/sport-play';
 import { LeagueStatus, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind, TemplateCoverageMode } from '@poolmaster/shared/domain';
@@ -29,7 +30,7 @@ import type { SelectionServiceDeps } from '../../../packages/core-api/src/module
 import { EntryPickChangeService, type EntryPickChangeServiceDeps } from '../../../packages/core-api/src/modules/selections/entry-pick-change-service';
 import type { ContestService } from '../../../packages/core-api/src/modules/contests/service';
 import { expectDefined } from '../../support/expect-defined';
-import { SportEventTierService, type TierSetChoice } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
+import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { ContestEntryPickService } from '../../../packages/core-api/src/modules/contest-entry-picks';
 import { buildCoveredSlot, buildMembership } from '../../factories';
 import { testSlotsLockedAtEventStart } from '../../support/test-slot-locks';
@@ -295,7 +296,7 @@ function setup(options: SetupOptions = {}) {
   };
   // Decides and settles on the entry's held picks and status in the event, as the service does under the entry's lock.
   const changeEntryPick = mockFn<ContestEntryPickService['changeEntryPick']>(async ({ entryId, sportEventId, contestSeasonSlotId, at, decide, settle, jobs }) => {
-    const write = decide(lockedEvent(entryId, sportEventId, contestSeasonSlotId).picks);
+    const write = await decide(lockedEvent(entryId, sportEventId, contestSeasonSlotId).picks);
     if (write?.removePickId) removePick(write.removePickId);
     if (write?.add) addPick({ entryId, ...write.add });
     const picksChanged = write !== null;
@@ -327,6 +328,7 @@ function setup(options: SetupOptions = {}) {
       findByContest: jest
         .fn()
         .mockResolvedValue(options.entries ?? [entry(ENTRY_ID, SQUAD_ID)]),
+      findToDeal: jest.fn().mockResolvedValue(options.entries ?? [entry(ENTRY_ID, SQUAD_ID)]),
     }),
     memberships: fakeLeagueMembershipRepo({
       findByLeagueAndUser: jest.fn().mockResolvedValue(options.actorMembership ?? null),
@@ -338,6 +340,7 @@ function setup(options: SetupOptions = {}) {
     }),
     field: fakeSportEventParticipantRepo({
       findBySportEvent: jest.fn().mockResolvedValue(options.field ?? FIELD),
+      findDrawRows: jest.fn().mockResolvedValue((options.field ?? FIELD).map((row) => ({ id: row.id, participantId: row.participantId, status: row.status }))),
       findPlayersBySportEvent: jest.fn().mockResolvedValue(options.playerField ?? []),
       findById: jest
         .fn()
@@ -354,6 +357,8 @@ function setup(options: SetupOptions = {}) {
     }),
     pickWrites: stubInstance(ContestEntryPickService, { changeEntryPick, settleEntryEvent, recordDraw }),
     tiers: stubInstance(SportEventTierService, {
+      // The receipts read the set's tiers and the dealt rows by id, as a pick change does.
+      ...spiedPickSheet(pickSheetOf(options)),
       getEffectiveTiersAndValuations: jest
         .fn()
         .mockResolvedValue({ tiers: options.tierGroups ?? TIER_GROUPS, valuations: options.valuations ?? VALUATIONS, salaryCap: options.salaryCap ?? null }),
@@ -394,7 +399,7 @@ function setup(options: SetupOptions = {}) {
     },
     // Which event a row is in, as the room's field row read has it (a test that moves a row moves it here too).
     field: { findSportEventIdOf: jest.fn(async (id: string) => (await deps.field.findById(id))?.sportEventId ?? null) },
-    tiers: { getPickSheet: jest.fn().mockImplementation(async (_sportEventId: string, choice?: TierSetChoice) => pickSheetOf(options, choice)) },
+    tiers: spiedPickSheet(pickSheetOf(options)),
     picks: deps.picks,
     pickWrites: deps.pickWrites,
     domainEvents: deps.domainEvents,
@@ -418,13 +423,12 @@ function setup(options: SetupOptions = {}) {
 
 /**
  * The pick sheet the room's fixtures describe (#3973): each row of the set's kind (the player rows
- * for a PLAYER set), with its valuation's tier number, order and price, the set's tiers and its cap.
+ * for a PLAYER set) with its valuation's tier number and price, the fixture's tier groups and its cap.
  */
-function pickSheetOf(options: SetupOptions, choice: TierSetChoice | undefined) {
-  const rows = choice?.setKind === TierSetKind.PLAYER ? options.playerField ?? [] : options.field ?? FIELD;
+function pickSheetOf(options: SetupOptions): FakePickSheet {
   const valuations = (options.valuations ?? VALUATIONS).filter(isValuationFixture);
-  return {
-    rows: rows.map((row) => {
+  return fakePickSheet({
+    rows: (setKind) => (setKind === TierSetKind.PLAYER ? options.playerField ?? [] : options.field ?? FIELD).map((row) => {
       const valuation = valuations.find((candidate) => candidate.sportEventParticipantId === row.id);
       return {
         sportEventParticipantId: row.id,
@@ -434,12 +438,26 @@ function pickSheetOf(options: SetupOptions, choice: TierSetChoice | undefined) {
         price: valuation?.price ?? null,
       };
     }),
-    tiers: options.tierGroups ?? TIER_GROUPS,
+    tiers: (options.tierGroups ?? TIER_GROUPS).filter(isTierFixture),
     salaryCap: options.salaryCap ?? null,
+  });
+}
+
+/** The fake pick sheet with each read a spy, so a test can say which it called and with what. */
+function spiedPickSheet(sheet: FakePickSheet) {
+  return {
+    getPickSheet: jest.fn(sheet.getPickSheet),
+    getPickSheetRows: jest.fn(sheet.getPickSheetRows),
+    getCheapestOpenRows: jest.fn(sheet.getCheapestOpenRows),
   };
 }
 
-/** A valuation fixture as the pick sheet reads it: its row, tier number, order and price. */
+/** A tier group fixture as the pick sheet reads it: its key, number and listed rows. */
+function isTierFixture(value: unknown): value is PickSheetFixtureTier {
+  return typeof value === 'object' && value !== null && 'tierKey' in value && 'tierNumber' in value && 'participants' in value;
+}
+
+/** A valuation fixture as the pick sheet reads it: its row, tier number and price. */
 function isValuationFixture(value: unknown): value is { sportEventParticipantId: string; tierNumber: number | null; price: number | null } {
   return typeof value === 'object' && value !== null && 'sportEventParticipantId' in value && 'tierNumber' in value && 'price' in value;
 }
@@ -1726,10 +1744,15 @@ describe('SelectionService.drawWhenDue — the automatic draw deals a Sweepstake
   const lockedIn = (minutes: number) => eventStarting(new Date(Date.now() + minutes * 60_000));
 
   it('deals every entry its picks, with no one as its drawer, once its lock has passed, though picks closed there', async () => {
-    const { service, recordDraw } = setup({ ...DRAW, entries: [...DRAW.entries], sportEvent: lockedIn(-1) });
+    const { service, recordDraw, deps } = setup({ ...DRAW, entries: [...DRAW.entries], sportEvent: lockedIn(-1) });
 
     const drawn = await service.drawWhenDue(CONTEST_ID);
     expect([drawn.outcome, 'sportEvent' in drawn ? drawn.sportEvent.id : null]).toEqual(['drawn', lockedIn(-1).id]);
+    // The deal reads the entries with their slots and the field's row ids and status (#3973): no squad names or seeds.
+    expect(deps.entries.findToDeal).toHaveBeenCalledWith(CONTEST_ID);
+    expect(deps.field.findDrawRows).toHaveBeenCalledTimes(1);
+    expect(deps.entries.findByContest).not.toHaveBeenCalled();
+    expect(deps.field.findBySportEvent).not.toHaveBeenCalled();
 
     const [[recorded]] = recordDraw.mock.calls;
     expect(recorded.drawnByUserId).toBeNull();
@@ -1823,6 +1846,10 @@ describe('SelectionService.sendDrawReceipts — the lifecycle sweep sends a draw
     expect(receipt.picks.map((row) => row.id)).toEqual(['pick-1', 'pick-2']);
     expect(deps.picks.findByEntriesWithParticipant).toHaveBeenCalledTimes(1);
     expect(deps.squadMemberships.findBySquads).toHaveBeenCalledTimes(1);
+    // The receipts read the dealt rows by id (#3973): never the room's names, the whole field or its pick list.
+    expect(deps.participants.findByIds).not.toHaveBeenCalled();
+    expect(deps.field.findBySportEvent).not.toHaveBeenCalled();
+    expect(receipt.valuations.map((row) => row.sportEventParticipantId).sort()).toEqual(['sep-a', 'sep-b']);
   });
 
   it('sends the receipts of the event the draw recorded, with its picks, when the sweep runs after that event started and a later event is next', async () => {
@@ -1881,6 +1908,10 @@ describe('EntryPickChangeService — what one pick reads (#1196, #3973)', () => 
 
     expect(pickChangeDeps.tiers.getPickSheet).toHaveBeenCalledTimes(1);
     expect(pickChangeDeps.tiers.getPickSheet).toHaveBeenCalledWith(EVENT_ID, { coveredSlotDefinitionIds: ['def-tournament'], setKind: TierSetKind.FIELD });
+    // The picked row by id before the lock, then the picked row and the entry's held rows under it: never the whole sheet.
+    expect(pickChangeDeps.tiers.getPickSheetRows).toHaveBeenCalledTimes(2);
+    expect(pickChangeDeps.tiers.getPickSheetRows).toHaveBeenNthCalledWith(1, expect.anything(), ['sep-a']);
+    expect(pickChangeDeps.tiers.getPickSheetRows).toHaveBeenNthCalledWith(2, expect.anything(), ['sep-a']);
     expect(pickChangeDeps.entries.findById).toHaveBeenCalledWith(ENTRY_ID);
     expect(deps.field.findBySportEvent).not.toHaveBeenCalled();
     expect(deps.participants.findByIds).not.toHaveBeenCalled();

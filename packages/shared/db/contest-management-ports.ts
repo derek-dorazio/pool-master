@@ -137,7 +137,8 @@ export interface ContestEntryPickRepository {
   /**
    * How many picks each entry holds in one event (#3973), Season-team picks counted where the
    * team has a row in the event's field, as findByEntriesWithParticipant lists them there: a room
-   * whose picks are hidden shows every team's count but only the viewer's picks. An entry with
+   * whose picks are hidden reads only the viewer's picks, and these counts alone decide whether
+   * every entry is full (the room's `isComplete` and status); the answer carries no count. An entry with
    * none is absent from the map. A fixed number of statements however many entries.
    * Don't use for: the picks themselves (findByEntriesWithParticipant), or counts across every
    * event (countByEntries).

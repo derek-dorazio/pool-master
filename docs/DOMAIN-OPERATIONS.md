@@ -1188,11 +1188,16 @@ design (#247), so no adapter or fake can become a second way in. The selection o
 themselves are the selection room's: `SelectionService` is the shared handler (auth, the pick window,
 availability, persistence) for the room, a submit and a draw, and `EntryPickChangeService` saves one
 pick (#3973), reading only the one entry, the actor's seat on its squad, the field row's one event and
-that event's pick sheet (`SportEventTierService.getPickSheet`: each row's tier and price, no names).
+that event's pick sheet (`SportEventTierService.getPickSheet`: the set's tiers and cap, no rows or names).
 Each of the room's loaders reads its one event and is named for the one operation it serves
 (`loadRoom`, `loadEntrySlotRoom`, `loadDrawRoom`, `loadDraw`, `loadReceipts`). Until the event's picks are
-revealed the room reads only the viewer's own entries' picks and every entry's pick count
-(`countByEntriesInEvent`), never the other teams' picks it hides. What varies by contest type, including the tiered
+revealed the room, and a submit's answer, read only the viewer's own entries' picks and every entry's
+pick count (`countByEntriesInEvent`), never the other teams' picks it hides; the counts only decide
+whether every entry is full (`isComplete`, the room's status), and the answer carries none. A pick
+change reads its picked row by id and, under the entry's lock, the tier and price of the rows the
+entry holds (`getPickSheetRows`), and a budget answer only the cheapest open rows
+(`getCheapestOpenRows`), so nothing it reads grows with the field. The receipts sweep and the
+automatic draw read their own narrow sets (`loadReceipts`, `loadDraw`: no field names). What varies by contest type, including the tiered
 replace-on-full rule, is a `SelectionEngine` looked up by `ContestType`
 (`selections/selection-engines/`, #198). The registry is exhaustive: every contest type has an engine (#605).
 

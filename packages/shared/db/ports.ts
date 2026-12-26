@@ -1345,6 +1345,12 @@ export interface ContestEntryRepository {
    */
   findByContest(contestId: string): Promise<ContestEntryWithSquad[]>;
   /**
+   * The contest's entries with their slot rows and no squad (#3973), in no order: what a random
+   * draw deals to and submits. One statement.
+   * Don't use for: anything that shows whose entry it is (`findByContest`, with each squad's name).
+   */
+  findToDeal(contestId: string): Promise<ContestEntry[]>;
+  /**
    * In entry-number order, then creation order. `submittedFor` keeps the entries that submitted
    * that covered slot (`contestSeasonSlotId`) alone (#481, per event since #713, per slot since #2016).
    * Cases:

@@ -13,6 +13,8 @@ import { templateScoringConfigurationId } from '../../support/scoring-configurat
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { expectSameStatementCount } from '../query-scaling';
 import { expectCountsWithin, recordStatements, statementCounts } from '../statement-log';
+import { holdEntryLock, waitsBehind } from '../contest-lock';
+import { pickChangeOnAnotherConnection } from '../../support/unreachable-states';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -50,11 +52,11 @@ async function seedContest({ golfers, teams }: { golfers: number; teams: number 
   return { contest, entry: expectDefined(entries[0]), field, headers: authHeaders(owner.id, owner.email) };
 }
 
-/** Saves the first golfer of the field on the first team's entry. */
-function savePick(seeded: Awaited<ReturnType<typeof seedContest>>) {
+/** Saves the field's `index`th golfer (the first by default) on the first team's entry. */
+function savePick(seeded: Awaited<ReturnType<typeof seedContest>>, index = 0) {
   return getApp().inject({
     method: 'PUT',
-    url: `/api/v1/selections/${seeded.contest.id}/entries/${seeded.entry.id}/picks/${expectDefined(seeded.field[0]).id}`,
+    url: `/api/v1/selections/${seeded.contest.id}/entries/${seeded.entry.id}/picks/${expectDefined(seeded.field[index]).id}`,
     headers: withoutJsonBodyHeaders(seeded.headers),
   });
 }
@@ -84,8 +86,9 @@ describe('PUT /selections/:contestId/entries/:entryId/picks/:sportEventParticipa
       ['SELECT contests', 1],
       ['SELECT league_memberships', 1],
       ['SELECT leagues', 2],
-      // The picked row's event, the pick sheet's one statement, and the answer's picks' rows.
-      ['SELECT sport_event_participants', 3],
+      // The picked row's event, the picked row by id, the picked and held rows by id under the
+      // entry's lock, and the answer's picks' rows: never the sheet's every row.
+      ['SELECT sport_event_participants', 4],
       ['SELECT sport_event_slot_tiers', 1],
       ['SELECT sport_event_slots', 2],
       ['SELECT sport_events', 2],
@@ -129,5 +132,21 @@ describe('PUT /selections/:contestId/entries/:entryId/picks/:sportEventParticipa
       },
       rowsShown: (teams) => teams,
     });
+  });
+
+  it('reads the entry\'s held picks\' tiers under its lock: a pick another writer adds to a full tier while the save waits is replaced, never kept beside the new one', async () => {
+    const prisma = getPrisma();
+    const seeded = await seedContest({ golfers: 6, teams: 2 });
+    // Golfers 0 and 2 share tier 1, which takes one pick.
+    const held = expectDefined(seeded.field[2]).id;
+    const holder = holdEntryLock(prisma, seeded.entry.id, async (tx) => {
+      await pickChangeOnAnotherConnection(tx, { entryId: seeded.entry.id, sportEventParticipantId: held, lineupSlot: 1 });
+    });
+
+    const answer = await waitsBehind(prisma, holder, () => savePick(seeded, 0));
+
+    expect(answer.statusCode).toBe(200);
+    const rows = await prisma.contestEntryPick.findMany({ where: { entryId: seeded.entry.id } });
+    expect(rows.map((row) => row.sportEventParticipantId)).toEqual([expectDefined(seeded.field[0]).id]);
   });
 });

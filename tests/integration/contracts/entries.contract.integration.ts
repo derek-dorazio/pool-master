@@ -259,6 +259,22 @@ describeRepositoryContract<EntriesWorld>(
       });
     });
 
+    describe('ContestEntryRepository.findToDeal', () => {
+      it('answers the contest\'s entries with no team name, not another contest\'s', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest } = await w.contest(league);
+        const { contest: other } = await w.contest(league);
+        const squad = await w.squad(league);
+        const first = await enter(w, contest, squad);
+        const second = await enter(w, contest, await w.squad(league));
+        await enter(w, other, squad);
+        const rows = await w.entries.findToDeal(contest.id);
+        expect([...ids(rows)].sort()).toEqual([first, second].sort());
+        expect(rows.some((row) => 'squadName' in row)).toBe(false);
+      });
+    });
+
     describe('ContestEntryRepository.findByContestWithSquad', () => {
       it('answers the contest\'s entries by entry number, and only those submitted on a slot when asked', async () => {
         const w = world();

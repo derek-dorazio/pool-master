@@ -35,6 +35,8 @@ import type {
   TierAssignment,
   PlatformTierProfileRepository,
   PlayerRatingRepository,
+  PickSheetFieldRow,
+  PickSheetScope,
   ScopeLocks,
 } from '@poolmaster/shared/db';
 import {
@@ -109,21 +111,25 @@ export interface SportEventTierGroup extends SetTier {
   participants: TierPlacement[];
 }
 
-/** One field row's effective tier and price; the tier fields and the price are independently nullable. */
-/** One row of a pick sheet (`getPickSheet`, #3973): what a pick change checks about a field row, and no name. */
+/** One row of a pick sheet (`getPickSheetRows`, #3973): what a pick change checks about a field row, and no name. */
 export interface PickSheetRow {
   sportEventParticipantId: string;
   participantId: string;
   status: SportEventParticipantStatus;
-  /** Its tier's number in the set; null while untiered. */
+  /** Its tier in the set; both null while untiered. */
+  sportEventSlotTierId: string | null;
   tierNumber: number | null;
   price: number | null;
 }
 
-/** What a pick change checks a lineup against (`getPickSheet`, #3973). */
+/**
+ * The set a pick change is judged against (`getPickSheet`, #3973): which rows it is of, the set's
+ * tiers (with no rows placed in them) and its salary cap. Its rows are read by id
+ * (`getPickSheetRows`), never all at once.
+ */
 export interface PickSheet {
-  rows: PickSheetRow[];
-  tiers: SportEventTierGroup[];
+  scope: PickSheetScope;
+  tiers: SetTier[];
   salaryCap: number | null;
 }
 
@@ -134,6 +140,7 @@ export interface PricePreview {
   worstPrice: number | null;
 }
 
+/** One field row's effective tier and price; the tier fields and the price are independently nullable. */
 export interface ParticipantValuationView {
   sportEventParticipantId: string;
   participantId: string;
@@ -477,12 +484,11 @@ export class SportEventTierService {
   }
 
   /**
-   * What a pick change checks a lineup against (#3973): each row of the set `choice` names (the
-   * event's player rows for a PLAYER set, its team rows otherwise) with its tier number and price
-   * there, the set's tiers with the participants placed in each (in no order), and its salary cap. No
-   * names, rankings, seeds or results: a pick change answers with names from its picks read. Three
-   * statements whatever the field's size: the event's slots, the set's tiers, and the rows with
-   * their valuations. An event holding no set answers its rows unvalued, no tiers and no cap.
+   * The set a pick change is judged against (#3973): the slot's set `choice` names, its tiers and
+   * its salary cap, and which rows are on it (the event's player rows for a PLAYER set, its team
+   * rows otherwise). No row is read here: a pick change reads the rows it checks by id
+   * (`getPickSheetRows`). Two statements however large the field: the event's slots and the set's
+   * tiers. An event holding no set answers no tiers and no cap.
    * Use it for: `EntryPickChangeService`'s select and unselect, and nothing else.
    * Don't use it for: the selection room or a pick preview, which show the field by name
    * (`getEffectiveTiersAndValuations`), or anything shown on a screen.
@@ -490,26 +496,33 @@ export class SportEventTierService {
   async getPickSheet(sportEventId: string, choice?: TierSetChoice): Promise<PickSheet> {
     const slot = await this.tierSetSlot(sportEventId, choice);
     const setKind = setKindOf(choice);
-    const [slotTiers, rows] = await Promise.all([
-      slot === undefined ? Promise.resolve([]) : this.deps.tiers.findBySlot(slot.id, setKind),
-      this.deps.field.findPickSheetRows({ sportEventId, setKind, sportEventSlotId: slot?.id ?? null }),
-    ]);
-    const tierNumberById = new Map(slotTiers.map((tier) => [tier.id, tier.tierNumber]));
-    const sheetRows = rows.map((row): PickSheetRow => ({
-      sportEventParticipantId: row.id,
-      participantId: row.participantId,
-      status: row.status,
-      tierNumber: row.valuation?.sportEventSlotTierId == null ? null : tierNumberById.get(row.valuation.sportEventSlotTierId) ?? null,
-      price: row.valuation?.price ?? null,
-    }));
-    const participantIdByRow = new Map(rows.map((row) => [row.id, row.participantId]));
-    // A pick change checks which tier a row is in, never its order there, so the sheet's tiers hold their rows unordered.
-    const valuations = rows.flatMap((row) => (row.valuation === null ? [] : [{ sportEventParticipantId: row.id, tierOrderIndex: null, ...row.valuation }]));
+    const slotTiers = slot === undefined ? [] : await this.deps.tiers.findBySlot(slot.id, setKind);
     return {
-      rows: sheetRows,
-      tiers: slot === undefined ? [] : tierGroups(setTiers(slot, slotTiers), valuations, participantIdByRow),
+      scope: { sportEventId, setKind, sportEventSlotId: slot?.id ?? null },
+      tiers: slot === undefined ? [] : setTiers(slot, slotTiers),
       salaryCap: slot?.pricing?.salaryCap ?? null,
     };
+  }
+
+  /**
+   * The named rows of a pick sheet (#3973), each with its tier and price in the set; an id that is
+   * not a row of the sheet is left out. One statement, growing with the ids asked, never the field.
+   * Use it for: a pick change's picked row, and the rows its entry holds read under the entry's lock.
+   * Don't use it for: a budget's cheapest open places (`getCheapestOpenRows`), or the room.
+   */
+  async getPickSheetRows(sheet: PickSheet, ids: readonly string[]): Promise<PickSheetRow[]> {
+    return pickSheetRows(sheet, await this.deps.field.findPickSheetRows({ ...sheet.scope, ids }));
+  }
+
+  /**
+   * The cheapest rows of a pick sheet still open to an entry (#3973): in the field, priced, not
+   * among `excludingIds`, cheapest first, at most `limit`. What a budget lineup's cheapest fill of
+   * its `limit` open places reads. One statement; none for a sheet with no set or no open place.
+   * Use it for: a budget pick change's lineup summary.
+   * Don't use it for: the rows a pick change checks (`getPickSheetRows`), or the room's field.
+   */
+  async getCheapestOpenRows(sheet: PickSheet, excludingIds: readonly string[], limit: number): Promise<PickSheetRow[]> {
+    return pickSheetRows(sheet, await this.deps.field.findCheapestOpenRows({ ...sheet.scope, excludingIds, limit }));
   }
 
   /**
@@ -1293,6 +1306,35 @@ function pricePlacements(
 }
 
 /** The tiers with the field rows placed in each, in tier order; a valuation in no tier given is left out. */
+/** A pick sheet's rows as read, each with its tier's number in the sheet's set. */
+function pickSheetRows(sheet: PickSheet, rows: readonly PickSheetFieldRow[]): PickSheetRow[] {
+  const tierNumberById = new Map(sheet.tiers.map((tier) => [tier.id, tier.tierNumber]));
+  return rows.map((row) => {
+    const tierId = row.valuation?.sportEventSlotTierId ?? null;
+    return {
+      sportEventParticipantId: row.id,
+      participantId: row.participantId,
+      status: row.status,
+      sportEventSlotTierId: tierId,
+      tierNumber: tierId === null ? null : tierNumberById.get(tierId) ?? null,
+      price: row.valuation?.price ?? null,
+    };
+  });
+}
+
+/**
+ * A pick sheet's tiers with `rows` placed in them (#3973): only the rows a pick change has read,
+ * which is all a tier rule asks of them (which tier each of those rows is in).
+ */
+export function pickSheetTierGroups(sheet: PickSheet, rows: readonly PickSheetRow[]): SportEventTierGroup[] {
+  return sheet.tiers.map((tier) => ({
+    ...tier,
+    participants: rows
+      .filter((row) => row.sportEventSlotTierId === tier.id)
+      .map((row) => ({ sportEventParticipantId: row.sportEventParticipantId, participantId: row.participantId, tierOrderIndex: null, price: row.price })),
+  }));
+}
+
 function tierGroups(
   tiers: readonly SetTier[],
   valuations: readonly Pick<SportEventSlotParticipantValuation, 'sportEventParticipantId' | 'sportEventSlotTierId' | 'tierOrderIndex' | 'price'>[],

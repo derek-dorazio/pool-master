@@ -701,6 +701,7 @@ export class InMemoryContestWorld {
   entryRepo(): ContestEntryRepository {
     return {
       findById: async (id) => this.entries.get(id) ?? null,
+      findToDeal: async (contestId) => [...this.entries.values()].filter((entry) => entry.contestId === contestId),
       findByIdWithSquad: async (id) => {
         const entry = this.entries.get(id);
         return entry ? this.withSquad(entry) : null;

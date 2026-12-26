@@ -899,6 +899,14 @@ export interface SportEventParticipantRepository {
    */
   findBySportEvent(sportEventId: string): Promise<SportEventParticipant[]>;
   /**
+   * The event's field rows a random draw deals from (#3973): each team row's id, participant and
+   * status, in no order, and nothing else (no seed, seat, name or value). One statement.
+   * Use it for: the automatic draw (`SelectionService.drawWhenDue`).
+   * Don't use it for: the room or a field page (`findBySportEvent`, `findFieldForEvent`), or a pick
+   * change's rows (`findPickSheetRows`).
+   */
+  findDrawRows(sportEventId: string): Promise<DrawFieldRow[]>;
+  /**
    * The event's player rows (#2025, #2030): the rows a contest picking players picks from, each
    * pointing at its team's row. In no set order; one read.
    */
@@ -938,18 +946,33 @@ export interface SportEventParticipantRepository {
   /** One field row of the event, read as `findFieldForEvent` reads each, or null when the event has no such row. */
   findFieldRow(event: FieldReadEvent, sportEventParticipantId: string): Promise<SportEventParticipantView | null>;
   /**
-   * What a pick change checks a lineup against (#3973): each row of the event's set of `setKind`
-   * (its team rows for a FIELD set, its player rows for a PLAYER set) with only its id, participant
-   * and status, and its tier and price in `sportEventSlotId`'s set, null where it has none or no slot is
-   * given (an event holding no set). One statement, in no set order; no name, ranking, seed or result.
-   * Use it for: `SportEventTierService.getPickSheet`, a pick change's tier, price and budget checks.
+   * The named rows of an event's pick sheet, as a pick change checks them (#3973): of `ids`, each
+   * that is a row of the event's set of `setKind` (a team row for a FIELD set, a player row for a
+   * PLAYER set), with only its id, participant and status, and its tier and price in
+   * `sportEventSlotId`'s set, null where it has none or no slot is given (an event holding no set).
+   * An id that is not such a row is left out. One statement, in no set order, however large the
+   * field; no name, ranking, seed or result.
+   * Use it for: a pick change's picked row and the rows its entry holds (`SportEventTierService.getPickSheetRows`).
    * Don't use it for: the room or anything shown on a screen (`findBySportEvent` with the tier
-   * service's `getEffectiveTiersAndValuations`), or a field page (`findFieldForEvent`).
+   * service's `getEffectiveTiersAndValuations`), a field page (`findFieldForEvent`), or a budget's
+   * cheapest open places (`findCheapestOpenRows`).
    * Cases:
    * - team-rows: a FIELD set, the event's team rows (no team row of their own)
    * - player-rows: a PLAYER set, the event's player rows
    */
   findPickSheetRows(query: PickSheetRowsQuery): Promise<PickSheetFieldRow[]>;
+  /**
+   * The cheapest rows of an event's pick sheet an entry could still add (#3973): rows of the set of
+   * `setKind` in the field (`IN_FIELD_STATUS`) and priced in `sportEventSlotId`'s set, leaving out
+   * `excludingIds` (the entry's own picks), cheapest first, at most `limit`. What a budget lineup's
+   * cheapest fill of its open places needs. One statement; none when no slot is given or `limit` is 0.
+   * Use it for: a budget pick change's answer (`SportEventTierService.getCheapestOpenRows`).
+   * Don't use it for: the named rows a pick change checks (`findPickSheetRows`), or the room's field.
+   * Cases:
+   * - team-rows: a FIELD set, the event's team rows
+   * - player-rows: a PLAYER set, the event's player rows
+   */
+  findCheapestOpenRows(query: CheapestOpenRowsQuery): Promise<PickSheetFieldRow[]>;
   /** How many different participants the events' fields hold between them: a season's teams (#836). */
   countDistinctParticipants(sportEventIds: readonly string[]): Promise<number>;
   /**
@@ -1034,12 +1057,24 @@ export interface FedFieldWrite {
   withdrawn: readonly string[];
 }
 
-/** Which rows `findPickSheetRows` reads: the event's rows of one set kind, valued in one slot's set. */
-export interface PickSheetRowsQuery {
+/** The pick sheet a read is of: an event's rows of one set kind, valued in one slot's set. */
+export interface PickSheetScope {
   sportEventId: string;
   setKind: TierSetKind;
   /** The slot whose set values the rows; null when the event holds no set, so no row has a valuation. */
   sportEventSlotId: string | null;
+}
+
+/** Which rows `findPickSheetRows` reads: the named rows of one pick sheet. */
+export interface PickSheetRowsQuery extends PickSheetScope {
+  ids: readonly string[];
+}
+
+/** Which rows `findCheapestOpenRows` reads: one pick sheet's cheapest rows still open to an entry. */
+export interface CheapestOpenRowsQuery extends PickSheetScope {
+  /** The entry's own picks' rows, never offered back to it. */
+  excludingIds: readonly string[];
+  limit: number;
 }
 
 /** A row as a pick change checks it (#3973): no name, ranking or seed, only what the checks read. */
@@ -1049,6 +1084,13 @@ export interface PickSheetFieldRow {
   status: SportEventParticipantStatus;
   /** Its valuation in the asked slot's set, or null where it has none there. */
   valuation: { sportEventSlotTierId: string | null; price: number | null } | null;
+}
+
+/** A field row as a random draw deals it (`findDrawRows`, #3973). */
+export interface DrawFieldRow {
+  id: string;
+  participantId: string;
+  status: SportEventParticipantStatus;
 }
 
 /** A row of an event as `findRowLinks` reads it: a team row has no team row id. */

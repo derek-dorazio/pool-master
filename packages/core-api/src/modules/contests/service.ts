@@ -201,8 +201,8 @@ export interface EntrySubmittedReceiptInput {
   configuration: ContestConfiguration | null;
   /** The contest's salary cap, as the room read it with its set (#2050); null unless priced. */
   salaryCap: number | null;
-  /** The event's effective valuations: each pick's tier label and price. */
-  valuations: readonly ParticipantValuationView[];
+  /** The picks' rows' tier number and price on the set (at least every pick's): each pick's tier label and price. */
+  valuations: readonly Pick<ParticipantValuationView, 'sportEventParticipantId' | 'tierNumber' | 'price'>[];
   /** The active memberships of the entries' squads, in join order: who gets each receipt. */
   squadMemberships: readonly SquadMembership[];
   /**

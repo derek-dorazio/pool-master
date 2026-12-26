@@ -104,6 +104,11 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
     return rows.map((row) => ({ ...mapToEntry(row), squadName: row.squad.name }));
   }
 
+  async findToDeal(contestId: string): Promise<ContestEntry[]> {
+    const rows = await this.prisma.contestEntry.findMany({ where: { contestId }, include: ENTRY_SLOTS });
+    return rows.map(mapToEntry);
+  }
+
   async findByContestAndSquad(contestId: string, squadId: string): Promise<ContestEntry[]> {
     // The (contest, squad, entry number) unique key serves it: no scan of the squad's other contests.
     const rows = await this.prisma.contestEntry.findMany({

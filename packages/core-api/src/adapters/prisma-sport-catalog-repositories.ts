@@ -31,6 +31,8 @@ import type {
   PickSheetFieldRow,
   SportEventPickTiming,
   PickSheetRowsQuery,
+  DrawFieldRow,
+  CheapestOpenRowsQuery,
   FedFieldRow,
   FedFieldWrite,
   FieldSyncTarget,
@@ -1649,6 +1651,10 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
     return rows.map((row) => toSportEventParticipant(seededBySeat(row, seatSeeds)));
   }
 
+  async findDrawRows(sportEventId: string): Promise<DrawFieldRow[]> {
+    return this.prisma.sportEventParticipant.findMany({ where: { sportEventId, ...FIELD_ROWS }, select: { id: true, participantId: true, status: true } });
+  }
+
   async findBySportEvent(sportEventId: string): Promise<SportEventParticipant[]> {
     const rows = await readFieldRows(this.prisma, [sportEventId]);
     return inSeatSeedOrder(rows, await readSeatSeeds(this.prisma, [sportEventId])).map(toSportEventParticipant);
@@ -1744,10 +1750,12 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
     return toFieldRow(seededBySeat(row, seatSeeds), event.sportLeagueId, fieldResults, seated);
   }
 
-  async findPickSheetRows({ sportEventId, setKind, sportEventSlotId }: PickSheetRowsQuery): Promise<PickSheetFieldRow[]> {
+  async findPickSheetRows({ sportEventId, setKind, sportEventSlotId, ids }: PickSheetRowsQuery): Promise<PickSheetFieldRow[]> {
+    if (ids.length === 0) return [];
     const rows = await this.prisma.sportEventParticipant.findMany({
       relationLoadStrategy: 'join',
-      where: { sportEventId, ...(setKind === TierSetKind.PLAYER ? { teamSportEventParticipantId: { not: null } } : FIELD_ROWS) },
+      // The set's own rows: an event's player rows for a PLAYER set, its team rows otherwise.
+      where: { id: { in: [...ids] }, sportEventId, ...(setKind === TierSetKind.PLAYER ? { teamSportEventParticipantId: { not: null } } : FIELD_ROWS) },
       select: {
         id: true,
         participantId: true,
@@ -1772,6 +1780,29 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
         },
       };
     });
+  }
+
+  async findCheapestOpenRows({ sportEventId, setKind, sportEventSlotId, excludingIds, limit }: CheapestOpenRowsQuery): Promise<PickSheetFieldRow[]> {
+    if (sportEventSlotId === null || limit <= 0) return [];
+    const valuations = await this.prisma.sportEventSlotParticipantValuation.findMany({
+      relationLoadStrategy: 'join',
+      where: {
+        sportEventSlotId,
+        setKind,
+        price: { not: null },
+        // The set's own rows: an event's player rows for a PLAYER set, its team rows otherwise.
+        sportEventParticipant: { sportEventId, status: IN_FIELD_STATUS, id: { notIn: [...excludingIds] }, ...(setKind === TierSetKind.PLAYER ? { teamSportEventParticipantId: { not: null } } : FIELD_ROWS) },
+      },
+      orderBy: [{ price: 'asc' }, { sportEventParticipantId: 'asc' }],
+      take: limit,
+      select: { sportEventSlotTierId: true, price: true, sportEventParticipant: { select: { id: true, participantId: true, status: true } } },
+    });
+    return valuations.map((valuation) => ({
+      id: valuation.sportEventParticipant.id,
+      participantId: valuation.sportEventParticipant.participantId,
+      status: valuation.sportEventParticipant.status,
+      valuation: { sportEventSlotTierId: valuation.sportEventSlotTierId, price: valuation.price === null ? null : Number(valuation.price) },
+    }));
   }
 
   async countDistinctParticipants(sportEventIds: readonly string[]): Promise<number> {

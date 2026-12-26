@@ -1,6 +1,6 @@
 import { CALCULATED_PRICES } from '../../support/calculated-writes';
 import { AdminOverrideFact, AdminOverrideKind, ContestType, FieldOrderBasis, SeasonSlotStatus, MatchStatus, SlotKind, Sport, SportEventStatus, SportEventParticipantStatus, TemplateCoverageMode, TierSetKind } from '@poolmaster/shared/domain';
-import { seasonPoolValues, SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
+import { pickSheetTierGroups, seasonPoolValues, SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { IN_MEMORY_PLATFORM_TIER_PROFILE_ID, InMemorySportEvents, UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
 import { expectDefined } from '../../support/expect-defined';
@@ -913,55 +913,78 @@ describe('SportEventTierService — prices and the contest-side read', () => {
   });
 });
 
-describe('SportEventTierService.getPickSheet — what a pick change checks a lineup against (#3973)', () => {
-  /** The service over the store, with the pick sheet's one row read answered as the adapter answers it. */
+describe('SportEventTierService pick sheet reads — what a pick change checks a lineup against (#3973)', () => {
+  /** The service over the store, with the pick sheet's row reads answered as the adapter answers them. */
   function sheetService(store: InMemorySportEvents, rows: Awaited<ReturnType<SportEventParticipantRepository['findPickSheetRows']>>) {
     const findPickSheetRows = jest.fn(async () => rows);
+    const findCheapestOpenRows = jest.fn(async () => rows);
     const service = new SportEventTierService({ ...overrideDepsOf(store).wiring,
       now: () => new Date(), sportEvents: store.sportEventRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(), ...UNCONTENDED_SCOPE_LOCKS,
-      field: { ...store.fieldRepo(), findPickSheetRows }, matches: store.matchRepo(), participants: store.participantRepo(),
+      field: { ...store.fieldRepo(), findPickSheetRows, findCheapestOpenRows }, matches: store.matchRepo(), participants: store.participantRepo(),
       platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
-    return { service, findPickSheetRows };
+    return { service, findPickSheetRows, findCheapestOpenRows };
   }
 
-  it('answers each row of the set with its tier number and price, the tiers holding their rows, and reads the set\'s slot\'s rows only', async () => {
+  it('getPickSheet answers the set\'s slot, its tiers with no rows read and its cap', async () => {
+    const { store, event } = setup();
+    await store.addTiers(event.id, TWO_TIERS);
+    const slot = store.tierSetSlotOf(event.id);
+    const { service, findPickSheetRows } = sheetService(store, []);
+
+    const sheet = await service.getPickSheet(event.id);
+
+    expect(sheet.scope).toEqual({ sportEventId: event.id, setKind: TierSetKind.FIELD, sportEventSlotId: slot.id });
+    expect(sheet.tiers.map((tier) => tier.tierNumber)).toEqual([1, 2]);
+    expect(sheet.salaryCap).toBeNull();
+    expect(findPickSheetRows).not.toHaveBeenCalled();
+  });
+
+  it('getPickSheet answers an event holding no set with no slot, no tiers and no cap', async () => {
+    const store = new InMemorySportEvents();
+    const event = store.addEvent({ status: SportEventStatus.DRAFT });
+    const { service } = sheetService(store, []);
+
+    await expect(service.getPickSheet(event.id)).resolves.toEqual({
+      scope: { sportEventId: event.id, setKind: TierSetKind.FIELD, sportEventSlotId: null },
+      tiers: [],
+      salaryCap: null,
+    });
+  });
+
+  it('getPickSheetRows reads only the named rows and answers each with its tier and its tier\'s number and price', async () => {
     const { store, event } = setup();
     await store.addTiers(event.id, TWO_TIERS);
     const [first, second] = store.tierRows;
-    const slot = store.tierSetSlotOf(event.id);
     const { service, findPickSheetRows } = sheetService(store, [
       { id: 'sep-a', participantId: 'p-a', status: SportEventParticipantStatus.ACTIVE, valuation: { sportEventSlotTierId: first.id, price: 40 } },
       { id: 'sep-b', participantId: 'p-b', status: SportEventParticipantStatus.WITHDRAWN, valuation: { sportEventSlotTierId: second.id, price: null } },
       { id: 'sep-c', participantId: 'p-c', status: SportEventParticipantStatus.ACTIVE, valuation: null },
     ]);
-
     const sheet = await service.getPickSheet(event.id);
 
-    expect(findPickSheetRows).toHaveBeenCalledWith({ sportEventId: event.id, setKind: TierSetKind.FIELD, sportEventSlotId: slot.id });
-    expect(sheet.rows).toEqual([
-      { sportEventParticipantId: 'sep-a', participantId: 'p-a', status: SportEventParticipantStatus.ACTIVE, tierNumber: 1, price: 40 },
-      { sportEventParticipantId: 'sep-b', participantId: 'p-b', status: SportEventParticipantStatus.WITHDRAWN, tierNumber: 2, price: null },
-      { sportEventParticipantId: 'sep-c', participantId: 'p-c', status: SportEventParticipantStatus.ACTIVE, tierNumber: null, price: null },
+    const rows = await service.getPickSheetRows(sheet, ['sep-a', 'sep-b', 'sep-c']);
+
+    expect(findPickSheetRows).toHaveBeenCalledWith({ ...sheet.scope, ids: ['sep-a', 'sep-b', 'sep-c'] });
+    expect(rows).toEqual([
+      { sportEventParticipantId: 'sep-a', participantId: 'p-a', status: SportEventParticipantStatus.ACTIVE, sportEventSlotTierId: first.id, tierNumber: 1, price: 40 },
+      { sportEventParticipantId: 'sep-b', participantId: 'p-b', status: SportEventParticipantStatus.WITHDRAWN, sportEventSlotTierId: second.id, tierNumber: 2, price: null },
+      { sportEventParticipantId: 'sep-c', participantId: 'p-c', status: SportEventParticipantStatus.ACTIVE, sportEventSlotTierId: null, tierNumber: null, price: null },
     ]);
-    expect(sheet.tiers.map((tier) => [tier.tierNumber, tier.participants.map((row) => row.participantId)])).toEqual([[1, ['p-a']], [2, ['p-b']]]);
-    expect(sheet.salaryCap).toBeNull();
+    expect(pickSheetTierGroups(sheet, rows).map((tier) => [tier.tierNumber, tier.participants.map((row) => row.participantId)])).toEqual([[1, ['p-a']], [2, ['p-b']]]);
   });
 
-  it('answers an event holding no set with its rows unvalued, no tiers and no cap, and asks for no slot\'s valuations', async () => {
-    const store = new InMemorySportEvents();
-    const event = store.addEvent({ status: SportEventStatus.DRAFT });
-    const { service, findPickSheetRows } = sheetService(store, [
-      { id: 'sep-a', participantId: 'p-a', status: SportEventParticipantStatus.ACTIVE, valuation: null },
+  it('getCheapestOpenRows asks for the open places\' count of rows, leaving out the entry\'s own', async () => {
+    const { store, event } = setup();
+    await store.addTiers(event.id, TWO_TIERS);
+    const { service, findCheapestOpenRows } = sheetService(store, [
+      { id: 'sep-c', participantId: 'p-c', status: SportEventParticipantStatus.ACTIVE, valuation: { sportEventSlotTierId: null, price: 7 } },
     ]);
-
     const sheet = await service.getPickSheet(event.id);
 
-    expect(findPickSheetRows).toHaveBeenCalledWith({ sportEventId: event.id, setKind: TierSetKind.FIELD, sportEventSlotId: null });
-    expect(sheet).toEqual({
-      rows: [{ sportEventParticipantId: 'sep-a', participantId: 'p-a', status: SportEventParticipantStatus.ACTIVE, tierNumber: null, price: null }],
-      tiers: [],
-      salaryCap: null,
-    });
+    const rows = await service.getCheapestOpenRows(sheet, ['sep-a'], 2);
+
+    expect(findCheapestOpenRows).toHaveBeenCalledWith({ ...sheet.scope, excludingIds: ['sep-a'], limit: 2 });
+    expect(rows.map((row) => [row.sportEventParticipantId, row.price])).toEqual([['sep-c', 7]]);
   });
 });
 

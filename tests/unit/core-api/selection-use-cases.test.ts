@@ -1,3 +1,4 @@
+import { fakePickSheet } from '../../support/fake-pick-sheet';
 import { calledVia, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { buildCoveredSlot, buildSportEvent, buildSportEventTierGroup } from '../../factories';
 import { testSlotsLockedAtEventStart } from '../../support/test-slot-locks';
@@ -257,7 +258,7 @@ function buildWorld(options: WorldOptions = {}) {
     pickWrites: stubInstance(ContestEntryPickService, {
       // Decides on the entry's picks in the event, then applies the write, as the lock-holding service does.
       changeEntryPick: async ({ entryId, sportEventId, contestSeasonSlotId, at, decide, settle }: EntryPickChangeInput) => {
-        const write = decide(lockedPicks(entryId, sportEventId));
+        const write = await decide(lockedPicks(entryId, sportEventId));
         if (write?.removePickId) {
           const index = picks.findIndex((pick) => pick.id === write.removePickId);
           if (index >= 0) picks.splice(index, 1);
@@ -305,14 +306,14 @@ function buildWorld(options: WorldOptions = {}) {
       squadMemberships.find((m) => m.squadId === squadId && m.userId === userId) ?? null },
     sportEvents: { findPickTiming: async (id: string) => (id === EVENT_ID ? { id, status: sportEvent.status, startDate: sportEvent.startDate } : null) },
     field: { findSportEventIdOf: async (id: string) => fieldRowById.get(id)?.sportEventId ?? null },
-    tiers: { getPickSheet: async () => ({
-      rows: field.map((row) => {
+    tiers: fakePickSheet({
+      rows: () => field.map((row) => {
         const valuation = valuations.find((candidate) => candidate.sportEventParticipantId === row.id);
         return { sportEventParticipantId: row.id, participantId: row.participantId, status: row.status, tierNumber: valuation?.tierNumber ?? null, price: valuation?.price ?? null };
       }),
       tiers: tierGroups,
       salaryCap: null,
-    }) },
+    }),
     picks: deps.picks,
     pickWrites: deps.pickWrites,
     domainEvents: deps.domainEvents,

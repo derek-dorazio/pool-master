@@ -16,6 +16,7 @@ import {
   coversEventWhere,
 } from '../../../packages/core-api/src/adapters';
 import { LOCK_LIMIT, recordStatements, statementCounts, statementShape, StatementVerb, statementsOn, expectCountsWithin } from '../statement-log';
+import { expectSameStatementCount } from '../query-scaling';
 import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { asJobUnit, asWriteRouteCalls, asWriteRoute, integrationSettlementWiring,
@@ -1596,6 +1597,35 @@ describe('ContestEntryRepository', () => {
       expect(found).not.toHaveProperty('squadName');
       expect(found.slots.map((slot) => slot.status)).toEqual(['SUBMITTED']);
       await expect(repos().entries.findById(randomUUID())).resolves.toBeNull();
+    });
+  });
+
+  describe('PrismaContestEntryRepository.findToDeal (#3973)', () => {
+    it('reads every entry of the contest with its slot rows and no squad name, leaving another contest\'s entries out', async () => {
+      const { league, squads, event } = await createLeagueAndEvent();
+      const contest = await createContest(league.id, [event.id], 'To deal', ContestStatus.OPEN, ContestType.RANDOM_DRAW);
+      const other = await createContest(league.id, [event.id], 'Other', ContestStatus.OPEN, ContestType.RANDOM_DRAW);
+      const first = await createEntry(contest.id, squads[0].id, 1, 'First');
+      const second = await createEntry(contest.id, squads[1].id, 2, 'Second');
+      await createEntry(other.id, squads[0].id, 1, 'Elsewhere');
+
+      const dealt = await repos().entries.findToDeal(contest.id);
+
+      expect(dealt.map((row) => row.id).sort()).toEqual([first.id, second.id].sort());
+      expect(dealt.every((row) => !('squadName' in row) && row.slots.length === 1)).toBe(true);
+    });
+
+    it('reads the entries in the same statements for 2 entries and for 20', async () => {
+      await expectSameStatementCount({
+        seed: async (count) => {
+          const { league, squads, event } = await createLeagueAndEvent();
+          const contest = await createContest(league.id, [event.id], 'Deal scale', ContestStatus.OPEN, ContestType.RANDOM_DRAW);
+          for (let index = 0; index < count; index += 1) await createEntry(contest.id, expectDefined(squads[index % squads.length]).id, index + 1, `Entry ${String(index)}`);
+          return contest.id;
+        },
+        call: (contestId) => repos().entries.findToDeal(contestId),
+        rowsShown: (rows) => rows.length,
+      });
     });
   });
 

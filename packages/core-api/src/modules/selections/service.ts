@@ -42,6 +42,7 @@ import {
   isPredictionContestType,
   type BudgetContestRules,
   type Contest,
+  type ContestEntry,
   type ContestConfiguration,
   type RosterContestType,
   type SportLeagueParticipant,
@@ -52,7 +53,6 @@ import {
   tierSetKindOf,
   TierSetKind,
   hasSportEventStarted,
-  LineupValue,
 } from '@poolmaster/shared/domain';
 import { RosterPickPool, rosterPickPoolOf } from '@poolmaster/shared/db';
 import type {
@@ -61,7 +61,6 @@ import type {
   ContestEntryPickRepository,
   ContestEntryPickWithParticipant,
   ContestEntryRepository,
-  ContestEntryWithSquad,
   ContestRepository,
   LeagueMembershipRepository,
   PendingDrawReceipts,
@@ -77,7 +76,6 @@ import {
 } from '../contest-entry-picks';
 import type { ContestService, EntrySubmittedReceiptInput } from '../contests/service';
 import { areEventPicksOpen, areEventPicksRevealed, contestEventWindow } from '../contests/entry-window';
-import { lineupValueShown } from '../contests/entry-lineup';
 import type { SportEventTierService, TierSetChoice } from '../events/sport-event-tier-service';
 import { selectionErrors, type SelectionError } from './selection-errors';
 import {
@@ -90,6 +88,7 @@ import {
   selectionTiersOf,
   takesPicks,
   withSlotStatus,
+  showsPrice,
 } from './selection-checks';
 import {
   buildEntryUserIdMap,
@@ -203,7 +202,7 @@ interface DrawContext {
   sportEvent: SportEvent;
   entrySlotId: string;
   configuration: ContestConfiguration | null;
-  entries: ContestEntryWithSquad[];
+  entries: ContestEntry[];
   pickWindow: SelectionContext['pickWindow'];
   acceptsPicks: boolean;
   /** The field rows still in the field (on a seated event, only its seated teams'), by id. */
@@ -380,8 +379,9 @@ export class SelectionService {
       },
     });
 
-    // The event's picks are read once more, for every entry: the receipt and the room use them (#1254).
-    const picks = await this.findEventPicks(context, context.entries.map((candidate) => candidate.id));
+    // The event's picks are read once more, as the room shows them (#1254, #3973): every entry's
+    // once revealed, else the actor's own and every entry's count. The receipt takes this entry's.
+    const roomPicks = await this.readRoomPicks(context, actorEntryIdsOf(context, actorUserId));
     let submittedContext = context;
     if (result.statusChanged) {
       followUps.queued();
@@ -392,7 +392,7 @@ export class SelectionService {
       );
       // The picks are already submitted, so a receipt that cannot be queued is logged and never fails the submit.
       try {
-        await this.deps.entryReceipts?.sendEntrySubmittedEmails(receiptInput(submittedContext, [entryId], picks));
+        await this.deps.entryReceipts?.sendEntrySubmittedEmails(receiptInput(submittedContext, [entryId], roomPicks.picks.filter((pick) => pick.entryId === entryId)));
       } catch (error) {
         this.deps.logger?.error(
           { action: 'selection.submitEntry.receiptFailed', data: { contestId, entryId, error: errorMessage(error) } },
@@ -401,7 +401,7 @@ export class SelectionService {
       }
     }
 
-    return this.buildRoomView({ context: submittedContext, engine, selectedEntryId: entryId, actorUserId, picks });
+    return this.buildRoomView({ context: submittedContext, engine, selectedEntryId: entryId, actorUserId, roomPicks });
   }
 
   /**
@@ -435,9 +435,10 @@ export class SelectionService {
     // submitted at the draw's time (#1196). The receipts are not sent here: the draw is marked as
     // owing them, and the next receipts sweep sends them (#1171, `sendDrawReceipts`).
     const drawnRoom = withDraw(room, dealt.drawnAt, this.now());
-    const picks = await this.findEventPicks(drawnRoom, room.entries.map((entry) => entry.id));
+    // A drawn contest's picks are revealed: every entry's, read once and counted from that read.
+    const roomPicks = await this.readRoomPicks(drawnRoom, actorEntryIdsOf(drawnRoom, actorUserId));
 
-    return this.buildRoomView({ context: drawnRoom, engine, actorUserId, picks });
+    return this.buildRoomView({ context: drawnRoom, engine, actorUserId, roomPicks });
   }
 
   /**
@@ -553,10 +554,7 @@ export class SelectionService {
    * recorded it, even when the sweep runs after it started. A failure is thrown, so the sweep tries again.
    */
   async sendDrawReceipts(pending: PendingDrawReceipts): Promise<void> {
-    const context = await this.loadReceipts(pending.contestId, pending.sportEventId);
-    const entryIds = context.entries.map((entry) => entry.id);
-    const picks = await this.findEventPicks(context, entryIds);
-    await this.deps.entryReceipts?.sendEntrySubmittedEmails(receiptInput(context, entryIds, picks));
+    await this.deps.entryReceipts?.sendEntrySubmittedEmails(await this.loadReceipts(pending.contestId, pending.sportEventId));
   }
 
   /**
@@ -568,7 +566,7 @@ export class SelectionService {
   private async readRoomPicks(
     context: Pick<SelectionContext, 'sportEvent' | 'entries' | 'picksRevealed'>,
     actorEntryIds: ReadonlySet<string>,
-  ): Promise<{ picks: readonly ContestEntryPickWithParticipant[]; pickCounts: ReadonlyMap<string, number> }> {
+  ): Promise<RoomPicks> {
     if (context.picksRevealed) {
       const picks = await this.findEventPicks(context, context.entries.map((entry) => entry.id));
       return { picks, pickCounts: countPicks(picks) };
@@ -647,15 +645,41 @@ export class SelectionService {
   }
 
   /**
-   * What the receipts of a drawn contest name (#867, #1171): the room on the event the draw dealt,
-   * as the draw recorded it, whatever the clock says now: each entry with its squad, the squads'
-   * members, and the event's tiers and prices.
+   * What the receipts of a drawn contest name (#867, #1171, #3973), and nothing a room shows: the
+   * event the draw dealt, as the draw recorded it, whatever the clock says now; the configuration;
+   * each entry with its squad's name; the squads' members (who each receipt goes to); the entries'
+   * picks there with their names; and those picks' tiers and prices on the set, read by id. No
+   * field, field names, tier lists or pick window.
    * Use it for: `sendDrawReceipts` alone.
    * Don't use it for: showing the room (`loadRoom`), or a draw (`loadDraw`).
    */
-  private async loadReceipts(contestId: string, sportEventId: string): Promise<SelectionContext> {
+  private async loadReceipts(contestId: string, sportEventId: string): Promise<EntrySubmittedReceiptInput> {
     const contest = await this.findRosterContest(contestId);
-    return this.readRoom(contest, roomEventIdOf(contest, { requestedSportEventId: sportEventId, now: this.now() }));
+    const sportEvent = await this.findContestEvent(contest, roomEventIdOf(contest, { requestedSportEventId: sportEventId, now: this.now() }));
+    const entrySlotId = entryOnlySlotOf(contest);
+    if (entrySlotId === null) throw selectionErrors.contestHasNoEvent(contestId);
+    const [configuration, entries, sheet] = await Promise.all([
+      this.deps.configurations.findByContest(contestId),
+      this.deps.entries.findByContest(contestId),
+      // The set the contest picks from: the first slot it covers holding one (#2044).
+      this.deps.tiers.getPickSheet(sportEvent.id, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds)),
+    ]);
+    const [squadMemberships, picks] = await Promise.all([
+      this.deps.squadMemberships.findBySquads([...new Set(entries.map((entry) => entry.squadId))]),
+      this.findEventPicks({ sportEvent }, entries.map((entry) => entry.id)),
+    ]);
+    const pickRows = await this.deps.tiers.getPickSheetRows(sheet, picks.map((pick) => pick.sportEventParticipantId));
+    return {
+      contest,
+      sportEvent,
+      contestSeasonSlotId: entrySlotId,
+      configuration,
+      salaryCap: sheet.salaryCap,
+      valuations: pickRows.map(({ sportEventParticipantId, tierNumber, price }) => ({ sportEventParticipantId, tierNumber, price })),
+      squadMemberships,
+      entries,
+      picks,
+    };
   }
 
   /**
@@ -674,8 +698,10 @@ export class SelectionService {
     if (entrySlotId === null) throw selectionErrors.contestHasNoEvent(contestId);
     const [configuration, entries, eventField, seatedTeams] = await Promise.all([
       this.deps.configurations.findByContest(contestId),
-      this.deps.entries.findByContest(contestId),
-      this.deps.field.findBySportEvent(sportEvent.id),
+      // The entries it deals to and submits, with their slot rows and no squad.
+      this.deps.entries.findToDeal(contestId),
+      // The rows it deals from: ids, participant and status, no seeds or names.
+      this.deps.field.findDrawRows(sportEvent.id),
       // A random draw on a seated event deals only its seated teams (#2971).
       this.deps.field.findSeatedTeams(sportEvent.id),
     ]);
@@ -802,8 +828,8 @@ export class SelectionService {
     engine: SelectionEngine;
     selectedEntryId?: string;
     actorUserId?: string;
-    /** Every entry's picks in the event, when the caller already read them after its last write. */
-    picks?: readonly ContestEntryPickWithParticipant[];
+    /** The room's picks and counts (`readRoomPicks`), when the caller already read them after its last write. */
+    roomPicks?: RoomPicks;
   }): Promise<SelectionView> {
     const { context, engine, actorUserId } = input;
     const { contest, configuration, tiers, entries: contestEntries } = context;
@@ -819,19 +845,8 @@ export class SelectionService {
     // an active member of, co-owners included, not only the squad's first member, which is who
     // `entryUserIdMap` attributes an entry to.
     const { picksRevealed } = context;
-    const actorSquadIds = new Set(
-      actorUserId
-        ? context.squadMemberships
-          .filter((membership) => membership.userId === actorUserId)
-          .map((membership) => membership.squadId)
-        : [],
-    );
-    const actorEntryIds = new Set(
-      contestEntries.filter((entry) => actorSquadIds.has(entry.squadId)).map((entry) => entry.id),
-    );
-    const { picks, pickCounts } = input.picks === undefined
-      ? await this.readRoomPicks(context, actorEntryIds)
-      : { picks: input.picks, pickCounts: countPicks(input.picks) };
+    const actorEntryIds = actorEntryIdsOf(context, actorUserId);
+    const { picks, pickCounts } = input.roomPicks ?? await this.readRoomPicks(context, actorEntryIds);
     const visiblePicks = picksRevealed ? picks : picks.filter((pick) => actorEntryIds.has(pick.entryId));
 
     const picksByEntry = new Map<string, ContestEntryPickWithParticipant[]>();
@@ -916,6 +931,24 @@ export class SelectionService {
 
 }
 
+/** The picks a room shows and every entry's pick count in its event (`readRoomPicks`). */
+interface RoomPicks {
+  picks: readonly ContestEntryPickWithParticipant[];
+  pickCounts: ReadonlyMap<string, number>;
+}
+
+/**
+ * The viewer's entries in the room (#713): those of every squad they are a member of, co-owners
+ * included, not only the squad's first member, which is who the room attributes an entry to.
+ */
+function actorEntryIdsOf(context: Pick<SelectionContext, 'entries' | 'squadMemberships'>, actorUserId: string | undefined): ReadonlySet<string> {
+  if (actorUserId === undefined) return new Set();
+  const actorSquadIds = new Set(context.squadMemberships
+    .filter((membership) => membership.userId === actorUserId)
+    .map((membership) => membership.squadId));
+  return new Set(context.entries.filter((entry) => actorSquadIds.has(entry.squadId)).map((entry) => entry.id));
+}
+
 /** Each entry's number of picks among `picks`, for a room that read every entry's picks. */
 function countPicks(picks: readonly ContestEntryPickWithParticipant[]): ReadonlyMap<string, number> {
   const counts = new Map<string, number>();
@@ -946,15 +979,6 @@ function buildSelectionGroups(
     }));
 }
 
-/**
- * Whether the room shows each golfer's salary (#3450): only where picks are bought, the one owner
- * of what a pick shows (`lineupValueShown`, #3140). The event's slot prices its field for budget
- * contests, so a tiered or drawn room on the same event holds prices it must not pass on; the
- * engine's own budget checks still read them from the context.
- */
-function showsPrice(contestType: SelectionContext['contestType']): boolean {
-  return lineupValueShown(contestType) === LineupValue.PRICE;
-}
 
 /** What an entry receipt needs from the room, so the receipt reads none of it again (#1196). */
 function receiptInput(

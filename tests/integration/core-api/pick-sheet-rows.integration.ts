@@ -67,11 +67,13 @@ async function eventWithSets(teams: number) {
 const byId = <Row extends { id: string }>(rows: readonly Row[]) => [...rows].sort((left, right) => left.id.localeCompare(right.id));
 
 describe('PrismaSportEventParticipantRepository.findPickSheetRows', () => {
-  it('[team-rows] answers every team row of the event with its valuation in the asked slot\'s set only: valued, withdrawn and unvalued rows alike, and no player row', async () => {
+  const allIds = (world: Awaited<ReturnType<typeof eventWithSets>>) => [...world.teamRows, ...world.playerRows].map((row) => row.id);
+
+  it('[team-rows] answers the named team rows with their valuation in the asked slot\'s set only: valued, withdrawn and unvalued rows alike, and no player row', async () => {
     const world = await eventWithSets(3);
     const repo = new PrismaSportEventParticipantRepository(getAppPrisma());
 
-    const rows = await repo.findPickSheetRows({ sportEventId: world.event.id, setKind: TierSetKind.FIELD, sportEventSlotId: world.firstSlotId });
+    const rows = await repo.findPickSheetRows({ sportEventId: world.event.id, setKind: TierSetKind.FIELD, sportEventSlotId: world.firstSlotId, ids: allIds(world) });
 
     const [withdrawn, valued, unvalued] = world.teamRows.map((row) => expectDefined(row));
     expect(byId(rows)).toEqual(byId([
@@ -82,30 +84,99 @@ describe('PrismaSportEventParticipantRepository.findPickSheetRows', () => {
     ]));
   });
 
+  it('[team-rows] answers only the rows named, leaving out an unknown id and another event\'s row', async () => {
+    const world = await eventWithSets(3);
+    const other = await eventWithSets(1);
+    const named = expectDefined(world.teamRows[1]);
+
+    const rows = await new PrismaSportEventParticipantRepository(getAppPrisma()).findPickSheetRows({
+      sportEventId: world.event.id, setKind: TierSetKind.FIELD, sportEventSlotId: world.firstSlotId,
+      ids: [named.id, randomUUID(), expectDefined(other.teamRows[0]).id],
+    });
+
+    expect(rows.map((row) => row.id)).toEqual([named.id]);
+  });
+
   it('[team-rows] answers the rows unvalued when the event holds no set (no slot asked)', async () => {
     const world = await eventWithSets(2);
 
-    const rows = await new PrismaSportEventParticipantRepository(getAppPrisma()).findPickSheetRows({ sportEventId: world.event.id, setKind: TierSetKind.FIELD, sportEventSlotId: null });
+    const rows = await new PrismaSportEventParticipantRepository(getAppPrisma()).findPickSheetRows({ sportEventId: world.event.id, setKind: TierSetKind.FIELD, sportEventSlotId: null, ids: allIds(world) });
 
     expect(rows.map((row) => row.valuation)).toEqual([null, null]);
     expect(rows.map((row) => row.id).sort()).toEqual(world.teamRows.map((row) => row.id).sort());
   });
 
-  it('[player-rows] answers the player rows of a player set with their player valuations, leaving every team row out', async () => {
+  it('[player-rows] answers the named player rows of a player set with their player valuations, leaving every team row out', async () => {
     const world = await eventWithSets(2);
 
-    const rows = await new PrismaSportEventParticipantRepository(getAppPrisma()).findPickSheetRows({ sportEventId: world.event.id, setKind: TierSetKind.PLAYER, sportEventSlotId: world.firstSlotId });
+    const rows = await new PrismaSportEventParticipantRepository(getAppPrisma()).findPickSheetRows({ sportEventId: world.event.id, setKind: TierSetKind.PLAYER, sportEventSlotId: world.firstSlotId, ids: allIds(world) });
 
     expect(rows.map((row) => row.id).sort()).toEqual(world.playerRows.map((row) => row.id).sort());
     expect(rows.every((row) => row.valuation?.sportEventSlotTierId === world.playerTierId && row.valuation.price === null)).toBe(true);
   });
 
-  it('reads the sheet in the same statements for a field of 2 rows and of 20', async () => {
+  it('reads the named rows in the same statements for 2 rows named and for 20', async () => {
     await expectSameStatementCount({
       seed: (rows) => eventWithSets(rows),
-      call: (world) => new PrismaSportEventParticipantRepository(getAppPrisma()).findPickSheetRows({ sportEventId: world.event.id, setKind: TierSetKind.FIELD, sportEventSlotId: world.firstSlotId }),
+      call: (world) => new PrismaSportEventParticipantRepository(getAppPrisma()).findPickSheetRows({ sportEventId: world.event.id, setKind: TierSetKind.FIELD, sportEventSlotId: world.firstSlotId, ids: world.teamRows.map((row) => row.id) }),
       rowsShown: (rows) => rows.length,
     });
+  });
+});
+
+describe('PrismaSportEventParticipantRepository.findCheapestOpenRows', () => {
+  it('[team-rows] answers the cheapest priced team rows still in the field, leaving out the excluded, the withdrawn and the unpriced, at most the limit', async () => {
+    const world = await eventWithSets(5);
+    // Team 0 is withdrawn; teams 1-3 are priced 11-13 in the first slot; team 4 is unpriced there.
+    const [, cheapest, next, dearest] = world.teamRows.map((row) => expectDefined(row));
+    const repo = new PrismaSportEventParticipantRepository(getAppPrisma());
+    const query = { sportEventId: world.event.id, setKind: TierSetKind.FIELD, sportEventSlotId: world.firstSlotId };
+
+    const two = await repo.findCheapestOpenRows({ ...query, excludingIds: [], limit: 2 });
+    const excluding = await repo.findCheapestOpenRows({ ...query, excludingIds: [cheapest.id], limit: 5 });
+
+    expect(two.map((row) => [row.id, row.valuation?.price])).toEqual([[cheapest.id, 11], [next.id, 12]]);
+    expect(excluding.map((row) => row.id)).toEqual([next.id, dearest.id]);
+  });
+
+  it('[player-rows] answers only player rows of a priced player set', async () => {
+    const world = await eventWithSets(2);
+    const repo = new PrismaSportEventParticipantRepository(getAppPrisma());
+    await getPrisma().sportEventSlotParticipantValuation.updateMany({ where: { sportEventSlotId: world.firstSlotId, setKind: TierSetKind.PLAYER }, data: { price: 5 } });
+
+    const rows = await repo.findCheapestOpenRows({ sportEventId: world.event.id, setKind: TierSetKind.PLAYER, sportEventSlotId: world.firstSlotId, excludingIds: [], limit: 5 });
+
+    expect(rows.map((row) => row.id).sort()).toEqual(world.playerRows.map((row) => row.id).sort());
+  });
+
+  it('answers nothing for a sheet with no set or no open place', async () => {
+    const world = await eventWithSets(2);
+    const repo = new PrismaSportEventParticipantRepository(getAppPrisma());
+
+    await expect(repo.findCheapestOpenRows({ sportEventId: world.event.id, setKind: TierSetKind.FIELD, sportEventSlotId: null, excludingIds: [], limit: 2 })).resolves.toEqual([]);
+    await expect(repo.findCheapestOpenRows({ sportEventId: world.event.id, setKind: TierSetKind.FIELD, sportEventSlotId: world.firstSlotId, excludingIds: [], limit: 0 })).resolves.toEqual([]);
+  });
+
+  it('reads the cheapest rows in the same statements for a field of 2 rows and of 20', async () => {
+    await expectSameStatementCount({
+      seed: (rows) => eventWithSets(rows),
+      call: (world) => new PrismaSportEventParticipantRepository(getAppPrisma()).findCheapestOpenRows({ sportEventId: world.event.id, setKind: TierSetKind.FIELD, sportEventSlotId: world.firstSlotId, excludingIds: [], limit: 1 }),
+      rowsShown: (rows) => rows.length,
+    });
+  });
+});
+
+describe('PrismaSportEventParticipantRepository.findDrawRows', () => {
+  it('answers each team row of the event with its participant and status, and no player row', async () => {
+    const world = await eventWithSets(2);
+
+    const rows = await new PrismaSportEventParticipantRepository(getAppPrisma()).findDrawRows(world.event.id);
+
+    const [withdrawn, active] = world.teamRows.map((row) => expectDefined(row));
+    expect(byId(rows)).toEqual(byId([
+      { id: withdrawn.id, participantId: withdrawn.participantId, status: SportEventParticipantStatus.WITHDRAWN },
+      { id: active.id, participantId: active.participantId, status: SportEventParticipantStatus.ACTIVE },
+    ]));
   });
 });
 
