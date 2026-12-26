@@ -8,7 +8,8 @@ are what a reviewer looks for** on the axes where a repo-specific checklist beat
 judgement. None of them is a separate pass with its own vote — each is a lens applied during
 the ordinary review, used when the diff has that surface and skipped when it does not.
 Skipping is the common case and is not a gap — except for §9, which applies to every diff
-that touches production source, and §10, which applies to every PR that implements a ticket.
+that touches production source, §10, which applies to every PR that implements a ticket, and
+§11 item 1, which applies to every diff that adds or changes a data call.
 
 This exists because the repo owner reviews at file-list-and-changeset resolution. That
 altitude reliably catches scope creep, unexpected files, and structurally wrong changes. It
@@ -245,6 +246,9 @@ sport event, field, configuration or sport league more than once in one request,
 fan-out, or re-reading event-wide data once per contest inside a loop over contests. The
 multiplier is the number of callers, not the data size. The fix is to pass the loaded object
 down, memoise it for the length of the fan-out, or rely on a request-scoped memo.
+This is about reading the same answer twice. It is never a reason to load one wide object so
+that several different questions can share it (`architecture-rules.md` §5 *Every data call says
+what it is for*).
 
 **A reused helper is counted, not trusted.** When a diff calls an existing helper inside a
 loop, `.map` or `Promise.all`, open the helper and count its queries. A helper that loads one
@@ -591,38 +595,58 @@ every review of a ticketed slice also reads the ticket against the whole branch:
 
 ## 11. Reviewing data access
 
-Apply to every diff that touches a repository adapter (`packages/core-api/src/adapters`), a
-port (`packages/shared/db/*ports.ts`), or a service or job that writes. Each data-access
+Apply to every diff that adds or changes a data call: a call to a repository port method, to a
+reader or service function of another module, or from the web app to a route; and to every diff
+that touches a repository adapter (`packages/core-api/src/adapters`), a port
+(`packages/shared/db/*ports.ts`), or a service or job that writes. Each data-access
 decision is listed once in `rules/data-access-rules.md` §1 *The rules and their checks*, beside
 the check that holds it; do not repeat what those checks already fail. Read for what they cannot
 see:
 
-1. **The rows a review holds.** Every row whose Check says `Review holds it, because …` or
+1. **Two questions for every data call, and a "no" blocks the merge.** List each data call the
+   diff adds or changes, and each caller it adds to an existing one. For each, answer in the
+   review:
+   - **Is this the function meant for this purpose?** Open the callee and read its stated
+     purpose and its `Don't use for:` line. The caller's need must be that purpose. A callee
+     that states no purpose, a call chosen because the data happens to be in its answer, and a
+     new caller of a call marked as being retired are each a "no".
+   - **Does the caller use everything it returns?** Follow the answer through the caller. Every
+     relation, row list and wide or joined value the call loads must be read. An unread one is a
+     "no", and so is a call whose purpose, `select` or return type this diff widened to serve
+     the new caller.
+
+   A new or changed call is also read from its own side: it states its purpose, carries
+   `Don't use for:` where it has a near neighbour, and a catch-all it replaces is deleted or
+   marked as retiring. The review posts the list with both answers (the `review-a-pr` skill
+   gives the table). A "no" is blocking, never a nit and never a follow-up ticket: the fix is the
+   right named call, in this PR. The rule is `rules/architecture-rules.md` §5 *Every data call
+   says what it is for*.
+2. **The rows a review holds.** Every row whose Check says `Review holds it, because …` or
    `Pending: …` is this lens's to read: one question or two behind a method's cases; a reader of
    whether entries or picks are closed that reads a start in place of the lock; and a new adapter
-   that leaves the process (item 7).
-2. **The checks' blind spots.** A `where` passed in from another file, or a write's `data` built
+   that leaves the process (item 8).
+3. **The checks' blind spots.** A `where` passed in from another file, or a write's `data` built
    elsewhere, is read as given by the query-case, due-read and guarded-status checks; a call that
    passes an object it did not write out counts as sending every input to the caller check; a
    query a test helper runs while seeding counts as tested. Where the diff does one of these, read
    the shape the check could not.
-3. **A new decision lands with its check.** A diff, plan or review that settles a new way to read
+4. **A new decision lands with its check.** A diff, plan or review that settles a new way to read
    or write adds its row to the page in the same PR, with a check or a stated reason why review
    holds it (`rules/data-access-rules.md` §2 *Adding a decision*). A rule written only in prose is
    a finding.
-4. **A new repository method states its question.** Its name says what it answers and for whom,
-   and a forked one lists its cases; a method whose name or cases would let a second caller's
-   question in is split before it merges (`rules/architecture-rules.md` §5 *One function per
-   question*).
-5. **Two writers of one value.** Does anything else write this row or value (a feed sync, a job,
+5. **A new repository method lists its cases, or splits.** Its purpose is item 1's to read. Here,
+   read its forks: a forked method lists its `Cases:`, and a method whose name or cases would let
+   a second caller's question in is split before it merges (`rules/architecture-rules.md` §5
+   *One function per question*).
+6. **Two writers of one value.** Does anything else write this row or value (a feed sync, a job,
    another route), or the status this write checked before writing? Name what holds them apart,
    per `rules/architecture-rules.md` §5 *What shares a transaction*, and the two-connection test
    that proves it (`rules/testing-rules.md` §3 *Two writers of one value*).
-6. **What a delete takes with it.** Does this diff delete rows, delete and re-insert them, or add
+7. **What a delete takes with it.** Does this diff delete rows, delete and re-insert them, or add
    a relation? List what points at them and each relation's `onDelete`, and for a new relation
    every writer that deletes its parent, against `rules/model-change-rules.md` *What A Delete
    Takes With It*.
-7. **A new way out of the process.** A new adapter that leaves the process (a vendor's API, a mail
+8. **A new way out of the process.** A new adapter that leaves the process (a vendor's API, a mail
    or storage service) wraps its one transport call in `leavingTheProcess`, which refuses it inside
    a unit of work (`rules/architecture-rules.md` §5 *What shares a transaction*); one that calls out
    unwrapped is a finding.
