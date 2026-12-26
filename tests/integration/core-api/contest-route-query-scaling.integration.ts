@@ -27,6 +27,7 @@ import {
   ContestLeaderboardResponseSchema,
   ContestOfferingAtSlotResponseSchema,
   ContestOfferingListResponseSchema,
+  ContestStartListResponseSchema,
   LeagueFavoriteSportLeaguesResponseSchema,
   ContestManagementResponseSchema,
   ContestResponseSchema,
@@ -53,7 +54,7 @@ import {
 } from '../helpers';
 import { DAY, HOUR, get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
 import { expectConstantQueries } from '../query-scaling';
-import { recordStatements, statementCounts, statementsOn, StatementVerb } from '../statement-log';
+import { recordStatements, statementCounts, statementParams, statementsOn, StatementVerb } from '../statement-log';
 import { oneEventSlotId } from '../../support/test-slots';
 import { seasonTeamIdOf } from '../../support/season-team';
 import { makeSeasonCurrent } from '../../support/current-season';
@@ -479,6 +480,32 @@ async function seedOtherPresetsRunning(contests: number) {
   }
   const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: eventId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
   return { ...seeded, templateId: expectDefined(target).id, seasonSlotId: slot.sportLeagueSeasonCompetitionSlotId };
+}
+
+/**
+ * One template on `events` events' slots (`seedOfferings`), each event with a golfer in its field
+ * so each is a start that can open, and the league's tiered contest in Set up from the template on
+ * the first: what Change event lists the starts of (#3960).
+ */
+async function seedContestStarts(events: number) {
+  const prisma = getPrisma();
+  const seeded = await seedOfferings({ templates: 1, events });
+  const template = await prisma.contestConfigTemplate.findFirstOrThrow({ where: { sportLeagueId: seeded.sportLeagueId, templateKey: { startsWith: SCALING_TEMPLATE_KEY } }, select: { id: true } });
+  const golfer = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: seeded.sportLeagueId, name: `Starts Golfer ${seeded.league.id}`, participantType: 'INDIVIDUAL', status: 'ACTIVE' } });
+  for (const sportEventId of seeded.eventIds) await prisma.sportEventParticipant.create({ data: { sportEventId, participantId: golfer.id } });
+  const contest = await prisma.contest.create({
+    data: { leagueId: seeded.league.id, name: 'Moving Contest', status: ContestStatus.DRAFT, contestType: ContestType.TIERED, ...(await contestOnEvents(prisma, [expectDefined(seeded.eventIds[0])])) },
+    select: { id: true },
+  });
+  await prisma.contestConfiguration.create({
+    data: {
+      contestId: contest.id,
+      templateId: template.id,
+      scoringConfigurationId: await newScoringConfigurationId(prisma),
+      rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 }),
+    },
+  });
+  return { ...seeded, contest };
 }
 
 type PredictionType = typeof ContestType.PICK_EM | typeof ContestType.SURVIVOR;
@@ -935,6 +962,94 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       call: ({ league, commissioner, templateId, seasonSlotId }) => get(`/api/v1/leagues/${league.id}/contest-management/offerings/at-slot?templateId=${templateId}&seasonSlotId=${seasonSlotId}`, commissioner),
       rowsShown: (response) => okBody(response, ContestOfferingAtSlotResponseSchema).sameFormatRunning.length,
     });
+  });
+
+  it("GET the starts a contest in Set up can move to: the same statements for 2 events' starts as for 20 (#3960)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/contest-management/contests/{contestId}/starts',
+      seed: seedContestStarts,
+      call: ({ league, contest, commissioner }) => get(`/api/v1/leagues/${league.id}/contest-management/contests/${contest.id}/starts`, commissioner),
+      rowsShown: (response) => okBody(response, ContestStartListResponseSchema).starts.length,
+    });
+  });
+
+  it('GET the starts a contest in Set up can move to reads its own preset alone: 20 other presets of the sport league add no statement and are never read', async () => {
+    const seeded = await seedContestStarts(2);
+    const url = `/api/v1/leagues/${seeded.league.id}/contest-management/contests/${seeded.contest.id}/starts`;
+    // A first call fills what the API keeps between requests, so both recorded calls start alike.
+    expect((await get(url, seeded.commissioner)).statusCode).toBe(200);
+    const alone = await recordStatements(() => get(url, seeded.commissioner));
+    const prisma = getPrisma();
+    const own = await prisma.contestConfiguration.findUniqueOrThrow({ where: { contestId: seeded.contest.id }, select: { templateId: true } });
+    for (let index = 0; index < 20; index += 1) {
+      await prisma.contestConfigTemplate.create({
+        data: {
+          scoringConfigurationId: await newScoringConfigurationId(prisma),
+          sportLeagueId: seeded.sportLeagueId,
+          coverageMode: 'ONE_SLOT' as const,
+          contestType: ContestType.TIERED,
+          templateKey: `${SCALING_TEMPLATE_KEY}-other-${String(index)}`,
+          name: `Other Preset ${String(index)}`,
+          description: 'A query-scaling fixture.',
+          sortOrder: 100 + index,
+          rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 }),
+          slots: { create: seeded.slotDefinitionIds.map((sportLeagueCompetitionSlotId) => ({ sportLeagueCompetitionSlotId })) },
+        },
+      });
+    }
+
+    const beside = await recordStatements(() => get(url, seeded.commissioner));
+
+    expect(okBody(beside.result, ContestStartListResponseSchema)).toEqual(okBody(alone.result, ContestStartListResponseSchema));
+    expect(beside.statements).toHaveLength(alone.statements.length);
+    // Every read of presets names the contest's own: none asks for the sport league's whole list.
+    const presetReads = statementsOn(beside.statements, StatementVerb.SELECT, 'contest_config_templates');
+    expect(presetReads.length).toBeGreaterThan(0);
+    for (const read of presetReads) expect(statementParams(read)).toContain(own.templateId);
+  });
+
+  it("GET the starts a pick'em contest in Set up can move to reads its weeks' games once for every start and every game check", async () => {
+    const prisma = getPrisma();
+    const weeks: Awaited<ReturnType<typeof seedFootballWeek>>[] = [];
+    for (let index = 0; index < 3; index += 1) {
+      weeks.push(await seedFootballWeek({ games: 2, startDate: new Date(Date.now() + (7 + 7 * index) * DAY), status: SportEventStatus.SCHEDULED, sportLeagueSeasonId: weeks[0]?.event.sportLeagueSeasonId }));
+    }
+    const first = expectDefined(weeks[0]).event;
+    const definitionIds = [...new Set(await Promise.all(weeks.map(async ({ event }) => {
+      const slot = await prisma.sportEventSlot.findUniqueOrThrow({ where: { id: await oneEventSlotId(prisma, event.id) }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } });
+      return slot.seasonSlot.sportLeagueCompetitionSlotId;
+    })))];
+    const rules = { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null } as const;
+    const template = await prisma.contestConfigTemplate.create({
+      data: {
+        scoringConfigurationId: await newScoringConfigurationId(prisma, PICK_EM_SCORING),
+        sportLeagueId: first.sportLeagueId,
+        coverageMode: 'ONE_SLOT' as const,
+        contestType: ContestType.PICK_EM,
+        templateKey: `${SCALING_TEMPLATE_KEY}-weekly-pick-em`,
+        name: 'Scaling Weekly Pick\'em',
+        description: 'A query-scaling fixture.',
+        sortOrder: 0,
+        rulesConfigurationId: await newRulesConfigurationId(prisma, rules),
+        slots: { create: definitionIds.map((sportLeagueCompetitionSlotId) => ({ sportLeagueCompetitionSlotId })) },
+      },
+      select: { id: true },
+    });
+    const { commissioner, league } = await seedLeagueWithTeams(0);
+    const contest = await prisma.contest.create({
+      data: { leagueId: league.id, name: 'Moving Pick\'em', status: ContestStatus.DRAFT, contestType: ContestType.PICK_EM, ...(await contestOnEvents(prisma, [first.id])) },
+      select: { id: true },
+    });
+    await prisma.contestConfiguration.create({
+      data: { contestId: contest.id, templateId: template.id, scoringConfigurationId: await newScoringConfigurationId(prisma, PICK_EM_SCORING), rulesConfigurationId: await newRulesConfigurationId(prisma, rules) },
+    });
+    const url = `/api/v1/leagues/${league.id}/contest-management/contests/${contest.id}/starts`;
+    expect((await get(url, commissioner)).statusCode).toBe(200);
+
+    const { result, statements } = await recordStatements(() => get(url, commissioner));
+
+    expect(okBody(result, ContestStartListResponseSchema).starts.map((start) => start.sportEventId)).toEqual(weeks.map(({ event }) => event.id));
+    expect(statementsOn(statements, StatementVerb.SELECT, 'sport_event_round_matches')).toHaveLength(1);
   });
 
   it("GET a pick'em leaderboard: the same statements for 2 entries as for 20 (#1162)", async () => {

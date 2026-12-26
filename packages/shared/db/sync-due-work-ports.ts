@@ -183,10 +183,6 @@ export interface SyncDueWorkReader {
    */
   findLeaguesWithSlotInProgress(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<LeagueSlotInProgressView[]>;
   /**
-   * Which of the leagues have a roster to sync (#2025): those whose provider mapping names the
-   * provider's code for at least one of the league's positions. In one read.
-   */
-  /**
    * The leagues' Games that may be overdue, or postponed with no new date, at `now` (#2013): of
    * their linked events, still scheduled, in progress or postponed, not moved to another Game, and
    * scheduled to start before `overdueStartCutoff(now)`. In one read; the tick judges each by its
@@ -194,6 +190,10 @@ export interface SyncDueWorkReader {
    * Due: a game scheduled before `now` and not yet decided: the overdue-game sync pulls it.
    */
   findOverdueGames(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<OverdueGameView[]>;
+  /**
+   * Which of the leagues have a roster to sync (#2025): those whose provider mapping names the
+   * provider's code for at least one of the league's positions. In one read.
+   */
   findRosteredLeagueIds(input: { leagues: readonly SyncedLeagueRef[] }): Promise<Set<string>>;
   /**
    * The leagues' Season slots that a contest open or live covers, still scheduled or in progress,

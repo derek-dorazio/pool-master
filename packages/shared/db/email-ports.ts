@@ -230,7 +230,15 @@ export interface EmailSuppressionRepository {
 
 /** The categories of email each user turned off (#844 slice 5); a category not listed is on. */
 export interface EmailOptOutRepository {
+  /**
+   * The categories the user turned off, for their email preferences page.
+   * Don't use for: deciding one send (`isOptedOut`) or a batch's recipients (`findOptedOutUsers`).
+   */
   findByUser(userId: string): Promise<OptionalEmailCategory[]>;
+  /**
+   * Whether the user turned this category off, for the email service deciding one send.
+   * Don't use for: a batch of recipients (`findOptedOutUsers`).
+   */
   isOptedOut(userId: string, category: OptionalEmailCategory): Promise<boolean>;
   /** Which of the users turned the category off, in one read (#1173). */
   findOptedOutUsers(userIds: readonly string[], category: OptionalEmailCategory): Promise<Set<string>>;

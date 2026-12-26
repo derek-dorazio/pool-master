@@ -39,6 +39,10 @@ export interface ContestSquaresRepository {
    * cleared and claimed again by another entry in between answers empty.
    */
   clear(box: ContestEntrySquareKey): Promise<ContestEntrySquareClearResult>;
+  /**
+   * The contest's drawn digits, null before the draw: for the squares board, a draw that must not
+   * repeat, and settlement. Don't use for: the claimed boxes (`findSquares`).
+   */
   findDraw(contestId: string): Promise<ContestSquaresDraw | null>;
   /**
    * Records the digits and submits, for its event, every entry holding a box, in one transaction
