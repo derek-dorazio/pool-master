@@ -430,6 +430,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
     return this.payloads.consumeProviderPayloads();
   }
 
+  /** Starts keeping the raw BALLDONTLIE responses one sync run reads, for the run's diagnostics. */
   beginProviderPayloadCapture(): ProviderPayloadCaptureSession {
     return this.payloads.beginProviderPayloadCapture();
   }

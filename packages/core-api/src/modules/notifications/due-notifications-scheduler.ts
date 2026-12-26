@@ -88,10 +88,15 @@ export class DueNotificationsScheduler {
     }, () => options.notifications.queueDue(now()));
   }
 
+  /**
+   * Starts this server task's sweep for one kind of email that comes due on the clock. Called at
+   * server start.
+   */
   start(): void {
     this.sweep.start();
   }
 
+  /** Ends that kind's sweep on this server task, for shutdown. */
   stop(): void {
     this.sweep.stop();
   }

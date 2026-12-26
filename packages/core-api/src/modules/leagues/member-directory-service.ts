@@ -17,6 +17,10 @@ export class MemberDirectoryService {
     private readonly users: UserRepository,
   ) {}
 
+  /**
+   * The league's active members with their user details, in the order they joined, for the Members
+   * page.
+   */
   async listMembers(leagueId: string): Promise<LeagueMembershipDto[]> {
     const [memberships, users] = await Promise.all([
       this.memberships.findByLeague(leagueId),

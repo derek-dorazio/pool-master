@@ -160,6 +160,10 @@ export class BracketSeatService {
     if (seeded.fieldSeats !== null) await this.deps.fieldWriter.followSeats(sportEventId, seeded.fieldSeats);
   }
 
+  /**
+   * Which two teams, by the provider's own ids, hold each known match of these Season slots: for
+   * placing a feed's game that names no round.
+   */
   async matchHolders(sportLeagueSeasonId: string, seasonSlotIds: readonly string[], sportLeagueProviderMappingId: string): Promise<BracketMatchHolder[]> {
     return this.deps.seats.findMatchHolders(sportLeagueSeasonId, seasonSlotIds, sportLeagueProviderMappingId);
   }
