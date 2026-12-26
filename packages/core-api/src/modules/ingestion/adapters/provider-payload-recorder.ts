@@ -32,12 +32,6 @@ export class ProviderPayloadRecorder implements ProviderPayloadDiagnostics {
   /** @param operation the label each capture carries, such as `balldontlie.request`. */
   constructor(private readonly operation: string, private readonly now: Clock) {}
 
-  clearProviderPayloads(): void {}
-
-  consumeProviderPayloads(): ProviderPayloadCapture[] {
-    return [];
-  }
-
   /**
    * Starts one sync run's capture of raw responses: what `run` reads is kept, and
    * `consumeProviderPayloads` of the session hands it to the run's record once.
