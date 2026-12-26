@@ -304,9 +304,6 @@ export class EventFeedSync {
         eventExternalId,
         startedAt: startedAt.toISOString(),
       }, 'Ingestion job started');
-      if (supportsProviderPayloadDiagnostics(provider) && !payloadCaptureSession) {
-        provider.clearProviderPayloads();
-      }
       const result = payloadCaptureSession
         ? await payloadCaptureSession.run(work)
         : await work();
@@ -314,13 +311,13 @@ export class EventFeedSync {
       job.stats = result.stats;
       job.warnings = result.warnings;
       job.writeDiagnostics = result.writeDiagnostics;
-      job.providerPayload = buildProviderPayload(provider, payloadCaptureSession);
+      job.providerPayload = buildProviderPayload(payloadCaptureSession);
       job.status = 'COMPLETED';
     } catch (err) {
       // The provider turned the call away for now (league model 1c): the caller's job is queued
       // again for when it will answer, so the failure is thrown, not kept as this run's outcome.
       if (jobDeferredUntilOf(err) !== null) throw err;
-      job.providerPayload = buildProviderPayload(provider, payloadCaptureSession);
+      job.providerPayload = buildProviderPayload(payloadCaptureSession);
       const failure = toIngestionFailureLog(err);
       this.logger?.error({
         jobType,
@@ -367,20 +364,18 @@ function createFailedJob(
   };
 }
 
+/** The run's raw responses, from its own capture session; none for a provider that opens no session. */
 function buildProviderPayload(
-  provider: SportDataProvider,
-  captureSession?: ProviderPayloadCaptureSession | null,
+  captureSession: ProviderPayloadCaptureSession | null,
 ): IngestionJobProviderPayload {
-  // A capture session's payloads first; else the provider's own, when it keeps any.
-  const source = captureSession ?? (supportsProviderPayloadDiagnostics(provider) ? provider : null);
-  if (!source) {
+  if (!captureSession) {
     return {
       rawCaptured: false,
       rawTruncated: false,
     };
   }
 
-  const raw = source.consumeProviderPayloads();
+  const raw = captureSession.consumeProviderPayloads();
   const payload: IngestionJobProviderPayload = {
     rawCaptured: raw.length > 0,
     rawTruncated: raw.some((entry) => entry.rawOmitted === true),
@@ -394,14 +389,7 @@ function buildProviderPayload(
 function createProviderPayloadCaptureSession(
   provider: SportDataProvider,
 ): ProviderPayloadCaptureSession | null {
-  if (
-    supportsProviderPayloadDiagnostics(provider)
-    && typeof provider.beginProviderPayloadCapture === 'function'
-  ) {
-    return provider.beginProviderPayloadCapture();
-  }
-
-  return null;
+  return supportsProviderPayloadDiagnostics(provider) ? provider.beginProviderPayloadCapture() : null;
 }
 
 function toJobLogPayload(job: IngestionJobRecord): Record<string, unknown> {
