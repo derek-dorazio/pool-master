@@ -36,7 +36,8 @@ export type {
   ContestEntryStandingWrite,
   ContestWinner,
   SettledStandingFacts,
-  SlotTiebreakerActual,
+  SettledSlot,
+  BracketSettledSeason,
   SurvivorSettledSeason,
   SurvivorSettledWeek,
 } from './contest-management-ports';

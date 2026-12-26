@@ -173,7 +173,7 @@ function world({
       .filter((row) => slots.some((slot) => slot.contestId === row.contestId && slot.contestSeasonSlotId === row.contestSeasonSlotId))
       .map((row) => row.contestSeasonSlotId)));
 
-  const tiebreakerWrites = mockFn<ContestEntrySlotStandingRepository['saveTiebreakerActuals']>(async () => undefined);
+  const tiebreakerWrites = mockFn<ContestEntrySlotStandingRepository['saveSettledSlots']>(async () => undefined);
   const eventStandingWrites = mockFn<ContestEntrySlotStandingRepository['upsertMany']>(async (_contestId, writes) => {
     for (const write of writes) {
       const at = slotStandings.findIndex((row) =>
@@ -261,7 +261,7 @@ function world({
       findByContests: async (contestIds) => slotStandings.filter((row) => contestIds.includes(row.contestId)),
       findSlotsSettled: settledReads,
       upsertMany: eventStandingWrites,
-      saveTiebreakerActuals: tiebreakerWrites,
+      saveSettledSlots: tiebreakerWrites,
     },
     standings: fakeContestEntryStandingRepo({
       findByContest: async (contestId) => standings.filter((row) => row.contestId === contestId),
@@ -348,7 +348,7 @@ describe('ContestSettlementService.settleContest — a field contest on one even
 
     await settle(w);
 
-    expect(w.tiebreakerWrites.mock.calls).toEqual([['majors', [{ contestSeasonSlotId: ENTRY_SLOT, tiebreakerActual: -6 }]]]);
+    expect(w.tiebreakerWrites.mock.calls).toEqual([['majors', [{ contestSeasonSlotId: ENTRY_SLOT, tiebreakerActual: -6, countedGameCount: null }]]]);
     expect(w.slotStandings.map((row) => row.correctPickCount)).toEqual([null, null]);
     expect(w.standings.map((row) => row.correctPickCount)).toEqual([null, null]);
   });
@@ -359,7 +359,7 @@ describe('ContestSettlementService.settleContest — a field contest on one even
 
     await settle(w);
 
-    expect(w.tiebreakerWrites.mock.calls).toEqual([['majors', [{ contestSeasonSlotId: ENTRY_SLOT, tiebreakerActual: null }]]]);
+    expect(w.tiebreakerWrites.mock.calls).toEqual([['majors', [{ contestSeasonSlotId: ENTRY_SLOT, tiebreakerActual: null, countedGameCount: null }]]]);
   });
 
   it('settles a live contest in an inactive league all the same: standings frozen and COMPLETED, since read-only stops members, not results', async () => {

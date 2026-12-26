@@ -952,7 +952,7 @@ describe('ContestSettlementService — a survivor contest', () => {
     ]);
   });
 
-  it('freezes only the week that finished on a plain settle, keeping a later week frozen before it as it was: the season totals, not the snapshots, follow the run', async () => {
+  it('freezes the week that finished and each later week frozen before it again on a plain settle, so a later week\'s snapshot follows the run', async () => {
     const context = setup();
     context.playWeek1();
     await settle(context, context.week1.id, later(WEEK_1, 48));
@@ -966,7 +966,7 @@ describe('ContestSettlementService — a survivor contest', () => {
     expect(await frozenAsOf(context)).toEqual([
       [context.slotOf(context.week1.id), later(WEEK_1, 48).getTime()],
       [context.slotOf(context.week2.id), later(WEEK_3, 96).getTime()],
-      [context.slotOf(context.week3.id), later(WEEK_3, 48).getTime()],
+      [context.slotOf(context.week3.id), later(WEEK_3, 96).getTime()],
     ]);
   });
 
@@ -1106,8 +1106,11 @@ describe('ContestSettlementService — a survivor contest', () => {
 });
 
 describe('ContestSettlementService — what a survivor week saves (#3969)', () => {
-  const savedPick = (context: Context, entryId: string, game: SportEventRoundMatch) =>
-    expectDefined(context.games.predictions.get(`${entryId}:${game.id}`)).settled;
+  /** A pick's saved result and points; its saved team is checked on its own below. */
+  const savedPick = (context: Context, entryId: string, game: SportEventRoundMatch) => {
+    const settled = expectDefined(context.games.predictions.get(`${entryId}:${game.id}`)).settled;
+    return settled === null ? null : { result: settled.result, points: settled.points };
+  };
   /** Each entry's saved week row, by entry: its outcome, cause and lives lost, and its correct pick count. */
   const savedWeek = async (context: Context, sportEventId: string) => Object.fromEntries((await context.world.slotStandingRepo().findByContest(context.contest.id))
     .filter((row) => row.contestSeasonSlotId === context.slotOf(sportEventId))
@@ -1118,6 +1121,38 @@ describe('ContestSettlementService — what a survivor week saves (#3969)', () =
     context.playWeek2();
     await settle(context, context.week2.id, later(WEEK_2, 48));
   };
+
+  it('saves each later week again when an earlier week settles after it, so an entry a postponed week 1 game puts out keeps no saved week 2 or 3 row and no saved pick result there, as the board shows', async () => {
+    const context = setup();
+    const { g1, g2, g3, g4 } = context.gamesByNumber;
+    // Bills v Jets is postponed: week 2 is played and settles while week 1 is still open.
+    context.play(g2, MatchSide.HOME);
+    context.play(g3, MatchSide.HOME);
+    context.play(g4, MatchSide.HOME);
+    await settle(context, context.week2.id, later(WEEK_2, 48));
+    // Then the Jets win it, putting out Alice and Dan in week 1, and week 1 settles.
+    context.play(g1, MatchSide.AWAY);
+    await settle(context, context.week1.id, later(WEEK_2, 72));
+    context.playWeek3();
+    await settle(context, context.week3.id, later(WEEK_3, 48));
+
+    const savedWeeks = async (): Promise<Record<string, string[]>> => Object.fromEntries(await Promise.all([context.week1, context.week2, context.week3]
+      .map(async (week, index): Promise<[string, string[]]> => [`week ${String(index + 1)}`, Object.keys(await savedWeek(context, week.id)).sort()])));
+    expect(await savedWeeks()).toEqual({
+      'week 1': ['entry-alice', 'entry-bob', 'entry-cara', 'entry-dan'],
+      'week 2': ['entry-bob', 'entry-cara'],
+      // Bob and Cara went out in week 2, so no one plays week 3.
+      'week 3': [],
+    });
+    const laterWeekResults = [...context.games.predictions.values()]
+      .filter((pick) => ['entry-alice', 'entry-dan'].includes(pick.contestEntryId)
+        && [...context.games.matches.values()].some((game) => game.id === pick.sportEventRoundMatchId && game.sportEventId !== context.week1.id))
+      .map((pick) => pick.settled);
+    expect(laterWeekResults.every((settled) => settled === null)).toBe(true);
+    expect(context.world.survivorSeasons.get('entry-alice')).toEqual({ weeksSurvived: 0, outContestSeasonSlotId: context.slotOf(context.week1.id) });
+    const board = await context.leaderboard();
+    expect(board.entries.map((entry) => [entry.entryName, entry.weeksSurvived])).toEqual([['Bob', 1], ['Cara', 1], ['Alice', 0], ['Dan', 0]]);
+  });
 
   it('saves each week\'s outcome, what decided it and the lives lost by then, and each deciding pick\'s result with no points', async () => {
     const context = setup();
@@ -1141,6 +1176,14 @@ describe('ContestSettlementService — what a survivor week saves (#3969)', () =
     expect(savedPick(context, 'entry-bob', g2)).toEqual({ result: PickOutcome.CORRECT, points: null });
     expect(savedPick(context, 'entry-bob', g3)).toEqual({ result: PickOutcome.BUSTED, points: null });
     expect(savedPick(context, 'entry-dan', g4)).toBeNull();
+    // Each saved pick stood for the team it named, and each week counted its two games.
+    const saved = [...context.games.predictions.values()].filter((pick) => pick.settled !== null);
+    expect(saved.length).toBeGreaterThan(0);
+    expect(saved.every((pick) => pick.settled?.sportEventParticipantId === pick.sportEventParticipantId)).toBe(true);
+    expect([context.week1, context.week2].map((week) => context.world.settledSlots.get(context.slotOf(week.id)))).toEqual([
+      { tiebreakerActual: null, countedGameCount: 2 },
+      { tiebreakerActual: null, countedGameCount: 2 },
+    ]);
   });
 
   it('saves each entry\'s weeks survived and the week it went out on its season standing once the last week settles', async () => {

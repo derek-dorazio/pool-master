@@ -406,8 +406,12 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
 });
 
 describe('ContestSettlementService — what a bracket saves (#3969)', () => {
+  /** The entry's saved results and points by game; the saved team is checked on its own. */
   const savedPicks = (context: ReturnType<typeof setup>, entryId: string) =>
-    [1, 2, 3, 4, 5, 6, 7].map((matchNumber) => expectDefined(context.games.predictions.get(`${entryId}:m${matchNumber}`)).settled);
+    [1, 2, 3, 4, 5, 6, 7].map((matchNumber) => {
+      const settled = expectDefined(context.games.predictions.get(`${entryId}:m${matchNumber}`)).settled;
+      return settled === null ? null : { result: settled.result, points: settled.points };
+    });
   const slotRow = (context: ReturnType<typeof setup>, entryId: string) =>
     expectDefined([...context.world.slotStandings.values()].find((row) => row.contestEntryId === entryId));
 
@@ -426,7 +430,11 @@ describe('ContestSettlementService — what a bracket saves (#3969)', () => {
     expect(slotRow(context, 'entry-cara')).toMatchObject({ totalScore: 5, correctPickCount: 4 });
     expect(context.world.survivorWeeks.size).toBe(0);
     expect(expectDefined(context.world.standings.get('entry-alice'))).toMatchObject({ totalScore: 12, correctPickCount: 7 });
-    expect(context.world.slotTiebreakerActuals.get(context.entrySlotId)).toBe(136);
+    // The bracket counted its seven games, and each entry's champion pick is its pick on the final.
+    expect(context.world.settledSlots.get(context.entrySlotId)).toEqual({ tiebreakerActual: 136, countedGameCount: 7 });
+    expect(context.world.bracketSeasons.get('entry-cara')).toEqual({ championPredictionId: expectDefined(context.games.predictions.get('entry-cara:m7')).id });
+    const caraPicks = [...context.games.predictions.values()].filter((pick) => pick.contestEntryId === 'entry-cara');
+    expect(caraPicks.every((pick) => pick.settled?.sportEventParticipantId === pick.sportEventParticipantId)).toBe(true);
   });
 
   it('keeps the saved facts when the final\'s result is corrected with no Re-settle, and rewrites picks, counts, totals and the tiebreaker value together on the Re-settle', async () => {
@@ -438,7 +446,7 @@ describe('ContestSettlementService — what a bracket saves (#3969)', () => {
     await context.settle();
 
     expect(savedPicks(context, 'entry-alice')[6]).toEqual({ result: PickOutcome.CORRECT, points: 4 });
-    expect(context.world.slotTiebreakerActuals.get(context.entrySlotId)).toBe(136);
+    expect(context.world.settledSlots.get(context.entrySlotId)?.tiebreakerActual).toBe(136);
 
     const seasonSlotId = expectDefined(context.contest.coveredSlots[0]).seasonSlotId;
     await context.settlement.resettleContest(context.contest.id, { seasonSlotId, settleAt: SETTLED_AT });
@@ -447,7 +455,7 @@ describe('ContestSettlementService — what a bracket saves (#3969)', () => {
     expect(savedPicks(context, 'entry-cara')[6]).toEqual({ result: PickOutcome.CORRECT, points: 4 });
     expect(slotRow(context, 'entry-cara')).toMatchObject({ totalScore: 9, correctPickCount: 5 });
     expect(expectDefined(context.world.standings.get('entry-cara'))).toMatchObject({ totalScore: 9, correctPickCount: 5 });
-    expect(context.world.slotTiebreakerActuals.get(context.entrySlotId)).toBe(137);
+    expect(context.world.settledSlots.get(context.entrySlotId)?.tiebreakerActual).toBe(137);
   });
 });
 

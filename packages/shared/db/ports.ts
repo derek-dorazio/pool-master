@@ -1546,9 +1546,12 @@ export interface ContestEntryRoundMatchPredictionRepository {
   /**
    * Saves how the picks of a contest's settled games settled (#3969): every pick of the contest's
    * entries on `write.sportEventRoundMatchIds` is written, each named in `write.picks` with its
-   * result and points and every other one cleared, so a Re-settle replaces the games' saved
-   * results whole. Settlement is the one writer. One statement per distinct result and points
-   * pair, and one to clear; picks of other contests and other games are left alone.
+   * result, points and settled team and every other one cleared, so a Re-settle replaces the
+   * games' saved results whole. Settlement is the one writer. One statement per distinct saved
+   * value (result, points and team), in batches of a fixed number of ids, and one to clear the
+   * games; picks of other contests and other games are left alone. The statement count grows with
+   * the distinct values and the batches, never per pick, so the largest contest settles (a bind
+   * list stays under PostgreSQL's 32,767 limit).
    * Don't use for: a member's pick (`save`), or voiding a pick (its void reason, never a result).
    */
   saveSettled(write: SettledPicksWrite): Promise<void>;

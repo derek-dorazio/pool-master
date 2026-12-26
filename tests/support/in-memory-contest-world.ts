@@ -24,6 +24,8 @@ import type {
   ContestEntryRepository,
   ContestEntryStandingRepository,
   ContestEntryStandingResult,
+  BracketSettledSeason,
+  SettledSlot,
   SurvivorSettledSeason,
   SurvivorSettledWeek,
   ContestEntryWithSquad,
@@ -139,9 +141,12 @@ export class InMemoryContestWorld {
   /** Settled per-event standings, keyed by entry and event (#713). */
   readonly slotStandings = new Map<string, ContestEntrySlotStandingResult>();
   /** Each covered slot's settled tiebreaker value (#3969), as `ContestSeasonSlot.tiebreakerActual` holds it. */
-  readonly slotTiebreakerActuals = new Map<string, number | null>();
+  /** What each covered slot's settle saved on it, by covered slot (#3969). */
+  readonly settledSlots = new Map<string, Omit<SettledSlot, 'contestSeasonSlotId'>>();
   /** Survivor's settled season row of each entry's standing, by entry (#3969). */
   readonly survivorSeasons = new Map<string, SurvivorSettledSeason>();
+  /** A bracket's settled champion pick of each entry's standing, by entry (#3969). */
+  readonly bracketSeasons = new Map<string, BracketSettledSeason>();
   /** Survivor's settled week row of each slot standing, by `entry:covered slot` (#3969). */
   readonly survivorWeeks = new Map<string, SurvivorSettledWeek>();
   /** Settled contest standings, one per entry. */
@@ -1032,10 +1037,12 @@ export class InMemoryContestWorld {
         .map(({ contestId, entryName }) => ({ contestId, entryName })),
       // One per entry, keeping an entry's row id, as the adapter's update in place.
       upsertMany: async (_contestId, writes) => {
-        for (const { survivor, ...write } of writes) {
+        for (const { survivor, bracket, ...write } of writes) {
           this.standings.set(write.contestEntryId, { id: this.standings.get(write.contestEntryId)?.id ?? this.nextId('standing'), ...write });
           if (survivor === null) this.survivorSeasons.delete(write.contestEntryId);
           else this.survivorSeasons.set(write.contestEntryId, survivor);
+          if (bracket === null) this.bracketSeasons.delete(write.contestEntryId);
+          else this.bracketSeasons.set(write.contestEntryId, bracket);
         }
       },
     };
@@ -1052,8 +1059,8 @@ export class InMemoryContestWorld {
       findSlotsSettled: async (slots) => new Set([...this.slotStandings.values()]
         .filter((row) => slots.some((slot) => slot.contestId === row.contestId && slot.contestSeasonSlotId === row.contestSeasonSlotId))
         .map((row) => row.contestSeasonSlotId)),
-      saveTiebreakerActuals: async (_contestId, actuals) => {
-        for (const { contestSeasonSlotId, tiebreakerActual } of actuals) this.slotTiebreakerActuals.set(contestSeasonSlotId, tiebreakerActual);
+      saveSettledSlots: async (_contestId, slots) => {
+        for (const { contestSeasonSlotId, ...values } of slots) this.settledSlots.set(contestSeasonSlotId, values);
       },
       upsertMany: async (contestId, writes) => {
         const slots = new Set(writes.map((write) => write.contestSeasonSlotId));

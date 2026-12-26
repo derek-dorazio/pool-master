@@ -11,9 +11,9 @@ import type { ContestSquadFinish } from '@poolmaster/shared/domain';
 import { adaptersOver, seedUnit } from './adapters-over';
 
 /** An entry's settled place; the rest of its frozen standing defaults to a settled board's. */
-export type SettledPlace = Pick<ContestEntryStandingWrite, 'contestEntryId' | 'position'> & Partial<Omit<ContestEntryStandingWrite, 'contestId' | 'contestEntryId' | 'position' | 'survivor'>>;
+export type SettledPlace = Pick<ContestEntryStandingWrite, 'contestEntryId' | 'position'> & Partial<Omit<ContestEntryStandingWrite, 'contestId' | 'contestEntryId' | 'position' | 'survivor' | 'bracket'>>;
 
-function standingOf(contestId: string, place: SettledPlace): Omit<ContestEntryStandingWrite, 'survivor'> {
+function standingOf(contestId: string, place: SettledPlace): Omit<ContestEntryStandingWrite, 'survivor' | 'bracket'> {
   return {
     contestId,
     displayPosition: place.position === null ? null : String(place.position),
@@ -28,7 +28,7 @@ function standingOf(contestId: string, place: SettledPlace): Omit<ContestEntrySt
 
 /** Writes the entries' frozen contest standings, as settlement writes them (`ContestEntryStandingRepository.upsertMany`). */
 export async function writeSettledStandings(prisma: PrismaClient, contestId: string, places: readonly SettledPlace[]): Promise<void> {
-  await seedUnit(prisma, async () => adaptersOver(prisma).contestEntryStandings.upsertMany(contestId, places.map((place) => ({ ...standingOf(contestId, place), survivor: null }))));
+  await seedUnit(prisma, async () => adaptersOver(prisma).contestEntryStandings.upsertMany(contestId, places.map((place) => ({ ...standingOf(contestId, place), survivor: null, bracket: null }))));
 }
 
 /**

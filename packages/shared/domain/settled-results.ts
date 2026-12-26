@@ -29,6 +29,8 @@ export type SurvivorWeekCause = (typeof SurvivorWeekCause)[keyof typeof Survivor
 export interface SettledPick {
   result: SettledPickResult;
   points: number | null;
+  /** The team the pick stood for when it settled: the picked team, or the team its play-in-fed seat held then. */
+  sportEventParticipantId: string;
 }
 
 /** A pick's outcome as it is saved: null while it is still to be decided, which is never saved. */

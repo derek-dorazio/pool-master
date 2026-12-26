@@ -319,7 +319,16 @@ export type ContestEntryStandingResult = SettledStandingFacts;
  * every other format), saved in their own row beside it. No standings read returns them: a read
  * that needs them is its own named call (#3964 slice 3).
  */
-export type ContestEntryStandingWrite = Omit<ContestEntryStandingResult, 'id'> & { survivor: SurvivorSettledSeason | null };
+export type ContestEntryStandingWrite = Omit<ContestEntryStandingResult, 'id'> & {
+  survivor: SurvivorSettledSeason | null;
+  /** A bracket entry's champion pick; null in every other format, and for an entry with no pick on the final. */
+  bracket: BracketSettledSeason | null;
+};
+
+/** A bracket entry's settled champion pick (#3969): which of its picks is on the bracket's final. */
+export interface BracketSettledSeason {
+  championPredictionId: string;
+}
 
 /** An entry that finished first in its contest, named as the contest's standings name it. */
 export interface ContestWinner {
@@ -343,7 +352,10 @@ export interface ContestEntryStandingRepository {
   /**
    * The contest's standings, one per entry, written all or none (#1172): an entry's standing is
    * created, or updated in place when it differs from the stored one, and an unchanged one is
-   * not written. Every write is of `contestId`.
+   * not written. Every write is of `contestId`. Survivor's season rows and a bracket's champion
+   * rows (#3969) are written in the same transaction and replaced whole with the standings they
+   * belong to. Settlement is the one writer.
+   * Don't use for: a live board's standings, which are worked out while the contest plays.
    */
   upsertMany(contestId: string, writes: readonly ContestEntryStandingWrite[]): Promise<void>;
 }
@@ -375,23 +387,29 @@ export interface ContestEntrySlotStandingRepository {
    * The contest's slot standings, one per entry and slot, written all or none (#1172), as
    * `ContestEntryStandingRepository.upsertMany` writes. Each slot written is replaced: a row of
    * an entry the write leaves out of it is removed. Settlement is their one writer, and `jobs`
-   * (#1973) are written in the same transaction, rows changed or not.
+   * (#1973) are written in the same transaction, rows changed or not. Survivor's week rows
+   * (#3969) are written in that transaction too, and replaced whole with their slot's standings.
+   * Don't use for: a live board's week standings, which are worked out while the slot plays.
    */
   upsertMany(contestId: string, writes: readonly ContestEntrySlotStandingWrite[], jobs: readonly BackgroundJobRequest[]): Promise<void>;
   /**
-   * The value each covered slot's tiebreaker guesses were ranked against by its settle (#3969),
-   * kept on the contest's slot (`ContestSeasonSlot.tiebreakerActual`); null clears it. Settlement
-   * is its one writer, and a Re-settle writes it again. One statement per distinct value.
+   * What each covered slot's settle saved on the contest's slot (#3969): the value its tiebreaker
+   * guesses were ranked against and the games it counted (`ContestSeasonSlot.tiebreakerActual`,
+   * `countedGameCount`); null clears either. Settlement is its one writer, and a Re-settle writes
+   * it again. One statement per distinct pair of values.
    * Don't use for: an entry's own guess (`ContestEntrySlot.tiebreakerValue`), or a live board's
-   * tiebreaker while the slot plays.
+   * tiebreaker or game count while the slot plays.
    */
-  saveTiebreakerActuals(contestId: string, actuals: readonly SlotTiebreakerActual[]): Promise<void>;
+  saveSettledSlots(contestId: string, slots: readonly SettledSlot[]): Promise<void>;
 }
 
-/** A covered slot's settled tiebreaker value (#3969): what its entries' guesses were ranked against. */
-export interface SlotTiebreakerActual {
+/** What a covered slot's settle saved for every entry alike (#3969). */
+export interface SettledSlot {
   contestSeasonSlotId: string;
+  /** What the entries' tiebreaker guesses were ranked against; null with no tiebreaker. */
   tiebreakerActual: number | null;
+  /** The games the slot's picks were scored against, cancelled ones out; null for a format that scores no games. */
+  countedGameCount: number | null;
 }
 
 /** A template edit (#2010): undefined leaves a field alone. */

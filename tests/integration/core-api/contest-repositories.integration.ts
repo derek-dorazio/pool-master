@@ -761,7 +761,7 @@ describe('ContestRepository', () => {
       contestEntryId: entry.id,
       position: 1,
       displayPosition: '1',
-      scoredPickCount: 1, correctPickCount: null, survivor: null,
+      scoredPickCount: 1, correctPickCount: null, survivor: null, bracket: null,
       asOf: null,
       settledAt: new Date(),
       totalScore: -3,
@@ -2109,6 +2109,7 @@ describe('ContestEntryStandingRepository', () => {
       settledAt,
       correctPickCount: null,
       survivor: null,
+      bracket: null,
     };
     return { contest, event, ranked, unranked, settledAt, base };
   }
@@ -2192,7 +2193,7 @@ describe('ContestEntryStandingRepository', () => {
         contestEntryId: entry.id,
         position: index + 1,
         displayPosition: String(index + 1),
-        scoredPickCount: 2, correctPickCount: null, survivor: null,
+        scoredPickCount: 2, correctPickCount: null, survivor: null, bracket: null,
         asOf: new Date('2026-06-07T21:00:00.000Z'),
         settledAt: new Date('2026-06-07T22:00:00.000Z'),
         totalScore: index,
@@ -2435,10 +2436,10 @@ describe('What settlement saves of a survivor contest and a slot\'s tiebreaker (
 
   it('[leaves-others] ContestEntryStandingRepository.upsertMany writes a survivor entry\'s weeks survived and week out with its contest standing, replaces them on a re-settle, and leaves another contest\'s alone', async () => {
     const { contest, alive, out, firstSlot, base } = await twoWeeks('Survivor season');
-    const standing = (contestEntryId: string, survivor: SurvivorSettledSeason) => ({ ...base, contestEntryId, correctPickCount: survivor.weeksSurvived, totalScore: survivor.weeksSurvived, survivor });
+    const standing = (contestEntryId: string, survivor: SurvivorSettledSeason) => ({ ...base, contestEntryId, correctPickCount: survivor.weeksSurvived, totalScore: survivor.weeksSurvived, survivor, bracket: null });
     const other = await twoWeeks('Other survivor season');
     const otherSeason = { weeksSurvived: 1, outContestSeasonSlotId: other.secondSlot };
-    await repos().standings.upsertMany(other.contest.id, [{ ...other.base, contestEntryId: other.alive.id, correctPickCount: 1, totalScore: 1, survivor: otherSeason }]);
+    await repos().standings.upsertMany(other.contest.id, [{ ...other.base, contestEntryId: other.alive.id, correctPickCount: 1, totalScore: 1, survivor: otherSeason, bracket: null }]);
     await repos().standings.upsertMany(contest.id, [standing(alive.id, { weeksSurvived: 2, outContestSeasonSlotId: null }), standing(out.id, { weeksSurvived: 1, outContestSeasonSlotId: null })]);
 
     await repos().standings.upsertMany(contest.id, [standing(alive.id, { weeksSurvived: 2, outContestSeasonSlotId: null }), standing(out.id, { weeksSurvived: 0, outContestSeasonSlotId: firstSlot })]);
@@ -2454,22 +2455,24 @@ describe('What settlement saves of a survivor contest and a slot\'s tiebreaker (
   it('writes no survivor row for a format with no outputs of its own', async () => {
     const { contest, alive, firstSlot, base } = await twoWeeks('Pick em weeks');
     await repos().slotStandings.upsertMany(contest.id, [{ ...base, contestEntryId: alive.id, contestSeasonSlotId: firstSlot, correctPickCount: 3, totalScore: 3, survivor: null }], []);
-    await repos().standings.upsertMany(contest.id, [{ ...base, contestEntryId: alive.id, correctPickCount: 3, totalScore: 3, survivor: null }]);
+    await repos().standings.upsertMany(contest.id, [{ ...base, contestEntryId: alive.id, correctPickCount: 3, totalScore: 3, survivor: null, bracket: null }]);
 
     expect((await savedSurvivorWeeks(contest.id)).map((row) => [row.correctPickCount, row.survivor])).toEqual([[3, null]]);
     expect((await savedSurvivorSeasons(contest.id)).map((row) => [row.correctPickCount, row.survivor])).toEqual([[3, null]]);
   });
 
-  it('[leaves-others] ContestEntrySlotStandingRepository.saveTiebreakerActuals (tiebreakerActualUpdate) saves each covered slot\'s tiebreaker value, null clearing one, and leaves another contest\'s slots alone', async () => {
+  it('[leaves-others] ContestEntrySlotStandingRepository.saveSettledSlots (settledSlotsUpdate) saves each covered slot\'s tiebreaker value and counted games, null clearing either, and leaves another contest\'s slots alone', async () => {
     const { contest, firstSlot, secondSlot } = await twoWeeks('Tiebreakers');
     const { contest: other, firstSlot: otherSlot, secondSlot: otherSecondSlot } = await twoWeeks('Other tiebreakers');
-    await repos().slotStandings.saveTiebreakerActuals(other.id, [{ contestSeasonSlotId: otherSlot, tiebreakerActual: 51 }]);
-    await repos().slotStandings.saveTiebreakerActuals(contest.id, [{ contestSeasonSlotId: firstSlot, tiebreakerActual: 41 }, { contestSeasonSlotId: secondSlot, tiebreakerActual: 41 }]);
+    await repos().slotStandings.saveSettledSlots(other.id, [{ contestSeasonSlotId: otherSlot, tiebreakerActual: 51, countedGameCount: 16 }]);
+    await repos().slotStandings.saveSettledSlots(contest.id, [{ contestSeasonSlotId: firstSlot, tiebreakerActual: 41, countedGameCount: 14 }, { contestSeasonSlotId: secondSlot, tiebreakerActual: 41, countedGameCount: 14 }]);
 
-    await repos().slotStandings.saveTiebreakerActuals(contest.id, [{ contestSeasonSlotId: secondSlot, tiebreakerActual: null }, { contestSeasonSlotId: otherSlot, tiebreakerActual: 7 }]);
+    await repos().slotStandings.saveSettledSlots(contest.id, [{ contestSeasonSlotId: secondSlot, tiebreakerActual: null, countedGameCount: 13 }, { contestSeasonSlotId: otherSlot, tiebreakerActual: 7, countedGameCount: 1 }]);
 
-    const saved = await getPrisma().contestSeasonSlot.findMany({ where: { contestId: { in: [contest.id, other.id] } }, select: { id: true, tiebreakerActual: true } });
-    expect(Object.fromEntries(saved.map((slot) => [slot.id, slot.tiebreakerActual]))).toEqual({ [firstSlot]: 41, [secondSlot]: null, [otherSlot]: 51, [otherSecondSlot]: null });
+    const saved = await getPrisma().contestSeasonSlot.findMany({ where: { contestId: { in: [contest.id, other.id] } }, select: { id: true, tiebreakerActual: true, countedGameCount: true } });
+    expect(Object.fromEntries(saved.map((slot) => [slot.id, [slot.tiebreakerActual, slot.countedGameCount]]))).toEqual({
+      [firstSlot]: [41, 14], [secondSlot]: [null, 13], [otherSlot]: [51, 16], [otherSecondSlot]: [null, null],
+    });
   });
 });
 

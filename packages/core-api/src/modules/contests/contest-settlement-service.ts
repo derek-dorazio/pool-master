@@ -11,7 +11,7 @@ import type {
   SportEventRoundMatchRepository,
   PollRankReader,
   SettledPicksWrite,
-  SlotTiebreakerActual,
+  SettledSlot,
   ContestEntryStandingWrite,
 } from '@poolmaster/shared/db';
 import {
@@ -344,9 +344,12 @@ export class ContestSettlementService {
     const events = await this.deps.sportEvents.findByIds(eventIds);
     const reads = this.sharedReads(events);
     // Every standings write carries what its event's frozen standings set off (#1973). Its dedupe
-    // key keeps one waiting per event. A Re-settle may freeze later weeks again too (survivor), so
-    // it covers any counted slot.
-    const frozenSlots = input.resettleSeasonSlotId === null ? toSettle : counted.filter(isPlayedSlot);
+    // key keeps one waiting per event. A settle may freeze each later frozen week again too
+    // (survivor, whose weeks depend on the weeks before), so it covers every counted slot from the
+    // earliest one it settles; a Re-settle, every counted slot.
+    const played = counted.filter(isPlayedSlot);
+    const earliestSettled = played.findIndex((slot) => toSettle.includes(slot));
+    const frozenSlots = input.resettleSeasonSlotId === null ? (earliestSettled < 0 ? [] : played.slice(earliestSettled)) : played;
     const settledEventIds = [...new Set(frozenSlots.map((slot) => slot.sportEventId))];
     // The contest's own fact, not the event's results (#3113): no results version moves and no event lock is taken.
     const frozenFollowUps = await this.deps.domainEvents.collectEach(
@@ -509,7 +512,7 @@ export class ContestSettlementService {
       // No follow-up job rides this write (#1973): a squares contest's grid is its board, and
       // boards are computed on read (#3089).
       await this.deps.slotStandings.upsertMany(contest.id, frozen.map((standing) => ({ ...standing, contestSeasonSlotId: onlyEntrySlotOf(contest) })), []);
-      await this.deps.standings.upsertMany(contest.id, frozen);
+      await this.deps.standings.upsertMany(contest.id, frozen.map((standing) => ({ ...standing, bracket: null })));
       standingsUpserted = holders.length;
     }
     const completed = await this.complete(contest, completedAt);
@@ -560,10 +563,15 @@ export class ContestSettlementService {
     await this.deps.predictions.saveSettled({
       contestId: contest.id,
       sportEventRoundMatchIds: standings.eventMatchIds,
-      picks: settledPicksOf(standings.picks, standings.entries),
+      picks: settledPicksOf(standings.picks, standings.entries, (pick) => standings.pickTeams.get(pick.id) ?? null),
     });
-    await this.deps.slotStandings.saveTiebreakerActuals(contest.id, [{ contestSeasonSlotId: onlyEntrySlotOf(contest), tiebreakerActual: standings.tiebreakerActual }]);
-    await this.deps.standings.upsertMany(contest.id, frozen);
+    await this.deps.slotStandings.saveSettledSlots(contest.id, [{ contestSeasonSlotId: onlyEntrySlotOf(contest), tiebreakerActual: standings.tiebreakerActual, countedGameCount: standings.gameCount }]);
+    // The champion pick is saved from the bracket's links once, beside the entry's standing.
+    const championOf = new Map(standings.entries.map((standing) => [standing.entry.id, standing.championPredictionId]));
+    await this.deps.standings.upsertMany(contest.id, frozen.map((standing) => {
+      const championPredictionId = championOf.get(standing.contestEntryId) ?? null;
+      return { ...standing, bracket: championPredictionId === null ? null : { championPredictionId } };
+    }));
     const completed = await this.complete(contest, settleAt);
     this.logger.info({ contestId: contest.id, sportEventId: sportEvent.id, entryCount: standings.entries.length, completed }, 'Settled a bracket contest');
     return { slotsSettled, standingsUpserted: standings.entries.length, completed };
@@ -628,7 +636,7 @@ export class ContestSettlementService {
       const entries = await this.deps.entries.findByContestWithSquad(contest.id, { submittedFor: entrySlotId });
       const picks = await loadEventPicks(this.deps, entries.map((entry) => entry.id), finishedEventIds);
       const frozen: Parameters<ContestEntrySlotStandingRepository['upsertMany']>[1][number][] = [];
-      const tiebreakers: SlotTiebreakerActual[] = [];
+      const settledSlots: SettledSlot[] = [];
       for (const sportEventId of finishedEventIds) {
         const sportEvent = eventOf(run, { sportEventId });
         const contestSeasonSlotId = firstCoveredSlotOfEvent(contest, sportEventId) ?? entrySlotId;
@@ -654,11 +662,12 @@ export class ContestSettlementService {
           totalScore: entry.score,
           survivor: null,
         })));
-        tiebreakers.push({ contestSeasonSlotId, tiebreakerActual });
+        // A field contest scores no games, so it counts none.
+        settledSlots.push({ contestSeasonSlotId, tiebreakerActual, countedGameCount: null });
       }
       // One all-or-none write for the events frozen in this run, with what each sets off (#1973).
       await this.deps.slotStandings.upsertMany(contest.id, frozen, finishedEventIds.flatMap((sportEventId) => run.frozenFollowUpsOf(sportEventId)));
-      await this.deps.slotStandings.saveTiebreakerActuals(contest.id, tiebreakers);
+      await this.deps.slotStandings.saveSettledSlots(contest.id, settledSlots);
     }
     const slotsSettled = finishedEventIds.length;
     if (!run.allFinished) return { ...NOTHING_SETTLED, slotsSettled };
@@ -703,7 +712,7 @@ export class ContestSettlementService {
     }
     const weekMatchIds: string[] = [];
     const picks: SettledPicksWrite['picks'][number][] = [];
-    const tiebreakers: SlotTiebreakerActual[] = [];
+    const settledSlots: SettledSlot[] = [];
     for (const slot of run.toSettle) {
       const week = await loadPickEmWeekStandings(reads, contest, slot, eventOf(run, slot), scoring);
       // poolmaster-allow-query-in-loop: each finished week's standings are their own all-or-none write
@@ -722,13 +731,14 @@ export class ContestSettlementService {
         survivor: null,
       })), run.frozenFollowUpsOf(slot.sportEventId));
       weekMatchIds.push(...week.weekMatchIds);
-      picks.push(...settledPicksOf(week.picks, week.entries));
-      tiebreakers.push({ contestSeasonSlotId: slot.contestSeasonSlotId, tiebreakerActual: week.tiebreakerActual });
+      // A pick'em pick names its team.
+      picks.push(...settledPicksOf(week.picks, week.entries, (pick) => pick.sportEventParticipantId));
+      settledSlots.push({ contestSeasonSlotId: slot.contestSeasonSlotId, tiebreakerActual: week.tiebreakerActual, countedGameCount: week.gameCount });
       this.logger.info({ contestId: contest.id, contestSeasonSlotId: slot.contestSeasonSlotId, entryCount: week.entries.length }, 'Settled one week of a pick\'em contest');
     }
-    // The weeks' picks and tiebreaker values, saved once for every week this run settled (#3969).
+    // The weeks' picks and slot values, saved once for every week this run settled (#3969).
     await this.deps.predictions.saveSettled({ contestId: contest.id, sportEventRoundMatchIds: weekMatchIds, picks });
-    await this.deps.slotStandings.saveTiebreakerActuals(contest.id, tiebreakers);
+    await this.deps.slotStandings.saveSettledSlots(contest.id, settledSlots);
     const slotsSettled = run.toSettle.length;
     if (!run.allFinished) return { ...NOTHING_SETTLED, slotsSettled };
     const standingsUpserted = await this.settleContestTotals(contest, 'HIGHER_IS_BETTER', { settleAt, settledAt });
@@ -753,17 +763,19 @@ export class ContestSettlementService {
     const toSettle = new Set(run.toSettle.map((slot) => slot.contestSeasonSlotId));
     if (toSettle.size === 0 && !run.allFinished) return NOTHING_SETTLED;
     const season = await loadSurvivorSeason(reads, contest, settleAt, lives);
-    // A week's outcome depends on the weeks before it: a corrected week can put an entry out (or
-    // back in) for every later week, so a Re-settle freezes each later frozen week again too.
-    const corrected = run.resettled === null ? -1 : season.weeks.findIndex((week) => week.contestSeasonSlotId === run.resettled?.contestSeasonSlotId);
-    if (corrected >= 0) {
-      for (const week of season.weeks.slice(corrected + 1)) {
+    // A week's outcome depends on the weeks before it: a corrected week, or a week settled after a
+    // later one (a postponed game played late), can put an entry out (or back in) for every later
+    // week, so each later frozen week is frozen again too, and its saved rows follow the run.
+    const earliest = season.weeks.findIndex((week) => toSettle.has(week.contestSeasonSlotId));
+    if (earliest >= 0) {
+      for (const week of season.weeks.slice(earliest + 1)) {
         if (run.frozen.has(week.contestSeasonSlotId)) toSettle.add(week.contestSeasonSlotId);
       }
     }
     let slotsSettled = 0;
     const weekMatchIds: string[] = [];
     const picks: SettledPicksWrite['picks'][number][] = [];
+    const settledSlots: SettledSlot[] = [];
     for (const [index, week] of season.weeks.entries()) {
       if (!toSettle.has(week.contestSeasonSlotId)) continue;
       const decided = season.entries.flatMap(({ entry, run: entryRun, picks: entryPicks }) => {
@@ -797,13 +809,16 @@ export class ContestSettlementService {
       })), run.frozenFollowUpsOf(week.event.id));
       weekMatchIds.push(...week.games.map((game) => game.id));
       // Survivor gives a pick no points: its result alone is saved.
-      picks.push(...decided.flatMap(({ pick, pickResult }) => (pick === null || pickResult === null ? [] : [{ predictionId: pick.id, settled: { result: pickResult, points: null } }])));
+      picks.push(...decided.flatMap(({ pick, pickResult }) => (pick === null || pickResult === null ? [] : [{ predictionId: pick.id, settled: { result: pickResult, points: null, sportEventParticipantId: pick.sportEventParticipantId } }])));
+      // Survivor has no tiebreaker; its week counted the games a pick could be made on.
+      settledSlots.push({ contestSeasonSlotId: week.contestSeasonSlotId, tiebreakerActual: null, countedGameCount: week.games.filter((game) => game.status !== MatchStatus.CANCELLED).length });
       slotsSettled += 1;
       const survivorCount = decided.filter(({ survived }) => survived === 1).length;
       this.logger.info({ contestId: contest.id, contestSeasonSlotId: week.contestSeasonSlotId, entryCount: decided.length, survivorCount }, 'Settled one week of a survivor contest');
     }
-    // The settled weeks' picks, saved once for every week this run settled (#3969).
+    // The settled weeks' picks and slot values, saved once for every week this run settled (#3969).
     await this.deps.predictions.saveSettled({ contestId: contest.id, sportEventRoundMatchIds: weekMatchIds, picks });
+    await this.deps.slotStandings.saveSettledSlots(contest.id, settledSlots);
     if (!run.allFinished) return { ...NOTHING_SETTLED, slotsSettled };
     // Ranked from the season's run, as the live board is, not from the weekly snapshots: a week
     // settled before an earlier week's result was in froze an entry the run later puts out.
@@ -815,6 +830,7 @@ export class ContestSettlementService {
       scoredPickCount: entryRun.weeks.filter(({ outcome }) => isDecidedSurvivorWeek(outcome)).length,
       correctPickCount: entryRun.weeks.filter(({ outcome, pickResult }) => isDecidedSurvivorWeek(outcome) && pickResult === PickOutcome.CORRECT).length,
       survivor: { weeksSurvived: entryRun.weeksSurvived, outContestSeasonSlotId: entryRun.eliminatedInSlotId },
+      bracket: null,
     })), settleAt, settledAt);
     const completed = await this.complete(contest, settleAt);
     this.logger.info({ contestId: contest.id, standingsUpserted, completed }, 'Settled a survivor contest\'s season after its last week');
@@ -901,7 +917,7 @@ export class ContestSettlementService {
       .at(0) ?? settleAt;
     return this.writeContestTotals(
       contest,
-      totals.map((total) => ({ ...total, correctPickCount: correctPickCounts.get(total.entryId) ?? null, survivor: null })),
+      totals.map((total) => ({ ...total, correctPickCount: correctPickCounts.get(total.entryId) ?? null, survivor: null, bracket: null })),
       asOf,
       settledAt,
     );
@@ -910,7 +926,7 @@ export class ContestSettlementService {
   /** Writes the contest's ranked totals: the one writer of ContestEntryStanding. Answers how many it wrote. */
   private async writeContestTotals(
     contest: Contest,
-    totals: readonly (Pick<ContestEntryTotal, 'entryId' | 'position' | 'displayPosition' | 'score' | 'scoredPickCount'> & Pick<ContestEntryStandingWrite, 'correctPickCount' | 'survivor'>)[],
+    totals: readonly (Pick<ContestEntryTotal, 'entryId' | 'position' | 'displayPosition' | 'score' | 'scoredPickCount'> & Pick<ContestEntryStandingWrite, 'correctPickCount' | 'survivor' | 'bracket'>)[],
     asOf: Date,
     settledAt: Date,
   ): Promise<number> {
@@ -925,6 +941,7 @@ export class ContestSettlementService {
       settledAt,
       totalScore: total.score,
       survivor: total.survivor,
+      bracket: total.bracket,
     })));
     return totals.length;
   }
@@ -960,19 +977,22 @@ function onlyEntrySlotOf(contest: Contest): string {
 }
 
 /**
- * The settled result and points of each of the entries' picks their scores decided (#3969): a
- * pick still pending, or one the score left out (voided, or on a game the contest does not count),
- * gets none, and its saved result is cleared.
+ * The settled result, points and team of each of the entries' picks their scores decided (#3969):
+ * a pick still pending, or one the score left out (voided, or on a game the contest does not
+ * count), gets none, and its saved result is cleared. `teamOf` is the team the pick stands for
+ * now; a pick standing for no team (a seat never filled) decides nothing.
  */
-function settledPicksOf(
-  predictions: readonly Pick<ContestEntryRoundMatchPrediction, 'id' | 'contestEntryId' | 'sportEventRoundMatchId'>[],
+function settledPicksOf<P extends Pick<ContestEntryRoundMatchPrediction, 'id' | 'contestEntryId' | 'sportEventRoundMatchId'>>(
+  predictions: readonly P[],
   standings: readonly { entry: { id: string }; score: Pick<BracketScore, 'picks'> }[],
+  teamOf: (prediction: P) => string | null,
 ): SettledPicksWrite['picks'][number][] {
   const scoreOf = new Map(standings.map((standing) => [standing.entry.id, standing.score]));
   return predictions.flatMap((prediction) => {
     const scored = scoreOf.get(prediction.contestEntryId)?.picks.get(prediction.sportEventRoundMatchId);
     const result = scored === undefined ? null : settledPickResultOf(scored.outcome);
-    return scored === undefined || result === null ? [] : [{ predictionId: prediction.id, settled: { result, points: scored.points } }];
+    const team = teamOf(prediction);
+    return scored === undefined || result === null || team === null ? [] : [{ predictionId: prediction.id, settled: { result, points: scored.points, sportEventParticipantId: team } }];
   });
 }
 
