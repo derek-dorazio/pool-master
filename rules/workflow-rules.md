@@ -776,15 +776,27 @@ When a slice surfaces friction, avoidable rework, or a defect class:
 - **If the same pattern keeps appearing across slices**, track the cleanup as an epic so it
   is remediated in a batch rather than as isolated one-off defects.
 
-**A rule that review holds lands with a count of what already breaks it.** A check starts at
-zero because it fails on the first run. A rule only a reviewer holds fails nothing, so the code
-that already breaks it stays unseen: *One function per question* landed on 2026-12-08 over 63
-callers of one whole-game read, nobody counted them, and 18 more were added before it was found.
-So the PR that adds or tightens a rule with no check searches `main` once for what breaks it and
-writes the count and the search in the PR body. Each hit is fixed in that PR or has a ticket
-linked from it. The count is a search done once: no file keeps it, and it is no baseline or
-allow list (`architecture-principles.md` §3 *How a rule is enforced*). A rule whose breaks
-cannot be searched for says so, and names the wide scan that will read for them.
+**A new rule lands with every break of it listed and ticketed.** Code that breaks a rule gives
+the next session permission to do the same: it reads the code beside it, sees the pattern in
+use, and copies it. A rule with breaks left standing is a rule nobody holds. A check starts at
+zero because it fails on its first run, but a rule only a reviewer holds fails nothing, so its
+breaks stay unseen: *One function per question* landed on 2026-12-08 over 63 callers of one
+whole-game read, nobody listed them, and 18 more were added before it was found. So the task
+that adds or tightens a rule, with a check or without one, also does this, before it is done:
+
+- **Inventory.** Search `main` for everything that breaks the rule and list every place, by
+  file and function, with the search that found them, on the rule's issue. A count alone is
+  not an inventory.
+- **Fix or ticket each one.** Each place is fixed in the rule's PR, or is in a ticket filed as
+  part of the same task and linked from the rule's PR and issue. The tickets refactor the code
+  to conform; none records a break as accepted, and the rule's task is not done while a listed
+  place has neither a fix nor a ticket.
+- **Nothing is kept as allowed.** The inventory is working state on the issue. No file holds it,
+  and it is no baseline or allow list (`architecture-principles.md` §3 *How a rule is
+  enforced*).
+
+A rule whose breaks cannot be searched for says so, and names the wide scan that will read for
+them.
 
 Per-slice validation catches what a slice broke. This catches what the slices are
 collectively drifting toward, and it is worth a deliberate look after a large refactor, a
