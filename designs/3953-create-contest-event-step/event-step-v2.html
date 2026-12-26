@@ -1,0 +1,60 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Create contest: event step v2 (mock)</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f3ef;color:#111b33;font-size:14px}
+.top{background:#0d1a36;border-bottom:3px solid #f2b705;color:#fff;padding:18px 24px;font-weight:800;font-style:italic;letter-spacing:.5px}
+.wrap{max-width:1040px;margin:0 auto;padding:20px 16px 40px}h1{font-size:28px;margin:10px 0 18px;font-weight:800}
+.panel{background:#fff;border:1px solid #dcd9d0;border-radius:8px;padding:20px}
+.step{display:flex;align-items:center;gap:10px;font-weight:800;font-style:italic;letter-spacing:.5px;margin:0 0 14px}
+.num{background:#f2b705;border-radius:50%;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-style:normal}
+.cols{display:flex;gap:20px;align-items:flex-start}
+.side{width:210px;flex:none;border:1px solid #dcd9d0;border-radius:8px;padding:8px}
+.side div{padding:6px 10px;border-radius:5px}.side .sp{font-weight:700}.side .lg{padding-left:20px}
+.side .on{background:#e9e8e3;border-left:3px solid #3d5fb0;font-weight:600}
+.main{flex:1;min-width:0}
+.phone{display:none}
+.chips{display:flex;gap:8px;overflow:hidden;margin-bottom:12px}.chip{padding:6px 13px;border-radius:16px;border:1px solid #cfccc2;background:#fff;white-space:nowrap}.chip.on{background:#3d5fb0;color:#fff;border-color:#3d5fb0;font-weight:600}
+.tabs{display:flex;gap:18px;border-bottom:1px solid #dcd9d0;margin-bottom:14px;overflow:hidden;white-space:nowrap}.tab{padding:8px 0;color:#555}.tab.on{color:#111b33;font-weight:600;border-bottom:2px solid #111b33}
+.sec{font-size:12px;font-weight:700;letter-spacing:.8px;color:#555;margin:14px 0 8px;text-transform:uppercase}.sec:first-child{margin-top:0}
+.card{border:1px solid #dcd9d0;border-radius:8px;padding:10px 14px;display:flex;align-items:center;gap:12px;margin-bottom:8px;background:#fff}
+.card.on{border-color:#f2b705;background:#fffaf0}.card.soon{background:#f7f6f2;color:#666}
+.radio{width:14px;height:14px;border-radius:50%;border:2px solid #bbb;flex:none}.on .radio{border-color:#f2b705;background:radial-gradient(#f2b705 45%,#fff 50%)}.soon .radio{visibility:hidden}
+.t{font-weight:600;font-size:15px}.m{color:#555;font-size:12.5px;margin-top:2px}.grow{flex:1;min-width:0}
+.icons{display:flex;gap:6px;flex:none}.ic{width:30px;height:30px;border-radius:7px;background:#eef0f4;display:flex;align-items:center;justify-content:center;color:#111b33}.soon .ic{opacity:.55}
+.ic svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+hr{border:0;border-top:1px solid #dcd9d0;margin:20px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.note{background:#eef2fb;border:1px dashed #3d5fb0;border-radius:6px;padding:8px 12px;color:#27407f;font-size:12.5px;margin:10px 0}
+.hide{display:none}
+@media(max-width:600px){.side{display:none}.phone{display:block}.grid{grid-template-columns:1fr}}
+</style></head><body>
+<svg style="display:none"><symbol id="pick" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/></symbol>
+<symbol id="surv" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6l8-3 8 3z"/><path d="M9 12l2 2 4-4"/></symbol>
+<symbol id="brk" viewBox="0 0 24 24"><rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3M12 12V8"/></symbol></svg>
+<div class="top">PRIMETIME COMMISSIONER</div>
+<div class="wrap"><h1>Create contest</h1><div class="panel">
+<div class="step"><span class="num">1</span>EVENT</div>
+<div class="phone"><div class="chips"><span class="chip">Football</span><span class="chip">Basketball</span><span class="chip on">Soccer</span><span class="chip">Golf</span><span class="chip">Hockey</span></div>
+<div class="tabs"><span class="tab on">Premier League</span><span class="tab">MLS</span><span class="tab">FIFA World Cup</span><span class="tab">Champions League</span></div></div>
+<div class="cols">
+<div class="side"><div class="sp">Football</div><div class="sp">Basketball</div><div class="sp">Baseball</div><div class="sp">Hockey</div><div class="sp">Soccer</div><div class="lg on">Premier League</div><div class="lg">MLS</div><div class="lg">FIFA World Cup</div><div class="lg">Champions League</div><div class="lg">NWSL</div><div class="sp">Golf</div><div class="sp">Auto racing</div><div class="sp">Tennis</div><div class="sp">Horse racing</div></div>
+<div class="main">
+<div class="sec">Ready for contests</div>
+<div class="card" id="c1"><span class="radio"></span><div class="grow"><div class="t">Premier League Week 20</div><div class="m">Starts Sat, Jan 2 · in 7 days</div></div><div class="icons"><span class="ic" title="Pick’em"><svg><use href="#pick"/></svg></span><span class="ic" title="Survivor"><svg><use href="#surv"/></svg></span></div></div>
+<div class="sec">Coming soon</div>
+<div class="card soon"><span class="radio"></span><div class="grow"><div class="t">Premier League Week 21</div><div class="m">Starts Sat, Jan 9 · in 14 days</div></div><div class="icons"><span class="ic"><svg><use href="#pick"/></svg></span><span class="ic"><svg><use href="#surv"/></svg></span></div></div>
+<div class="card soon"><span class="radio"></span><div class="grow"><div class="t">Premier League Week 22</div><div class="m">Starts Sat, Jan 16 · in 21 days</div></div><div class="icons"><span class="ic"><svg><use href="#pick"/></svg></span><span class="ic"><svg><use href="#surv"/></svg></span></div></div>
+<div class="card soon"><span class="radio"></span><div class="grow"><div class="t">Premier League Week 23</div><div class="m">Starts Sat, Jan 23 · in 28 days</div></div><div class="icons"><span class="ic"><svg><use href="#pick"/></svg></span><span class="ic"><svg><use href="#surv"/></svg></span></div></div>
+</div></div>
+<div id="detail" class="hide">
+<hr><div class="step"><span class="num">2</span>FORMAT</div>
+<div class="grid"><div class="card on"><span class="radio"></span><div class="grow"><div class="t">Pick’em</div><div class="m">Pick the winner of every game, week by week, straight up or ranked by confidence.</div></div></div>
+<div class="card"><span class="radio"></span><div class="grow"><div class="t">Survivor</div><div class="m">Pick one team to win each week, never the same team twice.</div></div></div></div>
+<div class="m" style="margin:12px 0 6px">Covers</div>
+<div class="grid"><div class="card on"><span class="radio"></span><div class="grow"><div class="t">Week 20</div><div class="m">1/2/2027 to 1/4/2027</div><div class="m">Arsenal, Aston Villa, Bournemouth, Brentford, Brighton, Chelsea, Crystal Palace, Everton, Fulham, Liverpool …</div></div></div>
+<div class="card"><span class="radio"></span><div class="grow"><div class="t">Weeks 20–38</div><div class="m">1/2/2027 to 5/23/2027</div></div></div></div>
+<div class="note">Loaded for this one event when it is chosen.</div>
+</div>
+</div></div>
+<script>const s=new URLSearchParams(location.search).get('state');if(s==='chosen'){document.getElementById('detail').classList.remove('hide');document.getElementById('c1').classList.add('on')}</script>
+</body></html>
