@@ -36,6 +36,8 @@ const DISPOSITION_TONES = {
   // A field row withdrawn is a write; a provider row nothing of ours holds is worth a look (#3283).
   WITHDRAWN: 'warning',
   NOT_MATCHED: 'warning',
+  // A row of a championship year that is over: left as it stands (#4017).
+  YEAR_CLOSED: 'neutral',
 } as const satisfies Record<WriteDisposition, StatusBadgeProps['tone']>;
 
 /** One row a sync wrote (or left alone), with the JSON behind it. */
