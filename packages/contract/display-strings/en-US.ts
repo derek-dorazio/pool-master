@@ -345,6 +345,7 @@ export const enUS = {
       HELD: 'Held by an override',
       ENTRY_REPLACED: 'Replaced an entry',
       ENTRY_AGREED: 'Agreed with an entry',
+      YEAR_CLOSED: 'Not written, year closed',
     },
     SyncWriteSubject: {
       SportEvent: 'Event',
@@ -424,6 +425,7 @@ export const enUS = {
       MATCH_SIDES_NOT_SET: 'Its teams are not both known yet',
       MATCH_RESULT_INVALID: 'Its scores cannot be saved for the match',
       WEEK_POLL_WAITING: 'A week\'s poll waits on this team being mapped',
+      CHAMPIONSHIP_YEAR_CLOSED: 'Its championship year is over, so the stored results stand',
     },
     ProviderSyncFindingStatus: {
       OPEN: 'Open',
@@ -1322,6 +1324,7 @@ export const enUS = {
     },
     ChampionshipYearStatus: {
       OPEN: 'In progress',
+      CLOSING: 'Closing',
       SETTLED: 'Final',
     },
     CupCoverage: {
@@ -1481,7 +1484,6 @@ export const enUS = {
     ADMIN_OVERRIDE_ROW_CHANGED: 'Something on this row changed since you opened it. Reload to see where it stands.',
     ADMIN_OVERRIDE_ROW_NOT_FOUND: 'Nothing on that row can be changed now.',
     ADMIN_OVERRIDE_SAME_AS_FEED: 'The game already has that value.',
-    ADMIN_OVERRIDE_YEAR_CLOSED: 'Every contest this result settled is in a championship year its league has closed, so the value can no longer be changed.',
     AUTH_ACCESS_TOKEN_INVALID: 'Your session has expired. Sign in again.',
     AUTH_CSRF_INVALID: 'Your session could not be checked. Reload the page and try again.',
     AUTH_SESSION_REQUIRED: 'Sign in to continue.',
@@ -1506,7 +1508,7 @@ export const enUS = {
     BRACKET_SEED_GROUP_UNKNOWN: 'That region or conference is not one of this competition\'s.',
     BUSY_TRY_AGAIN: 'We\'re busy saving something else here. Try again in a moment.',
     CHAMPIONSHIP_PROFILE_NOT_FOUND: 'That choice of which contests count is not one we offer.',
-    CHAMPIONSHIP_YEAR_CLOSED: 'That championship year is over: its contests\' results stand and cannot be re-settled.',
+    CHAMPIONSHIP_YEAR_CLOSED: 'That championship year is over: its events and results can no longer be changed.',
     CLIENT_LOG_BATCH_TOO_LARGE: 'Too many log entries were sent at once.',
     CLIENT_LOG_RATE_LIMITED: 'Too many log entries. Wait a minute and try again.',
     CONTEST_ALREADY_RUNNING: 'This league already runs this contest on these games. To run another, set it up in a second league.',

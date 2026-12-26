@@ -582,7 +582,15 @@
     "SportLeagueSeasonParticipantTeam": "epic #3475: #3476: renamed to SportLeagueSeasonTeamRosterPlayer",
     "sportLeagueSeasonParticipantTeam": "epic #3475: #3476: renamed to sportLeagueSeasonTeamRosterPlayer",
     "sport_league_season_participant_teams": "epic #3475: #3476: renamed to sport_league_season_team_roster_players",
-    "SPORT_LEAGUE_SEASON_PARTICIPANT_TEAM": "epic #3475: #3476: renamed to SyncWriteSubject.SPORT_LEAGUE_SEASON_TEAM_ROSTER_PLAYER"
+    "SPORT_LEAGUE_SEASON_PARTICIPANT_TEAM": "epic #3475: #3476: renamed to SyncWriteSubject.SPORT_LEAGUE_SEASON_TEAM_ROSTER_PLAYER",
+    "ADMIN_OVERRIDE_YEAR_CLOSED": "epic #3971: #4017: CHAMPIONSHIP_YEAR_CLOSED, the one refusal of a closed year",
+    "yearClosedSlotsOf": "epic #3971: #4017: ChampionshipYearRepository.findFrozenPlaces",
+    "refusalOfCounts": "epic #3971: #4017: the slot's refusal reads isFrozen, never counts of contests",
+    "standsYearClosed": "epic #3971: #4017: a frozen year is refused whole, so no Re-settle leaves some contests standing",
+    "countCandidatesOfSlots": "epic #3971: #4017: countCandidates of one slot; the year is read by findFrozenPlaces",
+    "SlotCandidateCounts": "epic #3971: #4017: countCandidates of one slot",
+    "SlotCandidatesAsked": "epic #3971: #4017: countCandidates of one slot",
+    "findOpenYears": "epic #3971: #4017: ChampionshipYearRepository.findUnsettledYears"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1165,5 +1173,13 @@
   "SportLeagueSeasonParticipantTeam": 0,
   "sportLeagueSeasonParticipantTeam": 0,
   "sport_league_season_participant_teams": 0,
-  "SPORT_LEAGUE_SEASON_PARTICIPANT_TEAM": 0
+  "SPORT_LEAGUE_SEASON_PARTICIPANT_TEAM": 0,
+  "ADMIN_OVERRIDE_YEAR_CLOSED": 0,
+  "yearClosedSlotsOf": 0,
+  "refusalOfCounts": 0,
+  "standsYearClosed": 0,
+  "countCandidatesOfSlots": 0,
+  "SlotCandidateCounts": 0,
+  "SlotCandidatesAsked": 0,
+  "findOpenYears": 0
 }

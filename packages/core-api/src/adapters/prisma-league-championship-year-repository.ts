@@ -258,4 +258,13 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
       return 'closed';
     });
   }
+
+  async countSavedHistoryOfSquad(squadId: string): Promise<number> {
+    const [standings, finishes, cupStandings] = await Promise.all([
+      this.prisma.leagueChampionshipYearStanding.count({ where: { squadId } }),
+      this.prisma.leagueChampionshipYearContestFinish.count({ where: { squadId } }),
+      this.prisma.cupStanding.count({ where: { squadId } }),
+    ]);
+    return standings + finishes + cupStandings;
+  }
 }

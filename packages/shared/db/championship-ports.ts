@@ -186,6 +186,15 @@ export interface LeagueChampionshipYearRepository {
    * save slipped between the scoring and the write), so the next check closes it on the new ones.
    */
   close(key: LeagueChampionshipYearKey, closedAt: Date, record: LeagueChampionshipYearRecord, jobs: readonly BackgroundJobRequest[]): Promise<LeagueChampionshipYearCloseResult>;
+  /**
+   * How many saved history rows name the squad (#4017): its standings in closed championship years,
+   * its finishes in their contests (entered and not placed included), and its standings in crowned
+   * cups. A squad with any is kept, so the delete of an inactive squad
+   * (`SquadService.deleteInactiveSquad`) asks it before deleting anything; three counts.
+   * Don't use for: places in contests of an open year
+   * (`ContestEntryStandingRepository.countFinishedPlacesOfSquad`), or a squad's history page.
+   */
+  countSavedHistoryOfSquad(squadId: string): Promise<number>;
 }
 
 /** `LeagueChampionshipYearRepository.close`'s answer. */
@@ -311,17 +320,57 @@ export interface ChampionshipYearUnfinishedContest {
   sportLeagueId: string;
 }
 
-/** One global championship year (#2666) as its row stands: OPEN, or SETTLED with when. */
+/** One global championship year (#2666) as its row stands: OPEN, CLOSING, or SETTLED with when. */
 export interface ChampionshipYearRow {
   year: number;
   status: ChampionshipYearStatus;
   settledAt: Date | null;
 }
 
-/** The global championship years (#2666): what the hourly year check reads and settles. */
+/**
+ * What belongs to one championship year (#4017), named by its own id: a Season by its column, a
+ * Season slot and an event by their Season.
+ */
+export type ChampionshipYearPlace = { sportLeagueSeasonId: string } | { seasonSlotId: string } | { sportEventId: string };
+
+/** Events, Season slots and Seasons, by id, whose championship years are asked about together. */
+export interface ChampionshipYearPlaces {
+  sportEventIds: readonly string[];
+  seasonSlotIds: readonly string[];
+  sportLeagueSeasonIds: readonly string[];
+}
+
+/** Those of the places asked about whose championship year takes no change any more, by id. */
+export interface FrozenChampionshipYearPlaces {
+  sportEventIds: ReadonlySet<string>;
+  seasonSlotIds: ReadonlySet<string>;
+  sportLeagueSeasonIds: ReadonlySet<string>;
+}
+
+/** The global championship years (#2666): what the hourly year check reads and moves, and whether a year still takes changes. */
 export interface ChampionshipYearRepository {
-  /** The OPEN years, oldest first. */
-  findOpenYears(): Promise<number[]>;
+  /**
+   * Whether the championship year of a Season, a Season slot or an event takes no change any more
+   * (`isChampionshipYearFrozen`, #4017): asked before each write to one of them, in the unit of work
+   * that would write, by a root admin's write (`requireYearOpen`), a feed's write step and a
+   * Re-settle. False for a place that does not exist: its own write answers that it is gone.
+   * Don't use for: a list of rows (`findFrozenPlaces`), or whether one league has closed its year
+   * (`LeagueChampionshipYearRepository.isClosed`).
+   */
+  isFrozen(place: ChampionshipYearPlace): Promise<boolean>;
+  /**
+   * Which of these events, Season slots and Seasons are in a championship year that takes no change
+   * any more, in one read of each kind asked, however many: what a page of root admin overrides, or
+   * of findings, is offered by (`AdminOverrideOffers`, #4017).
+   * Don't use for: one row's answer (`isFrozen`).
+   */
+  findFrozenPlaces(places: ChampionshipYearPlaces): Promise<FrozenChampionshipYearPlaces>;
+  /**
+   * The years not SETTLED yet, OPEN or CLOSING, oldest first: the ones the hourly check
+   * (`ChampionshipYearSettleScheduler`) looks at. A CLOSING year is still checked until every league
+   * has closed it.
+   */
+  findUnsettledYears(): Promise<number[]>;
   /** Every year, newest first: what the root admin's Championship years page lists. */
   findAll(): Promise<ChampionshipYearRow[]>;
   /**
@@ -336,7 +385,12 @@ export interface ChampionshipYearRepository {
   findUnfinishedContests(years: readonly number[], now: Date): Promise<ChampionshipYearUnfinishedContest[]>;
   /** The leagues with a final contest in the year whose year has not closed yet; asked once none is unfinished. */
   findLeaguesToClose(year: number): Promise<string[]>;
-  /** Marks the year SETTLED; false when it was settled already. */
+  /**
+   * Moves an OPEN year to CLOSING (#4017), in the unit of work that queues its leagues' year ends;
+   * false when it was CLOSING or SETTLED already. Called by the year check alone.
+   */
+  startClosing(year: number): Promise<boolean>;
+  /** Moves a CLOSING year to SETTLED once every league has closed it; false when it was settled already. */
   settle(year: number, settledAt: Date): Promise<boolean>;
 }
 

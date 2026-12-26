@@ -19,7 +19,7 @@ export interface ChampionshipYearAdminView {
    */
   settlesAt: Date | null;
   settledAt: Date | null;
-  /** The counted contests not yet final that hold an OPEN year; none for a SETTLED year. */
+  /** The counted contests not yet final that hold a year not SETTLED; none for a SETTLED year. */
   waitingOn: ChampionshipYearUnfinishedContest[];
 }
 
@@ -38,10 +38,10 @@ export class ChampionshipYearAdminService {
   /** Every year, newest first, in three reads however many years there are. */
   async listYears(): Promise<ChampionshipYearAdminView[]> {
     const rows = await this.deps.years.findAll();
-    const openYears = rows.filter((row) => row.status === ChampionshipYearStatus.OPEN).map((row) => row.year);
+    const unsettledYears = rows.filter((row) => row.status !== ChampionshipYearStatus.SETTLED).map((row) => row.year);
     const [seasonsByYear, unfinished] = await Promise.all([
       this.deps.years.readSettleSeasons(rows.map((row) => row.year)),
-      this.deps.years.findUnfinishedContests(openYears, this.now()),
+      this.deps.years.findUnfinishedContests(unsettledYears, this.now()),
     ]);
     return rows.map((row) => ({
       ...row,

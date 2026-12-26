@@ -54,6 +54,7 @@ import { SyncLeagueEventsOf, syncLeagueEventsJob, type SyncLeagueEventsJobPayloa
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { eventSyncJob, EventSyncOf } from '../ingestion/event-sync-job-requests';
 import type { IngestionPersistence } from '../ingestion/persistence/ingestion-persistence';
+import type { ChampionshipYearFrozenRead } from '../championship/year-open';
 import type { FetchingJobRunMarks, ProviderSyncRunLedger, StartedRun } from '../ingestion/persistence/provider-sync-run-ledger';
 import { OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows, syncChangedRows, syncWriteStats, type SyncWriteDetailRow, type SyncWriteDiagnostics } from '../ingestion/core/sync-write-diagnostics';
 import type { ProviderParticipant, ProviderRegularSeasonGame } from '../ingestion/core/provider-interface';
@@ -100,6 +101,8 @@ export interface LeagueEventsSyncOptions {
    * before its slots, its events and its schedule state, whichever of them the write reaches.
    */
   scopeLocks: Pick<ScopeLocks, 'lock'>;
+  /** Whether a Season's championship year takes no change any more (#4017): read by each unit that writes the Season, before it writes. */
+  years: ChampionshipYearFrozenRead;
   sportEvents: Pick<SportEventService, 'importProviderSeason' | 'keepProviderEventsCurrent' | 'findCoveredEventsUnlisted' | 'timedStartCodesOf'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfProvider' | 'resolveOfLeagueOfProvider' | 'resolveOfLeagueOfProviderNotSeenSince' | 'resolveValuesOfProvider' | 'resolveValuesWithoutEventOfProvider' | 'resolveSlotsOfProvider' | 'resolveSeasonValueOfProviderExceptSlots' | 'resolveSeasonEventsOfProviderExceptValues' | 'escalateOfProvider' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
   /**
@@ -466,6 +469,7 @@ export class LeagueEventsSync {
    * The Season's teams, before its events (#2907): its seats are set from them and its conference
    * slots place by them. Only the listed teams its games name get a row. Its own unit of work: it
    * locks the teams' participant rows, which come after the Season and its events in the lock order.
+   * A Season whose championship year is closing or settled has none written (#4017).
    */
   private async writeSeasonTeams(
     sportLeagueId: string,
@@ -473,6 +477,9 @@ export class LeagueEventsSync {
     season: SyncableSportLeagueSeason & { providerSeasonId: string },
     { slate, weekGames, teams, regularSeason }: SeasonRead,
   ): Promise<SyncWriteDiagnostics> {
+    if (await this.options.years.isFrozen({ sportLeagueSeasonId: season.id })) {
+      return summarizeSyncWriteRows(teams.map((team) => ({ entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_TEAM, disposition: SyncWriteDisposition.YEAR_CLOSED, providerCode: provider.providerCode, externalId: team.externalId, name: team.name })));
+    }
     const playing = await this.seasonTeamsPlaying(sportLeagueId, providerRowOf(provider), season, teams, seasonGamesOf(slate, weekGames), regularSeason);
     return this.options.seasonTeams.persistSeasonTeams(teams, { sportLeagueSeasonId: season.id, providerCode: provider.providerCode, providerRowId: provider.providerRowId, playing });
   }
@@ -486,6 +493,8 @@ export class LeagueEventsSync {
    * GAMES_UNPLACED per league, Provider and Season, placed games dated outside the Season a WARNING, and date-window slots still needing
    * dates a WARNING per Season (#2012). The findings' subjects dedupe them across syncs, and a
    * waived one stays waived. It writes what `readSeason` read, in the Season's events unit of work, after its teams' own.
+   * A Season whose championship year is closing or settled has nothing written and nothing raised (#4017):
+   * each event the provider listed is a YEAR_CLOSED row of the run.
    */
   private async syncSeason(
     sportLeagueId: string,
@@ -498,6 +507,9 @@ export class LeagueEventsSync {
     const { providerCode, sportLeagueProviderMappingId } = provider;
     const providerRow = providerRowOf(provider);
     await this.lockSeason(season.id);
+    if (await this.options.years.isFrozen({ sportLeagueSeasonId: season.id })) {
+      return unwrittenOfClosedYear(season, [...seasonTeams.rows, ...slate.map((event) => yearClosedEventRow(providerCode, event.externalId, event.name))]);
+    }
     const weekPlays = await this.ratingWeekPlays(ratingWeek, weekGames);
     const providerEvents = withRegularSeasonPlays(slate, season.providerSeasonId, weekPlays);
     const imported = await this.options.sportEvents.importProviderSeason({
@@ -764,7 +776,7 @@ export class LeagueEventsSync {
    * A rating window's week of a Season whose slate the run does not read (the previous Season,
    * #2030, 26.4): that week's regular-season games alone, read before the unit of work opened, are
    * imported, so its slot gets its unreleased event. Nothing else of the Season is read, kept
-   * current or judged for findings.
+   * current or judged for findings. A Season whose championship year is closing or settled gets no event (#4017).
    */
   private async syncRatingWeek(
     sportLeagueId: string,
@@ -774,6 +786,9 @@ export class LeagueEventsSync {
     games: readonly ProviderRegularSeasonGame[],
   ): Promise<SeasonSync> {
     await this.lockSeason(season.id);
+    if (await this.options.years.isFrozen({ sportLeagueSeasonId: season.id })) {
+      return unwrittenOfClosedYear(season, games.map((game) => yearClosedEventRow(provider.providerCode, game.providerGameId, null)));
+    }
     const providerEvents = withRegularSeasonPlays([], season.providerSeasonId, await this.ratingWeekPlays(ratingWeek, games));
     const imported = await this.options.sportEvents.importProviderSeason({
       sportLeagueId, sportLeagueSeasonId: season.id, providerCode: provider.providerCode, sportLeagueProviderMappingId: provider.sportLeagueProviderMappingId, providerEvents, ratingSlotIds: new Set([ratingWeek.seasonSlotId]),
@@ -1104,6 +1119,16 @@ function writtenOf(seasons: readonly SeasonSync[]): SyncWriteDiagnostics {
 /** An event's change row, its disposition and values aside. */
 function eventRow(providerCode: ProviderCode, sportEventId: string, name: string | null) {
   return { entityType: SyncWriteSubject.SPORT_EVENT, providerCode, internalId: sportEventId, ...(name !== null && { name }) };
+}
+
+/** An event or game the provider listed for a Season whose championship year is over, as the change row that says it was not written (#4017). */
+function yearClosedEventRow(providerCode: ProviderCode, externalId: string, name: string | null): SyncWriteDetailRow {
+  return { entityType: SyncWriteSubject.SPORT_EVENT, disposition: SyncWriteDisposition.YEAR_CLOSED, providerCode, externalId, ...(name !== null && { name }) };
+}
+
+/** What the events sync of a Season whose championship year is over answers (#4017): its rows, each saying so, and nothing to follow. */
+function unwrittenOfClosedYear(season: Pick<SyncableSportLeagueSeason, 'id' | 'name'>, rows: SyncWriteDetailRow[]): SeasonSync {
+  return { sportLeagueSeasonId: season.id, seasonName: season.name, skipped: [], rows, settledStartEventIds: [] };
 }
 
 /** The events an import created, as change rows. */

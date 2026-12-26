@@ -924,7 +924,7 @@ export type AddedSportLeagueSeasonProviderIdResponse = z.infer<typeof AddedSport
 const SeasonScheduleStateResponseSchema = z.object({
   scheduleState: z.enum(SeasonScheduleState).nullable().describe('COMPLETE when the Season\'s schedule is final; INCOMPLETE while its feed says more is to be announced; null while no source has said.'),
   adminOverrideId: z.uuid().nullable().describe('The standing override that holds it (getAdminOverride): a root admin\'s entry. Null where the value, if any, is the feed\'s. Removing the override clears it.'),
-  completeConsequence: SeasonScheduleCompleteConsequenceDtoSchema.nullable().describe('What stating it complete (setSportLeagueSeasonScheduleState) would do; null where that is not offered: it is COMPLETE already, or the feed states INCOMPLETE.'),
+  completeConsequence: SeasonScheduleCompleteConsequenceDtoSchema.nullable().describe('What stating it complete (setSportLeagueSeasonScheduleState) would do; null where that is not offered: it is COMPLETE already, the feed states INCOMPLETE, or the Season\'s championship year is closing or settled.'),
 }).describe('Whether a Season\'s schedule is complete, who stated it, and what stating it complete would do.');
 export type SeasonScheduleStateResponse = z.infer<typeof SeasonScheduleStateResponseSchema>;
 

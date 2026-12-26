@@ -4,10 +4,11 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import type { ChampionshipYearRepository, ChampionshipYearRow, ChampionshipYearUnfinishedContest } from '@poolmaster/shared/db';
+import type { ChampionshipYearPlace, ChampionshipYearPlaces, ChampionshipYearRepository, ChampionshipYearRow, ChampionshipYearUnfinishedContest, FrozenChampionshipYearPlaces } from '@poolmaster/shared/db';
 import {
   CHAMPIONSHIP_YEAR_INITIAL_STATUS,
   ChampionshipYearStatus,
+  isChampionshipYearFrozen,
   type ChampionshipYearSeasonSlots,
   type ChampionshipYearStatusMove,
   ContestStatus,
@@ -18,8 +19,14 @@ import type { RepositoryClient, RepositoryTransactionClient } from '../core/repo
 import { ProviderSyncKind, seasonSlotEndsBy } from '@poolmaster/shared/domain';
 import { kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
 
-/** The daily check's one move: an OPEN year is settled. */
-const SETTLE: ChampionshipYearStatusMove<typeof ChampionshipYearStatus.SETTLED> = { from: [ChampionshipYearStatus.OPEN], to: ChampionshipYearStatus.SETTLED };
+/** The year check's first move (#4017): an OPEN year's leagues begin to close it. */
+const START_CLOSING: ChampionshipYearStatusMove<typeof ChampionshipYearStatus.CLOSING> = { from: [ChampionshipYearStatus.OPEN], to: ChampionshipYearStatus.CLOSING };
+
+/** The year check's last move: a year every league has closed is settled. */
+const SETTLE: ChampionshipYearStatusMove<typeof ChampionshipYearStatus.SETTLED> = { from: [ChampionshipYearStatus.CLOSING], to: ChampionshipYearStatus.SETTLED };
+
+/** A Season's championship year's status. */
+const YEAR_STATUS = { year: { select: { status: true } } } as const;
 
 /**
  * Creates the championship year's row, OPEN, unless it has one (#2666, #3160): the season
@@ -38,9 +45,38 @@ export class PrismaChampionshipYearRepository implements ChampionshipYearReposit
     return rows.map((row) => ({ year: row.id, status: row.status, settledAt: row.settledAt }));
   }
 
-  async findOpenYears(): Promise<number[]> {
+  async isFrozen(place: ChampionshipYearPlace): Promise<boolean> {
+    const status = await this.statusOf(place);
+    return status !== undefined && isChampionshipYearFrozen(status);
+  }
+
+  /** The status of the place's championship year, through its Season; undefined for a place that is gone. */
+  private async statusOf(place: ChampionshipYearPlace): Promise<ChampionshipYearStatus | undefined> {
+    if ('sportEventId' in place) {
+      return (await this.prisma.sportEvent.findUnique({ where: { id: place.sportEventId }, select: { sportLeagueSeason: { select: YEAR_STATUS } } }))?.sportLeagueSeason.year.status;
+    }
+    if ('seasonSlotId' in place) {
+      return (await this.prisma.sportLeagueSeasonCompetitionSlot.findUnique({ where: { id: place.seasonSlotId }, select: { season: { select: YEAR_STATUS } } }))?.season.year.status;
+    }
+    return (await this.prisma.sportLeagueSeason.findUnique({ where: { id: place.sportLeagueSeasonId }, select: YEAR_STATUS }))?.year.status;
+  }
+
+  async findFrozenPlaces(places: ChampionshipYearPlaces): Promise<FrozenChampionshipYearPlaces> {
+    const [events, slots, seasons] = await Promise.all([
+      places.sportEventIds.length === 0 ? [] : this.prisma.sportEvent.findMany({ where: { id: { in: [...places.sportEventIds] } }, select: { id: true, sportLeagueSeason: { select: YEAR_STATUS } } }),
+      places.seasonSlotIds.length === 0 ? [] : this.prisma.sportLeagueSeasonCompetitionSlot.findMany({ where: { id: { in: [...places.seasonSlotIds] } }, select: { id: true, season: { select: YEAR_STATUS } } }),
+      places.sportLeagueSeasonIds.length === 0 ? [] : this.prisma.sportLeagueSeason.findMany({ where: { id: { in: [...places.sportLeagueSeasonIds] } }, select: { id: true, ...YEAR_STATUS } }),
+    ]);
+    return {
+      sportEventIds: new Set(events.filter((event) => isChampionshipYearFrozen(event.sportLeagueSeason.year.status)).map((event) => event.id)),
+      seasonSlotIds: new Set(slots.filter((slot) => isChampionshipYearFrozen(slot.season.year.status)).map((slot) => slot.id)),
+      sportLeagueSeasonIds: new Set(seasons.filter((season) => isChampionshipYearFrozen(season.year.status)).map((season) => season.id)),
+    };
+  }
+
+  async findUnsettledYears(): Promise<number[]> {
     const rows = await this.prisma.championshipYear.findMany({
-      where: { status: ChampionshipYearStatus.OPEN },
+      where: { status: { not: ChampionshipYearStatus.SETTLED } },
       select: { id: true },
       orderBy: { id: 'asc' },
     });
@@ -121,6 +157,10 @@ export class PrismaChampionshipYearRepository implements ChampionshipYearReposit
     return rows.map((row) => row.leagueId);
   }
 
+  async startClosing(year: number): Promise<boolean> {
+    return this.moveStatus(year, START_CLOSING, {});
+  }
+
   async settle(year: number, settledAt: Date): Promise<boolean> {
     return this.moveStatus(year, SETTLE, { settledAt });
   }
@@ -129,7 +169,7 @@ export class PrismaChampionshipYearRepository implements ChampionshipYearReposit
    * The one writer of `ChampionshipYear.status` (#3160): a declared move, while the year still has
    * a status the move starts from, with the columns that go with it. Answers whether it moved.
    */
-  private async moveStatus(year: number, move: ChampionshipYearStatusMove, riders: { settledAt: Date }): Promise<boolean> {
+  private async moveStatus(year: number, move: ChampionshipYearStatusMove, riders: { settledAt?: Date }): Promise<boolean> {
     const { count } = await this.prisma.championshipYear.updateMany({
       where: { id: year, status: { in: [...move.from] } },
       data: { status: move.to, ...riders },

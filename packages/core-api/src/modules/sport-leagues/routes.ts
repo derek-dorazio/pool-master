@@ -29,6 +29,7 @@ import type { SeasonScheduleStateService } from '../sport-catalog/season-schedul
 import type { AdminSlotStatusService } from '../events/admin-slot-status-service';
 import type { ProviderIdentityMappingService } from '../ingestion/provider-identity-mapping-service';
 import { AccessRole, PublicReason, type RouteAccess } from '../../plugins/route-access';
+import { YEAR_CLOSED_REFUSAL } from '../championship/year-open';
 
 const TAGS = ['Sport leagues'];
 
@@ -139,7 +140,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       summary: 'Add a test slot to the current Season',
       description: 'A labelled test slot of one of the league\'s slot definitions, in its current Season (QA only, #2004): the sync never reads or writes it, and a test event is loaded onto it as documents of the league\'s push provider, which name the slot by its id (#3290). '
         + 'It copies the definition\'s series format and pairing, and its dates are the test event\'s. '
-        + '404 SPORT_LEAGUE_NOT_FOUND, SLOT_DEFINITION_NOT_FOUND; 422 SPORT_LEAGUE_HAS_NO_SEASON, TEST_SLOT_ENDS_BEFORE_START, SLOT_COMPETITION_NOT_IN_SEASON when the current Season lacks the competition of the definition; 409 TEST_SLOT_LABEL_TAKEN. Root admin only.',
+        + '404 SPORT_LEAGUE_NOT_FOUND, SLOT_DEFINITION_NOT_FOUND; 422 SPORT_LEAGUE_HAS_NO_SEASON, TEST_SLOT_ENDS_BEFORE_START, SLOT_COMPETITION_NOT_IN_SEASON when the current Season lacks the competition of the definition; 409 TEST_SLOT_LABEL_TAKEN. Root admin only.' + ' ' + YEAR_CLOSED_REFUSAL,
       operationId: 'createTestSlot',
       params: SPORT_LEAGUE_PARAMS,
       body: schemaRef('CreateTestSlotRequest'),
@@ -154,7 +155,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       tags: TAGS,
       summary: 'Remove a test slot',
       description: 'Removes a test slot (QA only, #2075), all or nothing: the test event on it and the slot; no participant of the league, whatever loaded it (#3871). How a browser journey cleans up after itself. '
-        + '404 SEASON_SLOT_NOT_FOUND for a slot that is not the league\'s; 422 SEASON_SLOT_NOT_TEST for a slot the sync keeps; 409 EVENT_HAS_CONTESTS while a contest covers its event. Root admin only.',
+        + '404 SEASON_SLOT_NOT_FOUND for a slot that is not the league\'s; 422 SEASON_SLOT_NOT_TEST for a slot the sync keeps; 409 EVENT_HAS_CONTESTS while a contest covers its event. Root admin only.' + ' ' + YEAR_CLOSED_REFUSAL,
       operationId: 'deleteTestSlot',
       params: {
         type: 'object',
@@ -438,7 +439,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       description: 'A root admin states the Season\'s schedule complete (#2644), once the league has published its whole schedule, with a note saying where: a fill, recorded as an admin override on the Season with the value in one unit of work. '
         + 'Its open all-slots cups then crown once every slot has finished and every contest they count is final, at once where that is so already. Answers what it did in `entry`, the Season member of every entry\'s one answer (AdminEntryConsequenceDto): the counts getSportLeagueSeasonScheduleState offered. '
         + 'Undo is removeAdminOverride, which clears it. A feed that states the schedule replaces the entry with its own value. '
-        + '404 SPORT_LEAGUE_NOT_FOUND, SPORT_LEAGUE_SEASON_NOT_FOUND; 409 ADMIN_OVERRIDE_SAME_AS_FEED when it is COMPLETE already, SEASON_SCHEDULE_STATE_FED when the feed states INCOMPLETE (its document is then the way to change it). Root admin only.',
+        + '404 SPORT_LEAGUE_NOT_FOUND, SPORT_LEAGUE_SEASON_NOT_FOUND; 409 ADMIN_OVERRIDE_SAME_AS_FEED when it is COMPLETE already, SEASON_SCHEDULE_STATE_FED when the feed states INCOMPLETE (its document is then the way to change it). Root admin only.' + ' ' + YEAR_CLOSED_REFUSAL,
       operationId: 'setSportLeagueSeasonScheduleState',
       params: SPORT_LEAGUE_SEASON_PARAMS,
       body: schemaRef('SetSeasonScheduleStateRequest'),
@@ -479,7 +480,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
         + 'The answer is what the move did, the consequence listSeasonSlotStatusMoves offered for it. No move takes the slot out of COMPLETED or CANCELLED, and its contests settle as it stands; the slot\'s play is final only once eventMayStillBeMade is false. '
         + 'A finished slot takes no event (#3505): while eventMayStillBeMade is true (its Season\'s schedule is not stated complete), the feed may still list an event for it, and such an event is then not played: the events sync skips it as SLOT_FINISHED and raises EVENT_LISTED_FOR_FINISHED_SLOT on the slot. Setting the status it already has changes nothing. '
         + '404 SEASON_SLOT_NOT_FOUND for a slot not of the league\'s Season; 409 SEASON_SLOT_HAS_EVENT for a slot an event plays (setEventSlotStatus is its way in), '
-        + 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED for a status not offered, or when the slot moved elsewhere while this ran. Root admin only.',
+        + 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED for a status not offered, or when the slot moved elsewhere while this ran. Root admin only.' + ' ' + YEAR_CLOSED_REFUSAL,
       operationId: 'setSeasonSlotStatus',
       params: SEASON_SLOT_PARAMS,
       body: schemaRef('SetSeasonSlotStatusRequest'),

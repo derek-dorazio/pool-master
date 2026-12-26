@@ -1209,7 +1209,7 @@ posted start, so the same check watches the starts themselves, under the same ru
   override of field round results lands (epic #3280). So past the window the finding is cleared
   only by a root admin's waive or resolve. No action yet.
 - `FEED_RESULT_NOT_APPLIED` (#3798, #3833, WARNING): a fed result the scores write did not take,
-  that differs from the stored one. Two subjects:
+  that differs from the stored one. Three cases:
   - **A match's final refused** (#3833), one per match, keyed by
     `provider_sync_findings.sport_event_round_match_id` (its CHECK allows the column on this kind
     and requires it on `SERIES_GAMES_DO_NOT_FIT`): the head-to-head writer's batch
@@ -1237,6 +1237,13 @@ posted start, so the same check watches the starts themselves, under the same ru
     resolves it in the entry's unit, since past the window the feed may never send the batch again.
     A later refused batch that agrees with the stored result also resolves it, and one that still
     differs raises it again; a root admin may waive it. No action.
+  - **A batch of a championship year that is over** (#4017), one per event, no match: the year is
+    closing or settled, so the publisher writes nothing whatever the event's window says, and
+    raises it by the same count with `reason` CHAMPIONSHIP_YEAR_CLOSED. It offers Waive alone:
+    nothing can apply the result, and a waived one stays waived when the feed sends it again.
+    Only results raise it. Every other row a sync leaves for the closed year (a box score, a field
+    row, a new game, a Season's team, event or roster player) is a `YEAR_CLOSED` row of the run
+    and raises nothing.
 - `SEASON_SCHEDULE_NOT_COMPLETE` (#2644, WARNING, one per Season, keyed by
   `provider_sync_findings.sport_league_season_id`, which a CHECK holds to this kind alone): a Season
   not stated complete (`scheduleState` null or INCOMPLETE) whose real slots an event plays have none

@@ -49,8 +49,8 @@ export class GameSideLineEntry {
    * note: 422 ADMIN_OVERRIDE_NOTE_REQUIRED without one, 409 ADMIN_OVERRIDE_SAME_AS_FEED when a value
    * sent is the one the side holds. 404 EVENT_NOT_FOUND for no such event; 404
    * BRACKET_MATCH_NOT_FOUND for no such Game; 400 BAD_REQUEST for a line that sends neither value;
-   * 409 ADMIN_OVERRIDE_YEAR_CLOSED where the change reaches only contests of a closed championship
-   * year (`AdminEntryConsequences`). Returns the bracket, and what the entry did to a settled slot
+   * 409 CHAMPIONSHIP_YEAR_CLOSED once the event's championship year is closing or settled
+   * (`AdminOverrideEntries.lockFor`). Returns the bracket, and what the entry did to a settled slot
    * (null where it reached none).
    */
   async enter(sportEventId: string, gameId: string, sideNumber: number, line: SideLineWrite, admin: { userId: string; note: string | null }): Promise<{ matches: SportEventRoundMatch[]; entry: SettledResultEntryConsequence }> {

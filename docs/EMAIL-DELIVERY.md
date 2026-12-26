@@ -843,9 +843,11 @@ The sweep only finds the drafts due and queues one `SPORT_EVENT_STILL_DRAFT_EMAI
 Slot re-settled automatically (`SLOT_RESETTLED_AUTOMATICALLY`, #3060, category Root admin, which
 can't be turned off) tells every active root admin how a correction's automatic Re-settle of a
 Season slot ended, from the app rather than a league, with an Open event button. "Re-settled
-automatically" lists each contest on the slot as settled again or standing for its closed year;
+automatically" lists each contest on the slot as settled again;
 "Re-settle needs you" says that some contests were not settled again within a day (named), or that
-the slot's games have not completed it again for a day, and that its findings stay open. It is
+the slot's games have not completed it again for a day, and that its findings stay open;
+"Automatic Re-settle not made" says that the slot's championship year closed first, so the settled
+results stand (#4017). It is
 sent by the Re-settle's own jobs (`CLOSE_RESETTLED_SLOT_FINDINGS` as it finishes or gives up,
 `RESETTLE_SLOT_CONTESTS` as it gives up waiting), all root admins in one write. Its subject is
 the slot and when its Re-settle was first due (`SLOT_RESETTLE`; per person), so a retry, or a

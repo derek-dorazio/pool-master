@@ -107,10 +107,10 @@ const ChampionshipYearWaitingContestDtoSchema = z.object({
 
 const ChampionshipYearAdminDtoSchema = z.object({
   year: z.number().int().describe('The championship year, such as 2026.'),
-  status: z.enum(ChampionshipYearStatus).describe('OPEN until the hourly year check settles it; SETTLED once every league with a final contest in it has closed it.'),
+  status: z.enum(ChampionshipYearStatus).describe('OPEN while it is played and until its contests are final; CLOSING once the hourly year check has queued every league\'s year end, from when nothing changes its events or results (409 CHAMPIONSHIP_YEAR_CLOSED); SETTLED once every league with a final contest in it has closed it.'),
   settlesAt: z.iso.datetime().nullable().describe('When it settles (#2666): its latest real slot end plus that league\'s stat correction window. Null while a real slot of it has no end date, and for a year with no Season.'),
-  settledAt: z.iso.datetime().nullable().describe('When the year check settled it; null while OPEN.'),
-  waitingOn: z.array(ChampionshipYearWaitingContestDtoSchema).describe('An open year\'s counted contests not yet final, oldest first, drafts that can never open left out; empty once SETTLED. Past the settle date these hold it open.'),
+  settledAt: z.iso.datetime().nullable().describe('When the year check settled it; null while OPEN or CLOSING.'),
+  waitingOn: z.array(ChampionshipYearWaitingContestDtoSchema).describe('The counted contests of a year not yet SETTLED that are not final, oldest first, drafts that can never open left out; empty once SETTLED. Past the settle date these hold it open.'),
 }).describe('One global championship year, as the root admin reads it.');
 
 const ChampionshipYearAdminListResponseSchema = z.object({

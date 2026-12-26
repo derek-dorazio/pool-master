@@ -57,6 +57,7 @@ import { PermanentBackgroundJobError, type BackgroundJobContext, type JobWrite }
 import type { DomainEvents } from '../../domain-events/domain-events';
 import { DomainEventType } from '../../domain-events/domain-event';
 import { ProviderSeasonScheduleError, type ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
+import type { ChampionshipYearFrozenRead } from '../../championship/year-open';
 import type { ProviderRosterPlayer } from '../core/provider-interface';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import type { FetchingJobRunMarks, ProviderSyncRunLedger } from '../persistence/provider-sync-run-ledger';
@@ -71,6 +72,8 @@ export interface LeagueRosterSyncOptions {
   seasons: Pick<SportLeagueSeasonRepository, 'findForSync'>;
   rosterSource: Pick<ProviderSeasonScheduleReader, 'listSeasonRoster'>;
   rosters: SportLeagueRosterRepository;
+  /** Whether the current Season's championship year takes no change any more (#4017), read in the write's unit. */
+  years: ChampionshipYearFrozenRead;
   /** The listed players' own facts, read under their rows' lock with their standing overrides (#3285). */
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   adminOverrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
@@ -185,6 +188,8 @@ export class LeagueRosterSync {
    * The roster's players on the Season's rows, in a fixed few reads and one write, with a change row
    * for each player read (#3283): their participant created or renamed, their roster row created,
    * moved or seen unchanged, or NOT_MATCHED where nothing of ours holds the player or their team.
+   * A Season whose championship year is closing or settled has none written (#4017): each player is a
+   * YEAR_CLOSED row.
    */
   private async writeRoster(
     league: { sportLeagueId: string; sportLeagueSeasonId: string; providerCode: ProviderCode; providerRowId: string; sportLeagueProviderMappingId: string },
@@ -193,6 +198,14 @@ export class LeagueRosterSync {
     const provider = { id: league.providerRowId, code: league.providerCode };
     // A provider naming the same player twice is taken at its last word.
     const players = [...new Map(roster.map((player) => [player.externalId, player])).values()];
+    if (await this.options.years.isFrozen({ sportLeagueSeasonId: league.sportLeagueSeasonId })) {
+      return {
+        counts: { ...emptyCounts(), listed: players.length },
+        writeDiagnostics: summarizeSyncWriteRows(players.map((player) => ({
+          entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_TEAM_ROSTER_PLAYER, disposition: SyncWriteDisposition.YEAR_CLOSED, providerCode: league.providerCode, externalId: player.externalId, name: player.name,
+        }))),
+      };
+    }
     // What each of the feed's position codes means for the league (#3602): a position, pickable or
     // not, or the feed's spelling of none. A code with no row is unknown, and named in a warning.
     const codes = new Map((await this.options.rosters.findPositionCodes(league.sportLeagueProviderMappingId)).map((code) => [code.providerCode, code]));

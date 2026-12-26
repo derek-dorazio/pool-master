@@ -47,6 +47,7 @@ export function mapSportEventToDto({
   releaseConsequence,
   nameSetBy,
   factEntries,
+  yearClosed,
   slots,
   offeredContestTypes,
 }: SportEventSummary, now: Date): SportEventDto {
@@ -110,7 +111,8 @@ export function mapSportEventToDto({
     releaseConsequence: releaseConsequence == null ? null : toEventReleaseConsequenceDto(releaseConsequence),
     nameSetBy: nameSetBy ?? null,
     factEntries: factEntries ?? null,
-    syncKinds: eventSyncKindsOf(event, now),
+    // A sync of a closed championship year would write nothing (#4017).
+    syncKinds: yearClosed === true ? [] : eventSyncKindsOf(event, now),
     createdAt: event.createdAt.toISOString(),
     updatedAt: event.updatedAt.toISOString(),
   };

@@ -48,6 +48,7 @@ import type { DomainEvents } from '../domain-events';
 import { DomainEventType, type ContestLocksMoved } from '../domain-events/domain-event';
 import type { SportEventChangedNotice } from '../notifications/contest-notices';
 import { SportEventError } from './errors';
+import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
 /**
  * The row a root admin sets a lock on (#3080): one of an event's Season slots, or one of its Games.
@@ -80,6 +81,8 @@ export interface AdminLockActor {
 }
 
 export interface LockTimeServiceDeps {
+  /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
+  years: ChampionshipYearFrozenRead;
   seasons: Pick<SportLeagueSeasonRepository, 'findEventLocks' | 'findUnfinishedEventLocks' | 'writeLocks'>;
   /** A moved lock can move when a board reveals picks (#3114): a new schedule version of its event. */
   schedule: Pick<SportEventRepository, 'markScheduleChanged'>;
@@ -95,6 +98,7 @@ export interface LockTimeServiceDeps {
 }
 
 const REFUSAL_STATUS: { readonly [Refusal in LockSetRefusal | LockClearRefusal]: number } = {
+  CHAMPIONSHIP_YEAR_CLOSED: 409,
   LOCK_NOT_TAKEN: 409,
   LOCK_PASSED: 409,
   LOCK_NOT_SET_BY_ADMIN: 409,
@@ -104,6 +108,7 @@ const REFUSAL_STATUS: { readonly [Refusal in LockSetRefusal | LockClearRefusal]:
 };
 
 const REFUSAL_MESSAGE: { readonly [Refusal in LockSetRefusal | LockClearRefusal]: string } = {
+  CHAMPIONSHIP_YEAR_CLOSED: 'Its championship year is closing or settled: nothing in it is changed any more.',
   LOCK_NOT_TAKEN: 'A cancelled slot, or a Game cancelled or moved to another, takes no lock.',
   LOCK_PASSED: 'Its lock has passed: a passed lock is never moved.',
   LOCK_NOT_SET_BY_ADMIN: 'Its lock was not set by hand, so there is none to clear.',
@@ -158,12 +163,16 @@ export class LockTimeService {
   /**
    * What a root admin may do with one row's lock now (#3080): whether they may set it, and no
    * later than when, and whether they may clear the one they set, with why not or what it would
-   * do, by the same functions the actions take. A read: it takes no lock.
+   * do, by the same functions the actions take. Neither once the event's championship year is
+   * closing or settled (#4017). A read: it takes no lock.
    */
   async adminLockOptions(sportEventId: string, subject: AdminLockSubject): Promise<AdminLockOptions> {
     const event = await this.eventLocks(sportEventId);
     const now = this.deps.now();
     const row = rowOf(event, subject);
+    if (await this.deps.years.isFrozen({ sportEventId })) {
+      return { lock: row.lock, adjustRefusal: 'CHAMPIONSHIP_YEAR_CLOSED', latestLocksAt: null, clear: { refusal: 'CHAMPIONSHIP_YEAR_CLOSED', consequence: null } };
+    }
     const options = adminLockOptions(row, now);
     const clear = {
       refusal: options.clear,
@@ -178,6 +187,7 @@ export class LockTimeService {
    * fed start gives (`adminLockSetRefusal`). The event's other locks are worked out again over it in
    * the same write (a Game's lock moves its slot's), with `CONTEST_LOCKS_MOVED`. Takes the event's
    * row lock before its read, so a refresh or another admin's write waits. Answers what it did.
+   * 409 CHAMPIONSHIP_YEAR_CLOSED once the event's championship year is closing or settled (#4017), as for a clear.
    */
   async setAdminLock(sportEventId: string, subject: AdminLockSubject, locksAt: Date, actor: AdminLockActor): Promise<AdminLockConsequence> {
     return this.moveByHand(sportEventId, subject, actor, (row, now) => {
@@ -201,6 +211,7 @@ export class LockTimeService {
 
   private async moveByHand(sportEventId: string, subject: AdminLockSubject, actor: AdminLockActor, lockTo: (row: AdminLockRow, now: Date) => LockTime): Promise<AdminLockConsequence> {
     await this.deps.locks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+    await requireYearOpen(this.deps.years, { sportEventId });
     const event = await this.eventLocks(sportEventId);
     const now = this.deps.now();
     const row = rowOf(event, subject);

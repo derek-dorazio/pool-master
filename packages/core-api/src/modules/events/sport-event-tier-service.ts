@@ -88,6 +88,7 @@ import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
 import type { OverrideFindings } from '../ingestion/findings/override-findings';
 import { handFactSourceOf } from './admin-entry-source';
 import { VALUATION_FACTS, ValuationOverrides } from './valuation-overrides';
+import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
 /** One field row's place in a tier. */
 export interface TierPlacement {
@@ -226,6 +227,8 @@ export async function seasonPoolValues<Request extends SeasonPoolRequest>(
 }
 
 export interface SportEventTierServiceDeps {
+  /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
+  years: ChampionshipYearFrozenRead;
   /** Its events, and their field versions, which every valuation write moves (#3688). */
   sportEvents: Pick<SportEventRepository, 'findById' | 'findSlotStartTiming' | 'findHandEntryState' | 'markFieldChanged'>;
   tiers: SportEventSlotTierRepository;
@@ -1096,9 +1099,10 @@ export class SportEventTierService {
     return { ...(await this.requireEditable(sportEventId, seasonSlotId)), standing };
   }
 
-  /** The set's editable check, under the event's lock. */
+  /** The set's editable check, under the event's lock. 409 CHAMPIONSHIP_YEAR_CLOSED once its championship year is closing or settled (#4017). */
   private async requireEditable(sportEventId: string, seasonSlotId?: string): Promise<{ event: SportEvent; slot: SportEventTierSlot }> {
     const { event, slot } = await this.requireSet(sportEventId, seasonSlotId);
+    await requireYearOpen(this.deps.years, { sportEventId });
     try {
       assertTierSetEditable(event, slot, this.deps.now());
     } catch (error) {

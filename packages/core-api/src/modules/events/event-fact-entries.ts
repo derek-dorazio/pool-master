@@ -89,7 +89,8 @@ export class EventFactEntries {
       if (Object.keys(values).length > 0) await this.writeFacts(sportEventId, values, { kind: 'UNFED', userId: admin.userId }, at);
       return;
     }
-    const offers = eventFactEntryOffersOf(nameSource);
+    // The entry's lock refused an event whose championship year is closed.
+    const offers = eventFactEntryOffersOf(nameSource, { yearClosed: false });
     const sent = enteredOf(sportEventId, event, entry, nameSource, offers);
     if (editChangesNothing(sent.length, beside)) throw new SportEventError(`Sport event ${sportEventId} already holds every name, venue and location sent.`, 'ADMIN_OVERRIDE_SAME_AS_FEED', 409);
     if (sent.length === 0) return;
@@ -167,12 +168,13 @@ function sameText(fact: typeof AdminOverrideFact.EVENT_VENUE | typeof AdminOverr
  * the rule `enter` applies, read before any value. Where no feed states the event's facts
  * (ADMIN), each is the admin's alone: no note, and a venue or location may be cleared. Elsewhere
  * each is a correction of the feed's: a note, no clear (Remove clears an entered value), and the
- * name refused where the model names the event. A name is never cleared.
+ * name refused where the model names the event. A name is never cleared. In a championship year
+ * that is closing or settled every one is refused (#4017).
  */
-export function eventFactEntryOffersOf(nameSource: EventNameSource): EventFactEntryOffers {
+export function eventFactEntryOffersOf(nameSource: EventNameSource, { yearClosed }: { yearClosed: boolean }): EventFactEntryOffers {
   const owned = nameSource.setBy === EventNameSetBy.ADMIN;
-  const offer = { refusal: null, noteRequired: !owned, clearable: owned };
-  return { name: { ...offer, refusal: nameRefusalOf(nameSource), clearable: false }, venue: offer, location: offer };
+  const offer = { refusal: yearClosed ? 'CHAMPIONSHIP_YEAR_CLOSED' as const : null, noteRequired: !owned, clearable: owned && !yearClosed };
+  return { name: { ...offer, refusal: offer.refusal ?? nameRefusalOf(nameSource), clearable: false }, venue: offer, location: offer };
 }
 
 /** Each event fact's member of its entry offers. */

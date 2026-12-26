@@ -13,8 +13,11 @@ import { SeasonSlotStatus, type SlotWindow } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 import { EventWrite, type EventDerivations } from './event-derivations';
 import { DomainEventType, type DomainEvents } from '../domain-events';
+import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
 export interface SeasonSlotWindowServiceDeps {
+  /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
+  years: ChampionshipYearFrozenRead;
   seasons: Pick<SportLeagueSeasonRepository, 'findSlotWindowTarget' | 'setSlotWindow'>;
   /** What follows the slot's dates moving (#3884): an event page shows a slot's window while it has no dates of its own. */
   domainEvents: Pick<DomainEvents, 'collect'>;
@@ -33,6 +36,7 @@ export class SeasonSlotWindowService {
    * 404 SEASON_SLOT_NOT_FOUND; 409 SEASON_SLOT_TAKES_NO_WINDOW for a slot the league's selected
    * provider does not place by date window, SEASON_SLOT_WINDOW_LOCKED once the slot has completed;
    * 422 SEASON_SLOT_WINDOW_OVERLAPS when it overlaps another window of the slot's competition.
+   * 409 CHAMPIONSHIP_YEAR_CLOSED once its championship year is closing or settled (#4017).
    */
   async setWindow(seasonSlotId: string, window: SlotWindow, userId: string): Promise<SlotWindow> {
     if (window.endsAt.getTime() <= window.startsAt.getTime()) {
@@ -40,6 +44,7 @@ export class SeasonSlotWindowService {
     }
     const target = await this.deps.seasons.findSlotWindowTarget(seasonSlotId);
     if (target === null) throw new SportEventError(`Season slot ${seasonSlotId} was not found.`, 'SEASON_SLOT_NOT_FOUND', 404);
+    await requireYearOpen(this.deps.years, { seasonSlotId });
     if (!target.placedByWindow) {
       throw new SportEventError(`Season slot ${seasonSlotId} is not placed by a date window, so it takes none.`, 'SEASON_SLOT_TAKES_NO_WINDOW', 409);
     }
