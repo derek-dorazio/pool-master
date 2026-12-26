@@ -1,0 +1,84 @@
+/**
+ * The reads a coverage change's per-start checks make (`ContestManagementService`'s
+ * `coverageChangeChecked`, #3960): the events, their windows, their games' checks, their tiers,
+ * prices and Season pools, and the league's weekly poll. Set Coverage makes them once for the one
+ * start asked; Change event's list asks them for every start side by side, and its batched form
+ * answers each read for all of them at once (`BatchedRead`), so the list costs the same statements
+ * for 2 starts as for 20.
+ */
+import type { PollRankReader } from '@poolmaster/shared/db';
+import { BatchedRead, batchedByIds } from '../../core/batched-read';
+import type { SeasonPoolRequest, SportEventTierService } from '../events/sport-event-tier-service';
+import type { ContestCreateSportEventReader } from './service';
+
+export interface CoverageCheckReads {
+  events: Pick<ContestCreateSportEventReader, 'findByIds' | 'findCutoffTimings' | 'countEventGames' | 'findKnockoutProblems' | 'findBracketProblems' | 'findActiveFieldPrices'>;
+  tiers: Pick<SportEventTierService, 'tierSizes' | 'salaryCaps' | 'seasonPoolValues'>;
+  polls: Pick<PollRankReader, 'findPollRankCounts'>;
+}
+
+/**
+ * A read of a map by id, with the same options for every ask of a batch: one read of every id
+ * asked for under those options, each asker given its own ids' entries. Asks with other options are
+ * read in a batch of their own.
+ */
+function batchedMap<Value, Options>(read: (ids: readonly string[], options: Options) => Promise<ReadonlyMap<string, Value>>) {
+  const batches = new Map<string, BatchedRead<readonly string[], Map<string, Value>>>();
+  return (ids: readonly string[], options: Options): Promise<Map<string, Value>> => {
+    // The options are plain data (a set kind, slot definition ids): equal data reads as one batch.
+    const key = JSON.stringify(options ?? null);
+    let batch = batches.get(key);
+    if (batch === undefined) {
+      batch = new BatchedRead(async (asks) => {
+        const all = await read([...new Set(asks.flat())], options);
+        return asks.map((asked) => new Map(asked.flatMap((id): Array<[string, Value]> => {
+          const value = all.get(id);
+          return value === undefined ? [] : [[id, value]];
+        })));
+      });
+      batches.set(key, batch);
+    }
+    return batch.load(ids);
+  };
+}
+
+/**
+ * The reads, each asked side by side answered from one read (#3960). Build one per list and let it
+ * go with it. A cutoff at a covered slot reads nothing (the slots' locks are already read), so the
+ * window check is passed through as it is; a coverage change never has a cutoff at one game, since
+ * a squares contest's coverage cannot change.
+ */
+export function batchedCoverageReads(direct: CoverageCheckReads): CoverageCheckReads {
+  const eventsById = batchedByIds((ids) => direct.events.findByIds(ids), (event) => event.id);
+  const gameCounts = batchedMap((ids: readonly string[]) => direct.events.countEventGames(ids));
+  const knockoutProblems = batchedMap((ids: readonly string[]) => direct.events.findKnockoutProblems(ids));
+  const bracketProblems = batchedMap((ids: readonly string[]) => direct.events.findBracketProblems(ids));
+  const prices = batchedMap((ids: readonly string[]) => direct.events.findActiveFieldPrices(ids));
+  const tierSizes = batchedMap((ids: readonly string[], choice: Parameters<SportEventTierService['tierSizes']>[1]) => direct.tiers.tierSizes(ids, choice));
+  const salaryCaps = batchedMap((ids: readonly string[], choice: Parameters<SportEventTierService['salaryCaps']>[1]) => direct.tiers.salaryCaps(ids, choice));
+  const pollRankCounts = batchedMap((ids: readonly string[]) => direct.polls.findPollRankCounts(ids));
+  const seasonPools = new BatchedRead<SeasonPoolRequest, Awaited<ReturnType<SportEventTierService['seasonPoolValues']>>[number]>(async (asks) => {
+    const answers = await direct.tiers.seasonPoolValues(asks);
+    return asks.map((ask) => {
+      const answer = answers.find((each) => each.request === ask);
+      if (answer === undefined) throw new Error(`seasonPoolValues answered nothing for event ${ask.sportEventId}.`);
+      return answer;
+    });
+  });
+  return {
+    events: {
+      findByIds: (ids) => eventsById.load(ids),
+      findCutoffTimings: (sportEvents, cutoff) => direct.events.findCutoffTimings(sportEvents, cutoff),
+      countEventGames: (ids) => gameCounts(ids, undefined),
+      findKnockoutProblems: (ids) => knockoutProblems(ids, undefined),
+      findBracketProblems: (ids) => bracketProblems(ids, undefined),
+      findActiveFieldPrices: (ids) => prices(ids, undefined),
+    },
+    tiers: {
+      tierSizes: (ids, choice) => tierSizes(ids, choice),
+      salaryCaps: (ids, choice) => salaryCaps(ids, choice),
+      seasonPoolValues: async (requests) => Promise.all(requests.map(async (request) => ({ ...(await seasonPools.load(request)), request }))),
+    },
+    polls: { findPollRankCounts: (ids) => pollRankCounts(ids, undefined) },
+  };
+}

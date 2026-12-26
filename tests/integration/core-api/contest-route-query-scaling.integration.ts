@@ -54,7 +54,7 @@ import {
 } from '../helpers';
 import { DAY, HOUR, get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
 import { expectConstantQueries } from '../query-scaling';
-import { recordStatements, statementCounts, statementsOn, StatementVerb } from '../statement-log';
+import { recordStatements, statementCounts, statementParams, statementsOn, StatementVerb } from '../statement-log';
 import { oneEventSlotId } from '../../support/test-slots';
 import { seasonTeamIdOf } from '../../support/season-team';
 import { makeSeasonCurrent } from '../../support/current-season';
@@ -971,6 +971,41 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       call: ({ league, contest, commissioner }) => get(`/api/v1/leagues/${league.id}/contest-management/contests/${contest.id}/starts`, commissioner),
       rowsShown: (response) => okBody(response, ContestStartListResponseSchema).starts.length,
     });
+  });
+
+  it('GET the starts a contest in Set up can move to reads its own preset alone: 20 other presets of the sport league add no statement and are never read', async () => {
+    const seeded = await seedContestStarts(2);
+    const url = `/api/v1/leagues/${seeded.league.id}/contest-management/contests/${seeded.contest.id}/starts`;
+    // A first call fills what the API keeps between requests, so both recorded calls start alike.
+    expect((await get(url, seeded.commissioner)).statusCode).toBe(200);
+    const alone = await recordStatements(() => get(url, seeded.commissioner));
+    const prisma = getPrisma();
+    const own = await prisma.contestConfiguration.findUniqueOrThrow({ where: { contestId: seeded.contest.id }, select: { templateId: true } });
+    for (let index = 0; index < 20; index += 1) {
+      await prisma.contestConfigTemplate.create({
+        data: {
+          scoringConfigurationId: await newScoringConfigurationId(prisma),
+          sportLeagueId: seeded.sportLeagueId,
+          coverageMode: 'ONE_SLOT' as const,
+          contestType: ContestType.TIERED,
+          templateKey: `${SCALING_TEMPLATE_KEY}-other-${String(index)}`,
+          name: `Other Preset ${String(index)}`,
+          description: 'A query-scaling fixture.',
+          sortOrder: 100 + index,
+          rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 }),
+          slots: { create: seeded.slotDefinitionIds.map((sportLeagueCompetitionSlotId) => ({ sportLeagueCompetitionSlotId })) },
+        },
+      });
+    }
+
+    const beside = await recordStatements(() => get(url, seeded.commissioner));
+
+    expect(okBody(beside.result, ContestStartListResponseSchema)).toEqual(okBody(alone.result, ContestStartListResponseSchema));
+    expect(beside.statements).toHaveLength(alone.statements.length);
+    // Every read of presets names the contest's own: none asks for the sport league's whole list.
+    const presetReads = statementsOn(beside.statements, StatementVerb.SELECT, 'contest_config_templates');
+    expect(presetReads.length).toBeGreaterThan(0);
+    for (const read of presetReads) expect(statementParams(read)).toContain(own.templateId);
   });
 
   it("GET a pick'em leaderboard: the same statements for 2 entries as for 20 (#1162)", async () => {

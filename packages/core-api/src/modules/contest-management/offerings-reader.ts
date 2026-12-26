@@ -61,19 +61,36 @@ export class ContestOfferingsReader {
    * no score: the slots' teams, the bracket check of the open brackets' events, the knockout check
    * of the knockout-scored offerings' events and the games of the open survivor and pick'em
    * offerings' events (#3851) are all answered from it. Offered as of `now`, the reader's clock by
-   * default; a sweep passes its own.
+   * default; a sweep passes its own. Not for one preset's offerings: `offeringsOfTemplate` builds
+   * only that template's, where this builds every preset of the scope.
    */
   async read(input: OfferingsScope & { now?: Date }): Promise<ContestOfferingsRead> {
     const sportLeagueIds = await this.sportLeagueIdsOf(input);
     const active = sportLeagueIds === null ? await this.deps.templates.findActive() : await this.deps.templates.findActiveOfLeagues(sportLeagueIds);
-    const templates = offeredTemplates(active, await this.deps.clutchCardOffering.findOfferingLeagueIds(playerPickLeagueIds(active)));
+    return this.offeringsOf(active, input.now);
+  }
+
+  /**
+   * One template's offerings (#3960), as `read` makes them, for Change event's starts: the
+   * template is already read, so no other preset's offerings, slots or events are built. None for
+   * a template no longer active, or a player-pick one its league does not offer. The same reads
+   * however many of its slots and events. Not for Create contest or an event page's Start, which
+   * choose among every preset of a scope (`read`).
+   */
+  async offeringsOfTemplate(template: ContestConfigTemplate, now?: Date): Promise<ContestOfferingsRead> {
+    return this.offeringsOf(template.active ? [template] : [], now);
+  }
+
+  /** The offerings of these active templates, as `read` describes them. */
+  private async offeringsOf(active: readonly ContestConfigTemplate[], at: Date | undefined): Promise<ContestOfferingsRead> {
+    const templates = active.length === 0 ? [] : offeredTemplates(active, await this.deps.clutchCardOffering.findOfferingLeagueIds(playerPickLeagueIds(active)));
     const seasonSlots = await this.deps.seasons.findCurrentSeasonSlots([...new Set(templates.flatMap((template) => template.slots.map((slot) => slot.id)))]);
     const sportEventIds = [...new Set(seasonSlots.flatMap((row) => (row.sportEventId === null ? [] : [row.sportEventId])))];
     const events = sportEventIds.length === 0 ? [] : await this.deps.sportEvents.findByIds(sportEventIds);
     const eventSlots = sportEventIds.length === 0 ? new Map<string, SportLeagueSeasonSlot[]>() : await this.deps.sportEvents.findSlots(sportEventIds);
     const structures = await this.deps.sportEvents.findMatchStructures(sportEventIds);
     const eventsById = new Map(events.map((event) => [event.id, event]));
-    const now = input.now ?? this.now();
+    const now = at ?? this.now();
     const offered = offeringsOf(templates, seasonSlots, eventsById, structures.slotTeams, now);
     const { bracketEventIds, knockoutEventIds, gamesEventIds } = offeringEventChecks(offered, templates);
     const [bracketProblems, knockoutProblems, eventGames] = await Promise.all([
