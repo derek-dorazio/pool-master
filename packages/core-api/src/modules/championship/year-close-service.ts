@@ -91,7 +91,7 @@ export class ChampionshipYearCloseService {
     const [pointsProfiles, championshipProfiles, cupContestIds, squads, contests] = await Promise.all([
       this.deps.pointsProfiles.findByIds([league.platformPointsProfileId]),
       this.deps.championshipProfiles.findByIds([league.platformChampionshipProfileId]),
-      this.deps.cupContests.findCupContestIds(key.leagueId, key.championshipYear),
+      this.deps.cupContests.findCupContestIds(key.leagueId, [key.championshipYear]),
       this.deps.years.readCloseSquads(key.leagueId),
       this.deps.years.readCloseContests(key),
     ]);

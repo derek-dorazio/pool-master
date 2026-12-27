@@ -65,14 +65,14 @@ export function CupSquadPointsPage() {
             {squadPoints.contests.map((contest) => (
               <ContestRow
                 completedAt={contest.completedAt}
-                key={contest.contestId}
+                key={contest.id}
                 name={contest.name}
                 note={contest.displayPlace
                   ? displayString('page.championships.placeOf', { place: contest.displayPlace, n: contest.rankedEntryCount })
                   : displayString('page.championships.cupSquadNoEntry')}
                 startsAt={null}
-                testId={`cup-squad-contest-${contest.contestId}`}
-                to={buildLeagueContestPath(leagueCode, contest.contestId)}
+                testId={`cup-squad-contest-${contest.id}`}
+                to={contest.contestId === null ? null : buildLeagueContestPath(leagueCode, contest.contestId)}
                 trailing={displayString('page.championships.cupPoints', { points: formatCupPoints(contest.points, locale) })}
               />
             ))}

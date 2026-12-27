@@ -167,8 +167,8 @@ describe('PrismaChampionshipRepository (#863)', () => {
     await repo.replaceContestFinishes(masters.id, [finish(masters.id, squads.eagles.id, 1), finish(masters.id, squads.birdies.id, 2)]);
     await repo.replaceContestFinishes(pga.id, [finish(pga.id, squads.eagles.id, 2)]);
 
-    await expect(repo.findSquadPlaces(league.id, squads.eagles.id).then((places) => places.sort((left, right) => left - right))).resolves.toEqual([1, 2]);
-    await expect(repo.findSquadPlaces(league.id, randomUUID())).resolves.toEqual([]);
+    await expect(repo.findSquadPlaces(league.id, squads.eagles.id, []).then((places) => places.sort((left, right) => left - right))).resolves.toEqual([1, 2]);
+    await expect(repo.findSquadPlaces(league.id, randomUUID(), [])).resolves.toEqual([]);
   });
 
   it('counts each named contest\'s entries, leaving out one with none, and reads the named contests a team entered once each however many entries it has', async () => {

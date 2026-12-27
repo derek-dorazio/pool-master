@@ -287,7 +287,7 @@ function service(leagueContests: RunningContestShape[], templates: ContestConfig
     planEntitlements: platinumEntitlements(),
     clutchCardOffering: { findOfferingLeagueIds: jest.fn(async (ids: readonly string[]) => new Set(ids)), holdOfferedScoringProfileId: async () => null },
     pollSizes: NO_POLL_SIZES,
-    championshipYears: { findClosedYears: async () => [] },
+    closedYears: { findYearNumbers: async () => [] },
     eventLists: new ReadCache<ContestEventListing[]>(30_000),
     domainEvents: testDomainEvents(),
     now: () => NOW,

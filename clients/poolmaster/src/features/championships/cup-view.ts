@@ -65,8 +65,6 @@ export function describeCupContest(contest: CupContestRowDto): CupContestState {
       return contest.status === ContestStatus.ACTIVE
         ? { label: displayString('page.championships.cupLive'), tone: 'live', note: displayString('page.championships.cupCountsOnceFinal') }
         : { label: displayString('page.championships.cupOpen'), tone: 'active', note: displayString('page.championships.cupCountsOnceFinal') };
-    case CupContestCount.AFTER_CROWNING:
-      return { label: displayString('page.championships.cupAfterCrowning'), tone: 'neutral', note: displayString('page.championships.cupCrownedBefore') };
   }
 }
 

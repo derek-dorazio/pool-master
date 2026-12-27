@@ -10,7 +10,6 @@ import type {
   Contest,
   ContestCoveredSlot,
   Cup,
-  CupDefinition,
   EmailMessage,
   SportLeagueParticipant,
   ProviderSyncRun,
@@ -23,7 +22,7 @@ import type {
   SportConfig,
   User,
 } from '@poolmaster/shared/domain/types';
-import type { CupContest, EventSyncedLeague, ProviderLeaguePace, SportEventParticipantView } from '@poolmaster/shared/db';
+import type { EventSyncedLeague, OpenCupContest, ProviderLeaguePace, SportEventParticipantView } from '@poolmaster/shared/db';
 import type { LeagueContestOffering } from '../../packages/core-api/src/modules/contest-management/offerings';
 import type { SportEventTierGroup } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
 import type {
@@ -66,8 +65,6 @@ import {
   ContestEntryStatus,
   PickEmMode,
   ContestOpening,
-  CupCoverage,
-  CupName,
   CupStatus,
   ParticipantStatus,
   SportEventParticipantStatus,
@@ -453,21 +450,6 @@ export function buildParticipant(overrides: Partial<SportLeagueParticipant> = {}
   };
 }
 
-/** A sport league's Season Cup definition: every slot, tiered contests. */
-export function buildCupDefinition(overrides: Partial<CupDefinition> = {}): CupDefinition {
-  return {
-    id: nextId(),
-    sportLeagueId: 'sport-league-1',
-    key: 'SEASON',
-    coverage: CupCoverage.ALL_SLOTS,
-    nameKind: CupName.SEASON,
-    properName: null,
-    slotDefinitionIds: [],
-    contestTypes: [ContestType.TIERED],
-    ...overrides,
-  };
-}
-
 /** A league's OPEN cup for one Season. */
 export function buildCup(overrides: Partial<Cup> = {}): Cup {
   return {
@@ -478,14 +460,13 @@ export function buildCup(overrides: Partial<Cup> = {}): Cup {
     cupDefinitionId: 'cup-definition-1',
     status: CupStatus.OPEN,
     crownedAt: null,
-    crownedPointsProfileId: null,
     createdAt: new Date('2026-01-01'),
     ...overrides,
   };
 }
 
-/** A league's tiered contest as a cup reads it: completed, counting in cups, covering no slots. */
-export function buildCupContest(overrides: Partial<CupContest> = {}): CupContest {
+/** A league's tiered contest as an open cup reads it: completed, counting in cups, covering no slots. */
+export function buildCupContest(overrides: Partial<OpenCupContest> = {}): OpenCupContest {
   return {
     id: nextId(),
     name: 'Masters Pool',

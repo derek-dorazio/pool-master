@@ -6,7 +6,6 @@
 import type { Prisma } from '@prisma/client';
 import type {
   ChampionshipYearState,
-  ClosedChampionshipYear,
   LeagueChampionshipYearKey,
   LeagueChampionshipYearCloseResult,
   LeagueChampionshipYearRecord,
@@ -41,20 +40,6 @@ function unfinishedYearSlotsWhere(counted: Prisma.ContestWhereInput, season: Pri
 export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshipYearRepository {
   constructor(private readonly prisma: RepositoryClient) {}
 
-  async findClosedYears(leagueId: string): Promise<ClosedChampionshipYear[]> {
-    return this.prisma.leagueChampionshipYear.findMany({
-      where: { leagueId },
-      select: {
-        championshipYear: true,
-        closedAt: true,
-        platformPointsProfileId: true,
-        platformChampionshipProfileId: true,
-        standings: { select: { squadId: true, position: true, displayPosition: true, points: true }, orderBy: [{ position: 'asc' }, { squadId: 'asc' }] },
-      },
-      orderBy: { championshipYear: 'desc' },
-    });
-  }
-
   async isClosed({ leagueId, championshipYear }: LeagueChampionshipYearKey): Promise<boolean> {
     const row = await this.prisma.leagueChampionshipYear.findUnique({
       where: { leagueId_championshipYear: { leagueId, championshipYear } },
@@ -64,17 +49,20 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
   }
 
   async readCalendarInput(leagueId: string, now: Date): Promise<ChampionshipCalendarInput> {
-    const counted = { leagueId, NOT: neverOpeningDraft(now, leagueId) };
+    // The closed years first (#3971): a closed year is in the calendar by its own row, so none of
+    // its contests is read.
+    const closedYears = (await this.prisma.leagueChampionshipYear.findMany({ where: { leagueId }, orderBy: { championshipYear: 'desc' }, select: { championshipYear: true } }))
+      .map((row) => row.championshipYear);
+    const counted = { leagueId, championshipYear: { notIn: closedYears }, NOT: neverOpeningDraft(now, leagueId) };
     // The years come grouped, so finished contests are never read row by row; only the year's
     // unfinished contests are, which settle away.
-    const [seasons, unfinished, closedRows, currentSeasons] = await Promise.all([
+    const [seasons, unfinished, currentSeasons] = await Promise.all([
       this.prisma.contest.groupBy({ by: ['championshipYear', 'sportLeagueSeasonId'], where: counted, orderBy: [{ championshipYear: 'asc' }, { sportLeagueSeasonId: 'asc' }] }),
       this.prisma.contest.findMany({
         where: { ...counted, status: { not: ContestStatus.COMPLETED } },
         select: { id: true, name: true, status: true, championshipYear: true },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       }),
-      this.prisma.leagueChampionshipYear.findMany({ where: { leagueId }, select: { championshipYear: true } }),
       // Every active sport league's, not only this league's: a league with no contests has none of its own.
       // An active league with no current Season yet adds no year.
       this.prisma.sportLeague.findMany({
@@ -82,10 +70,8 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
         select: { currentSeason: { select: { championshipYear: true } } },
       }),
     ]);
-    const closedYears = closedRows.map((row) => row.championshipYear);
-    const closed = new Set(closedYears);
     // The slots still to play in every open year's Seasons at once (none for no open year).
-    const openSeasonIds = seasons.filter((row) => !closed.has(row.championshipYear)).map((row) => row.sportLeagueSeasonId);
+    const openSeasonIds = seasons.map((row) => row.sportLeagueSeasonId);
     const slots = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
       where: unfinishedYearSlotsWhere(counted, { id: { in: openSeasonIds } }),
       select: {
@@ -99,7 +85,7 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
       },
     });
     return {
-      contestYears: [...new Set(seasons.map((row) => row.championshipYear))],
+      openContestYears: [...new Set(seasons.map((row) => row.championshipYear))],
       unfinishedContests: unfinished,
       closedYears,
       unfinishedSlots: slots.map((slot) => {

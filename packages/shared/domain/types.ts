@@ -431,7 +431,8 @@ export interface CupDefinition {
 /**
  * One of a sport league Season's cups in a league (#841, #2036): the 2026 PGA TOUR Season Cup.
  * Made with the league's first contest its definition counts, never deleted; while OPEN its
- * standings are worked out from its contests' frozen places.
+ * standings are worked out from its contests' frozen places. What a crowned one shows is its saved
+ * record (`CrownedCupReader`), not this row.
  */
 export interface Cup {
   id: string;
@@ -443,8 +444,6 @@ export interface Cup {
   status: CupStatus;
   /** When it crowned, on its own once its season was over (#2036); null while OPEN. */
   crownedAt: Date | null;
-  /** The league's points profile at crowning, which a crowned cup keeps scoring on (#2035); null while OPEN. */
-  crownedPointsProfileId: string | null;
   createdAt: Date;
 }
 
