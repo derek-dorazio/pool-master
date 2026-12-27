@@ -145,6 +145,7 @@ import {
 import {
   loadContestScoringConfiguration,
   loadEventField,
+  loadScoredMatches,
   loadEventPicks,
   rankContestEvent,
   scoreContestField,
@@ -245,7 +246,7 @@ export interface ContestServiceDeps {
   seats: Pick<BracketSeatRepository, 'findForEvent'>;
   /** A week's stored poll (#2165), which sets a ranked pick'em's slate; read only for a ranked pick'em. */
   polls: Pick<WeekPollReader, 'findForEvents'>;
-  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
+  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents' | 'findResultsBySportEvent'>;
   /** The covered slots' matchups and a named Game's lock, for the pick windows (#3964). */
   eventGames: Pick<EventGamesReads, 'slotShapes' | 'gameLocks'>;
   /** A survivor leaderboard's picked teams' and their opponents' names (#719, #1757). */
@@ -1065,7 +1066,7 @@ export class ContestService {
     const resultsByEntry = new Map<string, ContestEntryEventResultRow[]>();
     const entriesById = new Map<string, ContestLeaderboardEntryInput>();
     // The shown event is one of the revealed events, and is always computed, so the loop sets it.
-    let shown!: { field: SportEventParticipantView[]; rows: ContestEntryStandingRow[]; asOf: Date | null };
+    let shown!: { field: SportEventParticipantView[]; matches: SportEventRoundMatchResults[]; rows: ContestEntryStandingRow[]; asOf: Date | null };
     for (const event of revealed) {
       const entries = submittedLeaderboardEntries(contestEntries, { sportEventId: event.id, entrySlotId: entryOnlySlotOf(contest) }, picks.inField);
       for (const entry of entries) entriesById.set(entry.id, entry);
@@ -1073,15 +1074,15 @@ export class ContestService {
       const isShown = event.id === shownEvent.id;
       let rows: ContestEntryStandingRow[] | null = null;
       if (isShown || (settled.length === 0 && event.status !== SportEventStatus.CANCELLED)) {
-        const field = await readField(event.id);
-        const fieldScores = await scoreContestField(this.deps, { contestId, sportEventId: event.id, field, event, scoring: scoring.scoring, coverage: scoring.coverage });
+        const [field, matches] = await Promise.all([readField(event.id), loadScoredMatches(this.deps, event, scoring.scoring)]);
+        const fieldScores = await scoreContestField(this.deps, { contestId, sportEventId: event.id, field, matches, event, scoring: scoring.scoring, coverage: scoring.coverage });
         const { rows: rankedRows, scores } = rankContestEvent({ field, scores: fieldScores, countingRule, direction, submitted: entries, tiebreaker: configuration?.tiebreaker ?? null });
         rows = rankedRows;
         if (settled.length > 0) {
           rows = applySettledContestStandings(rows, settled.map(toSettledStanding));
         }
         if (isShown) {
-          shown = { field, rows, asOf: settled.at(0)?.asOf ?? latestAsOf(scores) };
+          shown = { field, matches, rows, asOf: settled.at(0)?.asOf ?? latestAsOf(scores) };
         }
       }
       // A cancelled event counts for nothing (#743): its picks still show, but no result of it
@@ -1138,7 +1139,7 @@ export class ContestService {
     // A whole-Season entry's teams with no row in the shown event's field (#2971): listed beside
     // its picks, scoring nothing there, and out once that field is known to be whole.
     const outsideShownField = picks.outsideField.get(shownEvent.id);
-    const noRowIsOut = isOutWithNoFieldRow(shown.field, shownEvent);
+    const noRowIsOut = isOutWithNoFieldRow(shown.field, shown.matches, shownEvent);
     const leaderboardEntries: ContestLeaderboardEntryRow[] = totals.map((total) => {
       const shownRow = shownRows.get(total.entryId);
       return {

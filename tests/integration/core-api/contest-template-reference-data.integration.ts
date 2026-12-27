@@ -1742,7 +1742,7 @@ function everyRound(slotKinds: readonly SlotKind[]): ContestRoundCoverage {
   return { slotDefinitionIds: slotKinds.map((slotKind) => roundSlot(slotKind).slotDefinitionId) };
 }
 
-function championRun(slotKinds: readonly SlotKind[]): SportEventParticipantView[] {
+function championRun(slotKinds: readonly SlotKind[]): { field: SportEventParticipantView[]; matches: SportEventRoundMatchResults[] } {
   const store = new InMemorySportEvents();
   const sport = store.addSport(Sport.SOCCER);
   const event = store.addEvent({ sport: Sport.SOCCER });
@@ -1779,17 +1779,16 @@ function championRun(slotKinds: readonly SlotKind[]): SportEventParticipantView[
     createdAt: new Date('2030-07-19T19:00:00.000Z'),
     updatedAt: new Date('2030-07-19T21:00:00.000Z'),
   }));
-  return [champion, ...opponents].map(({ entry, participant }) => ({
+  const field = [champion, ...opponents].map(({ entry, participant }) => ({
     entry,
     participant,
     valuation: null,
     handValues: { tierOverrideId: null, priceOverrideId: null },
     standing: null,
-    rounds: [],
     fieldResults: [],
-    matches: matches.filter((match) => match.sides.some((side) => side.sportEventParticipantId === entry.id)),
     affiliatedWithSportLeague: true, holdsSeat: null,
   }));
+  return { field, matches };
 }
 
 describe('Seeded knockout round points cover every round a template lists', () => {
@@ -1825,7 +1824,8 @@ describe('Seeded knockout round points cover every round a template lists', () =
 
   it('scores a champion who wins every round a knockout template lists the sum of each round\'s points, the final its last, in every league', async () => {
     const problems = (await bracketTemplates()).flatMap(({ template, settings, roundValues, rounds }) => {
-      const [champion] = scoreKnockoutField(championRun(rounds), settings, everyRound(rounds));
+      const { field, matches } = championRun(rounds);
+      const [champion] = scoreKnockoutField(field, matches, settings, everyRound(rounds));
       const expected = roundValues.reduce((total, value) => total + value, 0);
       return champion.score === expected ? [] : [`${template.templateKey}: the champion scores ${String(champion.score)}, not ${String(expected)}`];
     });
@@ -1842,7 +1842,8 @@ describe('Seeded knockout round points cover every round a template lists', () =
   it('scores a FIFA World Cup champion 1 point in the Round of 32, doubling each round to 16 in the final, under Escalating', async () => {
     const template = (await bracketTemplates()).find((each) => each.template.templateKey === 'world-cup-random-draw-doubling');
     const { settings, roundValues, rounds } = expectDefined(template, 'the World Cup\'s Escalating random draw');
-    const [champion] = scoreKnockoutField(championRun(rounds), settings, everyRound(rounds));
+    const { field, matches } = championRun(rounds);
+    const [champion] = scoreKnockoutField(field, matches, settings, everyRound(rounds));
 
     expect(rounds).toEqual([SlotKind.ROUND_OF_32, SlotKind.ROUND_OF_16, SlotKind.QUARTERFINAL, SlotKind.SEMIFINAL, SlotKind.FINAL]);
     expect(roundValues).toEqual([1, 2, 4, 8, 16]);
