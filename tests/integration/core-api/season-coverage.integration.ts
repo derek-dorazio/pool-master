@@ -212,7 +212,7 @@ describe('PrismaContestEntryPickRepository over both pick tables (#2971)', () =>
     await drawSeasonTeams(fixture);
 
     const everyEvent = await picks().findByEntriesWithParticipant(fixture.entryIds);
-    const inKnockout = await picks().findByEntriesWithParticipant(fixture.entryIds, { sportEventId: knockout });
+    const inKnockout = await picks().findByEntriesInEvent(fixture.entryIds, knockout, RosterPickPool.SEASON_TEAMS);
 
     expect(everyEvent.map((pick) => [pick.entryId, pick.sportEventParticipantId])).toEqual([
       [first, fixture.fieldRowOf(groupStage, inBoth)],

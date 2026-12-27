@@ -3,6 +3,7 @@
  * purpose: `ContestEntryPickService` is the single insert path (plans/117 §7.1).
  */
 
+import { RosterPickPool } from '@poolmaster/shared/db';
 import type { Prisma } from '@prisma/client';
 import type {
   ContestEntryPickInEvent,
@@ -135,14 +136,22 @@ export class PrismaContestEntryPickRepository implements ContestEntryPickReposit
     ];
   }
 
-  async findByEntriesWithParticipant(
-    entryIds: readonly string[],
-    options?: { sportEventId?: string },
-  ): Promise<ContestEntryPickWithParticipant[]> {
+  async findByEntriesInEvent(entryIds: readonly string[], sportEventId: string, pool: RosterPickPool): Promise<ContestEntryPickWithParticipant[]> {
     if (entryIds.length === 0) return [];
-    if (options?.sportEventId !== undefined) {
-      return (await this.picksIn(entryIds, { sportEventId: options.sportEventId })).map(withParticipant);
-    }
+    const inEvent = { sportEventId };
+    // The pool's one table: an entry holds picks of its contest's pool alone.
+    const rows: PickRow[] = pool === RosterPickPool.SEASON_TEAMS
+      ? (await this.prisma.contestEntrySeasonTeamPick.findMany({ where: { entryId: { in: [...entryIds] } }, select: seasonTeamPickSelect(inEvent) }))
+        .flatMap((pick) => pick.seasonTeam.team.sportEventParticipants.map((row) => asFieldPick(pick, row)))
+      : await this.prisma.contestEntryPick.findMany({
+        where: { entryId: { in: [...entryIds] }, sportEventParticipant: inEvent },
+        include: { sportEventParticipant: { select: FIELD_ROW_SELECT } },
+      });
+    return rows.sort(comparePicks).map(withParticipant);
+  }
+
+  async findByEntriesWithParticipant(entryIds: readonly string[]): Promise<ContestEntryPickWithParticipant[]> {
+    if (entryIds.length === 0) return [];
     // Every event: a Season-team pick is listed once, as its team's row in the first event of its
     // contest, in play order, whose field holds the team.
     const ofTheirContests = { slots: { some: { seasonSlot: { contestSlots: { some: { contest: { entries: { some: { id: { in: [...entryIds] } } } } } } } } } };
@@ -176,20 +185,5 @@ export class PrismaContestEntryPickRepository implements ContestEntryPickReposit
     const counts = new Map<string, number>();
     for (const row of [...picks, ...seasonTeamPicks]) counts.set(row.entryId, (counts.get(row.entryId) ?? 0) + row._count.id);
     return counts;
-  }
-
-  /** The entries' picks in the events `inEvents` names, of both kinds, in the one pick order (`comparePicks`). */
-  private async picksIn(entryIds: readonly string[], inEvents: Prisma.SportEventParticipantWhereInput): Promise<PickRow[]> {
-    const [picks, seasonTeamPicks] = await Promise.all([
-      this.prisma.contestEntryPick.findMany({
-        where: { entryId: { in: [...entryIds] }, sportEventParticipant: inEvents },
-        include: { sportEventParticipant: { select: FIELD_ROW_SELECT } },
-      }),
-      this.prisma.contestEntrySeasonTeamPick.findMany({ where: { entryId: { in: [...entryIds] } }, select: seasonTeamPickSelect(inEvents) }),
-    ]);
-    return [
-      ...picks,
-      ...seasonTeamPicks.flatMap((pick) => pick.seasonTeam.team.sportEventParticipants.map((row) => asFieldPick(pick, row))),
-    ].sort(comparePicks);
   }
 }

@@ -138,18 +138,27 @@ export interface ContestEntryPickRepository {
    */
   findByEntriesAndEvents(entryIds: readonly string[], sportEventIds: readonly string[]): Promise<ContestEntryPickInEvent[]>;
   /**
-   * The entries' picks with their field rows. With a `sportEventId`, only the picks in that one
-   * event, filtered in the query (#1196): a lineup is one event's picks (#713), and a season
-   * contest holds every week's.
-   * Cases:
-   * - every-event: the entries' picks in every event
-   * - one-event: only the picks in the named event
+   * The entries' picks in every event, with their field rows, of both pick kinds: a Season-team
+   * pick listed once, as its team's row in the first event of its contest whose field holds it.
+   * Don't use for: one event's picks, a lineup (#713) or a room's (`findByEntriesInEvent`), or
+   * counts (`countByEntries`).
    */
-  findByEntriesWithParticipant(
-    entryIds: readonly string[],
-    options?: { sportEventId?: string },
-  ): Promise<ContestEntryPickWithParticipant[]>;
-  /** Picks per entry; an entry with none is absent from the map. */
+  findByEntriesWithParticipant(entryIds: readonly string[]): Promise<ContestEntryPickWithParticipant[]>;
+  /**
+   * The entries' picks in one event with their field rows (#1196, #3973): a lineup is one event's
+   * picks (#713). Only the table of the contest's pick pool (`rosterPickPoolOf`) is read, one
+   * statement, since an entry holds picks of that kind alone; a Season-team pick is answered as its
+   * team's row in the event's field, and left out where the field holds no row for the team.
+   * Cases:
+   * - event-field: the entries' field-row picks in the event
+   * - season-teams: the entries' Season-team picks whose team has a row in the event's field
+   * Don't use for: picks across every event (`findByEntriesWithParticipant`).
+   */
+  findByEntriesInEvent(entryIds: readonly string[], sportEventId: string, pool: RosterPickPool): Promise<ContestEntryPickWithParticipant[]>;
+  /**
+   * Picks per entry across every event; an entry with none is absent from the map.
+   * Don't use for: the picks themselves (`findByEntriesWithParticipant`).
+   */
   countByEntries(entryIds: readonly string[]): Promise<Map<string, number>>;
 }
 

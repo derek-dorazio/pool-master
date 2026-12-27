@@ -672,6 +672,7 @@ export function fakeContestEntryPickRepo(
   return {
     findByEntriesAndEvents: many(),
     findByEntriesWithParticipant: many(),
+    findByEntriesInEvent: many(),
     countByEntries: jest.fn().mockResolvedValue(new Map()),
     ...overrides,
   };

@@ -804,12 +804,12 @@ export class SelectionService {
     await this.deps.entryReceipts?.sendEntrySubmittedEmails(receiptInput(context, entryIds, picks));
   }
 
-  /** The entries' picks in the context's event (#713): a lineup is one event's picks. */
+  /** The entries' picks in the context's event (#713), from its contest's pick pool: a lineup is one event's picks. */
   private findEventPicks(
     context: SelectionContext,
     entryIds: readonly string[],
   ): Promise<ContestEntryPickWithParticipant[]> {
-    return this.deps.picks.findByEntriesWithParticipant(entryIds, { sportEventId: context.sportEvent.id });
+    return this.deps.picks.findByEntriesInEvent(entryIds, context.sportEvent.id, context.pool);
   }
 
   /** A DRAFT contest is its league's active commissioners' alone, and root admins' (#117). */

@@ -2,7 +2,7 @@ import { asTestLaidJob, viaJobHandler, calledVia, TEST_JOB_START } from '../../s
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
 import { BackgroundJobStatus, BackgroundJobType, ContestStatus, entrySlotIdsOf, LeagueStatus, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, SeasonSlotStatus, Sport, TemplateCoverageMode, SportEventParticipantStatus, type ContestScoring, EmailSubjectKind, emailSlotSet, type EmailSubject } from '@poolmaster/shared/domain';
-import type { ContestCreate, EmailMessageRecord } from '@poolmaster/shared/db';
+import { RosterPickPool, type ContestCreate, type EmailMessageRecord } from '@poolmaster/shared/db';
 import {
   PrismaContestConfigTemplateRepository,
   PrismaContestConfigurationRepository,
@@ -2096,17 +2096,18 @@ describe('ContestEntryPickRepository — read-only', () => {
     return { event, later, entry, first, second };
   }
 
-  it('[one-event] findByEntriesWithParticipant reads only the named event\'s picks, leaving out the other event\'s (#1196)', async () => {
+  it('[event-field] findByEntriesInEvent reads only the named event\'s field-row picks, leaving out the other event\'s, and the Season-team table holds none of them (#1196, #3973)', async () => {
     const { event, later, entry, first, second } = await seasonPicks();
 
-    const inFirst = await repos().picks.findByEntriesWithParticipant([entry.id], { sportEventId: event.id });
-    const inLater = await repos().picks.findByEntriesWithParticipant([entry.id], { sportEventId: later.event.id });
+    const inFirst = await repos().picks.findByEntriesInEvent([entry.id], event.id, RosterPickPool.EVENT_FIELD);
+    const inLater = await repos().picks.findByEntriesInEvent([entry.id], later.event.id, RosterPickPool.EVENT_FIELD);
 
     expect(inFirst.map((pick) => [pick.id, pick.sportEventId])).toEqual([[first.id, event.id]]);
     expect(inLater.map((pick) => [pick.id, pick.sportEventId])).toEqual([[second.id, later.event.id]]);
+    await expect(repos().picks.findByEntriesInEvent([entry.id], event.id, RosterPickPool.SEASON_TEAMS)).resolves.toEqual([]);
   });
 
-  it('[every-event] findByEntriesWithParticipant reads every event\'s picks when no event is named (#1196)', async () => {
+  it('findByEntriesWithParticipant reads every event\'s picks when no event is named (#1196)', async () => {
     const { entry, first, second } = await seasonPicks();
 
     const all = await repos().picks.findByEntriesWithParticipant([entry.id]);
