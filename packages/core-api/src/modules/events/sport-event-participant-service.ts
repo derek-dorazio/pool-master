@@ -1,14 +1,8 @@
 /**
  * SportEventParticipantService — an event's field: who is competing, each field row's
- * event-scoped state, and the read every screen of an event's participants uses
- * (plans/124 §4.7, #236).
- *
- * `listEventParticipants` is that one read. It returns each field row with its canonical
- * participant, valuation, standing and rounds — the core row plus the sport's extension
- * at each level — so the field grid, the scores screen and the event browser all read
- * the same object. Before #236 those were three projections of these rows. Since #1163 it
- * is one repository call, and what viewers poll, `listCachedEventParticipants`, is shared
- * by every contest on the event for up to 30 seconds.
+ * event-scoped state, and what the event screens show of it (plans/124 §4.7, #236), each
+ * screen's question its own read (#3985): `adminField`, `slotField`, `fieldTeams`,
+ * `bracketTeams` and one row's `getEventParticipant`.
  *
  * `addParticipants` adds anyone to the field (a LIV golfer at a PGA event): a field is never
  * constrained to its sport league's roster.
@@ -29,6 +23,8 @@ import type {
   SportLeagueParticipantRepository,
   SportEventParticipantPatch,
   SportEventParticipantRepository,
+  BracketTeam,
+  FieldTeam,
   SportEventParticipantView,
   SportEventSlotParticipantValuationRepository,
   SportEventRepository,
@@ -67,7 +63,7 @@ import { DomainEventType, type DomainEvents } from '../domain-events';
 import { NO_JOBS_FOR_WRITE, type JobsForWrite } from '../background-jobs/background-job-queue';
 import { notInFieldError, notOnFieldError, SportEventError } from './errors';
 import type { EventFieldCache } from './event-field-cache';
-import { EventFieldReader, fieldReadEventOf, type EventFieldReads } from './event-field-reader';
+import { fieldReadEventOf } from './event-field-reader';
 import { assertTierSetEditable, requireTierSetSlot } from './sport-event-tier-service';
 import { AdminEntryRefusal, decideAdminEntry, entryOfferOf, refusalError, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
@@ -79,12 +75,8 @@ import { AutoWriteFlag } from '../admin-overrides/decide-auto-write';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
-// The field row a reader sees lives with the port that reads it (#1163).
-
 /** The statuses in which a contest's board shows its event's field (#3114). */
 const BOARDS_SHOWN_IN = [ContestStatus.ACTIVE, ContestStatus.COMPLETED] as const;
-
-export type { SportEventParticipantView } from '@poolmaster/shared/db';
 
 export interface AddFieldResult {
   added: number;
@@ -180,8 +172,6 @@ export interface SportEventParticipantServiceDeps {
   logger?: FastifyBaseLogger;
 }
 
-export type { EventFieldReads } from './event-field-reader';
-
 /** Where a tier move in a field save lands in the slot's set. */
 type TierMove = { sportEventSlotTierId: string; tierOrderIndex: number };
 
@@ -196,53 +186,77 @@ function missingValuation(rowId: string): never {
 }
 
 /**
- * Owns an event's field: the one read of field rows every screen uses, and a root admin's field
- * edits.
+ * Owns an event's field: what the event screens show of it, each through its own read, and a root
+ * admin's field edits. A contest's scoring, settlement and emails read a field through
+ * `EventFieldReader`.
  */
-export class SportEventParticipantService implements EventFieldReads {
-  /** The field's reads (#1163, #1315), which the contest and email readers are built with alone. */
-  private readonly fieldReader: EventFieldReader;
+export class SportEventParticipantService {
   /** The field step (#3688): a save that writes a price or tier by hand moves the event's field version. */
   private readonly fieldVersions: EventFieldVersions;
 
   constructor(private readonly deps: SportEventParticipantServiceDeps) {
-    this.fieldReader = new EventFieldReader(deps);
     this.fieldVersions = new EventFieldVersions({ sportEvents: deps.sportEvents });
   }
 
-  listEventParticipants(sportEventId: string, seasonSlotId?: string): Promise<SportEventParticipantView[]> {
-    return this.fieldReader.listEventParticipants(sportEventId, seasonSlotId);
+  /**
+   * The event's whole field for the root admin's field tab, in seed order, each row valued in the event's tier-set slot. Answered from this container's copy
+   * while nothing the field shows has changed (#3688: the event's results and field versions and its
+   * participants' versions, one statement), else read now and kept. 404 EVENT_NOT_FOUND for an unknown
+   * event.
+   *
+   * Don't use for: a member's screen that names teams (use `fieldTeams`), labelling the event's
+   * matches (use `bracketTeams`), a slot's pick page (use `slotField`), or any score (use `EventFieldReader.scoringField`).
+   */
+  async adminField(sportEventId: string): Promise<SportEventParticipantView[]> {
+    const key = await this.deps.sportEvents.findFieldKey(sportEventId);
+    // An unknown event is refused by the read itself, and nothing is kept for it.
+    if (key === null) return this.adminFieldNow(sportEventId);
+    const version = `${key.resultsVersion}:${key.fieldVersion}:${key.participantVersions}`;
+    return this.deps.fieldCache.get(sportEventId, version, () => this.adminFieldNow(sportEventId));
+  }
+
+  /** The root admin's field read from the database, never from the copy kept: what a field save answers with. */
+  private async adminFieldNow(sportEventId: string): Promise<SportEventParticipantView[]> {
+    return this.deps.field.findFieldForEvent(fieldReadEventOf(await this.requireEvent(sportEventId)));
   }
 
   /**
-   * The event's whole field for the screens that poll it, answered from this server task's copy
-   * while nothing in the field has changed: the survivor pick, the squares game choices, and the
-   * root admin's field tab, slot dialog and matches card.
-   * Being retired: the whole field view is split into one read per question (#3985). Takes no new
-   * caller.
+   * The event's field as the pick page of one slot shows it (#2044), and what a write to that slot's
+   * tiers or prices answers with: the whole rows in seed order, valued in that slot's set. 404
+   * EVENT_NOT_FOUND for an unknown event.
+   *
+   * Don't use for: the root admin's field, asked about no slot (use `adminField`).
    */
-  listCachedEventParticipants(sportEventId: string): Promise<SportEventParticipantView[]> {
-    return this.fieldReader.listCachedEventParticipants(sportEventId);
+  async slotField(sportEventId: string, seasonSlotId: string): Promise<SportEventParticipantView[]> {
+    return this.deps.field.findSlotField(fieldReadEventOf(await this.requireEvent(sportEventId)), seasonSlotId);
   }
 
   /**
-   * The players a player-pick contest chooses from on the event, each valued in the set of the
-   * contest's covered slots: for its leaderboard and its settlement.
-   * Being retired: the whole field view is split into one read per question (#3985). Takes no new
-   * caller.
+   * Who is on the event's field, by name: for a member's screen that
+   * names an event's teams (the survivor pick, the squares game choices). 404 EVENT_NOT_FOUND for an
+   * unknown event.
+   *
+   * Don't use for: a price, tier or result (use `slotField` for a pick page, `adminField` for the root
+   * admin), or a root admin's match labels, which show seeds (use `bracketTeams`).
    */
-  listEventPlayers(sportEventId: string, coveredSeasonSlotIds: readonly string[]): Promise<SportEventParticipantView[]> {
-    return this.fieldReader.listEventPlayers(sportEventId, coveredSeasonSlotIds);
+  async fieldTeams(sportEventId: string): Promise<FieldTeam[]> {
+    const teams = await this.deps.field.findFieldTeams(sportEventId);
+    if (teams === null) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
+    return teams;
   }
 
   /**
-   * The whole field reads for work over many contests' leaderboards at once, so the fields asked
-   * for together are read together.
-   * Being retired with the reads it batches: the whole field view is split into one read per
-   * question (#3985). Takes no new caller.
+   * The teams of the event's matches with their seeds, in seed order: what the root admin's matches
+   * card and slot dialog label each match with. 404 EVENT_NOT_FOUND for an unknown event.
+   *
+   * Don't use for: scoring a bracket's picks (use `EventFieldReader.bracketTeams`), the field with its
+   * prices and results (use `adminField`), or a member's screen (use `fieldTeams`).
    */
-  batchedFieldReads(): EventFieldReads {
-    return this.fieldReader.batchedFieldReads();
+  async bracketTeams(sportEventId: string): Promise<BracketTeam[]> {
+    const teams = await this.deps.field.findBracketTeams([sportEventId]);
+    // An event with no teams yet answers none; only an unknown one is refused.
+    if (teams.length === 0) await this.requireEvent(sportEventId);
+    return teams;
   }
 
   /**
@@ -354,7 +368,7 @@ export class SportEventParticipantService implements EventFieldReads {
       }
       this.deps.logger?.info({ sportEventId, entered: entered.length, valuationsHeldByHand: enteredValuations.length }, 'A root admin entered field values: fills the feed\'s first values replace, and tiers and prices held against the calculation');
     }
-    return this.listEventParticipants(sportEventId);
+    return this.adminFieldNow(sportEventId);
   }
 
   /**

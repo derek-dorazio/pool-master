@@ -8,6 +8,8 @@ import {
   getEventQueryKey,
   getSportLeagueSeasonScheduleStateQueryKey,
   listSportLeagueSeasonsQueryKey,
+  listEventBracketTeamsQueryKey,
+  listEventFieldTeamsQueryKey,
   listEventParticipantsQueryKey,
   keepAdminOverride,
   putBackAdminOverrideValue,
@@ -82,7 +84,7 @@ function placeReadsOf(where: AdminOverrideWhereDto): QueryKey[] {
     case AdminOverrideSubject.SEASON_SLOT:
       return [readsOf(listSportLeagueSeasonsQueryKey, { path: { sportLeagueId: where.sportLeagueId } })];
     case AdminOverrideSubject.PARTICIPANT:
-      return [...leagueParticipantOverviewReads(where.sportLeagueId), readsOf(listEventParticipantsQueryKey)];
+      return [...leagueParticipantOverviewReads(where.sportLeagueId), readsOf(listEventParticipantsQueryKey), readsOf(listEventFieldTeamsQueryKey), readsOf(listEventBracketTeamsQueryKey)];
     case AdminOverrideSubject.EVENT:
       return [readsOf(getEventQueryKey, { path: { eventId: where.sportEventId } })];
     default:

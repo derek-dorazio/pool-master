@@ -26,6 +26,7 @@ import type {
   FieldSideResult,
   SportEventParticipantRepository,
   SportEventSlotParticipantValuationRepository,
+  ScoringFieldRow,
   SportEventParticipantView,
   GameSideScoreWrite,
   MatchSideTeam,
@@ -1180,7 +1181,34 @@ export class InMemorySportEvents {
       findBySportEvents: async (sportEventIds) => [...new Set(sportEventIds)].sort(compareText).flatMap((sportEventId) => bySeed(sportEventId)),
       isSeated: async (sportEventId) => this.emptySeatCounts.has(sportEventId),
       findSeatedTeams: async (sportEventId) => this.seatedTeamsOf(sportEventId),
-      findFieldForEvent: async ({ sportEventId, sportLeagueId }, seasonSlotId) => bySeed(sportEventId).map((entry) => this.fieldRow(entry, sportLeagueId, seasonSlotId)),
+      findScoringPlayers: async () => [],
+      findFieldForEvent: async ({ sportEventId, sportLeagueId }) => bySeed(sportEventId).map((entry) => this.fieldRow(entry, sportLeagueId)),
+      findSlotField: async ({ sportEventId, sportLeagueId }, seasonSlotId) => bySeed(sportEventId).map((entry) => this.fieldRow(entry, sportLeagueId, seasonSlotId)),
+      findScoringFields: async (events) => events.flatMap(({ sportEventId }) => bySeed(sportEventId).map((row): ScoringFieldRow => {
+        const { entry: { id, participantId, status, seedNumber }, participant, standing, fieldResults, holdsSeat } = this.fieldRow(row, '');
+        return {
+          entry: { id, sportEventId, participantId, status, seedNumber },
+          participant: { id: participant.id, name: participant.name },
+          standing: standing && { position: standing.position, status: standing.status, scoreToPar: standing.scoreToPar, asOf: standing.asOf },
+          fieldResults,
+          holdsSeat,
+        };
+      })),
+      findRoundProgress: async ({ sportEventId }) => bySeed(sportEventId).map((row) => {
+        const { entry: { id, status }, standing, fieldResults } = this.fieldRow(row, '');
+        return { entry: { id, status }, standing: standing && { status: standing.status }, fieldResults };
+      }),
+      findBracketTeams: async (sportEventIds) => [...new Set(sportEventIds)].sort(compareText).flatMap((sportEventId) => bySeed(sportEventId)
+        .map(({ id, participantId, status, seedNumber }) => ({ id, sportEventId, participantId, status, seedNumber, name: nameOf(participantId) }))),
+      findFieldTeams: async (sportEventId) => {
+        if (!this.events.some((event) => event.id === sportEventId)) return null;
+        return bySeed(sportEventId)
+          .map((row) => {
+            const { entry: { id }, participant } = this.fieldRow(row, '');
+            return { id, participant: { id: participant.id, name: participant.name, shortName: participant.shortName } };
+          })
+          .sort((left, right) => compareText(left.participant.name, right.participant.name));
+      },
       findFieldsForEvents: async (events) => events.flatMap(({ sportEventId, sportLeagueId }) => bySeed(sportEventId).map((entry) => this.fieldRow(entry, sportLeagueId))),
       findFieldRow: async ({ sportEventId, sportLeagueId }, sportEventParticipantId) => {
         const entry = this.field.find((row) => row.id === sportEventParticipantId && row.sportEventId === sportEventId);

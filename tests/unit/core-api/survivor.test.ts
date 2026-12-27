@@ -159,7 +159,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
     matches: games.matchRepo(),
     participants: games.participantRepo(),
     fieldRows: games.fieldRepo(),
-    eventParticipants: games.fieldService(),
+    eventField: games.fieldService(),
     now: () => now,
   });
   const contestService = calledVia(new ContestService(deps), viaMemberRequest);

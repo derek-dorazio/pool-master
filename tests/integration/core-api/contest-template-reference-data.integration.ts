@@ -41,7 +41,7 @@ import { enumLabel } from '@poolmaster/shared/display-strings';
 import { ContestConfigTemplateDtoSchema } from '@poolmaster/shared/dto';
 import { PrismaContestConfigTemplateRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { COMMITTED_SETS, readCommittedSet, setFoldersAt } from '@poolmaster/test-data-documents';
-import type { SportEventParticipantView } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
+import type { SportEventParticipantView } from '@poolmaster/shared/db';
 import { scoreKnockoutField } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/score-team';
 import { expectDefined } from '../../support/expect-defined';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';

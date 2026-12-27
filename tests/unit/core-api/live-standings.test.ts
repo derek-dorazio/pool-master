@@ -37,7 +37,7 @@ import type { ContestLeaderboardEntryRow, ContestLeaderboardModel } from '../../
 import type { PickEmLeaderboardModel } from '../../../packages/core-api/src/mappers/pick-em-leaderboard.mapper';
 import type { SurvivorLeaderboardModel } from '../../../packages/core-api/src/mappers/survivor-leaderboard.mapper';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
-import type { SportEventParticipantView } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
+import type { SportEventParticipantView } from '@poolmaster/shared/db';
 import { LiveStandings } from '../../../packages/core-api/src/modules/notifications/live-standings';
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
 import { contestLiveStandingsJobHandler, contestStandingsMomentJobHandler, sportEventLiveStandingsJobHandler } from '../../../packages/core-api/src/modules/notifications/live-standings-job-handler';
@@ -295,7 +295,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     return calledVia(new LiveStandings({
       contests: world.contestRepo(),
       sportEvents: world.sportEventRepo(),
-      eventParticipants: { listEventParticipants: async (sportEventId) => fields.get(sportEventId) ?? [] },
+      eventField: { roundProgress: async (sportEventId) => fields.get(sportEventId) ?? [] },
       slotStandings: world.slotStandingRepo(),
       rounds: { findIdByNumber: async (sportEventId, roundNumber) => roundsOf(sportEventId).find((round) => round.roundNumber === roundNumber)?.id ?? null },
       leaderboards: {

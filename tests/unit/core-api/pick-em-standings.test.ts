@@ -124,7 +124,7 @@ function setup() {
   const deps = world.contestServiceDeps({
     predictions: games.predictionRepo(),
     matches: games.matchRepo(),
-    eventParticipants: games.fieldService(),
+    eventField: games.fieldService(),
     participants: games.participantRepo(),
     fieldRows: games.fieldRepo(),
     now: () => now,

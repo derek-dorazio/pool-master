@@ -118,7 +118,7 @@ function setup(options: { scoring?: ContestScoring; contestStatus?: ContestStatu
 
   let now = DURING;
   const deps = world.contestServiceDeps({
-    eventParticipants: games.fieldService(),
+    eventField: games.fieldService(),
     predictions: games.predictionRepo(),
     matches: games.matchRepo(),
     now: () => now,
@@ -363,11 +363,15 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
         },
         findResultsByGameIds: async (gameIds) => matches.findResultsByGameIds(gameIds),
       },
-      eventParticipants: {
-        listEventPlayers: async () => [],
-        listEventParticipants: async (sportEventId) => {
+      eventField: {
+        scoringPlayers: async () => [],
+        scoringField: async (sportEventId) => {
           reads.push(`field:${sportEventId}`);
-          return field.listEventParticipants(sportEventId);
+          return field.scoringField(sportEventId);
+        },
+        bracketTeams: async (sportEventId) => {
+          reads.push(`teams:${sportEventId}`);
+          return field.bracketTeams(sportEventId);
         },
       },
       contests: context.world.contestRepo(),
@@ -379,7 +383,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     const summaries = [await settlement.settleContest(context.contest.id, { settleAt: SETTLED_AT }), await settlement.settleContest(second.id, { settleAt: SETTLED_AT })];
 
     expect(summaries.map((summary) => summary.completed)).toEqual([true, true]);
-    expect(reads.sort()).toEqual([`field:${context.sportEvent.id}`, `field:${context.sportEvent.id}`, `matches:${context.sportEvent.id}`, `matches:${context.sportEvent.id}`]);
+    expect(reads.sort()).toEqual([`matches:${context.sportEvent.id}`, `matches:${context.sportEvent.id}`, `teams:${context.sportEvent.id}`, `teams:${context.sportEvent.id}`]);
   });
 
   it('settles nothing for a bracket whose covered slots have not finished', async () => {
