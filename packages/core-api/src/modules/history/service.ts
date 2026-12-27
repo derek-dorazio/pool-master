@@ -7,7 +7,8 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { ChampionshipRepository, ContestRepository, FinalContest, LeagueChampionshipYearRepository, LeagueRepository, SquadRepository } from '@poolmaster/shared/db';
 import {
-  ContestResultCount,
+  type ContestResultCount,
+  contestResultCountOf,
   CupContestCount,
   CupStatus,
   CupTrophy,
@@ -616,7 +617,7 @@ export class HistoryService {
           contestType: contest.contestType,
           completedAt: contest.completedAt,
           rankedEntryCount: entryCounts.get(contest.id) ?? 0,
-          count: ContestResultCount.NOT_IN_CHAMPIONSHIP,
+          count: contestResultCountOf({ contestType: contest.contestType, finishCount: 0, counted: false }),
           winners: [],
           squadFinish: null,
           squadEntered: enteredByFinishOf.has(contest.id),
@@ -633,7 +634,7 @@ export class HistoryService {
         contestType: contest.contestType,
         completedAt,
         rankedEntryCount: rows.at(0)?.rankedEntryCount ?? 0,
-        count: resultCount(rows, counts(contest.id)),
+        count: contestResultCountOf({ contestType: contest.contestType, finishCount: rows.length, counted: counts(contest.id) }),
         winners: rows
           .filter((row) => row.place === 1)
           .flatMap((row) => squadById.get(row.squadId) ?? [])
@@ -650,11 +651,6 @@ export class HistoryService {
 /** Newest final first, then by name: every list of final contests. */
 function newestFinalFirst(left: ContestResultView, right: ContestResultView): number {
   return right.completedAt.getTime() - left.completedAt.getTime() || left.name.localeCompare(right.name);
-}
-
-function resultCount(rows: readonly SettledContestSquadFinish[], counted: boolean): ContestResultCount {
-  if (rows.length === 0) return ContestResultCount.NO_RESULT;
-  return counted ? ContestResultCount.COUNTED : ContestResultCount.NOT_COUNTED;
 }
 
 function byName(squads: readonly Squad[]): Squad[] {

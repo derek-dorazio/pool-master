@@ -20,7 +20,7 @@ import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
-import { CLOSED_ON_DEFAULTS } from '../support/points-profiles';
+import { CLOSED_YEAR_ROW } from '../support/points-profiles';
 import { z } from 'zod';
 
 // Hiding features by plan end to end (#948): on Free, every championship, cup and history route
@@ -58,7 +58,7 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
     const path = { id: league.id };
     const squadId = expectDefined(expectDefined((await listLeagueSquads({ client, path })).data).squads[0]).id;
     // Last year is closed, as the year close job leaves it (#2021): reading it needs PAST_YEARS.
-    await getFunctionalPrisma().leagueChampionshipYear.create({ data: { leagueId: league.id, championshipYear: YEAR - 1, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
+    await getFunctionalPrisma().leagueChampionshipYear.create({ data: { leagueId: league.id, championshipYear: YEAR - 1, closedAt: new Date(), ...CLOSED_YEAR_ROW } });
     const moveTo = async (plan: LeaguePlan) => {
       expect((await updateLeaguePlan({ throwOnError: false, client, path, body: { plan } })).response?.status).toBe(200);
     };

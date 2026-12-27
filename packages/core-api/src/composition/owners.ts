@@ -6,7 +6,7 @@ import { PrismaWeekPollReader } from '../adapters/prisma-week-poll-reader';
 import { PrismaWeekPollWriter } from '../adapters/prisma-week-poll-writer';
 import type { RepositoryClient } from '../core/repository-client';
 import type { AppDatabase } from '../core/unit-of-work';
-import type { ClientFor } from './model-owners';
+import type { ClientFor, Owner } from './model-owners';
 
 /** What the events owner is handed of other owners: their named writes its own writers call. */
 export interface EventsOwnerDeps {
@@ -34,6 +34,18 @@ function buildEventsOwner(client: ClientFor<'events'>, deps: EventsOwnerDeps) {
 }
 
 /**
+ * The repository client as one owner's adapters hold it. This is the one cast of the owner hold
+ * (#4020): `ClientFor` is derived from `RepositoryClient` by mapping, so it only takes abilities
+ * away (other owners' delegates, and other owners' rows in a write's data) and names nothing the
+ * real client lacks. TypeScript cannot see that by itself, because Prisma's write methods are
+ * generic over their own argument types and a generic method is not assignable to one whose
+ * arguments are narrowed by a second generic. No adapter and no owner builder casts.
+ */
+function clientFor<O extends Owner>(client: RepositoryClient): ClientFor<O> {
+  return client as ClientFor<O>;
+}
+
+/**
  * Builds every owner once, in dependency order: an owner is given the already-built owners (or,
  * until they have a builder, their named reads and writes) it asks, so two owners cannot need
  * each other.
@@ -42,7 +54,7 @@ export function buildOwners(fullClient: AppDatabase) {
   // The admin overrides owner's, built here from the whole client until that owner has its builder (#3975).
   const repositoryClient: RepositoryClient = fullClient;
   const overrideSyncEffects: AdminOverrideSyncEffectWriter = new PrismaAdminOverrideSyncEffectWriter(repositoryClient);
-  const events = buildEventsOwner(fullClient, { overrideSyncEffects });
+  const events = buildEventsOwner(clientFor<'events'>(repositoryClient), { overrideSyncEffects });
   return { events };
 }
 
