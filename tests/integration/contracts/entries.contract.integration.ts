@@ -47,6 +47,7 @@ import { takenKeyOf, UniqueKey } from '../../../packages/core-api/src/core/uniqu
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { asWriteRoute, asWriteRouteCalls, cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, leagueMembershipCache } from '../helpers';
 import { writeEntryTiebreaker } from '../../../packages/core-api/src/adapters/contest-entry-slot-status';
+import { expectSameStatementCount } from '../query-scaling';
 import { describeRepositoryContract } from '../repository-contract';
 import { seedContest, seedEvent } from './postgres-rows';
 import { seasonTeamIdOf } from '../../support/season-team';
@@ -57,10 +58,10 @@ interface EntriesWorld {
   picks: Pick<ContestEntryPickRepository, 'findByEntriesWithParticipant' | 'findByEntriesInEvent'>;
   standings: ContestEntryStandingRepository;
   slotStandings: ContestEntrySlotStandingRepository;
-  memberships: Pick<LeagueMembershipRepository, 'findByLeagues' | 'findByLeagueAndUser'>;
+  memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads' | 'findByLeagueAndUser'>;
   leagues: Pick<LeagueRepository, 'findPage'>;
-  users: Pick<UserRepository, 'findByIds' | 'findActiveByLeagues'>;
+  users: Pick<UserRepository, 'findByIds' | 'findActiveByLeague' | 'findActiveCommissioners' | 'findActiveCommissionersAnd' | 'findActiveMembersAmong'>;
   league(options?: { isActive?: boolean }): Promise<string>;
   user(name?: { firstName: string; lastName: string }): Promise<string>;
   member(leagueId: string, userId: string, options?: { status?: LeagueMembershipStatus; role?: LeagueRole; joinedAt?: Date }): Promise<string>;
@@ -86,6 +87,8 @@ const JOINED = new Date('2026-09-01T00:00:00.000Z');
 const day = (n: number) => new Date(JOINED.getTime() + n * 24 * 60 * 60 * 1000);
 const tick = () => new Promise((resolve) => { setTimeout(resolve, 5); });
 const tag = () => randomUUID().slice(0, 8);
+/** Rows a read answers in no order, put in one. */
+const byId = <Row extends { id: string }>(rows: readonly Row[]) => [...rows].sort((left, right) => left.id.localeCompare(right.id));
 
 async function postgresWorld(): Promise<EntriesWorld> {
   const prisma = getPrisma();
@@ -278,6 +281,64 @@ describeRepositoryContract<EntriesWorld>(
         const rows = await w.entries.findByContest(contest.id);
         expect(ids(rows)).toEqual([first, second]);
         expect(rows[0]?.squadName).toBe('Birdies');
+      });
+    });
+
+    describe('ContestEntryRepository.findEntrants', () => {
+      it('answers each entry of the contest submitted on any slot once, with its team, not a draft or another contest\'s', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest } = await w.contest(league);
+        const { contest: other } = await w.contest(league);
+        const squad = await w.squad(league);
+        const onBoth = await enter(w, contest, squad);
+        const onSecond = await enter(w, contest, squad);
+        await enter(w, contest, squad);
+        const elsewhere = await enter(w, other, squad);
+        const [first, second] = entrySlotIdsOf(contest).map((id) => expectDefined(id));
+        await w.submit(onBoth, expectDefined(first));
+        await w.submit(onBoth, expectDefined(second));
+        await w.submit(onSecond, expectDefined(second));
+        await w.submit(elsewhere, expectDefined(entrySlotIdsOf(other)[0]));
+        expect(byId(await w.entries.findEntrants(contest.id))).toEqual(byId([{ id: onBoth, squadId: squad }, { id: onSecond, squadId: squad }]));
+      });
+    });
+
+    describe('ContestEntryRepository.findEntrantsOfSlot', () => {
+      it('answers the entries submitted on that slot, with their team, not one submitted on the contest\'s other slot or a draft', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest } = await w.contest(league);
+        const squad = await w.squad(league);
+        const onFirst = await enter(w, contest, squad);
+        const onSecond = await enter(w, contest, squad);
+        await enter(w, contest, squad);
+        const [first, second] = entrySlotIdsOf(contest);
+        await w.submit(onFirst, expectDefined(first));
+        await w.submit(onSecond, expectDefined(second));
+        expect(await w.entries.findEntrantsOfSlot(expectDefined(first))).toEqual([{ id: onFirst, squadId: squad }]);
+      });
+    });
+
+    describe('ContestEntryRepository.findWithTiebreakerGuessOnSlot', () => {
+      it('answers the entries with a guess on that slot, submitted or not, with their team, not one with no guess or a guess on another slot only', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest } = await w.contest(league);
+        const squad = await w.squad(league);
+        const [first, second] = entrySlotIdsOf(contest).map((id) => expectDefined(id));
+        const guessing = async (contestSeasonSlotIds: string[], tiebreakerValue: number) => {
+          const made = await w.entries.create({ contestId: contest.id, squadId: squad, nameOf: (n) => `Entry ${String(n)}`, contestSeasonSlotIds, tiebreakerValue }, NO_LIMITS);
+          if (made.status !== 'created') throw new Error(`seed: entry refused (${made.status})`);
+          return made.entry.id;
+        };
+        const guessedZero = await guessing([expectDefined(first)], 0);
+        const guessedAndSubmitted = await guessing([expectDefined(first)], 41);
+        await w.submit(guessedAndSubmitted, expectDefined(first));
+        await guessing([expectDefined(second)], 41);
+        await enter(w, contest, squad);
+        expect(byId(await w.entries.findWithTiebreakerGuessOnSlot(expectDefined(first))))
+          .toEqual(byId([{ id: guessedZero, squadId: squad }, { id: guessedAndSubmitted, squadId: squad }]));
       });
     });
 
@@ -607,20 +668,6 @@ describeRepositoryContract<EntriesWorld>(
       await expectSettledPicksOfSlot(RosterPickPool.SEASON_TEAMS);
     });
 
-    describe('LeagueMembershipRepository.findByLeagues', () => {
-      it('answers the leagues\' active memberships by join date, narrowed to the roles named', async () => {
-        const w = world();
-        const one = await w.league();
-        const two = await w.league();
-        const boss = await w.member(two, await w.user(), { joinedAt: day(1), role: LeagueRole.COMMISSIONER });
-        const member = await w.member(one, await w.user(), { joinedAt: day(2) });
-        await w.member(one, await w.user(), { status: LeagueMembershipStatus.INACTIVE });
-        await w.member(await w.league(), await w.user());
-        expect(ids(await w.memberships.findByLeagues([one, two]))).toEqual([boss, member]);
-        expect(ids(await w.memberships.findByLeagues([one, two], [LeagueRole.COMMISSIONER]))).toEqual([boss]);
-      });
-    });
-
     describe('LeagueMembershipRepository.findByLeagueAndUser', () => {
       it('answers the user\'s membership of that league whatever its status, and null in another league', async () => {
         const w = world();
@@ -680,20 +727,22 @@ describeRepositoryContract<EntriesWorld>(
       });
     });
 
-    describe('UserRepository.findActiveByLeagues', () => {
-      it('answers each active member of the leagues once, by last then first name, narrowed to the roles named', async () => {
+    describe('UserRepository.findActiveByLeague, UserRepository.findActiveCommissioners, UserRepository.findActiveCommissionersAnd and UserRepository.findActiveMembersAmong', () => {
+      it('answer every member, the commissioners, the commissioners with the named members, and the named members alone, by name, leaving out a member not named, a removed one and a person of another league', async () => {
         const w = world();
-        const one = await w.league();
-        const two = await w.league();
-        const zed = await w.user({ firstName: 'Ann', lastName: 'Zed' });
-        const amy = await w.user({ firstName: 'Amy', lastName: 'Able' });
-        const removed = await w.user();
-        await w.member(one, zed, { role: LeagueRole.COMMISSIONER });
-        await w.member(two, zed);
-        await w.member(two, amy);
-        await w.member(one, removed, { status: LeagueMembershipStatus.INACTIVE });
-        expect(ids(await w.users.findActiveByLeagues([one, two]))).toEqual([amy, zed]);
-        expect(ids(await w.users.findActiveByLeagues([one, two], [LeagueRole.COMMISSIONER]))).toEqual([zed]);
+        const home = await w.league();
+        const boss = await w.user({ firstName: 'Bo', lastName: 'Boss' });
+        const named = await w.user({ firstName: 'Al', lastName: 'Able' });
+        const [unnamed, removed, elsewhere] = [await w.user({ firstName: 'Cy', lastName: 'Cole' }), await w.user(), await w.user()];
+        await w.member(home, boss, { role: LeagueRole.COMMISSIONER });
+        await w.member(home, named);
+        await w.member(home, unnamed);
+        await w.member(home, removed, { status: LeagueMembershipStatus.INACTIVE });
+        await w.member(await w.league(), elsewhere, { role: LeagueRole.COMMISSIONER });
+        expect(ids(await w.users.findActiveByLeague(home))).toEqual([named, boss, unnamed]);
+        expect(ids(await w.users.findActiveCommissioners(home))).toEqual([boss]);
+        expect(ids(await w.users.findActiveCommissionersAnd(home, [named, removed, elsewhere]))).toEqual([named, boss]);
+        expect(ids(await w.users.findActiveMembersAmong(home, [named, removed, elsewhere]))).toEqual([named]);
       });
     });
   },
@@ -715,5 +764,33 @@ describe('the entry slot tiebreaker writer', () => {
     const rows = await getPrisma().contestEntrySlot.findMany({ where: { contestEntryId: { in: [mine, other] } }, select: { contestEntryId: true, status: true, tiebreakerValue: true } });
     expect(rows.filter((row) => row.contestEntryId === mine).map((row) => [row.status, row.tiebreakerValue])).toEqual(entrySlotIdsOf(contest).map(() => [ContestEntryStatus.DRAFT, 42]));
     expect(rows.filter((row) => row.contestEntryId === other).map((row) => [row.status, row.tiebreakerValue])).toEqual(entrySlotIdsOf(contest).map(() => [ContestEntryStatus.DRAFT, null]));
+  });
+});
+
+describe('ContestEntryRepository entrant reads, however many entries a contest has', () => {
+  const submittedEntries = async (rows: number) => {
+    const w = await postgresWorld();
+    const league = await w.league();
+    const { contest } = await w.contest(league);
+    const squad = await w.squad(league);
+    const slotId = expectDefined(entrySlotIdsOf(contest)[0]);
+    for (let entry = 0; entry < rows; entry += 1) {
+      const made = await w.entries.create({ contestId: contest.id, squadId: squad, nameOf: (n) => `Entry ${String(n)}`, contestSeasonSlotIds: [slotId], tiebreakerValue: 41 }, NO_LIMITS);
+      if (made.status !== 'created') throw new Error(`seed: entry refused (${made.status})`);
+      await w.submit(made.entry.id, slotId);
+    }
+    return { w, contestId: contest.id, slotId };
+  };
+
+  it('ContestEntryRepository.findEntrants, findEntrantsOfSlot and findWithTiebreakerGuessOnSlot send the same statements for 2 entries as for 20', async () => {
+    await expectSameStatementCount({
+      seed: submittedEntries,
+      call: async ({ w, contestId, slotId }) => [
+        ...await w.entries.findEntrants(contestId),
+        ...await w.entries.findEntrantsOfSlot(slotId),
+        ...await w.entries.findWithTiebreakerGuessOnSlot(slotId),
+      ],
+      rowsShown: (found) => found.length,
+    });
   });
 });

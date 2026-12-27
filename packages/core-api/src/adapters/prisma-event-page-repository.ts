@@ -1,6 +1,7 @@
 /**
  * Prisma adapter for the EventPageRepository port (#1007).
  */
+import type { Prisma } from '@prisma/client';
 import type { EventPageRepository } from '@poolmaster/shared/db';
 import {
   hasSeasonSlotStarted,
@@ -25,6 +26,9 @@ import type { RepositoryClient } from '../core/repository-client';
 const SPORT_LEAGUE_SELECT = { name: true, urlSegment: true, sport: { select: { sport: true, urlSegment: true } } } as const;
 const ADDRESS_SELECT = { urlSegment: true, sportLeague: { select: SPORT_LEAGUE_SELECT } } as const;
 const PAGE_INCLUDE = { redirectTo: { select: ADDRESS_SELECT }, sportLeague: { select: SPORT_LEAGUE_SELECT } } as const;
+
+/** Grouped by sport in the sports' own display order, then each sport's pages in theirs. */
+const PAGE_ORDER = [{ sportLeague: { sport: { displayOrder: 'asc' } } }, { displayOrder: 'asc' }, { urlSegment: 'asc' }] as const satisfies Prisma.EventPageOrderByWithRelationInput[];
 
 interface AddressRow {
   urlSegment: string;
@@ -79,11 +83,20 @@ export class PrismaEventPageRepository implements EventPageRepository {
   }
 
   async findActive(sport?: Sport): Promise<EventPage[]> {
-    // Grouped by sport in the sports' own display order, then each sport's pages in theirs.
     const rows = await this.prisma.eventPage.findMany({
       where: { isActive: true, ...(sport !== undefined && { sportLeague: { sport: { sport } } }) },
       include: PAGE_INCLUDE,
-      orderBy: [{ sportLeague: { sport: { displayOrder: 'asc' } } }, { displayOrder: 'asc' }, { urlSegment: 'asc' }],
+      orderBy: [...PAGE_ORDER],
+    });
+    return rows.map(mapEventPage);
+  }
+
+  async findActiveOfEvents(sportEventIds: readonly string[]): Promise<EventPage[]> {
+    if (sportEventIds.length === 0) return [];
+    const rows = await this.prisma.eventPage.findMany({
+      where: { isActive: true, definition: { seasonSlots: { some: { eventSlot: { sportEventId: { in: [...sportEventIds] } } } } } },
+      include: PAGE_INCLUDE,
+      orderBy: [...PAGE_ORDER],
     });
     return rows.map(mapEventPage);
   }

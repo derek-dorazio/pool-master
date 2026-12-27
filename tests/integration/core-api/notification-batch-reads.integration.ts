@@ -5,17 +5,15 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ContestStatus, LeagueRole, ContestType, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType, SportEventStatus } from '@poolmaster/shared/domain';
 import {
   PrismaContestEntryStandingRepository,
   PrismaContestRepository,
-  PrismaLeagueMembershipRepository,
   PrismaLeagueRepository,
   PrismaSquadMembershipRepository,
-  PrismaUserRepository,
 } from '../../../packages/core-api/src/adapters';
 import { expectDefined } from '../../support/expect-defined';
-import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, leagueMembershipCache } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { contestOnEvents } from '../../support/contest-rows';
 import { rowLocksOver } from '../../support/lock-code';
@@ -69,56 +67,9 @@ describe('notification batch reads (#1255)', () => {
     expect(found.map((league) => league.id).sort()).toEqual([first.league.id, second.league.id].sort());
     await expect(leagues.findByIds([])).resolves.toEqual([]);
   });
-
-  it('reads several leagues\' active members and their users in one read each, leaving out a removed member and other leagues', async () => {
-    const prisma = getPrisma();
-    const [first, second, other] = await Promise.all([seedLeagueWithTeams(1), seedLeagueWithTeams(0), seedLeagueWithTeams(1)]);
-    const both = await createTestUser({ firstName: 'Avery', lastName: 'Aardvark' });
-    const removed = await createTestUser({ firstName: 'Riley', lastName: 'Removed' });
-    await prisma.leagueMembership.createMany({
-      data: [
-        { leagueId: first.league.id, userId: both.user.id, role: 'MEMBER', status: 'ACTIVE' },
-        { leagueId: second.league.id, userId: both.user.id, role: 'COMMISSIONER', status: 'ACTIVE' },
-        { leagueId: second.league.id, userId: removed.user.id, role: 'MEMBER', status: 'INACTIVE' },
-      ],
-    });
-    const memberships = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache, rowLocksOver(getAppPrisma()));
-    const users = new PrismaUserRepository(prisma, rowLocksOver(getAppPrisma()));
-    const leagueIds = [first.league.id, second.league.id];
-
-    const rows = await memberships.findByLeagues(leagueIds);
-    const members = await users.findActiveByLeagues(leagueIds);
-
-    const expectedRows = (await Promise.all(leagueIds.map((leagueId) => memberships.findByLeague(leagueId)))).flat();
-    expect(rows.map((row) => row.id).sort()).toEqual(expectedRows.map((row) => row.id).sort());
-    expect(rows.some((row) => row.userId === removed.user.id)).toBe(false);
-    const firstMembers = await users.findActiveByLeague(first.league.id);
-    const secondMembers = await users.findActiveByLeague(second.league.id);
-    expect(members.map((user) => user.id).sort()).toEqual([...new Set([...firstMembers, ...secondMembers].map((user) => user.id))].sort());
-    expect(members.at(0)?.id).toBe(both.user.id);
-    expect(members.some((user) => user.id === other.commissioner.user.id)).toBe(false);
-    await expect(memberships.findByLeagues([])).resolves.toEqual([]);
-    await expect(users.findActiveByLeagues([])).resolves.toEqual([]);
-  });
 });
 
 describe('notification batch reads (#1336)', () => {
-  it('reads only the commissioners of several leagues, memberships and users alike, when asked for that role', async () => {
-    const prisma = getPrisma();
-    const [first, second] = await Promise.all([seedLeagueWithTeams(2), seedLeagueWithTeams(1)]);
-    const coCommissioner = await createTestUser({ firstName: 'Cory', lastName: 'Co' });
-    await prisma.leagueMembership.create({ data: { leagueId: second.league.id, userId: coCommissioner.user.id, role: 'COMMISSIONER', status: 'ACTIVE' } });
-    const leagueIds = [first.league.id, second.league.id];
-    const commissionerIds = [first.commissioner.user.id, second.commissioner.user.id, coCommissioner.user.id].sort();
-
-    const memberships = await new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache, rowLocksOver(getAppPrisma())).findByLeagues(leagueIds, [LeagueRole.COMMISSIONER]);
-    const users = await new PrismaUserRepository(prisma, rowLocksOver(getAppPrisma())).findActiveByLeagues(leagueIds, [LeagueRole.COMMISSIONER]);
-
-    expect(memberships.map((row) => row.userId).sort()).toEqual(commissionerIds);
-    expect(memberships.every((row) => row.role === LeagueRole.COMMISSIONER)).toBe(true);
-    expect(users.map((user) => user.id).sort()).toEqual(commissionerIds);
-  });
-
   it('reads several people\'s squads with their names in one read, each in their own league, not a squad they hold in another league', async () => {
     const prisma = getPrisma();
     const [first, second] = await Promise.all([seedLeagueWithTeams(2), seedLeagueWithTeams(1)]);

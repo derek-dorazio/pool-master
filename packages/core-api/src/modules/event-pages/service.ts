@@ -47,6 +47,9 @@ export interface EventPageOfferView {
   pollRankCount: number | null;
 }
 
+/** An offer with its next Season slot, before what its page shows of its rules is read. */
+type PlacedOffer = Omit<EventPageOfferView, 'scoringProfile' | 'pollRankCount'>;
+
 export interface EventPageView {
   page: EventPage;
   /** The offers that have a Season slot left, in order; none for a retired page. */
@@ -159,15 +162,20 @@ export class EventPageService {
   }
 
   /**
-   * The active page each event is offered on, by sport event id: the event an offer shows now
-   * (its next Season slot's, still taking the contest). Where two pages offer one event, the
-   * first in display order wins. Emails about an event link to its page.
+   * The active page each of these events is offered on, by sport event id: the event an offer shows
+   * now (its next Season slot's, still taking the contest); an event no page shows is left out.
+   * Where two pages offer one event, the first in display order wins. Emails about an event link to
+   * its page. Reads only the pages showing one of the events' slots.
    */
-  async pagesByEvent(): Promise<Map<string, EventPage>> {
+  async pagesByEvent(sportEventIds: readonly string[]): Promise<Map<string, EventPage>> {
+    const asked = new Set(sportEventIds);
+    const pages = await this.pages.findActiveOfEvents([...asked]);
+    if (pages.length === 0) return new Map();
+    const placed = await this.placeOffers(pages, await this.offeredOffers(pages.map((page) => page.id)));
     const byEvent = new Map<string, EventPage>();
-    for (const view of await this.activePageViews()) {
-      for (const offer of view.offers) {
-        if (!byEvent.has(offer.nextSlot.sportEventId)) byEvent.set(offer.nextSlot.sportEventId, view.page);
+    for (const page of pages) {
+      for (const { offer, nextSlot } of placed) {
+        if (offer.eventPageId === page.id && asked.has(nextSlot.sportEventId) && !byEvent.has(nextSlot.sportEventId)) byEvent.set(nextSlot.sportEventId, page);
       }
     }
     return byEvent;
@@ -186,11 +194,35 @@ export class EventPageService {
   }
 
   /**
+   * The offers that have a Season slot left, in order, each with it and with what its page shows of
+   * its rules: its league's composite scoring profile and how many teams the league's poll ranks.
+   * Don't use for: only the event each offer is on. Use `placeOffers`.
+   */
+  private async showOffers(pages: readonly EventPage[], offers: readonly EventPageOffer[]): Promise<EventPageOfferView[]> {
+    // A setup scoring players by a composite shows its league's, read for every league at once.
+    const compositeLeagueIds = offers
+      .filter((offer) => offer.template.scoring.scoringDefinition === ScoringDefinition.COMPOSITE_TOTAL)
+      .map((offer) => offer.template.sportLeagueId);
+    const [placed, profiles, pollRankCounts] = await Promise.all([
+      this.placeOffers(pages, offers),
+      this.scoringProfiles.findBySportLeague(compositeLeagueIds),
+      this.pollSizes.ofLeagues([...new Set(offers.map((offer) => offer.template.sportLeagueId))]),
+    ]);
+    return placed.map((view) => ({
+      ...view,
+      pollRankCount: pollRankCounts.get(view.offer.template.sportLeagueId) ?? null,
+      scoringProfile: view.offer.template.scoring.scoringDefinition === ScoringDefinition.COMPOSITE_TOTAL
+        ? profiles.get(view.offer.template.sportLeagueId) ?? null
+        : null,
+    }));
+  }
+
+  /**
    * The offers that have a Season slot left, in order, each with it. Every offer's slots are read
    * at once and every slot's opening asked side by side, so the reads are the same for any
    * number of offers (#1316).
    */
-  private async showOffers(pages: readonly EventPage[], offers: readonly EventPageOffer[]): Promise<EventPageOfferView[]> {
+  private async placeOffers(pages: readonly EventPage[], offers: readonly EventPageOffer[]): Promise<PlacedOffer[]> {
     // Each offer is shown with its page's slot definition (#2050).
     const now = this.now();
     const slots = await this.pages.findSlotsNotOver(pages.map((page) => page.sportLeagueCompetitionSlotId), now);
@@ -198,34 +230,18 @@ export class EventPageService {
     const openingAt = this.openings();
     const askOpening: ContestOpeningAsk = (sportEventId, setup) => openingAt(sportEventId, setup, now);
     const definitionByPage = new Map(pages.map((page) => [page.id, page.sportLeagueCompetitionSlotId]));
-    // A setup scoring players by a composite shows its league's, read for every league at once.
-    const compositeLeagueIds = offers
-      .filter((offer) => offer.template.scoring.scoringDefinition === ScoringDefinition.COMPOSITE_TOTAL)
-      .map((offer) => offer.template.sportLeagueId);
-    const [shown, profiles, pollRankCounts] = await Promise.all([
-      Promise.all(offers.map((offer) => showOffer(offer, definitionByPage.get(offer.eventPageId), slotsByPage.get(offer.eventPageId) ?? [], askOpening))),
-      this.scoringProfiles.findBySportLeague(compositeLeagueIds),
-      this.pollSizes.ofLeagues([...new Set(offers.map((offer) => offer.template.sportLeagueId))]),
-    ]);
-    return shown
-      .filter((view): view is Omit<EventPageOfferView, 'scoringProfile' | 'pollRankCount'> => view !== null)
-      .map((view) => ({
-        ...view,
-        pollRankCount: pollRankCounts.get(view.offer.template.sportLeagueId) ?? null,
-        scoringProfile: view.offer.template.scoring.scoringDefinition === ScoringDefinition.COMPOSITE_TOTAL
-          ? profiles.get(view.offer.template.sportLeagueId) ?? null
-          : null,
-      }));
+    const placed = await Promise.all(offers.map((offer) => placeOffer(offer, definitionByPage.get(offer.eventPageId), slotsByPage.get(offer.eventPageId) ?? [], askOpening)));
+    return placed.filter((offer): offer is PlacedOffer => offer !== null);
   }
 }
 
 /** The offer with its slot definition's first Season slot not past the contest's cutoff, or null when none is left. */
-async function showOffer(
+async function placeOffer(
   offer: EventPageOffer,
   slotDefinitionId: string | undefined,
   slots: readonly EventPageNextSlot[],
   askOpening: ContestOpeningAsk,
-): Promise<Omit<EventPageOfferView, 'scoringProfile' | 'pollRankCount'> | null> {
+): Promise<PlacedOffer | null> {
   for (const nextSlot of slots) {
     const setup: ContestOpeningSetup = {
       contestType: offer.template.contestType,

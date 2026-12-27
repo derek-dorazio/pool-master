@@ -28,7 +28,7 @@ export interface LeaguePickerSports {
 export interface LeagueEventEmailSettingsServiceDeps {
   leagues: Pick<LeagueRepository, 'findById'>;
   favorites: LeagueFavoriteSportLeagueRepository;
-  sportLeagues: Pick<SportLeagueRepository, 'findAll'>;
+  sportLeagues: Pick<SportLeagueRepository, 'findByIds'>;
   /** The sport leagues with what they offer (#2020), which says which sports a contest can be made in (`sportContestTypesOf`). */
   sportLeagueSummaries: Pick<SportLeagueService, 'listSportLeagues'>;
   logger?: FastifyBaseLogger;
@@ -61,7 +61,7 @@ export class LeagueEventEmailSettingsService {
       );
     }
     const favorites = [...new Set(updates.favoriteSportLeagueIds)];
-    const known = new Set((await this.deps.sportLeagues.findAll({})).map((sportLeague) => sportLeague.id));
+    const known = new Set((await this.deps.sportLeagues.findByIds(favorites)).map((sportLeague) => sportLeague.id));
     const unknown = favorites.filter((id) => !known.has(id));
     if (unknown.length > 0) {
       this.deps.logger?.warn({
