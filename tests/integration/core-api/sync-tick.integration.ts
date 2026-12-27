@@ -1829,7 +1829,7 @@ describe('the covered Season slots with no posted start (#3064)', () => {
 
 /** Sets a Game 1's kickoff, which is its Match's (`gameKickoffOf`), as the feed's Game sync would, with how precise the feed sent it. */
 async function kickoffOf(game: { sportEventRoundMatchId: string }, kickoff: Date, precision: StartPrecision = StartPrecision.DATE_TIME): Promise<void> {
-  await seedUnit(getPrisma(), async () => adaptersOver(getPrisma()).sportEventRoundMatches.edit(game.sportEventRoundMatchId, { kickoff: { scheduled: { scheduledDate: kickoff, scheduledDatePrecision: precision }, source: FEED_SOURCE } }, NOW));
+  await seedUnit(getPrisma(), async () => adaptersOver(getPrisma()).sportEventRoundMatches.edit(game.sportEventRoundMatchId, { kickoff: { scheduled: { scheduledDate: kickoff, scheduledDatePrecision: precision }, source: FEED_SOURCE } }));
 }
 
 describe('the covered Games with no kickoff (#3064)', () => {

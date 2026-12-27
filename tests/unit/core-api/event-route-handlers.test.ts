@@ -222,11 +222,11 @@ function fakes() {
     },
     bracket: {
       listBracket: fn([]),
-      loadBracket: fn({ matches: [], kept: [] }),
-      updateMatch: fn(legacyMatch({ id: 'm1', slot: weekRoundSlot() })),
+      loadBracket: fn({ kept: [] }),
+      updateMatch: fn(undefined),
       setSpread: fn(legacyMatch({ id: 'm1', slot: weekRoundSlot() })),
       proposeRoundMatchups: fn([{ matchNumber: 1, sides: [{ sideNumber: 1, sportEventParticipantId: 'row-a' }, { sideNumber: 2, sportEventParticipantId: 'row-b' }] }]),
-      setRoundMatchups: fn([]),
+      setRoundMatchups: fn(undefined),
       listSquaresGameChoices: fn<Array<{ game: SportEventRoundMatchResults['games'][number]; match: SportEventRoundMatchResults }>>([]),
     },
     seats: {
