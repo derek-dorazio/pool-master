@@ -600,7 +600,8 @@ enum PrismaSettledPickResult {
 
 /// How a roster pick settled in an event (#3970), by the contest's best-N counting rule: COUNTED,
 /// its value is in the entry's total; DROPPED, it was scored but better picks filled the count;
-/// NOT_SCORED, its participant has no score in the event. Mirrors the domain `RosterPickResult`.
+/// NOT_SCORED, it had nothing to score in the slot, whatever the cause (a participant with no score,
+/// a whole-Season team with no row in the event's field). Mirrors the domain `RosterPickResult`.
 /// Don't use for: a pick still in play, whose slot is not settled: it has no result row.
 enum PrismaRosterPickResult {
   COUNTED

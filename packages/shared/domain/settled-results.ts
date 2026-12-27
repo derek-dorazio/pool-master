@@ -41,7 +41,7 @@ export function settledPickResultOf(outcome: PickOutcome): SettledPickResult | n
 /**
  * How a roster pick settled in an event (#3970), by the contest's best-N counting rule: COUNTED,
  * its value is in the entry's total; DROPPED, it was scored but better picks filled the count;
- * NOT_SCORED, its participant has no score in the event. A pick not settled yet has none.
+ * NOT_SCORED, it had nothing to score in the event, whatever the cause. A pick not settled yet has none.
  */
 export const RosterPickResult = {
   COUNTED: 'COUNTED',
